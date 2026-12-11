@@ -425,6 +425,9 @@ def ic_weight_move_case(app) -> dict:
     from apps.scholarship.verdict_engine import build_verdict
     codes = verdict_rule_codes(build_verdict(app))
     new = card_scores(app, codes)
+    # The old side reuses the rule codes of the NEW-rule verdict. Safe: card_scores reads only the pathway /
+    # course rule codes and higher_results_missing, which come from the rules, never from a card-points band
+    # (the codes the ladder adds from a band, e.g. ic_low_confidence, are not read), so only the bands differ.
     with mock.patch.object(card_points, '_no_ic_number', _pre_ida_no_ic_number):
         old = card_scores(app, codes)
     return {'id': app.id, 'submitted': app.profile_completed_at is not None,

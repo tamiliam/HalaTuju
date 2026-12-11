@@ -4,11 +4,12 @@ check is not a tie"): the IC row absent, or grey with reason 'not_printed' or ``
 or a Matric / Asasi / Diploma result grey 'not_read' (no higher read keeps an IC), or an offer letter from
 an ``ISSUER_PRINTS_NO_IC`` issuer (the entry flag ``issuer_prints_no_ic``), or an own IC whose IC No second
 opinion is deferred (TD-390, the entry flag ``ic_no_deferred``). A grey IC No that was simply not checked
-yet keeps its own weight (Name amber costs 1, not 2). Synthetic rows, except the report command test.
+yet keeps its own weight (Name amber costs 1, not 2). Synthetic rows for the rule itself; the deferred
+own IC and the Diploma result run on stored documents with no mocks of the chip path (review r2).
 """
 import io
+import sys
 import time
-from types import SimpleNamespace
 from unittest import mock
 
 from django.core.management import call_command
@@ -17,10 +18,10 @@ from django.utils import timezone
 
 from apps.scholarship import card_chips, card_points as C
 from apps.scholarship.doc_chips_academic import SLIP_IC_NOT_CAPTURED
-from apps.scholarship.fact_bands import CERTAIN, PROBABLE, UNVERIFIABLE
+from apps.scholarship.fact_bands import CERTAIN, PROBABLE, UNSURE, UNVERIFIABLE
 from apps.scholarship.management.commands import band_shift_report as R
 from apps.scholarship.read_errors import IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL
-from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.tests.factories import create_document, make_application, make_student
 
 G, A, RED, N = 'verified', 'partial', 'not', 'unknown'
 
@@ -83,17 +84,6 @@ class AcademicAndOfferWeightMoveTests(SimpleTestCase):
                 self.assertEqual(C.effective_weights(_entry('higher', 'ic', A, ic, 'not_read')['rows'], 'higher'),
                                  C.WEIGHTS['higher'])
 
-    def test_a_real_higher_entry_moves_the_weight(self):
-        """card_chips.higher_entry on a Diploma read (v11_higher_rows gives the IC No grey 'not_read')."""
-        rows = [('type', G, '', False), ('name', A, 'partial', False), ('ic', N, 'not_read', False)]
-        doc = SimpleNamespace(results_kind='diploma')
-        with mock.patch.object(card_chips, 'doc_payload', return_value={'higher_check': {}}), \
-                mock.patch.object(card_chips, 'read_check', return_value={}), \
-                mock.patch.object(card_chips, 'v11_higher_rows', return_value=rows):
-            entry = card_chips.higher_entry(doc, None)
-        self.assertEqual(entry['track'], 'higher')
-        self.assertEqual(C.card_score([[entry]])['band'], PROBABLE)
-
     def test_an_offer_from_an_issuer_that_prints_no_ic_moves_the_weight(self):
         self.assertEqual(C.entry_points(_entry('offer', 'ic_no', RED, N, '', issuer_prints_no_ic=True)), 6)
         self.assertEqual(C.entry_points(_entry('offer', 'ic_no', RED, N, '')), 3)
@@ -113,62 +103,150 @@ class AcademicAndOfferWeightMoveTests(SimpleTestCase):
                 self.assertEqual(C.card_score([[entry]])['band'], UNVERIFIABLE if flag else PROBABLE)
 
 
-def _ic_doc(deferred=True):
-    """A stored own IC; ``deferred``: its IC No second opinion is deferred, inside the TD-390 window."""
-    vf = {IC_SECOND_OPINION_ERROR: 'gemini_down', IC_SECOND_OPINION_UNTIL: time.time() + 3600} if deferred else {}
-    return SimpleNamespace(vision_run_at=timezone.now(), vision_error='', vision_fields=vf)
+#: Synthetic profile values; the stored read's name is a strict subset (partial), its number another's.
+STUDENT_NAME, STUDENT_NRIC = 'Arun Kumar A/L Muthu', '030303-14-5671'
+PARTIAL_NAME, OTHER_NAME, OTHER_NRIC = 'ARUN A/L MUTHU', 'LIM AH KOW', '000101-14-5682'
 
 
-def _own_ic_score(name_word, nric_word, deferred=True):
-    payload = {'authenticity': None, 'vision_name_verdict': name_word, 'vision_nric_verdict': nric_word}
-    with mock.patch.object(card_chips, 'doc_payload', return_value=payload):
-        entry = card_chips.ic_entry(_ic_doc(deferred), None)
-    return entry, C.card_score([[entry]])
+def _stored_ic(name, nric, window=None):
+    """An application with a stored, read own IC (no mocks of doc_payload / ic_entry). ``window``: the
+    TD-390 deferral mark, its end this many seconds from now (negative: expired); None: no mark."""
+    app = make_application('shortlisted', student=make_student(name=STUDENT_NAME, nric=STUDENT_NRIC))
+    vf = {} if window is None else {IC_SECOND_OPINION_ERROR: 'gemini_down',
+                                    IC_SECOND_OPINION_UNTIL: time.time() + window}
+    create_document(app, 'ic', storage_path='test/ic.jpg', vision_run_at=timezone.now(), vision_name=name,
+                    vision_nric=nric, vision_fields=vf)
+    entry = card_chips.card_inputs(app)['identity']['routes'][0][0]
+    return entry, card_chips.card_scores(app)['identity']
 
 
-class DeferredIcNoSecondOpinionTests(SimpleTestCase):
-    """Review r1 should-fix 1 (TD-390): inside the deferral window the IC No word is '' (grey, no reason)
-    while the Name word may still be 'partial'. "A deferred IC must not pass identity" and "a tie we cannot
-    check is not a tie": the IC No weight moves onto Name, exactly as live did before idA."""
+def _rows(entry):
+    return {r[0]: r[:3] for r in entry['rows']}
 
-    def test_name_amber_with_a_deferred_ic_no_is_probable(self):
-        entry, score = _own_ic_score('partial', '')
+
+class DeferredIcNoSecondOpinionTests(TestCase):
+    """Review r1 should-fix 1 and r2 should-fix 2 (TD-390), on the REAL path: a stored own IC, the
+    serializer words, ``card_chips.ic_entry`` and ``card_scores``. Inside the deferral window the
+    serializer blanks a not-matching IC No (and Name) word; the IC No is then grey with no reason and,
+    "a deferred IC must not pass identity" / "a tie we cannot check is not a tie", its weight moves onto
+    Name, as live did before idA. Once the window has passed the stored mismatch shows red again."""
+
+    def test_preconditions_name_is_partial_and_the_number_another(self):
+        from apps.scholarship.vision import name_match, nric_match
+        self.assertEqual(name_match(PARTIAL_NAME, STUDENT_NAME), 'partial')
+        self.assertFalse(nric_match(OTHER_NRIC, STUDENT_NRIC))
+
+    def test_deferred_name_partial_ic_no_not_matching_is_2_probable(self):
+        entry, score = _stored_ic(PARTIAL_NAME, OTHER_NRIC, window=3600)
+        self.assertEqual(_rows(entry)['name'], ('name', A, 'partial'))
+        self.assertEqual(_rows(entry)['ic_no'], ('ic_no', N, ''))        # blanked by the serializer
         self.assertIs(entry['ic_no_deferred'], True)
-        self.assertEqual((score['points'], score['band']), (2, PROBABLE))
+        self.assertEqual((score['points'], score['band'], score['waiting']), (2, PROBABLE, False))
 
-    def test_name_red_with_a_deferred_ic_no_is_cant_verify(self):
-        _entry_, score = _own_ic_score('mismatch', '')
-        self.assertEqual((score['points'], score['band']), (6, UNVERIFIABLE))
+    def test_expired_window_ic_no_is_red_name_amber_1_plus_3_is_unsure(self):
+        """Key document: the Identity combinations table (Name amber, IC No red, Type green: 1 + 3 + 0 = 4,
+        Unsure) and "What changes from today" (the points replace the 'IC number rescues the name' rule)."""
+        entry, score = _stored_ic(PARTIAL_NAME, OTHER_NRIC, window=-60)
+        self.assertEqual(_rows(entry)['ic_no'], ('ic_no', RED, 'mismatch'))
+        self.assertIs(entry['ic_no_deferred'], False)
+        self.assertEqual((score['points'], score['band']), (4, UNSURE))
 
-    def test_name_green_with_a_deferred_ic_no_stays_certain(self):
-        _entry_, score = _own_ic_score('match', '')
+    def test_deferred_name_and_ic_no_both_not_matching_is_a_waiting_card(self):
+        """Replaces the synthetic 'Name red beside a deferred IC No' case: the serializer blanks a Name
+        mismatch too while deferred, so that state cannot happen. Both words blank: Waiting, 0 points."""
+        entry, score = _stored_ic(OTHER_NAME, OTHER_NRIC, window=3600)
+        self.assertEqual(entry['rows'], [])
+        self.assertIs(entry['ic_no_deferred'], False)
+        self.assertEqual((score['points'], score['band'], score['waiting']), (0, CERTAIN, True))
+
+    def test_deferred_name_green_stays_certain(self):
+        entry, score = _stored_ic(STUDENT_NAME.upper(), OTHER_NRIC, window=3600)
+        self.assertIs(entry['ic_no_deferred'], True)
         self.assertEqual((score['points'], score['band']), (0, CERTAIN))
 
     def test_a_matched_ic_no_on_a_deferred_read_keeps_its_weight(self):
-        _entry_, score = _own_ic_score('partial', 'match')
-        self.assertEqual((score['points'], score['band']), (1, CERTAIN))
-
-    def test_not_deferred_an_unchecked_ic_no_keeps_the_ida_result(self):
-        entry, score = _own_ic_score('partial', '', deferred=False)
+        entry, score = _stored_ic(PARTIAL_NAME, STUDENT_NRIC, window=3600)
+        self.assertEqual(_rows(entry)['ic_no'], ('ic_no', G, 'match'))
         self.assertIs(entry['ic_no_deferred'], False)
         self.assertEqual((score['points'], score['band']), (1, CERTAIN))
-        _entry_, red = _own_ic_score('mismatch', '', deferred=False)
-        self.assertEqual((red['points'], red['band']), (3, PROBABLE))
 
-    def test_an_expired_deferral_keeps_the_ida_result(self):
-        doc = _ic_doc()
-        doc.vision_fields[IC_SECOND_OPINION_UNTIL] = time.time() - 60
-        payload = {'authenticity': None, 'vision_name_verdict': 'partial', 'vision_nric_verdict': ''}
-        with mock.patch.object(card_chips, 'doc_payload', return_value=payload):
-            entry = card_chips.ic_entry(doc, None)
-        self.assertIs(entry['ic_no_deferred'], False)
-        self.assertEqual(C.card_score([[entry]])['band'], CERTAIN)
+    def test_not_deferred_the_own_ic_no_is_never_grey(self):
+        """Why idA moves no own-IC band on real data: once read and not deferred, the IC No word is
+        'match' / 'mismatch' / 'unreadable', never blank, so it is never a grey 'not checked' chip."""
+        for nric, ic_no, points in ((OTHER_NRIC, ('ic_no', RED, 'mismatch'), 4),
+                                    ('', ('ic_no', RED, 'unreadable'), 4)):
+            with self.subTest(nric=nric):
+                entry, score = _stored_ic(PARTIAL_NAME, nric)
+                self.assertEqual(_rows(entry)['ic_no'], ic_no)
+                self.assertIs(entry['ic_no_deferred'], False)
+                self.assertEqual((score['points'], score['band']), (points, UNSURE))
+
+    def test_the_flag_is_read_off_the_same_payload_as_the_row(self):
+        """Review r2 nit 3: ONE check. The window ending between the serializer word and the flag can no
+        longer give a grey row with the flag False: the flag IS the payload's blank IC No word."""
+        app = make_application('shortlisted', student=make_student(name=STUDENT_NAME, nric=STUDENT_NRIC))
+        doc = create_document(app, 'ic', storage_path='test/ic.jpg', vision_run_at=timezone.now(),
+                              vision_name=PARTIAL_NAME, vision_nric=OTHER_NRIC,
+                              vision_fields={IC_SECOND_OPINION_ERROR: 'gemini_down',
+                                             IC_SECOND_OPINION_UNTIL: time.time() + 3600})
+
+        def window_ends_after_the_serializer(_doc):
+            # Open for the serializer's word, closed for any later check (the race the old code had).
+            return sys._getframe(1).f_code.co_name in ('get_vision_nric_verdict', 'get_vision_name_verdict')
+
+        with mock.patch('apps.scholarship.read_errors.ic_second_opinion_deferred',
+                        new=window_ends_after_the_serializer):
+            entry = card_chips.ic_entry(doc, card_chips._serializer())
+        self.assertEqual(_rows(entry)['ic_no'], ('ic_no', N, ''))
+        self.assertIs(entry['ic_no_deferred'], True)
+        self.assertFalse(hasattr(card_chips, 'ic_second_opinion_deferred'))     # no second check of its own
 
     def test_the_old_rule_patch_still_moves_a_deferred_ic_no(self):
         e = _entry('ic', 'ic_no', A, N, '', ic_no_deferred=True)
         with mock.patch.object(C, '_no_ic_number', R._pre_ida_no_ic_number):
             self.assertEqual(C.entry_points(e), 2)
         self.assertEqual(C.entry_points(e), 2)
+
+
+class RealDiplomaHigherEntryTests(TestCase):
+    """Review r2 should-fix 2c: a stored Diploma result, its real ``higher_check`` (the serializer's
+    ``student_higher_check``) and ``v11_higher_rows`` through ``card_chips.higher_entry``, no mocks: no
+    higher read keeps an IC, so its IC No is grey 'not_read' and Name carries the whole tie (weight 2)."""
+
+    def test_a_real_diploma_entry_moves_the_weight(self):
+        app = make_application('shortlisted', student=make_student(name=STUDENT_NAME, nric=STUDENT_NRIC))
+        doc = create_document(app, 'higher_results', results_kind='diploma', storage_path='test/hr.jpg',
+                              vision_run_at=timezone.now(),
+                              vision_fields={'fields': {'candidate_name': OTHER_NAME, 'cgpa': '3.50',
+                                                        'cgpa_label': 'PNGK', 'results_kind_detected': 'diploma'},
+                                             'warnings': [], 'student_verdict': 'name_mismatch', 'error': ''})
+        entry = card_chips.higher_entry(doc, card_chips._serializer())
+        self.assertEqual(entry['track'], 'higher')
+        self.assertFalse(entry['waiting'])
+        rows = _rows(entry)
+        self.assertEqual(rows['ic'], ('ic', N, 'not_read'))
+        weights = C.effective_weights(entry['rows'], 'higher')
+        self.assertEqual((weights['name'], 'ic' in weights), (2, False))
+        self.assertEqual(rows['name'][1], RED)           # another person's name on the result
+        green_name = dict(entry, rows=[(r[0], G) + tuple(r[2:]) if r[0] == 'name' else r for r in entry['rows']])
+        self.assertEqual(C.entry_points(entry) - C.entry_points(green_name), 6)     # Name red: 3 x 2
+
+
+def _pre_ida_effective_weights(rows, track):
+    """A LITERAL copy of card_points.effective_weights before idA (f0ffcb74c^), kept here so the report's
+    old-rule patch is checked against the real old code, not against hand-written answers."""
+    weights = dict(C.WEIGHTS[track])
+    status = {r[0]: r[1] for r in rows}
+    ic_key = next((k for k in C._IC_KEYS if k in weights), None)
+    if ic_key and 'name' in weights and status.get(ic_key, 'unknown') == 'unknown':
+        weights['name'] += weights.pop(ic_key)
+    return weights
+
+
+def _pre_ida_doc_points(rows, track):
+    """card_points.doc_points before idA (f0ffcb74c^), on the literal copy above."""
+    weights = _pre_ida_effective_weights(rows, track)
+    return sum(C.chip_cost(r[1], weights.get(r[0], 0)) for r in rows)
 
 
 class BandShiftIcWeightMoveTests(SimpleTestCase):
@@ -179,14 +257,25 @@ class BandShiftIcWeightMoveTests(SimpleTestCase):
         self.assertEqual(C.entry_points(e), 1)
 
     def test_the_old_rule_matches_pre_ida_on_every_track(self):
-        """The patched-in old rule ignores the track, the reason and the flags: any grey IC No moved."""
+        """Review r2 nit 4: the patched-in old rule against a LITERAL copy of the pre-idA rule
+        (git show f0ffcb74c^:halatuju_api/apps/scholarship/card_points.py, effective_weights), over every
+        row shape: IC No absent, grey with each reason, coloured, with and without each entry flag."""
+        reasons = ('', 'not_read', 'not_printed', SLIP_IC_NOT_CAPTURED, 'unreadable', 'mismatch', 'match')
+        flag_sets = ({},) + tuple({f: True} for f in C.NO_IC_FLAGS) + ({f: True for f in C.NO_IC_FLAGS},)
         for track, ic_key in (('ic', 'ic_no'), ('spm_slip', 'ic'), ('stpm', 'ic'), ('higher', 'ic'),
                               ('offer', 'ic_no')):
-            for reason in ('', 'not_read', 'not_printed'):
-                with self.subTest(track=track, reason=reason), \
-                        mock.patch.object(C, '_no_ic_number', R._pre_ida_no_ic_number):
-                    self.assertEqual(C.entry_points(_entry(track, ic_key, A, N, reason)), 2)
-                    self.assertEqual(C.entry_points(_entry(track, ic_key, A, G, reason)), 1)
+            shapes = [_entry(track, ic_key, name, None) for name in (G, A, RED, N)]
+            shapes += [_entry(track, ic_key, name, ic, reason) for name in (G, A, RED, N)
+                       for ic in (G, A, RED, N) for reason in reasons]
+            for shape in shapes:
+                for flags in flag_sets:
+                    e = dict(shape, **flags)
+                    no_ic_flag = any(e.get(f) for f in C.NO_IC_FLAGS)
+                    with self.subTest(track=track, rows=e['rows'], flags=flags), \
+                            mock.patch.object(C, '_no_ic_number', R._pre_ida_no_ic_number):
+                        self.assertEqual(C.effective_weights(e['rows'], track, no_ic_flag),
+                                         _pre_ida_effective_weights(e['rows'], track))
+                        self.assertEqual(C.entry_points(e), _pre_ida_doc_points(e['rows'], track))
 
     def test_render_counts_changed_pairs_only(self):
         same = {'identity': CERTAIN, 'academic': None, 'pathway': PROBABLE}
