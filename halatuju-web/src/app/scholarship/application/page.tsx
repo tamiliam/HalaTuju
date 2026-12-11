@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { useT } from '@/lib/i18n'
 import { getMyScholarshipApplications, getScholarshipIntake, getStudentAward, getBursaryAgreement, type ScholarshipApplication, type StudentAward, type BursaryAgreement } from '@/lib/api'
-import ScholarshipNextSteps from '@/components/ScholarshipNextSteps'
+import ScholarshipNextSteps from '@/components/LazyScholarshipNextSteps'   // its own chunk: only a shortlisted student draws it
 // Student-help bundle trim: the Action Centre is its own chunk (see the wrapper's note).
 import ActionCentre from '@/components/LazyActionCentre'
 import { showsActionCentre, isFundedStatus } from '@/lib/scholarship'

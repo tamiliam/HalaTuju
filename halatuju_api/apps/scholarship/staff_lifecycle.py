@@ -250,6 +250,7 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
         # The ordinary-switch branches went in review round 1 (unreachable: `test_every_switch_is_a_relabel`).
         held = staff_permissions_admin.history_held(target)
         kept = [*before, *staff_permissions_admin._v2().stored_v2(target)]   # S6a: an explicit list, never NULL
+        kept = staff_permissions.keep_mentor_part(target.permissions, kept)    # S6d: a relabel keeps the Mentor part
         fields = {'role': new_role, 'permissions': kept}   # a pause is KEPT (both sides may hold work)
         PartnerAdmin.objects.filter(pk=target.pk, role=plan['from'], is_active=True).update(**fields)
         invitations.open_only(Invitation.objects.filter(

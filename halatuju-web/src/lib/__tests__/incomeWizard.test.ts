@@ -1,3 +1,6 @@
+import en from '@/messages/en.json'
+import ms from '@/messages/ms.json'
+import ta from '@/messages/ta.json'
 import {
   incomeRequirements,
   relationshipDocFor,
@@ -234,5 +237,23 @@ describe('mononym student → BC surfaced as optional father-link proof (#55)', 
       { income_route: 'salary', income_working_members: ['mother', 'father'] }, { studentHasPatronymic: false })
     // mother's block already carries the BC → not added again household-level
     expect(withMother.optional).not.toContain('birth_certificate')
+  })
+  it('request #87: salary + father + no connector → the BC is ASKED for (optional), never required', () => {
+    const r = incomeRequirements(
+      { income_route: 'salary', income_working_members: ['father'] }, { studentHasPatronymic: false })
+    expect(r.optional).toContain('birth_certificate')
+    expect(r.members.flatMap((b) => b.compulsory.map((d) => d.docType))).not.toContain('birth_certificate')
+    expect(relationshipDocFor('father')).toBe('')
+  })
+  it('request #87: the BC card asks for the student\'s OWN certificate and names the father as well as the mother', () => {
+    const help = (m: { scholarship: { docs: { help: { birth_certificate: string } } } }) =>
+      m.scholarship.docs.help.birth_certificate
+    expect(help(en)).toMatch(/OWN birth certificate/)
+    expect(help(en)).toMatch(/father/)
+    expect(help(en)).toMatch(/mother/)
+    expect(help(ms)).toMatch(/SENDIRI/)
+    expect(help(ms)).toMatch(/bapa/)
+    expect(help(ta)).toMatch(/தந்தை/)
+    expect(help(ta)).toMatch(/பிறப்புச் சான்றித/)
   })
 })

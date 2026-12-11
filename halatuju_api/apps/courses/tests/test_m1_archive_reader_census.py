@@ -109,6 +109,9 @@ CENSUS = {
     S + 'management/commands/retire_legacy_labels.py::_apply_plan': (2, 'OWN_ROW',
         'S6c D3: locks the planned rows and open invitations, archived rows included on purpose (review round 1: '
         'the invitations are checked, never rewritten, so their write site went)'),
+    S + 'management/commands/store_mentor_switches.py::_write_switches': (3, 'OWN_ROW',
+        'S6d D4: locks the planned rows (an archived row is never a current mentor, so the re-plan refuses), writes '
+        'each locked row in hand, then re-reads it to compare what it holds; the plan reads `_member_rows`'),
     S + 'management/commands/send_review_nudges.py::Command.handle.escalation_recipients':
         (1, 'ACTIVE', 'active org admins'),
     S + 'mentor_archive.py::archive': (1, 'ARCHIVE', 'the mentor archive itself'),
@@ -149,6 +152,8 @@ CENSUS = {
     S + 'staff_lifecycle.py::credential_was_issued': (1, 'OWN_ROW', 'a row in hand'),
     S + 'staff_mentor.py::add': (3, 'FENCED', 'AdminStaffMentorsView.post refuses archived (and the lock peek)'),
     S + 'staff_mentor.py::add_member': (2, 'ACTIVE', 'an active, signed-in member'),
+    S + 'staff_mentor.py::_clear_switches': (1, 'OWN_ROW', 'S6d: writes the row its caller locked (add, stop, '
+        'resume, leave; mentor_invite _switch_off, reactivate, _reinvite), each classified; it reads nothing'),
     S + 'staff_mentor.py::candidates': (1, 'ACTIVE', 'active staff'),
     S + 'staff_mentor.py::leave': (1, 'OWN_ROW', 'inside a delete, archive or role change'),
     S + 'staff_mentor.py::remove_mentor_login': (2, 'FENCED', 'staff_tables_admin.may_act'),
@@ -156,6 +161,8 @@ CENSUS = {
     S + 'staff_mentor.py::stop': (1, 'FENCED', 'locked re-read with archived_at=None'),
     S + 'staff_mentor.py::without_mentored_before_joining': (1, 'KEEPS', 'S1b 23 Nov: an archived '
         'login\'s mentor was stopped after it joined, so it is never left out; the inactive row stays'),
+    S + 'mentor_switches_admin.py::change_mentor_switches': (2, 'FENCED', 'S6d: locked re-read with '
+        'archived_at=None, then the write of that row (the change_permissions pattern)'),
     S + 'staff_permissions_admin.py::change_permissions': (2, 'FENCED', 'locked re-read with archived_at=None'),
     S + 'staff_tables_admin.py::candidates': (1, 'ACTIVE', 'active staff'),
     S + 'staff_tables_admin.py::change': (3, 'FENCED', 'may_act refuses archived'),

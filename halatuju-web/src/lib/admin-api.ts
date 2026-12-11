@@ -61,10 +61,11 @@ export {
   addStaffMentor, deleteMentor, getMentorDetail, getMentors, getStaffMentorCandidates, inviteMentor,   // + S7d, T3, T2
   mentorAction,
   setMentorGifts,   // Invitations I4
+  patchMentorSwitches,   // S6d
 } from './admin-api/mentors'
 export type {
   MentorAction, MentorDetail, MentorFluency, MentorRow, MentorScholarRow, MentorStatus, MentorsPayload,
-  StaffCandidate,
+  StaffCandidate, MentorSwitchesBox, MentorSwitchesPlan,
 } from './admin-api/mentors'
 
 // A scholar's Mentoring tab (student maintenance S7b).

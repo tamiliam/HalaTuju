@@ -244,6 +244,22 @@ def i4_added_cells(shape):
     return {I4_ADDED: 400 if shape in T2_KNOCKS else 403}
 
 
+#: S6d (2026-12-09, lead ruling b): the Mentor switches (`AdminMentorSwitchesView`,
+#: `PATCH admin/mentors/<id>/switches/`). A NEW route behind the same ACTION fence as I4 (`_MentorsBase._target`):
+#: only a super or an organisation admin passes it; the probe's mentor has no login (T3), so they get 404. Everybody
+#: else is 403 — nobody gains anything here. S6d part 3 (owner, 10 Dec): the ONE door for EVERY mentor's switches
+#: (a staff mentor's too; its `staff_mentor` refusal is gone) and the Team editor takes none: no cell moves, since
+#: the fence is unchanged and the probe's mentor has no login. Part 3b: ONE switch ("Mentor assigned students");
+#: its refusals (`has_scholars`, a staff target's `not_editable`) sit behind the same fence, so no cell moves.
+#: Part 3c: a second key, "Super mentor" (`mentor.super`, default off, not active yet), on the same door and fence:
+#: no cell moves, and nothing reads the key, so no other door's cell moves either.
+S6D_ADDED = 'PATCH api/v1/admin/mentors/<int:pk>/switches/'
+
+
+def s6d_added_cells(shape):
+    return {S6D_ADDED: 404 if shape in T2_KNOCKS else 403}
+
+
 #: Request #55 (2026-11-07): Notes for the reviewer (`AdminReviewerNotesView`). A NEW route, so NEW cells. Its GET
 #: is the applicant-detail GET's own fence (`_scoped_application`), so each shape reads exactly what it reads there.
 #: Its POST is the lead tier only: a super or an organisation admin passes the gate and the empty body is refused
@@ -593,7 +609,8 @@ def _expected_row(shape):
     row = {**before, **t2_added_cells(shape), **t3_added_cells(before), **t4_added_cells(before),
            **t5c_p5_added_cells(shape, before), **t5c_p5b_added_cells(shape, before),
            **a110a_moved_cells(shape, before), **m4b_moved_cells(shape), **r55_added_cells(shape, before),
-           **a113b_added_cells(shape), **i4_added_cells(shape), **s1_moved_cells(shape, before), **thanks_cells(shape, before),
+           **a113b_added_cells(shape), **i4_added_cells(shape), **s6d_added_cells(shape),
+           **s1_moved_cells(shape, before), **thanks_cells(shape, before),
            **r75_added_cells(shape), **r73_added_cells(shape), **f4_moved_cells(shape, before),
            **td851_moved_cells(shape, before)}
     for probe, (_was, now) in EXPECTED_CHANGES.get(shape, {}).items():

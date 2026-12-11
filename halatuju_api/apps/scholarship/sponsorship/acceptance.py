@@ -13,6 +13,17 @@ from .errors import SponsorshipError
 
 SPONSORSHIP_CONSENT_TYPE = 'consent_to_sponsorship'
 
+#: TD-NEW award-decline-after-paid-unguarded: while AWARD_ACCEPTANCE_ENABLED is off, the student's
+#: accept AND decline are refused on the server (the switch used to hide only the UI). The view answers
+#: this code with the same 403 shape as its other switched-off refusals (`bursary_disabled`).
+ACCEPTANCE_DISABLED = 'award_acceptance_disabled'
+
+
+def award_acceptance_enabled():
+    """The AWARD_ACCEPTANCE_ENABLED switch: the one reader (the award view's GET and POST both call it)."""
+    from django.conf import settings as _settings
+    return getattr(_settings, 'AWARD_ACCEPTANCE_ENABLED', False)
+
 
 @transaction.atomic
 def respond_to_award(application, *, action, locale='en', granted_by='self',
@@ -33,7 +44,11 @@ def respond_to_award(application, *, action, locale='en', granted_by='self',
     BEFORE the consent + 'active' flip, so a BursaryError rolls the whole acceptance back.
     When the flag is OFF, none of the new fields are required and no agreement is created —
     behaviour is exactly as before. A1.13 review F2: the case, then the offer, is locked and re-read
-    first, so an accept racing a withdrawal / cancel answers ``no_offer``, never 'active'."""
+    first, so an accept racing a withdrawal / cancel answers ``no_offer``, never 'active'.
+    While AWARD_ACCEPTANCE_ENABLED is off, both actions raise ``award_acceptance_disabled`` before
+    anything is locked or written."""
+    if not award_acceptance_enabled():
+        raise SponsorshipError(ACCEPTANCE_DISABLED)
     from ..status_lock import StatusRefused, lock_application_for
     try:
         lock_application_for(application, ('awarded',))

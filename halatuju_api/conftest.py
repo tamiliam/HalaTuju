@@ -74,6 +74,27 @@ def _family_live_at_pinned(monkeypatch):
     yield
 
 
+#: TD-NEW award-decline-after-paid-unguarded. TEST-ONLY: THE LIVE DEFAULT IS OFF.
+#: Why this exists: `respond_to_award` and the award POST refuse accept and decline while
+#: AWARD_ACCEPTANCE_ENABLED is off. About 19 test files walk the switched-ON accept/decline flow (too many
+#: for per-file fixtures), so the switch is ON for every test, exactly as those tests behaved before.
+#: This does NOT mean the switch is on anywhere real: `halatuju/settings/base.py` defaults it to OFF and
+#: live runs with it OFF. The guard is `test_award_acceptance_live_default_is_off`
+#: (`apps/scholarship/tests/test_award_acceptance_switch.py`): it loads a fresh copy of base.py with the
+#: env var removed and fails if anyone flips the default to on. This fixture yields the value the
+#: settings held BEFORE it turned the switch on (`test_suite_fixture_saw_the_switch_off` reads it).
+#: RULE: any test of OFF behaviour must set OFF itself (`override_settings(AWARD_ACCEPTANCE_ENABLED=False)`);
+#: never rely on the default inside the suite.
+#: Session scope, so it is already on when a TestCase's setUpTestData accepts an award.
+@pytest.fixture(autouse=True, scope='session')
+def _award_acceptance_on():
+    from django.conf import settings
+    from django.test import override_settings
+    real_value = getattr(settings, 'AWARD_ACCEPTANCE_ENABLED', False)
+    with override_settings(AWARD_ACCEPTANCE_ENABLED=True):
+        yield real_value
+
+
 @pytest.fixture(autouse=True, scope='session')
 def _s6b_fixture_rows_are_joined():
     """S6b: the Admins and Reviewers tables read STORED membership. A labelled team row a fixture CREATES

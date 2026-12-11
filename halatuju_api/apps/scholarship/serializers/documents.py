@@ -399,6 +399,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
             # TD-742 Phase 1: display-only fields beside the decision fields (`link_display`).
             from ..link_display import income_ic_display
             chk.update(income_ic_display(obj, chk))
+            if self.chip_audience != 'officer':   # request #87 (b): the name-pattern hint is officer-only
+                chk.pop('display_name_pattern', None)
         return chk
 
     def get_income_proof_check(self, obj):

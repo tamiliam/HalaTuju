@@ -83,6 +83,9 @@ VERDICT_GUIDANCE = {
     # establish the link (e.g. it was unclear, or the wrong document — an IC sent as a birth
     # certificate). It must be re-uploaded as a clear copy of the correct document.
     'income_rel_doc_unreadable': "the document that should link the earner to the student (a birth certificate for a mother, or a guardianship letter for a guardian) has been uploaded, but we could not read the names on it that prove the link — either the photo was unclear or it was the wrong document — so it must be re-uploaded as a clear copy of the correct document before the application can be completed",
+    # Request #87: the birth certificate's CHILD is the father or mother on file, not the student:
+    # a parent's OWN certificate was uploaded. One fix only: the student's own certificate.
+    'bc_not_own': "the birth certificate uploaded looks like the parent's OWN birth certificate (the child named on it is that parent, not the applicant), so it cannot link the parent to the applicant",
     # The STR document is for an older year, or its status is not 'approved' — STR is
     # awarded annually, so an out-of-date STR no longer proves the family's current need.
     # Bank statement (post-award payout): the account holder we read is not the student —
@@ -226,6 +229,14 @@ VERDICT_FIX_HINT = {
         're-upload it. Be specific that we need to see the names on it. Do NOT ask them to edit '
         'their profile or re-upload the IC, and do NOT name a different document than the '
         'SPECIFICS give.'
+    ),
+    'bc_not_own': (
+        'Give ONE cause and ONE action, nothing else. Cause: this looks like their father\'s or '
+        'mother\'s OWN birth certificate (name that parent when the SPECIFICS name one; otherwise say '
+        '"your parent\'s"), not theirs. '
+        'Action: upload THEIR birth certificate, the one that names them as the child. Offer no '
+        'second option and no "or"; do NOT mention the MyKad, the profile or whether anything is '
+        'blocked.'
     ),
     'str_not_current': (
         'We could not confirm this STR was APPROVED — it looks like an application record / '
@@ -379,6 +390,9 @@ def _specifics_block(context):
         lines.append("- IMPORTANT: the earner's MyKad has been CONFIRMED — its name/IC matches their "
                      "income document — so the MyKad is correct; the relationship document is the one "
                      "to re-check. Do NOT ask them to re-check or re-upload the MyKad.")
+    if context.get('bc_looks_like'):
+        lines.append(f"- The birth certificate they uploaded looks like their {context['bc_looks_like']}'s "
+                     "own birth certificate, not theirs.")
     if context.get('income_proof_optional'):
         lines.append("- This income proof is OPTIONAL on the chosen route: the family's income is "
                      "already shown another way (their STR), so an income document here is EXTRA and "

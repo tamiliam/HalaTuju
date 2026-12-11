@@ -7,6 +7,7 @@ Team tables T2 (2026-11-03): Team -> Admins / Reviewers -> Add and Remove from (
 `admin/team/<table>/candidates/`) — the Team page's routes live beside the mentors' (Mentors joins Team in T3).
 Team tables T4 (2026-11-03): Team -> Emails -> Admin emails (`admin/admin-emails/`, read-only).
 Invitations I4 (2026-11-08): a mentor's gifts (`admin/mentors/<id>/gifts/`), routed BEFORE `<action>/`.
+S6d (2026-12-09): a mentor-only login's switches (`admin/mentors/<id>/switches/`), routed BEFORE `<action>/` too.
 
 Kept apart from `urls.py`, which sits at the 600-line standard. Like `urls_letters.py`, NOT an
 `include()`: `urls.py` ADDS this list to its own `urlpatterns`, so every route is a top-level route
@@ -17,8 +18,9 @@ from django.urls import path
 from .views_admin import (
     AdminMentorActionView, AdminMentorGiftsView, AdminMentorStudentModuleFileView, AdminMentorStudentSessionsView,
     AdminMentorStudentView, AdminMentorStudentsView, AdminMentorView, AdminMentorsView,
-    AdminScholarMentoringActionView, AdminScholarMentoringSessionsView, AdminScholarMentoringView,
-    AdminStaffMentorsView, AdminTeamCandidatesView, AdminTeamAdminEmailsView, AdminTeamTableView,
+    AdminMentorSwitchesView, AdminScholarMentoringActionView, AdminScholarMentoringSessionsView,
+    AdminScholarMentoringView, AdminStaffMentorsView, AdminTeamCandidatesView, AdminTeamAdminEmailsView,
+    AdminTeamTableView,
 )
 from .views_bursary import BursaryMentoringView
 
@@ -27,6 +29,7 @@ urlpatterns = [
     path('admin/mentors/staff/', AdminStaffMentorsView.as_view()),
     path('admin/mentors/<int:pk>/', AdminMentorView.as_view()),
     path('admin/mentors/<int:pk>/gifts/', AdminMentorGiftsView.as_view()),
+    path('admin/mentors/<int:pk>/switches/', AdminMentorSwitchesView.as_view()),
     path('admin/mentors/<int:pk>/<str:action>/', AdminMentorActionView.as_view()),
     path('admin/scholarship/scholars/<int:pk>/mentoring/', AdminScholarMentoringView.as_view()),
     path('admin/scholarship/scholars/<int:pk>/mentoring/sessions/', AdminScholarMentoringSessionsView.as_view()),

@@ -30,5 +30,7 @@ def note_rights(admin, app, *, assignment=LOOK_UP):
         from ..mentor_desk import assignment_for   # in the function: mentor_desk imports the scholar rules
         assignment = assignment_for(admin, app.pk)
     if assignment is not None and assignment.application_id == app.pk:
+        # S6d part 3b: a mentor switched off ("Mentor assigned students") has no assignment here at all
+        # (`mentor_desk.mentor_of`, the one gate under `assignment_for` and `_file_for`).
         return NoteRights(('note',), False, assignment)
     return NoteRights((), False)

@@ -247,13 +247,15 @@ class StudentAwardView(APIView):
                 finalising = True
                 app = app or pend
         from django.conf import settings as _award_settings
+        from ..sponsorship.acceptance import award_acceptance_enabled
         payload = {
             'offer': StudentAwardSerializer(offer).data if offer else None,
             'finalising': finalising,
             'is_minor': is_minor(app.profile) if (app and app.profile) else False,
             # Gates the "View my award" panel on /scholarship/application. OFF = the accept +
-            # onboarding flow isn't exposed yet (the student is invited by email later).
-            'acceptance_enabled': getattr(_award_settings, 'AWARD_ACCEPTANCE_ENABLED', False),
+            # onboarding flow isn't exposed yet (the student is invited by email later). Read through
+            # the same helper the POST refuses with, so the panel and the refusal cannot drift.
+            'acceptance_enabled': award_acceptance_enabled(),
             # TD-291: the page asks for the signed agreement only when this is on; the agreement
             # route 404s while it is off, and every page load used to ask it anyway.
             'agreement_enabled': getattr(_award_settings, 'BURSARY_AGREEMENT_ENABLED', False),
@@ -304,6 +306,13 @@ class StudentAwardView(APIView):
         return Response(payload)
 
     def post(self, request):
+        from ..sponsorship.acceptance import ACCEPTANCE_DISABLED, award_acceptance_enabled
+        # TD-NEW award-decline-after-paid-unguarded: the switch refuses accept AND decline on the
+        # server, not only in the UI (respond_to_award refuses again for any other caller).
+        disabled = Response({'error': ACCEPTANCE_DISABLED, 'code': ACCEPTANCE_DISABLED},
+                            status=status.HTTP_403_FORBIDDEN)
+        if not award_acceptance_enabled():
+            return disabled
         app = _award_application(request.user_id)
         if app is None:
             return Response({'error': 'no_offer'}, status=status.HTTP_403_FORBIDDEN)
@@ -326,6 +335,8 @@ class StudentAwardView(APIView):
                 guarantor_relationship=request.data.get('guarantor_relationship', '') or '',
             )
         except sponsorship_service.SponsorshipError as e:
+            if e.code == ACCEPTANCE_DISABLED:   # switched off between the check above and the call
+                return disabled
             return Response({'error': e.code}, status=status.HTTP_400_BAD_REQUEST)
         return Response(StudentAwardSerializer(sponsorship).data)
 

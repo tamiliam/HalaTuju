@@ -235,3 +235,72 @@ export function PowersRow({ powers, k, onSwitch }: { powers: readonly string[]; 
     </section>
   )
 }
+
+/** One switch row of a plain list (a Reviewers key, a Mentor key): name, hint, the "changed" pill, an optional
+ *  tag ("Not active yet") and extra lines, and the switch. The editor's `KeyRow` and the Mentors tab share it. */
+export function SwitchRow({ id, label, desc, tag, k, onFlip, children }: {
+  id: string
+  label: string
+  desc?: string
+  tag?: string
+  k: KeyState
+  onFlip: (on: boolean) => void
+  children?: ReactNode
+}) {
+  return (
+    <div data-key={id} className="flex items-center justify-between gap-4 px-4 py-3">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ground-900">
+          {label}
+          {tag && (
+            <span className="rounded-full bg-ground-100 px-2 py-px text-[11px] font-semibold text-ground-600"
+              data-testid={`perm-tag-${id}`}>{tag}</span>
+          )}
+          {k.changed && <ChangedPill />}
+        </div>
+        {desc && <div className="text-[13px] text-ground-500">{desc}</div>}
+        {children}
+      </div>
+      <Toggle on={k.on} disabled={k.disabled} label={label} onChange={onFlip} />
+    </div>
+  )
+}
+
+/** D8: the consequence line, Reset and Save in a bar that stays in view at the foot of the card while it
+ *  scrolls (sticky, safe-area aware; the admin shell has no bottom bar to collide with). */
+export function PermSaveBar({ refusal, text, reset, resetOff, onReset, resetLabel, saveOff, onSave }: {
+  refusal: { message: string } | null
+  text: string
+  reset: boolean
+  resetOff: boolean
+  onReset: () => void
+  resetLabel: string
+  saveOff: boolean
+  onSave: () => void
+}) {
+  const { t } = useT()
+  return (
+    <div data-testid="perm-save-bar"
+      className="sticky bottom-0 z-10 -mx-4 grid gap-2.5 border-t border-ground-200 bg-ground-0 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-5 sm:px-5">
+      {refusal ? (
+        <div role="alert" className="rounded-lg bg-critical-50 px-3.5 py-2.5 text-sm text-critical-700">
+          {refusal.message}
+        </div>
+      ) : text ? (
+        <div role="status" className="rounded-lg bg-primary-50 px-3.5 py-2.5 text-sm text-ground-900">{text}</div>
+      ) : null}
+      <div className="flex flex-wrap justify-end gap-2.5">
+        {/* T3 review: no "back to the preset" for somebody not active or sitting in no table. */}
+        {reset && (
+          <button type="button" disabled={resetOff} data-testid="perm-reset" onClick={onReset}
+            className="min-h-11 rounded-lg border border-ground-300 px-4 text-sm font-medium text-ground-700 hover:bg-ground-50 disabled:opacity-50">
+            {resetLabel}
+          </button>)}
+        <button type="button" onClick={onSave} disabled={saveOff}
+          className="min-h-11 rounded-lg bg-brand-fill px-4 text-sm font-medium text-brand-fill-ink hover:bg-brand-fill-hover disabled:opacity-50">
+          {t('admin.permEditor.save')}
+        </button>
+      </div>
+    </div>
+  )
+}

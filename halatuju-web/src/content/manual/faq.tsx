@@ -195,9 +195,9 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>How do I let somebody do more (or less) than their role?</>,
-      a: <>On <strong>Team</strong>, click the person&rsquo;s name (on the Reviewers or the Admins tab) and open
+      a: <>On <strong>Team</strong>, click the person&rsquo;s name (on the Admins, Reviewers or Mentors tab) and open
         the <strong>Permissions</strong> tab on their page &mdash; the only place permissions are set. It has a
-        section for each table they sit in (Admin permissions, Reviewer permissions). Switch permissions on or off, read the line underneath
+        section for each table they sit in (Admin permissions, Reviewer permissions; a mentor has one, Mentor permissions). Switch permissions on or off, read the line underneath
         &mdash; it says what saving would do &mdash; and press <strong>Save changes</strong>. <strong>Reset</strong>
         returns them to their role&rsquo;s usual set, and <strong>Changes</strong> underneath lists who changed
         what, and when. See <em>Changing what someone can do</em> in your chapter of the Guide.</>,
@@ -216,6 +216,15 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>Because they still have cases assigned to them, and without it they could not open those cases.
         Hand the cases to someone else first (open each applicant&rsquo;s page and change the reviewer there), then try
         again. The same holds for <strong>Applications</strong> on an admin who is holding a case.</>,
+    },
+    {
+      q: <>Why can&rsquo;t I switch off <strong>Mentor assigned students</strong> for a mentor?</>,
+      a: <>It is the mentor&rsquo;s version of <em>Review assigned students</em>, and the same rule holds: they still
+        have current scholars assigned to them, and without it they could not support those scholars. The red box
+        under the switches says how many. Hand the scholars to another mentor first, then try again. Every mentor
+        has the same two switches, <strong>Mentor assigned students</strong> (on by default) and <strong>Super
+        mentor</strong> (off by default, and marked <em>Not active yet</em>: it does nothing until that feature is
+        built). Open the <strong>Permissions</strong> tab on their page under <strong>Team</strong>, on the Mentors tab.</>,
     },
     {
       q: <>What does <strong>Remove from Admins</strong> (or Reviewers) do?</>,

@@ -1491,7 +1491,7 @@
         "offer_letter": "Gambar atau PDF surat tawaran anda untuk pengajian lanjutan di universiti, kolej, atau institusi lain pilihan anda.",
         "parent_ic": "Gambar MyKad bapa/ibu/penjaga anda. Kami menggunakannya untuk mengesahkan dokumen sokongan seperti STR yang biasanya dikeluarkan atas nama mereka.",
         "guardianship_letter": "Gambar atau PDF perintah penjagaan dari mahkamah atau surat kebenaran bertulis daripada ibu bapa anda, menunjukkan bahawa anda berada di bawah jagaan mereka.",
-        "birth_certificate": "Gambar/PDF sijil kelahiran anda, mengaitkan ibu anda dengan anda.",
+        "birth_certificate": "Gambar/PDF sijil kelahiran anda SENDIRI, iaitu sijil yang menamakan anda sebagai anak. Kami menggunakannya untuk mengaitkan bapa atau ibu anda dengan anda.",
         "photo": "Gambar terkini anda.",
         "coachLabel": "{personaName} · Pembantu",
         "editProfileName": "Betulkan nama anda dalam profil",
@@ -1521,6 +1521,7 @@
           "income_ic_needed": "Anda telah memuat naik dokumen pendapatan untuk ahli keluarga ini, tetapi belum MyKad orang itu. IC diperlukan — sila tambahkannya untuk melengkapkan permohonan anda, supaya kami dapat mengesahkan dokumen pendapatan itu milik mereka.",
           "income_rel_doc_needed": "IC ahli keluarga ini telah dimuat naik dan sepadan dengan dokumen pendapatan. Langkah terakhir yang diperlukan ialah dokumen yang menghubungkan mereka dengan anda — sijil kelahiran untuk ibu, atau surat penjagaan untuk penjaga. Sila muat naik untuk melengkapkan permohonan anda.",
           "income_rel_doc_unreadable": "Anda telah memuat naik sijil kelahiran (atau surat penjagaan), tetapi kami tidak dapat membaca nama padanya yang menghubungkan ahli keluarga ini dengan anda — mungkin tidak jelas, atau dokumen yang salah. Sila pastikan ia gambar atau PDF yang jelas bagi dokumen sebenar dan muat naik semula untuk melengkapkan permohonan anda.",
+          "bc_not_own": "Ini kelihatan seperti sijil kelahiran ibu bapa anda sendiri, bukan sijil anda. Sila muat naik sijil kelahiran ANDA, iaitu sijil yang menamakan anda sebagai anak.",
           "str_not_current": "Kami tidak dapat mengesahkan STR ini menunjukkan ia telah diluluskan. Untuk membuktikan keluarga anda layak, muat naik STR yang menunjukkan “Lulus” — tangkapan skrin MySTR “Semakan Status” yang menunjukkan status “Lulus” (dengan nama ibu bapa anda dan IC), atau surat kelulusan STR rasmi anda. Tangkapan skrin yang jelas menunjukkan “Lulus” sudah memadai. Pastikan ia STR (Sumbangan Tunai Rahmah) anda — surat SARA ialah bantuan berbeza dan tidak diterima dengan sendirinya. Tiada STR semasa? Anda boleh tunjukkan pendapatan keluarga dengan slip gaji / KWSP sebagai ganti. Jika STR anda bagi tahun ini, mungkin kami tersalah baca — muat naik salinan yang lebih jelas atau halaman Semakan Status.",
           "generic": "Ada sesuatu yang tidak kena dengan muat naik ini. Semak semula, kemudian cuba muat naik lagi."
         },
@@ -5580,7 +5581,9 @@
             "theAppIc": "nombor KP pada permohonan"
           },
           "identity": {
-            "theProof": "dokumen pendapatan mereka"
+            "theProof": "dokumen pendapatan mereka",
+            "namePattern": "Corak nama",
+            "namePatternFits": "Perkataan terakhir nama pelajar ialah perkataan pertama nama pada kad ini. Petunjuk sahaja: ia tidak membuktikan mereka bapa dan anak."
           }
         },
         "pill": {
@@ -7513,6 +7516,7 @@
         "error": {
           "mentor_not_found": "Mentor itu tidak ditemui dalam organisasi ini.",
           "mentor_inactive": "Mentor itu telah dinyahaktifkan.",
+          "mentor_switched_off": "Suis \"Bimbing pelajar yang ditugaskan\" mentor itu dimatikan, jadi dia tidak boleh diberi penerima biasiswa.",
           "own_application": "Mentor tidak boleh ditetapkan kepada permohonan mereka sendiri.",
           "already_assigned": "Mentor itu sudah pun mentor penerima biasiswa ini.",
           "file_closed": "Fail ini telah ditutup, jadi tiada apa yang boleh diubah.",
@@ -9202,11 +9206,6 @@
       "mentoringSince": "Mentor sejak",
       "privacyNote": "Alamat rumah ahli pasukan tidak pernah dipaparkan di sini.",
       "mentorOnly": {
-        "intro": "{name} ialah mentor. Mentor hanya melihat tiga perkara:",
-        "students": "Pelajar saya: penerima biasiswa yang diserahkan kepada mereka, dan pertemuan yang mereka rekodkan",
-        "scholars": "Penerima biasiswa: fail penuh setiap penerima biasiswa yang mereka bimbing sekarang, baca sahaja",
-        "profile": "Profil: butiran mereka sendiri",
-        "none": "Mentor tidak memegang kebenaran untuk diubah.",
         "more": "Untuk memberi {name} lebih, tambah mereka ke jadual Pasukan yang lain."
       },
       "revokeHasScholars": "Mereka masih membimbing penerima biasiswa ({n} kini), jadi akses mereka tidak boleh ditarik balik. Pindahkan setiap seorang kepada mentor lain dahulu, kemudian cuba lagi. Tiada apa-apa yang diubah.",
@@ -9574,6 +9573,39 @@
     "mentors": {
       "nav": "Mentor",
       "title": "Mentor",
+      "switches": {
+        "assigned": "Bimbing pelajar yang ditugaskan",
+        "assignedHint": "Bertemu dan menyokong penerima biasiswa yang ditugaskan kepadanya: membuka fail mereka, mencatat pertemuan dan kebimbangan, menambah nota aktiviti.",
+        "super": "Mentor utama",
+        "superHint": "Lihat bimbingan setiap penerima biasiswa dalam organisasi, serta semak dan ambil tindakan atas perkara yang dibawa naik oleh mentor. Dimatikan secara lalai.",
+        "notActiveYet": "Belum aktif",
+        "box": "Kebenaran mentor",
+        "none": "Orang ini tiada suis Mentor untuk ditetapkan: mereka belum mempunyai log masuk, atau telah berhenti membimbing.",
+        "notActiveYetLine": "Ia belum berfungsi lagi: ia akan mula berfungsi apabila ciri ini siap dibina.",
+        "affects": {
+          "none": "Ini tidak melibatkan mana-mana penerima biasiswa semasa.",
+          "one": "Ini melibatkan 1 penerima biasiswa semasa.",
+          "many": "Ini melibatkan {n} penerima biasiswa semasa."
+        },
+        "error": {
+          "has_scholars": {
+            "one": "Mereka mempunyai 1 penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu.",
+            "many": "Mereka mempunyai {n} penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu.",
+            "some": "Mereka mempunyai penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu."
+          },
+          "not_editable": "Kebenaran orang ini adalah tetap dan tidak boleh ditukar di sini.",
+          "unknown_permission": "Salah satu suis itu tidak dikenali. Muat semula halaman dan cuba lagi.",
+          "bad_request": "Suis tidak dapat dibaca. Muat semula halaman dan cuba lagi.",
+          "not_active": "Log masuk ini telah ditarik balik. Pulihkannya dahulu, kemudian tukar suis.",
+          "not_a_mentor": "Orang ini telah berhenti membimbing, jadi dia tiada suis Mentor.",
+          "not_stored": "Suis yang disimpan tidak dapat dibaca dengan selamat, jadi tiada apa yang diubah. Hubungi sokongan HalaTuju.",
+          "own_permissions": "Anda tidak boleh menukar suis anda sendiri.",
+          "not_found": "Mentor ini tidak ditemui. Muat semula halaman.",
+          "forbidden": "Anda tidak mempunyai kuasa untuk menukar suis ini.",
+          "generic": "Suis tidak dapat ditukar. Cuba lagi.",
+          "network": "Perubahan tidak dapat dihantar. Semak sambungan anda dan cuba lagi."
+        }
+      },
       "intro": "Orang yang membimbing penerima biasiswa anda — mentor jemputan yang telah log masuk, dan kakitangan yang juga membimbing. Jemput mentor dari Jemputan; setiap mentor mengisi profil mereka sendiri.",
       "invite": {
         "name": "Nama",

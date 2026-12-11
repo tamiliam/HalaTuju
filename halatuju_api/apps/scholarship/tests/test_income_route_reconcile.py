@@ -42,7 +42,7 @@ class _Base(TestCase):
 
 
 def _patch_signals(*, str_status, salary_ok, members=('father',)):
-    """Patch the five income-engine signals reconcile/gate read (imported at call time)."""
+    """Patch the six income signals reconcile/gate read (imported at call time)."""
     return [
         mock.patch(f'{ENGINE}.household_str_status', return_value=str_status),
         mock.patch(f'{ENGINE}.salary_income_satisfied', return_value=salary_ok),
@@ -51,6 +51,8 @@ def _patch_signals(*, str_status, salary_ok, members=('father',)):
         # TD-402 (2026-10-25): reconcile reads the gate's rule, so a stubbed clean cluster also has
         # its income matched (shown on its own, or a MATCHED STR — `cluster_income_matched`).
         mock.patch(f'{ENGINE}.cluster_income_matched', return_value=True),
+        # Request #88 R3: the salary side must stand without the STR (the per-earner answer).
+        mock.patch('apps.scholarship.income_shown.income_shown', return_value=mock.Mock(shown=True)),
     ]
 
 
@@ -94,10 +96,17 @@ class TestReconcileLogic(_Base):
         _result, sw = self._run(route='salary', str_status=(None, None), salary_ok=True)
         sw.assert_not_called()
 
-    def test_no_switch_when_both_hold(self):
-        # An honest household with both a valid STR and a full salary cluster keeps its declaration.
+    def test_no_switch_when_both_hold_on_str(self):
+        # Both a valid STR and a full salary cluster: STR wins (request #88 Part 2, 3a), so an STR
+        # row stays where it is.
         _result, sw = self._run(route='str', str_status=('current', 'father'), salary_ok=True)
         sw.assert_not_called()
+
+    def test_both_hold_on_salary_switches_to_str(self):
+        # Request #88 Part 2, 3a: both hold -> STR, whatever was declared.
+        result, sw = self._run(route='salary', str_status=('current', 'father'), salary_ok=True)
+        self.assertEqual(result, 'str')
+        self.assertEqual((sw.call_args.kwargs['route'], sw.call_args.kwargs['earner']), ('str', 'father'))
 
 
 class TestSalaryGateHonoursStr(_Base):

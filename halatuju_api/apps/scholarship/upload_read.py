@@ -312,6 +312,8 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
     # (and link the doc), or surface a fresh ticket. Idempotent, never blocks.
     from .resolution import sync_resolution_items, resolve_doc_items_for_upload
     sync_resolution_items(app)
+    from .income_route_follow import follow_documents   # request #88 Part 2: the route follows the papers
+    follow_documents(app, doc.doc_type)
     # A verified offer letter silently settles a pathway the student hadn't locked
     # (undecided→decided) — no query; mirrors the apply form's storage shapes. A
     # genuine clash with a specific declared pick is left for the pathway_confirm
@@ -520,6 +522,8 @@ def rejudge_after_rerun(doc):
         logger.info('AUDIT rerun_rejudge_skipped doc=%s app=%s', pk, app_id)
         return False
     logger.info('AUDIT rerun_rejudge_promoted doc=%s app=%s', pk, app_id)
+    from .income_route_follow import follow_documents   # the promoted copy may move the route (#88)
+    follow_documents(row.application, row.doc_type)
     if row.doc_type == 'ic':
         _align_name_after_promotion(row)
     return True
