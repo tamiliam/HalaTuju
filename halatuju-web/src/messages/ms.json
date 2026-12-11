@@ -5411,6 +5411,7 @@
         "confirm": "Benarkan {n} lagi",
         "confirmOne": "Benarkan 1 lagi",
         "limitReachedShort": "Had muat naik dicapai.",
+        "linkFor": "Benarkan lebih banyak muat naik: {doc}",
         "openAgain": "Dibuka semula. Pelajar ada {n} muat naik lagi.",
         "openAgainOne": "Dibuka semula. Pelajar ada 1 muat naik lagi.",
         "noneLeft": "Tiada muat naik tambahan lagi untuk dokumen ini.",

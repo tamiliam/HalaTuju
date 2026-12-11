@@ -77,10 +77,12 @@ export function refusalText(e: unknown, t: T): string {
  *  uploads" link (or, all extras used, the none-left words), or the open-again line; then the "N of M extra used"
  *  line and the trail. Draws nothing where a grant is not possible now (the served `grant_open`), and nothing
  *  for a slot that is neither at its limit nor granted. */
-export function AllowMoreRow({ slot, data, t, onAllow }: {
+export function AllowMoreRow({ slot, data, t, label, onAllow }: {
   slot: UploadSlot
   data: AllowMoreSlots
   t: T
+  /** The document's own label (the row's title): names the link for a screen reader, one link per document. */
+  label: string
   onAllow: () => void
 }) {
   if (!slot.grant_open) return null
@@ -93,6 +95,7 @@ export function AllowMoreRow({ slot, data, t, onAllow }: {
           <span className="py-1">{t('admin.scholarship.allowMore.limitReachedShort')}</span>
           {slot.can_grant ? (
             <button type="button" onClick={onAllow} data-testid={`allow-more-link-${slot.doc_type}`}
+              aria-label={t('admin.scholarship.allowMore.linkFor', { doc: label })}
               className="inline-flex min-h-11 items-center font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800 md:min-h-8">
               {t('admin.scholarship.allowMore.button')}
             </button>

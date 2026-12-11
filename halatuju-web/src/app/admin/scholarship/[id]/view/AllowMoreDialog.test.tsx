@@ -38,7 +38,10 @@ function drawer(canGrantUploads: boolean | undefined) {
   render(<DocumentsDrawer app={app as unknown as AdminScholarshipDetail} t={t as never} busy="" token="tok"
     canWrite={false} canGrantUploads={canGrantUploads} setViewerDoc={() => {}} doReRunVision={() => {}} />)
 }
-const openDialog = async () => { fireEvent.click(await screen.findByRole('button', { name: L('button') })) }
+/** The link's accessible name STARTS with its visible words and then names the document (review round 1), so a
+ *  match on the start finds it, and a null on the start also rules out the old separate button. */
+const ALLOW = new RegExp(`^${L('button')}`)
+const openDialog = async () => { fireEvent.click(await screen.findByRole('button', { name: ALLOW })) }
 const reasonBox = () => screen.getByLabelText(L('reason')) as HTMLTextAreaElement
 const submit = () => screen.getByTestId('allow-more-dialog').querySelector('button[type="submit"]') as HTMLButtonElement
 const pickerLabels = () => screen.getAllByRole('radio').map((r) => r.textContent)
@@ -57,11 +60,15 @@ describe('the button follows the served can_grant_uploads', () => {
   it('flag true, slot at its limit: the limit line carries the inline link, and the cap line shows', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ granted: 0, allowed_left: 0 }))
     drawer(true)
-    const link = await screen.findByRole('button', { name: L('button') })
+    const link = await screen.findByRole('button', { name: ALLOW })
     expect(link.getAttribute('data-testid')).toBe('allow-more-link-salary_slip')
     const line = screen.getByText(L('limitReachedShort')).parentElement as HTMLElement
     expect(line.contains(link)).toBe(true)              // the link sits in the limit line itself
-    expect(screen.getAllByRole('button', { name: L('button') })).toHaveLength(1)   // no separate old button
+    expect(screen.getAllByRole('button', { name: ALLOW })).toHaveLength(1)   // no separate old button
+    // its accessible name names the document, so a screen reader tells one row's link from another's
+    expect(link.getAttribute('aria-label')).toBe(L('linkFor', { doc: link.getAttribute('aria-label')!.slice(`${L('button')}: `.length) }))
+    expect(link.getAttribute('aria-label')).toContain(t('admin.scholarship.docsDrawer.type.salary_slip'))
+    expect(link.textContent).toBe(L('button'))
     expect(screen.queryByText(/cannot send this document again/)).toBeNull()
     expect(screen.getByText(L('given', { granted: '0', total: '8' }))).toBeTruthy()
   })
@@ -82,7 +89,7 @@ describe('the button follows the served can_grant_uploads', () => {
     await waitFor(() => expect(api.getAllowMoreSlots).toHaveBeenCalled())
     await Promise.resolve()
     expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
-    expect(screen.queryByRole('button', { name: L('button') })).toBeNull()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
     expect(screen.queryByText(L('noneLeft'))).toBeNull()
     expect(screen.queryByText(/Sample Name B/)).toBeNull()
   })
@@ -100,7 +107,7 @@ describe('the button follows the served can_grant_uploads', () => {
     drawer(true)
     const none = await screen.findByText(L('noneLeft'))
     expect(none.parentElement?.textContent).toBe(`${L('limitReachedShort')}${L('noneLeft')}`)
-    expect(screen.queryByRole('button', { name: L('button') })).toBeNull()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
     expect(screen.queryByTestId('allow-more-link-salary_slip')).toBeNull()
   })
 
@@ -110,7 +117,7 @@ describe('the button follows the served can_grant_uploads', () => {
     drawer(true)
     expect(await screen.findByText(L('openAgain', { n: '2' }))).toBeTruthy()
     expect(screen.getByText(/Sample Name B allowed 2 more uploads/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: L('button') })).toBeNull()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
   })
 })
 
@@ -186,6 +193,6 @@ describe('the dialog', () => {
       extra: 2, reason: 'The photo was cut off.' }, { token: 'tok' })
     expect(api.getAllowMoreSlots).toHaveBeenCalledTimes(2)
     expect(screen.queryByTestId('allow-more-dialog')).toBeNull()
-    expect(screen.queryByRole('button', { name: L('button') })).toBeNull()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
   })
 })
