@@ -164,6 +164,28 @@ export function groupDocumentsByFact(
   return groups
 }
 
+/** Request #90 P2e: one REQUIRED document as the api serves it (`required_doc_rows`): the card it
+ *  is listed under, its code, and whether it is on file ('uploaded'), not on file ('missing'), or
+ *  cannot be asked yet ('waiting': the income route is not chosen). */
+export interface RequiredDocRow { card: string; doc_type: string; state: 'uploaded' | 'missing' | 'waiting' }
+
+/** The served required-document rows filed under the drawer's sections (the card is the section key;
+ *  an unknown card is `other`), plus the "x of y uploaded" count (waiting rows are not counted).
+ *  Absent rows (an older api) = nothing extra to draw. */
+export function groupRequiredRows(rows: RequiredDocRow[] | null | undefined) {
+  const keys = ['identity', 'academic', 'pathway', 'income', 'additional', 'other']
+  const by: Record<string, RequiredDocRow[]> = Object.fromEntries(keys.map((k) => [k, []]))
+  let uploaded = 0
+  let total = 0
+  for (const r of rows || []) {
+    by[keys.includes(r.card) ? r.card : 'other'].push(r)
+    if (r.state === 'waiting') continue
+    total += 1
+    if (r.state === 'uploaded') uploaded += 1
+  }
+  return { by, uploaded, total }
+}
+
 // ── AI reliability (the scorekeeper — verification-assurance Sprint 3) ─────────
 
 export const RELIABILITY_FACTS = ['identity', 'academic', 'pathway', 'income'] as const

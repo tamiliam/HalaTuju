@@ -5447,6 +5447,9 @@
         }
       },
       "docsDrawer": {
+        "routeNotChosen": "வருமான வழிமுறையைப் பொறுத்தது",
+        "routeNotChosenNote": "வழிமுறை இன்னும் தேர்ந்தெடுக்கப்படவில்லை",
+        "uploadedCount": "{total} இல் {uploaded} பதிவேற்றப்பட்டது",
         "noteGreen": "ஏற்கப்பட்டது, ஒரு குறிப்புடன்: {note}",
         "reason": {
           "notWaterBill": "இது தண்ணீர்க் கட்டணச்சீட்டு அல்ல.",
@@ -5640,7 +5643,8 @@
           "verified": "உறுதி",
           "check": "சரிபார்க்க",
           "unread": "படிக்கவில்லை",
-          "missing": "இல்லை"
+          "missing": "இல்லை",
+          "waiting": "காத்திருக்கிறது"
         },
         "fact": {
           "date": "தேதி",

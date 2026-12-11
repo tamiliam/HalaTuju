@@ -5447,6 +5447,9 @@
         }
       },
       "docsDrawer": {
+        "routeNotChosen": "Depends on the income route",
+        "routeNotChosenNote": "the route is not chosen yet",
+        "uploadedCount": "{uploaded} of {total} uploaded",
         "noteGreen": "Accepted, with a note: {note}",
         "reason": {
           "notWaterBill": "Not a water bill.",
@@ -5640,7 +5643,8 @@
           "verified": "Verified",
           "check": "Check",
           "unread": "Unread",
-          "missing": "Missing"
+          "missing": "Missing",
+          "waiting": "Waiting"
         },
         "fact": {
           "date": "Date",

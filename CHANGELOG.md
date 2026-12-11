@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 P2e - the Documents panel lists every required document (2026-12-11, branch feat/req90-p2e, not live)
+
+- New `required_doc_rows` on the officer application detail (`serializers_admin/detail_blocks.py`): one row per required document of the programme (IC, results slip or higher results, offer letter, and any other required extra), with its card and state uploaded / missing / waiting. The income proof is one Waiting row until the income route is chosen; after that the drawer draws the route's own slots as before. Read from `requirements.required_documents`, so no verdict engine change and no version bump. No migration.
+- Web: `DocumentsDrawer.tsx` draws a Missing row for each required document not on file and a Waiting row for income, titles the panel "Documents (x of y uploaded)", and no longer shows "None yet." under them. `groupRequiredRows` in `cockpitVerdict.ts`. New en keys `docsDrawer.{routeNotChosen,routeNotChosenNote,uploadedCount,pill.waiting}` with Malay and Tamil drafts (to be tagged in Sol once merged). Older api (no rows) = unchanged drawer.
+
 ### feat: Request #90 P2c-core - the consent gate reads the cards, and the card notes are served (2026-12-11, branch feat/req90-p2c, not live)
 
 - The consent gate (`services/consent_blockers.py`) now blocks on a red card: `identity_unverifiable`, `academic_unverifiable`, `academic_rule_not_met`, `pathway_unverifiable`, `pathway_rule_not_met` (`card_blocks.live_card_blocks`). They replace the 14 old document codes for the IC, results slips and offer letter (`ic_missing`, `ic_unreadable`, `ic_nric_mismatch`, `ic_name_mismatch`, `results_slip_*`, `higher_results_*`, `offer_letter_*`, `offer_not_official`). The STPM offer-not-official exception is dropped: it blocks as plain `pathway_unverifiable`. A red chip in a Probable card, and a Waiting card, never block. A submitted case (profile_completed_at set) gets no card block. `ic_service_down` stays a system block. Income keeps `income_doc_blockers` and its own red / unreadable lines, unchanged. Form-step codes unchanged. No migration.

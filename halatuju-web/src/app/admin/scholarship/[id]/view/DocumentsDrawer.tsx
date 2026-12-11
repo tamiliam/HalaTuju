@@ -8,6 +8,8 @@
  */
 import {
   groupDocumentsByFact,
+  groupRequiredRows,
+  type RequiredDocRow,
   schoolLeavingValues,
   incomeSubSections,
   docIconFor,
@@ -36,7 +38,11 @@ const warningsOf = (d: AdminApplicantDocument): string[] =>
 
 /** Family list P5: the served `archived_earners` (papers of a person NOT on the family list), declared here
  *  because `admin-api/applications.ts` is at its line limit. Absent (an older api) = nothing archived. */
-type ArchivedDetail = AdminScholarshipDetail & { archived_earners?: { role: string; name: string; document_ids?: number[] | null }[] | null }
+type ArchivedDetail = AdminScholarshipDetail & {
+  archived_earners?: { role: string; name: string; document_ids?: number[] | null }[] | null
+  /** Request #90 P2e: every required document, uploaded or not (declared here for the same reason). Absent = an older api. */
+  required_doc_rows?: RequiredDocRow[] | null
+}
 
 export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token, setViewerDoc, doReRunVision }: {
   app: AdminScholarshipDetail
@@ -53,12 +59,16 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
 }) {
   const slots = useAllowMoreSlots(app.id, token, canGrantUploads === true)
   const [allowing, setAllowing] = useState<{ slot: UploadSlot; label: string } | null>(null)
+  const required = groupRequiredRows((app as ArchivedDetail).required_doc_rows)
   return (<>
 
       {/* ── Documents drawer — grouped by fact ────────────────────────────────── */}
       <div className="border-b border-ground-100 py-4 md:rounded-2xl md:border md:border-ground-200 md:bg-ground-0 md:p-5 md:shadow-sm">
         <div className="mb-3">
-          <h2 className="text-base font-semibold tracking-tight text-ground-900">{t('admin.scholarship.docsDrawer.title')} ({app.documents.length})</h2>
+          <h2 className="text-base font-semibold tracking-tight text-ground-900">{t('admin.scholarship.docsDrawer.title')}{' '}
+            {required.total > 0
+              ? <span data-testid="uploaded-count">({t('admin.scholarship.docsDrawer.uploadedCount', { uploaded: String(required.uploaded), total: String(required.total) })})</span>
+              : <>({app.documents.length})</>}</h2>
           <p className="text-xs text-ground-400">{t('admin.scholarship.docsDrawer.subtitle')}</p>
         </div>
         {(() => {
@@ -270,6 +280,26 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
               </span>
             </li>
           )
+          // Request #90 P2e: a REQUIRED document the programme asks for. Missing = not on file (red);
+          // Waiting = cannot be asked yet because the income route is not chosen (neutral).
+          const requiredRow = (r: RequiredDocRow) => (
+            <li key={`req-${r.card}-${r.doc_type}`} data-testid={`required-${r.state}-${r.doc_type}`}
+              className="flex items-center gap-2 py-2.5 md:rounded-lg md:border md:border-dashed md:border-ground-200 md:p-2.5">
+              <span className="shrink-0 text-ground-300 text-base" aria-hidden>{r.doc_type === 'ic' ? '🪪' : '📄'}</span>
+              <div className="flex-1 min-w-0">
+                <span className="text-sm font-medium text-ground-500">
+                  {r.doc_type === 'income_proof' ? t('admin.scholarship.docsDrawer.routeNotChosen')
+                    : TYPE_KEYS.has(r.doc_type) || r.doc_type === 'higher_results' || r.doc_type === 'semester_result'
+                      ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`) : r.doc_type}
+                </span>
+                <span className="text-xs md:text-[11px] text-ground-400"> — {r.state === 'waiting'
+                  ? t('admin.scholarship.docsDrawer.routeNotChosenNote') : t('admin.scholarship.docsDrawer.notUploaded')}</span>
+              </div>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${r.state === 'waiting' ? 'bg-ground-100 text-ground-600' : 'bg-critical-100 text-critical-600'} ${PHONE_PILL_SM}`}>
+                {t(`admin.scholarship.docsDrawer.pill.${r.state === 'waiting' ? 'waiting' : 'missing'}`)}
+              </span>
+            </li>
+          )
           return (
             // Fixed-height, scrollable FROM md: a long document list (11+) no longer pushes the
             // rest of the cockpit down — the header stays put and the groups scroll. ⚠ NOT on a phone
@@ -294,10 +324,12 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                       </div>
                     )
                   )
-                  if (docs.length === 0 && !sub.str && sub.salary.length === 0 && sub.utility.length === 0) return null
+                  const waiting = required.by.income.filter((r) => r.state === 'waiting')
+                  if (docs.length === 0 && !sub.str && sub.salary.length === 0 && sub.utility.length === 0 && waiting.length === 0) return null
                   return (
                     <div key={key}>
                       <p className={subLabel}>{t('admin.scholarship.docsDrawer.group.income')}</p>
+                      {waiting.length > 0 && <ul className="max-md:divide-y max-md:divide-ground-100 md:space-y-1.5">{waiting.map(requiredRow)}</ul>}
                       {sub.str && subSection('incomeStr', sub.str)}
                       {subSection('incomeSalary', sub.salary)}
                       {subSection('incomeUtility', sub.utility)}
@@ -307,7 +339,10 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                 // The higher-results slot the served Academic fact says is missing (S3, and #388's
                 // pre-S3 submissions that owe them) — a Missing row like a compulsory income slot.
                 const higherMissing = key === 'academic' ? missingHigherKind(app) : null
-                if (docs.length === 0 && higherMissing === null) return null
+                // Required and not on file. The higher-results Missing row above already names the
+                // academic one when the served Academic fact says so, so it is not drawn twice.
+                const reqMissing = required.by[key].filter((r) => r.state === 'missing' && !(key === 'academic' && higherMissing !== null))
+                if (docs.length === 0 && higherMissing === null && reqMissing.length === 0) return null
                 return (
                   <div key={key}>
                     <p className={subLabel}>{t(`admin.scholarship.docsDrawer.group.${key}`)}</p>
@@ -328,6 +363,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                           </span>
                         </li>
                       )}
+                      {reqMissing.map(requiredRow)}
                       {docs.map((d) => docRow(d))}
                     </ul>
                   </div>
@@ -341,7 +377,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                   <ul className="max-md:divide-y max-md:divide-ground-100 md:space-y-1.5 opacity-60">{groups.superseded.map((d) => docRow(d))}</ul>
                 </div>
               )}
-              {app.documents.length === 0 && (
+              {app.documents.length === 0 && required.by.identity.length + required.by.academic.length + required.by.pathway.length + required.by.income.length + required.by.additional.length + required.by.other.length === 0 && (
                 <p className="text-sm text-ground-400">{t('admin.scholarship.none')}</p>
               )}
             </div>

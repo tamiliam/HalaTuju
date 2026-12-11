@@ -5447,6 +5447,9 @@
         }
       },
       "docsDrawer": {
+        "routeNotChosen": "Bergantung pada laluan pendapatan",
+        "routeNotChosenNote": "laluan belum dipilih",
+        "uploadedCount": "{uploaded} daripada {total} dimuat naik",
         "noteGreen": "Diterima, dengan catatan: {note}",
         "reason": {
           "notWaterBill": "Bukan bil air.",
@@ -5640,7 +5643,8 @@
           "verified": "Disahkan",
           "check": "Semak",
           "unread": "Belum dibaca",
-          "missing": "Tiada"
+          "missing": "Tiada",
+          "waiting": "Menunggu"
         },
         "fact": {
           "date": "Tarikh",
