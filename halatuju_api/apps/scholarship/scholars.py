@@ -25,7 +25,7 @@ from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 
 from apps.courses import public as courses_public
 
-from . import card_display, maintenance_scope, standing
+from . import card_display, maintenance_scope, scholars_filters, standing
 from .results_review import PENDING, accepted, latest_accepted
 from .models import (
     BursaryAgreement, Disbursement, MentorAssignment, MentoringSession, ResultsExpectation,
@@ -46,6 +46,12 @@ SORTS = {
     '-activity': (F('last_activity_at').desc(nulls_last=True), '-id'),
     'due': (F('next_due').asc(nulls_last=True), 'id'),
     '-due': (F('next_due').desc(nulls_last=True), '-id'),
+    # S6e part 1a-A: Year (Year 1 first = funded most recently first) and the last meeting (`last_met`:
+    # a mentor-only reader's OWN meetings, `scholars_filters`).
+    'year': (F('funded_from').desc(nulls_last=True), 'id'),
+    '-year': (F('funded_from').asc(nulls_last=True), '-id'),
+    'met': (F('last_met').asc(nulls_last=True), 'id'),
+    '-met': (F('last_met').desc(nulls_last=True), '-id'),
     'id': ('id',), '-id': ('-id',),
 }
 DEFAULT_SORT = 'name'
@@ -110,7 +116,8 @@ def _activity(application, with_internal):
 def annotate(qs, *, with_internal=True, concern_mentor_id=None):
     """The per-row facts a list needs, as subqueries on ONE query (no per-row read). A mentor's list
     passes `with_internal=False`: the same subquery, filtered, so still no per-row read; and
-    `concern_mentor_id`, their mentor id, so "Mentor concerned" counts only their own (`_open_concern`)."""
+    `concern_mentor_id`, their mentor id, so "Mentor concerned" counts only their own (`_open_concern`)
+    and `last_met` only their own meetings (S6e part 1a-A, `scholars_filters.last_met`)."""
     return (qs.select_related('profile', 'programme', 'owning_organisation__configuration')
             .annotate(latest_cgpa=_latest('cgpa'), latest_semester=_latest('semester'),
                       latest_result_at=_latest('created_at'), latest_graduated=_latest('graduated'),
@@ -125,7 +132,8 @@ def annotate(qs, *, with_internal=True, concern_mentor_id=None):
                       # S7b: the current mentor (their login's name) — one subquery, no per-row read.
                       has_mentor=Exists(_open_assignment(OuterRef('pk'))),
                       mentor_name=Subquery(_mentor_name(OuterRef('pk'))),
-                      has_open_concern=Exists(_open_concern(OuterRef('pk'), concern_mentor_id)))
+                      has_open_concern=Exists(_open_concern(OuterRef('pk'), concern_mentor_id)),
+                      **scholars_filters.annotations(concern_mentor_id))
             # Something she sent THIS term is waiting for the officer: not her lateness (review M3).
             .annotate(pending_for_due=Exists(SemesterResult.objects.filter(
                 application=OuterRef('pk'), review_status=PENDING,
@@ -167,26 +175,20 @@ def overdue_q(custom=None, today=None):
 
 
 def custom_lines():
-    """Every organisation's own minimum CGPA and overdue grace, in ONE query — for `below_minimum_q`
-    and `overdue_q` together (the list's query budget)."""
+    """Every organisation's own minimum and failing CGPA and overdue grace, in ONE query — for
+    `below_minimum_q`, `overdue_q` and the standing filter (`scholars_filters.standing_q`) together (the
+    list's query budget)."""
     from apps.courses import org_config
-    return org_config.custom_values_many(('maintenance_min_cgpa', 'results_overdue_grace_days'))
+    return org_config.custom_values_many(('maintenance_min_cgpa', 'maintenance_failing_cgpa',
+                                          'results_overdue_grace_days'))
 
 
 def below_minimum_q(custom=None):
     """S4a: the rows whose latest ACCEPTED CGPA is under THEIR organisation's minimum (the
     Underperforming filter and tile — failing included), on an ANNOTATED queryset. Every
     organisation's own minimum comes from `custom_lines()`; the rest follow the default."""
-    from decimal import Decimal as _D
-    from apps.courses import org_config
-    custom = (custom or custom_lines())['maintenance_min_cgpa']
-    custom = {o: _D(str(v)) for o, v in custom.items()}
     below = Q(latest_cgpa__isnull=False, latest_graduated=False)
-    cond = Q(latest_cgpa__lt=_D(str(org_config.default('maintenance_min_cgpa')))) & ~Q(
-        owning_organisation_id__in=list(custom))
-    for org_id, minimum in custom.items():
-        cond |= Q(owning_organisation_id=org_id, latest_cgpa__lt=minimum)
-    return below & cond
+    return below & scholars_filters.below_line_q('maintenance_min_cgpa', custom or custom_lines())
 
 
 def filter_rows(qs, *, substate='', on_hold=False, search='', below=None, overdue=None, mentoring='',
@@ -244,7 +246,7 @@ SUMMARY_KEYS = ('in_programme', 'on_hold', 'probation', 'ready_to_close', 'close
 #: The keys only a Mentoring-tab role is served (S7b; the view strips them for the rest).
 MENTORING_KEYS = ('no_mentor', 'asked_for_help', 'mentor_concerned')
 #: The ROW keys only a Mentoring-tab role is served (S7b; S7c `mentor_concerned`).
-MENTORING_ROW_KEYS = ('mentor', 'asked_for_help', 'mentor_concerned')
+MENTORING_ROW_KEYS = ('mentor', 'asked_for_help', 'mentor_concerned', 'last_met', 'next_meeting_due')
 
 
 def summary(qs, below, overdue):
@@ -326,6 +328,11 @@ def rows(apps):
             # A closed file is read-only, so its concern cannot be handled: no chip (7c review).
             'mentor_concerned': live and bool(app.has_open_concern),
             'last_activity_at': app.last_activity_at,
+            # S6e part 1a-A: the intake, the Year column and the meeting rhythm (a mentor's own meetings).
+            'intake': app.intake_year,
+            'year': scholars_filters.year_facts(app),
+            'last_met': app.last_met,
+            'next_meeting_due': scholars_filters.next_meeting_due(app) if live else None,
         })
     return out
 
@@ -387,14 +394,17 @@ def file_payload(app):
 #: mentor scope, `views_admin.scopes.scholars_scope`) — who the scholar is, the latest result and standing, the
 #: mentor card and what they asked help with; the view adds the contact (`mentor_desk.contact_of`). NEVER the
 #: money, the contract, letters, the last activity, the status, sub-state or hold, closure, award or Vircle
-#: dates, the next due date or the thresholds. An allowlist: a key added to `file_payload` tomorrow stays out.
+#: dates or the thresholds. An allowlist: a key added to `file_payload` tomorrow stays out.
+#: S6e part 1a-A (owner, 11 Dec 2026, an approved widening; docs/decisions.md): the results-due date
+#: (`next_due`) and `last_met`, the latest of THEIR OWN meetings with the scholar (never another mentor's).
 MENTOR_FILE_KEYS = ('id', 'name', 'gift', 'course', 'institution', 'in_maintenance', 'has_file',
-                    'latest_result', 'standing', 'mentor', 'asked_for_help')
+                    'latest_result', 'standing', 'mentor', 'asked_for_help', 'next_due', 'last_met')
 
 
-def mentor_file_payload(app):
-    """`file_payload` for a MENTOR-ONLY caller, cut to `MENTOR_FILE_KEYS` and built without the money,
-    contract, letters or activity reads (nothing outside the allowlist is ever computed)."""
+def mentor_file_payload(app, mentor_id):
+    """`file_payload` for a MENTOR-ONLY caller (`mentor_id`, their own), cut to `MENTOR_FILE_KEYS` and built
+    without the money, contract, letters or activity reads (nothing outside the allowlist is ever computed)."""
+    from . import results_expectations
     latest = latest_accepted(app)
     body = {
         **_scholar_identity(app),
@@ -404,6 +414,8 @@ def mentor_file_payload(app):
         'standing': standing.standing_of(app),
         'mentor': _mentor_summary(app),
         'asked_for_help': _help(app),
+        'next_due': results_expectations.next_due(app),
+        'last_met': scholars_filters.file_last_met(app, mentor_id),
     }
     return {k: v for k, v in body.items() if k in MENTOR_FILE_KEYS}
 

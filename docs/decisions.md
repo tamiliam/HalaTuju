@@ -1,5 +1,23 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-11 — Mentors see the results-due date and their own last meeting on Scholars (owner, approved widening; Wipe Guard conditions, S6e part 1a-A)
+
+- **The widening (owner, 11 Dec 2026, plan `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` section 3a).** A mentor-only caller on Scholars gets the results-due date again: `next_due` leaves `MENTOR_ROW_DROP` (`views_admin/scholars.py`) and joins `scholars.MENTOR_FILE_KEYS` with `last_met`. Their sorts gain due, year and last met; their filters gain Intake, Results (a standing word) and the meeting rhythm.
+- **Wipe Guard's conditions, all built and pinned (`tests/test_s6e_scholars_filters.py`).**
+  - A mentor's `last_met` counts their OWN meetings only (`scholars_filters.last_met(mentor_id)`), so a previous mentor's meeting reaches them through no row, file, sort or rhythm filter (two mentors in turn, `TestTwoMentorsInTurn`).
+  - An admin's `last_met` is the meetings under the CURRENT open assignment.
+  - A mentor's `?mentor=` is ignored: their list is their own scholars.
+  - A mentor's Mentoring filter is "Asked for help" only; any other word is ignored.
+  - A mentor still never gets the status, the sub-state, the hold, the pending review, the activity date or any money.
+  - The year is served as the year number and the funding MONTH (`YYYY-MM`), never the day.
+  - An admin without the Mentoring read loses `last_met`, `next_meeting_due`, the met sort and the rhythm filter.
+  - No query budget was raised: the list is still one annotated query (8 at 2 and 5 rows).
+- **The rhythm (lead build reading of plan 3a).** "Due" means the anchor plus the intake's `mentor_meet_every_days` (60 when blank) is on or before today. The anchor is the last meeting, else the day the current mentoring began. The three filters:
+  - `first_meeting`: has a mentor now and no meeting yet;
+  - `meeting_due`: met at least once and due again;
+  - `not_met`: has a mentor and is due, met or not.
+- **Results filter.** The standing words are `standing.STANDINGS`, computed in SQL in the same order as `standing.standing_for`, reading each organisation's own `maintenance_min_cgpa` and `maintenance_failing_cgpa`.
+
 ## 2026-12-09 — A leftover Finance person may be added as a mentor (owner, S6c)
 
 - **Owner, 9 Dec 2026, choice A:** "Admin is Admin." From S6c on, a leftover `finance` row reads as Admin (`label_of`), so an org admin may add that person as a mentor; nothing makes them one automatically. The 1 Nov 2026 rule "finance is never an active mentor" (Team tables T3 entry, 3 Nov 2026: "never finance (cannot mentor)") ends with the Finance label, by the owner's choice on 9 Dec 2026. Built in `staff_mentor.eligible`; pinned by `test_s6c_leftover_rows.test_a_leftover_finance_row_may_mentor`.

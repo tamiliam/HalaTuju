@@ -225,18 +225,20 @@ class TestMentorList(_Base):
 
         def reading():
             body = client.get(API).json()
-            return (body['results'][0]['mentor_concerned'], body['summary']['mentor_concerned'],
-                    self.ids(client, mentoring='mentor_concerned'))
+            return body['results'][0]['mentor_concerned'], body['summary']['mentor_concerned']
 
-        self.assertEqual(reading(), (False, 0, []))
+        self.assertEqual(reading(), (False, 0))
+        # S6e part 1a-A (plan 3a): a mentor's Mentoring filter is "Asked for help" only; this one is ignored.
+        self.assertEqual(self.ids(client, mentoring='mentor_concerned'), [self.app.id])
         admin = authed_client(self.lead).get(API, {'mentoring': 'mentor_concerned'}).json()
         self.assertEqual([r['id'] for r in admin['results']], [self.app.id])          # admins unchanged
         mentor_desk.log_own_session(self.login, self.app.id, met_on=today(), mode='video', notes='x',
                                     concern=True)
-        self.assertEqual(reading(), (True, 1, [self.app.id]))
+        self.assertEqual(reading(), (True, 1))
 
     def test_sort_only_by_name_cgpa_or_id(self):
-        """Review L3: any other `?sort=` falls back to the default (name) for a mentor."""
+        """Review L3: any other `?sort=` falls back to the default (name) for a mentor. (S6e part 1a-A adds
+        due, year and last met to theirs: `test_s6e_scholars_filters`.)"""
         two = self.second(name='ZZZ SCHOLAR')                 # last by name, first by -id
         mentor = authed_client(self.login)
         by_name, by_newest = [self.app.id, two.id], [two.id, self.app.id]
@@ -244,7 +246,7 @@ class TestMentorList(_Base):
         self.assertEqual(self.ids(mentor, sort='-id'), by_newest)               # an allowed key still works
         # Every other key made to order by newest first: the mentor still gets the name order.
         with mock.patch.dict(scholars.SORTS, {'activity': ('-id',), '-activity': ('-id',), 'due': ('-id',)}):
-            for key in ('activity', '-activity', 'due', 'nonsense'):
+            for key in ('activity', '-activity', 'nonsense'):
                 with self.subTest(sort=key):
                     self.assertEqual(self.ids(mentor, sort=key), by_name)
             admin = self.ids(authed_client(self.lead), sort='activity')
