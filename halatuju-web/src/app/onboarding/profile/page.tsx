@@ -224,6 +224,7 @@ export default function ProfileInputPage() {
       if (resultsClears.length) syncPayload.clear_fields = resultsClears
 
       let synced = false
+      const sentRoute = !!syncPayload.results_exam_type
       try {
         await syncProfileSafely(syncPayload, { token })
         synced = true
@@ -231,7 +232,8 @@ export default function ProfileInputPage() {
         forgetResultsClears(localStorage)
         const refused = sentClear && !syncPayload.clear_held_results
         settleHeldClear(sessionStorage, localStorage, sentClear && !refused)
-        if (refused) {
+        // Data Safety S3 review round 1: a results save refused as locked (F8) is told the same way.
+        if (refused || (sentRoute && !syncPayload.results_exam_type)) {
           // Review round 1: the server kept the held results (an application rests on them).
           // This browser goes back to them too, and the student is told in the dialog's words.
           restoreAfterRefusedClear(localStorage, profile?.results_held)

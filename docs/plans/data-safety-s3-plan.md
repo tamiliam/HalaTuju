@@ -3,7 +3,7 @@
 Status: BUILT 11 Dec 2026 on branch `s3-delete-guard` (local only), stacked on S2 head b8a86e28a. Owner rulings of
 11 Dec built the same day (section "Owner rulings 11 Dec"). Not merged, not live.
 Roadmap: `docs/plans/data-safety-roadmap.md` (S3 section; findings F5, F6, F7, F8; owner ruling D3).
-No migration. Services: api (the web is unchanged; see Follow-ups).
+No migration. Services: both (review round 1 added the web's recovery from a refused results save; see the end).
 
 ## The rule, in one line
 
@@ -100,7 +100,7 @@ Built on 11 Dec 2026, after the first S3 build, in two commits. No migration.
   - Submitted is S1's test, now with ONE home: `courses/profile_sync_rule.py` `submitted_q` (L140). `applies`
     (L147), the student delete guard and the lock all read it.
   - Withdrawn, expired, and rejected-not-reopened cases never lock. A reopened rejection locks. A closed case
-    still locks (it may have been awarded).
+    locks only when it was ever awarded (review round 1, the lead's decision; see below).
   - Moving UP (SPM to STPM or the third route) is not a clear and stays allowed after Submit.
 - **Change.** `courses/results_switch.py` `held_results_locked` (L84) filters on `submitted_q()` before the
   ended-status excludes. The same function serves the warned switch (`apply_spm_switch`), the F8 clear
@@ -110,7 +110,7 @@ Built on 11 Dec 2026, after the first S3 build, in two commits. No migration.
 - **Tests.** `courses/tests/test_data_safety_s3_results_lock.py` `TestOwnerRuling11Dec` (L142): a draft (at
   `submitted` and at `shortlisted`) switches, the results clear and the stamp is set; submitted open cases
   (`profile_complete`, `interviewing`, `recommended`) and a sent-back case refuse; withdrawn, expired and rejected
-  allow; a reopened rejection refuses; closed refuses (funded, and closed before an award); the F8 Matric page
+  allow; a reopened rejection refuses; closed refuses when it was ever awarded and switches when it was not (review round 1); the F8 Matric page
   save follows the same rule; moving up after Submit saves. Each test checks the GET /profile/ flag as well.
 - **Tests that pinned "a draft locks", now re-pinned:**
   - `scholarship/tests/test_preu_school.py` `TestTheSwitchToSpm`: the five lock tests built their case at
@@ -189,8 +189,87 @@ Built on 11 Dec 2026, after the first S3 build, in two commits. No migration.
   blocks the delete only when it was awarded.
 - **A draft whose verdict is already computed.** An application at `submitted` or `shortlisted` has been scored by
   the engine on the results it carried, but it is not "submitted" by S1's test, so it no longer locks the switch.
-  This follows the ruling; the application keeps its own intake copy of the results.
+  This follows the ruling. Review round 1 (finding 5): the switch now leaves the reviewer a
+  `results_change_notes` entry on that application. (An earlier line here said "the application keeps its own
+  intake copy of the results"; that was wrong: the verdict reads the profile, so the note is the record.)
 - **A reopened rejection that was never submitted** (rejected at intake, before Submit) does not lock: the lock
   asks for a submitted case first. A reopened rejection after Submit locks, as ruled.
 - **A fallen-through award blocks the delete for good.** Its `awarded_at` stays, so even after it is rejected or
   closed the student cannot be deleted. This is the "block on either sign" choice; it fails closed.
+
+## Review round 1 (11 Dec 2026)
+
+Fixes for the adversarial reviewer's findings. Paths under `halatuju_api/apps` unless named. No migration.
+Services: both (the web recovers a refused results save).
+
+1. **HIGH: a blank cleared locked results.** Verified: `{'stpm_grades': {}, 'stpm_cgpa': None}` on PUT or a
+   page sync wiped the STPM results of a submitted case (`keep_locked_results` ran only from the
+   one-higher-qualification clear). Fix: `courses/results_switch.py` `keep_locked_on_blank` (L214), called in
+   `serializers_profile.py` `validate` right after the switch. While `held_results_locked` holds, a blank for a
+   stored `stpm_grades`, `stpm_cgpa`, `stpm_koko`, `higher_cgpa`, `higher_koko` or `higher_institution_type` is
+   dropped quietly, on every source. A non-empty map passes, so removing one wrong subject (S2's per-subject
+   marker) still saves; the deliberate switch is still refused with 400 `held_results_locked`. The query runs
+   only when such a blank is sent. (The unmarked sync was already kept by S1/S2's rules; PUT and the page sync
+   were not.)
+2. **HIGH: the spm-only door went round the lock.** Verified. Fix: `scholarship/views_results.py`
+   `_refuse_after_submit` (L35) asks `results_switch.held_results_locked(app.profile)` (person level, through
+   the courses door) for spm-only and both refiles; a case with no profile falls back to
+   `results_route.submitted`. The answer stays 409 `application_submitted` (the body the web already gets).
+3. **MEDIUM: Django admin could delete a protected student.** Verified. Fix:
+   `courses/student_delete_guard.py` `StudentDeleteRefused` (L83, a `ProtectedError`), a `pre_delete` receiver
+   (L92) hooked in `CoursesConfig.ready` (`connect`, L98). It raises inside the delete's own transaction, so the
+   check and the delete are one unit. `courses/admin.py` `get_deleted_objects` (L77) lists a protected student as
+   PROTECTED, so the delete page and the bulk action refuse with the guard's message. The API view still answers
+   its 409 body first. The full suite found no legitimate path that deletes a protected student (test teardown
+   rolls back; there is no student self-erasure path).
+4. **MEDIUM: the web dropped the F8 400 and the whole save.** Verified. Fix: `halatuju-web/src/lib/resultsSync.ts`
+   `syncProfileSafely` (L141-145): a 400 on `results_exam_type` strips the save's completion and both higher
+   routes' results (`HELD_ROUTE_FIELDS`, L124) and resends the rest. `onboarding/profile/page.tsx` (L227, L236)
+   reads the marker gone, puts the browser back on the held results and shows `onboarding.switchSpmLocked`.
+   Jest: `src/lib/preuSprint.test.ts`.
+5. **MEDIUM: a switch with no record for the reviewer.** Verified. Fix: the serializer keeps a
+   `results_switch_note` (`results_switch.switch_note` L127, `route_clear_note` L134); the PUT and sync views
+   (`courses/views/profile.py` `_note_results_switch`, L25) hand it after the save to the scholarship door
+   `note_profile_switch` (`scholarship/results_route.py` L472, through `scholarship.public`). It writes the
+   spm-only door's note on every application at `submitted` / `shortlisted` that is not Submitted: kind
+   `only_spm` for the switch to SPM, `switched_route` for the STPM <-> third-route clear. No new
+   courses -> scholarship import (the view's existing door).
+6. **LOW: closed cases.** The lead's decision: a closed case locks only when it was ever awarded.
+   `results_switch.locking_q` (L86) = `profile_sync_rule.open_submitted_q` (L154: submitted, less closed,
+   withdrawn, expired and rejected-not-reopened) OR (closed AND `student_delete_guard.awarded_q`, L59). The
+   "closed is in SUBMITTED_STATUSES" contradiction is gone: a closed case is decided by the award alone.
+   `test_a_closed_case_refuses` now pins closed-and-awarded refuses, closed-without-award switches.
+7. **LOW: one home for "submitted".** `results_route.submitted` (L273) and `document_lock.submitted_case` (L75)
+   no longer keep their own copies: the first filters on `submitted_q`, the second asks
+   `results_switch.case_locked` (L94). The delete guard reads `open_submitted_q`.
+8. **LOW: compulsory documents on ended cases.** Fixed through 7: an ended, unawarded case (withdrawn, expired,
+   rejected not reopened, closed without award) releases its compulsory documents.
+9. **Docs.** This section, the CHANGELOG S3 entry and `docs/decisions.md`.
+
+Tests: `courses/tests/test_data_safety_s3_review1.py` (18 tests): blanks on PUT, page and unmarked sync for STPM
+and Matric holders, a one-subject removal, the four spm-only cases and the refiles, the model and admin delete
+paths, the reviewer notes, the document release. Re-pinned: `test_data_safety_s3_results_lock.py`
+(`test_a_closed_case_refuses`, the F8 page-save subtests), `test_preu_school.py`
+(`test_a_closed_application_still_locks`), the two facade pins, and `scholarship/tests/test_parent_call.py`
+`test_the_trail_survives_the_students_account_deletion` (its case was awarded, which the guard now refuses; it
+now deletes a student whose case was rejected). `results_route.py` is one of the verdict engine's files, so its
+new digest is recorded as `also_ok` under 2026-12-10.1 in `model_versions/verdict_engine.json`: neither change is
+on the verdict path (the engine reads only `refiled_higher` notes).
+
+### Follow-ups added in review round 1
+
+5. **A fallen-through award blocks the delete permanently.** Its `awarded_at` stays, and there is no in-app
+   release, so a PDPA erasure request for such a student would need a manual route. For the owner.
+6. **Awards before migration 0094 (July 2026) carry no `awarded_at` / `active_at` stamps.** A closed award that
+   old is seen only through `ever_awarded_q`'s status arms, so it may neither block the delete nor lock the
+   switch. To check read-only on live before landing (counts only).
+7. **The wrong-member IC tag** (an IC filed under the wrong family member) cannot be removed after Submit, and
+   **the replace limit** may leave a student with no way to swap a compulsory document. Both stay open.
+8. **The cockpit draws no line for a `switched_route` note** (`resultsChangeKey` returns null). It needs a
+   line and ms/ta words.
+
+### Pending before landing
+
+- The read-only live check in follow-up 6.
+- The owner's phone check (see the last commit's trailer).
+
