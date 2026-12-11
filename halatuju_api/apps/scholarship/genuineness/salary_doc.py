@@ -57,7 +57,17 @@ from .results_doc import _any_token, _norm_fold_upper_alnum
 #                        (`voucher_wage_heading`) and returns the informal read directly: a true aid word is
 #                        not_salary under any title, and no voucher-titled aid / deduction document reaches the
 #                        govt / private branches.
-MODEL_VERSION = '1.4.0'
+#   1.5.0 (2026-12-12) — request #88 v2a (owner's choice): a scanned multi-page salary PDF is read on up to 3 pages,
+#                        joined with `PAGE_BREAK`. On such a text the voucher rule is read PER PAGE (`_voucher_read`):
+#                        it counts when one page shows the title, payee, wage description, month and amount, and no
+#                        page carries a not-a-voucher marker. `voucher_period` is the LATEST qualifying page's pay
+#                        month, served as the slip's period. A single page reads exactly as in 1.4.0.
+MODEL_VERSION = '1.5.0'
+
+#: #88 v2a: what joins the pages of a multi-page scanned read (`vision.ocr`), in page order. A form feed on a line of
+#: its own: `_norm_fold_upper_alnum` folds it to one space (so every whole-text rule reads the joined text as it would
+#: read the pages joined by a newline), `splitlines` breaks a line there, and no single-page read contains it.
+PAGE_BREAK = '\n\f\n'
 
 # ── Marker groups (normalised substring probes; matched via _norm_fold_upper_alnum) ──────────
 # Statutory scaffold — the private-payslip discriminator. Each GROUP counts once.
@@ -252,6 +262,59 @@ def voucher_markers(tn) -> bool:
                 and _VOUCHER_MONTH.search(tn) and _VOUCHER_AMOUNT.search(tn) and not _VOUCHER_NOT_RE.search(tn))
 
 
+def _voucher_read(ocr_text, tn) -> bool:
+    """The voucher rule on a read (1.5.0). One page (no `PAGE_BREAK`): `voucher_markers` on the whole text, as in
+    1.4.0. Several pages: some ONE page must pass `voucher_markers` on its own (its parts never borrowed from another
+    page), and no page may carry a not-a-voucher marker. Pure."""
+    pages = (ocr_text or '').split(PAGE_BREAK)
+    if len(pages) == 1:
+        return voucher_markers(tn)
+    return (not _VOUCHER_NOT_RE.search(tn)
+            and any(voucher_markers(_norm_fold_upper_alnum(p)) for p in pages))
+
+
+#: A month with its year, not after a day number ("5 APRIL 2026", "15 01 2026" are dates, not pay months).
+_MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
+              'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
+_YM = r'(?<!\d )\b(' + _alt(_MONTH_WORDS) + r'|1[0-2]|0?[1-9]) (' + _YEAR + r')\b'
+_YM_RE = re.compile(_YM)
+#: The month the wage word itself names ("GAJI BULAN MAC 2026", "SALARY FOR MARCH 2026", "WAGES 03 2026").
+_PAY_YM_RE = re.compile(_PAY + r'(?: ' + _alt(_MONTH_LINK) + r')? ' + _YM)
+_MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+                'November', 'December')
+
+
+def _ym(match):
+    word, year = match.group(1), int(match.group(2))
+    month = int(word) if word.isdigit() else _MONTH_NUM[word[:3]]
+    return year, month
+
+
+def _page_pay_month(tn):
+    """A qualifying voucher page's pay month ``(year, month)``: the month its wage word names, else the latest month
+    with its year on the page; None when the page shows no month with a year. Pure."""
+    named = [_ym(m) for m in _PAY_YM_RE.finditer(tn)]
+    return max(named or [_ym(m) for m in _YM_RE.finditer(tn)], default=None)
+
+
+def voucher_pay_month(ocr_text):
+    """#88 v2a: the LATEST pay month ``(year, month)`` among the pages that pass the voucher rule on their own
+    (`voucher_markers`), or None. A page without a wage word in its description never gives its month. Pure."""
+    months = [_page_pay_month(tn) for tn in (_norm_fold_upper_alnum(p) for p in (ocr_text or '').split(PAGE_BREAK))
+              if voucher_markers(tn)]
+    return max((m for m in months if m), default=None)
+
+
+def voucher_period(ocr_text) -> str:
+    """#88 v2a: the pay period to serve for a salary slip the model reads as a PAYMENT VOUCHER ("March 2026": the
+    latest qualifying month, `voucher_pay_month`); '' for any other read, or when no qualifying month is shown.
+    Deterministic: it replaces the AI's pick of the month on a voucher read. Pure."""
+    if not (salary_genuineness(ocr_text).get('markers') or {}).get('voucher'):
+        return ''
+    ym = voucher_pay_month(ocr_text)
+    return f'{_MONTH_NAMES[ym[1] - 1]} {ym[0]}' if ym else ''
+
+
 def voucher_wage_heading(ocr_text) -> bool:
     """True when a wage title (BAUCAR / BAUCER GAJI, SALARY VOUCHER) heads the RAW OCR text: it begins one of the
     first `_HEADING_LINES` non-empty lines, before any payee label (review round 3 follow-up). Pure."""
@@ -299,7 +362,7 @@ def score_family(ocr_text: str) -> dict:
         'singapore': _any_token(_SINGAPORE, tn),
         'gig': _any_token(_GIG, tn),
         'mykad': _any_token(_MYKAD, tn),
-        'voucher': voucher_markers(tn),
+        'voucher': _voucher_read(ocr_text, tn),                    # 1.5.0: per page on a multi-page read
         'voucher_title': bool(_VOUCHER_TITLE_RE.search(tn)),        # review round 2: stored on every read
         'voucher_aid': bool(_VOUCHER_TRUE_AID_RE.search(tn)),           # round 3 follow-up: TRUE aid words only
         'voucher_deduction': bool(_VOUCHER_DEDUCTION_RE.search(tn)),    # round 3 follow-up: loan / advance / claim

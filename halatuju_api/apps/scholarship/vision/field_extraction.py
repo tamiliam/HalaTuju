@@ -484,8 +484,21 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
 
     result = _build_read_result(doc, ex, names=names, postcode=postcode, city=city, street=street,
                                 check_address=check_address)
+    if doc.doc_type == 'salary_slip':
+        _serve_voucher_period(result, _o.get('text'))
     add_read_authenticity(doc, result, ocr=ocr, image=image, image_fn=_image)
     return result
+
+
+def _serve_voucher_period(result, text):
+    """#88 v2a: on a salary slip read as a PAYMENT VOUCHER, the served pay period is the latest qualifying voucher
+    month on the read's text (`salary_doc.voucher_period`), never the AI's pick. Left as read when the read failed,
+    the text is not to hand, or the text is no voucher with a month."""
+    from ..genuineness.salary_doc import voucher_period
+    fields = result.get('fields')
+    period = voucher_period(text) if text and isinstance(fields, dict) and not result.get('error') else ''
+    if period:
+        fields['period'] = period
 
 
 def _run_field_extraction_impl(doc, *, names, postcode='', city='', street='', check_address=False, ocr=None) -> dict:

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: #88 v2a - a scanned salary voucher is read past page 1, and the newest qualifying month is served (2026-12-12, branch side/laptop-v88, not live)
+
+- A scanned multi-page salary slip PDF is now read up to 3 pages with Cloud Vision (at most 2 extra calls per document), the page texts joined in order. A page that fails to read is skipped; the pages that read are kept. A page 1 failure is today's failure. A single page, a photo, a PDF with a text layer and every other document type make no extra call. Word boxes stay page 1's.
+- Informal voucher rule (`salary_doc` 1.5.0): a multi-page voucher counts when one page on its own shows the payee, the amount, the month and a wage word; no part is borrowed from another page. The served pay month (`fields.period`) is the LATEST such month, worked out by the rule, never the AI's pick. Statutory payslips are unchanged.
+- Tests: `test_salary_voucher.py` (8 new), `test_salary_voucher_pages.py` (new, 14). Synthetic text, Vision and the page renderer mocked. No migration.
+
 ### feat: Allow more uploads - reviewers on their assigned cases, and the row only where a grant is possible (2026-12-12, branch side/laptop, owner freeze exception, TD-NEW-grant-button-closed-case)
 
 - Owner (12 Dec 2026): "Add reviewer, park it under the permission"; "no use showing them only to deny later". One rule, one home (`manage_gates`): `may_call_grant_uploads` (the door's 403) = `may_reopen` OR (holder of the `review` switch AND the case assigned to them AND their own organisation AND the case stage OPEN); `may_grant_uploads` (the served `can_grant_uploads`) = that AND NOT `review_writes_closed`. QC gets nothing from `qc`; reassignment drops the old reviewer at once; mentors gain nothing; no referral field is read; no new permission switch; the case-detail budget (38 queries) is unchanged.

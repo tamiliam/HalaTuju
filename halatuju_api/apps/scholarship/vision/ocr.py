@@ -23,7 +23,8 @@ logger = logging.getLogger(__package__)   # 'apps.scholarship.vision', one name 
 # offer letter). Google Vision's inline image OCR cannot decode PDF bytes ("Bad
 # image data."), so we handle PDFs ourselves:
 #   - DIGITAL PDF → read the embedded text layer (pypdf) — free, perfect fidelity.
-#   - SCANNED PDF → rasterise page 1 (pypdfium2 + Pillow) → feed the image to Vision.
+#   - SCANNED PDF → rasterise page 1 (pypdfium2 + Pillow) → feed the image to Vision (#88 v2a: a salary
+#     slip's pages 2 and 3 too, `_with_later_pages`).
 #   - S-visible (owner decision 2026-11-18): a PDF whose PAGE 1 text is INVISIBLE (a scanner app's
 #     OCR overlay on a photo, render mode 3) has no layer here (`pdf_pages.pdf_text_layer` returns '')
 #     and so takes the SCANNED route: what we see is what we can defend. A later hidden page is left
@@ -243,8 +244,36 @@ def _text_and_source(doc, image: bytes):
         img = _v._pdf_first_page_png(image)
         if img is None:
             return {'text': '', 'error': 'Bad image data.'}, ocr_keep.VISION_OCR
-        return _v.extract_text(img, 'image/png'), ocr_keep.VISION_OCR
+        out = _v.extract_text(img, 'image/png')
+        if not out.get('error'):      # #88 v2a: a scanned salary slip's later pages (none for any other type)
+            out = {**out, 'text': _with_later_pages(doc, image, out.get('text'),
+                                                    lambda png: _v.extract_text(png, 'image/png'))}
+        return out, ocr_keep.VISION_OCR
     return _v.extract_text(image, doc.content_type), ocr_keep.VISION_OCR
+
+
+#: #88 v2a (owner's choice): the pages a scanned salary slip PDF is read on, one Cloud Vision call a page (as the
+#: offer reader's `MAX_PAGES`). Page 1 is read as before; at most this many minus one calls are added.
+SALARY_MAX_PAGES = 3
+
+
+def _with_later_pages(doc, image: bytes, page1_text, read) -> str:
+    """Page 1's text, joined (`salary_doc.PAGE_BREAK`, page order) with the text of pages 2 to `SALARY_MAX_PAGES` of a
+    scanned salary slip PDF, each read by ``read(png)`` (one Vision call). Any other type, a page 1 that read nothing,
+    or a one-page file: page 1's text and no further call. A later page that fails to render, errs or reads nothing
+    is left out; the pages that read are kept (a failed render ends the pages there: `pdf_page_pngs`)."""
+    if getattr(doc, 'doc_type', None) != 'salary_slip' or not (page1_text or '').strip():
+        return page1_text or ''
+    from .. import pdf_pages
+    from ..genuineness.salary_doc import PAGE_BREAK
+    if pdf_pages.pdf_page_count(image) <= 1:
+        return page1_text
+    texts = [page1_text]
+    for png in pdf_pages.pdf_page_pngs(image, SALARY_MAX_PAGES)[1:]:
+        r = read(png) or {}
+        if not r.get('error') and (r.get('text') or '').strip():
+            texts.append(r['text'])
+    return PAGE_BREAK.join(texts)
 
 
 def ocr_document_full(doc) -> dict:
@@ -261,7 +290,10 @@ def ocr_document_full(doc) -> dict:
     A DIGITAL PDF keeps the free text-layer path (no Vision call at all — the historic
     behaviour of ``ocr_document``); one Vision ``document_text_detection`` response
     otherwise carries both the text and the word boxes (previously two identical
-    billable calls per slip/BC upload — code-health S2 #22)."""
+    billable calls per slip/BC upload — code-health S2 #22).
+
+    #88 v2a: a SCANNED salary slip PDF of more than one page is also read on pages 2 and 3 (`_with_later_pages`, at
+    most 2 more Vision calls); ``text`` is the pages joined in order, ``words`` stays page 1's boxes."""
     with _doc_usage_ctx(doc):
         image = _v._fetch_image_bytes(doc.storage_path)
         if image is None:
@@ -274,9 +306,12 @@ def ocr_document_full(doc) -> dict:
                 ocr_keep.keep(doc, text, source=ocr_keep.PDF_TEXT_LAYER, reader='ocr_document_full')
                 return {'text': text, 'words': None, 'image': image, 'error': None}
         r = _v._vision_words(image, doc.content_type)
-        ocr_keep.keep(doc, r.get('text'), source=ocr_keep.VISION_OCR, reader='ocr_document_full')
-        return {'text': r.get('text') or '', 'words': r.get('words'), 'image': image,
-                'error': r.get('error')}
+        text = r.get('text') or ''
+        if not r.get('error') and _v._is_pdf(doc.content_type, image):
+            # #88 v2a: a scanned salary slip's later pages join the text; ``words`` stay page 1's boxes.
+            text = _with_later_pages(doc, image, text, lambda png: _v._vision_words(png, 'image/png'))
+        ocr_keep.keep(doc, text, source=ocr_keep.VISION_OCR, reader='ocr_document_full')
+        return {'text': text, 'words': r.get('words'), 'image': image, 'error': r.get('error')}
 
 
 def read_text_document(doc, *, ocr=None) -> dict:
