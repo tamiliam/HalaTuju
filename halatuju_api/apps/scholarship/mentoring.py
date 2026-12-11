@@ -59,6 +59,7 @@ from django.utils import timezone
 from apps.courses.public import staff_permissions
 
 from . import activity, mentor_gift
+from .mentor_languages import languages_of, languages_words
 from .maintenance_scope import is_in_maintenance
 from .models import MentorAssignment, MentoringSession, Mentor, ScholarshipApplication
 from .models.activity import (
@@ -92,7 +93,6 @@ NOTES_MAX = 5000
 NEXT_STEP_MAX = 500
 REASON_MAX = 500
 MINUTES_MAX = 1440
-_FLUENT = ('conversational', 'fluent')
 
 
 class MentoringError(Exception):
@@ -270,14 +270,6 @@ def mentor_facts(mentors):
             'status': mentor_invite.status_of(m, login, issued.get(m.pk, False)),
         }
     return out
-
-
-def languages_of(profile):
-    """The en / ms / ta codes this person speaks conversationally or better (the Mentors page rule)."""
-    if profile is None:
-        return []
-    pairs = (('en', profile.english_fluency), ('ms', profile.bm_fluency), ('ta', profile.tamil_fluency))
-    return [code for code, level in pairs if level in _FLUENT]
 
 
 # ── the writes ───────────────────────────────────────────────────────────────────────────────
@@ -583,18 +575,3 @@ def _send_you_have_a_mentor(application, assignment, mentor):
         MentorAssignment.objects.filter(pk=assignment.pk).update(emailed_student=True)
         assignment.emailed_student = True
     return bool(ok)
-
-
-#: Language names in the student's language, for the email (the web words its own).
-LANGUAGE_WORDS = {
-    'en': {'en': 'English', 'ms': 'Malay', 'ta': 'Tamil'},
-    'ms': {'en': 'Bahasa Inggeris', 'ms': 'Bahasa Melayu', 'ta': 'Bahasa Tamil'},
-    'ta': {'en': 'ஆங்கிலம்', 'ms': 'மலாய்', 'ta': 'தமிழ்'},
-}
-
-
-def languages_words(codes, other, lang):
-    words = [LANGUAGE_WORDS.get(lang, LANGUAGE_WORDS['en'])[c] for c in codes]
-    if other:
-        words.append(other)
-    return ', '.join(words)
