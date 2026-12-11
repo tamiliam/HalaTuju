@@ -9,6 +9,7 @@ from unittest import mock
 
 from django.core import mail
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -135,8 +136,12 @@ class TestRealignIncomeRoutes(_Cases):
     def test_an_errored_switch_is_listed_apart_and_logged_without_its_message(self):
         with mock.patch(SWITCH, side_effect=ValueError('Failing row contains (SECRET)')), \
                 self.assertLogs('apps.scholarship.management.commands.realign_income_routes',
-                                level='WARNING') as logs:
-            out = _run('--apply', '--application', str(self.stuck.id))
+                                level='WARNING') as logs, \
+                self.assertRaises(CommandError) as failed:    # an errored case fails the job execution
+            buf = StringIO()
+            call_command('realign_income_routes', '--apply', '--application', str(self.stuck.id), stdout=buf)
+        out = buf.getvalue()
+        self.assertNotIn('SECRET', str(failed.exception))
         self.assertIn('switched=0 []\n', out)
         self.assertIn('not switched on the locked re-check: []\n', out)
         self.assertIn(f'  errored=[{self.stuck.id}]\n', out)

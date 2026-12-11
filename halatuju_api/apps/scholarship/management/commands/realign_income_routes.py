@@ -212,6 +212,9 @@ class Command(BaseCommand):
         switched = [i for i, r in results.items() if r == MOVED]
         say(f'  switched={len(switched)} {switched}')
         say(f'  not switched on the locked re-check: {[i for i, r in results.items() if r == REFUSED]}')
-        say(f'  errored={[i for i, r in results.items() if r == ERROR]}')
+        errored = [i for i, r in results.items() if r == ERROR]
+        say(f'  errored={errored}')
         if not on:
             say(APPLY_OFF_WARNING)
+        if errored:    # review round 2: a failed case fails the job execution, not only a log line
+            raise CommandError(f'{len(errored)} case(s) errored: {errored}')

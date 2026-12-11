@@ -42,6 +42,17 @@ class VoucherMarkerCheckTest(TestCase):
             self.assertIn(f'{check}=True', out)
         self.assertIn('excluding_word=False', out)
 
+    def test_shows_what_decides_the_branch_and_the_outcome(self):
+        out = self._run(self._doc(_VOUCHER).id)
+        for piece in ('declaration=False', 'mykad=False', 'wage_labels=0', 'statutory_words=0',
+                      'voucher_aid=False', 'voucher_deduction=False', 'status=suspect', 'family=informal'):
+            self.assertIn(piece, out)
+
+    def test_a_wage_label_is_counted_so_the_voucher_branch_is_seen_skipped(self):
+        out = self._run(self._doc(_VOUCHER + '\nGaji Pokok RM1,000.00').id)
+        self.assertNotIn('wage_labels=0', out)
+        self.assertNotIn('Gaji', out)
+
     def test_names_the_failing_check(self):
         out = self._run(self._doc(_NO_PAYEE).id)
         self.assertIn('payee=False', out)

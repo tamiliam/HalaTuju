@@ -422,7 +422,9 @@ do not copy the placeholder.
    service itself reads OFF, add `,--switch-off-ok`; the run then ends with a `WARNING` line, expected in
    that one case. To limit any step to named cases, repeat `--application <id>` (at most 20):
    `--args=manage.py,realign_income_routes,--apply,--application,<id>,--application,<id>`. Idempotent: a
-   second apply selects nobody.
+   second apply selects nobody. **Check after the apply:** the `switched=` ids plus the `not switched` ids
+   must equal the dry run's `str -> salary` ids. If they differ, stop and ask the owner. Any `errored` id
+   fails the execution (non-zero exit); the other cases are still done.
 
 ### Environment variables (Cloud Run `halatuju-api`)
 

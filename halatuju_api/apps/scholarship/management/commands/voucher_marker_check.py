@@ -30,6 +30,8 @@ def checks(text) -> dict:
     tn = sd._norm_fold_upper_alnum(text)
     not_hit = sd._VOUCHER_NOT_RE.search(tn)
     word = sd._norm_fold_upper_alnum(not_hit.group(0)) if not_hit else ''
+    m = sd.score_family(text)
+    verdict = sd.salary_genuineness(text)
     return {
         'title': bool(sd._VOUCHER_TITLE_RE.search(tn)),
         'payee': bool(sd._VOUCHER_PAYEE_RE.search(tn)),
@@ -39,6 +41,15 @@ def checks(text) -> dict:
         'excluding_word': bool(not_hit),
         'voucher_rule': sd.voucher_markers(tn),
         'wage_heading': sd.voucher_wage_heading(text),
+        # Review round 2: what decides whether the voucher branch is reached at all (counts and labels only).
+        'declaration': sd.is_declaration_text(text),
+        'mykad': m['mykad'],
+        'wage_labels': m['wage'],
+        'statutory_words': m['statutory_words'],
+        'voucher_aid': m['voucher_aid'],
+        'voucher_deduction': m['voucher_deduction'],
+        'status': verdict['status'],
+        'family': verdict['family'],
         'word': word if word in _NOT_WORDS else ('<unlisted>' if word else ''),
     }
 
