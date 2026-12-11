@@ -16,8 +16,9 @@ verdict, the documents and any money all pointed at nobody.
 2. A case that was EVER AWARDED blocks whatever its status now (`awarded_cases`, owner ruling 11 Dec
    2026): closing or withdrawing it does not release the student, because the award, the agreement
    and any money must keep a student to point at. The codebase has TWO signs of an award that
-   disagree, and the guard blocks on EITHER (it fails closed):
-   * `closure.ever_awarded_q` (through `apps.scholarship.public`), the ONE answer to "was this student
+   disagree, and the guard blocks on EITHER (it fails closed; the filter lives beside the count's
+   answer, `closure.award_ever_made_q`, reached through `apps.scholarship.public`):
+   * `closure.ever_awarded_q`, the ONE answer to "was this student
      awarded" on the gift cards: awarded, active or in maintenance now, or closed after funding began
      (``active_at``). It leaves out an award that fell through;
    * ``awarded_at``, stamped once when a funder commits (`sponsorship/offers.py`, `stamp_first`) and
@@ -29,8 +30,6 @@ verdict, the documents and any money all pointed at nobody.
 A case that blocks on neither (withdrawn, expired, rejected, or closed without an award) keeps its
 row: the delete only clears its ``profile`` link, as before.
 """
-from django.db.models import Q
-
 from .profile_sync_rule import submitted_q
 
 CODE = 'student_has_submitted_case'
@@ -53,10 +52,10 @@ def live_submitted_cases(profile):
 
 
 def awarded_cases(profile):
-    """The student's applications that were ever awarded, on either sign (see the module note)."""
-    from apps.scholarship.public import ever_awarded_q
-    return profile.scholarship_applications.filter(
-        ever_awarded_q() | Q(awarded_at__isnull=False) | Q(active_at__isnull=False))
+    """The student's applications that were ever awarded, on either sign (see the module note;
+    the filter's home is `closure.award_ever_made_q`)."""
+    from apps.scholarship.public import award_ever_made_q
+    return profile.scholarship_applications.filter(award_ever_made_q())
 
 
 def delete_refusal(profile):

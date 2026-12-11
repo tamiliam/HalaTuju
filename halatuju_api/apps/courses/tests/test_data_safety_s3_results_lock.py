@@ -211,9 +211,9 @@ class TestOwnerRuling11Dec(TestCase):
         draft = self._case('shortlisted')
         self.assertEqual(self._matric_page_save(draft).status_code, 200)
         self.assertEqual(StudentProfile.objects.get(pk=draft.pk).stpm_grades, {})
-        for update in ({}, {'status': 'closed'},
-                       {'status': 'rejected', 'decision_reopened_at': timezone.now()}):
-            with self.subTest(update=update):
+        for case, update in (('open', {}), ('closed', {'status': 'closed'}),
+                             ('reopened', {'status': 'rejected', 'decision_reopened_at': timezone.now()})):
+            with self.subTest(case=case):        # a label: xdist cannot send a datetime in a subtest
                 student = self._case('profile_complete', **update)
                 self.assertEqual(self._matric_page_save(student).status_code, 400)
                 self.assertEqual(StudentProfile.objects.get(pk=student.pk).stpm_grades, STPM)
