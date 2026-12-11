@@ -293,15 +293,18 @@ class AdminScholarMoneyView(_ScholarsBase):
     """GET admin/scholarship/scholars/<pk>/money/ — the file's Money tab (S5a): award, paid,
     remaining and her last releases by the Payments rules (`scholar_money`), all as strings, plus
     her spending this term by category ONLY for a viewer holding the `spending` permission (the
-    key is absent otherwise). Read-only, so a closed file reads the same."""
+    key is absent otherwise). Read-only, so a closed file reads the same. S6e part 1a-E (owner ruling 1,
+    12 Dec 2026): every tranche for a View-scholars reader; its payment run and reference only with
+    the payment runs read (`payments_chain.may_read`)."""
     mentor_methods = ('get',)
 
     def get(self, request, pk):
         app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
-        from .. import scholar_money
-        return Response(scholar_money.money_payload(app, may_see_spending=admin.has_perm('spending')))
+        from .. import payments_chain, scholar_money
+        return Response(scholar_money.money_payload(app, may_see_spending=admin.has_perm('spending'),
+                                                    may_see_runs=payments_chain.may_read(admin)))
 
 
 class AdminScholarContractView(_ScholarsBase):

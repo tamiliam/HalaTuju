@@ -89,17 +89,55 @@ def spending_block(application, today=None):
     }
 
 
-def money_payload(application, *, may_see_spending, today=None):
+def _newest_first(d):
+    """`-released_at, -id` as the database sorts it (a missing date first)."""
+    return (d.released_at is None, d.released_at.timestamp() if d.released_at else 0, d.id)
+
+
+def _runs_of(rows):
+    """`{disbursement id: (run id, run reference)}` for these tranches' payment runs, in one read."""
+    from .models import PaymentRunItem
+    ids = [d.id for d in rows]
+    if not ids:
+        return {}
+    # org-fence: the tranches of one application, already fenced by the view.
+    items = (PaymentRunItem.objects.filter(disbursement_id__in=ids)
+             .values_list('disbursement_id', 'run_id', 'run__reference'))
+    return {disb: (run, name) for disb, run, name in items}
+
+
+def _tranche(d, runs):
+    """One row of the Disbursements table (owner ruling 1, 12 Dec 2026). An ALLOWLIST: date, amount,
+    status for every View-scholars reader; the payment run and the reference only when `runs` is given
+    (the payment runs read, `payments_chain.may_read`)."""
+    when = _day(d.released_at) or (d.scheduled_for.isoformat() if d.scheduled_for else None)
+    out = {'date': when, 'amount': _money(d.amount), 'status': d.status}
+    if runs is not None:
+        run = runs.get(d.id)
+        out['payment_run'] = {'id': run[0], 'name': run[1]} if run else None
+        out['reference'] = d.reference or ''
+    return out
+
+
+def money_payload(application, *, may_see_spending, may_see_runs=False, today=None):
+    """S6e part 1a-E (owner ruling 1, 12 Dec 2026): `disbursements` lists EVERY tranche (date, amount,
+    status); the payment run and every `reference` (a run's name travels in it) go only to a reader
+    holding the payment runs read (`may_see_runs`), in `disbursements` and in `releases` alike. The
+    last releases are taken from the same read, so the door makes no extra query without that key."""
     from .models import Disbursement
     from .payments import _remaining, paid_to_date
-    releases = (Disbursement.objects.filter(application=application, status__in=Disbursement.PAID)
-                .order_by('-released_at', '-id')[:LAST_RELEASES])
+    # org-fence: one application, already fenced by the view.
+    rows = list(Disbursement.objects.filter(application=application).order_by('sequence', 'id'))
+    releases = sorted((d for d in rows if d.status in Disbursement.PAID),
+                      key=_newest_first, reverse=True)[:LAST_RELEASES]
+    runs = _runs_of(rows) if may_see_runs else None
     out = {
         'award_amount': _money(application.award_amount) if application.award_amount is not None else None,
         'paid_to_date': _money(paid_to_date(application)),
         'remaining': _money(_remaining(application)),
-        'releases': [{'amount': _money(d.amount), 'released_on': _day(d.released_at),
-                      'label': d.label or '', 'reference': d.reference or ''} for d in releases],
+        'releases': [{'amount': _money(d.amount), 'released_on': _day(d.released_at), 'label': d.label or '',
+                      **({'reference': d.reference or ''} if may_see_runs else {})} for d in releases],
+        'disbursements': [_tranche(d, runs) for d in rows],
     }
     if may_see_spending:
         out['spending'] = spending_block(application, today)

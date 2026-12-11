@@ -239,6 +239,11 @@ additive and nullable or defaulted), not "no DB change".
 - The one home is `pool.profile_published(application)`, a single function in `pool.py`. `is_pool_eligible` and the mentor file read it. `access_manifest.json` stays route-level; the field pins live in tests (Wipe Guard, 11 Dec).
 - Sponsor side (owner, 12 Dec 2026): "Why should the sponsor not see the scholar he sponsored?" A sponsor's view of their own scholar is NOT hidden, so S6e makes no sponsor-side change. The pool detail is already published-only (it reads `display_pool_queryset`). One edge is left. After a reopen that ends without the profile being published again, a new unchecked write-up could reach the "my scholars" page. That edge is the lead's TD-NEW sponsor-my-student-anon-unpublished. If it is ever fixed, the likely shape is "keep showing the last checked text", never hiding it.
 
+### Part 1b must also (Wipe Guard, 12 Dec 2026)
+- Remove the `api/v1/admin/sponsorships/` entry ("the list route is read by no screen") from `halatuju_api/apps/courses/tests/test_route_web_callers.py` once the Sponsorship tab's Sponsors block calls it.
+- Remove the TEMPORARY S6e Growth-review reason (`scholars/<int:pk>/development/<int:mid>/review/`) from the same file once the review screen calls it.
+- Make `reference` optional on the web's `ScholarMoney` releases type (`halatuju-web/src/lib/admin-api/scholars.ts`): since part 1a-E the Money door sends it only to a reader holding the payment runs read (owner ruling 1, 12 Dec 2026).
+
 ## 4. S6f: Super mentor powers and escalations
 
 **Money-adjacent.** Order: owner questions first (Q4 to Q7), then the picture, then the build (Opus), then an

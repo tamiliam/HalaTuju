@@ -22,9 +22,9 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.scholarship import mentoring
+from apps.scholarship import mentoring, payments_chain
 from apps.scholarship.models import (
-    BursarySpendTxn, Disbursement, GraduationMessage, Sponsor, Sponsorship,
+    BursarySpendTxn, Disbursement, GraduationMessage, PaymentRun, PaymentRunItem, Sponsor, Sponsorship,
 )
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_student, unique_suffix,
@@ -43,6 +43,10 @@ MONEY_KEYS = {'award_amount', 'paid_to_date', 'remaining', 'releases', 'amount',
               'disbursements'}
 #: Any of these keys, at any depth, is a sponsor's identity.
 SPONSOR_KEYS = {'sponsor', 'sponsor_id', 'sponsors', 'sponsorships'}
+#: Any of these keys, at any depth, is a payment run's id or name, or a reference (owner ruling 1, 12 Dec).
+RUN_KEYS = {'payment_run', 'payment_run_id', 'payment_runs', 'run', 'run_id', 'run_name', 'run_reference',
+            'reference'}
+RUN_NAME = 'PR-PLACEHOLDER-001'
 
 
 def keys_of(value):
@@ -90,11 +94,15 @@ class _Base(TestCase):
             phone='0100000000', source='friend', consent_at=timezone.now(), status='approved')
         sponsorship = Sponsorship.objects.create(sponsor=sponsor, application=app, amount=Decimal('2000'),
                                                  status='active', decided_at=timezone.now())
+        released = Disbursement.objects.create(
+            application=app, sponsorship=sponsorship, amount=Decimal('500'), status='released', sequence=1,
+            reference='RUN-PLACEHOLDER', released_at=timezone.now() - timedelta(days=5))
         Disbursement.objects.create(application=app, sponsorship=sponsorship, amount=Decimal('500'),
-                                    status='released', sequence=1, reference='RUN-PLACEHOLDER',
-                                    released_at=timezone.now() - timedelta(days=5))
-        Disbursement.objects.create(application=app, sponsorship=sponsorship, amount=Decimal('500'),
-                                    status='scheduled', sequence=2)
+                                    status='scheduled', sequence=2,
+                                    scheduled_for=timezone.localdate() + timedelta(days=30))
+        run = PaymentRun.objects.create(organisation=app.owning_organisation, payment_date=timezone.localdate(),
+                                        status='completed', reference=unique_suffix(RUN_NAME))
+        PaymentRunItem.objects.create(run=run, application=app, amount=Decimal('500'), disbursement=released)
         BursarySpendTxn.objects.create(
             application=app, txn_id=unique_suffix('TX'), txn_date=timezone.localdate(),
             wallet_id=app.vircle_id or 'W1', merchant='PLACEHOLDER MERCHANT', amount=Decimal('12.50'),
@@ -122,8 +130,13 @@ class TestEveryBlock(_Base):
         money = got['money'].json()
         self.assertEqual((money['award_amount'] is None, money['paid_to_date'], money['remaining'] is not None),
                          (self.app.award_amount is None, '500.00', True))
+        self.assertTrue(payments_chain.may_read(self.lead))
         self.assertEqual([(d['amount'], d['reference']) for d in money['releases']],
                          [('500.00', 'RUN-PLACEHOLDER')])
+        self.assertEqual([(d['amount'], d['status'], d['reference'], (d['payment_run'] or {}).get('name', '')[:18])
+                          for d in money['disbursements']],
+                         [('500.00', 'released', 'RUN-PLACEHOLDER', RUN_NAME),
+                          ('500.00', 'scheduled', 'mock', '')])
         self.assertEqual(money['spending']['spent'], '12.50')
         rows = got['sponsors'].json()['sponsorships']
         self.assertEqual([(r['id'], r['amount'], r['sponsor']['name'], r['application']['id']) for r in rows],
@@ -150,6 +163,57 @@ class TestEveryBlock(_Base):
     def test_nobody_funds_her_is_an_empty_list(self):
         r = authed_client(self.lead).get(SPONSORSHIPS, {'application': self.app.id})
         self.assertEqual((r.status_code, r.json()), (200, {'sponsorships': []}))
+
+    def test_the_narrowing_never_says_whether_a_scholar_exists(self):
+        """Wipe Guard: another organisation's real, funded scholar; an id that exists nowhere; and her own
+        organisation's scholar nobody funds give the SAME answer, code and body."""
+        elsewhere = _scholar()
+        self.assertNotEqual(elsewhere.owning_organisation_id, self.org.id)
+        self.add_tab_data(elsewhere)
+        nowhere = max(elsewhere.id, self.app.id, self.theirs.id) + 1000
+        client = authed_client(self.lead)
+        answers = [(r.status_code, r.content) for r in
+                   (client.get(SPONSORSHIPS, {'application': pk}) for pk in (elsewhere.id, nowhere, self.app.id))]
+        self.assertEqual(answers, [(200, b'{"sponsorships":[]}')] * 3)
+
+
+class TestDisbursementsSplit(_Base):
+    """Owner ruling 1 (12 Dec 2026): every tranche's date, amount and status for a View-scholars reader;
+    the payment run and the reference only with the payment runs read (`payments_chain.may_read`)."""
+
+    def test_view_scholars_without_the_payment_runs_read(self):
+        self.add_tab_data()
+        seat = make_admin('reviewer', owning_org=self.org, permissions=['scholars'])
+        self.assertFalse(payments_chain.may_read(seat))
+        r = authed_client(seat).get(f'{API}{self.app.id}/money/')
+        self.assertEqual(r.status_code, 200)
+        money = r.json()
+        self.assertEqual(money['disbursements'], [
+            {'date': (timezone.localdate() - timedelta(days=5)).isoformat(), 'amount': '500.00', 'status': 'released'},
+            {'date': (timezone.localdate() + timedelta(days=30)).isoformat(), 'amount': '500.00',
+             'status': 'scheduled'}])
+        self.assertEqual([d['amount'] for d in money['releases']], ['500.00'])
+        self.assertFalse(keys_of(money) & RUN_KEYS)            # the whole door, the last releases too
+        self.assertNotIn(b'RUN-PLACEHOLDER', r.content)
+        self.assertNotIn(RUN_NAME.encode(), r.content)
+
+    def test_both_keys_get_the_run_and_the_reference(self):
+        self.add_tab_data()
+        seat = make_admin('reviewer', owning_org=self.org, permissions=['scholars', 'payments_check'])
+        self.assertTrue(payments_chain.may_read(seat))
+        money = authed_client(seat).get(f'{API}{self.app.id}/money/').json()
+        first = money['disbursements'][0]
+        self.assertEqual((first['reference'], first['payment_run']['name'][:18]), ('RUN-PLACEHOLDER', RUN_NAME))
+        self.assertIsInstance(first['payment_run']['id'], int)
+        self.assertEqual(money['releases'][0]['reference'], 'RUN-PLACEHOLDER')
+
+    def test_mentor_and_other_organisation_get_404(self):
+        self.add_tab_data()
+        outsider = make_admin('org_admin', owning_org=_scholar().owning_organisation)
+        for who in (self.login, outsider):
+            r = authed_client(who).get(f'{API}{self.app.id}/money/')
+            self.assertEqual(r.status_code, 404)
+            self.assertFalse(keys_of(body(r)) & (MONEY_KEYS | RUN_KEYS))
 
 
 class TestWithoutTheMoneyKeys(_Base):
