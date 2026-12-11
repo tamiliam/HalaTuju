@@ -33,6 +33,13 @@ READ-ONLY: ONE read-only transaction, always rolled back, with every write, stor
 
     python manage.py band_shift_report                  # --counts (the default): every case
     python manage.py band_shift_report --ids 5,19,28    # just these, one line per case and card
+    python manage.py band_shift_report --ic-weight-move # ONLY the idA section below (counts and ids)
+
+``--ic-weight-move`` (owner decision idA, 11 Dec): the Identity, Academic and Pathway card-points bands
+with the OLD IC No weight move (Name takes the IC No weight for ANY grey or absent IC No) against the NEW
+one (only when no IC number is printed or the tie cannot be checked, ``card_points._no_ic_number``). Per
+card, the old -> new band pairs that changed, open and submitted apart, with the ids. Same read-only
+transaction; it never sets exit 1.
 """
 from __future__ import annotations
 
@@ -338,6 +345,51 @@ def render_income(t) -> list:
     return lines
 
 
+# ── owner decision idA (11 Dec): the IC No weight move, old rule against new, counts and ids only ─────────
+def _pre_ida_no_ic_number(rows, ic_key, track=None, no_ic_flag=False) -> bool:
+    """The rule before idA: ANY grey (or absent) IC No moved its weight onto Name (whatever the track,
+    the reason or the entry flags)."""
+    row = next((r for r in rows if r[0] == ic_key), None)
+    return row is None or row[1] == 'unknown'
+
+
+def ic_weight_move_case(app) -> dict:
+    """One case's I/A/P card-points bands under the old and the new IC No weight move. Stored reads only,
+    inside the caller's read-only transaction; the old rule is patched in for ONE call."""
+    from unittest import mock
+
+    from apps.scholarship import card_points
+    from apps.scholarship.card_chips import card_scores, verdict_rule_codes
+    from apps.scholarship.verdict_engine import build_verdict
+    codes = verdict_rule_codes(build_verdict(app))
+    new = card_scores(app, codes)
+    # The old side reuses the rule codes of the NEW-rule verdict. Safe: card_scores reads only the pathway /
+    # course rule codes and higher_results_missing, which come from the rules, never from a card-points band
+    # (the codes the ladder adds from a band, e.g. ic_low_confidence, are not read), so only the bands differ.
+    with mock.patch.object(card_points, '_no_ic_number', _pre_ida_no_ic_number):
+        old = card_scores(app, codes)
+    return {'id': app.id, 'submitted': app.profile_completed_at is not None,
+            'old': {c: (old.get(c) or {}).get('band') for c in CARDS},
+            'new': {c: (new.get(c) or {}).get('band') for c in CARDS}}
+
+
+def render_ic_weight_move(cases) -> list:
+    """``[idA] <card> <part> <old> -> <new>: N ids=...`` per changed pair, then the totals. Pure."""
+    pairs = {}
+    for row in cases:
+        part = 'submitted' if row['submitted'] else 'open'
+        for card in CARDS:
+            old, new = row['old'].get(card), row['new'].get(card)
+            if old != new:
+                pairs.setdefault((card, part, old or '-', new or '-'), []).append(row['id'])
+    lines = ['ic_weight_move owner decision idA: card-points band, old IC No weight move -> new']
+    for (card, part, old, new), ids in sorted(pairs.items()):
+        lines.append(f"[idA] {card} {part} {old} -> {new}: {len(ids)} ids=" + _comma_ids(ids))
+    changed = {i for ids in pairs.values() for i in ids}
+    lines.append(f"ic_weight_move_cases={len(cases)} changed={len(changed)}")
+    return lines
+
+
 class Command(BaseCommand):
     help = "Band-shift report: live ladder vs P2b2 cards (read-only; counts and ids only)."
 
@@ -345,11 +397,15 @@ class Command(BaseCommand):
         parser.add_argument('--counts', action='store_true', help='Counts only (the default).')
         parser.add_argument('--ids', default='', help='Comma-separated application ids: just these.')
         parser.add_argument('--allow-sqlite', action='store_true', help=argparse.SUPPRESS)
+        parser.add_argument('--ic-weight-move', action='store_true',
+                            help='Only the idA section: I/A/P bands, old vs new IC No weight move.')
 
     def handle(self, *args, **opts):
         from apps.scholarship.eval.offer_s4_dry_run import read_only_rollback
         from apps.scholarship.models import ScholarshipApplication
         ids = [int(x) for x in (opts['ids'] or '').split(',') if x.strip()]
+        if opts.get('ic_weight_move'):
+            return self._ic_weight_move(ids, opts)
         rows, errors, submitted_errors = [], [], []
         income_rows, income_failed = [], []     # P2f1: the income chips, apart (never the exit code)
         with read_only_rollback(allow_sqlite=opts['allow_sqlite']):
@@ -387,3 +443,23 @@ class Command(BaseCommand):
         self.stdout.write(f"income_chip_failed={len(income_failed)} ids=" + _comma_ids(income_failed))
         if t['added_ids'] or t['lost_ids'] or errors:
             sys.exit(1)
+
+    def _ic_weight_move(self, ids, opts):
+        """The idA section alone (read-only, one rolled-back transaction); never sets the exit code."""
+        from apps.scholarship.eval.offer_s4_dry_run import read_only_rollback
+        from apps.scholarship.models import ScholarshipApplication
+        rows, failed = [], []
+        with read_only_rollback(allow_sqlite=opts['allow_sqlite']):
+            qs = ScholarshipApplication.objects.filter(
+                Q(status='shortlisted') | Q(profile_completed_at__isnull=False))
+            if ids:
+                qs = qs.filter(id__in=ids)
+            for app in qs.select_related('profile').order_by('id'):
+                try:
+                    with transaction.atomic():
+                        rows.append(ic_weight_move_case(app))
+                except Exception as exc:   # id and class only
+                    failed.append(f"{app.id}:{type(exc).__name__}")
+        for line in render_ic_weight_move(rows):
+            self.stdout.write(line)
+        self.stdout.write(f"ic_weight_move_failed={len(failed)} ids=" + _comma_ids(failed))

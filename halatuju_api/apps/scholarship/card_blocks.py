@@ -81,6 +81,22 @@ def card_block_reasons(scores, *, submitted, stpm_offer_type_red=False):
     return out
 
 
+#: Request #90 P2f2 (key document v1.2, owner Q1 "a"): the Income card blocks like the others. NOT LIVE
+#: YET: the consent gate keeps ``income_doc_blockers`` until the P2f2 consent swap. Kept out of ``CARDS``
+#: so the band-shift report's three-card lines do not change.
+INCOME_UNVERIFIABLE = 'income_unverifiable'
+INCOME_RULE_NOT_MET = 'income_rule_not_met'      # household over the B40 line (new block, owner Q1)
+_INCOME_CODE = {UNVERIFIABLE: INCOME_UNVERIFIABLE, RULE_NOT_MET: INCOME_RULE_NOT_MET}
+
+
+def income_card_block(score, *, submitted):
+    """The Income card's block reason (``card_points_income.income_card_score``), or None. A red card blocks
+    (Can't verify or Rule not met); nothing new blocks after submit (``profile_completed_at`` set)."""
+    if submitted or not score:
+        return None
+    return _INCOME_CODE.get(score.get('band'))
+
+
 def system_blocks(old_codes):
     """Today's system blocks, unchanged (ruling Q5)."""
     return [c for c in old_codes if c in SYSTEM_CODES]

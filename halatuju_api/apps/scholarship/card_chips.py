@@ -82,7 +82,9 @@ def ic_entry(doc, s):
     p = doc_payload(doc, s)
     waiting = (doc.vision_run_at is None or ic_service_down(doc)
                or (not p['vision_name_verdict'] and not p['vision_nric_verdict']))
-    return _entry('ic', [] if waiting else v11_ic_rows(p), waiting)
+    # TD-390: a deferred IC No is a tie we cannot check (card_points); the payload's '' word IS the one check.
+    deferred = not waiting and not p['vision_nric_verdict']
+    return dict(_entry('ic', [] if waiting else v11_ic_rows(p), waiting), ic_no_deferred=deferred)
 
 
 def higher_track(doc, check=None) -> str:
@@ -285,7 +287,9 @@ def offer_entry(doc, s, course_breaks_rule=False, course_to_confirm=False):
     # Built ONCE (review r1 finding 4): the course flags change only the Course row, never the Type row.
     rows = v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule, course_to_confirm=course_to_confirm)
     type_red = any(r[0] == 'type' and r[1] == 'not' for r in rows)
-    return _entry('offer', [] if waiting else rows, waiting), type_red
+    # idA: 'not_printed' is said only for an ISSUER_PRINTS_NO_IC issuer (OCR-13); its row shows no reason.
+    entry = dict(_entry('offer', [] if waiting else rows, waiting), issuer_prints_no_ic=c.get('ic') == 'not_printed')
+    return entry, type_red
 
 
 def offer_flags(rule_codes) -> dict:
@@ -466,3 +470,124 @@ def income_chip_rows(payload) -> dict:
     else:
         rows = []
     return {'old': old, 'new': [(r[0], doc_chips.STATES[r[1]]) for r in rows]}
+
+
+# ── request #90 P2f2b: the Income card's routes, REPORT ONLY (SHADOW) ────────────────────────────────────
+#: The paper(s) that can prove each earner's Relationship (key document v1.2, "Relationship: one derived
+#: chip per earner"), as (source, track): 'bc' = the birth certificate, 'gl' = the guardianship letter,
+#: 'link' = the name link on the earner's own IC.
+_RELATIONSHIP_PAPERS = {'mother': (('bc', 'relationship'),),
+                        'father': (('bc', 'relationship'), ('link', 'name_link')),
+                        'guardian': (('gl', 'relationship'),),
+                        'brother': (('link', 'sibling_link'),), 'sister': (('link', 'sibling_link'),)}
+
+
+def _income_payload(doc, s):
+    return None if doc is None else income_doc_payload(doc, s)
+
+
+def _relationship_entry(member, ic_payload, bc, gl):
+    """The earner's ONE Relationship entry: the better paper (``v11_best_relationship``), on the track of
+    the paper it came from. No paper with a Relationship row: a missing document (every chip red); a
+    brother's or sister's link scores 0 even then."""
+    from . import doc_chips_identity, doc_chips_relationship
+    lists = []
+    for source, track in _RELATIONSHIP_PAPERS.get(member, ()):
+        if source == 'bc' and bc is not None and isinstance(bc.get('bc_check'), dict):
+            lists.append((track, doc_chips_relationship.v11_bc_rows(bc, bc['bc_check'], member)))
+        elif source == 'gl' and gl is not None and isinstance(gl.get('guardianship_check'), dict):
+            lists.append((track, doc_chips_relationship.v11_guardianship_rows(gl, gl['guardianship_check'])))
+        elif source == 'link' and ic_payload is not None and isinstance(ic_payload.get('income_ic_check'), dict):
+            lists.append((track, doc_chips_identity.v11_parent_ic_rows(
+                ic_payload, ic_payload['income_ic_check'], officer=True)))
+    best = doc_chips_relationship.v11_best_relationship([rows for _t, rows in lists])
+    for track, rows in lists:
+        if any(r is best for r in rows):
+            return _entry(track, rows)
+    return _missing('sibling_link' if member in ('brother', 'sister') else 'relationship')
+
+
+def _parent_ic_entry(application, member, s, informal=False):
+    """``(entry, payload)`` of the earner's IC. Route 3 (``informal``): the served check with the support
+    letter's ``proof_*`` words laid over it (``support_letter_proof``) when there is one to compare."""
+    from . import doc_chips_identity
+    from .income_engine import _member_ic_doc
+    from .income_engine.identity_checks import support_letter_proof
+    doc = _member_ic_doc(application, member)
+    p = _income_payload(doc, s)
+    c = p.get('income_ic_check') if p is not None else None
+    if not isinstance(c, dict):
+        return _missing('parent_ic'), None
+    if informal:
+        proof = support_letter_proof(doc, c)
+        c = c if proof is None else dict(c, **proof)
+    return _entry('parent_ic', doc_chips_identity.v11_parent_ic_rows(p, c, informal=informal)), p
+
+
+def _str_route(application, str_doc, s, bc, gl):
+    from . import doc_chips_income
+    member = ((getattr(str_doc, 'household_member', '') or '').strip()
+              or (getattr(application, 'income_earner', '') or '').strip())
+    ic, ic_p = _parent_ic_entry(application, member, s) if member else (_missing('parent_ic'), None)
+    return {'kind': 'str', 'entries': [_entry('str', doc_chips_income.v11_str_rows(_income_payload(str_doc, s))),
+                                       ic, _relationship_entry(member, ic_p, bc, gl)]}
+
+
+def _earner_proof_entry(application, member, s, informal):
+    """Route 2: the payslip OR the EPF statement (``any_of``: the card points take the one with fewer
+    points). Route 3: the support letter. None there: a missing document."""
+    from . import doc_chips_income
+    from .income_engine import _cluster_docs
+    if informal:
+        doc = _cluster_docs(application, member, 'income_support_doc').first()
+        return (_missing('support_doc') if doc is None else
+                _entry('support_doc', doc_chips_income.v11_support_doc_rows(_income_payload(doc, s))))
+    found = [d for d in (_cluster_docs(application, member, dt).first() for dt in ('salary_slip', 'epf')) if d]
+    if not found:
+        return _missing('income_proof')
+    return {'any_of': [_entry('income_proof', doc_chips_income.v11_income_proof_rows(_income_payload(d, s)))
+                       for d in found]}
+
+
+def _salary_route(application, members, s, bc, gl):
+    from . import doc_chips_income
+    from .income_engine import earner_monthly_income, member_is_informal
+    from .income_engine.amounts import household_income_line
+    entries, items = [], []
+    for member in members:
+        informal = member_is_informal(application, member)
+        entries.append(_earner_proof_entry(application, member, s, informal))
+        ic, ic_p = _parent_ic_entry(application, member, s, informal=informal)
+        entries += [ic, _relationship_entry(member, ic_p, bc, gl)]
+        amount, _source = earner_monthly_income(application, member)
+        items.append({'amount': amount, 'state': 'unreadable' if amount is None else 'read'})
+    limit = doc_chips_income.v11_within_limit(items, household_income_line(application))
+    entries.append(_entry('within_limit', [limit['row']]))
+    return {'kind': 'salary', 'entries': entries, 'over_limit': limit['over_limit']}
+
+
+def income_card_input(application) -> list:
+    """SHADOW, report only (request #90 P2f2b; key document v1.2, "Income"): the Income card's routes for
+    ``card_points_income.income_card_score``. Nothing live calls it (tests/test_req90_p2f1_income_report_only).
+
+    - STR route, only when an STR document is there: the STR, the STR holder's IC (the STR's member tag, else
+      the declared earner) and that earner's Relationship.
+    - Salary route, when the household has working members (``effective_working_members``, ``any_route``:
+      extra proof can only help, principle 7): per earner the payslip or EPF (``any_of``), or for an informal
+      earner the support letter; the earner's IC (route 3: against the letter); the Relationship. Then ONE
+      household Within limit entry (``v11_within_limit`` on ``earner_monthly_income``, against the live line
+      ``household_income_line``); its ``over_limit`` makes the route Rule not met.
+    Missing documents are ``_missing``; Waiting is carried by the rows ('pending'), display only."""
+    from .income_engine import effective_working_members
+    s = _officer_serializer()
+    routes = []
+    with snapshot_unless_open(application):
+        bc = _income_payload(latest_doc(application, 'birth_certificate'), s)
+        gl = _income_payload(latest_doc(application, 'guardianship_letter'), s)
+        str_doc = latest_doc(application, 'str')
+        if str_doc is not None:
+            routes.append(_str_route(application, str_doc, s, bc, gl))
+        members = effective_working_members(application, any_route=True)
+        if members:
+            routes.append(_salary_route(application, members, s, bc, gl))
+    return routes
