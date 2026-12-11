@@ -90,6 +90,9 @@ https://claude.ai/artifact/Nf6WeRJJ6A1RSjrTzAzyqg)
   `admin-api/mentorDesk.ts`, `views_admin/mentor_students.py`, their URLs, tests and access-checklist
   entries. `LogMeetingSheet.tsx` moves to the Scholars file. `/admin/my-students` per question Q2.
 - `mentor_desk.mentor_of` stays: it is the gate every door asks.
+- Follow-ups from the part 1 reviews (dead code, clear in part 3): the `as_mentor` branch of the Activity GET
+  (`views_admin/scholars.py`, unreachable now that the read answers 404 first) and the unused `names_only`
+  parameter of `letters.admin_dict`.
 
 ### Files likely touched (S6e)
 
@@ -172,6 +175,7 @@ the scholarship leaf on main.
   link added by S6g, or room for one), so S6g needs no change to S6f's meaning.
 - **Gates:** Opus build, adversarial review, owner phone check (money). Likely one migration (the pot, its
   balance and the welfare line).
+- **Status:** a plan section only. Nothing is built until the owner says build.
 
 ## 5. The mentoring pages redesign (everything the owner asked)
 
