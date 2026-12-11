@@ -24,14 +24,17 @@ import type { AdminScholarshipDetail, AdminVerdictFact, AdminVerdictItem, Verdic
 
 import type { T } from './shared'
 
-// Income only (I/A/P rows come from the card notes). The soft signals move to "For the interview".
-const incomeDetail = (f: AdminVerdictFact, band: FactBand) => {
+// Today's detail list, for every card WITHOUT a served note: Income (until Sprint 3), and an
+// Identity, Academic or Pathway card the server sent no note for (a card it could not score by
+// points, an older API, the serializer's fallback), so its reason (#804) is never lost. The soft
+// signals move to "For the interview".
+const legacyDetail = (f: AdminVerdictFact, band: FactBand) => {
   const d = factDetailItems(f, band)
   return { unresolved: d.unresolved, evidence: d.evidence.filter((e) => !INTERVIEW_SIGNALS.has(e.code)) }
 }
-const hasDetail = (f: AdminVerdictFact, band: FactBand) => {
-  if (NOTE_CARDS.includes(f.fact)) return false
-  const d = incomeDetail(f, band)
+const hasDetail = (f: AdminVerdictFact, band: FactBand, noted: ReadonlySet<string>) => {
+  if (noted.has(f.fact)) return false
+  const d = legacyDetail(f, band)
   return d.unresolved.length + d.evidence.length > 0
 }
 
@@ -55,6 +58,8 @@ export function VerificationVerdict({ app, t, caseSummary }: {
     t(`admin.scholarship.verdict.item.${verdictItemKey(it)}`, localiseParams(it.params, t))
   const course = declaredCourse(app.verdict, t)
   const notes = (app.ai_card_notes || []).filter((n) => NOTE_CARDS.includes(n.card))
+  // A card is note-driven only when a note is served FOR it; any other card keeps today's look.
+  const noted: ReadonlySet<string> = new Set(notes.map((n) => n.card))
   const soft = interviewSignals(app.verdict)
   return (<>
 
@@ -94,11 +99,12 @@ export function VerificationVerdict({ app, t, caseSummary }: {
               red: 'text-critical-700',
               grey: 'text-ground-600',
             }[tone]
-            // Income keeps today's subtitle (first problem or evidence line) until Sprint 3. The
-            // other tiles show the band only: their reasons are the rows below, so nothing is cut off.
+            // A card with a served note shows the band only: its reasons are its row below, so nothing
+            // is cut off. Any other card (Income until Sprint 3, or a card with no note) keeps today's
+            // subtitle (#804: the confident disqualifier leads). A Certain card shows none, even while waiting.
             const subItem = factSubtitleItem(f, band)
             const subtitle = subItem ? resolve(subItem) : t(`admin.scholarship.verdict.status.${f.status}`)
-            const showSubtitle = tone !== 'green' && !NOTE_CARDS.includes(f.fact)
+            const showSubtitle = tone !== 'green' && band !== 'certain' && !noted.has(f.fact)
             const isGreen = tone === 'green'
             return (
               <div key={f.fact} data-testid={`verdict-tile-${f.fact}`}
@@ -182,12 +188,12 @@ export function VerificationVerdict({ app, t, caseSummary }: {
             Pathway card that is not Certain, from the served card notes (Found / Needed, or "To
             make it Certain" for a card that does not block). A Certain card gets no row. Income
             keeps today's list (below the rows) until Sprint 3. */}
-        {(notes.length > 0 || (app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f))) || soft.length > 0) && (
+        {(notes.length > 0 || (app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f), noted)) || soft.length > 0) && (
           <div className="mt-3 space-y-2 border-t border-ground-100 pt-3" data-testid="verdict-why">
-            {(notes.length > 0 || (app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f)))) && (
+            {(notes.length > 0 || (app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f), noted))) && (
               <h3 className="text-xs font-semibold text-ground-700">{t('admin.scholarship.verdict.notes.title')}</h3>
             )}
-            {(app.verdict || []).filter((f) => NOTE_CARDS.includes(f.fact)).map((f) => {
+            {(app.verdict || []).filter((f) => noted.has(f.fact)).map((f) => {
               const note = notes.find((n) => n.card === f.fact)
               if (!note) return null
               const lines = cardNoteLines(note, t, { declaredCourse: course })
@@ -195,7 +201,7 @@ export function VerificationVerdict({ app, t, caseSummary }: {
                 <div key={`note-${f.fact}`} data-testid={`verdict-row-${f.fact}`}
                   className="grid gap-1 text-xs text-ground-700 sm:grid-cols-[6.5rem_1fr]">
                   <span className="font-semibold text-ground-900">{t(`admin.scholarship.verdict.fact.${f.fact}`)}</span>
-                  <div className="space-y-0.5">
+                  <div className="min-w-0 space-y-0.5 break-words">
                     {lines.found.length > 0 && (
                       <p>
                         <b>{t('admin.scholarship.verdict.notes.found')}</b>
@@ -215,10 +221,10 @@ export function VerificationVerdict({ app, t, caseSummary }: {
             })}
             {(app.verdict || []).map((f) => {
               const band = bandOf(f)
-              if (band === 'certain' || !hasDetail(f, band)) return null
-              const detail = incomeDetail(f, band)
+              if (band === 'certain' || !hasDetail(f, band, noted)) return null
+              const detail = legacyDetail(f, band)
               return (
-                <div key={`detail-${f.fact}`} className="text-xs text-ground-600">
+                <div key={`detail-${f.fact}`} data-testid={`verdict-detail-${f.fact}`} className="text-xs text-ground-600">
                   <span className="font-medium text-ground-500 uppercase text-xs md:text-[10px] tracking-wide">
                     {t(`admin.scholarship.verdict.fact.${f.fact}`)}
                   </span>

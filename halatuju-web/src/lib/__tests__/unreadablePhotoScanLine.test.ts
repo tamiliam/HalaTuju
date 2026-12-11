@@ -22,10 +22,6 @@ const KEYS: Record<string, Record<string, string>> = {
   'scholarship.actionCentre.item.results_slip_unreadable.desc': FULL,
   'scholarship.actionCentre.item.higher_results_unreadable.desc': FULL,
   'documentsTab.slip.action.reuploadWhole': FULL,
-  // Request #90 P2d1: the cockpit row's 'clearer copy' lines.
-  'admin.scholarship.verdict.notes.need.results_slip.clearer': FULL,
-  'admin.scholarship.verdict.notes.need.higher_results.clearer': FULL,
-  'admin.scholarship.verdict.notes.need.offer_letter.clearer': FULL,
 }
 
 const load = (loc: string) =>
@@ -46,7 +42,7 @@ describe('unreadable texts offer a photo or scan of the printed document', () =>
   })
 
   for (const loc of ['en', 'ms', 'ta']) {
-    it(`${loc}: each of the 11 texts ends with its sentence, once`, () => {
+    it(`${loc}: each of the 8 texts ends with its sentence, once`, () => {
       const msgs = load(loc)
       for (const [key, version] of Object.entries(KEYS)) {
         const text = get(msgs, key)

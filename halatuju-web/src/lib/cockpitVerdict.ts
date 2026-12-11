@@ -69,6 +69,10 @@ export function factBandOf(
 // The confident "outside this gift's criteria" codes: usually the reason a tile is red. PINNED to the
 // backend `award.CONFIDENT_DISQUALIFIERS` by `__tests__/disqualifier-drift.test.ts`. Request #90 P2b2:
 // `offer_not_official` is no longer one (a not-official offer is a red Type chip, so Can't verify).
+// The "genuineness NOT checked yet" note (an evidence code the subtitle promotes on a tile that
+// is not green).
+const HIGHER_RESULTS_NOT_CHECKED = 'higher_results_not_checked'
+
 export const CONFIDENT_DISQUALIFIERS = new Set<string>([
   'income_above_b40_line',
   'pathway_funded_or_abroad',
@@ -77,18 +81,25 @@ export const CONFIDENT_DISQUALIFIERS = new Set<string>([
 ])
 
 /**
- * The tile's one-line subtitle item. Request #90 P2d1: only the INCOME tile still carries one (the
- * Identity, Academic and Pathway tiles show their band only; their reasons are the rows under the
- * tiles, `cardNoteLines`). Income keeps today's look until Sprint 3. A confident disqualifier leads,
- * so the tile names the reason it is red (#804). Next, the first unresolved problem, then the first
- * evidence line. Null = fall back to the status. (The "higher results not checked" promotion went
- * with the Academic subtitle.)
+ * The tile's one-line subtitle item, for a tile WITHOUT a served card note: the Income tile (until
+ * Sprint 3), and an Identity, Academic or Pathway card the server sent no note for (a card it could
+ * not score by points, an older API, the serializer's fallback). Request #90 P2d1: a card WITH a
+ * note shows its band only; its reasons are the row under the tiles (`cardNoteLines`).
+ * A confident disqualifier leads, so the tile names the reason it is red (#804). Next, the first
+ * unresolved problem. Otherwise, on a tile that is not green, the "genuineness NOT checked yet"
+ * note leads the positive lines. Then the first evidence line that is not a soft signal (those are
+ * the "For the interview" line; the engine lists the utility lines FIRST in Income evidence).
+ * Null = fall back to the status.
  */
-export function factSubtitleItem(fact: AdminVerdictFact, _band?: FactBand): AdminVerdictItem | null {
+export function factSubtitleItem(fact: AdminVerdictFact, band: FactBand): AdminVerdictItem | null {
   const decisive = fact.unresolved.find((it) => CONFIDENT_DISQUALIFIERS.has(it.code))
   if (decisive) return decisive
   if (fact.unresolved.length > 0) return fact.unresolved[0]
-  return fact.evidence[0] ?? null
+  if (band !== 'certain') {
+    const nc = fact.evidence.find((e) => e.code === HIGHER_RESULTS_NOT_CHECKED)
+    if (nc) return nc
+  }
+  return fact.evidence.find((e) => !INTERVIEW_SIGNALS.has(e.code)) ?? null
 }
 
 /** The detail list under the tiles: every line except the one the tile's subtitle already shows. */
@@ -115,8 +126,12 @@ export function isWaitingTile(fact: AdminVerdictFact, band: FactBand): boolean {
   return NOTE_CARDS.includes(fact.fact) && fact.waiting === true && BAND_TONE[band] !== 'red'
 }
 
-/** The soft signals (they cost no points) that show as one "For the interview" line. Pinned to the
- *  backend `fact_bands.SOFT_EVIDENCE` (income codes; `pathway_declared` shows on the Pathway row). */
+/** The soft signals (they cost no points) that show as one "For the interview" line: the utility
+ *  lines the key doc names (water and electricity bills, unpaid arrears). A SUBSET of the backend
+ *  `fact_bands.SOFT_EVIDENCE`, pinned by `__tests__/cardNotesDrift.test.ts`: every other soft
+ *  code is listed there with where it shows instead (`pathway_declared` on the Pathway row; the
+ *  EPF and household-size lines stay in the Income list until Sprint 3), so a new backend soft code
+ *  fails the test until someone decides where it goes. */
 export const INTERVIEW_SIGNALS = new Set<string>(['utility_percapita_b40', 'utility_percapita_high', 'utility_hardship'])
 
 export function interviewSignals(verdict: AdminVerdictFact[] | null | undefined): AdminVerdictItem[] {
@@ -147,6 +162,15 @@ export interface NoteRowLines {
 
 const NOTE = 'admin.scholarship.verdict.notes'
 const UNREADABLE_REASONS = new Set(['not_readable', 'unreadable'])
+/** The value chips of each track (`card_points.WEIGHTS` without `type` and the 0-weight reporting
+ *  date). When every one of them is unreadable, the whole document "cannot be read". */
+export const READ_CHIPS: Record<string, readonly string[]> = {
+  ic: ['name', 'ic_no'],
+  spm_slip: ['results', 'subjects', 'name', 'ic'],
+  stpm: ['kind', 'cgpa', 'results', 'name', 'ic'],
+  higher: ['kind', 'cgpa', 'name', 'ic'],
+  offer: ['pathway', 'name', 'ic_no'],
+}
 /** The chip that IS the broken rule: its sentence is the rule's, so the chip is not repeated. */
 const RULE_CHIP: Record<string, string> = { pathway: 'pathway', academic: 'results' }
 /** The documents a broken rule is about: the rule's own "needed" line replaces theirs. */
@@ -200,7 +224,12 @@ export function cardNoteLines(
     const chips = items.filter((x) => x.chip !== null)
     const unread = chips.filter((x) => UNREADABLE_REASONS.has(x.reason))
     if (unread.length) {
-      found.push({ text: tOr(t, `${NOTE}.cannotRead.${track}`, t(`${NOTE}.cannotRead.any`, { doc })) })
+      // "The IC photo cannot be read" only when NONE of the document's values could be read (mock
+      // v2: Name and IC No both unreadable). One unreadable chip names just that chip.
+      const values = READ_CHIPS[track]
+      if (values && values.every((c) => unread.some((x) => x.chip === c))) {
+        found.push({ text: tOr(t, `${NOTE}.cannotRead.${track}`, t(`${NOTE}.cannotRead.any`, { doc })) })
+      }
       found.push({ text: t(`${NOTE}.unreadable_${plural(unread)}`, { chips: names(unread) }), points: pts(sum(unread)) })
     }
     for (const state of ['red', 'amber'] as const) {

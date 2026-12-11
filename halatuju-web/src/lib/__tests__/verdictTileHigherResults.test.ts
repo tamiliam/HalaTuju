@@ -1,8 +1,9 @@
 /**
  * Owner rulings 2026-11-17 kept the "not checked yet" line on the Academic tile. Request #90 P2d1
- * (mock v2, owner "mock ok"): the Academic tile now shows its band ONLY, and its reasons are the
- * Academic row under the tiles (from the served card notes). The not-checked promotion left the
- * subtitle with it. The tile's band is computed on the server (F2; `tests/test_fact_bands.py`).
+ * (mock v2, owner "mock ok"): an Academic tile WITH a served card note shows its band only, and its
+ * reasons are the Academic row under the tiles. A tile with NO served note (review r1 B1: the card
+ * was not scored by points, or the notes are missing) keeps today's subtitle, so the not-checked
+ * promotion stays for that case. The tile's band is computed on the server (F2; `tests/test_fact_bands.py`).
  */
 import { NOTE_CARDS, cardNoteLines, factDetailItems, factSubtitleItem } from '@/lib/officerCockpit'
 import type { AdminVerdictFact, AiCardNote } from '@/lib/admin-api'
@@ -19,9 +20,15 @@ describe('Academic tile - band only (#90 P2d1)', () => {
     expect(NOTE_CARDS).toContain('academic')
     expect(NOTE_CARDS).not.toContain('income')
   })
-  test('the subtitle helper no longer promotes the not-checked note', () => {
-    expect(factSubtitleItem(academic('review', ['name_ok', 'higher_results_not_checked']), 'unsure')?.code).toBe('name_ok')
+  test('no served note: a non-Certain tile still promotes the not-checked note (#745/#257)', () => {
+    expect(factSubtitleItem(academic('review', ['name_ok', 'higher_results_not_checked']), 'unsure')?.code)
+      .toBe('higher_results_not_checked')
+    expect(factSubtitleItem(academic('review', ['name_ok', 'higher_results_not_checked'], ['higher_results_kind_differs']), 'unsure')?.code)
+      .toBe('higher_results_kind_differs')
     expect(factSubtitleItem(academic('review', []), 'unsure')).toBeNull()
+  })
+  test('a Certain tile does not promote the not-checked note', () => {
+    expect(factSubtitleItem(academic('verified', ['name_ok', 'higher_results_not_checked']), 'certain')?.code).toBe('name_ok')
   })
   test('the not-checked sentence stays in en (other screens still show it)', () => {
     const t = (enMessages as any).admin.scholarship.verdict.item.higher_results_not_checked
