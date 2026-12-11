@@ -131,7 +131,7 @@ def rhythm_filter(qs, kind, every=None, today=None):
 def below_line_q(key, custom):
     """Latest accepted CGPA under THEIR organisation's `key` line (`maintenance_min_cgpa` or
     `maintenance_failing_cgpa`), the rest following the platform default. `custom` = `scholars.custom_lines()`."""
-    from apps.courses import org_config
+    from apps.courses.public import org_config
     own = {o: Decimal(str(v)) for o, v in custom[key].items()}
     cond = Q(latest_cgpa__lt=Decimal(str(org_config.default(key)))) & ~Q(owning_organisation_id__in=list(own))
     for org_id, line in own.items():
