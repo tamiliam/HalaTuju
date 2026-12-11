@@ -2,7 +2,9 @@
  * @jest-environment jsdom
  *
  * Request #80: the Blockers box says what the student still has to do. Three states
- * (owes / awaiting consent / everything in) and the box is drawn for shortlisted only.
+ * (still needed / awaiting consent / everything in) and the box is drawn for shortlisted only.
+ * Request #90 P2d2: "still needed" lists form steps by name, then the red cards in one sentence per
+ * band, then today's income lines (key doc v1.2 "The Blockers box", mock v2).
  */
 import * as fs from 'fs'
 import * as path from 'path'
@@ -33,7 +35,8 @@ function lookup(messages: Record<string, unknown>, dotted: string): string {
 }
 
 const en = load('en')
-const tReal = ((k: string) => lookup(en, k)) as unknown as T
+const tReal = ((k: string, vars?: Record<string, string>) =>
+  lookup(en, k).replace(/\{(\w+)\}/g, (_m, v: string) => vars?.[v] ?? `{${v}}`)) as unknown as T
 
 function mk(status: string, codes: string[], consentDone: boolean) {
   return {
@@ -57,7 +60,7 @@ describe('BlockersPanel (request #80)', () => {
     draw(mk('shortlisted', [], true), tKey)
     expect(screen.getByText(`${KEY}.none`)).toBeTruthy()
     expect(screen.queryByText(`${KEY}.awaitingConsent`)).toBeNull()
-    expect(screen.queryByText(`${KEY}.owes`)).toBeNull()
+    expect(screen.queryByText(`${KEY}.stillNeeded`)).toBeNull()
   })
 
   it('shortlisted, nothing owed, consent not given: shows awaitingConsent, not "none"', () => {
@@ -66,9 +69,9 @@ describe('BlockersPanel (request #80)', () => {
     expect(screen.queryByText(`${KEY}.none`)).toBeNull()
   })
 
-  it('shortlisted with one blocker: shows owes, not "none"', () => {
+  it('shortlisted with one blocker: shows "still needed", not "none"', () => {
     draw(mk('shortlisted', ['quiz_incomplete'], true), tKey)
-    expect(screen.getByText(`${KEY}.owes`)).toBeTruthy()
+    expect(screen.getByText(`${KEY}.stillNeeded`)).toBeTruthy()
     expect(screen.queryByText(`${KEY}.none`)).toBeNull()
   })
 
@@ -82,6 +85,66 @@ describe('BlockersPanel (request #80)', () => {
     const { container } = draw(mk('shortlisted', [], true), tReal)
     expect(container.textContent).toContain(NEW_EN)
     expect(screen.getByText(NEW_EN)).toBeTruthy()
+  })
+})
+
+describe('BlockersPanel: form steps, red cards, documents (request #90 P2d2)', () => {
+  it('mock v2 case: form steps by name, one sentence per red band, then the income lines', () => {
+    const { container } = draw(mk('shortlisted', ['quiz_incomplete', 'address_incomplete',
+      'identity_unverifiable', 'pathway_rule_not_met', 'str_missing'], false), tReal)
+    const text = container.textContent || ''
+    expect(text).toContain('Still needed before consent')
+    expect(screen.getByText('Quiz: not finished.')).toBeTruthy()
+    expect(screen.getByText('Your Story: Home address.')).toBeTruthy()
+    expect(screen.getByTestId('blockers-cards').textContent).toBe(
+      "1 card is in Can't verify state: Identity. 1 card is in Rule not met state: Pathway. See the cards.")
+    expect(screen.getByText(lookup(en, `${KEY}.item.str_missing`))).toBeTruthy()
+    // Form steps come before Documents; no "stuck at" line any more.
+    expect(text.indexOf('Form steps')).toBeLessThan(text.indexOf('Documents'))
+    expect(text).not.toMatch(/stuck/i)
+    expect(screen.queryByText('All done.')).toBeNull()
+  })
+
+  it('two cards in one band are counted and named in card order', () => {
+    draw(mk('shortlisted', ['pathway_unverifiable', 'academic_unverifiable'], true), tReal)
+    expect(screen.getByTestId('blockers-cards').textContent).toBe(
+      "2 cards are in Can't verify state: Academic, Pathway. See the cards.")
+  })
+
+  it('no form step owed: "All done." under Form steps', () => {
+    draw(mk('shortlisted', ['academic_rule_not_met'], true), tReal)
+    expect(screen.getAllByText('All done.')).toHaveLength(1)
+    expect(screen.getByTestId('blockers-cards').textContent).toBe(
+      '1 card is in Rule not met state: Academic. See the cards.')
+  })
+
+  it('only form steps owed: "All done." under Documents, no card sentence', () => {
+    draw(mk('shortlisted', ['funding_incomplete'], true), tReal)
+    expect(screen.getByText('Funding: not finished.')).toBeTruthy()
+    expect(screen.getAllByText('All done.')).toHaveLength(1)
+    expect(screen.queryByTestId('blockers-cards')).toBeNull()
+  })
+
+  it('member-qualified and service codes keep their own lines', () => {
+    draw(mk('shortlisted', ['parent_ic_missing:mother', 'ic_service_down'], true), tKey)
+    expect(screen.getByText(`${KEY}.item.parent_ic_missing_member`)).toBeTruthy()
+    expect(screen.getByText(`${KEY}.item.ic_service_down`)).toBeTruthy()
+  })
+
+  it.each(['en', 'ms', 'ta'])('%s has every new Blockers word', (code) => {
+    const m = load(code)
+    for (const k of ['stillNeeded', 'formSteps', 'documents', 'allDone', 'cardsInBand_one',
+      'cardsInBand_other', 'seeCards', 'formStep.quiz_incomplete', 'formStep.story_incomplete',
+      'formStep.family_incomplete', 'formStep.address_incomplete', 'formStep.funding_incomplete',
+      'item.ic_service_down', 'item.checks_unavailable']) {
+      const v = lookup(m, `${KEY}.${k}`)
+      expect(typeof v).toBe('string')
+      expect(v.trim().length).toBeGreaterThan(0)
+    }
+    for (const k of ['cardsInBand_one', 'cardsInBand_other']) {
+      for (const ph of ['{band}', '{cards}']) expect(lookup(m, `${KEY}.${k}`)).toContain(ph)
+    }
+    expect(lookup(m, `${KEY}.cardsInBand_other`)).toContain('{n}')
   })
 })
 
