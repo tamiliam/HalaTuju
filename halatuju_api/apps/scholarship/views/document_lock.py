@@ -11,6 +11,9 @@ Three uploads stay open after the lock because the case itself asks for them the
   maintenance);
 * the two higher-results asks, which Check 2 may raise while interviewing / interviewed
   (`higher_owed.LATE_ASK_STATUSES`, owner 2026-11-07).
+
+Data Safety S3 (F7): from Submit until that lock, a COMPULSORY document can be REPLACED (a re-upload
+soft-supersedes it) but not REMOVED (`compulsory_remove_refusal`). See that function.
 """
 from rest_framework import status
 from rest_framework.response import Response
@@ -53,4 +56,35 @@ def documents_locked_refusal(app, doc_type):
     if doc_type_open(app, doc_type):
         return None
     return Response({'error': DOCUMENTS_LOCKED, 'code': DOCUMENTS_LOCKED, 'message': _MESSAGE},
+                    status=status.HTTP_409_CONFLICT)
+
+
+COMPULSORY_KEPT = 'compulsory_document_kept'
+_KEPT_MESSAGE = ('Your application has been submitted and this document is required for it, so it can '
+                 'be replaced but not removed. Upload the new copy to replace it.')
+#: The classes a submitted case rests on: the ones the SUBMITTED completeness bar holds
+#: (`services/completeness.py`, the grandfathered branch): the identity card (the student's and each
+#: family member's, one class), the parent / guardian IC and the results (the SPM slip, or the third
+#: route's upload). Removing one of them used to un-submit the case (`revert_if_profile_incomplete`).
+#: NOT the offer letter: that bar does not hold it, a removal leaves the case submitted and re-asks
+#: through its ticket (TD-079). NOT the income documents: which of them a case rests on is the route
+#: engine's answer per member, and that is a follow-up for the owner (data-safety-s3-plan.md).
+COMPULSORY_AFTER_SUBMIT = frozenset({'ic', 'parent_ic', 'results_slip', 'higher_results'})
+
+
+def submitted_case(app):
+    """The Data Safety S1 test for "submitted": either stamp, or a status only a submitted case
+    reaches (`profile_sync_rule.SUBMITTED_STATUSES`). A send-back case keeps its first stamp."""
+    from apps.courses.profile_sync_rule import SUBMITTED_STATUSES
+    return (app.first_submitted_at is not None or app.profile_completed_at is not None
+            or app.status in SUBMITTED_STATUSES)
+
+
+def compulsory_remove_refusal(app, doc_type):
+    """A 409 Response if a Remove of a `doc_type` document on `app` would take a compulsory document
+    off a submitted case, else None. Before Submit every Remove stays open; optional classes stay open
+    after it. The upload (replace) path never asks this."""
+    if doc_type not in COMPULSORY_AFTER_SUBMIT or not submitted_case(app):
+        return None
+    return Response({'error': COMPULSORY_KEPT, 'code': COMPULSORY_KEPT, 'message': _KEPT_MESSAGE},
                     status=status.HTTP_409_CONFLICT)

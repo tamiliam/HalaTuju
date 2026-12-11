@@ -19,7 +19,7 @@ from .common import _current_application
 from ..document_replace import (
     SlotBook, earner_tag, keep_count_before_remove, record_upload, replace_refusal, request_code_refusal,
 )
-from .document_lock import documents_locked_refusal, lock_state
+from .document_lock import compulsory_remove_refusal, documents_locked_refusal, lock_state
 from .document_rules import _BYPASS_JUDGE_TYPES, _is_allowed_upload, RELATIONSHIP_DOC_TYPES
 
 
@@ -347,6 +347,9 @@ class DocumentDetailView(APIView):
         locked = documents_locked_refusal(doc.application, doc.doc_type)   # slip_locked stays the more specific answer
         if locked:
             return locked
+        kept = compulsory_remove_refusal(doc.application, doc.doc_type)   # Data Safety S3 (F7)
+        if kept:
+            return kept
         # An explicit "Remove" fully clears the slot INCLUDING its version history — this is a
         # deliberate student action, not a replace. Hard-delete the live row AND every superseded
         # ancestor it replaced (walk the `supersedes` chain transitively — a slot can have several
