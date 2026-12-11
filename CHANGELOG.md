@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Data Safety sprint S2 - a blank save never wipes a saved answer (2026-12-11, branch s2-blank-guard, not live)
+
+Plan `docs/plans/data-safety-s2-plan.md`. No migration. Services: both.
+
+- One rule, one home: `apps/courses/blank_guard.py`. A blank (None, empty text, empty list or map) never overwrites a saved answer; a new value wins; 0 and False are answers. Owner ruling D2: only an optional field can be cleared, and only when the save names it in `clear_fields`.
+- `PUT /profile/` drops blank overwrites (F5, F16); its copy to an open application is guarded and now runs `revert_if_profile_incomplete` (F10). The application PATCH guards the story, funding and address fields (F2, F4). The family roster and pathway copies keep the saved value on a blank, both ways (F3). The school guard uses the same helper.
+- D2 (a): removing the last elective is sent as a named clear and the S1 backstop honours it (never on the sign-in resend). D2 (b): the switch back to SPM still deletes STPM results (regression test).
+- Web: `/profile` sends only the keys that changed since the section opened (`profilePayload.ts`), naming emptied fields in `clear_fields`; the results pages remember an elective removal (`lib/resultsClears.ts`) and send it once with the next sync.
+- Tests: `test_blank_guard.py` (16), `profilePayload.test.ts`, `resultsClears.test.ts`, two sync tests; older blank-overwrite tests moved to the new rule.
+- Not built: F9 (needs a column), the `income_*` and SPM split keys, the story page's web `clear_fields`.
+
 ### feat: Data Safety sprint S1 - after Submit, the sign-in sync fills empty fields and never replaces a saved one (2026-12-10, branch s1-sync-guard, not live)
 
 **S1 v2, API part** (owner, 10 Dec 2026, option B; supersedes the option A bullets below where they differ; plan `docs/plans/data-safety-s1-plan.md`, "S1 v2"):
