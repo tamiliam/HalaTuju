@@ -1,5 +1,12 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-12 — A mentor sees the published sponsor profile, via pool.profile_published (owner widening 11 Dec; sponsor side unchanged by owner ruling 12 Dec; S6e part 1a-B)
+
+- **The ruling.** A mentor sees the published sponsor profile, via `pool.profile_published`; owner widening 11 Dec 2026 (plan `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` section 3a, "About this scholar" on Profile); sponsor side unchanged by owner ruling 12 Dec 2026 ("Why should the sponsor not see the scholar he sponsored?").
+- **The one home (Wipe Guard, 11 Dec).** `pool.profile_published(application)` is the ONE home of "this sponsor profile is published": a single function in `pool.py`. `is_pool_eligible` and the mentor file (`scholars.mentor_file_payload`) read it; `eligible_pool_queryset` and `display_pool_queryset` keep `sponsor_profile__anon_published=True`, the SQL form of the same flag.
+- **What a mentor gets.** The mentor file gains `anon_profile` (in `scholars.MENTOR_FILE_KEYS`): the profile's `anon_markdown` only while it is published, otherwise `''` (no profile, a draft, or a reopen that set `anon_published` back to False). Nothing else from the sponsor side: no blurb, reference, sponsor, amount or link. An ended assignment or another mentor's scholar is the file's 404. Admin payloads are unchanged; the sponsor serializers (`sponsor.py`, `sponsor_students.py`) are untouched. Pinned by `tests/test_s6e_mentor_profile.py`.
+- **Left open.** The sponsor-side edge after a reopen that ends without a re-publish is the lead's TD-NEW sponsor-my-student-anon-unpublished, not this change.
+
 ## 2026-12-11 — Mentors see the results-due date and their own last meeting on Scholars (owner, approved widening; Wipe Guard conditions, S6e part 1a-A)
 
 - **The widening (owner, 11 Dec 2026, plan `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` section 3a).** A mentor-only caller on Scholars gets the results-due date again: `next_due` leaves `MENTOR_ROW_DROP` (`views_admin/scholars.py`) and joins `scholars.MENTOR_FILE_KEYS` with `last_met`. Their sorts gain due, year and last met; their filters gain Intake, Results (a standing word) and the meeting rhythm.

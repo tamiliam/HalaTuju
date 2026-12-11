@@ -397,8 +397,11 @@ def file_payload(app):
 #: dates or the thresholds. An allowlist: a key added to `file_payload` tomorrow stays out.
 #: S6e part 1a-A (owner, 11 Dec 2026, an approved widening; docs/decisions.md): the results-due date
 #: (`next_due`) and `last_met`, the latest of THEIR OWN meetings with the scholar (never another mentor's).
+#: S6e part 1a-B (owner widening 11 Dec 2026; docs/decisions.md): `anon_profile`, the sponsor profile's
+#: anonymised text ("About this scholar") ONLY while it is published (`pool.profile_published`), else ''.
 MENTOR_FILE_KEYS = ('id', 'name', 'gift', 'course', 'institution', 'in_maintenance', 'has_file',
-                    'latest_result', 'standing', 'mentor', 'asked_for_help', 'next_due', 'last_met')
+                    'latest_result', 'standing', 'mentor', 'asked_for_help', 'next_due', 'last_met',
+                    'anon_profile')
 
 
 def mentor_file_payload(app, mentor_id):
@@ -416,8 +419,16 @@ def mentor_file_payload(app, mentor_id):
         'asked_for_help': _help(app),
         'next_due': results_expectations.next_due(app),
         'last_met': scholars_filters.file_last_met(app, mentor_id),
+        'anon_profile': _published_profile(app),
     }
     return {k: v for k, v in body.items() if k in MENTOR_FILE_KEYS}
+
+
+def _published_profile(app):
+    """The sponsor profile's anonymised text, only when published (`pool.profile_published`, the one home);
+    '' otherwise. Nothing else from the sponsor side: no sponsor, reference, amount or link."""
+    from . import pool
+    return (app.sponsor_profile.anon_markdown or '') if pool.profile_published(app) else ''
 
 
 def controls(app, *, can_write, can_hold, can_review_results=None, can_write_activity=False,
