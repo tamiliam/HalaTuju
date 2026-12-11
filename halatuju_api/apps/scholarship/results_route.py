@@ -475,10 +475,12 @@ def note_profile_switch(profile, *, kind, cleared, cgpa):
     `results_switch.ROUTE_SWITCHED`, which the cockpit draws no line for yet) leave the same reviewer note as "SPM results only" on every application the
     engine has scored but that is not yet Submitted (status submitted / shortlisted, outside S1's
     "submitted"): it was scored on results she no longer holds. A Submitted case never gets here
-    (the lock refuses the clear). Returns the applications noted."""
+    (the lock refuses the clear). Call inside the profile save's transaction (the rows are locked).
+    Returns the applications noted."""
     from apps.courses import public as courses_public
     apps = list(profile.scholarship_applications.filter(status__in=_SCORED_BEFORE_SUBMIT)
-                .exclude(courses_public.profile_sync_rule.submitted_q()))
+                .exclude(courses_public.profile_sync_rule.submitted_q())
+                .select_for_update())       # review round 2: the notes' read-modify-write, in the save's atomic
     for application in apps:
         _note(application, kind, cleared=cleared, cgpa=cgpa, by='student')
         logger.info('AUDIT results_switched_on_profile app=%s profile=%s kind=%s cleared=%s',

@@ -207,24 +207,61 @@ def keep_locked_results(instance, attrs, wiped, quiet):
     return True
 
 
-#: The stored results a blank may not wipe while the lock holds (`keep_locked_on_blank`).
-_LOCKED_RESULT_FIELDS = ('stpm_grades', 'stpm_cgpa', 'stpm_koko') + _HIGHER_FIELDS
+#: The stored results a blank may not wipe while the lock holds (`keep_locked_on_blank`): every
+#: results field the verdict, eligibility or merit reads (review round 2, finding 1: the SPM maps,
+#: MUET, the co-curriculum score, the results marker and the completed list, beside the STPM and
+#: third-route fields of round 1; a blank `exam_type` is refused as "not a valid choice" before
+#: this runs). Left out on purpose: the subject lists (`stream_subjects`,
+#: `elective_subjects`, `spm_elective_subjects`, `spm_stream`), which a stream change on the grades
+#: page empties deliberately; the grade-map backstop already keeps them beside a merged-back group.
+_LOCKED_RESULT_FIELDS = (
+    'grades', 'spm_prereq_grades', 'muet_band', 'coq_score', 'results_exam_type',
+    'completed_qualifications', 'stpm_grades', 'stpm_cgpa', 'stpm_koko') + _HIGHER_FIELDS
+#: The grade maps whose single blank subjects the lock keeps (review round 2, finding 2).
+_LOCKED_GRADE_MAPS = ('grades', 'spm_prereq_grades', 'stpm_grades')
 
 
-def keep_locked_on_blank(instance, attrs):
+def _blank_subjects(instance, attrs, source, clear):
+    """{map: [subject]} - each subject the write sends BLANK where a grade is stored, less a subject
+    the save names as removed (S2's ``'<map>:<subject>'`` marker, never on the sign-in resend: the
+    backstop's own rule, `grade_map_backstop.removed_subjects`)."""
+    from .grade_map_backstop import removed_subjects
+    out = {}
+    for field in _LOCKED_GRADE_MAPS:
+        incoming, stored = attrs.get(field), getattr(instance, field, None)
+        if not isinstance(incoming, dict) or not isinstance(stored, dict):
+            continue
+        removed = removed_subjects(field, clear, source)
+        keys = [k for k, v in incoming.items() if v in (None, '') and stored.get(k) not in (None, '')
+                and k not in removed]
+        if keys:
+            out[field] = keys
+    return out
+
+
+def keep_locked_on_blank(instance, attrs, source=None, clear=frozenset()):
     """Review round 1 (finding 1): while the lock holds (`held_results_locked`), a BLANK sent for a
-    stored STPM or third-route result field is DROPPED and the stored value stands, from every
+    stored results field (`_LOCKED_RESULT_FIELDS`) is DROPPED and the stored value stands, from every
     source (S2's "a blank never overwrites"). Without it an empty ``stpm_grades`` with a null
-    ``stpm_cgpa``, or a null ``higher_cgpa``, cleared the results a submitted case rests on, round
-    the refused switch. A non-empty map is a real change (one wrong subject removed) and passes;
-    the deliberate switch to SPM is refused by `apply_spm_switch` before this runs."""
+    ``stpm_cgpa``, an empty SPM ``grades`` or a null ``muet_band`` cleared the results a submitted
+    case rests on, round the refused switch. Review round 2 (finding 2): a blank for ONE subject of
+    a grade map (``{'PA': ''}``, merged by the backstop into an otherwise full map) keeps that
+    subject's stored grade. A subject the page names as removed (``clear``, S2 rule 4) still goes,
+    and a real new grade still wins: only blanks are touched. ``source`` is the sync marker (None for
+    PUT). The deliberate switch to SPM is refused by `apply_spm_switch` before this runs."""
     if instance is None or getattr(instance, 'pk', None) is None:
         return
     blanks = [f for f in _LOCKED_RESULT_FIELDS
               if f in attrs and overwrites_with_blank(getattr(instance, f, None), attrs[f])]
-    if blanks and held_results_locked(instance):
-        for f in blanks:
-            attrs.pop(f)
+    subjects = _blank_subjects(instance, {k: v for k, v in attrs.items() if k not in blanks},
+                               source, clear)
+    if not (blanks or subjects) or not held_results_locked(instance):
+        return
+    for f in blanks:
+        attrs.pop(f)
+    for field, keys in subjects.items():
+        stored = getattr(instance, field)
+        attrs[field] = {**attrs[field], **{k: stored[k] for k in keys}}
 
 
 def ignore_stale_held_resend(instance, attrs):

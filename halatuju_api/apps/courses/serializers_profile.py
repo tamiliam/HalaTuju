@@ -91,14 +91,14 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         """
         inst = self.instance
         # S1 v2: FIRST, so the clears below win.
-        grade_map_backstop.keep_stored_groups(inst, attrs, self.context.get('sync_source'),
-                                              frozenset(attrs.pop('clear_fields', None) or ()))
+        source, clear = self.context.get('sync_source'), frozenset(attrs.pop('clear_fields', None) or ())
+        grade_map_backstop.keep_stored_groups(inst, attrs, source, clear)
         note = (results_switch.switch_note(inst, results_switch.SPM_SWITCHED)
                 if attrs.get('clear_held_results') and inst is not None and inst.pk else None)
         switched = results_switch.apply_spm_switch(inst, attrs)   # before every rule below
         #: Review round 1 (finding 5): read by the view after the save, for the reviewer's note.
         self.results_switch_note = note if switched else None
-        results_switch.keep_locked_on_blank(inst, attrs)          # a blank never wipes locked results
+        results_switch.keep_locked_on_blank(inst, attrs, source, clear)   # a blank never wipes locked results
         results_switch.ignore_stale_held_resend(inst, attrs)      # cleared results stay cleared
         self._refuse_third_route_while_closed(attrs)
 

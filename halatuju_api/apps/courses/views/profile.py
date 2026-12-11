@@ -1,4 +1,5 @@
 """The student profile: read, update and the login-time sync."""
+from django.db import transaction
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -22,12 +23,17 @@ def _scholarship_public():
     return scholarship_public
 
 
-def _note_results_switch(profile, serializer):
-    """Data Safety S3 review round 1 (finding 5): an unlocked profile-side clear of held results
-    leaves the reviewer a note on any scored, not-yet-Submitted application (the scholarship door)."""
-    note = getattr(serializer, 'results_switch_note', None)
-    if note:
-        _scholarship_public().note_profile_switch(profile, **note)
+def _save_and_note(serializer, overrides):
+    """Save the profile, then the reviewer's note on an unlocked profile-side clear of held results
+    (Data Safety S3 review round 1, finding 5: on any scored, not-yet-Submitted application, through
+    the scholarship door). Review round 2 (item 6): ONE transaction, so the clear never lands without
+    its note; the door locks each application row for its notes' read-modify-write."""
+    with transaction.atomic():
+        profile = serializer.save(**overrides)
+        note = getattr(serializer, 'results_switch_note', None)
+        if note:
+            _scholarship_public().note_profile_switch(profile, **note)
+    return profile
 
 
 def _family_list_errors(profile, validated, open_app=None):
@@ -346,8 +352,7 @@ class ProfileView(APIView):
 
         # Sprint B: a foreign student is never Bumiputera (`bumiputera.foreign_never_bumi`).
         overrides.update(foreign_never_bumi(profile, serializer.validated_data))
-        profile = serializer.save(**overrides)
-        _note_results_switch(profile, serializer)
+        profile = _save_and_note(serializer, overrides)
 
         # Reset verification when contact details actually change. Data Safety S3 (F5): compared
         # normalised, so the same address or number sent again keeps "verified".
@@ -470,8 +475,7 @@ class ProfileSyncView(APIView):
         if 'name' in serializer.validated_data:      # scope 3b (E6): the card's words, tidied
             overrides['name'] = _scholarship_public().identity.student_name_to_store(
                 profile, serializer.validated_data['name'])
-        profile = serializer.save(**overrides)
-        _note_results_switch(profile, serializer)
+        profile = _save_and_note(serializer, overrides)
 
         # A `?ref=` code the browser resends on EVERY sign-in: the REFERRAL PARTNER column only,
         # first touch, partner rows only — never the bursary's source (two columns, 2026-10-09).

@@ -33,13 +33,11 @@ from .models import ApplicantDocument
 
 
 def _refuse_after_submit(app):
-    """Review round 1 (finding 2): the held-results lock, asked of the PERSON
-    (`results_switch.held_results_locked`), so a recommended or closed-and-awarded case beside a new
-    draft still refuses. A case with no profile falls back to this application's own test."""
-    from apps.courses import public as courses_public
-    locked = (courses_public.results_switch.held_results_locked(app.profile) if app.profile_id
-              else results_route.submitted(app))
-    if locked:
+    """Review round 1 (finding 2): the held-results lock, asked of the PERSON. Review round 2
+    (finding 3): through `wrong_slip.actions_locked`, the one answer the cards' `actions_open` and
+    `move_offered` read too, so the screen never offers what this door refuses."""
+    from .wrong_slip import actions_locked
+    if actions_locked(app):
         return Response({'error': 'application_submitted', 'code': 'application_submitted'},
                         status=status.HTTP_409_CONFLICT)
     return None

@@ -68,8 +68,11 @@ def _carried(value):
     return value not in (None, '')
 
 
-def _removed_subjects(field, clear):
-    """The subjects of ``field`` the save named as removed (``'<map>:<subject>'`` entries)."""
+def removed_subjects(field, clear, source=None):
+    """The subjects of ``field`` the save named as removed (``'<map>:<subject>'`` entries); none on
+    the sign-in resend. Also read by the held-results lock (`results_switch.keep_locked_on_blank`)."""
+    if source == SIGNIN:
+        return frozenset()
     prefix = field + ':'
     return frozenset(name[len(prefix):] for name in clear if name.startswith(prefix))
 
@@ -85,7 +88,7 @@ def keep_stored_groups(instance, attrs, source=None, clear=frozenset()):
         return []
     merged = []
     for field, (protected, companions, stream) in _MAPS.items():
-        removed = _removed_subjects(field, clear) if source != SIGNIN else frozenset()
+        removed = removed_subjects(field, clear, source)
         incoming = attrs.get(field)
         stored = getattr(instance, field, None)
         if not isinstance(incoming, dict) or not incoming or not isinstance(stored, dict) \

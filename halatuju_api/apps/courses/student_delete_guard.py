@@ -96,7 +96,14 @@ def _refuse_protected(sender, instance, **kwargs):
 
 
 def connect():
-    """Hook the guard onto every `StudentProfile` delete (idempotent: one ``dispatch_uid``)."""
+    """Hook the guard onto every `StudentProfile` delete (idempotent: one ``dispatch_uid``).
+
+    ⚠ CALLERS ASK `delete_refusal` FIRST (review round 2, item 5). This receiver is the backstop,
+    not the answer: it raises inside ``Collector.delete``'s own atomic block, so inside an OUTER
+    ``transaction.atomic()`` the whole outer transaction is marked for rollback (catching the
+    error there does not save it; later queries fail with ``TransactionManagementError``). Any code
+    that deletes a student inside a wider transaction must check ``delete_refusal(profile)`` before
+    ``delete()``, as `views_admin.PartnerStudentDetailView.delete` does."""
     from .models import StudentProfile
     pre_delete.connect(_refuse_protected, sender=StudentProfile,
                        dispatch_uid='data_safety_s3_student_delete_guard')
