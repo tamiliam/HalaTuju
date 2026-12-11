@@ -5600,6 +5600,24 @@
         }
       },
       "docsDrawer": {
+        "routeNotChosen": "Depends on the income route",
+        "routeNotChosenNote": "the route is not chosen yet",
+        "stillChecking": "we are still checking this",
+        "needsSigning": "needs signing and stamping",
+        "otherRequired": "Another required document",
+        "strRecipientIcOf": "STR page with {member}'s IC number",
+        "refused": {
+          "unreadable": "can't be read — send it again",
+          "not_household": "not the family's own STR",
+          "str_wrong": "doesn't match the family or isn't a valid STR — send the right one",
+          "not_approved": "not approved yet — send the approved STR",
+          "stale": "from an earlier year — send this year's STR",
+          "not_this_year": "not this year's — send this year's STR",
+          "wrong_person": "another person's — send the right one",
+          "link": "doesn't show the link to the student",
+          "refused": "not accepted — send it again"
+        },
+        "uploadedCount": "{uploaded} of {total} uploaded",
         "noteGreen": "Accepted, with a note: {note}",
         "reason": {
           "notWaterBill": "Not a water bill.",
@@ -5684,7 +5702,7 @@
           "icWrongCard": "May be another family member's card, or the number was misread."
         },
         "title": "Documents",
-        "subtitle": "Grouped by verification fact",
+        "subtitle": "Every required document, uploaded or not. Grouped by fact.",
         "group": {
           "identity": "IDENTITY",
           "academic": "ACADEMIC",
@@ -5793,7 +5811,9 @@
           "verified": "Verified",
           "check": "Check",
           "unread": "Unread",
-          "missing": "Missing"
+          "missing": "Missing",
+          "waiting": "Waiting",
+          "checking": "Checking"
         },
         "fact": {
           "date": "Date",
@@ -5852,6 +5872,11 @@
           "epf": "EPF statement",
           "income_support_doc": "Income letter",
           "income_evidence": "income evidence (payslip, EPF or a signed income letter)",
+          "reference_letter": "Reference letter",
+          "income_incomplete": "Household income (details not given yet)",
+          "str_needs_recipient_ic": "STR recipient's IC (number page)",
+          "income_document_unreadable": "A clearer income document",
+          "income_checking": "Income document check",
           "school_leaving_cert": "School-leaving certificate",
           "semester_result": "Semester result slip",
           "water_bill": "Water bill",

@@ -116,6 +116,17 @@ FAIL_SOFT_ERRORS = (DatabaseError, ValueError, KeyError, AttributeError, TypeErr
 _INCOME_EVIDENCE_TYPES = ('salary_slip', 'epf', 'income_support_doc')
 
 
+def card_block_doc_types(application, code, required):
+    """The document types a red card's block ``code`` holds (review r1 finding 2: the Academic card's own
+    list, so a post-SPM-only gift holds the higher results). One home: ``_blocking_slots`` and the officer
+    Documents panel (#90 P2e, ``required_doc_rows``) both read it, so the panel names every held slot."""
+    if code in _ACADEMIC_CODES:
+        types = sorted(card_chips.results_documents_read(application, required))
+    else:
+        types = [t for t in _CARD_BLOCK_DOC_TYPES[code] if t in required]
+    return types or list(_CARD_BLOCK_DOC_TYPES[code])
+
+
 def consent_blocking_slots(application):
     """The slots the gate holds (``_blocking_slots``). A fault of ours never shuts a slot or 500s an upload
     (P2c review r1 finding 4): it is logged and every slot stays open (``EVERY_SLOT``)."""
@@ -176,13 +187,8 @@ def _blocking_slots(application):
             tie(c, live_docs(application, doc_types=('birth_certificate', 'guardianship_letter')))
         required = requirements.required_documents(application)
         for c in codes.intersection(_CARD_BLOCK_DOC_TYPES):
-            # A red card: the latest copy of each document the card reads, or its empty slot (review r1
-            # finding 2: the Academic card's own list, so a post-SPM-only gift holds the higher results).
-            if c in _ACADEMIC_CODES:
-                card_types = sorted(card_chips.results_documents_read(application, required))
-            else:
-                card_types = [t for t in _CARD_BLOCK_DOC_TYPES[c] if t in required]
-            card_types = card_types or list(_CARD_BLOCK_DOC_TYPES[c])
+            # A red card: the latest copy of each document the card reads, or its empty slot.
+            card_types = card_block_doc_types(application, c, required)
             docs = [latest_doc(application, t) for t in card_types]
             tie(c, docs, keys=[(t, '', '') for t in card_types],
                 absent=[(t, None) for t, d in zip(card_types, docs) if d is None])

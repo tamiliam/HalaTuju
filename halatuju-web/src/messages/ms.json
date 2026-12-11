@@ -5600,6 +5600,24 @@
         }
       },
       "docsDrawer": {
+        "routeNotChosen": "Bergantung pada laluan pendapatan",
+        "routeNotChosenNote": "laluan belum dipilih",
+        "stillChecking": "kami masih menyemaknya",
+        "needsSigning": "perlu ditandatangani dan dicop",
+        "otherRequired": "Dokumen wajib lain",
+        "strRecipientIcOf": "Halaman STR dengan nombor IC {member}",
+        "refused": {
+          "unreadable": "tidak dapat dibaca — hantar semula",
+          "not_household": "bukan STR keluarga sendiri",
+          "str_wrong": "tidak sepadan dengan keluarga atau bukan STR yang sah — hantar yang betul",
+          "not_approved": "belum diluluskan — hantar STR yang diluluskan",
+          "stale": "dari tahun lepas — hantar STR tahun ini",
+          "not_this_year": "bukan untuk tahun ini — hantar STR tahun ini",
+          "wrong_person": "milik orang lain — hantar yang betul",
+          "link": "tidak menunjukkan hubungan dengan pelajar",
+          "refused": "tidak diterima — hantar semula"
+        },
+        "uploadedCount": "{uploaded} daripada {total} dimuat naik",
         "noteGreen": "Diterima, dengan catatan: {note}",
         "reason": {
           "notWaterBill": "Bukan bil air.",
@@ -5684,7 +5702,7 @@
           "icWrongCard": "Mungkin kad ahli keluarga lain, atau nombor tersalah baca."
         },
         "title": "Dokumen",
-        "subtitle": "Dikumpulkan mengikut fakta pengesahan",
+        "subtitle": "Setiap dokumen yang diperlukan, sama ada telah dimuat naik atau belum. Dikumpulkan mengikut fakta.",
         "group": {
           "identity": "IDENTITI",
           "academic": "AKADEMIK",
@@ -5793,7 +5811,9 @@
           "verified": "Disahkan",
           "check": "Semak",
           "unread": "Belum dibaca",
-          "missing": "Tiada"
+          "missing": "Tiada",
+          "waiting": "Menunggu",
+          "checking": "Sedang disemak"
         },
         "fact": {
           "date": "Tarikh",
@@ -5852,6 +5872,11 @@
           "epf": "Penyata KWSP",
           "income_support_doc": "Surat pengesahan pendapatan",
           "income_evidence": "bukti pendapatan (slip gaji, KWSP atau surat pengesahan pendapatan)",
+          "reference_letter": "Surat rujukan",
+          "income_incomplete": "Pendapatan isi rumah (butiran belum diberikan)",
+          "str_needs_recipient_ic": "IC penerima STR (muka surat nombor)",
+          "income_document_unreadable": "Dokumen pendapatan yang lebih jelas",
+          "income_checking": "Semakan dokumen pendapatan",
           "school_leaving_cert": "Sijil berhenti sekolah",
           "semester_result": "Slip keputusan semester",
           "water_bill": "Bil air",
