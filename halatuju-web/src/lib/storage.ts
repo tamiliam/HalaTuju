@@ -45,6 +45,9 @@ export const KEY_RESULTS_EXAM_TYPE = 'halatuju_results_exam_type'
 /** Pre-U sprint, review round 2: when the STPM / third-route form was completed (ISO time), set
  *  beside KEY_RESULTS_EXAM_TYPE and synced as `results_completed_at` (`lib/heldResultsLocal`). */
 export const KEY_RESULTS_COMPLETED_AT = 'halatuju_results_completed_at'
+/** Data Safety S2 (owner D2 a): the results maps ('grades', 'spm_prereq_grades') a student removed a
+ *  subject from on purpose, sent once as the page sync's `clear_fields` (`lib/resultsClears`). */
+export const KEY_RESULTS_CLEARS = 'halatuju_results_clears'
 
 /** Third results route (S2b): the Matriculation / Asasi / Diploma CGPA AS PRINTED (number as string).
  *  Which of the three is KEY_EXAM_TYPE / KEY_RESULTS_EXAM_TYPE. The overall CGPA is never stored

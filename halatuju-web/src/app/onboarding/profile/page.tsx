@@ -12,6 +12,7 @@ import { PHONE_GUTTER } from '@/lib/phoneSection'   // rule 15 (Mobile M4c)
 import SchoolSelect from '@/components/SchoolSelect'
 import { KEY_PROFILE, KEY_GRADES, KEY_ALIRAN, KEY_ELEKTIF, KEY_STPM_GRADES, KEY_STPM_CGPA, KEY_KOKO_SCORE, KEY_STPM_KOKO_CONFIRMED, KEY_MUET_BAND, KEY_EXAM_TYPE, KEY_SPM_PREREQ, KEY_SPM_ELEKTIF, KEY_SPM_STREAM } from '@/lib/storage'
 import { resultsSyncFields, syncProfileSafely } from '@/lib/resultsSync'
+import { forgetResultsClears, resultsClearFields } from '@/lib/resultsClears'
 import { resultsEditPath } from '@/lib/qualification'
 import { hasApplyReturn, clearApplyReturn, popOnboardingReturn, peekOnboardingReturn } from '@/lib/scholarship'
 import { peekApplyDraft } from '@/lib/applyDraftPeek'   // the apply form's draft, during the edit-results detour
@@ -219,12 +220,15 @@ export default function ProfileInputPage() {
       // Pre-U sprint: the ONE door that may send the explicit clear — they confirmed the switch to SPM
       // and saved their SPM grades (`lib/resultsSwitch`). It also drops this browser's STPM fields.
       const sentClear = applyHeldClear(syncPayload, sessionStorage, localStorage)
+      const resultsClears = resultsClearFields(localStorage)   // Data Safety S2 (D2 a): removals
+      if (resultsClears.length) syncPayload.clear_fields = resultsClears
 
       let synced = false
       try {
         await syncProfileSafely(syncPayload, { token })
         synced = true
         localStorage.removeItem(KEY_STPM_KOKO_CONFIRMED)
+        forgetResultsClears(localStorage)
         const refused = sentClear && !syncPayload.clear_held_results
         settleHeldClear(sessionStorage, localStorage, sentClear && !refused)
         if (refused) {

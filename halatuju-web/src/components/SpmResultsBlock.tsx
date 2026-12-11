@@ -29,6 +29,7 @@ import {
 } from '@/lib/subjects'
 import { KEY_GRADES, KEY_SPM_PREREQ, KEY_SPM_STREAM, KEY_SPM_ALIRAN, KEY_SPM_ELEKTIF } from '@/lib/storage'
 import { useSavedResultsReady } from '@/lib/authContextCore'
+import { markResultsCleared } from '@/lib/resultsClears'
 
 /** D4: the block is complete when the four compulsory SPM subjects carry a grade. */
 export function spmBlockComplete(grades: Record<string, string>): boolean {
@@ -162,6 +163,7 @@ export function useSpmResultsBlock() {
     const id = spmElektifSlots[index]
     if (id) {
       setSpmGrades(prev => { const next = { ...prev }; delete next[id]; return next })
+      markResultsCleared('spm_prereq_grades')     // Data Safety S2 (D2 a): removed on purpose
     }
     setSpmElektifSlots(prev => prev.filter((_, i) => i !== index))
   }

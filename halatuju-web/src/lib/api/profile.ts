@@ -241,6 +241,8 @@ export interface SyncProfileData {
   pre_u_studied_at?: string
   /** Pre-U sprint: sent ONLY by the SPM grades save after they confirmed the switch dialog. */
   clear_held_results?: boolean
+  /** Data Safety S2 (D2 a): results maps a subject was removed from on purpose (`lib/resultsClears`). */
+  clear_fields?: string[]
   /** Pre-U sprint, review round 2: when this browser completed its STPM / third-route form (ISO). */
   results_completed_at?: string
   nric?: string

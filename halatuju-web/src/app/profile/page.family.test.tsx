@@ -39,7 +39,10 @@ jest.mock('@/lib/api', () => ({
 }))
 jest.mock('@/components/AppHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/SchoolSelect', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/components/FamilyRosterFields', () => ({ __esModule: true, default: () => <div data-testid="roster" /> }))
+jest.mock('@/components/FamilyRosterFields', () => ({ __esModule: true,
+  // A button stands in for typing a parent's name (Data Safety S2: the list is sent only when changed).
+  default: ({ onUpdate }: { onUpdate: (k: string, v: string) => void }) =>
+    <button data-testid="roster" onClick={() => onUpdate('fatherName', 'SAMPLE FATHER B')} /> }))
 jest.mock('@/components/Toggle', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/profile/LazyGuardianContactSection', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/profile/LazyCourseInterestsSection', () => ({
@@ -64,6 +67,8 @@ async function saveFamily(profile: Record<string, unknown>) {
   await waitFor(() => expect(screen.getAllByText('profile.edit').length).toBeGreaterThan(0))
   fireEvent.click(screen.getAllByText('profile.edit')[3])
   fireEvent.change(screen.getByDisplayValue('5'), { target: { value: '6' } })
+  // Data Safety S2: the family list is sent (whole) only when one of its fields changed.
+  fireEvent.click(screen.getByTestId('roster'))
   await act(async () => { fireEvent.click(screen.getByText('profile.save')) })
   await waitFor(() => expect(updateMock).toHaveBeenCalled())
   return updateMock.mock.calls[0][0] as Record<string, unknown>

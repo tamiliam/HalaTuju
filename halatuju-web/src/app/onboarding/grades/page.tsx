@@ -17,6 +17,7 @@ import {
 import { gradedOnly } from '@/lib/gradeEntry'
 import { markSpmSaved } from '@/lib/resultsSwitch'
 import { KEY_STREAM, KEY_ALIRAN, KEY_ELEKTIF, KEY_GRADES, KEY_PROFILE, KEY_MERIT, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE } from '@/lib/storage'
+import { markResultsCleared } from '@/lib/resultsClears'
 
 const GRADE_OPTIONS = ['A+', 'A', 'A-', 'B+', 'B', 'C+', 'C', 'D', 'E', 'G']
 
@@ -200,6 +201,7 @@ export default function GradesInputPage() {
     setElektifSlots((prev) => prev.filter((_, i) => i !== index))
     if (subjectId) {
       handleGradeClear(subjectId)
+      markResultsCleared('grades')     // Data Safety S2 (D2 a): removed on purpose, sent as a clear
     }
   }
 

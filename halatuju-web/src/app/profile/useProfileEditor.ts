@@ -8,8 +8,9 @@ import { useAuth } from '@/lib/auth-context'
 import { useT } from '@/lib/i18n'
 import { validateIc } from '@/lib/ic-utils'
 import { claimNric, updateProfile } from '@/lib/api'
-import { isValidPhone, chosenProgrammeToApi } from '@/lib/scholarship'
-import { memberNameMissing, siblingSplitPayload, withMemberNames } from '@/lib/familyRosterSave'
+import { isValidPhone } from '@/lib/scholarship'
+import { memberNameMissing } from '@/lib/familyRosterSave'
+import { buildProfilePayload, changedPayload, type ProfileValues } from './profilePayload'
 import { EMPTY_FAMILY, EMPTY_PATHWAY } from '@/components/profile/profileFields'
 import { useToast } from '@/components/ToastContext'
 import { KEY_PROFILE } from '@/lib/storage'
@@ -106,54 +107,13 @@ export function useProfileEditor(f: ProfileForm) {
       }
     }
     setSaving(true)
-    const payload: Record<string, unknown> = {
-      // #67 scope 3: a locked name is held to the IC — not sent, so no other edit is refused over it.
-      ...(nameEditable ? { name } : {}),
-      // nric is read-only on PUT — only the claim path above can change it.
-      ...(gender ? { gender } : {}),
-      nationality,
-      bumiputera: savedBumiputera,   // a Foreign student is never Bumiputera: null (the server agrees)
-      preferred_state: state,
-      address,
-      postal_code: postalCode,
-      city,
-      email,
-      contact_email: contactEmail,
-      contact_phone: contactPhone,
-      whatsapp_opt_in: whatsappOptIn,
-      household_income: householdIncome ? parseInt(householdIncome, 10) : null,
-      household_size: householdSize ? parseInt(householdSize, 10) : null,
-      colorblind,
-      disability,
-      angka_giliran: angkaGiliran,
-      school,
-      // Pre-U sprint: sent ONLY from the Application section, so another section's save never
-      // writes the shown STPM prefill (TD-734) the student has not confirmed.
-      ...(editingSection === 'application' ? { pre_u_studied_at: preUStudiedAt.trim() } : {}),
-      // Structured family roster (the backend copies it onto an open application).
-      father_name: family.fatherName.trim(),
-      father_occupation: family.fatherOccupation,
-      father_occupation_other: family.fatherOccupation === 'other' ? family.fatherOccupationOther.trim() : '',
-      mother_name: family.motherName.trim(),
-      mother_occupation: family.motherOccupation,
-      mother_occupation_other: family.motherOccupation === 'other' ? family.motherOccupationOther.trim() : '',
-      other_family_members: withMemberNames(family.otherFamilyMembers),
-      siblings_in_school: family.siblingsInSchool,
-      siblings_in_tertiary: family.siblingsInTertiary,
-      // Family list contract: the stored "finished" (null until answered, never 0) and moved out.
-      ...siblingSplitPayload(family.siblingsFinishedTertiary, family.siblingsFinishedAway),
-      // Pathway / "Your Plans" (the backend copies it onto an open application).
-      pathway_certainty: pathwayForm.pathwayCertainty,
-      chosen_pathway: pathwayForm.chosenPathway,
-      pre_u_track: pathwayForm.preUTrack,
-      pre_u_institution: pathwayForm.preUInstitution,
-      // Write back the SNAKE shape /apply uses + the cockpit/verdict read (course_name /
-      // institution), so a /profile edit can't drift the stored programme's keys.
-      chosen_programme: chosenProgrammeToApi(pathwayForm.chosenProgramme),
-      pathways_considered: pathwayForm.pathwaysConsidered,
-      uncertainty_reasons: pathwayForm.uncertaintyReasons,
-      uncertainty_note: pathwayForm.uncertaintyNote,
-    }
+    // Data Safety S2 (F16): send only what this edit changed against the snapshot the section
+    // opened with, naming deliberate blanks in `clear_fields` (no snapshot: the whole form, as before).
+    const values: ProfileValues = { name, gender, nationality, bumiputera, state, address, postalCode, city, email, householdIncome, householdSize, colorblind, disability, angkaGiliran, school, preUStudiedAt, contactEmail, contactPhone, whatsappOptIn, family, pathwayForm }
+    const opts = { nameEditable, application: editingSection === 'application' }
+    const full = buildProfilePayload(values, opts)
+    const payload = 'family' in snapshot
+      ? changedPayload(full, buildProfilePayload(snapshot as unknown as ProfileValues, opts)) : full
     try {
       try {
         await updateProfile(payload, { token })
