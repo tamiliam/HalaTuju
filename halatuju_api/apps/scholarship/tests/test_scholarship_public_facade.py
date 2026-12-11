@@ -28,6 +28,12 @@ SCHOLARSHIP_HOMES = {
     'roster_fields_to_copy': 'apps.scholarship.family',
     'tidy_member_names': 'apps.scholarship.family',
     'StoredTreeRefused': 'apps.scholarship.criteria',
+    # Data Safety S2: the profile door's blank guard (which roster / pathway fields it guards and
+    # which a save may clear) and the honest-funnel guard its copy now runs.
+    'GUARDED_ROSTER_FIELDS': 'apps.scholarship.family_copy',
+    'ROSTER_CLEARABLE': 'apps.scholarship.family_copy',
+    'PATHWAY_CLEARABLE': 'apps.scholarship.family_copy',
+    'revert_if_profile_incomplete': 'apps.scholarship.services.offer_sync',
 }
 SCHOLARSHIP_MODULES = (
     'birth_state', 'constants', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',

@@ -417,13 +417,18 @@ class TestDetailsApi(TestCase):
         self.assertEqual(self.app_a.siblings_studying_count, 3)
 
     def test_patch_clears_siblings_studying_count_with_null(self):
-        """S15: PATCH null clears the count (student edited from N back to blank)."""
+        """S15: PATCH null clears the count (student edited from N back to blank). Data Safety S2
+        (D2): an optional answer, cleared only through the explicit clear flag."""
         self.app_a.siblings_studying_count = 2
         self.app_a.save()
         self._auth(USER_A)
+        url = f'/api/v1/scholarship/applications/{self.app_a.id}/'
+        self.client.patch(url, {'siblings_studying_count': None}, format='json')
+        self.app_a.refresh_from_db()
+        self.assertEqual(self.app_a.siblings_studying_count, 2)     # a bare null never wipes it
         resp = self.client.patch(
-            f'/api/v1/scholarship/applications/{self.app_a.id}/',
-            {'siblings_studying_count': None}, format='json',
+            url, {'siblings_studying_count': None, 'clear_fields': ['siblings_studying_count']},
+            format='json',
         )
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.json()['siblings_studying_count'])
@@ -551,9 +556,22 @@ class TestDetailsApi(TestCase):
         """funding_done is False when categories list is empty (even with programme_months)."""
         self._auth(USER_A)
         url = f'/api/v1/scholarship/applications/{self.app_a.id}/'
-        self.client.patch(url, {'funding_need': {'categories': ['living'], 'programme_months': 36}}, format='json')
-        resp = self.client.patch(url, {'funding_need': {'categories': []}}, format='json')
+        resp = self.client.patch(url, {'funding_need': {'categories': [], 'programme_months': 36}},
+                                 format='json')
         self.assertFalse(resp.json()['completeness']['funding_done'])
+
+    def test_blank_categories_never_wipe_saved_ones(self):
+        """Data Safety S2 (F4): a blank categories list never overwrites saved ones (required answer:
+        not clearable, even when named in the clear flag); a real new list still wins."""
+        self._auth(USER_A)
+        url = f'/api/v1/scholarship/applications/{self.app_a.id}/'
+        self.client.patch(url, {'funding_need': {'categories': ['living'], 'programme_months': 36}}, format='json')
+        resp = self.client.patch(url, {'funding_need': {'categories': [], 'programme_months': None},
+                                       'clear_fields': ['categories']}, format='json')
+        self.assertTrue(resp.json()['completeness']['funding_done'])
+        self.client.patch(url, {'funding_need': {'categories': ['fees']}}, format='json')
+        fn = FundingNeed.objects.get(application=self.app_a)
+        self.assertEqual((fn.categories, fn.programme_months), (['fees'], 36))
 
     def test_funding_done_false_when_programme_months_null(self):
         """S23: funding_done is False when programme_months is missing, even with a category."""

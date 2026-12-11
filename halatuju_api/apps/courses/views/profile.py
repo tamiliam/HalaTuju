@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from ..bumiputera import foreign_never_bumi, nationality_payload
-from .. import profile_sync_rule, results_switch
+from .. import blank_guard, profile_sync_rule, results_switch
 from ..exam_questions import results_held, third_route_payload
 from ..models import StudentProfile
 from ..serializers import ProfileUpdateSerializer
@@ -37,6 +37,30 @@ def _family_list_errors(profile, validated, open_app=None):
             validated['other_family_members'] = family.tidy_member_names(
                 validated['other_family_members'])
     return errors
+
+
+#: Data Safety S2 (F5): the `PUT /profile/` fields a blank may never overwrite once answered. The
+#: school and pre-U place keep their own guard (`results_switch.keep_stored_on_blank`, the same rule).
+_PUT_GUARDED = (
+    'name', 'gender', 'nationality', 'preferred_state', 'preferred_call_language', 'address',
+    'postal_code', 'city', 'contact_email', 'contact_phone', 'household_income', 'household_size',
+    'angka_giliran',
+)
+#: D2: the optional profile answers a save may clear, and only by naming them in ``clear_fields``.
+_PUT_CLEARABLE = frozenset({'contact_email', 'angka_giliran'})
+
+
+def _drop_blank_overwrites(profile, data, raw):
+    """Data Safety S2 (F5, F16): drop from the PUT's validated ``data`` every blank that would
+    overwrite a saved answer (`blank_guard`), unless the field is optional and named in the explicit
+    clear flag (read from the ``raw`` payload). A parent's "other job" text clears when that parent's
+    job is no longer 'other'. Returns the clear names the roster / pathway copies honour."""
+    family = _scholarship_public()
+    clear = blank_guard.requested_clears(raw) | blank_guard.occupation_other_clears(profile, data)
+    blank_guard.drop_blank_overwrites(
+        profile, data, _PUT_GUARDED + family.GUARDED_ROSTER_FIELDS + family.PROFILE_PATHWAY_FIELDS,
+        _PUT_CLEARABLE | family.ROSTER_CLEARABLE | family.PATHWAY_CLEARABLE, clear)
+    return clear
 
 
 class ProfileView(APIView):
@@ -285,6 +309,9 @@ class ProfileView(APIView):
         family_errors = _family_list_errors(profile, serializer.validated_data, open_app)
         if family_errors:
             return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
+        # Data Safety S2 (F5): after the family rule (an emptied list is still refused whole, with its
+        # message), before anything is saved: a blank never overwrites a saved answer.
+        clear = _drop_blank_overwrites(profile, serializer.validated_data, request.data)
 
         # #67 scope 3 (D3): once the IC lock is on, the name may change only to the card's own.
         # Refused whole (nothing saved), like a locked NRIC — the screen shows the padlock note.
@@ -337,15 +364,20 @@ class ProfileView(APIView):
                     # A stale old page on a version 2 application leaves its split and members;
                     # a version 1 profile never overwrites a version 2 application's split.
                     copy_fields = scholarship_public.roster_fields_to_copy(vd, profile, open_app)
-                    copy_family_roster(profile, open_app, copy_fields); fields += list(copy_fields)
+                    copy_family_roster(profile, open_app, copy_fields, clear)
+                    fields += list(copy_fields)
                     # Family list P1: first-in-family is DERIVED from the roster, as on the
                     # application door; a /profile edit must not leave it stale.
                     if scholarship_public.has_structured_roster(open_app):
                         open_app.first_in_family = scholarship_public.derive_first_in_family(open_app)
                         fields.append('first_in_family')
                 if pathway_changed:
-                    copy_pathway(profile, open_app); fields += list(PROFILE_PATHWAY_FIELDS)
+                    copy_pathway(profile, open_app, clear); fields += list(PROFILE_PATHWAY_FIELDS)
                 open_app.save(update_fields=fields)
+                # Data Safety S2 (F10): as on the application door, a submitted case the copy left
+                # incomplete goes back to the wizard (the blank guard above means a copy can no
+                # longer make the hole; this keeps the funnel honest if anything else did).
+                scholarship_public.revert_if_profile_incomplete(open_app)
 
         return Response({'message': 'Profile updated'})
 

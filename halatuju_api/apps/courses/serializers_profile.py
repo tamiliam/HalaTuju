@@ -43,6 +43,10 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     # Pre-U sprint: the switch's signal and the tertiary form's completion time (`results_switch`);
     # no model max_length on the index, so a spaced STPM index is normalised in validate_angka_giliran.
     clear_held_results = serializers.BooleanField(required=False, write_only=True)
+    # Data Safety S2 (D2): the explicit clear flag (field names; never a column). Here it only lets
+    # a page save remove the last subject of a grade map past the backstop (`grade_map_backstop`).
+    clear_fields = serializers.ListField(child=serializers.CharField(max_length=60), required=False,
+                                         write_only=True, max_length=40)
     results_completed_at = serializers.DateTimeField(required=False, allow_null=True, write_only=True)
     angka_giliran = serializers.CharField(required=False, allow_blank=True)
     # Family list P1: the sibling split, capped like the application door's counts.
@@ -78,7 +82,8 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         """
         inst = self.instance
         # S1 v2: FIRST, so the clears below win.
-        grade_map_backstop.keep_stored_groups(inst, attrs, self.context.get('sync_source'))
+        grade_map_backstop.keep_stored_groups(inst, attrs, self.context.get('sync_source'),
+                                              frozenset(attrs.pop('clear_fields', None) or ()))
         switched = results_switch.apply_spm_switch(inst, attrs)   # before every rule below
         results_switch.ignore_stale_held_resend(inst, attrs)      # cleared results stay cleared
         self._refuse_third_route_while_closed(attrs)
@@ -315,7 +320,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             # Pathway / "Your Plans" (profile-level home; two-way synced with an open app).
             'pathway_certainty', 'chosen_pathway', 'pre_u_track', 'pre_u_institution',
             'chosen_programme', 'pathways_considered', 'uncertainty_reasons', 'uncertainty_note',
-            'pre_u_studied_at', 'clear_held_results', 'results_completed_at',   # pre-U: NOT pathway
+            'pre_u_studied_at', 'clear_held_results', 'results_completed_at', 'clear_fields',   # pre-U: NOT pathway
         ]
         # NRIC only changes via the validated claim endpoint (/profile/claim-nric/),
         # never an unchecked PUT or sync — closes the soft-NRIC write gap.

@@ -23,6 +23,7 @@ from . import (
     staff_lifecycle, staff_mentor, staff_work, usage, whatsapp,
 )
 from .criteria import StoredTreeRefused
+from .family_copy import GUARDED_ROSTER_FIELDS, PATHWAY_CLEARABLE, ROSTER_CLEARABLE
 from .family import (
     DECIDED_STATUSES,
     PROFILE_FAMILY_FIELDS,
@@ -38,12 +39,15 @@ from .family import (
 )
 from .models import ApplicantDocument, Invitation, Programme
 from .reviewer_onboarding import reviewer_profile_complete
+from .services.offer_sync import revert_if_profile_incomplete
 
 __all__ = [
-    'ApplicantDocument', 'DECIDED_STATUSES', 'Invitation', 'PROFILE_FAMILY_FIELDS',
+    'ApplicantDocument', 'DECIDED_STATUSES', 'GUARDED_ROSTER_FIELDS', 'Invitation',
+    'PATHWAY_CLEARABLE', 'PROFILE_FAMILY_FIELDS',
     'PROFILE_PATHWAY_FIELDS', 'Programme', 'apply_split_marker', 'birth_state', 'constants',
     'copy_family_roster', 'copy_pathway', 'derive_first_in_family', 'emails',
     'family_save_errors', 'gemini', 'has_structured_roster', 'identity', 'invitations',
-    'mentoring', 'roster_fields_to_copy', 'StoredTreeRefused', 'reviewer_profile_complete',
+    'mentoring', 'revert_if_profile_incomplete', 'ROSTER_CLEARABLE', 'roster_fields_to_copy',
+    'StoredTreeRefused', 'reviewer_profile_complete',
     'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'tidy_member_names', 'usage', 'whatsapp',
 ]

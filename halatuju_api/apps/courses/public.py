@@ -26,6 +26,7 @@ Rules:
   `public.merit_100` for a caller that reads it through the module), never on `exam_questions`.
 - Courses itself keeps importing its own files directly; this module is for other apps.
 """
+from . import blank_guard  # Data Safety S2: the one blank-save rule, for scholarship's saves
 from . import contrast
 from . import exam_questions as _exam_questions
 from .exam_questions import (
@@ -93,7 +94,7 @@ __all__ = [
     'deletable_now', 'staff_target_manageable', 'staff_target_readable', 'intended_role',
     'delete_fields', 'lock_org_admins_of', 'powers_holder_ids', 'sole_org_admin_ids', 'archive_asked', 'in_a_group_refusal',
     'gift_as_id', 'gift_refusal', 'gift_not_found', 'resolve_gifts',
-    'contrast',
+    'blank_guard', 'contrast',
     # Module doors (F2b stage 2): the object IS the home module, so patches on it keep working.
     'password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift', 'staff_invitee', 'staff_membership',
     'staff_permissions', 'staff_reinvite', 'staff_tables', 'supabase_admin',

@@ -1,0 +1,191 @@
+"""Data Safety S2: a blank save never wipes a saved answer.
+
+The rule is `apps/courses/blank_guard.py` (`keep_unless_blank`), used at every normal save the audit
+found: PUT /profile/ (F5, F16), the application PATCH story and funding need (F2, F4), and the
+roster / pathway copies both ways (F3, F10). Owner ruling D2: only an optional field can be cleared,
+and only when the save names it in ``clear_fields``. The two owner cases (removing the last elective;
+switching back to SPM) are pinned at the bottom. Plan: `docs/plans/data-safety-s2-plan.md`. All values
+are made up.
+"""
+from django.http import QueryDict
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+
+from apps.courses import blank_guard
+from apps.courses.models import StudentProfile
+from apps.courses.serializers_profile import ProfileUpdateSerializer
+from apps.courses.views import ProfileSyncView
+from apps.scholarship.models import FundingNeed
+from apps.scholarship.tests.factories import (
+    TEST_JWT_SECRET, authed_client, make_application, make_cohort, make_student)
+
+CORE = {'bm': 'A', 'eng': 'B+', 'hist': 'B', 'math': 'A-'}
+EIGHT = {**CORE, 'phy': 'A', 'chem': 'B', 'bio': 'B+', 'addmath': 'C'}
+
+
+class TestTheHelper(SimpleTestCase):
+    def test_a_blank_keeps_the_saved_answer(self):
+        for blank in ('', None, [], {}):
+            with self.subTest(blank=blank):
+                self.assertEqual(blank_guard.keep_unless_blank('saved', blank), 'saved')
+
+    def test_a_real_value_wins_and_zero_or_false_is_an_answer(self):
+        self.assertEqual(blank_guard.keep_unless_blank('old', 'new'), 'new')
+        self.assertEqual(blank_guard.keep_unless_blank(5, 0), 0)
+        self.assertIs(blank_guard.keep_unless_blank(True, False), False)
+        self.assertEqual(blank_guard.keep_unless_blank('', ''), '')       # nothing saved to keep
+
+    def test_drop_refuses_only_blank_overwrites_and_honours_an_allowed_clear(self):
+        stored = type('S', (), {'a': 'x', 'b': 'y', 'c': 'z', 'd': ''})()
+        data = {'a': '', 'b': '', 'c': 'new', 'd': ''}
+        refused = blank_guard.drop_blank_overwrites(stored, data, ('a', 'b', 'c', 'd'),
+                                                    clearable={'b'}, clear={'a', 'b'})
+        self.assertEqual(refused, ('a',))                 # 'a' named but not clearable: refused
+        self.assertEqual(data, {'b': '', 'c': 'new', 'd': ''})
+
+    def test_requested_clears_reads_a_list_or_a_form(self):
+        self.assertEqual(blank_guard.requested_clears({'clear_fields': ['x', 'y']}), {'x', 'y'})
+        self.assertEqual(blank_guard.requested_clears({'clear_fields': 'x'}), {'x'})
+        self.assertEqual(blank_guard.requested_clears({}), frozenset())
+        self.assertEqual(blank_guard.requested_clears(QueryDict('clear_fields=x&clear_fields=y')),
+                         {'x', 'y'})
+
+
+@override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestTheDoors(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.cohort = make_cohort()
+
+    def _put(self, prof, body):
+        r = authed_client(prof.supabase_user_id).put('/api/v1/profile/', body, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        prof.refresh_from_db()
+        return prof
+
+    def _patch(self, app, body):
+        r = authed_client(app.profile_id).patch(
+            f'/api/v1/scholarship/applications/{app.pk}/', body, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        app.refresh_from_db()
+        return app
+
+    def _open_app(self, **fields):
+        prof = make_student(**{k: v for k, v in fields.items() if not k.startswith('app_')})
+        return make_application('profile_complete', cohort=self.cohort, student=prof,
+                                status='shortlisted', profile_completed_at=None,
+                                **{k[4:]: v for k, v in fields.items() if k.startswith('app_')})
+
+    # F5 / F16: PUT /profile/ -------------------------------------------------------------------
+    def test_put_a_blank_never_wipes_a_required_field_even_when_named(self):
+        prof = make_student(city='Sample Town', household_size=5)
+        self._put(prof, {'city': '', 'household_size': None, 'clear_fields': ['city', 'household_size']})
+        self.assertEqual((prof.city, prof.household_size), ('Sample Town', 5))
+        self._put(prof, {'city': 'Other Town'})
+        self.assertEqual(prof.city, 'Other Town')
+
+    def test_put_an_optional_field_clears_only_when_named(self):
+        prof = make_student(contact_email='sample@example.com')
+        self._put(prof, {'contact_email': ''})
+        self.assertEqual(prof.contact_email, 'sample@example.com')
+        self._put(prof, {'contact_email': '', 'clear_fields': ['contact_email']})
+        self.assertEqual(prof.contact_email, '')
+
+    def test_school_guard_unchanged_on_the_shared_helper(self):
+        prof = make_student(school='SMK CONTOH')
+        self._put(prof, {'school': ''})
+        self.assertEqual(prof.school, 'SMK CONTOH')
+        self._put(prof, {'school': 'SMK LAIN'})
+        self.assertEqual(prof.school, 'SMK LAIN')
+
+    # F2 / F4: the application PATCH -------------------------------------------------------------
+    def test_story_blank_refused_new_value_wins_optional_clear_allowed(self):
+        app = self._open_app(app_aspirations='To teach', app_justification='Because')
+        self._patch(app, {'aspirations': '', 'justification': '', 'clear_fields': ['aspirations']})
+        self.assertEqual((app.aspirations, app.justification), ('To teach', 'Because'))
+        self._patch(app, {'aspirations': 'To heal', 'justification': '', 'clear_fields': ['justification']})
+        self.assertEqual((app.aspirations, app.justification), ('To heal', ''))
+
+    def test_funding_note_clears_only_when_named(self):
+        app = self._open_app()
+        self._patch(app, {'funding_need': {'categories': ['fees'], 'funding_note': 'A note'}})
+        self._patch(app, {'funding_need': {'funding_note': ''}})
+        self.assertEqual(FundingNeed.objects.get(application=app).funding_note, 'A note')
+        self._patch(app, {'funding_need': {'funding_note': ''}, 'clear_fields': ['funding_note']})
+        self.assertEqual(FundingNeed.objects.get(application=app).funding_note, '')
+
+    # F3: the copies, one test per direction ---------------------------------------------------------
+    def test_copy_profile_to_application_keeps_saved_answers(self):
+        app = self._open_app(father_name='Sample Name A', pre_u_institution='KOLEJ CONTOH',
+                             app_father_name='Sample Name A', app_pre_u_institution='KOLEJ CONTOH')
+        StudentProfile.objects.filter(pk=app.profile_id).update(father_name='', pre_u_institution='')
+        # A roster and a pathway field are sent, so both copies run; the old copy took the holes across.
+        self._put(app.profile, {'mother_name': 'Sample Name B', 'uncertainty_note': 'A note'})
+        app.refresh_from_db()
+        self.assertEqual((app.father_name, app.pre_u_institution), ('Sample Name A', 'KOLEJ CONTOH'))
+        self.assertEqual((app.mother_name, app.uncertainty_note), ('Sample Name B', 'A note'))
+
+    def test_copy_application_to_profile_keeps_saved_answers(self):
+        app = self._open_app(father_name='Sample Name A', app_father_name='Sample Name A')
+        self._patch(app, {'father_name': ''})
+        app.profile.refresh_from_db()
+        self.assertEqual((app.father_name, app.profile.father_name), ('Sample Name A', 'Sample Name A'))
+        self._patch(app, {'father_name': 'Sample Name C'})
+        app.profile.refresh_from_db()
+        self.assertEqual(app.profile.father_name, 'Sample Name C')
+
+    def test_copy_honours_an_optional_clear_both_ways(self):
+        app = self._open_app(uncertainty_note='Unsure', app_uncertainty_note='Unsure')
+        self._put(app.profile, {'uncertainty_note': '', 'clear_fields': ['uncertainty_note']})
+        app.refresh_from_db()
+        self.assertEqual((app.profile.uncertainty_note, app.uncertainty_note), ('', ''))
+
+    # F10: the PUT copy now runs the honest-funnel guard, as the details door does ------------------
+    def test_put_copy_reverts_an_incomplete_profile_complete_application(self):
+        app = make_application('profile_complete', cohort=self.cohort, status='profile_complete')
+        self._put(app.profile, {'uncertainty_note': 'A note'})     # a pathway field: the copy runs
+        app.refresh_from_db()
+        self.assertEqual((app.uncertainty_note, app.status), ('A note', 'shortlisted'))
+
+
+def _sync(prof, data, source):
+    request = RequestFactory().post('/api/v1/profile/sync/', data=data, content_type='application/json')
+    request.user_id, request.data = prof.pk, dict(data, sync_source=source)
+    assert ProfileSyncView().post(request).status_code == 200
+    return StudentProfile.objects.get(pk=prof.pk)
+
+
+@override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestTheOwnerCases(TestCase):
+    """D2 (a): removing the last elective is a named clear the S1 backstop honours (never on the
+    sign-in resend). D2 (b): switching back to SPM still deletes the STPM results and stamps it."""
+
+    def _put(self, prof, body):
+        r = authed_client(prof.supabase_user_id).put('/api/v1/profile/', body, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        return StudentProfile.objects.get(pk=prof.pk)
+
+    def test_removing_the_last_elective_reaches_the_server(self):
+        prof = make_student(exam_type='spm', grades=dict(EIGHT))
+        self.assertEqual(self._put(prof, {'grades': dict(CORE)}).grades, EIGHT)   # S1: kept
+        self.assertEqual(self._put(prof, {'grades': dict(CORE), 'clear_fields': ['grades']}).grades, CORE)
+
+    def test_the_page_sync_honours_the_clear_and_the_signin_resend_does_not(self):
+        prof = make_student(exam_type='spm', grades=dict(EIGHT))
+        self.assertEqual(_sync(prof, {'grades': dict(CORE), 'clear_fields': ['grades']}, 'signin').grades,
+                         EIGHT)
+        self.assertEqual(_sync(prof, {'grades': dict(CORE), 'clear_fields': ['grades']}, 'page').grades,
+                         CORE)
+
+    def test_switching_back_to_spm_still_deletes_the_stpm_results(self):
+        prof = make_student(exam_type='stpm', results_exam_type='stpm', grades=dict(EIGHT),
+                            stpm_grades={'PA': 'A', 'MATH_T': 'A'}, stpm_cgpa=3.5,
+                            completed_qualifications=['spm', 'stpm'])
+        s = ProfileUpdateSerializer(prof, data={'exam_type': 'spm', 'results_exam_type': 'spm',
+                                                'completed_qualifications': ['spm'], 'grades': dict(EIGHT),
+                                                'clear_held_results': True}, partial=True)
+        self.assertTrue(s.is_valid(), s.errors)
+        prof = s.save()
+        prof.refresh_from_db()
+        self.assertFalse(prof.stpm_grades)
+        self.assertIsNone(prof.stpm_cgpa)
+        self.assertIsNotNone(prof.held_results_cleared_at)

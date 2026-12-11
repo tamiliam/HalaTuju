@@ -98,6 +98,9 @@ _FILL_ONLY_FIELDS = (
 _OWN_GUARD_FIELDS = (
     'name', 'student_signals', 'clear_held_results', 'results_completed_at', 'stpm_koko_confirmed',
     'referral_source',
+    # Data Safety S2 (D2): the explicit clear flag; only a page save's grade-map clear is honoured
+    # (`grade_map_backstop.keep_stored_groups`), never the sign-in resend's.
+    'clear_fields',
 )
 
 #: ONE entry per field the sync can write. The guard test holds it to `ProfileUpdateSerializer`.

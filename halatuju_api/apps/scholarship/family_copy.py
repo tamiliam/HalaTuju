@@ -18,11 +18,39 @@ PROFILE_FAMILY_FIELDS = (
 )
 
 
-def copy_family_roster(src, dst, fields=PROFILE_FAMILY_FIELDS):
+#: Data Safety S2 (D2): the roster fields a copy may clear when the save named them in its explicit
+#: clear flag (``clear``). Optional answers only; the parents' names and jobs are never cleared.
+ROSTER_CLEARABLE = frozenset({'father_occupation_other', 'mother_occupation_other',
+                              'other_family_members'})
+#: The roster fields the blank guard covers: all but the sibling split and its version marker, which
+#: keep their own rules (a null "finished" is an answer there: `family.apply_split_marker`,
+#: `roster_fields_to_copy`).
+GUARDED_ROSTER_FIELDS = tuple(f for f in PROFILE_FAMILY_FIELDS if f not in (
+    'siblings_finished_tertiary', 'siblings_finished_away', 'family_roster_version'))
+#: The pathway fields a copy may clear the same way (never the three the offer letter also writes,
+#: nor ``chosen_programme``, which keep their own guards below; nor ``pathway_certainty``).
+PATHWAY_CLEARABLE = frozenset({'pathways_considered', 'uncertainty_reasons', 'uncertainty_note'})
+
+
+def _keep_unless_blank(saved, incoming):
+    """`apps.courses.blank_guard.keep_unless_blank` (the one home), imported late: this module stays
+    free of Django imports at load, like ``family.py``."""
+    from apps.courses import public as courses_public
+    return courses_public.blank_guard.keep_unless_blank(saved, incoming)
+
+
+def copy_family_roster(src, dst, fields=PROFILE_FAMILY_FIELDS, clear=()):
     """Copy the structured roster fields (all, or ``fields`` from ``roster_fields_to_copy``) between
-    a StudentProfile and a ScholarshipApplication (same field names). Pure — the caller saves dst."""
+    a StudentProfile and a ScholarshipApplication (same field names). Pure — the caller saves dst.
+    Data Safety S2 (F3): a blank on ``src`` never overwrites an answer on ``dst``
+    (`blank_guard.keep_unless_blank`), in both directions; an optional field (`ROSTER_CLEARABLE`)
+    named in the save's explicit ``clear`` flag is copied as it is, so a deliberate clear reaches
+    both homes."""
     for field in fields:
-        setattr(dst, field, getattr(src, field))
+        incoming = getattr(src, field)
+        if field in GUARDED_ROSTER_FIELDS and field not in (ROSTER_CLEARABLE & frozenset(clear)):
+            incoming = _keep_unless_blank(getattr(dst, field), incoming)
+        setattr(dst, field, incoming)
 
 
 #: The pathway / "Your Plans" columns shared by StudentProfile (profile-level home) and
@@ -101,7 +129,7 @@ def _keep_same_course_institution(src_cp, dst_cp):
     return merged
 
 
-def copy_pathway(src, dst):
+def copy_pathway(src, dst, clear=()):
     """Copy the pathway fields between a StudentProfile and a ScholarshipApplication (they share
     field names). ``chosen_programme`` is copied through a provenance guard so a student profile
     edit can't wipe an offer/officer-confirmed programme (#117), and the three pathway fields the
@@ -111,7 +139,10 @@ def copy_pathway(src, dst):
     Pure — the caller saves dst.
 
     Direction-agnostic: it runs profile→application on a /profile edit and application→profile when
-    a new application is created, and "a blank never erases a value" is right in both."""
+    a new application is created, and "a blank never erases a value" is right in both.
+    Data Safety S2 (F3): every other field goes through the same shared rule
+    (`blank_guard.keep_unless_blank`); an optional one (`PATHWAY_CLEARABLE`) named in the save's
+    explicit ``clear`` flag is copied as it is."""
     for field in PROFILE_PATHWAY_FIELDS:
         if field == 'chosen_programme':
             src_cp = getattr(src, 'chosen_programme', None)
@@ -119,9 +150,7 @@ def copy_pathway(src, dst):
             if _should_overwrite_chosen_programme(src_cp, dst_cp):
                 dst.chosen_programme = _keep_same_course_institution(src_cp, dst_cp)
             # else: keep dst's populated/confirmed value untouched
-        elif (field in OFFER_WRITTEN_PATHWAY_FIELDS
-                and not (getattr(src, field, '') or '').strip()
-                and (getattr(dst, field, '') or '').strip()):
-            continue        # a blank declaration never erases what the offer letter established
-        else:
-            setattr(dst, field, getattr(src, field))
+        elif field in PATHWAY_CLEARABLE and field in clear:
+            setattr(dst, field, getattr(src, field))       # the student cleared it on purpose
+        else:   # a blank declaration never erases what the offer letter (or the student) gave
+            setattr(dst, field, _keep_unless_blank(getattr(dst, field, None), getattr(src, field)))

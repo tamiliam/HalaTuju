@@ -151,6 +151,10 @@ class ApplicationDetailsUpdateSerializer(serializers.Serializer):
     fears = serializers.CharField(required=False, allow_blank=True, max_length=STORY_TEXT_MAX)
     justification = serializers.CharField(required=False, allow_blank=True, max_length=STORY_TEXT_MAX)
     funding_need = FundingNeedSerializer(required=False)
+    # Data Safety S2 (D2): the explicit clear flag (field names; never a column) - see
+    # `services.details`, which honours it for the optional answers only.
+    clear_fields = serializers.ListField(child=serializers.CharField(max_length=60), required=False,
+                                         max_length=40)
     # "Your story" guided narrative fields (S2 redesign)
     first_in_family = serializers.BooleanField(required=False)
     parents_occupation = serializers.CharField(required=False, allow_blank=True, max_length=STORY_TEXT_MAX)

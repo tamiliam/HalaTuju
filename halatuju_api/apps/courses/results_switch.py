@@ -39,6 +39,8 @@ never switched has no stamp, and nothing changes for it.
 from django.utils import timezone
 from rest_framework import serializers
 
+from .blank_guard import overwrites_with_blank
+
 from .exam_questions import THIRD_ROUTE, is_tertiary
 
 #: Statuses after which an application no longer rests on the profile's results. NOT 'closed':
@@ -91,11 +93,10 @@ def keep_stored_on_blank(instance, attrs, switched):
     `school` whatever it holds); a first school, or a change to another non-blank one, passes.
     Pre-U sprint: the same for `pre_u_studied_at` (as the apply write-back has), except the switch
     to SPM's own clear of it (``switched``)."""
-    for field in ('school', 'pre_u_studied_at'):
+    for field in ('school', 'pre_u_studied_at'):      # Data Safety S2: on the one shared helper
         if field == 'pre_u_studied_at' and switched:
             continue
-        if field in attrs and not (attrs[field] or '').strip() \
-                and (getattr(instance, field, '') or '').strip():
+        if field in attrs and overwrites_with_blank(getattr(instance, field, ''), attrs[field]):
             attrs.pop(field)
 
 
