@@ -35,7 +35,7 @@ FAKE_URL = 'https://storage.invalid/signed'
 _DOTTED = re.compile(r'^[\w.]+$')
 
 FATHER = 'RAMAN A/L SIVA'
-FATHER_NRIC = '700101-14-1111'
+FATHER_NRIC = '000101-14-1111'
 
 
 def _parent_ic(app, *, member='father', name=FATHER, nric=FATHER_NRIC, **kw):
@@ -86,7 +86,7 @@ class SupportLetterProofTests(TestCase):
     def test_another_persons_number_is_a_mismatch_shown_neutral(self):
         app = _route3()
         ic = _parent_ic(app)
-        _letter(app, nric='800202-10-2222')
+        _letter(app, nric='000101-10-2222')
         out = _proof(ic)
         self.assertEqual((out['proof_name_status'], out['proof_nric_status']), ('match', 'mismatch'))
         self.assertEqual(out['display_proof_nric_status'], 'no_ref')
@@ -121,7 +121,7 @@ class SupportLetterProofTests(TestCase):
         from apps.scholarship.income_engine.identity_checks import student_income_ic_check, support_letter_proof
         app = _route3()
         ic = _parent_ic(app)
-        _letter(app, nric='800202-10-2222')
+        _letter(app, nric='000101-10-2222')
         chk = dict(student_income_ic_check(ic), deferred=True)
         out = support_letter_proof(ic, chk)
         self.assertEqual((out['proof_name_status'], out['proof_nric_status']), ('match', 'no_ref'))
@@ -132,7 +132,7 @@ class SupportLetterProofTests(TestCase):
         from apps.scholarship.doc_chips_identity import v11_parent_ic_rows
         from apps.scholarship.income_engine.identity_checks import student_income_ic_check
         cases = (({}, {'name': 'verified', 'ic_no': 'verified'}),
-                 ({'nric': '800202-10-2222'}, {'name': 'verified', 'ic_no': 'not'}),
+                 ({'nric': '000101-10-2222'}, {'name': 'verified', 'ic_no': 'not'}),
                  ({'nric': None}, {'name': 'verified', 'ic_no': 'unknown'}))
         for letter_kw, want in cases:
             with self.subTest(letter_kw):
@@ -191,7 +191,7 @@ class NothingLiveMovesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.ids = []
-        for stage, letter_kw in (('shortlisted', {}), ('shortlisted', {'nric': '800202-10-2222'}),
+        for stage, letter_kw in (('shortlisted', {}), ('shortlisted', {'nric': '000101-10-2222'}),
                                  ('profile_complete', {'nric': None}), ('shortlisted', {'verdict': 'unreadable'})):
             app = _route3(stage, nric='030303-14-0211')
             _parent_ic(app)

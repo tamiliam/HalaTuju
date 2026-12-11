@@ -11,7 +11,7 @@ import logging
 
 from django.db import DatabaseError
 
-from .. import card_chips, requirements
+from .. import requirements
 from ..card_blocks import live_card_blocks
 from .blockers import (
     document_red_blockers, document_unreadable_blockers, ic_identity_blockers, income_doc_blockers,
@@ -121,6 +121,9 @@ def card_block_doc_types(application, code, required):
     list, so a post-SPM-only gift holds the higher results). One home: ``_blocking_slots`` and the officer
     Documents panel (#90 P2e, ``required_doc_rows``) both read it, so the panel names every held slot."""
     if code in _ACADEMIC_CODES:
+        # Lazy (#90 integration): card_chips loads the doc_chips modules, and every engine imports
+        # services (tests/test_doc_chips_import_fence.py).
+        from .. import card_chips
         types = sorted(card_chips.results_documents_read(application, required))
     else:
         types = [t for t in _CARD_BLOCK_DOC_TYPES[code] if t in required]

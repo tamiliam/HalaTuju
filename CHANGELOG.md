@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - P2e review S2: when our card check raised (the gate's `checks_unavailable`), the Documents panel shows one neutral Checking row ("Our document checks", en with ms/ta drafts), counted and never Missing or uploaded.
 - `oneLocalePerVisitor.test.ts`: test-only helpers in `src/test/` (e.g. `tEn.ts`) are exempt like test files, and a new claim proves no production module imports from that folder.
 - Nits: `cockpitVerdict.ts` comments follow the code order; the sandbox cockpit fixture's missing offer letter is 18 points (key document weights); the P2d1 entry lists its review fixes last.
+- Where the parts met (each part left these guards red on its own, found by the full suite): the officer detail pin (`a37_pins.json`) lists `ai_card_notes` and `required_doc_rows`; `verdict_engine.json` records the joined source as an `also_ok` of 2026-12-11.3 (P2c's `card_chips` change: the unreadable-offer note flag and the removed report adapter; no band moves); `consent_blockers.py` imports `card_chips` lazily, so an engine importing services no longer loads the doc_chips modules (import fence); the Documents panel rows move unchanged from `detail_blocks.py` to `serializers_admin/required_docs.py` (600-line limit); the P2f2b and P2e tests use agreed fake IC numbers (TD-843 guard).
 
 ### fix: blank space below the case page on a computer (2026-12-11, branch land/docs-list-blank-space, owner freeze exception)
 

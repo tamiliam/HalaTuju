@@ -18,7 +18,7 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
 
 FATHER = 'RAMAN A/L SIVA'
-FATHER_NRIC = '700101-14-1111'
+FATHER_NRIC = '000101-14-1111'
 G, A, R, N = 'verified', 'partial', 'not', 'unknown'
 # household_income_line and income_headroom both read the cohort's lines lazily from criteria_read.
 _CEILINGS = lambda **kw: mock.patch('apps.scholarship.criteria_read.income_ceilings', **kw)  # noqa: E731
@@ -92,7 +92,7 @@ class RouteShapeTests(TestCase):
 
     def test_a_brother_takes_the_sibling_link(self):
         app = _app(members=('brother',), other_family_members=[{'role': 'brother', 'occupation': 'hawker'}])
-        _parent_ic(app, member='brother', name='KUMAR A/L RAMAN', nric='950505-14-3333')
+        _parent_ic(app, member='brother', name='KUMAR A/L RAMAN', nric='000101-14-3333')
         route = card_chips.income_card_input(app)[0]        # the roster adds the father: two earners
         self.assertEqual(_tracks(route), ['support_doc', 'parent_ic', 'relationship',
                                           'support_doc', 'parent_ic', 'sibling_link', 'within_limit'])
@@ -121,7 +121,7 @@ class Route3ColoursTests(TestCase):
         self.assertEqual((rows['name'][0], rows['ic_no'][0]), (G, G))
 
     def test_another_persons_number_is_red(self):
-        rows = self._ic_rows(nric='800202-10-2222')
+        rows = self._ic_rows(nric='000101-10-2222')
         self.assertEqual(rows['ic_no'][0], R)
         self.assertNotIn('not_compared', {r[1] for r in rows.values()})
 

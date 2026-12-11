@@ -33,7 +33,7 @@ class RequiredDocRowsTests(TestCase):
 
     def test_an_uploaded_document_is_uploaded(self):
         app = make_application('shortlisted')
-        create_document(app, 'ic', vision_run_at=timezone.now(), vision_nric='010101-14-1111', vision_name='Read Name')
+        create_document(app, 'ic', vision_run_at=timezone.now(), vision_nric='030303-14-1111', vision_name='Read Name')
         self.assertEqual(by_type(required_doc_rows(app))['ic'], ('identity', 'uploaded'))
 
     def test_an_ic_our_service_has_not_read_yet_is_checking_not_uploaded(self):
@@ -359,7 +359,7 @@ class RefusedCopiesAreMissingTests(IncomeHomesBase):
 
     def test_an_untagged_payslip_on_the_salary_route_stays_unkeyed(self):
         # The salary route has no single member to imply (implied_single_member is ''), so nothing is guessed.
-        from apps.scholarship.serializers_admin.detail_blocks import _refused_slot
+        from apps.scholarship.serializers_admin.required_docs import _refused_slot
         app = self._app()
         slip = _doc(app, 'salary_slip', '')
         self.assertEqual(_refused_slot(app, slip), ('income_evidence', ''))

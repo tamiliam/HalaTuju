@@ -642,6 +642,8 @@
     "completeness",
     "handoff",
     "consent_blockers",
+    "ai_card_notes",
+    "required_doc_rows",
     "nudge",
     "interview_session",
     "interview_gaps",
