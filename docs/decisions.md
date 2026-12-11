@@ -1,5 +1,9 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-10 — A higher result she still owes never costs the Academic card (lead rulings 6-9, request #90 P2b2)
+
+- **Lead, 10 Dec 2026.** The key document (`halatuju_api/docs/card-points-system.html` v1.2) has no "SPM cap when higher results are owed", so the card drops it. Before submit an owed STPM/diploma/degree result never makes the card Can't verify or Rule not met. After submit the Academic card scores only the documents on file (Certain on a clean SPM slip) and keeps the owed reason line (`higher_results_not_on_file` / `higher_results_not_declared`) so the reviewer still sees it. No card block comes from it. Pinned by `test_third_route_higher_owed.test_owed_after_submit_never_costs_the_card_or_blocks`; counted on live by `band_shift_report` (`academic_owed_after_submit`).
+
 ## 2026-12-09 — A leftover Finance person may be added as a mentor (owner, S6c)
 
 - **Owner, 9 Dec 2026, choice A:** "Admin is Admin." From S6c on, a leftover `finance` row reads as Admin (`label_of`), so an org admin may add that person as a mentor; nothing makes them one automatically. The 1 Nov 2026 rule "finance is never an active mentor" (Team tables T3 entry, 3 Nov 2026: "never finance (cannot mentor)") ends with the Finance label, by the owner's choice on 9 Dec 2026. Built in `staff_mentor.eligible`; pinned by `test_s6c_leftover_rows.test_a_leftover_finance_row_may_mentor`.
@@ -346,6 +350,8 @@ Brief: `docs/plans/2026-11-23-req78-bc-match-bands-brief.md`. Code: `income_engi
   order, so the tile, the AI Prediction line and every other reader agree: Income puts the STR line first when the STR
   sets the band; Academic puts its red lines first (`verdict_ladder.ACADEMIC_RED_CODES`), with an unreadable
   higher-results slip ahead of them.
+  **Superseded for the Identity, Academic and Pathway BAND by the 2026-12-10 entry (request #90 P2b2, card points);
+  the item order on the tile stays.**
 - **Revisit if:** a document type starts printing the ward's number, or the A5 replay shows the pending moves swamping
   the reviewers.
 
@@ -21971,3 +21977,35 @@ Owner ruling, 28 Nov 2026 ("1"). Case 513 (submitted, at interviewing, its quiz 
 **Rationale:** two 44 px boxes (`max-md:min-h-11 max-md:min-w-11`) in a column of 140 px (360 wide) or 155 px (390 wide) left a big empty space on the row and pushed the call icon onto its own line. Desktop was fine. The house pattern gives the look the owner asked for and keeps the 44 px tap target, the same way as the Toggle, the InfoTip, the verified tick and the header fact icons (TD-963).
 **Trade-offs:** on a phone the two icons are 4 px apart (16 px apart on desktop). So the two 44 px tap boxes cannot both be centred on their icons: each box is pushed away from the other icon, and they meet in the middle of the gap. The pencil's box reaches 26 px left, over the number; the call icon's box reaches 26 px right, into the page margin. Nothing there is a control. A thumb that lands between the icons can open the wrong dialog; both dialogs have Cancel, and neither saves by itself.
 **Revisit if:** the column gets narrower than 140 px, the number format gets longer than 13 characters, a third icon joins the row, or the owner later chooses B (that needs its own entry and the owner's yes for the mobile-check baseline).
+
+## 2026-12-10 - The card points set the Identity, Academic and Pathway bands (request #90 P2b2; replaces the #78 rule)
+
+Owner rulings 8 to 10 Dec 2026, key document `halatuju_api/docs/card-points-system.html` (v1.2); lead rulings Q3 and
+Q7 (10 Dec). Services: API + web (one constant). Migration: none. Verdict engine 2026-12-10.1 to 2026-12-10.3 (2026-12-10.2 is taken by another branch).
+- **The band is the points.** `build_verdict` takes the Identity, Academic and Pathway bands from the card points of
+  the v1.1 chips (`card_points`, read through the ONE adapter `card_chips`, ruling Q7 a; `verdict_ladder` imports it
+  lazily, so importing an engine never loads a chip module). Weights and the scale (0-1 Certain, 2-3 Probable, 4-5
+  Unsure, 6+ Can't verify; a failed rule is Rule not met) are the key document's. This REPLACES, for these three
+  cards: the genuineness ladder arithmetic (`max(base, step + red chips)`), the TD-114 unscored floor, the base
+  band's under-claims, "Probable needs a green" (2026-06-07) and the #78 rule that the Academic band is set by the
+  ladder's red chips (2026-11-23). Each card fact carries `band`, `points` and `waiting`; `status` is mapped from the
+  band (Certain verified, Probable review, Unsure recommend, Can't verify and Rule not met gap) so every reader of
+  `status` keeps working, and `fact_bands.fact_band` reads `band` first. The caveat lines (`ic_low_confidence`,
+  `document_not_genuine`, `offer_not_official`) are still written: they say why.
+- **A not-official offer is Can't verify, not Rule not met.** `offer_not_official` left the confident disqualifiers
+  (API `award.CONFIDENT_DISQUALIFIERS`, web `cockpitVerdict.ts`): it is a red Type chip, 6 points. No STPM exception
+  (owner).
+- **Academic Rule not met comes only from what the document shows** (`academic_document_rule`). `criteria.results_ok`
+  (shortlisting) is unchanged.
+- **Ruling Q3: which results document counts.** The ONE document the results decision rests on. Either (an 'any' rule
+  naming SPM and post-SPM): two routes, one document each, the card takes the fewer points, never a sum. Both (an
+  'all' rule naming both): the two documents' points add up. A rule naming one group: that group's document. Each on
+  their own result, or no results rule: the highest result (the higher results for a tertiary holder, else the slip).
+  Only documents asked for count; with one asked for, it is the route.
+- **One source for the chips (ruling Q7 a).** The document serializer serves the same v1.1 rows to the officer as
+  `card_chips` (track, rows, missing, waiting), from the same adapter; no storage URL is made for it.
+- **What does NOT change.** Income (P2f moves it), `consent_blockers` and the `services.blockers` gates (P2c moves
+  them; `test_req90_shadow_no_live_change.py` proves both runs equal). A card the points cannot score (its results
+  document asked for as optional only) keeps the old ladder. An old stored snapshot (no `band`) reads by the old rules.
+- **Revisit if:** a document still being read should not count as 0 points (today it is Certain with the waiting flag,
+  ruling Q4), or the band-shift report shows a band moving that the owner did not expect.

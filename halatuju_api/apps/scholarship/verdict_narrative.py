@@ -33,8 +33,18 @@ _SOFT_EVIDENCE = frozenset({
 })
 
 
+#: Request #90 P2b2 review r1 finding 5: the label of each band key a fact carries (``fact['band']``, the
+#: card points' band on Identity, Academic and Pathway; ``fact_bands.BANDS``).
+_BAND_LABEL = {'certain': 'Certain', 'probable': 'Probable', 'unsure': 'Unsure',
+               'unverifiable': "Can't verify", 'ruleNotMet': 'Rule not met'}
+
+
 def _fact_band(fact):
-    """Certain / Probable / Unsure / Can't-verify — the tile's band for this fact."""
+    """Certain / Probable / Unsure / Can't-verify / Rule not met — the tile's band for this fact. A fact
+    that carries its own ``band`` (P2b2) is that band, as ``fact_bands.fact_band`` reads it; the status
+    rules below are only for a fact with no band (Income, or a verdict built before P2b2)."""
+    if fact.get('band') in _BAND_LABEL:
+        return _BAND_LABEL[fact['band']]
     status = fact.get('status')
     if status == 'verified':
         return 'Certain'

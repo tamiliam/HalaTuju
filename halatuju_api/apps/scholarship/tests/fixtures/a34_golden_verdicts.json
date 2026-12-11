@@ -75,28 +75,35 @@
  "facts": {
   "b01_empty_file": [
    {
+    "band": "unverifiable",
     "evidence": [],
     "fact": "identity",
+    "points": 12,
     "status": "gap",
     "unresolved": [
      {
       "code": "ic_missing",
       "params": {}
      }
-    ]
+    ],
+    "waiting": false
    },
    {
+    "band": "unverifiable",
     "evidence": [],
     "fact": "academic",
+    "points": 21,
     "status": "gap",
     "unresolved": [
      {
       "code": "results_slip_missing",
       "params": {}
      }
-    ]
+    ],
+    "waiting": false
    },
    {
+    "band": "unverifiable",
     "evidence": [
      {
       "code": "pathway_declared",
@@ -106,13 +113,15 @@
      }
     ],
     "fact": "pathway",
+    "points": 18,
     "status": "gap",
     "unresolved": [
      {
       "code": "offer_letter_missing",
       "params": {}
      }
-    ]
+    ],
+    "waiting": false
    },
    {
     "evidence": [],
@@ -136,6 +145,7 @@
   ],
   "b02_identity_and_settled_str": [
    {
+    "band": "certain",
     "evidence": [
      {
       "code": "nric_match",
@@ -151,21 +161,27 @@
      }
     ],
     "fact": "identity",
+    "points": 0,
     "status": "verified",
-    "unresolved": []
+    "unresolved": [],
+    "waiting": false
    },
    {
+    "band": "unverifiable",
     "evidence": [],
     "fact": "academic",
+    "points": 21,
     "status": "gap",
     "unresolved": [
      {
       "code": "results_slip_missing",
       "params": {}
      }
-    ]
+    ],
+    "waiting": false
    },
    {
+    "band": "unverifiable",
     "evidence": [
      {
       "code": "pathway_declared",
@@ -175,13 +191,15 @@
      }
     ],
     "fact": "pathway",
+    "points": 18,
     "status": "gap",
     "unresolved": [
      {
       "code": "offer_letter_missing",
       "params": {}
      }
-    ]
+    ],
+    "waiting": false
    },
    {
     "evidence": [

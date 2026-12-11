@@ -1,9 +1,14 @@
 """Read-only band-shift report for request #90 Phase 2 (P2a): what the key document v1.1 cards would
 change, before any of it goes live. Key document: halatuju_api/docs/card-points-system.html.
 
-Old side: today's bands (``fact_bands(build_verdict(app))``) and today's gate (``consent_blockers(app)``).
-New side: the shadow cards (``card_chips.shadow_scores`` -> ``card_points``) and the shadow gate
-(``card_blocks.shadow_consent_blockers``). Identity, Academic and Pathway only (Income is P2f).
+Bands (since P2b2): old side = the live ladder (``build_verdict`` with ``verdict_ladder.card_point_scores``
+patched to nothing for that one call, ``live_ladder_verdict``); new side = the P2b2 cards
+(``fact_bands(build_verdict(app))``). Gate: old side = today's gate (``consent_blockers(app)``); new side =
+the shadow gate (``card_blocks.shadow_consent_blockers`` on ``card_chips.shadow_scores`` of the NEW verdict).
+P2b2 does not change the live gate. Identity, Academic and Pathway only (Income is P2f). Per case it also
+counts the QC holds (an I/A/P fact the live QC floor ``fact_bands.floor_facts`` holds: status 'gap', or
+Rule not met) gained or lost, open and submitted apart, and the offers whose ``offer_not_official`` went
+from Rule not met to Can't verify.
 
 Per card it prints an old x new band count matrix, split into open cases (``profile_completed_at`` IS
 NULL) and submitted cases. Open: how many gain or lose a block, by reason code, with the two new blocks
@@ -15,7 +20,9 @@ case's shadow list must equal today's list exactly); the command exits 1 when N 
 student blocked anew, or freed from a block today's gate keeps, must never happen), and when any case
 raised an error (review r2 nit n2: an errored case is in no check; the submitted ones are listed by id).
 An expected loss never sets exit 1. Both parts: the Academic cards that are Probable only because Name
-carries weight 2 on a slip whose printed IC our read does not keep (``slip_ic_not_captured``).
+carries weight 2 on a slip whose printed IC our read does not keep (``slip_ic_not_captured``), and the
+cases whose Academic card names a higher result owed after submit (``academic_owed_after_submit``, rulings
+6-9: it costs the card nothing; ids only).
 
 PRIVACY: counts and application ids only. Never a name, an IC, an email, a phone or document text.
 READ-ONLY: ONE read-only transaction, always rolled back, with every write, storage and AI door shut
@@ -53,8 +60,43 @@ EXPECTED_LOSSES = {
 }
 
 
+#: The Pathway caveat that was an award disqualifier on the live ladder (Rule not met) and is a red Type
+#: under the P2b2 cards (Can't verify).
+OFFER_NOT_OFFICIAL = 'offer_not_official'
+
+
+def live_ladder_verdict(app):
+    """``build_verdict`` as the live (pre-P2b2) ladder reads it: the card points switched off for this ONE
+    call, so every I/A/P card takes ``verdict_ladder._ladder_band`` and carries no ``band`` key (``fact_bands``
+    then reads it with ``LEGACY_DISQUALIFIERS``). The patch is undone on the way out, a raise included."""
+    from unittest import mock
+
+    from apps.scholarship import verdict_ladder
+    from apps.scholarship.verdict_engine import build_verdict
+    with mock.patch.object(verdict_ladder, 'card_point_scores', return_value={}):
+        return build_verdict(app)
+
+
+def _qc_held(verdict) -> list:
+    """The I/A/P facts the live QC floor holds (``fact_bands.floor_facts``: status 'gap', or Rule not met
+    whatever the status), in card order."""
+    from apps.scholarship.fact_bands import floor_facts
+    held = set(floor_facts(verdict))
+    return [c for c in CARDS if c in held]
+
+
+def _has_offer_not_official(verdict) -> bool:
+    return any(isinstance(i, dict) and i.get('code') == OFFER_NOT_OFFICIAL
+               for f in verdict or () if isinstance(f, dict) and f.get('fact') == 'pathway'
+               for i in f.get('unresolved') or ())
+
+
 def compare_case(app) -> dict:
-    """One case, old side against new side. Reads only; the caller holds the read-only transaction."""
+    """One case, old side against new side. Reads only; the caller holds the read-only transaction.
+
+    Bands: OLD = the live ladder (``live_ladder_verdict``), NEW = the P2b2 cards (``build_verdict``). The
+    gate lines (old_codes / new_codes / unguarded) are as before: today's gate against the shadow gate,
+    the shadow scores built from the NEW verdict's rule codes."""
     from apps.scholarship.card_blocks import shadow_consent_blockers
     from apps.scholarship.card_chips import shadow_scores
     from apps.scholarship.document_snapshot import snapshot_unless_open
@@ -62,8 +104,9 @@ def compare_case(app) -> dict:
     from apps.scholarship.services import consent_blockers
     from apps.scholarship.verdict_engine import build_verdict
     with snapshot_unless_open(app):
+        old_verdict = live_ladder_verdict(app)
         verdict = build_verdict(app)
-        old_bands = fact_bands(verdict)
+        old_bands, new_bands = fact_bands(old_verdict), fact_bands(verdict)
         old_codes = list(consent_blockers(app))
         scores = shadow_scores(app, verdict)
         # Normalised as the live ``_offer_blocks`` reads it (review r1 nit 4).
@@ -75,10 +118,29 @@ def compare_case(app) -> dict:
     acad = scores.get('academic') or {}
     return {'id': app.id, 'submitted': app.profile_completed_at is not None,
             'old_bands': {c: old_bands.get(c) for c in CARDS},
-            'new_bands': {c: _shown_band(scores.get(c)) for c in CARDS},
+            'new_bands': {c: new_bands.get(c) for c in CARDS},
+            'old_held': _qc_held(old_verdict), 'new_held': _qc_held(verdict),
+            OFFER_NOT_OFFICIAL: _has_offer_not_official(old_verdict),
             'old_codes': old_codes, 'new_codes': new_codes, 'unguarded_codes': unguarded,
             'slip_ic_name_shift': _shown_band(acad) == PROBABLE and bool(acad.get('slip_ic_name_shift')),
-            OFFER_NAME_ONLY_UNREADABLE_IC_GREEN: name_only}
+            OFFER_NAME_ONLY_UNREADABLE_IC_GREEN: name_only,
+            ACADEMIC_OWED_AFTER_SUBMIT: academic_owed_after_submit(verdict)}
+
+
+#: Lead rulings 6-9 (#90 P2b2): a higher result owed after submit never costs the Academic card (it scores
+#: the documents on file) and keeps its reason line. The report counts the cases whose Academic card
+#: carries that line (``higher_owed.NOTE_CODE`` / ``UNDECLARED_NOTE_CODE``), open and submitted, ids only.
+ACADEMIC_OWED_AFTER_SUBMIT = 'academic_owed_after_submit'
+
+
+def academic_owed_after_submit(verdict) -> bool:
+    """True when the live verdict's Academic fact names a higher result owed after submit. Report only."""
+    from apps.scholarship.higher_owed import NOTE_CODE, UNDECLARED_NOTE_CODE
+    owed = (NOTE_CODE, UNDECLARED_NOTE_CODE)
+    for f in verdict or ():
+        if isinstance(f, dict) and f.get('fact') == 'academic':
+            return any(isinstance(i, dict) and i.get('code') in owed for i in f.get('unresolved') or ())
+    return False
 
 
 def _word(value) -> str:
@@ -143,13 +205,21 @@ def band_shift_tally(cases) -> dict:
          'gain': Counter(), 'lose': Counter(), 'gain_reason': Counter(), 'lose_reason': Counter(),
          'expected_lose': {k: [] for k in EXPECTED_LOSSES},
          'new_block': {c: [] for c in NEW_BLOCKS}, 'academic_rule_not_met': [], 'changed': Counter(),
-         'would_block': 0, 'added_ids': [], 'lost_ids': [], 'name_shift': {'open': [], 'submitted': []}}
+         'would_block': 0, 'added_ids': [], 'lost_ids': [], 'name_shift': {'open': [], 'submitted': []},
+         'owed_after_submit': {'open': [], 'submitted': []},
+         'qc_hold': {k: [] for k in QC_HOLD_KEYS}, OFFER_RNM_TO_CV: []}
     for row in cases:
         part = 'submitted' if row['submitted'] else 'open'
         t['cases'] += 1
         t[part] += 1
+        _tally_qc_hold(t, row, part)
+        if (row.get(OFFER_NOT_OFFICIAL) and row['old_bands'].get('pathway') == RULE_NOT_MET
+                and row['new_bands'].get('pathway') == UNVERIFIABLE):
+            t[OFFER_RNM_TO_CV].append(row['id'])
         if row.get('slip_ic_name_shift'):
             t['name_shift'][part].append(row['id'])
+        if row.get(ACADEMIC_OWED_AFTER_SUBMIT):
+            t['owed_after_submit'][part].append(row['id'])
         if part == 'open' and ACADEMIC_RULE_NOT_MET in row['new_codes']:
             t['academic_rule_not_met'].append(row['id'])
         for card in CARDS:
@@ -170,6 +240,21 @@ def band_shift_tally(cases) -> dict:
                    for c in CARDS):
                 t['would_block'] += 1
     return t
+
+
+#: The QC-hold lines: a case where the live QC floor (``fact_bands.floor_facts``) holds some I/A/P fact on
+#: one side and not on the other.
+QC_HOLD_KEYS = ('submitted_new_qc_hold', 'submitted_lost_qc_hold', 'open_new_qc_hold', 'open_lost_qc_hold')
+#: An offer carrying ``offer_not_official``: Rule not met on the live ladder, Can't verify on the P2b2 cards.
+OFFER_RNM_TO_CV = 'offer_not_official_rule_not_met_to_cant_verify'
+
+
+def _tally_qc_hold(t, row, part):
+    held_old, held_new = set(row.get('old_held') or ()), set(row.get('new_held') or ())
+    if held_new - held_old:
+        t['qc_hold'][f'{part}_new_qc_hold'].append(row['id'])
+    if held_old - held_new:
+        t['qc_hold'][f'{part}_lost_qc_hold'].append(row['id'])
 
 
 def _tally_open_card(t, row, card):
@@ -199,7 +284,7 @@ def _old_codes_of(card):
 
 def render_report(t) -> list:
     """The report lines: counts and application ids only."""
-    lines = [f"band_shift_report key document v1.1 (request #90) cases={t['cases']} open={t['open']} "
+    lines = [f"band_shift_report live ladder vs P2b2 cards (request #90) cases={t['cases']} open={t['open']} "
              f"submitted={t['submitted']}"]
     heads = BANDS + (WAITING, '-')
     for (card, part), m in t['matrix'].items():
@@ -223,6 +308,12 @@ def render_report(t) -> list:
     for part, ids in t['name_shift'].items():
         lines.append(f"{part} academic_probable_not_certain_name_weight_2_slip_ic_not_captured={len(ids)} ids="
                      + _comma_ids(ids))
+    for part, ids in t['owed_after_submit'].items():
+        lines.append(f"{part} {ACADEMIC_OWED_AFTER_SUBMIT}={len(ids)} ids=" + _comma_ids(ids))
+    for key, ids in t['qc_hold'].items():
+        lines.append(f"{key}={len(ids)} ids=" + _comma_ids(ids))
+    ids = t[OFFER_RNM_TO_CV]
+    lines.append(f"{OFFER_RNM_TO_CV}={len(ids)} ids=" + _comma_ids(ids))
     lines.append('submitted changed_card ' + _key_counts(t['changed'], CARDS))
     lines.append(f"submitted_would_block_without_guard={t['would_block']}")
     if t['added_ids']:
@@ -251,7 +342,7 @@ def case_lines(row) -> list:
 
 
 class Command(BaseCommand):
-    help = "Band-shift report for the key document v1.1 cards (read-only; counts and ids only)."
+    help = "Band-shift report: live ladder vs P2b2 cards (read-only; counts and ids only)."
 
     def add_arguments(self, parser):
         parser.add_argument('--counts', action='store_true', help='Counts only (the default).')

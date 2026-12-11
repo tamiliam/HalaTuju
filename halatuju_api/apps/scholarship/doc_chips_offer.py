@@ -215,14 +215,58 @@ def v11_wholly_unreadable(doc, c) -> bool:
     return not any(_trim(_get(c, k)) for k in _V11_READ_VALUES)
 
 
-def v11_offer_rows(doc, c, course_breaks_rule=False):
-    """The offer letter's rows under key document v1.1 (see above)."""
+#: Lead ruling 4 (#90 P2b2, 10 Dec): an offer whose issuer we could not check (stored genuineness status
+#: NOT CHECKED, a fixed copy of ``genuineness.bands.NOT_CHECKED``: this module imports no engine; corpus
+#: gaps C1) shows an AMBER Type, reason 'issuer_not_checked'. Key document principle 1: amber is "the
+#: system is not sure of its read". The serializer serves no authenticity for it, so Type was hidden.
+V11_NOT_CHECKED_STATUS = 'unchecked'
+V11_ISSUER_NOT_CHECKED = 'issuer_not_checked'
+#: Lead rulings 2 and 3 (#90 P2b2, 10 Dec): the student must still confirm the course (an undeclared
+#: pathway, ambiguous or resolvable): Course AMBER, reason 'to_confirm'. Key document Pathway table,
+#: Course row: amber is an unsure read that still meets our rules; it turns green once she confirms.
+V11_COURSE_TO_CONFIRM = 'to_confirm'
+
+
+#: Key document v1.2 line 370: a switched Course she confirmed with "Use the course on my letter" (green).
+V11_COURSE_CONFIRMED = 'confirmed'
+
+
+def _switch_confirmed(c) -> bool:
+    """Key document v1.2 line 370 (owner 9 Dec, newer than owner Q2 of 1 Dec): when the student taps "Use
+    the course on my letter", Course turns green. The serializer sets ``switched_from.confirmed`` only when
+    that tap came at or after the live offer arrived; an older confirm keeps the amber 'switched'. A
+    mismatch keeps its own reason (never 'switched'), and a red Type greys Course first (owner Q1)."""
+    return _get(_get(c, 'switched_from'), 'confirmed') is True
+
+
+def _issuer_not_checked(doc) -> bool:
+    auth = _get(_get(doc, 'vision_fields'), 'authenticity')
+    return _word(_get(auth, 'status')) == V11_NOT_CHECKED_STATUS
+
+
+def v11_offer_rows(doc, c, course_breaks_rule=False, course_to_confirm=False):
+    """The offer letter's rows under key document v1.1 (see above). ``course_to_confirm``: the caller
+    says the student must still confirm the course (this module reads no verdict); a grey Course turns
+    amber (never under a red Type: that Course is not compared)."""
+    rows = offer_rows(doc, c)
+    type_red = any(r[0] == 'type' and r[1] == 'not' for r in rows)
     out = []
-    for key, status, reason, capped, kind, value in offer_rows(doc, c):
+    if not any(r[0] == 'type' for r in rows) and not is_empty(c) and _issuer_not_checked(doc):
+        out.append(_offer_row('type', 'partial', V11_ISSUER_NOT_CHECKED))
+    for key, status, reason, capped, kind, value in rows:
         if key == 'name' and reason == 'unreadable' and not capped:
             status = 'not'
         elif key == 'pathway' and course_breaks_rule and status != 'unknown':
             status, reason = 'not', V11_RULE_NOT_MET
+        elif key == 'pathway' and reason == 'switched' and _switch_confirmed(c):
+            # Key document v1.2 line 370: her tap makes Course green (the letter's own reason when it has one).
+            status, reason = _pathway(c)
+            if status != 'verified':
+                status, reason = 'verified', V11_COURSE_CONFIRMED
+        # Key document v1.2 line 370: Course is green ONLY when it matches what the student declared; an
+        # undeclared / still-to-confirm course (the verdict's ask) is amber even when the read matched.
+        elif key == 'pathway' and course_to_confirm and status in ('unknown', 'verified') and not type_red:
+            status, reason = 'partial', V11_COURSE_TO_CONFIRM
         elif key == 'reportingDate' and reason == 'not_shown':
             status = 'unknown'
         out.append((key, status, reason, capped, kind, value))
@@ -234,6 +278,10 @@ def v11_offer_student_action(key, state, reason, capped):
     fix by a re-upload (we_check: the note names the rule); a red unreadable Name asks for a clearer copy."""
     if key == 'pathway' and reason == V11_RULE_NOT_MET:
         return 'we_check'
+    if key == 'type' and reason == V11_ISSUER_NOT_CHECKED:
+        return 'we_check'                                   # our check of the issuer, not hers to fix
+    if key == 'pathway' and reason == V11_COURSE_TO_CONFIRM:
+        return 'fix_entry'                                  # she confirms the course on her profile
     if key == 'name' and state == 'red' and reason == 'unreadable':
         return 'reupload'
     return offer_student_action(key, state, reason, capped)

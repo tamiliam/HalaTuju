@@ -48,7 +48,9 @@ class TheStudentsIcMustReadItsNric(TestCase):
         self.assertEqual(ic_identity_blockers(app), ['ic_unreadable'])
         self.assertIn('ic_unreadable', consent_blockers(app))
         identity = next(f for f in build_verdict(app) if f['fact'] == 'identity')
-        self.assertEqual(identity['status'], 'gap')                   # the verdict agrees with the gate
+        # P2b2: a red IC No alone = Probable (owner ruling 10 Dec 2026 ~16:10, IC option 2);
+        # the gate still blocks on ic_unreadable.
+        self.assertEqual(identity['status'], 'review')
         self.assertIn('ic_unreadable', set(_ticketable_unresolved(app)) & STUDENT_DOC_REQUEST_CODES)
 
     def test_it_blocks_even_when_the_profile_has_no_nric_to_compare(self):

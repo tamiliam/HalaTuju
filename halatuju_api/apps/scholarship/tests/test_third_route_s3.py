@@ -583,10 +583,33 @@ class TestTheAcademicCard(TestCase):
         self.assertEqual(f['status'], 'verified')
 
     @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
-    def test_not_checked_holds_the_card_at_probable(self):
+    def test_a_read_cgpa_whose_grades_give_no_pngk_is_amber_not_red(self):
+        # Key document v1.2 line 254 (owner 9 Dec; owner 10 Dec 21:13): red only when NO CGPA on the
+        # document can be read. Here the printed CGPA 3.78 WAS read, but the document's three grade rows
+        # (and her typed list) cannot give a PNGK to check it against: CGPA amber, never red.
+        from apps.scholarship import card_chips
         app = _app(STPM_HELD, DEGREE)
-        _doc(app, 'higher_results', STPM_READ)
-        self.assertEqual(self._academic(app)['status'], 'review')
+        doc = _doc(app, 'higher_results', STPM_READ)
+        rows = card_chips.served_card_chips(doc, card_chips._serializer())['rows']
+        cgpa = {r['key']: (r['status'], r['reason']) for r in rows}['cgpa']
+        self.assertEqual(cgpa, ('partial', 'cgpa_not_worked_out'))
+        f = self._academic(app)
+        self.assertEqual((f['status'], f['band'], f['points']), ('verified', 'certain', 1))
+
+    @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
+    def test_her_short_typed_list_makes_the_cgpa_amber_not_red(self):
+        # Lead ruling 5 narrowed (10 Dec; key document v1.2 colour by consequence, owner 9 Dec): she left
+        # CHEMISTRY out of her typed STPM grades, so no CGPA can be worked out from HER list, but the full
+        # read prints all four and the CGPA 3.67. The document is fine: CGPA amber (1) + Results amber (1)
+        # = 2 points = Probable, never the red "cannot be read".
+        from apps.scholarship import card_chips
+        app = _app(STPM_HELD, DEGREE)
+        doc = _doc(app, 'higher_results', STPM_FULL_READ)
+        f = self._academic(app)
+        self.assertEqual((f['status'], f['band'], f['points']), ('review', 'probable', 2))
+        rows = card_chips.served_card_chips(doc, card_chips._serializer())['rows']
+        cgpa = {r['key']: (r['status'], r['reason']) for r in rows}['cgpa']
+        self.assertEqual(cgpa, ('partial', 'cgpa_not_worked_out'))
 
     def test_another_kind_is_reviewed_and_named(self):
         app = _app(STPM_HELD, DEGREE)

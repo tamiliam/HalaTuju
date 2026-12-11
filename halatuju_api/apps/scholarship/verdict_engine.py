@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-11.1'   # #88 Part 2 Rule 3: frozen_earners_as_if_salary (route follow only).
+VERDICT_ENGINE_VERSION = '2026-12-11.2'   # Request #90 P2b2: card points set the I/A/P bands (on 2026-12-11.1).
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.

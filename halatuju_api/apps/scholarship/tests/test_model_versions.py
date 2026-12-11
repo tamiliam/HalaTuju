@@ -165,6 +165,13 @@ _KNOWN_GAPS = {
         'apps/scholarship/stpm_parse.py:*': _OWN_MODEL,
         'apps/scholarship/matric_parse.py:*': _OWN_MODEL,
         'apps/scholarship/poly_diploma_parse.py:*': _OWN_MODEL,
+        # Request #90 P2b2: card_chips (the ONE adapter) builds the serializer only to call its chip
+        # methods; the chip logic they reach (doc_chips_academic/identity/offer) is in the files. The
+        # serializer class also carries storage URLs, replace slots and display text, which never reach a
+        # band, so pinning the whole class would drag them into the digest. A chip-method change in the
+        # serializer itself changes a band with no bump - the reviewer was told.
+        'apps/scholarship/serializers/documents.py:ApplicantDocumentSerializer via apps/scholarship/card_chips.py':
+            'Glue only: the adapter calls the serializer chip methods; their chip logic is in the files.',
     },
     'results_doc': {
         'apps/courses/public.py:*': _COURSES,

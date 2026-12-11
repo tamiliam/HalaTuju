@@ -241,10 +241,32 @@ def v11_slip_rows(doc, c, ic_status='', rule_broken=False):
     return _v11(slip_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED)
 
 
+#: Key document v1.2 line 254, "Grade and CGPA chips: colour by consequence" (owner 9 Dec); lead ruling 5
+#: as read 10 Dec. The STPM CGPA we check the slip against could not be worked out from HER typed grades
+#: (the engine needs Pengajian Am + three graded subjects, ``higher_results._entered_cgpa``), but the
+#: document's printed CGPA WAS read. Red is only for "no CGPA on the document can be read" (reason
+#: 'unreadable', ``_v11_value``), so this one is AMBER: something she can fix, like a typed grade that differs.
+V11_CGPA_NOT_WORKED_OUT = 'cgpa_not_worked_out'
+
+
+def _v11_stpm_cgpa_not_worked_out(c) -> bool:
+    """A READ STPM result with a CGPA on the page, a declared STPM (not ``_kind_undeclared``) and no CGPA
+    worked out to check it against: the engine's 'pending' with ``cgpa_entered`` None."""
+    return (_word(_get(c, 'cgpa_status')) == 'pending' and _get(c, 'readable') is True
+            and _word(_get(c, 'kind_held')) == 'stpm' and _get(c, 'cgpa_entered') is None
+            and _get(c, 'cgpa_slip') is not None and not _kind_undeclared(c))
+
+
 def v11_higher_rows(doc, c, ic_status='', rule_broken=False, stpm=False):
     """The higher results' rows under key document v1.1 (see above). ``stpm``: an STPM result, whose IC
-    number is printed but not kept by our read ('slip_ic_not_captured'); any other kind keeps 'not_read'."""
-    return _v11(higher_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED if stpm else 'not_read')
+    number is printed but not kept by our read ('slip_ic_not_captured'); any other kind keeps 'not_read'.
+    An STPM CGPA that could not be worked out from her typed grades, with the printed CGPA read, is AMBER,
+    reason 'cgpa_not_worked_out' (key document v1.2 line 254, see above)."""
+    rows = _v11(higher_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED if stpm else 'not_read')
+    if not (stpm and _v11_stpm_cgpa_not_worked_out(c)):
+        return rows
+    return [(f, 'partial', V11_CGPA_NOT_WORKED_OUT, False) if f == 'cgpa' and not capped and st == 'unknown'
+            else (f, st, why, capped) for f, st, why, capped in rows]
 
 
 def v11_student_action(field, state, reason, capped, deferred=False):
