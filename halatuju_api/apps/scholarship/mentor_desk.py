@@ -70,9 +70,10 @@ def current_assignments(login):
     # org-fence: the mentor's OWN organisation's files only, in maintenance (the predicate's one home).
     live = ScholarshipApplication.objects.filter(maintenance_scope.in_maintenance_q(),
                                                  owning_organisation_id=mentor.organisation_id)
-    # `application__cohort`: the cohort's gift (`gifts_of`) rides on this query (T5c P5 S1b).
+    # `application__cohort`: the cohort's gift (`gifts_of`) rides on this query (T5c P5 S1b). The
+    # organisation's `configuration`: its lines for the Results overdue card (`scholars.lines_of`, no read).
     rows = (MentorAssignment.objects.filter(mentor=mentor, ended_at__isnull=True, application__in=live)
-            .select_related('application__profile', 'application__owning_organisation',
+            .select_related('application__profile', 'application__owning_organisation__configuration',
                             'application__cohort', 'mentor')
             .order_by('started_at', 'id'))
     rows = list(rows)

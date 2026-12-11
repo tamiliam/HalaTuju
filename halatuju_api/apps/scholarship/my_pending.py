@@ -119,15 +119,15 @@ def _requests(admin):
 #: S6e part 1a-C (plan 3a "mentoring details", owner 11 Dec 2026): the mentor's to-do cards, each with the
 #: Scholars list filter it opens (the list's own query keys, `views_admin/scholars.py`), so card and page agree.
 MENTOR_CARDS = {'meeting_due': {'rhythm': 'meeting_due'}, 'first_meeting': {'rhythm': 'first_meeting'},
-                'asked_help': {'mentoring': 'asked_for_help'}}
-#: "Results overdue" is NOT a card yet: `scholars.overdue_q` needs `custom_lines()`, one more read, and the
-#: card would cost 8 queries against the `pending-mentor` budget of 7 (measured 12 Dec 2026). A lead question.
+                'asked_help': {'mentoring': 'asked_for_help'}, 'results_overdue': {'standing': 'results_overdue'}}
+#: "Results overdue" (S6e part 1a-C2): `scholars.overdue_q` with the organisation's lines read off the rows
+#: `current_assignments` already loaded (`scholars.lines_of`), so no extra read (`pending-mentor` budget 7).
 
 
 def _mentor_cards(cards, admin):
     """The mentor's to-do cards (S6e part 1a-C), counted on THEIR current scholars only, through the
     Scholars list's own rules (`scholars.annotate` with their mentor id, so `last_met` is their own meetings;
-    `scholars_filters.rhythm_q`; `scholars.ASKED_FOR_HELP_Q`) in ONE aggregate. The
+    `scholars_filters.rhythm_q`; `scholars.ASKED_FOR_HELP_Q`; `scholars.overdue_q`) in ONE aggregate. The
     rhythms are their scholars' cohorts', already loaded by `current_assignments`. No current scholar (every
     assignment ended): no card at all."""
     from django.db.models import Count
@@ -137,6 +137,8 @@ def _mentor_cards(cards, admin):
     if not rows:
         return
     every = scholars_filters.rhythms_of(a.application for a in rows)
+    # Every current scholar is the mentor's own organisation's (`current_assignments`): its lines, loaded.
+    lines = scholars.lines_of(rows[0].application.owning_organisation)
     # org-fence: `current_assignments` is the mentor's own organisation's files only.
     qs = scholars_filters.with_anchor(scholars.annotate(
         ScholarshipApplication.objects.filter(pk__in=[a.application_id for a in rows]),
@@ -144,7 +146,8 @@ def _mentor_cards(cards, admin):
     counted = qs.aggregate(
         meeting_due=Count('id', filter=scholars_filters.rhythm_q('meeting_due', every)),
         first_meeting=Count('id', filter=scholars_filters.rhythm_q('first_meeting', every)),
-        asked_help=Count('id', filter=scholars.ASKED_FOR_HELP_Q))
+        asked_help=Count('id', filter=scholars.ASKED_FOR_HELP_Q),
+        results_overdue=Count('id', filter=scholars.overdue_q(lines)))
     for key, params in MENTOR_CARDS.items():
         # `mentor`: an admin who also mentors opens the WHOLE organisation's list, so it names them; a
         # mentor-only reader's `?mentor=` is ignored (their list is their own scholars already).

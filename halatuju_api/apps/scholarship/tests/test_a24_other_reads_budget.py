@@ -22,7 +22,9 @@ PENDING_ROUTE = '/api/v1/admin/scholarship/my-pending/'
 #: reading -> budget (queries). Measured 2026-11-08.
 #: The mentor list still pays ~5 queries a mentee for the card's own reads (course, institution, latest
 #: result, standing, help flag) - recorded here, not part of TD-500 (the alias read), see technical-debt.
-BUDGETS = {'mentor-students-2': 17, 'mentor-students-5': 32, 'pending-mentor-2': 7,
+#: 2026-12-12 (S6e part 1a-C2): `mentor_desk.current_assignments` loads the organisation's `configuration`
+#: with the rows (for the Results overdue card), which also saves the list a read a mentee: lowered 32 -> 27.
+BUDGETS = {'mentor-students-2': 17, 'mentor-students-5': 27, 'pending-mentor-2': 7,
            'pending-mentor-5': 7, 'pending-super-1-org': 9, 'pending-super-3-orgs': 9,
            'detail-with-offer-letter': 52}
 

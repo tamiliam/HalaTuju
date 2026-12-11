@@ -190,7 +190,8 @@ class MyPending(TestCase):
         self.assertEqual(self.cards(self.mentor), {
             'meeting_due': {'count': 1, 'filter': {'rhythm': 'meeting_due', 'mentor': mid}},
             'first_meeting': {'count': 2, 'filter': {'rhythm': 'first_meeting', 'mentor': mid}},
-            'asked_help': {'count': 1, 'filter': {'mentoring': 'asked_for_help', 'mentor': mid}}})
+            'asked_help': {'count': 1, 'filter': {'mentoring': 'asked_for_help', 'mentor': mid}},
+            'results_overdue': {'count': 0, 'filter': {'standing': 'results_overdue', 'mentor': mid}}})
 
     def test_a_two_role_person_gets_both_sets(self):
         cards = self.cards(self.both)
@@ -198,6 +199,7 @@ class MyPending(TestCase):
         self.assertEqual(cards['first_meeting']['count'], 1)
         self.assertEqual(cards['meeting_due']['count'], 0)
         self.assertEqual(cards['asked_help']['count'], 0)
+        self.assertEqual(cards['results_overdue']['count'], 0)
         self.assertFalse({'mentees', 'not_met'} & set(cards))
 
     def test_a_super_reads_the_pooled_platform(self):

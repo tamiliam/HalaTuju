@@ -174,13 +174,24 @@ def overdue_q(custom=None, today=None):
     return cond & maintenance_scope.in_maintenance_q() & ~finished & Q(pending_for_due=False)
 
 
+#: The organisation lines the Scholars rules read (`custom_lines`, `lines_of`).
+LINE_KEYS = ('maintenance_min_cgpa', 'maintenance_failing_cgpa', 'results_overdue_grace_days')
+
+
 def custom_lines():
     """Every organisation's own minimum and failing CGPA and overdue grace, in ONE query — for
     `below_minimum_q`, `overdue_q` and the standing filter (`scholars_filters.standing_q`) together (the
     list's query budget)."""
     from apps.courses import org_config
-    return org_config.custom_values_many(('maintenance_min_cgpa', 'maintenance_failing_cgpa',
-                                          'results_overdue_grace_days'))
+    return org_config.custom_values_many(LINE_KEYS)
+
+
+def lines_of(organisation):
+    """`custom_lines()`'s shape for ONE organisation in hand, read off its LOADED `configuration`
+    (`select_related`; no read) — for rows that are all that organisation's (a mentor's scholars)."""
+    from apps.courses import org_config
+    stored = {key: org_config.stored(organisation, key) for key in LINE_KEYS}
+    return {key: {} if v is None else {organisation.pk: v} for key, v in stored.items()}
 
 
 def below_minimum_q(custom=None):
