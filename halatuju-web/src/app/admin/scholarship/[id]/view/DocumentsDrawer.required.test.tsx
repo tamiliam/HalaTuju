@@ -117,7 +117,7 @@ describe('P2e: the Documents panel lists every required document', () => {
         { card: 'income', doc_type: 'income_document_unreadable', state: 'missing' }],
     })
     expect(screen.getByTestId('required-missing-parent_ic-mother').textContent).toContain("Mother's IC")
-    expect(screen.getByTestId('required-missing-str_needs_recipient_ic-mother').textContent).toContain('STR recipient')
+    expect(screen.getByTestId('required-missing-str_needs_recipient_ic-mother').textContent).toContain("STR page with Mother's IC number")
     expect(screen.getByTestId('required-missing-income_document_unreadable').textContent).toContain('clearer income document')
     expect(screen.getByTestId('uploaded-count').textContent).toBe('(4 of 7 uploaded)')
   })
@@ -140,6 +140,54 @@ describe('P2e: the Documents panel lists every required document', () => {
     const row = screen.getByTestId('required-missing-income_evidence-father')
     expect(row.textContent).toContain('needs signing and stamping')
     expect(row.textContent).not.toContain('not uploaded yet')
+  })
+  // Review round 4.
+  const higherFact = [{ fact: 'academic', unresolved: [{ code: 'higher_results_missing', params: {} }] }]
+  it('B1: a degree-bound SPM-only student missing both: the SPM slip row stays, the higher results is drawn once', () => {
+    drawer({
+      verdict: higherFact,
+      required_doc_rows: [{ card: 'identity', doc_type: 'ic', state: 'uploaded' },
+        { card: 'academic', doc_type: 'results_slip', state: 'missing' },
+        { card: 'academic', doc_type: 'higher_results', state: 'missing' }],
+    })
+    expect(screen.getByTestId('required-missing-results_slip').textContent).toContain('SPM results slip')
+    expect(screen.getByTestId('higher-missing')).toBeTruthy()
+    expect(screen.queryByTestId('required-missing-higher_results')).toBeNull()
+    expect(screen.getByTestId('uploaded-count').textContent).toBe('(1 of 3 uploaded)')
+  })
+  it('B2/S1: a refused copy is Missing with its reason, never "not uploaded yet", and is not counted', () => {
+    drawer({
+      income_route: 'str', income_earner: 'father', documents: [icDoc, fatherIc, strDoc],
+      required_doc_rows: [...THREE_UP,
+        { card: 'income', doc_type: 'str', state: 'missing', reason: 'not_household' },
+        { card: 'income', doc_type: 'parent_ic', state: 'missing', member: 'father', reason: 'unreadable' },
+        { card: 'income', doc_type: 'birth_certificate', state: 'missing', reason: 'stale_unknown_reason' }],
+    })
+    const str = screen.getByTestId('required-missing-str')
+    expect(str.textContent).toContain("not the family's own STR")
+    expect(str.textContent).not.toContain('not uploaded yet')
+    expect(screen.getByTestId('required-missing-parent_ic-father').textContent).toContain("can't be read")
+    expect(screen.getByTestId('required-missing-birth_certificate').textContent).toContain('not accepted')
+    expect(screen.getByTestId('uploaded-count').textContent).toBe('(3 of 6 uploaded)')
+  })
+  it('B2: each refused-copy reason has an English label', () => {
+    for (const reason of ['unreadable', 'not_household', 'str_wrong', 'not_approved', 'stale', 'not_this_year', 'wrong_person', 'link', 'refused']) {
+      expect(t(`admin.scholarship.docsDrawer.refused.${reason}`)).not.toContain('admin.scholarship')
+    }
+  })
+  it('S2: the applicant IC still being read by our service is a neutral Checking row, not uploaded', () => {
+    drawer({ documents: [icDoc], required_doc_rows: [{ card: 'identity', doc_type: 'ic', state: 'checking' }, ...ROWS.slice(1, 3)] })
+    const row = screen.getByTestId('required-checking-ic')
+    expect(row.textContent).toContain('Checking')
+    expect(row.textContent).not.toContain('Missing')
+    expect(screen.getByTestId('uploaded-count').textContent).toBe('(0 of 3 uploaded)')
+  })
+  it('an unknown code shows a generic label, never the raw code', () => {
+    drawer({ required_doc_rows: [{ card: 'other', doc_type: 'some_new_code', state: 'missing' },
+      { card: 'income', doc_type: 'some_new_income_code', state: 'missing', member: 'father' }] })
+    expect(screen.getByTestId('required-missing-some_new_code').textContent).toContain('Another required document')
+    expect(screen.getByTestId('required-missing-some_new_code').textContent).not.toContain('some_new_code')
+    expect(screen.getByTestId('required-missing-some_new_income_code-father').textContent).not.toContain('some_new_income_code')
   })
   it('rows served as null (the api failed) are treated as not served: the placeholders come back', () => {
     drawer({ income_route: 'salary', income_working_members: ['father'], required_doc_rows: null })

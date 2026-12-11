@@ -5451,6 +5451,19 @@
         "routeNotChosenNote": "laluan belum dipilih",
         "stillChecking": "kami masih menyemaknya",
         "needsSigning": "perlu ditandatangani dan dicop",
+        "otherRequired": "Dokumen wajib lain",
+        "strRecipientIcOf": "Halaman STR dengan nombor IC {member}",
+        "refused": {
+          "unreadable": "tidak dapat dibaca — hantar semula",
+          "not_household": "bukan STR keluarga sendiri",
+          "str_wrong": "tidak sepadan dengan keluarga atau bukan STR yang sah — hantar yang betul",
+          "not_approved": "belum diluluskan — hantar STR yang diluluskan",
+          "stale": "dari tahun lepas — hantar STR tahun ini",
+          "not_this_year": "bukan untuk tahun ini — hantar STR tahun ini",
+          "wrong_person": "milik orang lain — hantar yang betul",
+          "link": "tidak menunjukkan hubungan dengan pelajar",
+          "refused": "tidak diterima — hantar semula"
+        },
         "uploadedCount": "{uploaded} daripada {total} dimuat naik",
         "noteGreen": "Diterima, dengan catatan: {note}",
         "reason": {

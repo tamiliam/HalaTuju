@@ -285,6 +285,9 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           // Waiting = cannot be asked yet because the income route is not chosen (neutral).
           const INCOME_SLOT_TYPES = new Set(['str', 'parent_ic', 'income_evidence', 'birth_certificate', 'guardianship_letter'])
           const ODD_INCOME_TYPES = new Set(['str_needs_recipient_ic', 'income_document_unreadable', 'income_checking'])
+          // Review round 4 (B2, S1): why a copy on file is still Missing (the gate refuses it); an unknown reason reads 'refused'.
+          const REFUSED_REASONS = new Set(['unreadable', 'not_household', 'str_wrong', 'not_approved', 'stale', 'not_this_year',
+            'wrong_person', 'link', 'refused'])
           const requiredRow = (r: RequiredDocRow) => (
             <li key={`req-${r.card}-${r.doc_type}-${r.member || ''}`} data-testid={`required-${r.state}-${r.doc_type}${r.member ? `-${r.member}` : ''}`}
               className="flex items-center gap-2 py-2.5 md:rounded-lg md:border md:border-dashed md:border-ground-200 md:p-2.5">
@@ -292,15 +295,19 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
               <div className="flex-1 min-w-0">
                 <span className="text-sm font-medium text-ground-500">
                   {r.doc_type === 'income_proof' ? t('admin.scholarship.docsDrawer.routeNotChosen')
+                    : r.doc_type === 'str_needs_recipient_ic' && r.member
+                      ? t('admin.scholarship.docsDrawer.strRecipientIcOf', { member: t(`scholarship.docs.income.wizard.member.${r.member}`) })
                     : r.doc_type === 'income_incomplete' || ODD_INCOME_TYPES.has(r.doc_type) ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
                     : r.card === 'income' && r.member !== undefined && INCOME_SLOT_TYPES.has(r.doc_type) ? slotLabel(r.doc_type, r.member)
-                    : TYPE_KEYS.has(r.doc_type) || r.doc_type === 'higher_results' || r.doc_type === 'semester_result'
-                      ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`) : r.doc_type}
+                    : TYPE_KEYS.has(r.doc_type) || r.doc_type === 'higher_results' || r.doc_type === 'semester_result' || r.doc_type === 'income_evidence'
+                      ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
+                    : t('admin.scholarship.docsDrawer.otherRequired')}
                 </span>
                 <span className="text-xs md:text-[11px] text-ground-400"> — {r.state === 'waiting'
                   ? t('admin.scholarship.docsDrawer.routeNotChosenNote')
                   : r.state === 'checking' ? t('admin.scholarship.docsDrawer.stillChecking')
                   : r.reason === 'unapproved' ? t('admin.scholarship.docsDrawer.needsSigning')
+                  : r.reason ? t(`admin.scholarship.docsDrawer.refused.${REFUSED_REASONS.has(r.reason) ? r.reason : 'refused'}`)
                   : t('admin.scholarship.docsDrawer.notUploaded')}</span>
               </div>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${r.state === 'waiting' || r.state === 'checking' ? 'bg-ground-100 text-ground-600' : 'bg-critical-100 text-critical-600'} ${PHONE_PILL_SM}`}>
@@ -354,7 +361,9 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                 const higherMissing = key === 'academic' ? missingHigherKind(app) : null
                 // Required and not on file. The higher-results Missing row above already names the
                 // academic one when the served Academic fact says so, so it is not drawn twice.
-                const reqMissing = required.by[key].filter((r) => r.state === 'missing' && !(key === 'academic' && higherMissing !== null))
+                // Only the higher-results row is dropped: a Missing SPM slip beside it is still drawn (review round 4, B1).
+                const reqMissing = required.by[key].filter((r) => r.state !== 'uploaded' && r.state !== 'waiting'
+                  && !(key === 'academic' && higherMissing !== null && r.doc_type === 'higher_results'))
                 if (docs.length === 0 && higherMissing === null && reqMissing.length === 0) return null
                 return (
                   <div key={key}>
