@@ -194,6 +194,10 @@ _KNOWN_GAPS = {
         # path does. Scoped to identity_checks.py only; joins the files when the income chips reach a band.
         'apps/scholarship/name_guard.py:clean_person_name via apps/scholarship/income_engine/identity_checks.py':
             _P2F2B_REPORT_ONLY,
+        # Request #90 P2f2b-2 (shadow): income_card_input builds the Income card routes from the v11 row
+        # helpers. Only tests call it; no verdict path does. Scoped to card_chips.py only.
+        **{f'apps/scholarship/{dep} via apps/scholarship/card_chips.py': _P2F2B_REPORT_ONLY for dep in (
+            'doc_chips_income.py:v11_within_limit', 'doc_chips_relationship.py:v11_best_relationship')},
     },
     'results_doc': {
         'apps/courses/public.py:*': _COURSES,

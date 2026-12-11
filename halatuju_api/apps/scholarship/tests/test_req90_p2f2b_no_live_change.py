@@ -29,7 +29,7 @@ API_DIR = Path(__file__).resolve().parents[3]                    # halatuju_api
 _SKIP_DIRS = frozenset({'tests', 'migrations', '__pycache__', 'node_modules', '.venv', 'venv', '.pytest_cache'})
 GUARDED = 'support_letter_proof'
 #: Where the name may appear (file -> the top-level functions whose bodies may name it).
-ALLOWED = {'apps/scholarship/card_chips.py': frozenset({'income_card_input'})}
+ALLOWED = {'apps/scholarship/card_chips.py': frozenset({'income_card_input', '_parent_ic_entry'})}
 TARGET = 'apps.scholarship.income_engine.identity_checks.support_letter_proof'
 FAKE_URL = 'https://storage.invalid/signed'
 _DOTTED = re.compile(r'^[\w.]+$')

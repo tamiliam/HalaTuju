@@ -94,11 +94,22 @@ def entry_waiting(entry: dict) -> bool:
         r[1] == 'unknown' and len(r) > 2 and r[2] == WAITING for r in _weighted_rows(entry))
 
 
+def chosen_entry(entry: dict) -> dict:
+    """An entry, or for ``{'any_of': [entry, ...]}`` (one is enough: the payslip OR the EPF statement of
+    one earner, key document "Route 2 · optional: the other one ... used only when it scores better") the
+    choice with fewer points, the first on a tie. The adapter hands both in, so the choice is scored here."""
+    choices = [e for e in (entry.get('any_of') or ()) if e]
+    if not choices:
+        return entry
+    return min(choices, key=entry_points)
+
+
 def route_score(route: dict) -> dict:
     """One route ``{'kind': 'str' | 'salary', 'entries': [...], 'over_limit': bool}``: its points, its band
     on its own, and its flags. ``over_limit`` (salary routes: the household sum read over the B40 line,
-    ``doc_chips_income.v11_within_limit``) makes the route Rule not met whatever its points."""
-    entries = list(route.get('entries') or ())
+    ``doc_chips_income.v11_within_limit``) makes the route Rule not met whatever its points. An entry may
+    be ``{'any_of': [...]}`` (``chosen_entry``)."""
+    entries = [chosen_entry(e) for e in (route.get('entries') or ())]
     points = sum(entry_points(e) for e in entries)
     rule = bool(route.get('over_limit'))
     not_compared = any(entry_not_compared(e) for e in entries)

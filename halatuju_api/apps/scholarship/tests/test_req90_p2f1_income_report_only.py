@@ -7,6 +7,10 @@ imports (``_P2F1_REPORT_ONLY``). This static scan closes that gap until P2f2 mov
 module (TD-NEW-p2f1-income-own-shadow-module): under ``halatuju_api/`` (tests aside) the two pass-through
 functions are named only by ``band_shift_report.py``, and the helpers only inside ``income_chip_rows`` (or
 inside another listed helper of their own module). Comments and prose docstrings are not read.
+
+Request #90 P2f2b-2: the report-only Income card adapter (``card_chips.income_card_input`` and its private
+helpers, ``ADAPTER``) may also call the helpers and the pass-through; nothing outside it may name the adapter
+(tests aside), so no verdict, serializer, blocker or gate reaches it until the Income switch.
 """
 import ast
 import re
@@ -30,7 +34,11 @@ HELPERS = {
     'apps/scholarship/doc_chips_identity.py': frozenset({'v11_parent_ic_rows'}),
 }
 ALL_HELPERS = frozenset().union(*HELPERS.values())
-GUARDED = PASS_THROUGH | ALL_HELPERS
+#: The P2f2b-2 Income card adapter in card_chips (report only): it may name the helpers; nothing else may
+#: name it.
+ADAPTER = frozenset({'income_card_input', '_income_payload', '_relationship_entry', '_parent_ic_entry',
+                     '_str_route', '_earner_proof_entry', '_salary_route'})
+GUARDED = PASS_THROUGH | ALL_HELPERS | ADAPTER
 _DOTTED = re.compile(r'^[\w.]+$')
 
 
@@ -59,7 +67,7 @@ def offenders(rel, source):
         return []
     tree = ast.parse(source)
     if rel == CARD_CHIPS:
-        return _refs(tree, skip={'income_chip_rows'})
+        return _refs(tree, skip={'income_chip_rows'} | ADAPTER)
     return _refs(tree, skip=HELPERS.get(rel, frozenset()))
 
 
@@ -86,6 +94,24 @@ class TestIncomeChipCodeIsReportOnly(SimpleTestCase):
         body = next(n for n in card.body if isinstance(n, ast.FunctionDef) and n.name == 'income_chip_rows')
         self.assertTrue({'v11_income_proof_rows', 'v11_str_rows', 'v11_support_doc_rows', 'v11_parent_ic_rows',
                          'v11_bc_rows', 'v11_guardianship_rows'} <= set(_refs(ast.Module(body=[body], type_ignores=[]))))
+
+    def test_the_adapter_really_reads_the_helpers(self):
+        """P2f2b-2: the adapter's bodies name the v1.2 rows, the best relationship and the Within limit."""
+        card = ast.parse((API_DIR / CARD_CHIPS).read_text(encoding='utf-8'))
+        bodies = [n for n in card.body if isinstance(n, ast.FunctionDef) and n.name in ADAPTER]
+        self.assertEqual({n.name for n in bodies}, ADAPTER)
+        self.assertTrue({'v11_income_proof_rows', 'v11_str_rows', 'v11_support_doc_rows', 'v11_parent_ic_rows',
+                         'v11_bc_rows', 'v11_guardianship_rows', 'v11_best_relationship', 'v11_within_limit',
+                         'income_doc_payload'} <= set(_refs(ast.Module(body=bodies, type_ignores=[]))))
+
+    def test_a_live_card_chips_function_may_not_call_the_adapter(self):
+        src = ('def card_scores(app):\n'
+               '    return income_card_input(app)\n'
+               'def income_card_input(app):\n'
+               '    return _salary_route(app, [], None, None, None)\n')
+        self.assertEqual(offenders(CARD_CHIPS, src), ['income_card_input'])
+        self.assertEqual(offenders('apps/scholarship/verdict_ladder.py',
+                                   'from .card_chips import income_card_input\n'), ['income_card_input'])
 
     def test_the_scan_catches_a_live_caller(self):
         """Synthetic sources (no real file): a live card_chips function, a view and a helper's own live
