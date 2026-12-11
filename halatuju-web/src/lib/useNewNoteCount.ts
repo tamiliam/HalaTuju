@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { getNewNoteCount, type NewNoteCount } from '@/lib/admin-api'
 
-const NONE: NewNoteCount = { from_reviewer: 0, from_org_admin: 0 }
+const NONE: NewNoteCount = { from_reviewer: 0, from_org_admin: 0, new_documents: 0 }
 
 /** A route change asks again at most once a minute (#73 review): the count is a hint, not a live feed. */
 export const NEW_NOTE_THROTTLE_MS = 60_000

@@ -48,6 +48,7 @@ from apps.scholarship.tests.factories import (
 from apps.scholarship.tests.source_walk import read_source
 from apps.scholarship.tests.team_matrix_s1 import s1_moved_cells, s1_web_shown   # sprint S1 (SHAPES: post-0095)
 from apps.scholarship.tests.team_matrix_thanks import THANKS_OLD_POST, thanks_cells   # THANKS(-SCHOLARS)
+from apps.scholarship.tests.team_matrix_td851 import TD851_SHUT, td851_moved_cells, td851_shut   # TD-851
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_before.json'
 MIXED_FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_mixed_before.json'
@@ -65,6 +66,8 @@ SHAPES = {
     'admin':                {'role': 'admin'},
     'admin_inactive':       {'role': 'admin', 'is_active': False},
     'admin_see_all_spending': {'role': 'admin', 'permissions': ['see_all', 'scholars', 'spending']},
+    # S6c: `finance` / `qc` are RETIRED labels (TD-663); these shapes now stand for a LEFTOVER row before the
+    # D3 data step (`retire_legacy_labels`) relabels it. Kept on purpose: no cell of theirs may move (`LEFTOVER`).
     'finance':              {'role': 'finance'},
     'qc':                   {'role': 'qc'},
     'reviewer':             {'role': 'reviewer'},
@@ -84,6 +87,10 @@ SHAPES = {
     'reviewer_mentor':      {'role': 'reviewer', 'mentor': True},
     'admin_mentor':         {'role': 'admin', 'mentor': True},
 }
+#: S6c: the plain shapes carrying a retired label (a leftover row before D3). S6c moves none of their cells: they
+#: read as the successor role with their stored keys (`staff_permissions.label_of`), no lock-out and no gain.
+#: (`qc_spending` / `finance_custom` are leftovers too; their declared cells are T1's, 2026-11-03, none S6c's.)
+LEFTOVER = ('finance', 'qc')
 #: The shapes whose BEFORE rows live in `MIXED_FIXTURE`.
 MIXED_SHAPES = ('qc_spending', 'reviewer_payments_check', 'finance_custom', 'reviewer_mentor', 'admin_mentor')
 
@@ -106,7 +113,16 @@ _ROHINI_GAINS = {
     # 403 there; only the sign (`credits_sign`, sponsors.view — the step is the service's) still reaches it.
     'POST api/v1/admin/scholarship/credits/<int:pk>/sign/': (403, 404),
 }
+#: TD-921 (owner "921 ok", 6 Dec): reopen and cancel-reopen open from a super to "Manage applications"
+#: (`students.manage`, which courses 0106 gives every organisation admin) inside the organisation fence. An
+#: organisation admin now reaches the door (the probe's body is refused 400); another organisation's caller
+#: meets the fence first (404, was 403).
+_REOPENS = ('POST api/v1/admin/scholarship/applications/<int:pk>/cancel-reopen/',
+            'POST api/v1/admin/scholarship/applications/<int:pk>/reopen-decision/')
+_TD921_LEAD_REOPENS = dict.fromkeys(_REOPENS, (403, 400))
 EXPECTED_CHANGES = {
+    'org_admin': _TD921_LEAD_REOPENS,
+    'org_admin_mentor': _TD921_LEAD_REOPENS,
     'reviewer_admin_keys': _ROHINI_GAINS,
     # Mixed keys: `spending` seats a QC at Admins (the `see_all` beside `qc` does not), and so does
     # `payments_check` alone — each gains exactly the organisation READ pages, nothing else. A finance row
@@ -114,7 +130,8 @@ EXPECTED_CHANGES = {
     'qc_spending': _ROHINI_GAINS,
     'reviewer_payments_check': _ROHINI_GAINS,
     'reviewer_admin_keys_other_org': {**_ROHINI_GAINS,
-                                      'GET api/v1/admin/reviewers/<int:pk>/': (403, 404)},
+                                      'GET api/v1/admin/reviewers/<int:pk>/': (403, 404),
+                                      **dict.fromkeys(_REOPENS, (403, 404))},   # TD-921: the fence first
 }
 
 
@@ -237,6 +254,22 @@ def i4_added_cells(shape):
     return {I4_ADDED: 400 if shape in T2_KNOCKS else 403}
 
 
+#: S6d (2026-12-09, lead ruling b): the Mentor switches (`AdminMentorSwitchesView`,
+#: `PATCH admin/mentors/<id>/switches/`). A NEW route behind the same ACTION fence as I4 (`_MentorsBase._target`):
+#: only a super or an organisation admin passes it; the probe's mentor has no login (T3), so they get 404. Everybody
+#: else is 403 — nobody gains anything here. S6d part 3 (owner, 10 Dec): the ONE door for EVERY mentor's switches
+#: (a staff mentor's too; its `staff_mentor` refusal is gone) and the Team editor takes none: no cell moves, since
+#: the fence is unchanged and the probe's mentor has no login. Part 3b: ONE switch ("Mentor assigned students");
+#: its refusals (`has_scholars`, a staff target's `not_editable`) sit behind the same fence, so no cell moves.
+#: Part 3c: a second key, "Super mentor" (`mentor.super`, default off, not active yet), on the same door and fence:
+#: no cell moves, and nothing reads the key, so no other door's cell moves either.
+S6D_ADDED = 'PATCH api/v1/admin/mentors/<int:pk>/switches/'
+
+
+def s6d_added_cells(shape):
+    return {S6D_ADDED: 404 if shape in T2_KNOCKS else 403}
+
+
 #: Request #55 (2026-11-07): Notes for the reviewer (`AdminReviewerNotesView`). A NEW route, so NEW cells. Its GET
 #: is the applicant-detail GET's own fence (`_scoped_application`), so each shape reads exactly what it reads there.
 #: Its POST is the lead tier only: a super or an organisation admin passes the gate and the empty body is refused
@@ -318,6 +351,34 @@ def r73_added_cells(shape):
     return {R73_COUNT: 403 if shape in R73_DOOR_REFUSED else 200}
 
 
+#: Criteria Sprint 3 (2026-11-27): the criteria-tree API (`views_admin.criteria_tree`). FOUR NEW routes, so NEW
+#: cells, measured. Their door and fence are the intake-year screens' own (`_ProgrammeScopedBase`: `programmes.edit`,
+#: the caller's gifts), so each GET reads exactly what the gift's year list GET reads; a PATCH that passes the door
+#: gets the probe's empty body refused (400 `criteria_required`), otherwise the same refusal. Nobody's cell moves.
+CRIT_ROUTES = ('api/v1/admin/scholarship/intake-years/<int:pk>/criteria/',
+               'api/v1/admin/scholarship/programmes/<int:pk>/criteria/')
+CRIT_SAME_AS = 'GET api/v1/admin/scholarship/programmes/<int:pk>/years/'
+
+
+def crit_added_cells(row):
+    seen = row[CRIT_SAME_AS]
+    cells = {f'GET {r}': seen for r in CRIT_ROUTES}
+    cells.update({f'PATCH {r}': 400 if seen == 200 else seen for r in CRIT_ROUTES})
+    return cells
+
+
+#: TD-921 P3 (owner Q1=A, 6 Dec): "Allow more uploads" (`AdminAllowMoreUploadsView`). A NEW route, so NEW cells,
+#: derived from the reopen cell: the same door (`manage_gates.may_grant_uploads` is `may_reopen`) behind the same
+#: fence (`_scoped_application`). A shape that reaches reopen (400, empty body) reads the slots (GET 200) and has its
+#: empty body refused (POST 400 `bad_extra`); every other shape gets reopen's own refusal. Nobody's cell moves.
+P3_ROUTE = 'api/v1/admin/scholarship/applications/<int:pk>/documents/allow-more/'
+
+
+def td921_p3_added_cells(row):
+    door = row[_REOPENS[1]]
+    return {f'GET {P3_ROUTE}': 200 if door == 400 else door, f'POST {P3_ROUTE}': door}
+
+
 def admin_routes():
     """`[(route, view_class)]` for every `api/v1/admin/…` URL, in resolver order."""
     out = []
@@ -355,7 +416,13 @@ class AccessMatrix(TestCase):
         cls.cohort = make_cohort(programme=cls.programme)
         cls.application = make_application('submitted', cohort=cls.cohort)
         cls.source = make_source(organisation=cls.org)
-        cls.target = make_admin('reviewer', owning_org=cls.org)    # the staff member routes act on
+        # The staff member routes act on. `target` (admin_id, source-users) stays as recorded: never signed
+        # in, so Resend still has an invitation to resend. The Reviewers routes' Pause and gift writes take
+        # working staff only (owner, 2026-12-01; the page itself opens for a pending invitee, lead ruling B),
+        # so they act on `target_working`, a reviewer who has signed in; otherwise a write would read 404
+        # for that reason, not for the fence the matrix measures.
+        cls.target = make_admin('reviewer', owning_org=cls.org, first_seen_at=None)
+        cls.target_working = make_admin('reviewer', owning_org=cls.org, first_seen_at=timezone.now())
         cls.target_mentor = Mentor.objects.create(organisation=cls.org)
         cls.people = {}
         for shape, spec in SHAPES.items():
@@ -377,7 +444,7 @@ class AccessMatrix(TestCase):
                 kw['mentor'] = m
             if spec['role'] == 'partner':
                 kw['org'] = make_org()
-            cls.people[shape] = make_admin(spec['role'], **kw)
+            cls.people[shape] = make_admin(spec['role'], **kw)   # signed in: acting staff (S6b A2)
 
     def _fill(self, route):
         """The route with each `<conv:name>` replaced by a real object of organisation A, or MISSING."""
@@ -399,7 +466,7 @@ class AccessMatrix(TestCase):
         if name != 'pk':
             return MISSING
         path = before + head
-        for prefix, obj in (('admin/reviewers/', self.target),
+        for prefix, obj in (('admin/reviewers/', self.target_working),
                             ('admin/source-users/', self.target),
                             ('scholarship/applications/', self.application),
                             ('scholarship/scholars/', self.application),
@@ -412,20 +479,38 @@ class AccessMatrix(TestCase):
         return MISSING
 
     def test_the_declared_changes_are_what_staff_tables_says(self):
-        """EXPECTED_CHANGES is not a list typed by hand and trusted: for every shape, a person whose KEYS
-        (not role) seat them at the Admins table gains exactly the organisation READ cells, and nobody
-        else moves; no shape gains an admin-WORK page (ADMIN_WORK_KEYS is empty, ruling B)."""
+        """EXPECTED_CHANGES is not a list typed by hand and trusted. S6b (owner 6 Dec: Invite > Sign-in >
+        Membership > Role): a role's table comes from MEMBERSHIP, so for every shape a person gains exactly the
+        organisation READ cells iff they hold an open `admin` membership row (the D1 seed gave the shapes with
+        an admin key theirs), and nobody else moves; no shape gains an admin-WORK page (ruling B)."""
+        from apps.courses import staff_membership as sm
         from apps.courses import staff_tables as st
         # T5c P1: T1's role lists are restated here (the gate now reads v2 keys, `staff_tables.opens`), and an
         # INACTIVE row opens no door (sign-in refuses it first, so no cell moves — the fixture proves it).
+        # S6c: `finance` stays in the READ list as the LEFTOVER row it now stands for: its 0097 keys open the read
+        # pages, never its label (`label_of` reads it as an Admin with its stored keys, which hold no WORK key).
         org_read_roles, admin_work_roles = ('org_admin', 'admin', 'finance'), ('org_admin', 'admin')
         for shape, person in self.people.items():
             by_role = person.is_super or person.role in org_read_roles
+            member_of_admins = sm.ADMIN in sm.open_roles(person)
             gains_read = st.may_read_org(person) and not by_role
+            self.assertEqual(gains_read, member_of_admins and person.is_active and not by_role, shape)
             self.assertEqual(st.may_do_admin_work(person),
                              person.is_super or (person.is_active and person.role in admin_work_roles), shape)
-            declared = set(EXPECTED_CHANGES.get(shape, {}))
+            declared = set(EXPECTED_CHANGES.get(shape, {})) - set(_REOPENS)
             self.assertEqual(declared, set(_ROHINI_GAINS) if gains_read else set(), shape)
+        # TD-921, derived: the reopen cells reach the door (400) for exactly the active holders of Manage
+        # applications in the probe's organisation; a declared 404 is the fence (another organisation).
+        from apps.scholarship import surface_gates
+        reach = {shape for shape, person in self.people.items()
+                 if person.is_active and not person.is_super and surface_gates.may_manage_applications(person)
+                 and person.owning_organisation_id == self.cohort.owning_organisation_id}
+        self.assertEqual({shape for shape, cells in EXPECTED_CHANGES.items()
+                          if cells.get(_REOPENS[0]) == (403, 400)}, reach)
+        for shape, cells in EXPECTED_CHANGES.items():
+            if cells.get(_REOPENS[0]) == (403, 404):
+                self.assertNotEqual(self.people[shape].owning_organisation_id,
+                                    self.cohort.owning_organisation_id, shape)
         # A1.10a: the credit-write shift is derived, not trusted — exactly the active shapes that reached the
         # service before (not 403) and that `credits_write` now shuts.
         before = _before()
@@ -438,12 +523,60 @@ class AccessMatrix(TestCase):
                  if person.is_active and before[shape][next(iter(M4B_READS))] == 403
                  and st.opens_door(person, 'sponsor_emails_read') and st.opens_door(person, 'sponsor_terms_read')}
         self.assertEqual(reads, set(M4B_NOW_READ))
+        # TD-851: the plain assignable-admins list shut to every shape that read it without the assign key.
+        self.assertEqual(td851_shut(self.people, before), set(TD851_SHUT))
         # …and the mixed shapes sit where the derivation says.
         self.assertEqual(st.tables(self.people['qc_spending']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['reviewer_payments_check']), ('admins', 'reviewers'))
         self.assertEqual(st.tables(self.people['finance_custom']), ('admins', 'reviewers'))
-        self.assertEqual(st.tables(self.people['reviewer_mentor']), ('reviewers', 'mentors'))
-        self.assertEqual(st.tables(self.people['admin_mentor']), ('admins', 'mentors'))
+        # S6c: a leftover retired-label row sits where its successor would, and DECLARES no moved cell.
+        self.assertEqual(st.tables(self.people['finance']), ('admins',))
+        self.assertEqual(st.tables(self.people['qc']), ('reviewers',))
+        for shape in LEFTOVER:
+            self.assertNotIn(shape, EXPECTED_CHANGES, shape)
+        # S6b (owner 6 Dec: only members hold roles): a shape that never signed in sits at Mentors only once
+        # signed in (`mentors_now`); S6b A2 signs the shapes in, so the row is read unsigned first (copies per test).
+        for shape, tables in (('reviewer_mentor', ('reviewers', 'mentors')), ('admin_mentor', ('admins', 'mentors'))):
+            person = self.people[shape]
+            person.first_seen_at = None
+            self.assertEqual(st.tables(person), tables[:1], shape)
+            person.first_seen_at = timezone.now()
+            self.assertEqual(st.tables(person), tables, shape)
+
+    def test_a_role_table_is_membership_and_a_switch_never_seats_or_unseats(self):
+        """S6b, two DECLARED flips against the T1 derivation (owner Q5, Q8).
+
+        Q5: a person with every switch off is still in their table (they were unseated by the last key before).
+        Q8: holding an Admin key alone seats nobody at Admins (a key seated them before); only a join does,
+        and the Admins seat then opens the organisation read pages (the keys alone do not seat)."""
+        from apps.courses import staff_membership as sm
+        from apps.courses import staff_tables as st
+        from apps.scholarship import staff_permissions_admin as spa
+        org = self.org
+        # Q5: in Reviewers / Admins with every switch off, and staying there when the last key is switched off.
+        off_reviewer = make_admin('reviewer', owning_org=org, permissions=[])
+        off_admin = make_admin('admin', owning_org=org, permissions=[], joined=False)
+        sm.join(off_admin, sm.ADMIN)
+        self.assertEqual(st.tables(off_reviewer), ('reviewers',))
+        self.assertEqual(st.tables(off_admin), ('admins',))
+        keyed = make_admin('reviewer', owning_org=org, permissions=['review', 'see_all', 'spending'])
+        self.assertEqual(st.tables(keyed), ('admins', 'reviewers'))
+        spa.change_permissions(keyed.pk, [], by=make_admin('org_admin', owning_org=org))
+        keyed.refresh_from_db()
+        self.assertEqual(st.tables(keyed), ('admins', 'reviewers'))
+        self.assertTrue(st.may_read_org(keyed))         # the Admins seat itself opens the read pages (TABLE_GRANTS)
+        # Q8: the key alone, with no membership row, seats nobody and reaches no organisation read page.
+        for label, keys in (('admin', ['see_all', 'scholars', 'spending']), ('reviewer', ['review', 'see_all', 'spending']),
+                            ('qc', ['see_all', 'qc', 'spending'])):
+            with self.subTest(label=label):
+                holder = make_admin(label, owning_org=org, permissions=keys, joined=False)
+                self.assertNotIn(st.ADMINS, st.tables(holder))
+                self.assertEqual(sm.open_roles(holder), set())
+                self.assertFalse(st.in_admins(holder))
+                sm.join(holder, sm.ADMIN)               # the join is what seats them
+                holder = type(holder).objects.get(pk=holder.pk)
+                self.assertIn(st.ADMINS, st.tables(holder))
+                self.assertTrue(st.may_read_org(holder))
 
     def measure(self, shape):
         """`{"METHOD route": status}` for one person."""
@@ -510,12 +643,16 @@ def _expected_row(shape):
     row = {**before, **t2_added_cells(shape), **t3_added_cells(before), **t4_added_cells(before),
            **t5c_p5_added_cells(shape, before), **t5c_p5b_added_cells(shape, before),
            **a110a_moved_cells(shape, before), **m4b_moved_cells(shape), **r55_added_cells(shape, before),
-           **a113b_added_cells(shape), **i4_added_cells(shape), **s1_moved_cells(shape, before), **thanks_cells(shape, before),
-           **r75_added_cells(shape), **r73_added_cells(shape), **f4_moved_cells(shape, before)}
+           **a113b_added_cells(shape), **i4_added_cells(shape), **s6d_added_cells(shape),
+           **s1_moved_cells(shape, before), **thanks_cells(shape, before),
+           **r75_added_cells(shape), **r73_added_cells(shape), **f4_moved_cells(shape, before),
+           **td851_moved_cells(shape, before)}
     for probe, (_was, now) in EXPECTED_CHANGES.get(shape, {}).items():
         row[probe] = now
     row.update(nudges_added_cells(row))
     row.update(m1a_added_cells(row))
+    row.update(crit_added_cells(row))
+    row.update(td921_p3_added_cells(row))
     return row
 
 
@@ -531,7 +668,7 @@ class T5bQcAlone(AccessMatrix):
         super().setUpTestData()
 
         def person(role, keys):
-            return make_admin(role, owning_org=cls.org, permissions=keys)
+            return make_admin(role, owning_org=cls.org, permissions=keys, first_seen_at=None)
         cls.qc_only = person('qc', ['qc'])
         cls.pairs = ((person('admin', ['qc']), person('admin', ['see_all', 'qc'])),
                      (person('reviewer', ['review', 'qc']), person('reviewer', ['review', 'see_all', 'qc'])))

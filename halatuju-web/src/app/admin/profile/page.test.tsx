@@ -44,7 +44,7 @@ const PRESET: Record<string, string[]> = {
 }
 
 const STAFF_PROFILE = { id: 7, name: 'Priya', email: 'priya@example.org', is_super_admin: false,
-  org_name: null, org_contact_person: null, org_phone: null }
+  org_name: null, org_contact_person: null, org_phone: null, may_edit_org_contact: false }
 const FULL_REVIEWER: api.ReviewerProfile = {
   highest_qualification: 'PhD', university: 'Universiti Malaya', graduation_year: 2010,
   field_of_study: 'Law', phone: '12-345 6789', address: '', street_address: '', postcode: '',
@@ -197,14 +197,43 @@ it('a held Reviewer sees the onboarding banner and the completing save sends the
 it("a partner edits its organisation's contact through admin/profile", async () => {
   signIn('partner')
   mockApi.getAdminProfile.mockResolvedValue({ ...STAFF_PROFILE, org_name: 'CUMIG',
-    org_contact_person: 'Ravi', org_phone: '12-111 2222' })
+    org_contact_person: 'Ravi', org_phone: '12-111 2222', may_edit_org_contact: true })
   render(<ProfilePage />)
-  fireEvent.change(await screen.findByDisplayValue('Ravi'), { target: { value: 'Kavi' } })
+  const contact = await screen.findByDisplayValue('Ravi') as HTMLInputElement
+  expect(contact.disabled).toBe(false)
+  expect((screen.getByDisplayValue('12-111 2222') as HTMLInputElement).disabled).toBe(false)
+  fireEvent.change(contact, { target: { value: 'Kavi' } })
   fireEvent.click(save())
   await waitFor(() => expect(mockApi.updateAdminProfile).toHaveBeenCalledWith(
     { org_contact_person: 'Kavi', org_phone: '12-111 2222' }, { token: 'tok' }))
   expect(mockApi.updateAdminMe).not.toHaveBeenCalled()
   expect(refreshRole).not.toHaveBeenCalled()
+})
+
+// TD-946 round 2: the card follows the SERVED `may_edit_org_contact`, never the role.
+it('the organisation contact is read-only when the server says this person may not change it', async () => {
+  signIn('partner')
+  mockApi.getAdminProfile.mockResolvedValue({ ...STAFF_PROFILE, org_name: 'CUMIG',
+    org_contact_person: 'Ravi', org_phone: '12-111 2222', may_edit_org_contact: false })
+  render(<ProfilePage />)
+  const contact = await screen.findByDisplayValue('Ravi') as HTMLInputElement
+  const phone = screen.getByDisplayValue('12-111 2222') as HTMLInputElement
+  expect(screen.getByTestId('profile-card-organisation')).toBeTruthy()   // the card stays, same layout
+  expect([contact.disabled, contact.readOnly, phone.disabled, phone.readOnly]).toEqual([true, true, true, true])
+  expect((save() as HTMLButtonElement).disabled).toBe(true)              // nothing it may change
+  fireEvent.click(save())
+  expect(mockApi.updateAdminProfile).not.toHaveBeenCalled()
+})
+
+it('a refused phone on the organisation contact is shown in words, never the code', async () => {
+  signIn('partner')
+  mockApi.getAdminProfile.mockResolvedValue({ ...STAFF_PROFILE, org_name: 'CUMIG',
+    org_contact_person: 'Ravi', org_phone: '12-111 2222', may_edit_org_contact: true })
+  mockApi.updateAdminProfile.mockRejectedValue(Object.assign(new Error('x'), { code: 'phone_too_long' }))
+  render(<ProfilePage />)
+  fireEvent.change(await screen.findByDisplayValue('Ravi'), { target: { value: 'Kavi' } })
+  fireEvent.click(save())
+  expect(await screen.findByText('admin.myProfile.error.phone_too_long')).toBeTruthy()
 })
 
 // ── S2: the person's card ──────────────────────────────────────────────────────────────────────
@@ -406,7 +435,7 @@ describe('a source user', () => {
     const both = screen.getAllByDisplayValue('muetmyway@example.org') as HTMLInputElement[]
     expect(both.map((i) => i.disabled)).toEqual([true, false])
     expect(save().disabled).toBe(true)
-    fireEvent.change(screen.getByDisplayValue('016-845 1270'), { target: { value: '0168451271' } })
+    fireEvent.change(screen.getByDisplayValue('010-000 0000'), { target: { value: '0100000001' } })
     expect(save().disabled).toBe(false)
     expect(mockApi.getAdminProfile).not.toHaveBeenCalled()
   })
@@ -415,12 +444,12 @@ describe('a source user', () => {
     mockApi.updateSourceProfile.mockResolvedValue({
       ...PROFILE, source: { ...PROFILE.source, contact_person: 'Kavi' } })
     render(<ProfilePage />)
-    const person = (await screen.findAllByDisplayValue('Audrey Koh Sui Ean'))[1]
+    const person = (await screen.findAllByDisplayValue('Meena Lim Hui Min'))[1]
     fireEvent.change(person, { target: { value: 'Kavi' } })
     fireEvent.click(save())
     await waitFor(() => expect(mockApi.updateSourceProfile).toHaveBeenCalledWith({
       source: { name: 'MUETMyWay', contact_person: 'Kavi', contact_email: 'muetmyway@example.org',
-                phone: '016-845 1270' },
+                phone: '010-000 0000' },
     }, { token: 'tok' }))
     expect(await screen.findByText('admin.profileUpdated')).toBeTruthy()
     expect(mockApi.updateAdminMe).not.toHaveBeenCalled()
@@ -429,10 +458,10 @@ describe('a source user', () => {
 
   it('a changed own name goes through admin/me (S2) and refreshes the header', async () => {
     render(<ProfilePage />)
-    const own = (await screen.findAllByDisplayValue('Audrey Koh Sui Ean'))[0]
-    fireEvent.change(own, { target: { value: 'Audrey K' } })
+    const own = (await screen.findAllByDisplayValue('Meena Lim Hui Min'))[0]
+    fireEvent.change(own, { target: { value: 'Meena K' } })
     fireEvent.click(save())
-    await waitFor(() => expect(mockApi.updateAdminMe).toHaveBeenCalledWith({ name: 'Audrey K' }, { token: 'tok' }))
+    await waitFor(() => expect(mockApi.updateAdminMe).toHaveBeenCalledWith({ name: 'Meena K' }, { token: 'tok' }))
     expect(mockApi.updateSourceProfile).not.toHaveBeenCalled()
     await waitFor(() => expect(refreshRole).toHaveBeenCalled())
   })
@@ -441,8 +470,8 @@ describe('a source user', () => {
     mockApi.getSourceProfile.mockResolvedValue({ ...PROFILE, source: { ...PROFILE.source, phone: '12' } })
     mockApi.updateSourceProfile.mockResolvedValue(PROFILE)
     render(<ProfilePage />)
-    const own = (await screen.findAllByDisplayValue('Audrey Koh Sui Ean'))[0]
-    fireEvent.change(own, { target: { value: 'Audrey K' } })
+    const own = (await screen.findAllByDisplayValue('Meena Lim Hui Min'))[0]
+    fireEvent.change(own, { target: { value: 'Meena K' } })
     expect(save().disabled).toBe(false)
     expect(screen.queryByText('profile.invalidPhone')).toBeNull()
     // …but an EDITED bad phone still does.
@@ -462,7 +491,7 @@ describe('a source user', () => {
   it('L10: a refusal sits beside Save and takes the focus', async () => {
     mockApi.updateSourceProfile.mockRejectedValue(Object.assign(new Error('x'), { code: 'bad_email' }))
     render(<ProfilePage />)
-    fireEvent.change(await screen.findByDisplayValue('016-845 1270'), { target: { value: '0168451271' } })
+    fireEvent.change(await screen.findByDisplayValue('010-000 0000'), { target: { value: '0100000001' } })
     fireEvent.click(save())
     const alert = await screen.findByRole('alert')
     expect(alert.parentElement).toBe(save().parentElement)
@@ -473,7 +502,7 @@ describe('a source user', () => {
     'shows the %s refusal in its own words', async (code) => {
       mockApi.updateSourceProfile.mockRejectedValue(Object.assign(new Error(code), { code }))
       render(<ProfilePage />)
-      fireEvent.change(await screen.findByDisplayValue('016-845 1270'), { target: { value: '0168451271' } })
+      fireEvent.change(await screen.findByDisplayValue('010-000 0000'), { target: { value: '0100000001' } })
       fireEvent.click(save())
       const words = code === 'odd' ? 'generic' : code
       await waitFor(() => expect(screen.getByRole('alert').textContent)

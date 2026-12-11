@@ -9,12 +9,12 @@
  */
 import { fireEvent, screen } from '@testing-library/react'
 
-import { cockpitRouterPush, installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { cockpitRouterPush, installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { writeListNav } from '@/lib/listNav'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 beforeEach(() => { sessionStorage.clear(); cockpitRouterPush.mockClear() })
 

@@ -16,6 +16,7 @@ from decimal import Decimal
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses.models import PartnerAdmin
 from apps.scholarship import activity, maintenance
 from apps.scholarship.models import Disbursement, SemesterResult, StudentActivity
 from apps.scholarship.models.activity import EVENT_SUBSTATE_CHANGED
@@ -48,7 +49,7 @@ class _Scholars(TestCase):
                          chosen_programme={'course_name': 'Diploma in Accounting',
                                            'institution': 'Politeknik Ungku Omar'})
         cls.bala = make_application('active', cohort=cls.cohort, maintenance_substate='probation',
-                                    student=make_student(name='BALA', nric='880312-10-5555'))
+                                    student=make_student(name='BALA', nric='000101-10-5555'))
         cls.chen = app('maintenance', 'CHEN', maintenance_substate='on_hold')
         cls.dina = app('awarded', 'DINA')                               # no wallet: not in it
         cls.ezra = app('closed', 'EZRA')                                # funded, closed: a file
@@ -166,7 +167,7 @@ class TestFiltersAndPages(_Scholars):
     def test_search_by_name_ic_and_application_number(self):
         self.assertEqual(self._names(self._get(self.org_admin, search='aisy')), ['AISYAH'])
         self.assertEqual(self._names(self._get(self.org_admin, search=f'#{self.chen.id}')), ['CHEN'])
-        for ic in ('880312-10-5555', '880312105555', '880312'):      # dashed, undashed, a prefix
+        for ic in ('000101-10-5555', '000101105555', '000101'):      # dashed, undashed, a prefix
             with self.subTest(ic=ic):
                 self.assertEqual(self._names(self._get(self.org_admin, search=ic)), ['BALA'])
 
@@ -348,6 +349,12 @@ class TestFileControls(_Scholars):
 
     def test_an_unassigned_scholars_holder_is_offered_the_controls(self):
         c = self._controls(self.officer, self.bala)      # not assigned; POST-AWARD-CUT: `scholars` writes
+        # TD-921 (owner "921 ok"; was (True, True)): closing a file is "Manage applications" now. The file
+        # manager without the switch keeps every other control and is offered no close.
+        self.assertEqual((c['can_set_substate'], 'graduated' in c['close_reasons']), (True, False))
+        PartnerAdmin.objects.filter(pk=self.officer.pk).update(
+            permissions=[*self.officer.permissions, 'students.manage'])
+        c = self._controls(PartnerAdmin.objects.get(pk=self.officer.pk), self.bala)
         self.assertEqual((c['can_set_substate'], 'graduated' in c['close_reasons']), (True, True))
 
     def test_a_reader_who_cannot_write_is_offered_nothing(self):

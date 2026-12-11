@@ -23,67 +23,12 @@ from rest_framework.views import APIView
 
 from apps.courses import public as courses_public
 
-from .. import qc_separation
+from .. import qc_separation, staff_notifications
 from ..models import ScholarshipApplication
 from ..services import review_writes_closed
 from ..staff_lifecycle import OPEN, PAST_AWARD, PRE_AWARD_END, case_stage
-
-
-def b40_scope(admin):
-    """B40 Applications access by PERMISSION (request #39 Sprint 3; the presets give exactly
-    what the roles gave before — `apps/courses/tests/test_permission_presets.py`):
-      'all'      — `see_all` (super, admin, qc, org_admin): every application in scope, read
-      'assigned' — `review` without `see_all` (reviewer): only the applicants assigned to them
-      'none'     — neither (partner, finance): B40 is not their page
-    'all' is org-fenced downstream by _org_scoped/_org_allows (super global; the rest
-    see only their own org). WHILE A CASE IS OPEN `qc` holders are org-wide WRITERS via
-    `may_write_case` (review-all within their org); a plain `see_all` stays assigned-only for
-    writes. After the award neither `qc` nor the assignment writes (POST-AWARD-CUT, 2026-11-17).
-
-    The `finance` PRESET is 'none' BY DECISION (role matrix 2026-07-23): it never sees an
-    applicant file, document, income figure or verdict; its only student data is the
-    Payments funding-summary allowlist, which does not read this scope. ⚠ A Finance person
-    GIVEN `review` reads the files of the students ASSIGNED to them, and nothing else (owner,
-    2026-10-19, open question 1 — reachable only once a permission set is saved).
-    """
-    if admin is None:
-        return 'none'
-    # Team tables T5b: `qc` is self-sufficient — it reads ALL (`qc` brings `see_all` in `resolve`,
-    # `staff_permissions.IMPLIES`; named here too so this door never hangs on that one line).
-    if admin.has_perm('see_all') or admin.has_perm('qc'):
-        return 'all'
-    if admin.has_perm('review'):
-        return 'assigned'
-    return 'none'
-
-
-def scholars_scope(admin):
-    """Who reads the SCHOLARS page and a scholar's file (sprint S1, owner 2026-11-09). Its own key,
-    no longer the Applications rule (`b40_scope`, which is unchanged):
-      'all'    — a super, or the `scholars` key (the admin preset, the lead tier, or a saved set
-                 naming it): every scholar in their own organisation (a super: every organisation).
-                 It WINS over 'mentor': a holder who also mentors reads the whole organisation;
-      'mentor' — a mentor login, or a staff member mentoring now (`mentor_desk.mentor_of`, S1-h):
-                 ONLY their CURRENT students (`mentor_desk.current_assignments`), read-only;
-      'none'   — everyone else: `review`, `qc` and `see_all` alone open nothing here (403).
-    Across organisations the answer is 404, downstream (`_org_allows`). ⚠ NO ROLE LABEL IS READ
-    (`test_role_is_display_only.py`): the key, then the mentor record."""
-    if holds_scholars_key(admin):
-        return 'all'
-    if admin is None:
-        return 'none'
-    from ..mentor_desk import mentor_of      # in the function: mentor_desk imports the scholar rules
-    if mentor_of(admin) is not None:
-        return 'mentor'
-    return 'none'
-
-
-def holds_scholars_key(admin):
-    """`scholars_scope(admin) == 'all'` without the mentor lookup (a mentor is never 'all'), so a
-    write test asked on every case detail costs no query. S4: "View scholars", read as the v2
-    `scholars.view` (`staff_tables.opens`), so "Manage scholar files" (which implies it) always reads too."""
-    from .. import surface_gates
-    return admin is not None and surface_gates.may_view_scholars(admin)
+from .note_rights import LOOK_UP, NoteRights, note_rights  # S5 rule, re-exported for importers
+from .scopes import b40_scope, holds_scholars_key, scholars_scope  # moved (TD-921 P0), re-exported
 
 
 def org_allows(admin, app):
@@ -132,8 +77,9 @@ def may_write_case(admin, app, status=None):
       PAST_AWARD    — whoever holds "Manage scholar files" (`scholars.approve`) in the own
                       organisation (`may_write_file`), with or without a B40 scope. The reviewer's link is severed at `awarded`, and a reopen
                       never revives it ("QCs are reviewers as well");
-      PRE_AWARD_END — a `students.approve` holder of the own organisation ("Those with 'Reject or
-                      close applications' permissions"); a reviewer or QC only if they hold it.
+      PRE_AWARD_END — a "Manage applications" (`students.manage`) holder of the own organisation
+                      (TD-921, lead pick: moved from `students.approve`; data step courses 0106 gave
+                      the key to every approve holder); a reviewer or QC only if they hold it.
     super — always. Past the open case the caller must also READ it (review round 2): PAST_AWARD by
     either page (`reads_case`), PRE_AWARD_END by the Applications page (`reads_application`). Each
     door's own extra checks still apply. Reads are untouched: an assigned reviewer still SEES their
@@ -150,7 +96,7 @@ def may_write_case(admin, app, status=None):
     if not org_allows(admin, app):
         return False
     if stage == PRE_AWARD_END:
-        return surface_gates.may_decide(admin) and reads_application(admin, app)
+        return surface_gates.may_manage_applications(admin) and reads_application(admin, app)
     if b40_scope(admin) == 'none':
         return False
     return admin.has_perm('qc') or app.assigned_to_id == admin.id
@@ -216,16 +162,21 @@ def served_write_flags(admin, app):
     """The write flags the case detail serves, so the cockpit draws each control from the server's
     own door and derives nothing: `can_write`, `can_cancel_decline`, `can_tranche`, and since sprint
     S1 (TD-664 a-c) `can_qc` (`_require_qc`'s key), `can_close_pre_award` (what the close door needs
-    before the award: the write rule and `students.approve`) and `case_stage` — not a write flag
-    but the stage the write rule reads (`open` / `past_award` / `pre_award_end`), so the phone's
-    decision bar hides where the verdict door answers `case_closed`."""
+    before the award: the write rule and, since TD-921, "Manage applications") and `case_stage` — not a
+    write flag but the stage the write rule reads (`open` / `past_award` / `pre_award_end`), so the
+    phone's decision bar hides where the verdict door answers `case_closed`. TD-921: `can_reopen_decision`
+    (the reopen and cancel-reopen doors' own rule, `manage_gates.may_reopen`) and `can_grant_uploads`
+    (the allow-more-uploads door's rule, `manage_gates.may_grant_uploads`)."""
     from .. import surface_gates
+    from .manage_gates import may_grant_uploads, may_reopen   # here, not at the top: manage_gates imports this module
     can_write = may_write_case(admin, app)
     return {'can_write': can_write,
             'can_cancel_decline': may_cancel_held_decline(admin, app),   # owner 17 Nov: its own door
             'can_tranche': may_tranche(admin, app),
             'can_qc': may_qc(admin),
-            'can_close_pre_award': can_write and surface_gates.may_decide(admin),
+            'can_close_pre_award': can_write and surface_gates.may_manage_applications(admin),   # TD-921
+            'can_reopen_decision': may_reopen(admin, app),                                       # TD-921
+            'can_grant_uploads': may_grant_uploads(admin, app),                                  # TD-921 [H]
             'case_stage': case_stage(app)}
 
 
@@ -245,6 +196,21 @@ def may_cancel_held_decline(admin, app):
 class _AdminBase(courses_public.PartnerAdminMixin, APIView):
     """Shared 403-if-not-admin guard + own-application lookup."""
 
+    def get_admin(self, request):
+        """The caller, read ONCE per request (S6b: the assign budget). A view and its prologue
+        (`_scoped_application`, `_require_app_write`, ...) each asked, so the same row was read twice.
+        Staleness, said honestly: a second ask in the SAME request gets the first read's instance (its own
+        in-memory writes included), never a fresh row; no view here re-reads the caller to see a write."""
+        if '_halatuju_admin' not in request.__dict__:   # None (no caller) is remembered too
+            request._halatuju_admin = super().get_admin(request)
+        return request._halatuju_admin
+
+    @staticmethod
+    def _member(admin):
+        """A super, or a MEMBER (`staff_permissions.may_hold_roles`: signed in, not archived). A never-signed-in
+        invitee is neither (owner: Invite > Sign-in > Membership > Role) and opens no staff door (S6b-2c')."""
+        return admin.is_super or courses_public.staff_permissions.may_hold_roles(admin)
+
     def _deny(self):
         return Response({'error': 'Admin access required'}, status=status.HTTP_403_FORBIDDEN)
 
@@ -259,14 +225,30 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         # (sources Sprint C: the cockpit's `source` key; an applicant WITH a source is measured).
         # org-fence: the shared lookup; every caller re-gates via _org_allows /
         # _scoped_application / _require_app_write / _require_qc before use.
-        return ScholarshipApplication.objects.select_related(
+        qs = ScholarshipApplication.objects.select_related(
             'profile', 'cohort', 'programme', 'source', 'assigned_to',
-            'owning_organisation').filter(pk=pk).first()
+            'owning_organisation').filter(pk=pk)
+        if getattr(self, 'case_read_marks', False):   # #74: the detail's per-caller EXISTS, in the SAME query
+            qs = staff_notifications.with_my_new_documents(qs, self.get_admin(self.request))
+        app = courses_public.staff_membership.annotate_holder(qs).first()   # S6b: the holder's roles, same query
+        return courses_public.staff_membership.adopt_holder(app) if app is not None else None   # S6b
 
     def _b40_scope(self, admin):
         """The B40 read scope — `b40_scope` (module level, so a non-view rule such as
         `award_withdrawal_chain` asks the SAME question the case detail asks)."""
         return b40_scope(admin)
+
+    def _case_list_fence(self, admin, qs):
+        """THE Applications list's read fence on ``qs``, ONE home for every reader of "the cases this
+        caller's list holds" (the list itself; the Assigned-to filter, Reviewer Fix B). Returns
+        ``(qs|None, refusal|None)``: no B40 scope (partner, finance) is the list's 403 (`_deny_role`);
+        otherwise the organisation fence (`_org_scoped`), and a reviewer's 'assigned' scope narrows to
+        the cases assigned to them. Lazy: no query runs here."""
+        scope = self._b40_scope(admin)
+        if scope == 'none':
+            return None, self._deny_role()
+        qs = self._org_scoped(qs, admin)   # tenant fence (Sprint 3a) — super sees all
+        return (qs.filter(assigned_to=admin) if scope == 'assigned' else qs), None
 
     # ── Organisation fence (platform Sprint 3a) ────────────────────────────────
     # The tenant wall on the B40 admin surface. Access control keys off
@@ -436,7 +418,7 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         rule. While the case is open: super; `qc` holders on ANY case of their OWN org; anyone else
         in scope ONLY on cases ASSIGNED to them; no one without a B40 scope. Past the award:
         super, or a `scholars` holder of the own org; a case that ended before the award: super, or a
-        `students.approve` holder of the own org — the assignment and `qc` no longer write there
+        `students.manage` holder of the own org (TD-921) — the assignment and `qc` no longer write there
         (POST-AWARD-CUT, 2026-11-17 and 18 Nov; `staff_lifecycle.case_stage`).
         (org_admin/qc writing across the org is safe because the QC separation guard in _require_qc
         (`qc_separation.refusal`) stops anyone QC-ing a case they were assigned (ever), interviewed,
@@ -481,7 +463,7 @@ class _AdminBase(courses_public.PartnerAdminMixin, APIView):
         because some per-application writes are legitimate on a closed case (cancelling a decline,
         correcting a reporting date, re-running a document read); making the status gate universal
         would break them. Since POST-AWARD-CUT (2026-11-17/18) those are done by a `scholars` holder
-        (past the award) or a `students.approve` holder (ended before it), not the assignee — `may_write_case`. See `services.review_writes_closed` for why
+        (past the award) or a `students.manage` holder (ended before it, TD-921), not the assignee — `may_write_case`. See `services.review_writes_closed` for why
         a REOPENED case is open however terminal its status reads.
         """
         app, admin, err = self._require_app_write(request, pk)

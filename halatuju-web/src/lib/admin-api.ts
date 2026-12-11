@@ -61,10 +61,11 @@ export {
   addStaffMentor, deleteMentor, getMentorDetail, getMentors, getStaffMentorCandidates, inviteMentor,   // + S7d, T3, T2
   mentorAction,
   setMentorGifts,   // Invitations I4
+  patchMentorSwitches,   // S6d
 } from './admin-api/mentors'
 export type {
   MentorAction, MentorDetail, MentorFluency, MentorRow, MentorScholarRow, MentorStatus, MentorsPayload,
-  StaffCandidate,
+  StaffCandidate, MentorSwitchesBox, MentorSwitchesPlan,
 } from './admin-api/mentors'
 
 // A scholar's Mentoring tab (student maintenance S7b).
@@ -134,6 +135,9 @@ export type {
   AdminNudge, AdminScholarshipDetail, AdminScholarshipListData, GuardianCallOutcome,
 } from './admin-api/applications'
 export type { AwardWithdrawalRequest } from './admin-api/awardWithdrawal'
+// Reviewer Fix B: the Applications list's "Assigned to" filter, apart from the assign pickers.
+export { getAssigneeFilter } from './admin-api/assigneeFilter'
+export type { AssigneeFilterLists, AssigneeFilterPast, AssigneeFilterPerson } from './admin-api/assigneeFilter'
 
 // Request #55: an organisation admin's notes for the reviewer (append-only).
 export { getReviewerNotes, addReviewerNote, getNewNoteCount } from './admin-api/reviewerNotes'
@@ -161,7 +165,7 @@ export type {
   AdminVerdictFact, AdminLedgerRow, AdminSubmissionReview, AdminFundingEstimate, AdminQuerySla,
   RecordVerdictPayload, RecordVerdictResult,
   PredictionCounts, DoubtRow, ReviewerRow, OverrideSummary,
-  AiScore, AiOutcome, FactScore, ScoreBlock, ScoreReason, VersionScore,
+  AiScore, AiOutcome, MonthScore, FactScore, ScoreBlock, ScoreReason, VersionScore,
   SecondLook, SecondLookFact, QcDecisionPayload,
 } from './admin-api/verdict'
 
@@ -175,6 +179,10 @@ export {
 // The admin view of an uploaded document, its checks, and the referees.
 export { reRunVision, addReferee, deleteReferee } from './admin-api/documents'
 export type { AdminApplicantDocument, AdminReferee } from './admin-api/documents'
+
+// TD-921 [H]: allow a document slot more uploads (the slots and the limits are served).
+export { getAllowMoreSlots, allowMoreUploads } from './admin-api/uploadGrants'
+export type { UploadSlot, UploadGrantLine, AllowMoreSlots, AllowMoreGrant, AllowMoreBody } from './admin-api/uploadGrants'
 
 // Asking the student for more, and what comes back.
 export { raiseResolutionItem, actionResolutionItem } from './admin-api/resolution'
@@ -345,6 +353,10 @@ export {
 export type {
   ProgrammeRequirements, AdminApplyCopyBlock, AdminApplyCopy, AdminProgramme, AdminIntakeYear,
 } from './admin-api/programmes'
+export {
+  getIntakeYearCriteria, saveIntakeYearCriteria, getProgrammeCriteria, saveProgrammeCriteria,
+} from './admin-api/criteria'
+export type { CriteriaPayload } from './admin-api/criteria'
 
 // The source console (source sign-in S3 + S4): a signed-in SOURCE user's own pages, under
 // `admin/source/` only — a source screen imports from here and never from the staff modules.

@@ -251,6 +251,8 @@ describe('permName: a v2 page key reads "<page>: <level>"', () => {
     expect(name('see_all')).toBe('admin.perm.see_all.name')
     expect(name('sponsors.edit')).toBe(
       'admin.permV2.name(page=admin.permV2.page.sponsors;level=admin.permV2.level.edit)')
+    expect(name('mentor.assigned')).toBe('admin.mentors.switches.assigned')   // S6d part 3b: its own name
+    expect(name('mentor.super')).toBe('admin.mentors.switches.super')         // S6d part 3c: the history row's name
   })
 
   it('has every page and level in all three languages', () => {

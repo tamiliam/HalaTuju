@@ -72,8 +72,8 @@ describe('byNumber', () => {
 })
 
 describe('byText', () => {
-  it('compares case-insensitively, so "chong lee ai" files with the Chongs', () => {
-    expect(byText('chong lee ai', 'Chong Lee Min')).toBeLessThan(0)
+  it('compares case-insensitively, so "tan wei ann" files with the Tans', () => {
+    expect(byText('tan wei ann', 'Tan Wei Ming')).toBeLessThan(0)
   })
 
   it('puts a blank name last in both directions', () => {

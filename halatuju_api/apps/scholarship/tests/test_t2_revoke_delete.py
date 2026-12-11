@@ -91,7 +91,7 @@ class TestTheDeleteMatrix(TestCase):
             for role in self.ROLES:
                 for worked in (False, True):
                     with self.subTest(caller=caller.role, target=role, work=worked):
-                        target = make_admin(role, owning_org=self.org)
+                        target = make_admin(role, owning_org=self.org, first_seen_at=None)   # Delete: never signed in
                         mentor_id = target.mentor_id
                         key = _give_work(target) if worked else None
                         r, gone = self._delete(caller, target)
@@ -121,15 +121,15 @@ class TestTheDeleteMatrix(TestCase):
         elsewhere = make_org()
         for role in ('reviewer', 'mentor'):
             with self.subTest(role=role):
-                target = make_admin(role, owning_org=elsewhere)
+                target = make_admin(role, owning_org=elsewhere, first_seen_at=None)
                 self.assertEqual(self._delete(self.lead, target)[0].status_code, 404)
                 self.assertTrue(PartnerAdmin.objects.filter(pk=target.pk).exists())
 
     def test_only_a_super_or_an_organisation_admin_may_delete(self):
-        target = make_admin('mentor', owning_org=self.org)
+        target = make_admin('mentor', owning_org=self.org, first_seen_at=None)
         for role in ('admin', 'finance', 'reviewer', 'qc'):
             with self.subTest(caller=role):
-                caller = make_admin(role, owning_org=self.org)
+                caller = make_admin(role, owning_org=self.org, first_seen_at=None)
                 self.assertEqual(self._delete(caller, target)[0].status_code, 403)
         self.assertTrue(PartnerAdmin.objects.filter(pk=target.pk).exists())
 
@@ -149,7 +149,7 @@ class TestTheMentorDoor(TestCase):
         return r, gone
 
     def test_a_delete_takes_the_login_the_record_and_its_invitations_together(self):
-        login = make_admin('mentor', owning_org=self.org)
+        login = make_admin('mentor', owning_org=self.org, first_seen_at=None)
         Invitation.objects.create(audience='mentor', email=login.email, name=login.name,
                                   role='mentor', organisation=self.org, partner_admin=login,
                                   mentor=login.mentor, code=unique_suffix('t2-'))
@@ -166,7 +166,7 @@ class TestTheMentorDoor(TestCase):
         # The footprint refuses BEFORE `PROTECT` would fire — and nothing is half-removed.
         for what in ('ended_assignment', 'session', 'concern'):
             with self.subTest(work=what):
-                login = make_admin('mentor', owning_org=self.org)
+                login = make_admin('mentor', owning_org=self.org, first_seen_at=None)
                 mentor = login.mentor
                 app = make_application('submitted')
                 inv = Invitation.objects.create(
@@ -195,7 +195,7 @@ class TestTheMentorDoor(TestCase):
 
     def test_a_staff_member_who_mentors_is_not_deleted_through_the_mentor_door(self):
         reviewer = make_admin('reviewer', owning_org=self.org,
-                              mentor=Mentor.objects.create(organisation=self.org))
+                              mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None)
         r, gone = self._delete(reviewer.mentor_id)
         self.assertEqual((r.status_code, r.json()['code']), (400, 'staff_mentor'))
         gone.assert_not_called()
@@ -203,7 +203,7 @@ class TestTheMentorDoor(TestCase):
 
     def test_their_mentoring_is_work_at_the_staff_door(self):
         reviewer = make_admin('reviewer', owning_org=self.org,
-                              mentor=Mentor.objects.create(organisation=self.org))
+                              mentor=Mentor.objects.create(organisation=self.org), first_seen_at=None)
         MentorAssignment.objects.create(application=make_application('submitted'),
                                         mentor=reviewer.mentor)
         with patch(READ, side_effect=_unused), patch(DELETE) as gone:
@@ -224,16 +224,16 @@ class TestEveryTableSaysSoFirst(TestCase):
         cls.super = make_admin('super', super_admin=True)
         cls.lead = make_admin('org_admin', owning_org=cls.org)
         cls.fellow = make_admin('org_admin', owning_org=cls.org)
-        cls.fresh_rev = make_admin('reviewer', owning_org=cls.org)
-        cls.busy_rev = make_admin('reviewer', owning_org=cls.org)
+        cls.fresh_rev = make_admin('reviewer', owning_org=cls.org, first_seen_at=None)
+        cls.busy_rev = make_admin('reviewer', owning_org=cls.org, first_seen_at=None)
         make_application('assigned', reviewer=cls.busy_rev)
-        cls.fresh_mentor = make_admin('mentor', owning_org=cls.org)
-        cls.busy_mentor = make_admin('mentor', owning_org=cls.org)
+        cls.fresh_mentor = make_admin('mentor', owning_org=cls.org, first_seen_at=None)   # never signed in
+        cls.busy_mentor = make_admin('mentor', owning_org=cls.org, first_seen_at=None)
         MentoringSession.objects.create(application=make_application('submitted'),
                                         mentor=cls.busy_mentor.mentor,
                                         met_on=datetime.date(2026, 10, 1), mode='phone')
         cls.staff_mentor = make_admin('qc', owning_org=cls.org,
-                                      mentor=Mentor.objects.create(organisation=cls.org))
+                                      mentor=Mentor.objects.create(organisation=cls.org), first_seen_at=None)
 
     def _rows(self, caller, url, key):
         return {r['id']: r for r in authed_client(caller).get(url).json()[key]}
@@ -270,8 +270,8 @@ class TestEveryTableSaysSoFirst(TestCase):
         self.assertFalse(page['mentor']['deletable'])
 
     def test_the_admin_person_page(self):
-        fresh = make_admin('admin', owning_org=self.org)
-        busy = make_admin('finance', owning_org=self.org)
+        fresh = make_admin('admin', owning_org=self.org, first_seen_at=None)
+        busy = make_admin('finance', owning_org=self.org, first_seen_at=None)
         make_application('assigned', reviewer=busy)
         url = '/api/v1/admin/admins/{}/permissions/'
         page = authed_client(self.lead).get(url.format(fresh.pk)).json()

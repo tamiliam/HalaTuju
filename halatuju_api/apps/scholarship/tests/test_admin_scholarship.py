@@ -36,7 +36,7 @@ class TestAdminScholarship(TestCase):
         )
         cls.cohort = make_cohort(code='c', name='B40', year=2026)
         cls.profile = make_student(
-            supabase_user_id='stud-prof', nric='030101-14-1234', name='Priya', school='SMK X',
+            supabase_user_id='stud-prof', nric='030303-14-1234', name='Priya', school='SMK X',
             # academic + financial data is canonical on the profile
             grades={f'sub{i}': 'A' for i in range(10)},
             household_income=2500, receives_str=True,
@@ -76,7 +76,7 @@ class TestAdminScholarship(TestCase):
     def test_list_sort_by_name_and_merit(self):
         # A second applicant with a weaker record (lower merit) + an earlier name.
         prof2 = make_student(
-            supabase_user_id='stud2', nric='040202-14-2222', name='Aaron',
+            supabase_user_id='stud2', nric='030303-14-2222', name='Aaron',
             grades={'sub0': 'C', 'sub1': 'C'}, household_income=3000)
         make_application(
             'shortlisted', cohort=self.cohort, student=prof2)
@@ -96,7 +96,7 @@ class TestAdminScholarship(TestCase):
         import datetime
         from django.utils import timezone
         prof2 = make_student(
-            supabase_user_id='studZ', nric='040303-14-3333', name='Zed', grades={'a': 'A'}, household_income=3000)
+            supabase_user_id='studZ', nric='030303-14-3333', name='Zed', grades={'a': 'A'}, household_income=3000)
         app2 = make_application('shortlisted', cohort=self.cohort, student=prof2)
         # Force distinct submitted_at (bypasses auto_now_add): PRIYA earliest, Zed latest.
         ScholarshipApplication.objects.filter(id=self.app.id).update(submitted_at=timezone.now() - datetime.timedelta(days=3))
@@ -115,12 +115,12 @@ class TestAdminScholarship(TestCase):
         # Request #50: A→Z by the reviewer's name, ignoring case; unassigned at the bottom in
         # BOTH directions (it is not a name that sorts before "A" or after "Z").
         zara = PartnerAdmin.objects.create(
-            supabase_user_id='rev-z', is_active=True, role='reviewer', name='Zara', email='z@example.com')
+            supabase_user_id='rev-z', is_active=True, role='reviewer', name='Zara', email='z@example.com', first_seen_at=timezone.now())
         bala = PartnerAdmin.objects.create(
-            supabase_user_id='rev-b', is_active=True, role='reviewer', name='bala', email='b@example.com')
+            supabase_user_id='rev-b', is_active=True, role='reviewer', name='bala', email='b@example.com', first_seen_at=timezone.now())
         ScholarshipApplication.objects.filter(id=self.app.id).update(assigned_to=zara)   # PRIYA
-        for uid, nric, name, reviewer in (('studB', '040404-14-4444', 'Bina', bala),
-                                          ('studU', '040505-14-5555', 'Umar', None)):
+        for uid, nric, name, reviewer in (('studB', '030303-14-4444', 'Bina', bala),
+                                          ('studU', '030303-14-5555', 'Umar', None)):
             make_application('shortlisted', cohort=self.cohort, assigned_to=reviewer, student=make_student(
                 supabase_user_id=uid, nric=nric, name=name, grades={'a': 'A'}, household_income=3000))
         self._auth(ADMIN)
@@ -139,7 +139,7 @@ class TestAdminScholarship(TestCase):
         import datetime
         ScholarshipApplication.objects.filter(id=self.app.id).delete()
         made = {}
-        for uid, nric, name in (('studR', '040606-14-6666', 'Rani'), ('studN', '040707-14-7777', 'Nila')):
+        for uid, nric, name in (('studR', '030303-14-6666', 'Rani'), ('studN', '030303-14-7777', 'Nila')):
             made[name] = make_application('shortlisted', cohort=self.cohort, student=make_student(
                 supabase_user_id=uid, nric=nric, name=name, grades={'a': 'A'}, household_income=3000))
         now = timezone.now()
@@ -234,9 +234,11 @@ class TestAdminScholarship(TestCase):
         self.assertIsNone(item.resolved_at)
         self.assertEqual(item.resolution_text, 'He drives an e-hailing car part-time.')
 
+    @override_settings(CHECK2_STUDENT_QUERIES_ENABLED=True)
     def test_cockpit_shows_a_declined_optional_ask_and_ask_again_clears_the_decline(self):
         """H7: the reviewer's Outstanding queue carries the student's "I don't have this" reason; Ask again
-        sends the ask back to the student and drops the decline, so Check 2 may ask it afresh."""
+        sends the ask back to the student and drops the decline, so Check 2 may ask it afresh. Since income
+        S1b a student may decline only an ask she can see, so a Check 2 ask needs the student-queries flag."""
         from apps.scholarship import optional_asks
         from apps.scholarship.models import ResolutionItem
         item = ResolutionItem.objects.create(
@@ -467,39 +469,39 @@ class TestAdminScholarship(TestCase):
         """Full name from the declaration signature (not the Google handle); email
         falls back to the login/notify email; merit counts History ('hist' key)."""
         StudentProfile.objects.filter(pk=self.profile.pk).update(
-            name='krisha1204', contact_email='', coq_score=7, stream_subjects=[],
+            name='meena0815', contact_email='', coq_score=7, stream_subjects=[],
             grades={'bm': 'A', 'eng': 'A', 'math': 'A', 'hist': 'A',
                     'phy': 'A', 'chem': 'A', 'bio': 'A', 'addmath': 'A'},
         )
         ScholarshipApplication.objects.filter(pk=self.app.id).update(
-            declaration_name='SHARMILA A/P SANGGAR', notify_email='login@example.com',
+            declaration_name='DEVIKA A/P SUNDRAM', notify_email='login@example.com',
         )
         self._auth(ADMIN)
         body = self.client.get(f'/api/v1/admin/scholarship/applications/{self.app.id}/').json()
         # declaration signature wins over the profile handle
-        self.assertEqual(body['name'], 'SHARMILA A/P SANGGAR')
+        self.assertEqual(body['name'], 'DEVIKA A/P SUNDRAM')
         # email falls back to the captured login email when contact_email is blank
         self.assertEqual(body['notify_email'], 'login@example.com')
         # all-A core (incl. History via the hist->history rename) → high merit
         self.assertGreater(body['merit_score'], 85)
 
     def test_admin_name_tidies_a_spaced_parentage_marker_in_the_signature(self):
-        """The surface the owner actually reads. Application #20 typed 'SHARVANI A/ P
-        KANAGEVELLU' as her declaration signature; her MyKad reads 'A/P'. Correcting
+        """The surface the owner actually reads. Application #20 typed 'ELARA A/ P
+        RAMACHANDRAN' as her declaration signature; her MyKad reads 'A/P'. Correcting
         `profile.name` did NOT fix this header, because `_full_name` prefers the signature
         by design — so the marker is tidied at display time. The stored signature stays
         verbatim (a dated legal record); only what the admin sees is normalised."""
         ScholarshipApplication.objects.filter(pk=self.app.id).update(
-            declaration_name='SHARVANI A/ P KANAGEVELLU')
+            declaration_name='ELARA A/ P RAMACHANDRAN')
         self._auth(ADMIN)
         body = self.client.get(f'/api/v1/admin/scholarship/applications/{self.app.id}/').json()
-        self.assertEqual(body['name'], 'SHARVANI A/P KANAGEVELLU')
+        self.assertEqual(body['name'], 'ELARA A/P RAMACHANDRAN')
         # The signature itself is untouched on the payload — it is evidence, not a label.
-        self.assertEqual(body['declaration_name'], 'SHARVANI A/ P KANAGEVELLU')
+        self.assertEqual(body['declaration_name'], 'ELARA A/ P RAMACHANDRAN')
         # And the applications LIST, which shares _full_name, agrees with the detail page.
         rows = self.client.get('/api/v1/admin/scholarship/applications/').json()['applications']
         row = next(r for r in rows if r['id'] == self.app.id)
-        self.assertEqual(row['name'], 'SHARVANI A/P KANAGEVELLU')
+        self.assertEqual(row['name'], 'ELARA A/P RAMACHANDRAN')
 
     def test_admin_detail_verified_email(self):
         """The admin card shows only a VERIFIED email: a verified contact_email when
@@ -668,7 +670,7 @@ class TestAdminScholarship(TestCase):
         # Must be complete to pass the Phase C accept-gate and reach the NRIC check.
         self._complete_app()
         make_student(
-            supabase_user_id='other-uid', nric='030101-14-1234', nric_verified=True,
+            supabase_user_id='other-uid', nric='030303-14-1234', nric_verified=True,
         )
         self._auth(ADMIN)
         r = self.client.post(self._verify_url())
@@ -763,12 +765,12 @@ class TestAdminScholarship(TestCase):
         from django.utils import timezone as _tz
 
         def update_doc(doc, **_kw):
-            doc.vision_nric = '030101-14-1234'
+            doc.vision_nric = '030303-14-1234'
             doc.vision_name = 'PRIYA D/O KRISHNAN'
             doc.vision_run_at = _tz.now()
             doc.vision_error = ''
             doc.save(update_fields=['vision_nric', 'vision_name', 'vision_run_at', 'vision_error'])
-            return {'nric': '030101-14-1234', 'name': 'PRIYA D/O KRISHNAN', 'error': None}
+            return {'nric': '030303-14-1234', 'name': 'PRIYA D/O KRISHNAN', 'error': None}
         mock_vision.side_effect = update_doc
         ic = ApplicantDocument.objects.create(application=self.app, doc_type='ic', storage_path='ic/abc')
         self._auth(ADMIN)
@@ -777,7 +779,7 @@ class TestAdminScholarship(TestCase):
         self.assertTrue(mock_vision.called)
         self.assertIs(mock_vision.call_args.kwargs.get('fresh'), True)   # #67: an officer's Re-run asks again
         body = r.json()
-        self.assertEqual(body['vision_nric'], '030101-14-1234')
+        self.assertEqual(body['vision_nric'], '030303-14-1234')
         self.assertEqual(body['vision_name'], 'PRIYA D/O KRISHNAN')
 
     @patch('apps.scholarship.vision.run_vision_for_document')
@@ -837,7 +839,7 @@ class TestAdminScholarship(TestCase):
             # this read-only admin sits in the NULL bucket and the case 404s before the ROLE
             # refusal this test is about is ever reached.
             owning_organisation=self.cohort.owning_organisation,
-            name='ReadOnly', email='ro@example.com')
+            name='ReadOnly', email='ro@example.com', first_seen_at=timezone.now())
         ic = ApplicantDocument.objects.create(application=self.app, doc_type='ic', storage_path='ic/ro')
         self._auth('ro-admin-uid')
         r = self.client.post(self._rerun_vision_url(ic.id))
@@ -876,7 +878,7 @@ class TestTheInterviewIsCreditedThroughTheENDPOINT(TestCase):
             name='The Owner', email='owner@example.com')
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='td216-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.org, name='The Reviewer', email='rev@example.com')
+            owning_organisation=cls.org, name='The Reviewer', email='rev@example.com', first_seen_at=timezone.now())
         cls.cohort = make_cohort(
             code='td216-c', name='B40', year=2026, owning_organisation=cls.org)
         cls.profile = make_student(

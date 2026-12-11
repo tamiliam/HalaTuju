@@ -47,5 +47,8 @@ export const mentorDetail = (p: admins.TeamPersonBlock, over: Partial<mentors.Me
     last_meeting: '2026-10-28' },
   current: [{ application_id: 104, name: 'Nur Aisyah', since: '2026-09-02T00:00:00Z', ended: null, meetings: 2,
     last_meeting: '2026-10-28', standing: 'performing', has_file: true, concern: null }],
-  past: [], may_add: [], person: p, ...over,
+  past: [], may_add: [], person: p,
+  // S6d part 4: every mentor has the two Mentor switches (the Mentors door's box), assigned ON, super OFF and not active yet.
+  switches: { keys: ['mentor.assigned', 'mentor.super'], held: ['mentor.assigned'], inactive: ['mentor.super'], may_change: true },
+  history: [], ...over,
 })

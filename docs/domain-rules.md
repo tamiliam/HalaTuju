@@ -58,7 +58,12 @@ The current state of PF-1 (the apply link) and M1 (the application screen); the 
 superseded Next Sprint sections below and in `docs/decisions.md` (2026-07-28, 2026-10-05).
 
 * **`GET /api/v1/scholarship/intake/?programme=<code>`** (public, `ScholarshipIntakeView`) answers
-  `{open, cohort_name, programme_code, choices, apply_copy}`. `programme_code` is the CANONICAL code of
+  `{open, cohort_name, programme_code, choices, apply_copy, results_routes}`. `results_routes`
+  (2026-11-28, TD-773) is which results the named round's criteria tree judges: `'spm'`,
+  `'post_spm'`, `'both'` (each student is judged on their own results), `'either'`, or null when there
+  is no round, no results rule, or a stored tree `validate_tree` refuses. It is read by `criteria_read.results_routes` from the same tree the gate
+  reads, and it is DISPLAY ONLY: /apply Step 3 uses it for the post-SPM caution and the PNGK/CGPA
+  hint, and nothing gates on it. Tests: `test_intake_results_routes.py`. `programme_code` is the CANONICAL code of
   the round `cohort_name` names (an alias resolves to the live code); `''` when ambiguous, closed,
   unknown, or the programme is inactive. `choices` is filled only when several rounds are open and
   nothing named one. Tests: `apps/scholarship/tests/test_open_cohort_scope.py`.
@@ -261,6 +266,25 @@ PER-EARNER ways and nothing else (a usable payslip · a readable EPF · a declar
 supporting letter that READ), and `unusable` names a document that was sent and cannot carry the
 income, in a stable code (`not_salary` · `no_value` · `letter_unread` · `no_declared_amount`).
 
+**A payment voucher is an informal payslip** (request #88 Part 2, salary_doc 1.4.0,
+`genuineness/salary_doc.voucher_markers`): a voucher title, a salary/wage word, a payee, a month and an
+amount, with no EPF statement / STR / bank / utility bill / invoice / official receipt marker, reads
+`suspect` / `informal`, so the informal approval rule (`income_declaration`) applies, even under a
+government letterhead. It is never a formal family and never an EPF statement. The wage word must sit in
+the payment description, the month must be a month-year (never a full date), a bare name label is not a
+payee, and aid, claim, advance, loan and bank-receipt papers are never vouchers. On the no-wage path the
+payment must be a monthly wage (never a bonus, arrears, overtime, dividend, EPF withdrawal, zakat, gift or
+repair job). **An aid voucher is never salary proof:** a voucher-titled document carrying an aid / claim /
+loan / refund / zakat / gift marker, with fewer than 2 statutory words, is `not_salary` even when it prints
+a wage label such as ELAUN; any voucher-titled informal read (`markers.voucher_title`) keeps the approval
+rule under any letterhead. `rechip_salary_vouchers` re-chips stored slips on OPEN cases BEFORE award only:
+the command itself sends nothing and re-runs no verdict; each moved document then gets one paid approval
+re-read in the hourly sweep, and any asks follow on the case's next open. Stored informal rows that would
+now read not_salary are only counted (owner decision). A multi-month period is dated by its latest month
+within the TD-807 two-month cap (`income_engine.utilities._parse_billing_month`: named ranges, numeric
+ranges with a range word between the dates, and month-name lists; each month name with its own year); a
+wider span reads its START month with that month's own year, never its end.
+
 **⚠ AN STR IS NEVER A PER-EARNER WAY.** An STR is evidence about the HOUSEHOLD: it clears the
 submission gate and settles the verdict by precedence, and a working adult's income proof is
 ADDITIONAL to it (owner 2026-09-19, `docs/decisions.md`). This function has NO STR arm, and that
@@ -431,6 +455,31 @@ is why this half alone does not bump `VERDICT_ENGINE_VERSION`. Pinned in §12.
 **⚠ A CURRENT GENUINE STR IS SETTLED UPSTREAM AND PAYSLIPS NEVER TOUCH IT** (rules 1 and 2):
 `_str_precedence_verdict` returns before the route split is reached. Removing it reddens five
 tests; do not "simplify" the fall-through past it.
+
+### The income route follows the documents (request #88 Part 2, Rule 3, owner 2026-12-09)
+
+`apps/scholarship/income_route_follow.py` is the ONE home of the route rule. `align_route_to_documents`
+runs at consent (`assignment.reconcile_income_route` delegates to it) and `follow_documents` runs each
+time an income document finishes reading (upload judge, Re-run, the deferred re-read, the bulk
+re-extract commands, a promoted Re-run copy) or the student removes one, at every stage: a valid
+STR moves the route to STR (both hold: STR); else complete salary papers for the earners named in Your
+story move it to salary; neither: no change. A stamped (decided-then-reopened) row is judged on its
+frozen list whatever the route (`family_earners.frozen_earners_as_if_salary`, read only here). A
+switch writes the consent switch's log line, never changes the status or un-submits, sends no email
+about itself (the asks it raises email as usual), takes the row lock, never runs inside itself, does
+nothing on finished cases, at or past award, or on a decided case that is not reopened (`recommended`;
+`interviewed` with no open reopen: the route it was decided on stays), and a failure is logged, never
+raised into the read. "Complete salary papers" must stand without the STR (`income_shown`, the
+per-earner answer with no STR arm). The route holds while the STR on file is not read yet (never
+ran, or deferred by our outage: `read_deferred`), at any stage; and, BEFORE CONSENT only, while a
+non-breached STR waits on a card the family can send to settle whose it is (`str_check2_ic_asks`: a
+parent's IC missing or unreadable, or the STR page with the recipient's IC number). From consent on
+that card no longer holds it, so a card never sent cannot keep the STR route for ever. A switch to
+salary carries every earner except a person with no income paper on file (salary slip, EPF,
+support letter) whom the family details list as not earning (a homemaker STR recipient on her IC
+alone); with no paper and no say from the family details the person stays.
+Part 1's guard (`income_route_guard.py`) is kept as it is: a tap to STR after consent stands until
+the next income read moves it.
 
 ### Only the family's own STR opens the submission gate
 

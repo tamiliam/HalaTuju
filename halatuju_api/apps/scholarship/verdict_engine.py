@@ -64,52 +64,11 @@ from .genuineness.bands import canonical_status, stored_status
 # ⚠ NEVER re-run `build_verdict` over old snapshots to "fill this in". A snapshot is the historical
 # record of what the AI asserted at the time; re-running destroys the only evidence the scorecard
 # rests on. Rows decided before this constant existed carry the sentinel `PRE_VERSIONING`.
-#   2026-09-19.1 — TD-262 item 1 (rule 4): an STR-route household whose STR is stale, unreadable
-#   or recipient-mismatched now has its salary evidence assessed too, and the STRONGER of the two
-#   readings is the income fact. It can only ever RAISE a band, but it moves one, so it bumps.
-#   2026-09-19.2 — TD-262 item 1b (rule 4, same day): the same preference now reaches an
-#   INCOMPLETE STR cluster (a missing earner IC or birth certificate), which returned RED ahead of
-#   both fall-throughs. Raise-only again, and again it moves a band, so it bumps.
-#   2026-09-21.1 — audit of 2026-09-21: both fall-throughs would RAISE on a salary reading resting
-#   on nothing but a DECLARED amount accepted off the household's STR, and `has_valid_str` never
-#   asks whose STR that is. The gate now also requires the reading to stand WITHOUT the STR, which
-#   LOWERS those households to the band they held before 2026-09-19.1/.2 — a band moves, so it
-#   bumps. (The evidence carry in the same change moves no band and would not have bumped it.)
-#   2026-09-29.1 — TD-285: `has_valid_str` asks WHOSE STR; a salary band can fall Certain->Unsure.
-#   2026-09-30.1 — TD-292: "latest" document = newest uploaded_at, then highest id (tie-break).
-#   2026-10-01.1 — TD-089: a guardian is linked off the letter's guardian AND ward names.
-#   2026-10-02.1 — TD-114: a never-scored IC / slip / offer holds its fact at Probable (verdict_ladder);
-#                  TD-151: a payslip figure outside RM100-20,000 a month is a misread (no figure).
-#   2026-10-03.1 — TD-323: an EPF-implied salary under RM100/month is no BAND figure (earner falls to a declared
-#                  amount, else verify at interview). No ceiling; evidence/gate/divergence unchanged (review F1).
-#   2026-10-04.1 — TD-145: a one-campus pick compares the offer's university (another → pathway_confirm); SATU red.
-#   2026-10-24.1 — AI outage: a read not yet made is no longer "unreadable" (no student ask).
-#   2026-10-25.1 — TD-390: a card our outage left half-read is "service down", never a mismatch.
-#   2026-10-25.2 — TD-401: an IC with no NRIC read is unreadable (a gap, not a pass on the name).
-#   2026-10-26.1 — corpus-gaps C1: a known public TVET issuer's offer is NOT CHECKED (no step; Probable).
-#   2026-10-26.2 — TD-403: an STR's year is asked against THIS calendar year; a later year = 'future' (Unsure).
-#   2026-10-26.3 — third route S3: the higher-results Academic card; the SPM slip reads spm_grades_for.
-#   2026-10-27.1 — third route S4 (#43): a higher result in the SPM card is named, never SPM-compared;
-#   .2 — #388: higher results OWED over a pre-S3 snapshot cap Academic at Probable (`higher_owed`).
-#   .3 TD-404 ANAK=AK, BINTI=BT/BTE; .4 STPM S3 scored (+1A); .5 TD-410 a suspect proof shows no income;
-#   2026-11-13.2 — F1 slip-check rule table (owner 2026-11-13, Q1-Q4, Q6, Q7): a short SPM read names what it missed (no tick); STPM mirrors SPM (short read unchecked, extra red on a full read, a +/- difference amber on an AI read, red on the exact read); a higher result in the SPM slot holds no clean card back; one degree test (degree_bound) for the pre-submit ask
-#   2026-11-13.3 — F1 review: an AI STPM read never says extra (unchecked); an SPM read short of the printed count is never complete (academic_slip_rows_unread); an SPM-entry pathway code or a preparatory name is not a degree by name.
-#   2026-11-13.4 — F1 re-check: .3's degree narrowing is withdrawn from degree_bound / destination (the award, funding estimate and after-submit owed cap are as on origin/main again, so a matric / asasi / diploma / pismp code under a degree name, a preparatory name or the American Degree Program is owed and capped as before); it applies to the before-submit ask only (TD-617).
-#   2026-11-14.1 — TD-617 owner ruling: an SPM-only PISMP student (code, PISMP/Perguruan name or IPG) is never owed higher results (no Academic cap); an American Degree Program or overseas "Persediaan ... Luar Negara" name turns Pathway red (pathway_funded_or_abroad).
-#   2026-11-14.2 — TD-617 review: a 'pismp' code at a university is not PISMP; IPGM/IPGK and "Bachelor of Teaching" are; the before-submit ask uses declared_kind; a submitted undeclared PISMP never anchors Academic on a frozen 'required'.
-#   2026-11-14.3 — TD-617 re-check: a 'pismp' code with declared STPM/matric results is asked before submit (as owed after); SPM-only still not asked.
-#   2026-11-14.4 — #67 scope 3: the IC name merge (a read that is a strict subset of a signature escalates and merges) and the profile-name alignment move the Identity fact from partly to matches; scope 2's layout reading (live 14 Nov) moved IC reads without a bump.
-#   2026-11-15.3 — H3 (#597): an intake's course-start years (`start_year`); a year outside them turns Pathway red (pathway_start_year_outside), an unreadable one is a reviewer line with no band move.
-#   2026-11-15.5 — H3a review: an academic session S/S+1 starts in S+1 on Semester II / a February or March intake (S on Semester I / September or October, and on a bare session); the letter's reporting date inside the session wins; Semester 3+ or both terms read no year (a person checks). .4 is the H2 branch's.
-#   2026-11-15.7 — H3a review FAIL fix: Semester 3+ reads no year even with a reporting date; a Form 6 date range ('Julai 2025 - 26 Februari 2026') is not a session; on the gift's start-year rule a bare session straddling the gift's years is unknown (a person checks), the money keeps S. .6 is the H2 branch's.
-#   2026-11-15.9 — H3a rebuild: the money's start year is main's again (.5/.7's session reading reverted from it); the gift's start-year rule has its own reader (`session_year.gift_reading`, owner ruling 2026-11-16): the letter's reporting date, else one year on the intake line, else a session's first year (its second with Sesi 2 / Semester 2); a later term, a readmission, a confirmation letter without Year 1 or an intake month-year, several years with no date, an exam line with no session and a damaged year read unknown; an exam year is never a start year. .8 and .10 are the H2 branch's.
-#   2026-11-15.10 — help H2, owner option B: a confirmation of studies from every other public institution (matric, IPG, KV, community college, the TVET institutes, the other public universities, an English title) and KPM's English matric offer read suspect at most - a person checks, never genuine by itself, never a course pick; owner 2026-11-16, same version: the polytechnic / UMS / Form-6 confirmations are recognised exactly as before but read suspect too (no confirmation reads genuine). (.9 is help-h3's; the H2 rounds .4 / .6 / .8 never shipped and are replaced.)
-#   2026-11-15.11 — merge train (2026-11-17): help H3's .9 renumbered to sit above help H2's .10, which merges first; no rule change ('.11' sorts after '.10' as text).
-#   2026-11-18.1 — #804 offer course proof (owner 2026-11-18): a letter whose ONE catalogue course the linker writes (plan_offer_link: one campus, its own level, a genuine letter for an empty pick) asks nothing of a student with no pick of her own (the one-tap confirm is gone for it; pre-U and unique-bidang PISMP keep theirs); a tertiary student's named degrees count as declared and her old pre-U school never raises "is this where you're going?"; a letter matching no one course asks her to pick her course; the matcher reads a bracketed option list as options; the no-offer line names her degree(s).
-#   2026-11-18.2 — IPTS offers (owner 2026-11-18): an offer letter from a private college / university or a public university's private wing turns Pathway red (pathway_offer_private, a confident disqualifier): flag only, reviewers only; it blocks nothing and the amount does not move.
-#   2026-11-23.1 — request #78 (owner 23 Nov): birth-certificate / guardianship links score each row on name + IC number (`income_engine.match_bands`); only a red row blocks, and with no number on the document the name decides, as before.
-#   2026-11-24.1 — request #85: salary_doc 1.3.0 — a payslip with >=2 statutory deductions and no wage label now reads genuine/private, so the mother's/father's income proof counts for the same documents.
-VERDICT_ENGINE_VERSION = '2026-11-24.1'   # #85 slip statutory (above); sorts after '2026-11-23.1' as text.
+#   The version history (one entry per bump, 2026-09-19.1 to 2026-11-28.3) moved to
+#   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
+#   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
+#   model_versions/verdict_engine.json; a new bump writes its note there.
+VERDICT_ENGINE_VERSION = '2026-12-11.2'   # Request #90 P2b2: card points set the I/A/P bands (on 2026-12-11.1).
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.
@@ -292,7 +251,7 @@ def _str_precedence_verdict(application, utility=None):
         applied via ``confirmed_members``."""
     from .income_engine import (household_str_status, _member_ic_doc, letter_names,
                                 member_relationship_status, chain_verified_earner, chain_link_status,
-                                student_name_for_link, link_numbers)
+                                student_name_for_link, link_numbers, marker_out_of_place)
     grade, member = household_str_status(application)
     if not grade or not member:
         return None
@@ -312,16 +271,23 @@ def _str_precedence_verdict(application, utility=None):
     rel = member_relationship_status(member, student_name, ic_name, bcf.get('bc_child_name', ''),
                                      bcf.get('bc_mother_name', ''), g_name,
                                      bcf.get('bc_father_name', ''), g_ward, nums)
-    if rel != 'match' and member in ('mother', 'father') and chain_verified_earner(application, member):
+    # OCR-15 part B: a marker out of place stays 'pending'; the chain is not asked (never a new red).
+    marker_only = rel == 'pending' and marker_out_of_place(member, student_name, ic_name)
+    if (rel != 'match' and member in ('mother', 'father') and chain_verified_earner(application, member)
+            and not marker_only):
         rel = chain_link_status(application)     # the parent row only (#78 review round 2)
-    if rel != 'match':
+    if rel != 'match' and not marker_only:
         return None            # recipient not yet an established parent/guardian → route logic runs
     # TD-287 (review F5): the caller's own bills reading, deep-copied; None reads them here.
     evidence = _utility_context(application) if utility is None else copy.deepcopy(utility)
     if ic_name:
         evidence.append(_item('earner_ic_present', member=member, name=ic_name))
-    evidence.append(_item('relationship_confirmed', member=member))
+    if not marker_only:
+        evidence.append(_item('relationship_confirmed', member=member))
     evidence.append(_item('str_verified'))
+    if marker_only:    # review fix 2: still settles; the STR route's own band, never green or red
+        from .verdict_income_str import marker_only_precedence_fact
+        return marker_only_precedence_fact(application, member, evidence, grade)
     if grade == 'current':
         return _fact('income', 'verified', evidence, [])
     # unconfirmed (approved, no date) → Probable (blue); confirm the cycle at interview.

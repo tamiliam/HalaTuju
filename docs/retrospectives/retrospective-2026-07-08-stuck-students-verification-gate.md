@@ -38,7 +38,7 @@ verification verdict** — silently violating locked principles.
   confident wrong name.
 
 **Data corrections (owner-directed):** #16 → shortlisted (test); #88 STR earner → father; the 4
-genuine QC-accepts attributed to Suresh.
+genuine QC-accepts attributed to the org admin.
 
 ## What Went Well
 - The `stuck_report` tool turned "why is X stuck?" from eyeballing into an authoritative per-student

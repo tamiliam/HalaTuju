@@ -39,7 +39,7 @@ class TestBillingUsageEndpoint(TestCase):
 
         cohort = ScholarshipCohort.objects.create(code='ca', name='A', year=2026,
                                                   owning_organisation=cls.a)
-        prof = StudentProfile.objects.create(supabase_user_id='stud-a', nric='010101-14-0001',
+        prof = StudentProfile.objects.create(supabase_user_id='stud-a', nric='030303-14-0001',
                                              name='Stud A')
         cls.app_a = ScholarshipApplication.objects.create(cohort=cohort, profile=prof,
                                                           status='submitted')
@@ -58,10 +58,10 @@ class TestBillingUsageEndpoint(TestCase):
             name='Super', email='super@x.com')
         cls.org_admin_a = PartnerAdmin.objects.create(
             supabase_user_id='oa-a', role='org_admin', is_active=True,
-            owning_organisation=cls.a, name='OA A', email='oa-a@x.com')
+            owning_organisation=cls.a, name='OA A', email='oa-a@x.com', first_seen_at=timezone.now())
         cls.reviewer_a = PartnerAdmin.objects.create(
             supabase_user_id='rev-a', role='reviewer', is_active=True,
-            owning_organisation=cls.a, name='Rev A', email='rev-a@x.com')
+            owning_organisation=cls.a, name='Rev A', email='rev-a@x.com', first_seen_at=timezone.now())
 
     def _get(self, uid, **params):
         c = APIClient()

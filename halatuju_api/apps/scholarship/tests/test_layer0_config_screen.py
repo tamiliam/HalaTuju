@@ -14,6 +14,7 @@ from apps.scholarship.models import (
     ScholarshipCohort,
 )
 from apps.scholarship.tests.test_api import TEST_JWT_SECRET, _make_token
+from django.utils import timezone
 
 URL = '/api/v1/admin/scholarship/programme/configuration/'
 
@@ -29,7 +30,7 @@ def _programme(org, code):
 def _admin(uid, org=None, role='org_admin', super_=False):
     return PartnerAdmin.objects.create(
         supabase_user_id=uid, email=f'{uid}@example.com', name=uid,
-        role='super' if super_ else role, is_active=True, owning_organisation=org)
+        role='super' if super_ else role, is_active=True, owning_organisation=org, first_seen_at=timezone.now())
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
@@ -158,7 +159,7 @@ class TestWriting(_ConfigCase):
         admin = _admin('oa-9', org=self.org_a)
         self._put(admin, [{'kind': 'question', 'code': 'fears', 'state': 'off'}])
         cohort = ScholarshipCohort.objects.create(code='cfg-c2', name='C2', year=2026, programme=self.prog_a)
-        prof = StudentProfile.objects.create(supabase_user_id='cfg-new', nric='080909-14-9999')
+        prof = StudentProfile.objects.create(supabase_user_id='cfg-new', nric='030303-14-0279')
         app = ScholarshipApplication.objects.create(cohort=cohort, profile=prof, status='shortlisted',
                                                     aspirations='a', plans='p', daily_life='d', fears='')
         from apps.scholarship.services import application_completeness

@@ -30,7 +30,8 @@ def _make_text_pdf(text='HELLO GRED A'):
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] "
         b"/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
     ]
-    stream = b"BT /F1 24 Tf 36 100 Td (" + text.encode() + b") Tj ET"
+    squeeze = b"%d Tz " % max(1, min(100, 1250 // max(1, len(text))))     # on the 300 pt page (TD-740)
+    stream = b"BT /F1 24 Tf " + squeeze + b"36 100 Td (" + text.encode() + b") Tj ET"
     objs.append(b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream")
     objs.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
     out = b"%PDF-1.4\n"
@@ -94,10 +95,10 @@ class TestExtractDispatch(SimpleTestCase):
 
     @patch('apps.scholarship.vision._pdf_first_page_png', return_value=b'FAKEPNG')
     @patch('apps.scholarship.vision._vision_document_text',
-           return_value={'text': 'WARGANEGARA\n880101-10-1234\nALI BIN ABU', 'error': None})
+           return_value={'text': 'WARGANEGARA\n030303-10-1234\nALI BIN ABU', 'error': None})
     def test_mykad_pdf_rasterises_and_parses(self, seam, _r):
         out = extract_mykad(b'%PDF- scanned ic', 'application/pdf')
-        self.assertEqual(out['nric'], '880101-10-1234')
+        self.assertEqual(out['nric'], '030303-10-1234')
         self.assertIsNone(out['error'])
         seam.assert_called_once_with(b'FAKEPNG')
 
@@ -137,7 +138,7 @@ class TestIcUnreadableRemap(TestCase):
 
     def _app_with_ic(self, vision_error):
         p = StudentProfile.objects.create(supabase_user_id=f'pdf-{vision_error}',
-                                          name='ALI', nric='880101-10-1234')
+                                          name='ALI', nric='030303-10-1234')
         app = ScholarshipApplication.objects.create(cohort=self.cohort, profile=p, status='shortlisted')
         ApplicantDocument.objects.create(application=app, doc_type='ic', storage_path='x',
                                          vision_error=vision_error, vision_run_at=timezone.now())
@@ -161,16 +162,16 @@ class TestIcUnreadableRemap(TestCase):
         return app
 
     def test_name_mismatch_does_not_block_when_nric_matches(self):
-        # Harish case: NRIC verified, but the name OCR'd as a locality. The NRIC is
+        # Dharshan case: NRIC verified, but the name OCR'd as a locality. The NRIC is
         # the hard key, so the name mismatch must NOT block consent.
-        app = self._app_with_read_ic(vnric='080923-06-0355', vname='TAMAN SRI LAYANG',
-                                     pnric='080923-06-0355', pname='Harish Rish')
+        app = self._app_with_read_ic(vnric='000101-14-0355', vname='TAMAN SRI CONTOH',
+                                     pnric='000101-14-0355', pname='Dharshan Kiran')
         self.assertNotIn('ic_name_mismatch', ic_identity_blockers(app))
 
     def test_name_mismatch_blocks_when_nric_also_fails(self):
         # No NRIC verification → a disjoint name still blocks (genuine wrong-IC risk).
-        app = self._app_with_read_ic(vnric='111111-11-1111', vname='SOMEONE ELSE',
-                                     pnric='080923-06-0355', pname='Harish Rish')
+        app = self._app_with_read_ic(vnric='000101-11-1111', vname='SOMEONE ELSE',
+                                     pnric='000101-14-0355', pname='Dharshan Kiran')
         blockers = ic_identity_blockers(app)
         self.assertIn('ic_nric_mismatch', blockers)
         self.assertIn('ic_name_mismatch', blockers)

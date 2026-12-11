@@ -101,14 +101,6 @@ describe('AppShell renders the scope sidebar per role', () => {
     expect(within(nav).queryByText('admin.nav.group.platform')).toBeNull()
   })
 
-  it('gives finance the organisation scope and never Applications', () => {
-    asRole('finance')
-    render(<AppShell>content</AppShell>)
-    const nav = sidebar()
-    expect(within(nav).getByText('admin.nav.group.organisation')).toBeTruthy()
-    expect(within(nav).queryByText('admin.scholarship.nav')).toBeNull()
-  })
-
   // Source sign-in (2026-10-30): the Programme rows only, never folded; the header names the source
   // ("MUETMyWay · Source"); and the shell's two staff probes are not fired for the role.
   it('gives a source user the Programme rows, names its source, and probes nothing', async () => {
@@ -394,7 +386,7 @@ describe('the rail waits for a gift before offering Configuration', () => {
     api.getPaymentRuns.mockResolvedValue({ runs: [
       { id: 1, your_step: 'approve' }, { id: 2, your_step: null }, { id: 3, your_step: 'approve' },
     ] })
-    asRole('finance')
+    asRole('admin')
     const { unmount } = render(<AppShell>content</AppShell>)
     const link = (await screen.findByText('admin.payments.title')).closest('a') as HTMLElement
     await waitFor(() => expect(within(link).getByText('2')).toBeTruthy())
@@ -583,6 +575,18 @@ describe('the phone menu (Mobile M6a)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'admin.shell.account' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: /header\.logout/ }))
     await waitFor(() => expect(order).toEqual(['signOut', 'replace /admin/login']))
+  })
+
+  it('Log out marks the sign-out BEFORE the session ends, so the guard drops ?next= (review round 2)', async () => {
+    const { adminSignedOutHref } = jest.requireActual('@/lib/adminReturnPath')
+    const seen: string[] = []
+    // What the layout guard would answer at the moment SIGNED_OUT lands, on a case page.
+    signOutMock().mockImplementation(async () => { seen.push(adminSignedOutHref('/admin/scholarship/513')) })
+    asRole('org_admin')
+    render(<AppShell>content</AppShell>)
+    fireEvent.click(screen.getByRole('button', { name: 'admin.shell.account' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /header\.logout/ }))
+    await waitFor(() => expect(seen).toEqual(['/admin/login']))
   })
 
   it('the phone row names the page from the registry, and the gift-less organisation under it', () => {

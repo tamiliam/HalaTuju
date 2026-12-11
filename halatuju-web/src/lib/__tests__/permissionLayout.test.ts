@@ -60,7 +60,7 @@ it('D1/D2: the rows in sidebar order, each with its control', () => {
     ['organisation', ['orgOverview:info:', 'invitations:tri:invitations.view+invitations.edit', 'team:switch:team.view',
       'sources:tri:sources.view+sources.edit', 'sponsors:tri:sponsors.view+sponsors.edit>sponsors.approve',
       'billing:switch:billing.view', 'requests:tri:requests.view+requests.edit', 'orgSettings:switch:settings.edit']],
-    ['programme', ['programmeOverview:info:', 'applications:switch:see_all>students.edit,students.approve',
+    ['programme', ['programmeOverview:info:', 'applications:switch:see_all>students.edit,students.approve,students.manage',
       'scholars:info:>scholars,scholars.approve,award_withdraw_request,award_withdraw_approve',
       'announcements:tri:announcements.view+announcements.edit', 'surveys:tri:surveys.view+surveys.edit',
       'development:tri:development.view+development.edit', 'mentoring:tri:mentoring.view+mentoring.edit',

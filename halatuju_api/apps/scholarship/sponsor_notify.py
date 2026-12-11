@@ -184,7 +184,8 @@ def send_referral_invite(referral, *, inviter_name='', invite_link='', lang='en'
         return send_sponsor_referral_invite(
             to_email=referral.invitee_email,
             inviter_name=inviter_name or getattr(referral.inviter, 'name', '') or '',
-            note=referral.note or '', code=referral.code, lang=lang)
+            note=referral.note or '', code=referral.code, lang=lang,
+            ref=f'referral {referral.pk}')
     return _safe('referral_invite', referral.inviter, {
         'inviter_name': inviter_name or getattr(referral.inviter, 'name', '') or '',
         'invitee_name': referral.invitee_name or '',

@@ -13,7 +13,8 @@ from django.conf import settings
 from ..gemini import cascade_failure, document_failure
 from ..read_errors import UNPARSEABLE_RESPONSE, model_rejected_document
 from .schemas import _DOC_HINTS, _FIELD_SCHEMAS
-from .sanitize import _drop_expected_warnings, _sanitize_extracted_fields
+from .sanitize import _drop_expected_warnings, _sanitize_extracted_fields, drop_expected_warnings_aligned
+from .warning_topics import KEY as _TOPICS_KEY, PROMPT_LINE as _TOPICS_LINE
 from .. import vision as _v   # seams resolve on the package: one patch target reaches every caller
 
 logger = logging.getLogger(__package__)   # 'apps.scholarship.vision', one name as before the split
@@ -159,6 +160,23 @@ _WARNING_VOICE = (' Write each warning as ONE short plain-language sentence for 
                   'and do NOT explain which figure you picked.')
 
 
+def semester_ask(prompt: str, schema: dict, images, media_resolution=None) -> dict:
+    """One call of the semester read (`semester_read.py`, semester method Phase 1). Part of this
+    file's doc_read job: the same seam and the same default cascade as every other document read
+    (`doc_read_cascade('semester_result')`), with the answering model kept as ``_model``."""
+    return _v._call_gemini_json(prompt, schema, images=images, media_resolution=media_resolution,
+                                with_model=True)
+
+
+def semester_hand_off(doc_type: str, image, content_type: str):
+    """The semester reader's answer when this read is its own (a ``semester_result`` with a file to
+    show), else None. Its own function so the ``semester_reader`` model can pin which uploads it reads."""
+    if doc_type != 'semester_result' or image is None:
+        return None
+    from .semester_read import read_semester
+    return read_semester(image, content_type)
+
+
 def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[bytes] = None,
                             content_type: str = '', **offer_context) -> dict:
     """Gemini extracts the per-doc-type fields. Pass ``image`` to read the document
@@ -170,10 +188,13 @@ def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[byt
     if doc_type == 'offer_letter':
         from ..offer_reader import read_offer
         return read_offer(ocr_text, image=image, content_type=content_type, **offer_context)
+    semester = semester_hand_off(doc_type, image, content_type)   # semester method Phase 1: page 1 first
+    if semester is not None:
+        return semester
     schema = _FIELD_SCHEMAS.get(doc_type)
     if schema is None:
         return {'fields': {}, 'warnings': [], 'error': f'no extractor for {doc_type}'}
-    hint = _DOC_HINTS.get(doc_type, '')
+    hint = _DOC_HINTS.get(doc_type, '') + (_TOPICS_LINE if doc_type == 'salary_slip' else '')   # case 1048
     doc_label = doc_type.replace('_', ' ')
     if image is not None:
         img, mime = _as_image_for_gemini(image, content_type)
@@ -202,6 +223,10 @@ def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[byt
     data = call(doc_read_cascade(doc_type))
     if '_error' in data:
         return {'fields': {}, 'warnings': [], 'error': data['_error']}
-    warnings = _drop_expected_warnings(doc_type, data.pop('warnings', []) or [])
-    data = _sanitize_extracted_fields(doc_type, data)
-    return {'fields': data, 'warnings': warnings, 'error': ''}
+    raw, topics = data.pop('warnings', []) or [], data.pop(_TOPICS_KEY, None)   # topics never land in fields
+    if doc_type != 'salary_slip':
+        warnings = _drop_expected_warnings(doc_type, raw)
+        return {'fields': _sanitize_extracted_fields(doc_type, data), 'warnings': warnings, 'error': ''}
+    warnings, topics = drop_expected_warnings_aligned(doc_type, raw, topics)   # case 1048: pairs stay aligned
+    out = {'fields': _sanitize_extracted_fields(doc_type, data), 'warnings': warnings, 'error': ''}
+    return {**out, _TOPICS_KEY: topics} if topics is not None else out

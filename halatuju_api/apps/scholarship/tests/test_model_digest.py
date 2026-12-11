@@ -230,3 +230,20 @@ class TestTheDigestHidesNothing(SimpleTestCase):
         note = registry.load_version_log(API_ROOT, 'supporting_doc')['1.0.0']['note']
         self.assertIn('STR fallback', note)
         self.assertNotIn('(str / birth_certificate / epf)', note)
+
+
+class TestTheTableSplitKeepsTheRegisterWhole(SimpleTestCase):
+    """The register's table lives in `model_table.py` (split out to keep both files under 600 lines)."""
+
+    def test_the_register_re_exports_the_table_itself(self):
+        from apps.scholarship import model_table
+        self.assertIs(registry.MODELS, model_table.MODELS)
+        self.assertEqual(registry.VERSIONS_DIR, model_table.VERSIONS_DIR)
+
+    def test_both_files_stay_inside_the_line_limit_with_room_to_add_a_model(self):
+        """The same 600-line standard as `test_code_standards.MAX_FILE_LINES`, with room kept: the
+        register must leave 40 lines for what it still has to hold, the table 25 for one more model."""
+        for name, room in (('model_registry.py', 40), ('model_table.py', 25)):
+            with self.subTest(file=name):
+                lines = len((API_ROOT / 'apps/scholarship' / name).read_text(encoding='utf-8').splitlines())
+                self.assertLessEqual(lines, 600 - room, f'{name} has {lines} lines; keep {room} free')

@@ -16,6 +16,7 @@ from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship import org_requests
 from apps.scholarship.models import OrgRequest
 from apps.scholarship.serializers_admin import OrgRequestOrgSerializer, OrgRequestOwnerSerializer
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 BASE = '/api/v1/admin/scholarship/requests/'
@@ -35,14 +36,14 @@ class _Base(TestCase):
         cls.other = PartnerOrganisation.objects.create(code='cm2', name='Other Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='cm-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Dina', email='dina@cm.test')
+            owning_organisation=cls.org, name='Dina', email='dina@cm.test', first_seen_at=timezone.now())
         # A SECOND admin of the same org — the owner's point was that they could only watch.
         cls.oa2 = PartnerAdmin.objects.create(
             supabase_user_id='cm-oa2', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Farid', email='farid@cm.test')
+            owning_organisation=cls.org, name='Farid', email='farid@cm.test', first_seen_at=timezone.now())
         cls.other_oa = PartnerAdmin.objects.create(
             supabase_user_id='cm-oa-x', role='org_admin', is_active=True,
-            owning_organisation=cls.other, name='Intruder', email='x@cm2.test')
+            owning_organisation=cls.other, name='Intruder', email='x@cm2.test', first_seen_at=timezone.now())
         cls.super = PartnerAdmin.objects.create(
             supabase_user_id='cm-su', role='super', is_active=True,
             name='Super', email='su@cm.test')

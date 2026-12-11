@@ -25,8 +25,8 @@ otherwise keep them seated — their `role`:
                      Q2b: one Admin, the same as an invited Admin — they OPEN the admin work pages). The org
                      admin's stored ['review'] goes back to NULL. Refused while they hold open cases.
 
-⚠ A KEY SET EQUAL TO THE (new) ROLE'S PRESET IS STORED AS NULL, as the editor stores it, so "custom" stays
-derivable. A preset row is MATERIALISED before a key is added, so nobody loses anything by an Add.
+⚠ S6a: A TEAM ROLE'S KEYS ARE ALWAYS STORED AS A LIST, the preset too (`is_custom` compares the list), never
+NULL. A preset row is MATERIALISED before a key is added, so nobody loses anything by an Add.
 
 ⚠ REFUSED: the person's LAST table ("revoke instead"); an Add for a revoked or inactive row (since M2c, owner
 R3, a suspended person may be REMOVED, under the same work checks, planned on the groups a Restore gives
@@ -79,9 +79,10 @@ HAS_OPEN_CASES = 'has_open_cases'
 LEAD_FIXED = 'lead_fixed'
 QC_SEES_ALL = 'qc_sees_all'
 NOT_ARRIVED = 'not_arrived'       # M1a: "No group" only for somebody who has signed in (Invitations has the rest)
+REVOKED_NOT_ARRIVED = 'not_arrived_revoked'   # the row's tip only: revoked before ever signing in
 
 #: T3: the staff roles that may leave their last STAFF table and stay on as a mentor login. Never
-#: `org_admin` (the lead never leaves Admins), never `finance` (it cannot mentor: `mentors_now` is false).
+#: `org_admin` (the lead never leaves Admins); a leftover `finance` row is not listed, as at S6b (unchanged).
 TO_MENTOR_ROLES = ('admin', 'reviewer', 'qc')
 
 Refused = PermissionChangeRefused
@@ -126,7 +127,7 @@ def table_keys(target, table):
         return ['review'] if table == REVIEWERS and sp.lead_reviews(target) else []
     if table == ADMINS:
         return [k for k in staff_tables.admin_keys(target) if k in ADMIN_TABLE_KEYS]
-    held = sp.resolve(target)
+    held = sp.on_record(target)
     return [k for k in REVIEWER_TABLE_KEYS if k in held]
 
 
@@ -140,16 +141,17 @@ def table_presets(target):
     from . import staff_permissions_admin as spa
     v2 = spa._v2()
     shown = {ADMINS: ADMIN_TABLE_KEYS, REVIEWERS: REVIEWER_TABLE_KEYS}
-    preset = sp.preset_for(target.role)
+    preset = sp.preset_for(sp.label_of(target.role))   # S6c: a leftover retired label reads as its successor
     out = {}
     for table, keys in shown.items():
         mine = [k for k in preset if k in keys]
         out[table] = mine or [k for k in ADD_KEYS[table] if k in keys]
-    out[ADMINS] += list(v2.V2_PRESETS.get(target.role, v2.ADMIN_PRESET_V2))
+    out[ADMINS] += list(v2.V2_PRESETS.get(sp.label_of(target.role), v2.ADMIN_PRESET_V2))
     return out
 
 
 def _in(target, table):
+    """S6b: is ``target`` IN ``table`` — the stored membership (`staff_tables.in_admins` / `in_reviewers`)."""
     from apps.courses import staff_tables
     return staff_tables.in_admins(target) if table == ADMINS else staff_tables.in_reviewers(target)
 
@@ -170,17 +172,21 @@ def _refuse_basic(target, remove=False):
     """``remove`` (M2c, owner R3): a suspended person may still be REMOVED from a group, under the same work
     checks; an Add (and the permission editor's own `_refuse_target`) still refuses `not_active`."""
     from apps.courses import staff_permissions as sp
-    if target.is_super or not (target.role in sp.TEAM_ROLES or target.role == sp.LEAD_ROLE
+    if target.is_super or not (sp.label_of(target.role) in sp.TEAM_ROLES or target.role == sp.LEAD_ROLE
                                or target.is_mentor or target.is_member):   # M1a: "No group" joins one
         raise Refused('not_eligible', 400, 'Only a member of this organisation’s team can sit in a table.')
     if not target.is_active and not remove:
         raise Refused('not_active', 400,
                       f"{target.name}'s access is revoked. Restore them before changing their tables.")
+    if not remove and target.first_seen_at is None:
+        # S6b (owner Q1; reverses 2 Dec): only a MEMBER (signed in) joins a role, so the Add sheet offers
+        # members only. An invitee joins the role they were invited to at their first sign-in.
+        raise Refused(NOT_ARRIVED, 400, f'{target.name} has not signed in yet. They join the role they '
+                                        'were invited to when they first sign in.')
 
 
 def _stored_set(role, after):
-    from apps.courses import staff_permissions as sp
-    return None if tuple(after) == sp.preset_for(role) else list(after)
+    return list(after)     # S6a: an explicit list, the preset too (`_v2_part` has the last word)
 
 
 def _plan_add(target, table):
@@ -192,14 +198,14 @@ def _plan_add(target, table):
         if table == ADMINS:
             keys = list(ADD_KEYS[ADMINS])
             return {'role': 'admin', 'before': [], 'after': keys, 'stored': keys}
-        return {'role': 'reviewer', 'before': [], 'after': ['review'], 'stored': None}
+        return {'role': 'reviewer', 'before': [], 'after': ['review'], 'stored': ['review']}
     if target.is_member:
         # M1a (brief §2 item 7): "No group" joins Admins with the `admin` preset, Reviewers with `reviewer`'s.
         role = 'admin' if table == ADMINS else 'reviewer'
-        return {'role': role, 'before': [], 'after': list(sp.preset_for(role)), 'stored': None}
+        return {'role': role, 'before': [], 'after': list(sp.preset_for(role)), 'stored': list(sp.preset_for(role))}
     if _in(target, table):
         raise Refused('already_in', 400, f'{target.name} is already in this table.')
-    before = list(sp.resolve(target))
+    before = list(sp.on_record(target))
     if sp.is_lead_tier(target):            # Reviewers only (may_act / _in keep Admins away)
         # M3a (A6): `review` is ADDED to their stored list; every other key they store is kept.
         from . import staff_permissions_admin as spa
@@ -248,7 +254,7 @@ def _plan_remove(target, table, open_n, to_no_group=False):
             raise Refused(HAS_OPEN_CASES, 409,
                           f'{target.name} has {n} open case(s) assigned. Reassign their cases first.',
                           open_cases=n)
-    before = list(sp.resolve(target))
+    before = list(sp.on_record(target))
     if to_mentor:
         # A mentor login holds no staff key; its row stores NULL (the 7a shape).
         from apps.courses.models import PartnerAdmin
@@ -269,23 +275,22 @@ def _plan_remove(target, table, open_n, to_no_group=False):
                 'stored': spa._v2().org_admin_list(target, review=False), 'lead': True}
     if table == REVIEWERS:
         after = table_keys(target, ADMINS)        # exactly the Admins table's keys
-        role = 'admin' if target.role in ('reviewer', 'qc') else target.role
+        role = 'admin' if sp.label_of(target.role) == 'reviewer' else sp.label_of(target.role)
     else:
         gone = set(table_keys(target, ADMINS))
         after = [k for k in before if k not in gone]
-        role = target.role
-        if target.role in ('admin', 'finance'):
-            role = 'qc' if 'qc' in after else 'reviewer'
+        # S6c (TD-663): never a retired label written; a QC person is a Reviewer holding `qc`
+        role = 'reviewer' if sp.label_of(target.role) == 'admin' else sp.label_of(target.role)
     after = list(sp._ordered(after))
     return {'role': role, 'before': before, 'after': after, 'stored': _stored_set(role, after)}
 
 
 def _v2_part(target, table, action, out):
     """M2b D8: the stored v2 page keys a table change leaves, appended to the plan's `before` / `after`
-    (and so to its `stored` list and history). An Add to Admins, or a change that makes them `admin`,
-    adds `ADMIN_PRESET_V2`; leaving Admins (a Remove from it, or becoming a mentor login / "No group")
-    strips every v2 key; anything else keeps them. The lead tier stores none. NULL only when the old
-    part is the new role's preset and no v2 key is left (`asked_set`'s rule). True when the admin work
+    (and so to its `stored` list and history). An Add to Admins, or a change that makes them `admin` (S6c: not a
+    leftover `finance` row, already read as `admin`, where it is only a relabel), adds `ADMIN_PRESET_V2`; leaving
+    Admins (a Remove from it, or becoming a mentor login / "No group") strips every v2 key; anything else keeps them. The lead tier stores none. S6a: a team role always
+    stores the list; NULL only for a mentor login or "No group" (no key at all). True when the admin work
     pages become stored (the confirm's `opens_admin_pages`)."""
     from apps.courses import staff_permissions as sp
     from . import staff_permissions_admin as spa
@@ -295,13 +300,13 @@ def _v2_part(target, table, action, out):
     before_v2 = [] if (target.is_mentor or target.is_member) else list(v2.stored_v2(target))
     if out.get('to_mentor') or out.get('to_member') or (action == 'remove' and table == ADMINS):
         after_v2 = []
-    elif (action == 'add' and table == ADMINS) or (out['role'] == 'admin' and out['role'] != target.role):
+    elif (action == 'add' and table == ADMINS) or (out['role'] == 'admin' != sp.label_of(target.role)):
         after_v2 = list(v2.v2_order({*before_v2, *v2.ADMIN_PRESET_V2}))
     else:
         after_v2 = before_v2
     old_after = tuple(out['after'])
     out['before'], out['after'] = [*out['before'], *before_v2], [*old_after, *after_v2]
-    out['stored'] = None if old_after == sp.preset_for(out['role']) and not after_v2 else list(out['after'])
+    out['stored'] = None if out['role'] not in sp.TEAM_ROLES and not out['after'] else list(out['after'])
     work = set(v2.ADMIN_WORK_V2)
     return work <= set(after_v2) and not work <= set(before_v2)
 
@@ -482,8 +487,12 @@ def row_fields(caller, admins, *, open_counts=None, runs=None):
         remove, seat = {}, staff_tables.seated(a)     # M2c (owner R3): a suspended row's Remove too
         for table in TABLES:
             if _in(seat, table) and may_act(caller, a, table):
-                remove[table] = row_refusal(seat, table, counts.get(a.pk, 0),
-                                            None if runs is None else runs.get(a.pk, 0))
+                code = row_refusal(seat, table, counts.get(a.pk, 0),
+                                   None if runs is None else runs.get(a.pk, 0))
+                # The `not_arrived` tip sends the admin to withdraw an invitation on Invitations. A REVOKED
+                # person who never signed in has no open invitation (revoking closed it), so that advice
+                # led nowhere: say what is true instead (`admin.refusal.not_arrived_revoked`).
+                remove[table] = REVOKED_NOT_ARRIVED if code == NOT_ARRIVED and not a.is_active else code
         out[a.pk] = {'tables': list(staff_tables.tables(a)), 'lead': sp.is_lead_tier(a),
                      'admin_keys': table_keys(a, ADMINS), 'reviewer_keys': table_keys(a, REVIEWERS),
                      'remove': remove, **({} if runs is None else {'runs_in_progress': runs.get(a.pk, 0)})}
@@ -509,7 +518,7 @@ def change(target_id, table, action, *, by, dry_run=False, to_no_group=False):
         p = plan_table_change(target, table, action, to_no_group=to_no_group)
         if dry_run:
             return target, p
-        fields = {'permissions': p['stored']}
+        fields = {'permissions': spa.keep_mentor_part(target.permissions, p['stored'])}   # S6d: Mentor part kept
         if p['role_changed']:
             fields['role'] = p['role']
         rows = PartnerAdmin.objects.filter(pk=target.pk, role=p['role_from'], is_active=target.is_active)
@@ -526,9 +535,25 @@ def change(target_id, table, action, *, by, dry_run=False, to_no_group=False):
                 audience='staff', partner_admin=target)).update(role=p['role'])
         for k, v in fields.items():
             setattr(target, k, v)
+        _move_membership(target, table, action, p, by)
         if p['before'] != p['after']:
             spa.record(target, p['before'], p['after'], by=by, kind='edit')
     return target, p
+
+
+def _move_membership(target, table, action, plan, by):
+    """S6b: the explicit JOIN / LEAVE a table change writes (no sync from a derived rule, which would be
+    circular now the tables read membership). An Add joins ``table``'s role; a Remove leaves it — and
+    landing on a mentor login or "No group" leaves every team role (none is left by then)."""
+    sm = courses_public.staff_membership
+    role = sm.OF_TABLE[table]
+    if action == 'add':
+        sm.join(target, role, by=by)
+    elif plan['becomes_mentor'] or plan['becomes_member']:
+        for r in (sm.ADMIN, sm.REVIEWER):
+            sm.leave(target, r, by=by)
+    else:
+        sm.leave(target, role, by=by)
 
 
 # ── the Add sheet ───────────────────────────────────────────────────────────────────────────────────
@@ -540,8 +565,9 @@ def candidates(caller, table, organisation_id):
           .exclude(role='super').select_related('mentor').order_by('name', 'id'))
     if organisation_id is not None:
         qs = qs.filter(owning_organisation_id=organisation_id)
+    from apps.courses.public import staff_membership
     out = []
-    for a in qs:
+    for a in staff_membership.prefetch(list(qs)):   # S6b: ONE query for every row's open roles
         if not may_act(caller, a, table):
             continue
         try:

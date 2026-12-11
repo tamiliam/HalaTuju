@@ -19,6 +19,15 @@ SCHOLARSHIP_HOMES = {
     'PROFILE_PATHWAY_FIELDS': 'apps.scholarship.family',
     'copy_family_roster': 'apps.scholarship.family',
     'copy_pathway': 'apps.scholarship.family',
+    # Family list P1: the profile door's split and name checks, its name tidy, the fields its copy
+    # may write onto the open application, and its first-in-family re-derive.
+    'apply_split_marker': 'apps.scholarship.family',
+    'derive_first_in_family': 'apps.scholarship.family',
+    'family_save_errors': 'apps.scholarship.family',
+    'has_structured_roster': 'apps.scholarship.family',
+    'roster_fields_to_copy': 'apps.scholarship.family',
+    'tidy_member_names': 'apps.scholarship.family',
+    'StoredTreeRefused': 'apps.scholarship.criteria',
 }
 SCHOLARSHIP_MODULES = (
     'birth_state', 'constants', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',
@@ -47,6 +56,7 @@ class TestCoursesFacadeModels(SimpleTestCase):
     def test_the_models_reports_reads_are_the_real_models(self):
         self.assertIs(courses_public.StudentProfile, courses_models.StudentProfile)
         self.assertIs(courses_public.FieldTaxonomy, courses_models.FieldTaxonomy)
+        self.assertIs(courses_public.Institution, courses_models.Institution)   # TD-841 campus list
 
     def test_a_patch_on_a_module_still_reaches_the_caller(self):
         # courses calls `whatsapp.<fn>` on the module object, so patching the module attribute

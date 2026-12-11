@@ -18,13 +18,17 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit, OTHER_ADMIN_ID } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded, OTHER_ADMIN_ID } from '@/test/renderCockpit'
 import { buildApplicationDetail, buildDocument } from '@/test/adminApplicationDetail'
 import { AdminScholarshipDetailView } from './view'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const student = await cockpitLoaded()
+  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
+  return student
+}
 /** Rate the four facts Pass in the ONE Reviewer Assessment box (the reject panel draws none of its own). */
 const rateAllPass = () => {
   for (const f of ['identity', 'academic', 'pathway', 'income']) {

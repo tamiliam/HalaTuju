@@ -44,8 +44,8 @@ class OrgFenceMixin:
             code='ca', name='A', year=2026, owning_organisation=cls.org_a)
         cls.cohort_b = ScholarshipCohort.objects.create(
             code='cb', name='B', year=2026, owning_organisation=cls.org_b)
-        cls.prof_a = StudentProfile.objects.create(supabase_user_id='sa', nric='010101-14-0001', name='Anwar')
-        cls.prof_b = StudentProfile.objects.create(supabase_user_id='sb', nric='020202-14-0002', name='Bala')
+        cls.prof_a = StudentProfile.objects.create(supabase_user_id='sa', nric='030303-14-0001', name='Anwar')
+        cls.prof_b = StudentProfile.objects.create(supabase_user_id='sb', nric='000101-14-0002', name='Bala')
         cls.app_a = ScholarshipApplication.objects.create(reporting_date=_QC_REPORTING_DATE, cohort=cls.cohort_a, profile=cls.prof_a)
         cls.app_b = ScholarshipApplication.objects.create(reporting_date=_QC_REPORTING_DATE, cohort=cls.cohort_b, profile=cls.prof_b)
         cls.super = PartnerAdmin.objects.create(
@@ -53,22 +53,22 @@ class OrgFenceMixin:
             name='Super', email='super@x.com')
         cls.admin_a = PartnerAdmin.objects.create(
             supabase_user_id='admin-a', role='admin', is_active=True, owning_organisation=cls.org_a,
-            name='Admin A', email='admina@x.com')
+            name='Admin A', email='admina@x.com', first_seen_at=timezone.now())
         cls.admin_b = PartnerAdmin.objects.create(
             supabase_user_id='admin-b', role='admin', is_active=True, owning_organisation=cls.org_b,
-            name='Admin B', email='adminb@x.com')
+            name='Admin B', email='adminb@x.com', first_seen_at=timezone.now())
         cls.qc_a = PartnerAdmin.objects.create(
             supabase_user_id='qc-a', role='qc', is_active=True, owning_organisation=cls.org_a,
-            name='QC A', email='qca@x.com')
+            name='QC A', email='qca@x.com', first_seen_at=timezone.now())
         cls.reviewer_a = PartnerAdmin.objects.create(
             supabase_user_id='rev-a', role='reviewer', is_active=True, owning_organisation=cls.org_a,
-            name='Reviewer A', email='reva@x.com')
+            name='Reviewer A', email='reva@x.com', first_seen_at=timezone.now())
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='partner-uid', role='partner', is_active=True,
             name='Partner', email='partner@x.com')
         cls.org_admin_a = PartnerAdmin.objects.create(
             supabase_user_id='oa-a', role='org_admin', is_active=True, owning_organisation=cls.org_a,
-            name='OrgAdmin A', email='oaa@x.com')
+            name='OrgAdmin A', email='oaa@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()
@@ -215,9 +215,13 @@ class TestFinanceHasNoB40Scope(OrgFenceMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
+        # Both are SIGNED IN: a never-signed-in invitee is on no picker, so the finance person's absence
+        # from the dropdown must be down to the role, and the reviewer (the positive control) must show.
         cls.finance_a = PartnerAdmin.objects.create(
             supabase_user_id='fin-a', role='finance', is_active=True,
-            owning_organisation=cls.org_a, name='Fin A', email='fina@x.com')
+            owning_organisation=cls.org_a, name='Fin A', email='fina@x.com',
+            first_seen_at=timezone.now())
+        PartnerAdmin.objects.filter(pk=cls.reviewer_a.pk).update(first_seen_at=timezone.now())
 
     def test_b40_scope_is_none(self):
         self.assertEqual(_AdminBase()._b40_scope(self.finance_a), 'none')

@@ -38,7 +38,7 @@ const backendNamePattern = (() => {
 
 describe('parse sanity — the api taxonomy was really found', () => {
   test('the profession list is the full taxonomy, not a fragment', () => {
-    expect(backendCodes.length).toBe(40)
+    expect(backendCodes.length).toBe(43)
     expect(backendCodes[0]).toBe('gov')
     expect(backendCodes).toContain('other')
   })
@@ -51,8 +51,19 @@ describe('parse sanity — the api taxonomy was really found', () => {
 describe('the profession taxonomy', () => {
   test('every api code is offered by the form, in the same order', () => {
     // Order matters here and is not cosmetic: the dropdown's <optgroup>s are built by walking
-    // `PROFESSION_GROUPS`, and the api's comment groups are the same three blocks.
+    // `PROFESSION_GROUPS`, and the api's comment groups are the same blocks (the last, 'other',
+    // alone and with no group label).
     expect(PROFESSION_CODES).toEqual(backendCodes)
+  })
+
+  test('the groups are: employed, informal, not working (income), not working (no income), then other alone', () => {
+    expect(PROFESSION_GROUPS.map((g) => g.groupKey))
+      .toEqual(['employed', 'informal', 'notWorkingIncome', 'notWorkingNoIncome', null])
+    const byKey = Object.fromEntries(PROFESSION_GROUPS.map((g) => [String(g.groupKey), g.codes]))
+    expect(byKey.notWorkingIncome).toEqual(['retired_pension', 'unable_allowance', 'unemployed_recent'])
+    expect(byKey.notWorkingNoIncome)
+      .toEqual(['homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact'])
+    expect(byKey.null).toEqual(['other'])
   })
 
   test('the groups partition the list with nothing lost or repeated', () => {
@@ -69,6 +80,13 @@ describe('the profession taxonomy', () => {
 describe('NON_EARNING — who the income wizard does NOT pre-fill as an earner', () => {
   test('the two sets are the same, both directions', () => {
     expect([...NON_EARNING].sort()).toEqual([...backendNonEarning].sort())
+  })
+
+  test('the three has-income codes are earners on both sides', () => {
+    for (const c of ['retired_pension', 'unable_allowance', 'unemployed_recent']) {
+      expect(backendNonEarning).not.toContain(c)
+      expect(NON_EARNING.has(c)).toBe(false)
+    }
   })
 
   test('every non-earning code is a real profession code', () => {
@@ -95,7 +113,7 @@ describe('isValidPersonName — the guard between an IC number and father_name',
     ["D'CRUZ", true, 'an apostrophe'],
     ['NUR-AIN', true, 'a hyphen'],
     ['A. RAJU', true, 'an initial'],
-    ['880101145533', false, 'a bare IC — the exact error this guards'],
+    ['030303145533', false, 'a bare IC — the exact error this guards'],
     ['0123456789', false, 'a phone number'],
     ['Ali 2', false, 'one digit anywhere is enough'],
     ['/AHMAD', false, 'must START with a letter, not a connector'],

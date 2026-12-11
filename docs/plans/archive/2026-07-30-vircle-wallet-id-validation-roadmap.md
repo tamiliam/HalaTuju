@@ -20,9 +20,9 @@ Investigating the two reported cases surfaced **a third student nobody had repor
 
 | App | Student | Stored (wrong) | Corrected to |
 |-----|---------|----------------|--------------|
-| 36 | Thavasri A/P Kumarasamy | `8000400171003` | `8000400176805` |
-| 27 | Sanjana A/P Kalianakumar | `8000400171009` | `8000400177350` |
-| 75 | Pravin A/L Kannan | `8000400171001` | `8000400176929` |
+| 36 | Yuvasri A/P Sathasivam | `8000400171003` | `8000400179264` |
+| 27 | Lavanya A/P Rajakumar | `8000400171009` | `8000400177218` |
+| 75 | Dhanesh A/L Ramasamy | `8000400171002` | `8000400176418` |
 
 All three were corrected in production on 2026-07-30 via guarded `UPDATE` (old value in the
 `WHERE` clause). Post-correction state verified: 46 wallets on file, 0 in the suspect band,
@@ -39,14 +39,14 @@ The Vircle app's **Top Up** screen shows a *DuitNow Transfer Acc No.* of **18** 
 whose **first 13 digits are the student's e-Wallet ID**:
 
 ```
-800040017680501003     ← DuitNow Acc No. (18 digits, with a copy button beside it)
-8000400176805          ← first 13 = the e-Wallet ID we actually want
+800040017926401003     ← DuitNow Acc No. (18 digits, with a copy button beside it)
+8000400179264          ← first 13 = the e-Wallet ID we actually want
              01003     ← trailing 5 = sub-account index
 ```
 
 The Action Centre asks for the **last 4 digits**, prefixing `800040017`. A student reading
 the DuitNow field types its final four — `1003` — producing `8000400171003`. That is
-exactly the value that was stored. Sanjana (`1009`) and Pravin (`1001`) match the same
+exactly the value that was stored. Lavanya (`1009`) and Dhanesh (`1002`) match the same
 shape, all three ending `100x` from sub-accounts `0100x`.
 
 **So this was never "the student supplied a rival identifier".** It was an 18-digit number
@@ -110,7 +110,7 @@ No backfill: all 46 existing IDs already satisfy the new rule.
 2. **It fails safe.** When the band is exhausted a legitimate new number is *rejected* —
    loudly, with the student reporting it — never silently accepted and paid elsewhere. This
    is why the headroom limit is tolerable.
-3. **It cannot catch an in-band typo.** A student reading `6805` but typing `6905` produces a
+3. **It cannot catch an in-band typo.** A student reading `9264` but typing `9364` produces a
    valid-looking wrong number. No format rule reaches that; sprints 2 and 3 do.
 
 ## 4a. Lessons applied (sprint-start step 2 — read before coding)
@@ -143,7 +143,7 @@ THIS scope, with what each changes:
    idiom. These fixtures must be updated **deliberately**, to in-band suffixes — not by loosening the
    rule. Run the FULL suite, never new-tests-only.
 6. **"A spec's worked examples must become executable tests in the SAME change"** (2026-07-08). → the
-   three real production values (`…171003`, `…171009`, `…171001`) become named regression tests, and
+   three real production values (`…171003`, `…171009`, `…171002`) become named regression tests, and
    all 46 genuine values are asserted to pass.
 7. **"Validate a parser/heuristic against REAL data before deploy"** (L86 / 2026-06-11 / 2026-07-25).
    → already satisfied: the band rule was tested against all 46 live wallets and the 3 known-bad
@@ -294,9 +294,9 @@ variant suffices.
   01:00) was therefore never going to send a stale number.
   **Lesson: the existence of a manual management command does not mean a human runs it —
   check Cloud Scheduler before asserting an operational gap.**
-- **Pravin's activation is unconfirmed.** His `vircle_activated_at` was stamped against the
-  wrong number and Vircle confirmed only Thavasri's. He has never been paid, so the next run
-  is his first, and a payment to a non-activated wallet bounces. Confirm `…176929` is live.
+- **Dhanesh's activation is unconfirmed.** His `vircle_activated_at` was stamped against the
+  wrong number and Vircle confirmed only Yuvasri's. He has never been paid, so the next run
+  is his first, and a payment to a non-activated wallet bounces. Confirm `…176418` is live.
 - **No open payment run exists** (13 cancelled, 3 completed). The August run must be created
   fresh; check the three snapshots before the maker signs, since the snapshot freezes at
   creation and the CSV prefers it over the live record.

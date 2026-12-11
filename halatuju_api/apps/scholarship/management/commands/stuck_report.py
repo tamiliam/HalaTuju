@@ -31,11 +31,10 @@ class Command(BaseCommand):
             qs = qs.filter(id__in=ids)
         ready = 0
         for a in qs.select_related('profile').order_by('id'):
-            name = (getattr(a.profile, 'name', '') or '').strip()
             blockers = consent_blockers(a)
             if not blockers:
                 ready += 1
-                self.stdout.write(f"{a.id}\t{name}\tREADY")
+                self.stdout.write(f"{a.id}\tREADY")
             else:
-                self.stdout.write(f"{a.id}\t{name}\t{','.join(blockers)}")
+                self.stdout.write(f"{a.id}\t{','.join(blockers)}")
         self.stdout.write(self.style.SUCCESS(f"\n{ready} ready to submit (no blockers)."))

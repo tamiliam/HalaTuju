@@ -54,7 +54,7 @@ export const FAQ: Record<Audience, QA[]> = {
     {
       q: <>What are the four checks?</>,
       a: <>Identity (is this really them), Academic record (do the grades match the slip), Pathway (is their study
-        plan or offer in order), and Income (are they genuinely B40 / in need).</>,
+        plan or offer in order), and Income (is the family within the gift&rsquo;s own income cut-off / genuinely in need).</>,
     },
     {
       q: <>Should I just trust the AI?</>,
@@ -71,10 +71,44 @@ export const FAQ: Record<Audience, QA[]> = {
         and right on every fact. 0% means it did no better than saying &ldquo;Unsure&rdquo; on every fact.
         <strong> Below 0%</strong> means its confident mistakes cost more than its right answers won. <strong>Points
         lost</strong> adds up the negative marks, and <strong>By fact</strong> shows where. A Pass or Fail tap
-        records the student&rsquo;s fact; it does not rate the reviewer. Only organisation admins and QC see the
-        card (reviewers do not), and only organisation admins see the <strong>By reviewer</strong> counts. It
-        sits on a programme&rsquo;s <strong>Overview</strong> and at the foot of the <strong>Programmes</strong>
-        page.</>,
+        records the student&rsquo;s fact; it does not rate the reviewer. Each part folds: tap its heading to
+        close or open it, and <strong>How scoring works</strong> opens the list of outcomes and marks. The line
+        graph is the AI score month by month; a month with no decided application is left as a gap. Super
+        admins, organisation admins, admins who see every case, and reviewers with Quality check see the block;
+        other reviewers, partners and mentors do not. It sits on a programme&rsquo;s <strong>Overview</strong> and at the foot of
+        the <strong>Programmes</strong> page.</>,
+    },
+    {
+      q: <>What do <strong>Reviewer score</strong> and <strong>QC score</strong> in <strong>By reviewer</strong> mean?</>,
+      a: <>Only organisation admins and super admins see <strong>By reviewer</strong>. <strong>Reviewer score</strong> is how often
+        the AI agreed with the reviewer&rsquo;s own call. <strong>QC score</strong> is how often the AI agreed
+        with the final recorded call after QC. Both score the <strong>AI</strong>, not the person. Only cases QC
+        accepted count for the QC score: a case QC sent back or rejected does not, and nor do QC checks made before
+        this record began. If someone with Manage applications reopens a decided case and no new verdict is recorded, the earlier
+        QC accept still counts. The QC score shows a dash (&ndash;) until QC has accepted one of that reviewer&rsquo;s
+        cases.</>,
+    },
+    {
+      q: <>What is the <strong>AI score</strong> card?</>,
+      a: <>A small card with the AI score as a percentage and, under it, how many applications it covers. It is
+        the last card in the row of figures on a programme&rsquo;s Overview (with the Applications figures) and
+        the last card in the row at the top of the <strong>Programmes</strong> page. The same people who see the
+        AI prediction block see the card; nobody else sees either. On a programme&rsquo;s Overview the card
+        belongs to the Applications panel, so where that panel is not shown (QC does not get it, or it is
+        switched off) the card is not shown either.</>,
+    },
+    {
+      q: <>Can the AI prediction block be switched off?</>,
+      a: <>Yes. <strong>AI prediction</strong> is one of the switches in <strong>Customise</strong> on a
+        programme&rsquo;s Overview, and the AI score card follows the same switch. Anyone who holds the settings
+        permission that opens Customise can switch it on or off, even if they cannot see AI data themselves:
+        they see only the switch, never the AI data, the same as the other five switches. Each layout has its own
+        switch: the organisation layout has one, and a gift with its own layout keeps its own. Where it is off,
+        the block and the card are hidden for everyone who opens that page, including QC, organisation admins
+        and super admins. A super admin&rsquo;s platform-wide Overview with no gift chosen applies no layout,
+        so the block always shows there. The switch works on programme
+        Overviews only: the <strong>Programmes</strong> page does not follow it, so the block and the card always
+        show there for the people allowed to see them.</>,
     },
     {
       q: <>I&rsquo;m stuck, or something looks wrong — whom do I contact?</>,
@@ -117,10 +151,15 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>What is the <strong>Facts in doubt</strong> box?</>,
-      a: <>A second look at the facts where the reviewer and the AI did not agree. You agree with the reviewer
-        unless you tap <strong>Disagree with the reviewer</strong> on a fact (tap again to undo). Your answer goes
-        with your decision and never holds it up. It is counted as <strong>QC accepted</strong> or
-        <strong> QC sent back</strong> in the <strong>By reviewer</strong> table; it does not change the case.</>,
+      a: <>A second look at the facts the reviewer failed where the AI had passed the fact when the reviewer decided, or where the reviewer still
+        recommended the student. Each fact shows what the AI says now (the same word as the AI prediction card) and the reviewer&rsquo;s Fail with the reason. It also appears on a declined case. You may tap
+        <strong> Pass</strong> or <strong>Fail</strong> on a fact; nothing is chosen at the start, and a second tap
+        on the chosen button removes your answer. Your answer goes with <strong>Accept</strong>,
+        <strong> Confirm decline</strong>, <strong>Reopen</strong> or <strong>Reject</strong> and never holds the decision up. A fact you do not
+        touch records nothing. On Accept or Confirm decline a Pass and a Fail are recorded; on Reopen or Reject only a Pass is. It
+        never changes the case, the reviewer&rsquo;s answer, the AI&rsquo;s result, the award or what the student
+        sees. The <strong>QC score</strong> in the <strong>By reviewer</strong> table counts only cases you
+        Accept, compared with the final recorded call after your check; a case you send back or reject is not counted, nor is an accept made before the QC activity log began.</>,
     },
     {
       q: <>Why is Accept blocked on this case?</>,
@@ -135,8 +174,9 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>Before an award, <strong>Close</strong> works at two stages only: <strong>Submitted</strong> (the
         case did not move on) and <strong>Recommended</strong> (for example, no sponsor comes, the student stops
         responding, or she says she no longer wants the scholarship). Closing needs the permission
-        <em> Reject or close applications</em>: a super admin and an organisation admin hold it, and an
-        organisation admin can give it to a team member. At the other stages the Close card is hidden. Drop a stuck Shortlisted student with
+        <em> Manage applications</em>, which also covers closing after an award and reopening a decision: a super
+        admin and an organisation admin hold it, and an organisation admin can give it to a team member. The
+        separate <em>Reject applications</em> permission only turns down a shortlisted applicant; it does not close. At the other stages the Close card is hidden. Drop a stuck Shortlisted student with
         <strong> Reject</strong>. Once a reviewer has the case, the reviewer writes it in the interview findings
         and declines, and the decline goes to <strong>Quality check</strong>; nobody, a super admin included,
         can decline it directly. A student at <strong>Awaiting review</strong> with no reviewer whose documents
@@ -156,9 +196,9 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>How do I let somebody do more (or less) than their role?</>,
-      a: <>On <strong>Team</strong>, click the person&rsquo;s name (on the Reviewers or the Admins tab) and open
+      a: <>On <strong>Team</strong>, click the person&rsquo;s name (on the Admins, Reviewers or Mentors tab) and open
         the <strong>Permissions</strong> tab on their page &mdash; the only place permissions are set. It has a
-        section for each table they sit in (Admin permissions, Reviewer permissions). Switch permissions on or off, read the line underneath
+        section for each table they sit in (Admin permissions, Reviewer permissions; a mentor has one, Mentor permissions). Switch permissions on or off, read the line underneath
         &mdash; it says what saving would do &mdash; and press <strong>Save changes</strong>. <strong>Reset</strong>
         returns them to their role&rsquo;s usual set, and <strong>Changes</strong> underneath lists who changed
         what, and when. See <em>Changing what someone can do</em> in your chapter of the Guide.</>,
@@ -175,8 +215,17 @@ export const FAQ: Record<Audience, QA[]> = {
     {
       q: <>Why can&rsquo;t I switch off <strong>Review assigned students</strong> for somebody?</>,
       a: <>Because they still have cases assigned to them, and without it they could not open those cases.
-        Hand the cases to someone else first (the <strong>Assigned</strong> control on Applications), then try
+        Hand the cases to someone else first (open each applicant&rsquo;s page and change the reviewer there), then try
         again. The same holds for <strong>Applications</strong> on an admin who is holding a case.</>,
+    },
+    {
+      q: <>Why can&rsquo;t I switch off <strong>Mentor assigned students</strong> for a mentor?</>,
+      a: <>It is the mentor&rsquo;s version of <em>Review assigned students</em>, and the same rule holds: they still
+        have current scholars assigned to them, and without it they could not support those scholars. The red box
+        under the switches says how many. Hand the scholars to another mentor first, then try again. Every mentor
+        has the same two switches, <strong>Mentor assigned students</strong> (on by default) and <strong>Super
+        mentor</strong> (off by default, and marked <em>Not active yet</em>: it does nothing until that feature is
+        built). Open the <strong>Permissions</strong> tab on their page under <strong>Team</strong>, on the Mentors tab.</>,
     },
     {
       q: <>What does <strong>Remove from Admins</strong> (or Reviewers) do?</>,
@@ -190,7 +239,8 @@ export const FAQ: Record<Audience, QA[]> = {
       q: <>An applicant shows <strong>&ldquo;Shared phone: call parent&rdquo;</strong>. What do I do?</>,
       a: <>The parent phone they gave is also their own number. That is often a genuine family phone, so it is
         not refused &mdash; but we want a parent to know about the bursary and agree. Call the number, then press
-        <strong> Record call</strong> beside it and choose what happened. If the parent confirmed and agreed, the
+        the <strong>phone icon</strong> beside the parent phone in <strong>Family &amp; finances</strong> and choose what happened.
+        The pencil icon beside it edits the parent contact. If the parent confirmed and agreed, the
         flag clears. If they gave you a different number, choose <strong>Corrected</strong>
         and type it: it is saved as the parent phone in the same step. Until a call clears the flag, the
         student&rsquo;s award good-news email waits, and so does signing the bursary agreement. To see every
@@ -200,7 +250,7 @@ export const FAQ: Record<Audience, QA[]> = {
     {
       q: <>A student says their <strong>parent&rsquo;s phone number</strong> is wrong. Can I fix it?</>,
       a: <>Yes. On the applicant&rsquo;s page, in <strong>Family &amp; finances</strong>, press
-        <strong> Edit</strong> beside the parent or guardian phone, enter the right name and number, and save.
+        the <strong>pencil icon</strong> beside the parent or guardian phone, enter the right name and number, and save.
         You can do this at any time, even while the student is signing their bursary agreement (when they cannot
         change it themselves) &mdash; unless that agreement is with another organisation, when the platform team
         does it. Every change made here is recorded with who made it. Students can also correct it on their
@@ -227,6 +277,16 @@ export const FAQ: Record<Audience, QA[]> = {
         there is no such footer to match, so the heading names the round.</>,
     },
     {
+      q: <>How do I change which students pass a gift&rsquo;s <strong>rules</strong>?</>,
+      a: <>Open the gift&rsquo;s <strong>Programme Settings</strong> and the <strong>Rules</strong> tab. Each test
+        has a switch: a test switched off is not applied. Switch on the results the gift accepts (post-SPM,
+        SPM, or both) and set their values; income, born-in and course start are optional. The screen lists
+        anything that would stop a save, and <strong>Save</strong> waits until it is fixed. A saved change
+        applies at once, to students already in as well. A student outside the course-start years is
+        flagged for the reviewer, never declined. If a colleague saved first, press <strong>Reload</strong>
+        and make your change again.</>,
+    },
+    {
       q: <>Can a gift stop offering <strong>Facebook / WhatsApp</strong> or <strong>Halatuju.xyz</strong> as
         &ldquo;Who referred you?&rdquo;</>,
       a: <>Yes, each on its own, for one gift at a time. Open the gift&rsquo;s <strong>Programme Settings</strong>; under
@@ -241,9 +301,9 @@ export const FAQ: Record<Audience, QA[]> = {
       q: <>Why does my <strong>Overview</strong> look different from my colleague&rsquo;s?</>,
       a: <>Because the page is shaped by what each person&rsquo;s role is for, and that is decided before the
         page is even sent &mdash; nothing is merely hidden. <strong>You, and a general admin, see all of
-        it</strong>: the application funnel, the money, what needs attention, the charts and the intake. A
-        <strong> finance admin</strong> sees the money figures and the money charts, in totals only &mdash;
-        never a name, a document or a verdict. A <strong>QC</strong> sees the cases waiting to be checked. A
+        it</strong>: the application funnel, the money, what needs attention, the charts and the intake. An
+        <strong> admin</strong> without the Applications switch sees the money figures and the money charts, in totals only &mdash;
+        never a name, a document or a verdict. A reviewer with <strong>Quality check</strong> sees the cases waiting to be checked. A
         <strong> reviewer</strong> sees their own cases and when each verdict is due, and no money at all.
         So if a colleague says their Overview has no money on it, that is correct, not a fault.</>,
     },
@@ -272,17 +332,17 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>Who approves a payment run?</>,
-      a: <>Your <strong>finance admin</strong>. A general admin prepares the run and signs it; finance approves
+      a: <>An admin who holds the <strong>Approve payment runs</strong> switch. A general admin prepares the run and signs it; the approver approves
         it, and that approval sends the instruction to Vircle. You no longer countersign runs. You approve one
-        only when <strong>nobody else can</strong> &mdash; your organisation has no active finance admin, the
+        only when <strong>nobody else can</strong> &mdash; nobody else holds that switch, the
         only one has not yet signed in, or the only one already signed that run &mdash; and the run then says so above the approve box. Moving your
         organisation&rsquo;s money into Vircle stays with you, outside HalaTuju.</>,
     },
     {
       q: <>How does a payment run work?</>,
       a: <>Open the menu (point at the icons on the left), choose <strong>Payments</strong> and create a run for the month. The system lists the
-        students who qualify and skips the rest with a reason. Someone signs it as the preparer, and your finance
-        admin approves it &mdash; and only then is the instruction emailed to Vircle with the payment file. Every
+        students who qualify and skips the rest with a reason. Someone signs it as the preparer, and an admin with the Approve switch
+        approves it &mdash; and only then is the instruction emailed to Vircle with the payment file. Every
         signature must be a different person, and editing the list after any signature returns the run to
         <strong> draft</strong> and clears the signatures collected so far. You can still create, edit and
         cancel a run.</>,
@@ -359,22 +419,22 @@ export const FAQ: Record<Audience, QA[]> = {
     },
     {
       q: <>Can I set the award amount?</>,
-      a: <>No — the amount is fixed by pathway, and setting/overriding it stays with the platform (the
-        Finance role approves payment runs; it does not set amounts either). You recommend; the platform confirms.</>,
+      a: <>No — the amount is fixed by pathway, and setting/overriding it stays with the platform (approving
+        payment runs does not set amounts either). You recommend; the platform confirms.</>,
     },
     {
       q: <>Who can give a student a mentor, and does the mentor see the student&rsquo;s file?</>,
       a: <>An organisation admin or an admin assigns, changes and ends a mentor on the scholar file&rsquo;s
-        <strong> Mentoring</strong> tab, and logs the meetings there. Reviewers and QC do not see that tab. The
+        <strong> Mentoring</strong> tab, and logs the meetings there. Reviewers do not see that tab. The
         mentor never sees the file. On <strong>My students</strong> they see only their current students: name,
         programme, email and phone, what the student asked for help with, and the latest result. They log their
         own meetings there, and can tell the team they are worried. They never see money, documents, family
         details, letters or staff notes. A mentor can never be assigned to their own application, and a
         deactivated mentor&rsquo;s students lose them at once. A member of staff (an organisation admin,
-        admin, reviewer or QC &mdash; never finance) can also be a mentor on their own sign-in: an organisation
+        admin or reviewer) can also be a mentor on their own sign-in: an organisation
         admin adds them with <strong>Add Mentor</strong> on Team &rarr; Mentors (no email is sent). Each
         mentor&rsquo;s page (click their name there) shows their scholars, meetings and concerns &mdash; never the
-        meeting notes. <strong>Stop mentoring</strong>, a revoke, or a switch to Finance ends their mentoring;
+        meeting notes. <strong>Stop mentoring</strong>, or a revoke ends their mentoring;
         their staff sign-in is never touched.</>,
     },
     {
@@ -431,7 +491,7 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>On cases and staff your role is <strong>read-only</strong>: you see everything in your organisation
         (applications, the Sponsors list, the Invitations page) but the buttons that change those
         aren&rsquo;t shown to you. Ask your organisation admin. <strong>Money is the exception</strong> — you
-        prepare payment runs (your finance admin approves them) and record wallet credits (your organisation
+        prepare payment runs (an admin with the Approve switch approves them) and record wallet credits (your organisation
         admin countersigns them).</>,
     },
     {
@@ -441,6 +501,12 @@ export const FAQ: Record<Audience, QA[]> = {
         transfer, so it can be matched to a line on the statement. It is saved as a draft; <strong>sign as
         recorder</strong> (type your full name exactly as it appears on your account), then your organisation admin
         countersigns. The money only becomes spendable on a student after that countersignature.</>,
+    },
+    {
+      q: <>Why is a student&rsquo;s balance negative?</>,
+      a: <>Money other people send the student by DuitNow goes into the same wallet and can be spent too, so
+        the spending can be more than the bursary we paid. Check the <strong>DuitNow</strong> column on the
+        Spending page&rsquo;s Students tab: it shows what came in from other people.</>,
     },
     {
       q: <>I typed the wrong amount on a credit. Can I fix it?</>,
@@ -454,79 +520,53 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>Because every step of a money chain must be a <strong>different person</strong> — that is the whole
         point of it. You record and sign as recorder; your <strong>organisation admin</strong> countersigns.</>,
     },
-  ],
-  finance: [
     {
-      q: <>What is on the <strong>Overview</strong>, and why can I see spending there?</>,
-      a: <>It shows the gift&rsquo;s money as figures &mdash; committed, paid, outstanding, spent &mdash; and
-        four charts: payments against spending month by month with the <strong>balance still in wallets</strong>
-        (money released on or after the 27th counts as the following month&rsquo;s payment, because the month&rsquo;s
-        money goes out a few days early), what a card payment cost on average week by week, how many
-        <strong> transactions</strong> a student makes in a week (one card payment is one transaction; we are never
-        told what was in the basket, so it does not pretend to count items), and where the money goes by category,
-        largest first, with <strong>&ldquo;not categorised&rdquo; last</strong>. Beneath the two weekly lines is
-        one figure each &mdash; the average spend per transaction over the whole period, and the average number
-        of transactions a student makes in a week &mdash; rather than every week&rsquo;s value. You can see all of that because it is <strong>totals</strong>, and the money is your
-        job. It is deliberately not the same as the <strong>Spending</strong> page, which you are still not
-        given: that one names individual students, and checking a payment does not require knowing who bought
-        what. <strong>Payments</strong> remains the ledger &mdash; the runs, the CSV, the signatures and the
-        funding summary.</>,
-    },
-    {
-      q: <>What can I do as a finance admin?</>,
+      q: <>What can I do with the <strong>Approve payment runs</strong> switch?</>,
       a: <>You <strong>approve</strong> payment runs. Somebody prepares the month&rsquo;s list and signs it; you
         check it and approve it, and your approval releases the money &mdash; the instruction goes to Vircle with
-        the payment file, and you and your organisation admins are copied. Runs waiting for you are listed at the top of
-        <strong> Payments</strong>, and the menu shows how many. You also <strong>check</strong> wallet credits
-        before your organisation admin countersigns them. You can read the <strong>funding summary</strong>
-        &mdash; what each student was awarded, paid and still has left. You cannot create, edit or cancel a run.</>,
+        the payment file, and you and your organisation admins are copied. Runs waiting for you are listed at the
+        top of <strong>Payments</strong>, and the menu shows how many. You also <strong>check</strong> wallet
+        credits before your organisation admin countersigns them, and you can read the <strong>funding
+        summary</strong>. You cannot approve a run you prepared or signed yourself.</>,
     },
     {
-      q: <>Why can&rsquo;t I approve this run?</>,
-      a: <>Usually because you already signed it, or created it &mdash; every signature on a run must be a different person, so
-        if you prepared it (or checked it, before the change) your organisation admin approves it instead. Or
-        your organisation has given someone the separate <strong>check</strong> step, and the run is waiting for
-        that first.</>,
+      q: <>Why can&rsquo;t I approve this run, or why won&rsquo;t it accept my signature?</>,
+      a: <>Usually because you already signed it or created it &mdash; every signature on a run must be a
+        different person, so if you prepared it your organisation admin approves it instead. Or your organisation
+        has given someone the separate <strong>check</strong> step, and the run is waiting for that first. Also
+        your typed name must match the name on your account <strong>exactly</strong>. If you found a mistake, don&rsquo;t
+        approve: tell whoever prepared it, and when they correct it the run goes back to <strong>draft</strong> and
+        every signature so far is cleared.</>,
     },
     {
       q: <>Why can&rsquo;t I open a student&rsquo;s application?</>,
-      a: <>Because checking a payment doesn&rsquo;t require it. Your role deliberately has no access to applicant
-        files, documents, income details or verdicts &mdash; only the payment figures. If you need something
-        about a student explained, ask your organisation admin.</>,
-    },
-    {
-      q: <>I found a mistake on a run. What do I do?</>,
-      a: <>Don&rsquo;t approve it. Tell whoever prepared it. When they correct it the run goes back to
-        <strong> draft</strong> and every signature so far is cleared, so it is prepared and signed again
-        and comes back to you to approve the corrected list.</>,
-    },
-    {
-      q: <>It won&rsquo;t accept my signature. Why?</>,
-      a: <>Two common reasons. Your typed name must match the name on your account <strong>exactly</strong>. And
-        every signature on a run must be a <strong>different person</strong> &mdash; you can&rsquo;t check a run
-        you prepared yourself.</>,
+      a: <>If you hold the <strong>Approve payment runs</strong> switch but not <strong>Applications</strong>, it is
+        because checking a payment doesn&rsquo;t require it: you see the payment figures, not applicant files,
+        documents, income details or verdicts. If you need something about a student explained, ask your
+        organisation admin.</>,
     },
     {
       q: <>Where is Payments? I don&rsquo;t see it in the menu.</>,
       a: <>The menu is the strip of icons down the left, and it only shows the names when you point at
-        it. Do that, and <strong>Payments</strong> is there under your organisation. If you would rather it
-        stayed open, use the <strong>pin</strong> at the top of the page.</>,
+        it. Do that, and <strong>Payments</strong> is there under your organisation (admins with the Approve
+        payment runs switch see it). If you would rather it stayed open, use the <strong>pin</strong> at the top of the page.</>,
     },
   ],
 }
 
 const ROLE_TO_AUDIENCE: Record<ManualRole, Audience | null> = {
-  reviewer: 'reviewer', qc: 'qc', org_admin: 'org_admin', admin: 'admin',
-  finance: 'finance', super: null,
+  reviewer: 'reviewer', org_admin: 'org_admin', admin: 'admin', super: null,
 }
 
 /** Which audience sections a caller sees by default (Everyone + their own role). super/org_admin
  *  can widen to `all` (handled by the page via a chip); this is the default-filter set. */
-export function defaultFaqAudiences(role: ManualRole | undefined): Audience[] {
+export function defaultFaqAudiences(role: ManualRole | undefined, permissions: readonly string[] = []): Audience[] {
   const own = role ? ROLE_TO_AUDIENCE[role] : null
   // super has no own section → default to everything so it isn't an empty page.
-  if (role === 'super') return ['everyone', 'reviewer', 'qc', 'org_admin', 'admin', 'finance']
-  return own ? ['everyone', own] : ['everyone']
+  if (role === 'super') return ['everyone', 'reviewer', 'qc', 'org_admin', 'admin']
+  // S6c: QC is a switch, not a login: the Quality check answers show to whoever holds it
+  const qc: Audience[] = permissions.includes('qc') && own !== 'qc' ? ['qc'] : []
+  return own ? ['everyone', own, ...qc] : ['everyone', ...qc]
 }
 
 /** Whether the caller may widen the FAQ to all audiences (the "All" chip). */
@@ -534,9 +574,9 @@ export function canSeeAllFaq(role: ManualRole | undefined): boolean {
   return role === 'super' || role === 'org_admin'
 }
 
-export const ALL_FAQ_AUDIENCES: Audience[] = ['everyone', 'reviewer', 'qc', 'org_admin', 'admin', 'finance']
+export const ALL_FAQ_AUDIENCES: Audience[] = ['everyone', 'reviewer', 'qc', 'org_admin', 'admin']
 
 export const AUDIENCE_LABEL: Record<Audience, string> = {
-  everyone: 'Everyone', reviewer: 'Reviewer', qc: 'QC', org_admin: 'Org admin',
-  admin: 'General admin', finance: 'Finance',
+  everyone: 'Everyone', reviewer: 'Reviewer', qc: 'Quality check', org_admin: 'Org admin',
+  admin: 'General admin',
 }

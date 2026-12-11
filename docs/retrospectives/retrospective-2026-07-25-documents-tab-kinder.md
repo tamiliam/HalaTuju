@@ -26,7 +26,7 @@ can't produce.** Plus one QC copy fix at the start of the session.
    Applies to every single-file card. STR-route salary/EPF optional cards folded under a "More income
    documents" collapsible like Utilities.
 
-4. **Income shown "any one way" — the Janani redesign** (`f37db48d`, committed by the deploy agent from
+4. **Income shown "any one way" — the Revathi redesign** (`f37db48d`, committed by the deploy agent from
    this session's handoff). Reframes the salary-route income requirement: IC + relationship doc stay
    required; income is satisfied **any one way** — a payslip, a readable EPF, **or a declared amount +
    a supporting letter** (or a non-breached STR). New single source `income_engine.member_income_evidenced`
@@ -49,7 +49,7 @@ cancelled to restore sponsor balance, award_amount/awarded_at/recommended_at/awa
   `member_income_evidenced` became the single source shared by the gate and the wizard, so they can't
   drift (the exact class of bug that made #45/#116 traps).
 - **Backend gate change was test-anchored.** The old-policy tests were updated *to* the new policy and
-  new cases added (Janani's declared+letter, EPF-with-value, declared-alone-blocks) — 3270 scholarship
+  new cases added (Revathi's declared+letter, EPF-with-value, declared-alone-blocks) — 3270 scholarship
   pytest green before handoff.
 
 ## What Went Wrong

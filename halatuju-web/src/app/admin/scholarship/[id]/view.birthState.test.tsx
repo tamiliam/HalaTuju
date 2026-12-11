@@ -12,26 +12,32 @@
  * the QC panel shows the served warning on its accept floor — so the override box appears on
  * screen instead of the server's 400 arriving unexplained. Owner 2026-11-23: the header line no
  * longer turns into a red banner; it reads "Born: <state>" and the served `state` chip says it.
+ * Case header P3: the line is a place-pin icon (labelled) and the bare state name; a reading with
+ * no state name (abroad, unknown) prints the served label.
  */
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const name = await cockpitLoaded()
+  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
+  return name
+}
 /** Access S1: a QC writer, as the server serves her (`can_qc` is the QC door's own key). */
 const QC_WRITER = { can_write: true, can_cancel_decline: true, can_tranche: true, can_qc: true }
 
-describe('the place of birth beside the NRIC (owner 2026-11-23: "Born: <state>", no banner)', () => {
+describe('the place of birth beside the NRIC (case header P3: a pin icon and the state, no banner)', () => {
   it('prints the state name alone in the case header', async () => {
     renderCockpit({ role: 'reviewer', stage: 'submitted', build: {
       birth_state: { kind: 'state', state: 'kuala_lumpur', code: '14', name: 'W.P. Kuala Lumpur',
                      label: 'Born in: W.P. Kuala Lumpur (IC code 14)', meets_rule: null, warning: '' },
     } })
     await loaded()
-    // t() echoes the key in tests; the {state} value is what the owner reads
-    expect(screen.getByTestId('birth-state').textContent).toBe('admin.scholarship.bornState')
+    // The pin icon carries the words "Born in"; the text is the served state name alone
+    expect(screen.getByTestId('birth-state').textContent).toBe('W.P. Kuala Lumpur')
   })
 
   it('prints a fail-closed reading just as plainly', async () => {
@@ -46,7 +52,7 @@ describe('the place of birth beside the NRIC (owner 2026-11-23: "Born: <state>",
   it("a failing IC reads the same plain line — no red banner; the chip says 'state'", async () => {
     renderCockpit({ role: 'reviewer', stage: 'submitted', build: { birth_state: FAILS, rejection_chip: 'state' } })
     await loaded()
-    expect(screen.getByTestId('birth-state').textContent).toBe('admin.scholarship.bornState')
+    expect(screen.getByTestId('birth-state').textContent).toBe('Selangor')
     expect(screen.queryByText(FAILS.warning)).toBeNull()
     expect(screen.getByTestId('rejection-chip').textContent).toBe('admin.scholarship.rejectionChip.state')
   })
@@ -65,7 +71,7 @@ describe('the QC accept floor', () => {
   const accept = () => screen.getByRole('button', { name: 'admin.scholarship.qcDecision.accept' })
 
   it('shows the floor and asks for a reason instead of sending the accept', async () => {
-    const { api } = renderCockpit({ role: 'qc', writes: QC_WRITER, stage: 'awaiting_qc', build: {
+    const { api } = renderCockpit({ role: 'reviewer', writes: QC_WRITER, stage: 'awaiting_qc', build: {
       outcome: 'recommend', birth_state: FAILS } })
     await loaded()
     expect(screen.getByText(FLOOR, { exact: false })).toBeTruthy()
@@ -75,7 +81,7 @@ describe('the QC accept floor', () => {
   })
 
   it('stays out of the way when the intake has no rule', async () => {
-    renderCockpit({ role: 'qc', writes: QC_WRITER, stage: 'awaiting_qc', build: { outcome: 'recommend' } })
+    renderCockpit({ role: 'reviewer', writes: QC_WRITER, stage: 'awaiting_qc', build: { outcome: 'recommend' } })
     await loaded()
     expect(screen.queryByText(FLOOR, { exact: false })).toBeNull()
   })

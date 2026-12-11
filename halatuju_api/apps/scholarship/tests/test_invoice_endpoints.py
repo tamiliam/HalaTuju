@@ -27,6 +27,7 @@ from apps.scholarship.models import (
     Invoice, InvoiceIssuer, OrgBillingDetails, PlatformCost,
 )
 from apps.scholarship.tests.test_invoicing import SEPT_15, InvoiceWorld
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 BASE = '/api/v1/admin/scholarship/billing'
@@ -54,7 +55,7 @@ class _Doors(InvoiceWorld):
             name='Super', email='super@x.com')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='oa-a', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='OA', email='oa@x.com')
+            owning_organisation=cls.org, name='OA', email='oa@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         patcher = mock.patch('django.utils.timezone.now', return_value=SEPT_15_0900_MYT)
@@ -80,7 +81,7 @@ class _Doors(InvoiceWorld):
         other = PartnerOrganisation.objects.create(code='other-tenant', name='Other Tenant')
         admin = PartnerAdmin.objects.create(
             supabase_user_id='oa-b', role='org_admin', is_active=True,
-            owning_organisation=other, name='OB', email='ob@x.com')
+            owning_organisation=other, name='OB', email='ob@x.com', first_seen_at=timezone.now())
         return other, admin
 
 
@@ -198,7 +199,7 @@ class TestTheFenceFromTheWideningSide(_Doors):
 
     def test_a_reviewer_is_refused(self):
         PartnerAdmin.objects.create(supabase_user_id='rev', role='reviewer', is_active=True,
-                                    owning_organisation=self.org, name='R', email='r@x.com')
+                                    owning_organisation=self.org, name='R', email='r@x.com', first_seen_at=timezone.now())
         self.assertEqual(self.client_for('rev').get(f'{BASE}/invoices/').status_code, 403)
 
 

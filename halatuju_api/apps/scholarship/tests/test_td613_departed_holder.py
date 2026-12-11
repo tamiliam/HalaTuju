@@ -35,7 +35,7 @@ BASE = '/api/v1/admin/scholarship/applications'
 ONLY_BIRTH = dict(min_spm_a_count=None, min_spm_bplus_count=None, min_spm_credit_count=None,
                   min_stpm_pngk=None, min_merit_score=None, income_ceiling=None,
                   per_capita_ceiling=None)
-SABAH_IC, SELANGOR_IC = '080505-12-1234', '080505-10-1234'
+SABAH_IC, SELANGOR_IC = '030303-12-1234', '030303-10-1234'
 DECLINE = {'identity': 'pass', 'academic': 'pass', 'income': 'pass', 'pathway': 'pass',
            'overall': 'decline'}
 
@@ -176,8 +176,8 @@ class TestTheRevertPath(_Base):
         # (c) the No-group holder holds nothing now, so a Delete is no longer refused for this case.
         self.assertEqual(staff_work.unfinished(self.old)['reviewers']['open_cases'], 0)
 
-        with mock.patch('apps.scholarship.views_admin.applications.application_completeness',
-                        return_value={'complete': True}):
+        with mock.patch('apps.scholarship.views_admin.applications.handoff_ready',
+                        return_value=(True, [])):
             r = authed_client(self.new).post(f'{BASE}/{app.pk}/verify-accept/', {}, format='json')
         self.assertEqual(r.status_code, 200, r.content[:300])
         app.refresh_from_db()
@@ -218,7 +218,7 @@ class TestTheRulesStillHold(_Base):
         self.assertEqual(self.assign(self.new, app, self.lead.pk).status_code, 403)   # no assign door
         not_reviewer = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now())
         self.assertEqual(self.assign(self.lead, app, not_reviewer.pk).json()['code'], 'bad_assignee')
-        never_in = make_admin('reviewer', owning_org=self.org)
+        never_in = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.assertEqual(self.assign(self.lead, app, never_in.pk).json()['code'], 'not_signed_in')
 
     def test_qc_separation_is_unchanged(self):

@@ -127,7 +127,7 @@
       "super",
       "org_admin_a"
      ],
-     "why": "TD-352: a pre-award close is an organisation admin's or a super's"
+     "why": "TD-352, TD-921: a pre-award close needs Manage applications (students.manage), which an organisation admin holds (0106) and a super passes"
     },
     "POST api/v1/admin/scholarship/applications/<int:pk>/reject-before-interview/": {
      "allow": [
@@ -189,6 +189,13 @@
     "admin_a"
    ],
    "except": {
+    "POST api/v1/admin/scholarship/applications/<int:pk>/close/": {
+     "allow": [
+      "super",
+      "org_admin_a"
+     ],
+     "why": "TD-921: a close past the award needs Manage applications (students.manage) as well as the write rule, so admin_a (Manage scholar files, no students.manage) is refused 403"
+    },
     "POST api/v1/admin/scholarship/applications/<int:pk>/finalise-profile/": {
      "allow": [
       "super",
@@ -327,7 +334,7 @@
    ],
    "object": "reviewer_a2",
    "flags": [],
-   "note": "object reviewer_a2: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "S6d part 3: takes no Mentor switch (the Mentors door does). object reviewer_a2: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/admins/<int:admin_id>/resend/",
@@ -723,6 +730,20 @@
    "object": "mentor_obj_a",
    "flags": [],
    "note": "object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/mentors/<int:pk>/switches/",
+   "method": "patch",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "mentor_obj_a",
+   "flags": [],
+   "note": "S6d: the Mentors page's own door (_target), as gifts/; part 3: the ONE door for EVERY mentor's switches, a staff mentor's too; part 3b: ONE switch, \"Mentor assigned students\" (who may change it unchanged here); part 3c: a second key, \"Super mentor\" (mentor.super, not active yet), behind the same fence (no cell moves). object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/mentors/staff/",
@@ -1153,27 +1174,29 @@
    "route": "api/v1/admin/scholarship/applications/<int:pk>/cancel-reopen/",
    "method": "post",
    "allow": [
-    "super"
-   ],
-   "hide": [],
-   "object": null,
-   "flags": [],
-   "note": ""
-  },
-  {
-   "route": "api/v1/admin/scholarship/applications/<int:pk>/close/",
-   "method": "post",
-   "allow": [
     "super",
-    "org_admin_a",
-    "admin_a"
+    "org_admin_a"
    ],
    "hide": [
     "org_admin_b"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a; refused to qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "TD-921: Manage applications (students.manage) reopens, inside the organisation fence (was super only); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/scholarship/applications/<int:pk>/close/",
+   "method": "post",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
+   "flags": [],
+   "note": "TD-921: a close needs Manage applications (students.manage) at every stage, so admin_a (Manage scholar files, no students.manage) no longer closes the active app_a; object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/disbursements/",
@@ -1204,6 +1227,34 @@
    "object": "app_a",
    "flags": [],
    "note": "object app_a: reached by super, org_admin_a, admin_a; refused to qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/scholarship/applications/<int:pk>/documents/allow-more/",
+   "method": "get",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
+   "flags": [],
+   "note": "TD-921 [H]: Manage applications (students.manage) allows a slot more uploads, inside the organisation fence (manage_gates.may_grant_uploads, the rule of may_reopen); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/scholarship/applications/<int:pk>/documents/allow-more/",
+   "method": "post",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
+   "flags": [],
+   "note": "TD-921 [H]: Manage applications (students.manage) allows a slot more uploads, inside the organisation fence (manage_gates.may_grant_uploads, the rule of may_reopen); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/finalise-profile/",
@@ -1566,12 +1617,15 @@
    "route": "api/v1/admin/scholarship/applications/<int:pk>/reopen-decision/",
    "method": "post",
    "allow": [
-    "super"
+    "super",
+    "org_admin_a"
    ],
-   "hide": [],
-   "object": null,
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
    "flags": [],
-   "note": ""
+   "note": "TD-921: Manage applications (students.manage) reopens, inside the organisation fence (was super only); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/reporting-date/",
@@ -1745,20 +1799,12 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a",
-    "qc_a",
-    "reviewer_a",
-    "reviewer_a2",
-    "finance_a",
-    "partner_a",
     "org_admin_b"
    ],
    "hide": [],
    "object": null,
-   "flags": [
-    "INTENT-UNCLEAR: every active staff login (partner and finance included) reads its own organisation assignment list with the internal per-reviewer corrections tally, which the code says is for whoever assigns reviewers."
-   ],
-   "note": ""
+   "flags": [],
+   "note": "TD-851 (2026-12-02, ruled): the plain reply is the assign picker's list, behind the assign key (students.edit, surface_gates.may_assign); the admin preset, qc, reviewers, finance and partner are refused."
   },
   {
    "route": "api/v1/admin/scholarship/billing/bill-to/",
@@ -2523,6 +2569,34 @@
    "note": "object cohort_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
+   "route": "api/v1/admin/scholarship/intake-years/<int:pk>/criteria/",
+   "method": "get",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "cohort_a",
+   "flags": [],
+   "note": "object cohort_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/scholarship/intake-years/<int:pk>/criteria/",
+   "method": "patch",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "cohort_a",
+   "flags": [],
+   "note": "object cohort_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
    "route": "api/v1/admin/scholarship/intake-years/<int:pk>/finish/",
    "method": "post",
    "allow": [
@@ -3113,6 +3187,34 @@
    "note": "object gift_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
+   "route": "api/v1/admin/scholarship/programmes/<int:pk>/criteria/",
+   "method": "get",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "gift_a",
+   "flags": [],
+   "note": "object gift_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/scholarship/programmes/<int:pk>/criteria/",
+   "method": "patch",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "gift_a",
+   "flags": [],
+   "note": "object gift_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
    "route": "api/v1/admin/scholarship/programmes/<int:pk>/years/",
    "method": "get",
    "allow": [
@@ -3510,14 +3612,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a"
+    "admin_a",
+    "mentor_a"
    ],
    "hide": [
     "org_admin_b"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object app_a: reached by super, org_admin_a, admin_a, mentor_a (S5, owner 3 Dec: the mentor of this scholar now adds a plain note); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/contract/",

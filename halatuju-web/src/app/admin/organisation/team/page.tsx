@@ -29,7 +29,7 @@ import { formatDate } from '@/lib/formatDate'
 import { roleBadgeClass } from '@/lib/roleBadge'
 import { STAFF_STATUS_TONE, staffStatusKey } from '@/lib/staffStatus'
 import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
-import { byCategory } from '@/lib/adminStaff'
+import { byCategory, programmeStaff } from '@/lib/adminStaff'
 import { MessageBanner, StaffTable, useStaffAdmin } from '@/components/admin/StaffAdmin'
 import { AlsoIn, RemoveControl, TeamAddSheet, TeamRemoveSheet } from '@/components/admin/TeamTables'
 import type { TeamTableName } from '@/lib/admin-api'
@@ -176,14 +176,11 @@ export default function AdminReviewersList() {
   // T2: the Admins table's rows — by the served `tables` for anyone active, by the old label for a
   // revoked person (who sits at no table but must keep their Restore), and by the label for a payload
   // from before T2 (no `tables`).
-  const adminRows = byCategory(admins).reviewers.concat(byCategory(admins).admins).filter((a) =>
-    a.is_active && a.tables ? a.tables.includes('admins')
-      : byCategory([a]).admins.length > 0)
-    .sort((x, y) => admins.indexOf(x) - admins.indexOf(y))
-  // The organisation admin's line on the Reviewers table (owner ruling 5: never QC what they reviewed).
-  const leadNote = (r: AdminReviewer) => r.lead
-    ? <span className="mt-0.5 block text-[11px] text-ground-500" data-testid="lead-no-self-qc">{t('admin.team.noSelfQc')}</span>
-    : null
+  // S6b (owner order Invite > Sign-in > Membership > Role): an invitee is NOT a member and holds no role, so the
+  // server's `tables` (the stored membership) never seats one here; they wait under Invitations. A REVOKED
+  // row keeps its Restore, found by its label because it sits at no table.
+  const adminRows = programmeStaff(admins).filter((a) =>
+    a.is_active && a.tables ? a.tables.includes('admins') : byCategory([a]).admins.length > 0)
   const paged = usePagedRows(sorted)
   const onSort = (col: ReviewerSortKey) => setSort(nextSort(sort, col, firstDirFor(col)))
 
@@ -343,7 +340,6 @@ export default function AdminReviewersList() {
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {leadNote(r)}
                   <AlsoIn row={r} here="reviewers" />
                   {canManage && <RemoveControl remove={r.remove} table="reviewers" busy={staffBusyId === r.id}
                     counts={{ open_cases: r.open_now }}
@@ -394,7 +390,6 @@ export default function AdminReviewersList() {
                               {t('admin.role.org_admin')}
                             </span>
                           )}
-                          {leadNote(r)}
                         </div>
                       </div>
                     </td>

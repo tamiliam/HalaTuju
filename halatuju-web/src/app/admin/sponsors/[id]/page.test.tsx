@@ -245,16 +245,16 @@ describe('signing a credit', () => {
     const sign = screen.getByRole('button', { name: /sign\.recorded/ })
     expect((sign as HTMLButtonElement).disabled).toBe(true)   // a click alone is not a signature
 
-    fireEvent.change(screen.getByLabelText(/fullName/), { target: { value: 'Poongulali Veeran' } })
+    fireEvent.change(screen.getByLabelText(/fullName/), { target: { value: 'Mala Sample' } })
     fireEvent.click(sign)
     await waitFor(() => expect(mockApi.signSponsorCredit)
-      .toHaveBeenCalledWith(11, 'Poongulali Veeran', 'draft', { token: 'tok' }))   // SF1: the drawn status
+      .toHaveBeenCalledWith(11, 'Mala Sample', 'draft', { token: 'tok' }))   // SF1: the drawn status
     await waitFor(() => expect(mockApi.getSponsorDetail).toHaveBeenCalledTimes(2))
   })
 
   it('shows the approver WHY they cannot countersign while finance is outstanding', async () => {
     mockApi.getSponsorDetail.mockResolvedValue(detail({
-      credits: [credit({ status: 'admin_signed', recorded_by: 'Poongulali Veeran', recorded_at: '2026-07-27T02:30:00Z',
+      credits: [credit({ status: 'admin_signed', recorded_by: 'Mala Sample', recorded_at: '2026-07-27T02:30:00Z',
                          can_sign: false, blocked: 'awaiting_finance' })],
       finance_check_required: true,
     }))
@@ -265,7 +265,7 @@ describe('signing a credit', () => {
 
   it('offers the CHECK when the server serves can_sign on an armed credit (TD-475: the key, not the label)', async () => {
     mockApi.getSponsorDetail.mockResolvedValue(detail({
-      credits: [credit({ status: 'admin_signed', recorded_by: 'Poongulali Veeran', recorded_at: '2026-07-27T02:30:00Z' })],
+      credits: [credit({ status: 'admin_signed', recorded_by: 'Mala Sample', recorded_at: '2026-07-27T02:30:00Z' })],
       finance_check_required: true,
     }))
     await open()
@@ -275,7 +275,7 @@ describe('signing a credit', () => {
   it('offers no CHECK when the server does not serve can_sign, whatever the label', async () => {
     viewerRole = { role: 'finance', permissions: ['see_all', 'payments_approve'] }
     mockApi.getSponsorDetail.mockResolvedValue(detail({
-      credits: [credit({ status: 'admin_signed', recorded_by: 'Poongulali Veeran', recorded_at: '2026-07-27T02:30:00Z',
+      credits: [credit({ status: 'admin_signed', recorded_by: 'Mala Sample', recorded_at: '2026-07-27T02:30:00Z',
                          can_sign: false })],
       finance_check_required: true,
     }))
@@ -300,7 +300,7 @@ describe('signing a credit', () => {
     const err = Object.assign(new Error('same_signer'), { code: 'same_signer' })
     mockApi.signSponsorCredit.mockRejectedValue(err)
     await open()
-    fireEvent.change(screen.getByLabelText(/fullName/), { target: { value: 'Poongulali Veeran' } })
+    fireEvent.change(screen.getByLabelText(/fullName/), { target: { value: 'Mala Sample' } })
     fireEvent.click(screen.getByRole('button', { name: /sign\.recorded/ }))
     await waitFor(() => expect(
       screen.getByText('admin.sponsors.detail.creditError.same_signer')).toBeTruthy())
@@ -310,7 +310,7 @@ describe('signing a credit', () => {
     const err = Object.assign(new Error('stale'), { code: 'stale' })
     mockApi.signSponsorCredit.mockRejectedValue(err)
     await open()
-    fireEvent.change(screen.getByLabelText(/fullName/), { target: { value: 'Poongulali Veeran' } })
+    fireEvent.change(screen.getByLabelText(/fullName/), { target: { value: 'Mala Sample' } })
     fireEvent.click(screen.getByRole('button', { name: /sign\.recorded/ }))
     await waitFor(() => expect(
       screen.getByText('admin.sponsors.detail.creditError.stale')).toBeTruthy())
@@ -320,7 +320,7 @@ describe('signing a credit', () => {
     const err = Object.assign(new Error('nope'), { code: 'a_brand_new_code' })
     mockApi.signSponsorCredit.mockRejectedValue(err)
     await open()
-    fireEvent.change(screen.getByLabelText(/fullName/), { target: { value: 'Poongulali Veeran' } })
+    fireEvent.change(screen.getByLabelText(/fullName/), { target: { value: 'Mala Sample' } })
     fireEvent.click(screen.getByRole('button', { name: /sign\.recorded/ }))
     await waitFor(() => expect(
       screen.getByText('admin.sponsors.detail.creditError.unknown')).toBeTruthy())
@@ -346,8 +346,8 @@ describe('voiding a credit', () => {
     mockApi.getSponsorDetail.mockResolvedValue(detail({
       credits: [credit({
         status: 'confirmed',
-        recorded_by: 'Poongulali Veeran', recorded_at: '2026-07-27T02:00:00Z',
-        confirmed_by: 'Suresh Thirugnanam', confirmed_at: '2026-07-27T03:00:00Z',
+        recorded_by: 'Mala Sample', recorded_at: '2026-07-27T02:00:00Z',
+        confirmed_by: 'Kumar Sample', confirmed_at: '2026-07-27T03:00:00Z',
       })],
     }))
     await open()

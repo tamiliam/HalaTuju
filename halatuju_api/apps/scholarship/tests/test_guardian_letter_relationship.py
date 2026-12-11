@@ -12,7 +12,7 @@ from apps.scholarship.income_engine.relationships import relationship_inputs_and
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
 from apps.scholarship.tests.test_income_evidence_homes import _doc
 
-WARD = 'Divashini A/P Murugan'
+WARD = 'Thenmozhi A/P Kumaran'
 GUARDIAN = 'Raja A/L Kumar'
 
 
@@ -26,7 +26,7 @@ class TestTheGuardianshipLetterIsRead(TestCase):
         self.app = make_application('submitted', cohort=self.cohort,
                                     student=make_student(name=WARD),
                                     income_route='str', income_earner='guardian')
-        self.ic = _doc(self.app, 'parent_ic', 'guardian', name=GUARDIAN, nric='700101-14-5555')
+        self.ic = _doc(self.app, 'parent_ic', 'guardian', name=GUARDIAN, nric='030303-14-0265')
 
     def _status(self):
         return student_income_ic_check(self.ic)['name_status']
@@ -126,7 +126,7 @@ class TestTheGuardianshipLetterIsRead(TestCase):
     def test_the_birth_certificate_path_is_unchanged(self):
         _doc(self.app, 'birth_certificate', fields={
             'bc_child_name': WARD, 'bc_mother_name': 'Kamala A/P Suppiah',
-            'bc_father_name': 'Murugan A/L Rajan'})
+            'bc_father_name': 'Kumaran A/L Rajan'})
         _doc(self.app, 'guardianship_letter', fields={'guardian_name': GUARDIAN})
         self.assertEqual(relationship_inputs_and_numbers(self.app, 'mother', 'Kamala A/P Suppiah')[:5],
-                         (WARD, 'Kamala A/P Suppiah', 'Murugan A/L Rajan', '', ''))
+                         (WARD, 'Kamala A/P Suppiah', 'Kumaran A/L Rajan', '', ''))

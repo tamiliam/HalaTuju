@@ -3,13 +3,13 @@
 **Date:** 2026-06-29
 **Branch:** `feat/reviewer-query-s5-profile`
 **Migration:** none
-**Driver:** owner request — give a real sponsor (Suresh) a funded wallet + the ability to
+**Driver:** owner request — give a real sponsor (the org admin) a funded wallet + the ability to
 award students, building the in-system trail so a later real-money sync reconciles.
 
 ## What Was Built / Done
 Done as three owner-paced steps (each: build → test → pause → deploy):
 
-- **Prereq — published PAVALAHARASI (#15).** She was `recommended` with a `.2` final but never
+- **Prereq — published YAZHINI (#15).** She was `recommended` with a `.2` final but never
   published, so not fundable. Published via the approve-path replicated in SQL: **mirrored her
   `.2` `final_markdown` → `anon_markdown`** (the pool *detail* reads `anon_markdown`, which still
   held the stale pre-`.2` version), set `anon_published`, generated her card blurb via the
@@ -24,7 +24,7 @@ Done as three owner-paced steps (each: build → test → pause → deploy):
   (Action Centre) + await the formal offer. **No amount, no sponsor identity.**
   `sponsorship.award_and_notify` = `fund_student` + the email (best-effort, post-commit) — the
   single award entry point; the Support button now calls it (button + batch notify identically).
-- **Step 3 (partial) — credit + batch tool.** Credited Suresh (sponsor id 3) **RM100,000** via a
+- **Step 3 (partial) — credit + batch tool.** Credited the org admin (sponsor id 3) **RM100,000** via a
   mocked `Donation` row (`reference='offline-transfer-2026-06-29'` — the trail); balance verified
   RM100,000. Built `award_students_batch` (cron `award-students-batch`, env-scoped via
   `SEED_SPONSOR_ID` + `SEED_AWARD_APP_IDS`) to award a list of students through `award_and_notify`.
@@ -34,14 +34,14 @@ The **7-student award run is NOT executed** and the **batch tool is committed-bu
 The owner paused the deploy+run (it sends 7 real student emails + outward status changes) to
 decide alongside another agent's in-flight work. To resume: rebase onto origin/main, push (api
 build), set `SEED_SPONSOR_ID=3` + `SEED_AWARD_APP_IDS=4,6,10,15,18,24,61`, run the cron, verify
-7 `awarded` + balance RM84,000, clear the env. (Confirmed 7: SHAARVESHWAAR 61, SIVARAJ 24,
-DIVASHINI 18, PAVALAHARASI 15, TAANUSIYA 10, HARISH 6, THEEPICAA 4 = RM16,000.)
+7 `awarded` + balance RM84,000, clear the env. (Confirmed 7: applications 61, 24,
+18, 15, 10, 6 and 4 = RM16,000; names removed.)
 
 ## What Went Well
 - The fund backend already existed (E3a); steps were mostly wiring + an email, low-risk.
 - `award_and_notify` as one entry point means the manual batch and the sponsor's button can never
   drift (same trail, same email).
-- Catching PAVALAHARASI's not-published state at the reconfirm step (not after awarding) avoided a
+- Catching YAZHINI's not-published state at the reconfirm step (not after awarding) avoided a
   `not_fundable` failure mid-batch.
 
 ## What Went Wrong

@@ -13,11 +13,11 @@
  */
 import { act, fireEvent, screen, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const NAME = (k: string) => ({ name: `admin.scholarship.${k}` })
 const NUDGE_ON = { applicable: true, sent_at: null, available: true, available_at: null }
 
@@ -105,6 +105,11 @@ describe('the referral pill names its source without a hover', () => {
       build: { referral_source: 'smc', source: { id: 3, code: 'smc', name: 'Test Referring Organisation' } },
     })
     await loaded()
-    expect(screen.getByText('SMC', { exact: false }).textContent).toContain('Test Referring Organisation')
+    // TD-963: on a phone the tag sits beside the status chip and READS the full name (no hover needed).
+    // The desktop tag keeps the short tag, with the full name as its hover title.
+    const phoneTag = screen.getByTestId('partner-chip-phone')
+    expect(phoneTag.textContent).toContain('Test Referring Organisation')
+    expect(phoneTag.getAttribute('title')).toBeNull()
+    expect(screen.getByTestId('partner-chip').textContent).toBe('SMC')
   })
 })

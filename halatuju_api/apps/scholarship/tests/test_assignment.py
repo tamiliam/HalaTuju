@@ -38,13 +38,13 @@ class TestReviewerAssignment(TestCase):
             first_seen_at=timezone.now(), supabase_user_id='rev2-uid', role='reviewer', is_active=True,
             name='Reviewer Two', email='rev2@example.com',
         )
-        cls.viewer = PartnerAdmin.objects.create(
-            supabase_user_id='view-uid', role='admin', is_active=True,
+        cls.viewer = PartnerAdmin.objects.create(   # signed in: refused as not a reviewer (S6b A2)
+            first_seen_at=timezone.now(), supabase_user_id='view-uid', role='admin', is_active=True,
             name='Viewer', email='view@example.com',
         )
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         cls.profile = StudentProfile.objects.create(
-            supabase_user_id='stud', nric='030101-14-1234', name='Priya',
+            supabase_user_id='stud', nric='030303-14-0216', name='Priya',
         )
 
     def setUp(self):
@@ -241,8 +241,8 @@ class TestReviewerAssignment(TestCase):
 
     def test_cannot_assign_a_partner(self):
         # A partner (org rep) has no review role and cannot be assigned work.
-        partner = PartnerAdmin.objects.create(
-            supabase_user_id='partner-assign-uid', role='partner', is_active=True,
+        partner = PartnerAdmin.objects.create(   # signed in: the point is the role, not the sign-in
+            first_seen_at=timezone.now(), supabase_user_id='partner-assign-uid', role='partner', is_active=True,
             name='Partner', email='partner-assign@example.com')
         self._auth('super-uid')
         r = self._assign(partner.id)
@@ -373,7 +373,9 @@ class TestReviewerAssignment(TestCase):
             assign_notify.send_pending()             # the assign-emails cron
         m.assert_called_once_with(
             to_email='rev@example.com', reviewer_name='Reviewer',
-            ref=pool_ref(self.app.id), programme='B40', review_by=ANY)
+            ref=pool_ref(self.app.id), programme='B40', review_by=ANY,
+            # The owner changed the rule on 29 Nov 2026: a reply goes to the admin who assigned.
+            reply_to=['super@example.com'])
 
     def test_unassign_sends_no_email(self):
         self.app.assigned_to = self.reviewer

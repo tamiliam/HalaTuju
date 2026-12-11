@@ -106,8 +106,8 @@ class AdminStaffPermissionsView(_AdminBase):
         if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
             return None, None, self._deny_role()
         # T3: the profile and the mentor link ride on this query (the person page's `person` block).
-        target = (PartnerAdmin.objects.select_related('reviewer_profile', 'mentor')
-                  .filter(pk=admin_id).first())
+        target = (courses_public.staff_membership.annotate(PartnerAdmin.objects)   # S6b: roles, same query
+                  .select_related('reviewer_profile', 'mentor').filter(pk=admin_id).first())
         fence = courses_public.staff_target_readable if read else courses_public.staff_target_manageable
         if target is None or not fence(admin, target):
             return None, None, Response({'error': 'Admin not found', 'code': 'not_found'},
@@ -137,10 +137,11 @@ class AdminStaffPermissionsView(_AdminBase):
                          'email': target.email, 'created_at': target.created_at,
                          'signed_in': target.first_seen_at is not None,
                          'paused': target.paused_at is not None,
-                         'preset': list(sp.preset_for(target.role)), 'manageable': manageable,
+                         # S6c: a leftover finance / qc row shows the preset it held at S6b, as `is_custom`
+                         'preset': list(sp.old_preset(target.role)), 'manageable': manageable,
                          # M1a (owner O12, addendum): each table's own preset, for that table's "Custom".
                          'table_presets': staff_tables_admin.table_presets(target),
-                         'permissions': list(sp.resolve(target)),
+                         'permissions': list(sp.on_record(target)),
                          'custom': sp.is_custom(target), 'keys': list(spa.editable_keys()),
                          # M2b D9: the v2 page keys by group (`v2_keys`) and the stored ones (`v2_held`).
                          **spa.v2_editor(target, admin),
@@ -208,6 +209,15 @@ def _since_joining_again(target):
     return Q(created_at__gte=target.created_at) | Q(~restored)
 
 
+def _changed_anything(row):
+    """False for a row that changed no key and is not a role reset: D1's `edit_null` rows (S6a, a NULL written
+    out as the same list, `before` == `after`) would read as a blank line and push a real change out of
+    `HISTORY_LIMIT`, so they are skipped BEFORE the limit (S6a review F1). Every row stays in the table."""
+    if row.kind == 'role_change':
+        return True
+    return set(row.before or []) != set(row.after or [])
+
+
 def _permission_history(target, viewer):
     """The target's `StaffPermissionChange` rows, newest first, worded-ready for the screen.
 
@@ -223,11 +233,15 @@ def _permission_history(target, viewer):
     show the new organisation the old one's changes and its admins' addresses (review, 2026-10-22).
 
     ⚠ A RE-INVITE AFTER CANCEL READS AS NEW (owner, 23 Nov, S1b): the list starts at the restore
-    (`_since_joining_again`). A read filter only: every row stays in the table."""
+    (`_since_joining_again`). A read filter only: every row stays in the table.
+
+    ⚠ A ROW THAT CHANGED NO KEY IS NOT SHOWN, and the limit counts only rows shown (`_changed_anything`,
+    S6a review F1). The read stays one statement; a person's history is short."""
     from apps.courses.models import PartnerAdmin
     from ..models import StaffPermissionChange
     qs = StaffPermissionChange.objects.filter(target=target, organisation_id=target.owning_organisation_id)
-    rows = list(qs.filter(_since_joining_again(target)).order_by('-created_at', '-id')[:HISTORY_LIMIT])
+    rows = [r for r in qs.filter(_since_joining_again(target)).order_by('-created_at', '-id')
+            if _changed_anything(r)][:HISTORY_LIMIT]
     emails = {r.changed_by_email for r in rows if r.changed_by_email and r.changed_by_role != 'super'}
     names = {}
     if emails and target.owning_organisation_id is not None:
@@ -306,11 +320,17 @@ class AdminTeamTableView(_AdminBase):
 class AdminTeamCandidatesView(_AdminBase):
     """GET admin/team/<table>/candidates/ — the Add sheet: ACTIVE members of the caller's organisation
     (a super: every organisation, or ``?organisation=<id>``) the caller may act on, not in that table,
-    whom an Add would accept. Revoked / inactive people and other organisations' are never listed."""
+    whom an Add would accept. Revoked / inactive people and other organisations' are never listed.
+
+    An invitee who has never signed in is still LISTED, flagged ``signed_in`` False (the one
+    `staff_lifecycle.has_signed_in` rule; the sheet labels it "Not signed in yet"), but an Add of them is
+    refused ``not_arrived`` (S6b, owner: Invite > Sign-in > Membership > Role): they join the role they
+    were invited to at first sign-in, and only a member holds a role."""
 
     def get(self, request, table):
         from apps.courses import staff_permissions as sp
         from apps.courses import staff_tables
+        from .. import staff_lifecycle
         from .. import staff_tables_admin as sta
         admin = self.get_admin(request)
         if not admin:
@@ -327,6 +347,7 @@ class AdminTeamCandidatesView(_AdminBase):
         for a, plan in sta.candidates(admin, table, org_id):
             rows.append({'id': a.pk, 'name': a.name, 'email': a.email,
                          'lead': sp.is_lead_tier(a), 'mentor_only': a.is_mentor,
+                         'signed_in': staff_lifecycle.has_signed_in(a),
                          'tables': list(staff_tables.tables(a)),
                          'consequences': plan.get('consequences', [])})
         return Response({'table': table, 'candidates': rows})

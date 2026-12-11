@@ -96,6 +96,56 @@ describe('the stream slots are never filled in on the student behalf', () => {
   })
 })
 
+describe('request #91 — subject names are always Bahasa Melayu, A to Z', () => {
+  const texts = (select: HTMLSelectElement) =>
+    Array.from(select.options).filter((o) => o.value).map((o) => o.textContent as string)
+  const sortedBm = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b))
+  const subjectSelects = () =>
+    screen
+      .queryAllByText('onboarding.selectSubject')
+      .map((option) => option.closest('select') as HTMLSelectElement)
+
+  it('shows the core labels in BM while the reader is in English', () => {
+    render(<GradesInputPage />)
+
+    expect(screen.getByText('Bahasa Inggeris')).toBeTruthy()
+    expect(screen.getByText('Matematik')).toBeTruthy()
+    expect(screen.queryByText('English')).toBeNull()
+    expect(screen.queryByText('Mathematics')).toBeNull()
+  })
+
+  it('lists the stream pool in BM A to Z, and keeps a saved pick selected', () => {
+    localStorage.setItem(KEY_STREAM, 'science')
+    localStorage.setItem(KEY_ALIRAN, JSON.stringify(['phy', 'chem']))
+    localStorage.setItem(KEY_GRADES, JSON.stringify({ ...allCoresGraded(), phy: 'A', chem: 'B' }))
+    render(<GradesInputPage />)
+
+    const selects = subjectSelects()
+    expect(selects[0].value).toBe('phy')
+    const names = texts(selects[0])
+    expect(names).toEqual(sortedBm(names))
+    expect(names[0]).toBe('Biologi')
+    expect(names).toContain('Fizik')
+    expect(names).not.toContain('Physics')
+  })
+
+  it('lists the elective pool in BM A to Z, and keeps a saved pick selected', () => {
+    localStorage.setItem(KEY_STREAM, 'science')
+    localStorage.setItem(KEY_ELEKTIF, JSON.stringify(['b_tamil']))
+    localStorage.setItem(KEY_GRADES, JSON.stringify({ ...allCoresGraded(), b_tamil: 'A' }))
+    render(<GradesInputPage />)
+
+    const elective = subjectSelects()[4]
+    expect(elective.value).toBe('b_tamil')
+    const names = texts(elective)
+    expect(names).toEqual(sortedBm(names))
+    expect(names[0]).toBe('Al-Adab Wa Al-Balaghah')
+    expect(names).toContain('Bahasa Tamil')
+    expect(names).not.toContain('Tamil')
+    expect(names).not.toContain('Economics')
+  })
+})
+
 describe('saving records only subjects that carry a grade', () => {
   it('drops a named-but-ungraded stream subject', async () => {
     localStorage.setItem(KEY_STREAM, 'science')

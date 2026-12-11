@@ -12,7 +12,7 @@ from apps.scholarship.academic_engine import read_slip
 from apps.scholarship.higher_results import _compare_stpm, red_chips, student_higher_check
 from apps.scholarship.tests.test_slip_check_matrix import (
     DEGREE, EXACT_READ, GENUINE, SHORT_ROWS, SPM_HELD, SPM_ROWS, STPM_GRADES, STPM_HELD, STPM_ROWS,
-    SUBMITTED, UNSURE, _academic, _app, _doc, spm_read, stpm_read)
+    CERTAIN, SUBMITTED, _academic, _app, _doc, spm_read, stpm_read)
 
 
 class Q1SpmShortRead(TestCase):
@@ -174,14 +174,15 @@ class Q7OneDegreeTest(TestCase):
         self.assertEqual(results_route.higher_need(app), 'required_with_slip')
 
     @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
-    def test_a_matric_code_under_a_degree_name_keeps_the_owed_cap(self):
+    def test_a_matric_code_under_a_degree_name_keeps_the_owed_reason(self):
         from apps.scholarship import higher_owed
         app = _app(SPM_HELD, self._plan('matric', 'Ijazah Sarjana Muda Kejuruteraan'), SUBMITTED)
         _doc(app, 'results_slip', spm_read(SPM_ROWS), GENUINE)
         self.assertTrue(results_route.degree_bound(app))
         self.assertTrue(higher_owed.undeclared(app))
         fact = _academic(app)
-        self.assertEqual(fact['status'], UNSURE)
+        # P2b2: owed higher results no longer cap the card (docs/decisions.md:3-5).
+        self.assertEqual(fact['status'], CERTAIN)
         self.assertIn('higher_results_not_declared', {i['code'] for i in fact['unresolved']})
 
     def test_form_six_code_never_wins_over_a_degree_name(self):

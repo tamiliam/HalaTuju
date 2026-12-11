@@ -180,12 +180,15 @@ class TheDoors(TestCase):
         self.assertEqual((auth['status'], auth['doc_seen'], auth['model_version']),
                          ('genuine', 'stpm_slip', MODEL_VERSION))
 
-    def test_a_genuine_stpm_document_costs_the_academic_card_no_band(self):
+    def test_a_genuine_stpm_document_is_never_called_not_genuine(self):
         from apps.scholarship.verdict_engine import _apply_genuineness_ladder
         self._results_upload(STPM_CERTIFICATE)
         facts = _apply_genuineness_ladder(self.app, [{'fact': 'academic', 'status': 'verified',
                                                       'evidence': [], 'unresolved': []}])
-        self.assertEqual(facts[0]['status'], 'verified')
+        # Key doc v1.2, Academic "Document in the wrong slot" (an STPM certificate in the SPM slot), and
+        # "Results red (no grade on the slip can be read)": Can't verify. Genuine, so no not-genuine caveat.
+        self.assertEqual(facts[0]['status'], 'gap')
+        self.assertEqual(facts[0]['band'], 'unverifiable')
         self.assertNotIn('document_not_genuine', [i['code'] for i in facts[0]['unresolved']])
 
     def test_the_online_checker_page_is_stored_as_not_a_results_document(self):

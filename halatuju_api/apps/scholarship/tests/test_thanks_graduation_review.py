@@ -189,7 +189,7 @@ class ThanksOnTheScholarFileTest(TestCase):
         self._assert_untouched()
 
     def _staff_mentor_of(self, app):
-        person = make_admin('reviewer', owning_org=self.org)
+        person = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())   # S6b: a member
         from apps.scholarship.models import Mentor
         person.mentor = Mentor.objects.create(organisation=self.org)
         person.save(update_fields=['mentor'])

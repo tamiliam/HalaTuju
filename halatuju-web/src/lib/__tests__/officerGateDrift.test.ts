@@ -110,8 +110,8 @@ describe('parse sanity — the api rules were really found', () => {
     expect(holdKeys).toEqual(['review', 'see_all'])
     expect([...listedKeys].sort()).toEqual([...holdKeys].sort())
     expect([...listedKinds].sort()).toEqual(['org_admin', 'super'])
-    // The standard presets this yields: the five the super was offered before, Finance never.
-    expect([...reviewRoles].sort()).toEqual(['admin', 'org_admin', 'qc', 'reviewer', 'super'])
+    // The standard presets this yields: four since S6c retired the qc preset.
+    expect([...reviewRoles].sort()).toEqual(['admin', 'org_admin', 'reviewer', 'super'])
     expect(servicesSrc).not.toMatch(/R1_SUPER_TARGET_ROLES\s*=/)
   })
 })

@@ -12,254 +12,151 @@
 import type { ReactNode } from 'react'
 import type { ApplicantDocument } from '@/lib/api'
 import { formatNric } from '@/lib/scholarship'
+import { DocChip } from '@/components/DocChip'
+import type { DocChipData } from '@/lib/docChips'
+import { incomeActionKey } from '@/lib/incomeStudentChips'
+import { servedChips } from './servedChips'
 
-// ── Vision OCR chip (S13 — soft signal under the IC upload) ──────────────
+// ── The identity cards (chip Doc 7): the SERVED chips only ──────────────────
 
-export type ICCheckKind = 'match' | 'partial' | 'mismatch' | 'unreadable' | 'none'
+const IC = 'scholarship.docs.icCheck.'
 
-function icVerdictKind(verdict: string): ICCheckKind {
-  if (verdict === 'match') return 'match'
-  if (verdict === 'partial') return 'partial'
-  if (verdict === 'mismatch') return 'mismatch'
-  if (verdict === 'unreadable') return 'unreadable'
-  return 'none'
+/** The i18n key for a student action line on an IC chip. Your own IC is checked against what you entered;
+ *  the earner's IC against their income document, so its lines say "their". */
+function icActionKey(c: DocChipData, earner: boolean): string {
+  const a = c.student_action
+  if (a === 'we_check') return IC + 'action.weCheck'
+  if (a === 'fix_entry') return IC + 'action.' + (earner ? 'fixProof' : c.key === 'icNo' ? 'fixIc' : 'fixName')
+  return IC + 'action.' + (earner ? 'reuploadTheirs' : 'reupload')
 }
 
-/** Per-item IC checklist (replaces the old single chip): IC No / Name / Address, each
- *  with the value Vision READ and its status — so the student sees what PASSED too.
- *  Address is a SOFT data point: the MyKad address is often outdated and there are other
- *  sources, so it is NEVER a hard "mismatch"/blocker — just shown for reference. Cikgu
- *  Gopal (rendered below) gives the detailed "what to do" only when there's a real problem. */
-export function ICChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
-  if (!doc.vision_run_at) return null
-
-  const badge = (kind: ICCheckKind) => {
-    const cls: Record<ICCheckKind, string> = {
-      match: 'bg-positive-50 text-positive-700 ring-positive-200',
-      partial: 'bg-caution-50 text-caution-700 ring-caution-200',
-      mismatch: 'bg-critical-50 text-critical-700 ring-critical-200',
-      unreadable: 'bg-ground-50 text-ground-600 ring-ground-200',
-      none: 'bg-ground-50 text-ground-500 ring-ground-200',
-    }
-    return (
-      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${cls[kind]}`}>
-        {t(`scholarship.docs.icCheck.${kind}`)}
-      </span>
-    )
-  }
-
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
-  // Genuineness fingerprint (verification-assurance): when the card doesn't look like a
-  // real MyKad photo, an honest amber note — the matched name/IC stay green (they DID
-  // match what was typed), but we don't pretend the document is verified. Never blocks;
-  // the existing "Replace" link is the re-upload path.
-  const suspect = !!doc.authenticity?.status && doc.authenticity.status !== 'genuine'  // canonical: suspect / not_<type>
-
+/** The served IC checklist: the Type chip (only when the card is not genuine), IC No and Name chips (the
+ *  field name only), each amber / red one with the line saying what the student does next; the Address
+ *  plain (a MyKad address is often old, so it is never checked); then the served note (not a real MyKad,
+ *  or a sample copy). `doc_chips_identity` decides every state and action; this draws them in order. */
+function IdentityRows({ doc, t, value, earner }: { doc: ApplicantDocument; t: (key: string) => string
+  value: Record<string, string | undefined>; earner: boolean }) {
+  const chips = servedChips(doc)
+  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
+  const notes = chips.filter((c) => c.kind === 'note')
+  const plain = capped ? [] : chips.filter((c) => c.kind === 'plain' && (c.value ?? value[c.key]))
+  if (!chips.some((c) => c.kind === 'fact') && !plain.length && !notes.length) return null
   return (
     <>
       <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-        {row(t('scholarship.docs.icCheck.icNo'), formatNric(doc.vision_nric || ''), badge(icVerdictKind(doc.vision_nric_verdict)))}
-        {row(t('scholarship.docs.icCheck.name'), doc.vision_name, badge(icVerdictKind(doc.vision_name_verdict)))}
-        {doc.vision_address
-          ? row(
-              t('scholarship.docs.icCheck.address'),
-              doc.vision_address,
-              <span className="shrink-0 rounded-full bg-ground-50 px-2 py-0.5 text-[10px] text-ground-500 ring-1 ring-ground-200">
-                {t('scholarship.docs.icCheck.fromIc')}
-              </span>,
-            )
-          : null}
+        {chipRows(chips, t, value, (c) => icActionKey(c, earner), IC)}
+        {plain.map((c) => <div key={c.key}>{row(t(c.label ?? IC + c.key), String(c.value ?? value[c.key]))}</div>)}
       </div>
-      {suspect && (
-        <div className="mt-2 flex items-start gap-2 rounded-xl border border-caution-200 bg-caution-50 px-3 py-2.5">
-          <svg className="mt-0.5 h-4 w-4 shrink-0 text-caution-700" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-          </svg>
-          <p className="text-xs text-caution-800">{t(doc.authenticity?.doc_seen === 'sample_document' ? 'scholarship.docs.genuineness.sampleDoc' : 'scholarship.docs.icCheck.notGenuine')}</p>
-        </div>
-      )}
+      {notes.map((c, i) => <NoteBox key={`${c.key}-${i}`} text={t(c.label ?? '')} />)}
     </>
   )
 }
 
-/** Income earner IC checklist (Check-1 Income) — the SAME standard as the Identity IC
- *  card (IC No / Name / Address, each with the value Vision READ), but the verdict is the
- *  RELATIONSHIP, not an identity match against the student: the NRIC is the EARNER's, so it
- *  is shown for reference only; the Name carries a "links to your family" / "doesn't match"
- *  badge (father/brother/sister via the shared patronymic, mother via birth cert, guardian
- *  via letter). Cikgu Gopal (below) gives the "what to do" only on a real mismatch. */
-export function IncomeIcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string, vars?: Record<string, string>) => string }) {
+const nricOf = (v: unknown) => (typeof v === 'string' && v ? formatNric(v) : '')
+
+/** Your own IC (chip Doc 7): IC No and Name are checked against what you entered. */
+export function ICChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
+  if (!doc.vision_run_at) return null
+  const value = { icNo: nricOf(doc.vision_nric), name: doc.vision_name, address: doc.vision_address }
+  return <IdentityRows doc={doc} t={t} value={value} earner={false} />
+}
+
+/** The earner's IC (chip Doc 7): IC No and Name are checked against that person's income document (the STR or
+ *  the payslip): green when they match, grey when they disagree (the income document shows the red) or when there
+ *  is no income document yet, amber
+ *  when the card could not be read or looks like another family member's card. */
+export function IncomeIcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.income_ic_check
   if (!chk || !doc.vision_run_at) return null
+  const value = { icNo: nricOf(chk.nric), name: chk.name, address: chk.address }
+  return <IdentityRows doc={doc} t={t} value={value} earner />
+}
 
-  // The point of the earner IC is to MATCH the cluster's income proof (STR / salary slip).
-  // Show that cross-check: green "Matches the STR document", red on a clash, neutral "from
-  // their IC" before any proof exists. (The relationship to the student lives on the birth
-  // certificate now, voiced by Cikgu Gopal — not on this card.)
-  const proofDoc = chk.proof_kind ? t(`scholarship.docs.type.${chk.proof_kind}`) : ''
-  const ring: Record<'match' | 'mismatch' | 'none', string> = {
-    match: 'bg-positive-50 text-positive-700 ring-positive-200',
-    mismatch: 'bg-critical-50 text-critical-700 ring-critical-200',
-    none: 'bg-ground-50 text-ground-500 ring-ground-200',
-  }
-  const matchTag = (status?: string) => {
-    const kind = status === 'match' ? 'match' : status === 'mismatch' ? 'mismatch' : 'none'
-    const label =
-      status === 'match' && proofDoc
-        ? t('scholarship.docs.incomeIcCheck.matchesProof', { doc: proofDoc })
-        : status === 'mismatch' && proofDoc
-          ? t('scholarship.docs.incomeIcCheck.proofMismatch', { doc: proofDoc })
-          : t('scholarship.docs.icCheck.fromTheirIc')
-    return (
-      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${ring[kind]}`}>
-        {label}
-      </span>
-    )
-  }
-  const neutralTag = (
-    <span className="shrink-0 rounded-full bg-ground-50 px-2 py-0.5 text-[10px] text-ground-500 ring-1 ring-ground-200">
-      {t('scholarship.docs.icCheck.fromTheirIc')}
-    </span>
-  )
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
+/** One checklist row: the field name, the value read (none on a Type or capped row), the chip, and the
+ *  action line under it (the income, bill and STR checklists). */
+function row(label: string, val: string | undefined, right?: ReactNode, below?: ReactNode) {
   return (
-    <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {chk.nric ? row(t('scholarship.docs.icCheck.icNo'), formatNric(chk.nric), matchTag(chk.proof_nric_status)) : null}
-      {row(t('scholarship.docs.icCheck.name'), chk.name, matchTag(chk.proof_name_status))}
-      {chk.address ? row(t('scholarship.docs.icCheck.address'), chk.address, neutralTag) : null}
+    <div className="py-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-xs text-ground-700">
+          <span className="font-medium text-ground-600">{label}: </span>
+          {val !== undefined ? <span className="break-words">{val || '—'}</span> : null}
+        </p>
+        {right}
+      </div>
+      {below}
     </div>
   )
 }
 
-/** Member-tagged salary slip / EPF checklist (Check-1 Income). Reads the EARNER's facts
- *  (Name · IC No · Amount · Period) and verifies the Name + IC No against the IC the
- *  student uploaded for that SAME member — never against the student. So a father's
- *  payslip is checked against the father's IC, and Gopal (below) never tells the student
- *  to edit their own name. Amount + period are soft data points shown for reference. */
+/** Chip Sprints 2-5: ONE drawing of the served fact chips as checklist rows, in
+ *  order: the field name, the value read (none on the Type or under a red Type), the chip, and the action
+ *  line on an amber / red one. No per-type rule here. A value the chip itself carries (chip S7: only the
+ *  offer's Reporting date) is the one the server chose to show, so it is drawn as served, red Type or not. */
+export function chipRows(chips: DocChipData[], t: (key: string) => string, value: Record<string, string | undefined>,
+  actionKey: (c: DocChipData) => string, prefix = ''): ReactNode[] {
+  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
+  return chips.filter((c) => c.kind === 'fact').map((c) => {
+    const label = t(c.label ?? prefix + c.key)
+    const val = c.value !== undefined && c.value !== null ? String(c.value) : c.key === 'type' || capped ? undefined : value[c.key]
+    return <div key={c.key}>{row(label, val,
+      <DocChip state={c.state}>{label}</DocChip>, c.student_action !== 'none'
+        ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(actionKey(c))}</p>
+        : null)}</div>
+  })
+}
+
+/** Member-tagged salary slip / EPF checklist (Check-1 Income), chip Sprint 3 (owner 2026-11-28): Type,
+ *  Name, IC No and the slip's Date chips (the field name only), each amber / red one with the line saying
+ *  what the student does next; then the other values the document read, plain. Name and IC No are
+ *  checked against the IC the student uploaded for that SAME member, never against the student. The
+ *  officer sees the same colours. */
 export function IncomeProofChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.income_proof_check
   if (!chk) return null
-
-  const cls: Record<ICCheckKind, string> = {
-    match: 'bg-positive-50 text-positive-700 ring-positive-200',
-    partial: 'bg-caution-50 text-caution-700 ring-caution-200',
-    mismatch: 'bg-critical-50 text-critical-700 ring-critical-200',
-    unreadable: 'bg-ground-50 text-ground-600 ring-ground-200',
-    none: 'bg-ground-50 text-ground-500 ring-ground-200',
+  const all = servedChips(doc)
+  const value: Record<string, string | undefined> = {
+    name: chk.name ?? '', icNo: typeof chk.nric === 'string' && chk.nric ? formatNric(chk.nric) : '',
+    date: (chk.points || []).find((p) => p.key === 'period')?.value ?? '',
   }
-  // A status pill vs the member's IC. 'no_ref' (that IC not uploaded / not read) is a
-  // neutral nudge, never a problem.
-  const vsIc = (status: string) => {
-    const kind: ICCheckKind = status === 'match' ? 'match' : status === 'mismatch' ? 'mismatch' : 'none'
-    const label =
-      status === 'match'
-        ? t('scholarship.docs.incomeProofCheck.matchesIc')
-        : status === 'mismatch'
-          ? t('scholarship.docs.incomeProofCheck.mismatchIc')
-          : t('scholarship.docs.incomeProofCheck.addIc')
-    return (
-      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${cls[kind]}`}>
-        {label}
-      </span>
-    )
-  }
-  const fromDoc = (
-    <span className="shrink-0 rounded-full bg-ground-50 px-2 py-0.5 text-[10px] text-ground-500 ring-1 ring-ground-200">
-      {t('scholarship.docs.incomeProofCheck.fromDoc')}
-    </span>
-  )
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {row(t('scholarship.docs.incomeProofCheck.name'), chk.name, vsIc(chk.name_status))}
-      {chk.nric ? row(t('scholarship.docs.incomeProofCheck.icNo'), formatNric(chk.nric), vsIc(chk.nric_status)) : null}
-      {chk.points.map((p) => (
-        <div key={p.key}>{row(t(`scholarship.docs.incomeProofCheck.${p.key}`), p.value, fromDoc)}</div>
+      {chipRows(all, t, value, incomeActionKey, 'scholarship.docs.incomeProofCheck.')}
+      {all.filter((c) => c.kind === 'plain').map((c, i) => (
+        <div key={`${c.key}-${i}`}>{row(t(c.label ?? `scholarship.docs.incomeProofCheck.${c.key}`), String(c.value ?? ''))}</div>
       ))}
     </div>
   )
 }
 
-/** Utility bill checklist (Check-1 Income). The meaningful check is the home ADDRESS (these
- *  confirm where the family lives) — the bill is in a parent's name, so the name is a data
- *  point, never matched to the student. Monthly charge + any unpaid balance are shown (a high
- *  arrears is a soft hardship signal the coordinator weighs). */
+/** The i18n key for a student action line on a bill chip. */
+function billActionKey(c: DocChipData): string {
+  const a = c.student_action
+  if (a === 'fix_entry') return `scholarship.docs.utilityCheck.action.${c.key === 'name' ? 'fixName' : 'fixAddress'}`
+  return `scholarship.docs.utilityCheck.action.${a === 'add_doc' ? 'addDoc' : a === 'we_check' ? 'weCheck' : 'reupload'}`
+}
+
+/** Utility bill checklist (Check-1 Income), chip Sprint 2 (owner 2026-11-28): Type, Name, Address and
+ *  Date chips (the field name only; colour and symbol carry the state), each amber / red one with the
+ *  line saying what the student does next; then the monthly charge as a plain value. The officer sees
+ *  the same colours. */
 export function UtilityChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.utility_check
   if (!chk) return null
-
-  const cls: Record<ICCheckKind, string> = {
-    match: 'bg-positive-50 text-positive-700 ring-positive-200',
-    partial: 'bg-caution-50 text-caution-700 ring-caution-200',
-    mismatch: 'bg-critical-50 text-critical-700 ring-critical-200',
-    unreadable: 'bg-ground-50 text-ground-600 ring-ground-200',
-    none: 'bg-ground-50 text-ground-500 ring-ground-200',
-  }
-  const addrPill =
-    chk.address_status === 'found'
-      ? <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${cls.match}`}>{t('scholarship.docs.utilityCheck.addressOk')}</span>
-      : chk.address_status === 'not_found'
-        ? <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${cls.mismatch}`}>{t('scholarship.docs.utilityCheck.addressMismatch')}</span>
-        : <span className={`shrink-0 rounded-full bg-ground-50 px-2 py-0.5 text-[10px] text-ground-500 ring-1 ring-ground-200`}>{t('scholarship.docs.incomeProofCheck.fromDoc')}</span>
-  const fromDoc = (
-    <span className="shrink-0 rounded-full bg-ground-50 px-2 py-0.5 text-[10px] text-ground-500 ring-1 ring-ground-200">
-      {t('scholarship.docs.incomeProofCheck.fromDoc')}
-    </span>
-  )
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
+  const chips = servedChips(doc)
+  const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {row(t('scholarship.docs.utilityCheck.address'), chk.address, addrPill)}
-      {chk.monthly_bill ? row(t('scholarship.docs.utilityCheck.monthlyBill'), chk.monthly_bill, fromDoc) : null}
-      {chk.unpaid_balance ? row(t('scholarship.docs.utilityCheck.unpaidBalance'), chk.unpaid_balance, fromDoc) : null}
+      {chipRows(chips, t, { address: chk.address }, billActionKey, 'scholarship.docs.utilityCheck.')}
+      {chk.monthly_bill?.trim() && !capped ? row(t('scholarship.docs.utilityCheck.monthlyBill'), chk.monthly_bill.trim()) : null}
     </div>
   )
 }
 
-/** STR document checklist (Check-1 Income). Reads the recipient (Name · IC No) and the
- *  currency facts (Status · Year) and verifies Name + IC against the STR EARNER's IC —
- *  the STR is the household benefit in the earner's name. A stale/rejected STR is
- *  flagged (STR is annual — an out-of-date one no longer proves B40). */
 /** Shared honest genuineness note for the standardised supporting documents (STR / results
  *  slip / BC / EPF) — verification-assurance Sprint 2. Shows an amber "this doesn't look like
  *  a genuine document" note when the fingerprint is low-confidence or wrong-type. Never blocks;
- *  re-upload via the card's existing controls. (The IC has its own note in ICChecklist.) */
+ *  re-upload via the card's existing controls. (Both ICs draw their served notes in their own checklists.) */
 /** What the higher-results check says a page IS when the owner ruled it does not count (2026-10-29,
  *  `genuineness/matric_poly_doc.py`, served as `final_owed`): a NON-FINAL page — a semester result
  *  slip, a polytechnic's student portal, a transcript printing an in-progress status — asks for the
@@ -285,255 +182,156 @@ export function genuinenessNoteKey(docSeen: string | undefined, docType = '', st
 export function GenuinenessNote({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const s = doc.authenticity?.status
   if (!s || s === 'genuine') return null   // show for any non-genuine canonical status (suspect / not_<type>)
+  // chip Doc 7 (review r1): a READ earner's IC with served chips draws its served note in its own checklist,
+  // never this one too (one note per card); a card not read yet keeps this note
+  if (doc.doc_type === 'parent_ic' && doc.vision_run_at && servedChips(doc).length > 0) return null
+  return <NoteBox text={t(genuinenessNoteKey(doc.authenticity?.doc_seen, doc.doc_type, s))} />
+}
+
+export function NoteBox({ text }: { text: string }) {
   return (
     <div className="mt-2 flex items-start gap-2 rounded-xl border border-caution-200 bg-caution-50 px-3 py-2.5">
       <svg className="mt-0.5 h-4 w-4 shrink-0 text-caution-700" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
       </svg>
-      <p className="text-xs text-caution-800">{t(genuinenessNoteKey(doc.authenticity?.doc_seen, doc.doc_type, s))}</p>
+      <p className="text-xs text-caution-800">{text}</p>
     </div>
   )
 }
 
+const S = 'scholarship.docs.strCheck.'
+const I = 'scholarship.docs.incomeProofCheck.action.'
+/** The i18n key for a student action line on an STR chip. */
+function strActionKey(c: DocChipData): string {
+  const a = c.student_action
+  if (a === 'fix_entry') return I + (c.key === 'icNo' ? 'fixIc' : 'fixName')
+  if (a === 'we_check') return I + 'weCheck'
+  if (a === 'add_doc') return S + 'action.' + (c.key === 'status' ? 'salary' : 'thisYear')
+  return S + 'action.' + (c.key === 'type' || c.reason?.startsWith('not_') ? 'uploadStr' : 'reupload')
+}
+
+/** STR checklist (Check-1 Income), chip Sprint 4 (owner 2026-11-29): Type (only when the page is not
+ *  genuine), Name, IC No (only when a number was read), Status and Year chips, the field name only, each
+ *  amber / red one with the line saying what the student does next. Name and IC No are checked against
+ *  the STR earner's IC. The officer sees the same colours. */
 export function StrChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.str_check
   if (!chk) return null
-
-  const cls: Record<ICCheckKind, string> = {
-    match: 'bg-positive-50 text-positive-700 ring-positive-200',
-    partial: 'bg-caution-50 text-caution-700 ring-caution-200',
-    mismatch: 'bg-critical-50 text-critical-700 ring-critical-200',
-    unreadable: 'bg-ground-50 text-ground-600 ring-ground-200',
-    none: 'bg-ground-50 text-ground-500 ring-ground-200',
+  const value: Record<string, string | undefined> = {
+    recipient: chk.name ?? '', icNo: typeof chk.nric === 'string' && chk.nric ? formatNric(chk.nric) : '', status: chk.status ?? '', year: chk.year ?? '',
   }
-  const pill = (kind: ICCheckKind, label: string) => (
-    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${cls[kind]}`}>{label}</span>
-  )
-  const vsIc = (status: string) =>
-    status === 'match'
-      ? pill('match', t('scholarship.docs.incomeProofCheck.matchesIc'))
-      : status === 'mismatch'
-        ? pill('mismatch', t('scholarship.docs.incomeProofCheck.mismatchIc'))
-        : pill('none', t('scholarship.docs.incomeProofCheck.addIc'))
-  // The STR model is exactly four variables — Name · IC · Status · Year (owner 2026-07-07).
-  // STATUS answers "is it approved?" (Lulus/diluluskan); YEAR answers "is it for this cycle?"
-  // (a date, never an amount). The single currency ladder decomposes onto the two axes.
-  const APPROVED_STATES = ['current', 'unconfirmed']   // a "Lulus" was read/inferred
-  // TD-403: a page of ANOTHER year — earlier ('stale', whether or not its status read) or later
-  // ('future' — likely next year's application) — carries no status chip at all: its status is about
-  // another year, so "Approved" would claim what we do not know. The Year row says what is needed.
-  const statusPill =
-    APPROVED_STATES.includes(chk.current_status)
-      ? pill('match', t('scholarship.docs.strCheck.approved'))
-      : chk.current_status === 'unknown'
-        ? pill('none', t('scholarship.docs.strCheck.unknown'))
-        : chk.current_status === 'future' || chk.current_status === 'stale'
-          ? null
-          : pill('mismatch', t(`scholarship.docs.strCheck.${chk.current_status}`))
-  // Year: current (dated this cycle) → green; unconfirmed (approved, no date) → amber; stale
-  // (prior year) → red; future (a later year) → amber, neutral wording; anything not approved →
-  // neutral (the Status row carries that story).
-  const yearPill =
-    chk.current_status === 'current'
-      ? pill('match', t('scholarship.docs.strCheck.current'))
-      : chk.current_status === 'unconfirmed'
-        ? pill('partial', t('scholarship.docs.strCheck.unconfirmed'))
-        : chk.current_status === 'stale'
-          ? pill('mismatch', t('scholarship.docs.strCheck.stale'))
-          : chk.current_status === 'future'
-            ? pill('partial', t('scholarship.docs.strCheck.future'))
-            : pill('none', t('scholarship.docs.strCheck.unknown'))
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {row(t('scholarship.docs.strCheck.recipient'), chk.name, vsIc(chk.name_status))}
-      {chk.nric ? row(t('scholarship.docs.strCheck.icNo'), formatNric(chk.nric), vsIc(chk.nric_status)) : null}
-      {row(t('scholarship.docs.strCheck.status'), chk.status, statusPill)}
-      {row(t('scholarship.docs.strCheck.year'), chk.year, yearPill)}
+      {chipRows(servedChips(doc), t, value, strActionKey, S)}
     </div>
   )
 }
 
 // ── Relationship-proof checklists (Check-1 Income): birth cert + guardianship ──
 
-const REL_PILL: Record<ICCheckKind, string> = {
-  match: 'bg-positive-50 text-positive-700 ring-positive-200',
-  partial: 'bg-caution-50 text-caution-700 ring-caution-200',
-  mismatch: 'bg-critical-50 text-critical-700 ring-critical-200',
-  unreadable: 'bg-ground-50 text-ground-600 ring-ground-200',
-  none: 'bg-ground-50 text-ground-500 ring-ground-200',
+
+const R = 'scholarship.docs.relCheck.'
+
+/** The i18n key for a student action line on a relationship chip. */
+function relActionKey(c: DocChipData): string {
+  const a = c.student_action
+  if (a === 'fix_entry') return R + 'action.fixEntry'
+  if (a === 'we_check') return I + 'weCheck'
+  // a wrong type (the Type chip and the name chips it caps) asks for the birth certificate itself; unreadable stays generic
+  return c.key === 'type' || c.reason?.startsWith('not_') ? R + 'action.reuploadBc' : R + 'action.reupload'
 }
 
-function relPill(status: string, t: (k: string) => string): ReactNode {
-  const kind: ICCheckKind =
-    status === 'match' ? 'match'
-      : status === 'mismatch' ? 'mismatch'
-        : status === 'check' || status === 'check_near' || status === 'check_name' || status === 'check_both' ? 'partial'
-          : 'none'
-  const label =
-    status === 'match' ? t('scholarship.docs.relCheck.confirmed')
-      : status === 'mismatch' ? t('scholarship.docs.relCheck.mismatch')
-        : status === 'check_near' ? t('scholarship.docs.relCheck.checkNumberOneDigit')
-          : status === 'check' ? t('scholarship.docs.relCheck.checkNumber')
-            // #19: spelt differently, same IC number. The student must NOT be told to correct a
-            // certificate — the document is right and the spelling difference is real.
-            : status === 'check_name' ? t('scholarship.docs.relCheck.checkName')
-              : status === 'check_both' ? t('scholarship.docs.relCheck.checkBoth')   // #78: both read, both slightly off
-                : t('scholarship.docs.relCheck.reviewing')
-  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${REL_PILL[kind]}`}>{label}</span>
+function relBox(rows: ReactNode[]): ReactNode {
+  return <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">{rows}</div>
 }
 
-function relRow(label: string, value: string, right: ReactNode): ReactNode {
-  return (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
-}
-
-/** Birth-certificate checklist — links the student to their mother (the income earner):
- *  Child (vs you) · Mother (vs Mother's IC) · Father (vs your IC's family name). */
+/** Birth-certificate checklist (chip S6): Type (only when the page is not genuine), Child, Mother, Father,
+ *  the field name only, each amber / red chip with the line saying what the student does next. Child is
+ *  checked against you, Mother against her IC, Father against your IC's family name (grey when none is named). */
 export function BcChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.bc_check
   if (!chk) return null
-  return (
-    <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {relRow(t('scholarship.docs.relCheck.child'), chk.child_name, relPill(chk.child_status, t))}
-      {relRow(t('scholarship.docs.relCheck.mother'),
-              [chk.mother_name, chk.mother_nric].filter(Boolean).join(' · '), relPill(chk.mother_status, t))}
-      {chk.father_name ? relRow(t('scholarship.docs.relCheck.father'), chk.father_name, relPill(chk.father_status, t)) : null}
-    </div>
-  )
+  const value: Record<string, string | undefined> = {
+    child: chk.child_name, mother: [chk.mother_name, chk.mother_nric].filter(Boolean).join(' · '), father: chk.father_name,
+  }
+  return relBox(chipRows(servedChips(doc), t, value, relActionKey, R))
 }
 
-/** Guardianship-letter checklist — ties the guardian to the student (the ward):
- *  Guardian (vs Guardian's IC) · Ward (vs you). */
+/** Guardianship-letter checklist (chip S6): Guardian (vs the guardian's IC) and Ward (vs you); no Type chip. */
 export function GuardianshipChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
   const chk = doc.guardianship_check
   if (!chk) return null
-  return (
-    <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {relRow(t('scholarship.docs.relCheck.guardian'),
-              [chk.guardian_name, chk.guardian_nric].filter(Boolean).join(' · '), relPill(chk.guardian_status, t))}
-      {relRow(t('scholarship.docs.relCheck.ward'), chk.ward_name, relPill(chk.ward_status, t))}
-    </div>
-  )
-}
-
-// ── Results-slip clinical 3-check (Check-1 Academic) ─────────────────────
-// Same shape as the IC checklist: three rows the student can read at a glance —
-// Name · Subjects · Results — each with what we read + a pass/fail badge, plus
-// the exam (year) as a soft data point. Cikgu Gopal (below) gives the specific
-// "what to do" only when there's a real problem.
-
-// not_spm: S4, never drawn here. not_compared (owner 2026-11-06): a tertiary student with no SPM prereq —
-// nothing to compare her slip with, so no tick, no warning and NO ROW (nothing was checked, so nothing
-// to say; request #62 review 2).
-export const SLIP_STATUSES = ['match', 'partial', 'mismatch', 'unreadable', 'uncertain', 'pending', 'not_spm', 'not_compared'] as const
-type SlipStatus = (typeof SLIP_STATUSES)[number]
-
-/** The badge's i18n key, or null when the status draws no badge (nothing was compared). */
-export function slipStatusLabelKey(s: SlipStatus): string | null {
-  return s === 'not_spm' || s === 'not_compared' ? null : `scholarship.docs.slipCheck.status.${s}`
-}
-
-function slipBadgeKind(s: SlipStatus): ICCheckKind {
-  if (s === 'match') return 'match'
-  if (s === 'partial' || s === 'uncertain') return 'partial' // amber "please check"
-  if (s === 'mismatch') return 'mismatch'
-  if (s === 'unreadable') return 'unreadable'
-  return 'none' // pending
-}
-
-export function ResultsSlipChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
-  const chk = doc.academic_check
-  if (!chk) return null
-
-  const badge = (s: SlipStatus) => {
-    const labelKey = slipStatusLabelKey(s)
-    if (!labelKey) return null
-    const kind = slipBadgeKind(s)
-    const cls: Record<ICCheckKind, string> = {
-      match: 'bg-positive-50 text-positive-700 ring-positive-200',
-      partial: 'bg-caution-50 text-caution-700 ring-caution-200',
-      mismatch: 'bg-critical-50 text-critical-700 ring-critical-200',
-      unreadable: 'bg-ground-50 text-ground-600 ring-ground-200',
-      none: 'bg-ground-50 text-ground-500 ring-ground-200',
-    }
-    return (
-      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${cls[kind]}`}>
-        {t(labelKey)}
-      </span>
-    )
+  const value: Record<string, string | undefined> = {
+    guardian: [chk.guardian_name, chk.guardian_nric].filter(Boolean).join(' · '), ward: chk.ward_name,
   }
+  return relBox(chipRows(servedChips(doc), t, value, relActionKey, R))
+}
 
-  const row = (label: string, value: string, right: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 py-1.5">
-      <p className="min-w-0 text-xs text-ground-700">
-        <span className="font-medium text-ground-600">{label}: </span>
-        <span className="break-words">{value || '—'}</span>
-      </p>
-      {right}
-    </div>
-  )
+// ── The four academic documents (chip Sprint 5): the SERVED chips only ──────
+// Results slip, higher results, semester result, school-leaving certificate. The server's
+// `doc_chips_academic` decides every state and action; this draws them in order (`chipRows`), then the
+// plain values and the served notes. A payload with no chips draws nothing here (the fallback rules were
+// deleted in Sprint 5 Phase C; the plan deletes every fallback in Sprint 9).
 
-  const entered = chk.slip_count - chk.missing.length
-  const extra = chk.extra || []   // request #62: entered, but the slip does not show it (server's list)
-  const subjectsValue =
-    chk.subjects === 'match'
-      ? t('scholarship.docs.slipCheck.allEntered')
-      : chk.subjects === 'mismatch'
-        ? [
-            chk.missing.length ? `${t('scholarship.docs.slipCheck.missing')}: ${chk.missing.join(', ')}` : '',
-            extra.length ? `${t('scholarship.docs.slipCheck.notOnSlip')}: ${extra.join(', ')}` : '',
-          ].filter(Boolean).join('; ')
-        : '—'
-  const resultsValue =
-    chk.results === 'match'
-      ? t('scholarship.docs.slipCheck.allMatch')
-      : chk.results === 'mismatch'
-        ? chk.mismatched
-            .map((m) => `${m.subject} (${t('scholarship.docs.slipCheck.youTyped')} ${m.typed}, ${t('scholarship.docs.slipCheck.slipSays')} ${m.slip})`)
-            .join('; ')
-        : chk.results === 'uncertain'
-          ? `${t('scholarship.docs.slipCheck.uncertainNote')}: ${(chk.uncertain || []).map((m) => m.subject).join(', ')}`
-          : '—'
+// The web's own slip words (actions, value text) live in the lazy `documentsTab` slice: in
+// `scholarship.*` they rode /scholarship/application's first load. Served labels stay in `scholarship.docs`.
+const A = 'documentsTab.slip.action.'
+const ACADEMIC_LABEL: Record<string, string> = {
+  results_slip: 'scholarship.docs.slipCheck.', higher_results: 'scholarship.docs.slipCheck.',
+  semester_result: 'scholarship.docs.semesterCheck.', school_leaving_cert: 'scholarship.docs.schoolLeavingCheck.',
+}
+export const ACADEMIC_TYPES = Object.keys(ACADEMIC_LABEL)
 
+/** The i18n key for a student action line on an academic chip. Semester method (study 3.5): the words follow the
+ *  REASON where the table gives one (`not_on_page` and `unreadable` share the action `reupload`). A read by the
+ *  semester reader (it serves `cgpa_status`) says "a clearer copy of the whole slip" for `unreadable`; an old
+ *  read keeps today's words. */
+function academicActionKey(c: DocChipData, semesterRead = false): string {
+  const a = c.student_action
+  if (a === 'reupload' && c.reason === 'not_semester_result') return A + 'notSemester'
+  if (a === 'reupload' && c.reason === 'not_on_page') return A + 'notOnPage'
+  if (a === 'reupload' && c.reason === 'unreadable' && semesterRead) return A + 'reuploadWhole'
+  return a === 'fix_entry' ? A + 'fixEntry' : a === 'add_doc' ? A + 'addDoc' : I + (a === 'we_check' ? 'weCheck' : 'reupload')
+}
+
+/** The values read beside the slip's chips (never on the Type or under a red Type). */
+function academicValues(doc: ApplicantDocument, t: (key: string) => string): Record<string, string | undefined> {
+  const s = doc.academic_check
+  if (s) {
+    const L = 'documentsTab.slip.'
+    const extra = s.extra || []   // request #62: entered, but the slip does not show it (server's list)
+    return {
+      name: s.candidate_name ?? '',
+      subjects: s.subjects === 'match' ? t(L + 'allEntered') : [
+        s.missing?.length ? `${t(L + 'missing')}: ${s.missing.join(', ')}` : '',
+        extra.length ? `${t(L + 'notOnSlip')}: ${extra.join(', ')}` : ''].filter(Boolean).join('; '),
+      results: s.results === 'match' ? t(L + 'allMatch')
+        : s.results === 'mismatch' ? (s.mismatched || []).map((m) => `${m.subject} (${t(L + 'youTyped')} ${m.typed}, ${t(L + 'slipSays')} ${m.slip})`).join('; ')
+          : s.results === 'uncertain' ? `${t(L + 'uncertainNote')}: ${(s.uncertain || []).map((m) => m.subject).join(', ')}` : '',
+      exam: s.exam || s.exam_year,
+    }
+  }
+  // A semester slip that prints no CGPA by design (study 3.5): grey CGPA, "Not on this slip"; nothing is asked.
+  if (doc.semester_check?.cgpa_status === 'not_printed') return { cgpa: t('documentsTab.slip.cgpaNotOnSlip') }
+  return {}   // the leaving card shows only the served plain values (its check is not sent)
+}
+
+export function AcademicChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: string) => string }) {
+  const P = ACADEMIC_LABEL[doc.doc_type] ?? ''
+  const semesterRead = doc.semester_check?.cgpa_status !== undefined
+  // Web review r1: an api from before S5 serves the slip's badge words (`slipCheck.status.*`, deleted in
+  // Phase C) as labels; drop those so chipRows draws the field name (`P + key`), as the new api does.
+  // A wrong semester document: the api serves the one ask on the red Type row and none on the capped Name /
+  // IC No rows (`doc_chips_academic.student_action`); this draws what it serves, label and action alike.
+  const chips = (doc.chips ?? []).map((c) => (c.label?.includes('status.') ? { ...c, label: undefined } : c))
+  const value = academicValues(doc, t)
+  const rows = [...chipRows(chips, t, value, (c) => academicActionKey(c, semesterRead), P),
+    ...chips.filter((c) => c.kind === 'plain' && (c.value ?? value[c.key])).map((c) => (
+      <div key={c.key}>{row(t(P + c.key), String(c.value ?? value[c.key]))}</div>))]
   return (
-    <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {row(t('scholarship.docs.slipCheck.name'), chk.candidate_name, badge(chk.name))}
-      {chk.subjects !== 'not_compared' && row(
-        // Only show the "(entered/total)" count when there's a real subjects mismatch;
-        // for match / couldn't-read / pending it's noise (and "(0/0)" looks broken).
-        chk.subjects === 'mismatch' && chk.missing.length > 0
-          ? `${t('scholarship.docs.slipCheck.subjects')} (${entered}/${chk.slip_count})`
-          : t('scholarship.docs.slipCheck.subjects'),
-        subjectsValue,
-        badge(chk.subjects),
-      )}
-      {chk.results !== 'not_compared' && row(t('scholarship.docs.slipCheck.results'), resultsValue, badge(chk.results))}
-      {chk.exam_year || chk.exam
-        ? row(
-            t('scholarship.docs.slipCheck.exam'),
-            chk.exam || chk.exam_year,
-            <span className="shrink-0 rounded-full bg-ground-50 px-2 py-0.5 text-[10px] text-ground-500 ring-1 ring-ground-200">
-              {t('scholarship.docs.slipCheck.fromSlip')}
-            </span>,
-          )
-        : null}
-    </div>
+    <>
+      {rows.length ? <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">{rows}</div> : null}
+      {chips.filter((c) => c.kind === 'note').map((c) => <NoteBox key={c.key} text={t(c.label ?? '')} />)}
+    </>
   )
 }

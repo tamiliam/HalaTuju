@@ -116,7 +116,7 @@ export interface ScholarshipApplication {
   mother_name: string
   mother_occupation: string
   mother_occupation_other: string
-  other_family_members: Array<{ role: 'brother' | 'sister' | 'guardian'; occupation: string; occupation_other?: string }>
+  other_family_members: Array<{ role: 'brother' | 'sister' | 'guardian'; occupation: string; occupation_other?: string; name?: string }>
   // Income Check-1 wizard answers (Documents → Household income).
   income_route: '' | 'str' | 'salary'
   income_earner: '' | 'father' | 'mother' | 'guardian' // STR route (single earner)
@@ -131,6 +131,10 @@ export interface ScholarshipApplication {
     { reason?: string; since?: string }>>
   siblings_in_school: number | null
   siblings_in_tertiary: number | null
+  // Family list P1: "in college now" is siblings_in_tertiary on version 2 rows; null = not answered yet.
+  siblings_finished_tertiary?: number | null
+  siblings_finished_away?: number | null
+  family_roster_version?: number | null
   // Address pre-fill from the profile (S14) — round-trips through the details
   // PATCH, but stored on the profile (state already came from /apply).
   address: string
@@ -173,7 +177,20 @@ export interface ScholarshipApplication {
    * does not recognise. Absent means "no served answer", never "nothing is shown".
    */
   income_shown?: IncomeShownMap | null
+  /** Family list: the people in "Your story" who work or get a pension, one entry per person (a
+   *  role can repeat). null = not worked out (the STR route, or an older api). Optional: an older
+   *  api revision does not send it. Request #84's tick check is gone; its keys are not read. */
+  household_earners?: HouseholdEarner[] | null
+  /** Family list: people who are no longer earners in "Your story". Their papers are kept, not used. */
+  archived_earners?: ArchivedEarner[] | null
 }
+
+export type WorkingMemberRole = 'father' | 'mother' | 'guardian' | 'brother' | 'sister'
+/** `kept_label` (job-list split, review round 1): set only for a plain retired / unable member of a
+ * case sent before go-live whose old earner tick was kept. A 'pension' entry with it shows the old
+ * "Retired / pensioner" words, as on live; absent for everyone else. */
+export type HouseholdEarner = { role: WorkingMemberRole; name: string; kind: 'work' | 'pension'; kept_label?: boolean }
+export type ArchivedEarner = { role: WorkingMemberRole; name: string; document_ids: number[] }
 
 export async function submitScholarshipApplication(
   payload: Record<string, unknown>,
@@ -199,6 +216,10 @@ export interface IntakeChoice {
   code: string
   name: string
 }
+
+/** The intake's `results_routes` (TD-773): 'spm' = all on SPM grades; 'post_spm' = post-SPM results
+ *  needed; 'both' = each on their own results; 'either' = either passes; null = no results rule. */
+export type ResultsRoutes = 'spm' | 'post_spm' | 'both' | 'either' | null
 
 /** PUBLIC — whether NEW applications are open (drives the landing Apply button + the
  *  apply page). Existing applicants continue via their own application regardless.
@@ -227,6 +248,9 @@ export async function getScholarshipIntake(programme?: string): Promise<{
   /** The fixed choices THIS gift offers, in form order (request #44) — `other` always. Absent from
    *  an older api: the form then offers all three (`offeredFixedCodes`). */
   fixed_sources?: string[]
+  /** TD-773: which results the round lets through, read from its criteria tree (display only;
+   *  null when closed, ambiguous or there is no results rule; absent from an older api). */
+  results_routes?: ResultsRoutes
 }> {
   // ⚠ THE PROGRAMME CODE IS NOT OPTIONAL IN PRACTICE — pass it whenever the URL carries one.
   // Without it this asks "is anything open ANYWHERE?", which is a different question: with one

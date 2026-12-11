@@ -139,6 +139,31 @@ class TestTnbPhotoLane(SimpleTestCase):
         for label in ('No. Akaun', 'Tarikh Bil', 'Jumlah'):
             self._refuses(_PHOTO.replace('TAMAN TEST', f'TAMAN TEST\n{label}'))
 
+    # S6 item 4 rule (b): the OCR printed the Jumlah Bil figure BEFORE its label.
+    _TOTAL_FIRST = ('Penggenapan\nRM\n-0.02\nRM\n576.65\nJumlah Bil\nSila Bayar Sebelum',
+                    'Penggenapan\nRM\n-0.02\nJumlah Bil\nRM\n576.65\nSila Bayar Sebelum')
+
+    def _total_first(self, rounding='-0.02', total='576.65'):
+        before, after = self._TOTAL_FIRST
+        self.assertIn(after, _PHOTO)
+        return _PHOTO.replace(after, before.replace('-0.02', rounding).replace('576.65', total))
+
+    @_ON
+    def test_a_total_printed_before_its_label_locks(self):
+        self.assertEqual(parse_by_labels('electricity_bill', self._total_first()),
+                         parse_by_labels('electricity_bill', _PHOTO))
+
+    def test_a_total_before_its_label_that_does_not_reconcile_refuses(self):
+        self._refuses(self._total_first(total='577.65'))
+
+    def test_two_figures_before_the_label_with_no_rounding_figure_refuse(self):
+        # The first of the two must be rounding-sized; 1.00 + 575.63 is not "rounding, then total".
+        self._refuses(self._total_first(rounding='1.00', total='577.67'))
+
+    def test_a_figure_on_both_sides_of_the_label_refuses(self):
+        # The rule only fires when the Jumlah Bil zone is empty; a second total keeps the refusal.
+        self._refuses(self._total_first().replace('Jumlah Bil\n', 'Jumlah Bil\nRM\n576.65\n'))
+
 
 class TestLaneSwitchValues(SimpleTestCase):
     """Review round 1 (LOW-1): only a real True or the text '1' / 'true' / 'yes' turns a lane on."""
@@ -158,17 +183,16 @@ class TestLaneSwitchValues(SimpleTestCase):
 
 
 class TestLaneStamp(SimpleTestCase):
-    def test_existing_format_a_and_b_lanes(self):
-        from apps.scholarship.tests.test_doc_parse import _TNB
-        self.assertEqual(rules_parser_version('electricity_bill', _TNB), 'electricity_parse tnb_a 1.1.0')
-        express = ("myTNB\nExpress Payment\n1. Verify Your Account\n220000000000\n"
-                   "2, JLN UJIAN, TMN TEST, 40400,\nSHAH ALAM, Selangor.\nMY AMOUNT DUE\n12.05\n")
-        self.assertEqual(rules_parser_version('electricity_bill', express), 'electricity_parse tnb_b 1.1.0')
+    def test_format_a_lane_and_no_format_b_lane(self):
+        from apps.scholarship.tests.test_doc_parse import _EXPRESS, _TNB
+        self.assertEqual(rules_parser_version('electricity_bill', _TNB), 'electricity_parse tnb_a 1.2.0')
+        # S6 item 5: the Express Payment screen (the old tnb_b lane) is not a bill and never locks.
+        self.assertEqual(rules_parser_version('electricity_bill', _EXPRESS), '')
 
     @_ON
     def test_photo_lane_stamp(self):
         self.assertEqual(rules_parser_version('electricity_bill', _PHOTO),
-                         'electricity_parse tnb_a_photo 1.1.0')
+                         'electricity_parse tnb_a_photo 1.2.0')
 
     def test_no_stamp_for_an_unread_bill_or_another_type(self):
         self.assertEqual(rules_parser_version('electricity_bill', 'CamScanner'), '')
@@ -180,7 +204,7 @@ class TestLaneStamp(SimpleTestCase):
         doc = SimpleNamespace(doc_type='electricity_bill')
         with mock.patch.object(fe, '_read_approval', side_effect=lambda d, ex, t, f: ex):
             ex = fe._read_labelled_doc(doc, {'error': '', 'text': _TNB}, None)
-        self.assertEqual(ex['parser_version'], 'electricity_parse tnb_a 1.1.0')
+        self.assertEqual(ex['parser_version'], 'electricity_parse tnb_a 1.2.0')
 
     def test_a_gemini_filled_mixed_read_is_not_stamped(self):
         # Review round 1 (LOW-2): the unread EPF table filled by Gemini is not a rules read.
@@ -222,7 +246,7 @@ class TestEpfRelaxedRows(SimpleTestCase):
     def test_switch_off_keeps_the_old_unknown(self):
         r = parse_by_labels('epf', _EPF)
         self.assertEqual(r['contribution_status'], 'unknown')
-        self.assertEqual(rules_parser_version('epf', _EPF), 'epf_parse kwsp_penyata 1.1.0')
+        self.assertEqual(rules_parser_version('epf', _EPF), 'epf_parse kwsp_penyata 1.4.0')
 
     @_EPF_ON
     def test_joined_and_split_cells_reconcile_and_lock(self):
@@ -233,7 +257,7 @@ class TestEpfRelaxedRows(SimpleTestCase):
         self.assertEqual(r['months_counted'], '2')
         self.assertEqual(r['employer_contribution_total'], 'RM471.00')
         self.assertEqual(r['employee_contribution_total'], 'RM397.00')
-        self.assertEqual(rules_parser_version('epf', _EPF), 'epf_parse kwsp_penyata_relaxed 1.1.0')
+        self.assertEqual(rules_parser_version('epf', _EPF), 'epf_parse kwsp_penyata_relaxed 1.4.0')
 
     @_EPF_ON
     def test_a_header_without_its_space_is_found(self):
@@ -327,7 +351,7 @@ class TestEpfRelaxedRows(SimpleTestCase):
     def test_a_strict_read_is_never_replaced(self):
         from apps.scholarship.tests.test_doc_parse import _KWSP
         self.assertEqual(doc_parse_epf._caruman_rows(_KWSP), doc_parse_epf._strict_rows(_KWSP))
-        self.assertEqual(rules_parser_version('epf', _KWSP), 'epf_parse kwsp_penyata 1.1.0')
+        self.assertEqual(rules_parser_version('epf', _KWSP), 'epf_parse kwsp_penyata 1.4.0')
 
 
 # Review round 2: an EMPTY withdrawals section, printed as real statements print it.
@@ -432,3 +456,103 @@ class TestTnbRoundTwo(SimpleTestCase):
                 self.assertTrue(lane_on(PHOTO_SWITCH))
             with mock.patch.dict('os.environ', {PHOTO_SWITCH: ''}):
                 self.assertFalse(lane_on(PHOTO_SWITCH))
+
+
+class TestTnbFormatAReviewFixes(SimpleTestCase):
+    """OCR-18 S6 Opus review (PASS with conditions): M1, M2, L1, L3 and the nits. Synthetic text."""
+
+    @staticmethod
+    def _read(text):
+        return parse_by_labels('electricity_bill', text)
+
+    @staticmethod
+    def _tnb(old, new):
+        from apps.scholarship.tests.test_doc_parse import _TNB
+        assert old in _TNB, old
+        return _TNB.replace(old, new)
+
+    _MONEY = 'Baki Terdahulu (RM)\n268.45\nCaj Semasa (RM)\n308.22\n'
+
+    # ── M1: both figures from the skip shape could be a swapped pair → no fill ──
+    def test_m1_two_skip_reads_fill_nothing(self):
+        from apps.scholarship.doc_parse_tnb import pdf_skip_figures
+        both = ('Baki Terdahulu (RM)\nPenggenapan\n268.45\n'
+                'Caj Semasa (RM)\nPelarasan Penggenapan\n308.22\n-0.02\n')   # 268.45 + 308.22 - 0.02
+        r = self._read(self._tnb(self._MONEY, both))
+        self.assertEqual((r['amount'], r['unpaid_balance']), ('', ''))
+        lines = self._tnb(self._MONEY, both).splitlines()
+        self.assertEqual(pdf_skip_figures(lines, '', ''), ('', ''))
+
+    def test_m1_one_skip_read_beside_a_plain_read_still_fills(self):
+        from apps.scholarship.tests.test_doc_parse import _skip_money
+        r = self._read(self._tnb(self._MONEY, _skip_money()))
+        self.assertEqual((r['amount'], r['unpaid_balance']), ('RM308.22', 'RM268.45'))
+
+    # ── M2: the Tempoh Bil must run forward 20-62 days before it can date the bill ──
+    def test_m2_a_backwards_period_gives_no_bill_date(self):
+        txt = self._tnb('TEMPOH BIL\n04.04.2026 - 03.05.2026', 'TEMPOH BIL\n04.06.2026 - 03.05.2026')
+        self.assertEqual(self._read(txt)['bill_date'], '')
+
+    def test_m2_a_multi_year_period_gives_no_bill_date(self):
+        txt = self._tnb('TEMPOH BIL\n04.04.2026 - 03.05.2026', 'TEMPOH BIL\n04.04.2024 - 03.05.2026')
+        self.assertEqual(self._read(txt)['bill_date'], '')
+
+    def test_m2_a_too_short_period_gives_no_bill_date(self):
+        txt = self._tnb('TEMPOH BIL\n04.04.2026 - 03.05.2026', 'TEMPOH BIL\n25.04.2026 - 03.05.2026')
+        self.assertEqual(self._read(txt)['bill_date'], '')
+
+    def test_m2_the_span_bounds_still_date_the_bill(self):
+        from apps.scholarship.doc_parse_tnb import pdf_bill_date
+        lines = ['TARIKH BIL', '05.05.2026']
+        self.assertEqual(pdf_bill_date(lines, '13.04.2026 - 03.05.2026'), '05.05.2026')   # 20 days
+        self.assertEqual(pdf_bill_date(lines, '02.03.2026 - 03.05.2026'), '05.05.2026')   # 62 days
+        self.assertEqual(pdf_bill_date(lines, '14.04.2026 - 03.05.2026'), '')             # 19 days
+        self.assertEqual(pdf_bill_date(lines, '01.03.2026 - 03.05.2026'), '')             # 63 days
+
+    def test_tarikh_bil_followed_by_a_label_or_a_due_date_is_not_the_bill_date(self):
+        # Guards: the line after TARIKH BIL must itself be the date.
+        for after in ('TARIKH BIL\nTEMPOH BIL\n', 'TARIKH BIL\nTARIKH AKHIR BAYARAN\n25.05.2026\n',
+                      'TARIKH BIL\nSila bayar sebelum 25.05.2026\n', 'TARIKH BIL\n05.05.2026 25.05.2026\n'):
+            with self.subTest(after=after):
+                txt = self._tnb('TARIKH BIL\n05.05.2026\n', after)
+                self.assertEqual(self._read(txt)['bill_date'], '')
+
+    # ── L1: a five-digit house number is not the postcode line ──
+    def test_l1_a_five_digit_house_number_does_not_cut_the_address(self):
+        r = self._read(self._tnb('12 JALAN UJIAN\n', '12345 JALAN UJIAN\n'))
+        self.assertEqual(r['address'], '12345 JALAN UJIAN, TAMAN TEST, 50000 KUALA LUMPUR, WP KUALA LUMPUR')
+
+    def test_l1_with_no_state_the_last_postcode_line_ends_the_address(self):
+        from apps.scholarship.doc_parse_tnb import pdf_address
+        lines = ['12345 JALAN UJIAN', 'TAMAN TEST', '50000 BANDAR UJIAN', 'Sila jelaskan bil anda', '1234 5678']
+        self.assertEqual(pdf_address(lines), lines[:3])
+
+    def test_l1_a_postcode_line_naming_its_state_ends_the_address(self):
+        from apps.scholarship.doc_parse_tnb import pdf_address
+        lines = ['12345 JALAN UJIAN', 'TAMAN TEST', '75000 MELAKA', 'Sila jelaskan bil anda']
+        self.assertEqual(pdf_address(lines), lines[:3])
+
+    # ── L3: a skip-read Caj must be a positive charge ──
+    def test_l3_a_negative_skip_read_charge_is_not_filled(self):
+        from apps.scholarship.tests.test_doc_parse import _skip_money
+        txt = self._tnb(self._MONEY, _skip_money(caj='-50.00')).replace(
+            'Jumlah Bil Anda (RM)\n576.65', 'Jumlah Bil Anda (RM)\n218.43')            # 268.45 - 50.00 - 0.02
+        r = self._read(txt)
+        self.assertEqual((r['amount'], r['unpaid_balance']), ('', 'RM268.45'))
+
+    # ── nits: guards that may already pass ──
+    def test_two_jumlah_bil_labels_fill_nothing(self):
+        from apps.scholarship.tests.test_doc_parse import _skip_money
+        txt = self._tnb(self._MONEY, _skip_money() + 'Jumlah Bil Anda (RM)\n576.65\n')
+        self.assertEqual(self._read(txt)['amount'], '')
+
+    def test_no_penggenapan_label_in_range_fills_nothing(self):
+        from apps.scholarship.tests.test_doc_parse import _skip_money
+        txt = self._tnb(self._MONEY, _skip_money(rounding_label='Caj Semasa Bulan Ini'))
+        self.assertEqual(self._read(txt)['amount'], '')
+
+    def test_more_state_spellings_end_the_address(self):
+        for state in ('PENANG', 'N. SEMBILAN', 'N.SEMBILAN', 'LABUAN', 'MALACCA'):
+            with self.subTest(state=state):
+                r = self._read(self._tnb('WP KUALA LUMPUR\n', state + '\nSila jelaskan bil anda\n'))
+                self.assertEqual(r['address'], f'12 JALAN UJIAN, TAMAN TEST, 50000 KUALA LUMPUR, {state}')

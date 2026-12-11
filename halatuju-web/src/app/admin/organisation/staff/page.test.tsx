@@ -39,7 +39,7 @@ const row = (over: Partial<api.InvitationRow>): api.InvitationRow => ({
   accepted_at: '2026-07-22T00:00:00Z', admin_id: 10, is_active: true, paused: false,
   // Blank = EVERY gift, which is what a staff invitation carries and what every row written
   // before the column existed reads as.
-  programme: '', programme_name: '', ...over,
+  programme: '', programme_name: '', may_resend: true, may_cancel: true, ...over,
 })
 
 const WAITING = { admins: 1, reviewers: 0, source: 0, mentor: 0, sponsors: 2 }
@@ -204,7 +204,7 @@ describe('what each kind can do', () => {
   it('I2: the Source tab has no "Signed in" table and no Remove — even with a joined person', async () => {
     mockApi.getInvitations.mockImplementation(async (kind) => (kind === 'source' ? {
       ...payloadFor(kind), invitations: [],
-      source_users: [{ id: 42, name: 'Audrey', email: 'muet@example.org', source_id: 3,
+      source_users: [{ id: 42, name: 'Meena', email: 'muet@example.org', source_id: 3,
         source_name: 'MUETMyWay', source_code: 'muet', organisation: 'harapan', is_active: true,
         first_seen_at: '2026-10-20', last_seen_at: '2026-10-30', manageable: true, invitation: null }],
       sources: [{ id: 3, code: 'muet', name: 'MUETMyWay', organisation: 'harapan', sign_in: 'joined', user_count: 1 }],
@@ -215,7 +215,7 @@ describe('what each kind can do', () => {
     // Nobody waiting: the one table's empty state, and no second table at all.
     expect(screen.getByText('admin.invitations.source.noneWaiting')).toBeTruthy()
     expect(screen.getByTestId('source-roster').querySelectorAll('table')).toHaveLength(0)
-    expect(screen.queryByText('Audrey')).toBeNull()
+    expect(screen.queryByText('Meena')).toBeNull()
     expect(screen.queryByText('admin.invitations.source.signedIn')).toBeNull()
     expect(screen.queryByText('admin.invitations.source.remove')).toBeNull()
     expect(screen.queryByText('admin.sources.person.remove')).toBeNull()
@@ -594,6 +594,16 @@ describe('cancelling an invitation sent by mistake (TD-214)', () => {
     await waitFor(() => expect(screen.getByText('admin.invitations.cancelFailed')).toBeTruthy())
   })
 
+  it('S6b: a sign-in that could not be checked says so in plain words (login_cleanup_failed)', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true)
+    mockApi.cancelInvitation.mockRejectedValue(
+      Object.assign(new Error('x'), { status: 502, code: 'login_cleanup_failed' }))
+    await loaded()
+    fireEvent.click(screen.getByText('admin.invitations.cancel'))
+    await waitFor(() => expect(screen.getByText('admin.refusal.login_cleanup_failed')).toBeTruthy())
+    expect(screen.queryByText('admin.invitations.cancelFailed')).toBeNull()
+  })
+
   it('S1b: says in plain words that their cases must be handed on when the server answers has_unfinished_work', async () => {
     jest.spyOn(window, 'confirm').mockReturnValue(true)
     mockApi.cancelInvitation.mockRejectedValue(
@@ -627,25 +637,37 @@ describe('cancelling an invitation sent by mistake (TD-214)', () => {
     expect(en.cancelledLoginFailed).toBe('Cancelled, but their sign-in could not be removed. Tell support.')
   })
 
-  it('⚠ never offers an org_admin Cancel on an organisation-admin invitation; a super gets it', async () => {
-    // Review fix (2026-10-05): the rows an org_admin could not have sent. The server 404s it too.
-    const withOrgAdminRow = async (kind: api.InvitationKind) => {
+  it('⚠ S6b: a row the server marks may_cancel / may_resend false shows no Cancel or Resend', async () => {
+    // Serve-never-derive: the page reads the served flags only. An organisation admin's own
+    // invitation (or an invitee since promoted) comes back false for an org_admin; the server 404s it.
+    const withFenced = (over: Partial<api.InvitationRow>) => async (kind: api.InvitationKind) => {
       const p = payloadFor(kind)
       return kind === 'admins'
         ? { ...p, invitations: [row({ id: 9, name: 'Org Head', role: 'org_admin', status: 'invited',
-                                      accepted_at: null, admin_id: 11 })] }
+                                      accepted_at: null, admin_id: 11, ...over })] }
         : p
     }
-    mockApi.getInvitations.mockImplementation(withOrgAdminRow)
+    mockApi.getInvitations.mockImplementation(withFenced({ may_resend: false, may_cancel: false }))
     const { unmount } = render(<OrganisationInvitationsPage />)
     await waitFor(() => expect(screen.getByText('Org Head')).toBeTruthy())
-    expect(screen.getByText('admin.resend')).toBeTruthy()
+    expect(screen.queryByText('admin.resend')).toBeNull()
     expect(screen.queryByText('admin.invitations.cancel')).toBeNull()
     unmount()
 
+    // Resend allowed, Cancel not: each button follows its own flag.
+    mockApi.getInvitations.mockImplementation(withFenced({ may_resend: true, may_cancel: false }))
+    const second = render(<OrganisationInvitationsPage />)
+    await waitFor(() => expect(screen.getByText('Org Head')).toBeTruthy())
+    expect(screen.getByText('admin.resend')).toBeTruthy()
+    expect(screen.queryByText('admin.invitations.cancel')).toBeNull()
+    second.unmount()
+
+    // The same row served true (as a super gets it): both show, whatever the role says.
     viewerRole = SUPER
+    mockApi.getInvitations.mockImplementation(withFenced({}))
     render(<OrganisationInvitationsPage />)
     await waitFor(() => expect(screen.getByText('Org Head')).toBeTruthy())
+    expect(screen.getByText('admin.resend')).toBeTruthy()
     expect(screen.getByText('admin.invitations.cancel')).toBeTruthy()
   })
 

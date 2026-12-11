@@ -19,19 +19,20 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application
 
 _PNG_MAGIC = b'\x89PNG\r\n\x1a\n'
-NAME, NRIC = 'ZORBEX A/L QUENTARO', '010203-14-5678'
+NAME, NRIC = 'ZORBEX A/L QUENTARO', '030303-14-5678'
 
 
 def text_pdf(pages, size=(595, 842)):
     """A valid PDF with ONE page per string in ``pages``, each carrying that string as real text
-    (a text layer pypdf reads back)."""
+    (a text layer pypdf reads back), squeezed (Tz) to sit on the page: text past the page box hides it (TD-740)."""
     n = len(pages)
     objs = [b'<< /Type /Catalog /Pages 2 0 R >>',
             b'<< /Type /Pages /Kids [%s] /Count %d >>' % (
                 b' '.join(b'%d 0 R' % (4 + 2 * i) for i in range(n)), n),
             b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
     for i, text in enumerate(pages):
-        stream = b'BT /F1 11 Tf 40 780 Td (%s) Tj ET' % text.encode('latin-1')
+        squeeze = max(1e-3, min(100.0, 100.0 * (size[0] - 60) / (11 * 0.8 * max(1, len(text)))))
+        stream = b'BT /F1 11 Tf %.3f Tz 40 780 Td (%s) Tj ET' % (squeeze, text.encode('latin-1'))
         objs.append(b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 3 0 R '
                     b'>> >> /Contents %d 0 R >>' % (size[0], size[1], 5 + 2 * i))
         objs.append(b'<< /Length %d >>\nstream\n%s\nendstream' % (len(stream), stream))
@@ -304,7 +305,7 @@ class ReadOfferTest(SimpleTestCase):
         self.assertEqual(ex['offer_reader_version'], orr.OFFER_READER_VERSION)
 
     def test_the_ic_guard_gets_the_profile_and_records_its_outcome(self):
-        fake = _seam({**GOOD, 'candidate_nric': '991231-01-0001', 'candidate_nric_source': 'reference_line'})
+        fake = _seam({**GOOD, 'candidate_nric': '000101-01-0001', 'candidate_nric_source': 'reference_line'})
         with mock.patch.object(vision, '_call_gemini_json', fake):
             ex = orr.read_offer('', image=png(), content_type='image/png', profile_nric=NRIC)
         self.assertEqual(ex['fields']['candidate_nric'], '')                  # another number: not corroborated
@@ -380,15 +381,15 @@ class StoredRecordTest(TestCase):
 
     def test_the_raw_ic_is_handed_to_the_eval_but_never_stored(self):
         doc = self._doc()
-        answer = {**GOOD, 'candidate_nric': '991231-01-0001', 'candidate_nric_source': 'reference_line'}
+        answer = {**GOOD, 'candidate_nric': '000101-01-0001', 'candidate_nric_source': 'reference_line'}
         with mock.patch.object(vision, '_call_gemini_json', _seam(answer, answer)):
             ex = vision.extract_document_fields('', 'offer_letter', image=png(), content_type='image/png')
             self._read(doc)
-        self.assertEqual(ex['_raw_identity'], {'candidate_nric': '991231-01-0001',
+        self.assertEqual(ex['_raw_identity'], {'candidate_nric': '000101-01-0001',
                                                'candidate_nric_source': 'reference_line'})
         doc.refresh_from_db()
         self.assertNotIn('_raw_identity', doc.vision_fields)
-        self.assertNotIn('991231', json.dumps(doc.vision_fields))
+        self.assertNotIn('000101', json.dumps(doc.vision_fields))
 
     def test_the_profile_ic_reaches_the_guard(self):
         doc = self._doc()

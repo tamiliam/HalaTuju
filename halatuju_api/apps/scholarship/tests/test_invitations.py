@@ -76,7 +76,7 @@ class TestWritingOne(TestCase):
         self.org = PartnerOrganisation.objects.create(code='inv', name='Invite Org')
         self.admin = PartnerAdmin.objects.create(
             supabase_user_id='inv-1', role='reviewer', is_active=True,
-            name='Newcomer', email='newcomer@example.org', owning_organisation=self.org)
+            name='Newcomer', email='newcomer@example.org', owning_organisation=self.org, first_seen_at=timezone.now())
 
     def test_it_records_who_was_asked_and_as_what(self):
         inv = invitations.create_or_refresh(
@@ -131,7 +131,7 @@ class TestAccepting(TestCase):
     def setUp(self):
         self.admin = PartnerAdmin.objects.create(
             supabase_user_id='acc-1', role='reviewer', is_active=True,
-            name='Arriving', email='arriving@example.org')
+            name='Arriving', email='arriving@example.org', first_seen_at=timezone.now())
         self.inv = invitations.create_or_refresh(
             audience='staff', email='arriving@example.org', partner_admin=self.admin)
 
@@ -208,7 +208,7 @@ class TestTheFourKinds(TestCase):
         cls.other = PartnerOrganisation.objects.create(code='k2', name='Other Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='k-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Dina', email='dina@k.test')
+            owning_organisation=cls.org, name='Dina', email='dina@k.test', first_seen_at=timezone.now())
 
         def staff(email, role):
             pa = PartnerAdmin.objects.create(
@@ -264,10 +264,10 @@ class TestTheFourKinds(TestCase):
         payload = self._get('admins')
         self.assertIn('oa2@k.test', {x['email'] for x in payload['invitations']})
         # Team tables T2 (owner rulings 4, 8): one Admin — "Finance" is no longer invited; an old
-        # pending finance invitation is still cancellable (`cancellable_roles`).
+        # pending finance invitation is still cancellable (`KIND_CANCELLABLE_ROLES`; S6b: served per row).
         self.assertEqual(sorted(payload['invitable_roles']), ['admin'])
-        self.assertEqual(sorted(payload['cancellable_roles']), ['admin', 'finance'])
-        self.assertNotIn('org_admin', payload['cancellable_roles'])
+        self.assertEqual(sorted(invitations.KIND_CANCELLABLE_ROLES['admins']), ['admin', 'finance'])
+        self.assertNotIn('cancellable_roles', payload)
 
     def test_sponsors_holds_sponsor_invitations_with_no_account_behind_them(self):
         rows = self._get('sponsors')['invitations']
@@ -308,7 +308,7 @@ class TestTheFourKinds(TestCase):
     def test_a_reviewer_may_not_read_it(self):
         rev = PartnerAdmin.objects.create(
             supabase_user_id='k-rv', role='reviewer', is_active=True,
-            owning_organisation=self.org, name='Rev', email='plainrev@k.test')
+            owning_organisation=self.org, name='Rev', email='plainrev@k.test', first_seen_at=timezone.now())
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("k-rv")}')
         self.assertEqual(self.client.get(URL).status_code, 403)
         self.assertTrue(rev.pk)
@@ -328,7 +328,7 @@ class TestItListsTheWaitingOnesOnly(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='w1', name='Waiting Org')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='w-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='Dina', email='dina@w.test')
+            owning_organisation=cls.org, name='Dina', email='dina@w.test', first_seen_at=timezone.now())
 
         def staff(email, role):
             pa = PartnerAdmin.objects.create(
@@ -391,7 +391,7 @@ class TestInvitingASponsor(TestCase):
         self.org = PartnerOrganisation.objects.create(code='sp', name='Sponsor Org')
         self.oa = PartnerAdmin.objects.create(
             supabase_user_id='sp-oa', role='org_admin', is_active=True,
-            owning_organisation=self.org, name='Dina', email='dina@sp.test')
+            owning_organisation=self.org, name='Dina', email='dina@sp.test', first_seen_at=timezone.now())
         self.client = APIClient()
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("sp-oa")}')
 
@@ -429,7 +429,8 @@ class TestInvitingASponsor(TestCase):
         self.assertEqual(r.status_code, 502)
         inv = Invitation.objects.get(audience='sponsor')
         self.assertFalse(inv.last_send_ok)
-        self.assertIn('boom', inv.last_send_error)
+        self.assertEqual(inv.last_send_error, 'Mail could not be sent (RuntimeError)')
+        self.assertNotIn('boom', inv.last_send_error)
 
     def test_registering_closes_the_invitation_but_does_NOT_approve_them(self):
         from apps.scholarship.models import Sponsor
@@ -466,7 +467,7 @@ class TestInvitingASponsor(TestCase):
     def test_a_plain_admin_may_not_invite_a_sponsor(self):
         PartnerAdmin.objects.create(
             supabase_user_id='sp-ad', role='admin', is_active=True,
-            owning_organisation=self.org, name='Ravi', email='ravi@sp.test')
+            owning_organisation=self.org, name='Ravi', email='ravi@sp.test', first_seen_at=timezone.now())
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("sp-ad")}')
         self.assertEqual(self._invite().status_code, 403)
 
@@ -741,7 +742,7 @@ class TestTheSponsorInvitationIsTheORGANISATIONPitching(TestCase):
     def _pitch(self):
         from apps.scholarship import emails
         return emails.build_sponsor_invitation_email(
-            org_name='BrightPath', invited_by='Suresh', code='abc123')
+            org_name='BrightPath', invited_by='Sampel', code='abc123')
 
     def test_it_invites_them_to_become_a_DONOR_not_a_sponsor_OF_the_organisation(self):
         subject, body = self._pitch()
@@ -793,9 +794,9 @@ class TestTheSponsorInvitationIsTheORGANISATIONPitching(TestCase):
         renderer does that too, on the path this sender does not use.
         """
         from apps.scholarship import emails
-        note = 'Dear Ravi,\n\nWe would value your support.\nSuresh'
+        note = 'Dear Ravi,\n\nWe would value your support.\nSampel'
         _subject, body = emails.build_sponsor_invitation_email(
-            org_name='BrightPath', invited_by='Suresh', code='abc123', note=note)
+            org_name='BrightPath', invited_by='Sampel', code='abc123', note=note)
         self.assertIn(note, body)                       # every break intact, in order
         self.assertNotIn('Dear Ravi, We would value', body)     # not flattened onto one line
 
@@ -809,9 +810,9 @@ class TestTheSponsorInvitationIsTheORGANISATIONPitching(TestCase):
             kind='invite_sponsor', enabled=True,
             subject='An invitation to become a donor of {org_name}',
             body='Hello,\n\n{invited_by} invited you.\n\n{note}\n\nRegister here:\n{link}')
-        note = 'Dear Ravi,\n\nWe would value your support.\nSuresh'
+        note = 'Dear Ravi,\n\nWe would value your support.\nSampel'
         _subject, body = emails.build_sponsor_invitation_email(
-            org_name='BrightPath', invited_by='Suresh', code='abc123', note=note)
+            org_name='BrightPath', invited_by='Sampel', code='abc123', note=note)
         self.assertIn('invited you.', body)             # the STORED wording, not the built-in
         self.assertIn(note, body)
 

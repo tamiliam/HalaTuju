@@ -241,7 +241,7 @@ describe('rule 10 — the apply form keeps its progress', () => {
 
   test('the page keeps a draft, restores it, and deletes it once sent', () => {
     expect(page).toMatch(/useApplyDraft\(form, uid, gift\.code, tab,/)
-    expect(page).toMatch(/readApplyDraft\(\{ uid, programme: gift\.code \}\)/)
+    expect(page).toMatch(/readApplyDraft\(\{ uid, programme: gift\.code, results: examType \}\)/)   // TD-785: keyed to the results too
     expect(page).toMatch(/await submitScholarshipApplication\([^)]*\)\s*\n\s*setSent\(true\); clearApplyDraft\(\)/)
   })
 
@@ -345,7 +345,14 @@ const RULE15_SWEPT_PARTS = [
   'src/app/admin/scholarship/[id]/view.tsx', 'src/app/admin/scholarship/[id]/view/ApplicantCards.tsx',
   'src/app/admin/scholarship/[id]/view/AssignAndWitness.tsx',
   'src/app/admin/scholarship/[id]/view/BlockersPanel.tsx',
-  'src/app/admin/scholarship/[id]/view/CockpitHeader.tsx', 'src/app/admin/scholarship/[id]/view/DecisionBar.tsx',
+  'src/app/admin/scholarship/[id]/view/DecisionBar.tsx',
+  // Case header P3: the header, its facts line and banners, the Support card and the two icon buttons
+  // beside the parent phone.
+  'src/app/admin/scholarship/[id]/view/CaseHeader.tsx', 'src/app/admin/scholarship/[id]/view/HeaderFacts.tsx',
+  'src/app/admin/scholarship/[id]/view/HeaderBanners.tsx', 'src/app/admin/scholarship/[id]/view/IconFact.tsx',
+  'src/app/admin/scholarship/[id]/view/SupportCard.tsx',
+  'src/app/admin/scholarship/[id]/view/GuardianCorrect.tsx',
+  'src/app/admin/scholarship/[id]/view/GuardianCallRecord.tsx',
   'src/app/admin/scholarship/[id]/view/DecisionCard.tsx',
   'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx',
   'src/app/admin/scholarship/[id]/view/GeneratedProfile.tsx',
@@ -665,7 +672,8 @@ describe('rule 11 — the console shell on a phone', () => {
   })
   test('ONE sign-out, two doors: the body is exactly the account menu\'s, and both doors call it', () => {
     const src = shell()
-    expect(src).toContain("const signOut = async () => { await adminSignOut(); router.replace('/admin/login') }")
+    // #86 review round 2: the sign-out mark comes first, so the guard never carries `?next=` past a Log out.
+    expect(src).toContain("const signOut = async () => { markAdminSigningOut(); await adminSignOut(); router.replace('/admin/login') }")
     // Nothing else signs out: one call of adminSignOut in the shell, inside that line.
     expect((src.match(/adminSignOut\(/g) ?? []).length).toBe(1)
     expect(src).toContain('onSignOut={signOut}')
@@ -944,6 +952,9 @@ describe('the cockpit on a phone', () => {
     const list = (src.match(/<div className="([^"]*)" data-docs-list>/) ?? [])[1] ?? ''
     expect(list.split(' ')).toEqual(expect.arrayContaining(['md:max-h-[28rem]', 'md:overflow-y-auto']))
     expect(list.split(' ').filter((c) => /^(max-h-|overflow-y-)/.test(c))).toEqual([])
+    // A chip's sr-only field name / state word is position:absolute; without `relative` here it escapes the
+    // scroll box and grows the PAGE on desktop (blank space under the cockpit; owner, case 196, 11 Dec 2026).
+    expect(list.split(' ')).toContain('relative')
   })
   test('the activity log scrolls in the page on a phone (its own scroll box is md: only; owner 2026-11-09)', () => {
     const src = readWeb('src/components/admin/ScholarActivity.tsx', 'the activity box')
@@ -1348,13 +1359,21 @@ const PILL_SITES: Record<string, number> = {
   'src/components/search/SearchFilterSheet.tsx': 1, 'src/app/search/page.tsx': 1,
   'src/components/admin/PanelTabs.tsx': 3, 'src/components/action-centre/StatusCards.tsx': 3, 'src/components/action-centre/ActionCard.tsx': 1,
   'src/components/RequirementsCard.tsx': 4, 'src/components/CourseCard.tsx': 1,
-  // Owner 2026-11-23: the list gains the rejection chip (+1); the header loses the birth-state banner (-1).
+  // Owner 2026-11-23: the list gains the rejection chip (+1).
   // Owner 2026-11-25: the list shows the status only, the chip is gone again (-1).
-  'src/app/admin/scholarship/page.tsx': 3, 'src/app/admin/scholarship/[id]/view/CockpitHeader.tsx': 4,
+  'src/app/admin/scholarship/page.tsx': 3,
+  // TD-844 (2 Dec): the reviewer card gains the "not signed in yet" label, in the place of the status pill (+1).
   'src/app/admin/organisation/team/page.tsx': 1, 'src/app/sponsor/(portal)/page.tsx': 2,
   'src/app/sponsor/(portal)/my-students/[id]/page.tsx': 2, 'src/app/sponsor/(portal)/students/page.tsx': 2,
   'src/components/admin/ScholarActivity.tsx': 1,   // sprint P1: the Activity tab's All · Notes · System filter
-  'src/app/admin/scholarship/[id]/view/FactsInDoubt.tsx': 1,   // LL2b: the "AI said" / "Reviewer said" pills
+  'src/app/admin/scholarship/[id]/view/FactsInDoubt.tsx': 2,   // LL2b: the "AI said" / "Reviewer said" pills; + the QC Pass/Fail choice
+  // Editor fixes (27 Nov): every text pill on the case page (casePagePills.test.ts sweeps for new ones).
+  'src/app/admin/scholarship/[id]/view/RateAndEstimate.tsx': 4, 'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx': 4,
+  'src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx': 1, 'src/app/admin/scholarship/[id]/view/PostAwardPanels.tsx': 6,
+  'src/app/admin/scholarship/[id]/view/WithdrawAwardCard.tsx': 1, 'src/components/source/shared.tsx': 1,
+  // Case header rebuild (P2, mounted in P3 in place of the old header): the status and rejection chips;
+  // the partner chip. The old header's bucket and qualification chips are not carried over.
+  'src/app/admin/scholarship/[id]/view/CaseHeader.tsx': 2, 'src/app/admin/scholarship/[id]/view/HeaderFacts.tsx': 1,
 }
 describe('rule 17 — pills on a phone use the shared pill style', () => {
   const lib = readWeb('src/lib/phonePill.ts', 'the one home of rule 17')

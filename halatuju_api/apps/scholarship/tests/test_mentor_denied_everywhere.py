@@ -45,7 +45,9 @@ ALLOWED = {
     ('api/v1/admin/scholarship/my-pending/', 'get'),
     # Sprint S1 (S1-h): the Scholars list — the mentor's OWN current students (none here, so empty). Each
     # per-scholar READ is opted in too, and answers 404 here: the sweep's id is no student of theirs.
-    # Every Scholars write stays refused (`test_mentor_scholars.py` proves both on a real student).
+    # Every Scholars write stays refused (`test_mentor_scholars.py` proves both on a real student) BUT ONE:
+    # S5 (owner 3 Dec) opts the per-scholar activity POST in (a plain note on their CURRENT student); it
+    # answers 404 here like the reads, and `test_mentor_scholars.py` proves the note and every other refusal.
     ('api/v1/admin/scholarship/scholars/', 'get'),
 }
 

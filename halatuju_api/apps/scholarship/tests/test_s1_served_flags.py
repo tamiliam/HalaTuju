@@ -128,17 +128,19 @@ class TheActivityFlagIsTheActivityDoor(TestCase):
         self.assertIs(self.served(self.holder, closed), False)
         self.assertEqual(self.door(self.holder, closed), 409)
 
+    # S5 (owner 3 Dec, Q1 = B): the CURRENT mentor's door opens to a plain note, so the flag follows it (it was
+    # False / 403 before S5). The rest of a mentor's note rules: test_mentor_scholars.TestTheMentorAddsANote.
     def test_a_mentor(self):
         mentor = make_mentor(self.org, email='mentor.s1@example.invalid')
         mentoring.assign(self.lead, self.app, mentor, email_student=False)
         login = mentoring._login(mentor)
-        self.assertIs(self.served(login), False)
-        self.assertEqual(self.door(login), 403)
+        self.assertIs(self.served(login), True)
+        self.assertEqual(self.door(login), 201)
 
     def test_a_staff_mentor_without_the_key(self):
-        person = make_admin('reviewer', owning_org=self.org)
+        person = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())   # S6b: a member
         person.mentor = Mentor.objects.create(organisation=self.org)
         person.save(update_fields=['mentor'])
         mentoring.assign(self.lead, self.app, person.mentor, email_student=False)
-        self.assertIs(self.served(person), False)
-        self.assertEqual(self.door(person), 403)
+        self.assertIs(self.served(person), True)
+        self.assertEqual(self.door(person), 201)

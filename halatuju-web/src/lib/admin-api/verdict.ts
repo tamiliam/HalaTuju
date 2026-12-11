@@ -40,7 +40,20 @@ export interface ScoreReason { key: string; points: number }
 
 export interface FactScore extends ScoreBlock { top_reasons: ScoreReason[] }
 
+/** E13: one month of the line graph, served oldest first (at most 12). A month with no decided
+ *  application is ABSENT (a gap). `score_pct` may be below 0; `lost` is negative or 0. */
+export interface MonthScore {
+  month: string
+  applications: number
+  points: number
+  best: number
+  lost: number
+  score_pct: number | null
+}
+
 export interface AiScore extends ScoreBlock {
+  /** E13: absent on an old server: read it as an empty list. */
+  by_month?: MonthScore[]
   /** Decided facts with no band in the stored snapshot: never marked. */
   not_scored: number
   most_lost: { fact: string; points: number } | null
@@ -94,9 +107,13 @@ export interface ReviewerRow extends PredictionCounts {
   /** null = a named reviewer; otherwise a neutral label to translate instead of `name`. */
   label_key: 'unmatched_reviewer' | 'unnamed_reviewer' | null
   applications: number
-  /** F4: QC decisions on this reviewer's applications: accepted / sent back. */
+  /** F4: still sent, no longer read (E10 replaced these counts with the two scores below). */
   qc_accepted: number
   qc_sent_back: number
+  /** E10: the AI's marks against this reviewer's calls (whole percent, may be below 0), null when none. */
+  reviewer_score_pct?: number | null
+  /** E10: the same marks against the FINAL call after a QC accept; null = no QC second look yet. */
+  qc_score_pct?: number | null
 }
 
 /** LL2b: a fact the reviewer and the AI did not agree on, as the server decided it. */
@@ -129,12 +146,12 @@ export interface QcDecisionPayload {
   decision: 'accept' | 'reopen' | 'reject'
   comments?: string
   override_reason?: string
-  /** LL2b: only the QC's taps, as "disagreed"; `{}` = agrees with the reviewer on every fact
-   *  in doubt. Left out when no fact was in doubt (the request as before LL2b). */
+  /** LL2b: only the facts the QC answered: "disagreed" = Pass (the QC disagrees with the reviewer's
+   *  Fail), "agreed" = Fail. Left out when no fact was answered (the request as before LL2b). */
   fact_checks?: Record<string, 'agreed' | 'disagreed'>
 }
 
-/** Reverse a recorded decision (super-only): holds the sponsor profile from the pool
+/** Reverse a recorded decision (needs Manage applications): holds the sponsor profile from the pool
  *  and unlocks the decision panel. `reason` is required (a reopen asserts a reviewer error). */
 export async function reopenDecision(id: number, reason: string, options?: ApiOptions) {
   return adminMutate<AdminScholarshipDetail>(

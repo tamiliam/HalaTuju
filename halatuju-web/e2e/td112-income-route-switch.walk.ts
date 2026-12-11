@@ -39,10 +39,10 @@ test('a student switches from STR to salary and back', async ({ page, context, r
   const open = page.getByRole('button', { name: sw('cta') })
   await expect(open).toBeVisible({ timeout: 60_000 })
 
-  // STR → salary, the father works.
+  // STR → salary. Family list: the salary side has no member buttons, because the earner list comes
+  // from the family answers in "Your story" (the made-up student must have an earner there).
   await open.click()
   await page.getByRole('button', { name: sw('route.salary') }).click()
-  await page.getByRole('button', { name: sw('member.father'), exact: true }).click()
   await page.getByRole('button', { name: sw('confirm') }).click()
   await expect(page.getByText(sw('error'))).toHaveCount(0)
   await expect(page.getByRole('button', { name: sw('cta') })).toBeVisible({ timeout: 60_000 })

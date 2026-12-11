@@ -3,5 +3,19 @@
     "digest": "20bff50fd7e6d9d061fdcdc62e694c0b6f4309ca39579c3a287adcaaa4e5c839",
     "note": "First version (LL3 phase 2, 2026-11-19): the IC genuineness read already in use, now stamped as model_version on each new result. Older stored results carry no version (no back-fill).",
     "also_ok": []
+  },
+  "1.1.0": {
+    "digest": "a285832e6a7f4aec2da4a76040da453ca273418c42f74cf95f1597c78cba7073",
+    "note": "2026-11-28: OCR-16. The read goes through genuineness/ai_model.ask behind the GENUINENESS_MODEL setting. Default (unset) = the 2.5 Flash cascade exactly as before: same prompt, same schema, one call, same parsed result, so no stored answer changes while the setting is unset. Set to a 3.8 Flash name (the slip allow-list): that one model, the verdict word a closed enum, the answer checked for every required key and type, one retry, and a still-malformed answer gives the same no-signal outcome as an AI failure today. The stamp moves with the code, not with the setting.",
+    "also_ok": [
+      {"digest": "316dd3b43856dca4a4efac83415c5f70edb279419fe46b577a0783ade27c5329", "note": "Review r1 of OCR-16 (2026-11-28): genuineness/ai_model.py only. The default (setting unset) 2.5 path is unchanged byte for byte, so the default path cannot change an answer (the 3.8 path is off and unreleased). The 3.8 path, never run live (the setting is unset and the eval writes nothing), now sends the stripped lower-case name, falls back from a junk Django setting to the env var, reads a missing or null reason as empty text, and keeps two refusals labelled refused."}
+    ]
+  },
+  "1.2.0": {
+    "digest": "51afd07fc8137adbbc959c8b5ec2ab358fece7337c6ffc1eabdebd381a6b5639",
+    "note": "2026-11-30: OCR-16 fix, 3.8 PATH ONLY. With GENUINENESS_MODEL unset the 1.1.0 prompt and schema are sent byte for byte and no defect_code is stored, so no default answer can move. On 3.8 Flash clear photos of real ICs read 'suspect' on generic doubt, so the 3.8 prompt keeps the old copy stance (a genuine PHOTO or SCAN of a physical MyKad, NOT a typed document, a screenshot of text or a printout) and missing key physical features = suspect, and adds: genuine = clearly a real MyKad; too unclear, blurred or low-resolution to judge = suspect with defect_code unreadable; a concrete sign of tampering (edited values, mismatched fonts or layout in one field, a pasted or overlaid photo or block, a home-made imitation) = suspect; generic doubt with no concrete sign on a clear photo or scan of a real card is not a reason for suspect. Markers and the status map unchanged. On 3.8 a closed, PII-free defect_code (none, edited_values, font_or_layout_mismatch, pasted_or_overlaid, imitation_of_issuer, wrong_document, not_official_copy, unreadable, other) is asked and stored beside reason; it is soft (missing or outside the list stores 'unspecified'), never moves the status and is never served on a page. The stamp moves with the code, not with the setting. No band or threshold change.",
+    "also_ok": [
+      {"digest": "51afd07fc8137adbbc959c8b5ec2ab358fece7337c6ffc1eabdebd381a6b5639", "note": "TD-952 (2026-12-08, branch td952-render, unshipped): no file of this model changed, so the digest and version stay. A picture this model is shown of a PDF saved again (an incremental update, refused before as edited) is now drawn from pdfium's own saved copy, after the whole render gate passes on that copy (pdf_render_check.render_route, offer_parse 2.10.12); its text layer stays empty where the update rewrote what the text walk reads."}
+    ]
   }
 }

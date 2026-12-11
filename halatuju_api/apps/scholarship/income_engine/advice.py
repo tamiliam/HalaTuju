@@ -32,7 +32,11 @@ def income_cluster_advice(application, member):
         return ''
     route = (getattr(application, 'income_route', '') or '').strip()
     str_doc = latest_doc(application, 'str') if route == 'str' else None
-    proofs = [p for dt in ('salary_slip', 'epf') for p in _cluster_docs(application, member, dt)]
+    # Job-list split, review round 2 (F4): a slip too old to count for a recently unemployed member
+    # (``freshness.slip_too_old_for_member``) is no proof here: it raises no IC nudge, no mismatch.
+    from .freshness import slip_too_old_for_member
+    proofs = [p for dt in ('salary_slip', 'epf') for p in _cluster_docs(application, member, dt)
+              if not (dt == 'salary_slip' and slip_too_old_for_member(application, p, member=member))]
     has_proof = bool(proofs) or str_doc is not None
 
     ic = _member_ic_doc(application, member)
@@ -49,7 +53,7 @@ def income_cluster_advice(application, member):
     icc = student_income_ic_check(ic)
     if icc:
         if icc['name_status'] == 'mismatch':
-            return 'income_relationship_mismatch'
+            return _bc_not_own(application, member, ic) or 'income_relationship_mismatch'
         if getattr(ic, 'vision_run_at', None) and not icc['readable'] and not icc.get('deferred'):
             return 'unreadable'                  # (TD-390: never for a read our outage left half-done)
     if str_doc is not None:
@@ -70,7 +74,10 @@ def income_cluster_advice(application, member):
     # actually shows the income. If the IC is in and matches but the salary slip is still
     # missing, nudge it as the logical NEXT step, BEFORE the relationship doc (uploading a birth
     # certificate before any proof of income is out of order). EPF doesn't substitute it (gate v2).
-    if route == 'salary' and not _cluster_docs(application, member, 'salary_slip').exists():
+    # Job-list split, review round 1 (F1): a recently unemployed member's slip older than 12 months
+    # reads as missing here too (``freshness.slip_too_old_for_member``), so the nudge still comes.
+    if route == 'salary' and all(slip_too_old_for_member(application, d, member=member)
+                                 for d in _cluster_docs(application, member, 'salary_slip')):
         return 'income_proof_needed'
     # IC present + coherent. The relationship-proof doc (mother → birth certificate, guardian
     # → letter) links the earner to the student — it's the LAST step (father/sibling need none:
@@ -99,9 +106,90 @@ def income_cluster_advice(application, member):
         # cron clears) used to surface as 'income_rel_doc_unreadable', telling the student
         # to re-upload a perfectly fine birth certificate and blocking submission on it.
         ic_ran = bool(getattr(ic, 'vision_run_at', None)) and not (icc or {}).get('deferred')
-        if rel_status == 'pending' and rel_ran and ic_ran:
+        # Request #90 (decisions.md #78: only RED blocks; BLUE and AMBER go to the reviewer).
+        # 'pending' is ALSO what a READ document gives when its link is blue / amber — a name
+        # spelt differently beside an exact IC number, say. That is the reviewer's eye-check, not
+        # a bad scan, so it must not ask for a clearer copy (or block submission through
+        # `blockers.document_unreadable_blockers`). Only a document that told us nothing
+        # (`relationship_doc_unreadable`), or one that is not that kind of document at all (its
+        # fields are blanked, so it reads as nothing — unchanged), still returns this code.
+        # A PARTLY read document whose link is GREY — the rows that make the link read nothing,
+        # though another row did (review F5) — is still unreadable for this purpose: grey is
+        # not blue or amber. This only NARROWS the old condition: it can lift the code, never add it.
+        if (rel_status == 'pending' and rel_ran and ic_ran
+                and _rel_doc_reads_nothing(rel_obj, application, member, ic, icc)):
             return 'income_rel_doc_unreadable'
     return ''
+
+
+def _bc_not_own(application, member, ic) -> str:
+    """Request #87: 'bc_not_own' when this member's link is a 'mismatch' ONLY through the birth
+    certificate, and that certificate is a parent's own (its child row names the father or
+    mother on file, not the student: `student_bc_check`'s ``not_own``). Then the one fix is the
+    student's OWN certificate, not the parent's MyKad. '' otherwise, so a real IC mismatch keeps
+    'income_relationship_mismatch'. Only the coach code changes: the link stays 'mismatch' and
+    no blocker reads this code (`blockers` acts on 'income_rel_doc_unreadable' alone)."""
+    from .doc_checks import student_bc_check
+    from .relationships import father_relationship, student_name_for_link
+    if member == 'father':
+        ic_name = (getattr(ic, 'vision_name', '') or '').strip()
+        if father_relationship(student_name_for_link(application), ic_name) != 'unknown':
+            return ''                              # the patronymic decided: the BC played no part
+    elif member != 'mother':
+        return ''                                  # siblings / guardian never read the BC
+    bc = latest_doc(application, 'birth_certificate')
+    chk = student_bc_check(bc) if bc is not None else None
+    return 'bc_not_own' if chk and chk.get('not_own') else ''
+
+
+def _rel_doc_reads_nothing(doc, application=None, member='', ic=None, icc=None) -> bool:
+    """A relationship document with nothing usable on it: every read field blank, a wrong-type
+    document (whose fields the decision blanks, `_usable_relationship_fields`), a link that
+    reads GREY (review F5), or — review r2 — a PARTLY read document: a row of the decision's own
+    link rows (`_decision_link_rows`) that is GREY and not waiting for its reference (a blank child
+    row beside a green mother row makes an AMBER link, but the document still read nothing there).
+    The caller has already required the earner's IC to be read (and not left half-read by our
+    outage), so a GREY row here is the document's own blank row, never one still waiting for the IC."""
+    from ..verdict_engine import _doc_wrong_type   # lazy: verdict_engine imports income_engine
+    from .doc_checks import relationship_doc_unreadable, student_bc_check, student_guardianship_check
+    from .match_bands import GREY
+    if relationship_doc_unreadable(doc) or _doc_wrong_type(doc):
+        return True
+    check = student_bc_check(doc) or student_guardianship_check(doc)
+    if bool(check) and check.get('link') == GREY:
+        return True
+    rows = _decision_link_rows(application, member, ic, icc) if application is not None else None
+    return bool(rows) and any(r['band'] == GREY and not r.get('waiting')
+                              for r in (rows['child'], rows['parent']))
+
+
+def _decision_link_rows(application, member, ic, icc):
+    """Request #90 review r2: the two rows the relationship DECISION scored for this earner
+    (`student_income_ic_check` → `member_relationship_status`, then the IC-number chain #9), the
+    same rows the income card's reason line reads (`verdict_income_str._bc_eye_check`), so the gate
+    and the verdict agree. None for a member whose link is not scored in rows, or when the rows
+    would not give the decision's own 'pending' (never a second opinion)."""
+    from .identity_checks import chain_link_rows
+    from .match_bands import guardian_link_rows, link_status
+    from .relationships import (marker_out_of_place, mother_link_rows, relationship_inputs_and_numbers,
+                                student_name_for_link)
+    if member not in ('mother', 'guardian') or ic is None or not icc:
+        return None
+    name = (getattr(ic, 'vision_name', '') or '').strip()
+    nric = (getattr(ic, 'vision_nric', '') or '').strip()
+    student_name = student_name_for_link(application)
+    bc_child, bc_mother, _f, letter_name, letter_ward, nums = \
+        relationship_inputs_and_numbers(application, member, name, nric)
+    n = nums or {}
+    if member == 'mother':
+        rows = mother_link_rows(bc_child, bc_mother, student_name, name, nums)
+    else:
+        rows = guardian_link_rows(letter_name, n.get('guardian', ''), letter_ward,
+                                  (student_name, n.get('student_name', '')), name, n.get('ic', ''))
+    if (icc.get('chain_verified') and link_status(rows['link']) != 'match'
+            and not marker_out_of_place(member, student_name, name)):
+        rows = chain_link_rows(application)
+    return rows if link_status(rows['link']) == 'pending' else None
 
 
 def salary_member_blocks(members) -> list:

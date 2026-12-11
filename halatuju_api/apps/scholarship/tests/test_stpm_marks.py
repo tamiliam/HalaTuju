@@ -24,7 +24,7 @@ READ = {'candidate_name': 'TEST CALON', 'exam': 'SIJIL TINGGI PERSEKOLAHAN MALAY
 
 
 def _app(**profile):
-    student = make_student(name='Test Calon', nric='030101-14-5678', **{**HELD, **profile})
+    student = make_student(name='Test Calon', nric='030303-14-5678', **{**HELD, **profile})
     return make_application('profile_complete', student=student)
 
 
@@ -141,6 +141,8 @@ class TestTheCockpitIsServedTheMarks(TestCase):
         self.assertEqual(body['stpm_marks']['grades']['MATH_T'], {'status': 'match', 'doc': 'A-'})
         # The gift's key stays the serializer's last; the view's keys (_detail_payload: qc_refusal,
         # POST-AWARD-CUT's three write flags and S1's three more, rejected_by_unassigned, withdrawal_request), then #75's pre_interview.
-        self.assertEqual(list(body)[-11:], ['programme', 'qc_refusal', 'can_write', 'can_cancel_decline',
-                                            'can_tranche', 'can_qc', 'can_close_pre_award', 'case_stage',
+        # TD-921: `can_reopen_decision` follows `can_close_pre_award`; P3's `can_grant_uploads` follows it.
+        self.assertEqual(list(body)[-13:], ['programme', 'qc_refusal', 'can_write', 'can_cancel_decline',
+                                            'can_tranche', 'can_qc', 'can_close_pre_award',
+                                            'can_reopen_decision', 'can_grant_uploads', 'case_stage',
                                             'rejected_by_unassigned', 'withdrawal_request', 'pre_interview'])

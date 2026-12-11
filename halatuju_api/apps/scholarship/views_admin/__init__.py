@@ -51,6 +51,7 @@ from .intake_years import (
     _requirements_from, AdminIntakeYearDetailView, AdminIntakeYearFinishView,
     AdminIntakeYearListView,
 )
+from .criteria_tree import AdminIntakeYearCriteriaView, AdminProgrammeCriteriaView
 from .invoices import (
     _InvoiceBase, _invoice_money, _invoice_payload, AdminInvoiceActionView, AdminInvoicePdfView,
     AdminInvoiceIssuerView, AdminInvoicesView, AdminOrgBillingDetailsView,
@@ -148,6 +149,7 @@ from .mentors import (   # S7a; S7d the staff-mentor door
     AdminMentorActionView, AdminMentorView, AdminMentorsView, AdminStaffMentorsView,
 )
 from .mentor_gifts import AdminMentorGiftsView   # Invitations I4: a mentor's gifts
+from .mentor_switches import AdminMentorSwitchesView   # S6d: every mentor's switches
 from .mentoring import (   # S7b: the scholar file's Mentoring tab
     AdminScholarMentoringActionView, AdminScholarMentoringSessionsView, AdminScholarMentoringView,
 )
@@ -212,6 +214,7 @@ from .theme import (
     _checks_both_modes, AdminOrganisationThemePublishView, AdminOrganisationThemeRevertView,
     AdminOrganisationThemeView,
 )
+from .upload_grants import AdminAllowMoreUploadsView
 from .verdict import (
     _OFFICER_FACT_VALUES, _OFFICER_OVERALL_VALUES, AdminAssignReviewerView, AdminCancelReopenView,
     AdminQcDecisionView, AdminRecordVerdictView, AdminReopenDecisionView, AdminSubmitDeclineView,

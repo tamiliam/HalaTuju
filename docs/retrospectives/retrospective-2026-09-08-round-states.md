@@ -161,7 +161,7 @@ the Tamil block — the S-ASSIGN lesson, mechanised.
 
 ## Owner post-check
 
-As the BrightPath `org_admin` (`elanjelian@me.com`):
+As the BrightPath `org_admin` (`owner.admin@example.com`):
 
 1. **The status column is a badge you can press.** BrightPath 2026 reads **Closed** (amber), and its
    menu says: no new applications, anyone already started can still submit.

@@ -109,6 +109,7 @@
     "preferred_call_language",
     "referral_source",
     "guardians",
+    "pre_u_studied_at",
     "intended_pathway",
     "intends_tertiary_2026",
     "consent_to_contact",
@@ -152,6 +153,8 @@
     "income_nonearning",
     "siblings_in_school",
     "siblings_in_tertiary",
+    "siblings_finished_tertiary",
+    "siblings_finished_away",
     "father_name",
     "father_occupation",
     "father_occupation_other",
@@ -232,6 +235,9 @@
     "income_nonearning",
     "siblings_in_school",
     "siblings_in_tertiary",
+    "siblings_finished_tertiary",
+    "siblings_finished_away",
+    "family_roster_version",
     "address",
     "postal_code",
     "city",
@@ -242,6 +248,8 @@
     "notify_email",
     "contact_phone",
     "income_shown",
+    "household_earners",
+    "archived_earners",
     "form_data",
     "intake_snapshot"
    ],
@@ -355,8 +363,12 @@
     "resolution_text",
     "created_at",
     "resolved_at",
+    "answered_at",
     "vircle_expected",
-    "decline_reasons"
+    "decline_reasons",
+    "decline_list",
+    "weight",
+    "numbers_changed"
    ],
    "SemesterResultSerializer": [
     "id",
@@ -533,6 +545,7 @@
     "id",
     "name",
     "school",
+    "pre_u_studied_at",
     "nric",
     "nric_verified",
     "profile_id",
@@ -627,6 +640,7 @@
     "award_due_at",
     "profile_completed_at",
     "completeness",
+    "handoff",
     "consent_blockers",
     "nudge",
     "interview_session",
@@ -734,6 +748,8 @@
     "decision_reopened_at",
     "rejection_category",
     "new_note",
+    "new_document",
+    "returned_by_qc",
     "rejection_chip"
    ],
    "AdminGraduationMessageSerializer": [
@@ -1168,10 +1184,15 @@
      "other_family_members",
      "siblings_in_school",
      "siblings_in_tertiary",
+     "siblings_finished_tertiary",
+     "siblings_finished_away",
+     "family_roster_version",
      "pathway_certainty",
      "chosen_pathway",
      "pre_u_track",
      "pre_u_institution",
+     "pre_u_studied_at",
+     "held_results_cleared_at",
      "chosen_programme",
      "pathways_considered",
      "uncertainty_reasons",
@@ -1372,6 +1393,7 @@
     "table": "partner_admins",
     "fields": [
      "gift_rows",
+     "role_memberships",
      "assigned_applications",
      "interviews_conducted",
      "proposed_interview_slots",
@@ -1440,6 +1462,21 @@
     ],
     "ordering": [],
     "label": "courses.CourseTag"
+   },
+   "TeamRoleMembership": {
+    "table": "team_role_memberships",
+    "fields": [
+     "id",
+     "partner_admin",
+     "role",
+     "joined_at",
+     "joined_by",
+     "left_at",
+     "left_by",
+     "invitation"
+    ],
+    "ordering": [],
+    "label": "courses.TeamRoleMembership"
    }
   }
  }

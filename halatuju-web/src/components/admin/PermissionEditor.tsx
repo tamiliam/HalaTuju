@@ -1,9 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Toggle from '@/components/Toggle'
 import PermissionHistory from './PermissionHistory'
-import { BoxShell, ChangedPill, LayoutBox, Padlock, PowersRow, type KeyState, type RowWords } from './PermissionBox'
+import { BoxShell, LayoutBox, Padlock, PermSaveBar as SaveBar, PowersRow, SwitchRow, type KeyState, type RowWords } from './PermissionBox'
 import { permName } from './permName'
 import { useT } from '@/lib/i18n'
 import {
@@ -13,6 +12,7 @@ import {
   getStaffPermissions, saveStaffPermissions,
   type StaffPermissionsPlan, type StaffPermissionsView, type StaffV2Key,
 } from '@/lib/admin-api/admins'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * People → a person → **What <name> can do** (request #39 Sprint 4). One card: the person's permissions,
@@ -160,58 +160,12 @@ function KeyRow({ id, k, onFlip }: { id: string; k: KeyState; onFlip: (key: stri
   const { t } = useT()
   const label = id.includes('.') ? permName(t, id) : t(`admin.perm.${id}.name`)
   return (
-    <div data-key={id} className="flex items-center justify-between gap-4 px-4 py-3">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ground-900">
-          {label}
-          {k.changed && <ChangedPill />}
-        </div>
-        {!id.includes('.') && <div className="text-[13px] text-ground-500">{t(`admin.perm.${id}.desc`)}</div>}
-        {id === 'qc' && (
-          <div className="text-xs text-ground-500" data-testid="qc-brings-see-all">{t('admin.permEditor.qcBrings')}</div>
-        )}
-      </div>
-      <Toggle on={k.on} disabled={k.disabled} label={label} onChange={(v) => onFlip(id, v)} />
-    </div>
-  )
-}
-
-/** D8: the consequence line, Reset and Save in a bar that stays in view at the foot of the card while it
- *  scrolls (sticky, safe-area aware; the admin shell has no bottom bar to collide with). */
-function SaveBar({ refusal, text, reset, resetOff, onReset, resetLabel, saveOff, onSave }: {
-  refusal: Refusal | null
-  text: string
-  reset: boolean
-  resetOff: boolean
-  onReset: () => void
-  resetLabel: string
-  saveOff: boolean
-  onSave: () => void
-}) {
-  const { t } = useT()
-  return (
-    <div data-testid="perm-save-bar"
-      className="sticky bottom-0 z-10 -mx-4 grid gap-2.5 border-t border-ground-200 bg-ground-0 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-5 sm:px-5">
-      {refusal ? (
-        <div role="alert" className="rounded-lg bg-critical-50 px-3.5 py-2.5 text-sm text-critical-700">
-          {refusal.message}
-        </div>
-      ) : text ? (
-        <div role="status" className="rounded-lg bg-primary-50 px-3.5 py-2.5 text-sm text-ground-900">{text}</div>
-      ) : null}
-      <div className="flex flex-wrap justify-end gap-2.5">
-        {/* T3 review: no "back to the preset" for somebody not active or sitting in no table. */}
-        {reset && (
-          <button type="button" disabled={resetOff} data-testid="perm-reset" onClick={onReset}
-            className="min-h-11 rounded-lg border border-ground-300 px-4 text-sm font-medium text-ground-700 hover:bg-ground-50 disabled:opacity-50">
-            {resetLabel}
-          </button>)}
-        <button type="button" onClick={onSave} disabled={saveOff}
-          className="min-h-11 rounded-lg bg-brand-fill px-4 text-sm font-medium text-brand-fill-ink hover:bg-brand-fill-hover disabled:opacity-50">
-          {t('admin.permEditor.save')}
-        </button>
-      </div>
-    </div>
+    <SwitchRow id={id} label={label} desc={id.includes('.') ? undefined : t(`admin.perm.${id}.desc`)} k={k}
+      onFlip={(v) => onFlip(id, v)}>
+      {id === 'qc' && (
+        <div className="text-xs text-ground-500" data-testid="qc-brings-see-all">{t('admin.permEditor.qcBrings')}</div>
+      )}
+    </SwitchRow>
   )
 }
 
@@ -340,7 +294,7 @@ export default function PermissionEditor({ adminId, name, token, onSaved, initia
   }
   if (!view) return null
   const who = view.name || name
-  const preset = t(`admin.role.${view.role}`)
+  const preset = t(`admin.role.${teamLabelRole(view.role)}`)
   // `?? []`: an api a few minutes behind this page serves no history yet; the list says "none".
   const history = <PermissionHistory rows={view.history ?? []} name={who} role={view.role} />
   if (!view.editable && !view.is_active) {
@@ -388,10 +342,6 @@ export default function PermissionEditor({ adminId, name, token, onSaved, initia
   // Review (d): a NULL row (the server's `custom` false) holds its preset although it stores no page key, so
   // until something is changed Reset has nothing to do. The server answers; the web does not re-derive it.
   const onPreset = view.custom === false && !dirty
-  // Review fix 1: a Reviewer or QC holding neither key would vanish from People; the server refuses it
-  // (`would_leave_people`) and the hint says why before the refusal arrives.
-  const unlisted = ['reviewer', 'qc'].includes(view.role)
-    && !want.includes('review') && !want.includes('qc')
   // D7: the pages short of Scholars, from the LATEST answer — the dry run while changed, `v2_gaps` at rest.
   const gaps = inAdmins && !fixed ? ((dirty ? plan?.v2_gaps : view.v2_gaps) ?? []) : []
 
@@ -428,9 +378,6 @@ export default function PermissionEditor({ adminId, name, token, onSaved, initia
             {t('admin.permEditor.scholarsNote', {
               pages: gaps.map((p) => t(`admin.permV2.page.${p}`)).join(', ') })}
           </p>
-        )}
-        {unlisted && !fixed && (
-          <p className="text-xs text-caution-700" data-testid="unlisted-hint">{t('admin.permEditor.unlistedHint')}</p>
         )}
         {!fixed && <p className="text-xs text-ground-500">{t('admin.permEditor.footnote')}</p>}
       </div>

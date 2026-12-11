@@ -25,7 +25,7 @@ jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en
 jest.mock('@/lib/admin-auth-context', () => ({
   useAdminAuth: () => ({ token: 'tok', refreshRole: jest.fn(),
                          role: { role: 'source_partner', is_admin: true, is_super_admin: false,
-                                 source_id: 3, source_name: 'MUETMyWay', admin_name: 'Audrey',
+                                 source_id: 3, source_name: 'MUETMyWay', admin_name: 'Meena',
                                  permissions: [] } }),
 }))
 jest.mock('next/navigation', () => ({

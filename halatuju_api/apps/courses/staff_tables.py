@@ -5,12 +5,14 @@ Roadmap `docs/plans/2026-11-01-team-tables-roadmap.md` (APPROVED 2026-11-01). Th
 wear all three hats, or just one, or two. Once they wear a particular hat, they should sit in that table.
 And each table has its own set of permissions."*
 
-⚠ DERIVED, NEVER STORED (the 0123 / no-backfill lesson). A person's tables are read from what the row
-already says — the lead tier, the preset label (`role`), the RESOLVED keys (`staff_permissions.resolve`)
-and the mentor link (`PartnerAdmin.mentors_now`). There is no column to keep in step, so a new invitee,
-a changed key and a stopped mentor are all answered the moment they happen.
+⚠ S6b (ACCESS-BY-SWITCHES, owner 6 Dec: Invite > Sign-in > Membership > Role): THE ADMINS AND REVIEWERS
+TABLES ARE STORED MEMBERSHIP. `in_admins` / `in_reviewers` read the open `TeamRoleMembership` rows
+(`staff_membership.roles_of`), never a label and never a switch: holding an Admin key no longer seats
+anyone (owner Q8), and a Reviewer with every switch off stays a Reviewer until removed (owner Q5). An
+invitee (never signed in) holds no row, so sits in no table. Only a super and the lead tier (still the
+label until S6c) sit at Admins without a row. Mentors stays the mentor record (`mentors_now`).
 
-THE DERIVATION (decisions.md 2026-11-03, "Team tables T1"):
+THE PRE-S6b DERIVATION, kept for history (the D1 seed's oracle is `staff_membership.derived_roles`):
   Admins    — the lead tier (`org_admin`) or a super; or a TEAM member holding an ADMIN KEY
               (`ADMIN_KEYS`) or, since M2b, a stored v2 page key (`staff_permissions_v2.stored_v2`;
               the labels `admin` / `finance` no longer seat anyone by themselves — migration 0097
@@ -49,15 +51,13 @@ ADMIN_KEYS = ('see_all', 'scholars', 'spending', 'payments_prepare', 'payments_c
 # S1 (2026-11-09): + `scholars`
 #: The keys that put a TEAM member at the Reviewers table.
 REVIEWER_KEYS = ('review', 'qc')
-#: The preset labels that ARE a table by themselves (whatever a custom set later says). M2b: no admin
-#: label is any more (`in_admins`).
-REVIEWER_ROLES = ('reviewer', 'qc')
+BARE_ROLE = 'member'   # S6b: an invitee's account (`invite_account`); `models_staff.MEMBER_ROLE`
 
 
 def _team_member(admin):
     """A live team member: an active row whose role is a team preset (never a super, never the lead)."""
     return (admin is not None and getattr(admin, 'is_active', True) and not admin.is_super
-            and admin.role in sp.TEAM_ROLES)
+            and sp.label_of(admin.role) in sp.TEAM_ROLES)   # S6c: a leftover retired label reads as its successor
 
 
 #: Public name for the kind-of-account read (the Overview's personal pages are a team member's, TD-621).
@@ -65,34 +65,46 @@ team_member = _team_member
 
 
 def admin_keys(admin):
-    """The ADMIN keys a team member holds, `see_all` dropped when `qc` is held (it is what `qc`
-    brings, T5b `staff_permissions.IMPLIES` — so a `qc` holder can never hold it as an admin hat)."""
-    held = set(sp.resolve(admin))
+    """The ADMIN keys a team member holds ON RECORD (S6b A2: `sp.on_record`, the chips and the D1 seed; a door
+    adds `has_perm`), `see_all` dropped when `qc` is held (it is what `qc` brings, T5b
+    `staff_permissions.IMPLIES` — so a `qc` holder can never hold it as an admin hat)."""
+    held = set(sp.on_record(admin))
     if 'qc' in held:
         held.discard('see_all')
     return tuple(k for k in ADMIN_KEYS if k in held)
 
 
+def _holds(admin, role):
+    from . import staff_membership       # a leaf pair: it imports this module at load time
+    return role in staff_membership.roles_of(admin)
+
+
+def seed_admin(admin):
+    """The PRE-S6b Admins rule (a team member holding an admin key or a stored v2 page key), kept ONLY for
+    `staff_membership`'s D1 seed and test oracle (`_derived_admin`). No reader asks it (owner Q8)."""
+    from . import staff_permissions_v2 as v2
+    return _team_member(admin) and (bool(admin_keys(admin)) or bool(v2.stored_v2(admin)))
+
+
 def in_admins(admin):
-    """M3a (A4): the organisation admin sits at Admins BY ROLE, as the rule (no longer an exception
-    "until M3"): they hold the O15 three, which are Admins powers, whatever else their stored list says."""
+    """S6b: a super; the organisation admin BY ROLE (M3a A4: their seat is the lead tier, still read off
+    the label until S6c) once a MEMBER (S6b review R4: `sp.may_hold_roles`, the row in hand — a never-signed-in
+    org_admin invitee sits nowhere); else an open `admin` membership row — a JOIN, never a key (owner Q8)."""
     if admin is None or not getattr(admin, 'is_active', True):
         return False
-    if admin.is_super or sp.is_lead_tier(admin):
+    if admin.is_super:
         return True
-    if not _team_member(admin):
-        return False
-    # M2b D6: an old admin key OR a stored v2 page key; the label seats nobody by itself any more.
-    from . import staff_permissions_v2 as v2      # the leaf pair (see `opens`)
-    return bool(admin_keys(admin)) or bool(v2.stored_v2(admin))
+    if sp.is_lead_tier(admin):
+        return sp.may_hold_roles(admin)
+    return _holds(admin, 'admin')
 
 
 def in_reviewers(admin):
-    if admin is not None and getattr(admin, 'is_active', True) and sp.lead_reviews(admin):
-        return True                       # T2: the org admin added to Reviewers (owner ruling 5)
-    if not _team_member(admin):
+    """S6b: an open `reviewer` membership row (an organisation admin added to Reviewers holds one too, T2
+    ruling 5). Never a label, never a switch: with every switch off they stay (owner Q5). Never a super."""
+    if admin is None or not getattr(admin, 'is_active', True) or admin.is_super:
         return False
-    return admin.role in REVIEWER_ROLES or bool(set(REVIEWER_KEYS) & set(sp.resolve(admin)))
+    return _holds(admin, 'reviewer')
 
 
 def in_mentors(admin):
@@ -188,7 +200,8 @@ DOOR_KEYS = {
     'programme_settings': ('programmes.edit',),                 # a gift's settings (G4)
     'assign':             ('students.edit',),                   # give a case to a reviewer, never yourself (G5)
     'students_write':     ('students.edit',),                   # nudge, parent call, guardian, notes (G5)
-    'decide':             ('students.approve',),                # drop a shortlisted applicant, close (G5)
+    'decide':             ('students.approve',),                # turn down a shortlisted applicant (TD-921: reject only)
+    'manage_applications': ('students.manage',),                # close before / after award, reopen (TD-921)
     'sponsor_vet':        ('sponsors.approve',),                # vet, accept into a gift, publish terms (G6)
     'billing_read':       ('billing.view',),                    # usage, build hours, invoices (G7)
     'billing_write':      ('billing.edit',),                    # declare a payment, write the bill-to (O15, NAVKEYS)
@@ -267,8 +280,26 @@ def may_do_admin_work(admin):
 INVITE_START = {'admin': ('see_all', 'scholars')}
 
 
+def joins_at_sign_in(role):
+    """S6b (owner, 6 Dec: Invite > Sign-in > Membership > Role): True for a TEAM role (`admin`,
+    `reviewer`; S6c: an old open invitation's retired label too, read as its successor) or the lead tier, the roles an invitation only INTENDS. Their account is
+    written BARE (`invite_account`) and the role is joined at the first sign-in
+    (`staff_membership.join_invited`). A mentor or source invite is the account KIND: unchanged."""
+    return role == sp.LEAD_ROLE or sp.label_of(role) in sp.TEAM_ROLES
+
+
+def invite_account(role):
+    """S6b: ``(role, permissions)`` an invited (or re-invited, or restored) account row is written with.
+    An invitee is NOT a member, so a team role's account is BARE: ``('member', [])``, no role and no
+    key; the intended role lives only on the `Invitation`. Any other kind keeps its own role."""
+    if joins_at_sign_in(role):
+        return BARE_ROLE, []
+    return role, invite_permissions(role)
+
+
 def invite_permissions(role):
-    """The `permissions` value a NEW invitation's row is written with: a list, or None (the preset).
+    """The `permissions` value a NEW invitation's row is written with: a list (S6a: a team role's preset
+    too, never NULL), or None for a row that is not a team role (it holds no key).
 
     M3c (D3): a new organisation admin starts with the full set (`ORG_ADMIN_SET`, what migrations 0098
     and 0099 store), never NULL; S2 / M4a: plus Organisation admin powers (`ORG_ADMIN_FULL`, as 0100)."""
@@ -277,5 +308,17 @@ def invite_permissions(role):
         return list(v2.ORG_ADMIN_FULL)
     start = INVITE_START.get(role)
     if start is None:
-        return None
+        return list(sp.preset_for(role)) if role in sp.TEAM_ROLES else None
     return [*start, *v2.ADMIN_PRESET_V2] if role == 'admin' else list(start)
+
+
+def join_permissions(invited):
+    """The `permissions` a bare invitee is written with at the first sign-in (`staff_membership.join_invited`),
+    for the role their invitation names. S6c (review round 1, F2; owner Q7): an old open invitation carrying a
+    RETIRED label (`staff_permissions.LEGACY_LABELS`) joins under its successor WITH THAT LABEL'S OWN STARTING
+    KEYS (`LEGACY_PRESETS` plus `LEGACY_V2_PRESETS`), never the successor's: what S6b gave a finance or qc
+    invitee on arrival, so the retirement changes no one's access. Any other role: `invite_permissions`."""
+    if invited in sp.LEGACY_PRESETS:
+        from . import staff_permissions_v2 as v2
+        return [*sp.LEGACY_PRESETS[invited], *v2.LEGACY_V2_PRESETS.get(invited, ())]
+    return invite_permissions(invited)

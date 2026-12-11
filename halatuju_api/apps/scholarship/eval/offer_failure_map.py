@@ -68,6 +68,9 @@ made by `offer_replay.py --write`):
   today too     today's fixed-format reader locks and still fails it (or today's genuineness still
                 disagrees) — a reader fix is needed
   ai, S3        today the letter still goes to Gemini — whether today's prompt repeats it is S3's
+  campus not measured  a PISMP letter that did not lock in a replay that read no IPG campus list
+                (`offer_read_check.campus_unmeasured`, TD-841): an empty:campus refusal the run caused,
+                so neither "ai, S3" nor a reader fix; `campus_not_measured` counts these letters
   untagged      no replay cache for the letter
 
 Usage:  python -I apps/scholarship/eval/offer_failure_map.py [--split dev|heldout|all]
@@ -90,7 +93,7 @@ from apps.scholarship.eval import offer_replay
 from apps.scholarship.genuineness.bands import stored_authenticity, stored_status
 
 FAIL = ('wrong', 'missing', 'extra')
-TAGS = ('old read', 'today too', 'ai, S3', 'untagged')
+TAGS = ('old read', 'today too', 'ai, S3', 'campus not measured', 'untagged')
 _VENUE_RE = re.compile(r'\b(DEWAN|BANGUNAN|KOMPLEKS|AUDITORIUM|DATARAN|STADIUM|GELANGGANG|PANGGUNG|'
                        r'ARAS|BILIK|KOLEJ KEDIAMAN|TEMPAT)\b')
 _PLACE_RE = re.compile(r'\b(KAMPUS|CAMPUS|CAWANGAN|BRANCH|KOLEJ|COLLEGE|PUSAT|CENTRE|CENTER)\b')
@@ -228,7 +231,7 @@ def field_tag(field, answer, family, replay):
     if not replay:
         return 'untagged'
     if (replay.get('replay') or {}).get('outcome') != 'locked':
-        return 'ai, S3'
+        return 'campus not measured' if orc.campus_unmeasured(replay, family) else 'ai, S3'
     outcome = orc.score_letter(answer, replay.get('fields') or {}, family)[field]
     return 'old read' if outcome in orc.RIGHT else 'today too'
 
@@ -260,10 +263,12 @@ def failure_map(eval_dir, split, read_spec='stored', split_file=orc.SPLIT_PATH):
     by = {d: defaultdict(lambda: {f: Counter() for f in orc.CORE}) for d in dims}
     letters_in = {d: Counter() for d in dims}
     kinds = defaultdict(lambda: {'count': 0, 'tags': Counter(), 'keys': []})
+    campus_not_measured = 0
     for r in rows:
         key, answer, family = r['key'], r['answer'], r['family']
         snap = os.path.join(eval_dir, 'snapshots')
         replay = orc.read_json_file(os.path.join(snap, key + offer_replay.REPLAY_SUFFIX))
+        campus_not_measured += orc.campus_unmeasured(replay, family)
         stored_vf = orc.stored_vision_fields(eval_dir, key)
         reader_v, gen_v = stored_versions(stored_vf)
         _text, route = offer_replay.production_text(snap, key)
@@ -301,7 +306,7 @@ def failure_map(eval_dir, split, read_spec='stored', split_file=orc.SPLIT_PATH):
             k['keys'].append(key)
     ranked = sorted(kinds.items(), key=lambda kv: (-kv[1]['count'], kv[0]))
     return {
-        'split': split, 'read': read_spec, 'letters': len(rows),
+        'split': split, 'read': read_spec, 'letters': len(rows), 'campus_not_measured': campus_not_measured,
         'grid': {f: {o: grid['total'][f][o] for o in FAIL} for f in orc.CORE},
         'by': {d: {str(g): {'letters': letters_in[d][g],
                             **{f: {o: c[f][o] for o in FAIL} for f in orc.CORE}}
@@ -317,6 +322,9 @@ def failure_map(eval_dir, split, read_spec='stored', split_file=orc.SPLIT_PATH):
 def print_map(m, show_keys=False):
     print(f"Offer letters - failure map | read: {m['read']} | split: {m['split']} | "
           f"letters with answers: {m['letters']}")
+    if m.get('campus_not_measured'):
+        print(f"PISMP letters whose replay read no IPG campus list (campus not measured, TD-841): "
+              f"{m['campus_not_measured']}")
     print('\nper core field (wrong / missing / extra)')
     for f, c in m['grid'].items():
         print(f"  {f:<16}{c['wrong']:>6}{c['missing']:>8}{c['extra']:>7}")

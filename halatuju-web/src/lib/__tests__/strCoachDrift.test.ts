@@ -36,12 +36,12 @@ const redStates = pySeq(engineSrc, 'STR_RED_STATES')
  * the api's coach band, but not to the other, shows up as a row that answers differently.
  */
 const LADDER: StrCheck['current_status'][] = [
-  'current', 'stale', 'future', 'rejected', 'unconfirmed', 'unknown', 'wrong_type', 'unreadable',
+  'current', 'stale', 'future', 'rejected', 'unconfirmed', 'unknown', 'wrong_type', 'unreadable', 'not_approved',
 ]
 
 function strDoc(currentStatus: StrCheck['current_status'], icPresent: boolean): ApplicantDocument {
   const str_check: StrCheck = {
-    name: 'Test Parent', nric: '700101-14-5555', status: 'Lulus', year: '2026', member: 'father',
+    name: 'Test Parent', nric: '030303-14-5555', status: 'Lulus', year: '2026', member: 'father',
     name_status: 'match', nric_status: 'match', current_status: currentStatus,
     ic_present: icPresent,
   }
@@ -54,8 +54,8 @@ describe('parse sanity — the api bands were really found', () => {
   test('STR_COACH_STATES resolved through its `STR_RED_STATES + (…)` concatenation', () => {
     // If `pySeq` ever stopped resolving the named half it would read 2 states, not 5, and this
     // test — not a silently narrowed guard — is what says so.
-    expect(coachStates.length).toBe(6)   // TD-403 added 'future'
-    expect(redStates.length).toBe(3)
+    expect(coachStates.length).toBe(7)   // TD-403 added 'future', TD-718 'not_approved'
+    expect(redStates.length).toBe(4)   // TD-718 added 'not_approved'
     expect(redStates.every((s) => coachStates.includes(s))).toBe(true)
   })
 

@@ -28,6 +28,7 @@ export default function AuthCallback() {
         // back in the URL because a bare /scholarship/apply now asks afresh.
         if (reason === 'apply') dest = applyPagePath()
         else if (reason === 'quiz') dest = '/quiz'
+        else if (reason === 'application') dest = '/scholarship/application'   // fixed path, not a stored URL
       }
     } catch { /* ignore malformed pending action */ }
 

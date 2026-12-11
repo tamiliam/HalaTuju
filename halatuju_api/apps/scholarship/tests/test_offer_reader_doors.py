@@ -91,7 +91,7 @@ class NameAndIcDoNotGetWorseTest(TestCase):
         self.assertEqual(chk['ic'], 'match')
 
     def test_a_reference_line_ic_of_someone_else_never_reads_a_wrong_person(self):    # review M1
-        chk = self._chk(candidate_nric=self._guarded('991231-01-0001', 'reference_line'))
+        chk = self._chk(candidate_nric=self._guarded('000101-01-0001', 'reference_line'))
         self.assertEqual(chk['ic'], 'unreadable')
         self.assertFalse(person_red('offer_letter', chk))
 
@@ -109,7 +109,7 @@ class NameAndIcDoNotGetWorseTest(TestCase):
         self.assertEqual(after['ic'], 'unreadable')
 
     def test_another_persons_ic_is_still_a_wrong_person(self):
-        chk = self._chk(candidate_nric='991231-01-0001')
+        chk = self._chk(candidate_nric='000101-01-0001')
         self.assertEqual(chk['ic'], 'mismatch')
         self.assertTrue(person_red('offer_letter', chk))
 

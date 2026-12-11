@@ -705,11 +705,11 @@ class TestSharedClauseRender(TestCase):
 
 class TestCounterpartyExtraction(TestCase):
     def test_extracts_name_nric_address(self):
-        preamble = ('This Agreement is made on [Date] between Jane Doe, NRIC 800101-01-1234, '
+        preamble = ('This Agreement is made on [Date] between Jane Doe, NRIC 030303-01-1234, '
                     'of 12 Jalan Test, 50000 KL ("Donor"), and {{student_name}}.')
         cp = contracts._extract_counterparty(preamble)
         self.assertEqual(cp['name'], 'Jane Doe')
-        self.assertEqual(cp['nric'], '800101-01-1234')
+        self.assertEqual(cp['nric'], '030303-01-1234')
         self.assertIn('12 Jalan Test', cp['address'])
         self.assertNotIn('Donor', cp['address'])   # address stops before the ("Donor") marker
 
@@ -732,7 +732,7 @@ class TestDonorNameToVariable(TestCase):
         doc = Document()
         doc.add_paragraph('Bursary Agreement', style='Title')
         doc.add_paragraph(
-            'This Agreement is made between John Smith, NRIC 900101-01-1234, of 5 Main St '
+            'This Agreement is made between John Smith, NRIC 000101-01-1234, of 5 Main St '
             '("Donor"), and {{student_name}}.')
         _list_para(doc.add_paragraph('Definitions', style='Heading 1'), 6, 0)
         _list_para(doc.add_paragraph('"Donor" means John Smith.'), 4, 0)
@@ -749,10 +749,10 @@ class TestDonorNameToVariable(TestCase):
 
     def test_literal_donor_nric_and_address_become_tokens(self):
         got = contracts.segment_docx(self._bytes())
-        self.assertEqual(got['counterparty']['nric'], '900101-01-1234')   # kept for Config
+        self.assertEqual(got['counterparty']['nric'], '000101-01-1234')   # kept for Config
         self.assertEqual(got['counterparty']['address'], '5 Main St')
         # both the NRIC and the address are tokenised in the preamble text
         self.assertIn('{{donor_nric}}', got['preamble'])
         self.assertIn('{{donor_address}}', got['preamble'])
-        self.assertNotIn('900101-01-1234', got['preamble'])
+        self.assertNotIn('000101-01-1234', got['preamble'])
         self.assertNotIn('5 Main St', got['preamble'])

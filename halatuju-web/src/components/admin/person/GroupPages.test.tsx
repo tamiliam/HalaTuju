@@ -6,7 +6,7 @@
  * every rule they pinned is still pinned here (the fence messages, not found, `#permissions`, read-only for a
  * fellow organisation admin, a pure mentor's Permissions, Remove from Mentors, Last seen, the phone classes).
  * What M2a CHANGED (U2 supersedes T3's M6): a page reads ONE detail and draws only its own group's parts; a
- * staff mentor's mentor page has no Permissions tab. `GroupPages.split.test.tsx` pins the split itself.
+ * every mentor's page (S6d part 4) has the Mentor switches as its Permissions tab. `GroupPages.split.test.tsx` pins the split itself.
  *
  * Every page still shows: under the name the groups they sit in as chips and NO ROLE WORD (D9); Status ·
  * Joined · Last seen, Last seen relative with the exact time in `title` (M1); every About field, "Not given"
@@ -131,7 +131,7 @@ describe('one page per group', () => {
   })
 
   it('an organisation admin: the Admin (lead) chip; Permissions shows LOCKED switches under one line (M2)', async () => {
-    const p = person({ admin_id: 1, name: 'Suresh Nair', email: 'suresh@example.org', tables: ['admins'], lead: true })
+    const p = person({ admin_id: 1, name: 'Sampel Nair', email: 'sampel@example.org', tables: ['admins'], lead: true })
     viewer = { role: 'reviewer', is_super_admin: true }
     mA.getStaffPermissions.mockResolvedValue(staffView(p, { role: 'org_admin', editable: false, permissions: ['see_all', 'spending'] }))
     await draw('admins', 1)
@@ -166,8 +166,8 @@ describe('one page per group', () => {
     mM.getMentorDetail.mockResolvedValue(mentorDetail(p, { mentor: mentorRow({ staff_role: 'reviewer' }) }))
     await draw('mentors', 3)
     expect(await screen.findByTestId('mentor-work')).toBeTruthy()
-    // A staff mentor's mentor page has no Permissions tab (U2: mentoring is not a permission).
-    expectTheCommonPage(['admin.team.chip.reviewers', 'admin.team.chip.mentors'], [])
+    // S6d part 4: a staff mentor's mentor page has the Permissions tab too: the one Mentors door, every mentor.
+    expectTheCommonPage(['admin.team.chip.reviewers', 'admin.team.chip.mentors'])
     expect(mR.getReviewerDetail).not.toHaveBeenCalled()
     expect(mA.getStaffPermissions).not.toHaveBeenCalled()
     for (const id of ['reviewer-figures', 'reviewer-outcomes', 'reviewer-reopens']) {
@@ -180,11 +180,11 @@ describe('one page per group', () => {
   })
 })
 
-describe('D8: a pure mentor\'s Permissions tab is read-only', () => {
+describe('D8 / S6d part 4: a pure mentor\'s Permissions tab: the Mentor switches, then the Add path', () => {
   const MENTOR = person({ admin_id: 9, mentor_id: 3, name: 'Ravi Kumar', email: 'ravi@example.org', tables: ['mentors'],
     mentor_only: true })
 
-  it('says what a mentor sees, draws no switch, and offers Add to a table this viewer may add them to', async () => {
+  it('draws the two Mentor switches, and offers Add to a table this viewer may add them to', async () => {
     mM.getMentorDetail.mockResolvedValue(mentorDetail(MENTOR, { may_add: ['admins', 'reviewers'] }))
     mA.getTeamCandidates.mockResolvedValue({ candidates: [
       { id: 9, name: 'Ravi Kumar', email: 'ravi@example.org', lead: false, mentor_only: true, tables: ['mentors'] },
@@ -193,12 +193,9 @@ describe('D8: a pure mentor\'s Permissions tab is read-only', () => {
     mA.changeTeamTable.mockResolvedValue({ consequences: [] } as never)
     await draw('mentors', 3)
     fireEvent.click(screen.getByText('admin.person.tabPermissions'))
-    const tab = screen.getByTestId('mentor-only-permissions')
-    expect(within(tab).getByText(/admin\.person\.mentorOnly\.students/)).toBeTruthy()
-    expect(within(tab).getByText(/admin\.person\.mentorOnly\.scholars/)).toBeTruthy()   // sprint S1
-    expect(within(tab).getByText(/admin\.person\.mentorOnly\.profile/)).toBeTruthy()
-    expect(within(tab).queryByRole('switch')).toBeNull()
+    expect(within(screen.getByTestId('mentor-permissions')).getAllByRole('switch')).toHaveLength(2)
     expect(screen.queryByTestId('permission-editor')).toBeNull()
+    const tab = screen.getByTestId('mentor-add-to-table')
     fireEvent.click(within(tab).getByTestId('mentor-add-reviewers'))
     await waitFor(() => expect(mA.getTeamCandidates).toHaveBeenCalledWith('reviewers', { token: 'tok' }))
     // The Team page's own Add sheet, narrowed to this one person.
@@ -210,20 +207,30 @@ describe('D8: a pure mentor\'s Permissions tab is read-only', () => {
   })
 
   it('offers no Add path to a viewer who may not add (`may_add` empty)', async () => {
-    viewer = { role: 'admin' }
     mM.getMentorDetail.mockResolvedValue(mentorDetail(MENTOR, { may_add: [] }))
     await draw('mentors', 3)
     fireEvent.click(screen.getByText('admin.person.tabPermissions'))
-    const tab = screen.getByTestId('mentor-only-permissions')
-    expect(within(tab).queryByText(/admin\.person\.mentorOnly\.more/)).toBeNull()
-    expect(within(tab).queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryByTestId('mentor-add-to-table')).toBeNull()
+    expect(screen.queryByText(/admin\.person\.mentorOnly\.more/)).toBeNull()
+    expect(screen.getByTestId('mentor-permissions')).toBeTruthy()
+  })
+
+  it('a view-only reader (an `admin` label, no `invitations` door) is served no box: the reviewer\'s not-allowed line (round 3)', async () => {
+    viewer = { role: 'admin' }
+    mM.getMentorDetail.mockResolvedValue(mentorDetail(MENTOR, { switches: null, history: [], may_add: [] }))
+    await draw('mentors', 3)
+    fireEvent.click(screen.getByText('admin.person.tabPermissions'))
+    expect(screen.getByTestId('person-perm-not-allowed').textContent).toBe('admin.person.notAllowed')
+    expect(screen.queryByTestId('mentor-permissions')).toBeNull()
+    expect(screen.queryByTestId('mentor-no-switches')).toBeNull()
+    expect(screen.queryByTestId('mentor-add-to-table')).toBeNull()
   })
 
   it('opens on the tab from #permissions', async () => {
     window.history.replaceState(null, '', '/x#permissions')
     mM.getMentorDetail.mockResolvedValue(mentorDetail(MENTOR))
     await draw('mentors', 3)
-    expect(screen.getByTestId('mentor-only-permissions')).toBeTruthy()
+    expect(screen.getByTestId('mentor-permissions')).toBeTruthy()
   })
 })
 
@@ -241,9 +248,9 @@ describe('a staff member who mentors, on the mentor page (T3 review, M1b)', () =
     await waitFor(() => expect(screen.getByTestId('person-action-row')).toBeTruthy())
   }
 
-  it('the mentor parts and Remove from Mentors — no Suspend, no Delete (O3), no Permissions tab', async () => {
+  it('the mentor parts and Remove from Mentors — no Suspend, no Delete (O3); the Permissions tab is the Mentor switches', async () => {
     await drawAdminMentor(0)
-    expectTheCommonPage(['admin.team.chip.admins', 'admin.team.chip.mentors'], [])
+    expectTheCommonPage(['admin.team.chip.admins', 'admin.team.chip.mentors'])
     expect(mR.getReviewerDetail).not.toHaveBeenCalled()
     expect(mA.getStaffPermissions).not.toHaveBeenCalled()
     expect(screen.queryByText('admin.reviewers.detail.pause')).toBeNull()
@@ -252,8 +259,10 @@ describe('a staff member who mentors, on the mentor page (T3 review, M1b)', () =
     expect(within(row).getByTestId('mentor-person-stop').textContent).toBe('admin.mentors.action.stop')
     expect(within(row).queryByText('admin.revoke')).toBeNull()
     expect(within(row).queryByText('admin.delete')).toBeNull()
-    expect(screen.queryByText('admin.person.tabPermissions')).toBeNull()
-    expect(screen.queryByTestId('permission-editor')).toBeNull()
+    expect(screen.queryByTestId('permission-editor')).toBeNull()      // the Team editor is not the mentor's
+    fireEvent.click(screen.getByText('admin.person.tabPermissions'))
+    expect(screen.getByTestId('mentor-permissions')).toBeTruthy()
+    expect(screen.queryByTestId('mentor-add-to-table')).toBeNull()    // a staff mentor is added to nothing here
   })
 
   it('greys Remove from Mentors while they mentor scholars, the count in its tip (O17, O18)', async () => {

@@ -66,6 +66,12 @@ export function resultsEditPath(q: unknown): string {
   return '/onboarding/grades'
 }
 
+/** TD-706: the interest quiz for these results — the STPM quiz when STPM results are held, else
+ *  the SPM-leaver quiz (also for a missing or unknown value). */
+export function quizPathFor(q: unknown): string {
+  return asQualification(q) === 'stpm' ? '/stpm/quiz' : '/quiz'
+}
+
 /**
  * This browser completed a TERTIARY results form (STPM / the third route) and the server holds no
  * tertiary results — a move UP not yet synced (round 2, finding B). The sign-in door then sends it,

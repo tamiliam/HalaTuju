@@ -73,8 +73,9 @@ class TestPoint1And2UndeclaredComparesNothing(TestCase):
                      'higher_results_subjects_unrecognised'):
             self.assertNotIn(code, codes)
         self.assertIn(higher_owed.UNDECLARED_ON_FILE_CODE, _codes(f['unresolved']))   # the one that speaks
-        self.assertEqual(f['status'], 'recommend')
-        self.assertEqual(chk['cgpa_status'], 'pending')        # CGPA unchanged: read, nothing to check
+        # P2b2: owed higher results no longer cap the card (docs/decisions.md:3-5).
+        self.assertEqual(f['status'], 'verified')
+        self.assertEqual(chk['cgpa_status'], 'pending')       # CGPA unchanged: read, nothing to check
 
     def test_an_spm_slip_in_the_card_is_still_named(self):
         app = _interview_submitted(_submitted(profile=SPM_HELD))
@@ -187,7 +188,7 @@ class TestPoint6OnTheCard(TestCase):
         self.assertEqual(stpm_marks(app)['all_subjects'], 'match')
         self.assertEqual(stpm_marks(app)['grades']['PA'], {'status': 'match', 'doc': 'B'})
 
-    def test_an_unrecognised_row_is_named_and_blocks_the_tick(self):
+    def test_an_unrecognised_row_is_named_and_blocks_the_subject_tick(self):
         app = _submitted(profile=STPM_279)
         cert = {**CERT_196, 'results': CERT_196['results'] + _rows(('PENGAJIAN AM 1', 'A'))}
         _doc(app, 'higher_results', cert, results_kind='stpm')
@@ -196,8 +197,10 @@ class TestPoint6OnTheCard(TestCase):
         item = next(i for i in f['unresolved'] if i['code'] == 'higher_results_subjects_unrecognised')
         self.assertEqual(item['params'], {'subjects': 'PENGAJIAN AM 1'})
         self.assertEqual(stpm_marks(app)['all_subjects'], 'pending')
-        self.assertNotEqual(f['status'], 'verified')
-        self.assertEqual(red_chips(app), 0)                        # amber, never red
+        # P2b2: only documents asked for count, so the card is Certain with the row named
+        # (docs/decisions.md:5 and :22003).
+        self.assertEqual(f['status'], 'verified')
+        self.assertEqual(red_chips(app), 0)                      # amber, never red
 
     def test_not_named_on_a_page_not_read_as_stpm(self):
         app = _submitted(profile=STPM_279)

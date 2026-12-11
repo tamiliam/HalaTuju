@@ -10,25 +10,23 @@ This module is the half that DESCRIBES each model:
 
 * where its version constant lives;
 * the source files that can change its answers (`files`, globs allowed);
-* `pins`: single top-level definitions in OTHER files whose text the model depends on. The Gemini
-  cascades are the main case. `halatuju/ai_registry.py` stores no model names (it reads the
-  cascades live), so listing it alone would let a model switch ship with no bump; pinning
-  `profile_engine.FLASH_25_CASCADE` closes that. A pin also takes in every same-module top-level
-  name its definition uses, so a pinned list built from another list follows it. The guard walks
-  a pin's imports like a listed file's (`pin_imports`), drops the pinned module's own version
-  line, and refuses a module that changes a pinned name after defining it.
+* `pins`: single top-level definitions in OTHER files whose text the model depends on. The Gemini cascades
+  are the main case. `halatuju/ai_registry.py` stores no model names (it reads the cascades live), so
+  listing it alone would let a model switch ship with no bump; pinning `profile_engine.FLASH_25_CASCADE`
+  closes that. A pin also takes in every same-module top-level name its definition uses, so a pinned list
+  built from another list follows it. The guard walks a pin's imports like a listed file's (`pin_imports`),
+  drops the pinned module's own version line, and refuses a module that changes a pinned name once defined.
 
 `model_versions/<model>.json` is the append-only log of the versions, each with the digest of the
 source it was recorded against. `tests/test_model_versions.py` is the guard that fails when the
 source moves and the version does not.
 
-THE DIGEST does not depend on the Python version (production runs 3.11, a laptop may run 3.13),
-so it is NOT an `ast.dump`, whose output changes between releases. For each file it reads the
-text, makes line endings irrelevant, then removes comments, docstrings and the statement that sets
-the model's own version constant (which must be one plain string on lines of its own, see
-`version_assignment`), strips trailing spaces and drops blank lines. Lines INSIDE a
-multi-line string (a prompt) are kept exactly, blank lines and trailing spaces included, because
-there they are part of what the model is sent. Line numbers never enter the digest.
+THE DIGEST does not depend on the Python version (production runs 3.11, a laptop may run 3.13), so it is
+NOT an `ast.dump`, whose output changes between releases. For each file it reads the text, makes line
+endings irrelevant, then removes comments, docstrings and the statement that sets the model's own version
+constant (which must be one plain string on lines of its own, see `version_assignment`), strips trailing
+spaces and drops blank lines. Lines INSIDE a multi-line string (a prompt) are kept exactly, blank lines
+and trailing spaces included, as there they are part of what the model is sent. No line number enters it.
 
 Pure standard library: no Django, so `python apps/scholarship/model_registry.py` (run from
 `halatuju_api/`) prints every model's current version and digest without a database.
@@ -40,132 +38,13 @@ import json
 import pathlib
 import re
 import tokenize
+# The table itself lives in `model_table.py` (split out to keep this file under the 600-line standard).
+# `python apps/scholarship/model_registry.py` runs this file as a script, where a relative import fails.
+if __package__:
+    from .model_table import MODELS, VERSIONS_DIR
+else:                                                # pragma: no cover - the engineer's printer
+    from model_table import MODELS, VERSIONS_DIR
 
-_APP = 'apps/scholarship'
-_G = f'{_APP}/genuineness'
-_AI_REGISTRY = 'halatuju/ai_registry.py'
-_FLASH_25 = (f'{_APP}/profile_engine.py', 'FLASH_25_CASCADE')
-
-#: Folder of the append-only version logs, relative to the API root.
-VERSIONS_DIR = f'{_APP}/model_versions'
-
-#: model key -> {constant: (file, name), files: [...], pins: [(file, name), ...]}.
-#: Paths are relative to `halatuju_api/`. The key is also the log's file name.
-MODELS = {
-    'verdict_engine': {
-        'constant': (f'{_APP}/verdict_engine.py', 'VERDICT_ENGINE_VERSION'),
-        'files': [f'{_APP}/{name}.py' for name in (
-            'verdict_engine', 'verdict_identity', 'verdict_academic', 'verdict_income_salary',
-            'verdict_income_str', 'verdict_pathway', 'verdict_caps', 'verdict_ladder',
-            'start_year', 'higher_results', 'requirements', 'document_snapshot', 'offer_private')]
-        + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
-        # what offer_private (main's IPTS rule, 2026-11-18) reads in the genuineness modules
-        'pins': [(f'{_G}/{mod}.py', n) for mod, names in (
-            ('offer_reading', ('_PRIVATE_BODIES', '_PRIVATE_SIGNS', '_TAG', '_TIE_UP', '_public_names')),
-            ('offer_signatures', ('_IIUM_EN', '_UA_NAMES')), ('offer_confirmations', ('_NO_PRIVATE_WING',
-             '_POLY_DEPARTMENTS')), ('results_doc', ('_PRIVATE_ARM_PHRASES', '_norm_fold_upper_alnum')))
-            for n in names] + [(f'{_APP}/fact_bands.py', 'HIGHER_RESULTS_UNREADABLE')],  # #78 academic_red_first
-    },
-    'results_doc': {
-        'constant': (f'{_G}/results_doc.py', 'MODEL_VERSION'),
-        'files': [f'{_G}/{name}.py' for name in (
-            'results_doc', 'stpm_doc', 'matric_poly_doc', 'bands', 'epf_app_doc',
-            'offer_signatures', 'offer_rulings', 'offer_issuers', 'offer_reading', 'offer_text',
-            'offer_confirmations', 'offer_confirm_checks', 'offer_agency')] + [_AI_REGISTRY],
-        'pins': [_FLASH_25] + [(f'{_APP}/results_kind.py', n) for n in ('detect', 'prints_polytechnic', '_NOT_ISSUERS')]
-        + [(f'{_APP}/{f}.py', n) for f, n in (('vision/judge', '_any_field_filled'), ('read_errors', 'EMPTY_ANSWER'),
-           ('vision/field_extraction', '_read_higher_results'), ('income_declaration', 'read_approval'))],
-    },
-    'salary_doc': {
-        'constant': (f'{_G}/salary_doc.py', 'MODEL_VERSION'),
-        'files': [f'{_G}/salary_doc.py', f'{_G}/declaration_doc.py'],
-        'pins': [(f'{_G}/results_doc.py', '_any_token'),
-                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum')],
-    },
-    'electricity_doc': {
-        'constant': (f'{_G}/electricity_doc.py', 'MODEL_VERSION'),
-        'files': [f'{_G}/electricity_doc.py'],
-        'pins': [(f'{_G}/results_doc.py', '_any_token'),
-                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum')],
-    },
-    'water_doc': {
-        'constant': (f'{_G}/water_doc.py', 'MODEL_VERSION'),
-        'files': [f'{_G}/water_doc.py'],
-        'pins': [(f'{_G}/results_doc.py', '_any_token'),
-                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum')],
-    },
-    'school_leaving_doc': {
-        'constant': (f'{_G}/school_leaving_doc.py', 'MODEL_VERSION'),
-        'files': [f'{_G}/school_leaving_doc.py'],
-        'pins': [(f'{_G}/results_doc.py', '_any_token'),
-                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum'),
-                 (f'{_G}/results_doc.py', 'misfiled_as'),
-                 # what misfiled_as reaches in other files (LL3 review: pins follow their imports)
-                 (f'{_G}/bands.py', 'GENUINE_MIN'),
-                 (f'{_G}/stpm_doc.py', 'STPM_LISTS'), (f'{_G}/offer_issuers.py', 'PRIVATE_ARM_OPENING')],
-    },
-    # LL3 phase 2: the two AI genuineness reads that had no version. Both call Gemini on the
-    # 2.5 Flash cascade, so they carry the AI register and the cascade pin like sample_stamp.
-    'ic': {
-        'constant': (f'{_G}/ic.py', 'MODEL_VERSION'),
-        'files': [f'{_G}/ic.py', _AI_REGISTRY],
-        'pins': [_FLASH_25],
-    },
-    'supporting_doc': {
-        'constant': (f'{_G}/supporting_doc.py', 'MODEL_VERSION'),
-        'files': [f'{_G}/supporting_doc.py', _AI_REGISTRY],
-        'pins': [_FLASH_25],
-    },
-    'sample_stamp': {
-        'constant': (f'{_G}/sample_stamp.py', 'SAMPLE_CHECK_VERSION'),
-        'files': [f'{_G}/sample_stamp.py', _AI_REGISTRY],
-        'pins': [_FLASH_25, (f'{_G}/bands.py', 'stored_authenticity')],
-    },
-    'offer_reader': {
-        'constant': (f'{_APP}/offer_reader.py', 'OFFER_READER_VERSION'),
-        'files': [f'{_APP}/offer_reader.py', _AI_REGISTRY],
-        'pins': [(f'{_APP}/profile_engine.py', 'MODEL_CASCADE'),
-                 (f'{_APP}/vision/gemini_read.py', '_WARNING_VOICE'),
-                 (f'{_APP}/vision/sanitize.py', '_sanitize_extracted_fields'),
-                 (f'{_APP}/vision/sanitize.py', '_drop_expected_warnings'),
-                 (f'{_APP}/offer_course_match.py', 'COURSE_CODE_RE'),
-                 (f'{_APP}/offer_course_match.py', '_LOCAL_CODE_RE'),
-                 (f'{_APP}/offer_ic.py', 'guard_nric'),
-                 (f'{_APP}/read_errors.py', 'EMPTY_ANSWER'),     # OCR-11: the error an empty answer stores
-                 # what the pins above reach in other files (LL3 review: pins follow their imports)
-                 (f'{_APP}/vision/judge.py', '_strip_name_label'),
-                 (f'{_APP}/name_order.py', 'patronymic_reversed')]
-        + [(f'{_APP}/vision/names.py', name) for name in (
-            'name_match', 'nric_close', 'nric_dob_agrees', 'nric_match', '_split_glued_markers',
-            'canonical_name_tokens')],
-    },
-    'offer_parse': {
-        'constant': (f'{_APP}/offer_parse.py', 'PARSER_VERSION'),
-        'files': [f'{_APP}/{m}.py' for m in 'offer_parse* offer_ums_refusal offer_owner_words offer_exact pdf*'.split()],
-        'pins': [(f'{_APP}/{f}.py', n) for f, n in (row.split(':') for row in (
-            'vision/sanitize:_normalise_reporting_date card_display:looks_like_date card_display:looks_like_clause_number '
-            'pathway_engine:parse_reporting_date offer_ic:guard_nric vision/names:nric_close vision/names:nric_match '
-            'offer_course_match:letter_institution offer_course_match:programme_line').split())],
-    },
-    'stpm_parse': {
-        'constant': (f'{_APP}/stpm_parse.py', 'PARSER_VERSION'),
-        'files': [f'{_APP}/stpm_parse.py', f'{_APP}/stpm_columns.py'],
-        'pins': [(f'{_APP}/academic_engine.py', '_group_rows')],
-    },
-    'matric_parse': {
-        'constant': (f'{_APP}/matric_parse.py', 'PARSER_VERSION'),
-        'files': [f'{_APP}/matric_parse.py'],
-        'pins': [(f'{_APP}/poly_diploma_parse.py', 'CONNECTORS'),
-                 (f'{_APP}/academic_engine.py', '_group_rows')]     # stpm_parse._rows_of's lazy import
-        + [(f'{_APP}/stpm_parse.py', name) for name in (
-            'GRADE_POINTS', '_NRIC_RE', '_after', '_clean_name', '_letters', '_rows_of')],
-    },
-    'poly_diploma_parse': {
-        'constant': (f'{_APP}/poly_diploma_parse.py', 'PARSER_VERSION'),
-        'files': [f'{_APP}/poly_diploma_parse.py'],
-        'pins': [],
-    },
-}
 
 
 # --- reading -----------------------------------------------------------------------------------

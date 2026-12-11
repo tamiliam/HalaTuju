@@ -15,8 +15,10 @@ from ..shortlisting import count_spm_a_grades
 # the StudentProfile (HalaTuju onboarding doesn't gather income), so the form
 # writes them back to the profile rather than duplicating them on the
 # application — avoiding a clash on the hierarchy of truth.
+# NOT `receives_jkm` (item D, 2026-12-03): the form no longer asks it, and need rests on income
+# documents, not an unchecked tick. A cached old form may still post it; it is ignored here.
 _PROFILE_WRITEBACK_FIELDS = (
-    'household_income', 'household_size', 'receives_str', 'receives_jkm',
+    'household_income', 'household_size', 'receives_str',
 )
 
 # About Me + My Family scalar fields the apply form now edits inline and commits
@@ -30,6 +32,9 @@ _PROFILE_WRITEBACK_FIELDS = (
 _PROFILE_ABOUTME_FIELDS = (
     'name', 'school', 'preferred_state', 'contact_phone',
     'preferred_call_language',
+    # Pre-U sprint (2026-11-26): where STPM / Matric / Asasi / Diploma was completed. Profile-only,
+    # like `school` — never the pathway's `pre_u_institution` (the destination).
+    'pre_u_studied_at',
 )
 
 # Per-application fields that genuinely belong on the ScholarshipApplication row.
@@ -107,6 +112,8 @@ def sync_profile_fields(profile, data):
     for field in _PROFILE_WRITEBACK_FIELDS + _PROFILE_ABOUTME_FIELDS:
         if field in data and data[field] is not None:
             value = data[field]
+            if field in ('school', 'pre_u_studied_at') and not str(value).strip():
+                continue    # a blank school never overwrites a stored one (nor sets a blank)
             if field == 'name':
                 if not identity.name_change_allowed(profile, value):
                     continue
@@ -145,6 +152,7 @@ def build_intake_snapshot(profile, app_data):
         'profile': {
             'name': getattr(p, 'name', '') if p else '',
             'school': getattr(p, 'school', '') if p else '',
+            'pre_u_studied_at': getattr(p, 'pre_u_studied_at', '') if p else '',
             'preferred_state': getattr(p, 'preferred_state', '') if p else '',
             'contact_phone': getattr(p, 'contact_phone', '') if p else '',
             'preferred_call_language': getattr(p, 'preferred_call_language', '') if p else '',

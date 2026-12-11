@@ -1,6 +1,7 @@
 """Decision reopen / cancel-reopen — reversing a finalised decision.
 
-Covers: super-only reopen holds the sponsor profile from the pool + opens an audit
+Covers: a reopen (a super, or Manage applications `students.manage` inside the organisation fence since
+TD-921; was super-only) holds the sponsor profile from the pool + opens an audit
 row; cancel restores the prior published state with NO reviewer correction;
 re-recording (record-verdict / reject) closes the reopen as a real correction
 (counting model B) and the corrections count surfaces internally.
@@ -41,9 +42,10 @@ class TestDecisionReopen(TestCase):
         self.client = APIClient()
         self.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=STUDENT, nric='030101-14-1234', name='Priya')
+            supabase_user_id=STUDENT, nric='030303-14-1234', name='Priya')
         self.reviewer = PartnerAdmin.objects.create(
-            supabase_user_id=REVIEWER, role='reviewer', is_active=True, name='Rev', email='r@x.com')
+            supabase_user_id=REVIEWER, role='reviewer', is_active=True, name='Rev', email='r@x.com',
+            first_seen_at=timezone.now())   # signed in: a never-signed-in invitee is not working staff
         self.superadmin = PartnerAdmin.objects.create(
             supabase_user_id=SUPER, role='super', is_active=True, name='Boss', email='s@x.com')
         # A decided, accepted application with a PUBLISHED sponsor profile.
@@ -110,6 +112,7 @@ class TestDecisionReopen(TestCase):
         self.assertEqual(r.json()['code'], 'already_reopened')
 
     def test_reviewer_cannot_reopen(self):
+        # TD-921: was "non-super 403"; now "no Manage applications (students.manage) 403" - this reviewer holds none.
         self._auth(REVIEWER)
         r = self.client.post(self._reopen_url(), {'reason': 'x'}, format='json')
         self.assertEqual(r.status_code, 403)
@@ -389,7 +392,7 @@ class TestDecisionTrailSerializer(TestCase):
     def setUp(self):
         self.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='trail-student', nric='080119-05-0068', name='Vitharsna')
+            supabase_user_id='trail-student', nric='030303-05-0068', name='Vitharsna')
         self.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='trail-rev', role='reviewer', is_active=True,
             name='Kaneswaran Sinakalai', email='kaneswaran@x.com')
@@ -418,12 +421,16 @@ class TestDecisionTrailSerializer(TestCase):
         self.assertTrue(ro['resulted_in_change'])
 
     def test_returns_most_recent_reopen(self):
-        DecisionReopen.objects.create(
+        # TD-775: explicit, distinct reopen times (Windows' clock tick could make them equal).
+        now = timezone.now()
+        first = DecisionReopen.objects.create(
             application=self.app, reviewer=self.reviewer, reopened_by='qc@x.com',
-            reason='first', closed_at=timezone.now())
-        DecisionReopen.objects.create(
+            reason='first', closed_at=now)
+        latest = DecisionReopen.objects.create(
             application=self.app, reviewer=self.reviewer, reopened_by='qc@x.com',
             reason='second and latest')
+        DecisionReopen.objects.filter(pk=first.pk).update(created_at=now - datetime.timedelta(hours=1))
+        DecisionReopen.objects.filter(pk=latest.pk).update(created_at=now)
         self.assertEqual(self._data()['last_decision_reopen']['reason'], 'second and latest')
 
 

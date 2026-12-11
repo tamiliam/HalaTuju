@@ -25,13 +25,13 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests import test_doc_signatures as fixtures
 from apps.scholarship.tests.factories import make_application, make_student
 
-STUDENT, STUDENT_NRIC = 'Kavitha A/P Raman', '080808-10-5566'
+STUDENT, STUDENT_NRIC = 'Kavitha A/P Raman', '030303-10-5566'
 
 # Request #47's shape: a Belia & Sukan (IKBN, under ILKBS) offer. Against the nearest pattern (the
 # university family) it finds only the offer line + a registration date: p=0.40 → 'suspect' at 1.7.0.
 ILKBS_BODY = """TAWARAN KEMASUKAN KE INSTITUSI LATIHAN KEMENTERIAN BELIA DAN SUKAN (ILKBS) SESI 2026
 NAMA : KAVITHA A/P RAMAN
-NO. KAD PENGENALAN : 080808-10-5566
+NO. KAD PENGENALAN : 030303-10-5566
 PROGRAM : SIJIL KEMAHIRAN MALAYSIA TAHAP 3 TEKNOLOGI AUTOMOTIF
 TARIKH LAPOR DIRI : 5 JULAI 2026
 """
@@ -226,7 +226,7 @@ class TheReviewProbes(TestCase):
             with self.subTest(head):
                 g = signature_genuineness(f'{head}\nTAWARAN KEMASUKAN\n{_REG}', doc_type='offer_letter')
                 self.assertEqual((g['status'], g['type']), (NOT_CHECKED, 'tvet_mara'))   # S6 r2: no structure
-                g = signature_genuineness(f'{head}\n{STRUCT}TAWARAN KEMASUKAN\nNama : Ali\nNo. Kad Pengenalan : 080808-10-5566\n{_REG}'
+                g = signature_genuineness(f'{head}\n{STRUCT}TAWARAN KEMASUKAN\nNama : Ali\nNo. Kad Pengenalan : 030303-10-5566\n{_REG}'
                                           'Sila hadir dengan dokumen asal.\nTawaran ini tertakluk kepada syarat.\n'
                                           f'Sila sahkan penerimaan.\nTerima kasih.\n{CLOSE}',
                                           doc_type='offer_letter')
@@ -294,7 +294,12 @@ class TheDoors(TestCase):
         self.assertEqual(codes['offer_issuer_not_checked']['params']['issuer'],
                          'Kementerian Belia dan Sukan (ILKBS / IKBN / IKTBN)')
         self.assertFalse({'offer_not_official', 'document_not_genuine'} & set(codes))
-        self.assertEqual(pathway['status'], 'review')            # TD-114: never Certain unchecked
+        # Lead ruling 4 (#90 P2b2): an issuer we could not check is an AMBER Type (key document
+        # card-points-system.html, principle 1: amber = "the system is not sure of its read"; Pathway
+        # table, Type weight 2), so the card holds at least at Probable, never Certain unchecked.
+        self.assertEqual(pathway['status'], 'review')
+        self.assertEqual(pathway['band'], 'probable')
+        self.assertGreaterEqual(pathway['points'], 2)
 
     def test_the_upload_stores_a_tvet_offer_as_genuine(self):
         """S6 (owner Q2, 2026-11-03): request #47's letter, with its offer body, is a public offer."""

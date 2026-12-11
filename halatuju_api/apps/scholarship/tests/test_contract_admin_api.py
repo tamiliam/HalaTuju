@@ -21,6 +21,7 @@ from apps.scholarship.models import ContractTemplate
 
 from apps.scholarship.tests.contract_helpers import brightpath_org, make_deployable, seed_draft
 from apps.scholarship.tests.factories import make_programme
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 BASE = '/api/v1/admin/scholarship/contract-templates/'
@@ -44,10 +45,10 @@ class _Base(TestCase):
             name='Super', email='ctsuper@x.com')
         cls.oa = PartnerAdmin.objects.create(
             supabase_user_id='ct-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org_a, name='OA', email='ctoa@x.com')
+            owning_organisation=cls.org_a, name='OA', email='ctoa@x.com', first_seen_at=timezone.now())
         cls.oa_b = PartnerAdmin.objects.create(
             supabase_user_id='ct-oa-b', role='org_admin', is_active=True,
-            owning_organisation=cls.org_b, name='OAB', email='ctoab@x.com')
+            owning_organisation=cls.org_b, name='OAB', email='ctoab@x.com', first_seen_at=timezone.now())
         for role in ('reviewer', 'qc', 'admin', 'partner'):
             PartnerAdmin.objects.create(
                 supabase_user_id=f'ct-{role}', role=role, is_active=True,
@@ -100,10 +101,10 @@ class TestCreateAndAuthor(_Base):
         self._auth('ct-oa')
         pk = self.client.post(BASE, {'version': 'build'}, format='json').data['id']
         # config
-        r = self.client.patch(f'{BASE}{pk}/', {'counterparty_name': 'Suresh',
+        r = self.client.patch(f'{BASE}{pk}/', {'counterparty_name': 'Sampel',
                               'parent_role': 'co_signer_all'}, format='json')
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data['counterparty_name'], 'Suresh')
+        self.assertEqual(r.data['counterparty_name'], 'Sampel')
         # clauses
         r = self.client.put(f'{BASE}{pk}/clauses/', {'clauses': [
             {'heading_en': 'One', 'body_en': 'Body one', 'is_quiz_candidate': True,
@@ -204,7 +205,7 @@ class TestLifecycleOverApi(_Base):
         t = seed_draft(version)
         self._auth('ct-oa')
         self.client.patch(f'{BASE}{t.id}/',
-                          {'counterparty_name': 'Suresh', 'counterparty_nric': '000000-00-0000'},
+                          {'counterparty_name': 'Sampel', 'counterparty_nric': '000000-00-0000'},
                           format='json')
         r = self.client.post(f'{BASE}{t.id}/vetting/',
                              {'vetted_by_name': 'Lawyer', 'vetted_on': '2026-07-01'}, format='json')

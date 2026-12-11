@@ -21,7 +21,7 @@ def _r(p, family='polytechnic'):
 def _conf(head, *, extra='', p=0.2):
     text = (f'{head}\nJalan Contoh, 88400 Kota Kinabalu\nTel : 088-000000\nRujukan : UMS/600-1/2\n'
             'Tarikh : 1 Jun 2026\nKEPADA SESIAPA YANG BERKENAAN\nPENGESAHAN PELAJAR\nDengan ini disahkan bahawa:\n'
-            'Nama : Ali bin Abu\nNo. Kad Pengenalan : 080808-10-5566\nProgram : Ijazah Sarjana Muda Contoh\n'
+            'Nama : Ali bin Abu\nNo. Kad Pengenalan : 030303-10-5566\nProgram : Ijazah Sarjana Muda Contoh\n'
             f'Semester : 3\nSesi : 2026/2027\n{extra}Sekian, terima kasih.\nYang benar,\nPENGARAH\n')
     return text, ruled_offer(text, _r(p, 'ua_offer'), 'not_offer_letter', 'r', MODEL_VERSION)
 
@@ -137,7 +137,7 @@ class Low6GluedSplittingNeedsARealLayer(SimpleTestCase):
 
     def test_a_real_glued_layer_is_split(self):
         glued = ' '.join(['UNIVERSITI MALAYSIA SABAH', 'RUJUKAN UMS 1', 'TARIKH 1 JUN 2026', 'PENGESAHAN PELAJAR',
-                          'NAMA ALI BIN ABU', 'KAD PENGENALAN 080808105566', 'PROGRAM IJAZAH CONTOH',
+                          'NAMA ALI BIN ABU', 'KAD PENGENALAN 030303105566', 'PROGRAM IJAZAH CONTOH',
                           'SEMESTER TIGA', 'SESI 2026 2027', 'STATUS AKTIF', 'TEMPOH EMPAT TAHUN',
                           'YANG BENAR PENGARAH'] + ['KANDUNGAN'] * 8)
         self.assertGreater(len(_unglued(_folded_lines(glued))), 8)

@@ -10,9 +10,12 @@ import { useT } from '@/lib/i18n'
 import SchoolSelect from '@/components/scholarship/LazySchoolSelect'
 import InfoTip from '@/components/InfoTip'
 import FieldLabel from '@/components/FieldLabel'
+import PreUStudiedAtField from '@/components/scholarship/LazyPreUStudiedAtField'   // pre-U sprint (fetched when drawn)
 import Toggle from '@/components/Toggle'
+import { resultsRouteNote } from '@/lib/resultsRouteNote'   // TD-773: the note itself rides LazyApplyNotice's chunk
 import { submitScholarshipApplication, claimNric } from '@/lib/api'
 import { isThirdRoute, type Qualification } from '@/lib/qualification'
+import { showsPreUStudiedAt } from '@/lib/preUStudiedAt'
 import {
   profileToApplyDefaults,
   profileAcademicSummary,
@@ -25,15 +28,14 @@ import {
   nricChanged,
   setApplyReturn,
   clearApplyReturn,
+  popOnboardingReturn,
   CALL_LANGUAGE_OPTIONS,
   MALAYSIAN_STATES,
   HELP_OPTIONS,
   OTHER_SCHOLARSHIP_OPTIONS,
   type ApplyFormState,
-  firstTooLongField,
-  APPLY_FIELD_LABEL_KEYS,
 } from '@/lib/scholarship'
-import { applyPlanPatch } from '@/lib/planPicker'
+import { applyPlanPatch } from '@/lib/applyPlanPatch'
 import { sameLettersAsCard } from '@/lib/cardName'
 import { applyCard } from '@/lib/applyCopy'
 import { useApplyGate, applyPageExit } from '@/lib/useApplyGate'   // the SERVER's verdict; no web rule
@@ -57,6 +59,7 @@ const ERROR_TAB: Record<string, TabKey> = {
   name: 'personal', school: 'personal', nric: 'personal', nricTaken: 'personal',
   org: 'personal', state: 'personal', phone: 'personal',
   householdSize: 'family', householdSizeMax: 'family', income: 'family', parentPhone: 'family',
+  preUStudiedAt: 'results',
   pathwayCertainty: 'plans', chosenPathway: 'plans', chosenProgramme: 'plans',
   preUTrack: 'plans', preUInstitution: 'plans', topChoices: 'plans', uncertaintyReasons: 'plans',
   consent: 'support', declaration: 'support',
@@ -158,19 +161,19 @@ export default function ScholarshipApplyPage() {
     // Not while the chooser is up (several open, none picked): no programme yet to read a draft for.
     if (!profile?.nric || populatedRef.current || !gift.settled || gift.choices.length > 1 || !uid) return
     if (profile === staleProfileRef.current) return   // wait for the NEW account's profile
-    const draft = readApplyDraft({ uid, programme: gift.code })
+    const draft = readApplyDraft({ uid, programme: gift.code, results: examType })   // other results: no old My Plans
     const seeded = draft ? { ...profileToApplyDefaults(profile), ...draft.form } : profileToApplyDefaults(profile)
     setForm(seeded)
     baseFormRef.current = seeded
     fillerRef.current = uid
     if (draft && (TAB_ORDER as string[]).includes(draft.step)) setTab(draft.step as TabKey)
     populatedRef.current = true
-  }, [profile, gift.settled, gift.choices.length, gift.code, uid])
+  }, [profile, gift.settled, gift.choices.length, gift.code, uid, examType])
   // Kept as she types - only once she has changed something, never once the form is sent, and never
   // under any user id but the one that filled it.
   const [sent, setSent] = useState(false)
   useApplyDraft(form, uid, gift.code, tab,
-    populatedRef.current && !sent && baseFormRef.current !== form && fillerRef.current === (uid ?? null))
+    populatedRef.current && !sent && baseFormRef.current !== form && fillerRef.current === (uid ?? null), examType)
   // A form that will not be sent from here - already applied, programme closed, sent away - keeps no draft.
   useEffect(() => {
     if (gate.state === 'already_applied' || gift.closed || exit) clearApplyDraft()
@@ -216,7 +219,8 @@ export default function ScholarshipApplyPage() {
   // "a few more details"), then return here. Save THE DRAFT first (landing back on Results) so her
   // edits survive the detour (the form only commits on submit).
   const goEditResults = () => {
-    writeApplyDraft(form, { uid, programme: gift.code }, 'results')
+    writeApplyDraft(form, { uid, programme: gift.code, results: examType }, 'results')
+    popOnboardingReturn()   // a stale profile return would win over this one at the last step
     setApplyReturn()
     router.push('/onboarding/exam-type')
   }
@@ -296,9 +300,17 @@ export default function ScholarshipApplyPage() {
       // Who-referred-you code no longer offered → re-read the list, ask again by the field; nothing else lost.
       if (isReferralNotOffered(err)) { update('referringOrg', ''); setTab('personal'); await gift.refuseReferral(); return }
       if (gate.adopt(err) || (isOtherConflict(err) && await gift.recheck())) return
+      // No school anywhere (none typed, none on the profile): back to About Me, the same words as the client check.
+      const fe = (err as { fieldErrors?: Record<string, unknown> }).fieldErrors
+      if (fe && fe.school) { setServerError(t('scholarship.apply.error.school')); setTab('personal'); return }
       // If a field was rejected for length, name the exact question to shorten.
-      const key = firstTooLongField((err as { fieldErrors?: unknown }).fieldErrors)
-      const labelKey = key ? APPLY_FIELD_LABEL_KEYS[key] : null
+      // (Fetched here, on the error path, not in the page's first-load JS.)
+      let labelKey: string | null = null
+      try {
+        const { firstTooLongField, APPLY_FIELD_LABEL_KEYS } = await import('@/lib/applyTooLong')
+        const key = firstTooLongField((err as { fieldErrors?: unknown }).fieldErrors)
+        labelKey = key ? APPLY_FIELD_LABEL_KEYS[key] : null
+      } catch { /* chunk failed: the generic message below */ }
       if (labelKey) {
         setServerError(t('scholarship.apply.error.tooLong', { field: t(labelKey) }))
       } else {
@@ -384,6 +396,7 @@ export default function ScholarshipApplyPage() {
   if (gate.state === 'already_applied') return wrap(<LazyApplyNotice kind="applied" onSeeOpen={gift.canChange ? gift.change : undefined} />)
   // ── status === 'ready', allowed by the gate (or it could not answer) → the tabbed form ──
   const academic = profileAcademicSummary(profile)
+  const resultsNote = resultsRouteNote(gift.resultsRoutes, academic.examType, academic.hasData)   // display only
   const tabIndex = TAB_ORDER.indexOf(tab)
   const isLast = tabIndex === TAB_ORDER.length - 1
 
@@ -489,10 +502,6 @@ export default function ScholarshipApplyPage() {
           <span className="flex items-center text-sm text-ground-700">{t('scholarship.apply.strLabel')}<InfoTip text={t('scholarship.apply.tip.str')} /></span>
           <Toggle on={form.receivesStr} onChange={(v) => update('receivesStr', v)} label={t('scholarship.apply.strLabel')} />
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center text-sm text-ground-700">{t('scholarship.apply.jkmLabel')}<InfoTip text={t('scholarship.apply.tip.jkm')} /></span>
-          <Toggle on={form.receivesJkm} onChange={(v) => update('receivesJkm', v)} label={t('scholarship.apply.jkmLabel')} />
-        </div>
         <hr className="border-ground-100" />
         <p className="text-xs font-medium uppercase tracking-wide text-ground-400">{t('scholarship.apply.parentHeading')}</p>
         <div>
@@ -551,6 +560,10 @@ export default function ScholarshipApplyPage() {
             <button type="button" onClick={goEditResults} className="btn-primary inline-block">{t('scholarship.apply.noResultsCta')}</button>
           </div>
         )}
+        {resultsNote && <LazyApplyNotice kind={resultsNote} />}
+        {showsPreUStudiedAt(academic.examType) && (<div className="mt-5">
+          <PreUStudiedAtField variant="apply" resultsHeld={academic.examType} value={form.preUStudiedAt} onChange={(v) => update('preUStudiedAt', v)} />
+        </div>)}
       </div>
     ),
     plans: (

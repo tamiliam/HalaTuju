@@ -73,7 +73,7 @@ class TestEpfUnknownFallsBackToGemini(TestCase):
         mock_gemini.return_value = GEMINI_READ
         f = self._read(fixtures_epf.TRUNCATED)['fields']
         self.assertEqual(f['name'], 'KUMARAN A/L CONTOHAN')     # not Gemini's "SOMEONE ELSE"
-        self.assertEqual(f['nric'], '780808-08-5858')
+        self.assertEqual(f['nric'], '030303-14-0204')
         self.assertEqual(f['latest_balance'], 'RM12000.00')
 
     @patch(GEMINI)

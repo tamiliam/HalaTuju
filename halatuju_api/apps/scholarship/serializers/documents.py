@@ -1,12 +1,87 @@
 """Applicant-document serializers: read, sign-upload, create and the Action Centre resolution items."""
 
+import logging
+
 from rest_framework import serializers
+from .. import doc_chips, doc_chips_student   # the modules, not their names: the dry run's guard patches them here
 from ..models import ApplicantDocument, ResolutionItem
+# What the student's copy leaves out (semester officer-only reads, TD-848 free text), moved unchanged.
+from .documents_student import _student_view, _without_institution, _without_warnings
+
+logger = logging.getLogger(__name__)
+_READ_AT = serializers.DateTimeField()   # one instance, unbound: only its to_representation is used
+#: Keys of the stored genuineness read (``vision_fields['authenticity']``) never served to any audience.
+#: OCR-16 fix: the 3.8 path's closed ``defect_code`` names the sign that read as a fake; it is for the eval only.
+AUTHENTICITY_HIDDEN = frozenset({'defect_code'})
+# Chip standard S1 (N6): a chip fallback is LOUD. Each failure bumps this counter; the FIRST failure of
+# each exception type in a process logs one error (document id + exception type name only).
+CHIP_FALLBACKS = {'count': 0}
+_CHIP_FALLBACK_LOGGED: set = set()
+
+
+def _chip_module(audience):
+    """The officer's chips (``doc_chips``) or the student's (``doc_chips_student``)."""
+    return doc_chips if audience == 'officer' else doc_chips_student
+
+
+def _served_chips(instance, data, audience='student'):
+    """The chips + pill for one payload. Display only, so it can never break the read: any raise
+    (a junk value in a check object) serves no chips, 'unread'. A raise here would turn a document
+    list into a 500 and, in ``upload_read.judge``, re-run a paid read. The fallback is loud, never
+    quiet: ``CHIP_FALLBACKS['count']`` goes up every time, and the first raise of each exception
+    type logs ONE error with the document id and the exception TYPE name only (no value, no message,
+    no traceback: a payload carries names and IC numbers)."""
+    try:
+        module = _chip_module(audience)
+        chips = module.chips_for(data)
+        return chips, module.pill_for(chips)
+    except Exception as exc:
+        CHIP_FALLBACKS['count'] += 1
+        kind = type(exc).__name__
+        if kind not in _CHIP_FALLBACK_LOGGED:
+            _CHIP_FALLBACK_LOGGED.add(kind)
+            logger.error('doc chips failed for document %s (%s); serving no chips',
+                         getattr(instance, 'pk', None), kind)
+        return [], 'unread'
+
+
+def _served_card_chips(instance, serializer):
+    """Request #90 P2b2: the key document v1.1 chips of this document (officer payload only), built by the
+    ONE adapter the verdict's card points read (``card_chips``, ruling Q7 a), so the band and the colours
+    the officer sees come from one source. Display only, so it can never break the read: any raise serves
+    None, counted and logged like ``_served_chips`` (the exception TYPE name only, never a value)."""
+    try:
+        from ..card_chips import served_card_chips
+        return served_card_chips(instance, serializer)
+    except Exception as exc:
+        CHIP_FALLBACKS['count'] += 1
+        kind = type(exc).__name__
+        if kind not in _CHIP_FALLBACK_LOGGED:
+            _CHIP_FALLBACK_LOGGED.add(kind)
+            logger.error('card chips failed for document %s (%s); serving none',
+                         getattr(instance, 'pk', None), kind)
+        return None
+
+
+def _read_at(instance):
+    """The later of the two read stamps, or None (also None, never a raise, on anything odd)."""
+    try:
+        stamps = [t for t in (getattr(instance, 'vision_run_at', None),
+                              getattr(instance, 'vision_fields_run_at', None)) if t is not None]
+        return _READ_AT.to_representation(max(stamps)) if stamps else None
+    except Exception as exc:
+        logger.warning('read_at failed for document %s (%s)', getattr(instance, 'pk', None),
+                       type(exc).__name__)
+        return None
 
 
 # ── Documents / referee / consent (Sprint 5a) ────────────────────────────
 
 class ApplicantDocumentSerializer(serializers.ModelSerializer):
+    # Chip standard S1: whose chips this payload serves. The student's own payload serves the
+    # STUDENT chips; the officer's serializer (``sgd_conversion.AdminApplicantDocumentSerializer``)
+    # sets 'officer'. Same keys either way (chips, chip_pill, read_at).
+    chip_audience = 'student'
     download_url = serializers.SerializerMethodField()
     # S13: server-computed match verdicts (so client doesn't reimplement matchers).
     vision_nric_verdict = serializers.SerializerMethodField()
@@ -96,6 +171,59 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
             'superseded_at', 'superseded_by',
         ]
 
+    def to_representation(self, instance):
+        """Case 1048: a declaration in the salary-slip slot does not SHOW the read's payslip-only warnings
+        (no employer / no pay period — a declaration has neither by design). A copy is shown; the stored
+        read is never edited (`income_engine.declaration_name.shown_warnings`). The read's topic codes
+        (``warning_topics``) are dropped from the served copy for every audience: display rules read them, no page.
+        So is a parent card's free-check outcome (``parent_ic_rules``, OCR-15): its failed-check code
+        (``name_mismatch``, ...) would tell an applicant how to retype the roster. And the genuineness read's
+        ``authenticity.defect_code`` (OCR-16 fix, `AUTHENTICITY_HIDDEN`): a closed code that says which sign
+        read as a fake (``edited_values``, ...) would coach a forger; it is for the eval count only.
+        A semester result's ``student_verdict`` is served through ``semester_status.stored_verdict``
+        (TD-NEW-SEM320): an older 'ok' on an exam-body final is served 'wrong_doc'.
+
+        Chip standard (display only): this audience's chips + pill (``chip_audience``), worked out from
+        THIS payload (no query of its own), and ``read_at`` = the later of the two read stamps (null if neither).
+        ONE override only: a second ``to_representation`` in this class silently replaces this one."""
+        data = super().to_representation(instance)
+        vf = data.get('vision_fields')
+        if isinstance(vf, dict):
+            from ..vision.warning_topics import KEY as _TOPICS    # case 1048: the topic codes are never served
+            from ..vision.ic import PARENT_IC_RULES    # OCR-15: a failed-check code would coach a retype
+            hidden = {_TOPICS, PARENT_IC_RULES}
+            served = {k: v for k, v in vf.items() if k not in hidden} if hidden & vf.keys() else vf
+            auth = served.get('authenticity')
+            if isinstance(auth, dict) and AUTHENTICITY_HIDDEN & auth.keys():    # OCR-16 fix: never served
+                served = {**served, 'authenticity': {k: v for k, v in auth.items() if k not in AUTHENTICITY_HIDDEN}}
+            if isinstance(served.get('warnings'), list) and served['warnings']:
+                from ..income_engine.declaration_name import shown_warnings
+                kept = shown_warnings(instance, served['warnings'])     # reads the STORED topics
+                if kept is not served['warnings']:
+                    served = {**served, 'warnings': kept}
+            if instance.doc_type == 'semester_result' and served.get('student_verdict') == 'ok':
+                # TD-NEW-SEM320 (review r2): an older read stored 'ok' on an exam-body final is served as
+                # the wrong document, to every audience, like its red Type chip. Judged on the STORED read
+                # (the student's copy has no institution); nothing is written.
+                from ..semester_status import stored_verdict
+                sv = stored_verdict(instance.doc_type, instance.vision_fields)
+                if sv != 'ok':
+                    served = {**served, 'student_verdict': sv}
+            if self.chip_audience == 'student':
+                served = _without_warnings(served)     # TD-848: the model's free text never reaches the student
+            if self.chip_audience == 'student' and instance.doc_type == 'semester_result':
+                served = _without_institution(served)     # study 3.5, r6: officer-only reads stripped
+            if self.chip_audience == 'officer' and isinstance(served.get('warnings'), list) and served['warnings']:
+                from ..vision.warning_words import plain_warnings    # TD-861: staff read words, not field keys
+                served = {**served, 'warnings': plain_warnings(served['warnings'])}
+            if served is not vf:
+                data['vision_fields'] = served
+        data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)
+        if self.chip_audience == 'officer':
+            data['card_chips'] = _served_card_chips(instance, self)
+        data['read_at'] = _read_at(instance)
+        return data
+
     def get_download_url(self, obj):
         from ..storage import create_signed_download_url, resolve_org_for_path
         # org-fence (Sprint 4, belt-and-braces): refuse to sign a doc whose key-org
@@ -159,7 +287,23 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         if obj.doc_type != 'results_slip':
             return None
         from ..academic_engine import student_slip_check
-        return student_slip_check(obj)
+        chk = student_slip_check(obj)
+        if isinstance(chk, dict) and not chk.get('higher_kind'):
+            chk = {**chk, **self._slip_school(obj)}      # TD-733: the school the SPM slip prints
+        return chk
+
+    @staticmethod
+    def _slip_school(obj) -> dict:
+        """``{school, school_status}`` of a real SPM slip against the student's profile school, read
+        from the slip text already stored (no re-read). '' / 'no_ref' when none is stored."""
+        from ..academic_compare import slip_school
+        from ..academic_engine import _school_match
+        vf = obj.vision_fields if isinstance(obj.vision_fields, dict) else {}
+        f = vf.get('fields') if isinstance(vf.get('fields'), dict) else {}
+        school = slip_school(f, vf)
+        profile = getattr(getattr(obj, 'application', None), 'profile', None)
+        return {'school': school,
+                'school_status': _school_match(school, (getattr(profile, 'school', '') or '').strip())}
 
     def get_higher_check(self, obj):
         if obj.doc_type != 'higher_results':          # S3b: `higher_results.student_higher_check`
@@ -176,10 +320,19 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         from ..pathway_engine import student_offer_check, offer_pathway_switch
         chk = student_offer_check(obj)
         sw = offer_pathway_switch(obj.application) if getattr(obj, 'superseded_at', None) is None else None
-        chk['switched_from'] = ({'programme': sw['from_programme'], 'institution': sw['from_institution']}
-                                if sw else None)
+        chk['switched_from'] = ({'programme': sw['from_programme'], 'institution': sw['from_institution'],
+                                 'confirmed': self._switch_confirmed(obj)} if sw else None)
         chk['start_year_note'] = self._start_year_note(obj)
         return chk
+
+    @staticmethod
+    def _switch_confirmed(obj):
+        """Key document v1.2 line 370 (owner 9 Dec): the student tapped "Use the course on my letter"
+        (``confirmation.confirm_pathway`` writes ``pathway_confirmed_at``) AT OR AFTER this live offer
+        arrived (``uploaded_at``). A confirm made before a newer offer arrived does not count."""
+        at = getattr(getattr(obj, 'application', None), 'pathway_confirmed_at', None)
+        arrived = getattr(obj, 'uploaded_at', None)
+        return bool(at and arrived and at >= arrived)
 
     @staticmethod
     def _start_year_note(obj):
@@ -206,6 +359,11 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
             # docs) drives the single per-member coach anchored on the IC.
             chk['cluster_status'] = (income_cluster_advice(obj.application, chk['member'])
                                      if chk['member'] else '')
+            # TD-742 Phase 1: display-only fields beside the decision fields (`link_display`).
+            from ..link_display import income_ic_display
+            chk.update(income_ic_display(obj, chk))
+            if self.chip_audience != 'officer':   # request #87 (b): the name-pattern hint is officer-only
+                chk.pop('display_name_pattern', None)
         return chk
 
     def get_income_proof_check(self, obj):
@@ -216,7 +374,16 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         if obj.doc_type not in ('salary_slip', 'epf'):
             return None
         from ..income_engine import student_income_proof_check
-        return student_income_proof_check(obj)
+        from ..link_display import income_proof_display
+        chk = student_income_proof_check(obj)
+        if not chk:
+            return chk
+        # TD-742 Phase 1: display-only fields beside the decision fields (`link_display`).
+        shown = income_proof_display(obj, chk)
+        if self.chip_audience != 'officer':      # TD-802: 'close' is a reviewer-only hint
+            from ..link_display import for_student
+            shown = for_student(shown)
+        return {**chk, **shown}
 
     def get_str_check(self, obj):
         """{name, nric, status, year, member, name_status, nric_status, current_status,
@@ -225,7 +392,10 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         if obj.doc_type != 'str':
             return None
         from ..income_str_ownership import student_str_payload
-        return student_str_payload(obj)
+        from ..link_display import str_display
+        out = student_str_payload(obj)
+        # TD-742 Phase 1: display-only fields beside the decision fields (`link_display`).
+        return {**out, **str_display(obj, out)} if out else out
 
     def get_utility_check(self, obj):
         """{name, address, monthly_bill, unpaid_balance, address_status, current_status, bill_month,
@@ -243,7 +413,10 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         if obj.doc_type != 'birth_certificate':
             return None
         from ..income_engine import student_bc_check
-        return student_bc_check(obj)
+        from ..link_display import bc_display
+        chk = student_bc_check(obj)
+        # TD-742 Phase 1: display-only fields beside the decision fields (`link_display`).
+        return {**chk, **bc_display(obj, chk)} if chk else chk
 
     def get_guardianship_check(self, obj):
         """{guardian/ward names + statuses + doc_kind} for a guardianship letter — ties the
@@ -254,11 +427,12 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         return student_guardianship_check(obj)
 
     def get_semester_check(self, obj):
-        """{name, nric, cgpa, name_status, nric_status} for a semester-result slip — null otherwise."""
+        """{name, nric, cgpa, name_status, nric_status} for a semester-result slip — null otherwise. A
+        semester-reader read also carries institution, institution_status, kind_status, cgpa_status."""
         if obj.doc_type != 'semester_result':
             return None
         from ..academic_engine import semester_check
-        return semester_check(obj)
+        return _student_view(semester_check(obj)) if self.chip_audience == 'student' else semester_check(obj)
 
     def get_school_leaving_check(self, obj):
         """{school, name, name_status, nric, nric_status, kelakuan, activities} for a school-leaving
@@ -342,20 +516,54 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
     carry their own `prompt`)."""
     vircle_expected = serializers.SerializerMethodField()
     decline_reasons = serializers.SerializerMethodField()
+    decline_list = serializers.SerializerMethodField()
+    weight = serializers.SerializerMethodField()
+    numbers_changed = serializers.SerializerMethodField()
+    # #74: when the STUDENT answered (an upload, a typed answer or a confirm, "I don't have this"); None for a
+    # system or admin resolve and for an open (or re-opened) item. `created_at` is when it was asked.
+    answered_at = serializers.SerializerMethodField()
 
     class Meta:
         model = ResolutionItem
         fields = [
             'id', 'fact', 'code', 'params', 'prompt', 'kind', 'doc_type',
-            'status', 'source', 'resolution_text', 'created_at', 'resolved_at',
-            'vircle_expected', 'decline_reasons',
+            'status', 'source', 'resolution_text', 'created_at', 'resolved_at', 'answered_at',
+            'vircle_expected', 'decline_reasons', 'decline_list', 'weight', 'numbers_changed',
         ]
         read_only_fields = fields
 
+    def get_answered_at(self, obj):
+        if obj.resolved_by != 'student' or obj.resolved_at is None:
+            return None
+        return serializers.DateTimeField().to_representation(obj.resolved_at)
+
+    def get_weight(self, obj):
+        """Income S2: 'important' or 'useful' (the owner-approved tier table). The student's Action
+        Centre sorts, groups and counts by it; the reviewer's Outstanding panel tags Useful items.
+        Tone, order and fold only: nothing on the server reads it (ask_tiers.py)."""
+        from ..ask_tiers import weight_for
+        return weight_for(obj)
+
+    def get_numbers_changed(self, obj):
+        """A student-confirmed ``household_size_confirm`` whose numbers are no longer today's (the
+        cockpit gives it no tick): the officer's answered list shows a grey note on it. False else."""
+        if (obj.code != 'household_size_confirm' or obj.status != 'resolved'
+                or obj.resolved_by != 'student'):
+            return False
+        from ..check2_confirms import household_size_confirmed_now
+        return not household_size_confirmed_now(obj.application, item=obj)
+
     def get_decline_reasons(self, obj):
-        """H7: the reason keys an OPTIONAL document ask accepts for "I don't have this"; [] when the ask is required."""
+        """H7 + income S1b: the reason keys a Check 2 document ask accepts for "I don't have this"; []
+        when it cannot be declined (a post-award task, a non-document ask, one the student cannot see)."""
         from ..optional_asks import reasons_for
         return reasons_for(obj)
+
+    def get_decline_list(self, obj):
+        """Income S1b: which reason list those keys belong to (a document type, or 'general'); the
+        front end's label key. None when the ask cannot be declined."""
+        from ..optional_asks import is_declinable, list_for
+        return list_for(obj) if is_declinable(obj) else None
 
     def get_vircle_expected(self, obj):
         """Vircle setup task only: the account type Vircle's own birth-year rule expects —

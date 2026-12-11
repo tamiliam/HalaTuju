@@ -18,7 +18,7 @@ from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import StaffPermissionChange
-from apps.scholarship.tests.factories import ORG_ADMIN_MIGRATED, ORG_ADMIN_PRE_M4A, make_admin, make_org
+from apps.scholarship.tests.factories import ORG_ADMIN_PRE_M4A, ORG_ADMIN_PRE_TD921, make_admin, make_org
 
 M = import_module('apps.courses.migrations.0100_store_org_admin_powers')
 M0098 = import_module('apps.courses.migrations.0098_store_org_admin_keys')
@@ -35,10 +35,12 @@ class FrozenConstants(TestCase):
         self.assertEqual(M.ROLE, sp.LEAD_ROLE)
         self.assertEqual(M.KEY, sp.ORG_ADMIN_KEY)
         self.assertEqual(M.KEY, v2.ORG_ADMIN_KEY)
-        self.assertEqual(tuple(FULL), ORG_ADMIN_MIGRATED)
+        self.assertEqual(tuple(FULL), ORG_ADMIN_PRE_TD921)   # TD-921: 0106 appends its key after this
         # What an invitation stores from M4a: the same keys (catalogue order; 0099 appended its key), ours last.
-        self.assertEqual(set(FULL), set(v2.ORG_ADMIN_FULL))
-        self.assertEqual(len(FULL), len(v2.ORG_ADMIN_FULL))
+        # TD-921 ("921 ok"): `students.manage` joined the live set after 0100; migration 0106 adds it.
+        live_full = [k for k in v2.ORG_ADMIN_FULL if k != 'students.manage']
+        self.assertEqual(set(FULL), set(live_full))
+        self.assertEqual(len(FULL), len(live_full))
         self.assertEqual(v2.ORG_ADMIN_FULL[-1], M.KEY)
 
     def test_the_key_is_no_page_key_and_no_switch(self):
@@ -194,11 +196,15 @@ class ForwardAndBack(TestCase):
         self.assertEqual(row.target_email, self.lead_reviewing.email or '')
 
     def test_after_it_every_organisation_admin_holds_the_powers_and_nobody_else_does(self):
-        before = {a.pk: sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=a.pk)) for a in self.leads}
+        # S6b A2: the migration writes the RECORD (`org_admin_powers_on_record`); the door adds the member test.
+        before = {a.pk: sp.org_admin_powers_on_record(PartnerAdmin.objects.get(pk=a.pk)) for a in self.leads}
         self.assertEqual(set(before.values()), {False})              # a list without the key: no powers
         M.store_org_admin_powers(live_apps, None)
         for a in (*self.leads, self.lead_null, self.lead_dict, self.lead_done):
-            self.assertTrue(sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=a.pk)), a.pk)
+            self.assertTrue(sp.org_admin_powers_on_record(PartnerAdmin.objects.get(pk=a.pk)), a.pk)
+        self.assertTrue(sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=self.lead_full.pk)))
+        for a in (self.lead_archived, self.lead_pending):              # stored, yet no member: the door is shut
+            self.assertFalse(sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=a.pk)), a.pk)
         for a in (self.admin, self.finance, self.reviewer, self.super):
             self.assertFalse(sp.holds_org_admin_powers(PartnerAdmin.objects.get(pk=a.pk)), a.role)
 
@@ -289,7 +295,7 @@ class TheOldImageIgnoresTheKey(TestCase):
     def setUpTestData(cls):
         org = make_org()
         cls.plain = make_admin('org_admin', owning_org=org, pre_m4a=True)       # the live list today
-        cls.keyed = make_admin('org_admin', owning_org=org)                     # after 0100
+        cls.keyed = make_admin('org_admin', owning_org=org, pre_td921=True)     # after 0100 (before 0106)
 
     def test_the_rows_differ_only_by_the_key(self):
         self.assertEqual(self.keyed.permissions, [*self.plain.permissions, M.KEY])

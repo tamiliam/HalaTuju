@@ -23,8 +23,8 @@ class _Base(TestCase):
 
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'gen-{self.id()}', name='ELANJELIAN A/L VENUGOPAL',
-            nric='710829-02-5709')
+            supabase_user_id=f'gen-{self.id()}', name='ANBUSELAN A/L SENDURAJAN',
+            nric='030303-14-0263')
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='profile_complete',
             profile_completed_at=timezone.now())
@@ -71,13 +71,13 @@ class TestSurfaces(_Base):
         self.assertEqual(identity['status'], 'review')
         self.assertIn('ic_low_confidence', [i['code'] for i in identity['unresolved']])
 
-    def test_not_an_ic_also_caps_but_never_fails(self):
+    def test_not_an_ic_is_a_red_type_so_cant_verify(self):
         self._ic(auth={'status': 'not_an_ic'})
         identity = next(f for f in build_verdict(self.app) if f['fact'] == 'identity')
-        # Ladder: a wrong-type IC is a −2 step → 'recommend' (🟡 Unsure); still never 'gap' on
-        # genuineness alone (the content name + NRIC were matching).
-        self.assertEqual(identity['status'], 'recommend')
-        self.assertNotEqual(identity['status'], 'gap')
+        # Key doc v1.2, The scale: "A red weight-2 chip costs 6 on its own ... a wrong document (red Type)
+        # needs no special rule", even when the content name + NRIC matched: Can't verify.
+        self.assertEqual(identity['status'], 'gap')
+        self.assertEqual(identity['band'], 'unverifiable')
 
     def test_likely_genuine_stays_verified(self):
         self._ic(auth={'status': 'likely_genuine'})
@@ -217,7 +217,7 @@ class TestModelVersionStamp(_Base):
 
     def test_ic_result_carries_the_model_version(self):
         from apps.scholarship.genuineness import ic
-        self.assertEqual(ic.MODEL_VERSION, '1.0.0')
+        self.assertEqual(ic.MODEL_VERSION, '1.2.0')     # OCR-16 fix
         with patch('apps.scholarship.vision._call_gemini_json',
                    return_value={'verdict': 'suspect', 'has_chip': False, 'reason': 'typed'}):
             r = vision.ic_genuineness(b'img', 'image/png')
@@ -227,7 +227,7 @@ class TestModelVersionStamp(_Base):
 
     def test_supporting_doc_result_carries_the_model_version(self):
         from apps.scholarship.genuineness import supporting_doc
-        self.assertEqual(supporting_doc.MODEL_VERSION, '1.0.0')
+        self.assertEqual(supporting_doc.MODEL_VERSION, '1.2.0')     # OCR-16 fix
         with patch('apps.scholarship.vision._call_gemini_json',
                    return_value={'verdict': 'wrong_type', 'is_official': False,
                                  'is_expected_type': False, 'doc_seen': 'MyKad', 'reason': 'r'}):

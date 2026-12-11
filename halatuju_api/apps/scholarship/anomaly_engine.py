@@ -25,6 +25,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Optional
 
 from .document_snapshot import latest_doc, live_docs
+from .family import finished_tertiary, tertiary_ever
 from .models import ApplicantDocument, FundingNeed
 from .read_errors import ic_second_opinion_deferred
 from .services import age_from_nric
@@ -148,17 +149,9 @@ def _detect_address_state_mismatch(application) -> Optional[Anomaly]:
     })
 
 
-def _detect_jkm_high_income(application) -> Optional[Anomaly]:
-    """JKM aid is usually for low-income / disability / caregiver households;
-    flag if the family is claiming JKM but reports income > RM3,000."""
-    profile = application.profile
-    if not profile or not profile.receives_jkm:
-        return None
-    income = profile.household_income or 0
-    if income <= 3000:
-        return None
-    return Anomaly('jkm_high_income', {'income': income})
-
+# Retired (item D, 2026-12-03): `jkm_high_income` set an unchecked JKM tick against a
+# self-reported income. Need rests on income documents, so the rule is gone. An old stored
+# interview answer keyed `jkm_high_income` stays in the database and is simply never asked.
 
 # Utilities eating more than this share of declared monthly income looks
 # disproportionate (e.g. RM180 of bills on a declared RM600 income = 30%).
@@ -203,10 +196,12 @@ def sibling_tertiary_count(application):
     authoritative. Falls back to the legacy combined ``siblings_studying_count`` ONLY
     when it is unambiguous — a legacy 0 means nobody is studying, so tertiary is 0.
     Returns ``None`` when the split is missing and the legacy count is a positive
-    number that can't be broken down (→ a Check-2 clarify-query, not a guess)."""
-    t = application.siblings_in_tertiary
-    if t is not None:
-        return t
+    number that can't be broken down (→ a Check-2 clarify-query, not a guess).
+
+    Family list P1: "in tertiary" here means in OR THROUGH it (``family.tertiary_ever``), so on a
+    version 2 row the finished siblings count too, moved out or not."""
+    if application.siblings_in_tertiary is not None or finished_tertiary(application):
+        return tertiary_ever(application)
     legacy = application.siblings_studying_count
     if legacy == 0:
         return 0
@@ -428,7 +423,6 @@ _DETECTORS = (
     _detect_vision_nric_mismatch,
     _detect_vision_name_mismatch,
     _detect_address_state_mismatch,
-    _detect_jkm_high_income,
     _detect_utility_high_vs_income,
     _detect_household_size_one,
     _detect_first_in_family_with_siblings_studying,

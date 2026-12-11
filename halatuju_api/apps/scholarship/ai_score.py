@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
 
-from .audit import FACTS
+from .audit import FACTS, month_key
 from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET, UNSURE, UNVERIFIABLE, fact_band
 
 POINTS = {
@@ -52,6 +52,8 @@ OUTCOME = {
 }
 BEST_PER_FACT = 2
 TOP_REASONS = 2
+MONTHS_SHOWN = 12                                   # E13: the month line shows the latest twelve at most
+MONTH_FIGURES = ('points', 'best', 'lost', 'score_pct')
 
 
 def mark(band: str, officer: str):
@@ -137,3 +139,44 @@ def score_marks(records) -> dict:
     out['by_fact'] = by_fact
     out['by_version'] = [{'version': v, **_close_tally(by_version[v])} for v in sorted(by_version)]
     return out
+
+
+# ── E13 and E10: the month line, and the final call after a QC accept ──────────────────────────────
+def monthly(records) -> list:
+    """E13: the score per MALAYSIAN month of the decision (`audit.month_key` of the 4th element,
+    ``verdict_decided_at``), oldest first, the latest `MONTHS_SHOWN` only: ``[{month: 'YYYY-MM',
+    applications, points, best, lost, score_pct}]``, the same marks as `score_marks`. A month with no
+    decided application is not listed (no zero rows); a record with no stamp sits in no month."""
+    groups: dict = {}
+    for record in records:
+        month = month_key(record[3]) if len(record) > 3 else None
+        if month:
+            groups.setdefault(month, []).append(record)
+    out = []
+    for month in sorted(groups)[-MONTHS_SHOWN:]:
+        marks = score_marks(groups[month])
+        out.append({'month': month, 'applications': len(groups[month]),
+                    **{k: marks[k] for k in MONTH_FIGURES}})
+    return out
+
+
+def final_verdict(officer_verdict, disagreed) -> dict:
+    """E10: the FINAL call after a QC accept: the reviewer's own, with each fact the QC disagreed with
+    taken to pass. A QC 'disagreed' answer only ever sits on a fact the reviewer FAILED
+    (`second_look.in_doubt` lists failed facts only), so the QC's answer on it is a pass. A named fact
+    that is not a fail here is left as it is."""
+    verdict = dict(officer_verdict) if isinstance(officer_verdict, dict) else {}
+    for fact in disagreed:
+        if verdict.get(fact) == 'fail':
+            verdict[fact] = 'pass'
+    return verdict
+
+
+def score_final(records, qc_flips) -> dict:
+    """E10: `score_marks` against the FINAL call, over the records the QC accepted only.
+    ``qc_flips``: application id (the 6th element) -> the facts the QC disagreed with, for each
+    application whose latest QC decision on its current verdict is an accept (the caller reads them).
+    A record not in ``qc_flips`` (no QC look yet, or a send-back / reject) is left out, so with none
+    ``score_pct`` is None."""
+    final = [(r[0], final_verdict(r[1], qc_flips[r[5]]), *r[2:]) for r in records if r[5] in qc_flips]
+    return score_marks(final)

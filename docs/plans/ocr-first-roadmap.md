@@ -88,30 +88,65 @@ Every sprint now has one name: **OCR-** and a number. The number is the run orde
 | OCR-9 | The ink check (a matched word must show real ink) and the Asasi rule | S-visible 2 | Live 23 Nov 21:00 |
 | OCR-10 | SPM slips off 2.5 | S5 | Live 23 Nov 21:00 |
 | OCR-11 | An all-empty AI answer means "cannot read" | Blank-gap 1 | Live 23 Nov 21:00 (debt TD-701 follows) |
-| OCR-12 | The hidden-object fix (a wrong object generation must not hide an object from the gate) | the gen fix | Parked 21 Nov after review round 4; UNPARKED 23 Nov (owner), new design; BUILT 24 Nov on branch ocr-12-gate (one object per number, owner: strict; census refuses 7 of 870, the 5 new ones go to Vision); awaits review round 1 |
-| OCR-13 | The next four universities | S2 | To build |
+| OCR-12 | The hidden-object fix (a wrong object generation must not hide an object from the gate) | the gen fix | BUILT 24 Nov; 3 review rounds + owner-chosen fixes (0x80/0xff white space, '#' name escapes); census 12 of 870 to Vision; head 289953f4b, awaits landing |
+| OCR-13 | The next four universities | S2 | Phase 1, the UiTM reader and the UUM reader BUILT 26 Nov (lanes off). UiTM held-out locks 1 of 9 (3 of 18 all splits, 0 wrong) against the 20 needed, so it stays AI. UUM (owner's 26 Nov decision "Lock without IC", UUM only): 0 held-out letters; all splits 4 of 4 lock, 0 wrong guarded fields (intake answers open, TD-761); owner sample 20 of 33 lock, 0 of 43 non-degree letters. UM reader BUILT 26 Nov (lane off, IC guard as usual): held-out 1 of 3 locked, all splits 2 of 9, 0 wrong; owner sample um/ 2 lock, 2 UM Asasi letters refuse. UPSI reader BUILT 26 Nov (lane off; owner's "Same as UUM": no IC, the matric never stored): held-out 2 of 4 locked, all splits 2 of 7, 0 wrong; owner sample upsi/ 12 of 30 lock, 0 in the non-degree folders. All four readers built; none reaches Gate 1 |
 | OCR-14 | The remaining public universities | S3 | To build |
-| OCR-15 | The parent IC | S7 | To build |
-| OCR-16 | The genuineness jobs off 2.5 | S8 | To build |
-| OCR-17 | The remaining 2.5 cascade tails | S9 | To build |
+| OCR-15 | The parent IC | S7 | Phase 1 BUILT 27 Nov (branch ocr-15-parent-ic): the IC and parent IC read now keeps its Vision text (ocr_keep, no new call); the one-off `capture_parent_ic_text` command (Cloud Vision only, dry run by default, limit and cost cap) is built and runs on production only after the owner's yes (platform meter rows, a progress line every 50, stops on 5 Vision service errors or 5 failed fetches in a row). Jobs, dry run then capture: `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --task-timeout=3600s --args=manage.py,capture_parent_ic_text --account tamiliam@gmail.com --project gen-lang-client-0871147736`, then the same with `--args=manage.py,capture_parent_ic_text,--run,--limit,600,--max-cost-usd,1.00`. `jobs execute` has no `--max-retries`; the job keeps `maxRetries: 1` (safe: a retry skips what is stored; for none, `gcloud run jobs update release-decisions --max-retries 0` before and `--max-retries 1` after, see CHANGELOG). Phase 2 part A BUILT 29 Nov (branch ocr-15-parent-rules): a parent's card asks the AI only when one of its own free checks fails (`vision/parent_ic_checks.py`: 12 digits, one number, date, place code, not the student's, 15 to 75 years older, sex against marker and tag, name against that parent's reference names); dry run 32 of 40 accepted on the number checks; the wrong-number gate is NOT MEASURABLE locally (none of the 32 has the AI's own stored reading to compare with, and the stored number on a parent card is the free read itself), so it moves to the production capture (way B). Live census 29 Nov (read-only): 401 of 631 accepted, 119 with an AI reading, 1 WRONG number (a misread birth-year digit): gate NOT MET. Fix, rules 1.1.0: the number must also equal, exactly, the number on a separate document of the same member (the birth certificate, the member's own salary slip / EPF, the STR for the earner); none or one that differs goes to the AI. Local dry run 21 to 30 of 40 still accepted, 0 disagree. Review BLOCKER fix, rules 1.2.0: the 1.1.0 "different storage path" test never fired, so a source now counts only when its Layer-1 verdict is exactly genuine (none yet = not), it is not the card's own file (same size and content type, or an unknown size) and its kept text is neither the card's own text nor a MyKad face; local dry run 5 to 7 of the 32 still accepted, 0 disagree (most local proofs carry no verdict). Waits for the live census re-run through the new code (it must fetch each source's authenticity status, size, content type, storage path and kept OCR text) (gate: 0 wrong among accepted). Next: part B (the name against the student's parentage marker, in the verdict) |
+| OCR-16 | The genuineness jobs off 2.5 | S8 | BUILT 28 Nov (branch ocr-16-genuineness), setting OFF: the four checks go through `genuineness/ai_model.ask` behind `GENUINENESS_MODEL` (unset = the 2.5 cascade as before; a 3.8 Flash name = 3.8, required keys checked, closed verdict enum, one retry, still malformed = no signal). Versions ic 1.1.0, supporting_doc 1.1.0, sample_stamp 1.1.0, results_doc 1.37.0. The paid eval `eval_genuineness_38` (writes nothing, platform meter rows, dry run by default, `--run` needs `--limit` up to 400 and `--max-cost-usd` up to 5.00, stops on 5 service errors or 5 failed fetches in a row) runs on production only after the owner's yes: `gcloud run jobs execute release-decisions --region asia-southeast1 --wait --task-timeout=3600s --args=manage.py,eval_genuineness_38 --account tamiliam@gmail.com --project gen-lang-client-0871147736`, then the same with `--args=manage.py,eval_genuineness_38,--run,--limit,240,--max-cost-usd,2.00` (add `,--fake-ids,<ids>` for typed fakes and `,--sample-fake-ids,<ids>` for SAMPLE-stamp fakes; the hard ceiling stays 5.00; US$0.008 a call is an ASSUMED upper bound, since 3.8 Flash has no price row, and reported tokens are charged when they come to more). Gate: the last line reads GATES MET, i.e. every count on the GATES line is 0 per check (new not-genuine on any reviewer-accepted doc, genuine on a known fake, for the slip a marker lost on an accepted slip, and a known fake left unanswered for any reason, ids shown), and no known fake is left that no chosen check reads. Slips with no stored text are listed as not gated. Then the lead sets `GENUINENESS_MODEL` on the api service after the owner's yes |
+| OCR-17 | The remaining 2.5 cascade tails | S9 | Built 28 Nov (branch ocr-17-tails, not pushed) |
 | OCR-18 | Switch on the rules lanes that pass Gate 1 (UMS first, then TNB and EPF) | (lane switch) | Added 23 Nov (owner: unpause); runs after OCR-12 |
-| OCR-19 | PISMP offer letters, rules first | (deferred in S2) | Added 23 Nov (owner: unpark); runs after OCR-14 |
+| OCR-19 | PISMP offer letters, rules first | (deferred in S2) | Built 27 Nov, lane OFF (offer_parse 2.8.0): 3 of 9 owner samples lock, 0 wrong (owner fork 1 = A: the template's conditions list pinned by digest and excused once in place); review round 1 fixed (free text pinned by digest, second date / campus refuse); old layout, scan and photos stay AI; monthly count via the dry-run lane table. **Owed BEFORE the lane goes on:** (1) a closed IPG campus list from the owner (r1 campus fork = B for now; the wrapped-campus tripwire is now `test_known_gap_a_wrapped_campus_still_reads_short`). **Built 1 Dec (offer_parse 2.10.0, branch ocr19-owed, lane still OFF, needs review):** (2) the subject list is closed to the catalogue: the 19 subjects the non-ELEKTIF PISMP catalogue names name (7 non-catalogue subjects dropped: a specialism outside the list does not lock); a test derives them from `courses.json` and fails when the catalogue moves; the live course match (`offer_pathway.pismp_courses_for_bidang`) is unchanged; (3) review r3 should-fixes: a word outside every subject phrase must be a filler (BAHASA TAMIL DAN CINA refuses; still 66 of 73 catalogue names read), DAN in a campus name refuses (campus only), the tripwire renamed. Review round 1 (FAIL) fixed: KHAS, KEBANGSAAN, KEDUA, MENENGAH and BAHASA are fillers only in context, campus join words AND / SERTA / DENGAN / & refuse; refuses more only against 2.9.0 (tested). Owner-sample count rerun: same 3 of 9 lock, identical fields, 0 wrong. Review round 2 = PASS WITH NITS |
+| OCR-20 | Annotations painting over text (the "sticker" gap) | OCR-12 review round 2 | Added 24 Nov (owner: new item, after OCR-12, before OCR-18 step 1); BUILT 24 Nov (d6b6e0ea9); review round 1 (25 Nov) fixed: a key named twice let pypdf and pdfium read different /Contents or /Annots (the file is now refused), pdfium now judges blank pages too, and the SPM `words` op checks its own page; review round 2 (25 Nov) fixed: pypdf's lenient dictionary, array and name reads (null key, skipped key, partial read, unclosed array, names of 128+ bytes) now refuse the file, and an XObject with /OC fails pdfium's paint check and the `words` op; review round 3 part 1 (25 Nov) fixed: content-stream bytes the two readers tokenise differently (0x80 / 0xFF / 0x0B, unknown operators, odd string escapes, a comment or string open across /Contents streams) hide the page; round 3 part 2 (25 Nov, H4-H6) fixed: a wrong /Length or glued stream keyword refuses the file, null/true/false must end at white space or a delimiter, and /ActualText makes the SPM words op return no words. Round 3 is fixed in 2 parts; round-3 short check done (25 Nov): 7 of 8 closed, H5 (0x0B and other white-space bytes the readers disagree on inside a reference) fixed with tests only per owner 25 Nov (part 3) |
 
-OCR-18 and OCR-19 were added on 23 Nov, so their numbers do not show their run order. The run order below does.
+OCR-18 and OCR-19 were added on 23 Nov, and OCR-20 on 24 Nov, so their numbers do not show their run order. The run order below does.
 
 ### Run order from 23 Nov (owner: unpark and unpause everything, 23 Nov)
 
 1. **TD-702** (the PDF gate counts pypdf's whole-file searches). Built, reviewed twice, full suite green. Live 23 Nov 21:00 (owner yes).
 2. **TD-710** (three more crafted PDF shapes: one lookup-work budget in `GateReader`). Building. Adversarial review and a census before and after. Same code and same risk as TD-702, so it goes first (lead, 23 Nov).
 3. **OCR-12** (unparked). The new design builds on TD-702 and TD-710's `GateReader`, not on the round-4 rebuild walk: a number the gate uses must resolve to one object only, and that rule is charged against the same lookup budget. Round 4's repros (B1 shapes) are its first tests. A fresh limit of 3 review rounds. It must land before any lane goes on, because a hidden object is how a doctored letter could pass a rules lane.
-4. **OCR-18, step 1: the UMS lane on.** Gate 1 is already met on held-out letters (22 of 33 locked, 100% agreement, 0 wrong; the threshold is 20 letters). Re-run the dry run on main first. Then `OCR_FIRST_LANES=ua:UMS` on the api (`--update-env-vars`) in its own release-train batch, with the owner's yes and a phone check: one UMS offer reads "Exact" with the right course, one non-UMS letter is unchanged. The lead sets the variable; the OCR lane never does.
-5. **TD-701 and the OCR-9 spacing notes** (small; one builder; they can run beside OCR-18).
-6. **OCR-18, step 2: the TNB and EPF lanes.** Each lane goes on only if its dry run passes Gate 1 (at least 20 held-out documents, 98% agreement, 0 wrong). A lane short of 20 stays off and is listed with its count.
-7. **OCR-13**, then **OCR-14**. Each new lane goes on at the end of its sprint if it passes Gate 1, in the same way as step 4.
-8. **OCR-19** (PISMP offer letters). The same method as the universities: the owner's exact words from 5 sample letters, then the layout reader, then Gate 1. If fewer than 20 letters exist, it ships with the lane off and a monthly count line.
-9. **OCR-15**, **OCR-16**, **OCR-17**, as planned.
+4. **OCR-20** (the "sticker" gap, found in OCR-12 review round 2). An annotation is drawn over the page, so text under it may not be what the reader sees. Owner's strict rule: a page whose `/Annots` holds anything but a `/Link` with no `/AP` has no exact text layer, so it goes to the pictures (Vision). Read through the metered `GateReader`. This rule judges the /Annots pypdf reads; on its own it does not make `first_page_drawn` lose every page an annotation paints over. Review round 1 closed the gap where pypdf and pdfium read different /Annots or /Contents: a key named twice refuses the file, pdfium judges every page (blank ones too), and the SPM `words` op refuses a page it does not draw in full. Adversarial review before landing. It must land before any lane goes on, for the same reason as OCR-12.
+4b. **TD-740** (text placed off the page by a plain `cm` or `Td`: pypdf reads it, pdfium does not draw it, page 1 still counts as drawn). Owner: new item, after OCR-20, before OCR-18 step 1 (25 Nov). Built 25 Nov (branch td-740-offpage, not pushed): a text object past the page box pdfium draws hides the page (refuse); 6 genuine fixture files lose their text layer (owner chose STRICT, 25 Nov: accepted). Fresh review next.
+5. **OCR-18, step 1: the UMS lane on.** Gate 1 is already met on held-out letters (22 of 33 locked, 100% agreement, 0 wrong; the threshold is 20 letters). Re-run the dry run on main first. Then `OCR_FIRST_LANES=ua:UMS` on the api (`--update-env-vars`) in its own release-train batch, with the owner's yes and a phone check: one UMS offer reads "Exact" with the right course, one non-UMS letter is unchanged. The lead sets the variable; the OCR lane never does.
+6. **TD-701 and the OCR-9 spacing notes** (small; one builder; they can run beside OCR-18).
+7. **OCR-18, step 2: the TNB and EPF lanes.** Each lane goes on only if its dry run passes Gate 1 (at least 20 held-out documents, 98% agreement, 0 wrong). A lane short of 20 stays off and is listed with its count.
+8. **OCR-13**, then **OCR-14**. Each new lane goes on at the end of its sprint if it passes Gate 1, in the same way as step 5.
+   - **What a lane writes blank over an earlier AI read (OCR-14 review r2, `offer_exact.NEVER_READ`).** Only fields the lane never reads by design: `ua:UNIMAS` writes `reporting_date` and `reporting_date_label` blank (UNIMAS prints no reporting date); `ua:UMK` writes `offer_date` blank (its head date is a print date); `ua:UiTM` writes `offer_date` blank (UiTM prints none; UiTM is an OCR-13 lane, so switching it on blanks an AI offer date the old merge kept). Every other lane (`ua:UMS`, `ua:UM`, `ua:UPSI`, `ua:UUM`, `ua:UTHM`, `ua:UKM`, `ua:UTeM`, `ua:USM`, `ua:UniSZA`) and every other field keeps merge-preserve: a blank date keeps the AI's. The IC on the no-IC lanes (`ISSUER_PRINTS_NO_IC`) and the `OWNED` keys are written whole on every lane, as before.
+9. **OCR-19** (PISMP offer letters). The same method as the universities: the owner's exact words from 5 sample letters, then the layout reader, then Gate 1. If fewer than 20 letters exist, it ships with the lane off and a monthly count line.
+10. **OCR-15**, **OCR-16**, **OCR-17**, as planned.
 
 A lane is still switched off again if reviewers overturn more than 2% of its facts in a month (section 2).
+
+### Close-out (OCR lane, 3 Dec 2026)
+
+The table above keeps its 23 Nov states. This section is the final state. "On main" means the commit is on the live head c8b16e764 (live 3 Dec 20:58). A lane that is OFF reads nothing until the lead sets `OCR_FIRST_LANES` with the owner's yes. This note does not record live env values; the lead owns them.
+
+**Done and on main**
+- OCR-1 to OCR-11: live (see the table).
+- OCR-12 (one object per number in the PDF gate), OCR-20 (annotations), TD-702, TD-710, TD-740: on main.
+- OCR-13: the UiTM, UUM, UM and UPSI readers, lanes OFF. None reaches Gate 1.
+- OCR-14 and OCR-14b: the readers for the remaining public universities (with UMPSA and UniMAP), lanes OFF.
+- OCR-15: phase 1 (the parent IC text is kept; `capture_parent_ic_text` is on main and NOT run) and phase 2 parts A and B.
+- OCR-16: on main. Owner decision: DORMANT. No more work in this roadmap.
+- OCR-17: the 2.5 fallback tails retired.
+- OCR-19: the PISMP reader, lane OFF.
+- The rebuild-hidden fix (TD-REBUILD-HIDDEN, offer_parse 2.10.1) and the EPF text capture (TD-886 discloses H1): in the 16:00 head c8b16e764.
+
+**Built, waiting for the train (branch `ocr-join-1600`, head 169edf7eb, not pushed)**
+- The OCR-19 campus list (offer_parse 2.10.2), TD-827 BOM (2.10.3) and OCR-18 step 2 S6, the TNB fixes (electricity_parse 1.2.0, items 1 to 5). The stack fix b97abbe98 is on top (TD-841).
+- The income-train work (income Sprint 1 and 1b, the SPM slip guard 2), merged as d0abe6b5b.
+- Plan: the 16:00 train on 4 Dec, after the 11:00 train. Before that: one rebase on the live head, then one full API run and one web gate run. Both trains need the owner's yes.
+
+**Waits for the owner or the lead**
+- Owner phone checks after it is live: S6 item 3 (Tarikh Bil), S6 item 5 (Express Payment is not a bill), TD-827 BOM, and the income items (payslip decline note, Important/Useful order, Check 1 re-ask in English, SPM slip guard).
+- The EPF paid capture run: only after it is live AND the owner says yes at run time. A dry run first, then `--run --limit 160 --max-cost-usd 0.24`.
+- OCR-18 lane switches (UMS first, then TNB and EPF, then any OCR-13, OCR-14 or OCR-19 lane that passes Gate 1): the lead sets them, with the owner's yes and a phone check. The TNB 20-document gate passed on 3 Dec (owner chose A for the truth keys).
+- OCR-15: the `capture_parent_ic_text` run and the live census of rules 1.2.0 (gate: 0 wrong among accepted). Both need the owner's yes; the census is a lead live read.
+- Income Sprint 2 and Sprint 3 are PARKED. They belong to the Income roadmap, which starts after this roadmap closes.
+
+**Debt handed to the lead (TD rows)**
+- On this branch: TD-841 (OCR-19 open items), TD-857, TD-886 (EPF capture H1), TD-897 to TD-900 (S6).
+- Numbered by the lead, rows not on this branch: TD-896 (a test flake), TD-904 (the mobile-check sandbox-index cross-check race; not fixed here).
 
 **OCR-11 and OCR-12 build now, alongside OCR-8 to OCR-10 going live** (owner, 21 Nov; at most 2 builders). OCR-11 changes the verdict, so it needs an adversarial review and the owner's phone check. OCR-12 starts from the round-5 reviewer's design: refuse a file where a number used in the gate walk has more than one distinct object (one set per number, stop at 17). It gets a fresh limit of 3 review rounds. TD-689 is debt, not an OCR sprint; it keeps its TD number.
 
@@ -187,12 +222,26 @@ A lane is still switched off again if reviewers overturn more than 2% of its fac
 - **Stays AI:** lanes under the threshold and private universities. The PISMP letters are now OCR-19 (23 Nov).
 - **Complexity:** medium.
 - **Asasi note (20 Nov):** The shared Asasi exit refuses any page-1 ASASI. 17 of 18 UiTM letters print an 'Asasi & Diploma' office line, and UTeM diploma letters name 'Sekolah Asasi Teknikal dan Pengajian Diploma'. A UiTM or UTeM lane must excuse its own letterhead phrase (per issuer) or check only the programme field and offer sentence, or the lane refuses almost every letter. An English-language lane must also treat 'Foundation in' in the programme field as Asasi (programme field only; sponsor names contain 'Foundation').
+- **Status (26 Nov), phase 1 built, not landed:** the owner's words for all four lanes, UiTM's one excused office line (measured form: an "Asasi & Diploma :" telephone label at a column start, not the "Bahagian Pengambilan Pelajar Asasi & Diploma" line), "Foundation in" in a university programme field counts as Asasi, and the exit checks per lane. Lanes stay off.
+  - Held-out letters (all splits): UiTM 9 (18), UPSI 4 (7), UM 3 (9), UUM 0 (4). No lane can pass Gate 1 on the current corpus.
+  - Owner sample PDFs whose page-1 layout shows every owner phrase: UPSI 12 of 17 with a layout (13 PDFs have no text layer, 4 images not measured), UUM 20 of 29 (4, 8), UiTM 11 of 15 (7, 9; 10 of the 11 excused from Asasi, 1 with a different label still refuses), UM 2 of 3 (1, 1).
+  - Non-degree folders: 4 UiTM diploma PDFs show every UiTM phrase and pass the Asasi check, so the phase 2 UiTM reader must refuse diploma programmes (TD-759); 2 UM Asasi letters show every UM phrase and are refused by Asasi; confirmation and fail letters show no lane's full set.
+  - Phase 2 (TD-758): a page-1 reader per lane, dispatch, the ink targets, the eval layout hook and `RULES_LANES` entries, versions 2.11.0 and 2.4.0 with registry entries.
+- **Status (26 Nov), phases 2-4 built, not landed (lanes off):** UiTM held-out 1 of 9 locked (3 of 18 all splits); UUM 0 held-out, 4 of 4 all splits (no IC, owner decision); UM held-out 1 of 3 locked (2 of 9 all splits), IC guard as usual. 0 wrong name / IC / institution / course on every lane. No lane reaches Gate 1 (20 held-out locks), so all stay AI. UPSI (phase 5, same day): held-out 2 of 4 locked (2 of 7 all splits), no IC (owner decision "Same as UUM"), 0 wrong.
 
 ### OCR-14 (was S3): the remaining public universities (UKM, UTHM, UTeM, UNIMAS, UMK and the rest of the 20)
 - **Scope:** the same pattern. Most of these lanes have **fewer than 20 letters**, so the likely result is "built, measured, stays AI until enough letters arrive". The sprint ships the readers with their switches off, plus a monthly line in the dry-run report showing when each lane reaches 20.
 - **Version:** 2.11.0.
 - **Complexity:** medium. **Option:** drop or postpone this sprint if S2 shows small lanes are not worth it.
 - **Asasi note (20 Nov):** The shared Asasi exit refuses any page-1 ASASI. 17 of 18 UiTM letters print an 'Asasi & Diploma' office line, and UTeM diploma letters name 'Sekolah Asasi Teknikal dan Pengajian Diploma'. A UiTM or UTeM lane must excuse its own letterhead phrase (per issuer) or check only the programme field and offer sentence, or the lane refuses almost every letter. An English-language lane must also treat 'Foundation in' in the programme field as Asasi (programme field only; sponsor names contain 'Foundation').
+- **Phase 1 done (26 Nov, branch ocr-14-unis):** owner words for ten lanes; UNIMAS and UTHM print no IC (owner: "Same as UUM"); offer_reader 2.12.0, offer_parse 2.5.0. UTeM measured: its degree letters never print ASASI; only its diploma letters do (faculty field), so UTeM gets **no** Asasi excuse. Phases 2 on: one reader lane per phase, UNIMAS first (CHANGELOG split plan; TD-NEW-ocr14-readers).
+- **Phase 2 done (26 Nov, branch ocr-14-unis):** the UNIMAS reader (`offer_parse_unimas`, lane 'ua:UNIMAS', OFF); current layout degree letters only, IC blank, matric and reporting date never written. Held-out 2/7, all 3/13, 0 wrong; other lanes unchanged (TD-NEW-ocr14-unimas-heldout). Next: phase 3, UTHM.
+- **Phase 3 done (26 Nov, branch ocr-14-unis):** the UTHM reader (`offer_parse_uthm`, lane 'ua:UTHM', OFF); degree letters only, IC and campus blank, matric never written, reporting date only from its labelled row. All splits 1/4 (0 held-out), 0 wrong; other lanes unchanged (TD-NEW-ocr14-uthm-heldout).
+- **Phase 4 done (26 Nov, branch ocr-14-unis):** the UKM reader (`offer_parse_ukm`, lane 'ua:UKM', OFF); degree letters only, the IC READ from its labelled row (usual IC guard), registration number and reference never stored, reporting date only from the TARIKH LAPOR DIRI row. Held-out 1/1, all 1/2, 0 wrong (held-out answer's name corrected to the 4 printed words, owner-approved 26 Nov); owner samples 7 of 20 text letters; other lanes unchanged (TD-NEW-ocr14-ukm-heldout).
+- **Phase 5 done (26 Nov, branch ocr-14-unis):** the UTeM reader (`offer_parse_utem`, lane 'ua:UTeM', OFF); degree letters ("variant A") only, the unlabelled IC read from its fixed line as corroborate-only (source `other`), matric, e-mail and reference never stored, reporting date only from the labelled Tarikh row with its day name. Page 1 reads all 8 variant-A letters, but the lane locks 0 (held-out 0/1, all 0/4, owner samples 0): every UTeM PDF has a page that draws no text (`hidden_page`) and most carry the conditions page (`not_an_offer` / `later_page`); no excuse added. Other lanes unchanged, 0 wrong. Next: phase 5b, an owner decision on those two pages (TD-NEW-ocr14-utem-heldout).
+- **Phase 6 done (26 Nov, branch ocr-14-unis):** the USM reader (`offer_parse_usm`, lane 'ua:USM', OFF); degree letters only, the unlabelled IC read from the name line as corroborate-only (source `other`), matric and reference never stored, the programme only from its table row with the reference's code, reporting date only from the TARIKH LAPOR DIRI/MASA row with its day name. All 0/1 (no held-out; the corpus letter has no profile IC, `ic_guard`), 0 wrong; owner samples 7 of 7 text letters at the parser; other lanes unchanged (TD-NEW-ocr14-usm-heldout).
+- **Phase 7 done (26 Nov, branch ocr-14-unis):** the UMK reader (`offer_parse_umk`, lane 'ua:UMK', OFF); text-layer degree letters only, the labelled IC read from its row (source `label`, once on page 1), matric and reference never stored, reporting date only from the labelled Tarikh row; scans, a head sharing the right-hand column and a page 1 that ends before the reporting row refuse. No held-out letter, 0 wrong; other lanes unchanged (TD-NEW-ocr14-umk-heldout).
+- **Phase 8 done (26 Nov, branch ocr-14-unis):** the UniSZA reader (`offer_parse_unisza`, lane 'ua:UniSZA', OFF); one-page text-layer degree letters only, the unlabelled IC in brackets after the name read as corroborate-only (source `other`, once on page 1), reference never stored, reporting date only from the labelled Tarikh row. The reader reads every real UniSZA letter, but the lane locks none: the template's own withdrawal note refuses as `not_an_offer`, and no excuse was added (owner ruling 26 Nov). 0 wrong; other lanes unchanged (TD-NEW-ocr14-unisza-heldout).
 
 ### OCR-3 (was S4): the SPM slip gate fix (free, rules)
 - **Problem:** 115 of the 158 AI-read SPM slips never reach the parser. `field_extraction._extract_slip_deterministic` (lines 32-34) returns `not_spm_exam` whenever the student's profile `results_held` is not 'spm'. The **document** is an SPM slip, even when the profile says otherwise (for example, a STPM or diploma student uploading their SPM slip).
@@ -230,6 +279,8 @@ A lane is still switched off again if reviewers overturn more than 2% of its fac
 - **Review fix round 2:** lending cap 0.08 (below the 0.10 ink floor); Type3 glyphs must stay inside their `d1` box with fill/path/state operators only (`page:type3`); a drawn space joins the overlap rules. Genuine cost unchanged on both pypdf versions; Gate 1 unchanged. **Open for S-visible 3:** the ToUnicode lie. **For S2:** 3 of 11 UiTM letters fail ink (genuine heavy overlap or a faint title).
 - **Review fix round 2b (the ring):** black glyphs touching a white value no longer lend it ink. The child counts as a character's ink only the change the other characters' exact boxes cannot explain (`pdfium_worker._ink`). Ring variants refuse (all sides, -0.1 to 1 pt gaps, six pixel phases). Genuine cost 0 on both pypdf versions; least share 0.130 against the 0.10 floor; Gate 1 unchanged.
 - **Review fix round 3 (home-made fonts):** any Type3 font reachable from page 1 refuses a UMS letter (`page:type3`, owner 20 Nov); `pdf_ink.TYPE3_LANES` stays empty until the Type3 tolerance is fixed (decisions.md). Both flat-glyph attacks refuse. Genuine cost 0 (no UMS letter carries Type3); UiTM 9 of 11 now fail (6 Type3), for S2.
+- **Ink cost under the Linux child memory cap (measured 26 Nov, WSL Ubuntu, Python 3.11.18, at 68e44c71f, 256 MiB cap):** the corpus folder holds 526 PDFs, 66 of them locked UMS letters (the 33 unique letters appear twice in the folder tree). All 66 pass the ink check; 0 fail, 0 hit the child memory cap, 0 timeouts, 0 child kills or ink errors. Per letter, the whole Exact read with the ink check: 0.85 s min, 0.98 s median, 1.12 s p90, 1.44 s max; the ink question itself 0.01 s median, 0.04 s max (it rides on the page 1 render the layout read already made). Counts and timings only. Closed.
+- **Spacing notes (26 Nov):** the two slips named at `pdfium_worker.py:425/440` could not be identified in the merged file: line 425 is a blank line between two functions (two blank lines, correct) and 440 is `modes_ok, optional = True, False`; no change made.
 
 ### OCR-10 (was S5): SPM slips off 2.5 (the AI fallback moves to 3.8) — BUILT (2026-11-20), paid gate PASSED 20 Nov (US$0.62)
 - **Problem:** `vision/gemini_read.py:86` `PINNED_25_DOC_TYPES={'results_slip'}` keeps slips on 2.5, because 3.8 returned malformed grades on **26 of 98** slips ("Aplus", stray JSON, tab or CJK characters).
@@ -256,7 +307,8 @@ A lane is still switched off again if reviewers overturn more than 2% of its fac
 - **Scope:**
   - `doc_parse.py` electricity format A (full bill) and format B (myTNB Express Payment): widen the markers and labels for the layouts the dry run shows failing, and add a gate per format.
   - `doc_parse_epf.py`: relax the all-or-nothing reading of the CARUMAN SEMASA rows, so that a split total still parses. Add the missing header variants.
-- **Version:** bump `electricity_doc` MODEL_VERSION (1.0.0) and any EPF stamp the verdict reads.
+- **Version:** bump `doc_parse.ELECTRICITY_PARSER_VERSION` (the TNB reader's stamp) and any EPF stamp the verdict reads. (Corrected 2 Dec: this line used to say "bump `electricity_doc` MODEL_VERSION (1.0.0)". That model is the genuineness cascade, now 1.1.0; its digest covers only `genuineness/electricity_doc.py`, which the reader work does not touch, so it needs no bump.)
+- **Status, OCR-18 S6 (the TNB bill read), 2 Dec:** items 1-3 built on branch `ocr18-s6` (not pushed): the format A address stops at the postcode/state line, a figure two lines below its label is read only when the summary reconciles to the sen, and format A reads Tarikh Bil as `bill_date`. Reader 1.1.0 to 1.2.0. Held-out format A text bills: 26 of 36 fields to 36 of 36, 0 wrong. Item 3 moves a live answer (bills date about one month newer), so it needs an Opus adversarial review and an owner phone check before it goes live. Item 4 (photo lane, off): a total printed before its label now reads (photo truth locks 1 to 2 of 10, 0 wrong). Item 5 (owner decision A): the Express Payment screen is not a bill; it no longer locks and gets an empty deterministic read at the door (existing `wrong_doc` verdict, no Gemini). Gate 1 cannot be met yet (6 held-out PDF and 7 photo truth bills, against 20); more truth bills (way B capture) are needed before any lane switch.
 - **Tests:** a synthetic example of each failing layout.
 - **Gate:** the dry run on the 90 cached bills and 13 EPF statements, **plus way B (live capture) for more EPF and TNB samples: owner's yes, Q1**. Each lane must reach at least 20 documents.
 - **Stays AI:** non-TNB providers (Sabah and Sarawak electricity), water bills apart from Air Selangor, and EPF photos that will not lock.
@@ -270,9 +322,12 @@ A lane is still switched off again if reviewers overturn more than 2% of its fac
     - the 12 IC digits and their check pattern;
     - a birth date that is plausible for a parent (at least about 15 years older than the student);
     - the parent's name matching the student's parentage marker (the A/L or BIN surname) where the student's IC or birth certificate gives one.
+    - (added 29 Nov after the live census found one wrong number) the 12 digits equal, exactly, the number a separate document of the same member carries (birth certificate, own income proof); no such document, or one that differs, goes to the AI. 1.2.0: "separate" means a different file (size and content type), a different page (kept text not the card's own, no MyKad face words) and a Layer-1 verdict of exactly genuine. 1.2.1: a salary slip or EPF with no kept text does not count (the page check must run on it), but its number can still veto: if it differs, the card goes to the AI.
   - Call Gemini only when one of those checks fails.
   - Files: `vision` IC read (`_should_gemini_ic`), `genuineness/ic.py` (unchanged model), and the parent-match code in the verdict.
 - **Gate:** way B capture for the parent ICs (there are none in the corpus). Zero wrong IC numbers among the documents the rules accept. **Identity:** Opus build, Opus adversarial review, owner's phone check.
+  - **Note (29 Nov):** the AI second reading is not ground truth for IC numbers. The one "wrong" card in the live census (doc 7110) was the AI's error; the owner checked the card photo against the STR. Part A on head 2: 0 wrong among 94 compared.
+  - **Part B BUILT 29 Nov (branch ocr-15-partB-marker, owner option A, verdict engine 2026-11-29.2):** the student's marker must sit in the right place on the card (the father's own name before A/L, A/P, S/O, D/O, BIN or BINTI; a sibling's after it); marker on the card but out of place moves match to pending (never green, no student ticket), every case that cannot be placed stays as before; the owner accepted that a convert child (BINTI ABDULLAH) goes to pending; local census 0 moves to green.
 - **Stays AI:** the IC genuineness check (S8 moves it off 2.5), and blurred or angled cards.
 - **Complexity:** high.
 
@@ -377,3 +432,45 @@ A lane is still switched off again if reviewers overturn more than 2% of its fac
 | **Total paid evals (Gemini)** | **about 800** | **about US$3.50 to US$4 (about RM 16 to RM 18)**, plus US$0 to US$2 for Vision |
 
 **Running cost after the work:** each document that rules read saves about US$0.004 and one AI call. The bigger gains are certainty (the same answer every time), a hostel no longer recorded as the university, and no dependence on 2.5.
+
+## 9. Hours log (owner, 28 Nov 2026)
+
+**How the back-dated rows were made.** The hours to 28 Nov are an ESTIMATE, not a timesheet. A script read the git commit times and the session-record times (counts only, never the text), from 18 Nov 2026. It counts a 15-minute slot as active when a record or a commit names the sprint. A slot shared by several sprints is split between them. A record that names 3 or more sprints (a plan or a status report) counts for none. **Clock hours** count each slot once. **Agent hours** add up agents that worked at the same time, so they are larger. Idle time inside an active slot counts in full. Confidence: high = the sprint has its own OCR-n name or branch; medium = some old names are shared; low = the old short name (S0, S4, S5, S6) is matched only next to "OCR-first".
+
+| Sprint | Dates | Commits | Clock h | Agent h | Confidence |
+|---|---|---|---|---|---|
+| OCR-1 | 18-28 Nov | 4 | 4.1 | 9.5 | low |
+| OCR-2 | 18-28 Nov | 3 | 7.9 | 21.0 | medium |
+| OCR-3 | 18-28 Nov | 4 | 4.7 | 10.3 | low |
+| OCR-4 | 18 Nov | 16 | not measured | not measured | none: its old name "S-visible" is also OCR-9's; probably a few hours |
+| OCR-5 | 18-28 Nov | 2 | 5.1 | 17.6 | low |
+| OCR-6 | 21-27 Nov | 0 after 18 Nov | 2.3 | 6.9 | medium |
+| OCR-7 | 21-27 Nov | 4 | 1.4 | 3.7 | medium |
+| OCR-8 | 19-28 Nov | 21 | 11.2 | 28.3 | medium |
+| OCR-9 | 20-28 Nov | 17 | 9.9 | 22.9 | medium |
+| OCR-10 | 18-28 Nov | 7 | 6.0 | 12.7 | low |
+| OCR-11 | 21-28 Nov | 12 | 5.6 | 18.8 | high |
+| OCR-12 | 21-28 Nov | 18 | 12.8 | 42.7 | high |
+| OCR-13 | 21-28 Nov | 11 | 8.0 | 29.8 | high |
+| OCR-14 | 20-28 Nov | 72 | 11.4 | 49.7 | high |
+| OCR-15 | 27-28 Nov | 8 | 2.0 | 8.2 | high |
+| OCR-16 | 27-28 Nov | 7 | 1.6 | 9.0 | high |
+| OCR-17 | 21-28 Nov | 3 | 0.7 | 3.4 | medium |
+| OCR-18 | 23-27 Nov | 1 | 0.6 | 1.1 | medium |
+| OCR-19 | 23-28 Nov | 9 | 3.7 | 13.6 | high |
+| OCR-20 | 24-28 Nov | 18 | 5.5 | 20.4 | high |
+| TD-699 | 21-27 Nov | 1 | 0.4 | 0.9 | medium |
+| TD-701 | 21-28 Nov | 2 | 1.4 | 2.8 | medium |
+| TD-702 | 21-28 Nov | 5 | 6.6 | 17.5 | high |
+| TD-710 | 23-28 Nov | 14 | 11.7 | 37.9 | high |
+| TD-740 | 25-27 Nov | 13 | 3.4 | 13.5 | high |
+| **Total to 28 Nov (OCR-4 left out)** | 18-28 Nov | 272 | **about 128** | **about 402** | |
+
+| Sprint | Dates | Commits | Clock h | Agent h | Confidence |
+|---|---|---|---|---|---|
+| TD-778 (OCR reading sprint 1) | 28-29 Nov | 5 | about 3 | about 7 | medium |
+| OCR truth reader (TNB/BC/STR) | 29 Nov | 2 | about 0.8 | about 1.2 | high |
+
+Rows after 28 Nov are the builder session's own estimate at close.
+
+Work before 18 Nov (the first planning) is not counted. **From now on:** at each OCR sprint close, the lead adds one row here with that sprint's clock hours and agent hours, in the same docs change.

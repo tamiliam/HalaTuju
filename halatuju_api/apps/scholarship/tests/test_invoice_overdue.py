@@ -174,13 +174,13 @@ class TestTheDoor(_Doors):
         for role in ('reviewer', 'finance', 'admin'):
             with self.subTest(role=role):
                 PartnerAdmin.objects.create(supabase_user_id=f'{role}-uid', role=role, is_active=True,
-                                            owning_organisation=self.org, name=role, email=f'{role}@x.com')
+                                            owning_organisation=self.org, name=role, email=f'{role}@x.com', first_seen_at=timezone.now())
                 self.assertEqual(self.client_for(f'{role}-uid').get(f'{BASE}/overdue/').status_code, 403)
 
     def test_an_org_admin_with_no_organisation_gets_none(self):
         self.overdue_here()
         PartnerAdmin.objects.create(supabase_user_id='oa-none', role='org_admin', is_active=True,
-                                    owning_organisation=None, name='No org', email='none@x.com')
+                                    owning_organisation=None, name='No org', email='none@x.com', first_seen_at=timezone.now())
         r = self.client_for('oa-none').get(f'{BASE}/overdue/')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json(), {'overdue': None})

@@ -21,7 +21,7 @@ from apps.scholarship.tests.factories import make_application, make_student
 from apps.scholarship.tests.factories import create_document
 
 _IMAGE = b'\xff\xd8\xff\xe0 not a real jpeg, never decoded'
-STUDENT_NRIC = '050101-14-1234'
+STUDENT_NRIC = '030303-14-1234'
 FATHER_NRIC = '700101-14-5677'
 
 
@@ -54,6 +54,10 @@ def _app(*, route='salary', earner='father', student_name='Arun A/L Kumar', **kw
     kw.setdefault('father_name', 'Kumar A/L Raju')
     kw.setdefault('mother_name', 'Saraswathy A/P Muthu')
     kw.setdefault('other_family_members', [])
+    if earner in ('father', 'mother'):
+        # Family list: the family answers decide who earns, so the earner carries an earning code;
+        # else the slip is not read as theirs and the salary-slip checks below would pass for nothing.
+        kw.setdefault(f'{earner}_occupation', 'private')
     return make_application('profile_complete', income_route=route, income_earner=earner,
                             income_working_members=[earner] if route == 'salary' else [],
                             student=make_student(nric=STUDENT_NRIC, name=student_name), **kw)
@@ -105,9 +109,10 @@ class AFathersCardIsComparedWithTheFather(TestCase):
         app = _app()
         _slip(app, 'father', 'KUMAR A/L RAJU', FATHER_NRIC)
         for second_nric in (FATHER_NRIC, STUDENT_NRIC):
-            pic = _read(_doc(app, 'parent_ic', 'father'), nric='700101-14-5617', name='KUMAR A/L RAJU',
+            # OCR-15 phase 2: a misread month (13) fails the free checks, so the AI is still asked.
+            pic = _read(_doc(app, 'parent_ic', 'father'), nric='701301-14-5617', name='KUMAR A/L RAJU',
                         second={'nric': second_nric, 'name': 'KUMAR A/L RAJU', 'address': ''})
-            self.assertEqual(pic.vision_nric, '700101-14-5617')
+            self.assertEqual(pic.vision_nric, '701301-14-5617')
 
     def test_the_second_opinion_still_fills_a_number_the_cheap_read_missed(self):
         app = _app()
@@ -304,7 +309,7 @@ class TheStudentsMergeIsTheOldMergeExactly(TestCase):
         profiles = [None, SimpleNamespace(nric=STUDENT_NRIC, name='Arun A/L Kumar'),
                     SimpleNamespace(nric='', name=''), SimpleNamespace(nric=STUDENT_NRIC, name='')]
         reads = ['', 'ARUN A/L KUMAR', 'ARUN A/L KUMAP', 'ARUN', 'SOMEONE ELSE']
-        nrics = ['', STUDENT_NRIC, '050101-14-1284', FATHER_NRIC]
+        nrics = ['', STUDENT_NRIC, '030303-14-1284', FATHER_NRIC]
         n = 0
         for prof in profiles:
             for dn in reads:

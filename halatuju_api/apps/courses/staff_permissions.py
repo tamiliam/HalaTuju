@@ -20,7 +20,7 @@ THE MODEL
 ⚠ THE PRESETS REPRODUCE TODAY, EXCEPT THE PAYMENT CHAIN. `apps/courses/tests/test_permission_presets.py`
 (the golden table) proves it gate by gate. Sprint 1 converted no gate and kept the old payment chain
 (`finance` = the CHECK, `org_admin` = the APPROVAL). **Sprint 2 (owner ruling, 2026-10-19, option A:
-"I would like the role to be able to approve payment — the work that Suresh does today") changed
+"I would like the role to be able to approve payment — the work that Sampel does today") changed
 exactly two rows here:** `finance` now holds `payments_approve`, and the lead tier no longer does —
 the organisation admin approves a run only under the per-run FALLBACK, when nobody else can
 (`apps/scholarship/payments_chain.py`). No preset holds `payments_check`: the middle check is dormant
@@ -76,15 +76,29 @@ def with_implied(keys):
 #: org-admin power). A stored list naming one is read without it.
 LEAD_TIER_ONLY = frozenset({'manage_team'})
 
-#: The roles that are team members — whose `permissions` may one day be edited.
-TEAM_ROLES = ('admin', 'finance', 'qc', 'reviewer')
+#: The roles that are team members — whose `permissions` may be edited. S6c (TD-663): `finance` and `qc`
+#: are retired; a money checker or approver is an Admin with the Payments switches, a QC person a Reviewer
+#: with "Quality check".
+TEAM_ROLES = ('admin', 'reviewer')
+
+#: S6c: a row still carrying a RETIRED label (before the D3 data step relabels it, `retire_legacy_labels`)
+#: is read as the role it became: its STORED keys, never more (a NULL list reads nothing, `on_record`), so
+#: deploying before D3 is never a lock-out and never a gain. The ONE home of the two old spellings.
+LEGACY_LABELS = {'finance': 'admin', 'qc': 'reviewer'}
+#: What a leftover row with NO stored list (NULL) held by its retired label, frozen: read as held, so the
+#: window before D3 neither gains nor loses a key. Production held none (S6 brief, count 5); D3 refuses one.
+LEGACY_PRESETS = {'finance': ('payments_approve',), 'qc': ('see_all', 'qc')}
+
+
+def label_of(role):
+    """The team role ``role`` is read as: a retired label's successor (`LEGACY_LABELS`), else itself."""
+    return LEGACY_LABELS.get(role, role)
+
 
 #: Each team role's preset: exactly what that role can do TODAY (proven by the golden table).
 PRESETS = {
     'reviewer': ('review',),
-    'qc': ('see_all', 'qc'),
     'admin': ('see_all', 'scholars', 'spending', 'payments_prepare'),   # S1: + scholars
-    'finance': ('payments_approve',),    # Sprint 2 (owner, 2026-10-19): was payments_check
 }
 
 #: The organisation lead's bundle: what an organisation admin held before M3a, and what `preset_for`
@@ -152,8 +166,13 @@ def preset_for(role):
 
 
 def is_lead_tier(admin):
-    """The organisation lead (never a super, who is platform-level)."""
-    return admin is not None and not admin.is_super and admin.role == LEAD_ROLE
+    """The organisation lead (never a super, who is platform-level): a person holding an OPEN Organisation
+    admin membership (S6c, TD-632: the stored `TeamRoleMembership` row, never the label). Costs no query on a
+    row read through `staff_membership.annotate` / `prefetch` (the request's own admin is), else one."""
+    if admin is None or admin.is_super:
+        return False
+    from . import staff_membership      # the leaf imports this module: read lazily, no cycle
+    return staff_membership.ORG_ADMIN in staff_membership.roles_of(admin)
 
 
 #: Sprint S2 / M4a (owner Q1, 19 Nov): "Organisation admin powers", ONE key stored on every org admin row
@@ -162,13 +181,137 @@ ORG_ADMIN_KEY = 'organisation.admin'
 
 
 def holds_org_admin_powers(admin):
-    """THE ONE READER of `ORG_ADMIN_KEY`: a non-super org admin whose stored list holds it, or whose row
-    is NULL / not a list (fail-safe, as `org_admin_v2`: a role change writes NULL). Any other row: False,
-    even one that somehow stores the key."""
+    """THE ONE DOOR of `ORG_ADMIN_KEY`: `org_admin_powers_on_record`, for a MEMBER only (S6b A2: an invitee
+    who never signed in, or an archived row, holds no key, `may_hold_roles`)."""
+    return may_hold_roles(admin) and org_admin_powers_on_record(admin)
+
+
+def org_admin_powers_on_record(admin):
+    """THE ONE READER of `ORG_ADMIN_KEY` on the row, never a door (the record: the editor's switch, a save
+    that keeps it, `on_record`): a non-super org admin whose stored list holds it, or whose row is NULL /
+    not a list (fail-safe, as `org_admin_v2`: a role change writes NULL). Any other row: False, even one
+    that somehow stores the key."""
     if not is_lead_tier(admin):
         return False
     stored = getattr(admin, 'permissions', None)
     return not isinstance(stored, (list, tuple)) or ORG_ADMIN_KEY in stored
+
+
+#: S6d (owner Q6, 6 Dec; TD-919; part 3b, owner 10 Dec): the Mentor role's ONE switch, "Mentor assigned students",
+#: the reviewer's "Review assigned students" (`review`) for a mentor. It acts only ON TOP OF the mentor record and a
+#: current assignment: holding the key never grants anything by itself. Switched OFF, everything the mentor does
+#: with assigned scholars stops (`mentor_desk.mentor_of`, the one gate every mentor door asks) and nobody can be
+#: given to them (`mentoring.refusal_for_mentor`). Spelt `mentor.*`, never `mentoring.*`: `mentoring` is the staff
+#: Mentoring tab's v2 PAGE, and a `mentoring.*` key would read as one of its tiers (`staff_permissions_v2.IMPLIES`
+#: would bring `mentoring.view`). Outside every catalogue (`clean`, `stored_v2` and the grids drop it), like
+#: `ORG_ADMIN_KEY`.
+#:
+#: S6d part 3c (owner, 10 Dec 2026): a SECOND key, "Super mentor" (`mentor.super`), the mentor's `qc`: it sits
+#: after `mentor.assigned` as `qc` sits after `review` in the reviewer's box. In S6f it will let a person see the
+#: mentoring of every scholar in the organisation and act on what mentors escalate. TODAY IT GRANTS NOTHING: no
+#: scope, door, list or escalation reads it (only the Mentors door's editor, the Changes history and the
+#: matrices), so it is served as NOT ACTIVE YET (`MENTOR_INACTIVE`). It implies nothing (`qc` implies `see_all`).
+#: Its default is OFF: an unstored row reads it off (`MENTOR_DEFAULT_ON`), the opposite of `mentor.assigned`.
+MENTOR_ASSIGNED = 'mentor.assigned'    # "Mentor assigned students"
+MENTOR_SUPER = 'mentor.super'          # "Super mentor" (S6d 3c; not active yet, no powers)
+MENTOR_KEYS = (MENTOR_ASSIGNED, MENTOR_SUPER)
+#: THE DEFAULT READ RULE, per key (S6d 3c): what a row with NO marker reads as ON. `mentor.assigned` defaults ON
+#: (what every mentor could do before S6d); `mentor.super` defaults OFF (nobody held it before). A row with the
+#: marker reads exactly what is stored, either key.
+MENTOR_DEFAULT_ON = (MENTOR_ASSIGNED,)
+#: The keys served as "Not active yet" (the Mentor box's `inactive`): switchable and stored, but read by nothing.
+MENTOR_INACTIVE = (MENTOR_SUPER,)
+#: The marker that a row's Mentor switch is STORED (D4 `store_mentor_switches`, the Mentors door, a join). With it,
+#: a key that is missing is OFF and stays off; without it (never stored: before D4, a NULL row, a later joiner) the
+#: switch reads ON, which is what every mentor could do before S6d. So "switched off" is never mistaken for "not
+#: stored".
+MENTOR_STORED = 'mentor.stored'
+MENTOR_ENTRIES = (MENTOR_STORED, *MENTOR_KEYS)
+
+
+def mentor_switches_on_record(admin):
+    """THE ONE READER of the Mentor switches on the row (S6d), never a door: the `MENTOR_KEYS` it reads as ON.
+    No marker stored (or a NULL / non-list row) -> the defaults (`MENTOR_DEFAULT_ON`: `mentor.assigned` on,
+    `mentor.super` OFF, S6d 3c); marker stored -> exactly the keys stored. Says nothing about whether the person
+    mentors (`mentor_assigned_on`'s callers ask the mentor record)."""
+    stored = getattr(admin, 'permissions', None) if admin is not None else None
+    if not isinstance(stored, (list, tuple)) or MENTOR_STORED not in stored:
+        return MENTOR_DEFAULT_ON
+    return tuple(k for k in MENTOR_KEYS if k in stored)
+
+
+def mentor_assigned_on(admin):
+    """S6d part 3b: THE ONE RULE of "may this mentor act on the scholars assigned to them" (the switch
+    "Mentor assigned students"). Asked by `mentor_desk.mentor_of` (every mentor door: My students, the student
+    page, the scholar file and its tabs, meetings, concerns, activity notes, My pending, My programmes) and by
+    `mentoring.refusal_for_mentor` (nobody is given to a mentor switched off). It only ever takes away: the mentor
+    record and the assignment are the power. Reads the row in hand; no query."""
+    return MENTOR_ASSIGNED in mentor_switches_on_record(admin)
+
+
+def without_mentor_part(stored):
+    """`stored` with every Mentor entry taken out (leaving Mentors), order kept. NULL / non-list: unchanged."""
+    if not isinstance(stored, (list, tuple)):
+        return stored
+    return [k for k in stored if k not in MENTOR_ENTRIES]
+
+
+def with_mentor_switches(stored, on, *, may_be_null):
+    """`stored` with its Mentor part REPLACED: the marker plus the keys of `on` (in `MENTOR_KEYS` order). A NULL
+    row stays NULL when ``on`` is what an unstored row already reads (`MENTOR_DEFAULT_ON`) and ``may_be_null`` (a
+    team row's NULL is its preset: writing a list would change its keys); a mentor login's NULL becomes the
+    Mentor part alone."""
+    on = tuple(k for k in MENTOR_KEYS if k in set(on))
+    if not isinstance(stored, (list, tuple)):
+        if may_be_null and on == MENTOR_DEFAULT_ON:
+            return stored
+        if may_be_null:
+            raise ValueError('a NULL team row cannot store Mentor switches other than the defaults')
+        stored = []
+    return [*without_mentor_part(stored), MENTOR_STORED, *on]
+
+
+def stored_with_switches(admin, on):
+    """THE ONE WRITE VALUE of a row's Mentor switches (S6d review 2; the Mentors door's change_mentor_switches, D4):
+    ``admin``'s stored list with its Mentor part replaced (`with_mentor_switches`). FAILS CLOSED, ValueError:
+    - a row whose keys are NULL or not a list, except a mentor login's NULL (its record holds no key): a staff
+      row's NULL is its full preset (an org admin's brings Organisation admin powers and every v2 page key), and
+      writing any list there would change what they can do;
+    - the invariant: the result with the Mentor part taken out must equal the row's value before."""
+    stored = getattr(admin, 'permissions', None)
+    if isinstance(stored, (list, tuple)):
+        before = without_mentor_part(stored)
+    elif stored is None and admin.is_mentor and not on_record(admin):
+        before = []
+    else:
+        raise ValueError(f'row {admin.pk}: its keys are not a stored list')
+    out = with_mentor_switches(before, on, may_be_null=False)
+    if without_mentor_part(out) != list(before):
+        raise ValueError(f'row {admin.pk}: storing the Mentor switches would change its other keys')
+    return out
+
+
+def keep_mentor_part(old_stored, new_stored):
+    """A writer that rebuilds a row's list from its keys (a table Add / Remove, a role relabel, a permission
+    save) carries the row's stored Mentor part across UNCHANGED, so only joining or leaving Mentors (or the
+    Mentor switches themselves) moves it. A NULL ``new_stored`` stays NULL when nothing is stored to carry."""
+    part = [k for k in old_stored if k in MENTOR_ENTRIES] if isinstance(old_stored, (list, tuple)) else []
+    if MENTOR_STORED not in part:
+        part = []        # keys without the marker mean nothing: never carry them
+    if not isinstance(new_stored, (list, tuple)):
+        return list(part) if part else new_stored
+    return [*without_mentor_part(new_stored), *part]
+
+
+def may_hold_roles(admin):
+    """THE MEMBER TEST, its one home (owner, 6 Dec: Invite > Sign-in > Membership > Role; only members hold
+    roles or keys): a row that has SIGNED IN (`first_seen_at`), is not archived and is never a super. Whether
+    the row is active is the caller's question (a suspended member is still one: `staff_tables.seated`).
+    Read by `resolve` and `staff_permissions_v2.effective_v2` (S6b A2: an invitee holds no key; a super is
+    exempt there), the D1 seed (`staff_membership.derived_roles`) and the Mentor role
+    (`PartnerAdmin.mentors_now`), through `staff_membership.may_hold_roles`. Reads the row in hand only."""
+    return (admin is not None and not admin.is_super and getattr(admin, 'archived_at', None) is None
+            and getattr(admin, 'first_seen_at', None) is not None)
 
 
 def resolve(admin):
@@ -182,7 +325,21 @@ def resolve(admin):
       team member  → `permissions` cleaned, or the preset of `role` when it is NULL
       anyone else  → nothing (a referral partner, a SOURCE user — source sign-in S1 —, an unknown
                      role, None). A source user is never a team member, whatever `permissions` says.
+      not a member → nothing (S6b A2): an invitee who never signed in, or an archived row, holds no key
+                     whatever its label (`may_hold_roles`), so a token alone opens no applicant data.
     """
+    if admin is None:
+        return ()
+    if admin.is_super:
+        return CATALOGUE
+    return on_record(admin) if may_hold_roles(admin) else ()
+
+
+def on_record(admin):
+    """THE RECORD, never a door (S6b A2): the keys stored, or preset, for `admin`'s row, as `resolve` read
+    them before the member gate, whatever the row's sign-in. For readers that SHOW or STORE a target's
+    switches (the person page, the tables, a role change's plan and history), so an invitee's saved set is
+    neither wiped nor misreported. Deciding what anyone may DO or SEE is `resolve` (or `holds`)."""
     if admin is None:
         return ()
     if admin.is_super:
@@ -190,12 +347,13 @@ def resolve(admin):
     if admin.role == LEAD_ROLE:
         stored = getattr(admin, 'permissions', None)
         held = clean(stored) if isinstance(stored, (list, tuple)) else ORG_ADMIN_KEYS
-        return _ordered((*held, *LEAD_BY_ROLE) if holds_org_admin_powers(admin) else held)
-    if admin.role not in PRESETS:
+        return _ordered((*held, *LEAD_BY_ROLE) if org_admin_powers_on_record(admin) else held)
+    if label_of(admin.role) not in PRESETS:
         return ()
     stored = getattr(admin, 'permissions', None)
     if stored is None:
-        return preset_for(admin.role)
+        # S6c: a retired label with no stored list reads what that label held (its successor's preset could gain)
+        return _ordered(LEGACY_PRESETS[admin.role]) if admin.role in LEGACY_LABELS else preset_for(admin.role)
     return clean(stored)
 
 
@@ -208,22 +366,36 @@ def holds(admin, key):
 
 
 def is_custom(admin):
-    """True when a team member's set was saved by hand (`permissions IS NOT NULL`). A list equal to
-    the preset is stored as NULL by the editor (Sprint 4), so this is derivable, never stored.
+    """True when a team member's set was saved by hand: a stored list that is not the role's preset.
+    S6a: every writer stores an explicit list, so a list holding exactly the preset (any order) is NOT
+    custom, as NULL (the preset, still read as such) is not. Derivable, never stored.
 
     M2b D7: an `admin` whose OLD keys are the preset and whose stored v2 keys are exactly
     `ADMIN_PRESET_V2` holds the Admin preset (a list only because v2 keys cannot be NULL) — not custom."""
-    if not (admin is not None and not admin.is_super and admin.role in PRESETS
+    if not (admin is not None and not admin.is_super and label_of(admin.role) in PRESETS
             and getattr(admin, 'permissions', None) is not None):
         return False
+    stored, preset = without_mentor_part(admin.permissions), old_preset(admin.role)   # S6d: the Mentor part is not a preset
+    if isinstance(stored, (list, tuple)) and len(stored) == len(preset) and set(stored) == set(preset):
+        return False      # S6a: the preset written out as a list
     old, v2_held, v2_preset = _two_parts(admin)
-    return not (admin.role == 'admin' and old == preset_for('admin') and v2_held == v2_preset)
+    if admin.role in LEGACY_LABELS and isinstance(stored, (list, tuple)):
+        old = _ordered(k for k in stored if k in CATALOGUE)   # as written, no implied key: S6b showed qc ['qc'] Custom
+    return not ((admin.role == 'admin' or admin.role in LEGACY_LABELS) and old == preset and v2_held == v2_preset)
+
+
+def old_preset(role):
+    """The old-key preset a row is weighed against: its role's; S6c: a leftover retired label's frozen
+    `LEGACY_PRESETS` (what it held, as at S6b), never its successor's — display only, no key moves. Public since
+    S6c review round 1: the person page's `preset` serves it too (`views_admin/staff.py`)."""
+    legacy = LEGACY_PRESETS.get(role)     # a lookup by label, as `preset_for`; the branch on it is `is_custom`'s
+    return _ordered(legacy) if legacy is not None else preset_for(role)
 
 
 def _two_parts(admin):
     """``(old keys, stored v2 keys, the role's v2 preset)`` — M2b compares each part to its own preset."""
     from . import staff_permissions_v2 as v2      # v2 imports this leaf: read lazily, no cycle
-    return resolve(admin), v2.stored_v2(admin), v2.V2_PRESETS.get(admin.role, ())
+    return on_record(admin), v2.stored_v2(admin), {**v2.V2_PRESETS, **v2.LEGACY_V2_PRESETS}.get(admin.role, ())
 
 
 def preset_diff(admin):
@@ -234,16 +406,43 @@ def preset_diff(admin):
     if not is_custom(admin):
         return [], []
     held, v2_held, v2_preset = _two_parts(admin)
-    preset = preset_for(admin.role)
+    preset = old_preset(admin.role)
     return ([k for k in held if k not in preset] + [k for k in v2_held if k not in v2_preset],
             [k for k in preset if k not in held] + [k for k in v2_preset if k not in v2_held])
+
+
+def signed_in(staff=None):
+    """THE ONE "has arrived" rule for every list that shows staff as WORKING staff (owner, 2026-12-01).
+
+    A never-signed-in invitee (`first_seen_at` NULL) is never Active, never counted as working staff,
+    never offered in a pick list (lead ruling B, 2026-12-02: the Reviewers table and page still list them,
+    labelled "Not signed in yet"). ``signed_in()`` is the `Q` (to OR with
+    another condition, e.g. a revoked row); ``signed_in(queryset)`` narrows a queryset. It IS also a
+    refusal on some write paths: the Reviewers surface's actionable read (`_reviewers` without
+    ``include_revoked``) applies it, so Pause and the gift save answer 404 for a pending person, and
+    `assign_reviewer` refuses ``not_signed_in`` through the one-row twin below. Callers keep their own
+    membership-then-role checks first and ADD this one.
+
+    Its twin for ONE row already in hand is `apps.scholarship.staff_lifecycle.has_signed_in` (the M2d A1
+    home of the same `first_seen_at` fact); this queryset form lives here because courses may not import
+    from scholarship."""
+    from django.db.models import Q
+    cond = Q(first_seen_at__isnull=False)
+    if staff is None:
+        return cond
+    # S6b: the listed people carry their open roles (`staff_membership.annotate`, the same query), so the
+    # per-row `in_reviewers` of a pick list costs nothing; every staff list narrows through here.
+    from . import staff_membership
+    return staff_membership.annotate(staff.filter(cond))
 
 
 def org_staff(organisation):
     """The organisation's ACTIVE staff, never a super, in id order — the ONE read `holders` filters.
     A caller asking for several keys of one organisation reads this once and passes it as `staff`."""
+    from . import staff_membership
     from .models_staff import PartnerAdmin
-    return list(PartnerAdmin.objects.filter(owning_organisation=organisation, is_active=True)
+    return list(staff_membership.annotate(PartnerAdmin.objects)   # S6b: open roles, same query
+                .filter(owning_organisation=organisation, is_active=True)
                 .exclude(role='super').order_by('id'))
 
 
@@ -287,13 +486,17 @@ def team_holding(keys, *, with_lead=False):
     for key in wanted:
         holds(None, key)                   # validates the key, so a typo raises here too
     preset_roles = [r for r in TEAM_ROLES if wanted & set(preset_for(r))]
+    # S6c: a leftover retired label with NO stored list reads what that label held (`LEGACY_PRESETS`,
+    # as `on_record`), so a NULL qc row stays on the lists it was on before D3 (no lock-out).
+    preset_roles += [r for r, held in LEGACY_PRESETS.items() if wanted & set(held)]
     # Team tables T2: ``with_lead`` also answers the ORGANISATION ADMINS who joined the Reviewers table
     # (`lead_reviews`) when `review` is asked — read in the SAME query (the Reviewers list's budget).
-    roles = (*TEAM_ROLES, LEAD_ROLE) if with_lead and LEAD_MAY_ADD in wanted else TEAM_ROLES
+    team = (*TEAM_ROLES, *LEGACY_LABELS)   # S6c: a leftover retired label is read by its stored list
+    roles = (*team, LEAD_ROLE) if with_lead and LEAD_MAY_ADD in wanted else team
     custom = (PartnerAdmin.objects.filter(role__in=roles, permissions__isnull=False)
               .only('id', 'role', 'permissions'))
     custom_ids = [a.pk for a in custom
-                  if (lead_reviews(a) if a.role == LEAD_ROLE else wanted & set(resolve(a)))]
+                  if (lead_reviews(a) if a.role == LEAD_ROLE else wanted & set(on_record(a)))]
     return (Q(permissions__isnull=True, role__in=preset_roles)
             | Q(pk__in=custom_ids))
 

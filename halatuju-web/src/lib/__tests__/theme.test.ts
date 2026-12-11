@@ -844,7 +844,7 @@ const CATEGORICAL: Record<string, number> = {
   // course CARD described the same six independently — leaving this file only its language chip.
   'src/components/RequirementsCard.tsx': 1,      // the PISMP medium-of-instruction chip
   // Layer 1 F4 — the admin console's own category palettes.
-  'src/lib/roleBadge.ts': 7,                     // seven staff roles, ONE shared copy
+  'src/lib/roleBadge.ts': 5,                     // five staff roles (finance and qc retired, S6c), ONE shared copy
   'src/app/admin/students/page.tsx': 2,          // which exam a student sat: STPM / SPM
   'src/app/admin/students/[id]/page.tsx': 1,     // the STPM section's chips (no exam-type badge here)
   'src/app/admin/requests/[id]/page.tsx': 1,     // which component a request is about
@@ -1095,9 +1095,10 @@ describe('the F5 semantic corrections the codemod could not make', () => {
     // because `-600` measured **3.19** on a card; `critical-600` already passed at 4.83 and did
     // not move. The DISTINCTION — two different tones, so the officer can tell an unrelated name
     // from a routine warning — is what this pins, and it is unchanged.
-    const src = cockpit()
+    // Chip Sprint 2: the unrelated-name note moved from the drawer to the opened Checks panel, same tone.
+    const src = cockpit() + ' ' + read('src/components/DocChecksPanel.tsx')
     expect(src).toMatch(/text-critical-600[^]{0,400}utilityNote\.unrelated/)
-    expect(src).toMatch(/text-caution-700[^]{0,120}vision_fields\.warnings/)
+    expect(src).toMatch(/data-ai-notes[^]{0,400}text-caution-700/)   // TD-817: the warnings moved to the Checks panel
   })
 
   it('treats "how was this value produced" as a CATEGORY, and the AI briefing as INFO', () => {
@@ -1293,5 +1294,22 @@ describe('the F6 semantic corrections the codemod could not make', () => {
       }
     }
     expect(offenders).toEqual([])
+  })
+})
+
+describe('the document chip colour map is ONE table (chip standard S1b)', () => {
+  const read = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8')
+  const SCREENS = [
+    'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx',
+    'src/components/ScholarshipDocuments/checklists.tsx',
+    'src/components/ScholarshipDocuments/checklistsPathway.tsx',
+  ]
+  it.each(SCREENS)('%s keeps no colour table of its own', (f) => {
+    const src = read(f)
+    expect(src).not.toMatch(/\b(factClass|pillClass|yearClass|REL_PILL)\b/)
+  })
+  it('the map holds the four chip states and the Problem pill', () => {
+    const src = read('src/lib/docChips.ts')
+    for (const s of ['green', 'amber', 'red', 'grey', 'problem']) expect(src).toContain(s + ':')
   })
 })

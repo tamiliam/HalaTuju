@@ -19,7 +19,6 @@ from .queries_sla import is_ready_for_assignment
 logger = logging.getLogger('apps.scholarship.services')
 
 
-
 # WHO MAY HOLD A CASE (and therefore act on it — record a verdict, propose interview times, etc.).
 # ONE predicate, `is_review_target`: scheduling._can_review reads it too, so the interview surface can
 # never drift out of step with the rest of the review surface again (a stale copy silently blocked a
@@ -90,15 +89,16 @@ def may_hand_to(caller, target):
 
     M3b E3 (owner 2026-11-14): NOBODY hands a case to themselves, a super included; another person
     still may (a super or the other org admin can give one to an org admin in Reviewers).
-    M3b G5: the org admin's arm reads `students.edit` (the `assign` door), no longer the role."""
-    from .. import surface_gates
+    M3b G5: the org admin's arm reads `students.edit`. S6b A2: an invitee holds no key or seat, so those
+    are asked of a SIGNED-IN target only; the service refuses an invitee `not_signed_in` first."""
+    from .. import staff_lifecycle, surface_gates
     if caller.pk == target.pk:
         return False
-    if not (_in_reviewers(target) and is_review_target(target)):
+    if staff_lifecycle.has_signed_in(target) and not (_in_reviewers(target) and is_review_target(target)):
         return False
     if caller.is_super:
         return True
-    return (surface_gates.may_assign(caller) and caller.owning_organisation_id is not None   # TD-627
+    return (surface_gates.may_assign(caller) and not surface_gates.org_less_non_super(caller)   # TD-627
             and target.owning_organisation_id == caller.owning_organisation_id)
 
 
@@ -153,7 +153,6 @@ def _can_review(admin):
     if getattr(admin, 'paused_at', None) is not None:
         return False
     return is_review_target(admin)
-
 
 
 
@@ -336,15 +335,16 @@ def _refuse_stage(application, current, reviewer, now):
         raise AssignmentError('not_ready')
 
 
-def _locked(reviewer):
-    """``reviewer`` (or its pk) re-read with its row locked (the permissions editor's lock). A row that
-    has vanished keeps the stale object (None for a pk), which `_can_review` then judges as before.
-    ⚠ NO KEY (#75 re-check 3): a reassign's deferred `from_admin` FK check takes KEY SHARE on the old
-    holder at COMMIT; plain FOR UPDATE here blocked it and deadlocked against a racing unassign. NO KEY
-    UPDATE never blocks KEY SHARE, yet still conflicts with the editors' FOR UPDATE and other assigns."""
-    from apps.courses.models import PartnerAdmin
-    row = PartnerAdmin.objects.select_for_update(no_key=True).filter(pk=getattr(reviewer, 'pk', reviewer)).first()
-    return row or (None if isinstance(reviewer, int) else reviewer)
+def _locked(reviewer, *, seat=False):
+    """``reviewer`` (or its pk) re-read with its row locked (the editors' lock); a vanished row keeps the
+    stale object (None for a pk). ⚠ NO KEY (#75 re-check 3): a reassign's deferred FK check takes KEY SHARE
+    on the old holder at COMMIT, which FOR UPDATE blocked (a deadlock with an unassign); NO KEY UPDATE still
+    conflicts with the editors' FOR UPDATE and other assigns. S6b ``seat``: the SAME query locks the open
+    Reviewers row too and reads their roles (`test_s6b_assign_seat_lock` has the race and lock-order proof)."""
+    from apps.courses.public import PartnerAdmin, staff_membership as sm
+    qs = PartnerAdmin.objects.select_for_update(no_key=True).filter(pk=getattr(reviewer, 'pk', reviewer))
+    row = seat and sm.annotate(qs.filter(role_memberships__role=sm.REVIEWER, role_memberships__left_at=None)).first()
+    return row or qs.first() or (None if isinstance(reviewer, int) else reviewer)   # no open row: read alone
 
 
 def _record_assignment(by_admin, application, current, reviewer):
@@ -409,6 +409,7 @@ def _assign_once(application, reviewer, by_admin, now, *, relock, last=False):
     """`assign_reviewer`'s body: one attempt, in one transaction. ``relock`` re-reads the case under
     its row lock first (the unassign, and the second try of an attempt whose row moved)."""
     from ..models import AssignmentEvent
+    from ..staff_lifecycle import has_signed_in
 
     # ⚠ THE TARGET IS RE-READ UNDER ITS ROW LOCK (#39 Sprint 4, the TD-382 class). The editor's
     # permissions PATCH locks the same row to count the person's open cases before it removes
@@ -419,7 +420,7 @@ def _assign_once(application, reviewer, by_admin, now, *, relock, last=False):
     with transaction.atomic():
         held, holder = application.assigned_to_id, None
         if reviewer is not None:
-            reviewer = _locked(reviewer)
+            reviewer = _locked(reviewer, seat=True)
         elif held is not None:
             # #75 re-check: an UNASSIGN locks the outgoing holder first, the assign's order (reviewer,
             # then case), so it never holds the case while a stale assign of that holder waits on it.
@@ -453,17 +454,16 @@ def _assign_once(application, reviewer, by_admin, now, *, relock, last=False):
             # (2026-08-03); the dropdown disables a paused option, so this is reached from a page that
             # loaded BEFORE somebody was paused, which is precisely when a wrong reason misleads most.
             # Revoked is checked first: a revoked account is a bigger fact than a pause on top of it.
-            raise AssignmentError(
-                'not_reviewer' if not getattr(reviewer, 'is_active', False)
-                else 'reviewer_paused' if getattr(reviewer, 'paused_at', None) is not None
-                else 'not_reviewer')
+            code = ('not_reviewer' if not getattr(reviewer, 'is_active', False)
+                    else 'reviewer_paused' if getattr(reviewer, 'paused_at', None) is not None
+                    else 'not_reviewer' if has_signed_in(reviewer) else None)   # S6b A2: see below
+            if code:
+                raise AssignmentError(code)
         # M2d A1 (owner 2026-11-13): a NEW case only goes to somebody who has signed in — asked after
-        # revoked and paused (the bigger facts), before the gift. Re-picking the current holder is
-        # still the no-op below (T1-d): a case they already hold is never taken away by this.
-        if reviewer is not None and reviewer.pk != application.assigned_to_id:
-            from ..staff_lifecycle import has_signed_in
-            if not has_signed_in(reviewer):
-                raise AssignmentError('not_signed_in')
+        # revoked and paused (the bigger facts), before the keys (S6b A2: an invitee holds none) and the
+        # gift. Re-picking the current holder is still the no-op below (T1-d), never refused by either.
+        if reviewer is not None and reviewer.pk != application.assigned_to_id and not has_signed_in(reviewer):
+            raise AssignmentError('not_signed_in')
 
         current = application.assigned_to
         if (current.id if current else None) == (reviewer.id if reviewer else None):
@@ -543,7 +543,7 @@ def switch_income_route(application, *, route, earner='', members=None, by='stud
     switch through the broad details PATCH would revert profile_complete → shortlisted the
     moment the salary route's new docs are unmet — the trap this endpoint avoids.)
 
-      route='str'    → income_earner set, income_working_members cleared.
+      route='str'    → income_earner set, income_working_members cleared (a stamped row keeps it).
       route='salary' → income_working_members set, income_earner cleared.
     """
     members = list(members or [])
@@ -551,50 +551,28 @@ def switch_income_route(application, *, route, earner='', members=None, by='stud
     if route == 'str':
         application.income_route = 'str'
         application.income_earner = earner or ''
-        application.income_working_members = []
     elif route == 'salary':
-        application.income_route = 'salary'
-        application.income_working_members = members
-        application.income_earner = ''
+        application.income_route, application.income_earner = 'salary', ''
     else:
         raise ValueError(f'switch_income_route: bad route {route!r}')
+    from ..family_earners import switch_members   # family list P2: worked-out or stamped keeps it
+    application.income_working_members = switch_members(application, route, members)
     application.save(update_fields=['income_route', 'income_earner', 'income_working_members'])
     # Audit (owner's call: audit-log only, no officer pre-interview flag). Cloud Logging
-    # is the durable trail; no in-app surface + no migration.
+    # is the durable trail; no in-app surface + no migration. The STORED list is logged.
     logger.info('income_route_switch app=%s from=%s to=%s earner=%s members=%s by=%s',
-                application.id, from_route or '(none)', route, earner or '-', members or '-', by)
+                application.id, from_route or '(none)', route, earner or '-',
+                application.income_working_members or '-', by)
     from ..resolution import sync_resolution_items
     sync_resolution_items(application)
     return application
 
 
 def reconcile_income_route(application, *, by='auto'):
-    """Silently align ``income_route`` with whichever evidence ACTUALLY cleared the income gate,
-    called at consent (income is established by then, or consent would have been blocked). Fixes
-    the route-vs-evidence mismatch at the source so the officer's verdict reads the correct route
-    — a student who declared STR but documented salary (or vice versa) is relabelled here instead
-    of surfacing a red route-mismatch downstream.
-
-      STR route  + no valid STR + a complete salary cluster → switch to 'salary'.
-      salary route + no complete salary cluster + a valid STR → switch to 'str'.
-      both hold, or the declared route already matches the evidence → no change.
-
-    Reuses ``switch_income_route`` (which audit-logs and recomputes the resolution queue without
-    ever re-blocking a submission). Idempotent + no-op-safe. Returns the resulting route."""
-    from ..income_engine import (household_str_status, salary_income_satisfied,
-                                 effective_working_members, member_cluster_complete,
-                                 cluster_income_matched)
-    route = (getattr(application, 'income_route', '') or '').strip()
-    str_grade, str_member = household_str_status(application)
-    str_ok = str_grade is not None
-    # TD-402: the gate's reading — a cluster carried only by an STR no card matched cleared nothing.
-    salary_ok = salary_income_satisfied(application, str_must_match=True)
-    if route == 'str' and not str_ok and salary_ok:
-        members = [m for m in effective_working_members(application, any_route=True)
-                   if member_cluster_complete(application, m) and cluster_income_matched(application, m)]
-        switch_income_route(application, route='salary', members=members, by=by)
-        return 'salary'
-    if route == 'salary' and not salary_ok and str_ok:
-        switch_income_route(application, route='str', earner=str_member or '', by=by)
-        return 'str'
-    return route
+    """The consent-time call of the ONE route rule (request #88 Part 2, Rule 3): the route follows the
+    documents, a valid STR first, else complete salary documents, else no change. The rule, and the
+    same check run when an income document is read or removed, live in ``income_route_follow``.
+    Writes only through ``switch_income_route`` (audit line, asks re-synced, never re-blocks).
+    Idempotent. Returns the resulting route."""
+    from ..income_route_follow import align_route_to_documents
+    return align_route_to_documents(application, by=by, consented=True)

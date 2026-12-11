@@ -28,7 +28,7 @@ from apps.scholarship.tests.factories import (
     make_programme, make_student,
 )
 
-GUAR_NAME, GUAR_NRIC, GUAR_PHONE = 'Rahmah Binti Ahmad', '700101-10-5555', '013-1112222'
+GUAR_NAME, GUAR_NRIC, GUAR_PHONE = 'Rahmah Binti Ahmad', '030303-10-5555', '013-1112222'
 BASE = '/api/v1/admin/scholarship/contract-templates/'
 
 
@@ -363,7 +363,7 @@ class TestTheStudentAwardPageIsHonest(TestCase):
     def test_the_gifts_agreement_is_previewed(self):
         r = self.client.get('/api/v1/scholarship/award/')
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertIn('Suresh', r.json()['bursary_preview']['rendered_html'])
+        self.assertIn('Sampel', r.json()['bursary_preview']['rendered_html'])
         self.assertNotIn('bursary_unavailable', r.json())
 
     def test_a_gift_with_no_active_template_previews_nothing_and_says_so(self):

@@ -13,9 +13,11 @@ one, and importing this module first in a fresh interpreter succeeds.
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from typing import Optional
 
 from .doc_parse_text import _first_rm_figure, _lines, find_value, first_nric, has
+from .name_guard import clean_person_name
 
 
 # ── P3: KWSP EPF statement ────────────────────────────────────────────────────
@@ -151,7 +153,11 @@ def _shares_doubtful(rows: list) -> bool:
 
 # ── OCR-first S6 (2026-11-19): the RELAXED cell read, behind its lane switch ──────────────────
 #: The reader's version, stored as ``parser_version`` beside a rules read.
-EPF_PARSER_VERSION = '1.1.0'
+EPF_PARSER_VERSION = '1.4.0'   # 1.2.0 (TD-742): a junk member-name line hands the read to the AI
+#                                1.3.0 (TD-EPF): statement_date drops a leading ':'; the balance is
+#                                the figure right after "JUMLAH SIMPANAN", '' if not certain
+#                                1.4.0 (TD-EPF-1): employer is the nine-digit No. Majikan, never
+#                                the member's IC; '' if not certain
 #: The settings switch (env ``OCR_FIRST_EPF_RELAXED_ENABLED=1``); off until Gate 1 passes.
 RELAXED_SWITCH = 'OCR_FIRST_EPF_RELAXED_ENABLED'
 _SECTION_START_RE = re.compile(r'caruman\s*semasa', re.IGNORECASE)
@@ -271,6 +277,74 @@ def _caruman_split(text: str) -> Optional[tuple]:
     return (f'RM{er:.2f}', f'RM{ee:.2f}') if seen else None
 
 
+#: TD-EPF part 2 (fail closed): a balance line is the label STARTING its line, then only an optional
+#: "RM" / "(RM)" / ":" and the figure, then nothing (a trailing "(note)" is allowed); or the label
+#: alone on its line with the figure alone on the next. A label followed by words is a sentence.
+#: The figure: plain ASCII digits, or a thousands comma in valid groups of 3 only; 0-2 decimals.
+#: Review round 2: lines are matched with every whitespace run collapsed to ONE space
+#: (``' '.join(line.split())`` in `_epf_balance`), so the optional spaces below cannot backtrack on a padded line; a '-' is a
+#: separator only when a space follows it, so "JUMLAH SIMPANAN -5,000.00" keeps its minus sign.
+_BALANCE_FIG = r'(?P<fig>-?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?)'
+_BALANCE_SEP = r'(?: ?(?:[:=]|-(?= )))?'
+_BALANCE_PRE = r'(?P<rm> ?\(? ?RM ?\)? ?:?)?'
+_BALANCE_LINE_RE = re.compile(r'^jumlah simpanan' + _BALANCE_SEP + _BALANCE_PRE + r' ?' + _BALANCE_FIG
+                              + r'(?: ?\([^()]*\))?$', re.IGNORECASE)
+_BALANCE_LABEL_ALONE_RE = re.compile(r'^jumlah simpanan' + _BALANCE_SEP + r'$', re.IGNORECASE)
+_BALANCE_NEXT_RE = re.compile(r'^' + _BALANCE_SEP + _BALANCE_PRE + r' ?' + _BALANCE_FIG + r'$',
+                              re.IGNORECASE)
+
+
+def _balance_figure(m) -> Optional[str]:
+    """The figure of a match, only when it carries RM, a thousands comma or two decimals (a bare
+    integer such as a year or an age is not a balance); else None."""
+    fig = m.group('fig')
+    if m.group('rm') and 'RM' in m.group('rm').upper():
+        return fig
+    if ',' in fig or re.search(r'\.[0-9]{2}$', fig):
+        return fig
+    return None
+
+
+def epf_shown_date(value) -> str:
+    """An EPF statement date as it is SHOWN: a leading ':' / '=' / '-' and spaces dropped (TD-EPF-DISPLAY).
+    One rule for the parser (1.3.0) and for the display of documents read before it. Display only."""
+    return str(value or '').lstrip(' 	:=-').strip()
+
+
+def epf_shown_balance(value) -> str:
+    """An EPF balance as it is SHOWN: a value with no digit at all (a bare 'RM', '-') is blank, which the
+    screens read as 'not shown'. A real figure comes back unchanged. Display only (TD-EPF-DISPLAY)."""
+    text = str(value or '').strip()
+    return text if any(ch.isdigit() for ch in text) else ''
+
+
+def _epf_balance(text: str) -> str:
+    """The "JUMLAH SIMPANAN" balance → ``RM<n>`` (commas stripped), or '' when it is not certain.
+
+    TD-EPF part 2 (1.3.0): the myEPF PDF text layer prints a note ABOVE the label whose sentence
+    holds the words "jumlah simpanan" too. `find_value` took that sentence (the first match), and
+    the first figure in it was a comma ('RM', part 1 blanked it) — or, worded with no comma before
+    its age figure, a number that is not the balance. Every line holding the label is read here,
+    fail closed:
+
+      * the label must START its line and be followed only by the figure (nothing after it);
+      * label alone on its line → the next non-empty line must be the figure alone;
+      * the figure needs RM, a thousands comma or two decimals; "1 234.56" / "1,2,3" refuse.
+    Exactly one distinct figure (compared as numbers) → it; none, or two that differ → ''."""
+    lines = [' '.join(x.split()) for x in _lines(text)]     # every whitespace run → one space, ends trimmed
+    found = {}
+    for i, ln in enumerate(lines):
+        if _BALANCE_LABEL_ALONE_RE.match(ln):
+            nxt = next((x for x in lines[i + 1:] if x), '')
+            m = _BALANCE_NEXT_RE.match(nxt)
+        else:
+            m = _BALANCE_LINE_RE.match(ln)
+        fig = _balance_figure(m) if m else None
+        if fig:
+            found.setdefault(Decimal(fig.replace(',', '')), fig.replace(',', ''))
+    return f'RM{next(iter(found.values()))}' if len(found) == 1 else ''
+
+
 def _tiada_in_section(text: str) -> bool:
     """A GENUINE "no contributions": "Tiada Transaksi" printed INSIDE the CARUMAN SEMASA section —
     after its header, before its end marker (PENGELUARAN / PELARASAN), with no date or figure in
@@ -285,6 +359,52 @@ def _tiada_in_section(text: str) -> bool:
             and not re.search(r'\d{2}/\d{2}/\d{4}|\d\.\d{2}\b', body))
 
 
+#: TD-EPF-1 (1.4.0): the "No. Majikan" label, and a KWSP employer number: exactly nine digits
+#: standing alone (no digit either side), so a 12-digit IC run or a dashed IC never matches.
+_EMPLOYER_LABEL_RE = re.compile(r'no\.?\s*majikan', re.IGNORECASE)
+_EMPLOYER_INLINE_RE = re.compile(r'^[\s:=-]*(\d{9})(?=\s|$)')   # '000000000/01' is not a number
+_EMPLOYER_LINE_RE = re.compile(r'^[\s:=-]*(\d{9})$')
+#: How many non-empty lines after a label standing alone are searched for the number.
+_EMPLOYER_WINDOW = 8
+
+
+def _epf_employer(text: str) -> str:
+    """The "No. Majikan" employer number (nine digits, '000000000' = no employer), or '' when it
+    is not certain.
+
+    TD-EPF-1 (1.4.0): PDF text layers and image OCR print the labels as a block and the values
+    after them, so the line after "No. Majikan" is often the member's IC (12 digits), and the old
+    read (`find_value` + the first run of 6+ digits) stored the IC as the employer. Read here,
+    fail closed:
+
+      * the label's own line → only a nine-digit number right after the label, followed by a
+        space or the line's end;
+      * the label alone on its line (no digit after it) → EVERY line within the next eight
+        non-empty lines that is ONLY a nine-digit number (an optional ':' before it);
+      * never the member's IC: the nine-digit rule is the guard (a 12-digit run, dashed or not,
+        cannot match).
+    Exactly one distinct number → it; none, or two that differ (under one label or across labels)
+    → '' (the AI read decides). Review r1: the window took the FIRST nine-digit line, so two under
+    one label gave the first — a '000000000' above a real employer number read as "no employer"."""
+    lines = [ln for ln in _lines(text) if ln]
+    found = set()
+    for i, ln in enumerate(lines):
+        m = _EMPLOYER_LABEL_RE.search(ln)
+        if not m:
+            continue
+        rest = ln[m.end():]
+        if re.search(r'\d', rest):
+            inline = _EMPLOYER_INLINE_RE.match(rest)
+            if inline:
+                found.add(inline.group(1))
+            continue
+        for nxt in lines[i + 1:i + 1 + _EMPLOYER_WINDOW]:
+            hit = _EMPLOYER_LINE_RE.match(nxt)
+            if hit:
+                found.add(hit.group(1))
+    return next(iter(found)) if len(found) == 1 else ''
+
+
 def _parse_epf(text: str) -> Optional[dict]:
     if not has(text, r'penyata\s+ahli') or not has(text, r'ahli\s+kwsp', r'jumlah\s+simpanan', r'\bKWSP\b'):
         return None                          # not a KWSP Penyata Ahli (e.g. a Borang EC) → Gemini
@@ -292,16 +412,28 @@ def _parse_epf(text: str) -> Optional[dict]:
     si = next((k for k, ln in enumerate(lines)
                if re.search(r'sulit\s+dan\s+persendirian', ln, re.IGNORECASE)), -1)
     name = next((ln for ln in lines[si + 1:] if ln), '') if si >= 0 else ''
+    # TD-742 (owner ruling 25 Nov 2026): a line after "SULIT ..." that is not a name (':', a label
+    # word, under 4 letters) is not taken as the member's name; the AI reads the statement instead.
+    if name and not clean_person_name(name):
+        return None
+    name = clean_person_name(name)
     nric = first_nric(find_value(text, r'no\.?\s*kad\s+pengenalan')) or first_nric(text)
-    # The KWSP employer number is a digit code — extract the digit-run so a label/value
-    # adjacency broken by image OCR yields '' rather than junk ("RINGKASAN", ":").
-    em = re.search(r'\d{6,}', find_value(text, r'no\.?\s*majikan'))
-    employer = em.group(0) if em else ''
-    balance = _first_rm_figure(find_value(text, r'jumlah\s+simpanan'))
+    # TD-EPF-1 (1.4.0): the nine-digit No. Majikan, never the IC that `find_value` + the first
+    # 6+ digit run took when the labels print as a block above their values; '' if not certain.
+    employer = _epf_employer(text)
+    found_balance = _first_rm_figure(find_value(text, r'jumlah\s+simpanan'))
+    # TD-EPF (1.3.0): the stored balance is `_epf_balance` — the figure printed right after the
+    # label, '' when it is not certain (part 1: never the bare 'RM'; part 2: not the note's
+    # sentence above the label, which `find_value` took first on live PDF text layers). The
+    # read-or-refuse gate below still sees the old `found_balance`, so this changes no read's lane.
+    balance = _epf_balance(text)
     ym = re.search(r'penyata\s+ahli\s+tahun\s+(20\d{2})', text, re.IGNORECASE)
     year = ym.group(1) if ym else ''
-    statement_date = find_value(text, r'tarikh\s+penyata') or year
-    if not (name or nric or balance):
+    # TD-EPF (1.3.0): "Tarikh Penyata" alone on its line makes `find_value` return the NEXT line,
+    # which it does not strip, so ': dd/mm/yyyy' (or ':' alone) was stored. Strip it here, not in
+    # the shared `find_value`; nothing left after the strip falls back to the year, as before.
+    statement_date = epf_shown_date(find_value(text, r'tarikh\s+penyata')) or year
+    if not (name or nric or found_balance):
         return None
     # The CONTRIBUTION signal: average the months shown (steadier than one row), and
     # distinguish a GENUINE zero ("Tiada Transaksi" / no current contributions — a real

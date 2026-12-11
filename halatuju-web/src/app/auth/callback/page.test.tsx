@@ -60,3 +60,10 @@ it('TD-342: a fresh stamped apply sign-in still returns to the form', async () =
   render(<AuthCallback />)
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/scholarship/apply?p=sabah'), { timeout: 3000 })
 })
+
+it('an application sign-in returns to /scholarship/application, whatever else is stored', async () => {
+  localStorage.setItem(KEY_PENDING_AUTH_ACTION, JSON.stringify({ reason: 'application', at: Date.now() }))
+  sessionStorage.setItem(APPLY_PROGRAMME_KEY, 'sabah')
+  render(<AuthCallback />)
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/scholarship/application'), { timeout: 3000 })
+})

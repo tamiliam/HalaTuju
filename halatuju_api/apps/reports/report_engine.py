@@ -30,11 +30,11 @@ from .prompts import get_prompt
 logger = logging.getLogger(__name__)
 
 # Gemini model cascade — try in order until one succeeds. 3.8 Flash first since Gemini Phase 2
-# Option A (owner, 2026-11-14); the 2.5 models are its fallbacks.
+# Option A (owner, 2026-11-14). OCR-17 (2026-11-28): no 2.5 tail; 3.6 Flash, then 3.5 Flash-Lite.
 MODEL_CASCADE = [
     'gemini-3.8-flash',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',     # 2.0-flash retired (404) and removed, 2026-10-24
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
 ]
 
 # SPM subject display names for prompt formatting
@@ -134,6 +134,17 @@ SIGNAL_LABELS = {
     'field_civil': ('Kejuruteraan Awam', 'Civil Engineering'),
     'field_aero_marine': ('Aero & Marin', 'Aerospace & Marine'),
     'field_oil_gas': ('Minyak & Gas', 'Oil & Gas'),
+    # TD-706: the STPM quiz's own field_interest signals (its field_health / field_business /
+    # field_creative reuse the labels above), the same set profile_inputs._SIGNAL_LABELS names.
+    # The main quiz never makes these keys, so a main-quiz report cannot move. The STPM quiz's
+    # other keys (riasec_*, which come from the subjects, not the answers; field_key_*,
+    # crystallisation_*, efficacy_* and the rest) have no label and are skipped below.
+    'field_engineering': ('Kejuruteraan', 'Engineering'),
+    'field_pure_science': ('Sains Tulen & Gunaan', 'Pure & Applied Science'),
+    'field_tech': ('Teknologi & Pengkomputeran', 'Technology & Computing'),
+    'field_education': ('Pendidikan', 'Education'),
+    'field_law': ('Undang-undang', 'Law'),
+    'field_finance': ('Perakaunan & Kewangan', 'Accounting & Finance'),
     'hands_on': ('Kerja Amali', 'Hands-on Work'),
     'problem_solving': ('Penyelesaian Masalah', 'Problem Solving'),
     'people_helping': ('Bantu Orang', 'Helping People'),
@@ -230,7 +241,11 @@ def _format_signals(student_signals, lang='bm'):
             if not score or score <= 0:
                 continue
             label_pair = SIGNAL_LABELS.get(key)
-            label = label_pair[lang_idx] if label_pair else key
+            if not label_pair:
+                # TD-706: never echo a raw key (riasec_R, field_key_*, crystallisation_high...)
+                # into the prompt or the saved snapshot. Every main-quiz key has a label.
+                continue
+            label = label_pair[lang_idx]
             level = strength.get(2, 'kuat') if score >= 2 else strength.get(1, 'sederhana')
             lines.append(f'- {label} ({level})')
 

@@ -16,9 +16,6 @@ import {
   STPM_STREAMS,
   UNCERTAINTY_REASONS,
   nricChanged,
-  emptyDetailsForm,
-  applicationToDetailsForm,
-  buildDetailsPayload,
   DOC_TYPES,
   INCOME_PROOF_TYPES,
   formatFileSize,
@@ -29,7 +26,6 @@ import {
   hasApplyReturn,
   clearApplyReturn,
   APPLY_RETURN_KEY,
-  firstTooLongField,
   showsActionCentre,
   isFundedStatus,
   type ApplyFormState,
@@ -37,6 +33,7 @@ import {
   liveApplications,
   LIVE_APPLICATION_STATES,
 } from '@/lib/scholarship'
+import { emptyDetailsForm, applicationToDetailsForm, buildDetailsPayload } from '@/lib/scholarshipDetails'
 import {
   documentRequirement,
   questionRequirement,
@@ -63,13 +60,15 @@ import { enterApplyPage, setApplyProgramme, clearApplyProgramme } from '@/lib/ap
 import type { StudentProfile, ScholarshipApplication, ApplicationCompleteness } from '@/lib/api'
 import { collegesForTrack } from '@/data/matric-colleges'
 import { stpmSchoolsForStream, STPM_SCHOOLS } from '@/data/stpm-schools'
+import { firstTooLongField } from '@/lib/applyTooLong'
 
 function baseForm(over: Partial<ApplyFormState> = {}): ApplyFormState {
   return {
     // About Me — all required
     name: 'Priya',
     school: 'SMK Taman Desa',
-    nric: '080101-14-1234',
+    preUStudiedAt: 'SMK Seri Puteri',   // pre-U sprint: required for a tertiary student only
+    nric: '030303-14-1234',
     referringOrg: 'cumig',
     homeState: 'Selangor',
     phone: '012-345 6789',
@@ -77,7 +76,6 @@ function baseForm(over: Partial<ApplyFormState> = {}): ApplyFormState {
     householdIncome: '2500',
     householdSize: '5',
     receivesStr: true,
-    receivesJkm: false,
     parentName: '',
     parentPhone: '',
     callLanguage: '',
@@ -145,17 +143,17 @@ describe('profileToApplyDefaults', () => {
     const profile = {
       grades: { math: 'A', sej: 'A', tamil: 'A+', eko: 'A-', sci: 'A-' },
       exam_type: 'spm',
-      name: 'Priya Devi', school: 'SMK Taman Desa', nric: '080101-14-1234',
+      name: 'Priya Devi', school: 'SMK Taman Desa', nric: '030303-14-1234',
       referral_source: 'cumig', preferred_state: 'Selangor', contact_phone: '012-345 6789',
       preferred_call_language: 'ta',
       guardians: [{ name: 'Rajan', phone: '011-2222 3333' }],
-      household_income: 2500, household_size: 6, receives_str: true, receives_jkm: false,
+      household_income: 2500, household_size: 6, receives_str: true, receives_jkm: true,
     } as unknown as StudentProfile
     const d = profileToApplyDefaults(profile)
     // About Me
     expect(d.name).toBe('Priya Devi')
     expect(d.school).toBe('SMK Taman Desa')
-    expect(d.nric).toBe('080101-14-1234')
+    expect(d.nric).toBe('030303-14-1234')
     // Sources Sprint C (owner's ruling): the profile's chip — where a `?ref=` code lands — never
     // pre-fills "Who referred you?" (was 'cumig'); the page seeds it from the apply gate instead.
     expect(d.referringOrg).toBe('')
@@ -171,6 +169,8 @@ describe('profileToApplyDefaults', () => {
     // not pre-checked / read from profile
     expect(d.consentToContact).toBe(false)
     expect(d.intendsTertiary2026).toBe(true)
+    // the JKM question was withdrawn: a profile that still carries receives_jkm never seeds the form
+    expect(d).not.toHaveProperty('receivesJkm')
     // spmACount is not an ApplyFormState field at all — a runtime check that it never leaks in.
     expect(({ ...d } as Record<string, unknown>).spmACount).toBeUndefined()
   })
@@ -182,7 +182,7 @@ describe('profileToApplyDefaults', () => {
     expect(d.parentName).toBe('')
     expect(d.householdIncome).toBe('')
     expect(d.receivesStr).toBe(false)
-    expect(d.receivesJkm).toBe(false)
+    expect(d).not.toHaveProperty('receivesJkm')
     // New neutral defaults: language = Any (no preference); support questions = Not sure.
     expect(d.callLanguage).toBe('mixed')
     expect(d.helpUniversity).toBe('unsure')
@@ -217,6 +217,11 @@ describe('profileAcademicSummary', () => {
 })
 
 describe('buildApplicationPayload', () => {
+  it('no longer sends receives_jkm (the question was withdrawn)', () => {
+    const p = buildApplicationPayload(baseForm())
+    expect(p).not.toHaveProperty('receives_jkm')
+    expect(p.receives_str).toBe(true)
+  })
   it('maps About Me + My Family + application fields to a snake_case payload (no academic, no NRIC)', () => {
     const p = buildApplicationPayload(baseForm({ parentName: 'Rajan', parentPhone: '011-2222 3333' }))
     expect(p.name).toBe('Priya')
@@ -361,8 +366,8 @@ describe('applyFormError', () => {
     expect(applyFormError(baseForm({ consentToContact: false }))).toBe('consent')
   })
   it('hard-blocks when the declaration name does not match the About Me name', () => {
-    // Name entered twice and they differ → blocked (the Sharmila 1204 vs real-name case).
-    expect(applyFormError(baseForm({ name: 'Sharmila 1204', declarationName: 'Sharmila A/P Sanggar' }))).toBe('declarationMismatch')
+    // Name entered twice and they differ → blocked (the name-plus-number vs full-name case).
+    expect(applyFormError(baseForm({ name: 'Meera 1204', declarationName: 'Meera A/P Subramaniam' }))).toBe('declarationMismatch')
     // Forgiving on case/whitespace — those never trap a genuine student.
     expect(applyFormError(baseForm({ name: 'Priya  Devi', declarationName: ' priya devi ' }))).toBeNull()
     // Checked after the declaration-present gate (an empty signature is 'declaration', not a mismatch).
@@ -398,6 +403,11 @@ describe('applyFormError — Plans pathway question', () => {
   it('a decided SPM leaver must pick a pathway', () => {
     expect(applyFormError(baseForm({ pathwayCertainty: 'sure', chosenPathway: '' }))).toBe('chosenPathway')
     expect(applyFormError(baseForm({ pathwayCertainty: 'sure', chosenPathway: 'poly' }))).toBeNull()
+  })
+  it('pre-U sprint: a tertiary student must name where they completed their pre-U; SPM need not', () => {
+    for (const ex of ['stpm', 'matric', 'asasi', 'diploma'] as const)
+      expect(applyFormError(baseForm({ preUStudiedAt: '  ', pathwayCertainty: 'sure', chosenPathway: '' }), ex)).toBe('preUStudiedAt')
+    expect(applyFormError(baseForm({ preUStudiedAt: '' }), 'spm')).toBeNull()
   })
   it('exempts STPM students from the pathway requirement (their degree branch is separate)', () => {
     expect(applyFormError(baseForm({ pathwayCertainty: 'sure', chosenPathway: '' }), 'stpm')).toBeNull()
@@ -536,16 +546,16 @@ describe('formatNric', () => {
     expect(formatNric('0')).toBe('0')
     expect(formatNric('050202')).toBe('050202')
     expect(formatNric('05020202')).toBe('050202-02')
-    expect(formatNric('050202022022')).toBe('050202-02-2022')
+    expect(formatNric('030303022022')).toBe('030303-02-2022')
   })
   it('strips non-digits and caps at 12 digits', () => {
-    expect(formatNric('050202-02-2022')).toBe('050202-02-2022') // idempotent
-    expect(formatNric('05 0202 02 2022')).toBe('050202-02-2022')
-    expect(formatNric('050202022022999')).toBe('050202-02-2022') // overflow trimmed
+    expect(formatNric('030303-02-2022')).toBe('030303-02-2022') // idempotent
+    expect(formatNric('03 0303 02 2022')).toBe('030303-02-2022')
+    expect(formatNric('030303022022999')).toBe('030303-02-2022') // overflow trimmed
     expect(formatNric('abc')).toBe('')
   })
   it('produces a value applyFormError accepts once 12 digits are present', () => {
-    expect(applyFormError(baseForm({ nric: formatNric('050202022022') }))).not.toBe('nric')
+    expect(applyFormError(baseForm({ nric: formatNric('030303022022') }))).not.toBe('nric')
   })
 })
 
@@ -557,15 +567,15 @@ describe('formatAddress', () => {
   })
   it('title-cases ALL-CAPS input while preserving numbers and short codes', () => {
     // all-caps, no spaces after commas → clean, title-cased
-    expect(formatAddress(['TB 456,JALAN KEJORA 4,TAMAN KEJORA', '78000 ALOR GAJAH', 'MELAKA']))
-      .toBe('TB 456, Jalan Kejora 4, Taman Kejora, 78000 Alor Gajah, Melaka')
-    // short all-caps road codes (TBK) and number tokens (2/5) are kept verbatim
-    expect(formatAddress(['No.363, Jalan TBK 2/5, Taman Bukit Kepayang', '70200 Seremban', 'Negeri Sembilan']))
-      .toBe('No.363, Jalan TBK 2/5, Taman Bukit Kepayang, 70200 Seremban, Negeri Sembilan')
+    expect(formatAddress(['TB 456,JALAN CONTOH 4,TAMAN CONTOH', '78000 ALOR GAJAH', 'MELAKA']))
+      .toBe('TB 456, Jalan Contoh 4, Taman Contoh, 78000 Alor Gajah, Melaka')
+    // short all-caps road codes (TCJ) and number tokens (2/5) are kept verbatim
+    expect(formatAddress(['No.101, Jalan TCJ 2/5, Taman Contoh Jaya', '70200 Seremban', 'Negeri Sembilan']))
+      .toBe('No.101, Jalan TCJ 2/5, Taman Contoh Jaya, 70200 Seremban, Negeri Sembilan')
   })
   it('normalises comma spacing and collapses whitespace', () => {
-    expect(formatAddress(['No 2,  Laluan  Sri Pengkalan 14', '31450 Ipoh', 'Perak']))
-      .toBe('No 2, Laluan Sri Pengkalan 14, 31450 Ipoh, Perak')
+    expect(formatAddress(['No 1,  Laluan  Contoh Indah 14', '31450 Ipoh', 'Perak']))
+      .toBe('No 1, Laluan Contoh Indah 14, 31450 Ipoh, Perak')
   })
 })
 
@@ -642,11 +652,11 @@ describe('applyFormError — phone + parent phone', () => {
 
 describe('nricChanged', () => {
   it('is false when the form NRIC matches the profile', () => {
-    expect(nricChanged(baseForm({ nric: '080101-14-1234' }), { nric: '080101-14-1234' } as unknown as StudentProfile)).toBe(false)
+    expect(nricChanged(baseForm({ nric: '030303-14-1234' }), { nric: '030303-14-1234' } as unknown as StudentProfile)).toBe(false)
   })
   it('is true when the form NRIC differs (or profile has none)', () => {
-    expect(nricChanged(baseForm({ nric: '080101-14-9999' }), { nric: '080101-14-1234' } as unknown as StudentProfile)).toBe(true)
-    expect(nricChanged(baseForm({ nric: '080101-14-1234' }), null)).toBe(true)
+    expect(nricChanged(baseForm({ nric: '030303-14-9999' }), { nric: '030303-14-1234' } as unknown as StudentProfile)).toBe(true)
+    expect(nricChanged(baseForm({ nric: '030303-14-1234' }), null)).toBe(true)
   })
 })
 
@@ -740,7 +750,7 @@ describe('buildDetailsPayload', () => {
     expect(p.father_name).toBe('MOHD RIZAL')
     expect(p.father_occupation).toBe('driver')
     expect(p.mother_occupation).toBe('homemaker')
-    expect(p.other_family_members).toEqual([{ role: 'brother', occupation: 'odd_jobs' }])
+    expect(p.other_family_members).toEqual([{ role: 'brother', occupation: 'odd_jobs', name: '' }])
     expect(p.siblings_in_school).toBe(2)
     expect(p.siblings_in_tertiary).toBe(0)
     expect(p.family_context).toBe('Father is ill')

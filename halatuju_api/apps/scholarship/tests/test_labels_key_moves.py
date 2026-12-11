@@ -20,14 +20,16 @@ from apps.scholarship.models import AssignmentEvent
 from apps.scholarship.services import PauseError, assignment, set_paused
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
+    make_working_admin,
 )
 
 ASSIGNABLE = '/api/v1/admin/scholarship/assignable-admins/'
 APPLICANT = ('funnel', 'attention', 'applications_series')
-# LL1: `ai_prediction` is a FIXED section (not customisable): it follows `see_all`, `qc` or `review`, the keys
-# whose B40 scope is not 'none', and is served after the widgets and before the personal pages.
+# LL1: `ai_prediction` follows `see_all` or `qc` only (`SECTION_KEYS['ai_prediction']`), and is
+# served after the widgets and before the personal pages. e11 (2026-12): it is now the LAST of `po.FULL`
+# (a Customise switch); `FULL_AI` is spelled out so it still pins the order `sections_for` serves.
 AI = 'ai_prediction'
-FULL_AI = (*po.FULL, AI)
+FULL_AI = ('funnel', 'money', 'attention', 'applications_series', 'money_series', AI)
 
 
 class EverySectionHasAKey(TestCase):
@@ -191,9 +193,12 @@ class PauseIsOfferedOnlyWhereACaseCouldBeHanded(TestCase):
         cls.lead = make_admin('org_admin', owning_org=cls.org)
 
     def custom(self, role, keys=None):
+        # Signed in (working staff): Pause takes working staff only and the page's `pausable` says so
+        # (2026-12-01; lead ruling B 2026-12-02), so without this a refusal below would come from the
+        # sign-in, not the table.
         if keys is None:
-            return make_admin(role, owning_org=self.org)
-        return make_admin(role, owning_org=self.org, permissions=keys)
+            return make_working_admin(role, owning_org=self.org)
+        return make_working_admin(role, owning_org=self.org, permissions=keys)
 
     def refused(self, a):
         self.assertFalse(assignment.may_pause(a))

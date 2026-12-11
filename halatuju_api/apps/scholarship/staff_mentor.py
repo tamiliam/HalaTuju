@@ -3,9 +3,11 @@ rulings and the lead's two data rulings in docs/decisions.md the same day). The 
 `views_admin/mentors.py`.
 
 - WHO MAY BE ADDED (`eligible`): an ACTIVE staff member of the organisation in role org_admin, admin,
-  reviewer or qc (`PartnerAdmin.STAFF_MENTOR_ROLES`), not a mentor yet. Never finance, a super, a partner,
-  a source user, a pure `mentor` login or a revoked / switched-off row. WHO ADDS: a super or the
-  organisation admin of that organisation (`mentor_invite.may_invite` / `manageable` — the 7a actors).
+  reviewer (`PartnerAdmin.STAFF_MENTOR_ROLES`), not a mentor yet. S6c: a leftover retired label is read as its
+  successor (`staff_permissions.label_of`: qc as reviewer, finance as admin), as D3 will relabel it, so D3
+  changes no one. Never a super, a partner, a source user, a pure `mentor` login or a revoked / switched-off
+  row. WHO ADDS: a super or the organisation admin of that organisation (`mentor_invite.may_invite` /
+  `manageable` — the 7a actors).
 - ADDING (`add`) makes a `Mentor` for the staff member's organisation and links their login to it
   (`PartnerAdmin.mentor`). The person keeps role, permissions and every page; they gain My students (the
   7c desk, `mentor_desk.mentor_of`) and the profile's mentoring bits. NO EMAIL ("tell them yourself").
@@ -19,7 +21,7 @@ rulings and the lead's two data rulings in docs/decisions.md the same day). The 
   (`courses.views_staff.AdminRevokeView`), a staff invitation's Cancel (it switches the account off,
   `views_admin/invitations.py`), People → Delete (`AdminDeleteView`; refused anyway once they have
   mentored anybody — `staff_footprint` counts it, lead ruling) and a role change to a role that may not
-  mentor (Admin → Finance, `staff_lifecycle.change_role`). The LINK IS KEPT on every way out (lead ruling
+  mentor (`staff_lifecycle.change_role`; none since S6c, when a switch is only ever a relabel). The LINK IS KEPT on every way out (lead ruling
   2026-11-01: the mentor's name lives on this login and every scholar's history reads it; courses 0091
   lets a finance row keep it). Nothing brings mentoring back by itself — not a Restore, not a role change
   back: only `resume` (Team → Mentors → Add Mentor, which offers a removed staff mentor as "Mentored
@@ -32,8 +34,9 @@ rulings and the lead's two data rulings in docs/decisions.md the same day). The 
 - OWNER O18 (2026-11-10): People → Suspend (Revoke) is REFUSED `has_scholars` too while they mentor
   anybody (`courses.staff_archive.has_scholars_refusal`, counted under the Mentor lock): it never ends
   mentoring. With nobody mentored, `leave` still stamps the mentor deactivated (it ends nothing).
-- A FINANCE ROW IS NEVER AN ACTIVE MENTOR: `add` and `resume` refuse it, the role change deactivates, and
-  every reader asks `PartnerAdmin.mentors_now` (never "mentor_id is set").
+- S6c (owner choice A, 9 Dec 2026): the 1 Nov 2026 "a finance row is never an active mentor" rule ended with
+  the Finance label. A leftover finance row reads as `admin` (`label_of`), so `eligible` lets `add` and `resume`
+  take it; every reader still asks `PartnerAdmin.mentors_now` (never "mentor_id is set").
 """
 import logging
 
@@ -41,6 +44,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.courses.models import PartnerAdmin
+from apps.courses.public import staff_permissions as _staff_permissions
 
 from . import mentoring
 from .models import Mentor
@@ -49,6 +53,10 @@ from .models import Mentor
 logger = logging.getLogger('apps.scholarship.views_admin')
 
 STAFF_MENTOR_ROLES = PartnerAdmin.STAFF_MENTOR_ROLES
+#: S6c: the stored labels that may mentor — the roles above plus a leftover retired label whose successor is one
+#: of them (`staff_permissions.LEGACY_LABELS`), so a leftover row is neither locked out nor given more before D3.
+_MAY_MENTOR_LABELS = (*STAFF_MENTOR_ROLES, *(label for label, successor in _staff_permissions.LEGACY_LABELS.items()
+                                             if successor in STAFF_MENTOR_ROLES))
 
 #: M1a: the refusal a Remove from Mentors meets while they mentor somebody (owner O5).
 HAS_SCHOLARS = 'has_scholars'
@@ -67,8 +75,12 @@ def has_scholars_body(name, n):
 
 def eligible(login):
     """May this STAFF login mentor (be added, or mentor again)? See the module docstring."""
-    return (login is not None and login.is_active and not login.is_super
-            and login.role in STAFF_MENTOR_ROLES and login.owning_organisation_id is not None)
+    # S6b-2c (owner Q1): MEMBERS only. An invitee (never signed in) is not a member and is never offered or added.
+    # S6c (owner, 9 Dec 2026): a leftover finance row reads as admin and may be added as a mentor; the 1 Nov 2026
+    # 'finance never mentors' rule ended with the Finance label. (Pinned: test_s6c_leftover_rows.)
+    return (login is not None and login.is_active and not login.is_super and login.first_seen_at is not None
+            and _staff_permissions.label_of(login.role) in STAFF_MENTOR_ROLES
+            and login.owning_organisation_id is not None)
 
 
 def mentored_before_joining(login):
@@ -101,11 +113,11 @@ def candidates(organisation_ids=None):
     Name order."""
     from django.db.models import F, Q
     qs = PartnerAdmin.objects.filter(
-        Q(role__in=STAFF_MENTOR_ROLES, mentor__isnull=True)
-        | Q(role__in=STAFF_MENTOR_ROLES, mentor__deactivated_at__lt=F('created_at'),
+        Q(role__in=_MAY_MENTOR_LABELS, mentor__isnull=True)
+        | Q(role__in=_MAY_MENTOR_LABELS, mentor__deactivated_at__lt=F('created_at'),
             mentor__organisation_id=F('owning_organisation_id'))
-        | Q(role=PartnerAdmin.MEMBER_ROLE, first_seen_at__isnull=False),
-        is_active=True, owning_organisation__isnull=False)
+        | Q(role=PartnerAdmin.MEMBER_ROLE),
+        is_active=True, owning_organisation__isnull=False, first_seen_at__isnull=False)   # S6b-2c Q1: members only
     if organisation_ids is not None:
         qs = qs.filter(owning_organisation_id__in=list(organisation_ids))
     return list(qs.select_related('owning_organisation').order_by('name', 'id'))
@@ -140,6 +152,7 @@ def add(caller, target):
         else:
             mentor = Mentor.objects.create(organisation_id=row.owning_organisation_id, created_by_email=by)
             PartnerAdmin.objects.filter(pk=row.pk, mentor__isnull=True).update(mentor=mentor)
+        _clear_switches(row)
         if not staff_contact.reviews_cases(row):
             # They gave this number for staff use (owner ruling): their students do not see it until
             # they switch it on. A `review` holder already chose for the students they interview.
@@ -207,6 +220,19 @@ def remove_mentor_login(caller, mentor, login):
     return 0, None
 
 
+def _clear_switches(row):
+    """S6d (owner Q6): joining or leaving Mentors drops any stored Mentor switches, so a person on Mentors starts
+    with both ON (an unstored row reads both on: `mentor_switches_on_record`). Nothing is written to a row that
+    holds none (a NULL row stays NULL), nor to a vanished row (None). Inside the caller's transaction, on the LOCKED
+    row. Also a MENTOR-ONLY login's leave and rejoin (`mentor_invite`: revoke, deactivate, reactivate, re-invite)."""
+    if row is None:
+        return
+    left = _staff_permissions.without_mentor_part(row.permissions)
+    if left != row.permissions:
+        PartnerAdmin.objects.filter(pk=row.pk).update(permissions=left)
+        row.permissions = left
+
+
 def _end_mentoring(mentor, by):
     """Stamp ``mentor`` deactivated and end every open assignment — inside the caller's transaction.
     Returns ``(stamped, ended)``; `stamped` is False when it was already deactivated (ends anyway)."""
@@ -243,6 +269,7 @@ def stop(caller, mentor, login):
         stamped, ended = _end_mentoring(mentor, by)
         if not stamped:
             return 0, 'not_active'
+        _clear_switches(row)
     mentor.refresh_from_db()
     logger.info('AUDIT staff_mentor_stopped mentor=%s account=%s ended=%s by=%s',
                 mentor.pk, login.pk, ended, by)
@@ -251,7 +278,7 @@ def stop(caller, mentor, login):
 
 def resume(caller, mentor, login):
     """Team → Mentors → Add Mentor → a "Mentored before" staff member. ``error`` or None: `not_staff`, `active` (not stopped),
-    `not_eligible` (the login is revoked, or its role may not mentor — finance). No email; the staff
+    `not_eligible` (the login is revoked, or its role may not mentor). No email; the staff
     login untouched; no assignment comes back."""
     if login is None or not login.is_staff_mentor:
         return 'not_staff'
@@ -264,6 +291,7 @@ def resume(caller, mentor, login):
         if not Mentor.objects.filter(pk=mentor.pk, deactivated_at__isnull=False).update(
                 deactivated_at=None, deactivated_by_email=''):
             return 'active'
+        _clear_switches(row)
     mentor.refresh_from_db()
     logger.info('AUDIT staff_mentor_resumed mentor=%s account=%s by=%s', mentor.pk, login.pk,
                 getattr(caller, 'email', '') or '')
@@ -290,6 +318,7 @@ def leave(login, by=''):
         if mentor is None:
             return 0
         _, ended = _end_mentoring(mentor, by)
+        _clear_switches(row)
     login.mentor_id = row.mentor_id
     logger.info('AUDIT staff_mentor_left mentor=%s account=%s ended=%s by=%s', mentor.pk, login.pk, ended, by)
     return ended

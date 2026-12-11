@@ -196,16 +196,18 @@ class TheDoors(TestCase):
         # STPM CGPA sprint C2 (2026-10-28): a CLEAN upload is PA + three (the PNGK needs them) — the
         # PA + two fixture's CGPA now reads 'pending', so it can no longer reach 'verified'.
         full = dict(fields=STPM_FULL_READ, held=STPM_FULL_HELD)
-        f = self._academic(self._app_with(None, **full)[0])             # unscored: as before
+        f = self._academic(self._app_with(None, **full)[0])             # unscored
         self.assertIn('higher_results_not_checked', {i['code'] for i in f['evidence']})
-        self.assertEqual(f['status'], 'review')
+        # Key doc v1.2, "What changes": the points replace the "unscored document" cap. Every chip green = 0, Certain.
+        self.assertEqual((f['status'], f['band']), ('verified', 'certain'))
         f = self._academic(self._app_with(self.GENUINE, **full)[0])     # scored genuine: Certain
         self.assertNotIn('higher_results_not_checked', {i['code'] for i in f['evidence']})
         self.assertEqual(f['status'], 'verified')
-        f = self._academic(self._app_with(self.ONE_A, **full)[0])       # 1A: the −2 step + the caveat
+        f = self._academic(self._app_with(self.ONE_A, **full)[0])       # 1A: not an STPM result + the caveat
         self.assertNotIn('higher_results_not_checked', {i['code'] for i in f['evidence']})
         self.assertIn('document_not_genuine', {i['code'] for i in f['unresolved']})
-        self.assertEqual(f['status'], 'recommend')
+        # Key doc v1.2, The scale: a red Type (not a results document) costs 6 on its own = Can't verify.
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
 
     def test_the_engine_version_moved(self):
         from apps.scholarship.verdict_engine import VERDICT_ENGINE_VERSION

@@ -55,7 +55,7 @@ class _World(TestCase):
         cls.superadmin = make_admin('super', super_admin=True)
         cls.student = make_application('assigned', cohort=cls.cohort, reviewer=cls.reviewer)
         cls.student.profile.name = 'Priya Ramasamy'
-        cls.student.profile.nric = '050505-14-1234'
+        cls.student.profile.nric = '030303-14-1234'
         cls.student.profile.contact_email = 'priya@example.test'
         cls.student.profile.contact_phone = '012-9998877'
         cls.student.profile.save()
@@ -282,6 +282,6 @@ class TestAllowlist(_World):
             self.assertEqual(set(item['subject']), SUBJECT_KEYS)
         self.assertEqual(body['results'][0]['meta'], {'kind': 'doc'})
         text = json.dumps(body)
-        for secret in ('050505-14-1234', 'priya@example.test', '012-9998877', self.reviewer.email,
+        for secret in ('030303-14-1234', 'priya@example.test', '012-9998877', self.reviewer.email,
                        self.colleague.email, 'rude', 'household_income', '@'):
             self.assertNotIn(secret, text)

@@ -8,6 +8,8 @@ import { uploadContentType } from '../uploadContentType'
 
 // ── Documents / referee / consent (Sprint 5b) ───────────────────────────
 
+import type { ChipPillWord, DocChipData } from '@/lib/docChips'
+
 export interface ApplicantDocument {
   id: number
   doc_type: string
@@ -33,6 +35,10 @@ export interface ApplicantDocument {
   vision_name: string
   vision_address: string  // extracted IC address — a soft data point (often outdated), not a check
   vision_run_at: string | null
+  // Document chip standard: the SERVED chips, pill and read time (absent on an old payload).
+  chips?: DocChipData[]
+  chip_pill?: ChipPillWord
+  read_at?: string | null
   vision_error: string
   // Server-computed match verdicts (empty when Vision hasn't run)
   vision_nric_verdict: '' | 'match' | 'mismatch' | 'unreadable'
@@ -50,7 +56,7 @@ export interface ApplicantDocument {
   // unreadable/review_manually. Soft, never blocks.
   vision_fields?: {
     fields?: Record<string, string | string[]>
-    warnings?: string[]
+    // TD-848: no `warnings` here. The model's free text is never served to the student (the officer type has it).
     // H9: set (with doc_seen 'sample_document') when the upload is a stamped SAMPLE, not a real document.
     authenticity?: { status?: string; doc_seen?: string; sample?: boolean }
     student_verdict?: '' | 'ok' | 'name_mismatch' | 'address_mismatch' | 'wrong_doc' | 'unreadable' | 'review_manually'
@@ -80,6 +86,9 @@ export interface ApplicantDocument {
   // Check-1 Income: relationship proof checklists. null unless the matching doc type.
   bc_check?: BcCheck | null
   guardianship_check?: GuardianshipCheck | null
+  // Academic: the semester result's check (served to the student too; null unless semester_result). The
+  // student card reads only its cgpa_status, to know a semester-reader read.
+  semester_check?: SemesterCheck | null
 }
 
 // The three AMBER buckets are the corroboration rules in `income_engine.match_bands.chip_status`,
@@ -95,6 +104,12 @@ type RelStatus = 'match' | 'mismatch' | 'no_ref' | 'check' | 'check_near' | 'che
 // student's parent"): green confirms it, red asks the student to act, amber / grey go to a person.
 // The same scoring the income decision reads (`income_engine.match_bands`); never re-derived here.
 type LinkBand = 'green' | 'amber' | 'red' | 'grey'
+// TD-742 linkage Phase 1 (owner ruling 25 Nov 2026): the DISPLAY words of a link row, served as
+// `display_*` beside the decision fields and read in their place when present (older payloads fall
+// back). DISPLAY ONLY: decisions still read the old fields. 'not_read' = this document's own value
+// was blank or not a name (a ':' or a label word), so nothing was compared: grey, never green.
+type DisplayStatus = 'match' | 'mismatch' | 'no_ref' | 'not_read' | 'check' | 'check_near' | 'check_name'
+  | 'check_one' | 'check_both' | 'close'   // chip Sprint 3: a near-match name, amber
 
 export interface BcCheck {
   child_name: string
@@ -102,6 +117,7 @@ export interface BcCheck {
   mother_name: string
   mother_nric: string
   mother_status: RelStatus    // vs the mother's IC
+  display_mother_status?: DisplayStatus   // TD-742: what the Mother row shows (falls back to mother_status)
   link: LinkBand              // #78: the child + mother link
   father_name: string
   father_status: RelStatus    // vs your IC patronymic
@@ -143,6 +159,9 @@ export interface StrCheck {
   // parent/guardian's IC (each field independently — see _str_recipient_household_match).
   name_status: 'match' | 'mismatch' | 'no_ref'
   nric_status: 'match' | 'mismatch' | 'no_ref'
+  // TD-742: what the Recipient / IC No rows show (fall back to name_status / nric_status).
+  display_name_status?: DisplayStatus
+  display_nric_status?: DisplayStatus
   // 'current' = approved (Lulus/Diluluskan/Layak) AND a current year; 'stale' = older year;
   // 'rejected' = a clear negative status; 'unconfirmed' = no approval shown (e.g. a SALINAN
   // application record) or approval we can't tie to a current year — not proof on its own.
@@ -151,7 +170,10 @@ export interface StrCheck {
   // only this union lagged, which the type check found on 2026-09-18 (TD-221).
   // TD-403 (2026-10-26): the year is THIS calendar year; 'future' = a page for a LATER year (likely
   // next year's application status) — not this year's proof, and never shown as the family's fault.
+  // TD-718 (2026-11-24): 'not_approved' = the status reads "Permohonan Diterima" / "Dalam Proses"
+  // (incl. "Dalam Proses Rayuan") — the application was only received, or is still in process. Red; salary route applies.
   current_status: 'current' | 'stale' | 'future' | 'rejected' | 'unconfirmed' | 'unknown' | 'wrong_type' | 'unreadable'
+    | 'not_approved'
   ic_present: boolean
   // TD-309: the roster members whose IC would settle whose STR this is (`str_ic_slots` — the
   // same rule Check 2 asks from). 'missing' = no IC on file; 'unreadable' = on file, unread.
@@ -182,6 +204,17 @@ export interface IncomeIcCheck {
   // caveat: "looks like a different family member's IC; we verified the earner another way").
   chain_verified?: boolean
   wrong_card?: boolean
+  // TD-742 (ruling 3): what the card shows. A disagreement with the proof shows on the PROOF, so
+  // these are 'match' or 'no_ref', and 'mismatch' only on the field that makes this a wrong card;
+  // `display_wrong_card` only when the card's own number is far from the chained number, or its own
+  // row is red against the birth certificate. Fall back to the above.
+  display_proof_name_status?: 'match' | 'mismatch' | 'no_ref'
+  display_proof_nric_status?: 'match' | 'mismatch' | 'no_ref'
+  display_wrong_card?: boolean
+  /** Request #87 (b), officer only: the father's card fits the name pattern (a hint, never a link). */
+  display_name_pattern?: boolean
+  // TD-390: the card needed the AI second opinion and our outage skipped it (a half read).
+  deferred?: boolean
   // The CLUSTER coach verdict for this member (relationship + coherence across their IC +
   // income proofs); '' when the cluster is consistent. Drives the single per-member coach.
   cluster_status?: string
@@ -195,8 +228,11 @@ export interface IncomeProofCheck {
   points: { key: string; value: string }[]
   member: string
   // vs the member's IC: 'match' | 'mismatch' | 'no_ref' (that member's IC not uploaded / not read)
-  name_status: 'match' | 'mismatch' | 'no_ref'
+  name_status: 'match' | 'mismatch' | 'no_ref' | 'close'   // chip Sprint 3: 'close' reads amber
   nric_status: 'match' | 'mismatch' | 'no_ref'
+  // TD-742: what the Name / IC No rows show — THIS slip's own values (fall back to the above).
+  display_name_status?: DisplayStatus
+  display_nric_status?: DisplayStatus
   ic_present: boolean
   // #374 / ruling 2A: what an INFORMAL payslip or declaration form still lacks to count; absent on older payloads.
   approval_missing?: ('header' | 'approver')[]
@@ -252,6 +288,10 @@ export interface AcademicCheck {
   /** S4 (D15 + D12): "Move it to … results" is on offer (the higher card is shown, not submitted). */
   move_offered?: boolean
   actions_open?: boolean
+  /** TD-733: the school the SPM slip prints ('' when its text was not kept) and its match against
+   *  the student's own school. Absent on an old api and on a higher result in the SPM card. */
+  school?: string
+  school_status?: 'match' | 'partial' | 'mismatch' | 'no_ref'
 }
 
 /** Third results route S3b — a higher-results document against the results page (server-built). */
@@ -261,6 +301,8 @@ export interface HigherCheck {
   exam: string
   kind_held: string
   kind_detected: string
+  /** TD-734: the college the document prints ('' when none, or an issuer). Shown as read, no tick. */
+  institution?: string
   /** '' = we cannot tell (never a disagreement). */
   kind_status: '' | 'match' | 'different' | 'spm'
   cgpa_slip: number | null
@@ -289,8 +331,18 @@ export interface SemesterCheck {
   name: string
   nric: string
   cgpa: string
-  name_status: 'match' | 'partial' | 'mismatch' | 'no_ref'
-  nric_status: 'match' | 'mismatch' | 'no_ref'
+  name_status: 'match' | 'partial' | 'mismatch' | 'no_ref' | 'not_legible' | 'not_on_page'
+  nric_status: 'match' | 'mismatch' | 'no_ref' | 'not_legible' | 'not_on_page' | 'not_printed'
+  /** Semester method (study 3.3): only a read by the semester reader serves these four. An old read has none. */
+  institution?: string
+  institution_status?: 'shown' | 'not_legible' | 'not_shown' | 'untied' | ''
+  kind_status?: 'match' | 'not_semester_result' | ''
+  /** 'check_latest' (officer only, review r4/r5): the CGPA may not be the latest semester's (amber): read off
+   *  page 1 of a file of more pages, or off pages 2 to 4 of a file longer than four. The student is served
+   *  'read' instead. */
+  cgpa_status?: 'read' | 'check_latest' | 'not_legible' | 'not_printed' | ''
+  /** Officer only (review r4): the term the CGPA was printed for, '' when none. Never served to the student. */
+  cgpa_term?: string
 }
 
 export interface SchoolLeavingCheck {
@@ -307,7 +359,8 @@ export interface SchoolLeavingCheck {
 
 export interface PathwayCheck {
   name: SlipCheckStatus
-  ic: SlipCheckStatus
+  // 'not_printed': the issuer leaves the IC off its letters by design (UUM, UPSI; owner-approved).
+  ic: SlipCheckStatus | 'not_printed'
   candidate_name: string
   candidate_nric: string
   programme: string

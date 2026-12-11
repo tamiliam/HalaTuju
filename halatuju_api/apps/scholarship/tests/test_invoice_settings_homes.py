@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship.models import InvoiceIssuer, OrgBillingDetails
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 BASE = '/api/v1/admin/scholarship/billing'
@@ -55,7 +56,7 @@ class _TwoTenants(TestCase):
         org = PartnerOrganisation.objects.create(code=code, name=name)
         admin = PartnerAdmin.objects.create(
             supabase_user_id=f'oa-{code}', role='org_admin', is_active=True,
-            owning_organisation=org, name=f'OA {code}', email=f'oa@{code}.example')
+            owning_organisation=org, name=f'OA {code}', email=f'oa@{code}.example', first_seen_at=timezone.now())
         return org, admin
 
     def client_for(self, uid):
@@ -199,7 +200,7 @@ class TestWhoIsBilled(_TwoTenants):
         PartnerAdmin.objects.create(
             supabase_user_id='m-billview', role='admin', is_active=True,
             owning_organisation=self.a, name='Member', email='member@alpha.example',
-            permissions=['billing.view'])
+            permissions=['billing.view'], first_seen_at=timezone.now())
         c = self.client_for('m-billview')
         self.assertEqual(c.get(f'{BASE}/bill-to/?organisation={self.a.code}').status_code, 200)
         r = c.post(f'{BASE}/bill-to/?organisation={self.a.code}',

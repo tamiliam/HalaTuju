@@ -24,7 +24,7 @@ STPM = dict(exam_type='stpm', results_exam_type='stpm', grades={'bm': 'A'},
 
 
 def _app(stage='profile_complete', **profile):
-    student = make_student(name='Test Calon', nric='030101-14-5678', **{**STPM, 'stpm_grades': FULL, **profile})
+    student = make_student(name='Test Calon', nric='030303-14-5678', **{**STPM, 'stpm_grades': FULL, **profile})
     return make_application(stage, student=student)
 
 
@@ -48,7 +48,7 @@ class TestTheGradesAsk(TestCase):
         app = _app('submitted', stpm_grades=SHORT)
         self.assertEqual(stpm_asks.wanted(app), set())
         spm = make_application('profile_complete', student=make_student(
-            name='Test Dua', nric='030202-14-5678', exam_type='spm', grades={'bm': 'A'}))
+            name='Test Dua', nric='000101-14-5678', exam_type='spm', grades={'bm': 'A'}))
         sync_check2_queries(spm)
         self.assertFalse(ResolutionItem.objects.filter(application=spm, code__in=stpm_asks.CODES).exists())
 
@@ -100,7 +100,7 @@ class TestTheKokoAsk(TestCase):
         for value in (None, False):
             with self.subTest(flag=value):
                 app = make_application('profile_complete', student=make_student(
-                    name='Test Calon', nric=f'03010{1 if value is None else 2}-14-5679',
+                    name='Test Calon', nric=('030303' if value is None else '000101') + '-14-5679',
                     **STPM, stpm_grades=FULL, stpm_koko_unconfirmed=value))
                 sync_check2_queries(app)
                 self.assertIsNone(_item(app, stpm_asks.KOKO_CODE))
@@ -136,7 +136,7 @@ class TestTheWriterClearsTheFlag(TestCase):
     def test_the_confirmation_needs_a_score_and_never_marks_an_unflagged_profile(self):
         p = make_student(**STPM, stpm_grades=FULL, stpm_koko_unconfirmed=True)
         self.assertIs(self._save(p, {'stpm_koko_confirmed': True}).stpm_koko_unconfirmed, True)
-        q = make_student(name='Test Dua', nric='030202-14-5678', **STPM, stpm_grades=FULL)
+        q = make_student(name='Test Dua', nric='000101-14-5678', **STPM, stpm_grades=FULL)
         self.assertIsNone(self._save(q, {'stpm_koko': 7.0, 'stpm_koko_confirmed': True}).stpm_koko_unconfirmed)
 
 
@@ -149,7 +149,7 @@ class TestTheFlagCommand(TestCase):
     def test_preview_writes_nothing_and_apply_flags_only_stpm_profiles(self):
         stpm = _app()
         spm = make_application('profile_complete', student=make_student(
-            name='Test Dua', nric='030202-14-5678', exam_type='spm', grades={'bm': 'A'}))
+            name='Test Dua', nric='000101-14-5678', exam_type='spm', grades={'bm': 'A'}))
         ids = f'{stpm.id},{spm.id},999999'
         out = self._run('--applications', ids)
         self.assertIn(f'#{stpm.id}\tprofile_complete\tflag', out)
@@ -168,7 +168,7 @@ class TestTheFlagCommand(TestCase):
     def test_unsubmitted_and_final_status_applications_are_skipped(self):
         draft = _app('submitted')
         done = make_application('profile_complete', student=make_student(
-            name='Test Dua', nric='030202-14-5678', **STPM, stpm_grades=FULL))
+            name='Test Dua', nric='000101-14-5678', **STPM, stpm_grades=FULL))
         type(done).objects.filter(pk=done.pk).update(status='rejected')
         out = self._run('--applications', f'{draft.id},{done.id}', '--apply')
         self.assertIn(f'#{draft.id}\tsubmitted\tnot submitted', out)
@@ -216,7 +216,7 @@ class TestTheStpmCgpaMatchIsWithinOneHundredth(TestCase):
 class TestTheThirdRouteKeepsItsOneDecimalTolerance(TestCase):
     def _chk(self, cgpa):
         app = make_application('profile_complete', student=make_student(
-            name='Test Calon', nric='030101-14-5678', exam_type='matric', results_exam_type='matric',
+            name='Test Calon', nric='030303-14-5678', exam_type='matric', results_exam_type='matric',
             grades={'bm': 'A'}, higher_cgpa=3.47, completed_qualifications=['spm', 'matric']))
         doc = ApplicantDocument.objects.create(
             application=app, doc_type='higher_results', storage_path='test/higher_results',

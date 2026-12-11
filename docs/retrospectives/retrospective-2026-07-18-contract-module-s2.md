@@ -56,9 +56,9 @@ the hard-coded constants STAY (removal is Sprint 5). Still behind
 2. **17 pre-cutover `test_bursary_agreement.py` tests broke** the moment
    `sign_agreement` required a template with the flag on (`no_active_template`).
    Root cause: those tests predate the cutover and signed against the constants.
-   Two of them asserted `'Suresh'` in the rendered HTML. Fix: a shared
+   Two of them asserted `'Sampel'` in the rendered HTML. Fix: a shared
    `_ensure_active_template` helper that points the cohort at BrightPath and deploys
-   a template whose counterparty is **'Suresh'** (matching the legacy
+   a template whose counterparty is **'Sampel'** (matching the legacy
    `FOUNDATION_SIGNATORY_NAME`), wired into the one app factory `_fundable_app`
    (which now also pins `comprehension_template`) — so the fix was one helper, not
    17 edits, and the render assertions stayed valid. **Lesson:** when a signing path
@@ -75,7 +75,7 @@ the hard-coded constants STAY (removal is Sprint 5). Still behind
 - **`_credit_applied` threads the row rate too** (not just `default_amount`, which
   the plan named): a future non-RM200 template would otherwise offset credit against
   the wrong rate. Byte-identical for the seeded RM200 rows; correct for later ones.
-- **Counterparty 'Suresh' in the bursary test template** — deliberately matches the
+- **Counterparty 'Sampel' in the bursary test template** — deliberately matches the
   legacy settings default so the existing render/anonymity assertions hold without
   edits; the real BrightPath fixture leaves it blank (owner fills it in the UI).
 

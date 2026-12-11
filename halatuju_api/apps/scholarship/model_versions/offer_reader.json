@@ -23,5 +23,37 @@
     "digest": "f2412f9820a4bc3934d919645da73d555140f6d818eb1d1e5c7319cdd2099fea",
     "note": "2026-11-21: OCR-11 (owner decision 2026-11-21): an answer with every offer field blank after the second read (a white or blank page) is returned as a failed read (read_errors.EMPTY_ANSWER), stored as cannot read, never as an 'ok' offer that says nothing. Prompt, schema, inputs and calls unchanged.",
     "also_ok": []
+  },
+  "2.11.0": {
+    "digest": "f2412f9820a4bc3934d919645da73d555140f6d818eb1d1e5c7319cdd2099fea",
+    "note": "2026-11-26: OCR-13 phase 2: the UiTM rules lane (offer_parse 2.4.0, 'ua:UiTM', off by default) reads a digital UiTM degree letter first; this reader stays the fallback. The listed files digest is unchanged (version line and docstring only); prompt and schema unchanged.",
+    "also_ok": []
+  },
+  "2.12.0": {
+    "digest": "f2412f9820a4bc3934d919645da73d555140f6d818eb1d1e5c7319cdd2099fea",
+    "note": "2026-11-26: OCR-14 phase 1: owner words for ten more universities (offer_parse 2.5.0). Phase 2 (same day, in place): the UNIMAS rules lane ('ua:UNIMAS', off by default) reads a current-layout UNIMAS degree letter first; this reader stays the fallback, and the other nine lanes still come here. UNIMAS and UTHM print no IC (owner 26 Nov, 'Same as UUM'): a blank IC there shows not printed. The listed files digest is unchanged (version line and docstring only); prompt and schema unchanged.",
+    "also_ok": []
+  },
+  "2.13.0": {
+    "digest": "f2412f9820a4bc3934d919645da73d555140f6d818eb1d1e5c7319cdd2099fea",
+    "note": "2026-11-27: OCR-14b-1: the UMPSA rules lane ('ua:UMPSA', off by default) reads a 2026/27 UMPSA degree letter first (offer_parse 2.6.0), and the UniSZA withdrawal note is excused once; this reader stays the fallback for UMPSA's other letters, UniMAP and UPM. Version line and docstring only; prompt and schema unchanged.",
+    "also_ok": [
+      {
+        "digest": "a9c90f6379effa7a18a8076f6c77e55f2661e92326f584b412da98c1ff34107e",
+        "note": "OCR-16 (2026-11-28): halatuju/ai_registry.py (one of the listed files) shows the four genuineness jobs through genuineness.genuineness_models(). Display only: the offer reader prompt, schema, model and answers are unchanged."
+      }
+    ]
+  },
+  "2.14.0": {
+    "digest": "ecb69ef66abc977a2acc60de22ac364e267a2cc038f3ff84bb6cc1d9e444dff0",
+    "note": "2026-11-28: OCR-17: the fallback tail of profile_engine.MODEL_CASCADE is now 3.8 Flash, 3.6 Flash, 3.5 Flash-Lite (no 2.5 model); the cascade is pinned, so the digest moved. Prompt, schema, inputs and clean-up unchanged. Digest taken on top of OCR-16 (f5fc303fc).",
+    "also_ok": []
+  },
+  "2.15.0": {
+    "digest": "ecb69ef66abc977a2acc60de22ac364e267a2cc038f3ff84bb6cc1d9e444dff0",
+    "note": "UMS C2 (2026-11-30): offer_parse 2.9.0 (the UMS name keeps a one-column first address line under it; a UMS lock whose name only partly matches the profile name refuses and comes to this reader). Version line and docstring only, so the digest is unchanged; prompt, schema, inputs and clean-up unchanged.",
+    "also_ok": [
+      {"digest": "ecb69ef66abc977a2acc60de22ac364e267a2cc038f3ff84bb6cc1d9e444dff0", "note": "TD-952 (2026-12-08, branch td952-render, unshipped): no file of this model changed, so the digest and version stay. A picture this model is shown of a PDF saved again (an incremental update, refused before as edited) is now drawn from pdfium's own saved copy, after the whole render gate passes on that copy (pdf_render_check.render_route, offer_parse 2.10.12); its text layer stays empty where the update rewrote what the text walk reads."}
+    ]
   }
 }

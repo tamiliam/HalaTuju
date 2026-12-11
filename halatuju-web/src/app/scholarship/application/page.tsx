@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { useT } from '@/lib/i18n'
 import { getMyScholarshipApplications, getScholarshipIntake, getStudentAward, getBursaryAgreement, type ScholarshipApplication, type StudentAward, type BursaryAgreement } from '@/lib/api'
-import ScholarshipNextSteps from '@/components/ScholarshipNextSteps'
+import ScholarshipNextSteps from '@/components/LazyScholarshipNextSteps'   // its own chunk: only a shortlisted student draws it
 // Student-help bundle trim: the Action Centre is its own chunk (see the wrapper's note).
 import ActionCentre from '@/components/LazyActionCentre'
 import { showsActionCentre, isFundedStatus } from '@/lib/scholarship'
@@ -23,14 +23,15 @@ import { PHONE_GUTTER, PHONE_SECTION } from '@/lib/phoneSection'   // rule 15 (o
 /**
  * The post-submission home for an applicant. A shortlisted student completes
  * their follow-up (quiz, deeper info, documents, consent) here; anyone else
- * sees a neutral "received" status. Unauthenticated visitors are sent to apply.
+ * sees a neutral "received" status. A signed-out visitor stays and sees a sign-in card
+ * (td-new-application-link-signed-out-bounce); signed in with no IC yet is sent to apply.
  *
  * Wrapped in the standard AppHeader/AppFooter so it never looks like a dead-end
  * page — the student keeps full site navigation after submitting.
  */
 export default function ScholarshipApplicationPage() {
   const { t } = useT()
-  const { status, token, profile } = useAuth()
+  const { status, token, profile, showAuthGate } = useAuth()
   const router = useRouter()
   const [app, setApp] = useState<ScholarshipApplication | null>(null)
   // >1 application with no single one to show: the screen refuses to pick (M4 adds the chooser).
@@ -50,7 +51,17 @@ export default function ScholarshipApplicationPage() {
   useEffect(() => {
     let active = true
     if (status === 'loading') return
-    if (status === 'anonymous' || status === 'needs-nric' || !token) {
+    // A signed-out visitor STAYS: the reminder emails link here, and the apply page would show them
+    // a different programme (td-new-application-link-signed-out-bounce). The card below signs them in.
+    // Signed out WHILE here (another tab, a failed refresh): drop every piece of the last student's
+    // state first (TD-458 shared phone), and show "loading" again so a next account never sees it.
+    if (status === 'anonymous') {
+      setApp(null); setSeveralCount(0); setFinished(false); setAnyOpen(false)
+      setAward(null); setAcceptanceEnabled(false); setBursary(null); setLoading(true)
+      return
+    }
+    // Signed in but no IC yet: unchanged. The apply page is where the IC step lives.
+    if (status === 'needs-nric' || !token) {
       router.replace('/scholarship/apply')
       return
     }
@@ -96,29 +107,33 @@ export default function ScholarshipApplicationPage() {
 
   // The shortlisted view needs the extra width for the desktop step-rail.
   // Other status cards (received/accepted/none) keep the narrower max-w-2xl.
-  const isShortlisted = app?.status === 'shortlisted'
+  // Signed out: the shell shows NOTHING of the last student (the effect clears her state one render
+  // later; this covers that render). TD-458 shared phone, td-new-application-link-signed-out-bounce.
+  const out = status === 'anonymous'
+  const shown = out ? null : app
+  const isShortlisted = shown?.status === 'shortlisted'
 
   function wrap(children: React.ReactNode) {
     return (
       <div className="flex min-h-screen flex-col">
         <AppHeader />
         <main className={`container mx-auto w-full flex-1 ${PHONE_GUTTER} py-10 ${isShortlisted ? 'max-w-2xl lg:max-w-4xl' : 'max-w-2xl'}`}>
-          <h1 className={`${app?.cohort_name ? 'mb-1' : 'mb-6'} text-2xl font-bold text-ground-900`}>{t('scholarship.application.title')}</h1>
+          <h1 className={`${shown?.cohort_name ? 'mb-1' : 'mb-6'} text-2xl font-bold text-ground-900`}>{t('scholarship.application.title')}</h1>
           {/* Which gift (round) this application is for — served on the application itself. */}
-          {app?.cohort_name && (
+          {shown?.cohort_name && (
             <p className="mb-6 text-sm text-ground-500" data-testid="application-gift-line">
               {t('scholarship.application.giftLabel')}{' '}
-              <span className="font-medium text-ground-700">{app.cohort_name}</span>
+              <span className="font-medium text-ground-700">{shown.cohort_name}</span>
             </p>
           )}
           {/* TD-352 (owner): an application in process stops a new one until it is closed. */}
-          {app && !finished && (
+          {shown && !finished && (
             <p className="-mt-4 mb-6 text-sm text-ground-500" data-testid="application-one-at-a-time">
               {t('scholarship.application.oneAtATime')}
             </p>
           )}
-          <AwardPanels award={award} acceptanceEnabled={acceptanceEnabled} bursary={bursary}
-            status={app?.status || ''} onboardedAt={app?.onboarded_at} />
+          {!out && <AwardPanels award={award} acceptanceEnabled={acceptanceEnabled} bursary={bursary}
+            status={app?.status || ''} onboardedAt={app?.onboarded_at} />}
           {children}
         </main>
         <AppFooter />
@@ -148,6 +163,21 @@ export default function ScholarshipApplicationPage() {
           </Link>
         </div>
       </>
+    )
+  }
+
+  // Signed out: say so, with the apply page's own Google button. `showAuthGate('application')` returns
+  // her HERE after sign-in (a fixed path in AuthGateModal and /auth/callback, nothing taken from the URL).
+  if (out) {
+    return wrap(
+      <div className={PHONE_SECTION} data-testid="application-signin">
+        <h2 className="mb-2 font-semibold text-ground-900">{t('scholarship.application.signInTitle')}</h2>
+        <p className="text-ground-600 text-sm mb-4">{t('scholarship.application.signInBody')}</p>
+        <button onClick={() => showAuthGate('application')} className="btn-primary w-full flex items-center justify-center gap-2">
+          <svg className="w-5 h-5" viewBox="0 0 24 24"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.46-1.64 4.28-5.27 4.28-3.17 0-5.76-2.62-5.76-5.85s2.59-5.85 5.76-5.85c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.46 3.6 14.43 2.7 12.17 2.7 6.91 2.7 2.7 6.91 2.7 12.45s4.21 9.75 9.47 9.75c5.47 0 9.09-3.84 9.09-9.26 0-.62-.07-1.1-.16-1.84z"/></svg>
+          {t('scholarship.apply.signInButton')}
+        </button>
+      </div>
     )
   }
 
@@ -245,6 +275,8 @@ export default function ScholarshipApplicationPage() {
           incomeRoute={app.income_route || ''}
           incomeEarner={app.income_earner || ''}
           contactPhone={app.contact_phone || profile?.contact_phone || ''}
+          salaryMembers={app.income_working_members}
+          householdEarners={app.household_earners}
           formLocked
           funded={funded}
         />

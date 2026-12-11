@@ -93,7 +93,7 @@ class TestProfilePutMirrorsToOpenApp(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.profile = make_student(supabase_user_id='put-1', nric='080115-05-0132')
+        self.profile = make_student(supabase_user_id='put-1', nric='030303-05-0132')
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token(self.profile.supabase_user_id)}')
 
     def test_profile_edit_flows_into_open_app(self):
@@ -168,7 +168,7 @@ class TestPathwayProfileLink(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.profile = make_student(supabase_user_id='pw-1', nric='080115-05-0132')
+        self.profile = make_student(supabase_user_id='pw-1', nric='030303-05-0132')
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token(self.profile.supabase_user_id)}')
 
     def test_copy_pathway_field_for_field(self):
@@ -344,22 +344,22 @@ class TestIdentityVerified(TestCase):
 
     def test_verified_when_ic_scan_matches(self):
         prof = make_student(
-            supabase_user_id='iv1', name='ELANJELIAN VENUGOPAL', nric='710829-02-5709')
-        self._ic(prof, 'ELANJELIAN A/L VENUGOPAL', '710829-02-5709')   # A/L stripped → name match; NRIC match
+            supabase_user_id='iv1', name='ANBUSELAN SENDURAJAN', nric='030303-02-5709')
+        self._ic(prof, 'ANBUSELAN A/L SENDURAJAN', '030303-02-5709')   # A/L stripped → name match; NRIC match
         self.assertTrue(self._get(prof).data['identity_verified'])
 
     def test_not_verified_when_nric_differs(self):
         prof = make_student(
-            supabase_user_id='iv2', name='ELANJELIAN VENUGOPAL', nric='710829-02-5709')
-        self._ic(prof, 'ELANJELIAN A/L VENUGOPAL', '999999-99-9999')
+            supabase_user_id='iv2', name='ANBUSELAN SENDURAJAN', nric='030303-02-5709')
+        self._ic(prof, 'ANBUSELAN A/L SENDURAJAN', '999999-99-9999')
         self.assertFalse(self._get(prof).data['identity_verified'])
 
     def test_not_verified_without_ic_doc(self):
         prof = make_student(
-            supabase_user_id='iv3', name='ELANJELIAN VENUGOPAL', nric='710829-02-5709')
+            supabase_user_id='iv3', name='ANBUSELAN SENDURAJAN', nric='030303-02-5709')
         self.assertFalse(self._get(prof).data['identity_verified'])
 
     def test_admin_lock_alone_verifies(self):
         prof = make_student(
-            supabase_user_id='iv4', name='X', nric='710829-02-5709', nric_verified=True)
+            supabase_user_id='iv4', name='X', nric='030303-02-5709', nric_verified=True)
         self.assertTrue(self._get(prof).data['identity_verified'])

@@ -107,15 +107,15 @@ def record_usage(service, *, model='', source=None, quantity=1,
             input_tokens=_int_or_none(input_tokens),
             output_tokens=_int_or_none(output_tokens),
         )
-    except Exception:  # noqa: BLE001 — a metering failure must NEVER surface
-        logger.warning('usage metering failed (service=%s)', service, exc_info=True)
+    except Exception as exc:  # noqa: BLE001 — a metering failure must NEVER surface
+        logger.warning('usage metering failed (service=%s): %s', service, type(exc).__name__)
 
 
 def gemini_tokens(resp):
     """(input, output) token counts from a genai response's usage_metadata, or
     (None, None). Never raises; a mocked response yields (None, None).
 
-    ⚠ TD-459: OUTPUT INCLUDES THE THINKING TOKENS. Gemini 2.5 reports them apart
+    ⚠ TD-459: OUTPUT INCLUDES THE THINKING TOKENS. The 2.5 Flash models report them apart
     (`thoughts_token_count`) and bills them at the output rate; on 216 offer reads they were
     ~84% of the billed output. So output = candidates + thoughts. A response with no thoughts
     reads exactly as before; one with thoughts and no candidates still counts the thoughts.

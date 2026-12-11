@@ -73,7 +73,8 @@ export const PERMISSION_LAYOUT: readonly PermBox[] = [
   { id: 'programme', title: `${L}.box.programme`, rows: [
     { id: 'programmeOverview', name: 'admin.nav.programmeOverview', desc: `${L}.programmeOverview.desc`, control: INFO },
     { id: 'applications', name: 'admin.scholarship.nav', desc: 'admin.perm.see_all.desc', control: sw('see_all'),
-      subs: [sub('students.edit', 'assign'), sub('students.approve', 'approveAwards')] },
+      subs: [sub('students.edit', 'assign'), sub('students.approve', 'approveAwards'),
+        sub('students.manage', 'manageApplications')] },
     // S4 (owner Q3): four switches. Manage scholar files brings View scholars: while it is on, View is
     // locked on (`PermissionEditor`), as the server stores the view with it (`with_implied_views`).
     { id: 'scholars', name: 'admin.scholars.nav', desc: `${L}.scholars.desc`, control: INFO,

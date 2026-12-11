@@ -82,7 +82,7 @@ function serveGate(bare: object, byCode: Record<string, object> = {}) {
   gate.mockImplementation((code: string) => Promise.resolve(code ? (byCode[code] ?? ALLOWED) : bare))
 }
 
-const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '080101-14-1234', nric_verified: true }
+const profile = { ...sandboxProfileSpm, results_held: 'spm', nric: '030303-14-1234', nric_verified: true }
 const mountAs = (status: string) => render(
   <AuthContext.Provider value={{
     status, profile: status === 'ready' ? profile : null, token: status === 'ready' ? 'tkn' : null,
@@ -95,9 +95,9 @@ const formShown = () => screen.findAllByText('scholarship.apply.section.results'
 
 const complete: ApplyFormState = {
   // `other`, a fixed choice: a source code these intakes do not serve is cleared (per-gift sources).
-  name: 'Priya', school: 'SMK Taman Desa', nric: '080101-14-1234', referringOrg: 'other',
+  name: 'Priya', school: 'SMK Taman Desa', preUStudiedAt: '', nric: '030303-14-1234', referringOrg: 'other',
   homeState: 'Selangor', phone: '012-345 6789',
-  householdIncome: '2500', householdSize: '5', receivesStr: true, receivesJkm: false,
+  householdIncome: '2500', householdSize: '5', receivesStr: true,
   parentName: '', parentPhone: '', callLanguage: '',
   pathwayCertainty: 'sure', chosenPathway: 'poly',
   chosenProgramme: { courseId: 'C1', courseName: 'Diploma in Engineering', fieldKey: 'engineering' },
@@ -158,6 +158,14 @@ describe('signed in — the page obeys the served verdict', () => {
     await formShown()
     expect(gate).toHaveBeenCalledWith('sabah', { token: 'tkn' })
     expect(screen.queryByTestId('apply-already-applied')).toBeNull()
+  })
+
+  it('My Family asks the STR question and no longer asks the JKM one', async () => {
+    seedApplyDraft(complete, 'family', 'bp')
+    mountAs('ready')
+    await screen.findByTestId('apply-gift-line')
+    expect(await screen.findAllByText('scholarship.apply.strLabel')).not.toHaveLength(0)
+    expect(screen.queryByText('scholarship.apply.jkmLabel')).toBeNull()
   })
 
   it('application_in_progress → sent to her application; the form never draws', async () => {
@@ -377,9 +385,16 @@ describe('a refused submit (TD-337 codes, and TD-340)', () => {
     expect(screen.getByText('scholarship.apply.error.tooLong')).toBeTruthy()
   })
 
+  it('a server refusal on school (none anywhere) shows the school message, not the generic one', async () => {
+    submit.mockRejectedValueOnce(Object.assign(refusal(400), { fieldErrors: { school: ['Please enter your school.'] } }))
+    await submitComplete()
+    expect(await screen.findByText('scholarship.apply.error.school')).toBeTruthy()
+    expect(screen.queryByText('scholarship.apply.error.generic')).toBeNull()
+  })
+
   it('TD-340: an NRIC already taken (a server answer) stays on the About Me tab', async () => {
     claim.mockResolvedValueOnce({ status: 'exists' })
-    const unverified = { ...profile, nric_verified: false, nric: '080101-14-9999' }
+    const unverified = { ...profile, nric_verified: false, nric: '030303-14-9999' }
     // The draft never holds the IC: she lands on About Me and TYPES the one she claims, then walks on.
     seedApplyDraft(complete, 'personal', 'bp')
     render(
@@ -389,7 +404,7 @@ describe('a refused submit (TD-337 codes, and TD-340)', () => {
     )
     await screen.findByTestId('apply-gift-line')
     await screen.findByDisplayValue('Priya')                     // the draft has landed on About Me
-    fireEvent.change(screen.getByDisplayValue('080101-14-9999'), { target: { value: '080101141234' } })
+    fireEvent.change(screen.getByDisplayValue('030303-14-9999'), { target: { value: '030303141234' } })
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'scholarship.apply.continue' }))
     await signAndSubmit('Priya')
     expect(await screen.findByText('scholarship.apply.error.nricTaken')).toBeTruthy()

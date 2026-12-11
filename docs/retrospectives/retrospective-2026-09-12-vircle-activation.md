@@ -71,8 +71,8 @@ flip; retiring the chaser with its consequence accepted rather than hidden.
 
 ## Found and handed to BrightPath, not fixed here
 
-**Four rows in Vircle's Recipients table carry another student's MYKAD** — Ambbrishbusen,
-Bhavatharani, Darshan, Divashini A/P Murugan. Names and wallets are right; the IC cell is not. We
+**Four rows in Vircle's Recipients table carry another student's MYKAD** — Pradeepan,
+Kalyani, Rohan, Thenmozhi A/P Kumaran. Names and wallets are right; the IC cell is not. We
 match on IC, so those rows point at the wrong student; only the never-overwrite guard stands between
 that and a wallet on the wrong record. Kulaly is raising it with Vircle.
 

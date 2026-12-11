@@ -127,7 +127,7 @@ class TestOrgFenceProof(TestCase):
             GraduationMessage.objects.create(application=app, raw_text='thank you', status='pending')
             admin = PartnerAdmin.objects.create(
                 supabase_user_id=f'{uid_ns}-admin', role='admin', is_active=True,
-                owning_organisation=org, name=f'Admin {code}', email=f'adm{uid_ns}@x.com')
+                owning_organisation=org, name=f'Admin {code}', email=f'adm{uid_ns}@x.com', first_seen_at=timezone.now())
             return dict(org=org, app=app, admin=admin)
 
         cls.a = tenant('A', 'a')
@@ -140,17 +140,17 @@ class TestOrgFenceProof(TestCase):
         # gate, so a plain 'admin' would 403 on role before reaching the org 404).
         cls.qc_a = PartnerAdmin.objects.create(
             supabase_user_id='a-qc', role='qc', is_active=True,
-            owning_organisation=cls.a['org'], name='QC A', email='qca@x.com')
+            owning_organisation=cls.a['org'], name='QC A', email='qca@x.com', first_seen_at=timezone.now())
         cls.reviewer_a = PartnerAdmin.objects.create(
             supabase_user_id='a-rev', role='reviewer', is_active=True,
-            owning_organisation=cls.a['org'], name='Reviewer A', email='reva@x.com')
+            owning_organisation=cls.a['org'], name='Reviewer A', email='reva@x.com', first_seen_at=timezone.now())
         # org_admin per tenant — org-wide read + QC, own org only (Administration panel).
         cls.org_admin_a = PartnerAdmin.objects.create(
             supabase_user_id='a-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.a['org'], name='OrgAdmin A', email='oaa@x.com')
+            owning_organisation=cls.a['org'], name='OrgAdmin A', email='oaa@x.com', first_seen_at=timezone.now())
         cls.org_admin_b = PartnerAdmin.objects.create(
             supabase_user_id='b-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.b['org'], name='OrgAdmin B', email='oab@x.com')
+            owning_organisation=cls.b['org'], name='OrgAdmin B', email='oab@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()
@@ -387,6 +387,14 @@ class TestFenceCoverageCompleteness(TestCase):
         # Same fence as its sibling — the cohort is reached through `_programmes_for(admin)`, so a
         # round belonging to another tenant is a 404, never a 403.
         'AdminIntakeYearFinishView': 'sabah-s2b-intake-years-fenced',
+        # Criteria Sprint 3 - the criteria tree API (`views_admin/criteria_tree.py`). The base is
+        # a `_ProgrammeScopedBase`; the intake route reaches its year through
+        # `programme__in=_programmes_for(admin)`, the rule-year route through `_programme_or_404`.
+        # The fence runs BEFORE the body is read, so another tenant's intake or gift is a 404
+        # whatever is sent (`test_criteria_api.TestWhoMay`).
+        '_CriteriaBase': 'sabah-s2b-intake-years-fenced',
+        'AdminIntakeYearCriteriaView': 'sabah-s2b-intake-years-fenced',
+        'AdminProgrammeCriteriaView': 'sabah-s2b-programmes-fenced',
         # nav/IA N3a — the breadcrumb switchers. LIST-fenced on the same
         # owning_organisation the fence itself uses, so it cannot widen anything: super sees
         # every active org/programme, everyone else exactly their own, `partner` nothing (a
@@ -528,6 +536,8 @@ class TestFenceCoverageCompleteness(TestCase):
         # gift must be the MENTOR's organisation's (`mentor_gift.choose`), else 404
         # (`test_mentor_gifts.TestTheEdit`).
         'AdminMentorGiftsView': 'mentor-fenced (_target: _in_scope + mentor_invite.manageable; gifts in its org)',
+        'AdminMentorSwitchesView': 'mentor-fenced (_target: _in_scope + mentor_invite.manageable; S6d, '
+                                   'another org 404 pinned in test_s6d_mentor_switches_door)',
         # S7d (2026-11-01): "Add a staff member as mentor". The candidates and the target are cut to the
         # caller's own organisation (a super: any, narrowed by ?org=); another organisation's staff is
         # 404 (`test_staff_mentor.TestAdding.test_who_may_add`).
@@ -680,6 +690,7 @@ class TestFenceCoverageCompleteness(TestCase):
         'AdminRequestInfoView': 'gate', 'AdminResolutionItemView': 'gate',
         'AdminRecordVerdictView': 'gate', 'AdminReopenDecisionView': 'gate',
         'AdminQcDecisionView': 'gate', 'AdminCancelReopenView': 'gate',
+        'AdminAllowMoreUploadsView': 'gate',   # TD-921 [H]: _scoped_application + may_grant_uploads
         # A1.13b (TD-198): the maker asks through _scoped_application; a decision / cancel loads the request
         # and answers 404 unless ITS organisation is the caller's, then the chain's same-organisation seat.
         '_WithdrawalBase': 'base — super refused at the door + org-fenced request lookup (_row, 404)',
@@ -822,6 +833,8 @@ class TestOrgFenceStaticGuard(TestCase):
     #: query — including ones in submodules that did not exist when it was written.
     SCANNED = ('views_admin/', 'spend_report.py', 'spend_category.py',
                'spending_import.py', 'spend_summary.py', 'spend_sponsor.py', 'invoicing.py',
+               # TD-799 (2026-11-28): the import's missing-from-newer check, the day it was written.
+               'spending_coverage.py',
                # Programme Overview (2026-09-15) — a pure aggregation module that queries
                # ScholarshipApplication and BursarySpendTxn for an admin surface, so it joined
                # this tuple on the day it was written, per the note above.
@@ -941,6 +954,7 @@ class TestOrgFenceStaticGuard(TestCase):
         the guard is structurally blind to it."""
         candidates = ('views_admin.py', 'views_sponsor.py', 'views_branding.py',
                       'spend_report.py', 'spend_category.py', 'spending_import.py',
+                      'spending_coverage.py',
                       'spend_summary.py', 'spend_sponsor.py', 'invoicing.py', 'invoice_pdf.py',
                       'programme_overview.py', 'merchant_flags.py', 'scholars.py')
         unscanned = []

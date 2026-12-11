@@ -8,7 +8,7 @@ For the owner-assisted capture pass. Each new chapter ships with a labelled plac
 change needed. **Demo / anonymised data only** (standing PII rule): use a fabricated
 applicant, or blur names/NRIC/contact before capturing.
 
-The owner's `elanjelian@me.com` org_admin test account **stays an org_admin until this pass
+The owner's `owner.admin@example.com` org_admin test account **stays an org_admin until this pass
 is done** (it's the only account that can show the org-admin surfaces), then the owner
 reverts it to `reviewer`.
 
@@ -38,7 +38,7 @@ reverts it to `reviewer`.
 ## After the pass
 1. Owner drops the PNGs into `/public/manual/` (five original + four from Sprint 14).
 2. A docs-only follow-up commit adds the files (rides the next push; no dedicated deploy).
-3. Owner reverts `elanjelian@me.com` → `reviewer`.
+3. Owner reverts `owner.admin@example.com` → `reviewer`.
 
 > **⚠ SUPERSEDED NAVIGATION (nav/IA N3b, 2026-07-28).** The Administration hub no longer exists:
 > it became `/admin/organisation` (overview) plus `/admin/organisation/staff`, and the platform

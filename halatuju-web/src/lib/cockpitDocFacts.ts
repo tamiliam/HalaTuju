@@ -8,6 +8,8 @@
 
 import { higherResultsFacts, slipHigherFacts } from '@/lib/higherResultsFacts'
 import { offerFacts } from '@/lib/offerFacts'
+import { relationshipChips } from '@/lib/relationshipChips'
+import { supportFacts } from '@/lib/incomeChecks'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 
 // ── Per-document verification facts (Sprint 2 redesign) ──────────────────────
@@ -25,10 +27,14 @@ export interface DocumentFactLabel {
   /** i18n key suffix under admin.scholarship.docsDrawer.fact.* */
   key: string
   status: FactStatus
+  /** Chip S7 (offer letter only): the reason word, and the plain value of a copied value. */
+  reason?: string
+  kind?: 'fact' | 'plain'
+  value?: string
 }
 
 /** Map the assorted check-status enums onto a single fact tone. */
-function factStatus(s: string | undefined | null): FactStatus {
+export function factStatus(s: string | undefined | null): FactStatus {
   switch (s) {
     case 'match': case 'found': case 'ok': case 'current':
       return 'verified'
@@ -41,70 +47,71 @@ function factStatus(s: string | undefined | null): FactStatus {
     case 'check_name': case 'check_one':
     // `check_both` (#78): both cells read — a name spelt differently and a number one digit off.
     case 'check_both':
+    // `close` (chip Sprint 3): a near-match name the display layer serves; amber, a person looks.
+    case 'close':
       return 'partial'
     case 'mismatch': case 'unreadable': case 'not_found': case 'rejected':
       return 'not'
     // 'not_compared' (request #62 review 2): no SPM prereq, so nothing was compared — grey, never amber
-    default:                       // '', 'no_ref', 'unknown', 'not_compared', undefined
+    // 'not_read' (TD-742, owner ruling 25 Nov 2026): the document's own value was blank or not a name
+    // (a ':' or a label word) — grey, never a green tick and never a fault on another document
+    default:                       // '', 'no_ref', 'unknown', 'not_compared', 'not_read', undefined
       return 'unknown'
   }
 }
 
 /**
- * STR currency state → doc-chip tone (str-proof-spec.md): a CURRENT approved STR is green; a
- * REJECTED (Ditolak) or WRONG_TYPE (a non-STR — payslip / SARA / SALINAN — in the STR slot) is
- * red; everything in between (unconfirmed = approved-but-undated, stale, unreadable/cropped) is
- * amber "confirm". NB the doc chip has no blue — 🔵 Probable is a verdict-TILE concept (the income
- * tile derives it from the review state + green evidence), not a per-document chip.
+ * STR Status and Year chips (chip Sprint 4, owner 2026-11-29): both from the ONE engine ladder word
+ * (`current_status`; rules in `doc_chips.str_rows`, kept in step by the parity fixture). Status: an
+ * approval read green; not an approval red; status not read amber; another year's page / not read yet
+ * grey. Year: this year green; no date / earlier / later / not read amber, never red; n/a grey.
+ * drift-test: halatuju-web/src/lib/__tests__/doc-chip-parity-ticks.test.ts
  */
-function strCurrencyFactStatus(s: string | undefined | null): FactStatus {
-  // The Current chip is the OPTIONAL variable — the cycle DATE only (approval lives on the Status
-  // chip). Dated this cycle → green; a prior-year date → amber (a real concern); no date / can't
-  // tell / not-an-STR → grey "we don't know" (its absence is not a fault).
+const STR_STATUS: Record<string, FactStatus> = {
+  current: 'verified', unconfirmed: 'verified', rejected: 'not', wrong_type: 'not', not_approved: 'not', unreadable: 'partial',
+}
+const STR_YEAR: Record<string, FactStatus> = {
+  current: 'verified', unconfirmed: 'partial', stale: 'partial', future: 'partial', unreadable: 'partial',
+}
+export const strFact = (table: 'status' | 'year', s: unknown): FactStatus => {
+  const t = table === 'status' ? STR_STATUS : STR_YEAR
+  return typeof s === 'string' && Object.hasOwn(t, s) ? t[s] : 'unknown'
+}
+
+/**
+ * The semester result's CGPA chip. A semester-reader read serves `cgpa_status`, and the chip follows it:
+ * green only for 'read'; amber for 'check_latest' (the CGPA may not be the latest semester's, review r4/r5);
+ * grey for anything else, so a stored "0" from an older read is never green (review r5, Finding 3). A payload
+ * with no `cgpa_status` (an old read) keeps the old rule: green when a value is stored, grey when none.
+ */
+function semesterCgpaFact(c: { cgpa?: string | null; cgpa_status?: string }): FactStatus {
+  if (c.cgpa_status === undefined) return (c.cgpa || '').trim() ? 'verified' : 'unknown'
+  return c.cgpa_status === 'read' ? 'verified' : c.cgpa_status === 'check_latest' ? 'partial' : 'unknown'
+}
+
+/**
+ * Utility-bill DATE chip (chip Sprint 2, owner 2026-11-28): ONE chip "Date", from the backend
+ * `_utility_currency`. current (≤3 months) green; ageing (3–6 months) amber; stale (>6 months) red;
+ * anything else (no date on the bill) AMBER, because "date not shown" means a person must look.
+ * The server's twin is `doc_chips._bill_date_status`.
+ */
+function utilityDateFact(s: string | undefined | null): DocumentFactLabel {
   switch (s) {
-    case 'current': return 'verified'
-    case 'stale': return 'partial'
-    case 'future': return 'partial'   // TD-403: a LATER year's page — not this year's proof
-    default: return 'unknown'   // unconfirmed / unreadable / rejected / wrong_type → date unknown or n/a
+    case 'current': return { key: 'date', status: 'verified' }
+    case 'stale': return { key: 'date', status: 'not' }
+    default: return { key: 'date', status: 'partial' }
   }
 }
 
 /**
- * Tone for the STR APPROVAL status chip — the third required STR variable (after recipient
- * name + IC), distinct from the currency/date dimension above. Was it approved (Lulus)?
- *   current / unconfirmed → carry an approved status → green (Lulus).
- *   stale / future (another year's page, TD-403) → grey — that year's status says nothing here.
- *   rejected (Ditolak) / wrong_type (not an STR at all) → red — no valid approval.
- *   unreadable (cropped page, status line not visible) → amber — couldn't read it, NOT a
- *     "not approved" (don't brand a cropped upload as rejected).
+ * Utility-bill NAME chip (chip Sprint 2): read from what `utility_check` serves. Red when the holder
+ * is 'unrelated' to the family; grey when the bill has no name; else green. Known gap: green also
+ * covers "no reference name to compare" (docs/document-chip-standard.md, Known gaps). The server's
+ * twin is `doc_chips._bill_name_status`.
  */
-function strStatusFactStatus(s: string | undefined | null): FactStatus {
-  switch (s) {
-    // TD-403 review: 'stale' is any EARLIER year's page, read status or not, so it no longer
-    // implies Lulus — grey "we don't know", like 'future'; the Current chip carries the amber.
-    case 'current': case 'unconfirmed': return 'verified'
-    case 'rejected': case 'wrong_type': return 'not'
-    case 'unreadable': return 'partial'
-    default: return 'unknown'
-  }
-}
-
-/**
- * Utility-bill recency → a THREE-tier traffic light on the officer chip (owner 2026-07-10), from
- * the backend `_utility_currency`:
- *   current (≤3 months)  → green  "Current"
- *   ageing  (3–6 months) → amber  "Ageing"   (accepted, not re-asked — the officer eyeballs it)
- *   stale   (>6 months)  → red    "Outdated"  (past the accept window → re-asked)
- *   unknown (no date)    → grey   "Current"   (recency can't be judged)
- * The LABEL changes with the tier so a red chip never reads the contradictory word "Current".
- */
-function utilityCurrencyFact(s: string | undefined | null): DocumentFactLabel {
-  switch (s) {
-    case 'current': return { key: 'current', status: 'verified' }
-    case 'ageing': return { key: 'ageing', status: 'partial' }
-    case 'stale': return { key: 'stale', status: 'not' }
-    default: return { key: 'current', status: 'unknown' }
-  }
+function utilityNameFact(name: unknown, note: unknown): DocumentFactLabel {
+  if (note === 'unrelated') return { key: 'name', status: 'not' }
+  return { key: 'name', status: typeof name === 'string' && name.trim() ? 'verified' : 'unknown' }
 }
 
 /**
@@ -127,17 +134,6 @@ function addressFactStatus(s: string | undefined | null): FactStatus {
 }
 
 const _PATRONYMIC_MEMBER = new Set(['father', 'brother', 'sister'])
-
-/**
- * Tone for the combined-utility "Reasonable" fact. A soft, noisy B40 proxy, so it never
- * shows red and only flags amber on genuinely HIGH consumption (> RM60/head — an
- * officer/interview signal). A normal household is green; one bill / no data is grey.
- */
-function reasonableStatus(s: string): FactStatus {
-  if (s === 'reasonable') return 'verified'
-  if (s === 'high') return 'partial'
-  return 'unknown'                       // 'partial' (one bill) + 'unknown' (no data) → grey
-}
 
 // A genuineness verdict that isn't 'genuine' → its own fact for the document. Two distinct tones
 // (owner 2026-07-07): a `not_<type>` (the scorer says it isn't that KIND of document at all — e.g.
@@ -193,9 +189,11 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     ]
     if (gf) {
       facts.push(gf)
-    } else if (c.wrong_card) {
+    } else if (c.display_wrong_card ?? c.wrong_card) {
       // The IC-number chain verified the earner from the BC + income proof, but the card in THIS
-      // slot is a different family member's — a soft caveat (amber), never a block.
+      // slot is a different family member's — a soft caveat (amber), never a block. TD-742 (ruling 3):
+      // the served display flag first — only the card's OWN number far from the chained number, or
+      // its own row red against the birth certificate; a fault on the proof never lands here.
       facts.push({ key: 'wrong_card', status: 'partial' })
     } else if (_PATRONYMIC_MEMBER.has(c.member)) {
       facts.push({ key: 'relationship', status: factStatus(c.name_status) })
@@ -216,105 +214,53 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       { key: 'subjects', status: st(c.subjects) },
       { key: 'results', status: st(c.results) },
     ]
+    // TD-733: the school the slip prints is NOT a chip here (owner 25 Nov: "a tick only") — it shows only
+    // as the tick on the Academic card's school row (`slipSchoolVerified`, read by fieldVerification.ts).
     if (gf) facts.push(gf)
     return facts
   }
   if (dt === 'higher_results') return higherResultsFacts(doc.higher_check, factStatus, gf)   // S3b; + Genuine chip (STPM S3)
-  if (dt === 'offer_letter') return offerFacts(doc, factStatus)   // offer exact-read S6: its own leaf
+  if (dt === 'offer_letter') return offerFacts(doc)   // offer exact-read S6: its own leaf
   if (dt === 'str') {
+    // Chip Sprint 4: Type (the genuineness chip) · Name · IC No (only when a number was read) · Status ·
+    // Year (keys recipient / ic_no / status / current). A wrong type caps all but the Year red.
     const c = doc.str_check
-    if (!c) return gf ? [gf] : []
-    // The three REQUIRED STR variables — recipient name, IC, and approval Status (Lulus) — then
-    // Current (the date/cycle dimension). Genuineness cap: only a WRONG-TYPE (red) doc (a SALINAN,
-    // a SARA letter, or the wrong document entirely) discredits these reads → red them all. A merely
-    // SUSPECT (amber) STR does not — its chips keep their real status; the amber Genuine fact stands
-    // alongside. (Currency vs approval stays in the Status/Current chips.)
-    const facts: DocumentFactLabel[] = [
-      { key: 'recipient', status: cap ? 'not' : factStatus(c.name_status) },
-      { key: 'ic_no', status: cap ? 'not' : factStatus(c.nric_status) },
-      { key: 'status', status: cap ? 'not' : strStatusFactStatus(c.current_status) },
-      { key: 'current', status: cap ? 'not' : strCurrencyFactStatus(c.current_status) },
+    const type = gf ? [{ ...gf, key: 'type' }] : []
+    if (!c) return type
+    const nric = typeof c.nric === 'string' && c.nric.trim()
+    return [...type,
+      { key: 'recipient', status: cap ? 'not' : factStatus(c.display_name_status ?? c.name_status) },
+      ...(nric ? [{ key: 'ic_no', status: cap ? 'not' : factStatus(c.display_nric_status ?? c.nric_status) }] : []),
+      { key: 'status', status: cap ? 'not' : strFact('status', c.current_status) },
+      { key: 'current', status: strFact('year', c.current_status) },
     ]
-    if (gf) facts.push(gf)
-    return facts
   }
-  if (dt === 'salary_slip' || dt === 'epf') {
-    const c = doc.income_proof_check
-    // Genuineness cap: only a WRONG-TYPE (red) doc — an EPF signature-scored `not_epf`, or a salary
-    // slip the light wrong-type backstop reads as another document (`not_salary_slip`) — discredits
-    // the earner reads (off the wrong paper), so red them. A merely SUSPECT (amber) one does not.
-    if (!c) return gf ? [gf] : []
-    const has = (k: string) => (c.points || []).some((p) => p.key === k && (p.value || '').trim())
-    const facts: DocumentFactLabel[] = [{ key: 'name', status: cap ? 'not' : factStatus(c.name_status) }]
-    // IC No: an EPF statement always carries the member's number; a salary slip only sometimes
-    // (hide it there when absent). Same treatment the STR chip gives it — the number is the strong
-    // earner key — and both read `nric` off the check object the server sent, not a rule of ours.
-    // TD-220: red said "mismatch" and "not read" alike. Now: a number read and differing → the
-    // mismatch chip; a slip that read nothing (unreadable / wrong_doc) → the unreadable chip; an
-    // `incomplete` slip with no number → no IC chip (doc_match_verdict counts it unreadable; we don't).
-    if ((c.nric || '').trim()) {
-      const differs = !cap && c.nric_status === 'mismatch'
-      facts.push({ key: differs ? 'ic_no_mismatch' : 'ic_no', status: cap ? 'not' : factStatus(c.nric_status) })
-    } else if (!cap && ['unreadable', 'wrong_doc'].includes(doc.vision_fields?.student_verdict || '')) {
-      facts.push({ key: 'ic_no_unreadable', status: 'not' })
-    }
-    if (dt === 'salary_slip') {
-      // CONSISTENT chip set for every salary slip: Amount + Period always present, grey ('unknown')
-      // when not read — never omitted, so two payslips don't show different numbers of chips.
-      // TD-323: amber, never green, on a figure the engine refused (served `figure_refused`).
-      facts.push(doc.figure_refused ? { key: 'amount_unusable', status: 'partial' }
-        : { key: 'amount', status: (has('amount') || has('gross_income') || has('net_income')) ? 'verified' : 'unknown' })
-      facts.push({ key: 'period', status: has('period') ? 'verified' : 'unknown' })
-    } else {
-      // EPF: surface what we already collect (the FE previously looked for a wrong key so NONE
-      // showed). Contribution = the income figure; Balance = JUMLAH SIMPANAN; Date = statement
-      // currency. Keys match income_engine.student_income_proof_check's EPF points.
-      facts.push(doc.figure_refused ? { key: 'contribution_unusable', status: 'partial' }
-        : { key: 'contribution', status: has('avgContribution') ? 'verified' : 'unknown' })
-      facts.push({ key: 'balance', status: has('totalAccumulated') ? 'verified' : 'unknown' })
-      facts.push({ key: 'current', status: has('statementDate') ? 'verified' : 'unknown' })
-    }
-    if (gf) facts.push(gf)
-    return facts
-  }
-  if (dt === 'birth_certificate') {
-    const c = doc.bc_check
-    if (!c) return []
-    // ⚠ NOTHING READ IS NOT NOTHING WRONG (#23). Every row of an unreadable certificate buckets
-    // to `no_ref`, and three GREY chips read like an absent optional document — the same as one
-    // that checked out. One AMBER chip instead, so the officer sees a document to chase.
-    // Review F1: a wrong-type upload that also read nothing (a selfie) still carries its red chip.
-    if (c.unreadable) return gf ? [{ key: 'unreadable', status: 'partial' }, gf] : [{ key: 'unreadable', status: 'partial' }]
-    // TD-158: the same cap and Genuine chip every other scored type carries. A `not_birth_certificate`
-    // (red) discredits the reads, so no green tick; a merely SUSPECT one keeps them beside an amber chip.
-    const facts: DocumentFactLabel[] = [
-      { key: 'child', status: cap ? 'not' : factStatus(c.child_status) },
-      { key: 'mother', status: cap ? 'not' : factStatus(c.mother_status) },
-      { key: 'father', status: cap ? 'not' : factStatus(c.father_status) },
-    ]
-    if (gf) facts.push(gf)
-    return facts
-  }
-  if (dt === 'guardianship_letter') {
-    const c = doc.guardianship_check
-    if (!c) return []
-    if (c.unreadable) return [{ key: 'unreadable', status: 'partial' }]
-    return [
-      { key: 'guardian', status: factStatus(c.guardian_status) },
-      { key: 'ward', status: factStatus(c.ward_status) },
-    ]
+  if (dt === 'birth_certificate' || dt === 'guardianship_letter') {
+    // Chip S6 (rules: `@/lib/relationshipChips`, twin of `doc_chips_relationship.py`): Type first (birth
+    // certificate only), then the name chips, each the field name only. Nothing read = every name chip
+    // amber; a wrong type caps Child, Mother and Father red (TD-158); no father named = Father grey.
+    return relationshipChips(doc, factStatus).map((c) => ({ key: c.key, status: c.status }))
   }
   if (dt === 'semester_result') {
     // Owner 2026-07-05: read a semester slip for exactly three things — Name + IC No (matched
-    // against the student: green on a match, red otherwise incl. not-found) and CGPA (green when a
-    // cumulative figure is read, GREY when it's a semester-only slip — never red, never flagged).
+    // against the student: green on a match, red otherwise incl. not-found) and CGPA (never red). A read
+    // that carries `cgpa_status` (semester method): green 'read', amber 'check_latest' (it may not be the latest
+    // semester's: off page 1 of a 2+ page file, or off the later pages of a file not shown in full), grey otherwise.
+    // An older read without it: green on a cumulative figure, grey on a semester-only slip. Rule: `semesterCgpaFact`.
     const c = doc.semester_check
     if (!c) return []   // not read yet → the row shows "Unread"
-    const idMatch = (s: string): FactStatus => (s === 'match' || s === 'partial' ? 'verified' : 'not')
+    // Semester method (study 3.3 / 3.4): a semester-reader read says WHY a name / IC is blank. Not legible and
+    // not on the page are amber; an IC the issuer never prints is grey; a wrong document is a red Type, capped.
+    const idMatch = (s: string): FactStatus => (s === 'match' || s === 'partial' ? 'verified'
+      : s === 'not_legible' || s === 'not_on_page' ? 'partial' : s === 'not_printed' ? 'unknown' : 'not')
+    const wrong = c.kind_status === 'not_semester_result'
+    const inst = c.institution_status
     return [
-      { key: 'name', status: idMatch(c.name_status) },
-      { key: 'ic_no', status: idMatch(c.nric_status) },
-      { key: 'cgpa', status: (c.cgpa || '').trim() ? 'verified' : 'unknown' },
+      ...(wrong ? [{ key: 'type', status: 'not' as FactStatus }] : []),
+      { key: 'name', status: wrong ? 'not' : idMatch(c.name_status) },
+      { key: 'ic_no', status: wrong ? 'not' : idMatch(c.nric_status) },
+      ...(!wrong && (inst === 'not_shown' || inst === 'untied') ? [{ key: 'institution', status: 'partial' as FactStatus }] : []),
+      { key: 'cgpa', status: semesterCgpaFact(c) },
     ]
   }
   if (dt === 'school_leaving_cert') {
@@ -329,24 +275,21 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       c.kelakuan_status === 'good' ? 'verified'
         : c.kelakuan_status === 'concern' ? 'partial'
           : c.kelakuan_status === 'bad' ? 'not' : 'unknown'
+    // TD-858: a wrong-type (red) genuineness verdict caps School / Name / IC No red (the reads came off the
+    // wrong document); Behaviour is capped too, matching the server (LEAVING_CAPPED).
+    const st = (v: string | undefined | null): FactStatus => (cap ? 'not' : factStatus(v))
     return [
-      { key: 'school', status: factStatus(c.school_status) },
-      { key: 'name', status: factStatus(c.name_status) },
-      { key: 'ic_no', status: factStatus(c.nric_status) },
-      { key: 'behaviour', status: behaviour },
+      { key: 'school', status: st(c.school_status) },
+      { key: 'name', status: st(c.name_status) },
+      { key: 'ic_no', status: st(c.nric_status) },
+      { key: 'behaviour', status: cap ? 'not' : behaviour },
     ]
   }
   if (dt === 'income_support_doc') {
-    // V1: the declared-income supporting doc. It NAMES THE EARNER, not the student, so there
-    // is no student name-match — the READ is the signal (a blank image can't prove a wage).
-    // 'Evidence' = did it read as a real support document; 'Amount' when a figure was found.
-    const c = doc.support_doc_check
-    if (!c) return []
-    const facts: DocumentFactLabel[] = [
-      { key: 'evidence', status: c.read_status === 'read' ? 'verified' : 'not' },
-    ]
-    if ((c.amount || '').trim()) facts.push({ key: 'amount', status: 'verified' })
-    return facts
+    // V1: the declared-income supporting doc. It NAMES THE EARNER, not the student, so there is no
+    // student name-match: the READ is the signal. Chip Sprint 3: Evidence amber when not read (a
+    // person looks); the amount is a plain value in the drawer.
+    return supportFacts(doc)
   }
   if (dt === 'water_bill' || dt === 'electricity_bill') {
     const c = doc.utility_check
@@ -355,21 +298,18 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     // (an ELECTRICITY bill / MyKad / junk) — shows the red "Wrong type" chip like every other doc,
     // even if utility_check read some fields off the wrong document (those reads are then capped
     // red / dropped).
-    if (!c) return gf ? [gf] : []
-    // Address · Current · Reasonable always; Outstanding only when arrears > the charge
-    // (a real hardship signal, shown green). 'current'/'stale'/'unknown' map through
-    // factStatus directly (current→green, stale→amber, unknown→grey). Capped red when the
-    // genuineness fact is wrong-type — the reads came off the wrong document.
-    const facts: DocumentFactLabel[] = [
-      { key: 'address', status: cap ? 'not' : addressFactStatus(c.address_status) },
-      cap ? { key: 'current', status: 'not' } : utilityCurrencyFact(c.current_status),
-      { key: 'reasonable', status: cap ? 'not' : reasonableStatus(c.reasonable_status) },
+    // Chip Sprint 2 (owner 2026-11-28): Type (the genuineness chip) · Name · Address · Date. The amount
+    // is a plain value (the server serves it, the drawer draws it); Reasonable and Outstanding are values in the
+    // opened document's Checks panel, never chips. A wrong type caps Name / Address / Date red.
+    const tf: DocumentFactLabel[] = gf ? [{ ...gf, key: 'type' }] : []
+    if (!c) return tf
+    const capIt = (f: DocumentFactLabel): DocumentFactLabel => (cap ? { key: f.key, status: 'not' } : f)
+    return [
+      ...tf,
+      capIt(utilityNameFact(c.name, c.name_note)),
+      capIt({ key: 'address', status: addressFactStatus(c.address_status) }),
+      capIt(utilityDateFact(c.current_status)),
     ]
-    if (!cap && c.outstanding_status === 'arrears') {
-      facts.push({ key: 'outstanding', status: 'verified' })
-    }
-    if (gf) facts.push(gf)
-    return facts
   }
   return gf ? [gf] : []
 }
@@ -416,10 +356,22 @@ export function spmExamYear(documents: AdminApplicantDocument[] | undefined): Sp
 }
 
 /**
+ * TD-733: does this SPM slip back the student's school? Its `SEKOLAH :` row was read and matches,
+ * on an SPM slip (never a higher result in the slot) the genuineness check has not called the wrong
+ * document. A tick only, never a drawer chip (owner, 25 Nov).
+ */
+export function slipSchoolVerified(doc: AdminApplicantDocument): boolean {
+  const c = doc.academic_check
+  if (doc.doc_type !== 'results_slip' || !c || c.higher_kind || !(c.school || '').trim()) return false
+  return !genuinenessCaps(genuinenessFact(doc)) && factStatus(c.school_status) === 'verified'
+}
+
+/**
  * The STPM sitting year, read off the live higher-results document (`higher_check.exam_year`, which
  * the api already serves with its route-aware currency). The twin of `spmExamYear`: it qualifies
- * the merit score of an STPM student, whose merit comes from STPM, never from an SPM slip. Null
- * when there is no live higher-results document or it prints no year.
+ * the merit score of an STPM student, whose merit comes from STPM, never from an SPM slip. Since
+ * TD-735 it also serves a Matriculation / Asasi / Diploma transcript's year (the end year of its
+ * session). Null when there is no live higher-results document or no year was read.
  */
 export function higherExamYear(documents: AdminApplicantDocument[] | undefined): SpmExamYear | null {
   const doc = (documents || []).find(
@@ -430,6 +382,18 @@ export function higherExamYear(documents: AdminApplicantDocument[] | undefined):
   const check = doc?.higher_check
   if (!check) return null
   return { year: (check.exam_year || '').trim(), status: check.exam_year_status || '' }
+}
+
+/**
+ * The college a Matriculation / Asasi / Diploma student's higher-results document PRINTS
+ * (`higher_check.institution`, TD-734): shown as read, with no tick. '' when none is read (the api
+ * already blanks an issuer such as KEMENTERIAN in place of a college).
+ */
+export function higherCollegeRead(documents: AdminApplicantDocument[] | undefined): string {
+  const doc = (documents || []).find(
+    (d) => d.doc_type === 'higher_results' && !d.superseded_at && !!(d.higher_check?.institution || '').trim(),
+  )
+  return (doc?.higher_check?.institution || '').trim()
 }
 
 // ── Utility-bill key values (at-a-glance, so the reviewer needn't open the document) ─────────
@@ -481,41 +445,20 @@ export function utilityBillValues(doc: AdminApplicantDocument): UtilityValue[] {
 
 /**
  * The school-leaving certificate's VALUES to show inline under its chips (owner 2026-07-15):
- * the school name, the conduct rating (kelakuan), and the co-curricular / leadership notes
- * (activities). labelKey maps to admin.scholarship.docsDrawer.certValue.*. Empty ones are omitted.
+ * the conduct rating (kelakuan) only. The co-curricular / leadership notes (activities) moved to the
+ * opened Checks panel (TD-817: free text can hold a school or a name). labelKey maps
+ * to admin.scholarship.docsDrawer.certValue.*. An empty one is omitted. The school name left the drawer
+ * at chip S5 Phase D: the opened document's Checks panel shows it beside the application's school
+ * (the drawer row shows no names, IC numbers or schools).
  */
 export function schoolLeavingValues(doc: AdminApplicantDocument): UtilityValue[] {
   const c = doc.school_leaving_check
   if (!c) return []
   const out: UtilityValue[] = []
-  // Owner 2026-07-15: the school + conduct VALUES are redundant with their (green) chips in the clean
-  // case — show them ONLY when there's a discrepancy worth the officer's eye: a non-matching school,
-  // or a middling/poor conduct. The leadership notes always show (they're not on any chip).
-  if ((c.school || '').trim() && c.school_status !== 'match' && c.school_status !== 'no_ref') {
-    out.push({ labelKey: 'school', value: c.school.trim() })
-  }
+  // Owner 2026-07-15: the conduct VALUE is redundant with its (green) chip in the clean case — show it
+  // ONLY when it is worth the officer's eye: a middling/poor conduct.
   if ((c.kelakuan || '').trim() && (c.kelakuan_status === 'concern' || c.kelakuan_status === 'bad')) {
     out.push({ labelKey: 'behaviour', value: c.kelakuan.trim() })
   }
-  if ((c.activities || '').trim()) out.push({ labelKey: 'notes', value: c.activities.trim() })
   return out
-}
-
-// ── Document pill (the row's aggregate badge) ────────────────────────────────
-
-export type DocumentPill = 'verified' | 'check' | 'unread'
-
-/**
- * The row's badge is the ROLL-UP of its fact colours:
- *   unread  — no fact could be assessed yet (the check hasn't run);
- *   verified— every assessable fact is verified;
- *   check   — at least one fact is partial or not-verified.
- * Deriving from documentFacts means the earner IC (parent_ic) is judged by its income
- * relationship check, not the student-identity verdict it never gets — which removes the
- * old "earner IC always Unread" bug.
- */
-export function documentPill(doc: AdminApplicantDocument): DocumentPill {
-  const facts = documentFacts(doc).filter((f) => f.status !== 'unknown')
-  if (facts.length === 0) return 'unread'
-  return facts.every((f) => f.status === 'verified') ? 'verified' : 'check'
 }

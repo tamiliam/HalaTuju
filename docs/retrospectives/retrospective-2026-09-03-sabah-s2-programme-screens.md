@@ -12,7 +12,7 @@ Intake still `{"open":false}` — the deploy opened nothing.
 
 ## The point
 
-The owner's acceptance test, verbatim: *"Suresh, as org admin you may start the new programme, and
+The owner's acceptance test, verbatim: *"The org admin, as org admin you may start the new programme, and
 you can do everything on your own without any work from me."*
 
 Before this, neither a `Programme` nor a `ScholarshipCohort` could be created anywhere — no

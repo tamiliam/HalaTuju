@@ -6,7 +6,7 @@ Check-1 arc shipped. All five fixes deployed to prod the same day.
 ## What Was Built (deployed)
 1. **Orientation-robust SPM slip parse** (`c416c2e`). The deterministic positional parser only ran on *upright*
    slips — a sideways/keystoned phone photo clustered into nonsense, fell back to Gemini, and Gemini transposed
-   grades (the recurring "Pavalaharasi/Sharmila reads wrong" bug). Fix: capture a per-word baseline angle
+   grades (the recurring "Yazhini/Ishwari reads wrong" bug). Fix: capture a per-word baseline angle
    (`_vision_words`) and **de-rotate every centroid by the slip's median angle** before grouping (`_group_rows`),
    **gated** so an upright slip (|θ|<25°) is never perturbed. Verified against **four real slips frozen as fixtures**
    (`tests/fixtures/slips/`): 2 upright (unchanged), 1 rotated-90°, 1 rotated-90°+keystone Type-2. (Diagnostic
@@ -32,11 +32,11 @@ Check-1 arc shipped. All five fixes deployed to prod the same day.
 - The **fixture-based** slip fix ended the deploy-and-pray loop: one capture → freeze 4 real slips → fix against all
   four locally → deploy once, correct.
 - All verdicts recompute per request, so three of the fixes needed **no re-OCR** — the deploy alone corrected the tiles.
-- Every fix shipped with a regression test pinned to the exact real-student case (Sharvani, Divashini, Sharvin).
+- Every fix shipped with a regression test pinned to the exact real-student case (three students; names removed).
 
 ## What Went Wrong
 1. **Slip-parser whack-a-mole before the reset.** *Symptom:* rotation/orphan-gate/split-merge each fixed one slip and
-   broke another (incl. upright Theepicaa); reset to `f507c83`. *Root cause:* iterating against the live UI with no
+   broke another (incl. upright Harini); reset to `f507c83`. *Root cause:* iterating against the live UI with no
    real-data fixtures — every change was a guess validated only by deploying. *Fix:* the capture-then-fixture
    discipline is now the standing rule (lesson added); a slip-parser change ships only when all four real fixtures pass.
 2. **`offer_no_identity` showed a raw key.** *Symptom:* the student Action Centre rendered

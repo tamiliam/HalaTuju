@@ -145,7 +145,7 @@
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::own_both",
-      "value": 58
+      "value": 55
     },
     {
       "on": "2026-10-04",
@@ -153,7 +153,7 @@
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::stranger",
-      "value": 62
+      "value": 59
     },
     {
       "on": "2026-10-04",
@@ -161,7 +161,7 @@
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::own_unread",
-      "value": 58
+      "value": 55
     },
     {
       "on": "2026-10-04",
@@ -169,7 +169,7 @@
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::none",
-      "value": 60
+      "value": 57
     },
     {
       "on": "2026-10-04",
@@ -241,7 +241,7 @@
       "why": "Request #39 Sprint 3 review (nit 5): the staff lists whose membership reads permissions, as an org_admin at 2 vs 5 staff with half on a saved custom set. staff_permissions.team_holding reads the custom rows in ONE query whatever their number, so the two readings EQUAL: a person costs nothing extra.",
       "ledger": "query_budgets",
       "key": "api/v1/admin/reviewers/::GET::2-staff",
-      "value": 6
+      "value": 5
     },
     {
       "on": "2026-10-19",
@@ -249,7 +249,7 @@
       "why": "Request #39 Sprint 3 review (nit 5): the staff lists whose membership reads permissions, as an org_admin at 2 vs 5 staff with half on a saved custom set. staff_permissions.team_holding reads the custom rows in ONE query whatever their number, so the two readings EQUAL: a person costs nothing extra.",
       "ledger": "query_budgets",
       "key": "api/v1/admin/reviewers/::GET::5-staff",
-      "value": 6
+      "value": 5
     },
     {
       "on": "2026-11-04",
@@ -400,7 +400,9 @@
     "2026-11-10 audit sprint A3.8, the money modules, moves only: apps/scholarship/contracts.py and apps/scholarship/sponsorship.py became packages under re-export __init__.py files (contracts: numbering, variables, errors, authoring, quiz, docx_import, deployment, readers, render; _gemini_generate, generate_quiz and segment_docx stay in the package root so every patch of them still lands; sponsorship: errors, wallet, credits, membership, offers, acceptance, lapse). Both oversize_files entries (1155, 999) were REMOVED from budget. bursary.py::render_agreement_html (151) now assembles three section builders in the new agreement_html.py, so its long_functions entry was REMOVED and bursary.py was LOWERED 890 -> 791. services/offer_sync.py::autofill_pathway_from_offer (192) is now 96 lines over four helpers in the same file; its long_functions entry was REMOVED and the H15 _moved record that let it follow its code is pruned. No new module is over 600 and no function reaches 150, so no ledger gained a member; the frozen baseline is untouched and BASELINE_SHA256 was NOT re-pinned. Nothing was raised. apps/courses/views_staff.py::AdminInviteView.post is deferred to a later split, on top of the team-membership change to that file.",
     "2026-11-10 team-membership sprint M1a, split before the feature, moves only: the staff fence (_ORG_ADMIN_MANAGEABLE_ROLES, PROGRAMME_STAFF_ROLES, _DELETABLE_ROLES, _deletable_now, _staff_target_manageable) moved verbatim from apps/courses/views_admin.py to the new apps/courses/staff_fence.py and is re-exported from views_admin.py (one lazy import of scholarship_staff inside _deletable_now breaks the cycle; no new courses -> scholarship statement). oversize_files for apps/courses/views_admin.py was LOWERED 795 -> 765, the measured size. The two T5c P3 role-label guard keys follow their code to courses/staff_fence.py. No ledger gained a member, so no _moved record; the frozen baseline is untouched and BASELINE_SHA256 was NOT re-pinned. Nothing was raised.",
     "2026-11-16 student-help sprint H3b, split before the feature, moves only: `_PATHWAY_QUERY_KINDS`, `_sync_pathway_confirm` and `_sync_household_size_confirm` moved verbatim from apps/scholarship/check2_queries.py to the new apps/scholarship/check2_confirms.py (95 lines) and are re-exported from check2_queries.py, so every import and patch on the old path still works. check2_queries.py fell 674 -> 593, under the 600-line standard, so `test_a_listed_file_that_shrank_has_its_entry_lowered` asked for its `budget.oversize_files` line to be REMOVED, and it was. The frozen `baseline` still records 655 and is untouched, so BASELINE_SHA256 did not move. No ledger gained a member, no _moved record.",
-    "2026-11-19 audit closure CH-07 (A3.11 One Gemini helper): `scholarship::_gemini_generate` LEFT `budget.duplicated_names` (3 -> 0; the ledger is now empty). The seam has ONE home, `contracts._gemini_generate`; `apply_copy_draft` and `sponsor_terms` lost their own copies and call it through `gemini.generate_with_fallback`, mapping its two config refusals (`quiz_ai_unconfigured`, `quiz_ai_unavailable`) back to their own error classes and codes. This SUPERSEDES the 2026-09-19 H7 note above that kept the three names on purpose. Every patch() of the removed copies now targets `apps.scholarship.contracts._gemini_generate`. Nothing was raised and no name added; `baseline` is untouched."
+    "2026-11-19 audit closure CH-07 (A3.11 One Gemini helper): `scholarship::_gemini_generate` LEFT `budget.duplicated_names` (3 -> 0; the ledger is now empty). The seam has ONE home, `contracts._gemini_generate`; `apply_copy_draft` and `sponsor_terms` lost their own copies and call it through `gemini.generate_with_fallback`, mapping its two config refusals (`quiz_ai_unconfigured`, `quiz_ai_unavailable`) back to their own error classes and codes. This SUPERSEDES the 2026-09-19 H7 note above that kept the three names on purpose. Every patch() of the removed copies now targets `apps.scholarship.contracts._gemini_generate`. Nothing was raised and no name added; `baseline` is untouched.",
+    "2026-11-28 TD-799 spending code fix, a move before growth: `IngestReport` MOVED out of apps/scholarship/spending_import.py into the new apps/scholarship/spending_findings.py (re-exported under the same name), because spending_import.py sat at 760 against its 749 (+20) and the fix adds the DuitNow-type rule and the missing-from-newer finding. spending_import.py ends at 691 and its oversize_files entry was LOWERED 749 -> 691, as the tightness test asks. spending_findings.py, spending_types.py and spending_coverage.py are all under 600, so no ledger gained a member and no _moved record is needed; the frozen baseline is untouched and BASELINE_SHA256 was NOT re-pinned. Nothing was raised.",
+    "2026-11-28 TD-799 review round 1, moves before growth: the paged Drive read moved out of apps/scholarship/sheets.py (596 against the 600 standard) into the new apps/scholarship/spending_sheet.py, because the fix adds a grid-size lookup; `sheets.read_spending_report` keeps its name and hands to it. `drive_sources` moved out of apps/scholarship/spending_import.py into the new apps/scholarship/spending_drive.py (a wrapper of the same name and contract stays), because the fix adds the same-date sibling reads. spending_import.py ends at 654 and its oversize_files entry was LOWERED 691 -> 654, as the tightness test asks. sheets.py ends at 582; spending_sheet.py, spending_drive.py and spending_coverage.py are all under 600, so no ledger gained a member and no _moved record is needed; the frozen baseline is untouched and BASELINE_SHA256 was NOT re-pinned. Nothing was raised."
   ],
   "baseline": {
     "recorded_on": "2026-09-19",
@@ -667,7 +669,7 @@
       "apps/scholarship/partner_comms.py": 627,
       "apps/scholarship/programme_overview.py": 819,
       "apps/scholarship/scheduling.py": 711,
-      "apps/scholarship/spending_import.py": 749,
+      "apps/scholarship/spending_import.py": 654,
       "apps/scholarship/views_sponsor.py": 718,
       "halatuju/settings/base.py": 611
     },
@@ -815,8 +817,8 @@
       "apps/scholarship/tests/test_whatsapp.py": 1
     },
     "query_budgets": {
-      "api/v1/admin/scholarship/applications/<int:pk>/::GET::no-documents": 33,
-      "api/v1/admin/scholarship/applications/<int:pk>/::GET::three-documents": 33
+      "api/v1/admin/scholarship/applications/<int:pk>/::GET::no-documents": 32,
+      "api/v1/admin/scholarship/applications/<int:pk>/::GET::three-documents": 32
     }
   }
 }

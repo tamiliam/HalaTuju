@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n'
 import { validateIc } from '@/lib/ic-utils'
 import { claimNric, updateProfile } from '@/lib/api'
 import { isValidPhone, chosenProgrammeToApi } from '@/lib/scholarship'
+import { memberNameMissing, siblingSplitPayload, withMemberNames } from '@/lib/familyRosterSave'
 import { EMPTY_FAMILY, EMPTY_PATHWAY } from '@/components/profile/profileFields'
 import { useToast } from '@/components/ToastContext'
 import { KEY_PROFILE } from '@/lib/storage'
@@ -18,12 +19,15 @@ import type { ProfileForm } from './useProfileForm'
 
 export type EditingSection = 'identity' | 'contactDetails' | 'contact' | 'family' | 'application' | null
 
+/** The profile links that open a section in edit mode: the hash to the section it opens. */
+const HASH_SECTIONS: Record<string, NonNullable<EditingSection>> = { '#pathway': 'application', '#household': 'family' }
+
 export function useProfileEditor(f: ProfileForm) {
   const router = useRouter()
   const { t } = useT()
   const { token, refreshProfile } = useAuth()
   const { showToast } = useToast()
-  const { name, setName, nric, gender, setGender, nationality, setNationality, bumiputera, setBumiputera, state, setState, address, setAddress, postalCode, setPostalCode, city, setCity, email, setEmail, householdIncome, setHouseholdIncome, householdSize, setHouseholdSize, colorblind, setColorblind, disability, setDisability, nricDraft, setNricError, family, setFamily, pathwayForm, setPathwayForm, angkaGiliran, setAngkaGiliran, school, setSchool, contactEmail, setContactEmail, contactPhone, setContactPhone, whatsappOptIn, setWhatsappOptIn, loading, setSaving, savedBumiputera, icEditable, nameEditable, loadData, postcode } = f
+  const { name, setName, nric, gender, setGender, nationality, setNationality, bumiputera, setBumiputera, state, setState, address, setAddress, postalCode, setPostalCode, city, setCity, email, setEmail, householdIncome, setHouseholdIncome, householdSize, setHouseholdSize, colorblind, setColorblind, disability, setDisability, nricDraft, setNricError, family, setFamily, pathwayForm, setPathwayForm, angkaGiliran, setAngkaGiliran, school, setSchool, preUStudiedAt, setPreUStudiedAt, contactEmail, setContactEmail, contactPhone, setContactPhone, whatsappOptIn, setWhatsappOptIn, loading, setSaving, savedBumiputera, icEditable, nameEditable, loadData, postcode } = f
 
   // Optional "return to" target (e.g. ?next=/scholarship/apply) so an edit started
   // from the application flow can come straight back. Restricted to internal
@@ -45,6 +49,12 @@ export function useProfileEditor(f: ProfileForm) {
       showToast(t('profile.invalidPhone'), 'error')
       return false
     }
+    // School is required, as on /apply (a blank was wiping the stored school). Gated on the
+    // Application section, the only place it is editable, so no other section's save is blocked.
+    if (editingSection === 'application' && !school.trim()) {
+      showToast(t('scholarship.apply.error.school'), 'error')
+      return false
+    }
     // Household income + size are shared with /apply and feed the per-capita need calc, so
     // they carry the SAME strict rules here (size integer 1–20; income required, ≥0) — a bad
     // value must not be saveable on /profile and flow into the application. Only gated on the
@@ -58,6 +68,10 @@ export function useProfileEditor(f: ProfileForm) {
       const income = parseInt(householdIncome, 10)
       if (!householdIncome.trim() || Number.isNaN(income) || income < 0) {
         showToast(t('profile.invalidHouseholdIncome'), 'error')
+        return false
+      }
+      if (family.otherFamilyMembers.some(memberNameMissing)) {
+        showToast(t('scholarship.nextSteps.story.cardA.memberNameRequired'), 'error')
         return false
       }
     }
@@ -113,6 +127,9 @@ export function useProfileEditor(f: ProfileForm) {
       disability,
       angka_giliran: angkaGiliran,
       school,
+      // Pre-U sprint: sent ONLY from the Application section, so another section's save never
+      // writes the shown STPM prefill (TD-734) the student has not confirmed.
+      ...(editingSection === 'application' ? { pre_u_studied_at: preUStudiedAt.trim() } : {}),
       // Structured family roster (the backend copies it onto an open application).
       father_name: family.fatherName.trim(),
       father_occupation: family.fatherOccupation,
@@ -120,9 +137,11 @@ export function useProfileEditor(f: ProfileForm) {
       mother_name: family.motherName.trim(),
       mother_occupation: family.motherOccupation,
       mother_occupation_other: family.motherOccupation === 'other' ? family.motherOccupationOther.trim() : '',
-      other_family_members: family.otherFamilyMembers,
+      other_family_members: withMemberNames(family.otherFamilyMembers),
       siblings_in_school: family.siblingsInSchool,
       siblings_in_tertiary: family.siblingsInTertiary,
+      // Family list contract: the stored "finished" (null until answered, never 0) and moved out.
+      ...siblingSplitPayload(family.siblingsFinishedTertiary, family.siblingsFinishedAway),
       // Pathway / "Your Plans" (the backend copies it onto an open application).
       pathway_certainty: pathwayForm.pathwayCertainty,
       chosen_pathway: pathwayForm.chosenPathway,
@@ -171,7 +190,7 @@ export function useProfileEditor(f: ProfileForm) {
   }
 
   const startEditing = (section: NonNullable<EditingSection>) => {
-    setSnapshot({ name, nric, gender, nationality, bumiputera, state, address, postalCode, city, email, householdIncome, householdSize, colorblind, disability, angkaGiliran, school, contactEmail, contactPhone, whatsappOptIn, family, pathwayForm })
+    setSnapshot({ name, nric, gender, nationality, bumiputera, state, address, postalCode, city, email, householdIncome, householdSize, colorblind, disability, angkaGiliran, school, preUStudiedAt, contactEmail, contactPhone, whatsappOptIn, family, pathwayForm })
     setEditingSection(section)
   }
 
@@ -181,7 +200,12 @@ export function useProfileEditor(f: ProfileForm) {
   useEffect(() => {
     if (loading || pathwayHashDone || typeof window === 'undefined') return
     setPathwayHashDone(true)
-    if (window.location.hash === '#pathway') startEditing('application')
+    // Income S2b: `/profile#household` (the Action Centre household-size card) opens the family section.
+    const section = HASH_SECTIONS[window.location.hash]
+    if (!section) return
+    startEditing(section)
+    // The data loads after the browser's own jump to the hash, so scroll once the section is open.
+    window.setTimeout(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.({ block: 'start' }), 0)
   }, [loading, pathwayHashDone, startEditing])
 
   const cancelEditing = () => {
@@ -201,6 +225,7 @@ export function useProfileEditor(f: ProfileForm) {
     setDisability(snapshot.disability as boolean || false)
     setAngkaGiliran(snapshot.angkaGiliran as string || '')
     setSchool(snapshot.school as string || '')
+    setPreUStudiedAt(snapshot.preUStudiedAt as string || '')
     setContactEmail(snapshot.contactEmail as string || '')
     setContactPhone(snapshot.contactPhone as string || '')
     setWhatsappOptIn(snapshot.whatsappOptIn as boolean ?? true)

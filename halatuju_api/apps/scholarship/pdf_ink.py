@@ -96,18 +96,23 @@ def ink_op(count: int) -> dict:
 
 
 def ink_ops(data: bytes) -> list:
-    """[the ink op] for a PDF whose page 1 passes `pdf_render_check` (the render pre-filter), else []."""
-    from .pdf_pages import _checked
-    n = _checked(data, lambda n: [0])
-    return [ink_op(n)] if n > 0 else []
+    """[the ink op] for a PDF whose page 1 passes `pdf_render_check` (the render pre-filter) AS IT IS, else [].
+    TD-952: a file refused only for being saved again is drawn from pdfium's copy for the AI's picture, but its
+    ink is never read: the ink only ever serves a rules lane's lock on the text layer, and that file has none. So
+    the strict gate (`render_refusal`) decides here, and no pdfium copy is asked for."""
+    from .pdf_render_check import render_refusal
+    n, why = render_refusal(data, lambda n: [0])
+    return [ink_op(n)] if why is None and n > 0 else []
 
 
-def page1_ink(data: bytes):
+def page1_ink(data: bytes, account=None):
     """Page 1's ink answer, or None (no answer: refused). `pdf_rules_pages.pdf_page1_layout` asks the same op in the
-    layout's own child, so this is normally the child memo's answer and spawns nothing."""
+    layout's own child, so this is normally the child memo's answer and spawns nothing. ``account``: the upload,
+    when ``data`` is pdfium's copy of a rebuilt file (TD-REBUILD-HIDDEN, `pdf_rebuild_text.copy_source`): a child
+    run on the copy is charged to the upload's pdfium budget (`pdfium_run.ask`)."""
     from . import pdfium_run
     ops = ink_ops(data) if data else []
-    got = pdfium_run.ask(data, ops) if ops else None
+    got = pdfium_run.ask(data, ops, **({} if account is None else {'account': account})) if ops else None
     return got[0] if got else None
 
 

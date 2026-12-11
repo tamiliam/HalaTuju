@@ -8,12 +8,12 @@
  */
 import { screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const HOLD = { name: 'admin.scholarship.cooloff.holdAward' }
 const CANCEL = { name: 'admin.scholarship.cooloff.cancelDecline' }
 const AWARD_DUE = { award_due_at: '2026-12-01T00:00:00Z' }
@@ -40,7 +40,7 @@ describe('the cool-off buttons follow the served flags', () => {
 
   it('a served false hides the control whatever the role', async () => {
     const app = { ...buildApplicationDetail('rejected', {}), can_write: false, can_cancel_decline: false }
-    renderCockpit({ role: 'qc', app })
+    renderCockpit({ role: 'reviewer', app })
     await loaded()
     expect(screen.queryByRole('button', CANCEL)).toBeNull()
   })

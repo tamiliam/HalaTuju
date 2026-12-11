@@ -20,11 +20,11 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student
 from django.utils import timezone
 
-STUDENT_NRIC = '060606-14-1234'
+STUDENT_NRIC = '030303-14-1234'
 STUDENT = 'Anbu A/L Devaraj'
-FATHER, FATHER_NRIC = 'Devaraj A/L Munusamy', '700707-14-5671'
-MOTHER, MOTHER_NRIC = 'Kamala A/P Suppiah', '720808-14-5682'
-STRANGER, STRANGER_NRIC = 'Lim Ah Kow', '650303-07-5123'
+FATHER, FATHER_NRIC = 'Devaraj A/L Munusamy', '000101-14-5671'
+MOTHER, MOTHER_NRIC = 'Kamala A/P Suppiah', '030303-14-5682'
+STRANGER, STRANGER_NRIC = 'Lim Ah Kow', '000101-07-5123'
 
 
 def _doc(app, doc_type, **kw):
@@ -48,7 +48,9 @@ class TheStudentsIcMustReadItsNric(TestCase):
         self.assertEqual(ic_identity_blockers(app), ['ic_unreadable'])
         self.assertIn('ic_unreadable', consent_blockers(app))
         identity = next(f for f in build_verdict(app) if f['fact'] == 'identity')
-        self.assertEqual(identity['status'], 'gap')                   # the verdict agrees with the gate
+        # P2b2: a red IC No alone = Probable (owner ruling 10 Dec 2026 ~16:10, IC option 2);
+        # the gate still blocks on ic_unreadable.
+        self.assertEqual(identity['status'], 'review')
         self.assertIn('ic_unreadable', set(_ticketable_unresolved(app)) & STUDENT_DOC_REQUEST_CODES)
 
     def test_it_blocks_even_when_the_profile_has_no_nric_to_compare(self):
@@ -151,8 +153,10 @@ class AnStrNobodyMatchedCarriesNoClusterPastTheGate(TestCase):
         self.assertIs(salary_income_satisfied(app, str_must_match=True), False)
         # A second working member whose IC never arrived: the early return used to wave the whole
         # household through on the father's STR-carried cluster; now her missing IC is asked.
+        # Family list: the family answers decide who earns, so the mother's occupation changes too.
         app.income_working_members = ['father', 'mother']
-        app.save(update_fields=['income_working_members'])
+        app.mother_occupation = 'private'
+        app.save(update_fields=['income_working_members', 'mother_occupation'])
         self.assertIn('parent_ic_missing:mother', income_doc_blockers(app))
 
 
@@ -210,8 +214,10 @@ class AnUnmatchedStrIsNoWorkingMembersIncomeProofEither(TestCase):
         self._mother_cluster(app)
         self._father_ic(app)
         self._str(app, STRANGER, STRANGER_NRIC)
+        # The family answers decide who earns: both parents carry an earning code here.
         self.assertEqual(sorted(income_doc_blockers(app)),
-                         ['income_evidence_missing:mother', STR_NOT_HOUSEHOLD])
+                         ['income_evidence_missing:father', 'income_evidence_missing:mother',
+                          STR_NOT_HOUSEHOLD])
 
     def test_probe_1c_the_str_route_dodge_is_closed(self):
         """The probe-1 family on the STR route (earner = the mother, the father's IC never uploaded,

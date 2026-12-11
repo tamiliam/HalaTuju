@@ -24,7 +24,7 @@
  * `renderCockpit` installs a spy and `expectNoConsoleErrors()` — wired into an `afterEach` by
  * `installCockpitConsoleGuard()` — fails the test that produced one.
  */
-import { act, render, type RenderResult } from '@testing-library/react'
+import { act, render, screen, type RenderResult } from '@testing-library/react'
 import type { JSXElementConstructor, ReactNode } from 'react'
 
 import { AdminScholarshipDetailView } from '@/app/admin/scholarship/[id]/view'
@@ -78,13 +78,16 @@ export interface CockpitAuth {
   /** The served permission list (#39). Defaults to the role's PRESET, as `/admin/role/` serves it;
    *  pass a list to mount a person with a saved CUSTOM set. */
   permissions?: string[]
+  /** The served `page_keys` (the doors the page reads). Defaults to the role's preset; pass the preset plus
+   *  a key to mount a team member GRANTED it, as `GET /admin/role/` serves them (TD-851). */
+  pageKeys?: string[]
 }
 
 /** The id a QC or org_admin signs in as by default — deliberately NOT the assignee's, because a
  *  `qc` who reviewed the case may not QC it (the cockpit hides the panel; the backend refuses). */
 export const OTHER_ADMIN_ID = 43
 
-function authFor({ role, adminId, token = 'test-token', permissions }: CockpitAuth) {
+function authFor({ role, adminId, token = 'test-token', permissions, pageKeys }: CockpitAuth) {
   const own = adminId !== undefined
     ? adminId
     : (role === 'reviewer' || role === 'admin' ? ASSIGNED_ADMIN_ID : OTHER_ADMIN_ID)
@@ -95,7 +98,7 @@ function authFor({ role, adminId, token = 'test-token', permissions }: CockpitAu
       is_super_admin: role === 'super',
       role,
       permissions: permissions ?? servedPermissions(role),
-      page_keys: servedPageKeys(role),   // M3c: the cockpit reads the server's doors
+      page_keys: pageKeys ?? servedPageKeys(role),   // M3c: the cockpit reads the server's doors
       admin_id: own,
       admin_name: 'Test Officer 04',
       org_name: 'Test Organisation',
@@ -109,7 +112,7 @@ function authFor({ role, adminId, token = 'test-token', permissions }: CockpitAu
 /** POST-AWARD-CUT: the write flags the server serves (`views_admin.base.served_write_flags`); access S1 adds
  *  the QC door (`can_qc`) and the pre-award close door (`can_close_pre_award`). */
 type WriteFlags = Partial<Pick<AdminScholarshipDetail,
-  'can_write' | 'can_cancel_decline' | 'can_tranche' | 'can_qc' | 'can_close_pre_award'>>
+  'can_write' | 'can_cancel_decline' | 'can_tranche' | 'can_qc' | 'can_close_pre_award' | 'can_reopen_decision' | 'can_grant_uploads'>>
 const ALL_WRITES: WriteFlags = { can_write: true, can_cancel_decline: true, can_tranche: true }
 
 /**
@@ -188,7 +191,9 @@ export function renderCockpit(options: CockpitOptions): MountedCockpit {
     can_cancel_decline: flags.can_cancel_decline ?? given.can_cancel_decline ?? false,
     can_tranche: flags.can_tranche ?? given.can_tranche ?? false,
     can_qc: flags.can_qc ?? given.can_qc ?? false,
-    can_close_pre_award: flags.can_close_pre_award ?? given.can_close_pre_award ?? false }
+    can_close_pre_award: flags.can_close_pre_award ?? given.can_close_pre_award ?? false,
+    can_reopen_decision: flags.can_reopen_decision ?? given.can_reopen_decision ?? false,
+    can_grant_uploads: flags.can_grant_uploads ?? given.can_grant_uploads ?? false }
   authModule.__cockpitAuth = auth
   primeCockpitApi(app)
   if (options.loadFails) {
@@ -260,6 +265,21 @@ export async function settleCockpit(): Promise<void> {
   await settleTick()
   await settleTick()
   await settleTick()
+}
+
+/**
+ * The shared "page is loaded AND settled" wait: the student's name, then `settleCockpit()`.
+ *
+ * The name showing is NOT settled. The load's passive effects are still queued when it appears
+ * (DecisionCard resets its alert in one effect and attaches the phone-bar alert listener in
+ * another), so a press made straight after the name can lose its result on a slow machine. Every
+ * cockpit test that presses something waits through this, never on the bare name. Returns the
+ * name element, as `findByText` would.
+ */
+export async function cockpitLoaded(name = 'Test Student 07'): Promise<HTMLElement> {
+  const element = await screen.findByText(name)
+  await settleCockpit()
+  return element
 }
 
 /** One macrotask turn inside act. Three in a row, not a loop, so no lint suppression is needed. */

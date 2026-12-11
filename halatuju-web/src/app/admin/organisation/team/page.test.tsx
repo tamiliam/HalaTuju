@@ -410,6 +410,37 @@ describe('the Admins tab (2026-09-09)', () => {
     expect(screen.queryByText('Kavitha Raman')).toBeNull()
   })
 
+  it('S6b (owner order): an invitee holds no membership, so the served `tables` seats them nowhere; a revoked row stays', async () => {
+    mockApi.getAdmins.mockResolvedValue({ admins: [
+      { ...ADMINS[0], first_seen_at: '2026-10-01T08:00:00Z' },
+      { ...ADMINS[0], id: 21, name: 'Pending Admin', role: 'member', tables: [], first_seen_at: null },
+      { ...ADMINS[1], first_seen_at: null },                              // revoked, never in: keeps Restore's row
+    ] as unknown as api.AdminItem[] })
+    await openAdmins()
+    expect(screen.queryByText('Pending Admin')).toBeNull()
+    expect(screen.getAllByText('Shanti Subramaniam').length).toBeGreaterThan(0)
+  })
+
+  it('S6b: an invitee with an intended role is NOT seated on Admins, with or without served `tables` (the fallback never reads it)', async () => {
+    mockApi.getAdmins.mockResolvedValue({ admins: [
+      { ...ADMINS[0], first_seen_at: '2026-10-01T08:00:00Z' },
+      { ...ADMINS[0], id: 31, name: 'Invitee Admin', email: 'a@example.test', role: 'member', tables: [], intended_role: 'admin' },
+      { ...ADMINS[0], id: 32, name: 'Invitee Legacy', email: 'b@example.test', role: 'member', tables: undefined, intended_role: 'admin' },
+    ] as unknown as api.AdminItem[] })
+    await openAdmins()
+    expect(screen.queryByText('Invitee Admin')).toBeNull()
+    expect(screen.queryByText('Invitee Legacy')).toBeNull()
+    expect(screen.queryByText('admin.invitedAs')).toBeNull()
+  })
+
+  it('S6b: an invitee with an intended role of reviewer is NOT on the Reviewers table either', async () => {
+    mockApi.getAdmins.mockResolvedValue({ admins: [
+      { ...ADMINS[0], id: 33, name: 'Invitee Reviewer', email: 'c@example.test', role: 'member', tables: [], intended_role: 'reviewer' },
+    ] as unknown as api.AdminItem[] })
+    await loaded()
+    expect(screen.queryByText('Invitee Reviewer')).toBeNull()
+  })
+
   it('⚠ M1b (owner O3): offers NO Revoke, Restore or Delete here — they moved to Staff', async () => {
     await openAdmins()
     expect(screen.queryByText('admin.revoke')).toBeNull()
@@ -543,6 +574,23 @@ describe('what the reviewers table gained (2026-09-09)', () => {
     expect(ui().queryByText('admin.restore')).toBeNull()
   })
 
+  it('S6b (owner Q5): a reviewer with every switch off stays listed; no "Not signed in yet" pill is drawn here', async () => {
+    mockApi.listReviewers.mockResolvedValue({
+      reviewers: [
+        { ...REVIEWERS[0], signed_in: true },
+        { ...REVIEWERS[0], id: 77, name: 'Switches Off', email: 'off@example.org', signed_in: true,
+          tables: ['reviewers'] },
+      ] as unknown as api.AdminReviewer[],
+      programmes: giftChoices,
+    })
+    render(<AdminReviewersList />)
+    await waitFor(() => expect(screen.getAllByText('Switches Off').length).toBeGreaterThan(0))
+    for (const where of [ui(), within(cards())]) {
+      expect(where.queryByTestId('reviewer-not-signed-in-77')).toBeNull()
+      expect(where.getAllByText('admin.reviewers.status.active')).toHaveLength(2)
+    }
+  })
+
   it('⚠ shows finance no Revoke at all', async () => {
     viewerRole = { role: 'finance' }
     await loaded()
@@ -612,7 +660,7 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     manageable: true, tables: ['admins', 'reviewers'], admin_keys: ['see_all', 'spending'],
     reviewer_keys: ['review'], lead: false, remove: { admins: null, reviewers: 'has_open_cases' },
   } as unknown as api.AdminItem
-  const LEAD = { id: 32, name: 'Suresh T', email: 'suresh@example.org', role: 'org_admin',
+  const LEAD = { id: 32, name: 'Sampel T', email: 'sampel@example.org', role: 'org_admin',
     is_active: true, is_super_admin: false, org_name: null, created_at: '2026-01-01T00:00:00Z',
     manageable: false, tables: ['admins', 'reviewers', 'mentors'], admin_keys: [], reviewer_keys: ['review'],
     lead: true, remove: {} } as unknown as api.AdminItem
@@ -651,7 +699,7 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
 
   it('the organisation admin reads "Organisation admin (lead)", with no editor and no Remove', async () => {
     await openAdmins()
-    const row = rowOf('Suresh T')
+    const row = rowOf('Sampel T')
     expect(within(row).getByText('admin.team.leadChip')).toBeTruthy()
     expect(within(row).queryByText('admin.team.edit.admins')).toBeNull()
     expect(within(row).queryByTestId('remove-from-admins')).toBeNull()
@@ -793,7 +841,7 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
 
   it('Add Reviewer lists the server candidates and adds the one picked', async () => {
     mockApi.getTeamCandidates.mockResolvedValue({ table: 'reviewers', candidates: [
-      { id: 32, name: 'Suresh T', email: 'suresh@example.org', lead: true, mentor_only: false,
+      { id: 32, name: 'Sampel T', email: 'sampel@example.org', lead: true, mentor_only: false,
         tables: ['admins'], consequences: [] }] })
     mockApi.changeTeamTable.mockResolvedValue({ id: 32, table: 'reviewers', action: 'add', dry_run: true,
       role: 'org_admin', role_changed: false, added: ['review'], removed: [], consequences: [],
@@ -809,6 +857,17 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     fireEvent.click(go)
     await waitFor(() => expect(mockApi.changeTeamTable).toHaveBeenCalledWith(
       'reviewers', 32, 'add', false, { token: 'tok' }))
+  })
+
+  it('Add sheet (owner Q1): members only, so no candidate carries a "Not signed in yet" label', async () => {
+    mockApi.getTeamCandidates.mockResolvedValue({ table: 'reviewers', candidates: [
+      { id: 42, name: 'Working W', email: 'working@example.org', lead: false, mentor_only: false,
+        tables: [], consequences: [] }] })
+    await loaded()
+    fireEvent.click(screen.getByTestId('team-add-reviewers-open'))
+    const working = await screen.findByTestId('team-candidate-42')
+    expect((working as HTMLButtonElement).disabled).toBe(false)
+    expect(within(working).queryByTestId('team-candidate-not-signed-in-42')).toBeNull()
   })
 
   it('Add sits on the tab row, after the tabs and outside the tablist (owner 2026-11-08)', async () => {

@@ -292,7 +292,9 @@ class TestDocumentReplace(TestCase):
         self._remove_live(client, app)
         self.assertEqual(self._slip(client, app).status_code, 409)
 
-    def test_a_reviewers_ask_again_lets_exactly_one_more_in(self, *_):
+    def test_a_reviewers_ask_again_no_longer_lifts_the_limit(self, *_):
+        # TD-921 Q2=A (pin moved deliberately: the slip after "Ask again" was 201, now 409). "Ask again" stays
+        # and still stamps the item, but only "Allow more uploads" (or an officer's request) lets more in.
         app, client = self._case()
         item = self._ask(app, 'officer_3', source='officer', status='resolved', resolved_by='student',
                          params={'household_member': 'father'})       # raised before the uploads: spent
@@ -304,6 +306,12 @@ class TestDocumentReplace(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.status, 'open')
         self.assertIn('asked_again_at', item.params)
+        self.assertEqual(self._slip(client, app).status_code, 409)
+        resp = authed_client(reviewer).post(
+            f'/api/v1/admin/scholarship/applications/{app.id}/documents/allow-more/',
+            {'doc_type': 'salary_slip', 'household_member': 'father', 'request_code': '', 'extra': 1,
+             'reason': 'The payslip is cut off at the bottom.'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(self._slip(client, app).status_code, 201)
         self.assertEqual(self._slip(client, app).status_code, 409)
 

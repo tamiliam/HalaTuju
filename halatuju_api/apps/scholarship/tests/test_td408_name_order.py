@@ -64,13 +64,13 @@ class AReversedPatronymicIsAnotherPerson(SimpleTestCase):
                     self.assertEqual(match(a, b), want)
 
     def test_a_glued_or_split_token_inside_one_part_still_matches(self):
-        self.assertEqual(name_match('LAKSHMI A/P VIJAYAN', 'LAKSHMIA/P VIJAYAN'), 'match')      # #48 glue
-        self.assertEqual(name_match('RUSHAIND RA A/P KUMAR', 'RUSHAINDRA A/P KUMAR'), 'match')  # OCR space
+        self.assertEqual(name_match('MALINA A/P MANIKKAM', 'MALINAA/P MANIKKAM'), 'match')      # #48 glue
+        self.assertEqual(name_match('MAHESWA RI A/P KUMAR', 'MAHESWARI A/P KUMAR'), 'match')  # OCR space
 
     def test_the_tolerant_matcher_still_folds_within_each_part(self):
-        self.assertEqual(relationship_name_match('SARAVANAN A/L SUPRAMANIAM', 'SARAWANAN A/L SUPRAMANIAM'),
+        self.assertEqual(relationship_name_match('SELVARAJAN A/L PONNUSAMY', 'SELWARAJAN A/L PONNUSAMY'),
                          'match')
-        self.assertEqual(name_match('SARAVANAN A/L SUPRAMANIAM', 'SARAWANAN A/L SUPRAMANIAM'), 'mismatch')
+        self.assertEqual(name_match('SELVARAJAN A/L PONNUSAMY', 'SELWARAJAN A/L PONNUSAMY'), 'mismatch')
 
 
 class ANameWithoutAConnectorIsUnchanged(SimpleTestCase):
@@ -138,7 +138,7 @@ class TheFathersNameOffTheStudentsName(SimpleTestCase):
         for student, father in (('MARY ANAK JOHNNY', 'JOHNNY'), ('MARY AK JOHNNY', 'JOHNNY'),
                                 ('SITI BT AHMAD', 'AHMAD'), ('SITI BT. AHMAD', 'AHMAD'),
                                 ('SITI BTE AHMAD', 'AHMAD'), ('PETER ANAK LELAKI GABRIEL', 'GABRIEL'),
-                                ('AHMAD BIN ALI', 'ALI'), ('DIVASHINI A/P MURUGAN', 'MURUGAN')):
+                                ('AHMAD BIN ALI', 'ALI'), ('THENMOZHI A/P KUMARAN', 'KUMARAN')):
             with self.subTest(student):
                 self.assertEqual(father_name_from_ic(student), father)
 
@@ -229,11 +229,11 @@ class TheHouseholdSTR(TestCase):
             'profile_complete', income_route='str', income_earner='father', income_working_members=[],
             father_name='Johnny Anak Gabriel', mother_name='Rose Anak Bujang', father_occupation='private',
             mother_occupation='homemaker', other_family_members=[],
-            student=make_student(name='Mary Anak Johnny', nric='080808-13-5566'))
+            student=make_student(name='Mary Anak Johnny', nric='030303-13-5566'))
 
     def _cards_and_str(self, app, str_name):
-        for member, name, nric in (('father', 'JOHNNY ANAK GABRIEL', '700707-13-5671'),
-                                   ('mother', 'ROSE ANAK BUJANG', '720808-13-5682')):
+        for member, name, nric in (('father', 'JOHNNY ANAK GABRIEL', '000101-13-5671'),
+                                   ('mother', 'ROSE ANAK BUJANG', '030303-13-5682')):
             _doc(app, 'parent_ic', household_member=member, vision_run_at=timezone.now(),
                  vision_name=name, vision_nric=nric)
         _doc(app, 'str', vision_fields={
@@ -265,7 +265,7 @@ class TheBirthCertificateFatherRow(TestCase):
     def _row(self, bc_father):
         from apps.scholarship.income_engine.doc_checks import student_bc_check
         app = make_application('profile_complete', student=make_student(name='Mary Anak Johnny',
-                                                                        nric='080808-13-5566'))
+                                                                        nric='030303-13-5566'))
         bc = _doc(app, 'birth_certificate', vision_fields={'fields': {
             'bc_child_name': 'MARY ANAK JOHNNY', 'bc_father_name': bc_father}, 'error': ''})
         return student_bc_check(bc)['father_status']

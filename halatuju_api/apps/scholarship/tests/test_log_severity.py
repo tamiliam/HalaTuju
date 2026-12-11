@@ -112,8 +112,8 @@ class TheAuthLookupFailureNamesItsCaller(SimpleTestCase):
             self.assertEqual(views_admin._fetch_auth_data(['u1'], purpose='the applicant login email'), {})
         self.assertEqual(cm.records[0].levelname, 'ERROR')
         self.assertEqual(cm.records[0].getMessage(),
-                         'Failed to fetch auth.users data for the applicant login email')
-        self.assertIsNotNone(cm.records[0].exc_info)
+                         'Failed to fetch auth.users data for the applicant login email: RuntimeError')
+        self.assertIsNone(cm.records[0].exc_info)   # TD-862: class name only, no traceback
 
     def test_the_csv_export_keeps_its_own_words(self):
         from apps.courses import views_admin
@@ -121,7 +121,7 @@ class TheAuthLookupFailureNamesItsCaller(SimpleTestCase):
                 self.assertLogs('apps.courses.views_admin', level='ERROR') as cm:
             conn.cursor.side_effect = RuntimeError('x')
             views_admin._fetch_auth_data(['u1'])
-        self.assertEqual(cm.records[0].getMessage(), 'Failed to fetch auth.users data for CSV export')
+        self.assertEqual(cm.records[0].getMessage(), 'Failed to fetch auth.users data for CSV export: RuntimeError')
 
     def test_the_applicant_detail_serializer_names_itself(self):
         src = read_source(os.path.join(settings.BASE_DIR, 'apps', 'scholarship', 'serializers_admin', 'names.py'),

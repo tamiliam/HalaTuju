@@ -36,19 +36,39 @@ emailed for the next turn (#73 re-check L4); a mark made at assignment never sil
 who held a case before T1 keeps it, #73 re-check 2 L-A), on top of the recipient.
 
 ⚠ NO TEXT. A row holds ids only; the email says only that there is a new note, and links to the student page.
+
+REQUEST #74 (2026-12-10): a second kind, `NEW_DOCUMENT` ("New document"): a student answered an outstanding
+item (`ResolutionItem`) on the case after the first submit: an upload that matches an OPEN document request
+(`after_student_upload`, from the upload door right after `record_upload`), a typed answer or a confirm
+(`resolution.resolve_item` with by='student' and no document), "I don't have this" (`optional_asks.decline`),
+or a later upload that answers a declined request (`optional_asks.supersede_on_upload`, after the read).
+Never a 'system' or admin resolve. `source_id` is the item id; a second answer on the same item (after an
+admin's "Ask again", or an upload after a decline) RE-ARMS the same row (unseen again, `created_at` now),
+never a second row.
+  * WHO: the case holder only (`case_holder`). No holder: no row and no email.
+  * CLEARS when the holder opens the student's page (the admin detail GET); the notes keep clearing only
+    note rows. At assignment the rows of anyone who no longer holds the case are deleted
+    (`drop_new_documents_not_held`); the new holder gets no backlog.
+  * THE NOTE LOGIC IS FENCED to `REVIEWER_NOTE`: `sweep`, `unseen_counts` and `mark_unread_for_the_holder`
+    never read, count or delete a `NEW_DOCUMENT` row.
+  * EMAIL: none from here. The holder hears once a day, from the 08:00 digest (`new_document_digest`), which
+    reads the rows through `new_document_digest_rows`. The instant per-case email was retired (#74 digest).
+  * DROP-OFF (`DIGEST_DROP_STATUSES`): a case at one of these statuses shows no mark, no bell count and no
+    digest row. Its rows are kept, never deleted.
 """
 import logging
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from apps.courses import public as courses_public
 from . import surface_gates, usage
+from .family import DECIDED_STATUSES
 from .models import ReviewerNote, ScholarshipApplication, StaffNotification
 from .models.reviewer_notes import ORG_ADMIN, REVIEWER
-from .models.staff_notifications import REVIEWER_NOTE
+from .models.staff_notifications import NEW_DOCUMENT, REVIEWER_NOTE
 
 logger = logging.getLogger(__name__)
 
@@ -60,8 +80,15 @@ def org_admin_side(application):
     """The organisation's people on the org admin side: its active staff who may work students."""
     if not application.owning_organisation_id:
         return []
+    from . import staff_lifecycle
     staff = courses_public.staff_permissions.org_staff(application.owning_organisation_id)
-    return [a for a in staff if surface_gates.may_work_students(a)]
+    # A never-signed-in invitee is not working staff yet (2026-12-01): no alerts to them.
+    found = [a for a in staff if staff_lifecycle.has_signed_in(a) and surface_gates.may_work_students(a)]
+    if not found:
+        # A case note that reaches nobody: say so, with ids only (no name, no email).
+        logger.warning('Case note alert reaches nobody: organisation id=%s, application id=%s',
+                       application.owning_organisation_id, application.pk)
+    return found
 
 
 def the_other_side(application, *, side, writer):
@@ -166,12 +193,14 @@ def mark_unread_for_the_holder(application_id):
 
 def after_assignment(application_id):
     """The assign-emails cron's housekeeping for one case: `sweep`, `mark_unread_for_the_holder`, then
-    `sweep` again, so a reassignment between the two leaves no stale mark (#73 re-check 2 L-C). In its own
-    savepoint; the caller logs and carries on if it raises (it must never hold up the mail)."""
+    `sweep` again, so a reassignment between the two leaves no stale mark (#73 re-check 2 L-C). #74: then
+    the unseen new-document rows of anyone who no longer holds the case go (`drop_new_documents_not_held`).
+    In its own savepoint; the caller logs and carries on if it raises (it must never hold up the mail)."""
     with transaction.atomic():
         sweep(application_id)
         mark_unread_for_the_holder(application_id)
         sweep(application_id)
+        drop_new_documents_not_held(application_id)
 
 
 def _unseen_from_the_other_side(admin):
@@ -203,3 +232,149 @@ def unseen_counts(admin):
         from_reviewer=Count('application_id', distinct=True, filter=Q(note_role=REVIEWER)),
         from_org_admin=Count('application_id', distinct=True, filter=Q(note_role=ORG_ADMIN)))
     return {k: v or 0 for k, v in counts.items()}
+
+
+# ── Request #74: "New document" ─────────────────────────────────────────────────────────────────────────
+
+#: A case at one of these statuses leaves the "New document" mark, the bell count and the daily digest,
+#: and stays off at every later stage (owner, #74): 'interviewed' (Awaiting QC) plus `family.DECIDED_STATUSES`
+#: (recommended, the post-award stages and every end status). Status-based: when a case is moved back before
+#: QC, the bell and the mark show all its unseen rows again, and NEW answers reach the digest again (a
+#: digest window already sent is not sent twice). The rows stay. Change the set here, nowhere else.
+DIGEST_DROP_STATUSES = frozenset({'interviewed'}) | DECIDED_STATUSES
+#: The other side: the case is still with the reviewer. Every status is in exactly one of the two sets
+#: (a test pins it, so a new status fails until someone classifies it).
+DIGEST_KEEP_STATUSES = frozenset({'submitted', 'shortlisted', 'profile_complete', 'interviewing'})
+
+
+def case_holder(application):
+    """The one person who hears of a student's answer: the admin holding the case, if active and signed in
+    (a never-signed-in invitee is not a working team member yet, as `org_admin_side`). None when nobody
+    qualifies."""
+    person = application.assigned_to if application.assigned_to_id else None
+    if person is None or not person.is_active:
+        return None
+    from . import staff_lifecycle
+    return person if staff_lifecycle.has_signed_in(person) else None
+
+
+def _first_submitted(application):
+    """Has the student submitted at least once? The first submit date, else the submit stamp (an older row
+    has only that one, as `family_earners.submitted_before_cut_off` reads it)."""
+    return (getattr(application, 'first_submitted_at', None) or getattr(application, 'profile_completed_at', None)) is not None
+
+
+def student_answered(application, item_ids):
+    """A STUDENT answered the outstanding items ``item_ids`` on ``application``: the holder gets one unseen
+    row per item (re-armed if it was there). No email here: the 08:00 digest tells the holder.
+    Called INSIDE the writer's transaction, in its own savepoint: a failure here is logged (ids only) and
+    never undoes the student's answer."""
+    item_ids = sorted({int(i) for i in item_ids if i is not None})
+    if not item_ids:
+        return
+    try:
+        with transaction.atomic():
+            # Read fresh: who holds the case NOW, and the submit stamps.
+            case = (ScholarshipApplication.objects.select_related('assigned_to')
+                    .filter(pk=application.pk).first())
+            if case is None or not _first_submitted(case):
+                return
+            holder = case_holder(case)
+            if holder is None:
+                return
+            mine = StaffNotification.objects.filter(recipient_id=holder.id, kind=NEW_DOCUMENT)
+            there = set(mine.filter(source_id__in=item_ids).values_list('source_id', flat=True))
+            if there:
+                mine.filter(source_id__in=there).update(
+                    seen_at=None, created_at=timezone.now(), application_id=case.id,
+                    org_id=case.owning_organisation_id)
+            StaffNotification.objects.bulk_create([
+                StaffNotification(recipient=holder, org_id=case.owning_organisation_id, application_id=case.id,
+                                  kind=NEW_DOCUMENT, source_id=pk)
+                for pk in item_ids if pk not in there
+            ], ignore_conflicts=True)
+    except Exception as exc:   # a notice never undoes a student's answer
+        logger.warning('new-document notice failed app=%s (%s)', application.pk, type(exc).__name__)
+
+
+def after_student_upload(application, doc_type, member, request_code):
+    """The upload door, right after `record_upload`: the OPEN document requests this upload answers (the
+    request code, else the document type; a member-tagged request only for that member, as
+    `resolution.resolve_doc_items_for_upload` matches them). Never waits for the read."""
+    from .models import ResolutionItem
+    qs = ResolutionItem.objects.filter(application_id=application.pk, status='open', kind='doc')
+    qs = qs.filter(code=request_code) if request_code else qs.filter(doc_type=doc_type)
+    member = (member or '').strip()
+    ids = [pk for pk, params in qs.values_list('pk', 'params')
+           if not (member and ((params or {}).get('household_member') or '').strip() not in ('', member))]
+    student_answered(application, ids)
+
+
+def drop_new_documents_not_held(application_id):
+    """At assignment: delete the unseen new-document rows on the case of anyone who no longer holds it.
+    Who holds it is read INSIDE the DELETE. The new holder gets no backlog."""
+    holds = Exists(ScholarshipApplication.objects.filter(
+        pk=application_id, assigned_to_id=OuterRef('recipient_id')))
+    return StaffNotification.objects.filter(
+        application_id=application_id, kind=NEW_DOCUMENT, seen_at__isnull=True,
+    ).filter(~holds).delete()[0]
+
+
+def _unseen_new_documents(admin):
+    """``admin``'s unseen new-document rows on the cases they hold NOW (a row left by a case that changed
+    hands before the cron's housekeeping never shows), and never on a case at a drop-off status
+    (`DIGEST_DROP_STATUSES`: no mark, no bell count)."""
+    return StaffNotification.objects.filter(
+        recipient_id=admin.id, kind=NEW_DOCUMENT, seen_at__isnull=True, application__assigned_to_id=admin.id,
+    ).exclude(application__status__in=DIGEST_DROP_STATUSES)
+
+
+def with_new_document(queryset, admin):
+    """The applications ``queryset`` with ``new_document``: has ``admin`` an unseen new-document row on the
+    row's case? One EXISTS column on the list's own query, as `with_new_note`."""
+    if admin is None:
+        return queryset
+    return queryset.annotate(new_document=Exists(
+        _unseen_new_documents(admin).filter(application_id=OuterRef('pk'))))
+
+
+def with_case_marks(queryset, admin):
+    """The list's two per-caller marks, "New note" (#73) and "New document" (#74), as EXISTS columns."""
+    return with_new_document(with_new_note(queryset, admin), admin)
+
+
+def with_my_new_documents(queryset, admin):
+    """The case detail's read with ``my_new_document``: has ``admin`` ANY unseen new-document row on the case?
+    One EXISTS column on the detail's own query, so an open with nothing to clear costs no query and writes
+    nothing (`test_query_budgets.py`, `test_td079_resolution_reads_and_deletes.py`)."""
+    if admin is None:
+        return queryset
+    return queryset.annotate(my_new_document=Exists(StaffNotification.objects.filter(
+        recipient_id=admin.id, kind=NEW_DOCUMENT, seen_at__isnull=True, application_id=OuterRef('pk'))))
+
+
+def seen_on_open(admin, application):
+    """The case detail GET: the caller has the student's page open, so THEIR new-document rows on it are seen.
+    Only theirs and only that kind (a note row clears when the notes are read). No write when the case read
+    (`with_my_new_documents`) found none; without that column it clears anyway."""
+    if admin is not None and getattr(application, 'my_new_document', True):
+        mark_seen(admin, application, kinds=[NEW_DOCUMENT])
+
+
+def new_document_count(admin):
+    """The bell's new-document number: how many CASES ``admin`` holds with an unseen new-document row."""
+    return _unseen_new_documents(admin).aggregate(n=Count('application_id', distinct=True))['n'] or 0
+
+
+def new_document_digest_rows(start, end):
+    """The daily digest's read (`new_document_digest`): ``(recipient_id, application_id, source_id,
+    created_at)`` of every UNSEEN new-document row created in ``(start, end]`` whose recipient holds the case
+    NOW, on a case not at a drop-off status (`DIGEST_DROP_STATUSES`). A row the holder cleared by opening the
+    case is seen, so it is not here. ``created_at`` lets the digest give each holder their own window. Reads
+    only; ids only."""
+    return list(StaffNotification.objects.filter(
+        kind=NEW_DOCUMENT, seen_at__isnull=True, created_at__gt=start, created_at__lte=end,
+        application__assigned_to_id=F('recipient_id'),
+    ).exclude(application__status__in=DIGEST_DROP_STATUSES)
+        .order_by('recipient_id', 'application_id', 'source_id')
+        .values_list('recipient_id', 'application_id', 'source_id', 'created_at'))

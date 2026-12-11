@@ -16,7 +16,7 @@ from halatuju.pagination import FlexiblePageNumberPagination
 from apps.courses import public as courses_public
 from .. import award_withdrawal_chain as withdrawal_chain
 from .. import reopen as reopen_service
-from .. import staff_activity, staff_notifications
+from .. import review_sla, staff_activity, staff_notifications
 from .. import rejection_chip, surface_gates   # rejection_chip: the list's QC rejects in ONE query
 from ..document_snapshot import document_snapshot, snapshot_unless_open
 from ..models import Referee, ScholarshipApplication
@@ -26,6 +26,7 @@ from ..services import (
     admin_reject,
     application_completeness,
     cancel_pending_decline,
+    handoff_ready,
     is_ready_for_assignment,
     org_admin_reject,
     set_reporting_date_by_officer,
@@ -83,9 +84,14 @@ class AdminApplicationListView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        scope = self._b40_scope(admin)
-        if scope == 'none':
-            return self._deny_role()   # partner has no B40 Applications access
+        # `owning_organisation__configuration`: a row's readiness reads the organisation's
+        # `query_answer_days` (org-timing Sprint 1) — joined here so it costs no query a row.
+        # org-fence: _case_list_fence — the tenant wall, a reviewer's own cases; partner and finance 403.
+        qs, refusal = self._case_list_fence(admin, ScholarshipApplication.objects.select_related(
+            'profile', 'cohort', 'assigned_to',
+            'owning_organisation__configuration').order_by('-submitted_at'))
+        if refusal is not None:
+            return refusal   # no B40 scope (partner, finance): no Applications access
 
         programme_f = (request.GET.get('programme') or '').strip()
         programme = None
@@ -93,16 +99,6 @@ class AdminApplicationListView(_AdminBase):
             programme = self._programme_by_code(admin, programme_f)
             if programme is None:
                 return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
-
-        # `owning_organisation__configuration`: a row's readiness reads the organisation's
-        # `query_answer_days` (org-timing Sprint 1) — joined here so it costs no query a row.
-        # org-fence: _org_scoped applied immediately below (tenant wall on the list).
-        qs = ScholarshipApplication.objects.select_related(
-            'profile', 'cohort', 'assigned_to',
-            'owning_organisation__configuration').order_by('-submitted_at')
-        qs = self._org_scoped(qs, admin)   # tenant fence (Sprint 3a) — super sees all
-        if scope == 'assigned':
-            qs = qs.filter(assigned_to=admin)   # reviewer sees only their assigned applicants
         if programme is not None:
             # ⚠ REACH THROUGH THE COHORT TOO — the same predicate `programme_delete_blocker` uses.
             # `ScholarshipApplication.programme` is denormalised at first save and SET ONCE, so a
@@ -153,16 +149,16 @@ class AdminApplicationListView(_AdminBase):
             from ..services.queries_sla import assignable_now
             qs = assignable_now(qs)
         if request.GET.get('band') in ('overdue', 'due_soon', 'open'):
-            from .. import review_sla
             sla_org = None if admin.is_super else admin.owning_organisation
             if sla_org is None and programme is not None:
                 sla_org = programme.organisation
             qs = review_sla.in_band(qs, request.GET['band'], now=timezone.now(),
                                     clocks=review_sla.clocks(sla_org))
         qs = withdrawal_chain.narrow_list(qs, request.GET.get('withdrawal'), admin)   # A1.13b: the card's rule
-        # TD-162: every row's first-assignment readiness; #73: the caller's "New note" mark. EXISTS columns.
+        # TD-162: first-assignment readiness; #73/#74: the caller's "New note"/"New document"; #86: "Returned by QC".
         from ..services.queries_sla import with_open_student_tasks
-        qs = staff_notifications.with_new_note(with_open_student_tasks(qs), admin)
+        qs = review_sla.returned_by_qc(staff_notifications.with_case_marks(with_open_student_tasks(qs), admin))
+        qs = courses_public.staff_membership.annotate_holder(qs)   # S6b: each holder's roles, in the SAME query
         # Sorting (?sort=name|source|status|submitted|assigned|merit, ?dir=asc|desc). Default (no sort) = newest
         # submitted first, as before. Name sorts in the DB; merit is COMPUTED (no
         # column), so we materialise the filtered set, sort in Python, then paginate
@@ -216,6 +212,7 @@ class AdminApplicationListView(_AdminBase):
             page = paginator.paginate_queryset(rows, request, view=self)
         else:
             page = paginator.paginate_queryset(qs, request, view=self)
+        page = [courses_public.staff_membership.adopt_holder(a) for a in page]   # S6b: no roles query a row
         data = AdminApplicationListSerializer(page, many=True, context=rejection_chip.list_context(page)).data
         return paginator.envelope(
             data,
@@ -225,6 +222,8 @@ class AdminApplicationListView(_AdminBase):
 
 
 class AdminApplicationDetailView(_AdminBase):
+    case_read_marks = True   # #74: the case read carries the caller's "New document" EXISTS (`seen_on_open`)
+
     def get(self, request, pk):
         # Read is role-scoped: reviewer only their assigned applicant; partner none.
         app, err = self._scoped_application(request, pk)
@@ -252,6 +251,7 @@ class AdminApplicationDetailView(_AdminBase):
         # the snapshot. So a wrong row here would be PERSISTED AND EMAILED, not just drawn. The
         # rule is "no write to applicant_documents", and the stakes are why the ON==OFF matrix
         # in `test_document_snapshot.py` compares the FIRST open as well as the warmed one.
+        staff_notifications.seen_on_open(admin, app)   # #74: the caller's own "New document" rows here
         with document_snapshot(app):
             return Response(_detail_payload(app, admin))
 
@@ -327,14 +327,13 @@ class AdminVerifyAcceptView(_AdminBase):
                 {'error': 'Only a live shortlisted/in-review application can be accepted.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        # HARD completeness gate (no override): all compulsory parts must be present.
+        # HARD hand-off gate, no override; which parts count is `services/handoff.py` (owner 28 Nov).
         completeness = application_completeness(app)
-        if not completeness['complete']:
-            return Response(
-                {'error': 'This applicant has not completed every required step yet.',
-                 'code': 'incomplete_profile', 'completeness': completeness},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        ready, missing = handoff_ready(app, completeness)
+        if not ready:
+            return Response({'error': 'This applicant has not completed every required step yet.',
+                             'code': 'incomplete_profile', 'completeness': completeness,
+                             'handoff_missing': missing}, status=status.HTTP_400_BAD_REQUEST)
         # HARD audit gate (no override): the reviewer must have RECORDED their verdict
         # (audited the AI's four-fact verdict) before a case can be closed/accepted.
         # See the application-processing-pipeline plan, Check 3.
@@ -462,7 +461,7 @@ class AdminOrgRejectView(_AdminBase):
             return err
         # Narrow _require_app_write's set (super/org_admin/qc/assignee) to the two org-super
         # roles. Mirrors the vircle_id correction guard in AdminApplicationFlagsView.
-        if not surface_gates.may_decide(admin):   # students.approve (M3b G5)
+        if not surface_gates.may_decide(admin):   # students.approve (M3b G5); TD-921: reject only, unchanged
             return self._deny_role()
         try:
             org_admin_reject(app, admin, request.data.get('comments'))

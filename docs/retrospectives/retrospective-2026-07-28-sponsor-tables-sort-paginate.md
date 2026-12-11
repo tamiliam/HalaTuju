@@ -40,11 +40,11 @@ page-size selector on a single page.
 
 - **The comparators were written as pure functions first and tested against the real nine
   sponsors.** `sponsorTable.test.ts` uses production names and production figures — RM100,000 / 38
-  students for Suresh Thiru, the two RM20,000 rows, `chong lee ai` in lower case. That last one
+  students for the org admin, the two RM20,000 rows, `chong lee ai` in lower case. That last one
   turned into an actual assertion (case-insensitive compare files it with the other Chongs instead
   of after the capitals), which a fixture of `Alice`/`Bob` would never have surfaced.
 - **The thresholds are pinned against real row counts**: 9 sponsors, 8 invitations, 1 credit, and
-  Suresh's 38 sponsorships. One test asserts the production tables that should show *no* footer
+  The org admin's 38 sponsorships. One test asserts the production tables that should show *no* footer
   today, so a future change to the threshold fails loudly rather than sprouting furniture on a
   table of one credit.
 - **`DEFAULT_PAGE_SIZE === PAGINATION_MIN_ROWS` has its own test.** If those two drifted a table
@@ -106,5 +106,5 @@ Both logged in `docs/decisions.md`:
 | pytest | **4947** (3687 scholarship + 1260 courses/reports — full scope, on the merged tree) |
 | Migration | none |
 | Backend change | none |
-| Tables reaching the footer on production today | **1 of 4** (Suresh Thiru's 38 sponsorships) |
+| Tables reaching the footer on production today | **1 of 4** (a sponsor contact's 38 sponsorships) |
 | Deploys | 1 web (`halatuju-web-00736-9mw`) + 1 api env-var revision (`00889-x6r`) |

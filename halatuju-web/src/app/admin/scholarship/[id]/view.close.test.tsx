@@ -17,11 +17,11 @@
  */
 import { act, fireEvent, screen, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 /** Access S1: the served flags of a writer the close door lets close BEFORE the award (`can_close_pre_award`,
  *  the server's `may_write_case` and `surface_gates.may_decide`) — stated, never worked out from the role. */
 const CLOSER = { can_write: true, can_cancel_decline: true, can_tranche: true, can_close_pre_award: true }
@@ -147,7 +147,7 @@ describe('who — a pre-award close follows the served can_close_pre_award (the 
   })
 
   it('a qc (who may write, served can_close_pre_award false) sees no Close card before an award', async () => {
-    renderCockpit({ role: 'qc', writes: true, stage: 'recommended' })
+    renderCockpit({ role: 'reviewer', writes: true, stage: 'recommended' })
     await loaded()
     expect(screen.queryByText(TITLE)).toBeNull()
   })
@@ -155,7 +155,7 @@ describe('who — a pre-award close follows the served can_close_pre_award (the 
   // Student maintenance S3: a FUNDED close moved to the scholar file (`ScholarControls`); the
   // cockpit keeps the pre-award close only. Nobody — a qc included — is offered it here now.
   it('a qc is not offered a funded close here — it is on the scholar file', async () => {
-    renderCockpit({ role: 'qc', stage: 'active' })
+    renderCockpit({ role: 'reviewer', stage: 'active' })
     await loaded()
     expect(screen.queryByText(TITLE)).toBeNull()
   })

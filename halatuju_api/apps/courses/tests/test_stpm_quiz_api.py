@@ -3,8 +3,32 @@ Tests for STPM quiz API endpoints — questions, resolve, and submit.
 """
 import json
 import pytest
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+
+from apps.courses.tests.test_quiz import _TEST_JWT_SECRET, _token
+from apps.scholarship.services import application_completeness
+from apps.scholarship.tests.factories import make_application, make_cohort, make_student
+
+
+def valid_submit_payload():
+    """A complete science-branch STPM quiz submission."""
+    return {
+        'answers': [
+            {'question_id': 'q1_readiness', 'option_index': 0},
+            {'question_id': 'q2s_field', 'option_index': 0},
+            {'question_id': 'q3s_engineering', 'option_index': 0},
+            {'question_id': 'q4_confidence_strong', 'option_index': 0},
+            {'question_id': 'q5_cross_domain', 'option_index': 5},
+            {'question_id': 'q7_challenge', 'option_index': 0},
+            {'question_id': 'q8_motivation', 'option_index': 0},
+            {'question_id': 'q9_career', 'option_index': 0},
+            {'question_id': 'q10_family', 'option_index': 1},
+        ],
+        'subjects': ['physics', 'chemistry', 'mathematics_t'],
+        'grades': {'physics': 'A', 'chemistry': 'B+', 'mathematics_t': 'A-'},
+        'lang': 'en',
+    }
 
 
 class TestStpmQuizQuestionsEndpoint(TestCase):
@@ -148,22 +172,7 @@ class TestStpmQuizSubmitEndpoint(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.url = '/api/v1/stpm/quiz/submit/'
-        self.valid_payload = {
-            'answers': [
-                {'question_id': 'q1_readiness', 'option_index': 0},
-                {'question_id': 'q2s_field', 'option_index': 0},
-                {'question_id': 'q3s_engineering', 'option_index': 0},
-                {'question_id': 'q4_confidence_strong', 'option_index': 0},
-                {'question_id': 'q5_cross_domain', 'option_index': 5},
-                {'question_id': 'q7_challenge', 'option_index': 0},
-                {'question_id': 'q8_motivation', 'option_index': 0},
-                {'question_id': 'q9_career', 'option_index': 0},
-                {'question_id': 'q10_family', 'option_index': 1},
-            ],
-            'subjects': ['physics', 'chemistry', 'mathematics_t'],
-            'grades': {'physics': 'A', 'chemistry': 'B+', 'mathematics_t': 'A-'},
-            'lang': 'en',
-        }
+        self.valid_payload = valid_submit_payload()
 
     def test_returns_200_with_valid_data(self):
         resp = self.client.post(self.url, self.valid_payload, format='json')
@@ -241,3 +250,44 @@ class TestStpmQuizSubmitEndpoint(TestCase):
         data = resp.json()
         assert data['branch'] == 'arts'
         assert 'field_business' in data['student_signals']['field_interest']
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=_TEST_JWT_SECRET)
+class TestStpmQuizSubmitPersistence(TestCase):
+    """TD-706: /stpm/quiz/submit/ stays AllowAny and, like the main quiz, saves the signals to a
+    signed-in student's profile — so the application form reads the quiz as done. Before TD-706
+    the page sent no token, so an STPM result was never saved."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.uid = 'td706-stpm-uid'
+        self.profile = make_student(supabase_user_id=self.uid, exam_type='STPM')
+        self.app = make_application('shortlisted', cohort=make_cohort(code='td706s'),
+                                    student=self.profile)
+        self.payload = valid_submit_payload()
+
+    def test_signed_in_student_saves_signals_and_quiz_reads_done(self):
+        assert application_completeness(self.app)['quiz_done'] is False
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token(self.uid)}')
+        resp = self.client.post('/api/v1/stpm/quiz/submit/', self.payload, format='json')
+        assert resp.status_code == 200
+        self.profile.refresh_from_db()
+        assert self.profile.student_signals == resp.json()['student_signals']
+        assert 'riasec_seed' in self.profile.student_signals   # the STPM shape, as saved
+        self.app.refresh_from_db()
+        assert application_completeness(self.app)['quiz_done'] is True
+
+    def test_signed_out_still_returns_a_result_and_saves_nothing(self):
+        resp = self.client.post('/api/v1/stpm/quiz/submit/', self.payload, format='json')
+        assert resp.status_code == 200
+        assert 'riasec_seed' in resp.json()['student_signals']
+        self.profile.refresh_from_db()
+        assert not self.profile.student_signals
+        assert application_completeness(self.app)['quiz_done'] is False
+
+    def test_anonymous_session_saves_nothing(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token(self.uid, anonymous=True)}')
+        resp = self.client.post('/api/v1/stpm/quiz/submit/', self.payload, format='json')
+        assert resp.status_code == 200
+        self.profile.refresh_from_db()
+        assert not self.profile.student_signals

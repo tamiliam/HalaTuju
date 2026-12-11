@@ -1,8 +1,8 @@
 """Request #39 Sprint 2 — Finance APPROVES payment runs (owner, 2026-10-19, option A).
 
 *"Finance role currently doesn't have clear action items. I would like the role to be able to approve
-payment — the work that Suresh does today."* So: an Admin PREPARES (signs as maker), FINANCE APPROVES
-and that completes the run; the organisation admin (Suresh) stops countersigning, and approves only
+payment — the work that Sampel does today."* So: an Admin PREPARES (signs as maker), FINANCE APPROVES
+and that completes the run; the organisation admin (Sampel) stops countersigning, and approves only
 under the per-run FALLBACK, when nobody else can. Roadmap: docs/plans/2026-10-19-staff-permissions-roadmap.md
 ("The payment chain after the change", "In-flight runs on deploy day").
 
@@ -40,7 +40,7 @@ def _person(org, role, name, email, **kw):
 
 @override_settings(BURSARY_AGREEMENT_ENABLED=False)
 class _Chain(TestCase):
-    """BrightPath's shape: an Admin (Kulaly) prepares, a Finance person, the org admin (Suresh)."""
+    """BrightPath's shape: an Admin (Kulaly) prepares, a Finance person, the org admin (Sampel)."""
 
     @classmethod
     def setUpTestData(cls):
@@ -48,7 +48,7 @@ class _Chain(TestCase):
         cls.cohort = _make_cohort(cls.org, code='fa-c')
         cls.maker = _person(cls.org, 'admin', 'Kulaly Maker', 'kulaly@x.com')
         cls.finance = _person(cls.org, 'finance', 'Fina Approver', 'fina@x.com')
-        cls.suresh = _person(cls.org, 'org_admin', 'Suresh Lead', 'suresh@x.com')
+        cls.sampel = _person(cls.org, 'org_admin', 'Sampel Lead', 'sampel@x.com')
         cls.superadmin = PartnerAdmin.objects.create(
             supabase_user_id='fa-su', role='super', is_active=True, name='Super One',
             email='super@x.com')
@@ -77,7 +77,7 @@ class TestInFlightOnDeployDay(_Chain):
         run = self._run()
         mail.outbox = []
         self._sign(run, self.maker)
-        self.assertEqual(self._approval_to(), ['fina@x.com'])          # not Suresh
+        self.assertEqual(self._approval_to(), ['fina@x.com'])          # not Sampel
         self.assertFalse([m for m in mail.outbox if 'finance check' in m.subject])
 
     def test_admin_signed_with_no_finance_person_the_org_admin_approves_as_before(self):
@@ -85,19 +85,19 @@ class TestInFlightOnDeployDay(_Chain):
         run = self._run()
         mail.outbox = []
         self._sign(run, self.maker)
-        self.assertEqual(self._approval_to(), ['suresh@x.com'])        # the fallback is told
+        self.assertEqual(self._approval_to(), ['sampel@x.com'])        # the fallback is told
         self.assertTrue(payments.approver_fallback(run))
-        self.assertEqual(payments.next_step_for(run, self.suresh), 'approve')
-        self._sign(run, self.suresh)
+        self.assertEqual(payments.next_step_for(run, self.sampel), 'approve')
+        self._sign(run, self.sampel)
         run.refresh_from_db()
-        self.assertEqual((run.status, run.org_admin_signed_email), ('completed', 'suresh@x.com'))
+        self.assertEqual((run.status, run.org_admin_signed_email), ('completed', 'sampel@x.com'))
 
     def test_admin_signed_waiting_for_the_old_finance_check_finance_now_approves_directly(self):
         # Before deploy this run waited for Finance's CHECK; after it, Finance's signature APPROVES
-        # and completes it. Suresh's countersignature is skipped — the change the owner asked for.
+        # and completes it. Sampel's countersignature is skipped — the change the owner asked for.
         run = self._run()
         self._sign(run, self.maker)
-        self.assertEqual(self._refused(run, self.suresh), 'wrong_role')
+        self.assertEqual(self._refused(run, self.sampel), 'wrong_role')
         mail.outbox = []
         self._sign(run, self.finance)
         run.refresh_from_db()
@@ -109,17 +109,17 @@ class TestInFlightOnDeployDay(_Chain):
         vircle = [m for m in mail.outbox if m.to == ['gokula@vircle.com']]
         self.assertEqual(len(vircle), 1)
         # The approver is copied, and (owner 2026-10-19, option A) the active org admins too.
-        self.assertEqual(vircle[0].cc, ['fina@x.com', 'suresh@x.com'])
+        self.assertEqual(vircle[0].cc, ['fina@x.com', 'sampel@x.com'])
         self.assertIn('prepared by Kulaly Maker and approved by Fina Approver', vircle[0].body)
         # A reader of the released money, unchanged: the Programme Overview's "paid" counts the
-        # disbursement Finance's approval wrote, exactly as it counted Suresh's.
+        # disbursement Finance's approval wrote, exactly as it counted Sampel's.
         from apps.scholarship import programme_overview
         paid = programme_overview.money(programme_overview.application_scope(self.org))['paid']
         self.assertEqual(paid, disb.amount)
 
     def test_finance_checked_by_the_only_finance_person_the_org_admin_approves(self):
         # A run Finance CHECKED before deploy: distinctness bars Finance from approving it too,
-        # nobody else holds the approval, so the fallback lets Suresh approve — as today.
+        # nobody else holds the approval, so the fallback lets Sampel approve — as today.
         run = self._run()
         self._sign(run, self.maker)
         PaymentRun.objects.filter(pk=run.pk).update(
@@ -129,8 +129,8 @@ class TestInFlightOnDeployDay(_Chain):
         self.assertIsNone(payments.next_step_for(run, self.finance))
         self.assertEqual(self._refused(run, self.finance), 'same_signer')
         self.assertTrue(payments.approver_fallback(run))
-        self.assertEqual(payments.next_step_for(run, self.suresh), 'approve')
-        self._sign(run, self.suresh)
+        self.assertEqual(payments.next_step_for(run, self.sampel), 'approve')
+        self._sign(run, self.sampel)
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
         self.assertEqual(Disbursement.objects.filter(status='released').count(), 1)
@@ -147,7 +147,7 @@ class TestNothingStrands(_Chain):
         self._sign(run, both)                                          # signs as MAKER
         self.assertIsNone(payments.next_step_for(run, both))
         self.assertEqual(self._refused(run, both), 'same_signer')
-        self._sign(run, self.suresh)                                   # the fallback
+        self._sign(run, self.sampel)                                   # the fallback
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
 
@@ -157,7 +157,7 @@ class TestNothingStrands(_Chain):
         self.assertFalse(payments.approver_fallback(run))
         PartnerAdmin.objects.filter(pk=self.finance.pk).update(is_active=False)
         self.assertTrue(payments.approver_fallback(run))
-        self._sign(run, self.suresh)
+        self._sign(run, self.sampel)
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
 
@@ -165,8 +165,8 @@ class TestNothingStrands(_Chain):
         run = self._run()
         self._sign(run, self.maker)
         PartnerAdmin.objects.filter(pk=self.finance.pk).update(role='admin')
-        self.assertEqual(payments.next_step_for(run, self.suresh), 'approve')
-        self._sign(run, self.suresh)
+        self.assertEqual(payments.next_step_for(run, self.sampel), 'approve')
+        self._sign(run, self.sampel)
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
 
@@ -175,7 +175,7 @@ class TestNothingStrands(_Chain):
         run = self._run()
         self._sign(run, self.maker)
         PartnerAdmin.objects.filter(pk=self.finance.pk).update(is_active=True)
-        self.assertEqual(self._refused(run, self.suresh), 'wrong_role')
+        self.assertEqual(self._refused(run, self.sampel), 'wrong_role')
         self._sign(run, self.finance)
         run.refresh_from_db()
         self.assertEqual(run.status, 'completed')
@@ -189,9 +189,9 @@ class TestTheCheckStaysOnePermissionAway(_Chain):
                           permissions=['payments_check'])
         self.assertTrue(payments.finance_check_required(self.org))
         self.assertEqual(self._refused(run, self.finance), 'finance_check_required')
-        # Suresh is NOT waiting for the check — Finance approves after it, so he is told plainly
+        # Sampel is NOT waiting for the check — Finance approves after it, so he is told plainly
         # that the step is not his (review nit, 2026-10-19).
-        self.assertEqual(self._refused(run, self.suresh), 'wrong_role')
+        self.assertEqual(self._refused(run, self.sampel), 'wrong_role')
         self.assertEqual(payments.next_step_for(run, checker), 'check')
         mail.outbox = []
         self._sign(run, checker)
@@ -214,12 +214,12 @@ class TestNextStepFor(_Chain):
     def test_each_person_at_each_status(self):
         reviewer = _person(self.org, 'reviewer', 'Rev', 'rev@x.com')
         run = self._run()
-        expect_draft = {self.maker: 'sign', self.finance: None, self.suresh: None, reviewer: None,
+        expect_draft = {self.maker: 'sign', self.finance: None, self.sampel: None, reviewer: None,
                         self.superadmin: 'sign'}
         for who, step in expect_draft.items():
             self.assertEqual(payments.next_step_for(run, who), step, who.role)
         self._sign(run, self.maker)
-        expect_signed = {self.maker: None, self.finance: 'approve', self.suresh: None,
+        expect_signed = {self.maker: None, self.finance: 'approve', self.sampel: None,
                          reviewer: None, self.superadmin: 'approve'}
         for who, step in expect_signed.items():
             self.assertEqual(payments.next_step_for(run, who), step, who.role)
@@ -247,10 +247,10 @@ class TestNextStepFor(_Chain):
 
     def test_who_may_read_and_prepare(self):
         reviewer = _person(self.org, 'reviewer', 'Rev', 'rev2@x.com')
-        self.assertEqual([payments.may_read(a) for a in (self.maker, self.finance, self.suresh,
+        self.assertEqual([payments.may_read(a) for a in (self.maker, self.finance, self.sampel,
                                                           reviewer, self.superadmin)],
                          [True, True, True, False, True])
-        self.assertEqual([payments.may_prepare(a) for a in (self.maker, self.finance, self.suresh,
+        self.assertEqual([payments.may_prepare(a) for a in (self.maker, self.finance, self.sampel,
                                                              reviewer, self.superadmin)],
                          [True, False, True, False, True])
 
@@ -284,7 +284,7 @@ class TestWalletCreditsKeepToday(TestCase):
         from apps.courses import staff_tables
         cls.maker = _person(cls.org, 'admin', 'Kulaly Maker', 'kc@x.com',
                             permissions=staff_tables.invite_permissions('admin'))
-        cls.suresh = _person(cls.org, 'org_admin', 'Suresh Lead', 'sc@x.com')
+        cls.sampel = _person(cls.org, 'org_admin', 'Sampel Lead', 'sc@x.com')
 
     def _credit(self):
         return svc.record_admin_credit(sponsor=self.sponsor, programme=self.gift,
@@ -298,14 +298,14 @@ class TestWalletCreditsKeepToday(TestCase):
         credit = self._credit()
         svc.sign_admin_credit(credit, self.maker, self.maker.name)
         with self.assertRaises(svc.CreditError) as cm:
-            svc.sign_admin_credit(credit, self.suresh, self.suresh.name)
+            svc.sign_admin_credit(credit, self.sampel, self.sampel.name)
         self.assertEqual(cm.exception.code, 'finance_check_required')
         svc.sign_admin_credit(credit, fin, fin.name)
         self.assertEqual(credit.status, Donation.STATUS_FINANCE_CHECKED)
         with self.assertRaises(svc.CreditError) as cm:
             svc.sign_admin_credit(credit, fin, fin.name)              # the checker never confirms
         self.assertEqual(cm.exception.code, 'same_signer')            # S3: an approver, never twice
-        svc.sign_admin_credit(credit, self.suresh, self.suresh.name)
+        svc.sign_admin_credit(credit, self.sampel, self.sampel.name)
         self.assertEqual(credit.status, Donation.STATUS_CONFIRMED)
 
     def test_a_custom_run_checker_does_not_arm_the_credit_check(self):
@@ -314,7 +314,7 @@ class TestWalletCreditsKeepToday(TestCase):
         self.assertFalse(payments.credit_check_required(self.org))     # credits: today's rule
         credit = self._credit()
         svc.sign_admin_credit(credit, self.maker, self.maker.name)
-        svc.sign_admin_credit(credit, self.suresh, self.suresh.name)   # two steps, as today
+        svc.sign_admin_credit(credit, self.sampel, self.sampel.name)   # two steps, as today
         self.assertEqual(credit.status, Donation.STATUS_CONFIRMED)
 
     def test_the_credit_rule_is_the_old_run_rule_verbatim(self):
@@ -439,15 +439,15 @@ class TestAnApproverWhoHasNeverSignedIn(_Chain):
         mail.outbox = []
         self._sign(run, self.maker)
         # The "please approve" email goes to whoever CAN approve: the org admin, not Finance.
-        self.assertEqual(self._approval_to(), ['suresh@x.com'])
+        self.assertEqual(self._approval_to(), ['sampel@x.com'])
         self.assertTrue(payments.approver_fallback(run))
-        self.assertEqual(payments.next_step_for(run, self.suresh), 'approve')
+        self.assertEqual(payments.next_step_for(run, self.sampel), 'approve')
         self.assertIsNone(payments.next_step_for(run, self.finance))
         # Finance signs in (get_admin stamps first_seen_at): the approval is theirs again.
         PartnerAdmin.objects.filter(pk=self.finance.pk).update(first_seen_at=timezone.now())
         self.finance.refresh_from_db()
         self.assertFalse(payments.approver_fallback(run))
-        self.assertIsNone(payments.next_step_for(run, self.suresh))
+        self.assertIsNone(payments.next_step_for(run, self.sampel))
         self.assertEqual(payments.next_step_for(run, self.finance), 'approve')
 
     def test_a_checker_who_has_never_signed_in_does_not_arm_the_check(self):
@@ -475,7 +475,7 @@ class TestTheVircleInstructionIsCopiedToTheOrgAdmins(_Chain):
         mail.outbox = []
         self._sign(run, self.finance)
         (msg,) = self._vircle_mail()
-        self.assertEqual(msg.cc, ['fina@x.com', 'suresh@x.com', second.email])
+        self.assertEqual(msg.cc, ['fina@x.com', 'sampel@x.com', second.email])
         self.assertEqual(msg.attachments[0][0], f'{run.reference}.csv')
 
     def test_an_org_admin_approving_under_the_fallback_is_copied_once(self):
@@ -483,9 +483,9 @@ class TestTheVircleInstructionIsCopiedToTheOrgAdmins(_Chain):
         run = self._run()
         self._sign(run, self.maker)
         mail.outbox = []
-        self._sign(run, self.suresh)
+        self._sign(run, self.sampel)
         (msg,) = self._vircle_mail()
-        self.assertEqual(msg.cc, ['suresh@x.com'])
+        self.assertEqual(msg.cc, ['sampel@x.com'])
 
     def test_an_inactive_org_admin_is_never_copied(self):
         gone = _person(self.org, 'org_admin', 'Gone Lead', 'gone@x.com')
@@ -496,4 +496,4 @@ class TestTheVircleInstructionIsCopiedToTheOrgAdmins(_Chain):
         self._sign(run, self.finance)
         (msg,) = self._vircle_mail()
         self.assertNotIn('gone@x.com', msg.cc)
-        self.assertEqual(msg.cc, ['fina@x.com', 'suresh@x.com'])
+        self.assertEqual(msg.cc, ['fina@x.com', 'sampel@x.com'])

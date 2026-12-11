@@ -170,19 +170,24 @@ class AdminCloseApplicationView(_AdminBase):
     refreshed detail; a refusal answers 400 ``{error: code}`` — not_closeable /
     stage_not_closeable / bad_reason / reason_not_allowed / decline_pending / sponsorship_open.
 
-    WHO (lead decision, TD-352 review): a close from a PRE-award status releases the student from
-    the programme before any decision was made, so it is gated like the org-admin reject
-    (`AdminOrgRejectView`) — `super` or `org_admin` ONLY (403 otherwise). A close from awarded /
-    active / maintenance keeps the S6 gate: anyone `_require_app_write` lets through."""
+    WHO (TD-921, owner "921 ok", 6 Dec): AT EVERY STAGE, two walls. First today's write rule, unchanged
+    (`_require_app_write`: cross-org 404, else the case write rule, 403). Then "Manage applications"
+    (`students.manage`, `surface_gates.may_manage_applications`): a super, or a holder; anyone else is
+    403 `_deny_role`, before the service is asked. So a close never widens: a holder closes only where
+    they could already write. The service's own pre-award guard (`pre_award_allowed`, judged on the
+    LOCKED status) stays as a second wall and is passed True only to a holder."""
     def post(self, request, pk):
         app, admin, err = self._require_app_write(request, pk)
         if err:
             return err
+        holds_key = admin.is_super or surface_gates.may_manage_applications(admin)
+        if not holds_key:
+            return self._deny_role()   # TD-921: close (either side of the award) needs the key
         try:
-            # The role gate is judged by the service on the LOCKED status (review round 2).
+            # The stage guard is judged by the service on the LOCKED status (review round 2).
             closure_service.close_application(
                 app, closure_reason=request.data.get('closure_reason'), by_email=admin.email,
-                pre_award_allowed=surface_gates.may_decide(admin), actor=admin)   # M3b G5: students.approve
+                pre_award_allowed=holds_key, actor=admin)   # TD-921: students.manage
         except closure_service.ClosureError as e:
             if e.code == 'forbidden':
                 return self._deny_role()
@@ -265,7 +270,7 @@ class AdminScopeListView(_AdminBase):
 
     def get(self, request):
         admin = self.get_admin(request)
-        if not admin:
+        if not admin or not self._member(admin):   # S6b-2c': a never-signed-in invitee is no member
             return self._deny()
 
         lang = (request.query_params.get('lang') or 'en').lower()
@@ -335,11 +340,35 @@ class AdminAssignableAdminsView(_AdminBase):
     TD-634 (sprint S1): an optional `?application=<pk>` makes `assignable` per case — false for a
     holder of another organisation than the case's, the fence `assign_reviewer` refuses with
     `wrong_organisation`. Every row stays LISTED (bug #66). A case the caller cannot read (the org
-    fence) or that does not exist is ignored, so the parameter never says whether a case exists."""
+    fence) or that does not exist is ignored, so the parameter never says whether a case exists.
+
+    2026-12-01 (owner): the ONE exception to "every row stays listed" is a never-signed-in invitee —
+    not listed at all (`staff_permissions.signed_in`); a case they hold is named from `assigned_to_name`.
+
+    Reviewer Fix B (2026-12-02): `?for=filter[&programme=<gift code>]` serves the Applications list's
+    "Assigned to" FILTER instead — its own two groups (`assignee_filter`). Same door. It sits behind
+    the Applications list's fence (`_case_list_fence`): partner and finance 403, as the list. An unknown
+    `for` is 400; an unknown or other-tenant gift 404.
+
+    TD-851 (2026-12-02): the plain reply (no `for`, or an empty one) is the assign picker's list and
+    sits behind the assign door (`surface_gates.may_assign`, `students.edit`), checked AFTER the `for`
+    dispatch: without the key it is 403, as `AdminAssignReviewerView`. A non-super of no organisation is
+    403 too (`surface_gates.org_less_non_super`, the rule `may_hand_to` asks, TD-627): the organisation
+    filter below would otherwise read "no organisation" as a tenant. A super of no organisation keeps it."""
     def get(self, request):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
+        # ONE `for` only: several values (any order) are an unknown purpose, never "the last one wins";
+        # a single empty `for=` is no purpose at all (the plain reply, as before Fix B).
+        purposes = request.query_params.getlist('for')
+        purpose = None if purposes in ([], ['']) else (purposes[0] if len(purposes) == 1 else 'several')
+        if purpose is not None:
+            return self._filter_reply(request, admin, purpose)
+        if not surface_gates.may_assign(admin):   # TD-851: the plain reply is the assign picker's list
+            return self._deny_role()
+        if surface_gates.org_less_non_super(admin):   # TD-851 round 1: as `may_hand_to` (TD-627)
+            return self._deny_role()
         from django.db.models import Q
         from apps.courses import public as courses_public, staff_permissions
         from ..services import may_assign_to
@@ -349,7 +378,10 @@ class AdminAssignableAdminsView(_AdminBase):
         # ⚠ LISTED = whoever could hold a case (TD-622: by keys, no longer the five R1 roles), so
         # a holder never vanishes (bug #66; the web also names a holder the list lacks); WHO MAY BE
         # PICKED is the served `assignable` flag (`may_assign_to`; T1: the Reviewers table only).
-        admins = (PartnerAdmin.objects.filter(is_active=True)
+        # ⚠ A NEVER-SIGNED-IN INVITEE IS NOT OFFERED (2026-12-01; `staff_permissions.signed_in`): they live
+        # on Invitations. A case one already holds keeps its "assigned to" label from the case itself
+        # (`assigned_to_name`), so leaving them out of this list never blanks a holder.
+        admins = (staff_permissions.signed_in(PartnerAdmin.objects.filter(is_active=True))
                   .filter(Q(role__in=['super', 'org_admin'])
                           | staff_permissions.team_holding(('review', 'see_all')))
                   .select_related('reviewer_profile').annotate(**courses_public.staff_gift.gift_annotation())
@@ -395,8 +427,10 @@ class AdminAssignableAdminsView(_AdminBase):
                 .order_by('name'))
 
         # ⚠ A PAUSED reviewer is FLAGGED, never filtered out (request #10, 2026-08-02). The cockpit
-        # unions the current assignee in from this very list, so dropping anybody reproduces bug
-        # #66 — the case reads as "Unassigned" when it is nothing of the sort. The dropdown renders
+        # unions the current assignee in from this very list (and, since TD-613, falls back to the
+        # case's own `assigned_to_name` for a holder the list lacks — what keeps a never-signed-in
+        # holder named, 2026-12-01), so dropping a working reviewer would hide them from the
+        # dropdown for no reason (bug #66 was the case reading "Unassigned"). The dropdown renders
         # them disabled with "Paused" as the reason, which also answers the reader's next question
         # instead of leaving a name mysteriously absent.
         #
@@ -420,3 +454,26 @@ class AdminAssignableAdminsView(_AdminBase):
              'corrections': corrections.get(a.id, 0)}
             for a in admins
         ], 'past_assignees': [{'id': p.id, 'name': p.name} for p in past]})
+
+    def _filter_reply(self, request, admin, purpose):
+        """`?for=filter`: the list filter's two groups, behind the Applications list's OWN fence
+        (`_case_list_fence`), in the list's order: no B40 scope (partner, finance) is the list's 403
+        before the gift is read; then the gift is resolved INSIDE the caller's own organisation
+        (`_gift_narrowing`: unknown or another tenant's code = 404). "Past reviewers" holds only the
+        holders of cases that caller's list holds — a reviewer with the 'assigned' scope gets at most
+        themselves. "Reviewers" (the caller's organisation's current reviewers, every organisation's
+        for a super) is a staff list, not case data: the 'assigned' reviewer gets it unchanged."""
+        from .. import assignee_filter
+        if purpose != 'filter':
+            return Response({'error': 'unknown_purpose', 'code': 'unknown_purpose'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        # The Applications list's fence: B40 scope 'none' = 403; _org_scoped; an 'assigned' reviewer narrowed
+        # to their own cases — so "Past reviewers" never names a holder this caller's list would not show.
+        # org-fence: _case_list_fence (the Applications list's own fence, one home in _AdminBase)
+        cases, refusal = self._case_list_fence(admin, ScholarshipApplication.objects.all())
+        if refusal is not None:
+            return refusal
+        programme, refusal = self._gift_narrowing(request, admin)
+        if refusal is not None:
+            return refusal
+        return Response(assignee_filter.filter_payload(admin, programme, cases, every_org=admin.is_super))

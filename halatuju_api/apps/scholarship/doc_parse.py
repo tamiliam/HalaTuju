@@ -24,7 +24,11 @@ from typing import Callable, Optional
 
 # ── text + label helpers — moved to the leaf `doc_parse_text` (review F3) ───────
 from .doc_parse_text import _NRIC_RE, _first_rm_figure, _lines, find_value, first_nric, has
-from .doc_parse_tnb import PHOTO_SWITCH, lane_on, parse_tnb_photo
+from .doc_parse_tnb import (EXPRESS_LANE, PDF_BAKI, PDF_CAJ, PHOTO_SWITCH, is_express_payment, lane_on,
+                            parse_tnb_photo, pdf_address, pdf_bill_date, pdf_skip_figures)
+from .name_guard import pick_name
+from .str_application_page import is_application_details
+from .str_status_read import ambiguous_tidak_lulus, one_line_per_break, status_value
 
 
 # Tolerate an intervening ``)``/space — Malaysian bills print the amount as a column under
@@ -93,21 +97,28 @@ def rules_parser_version(doc_type: str, text: str) -> str:
 #                        values in separate columns → name/NRIC read layout-independently.
 #   * 'dashboard'      — MySTR app dashboard ("Papan Pemuka").
 #   * 'unknown'        — recognised but NOT an STR proof: a SARA-only Perdana Menteri
-#                        letter ("bantuan SARA", no STR entitlement), or a SALINAN
-#                        application record with no approval. This GATES income_engine.
+#                        letter ("bantuan SARA", no STR entitlement), a SALINAN application
+#                        record, or an application details page (TD-718). This GATES income_engine.
 #                        _str_currency to 'unconfirmed' — deterministically retiring the
 #                        AI inference that mis-passed app #63's SARA letter.
 
 _STR_MARKERS = (r'sumbangan\s+tunai\s+rahmah', r'\bMySTR\b', r'jumlah bayaran keseluruhan str',
                 r'status\s+permohonan', r'layak\s+str', r'\bSTR\b')
 _SARA_MARKERS = (r'sumbangan\s+asas\s+rahmah', r'bantuan\s+sara', r'perdana\s+menteri', r'\bSARA\b')
-# "Kekal Kelulusan Asal" (Semakan, #945): the original approval stands. The exact phrase only —
-# "Kelulusan" alone (Menunggu / Dalam Proses / Tarikh Kelulusan) is not an approval.
+# "Kekal Kelulusan Asal" (#945) approves; "Kelulusan" alone (Menunggu / Dalam Proses) does not. TD-718 R7:
+# "Tidak (Di)Lulus(kan)" rejects, on ONE line only = space/TAB/NBSP (repair 3: see str_status_read).
 _STR_APPROVED = (r'diluluskan', r'\blulus\b', r'\bberjaya\b', r'\bkekal\s+kelulusan\s+asal\b')
-_STR_REJECTED = (r'\bditolak\b', r'tidak\s+layak', r'\bgagal\b')
-# The STR status VALUE is a small closed vocabulary. Used to (a) validate a label-anchored read and
-# (b) scan the body when a labels-then-values OCR layout puts the value far from its label.
+_STR_REJECTED = (r'\bditolak\b', r'tidak\s+layak', r'\bgagal\b', r'tidak[ \t\xa0]+lulus', r'tidak[ \t\xa0]+diluluskan')
+# The STR status VALUE is a small closed vocabulary: (a) validates a label-anchored read, (b) scans the body.
 _STR_STATUS_RE = re.compile('|'.join(_STR_APPROVED + _STR_REJECTED), re.IGNORECASE)
+# TD-718 R2: less a bare "berjaya" ("Permohonan anda telah berjaya dihantar" = sent, not approved).
+_STR_DECIDED_RE = re.compile('|'.join(t for t in _STR_APPROVED + _STR_REJECTED if 'berjaya' not in t), re.IGNORECASE)
+# TD-718: a not-yet-approved status = the WHOLE label-anchored value (icon "i"/"(i)"/"ⓘ" skipped); a body
+# "berjaya" never overrides it. #104 rescue: ONLY a whole line "Permohonan Diterima", no status token, no RM row.
+_STR_PENDING_RE = re.compile(r'\s*(permohonan\s+diterima|dalam\s+proses(?:\s+rayuan)?)\s*\.?\s*', re.IGNORECASE)
+_STR_RECEIVED_LINE = re.compile(r'^\s*permohonan\s+diterima\s*\.?\s*$', re.IGNORECASE | re.MULTILINE)
+_INFO_ICON = r'(?:\(\s*i\s*\)|ⓘ|\bi\b)'
+_ICON_LINE = re.compile(r'^[ \t]*' + _INFO_ICON + r'[ \t]*$', re.MULTILINE | re.IGNORECASE)
 
 # A MyKad-style name line: all-caps with a patronymic/parentage connector. Layout-robust —
 # survives the mobile "labels column then values column" OCR order that breaks label anchors.
@@ -146,13 +157,12 @@ def _str_surface(text: str) -> Optional[str]:
     has_str = has(text, *_STR_MARKERS)
     if not has_str:
         return 'unknown' if has(text, *_SARA_MARKERS) else None
-    if has(text, r'\bsalinan\b'):
-        return 'unknown'    # a MySTR application-record COPY — NOT proof of approval
+    if has(text, r'\bsalinan\b') or is_application_details(text):
+        return 'unknown'    # a SALINAN copy / TD-718 an application details page — NOT proof of approval
     if has(text, r'kementerian\s+kewangan', r'nama\s+penerima', r'telah\s+diluluskan'):
         return 'letter'
-    # DASHBOARD before SEMAKAN: the dashboard's own heading "Status Permohonan STR" (and Papan
-    # Pemuka / Dashboard) is distinct from the Semakan's "Status Permohonan SEMASA". Testing the
-    # broad 'status permohonan' for Semakan first would mis-tag every dashboard as semakan_status.
+    # DASHBOARD before SEMAKAN: its heading "Status Permohonan STR" (and Papan Pemuka) is not the Semakan's
+    # "Status Permohonan SEMASA"; testing 'status permohonan' first would tag every dashboard semakan_status.
     if has(text, r'status\s+permohonan\s+str', r'papan\s+pemuka', r'\bdashboard\b'):
         return 'dashboard'
     if has(text, r'semakan\s+status', r'status\s+permohonan\s+semasa', r'status\s+pedalaman'):
@@ -162,28 +172,29 @@ def _str_surface(text: str) -> Optional[str]:
 
 @register('str')
 def _parse_str(text: str) -> Optional[dict]:
-    source_type = _str_surface(text)
+    source_type = _str_surface(text := one_line_per_break(text))   # repair 3 (B1): every break is '\n'
     if source_type is None:
         return None                          # not an STR/SARA doc → Gemini
 
-    name = _patronymic_name(text) or find_value(text, r'nama\s+penerima') or find_value(text, r'\bnama\b')
+    name, junk_only = pick_name(_patronymic_name(text), find_value(text, r'nama\s+penerima'), find_value(text, r'\bnama\b'))
     nric = first_nric(text)
-    # A genuine STR surface must yield at least a name or an NRIC; otherwise we don't trust
-    # the deterministic read and hand off to Gemini (the SARA-only 'unknown' is exempt — it
-    # is a deliberate "not a proof" verdict that needs no recipient fields).
-    if source_type != 'unknown' and not (name or nric):
+    # A genuine STR surface must yield a name or an NRIC, and a name found must BE a name, not ':' or a label (TD-742,
+    # owner 25 Nov 2026); else Gemini reads it (SARA-only 'unknown' is exempt: a deliberate "not a proof" verdict).
+    if source_type != 'unknown' and (junk_only or not (name or nric)):
         return None
 
-    # Read the status VALUE, not a label. The status is a small closed vocabulary (Lulus /
-    # diluluskan / Ditolak / …), so ACCEPT the label-anchored read only when it IS one of those
-    # words. A labels-then-values OCR layout (mobile Semakan: labels in one column, values in
-    # another) makes find_value grab the NEXT LABEL — "Fasa Bayaran" / "Status Pedalaman" — instead
-    # of the value (#104), and a dashboard's "Status Permohonan STR" heading leaks "STR". In every
-    # such case we fall back to scanning the whole body for the status token.
-    status = find_value(text, r'status\s+permohonan(?:\s+str|\s+semasa)?')
+    # Read the status VALUE, not a label: accept the label-anchored read only when it IS one of the closed
+    # vocabulary words. A labels-then-values OCR layout (mobile Semakan) makes find_value grab the NEXT
+    # LABEL — "Fasa Bayaran" / "Status Pedalaman" — instead of the value (#104), and a dashboard's
+    # "Status Permohonan STR" heading leaks "STR" → body scan. Repair 3: B2 status_value, B3 below.
+    label = r'status\s+permohonan(?:\s+str|\s+semasa)?(?:\s*' + _INFO_ICON + ')?'
+    status = status_value(_ICON_LINE.sub('', text or ''), label)
     if not _STR_STATUS_RE.search(status or ''):
-        m = _STR_STATUS_RE.search(text or '')
-        status = m.group(0) if m else ''
+        pending = _STR_PENDING_RE.fullmatch(status or '')
+        m = (_STR_DECIDED_RE if pending else _STR_STATUS_RE).search(text or '')   # tokens keep priority
+        rescued = not (m or pending or _ALL_AMOUNTS_RE.search(text or '')) and _STR_RECEIVED_LINE.search(text or '')
+        status = (m.group(0) if m and not ambiguous_tidak_lulus(m.group(0), text)   # B3: else pending / unread
+                  else ' '.join(pending.group(1).split()) if pending else 'Permohonan Diterima' if rescued else '')
 
     ym = _YEAR_RE.search(text or '')
     year = ym.group(1) if ym else ''
@@ -216,15 +227,15 @@ def _parse_electricity(text: str) -> Optional[dict]:
 
 
 #: The electricity reader's version, stored as ``parser_version`` beside a rules read (OCR-first S6).
-ELECTRICITY_PARSER_VERSION = '1.1.0'
+ELECTRICITY_PARSER_VERSION = '1.2.0'
 
 
 def _electricity_with_lane(text: str) -> tuple:
-    """``(fields | None, lane)``: format A (``tnb_a``), B (``tnb_b``), or, when its switch is on,
-    the photo layout of the full bill (``tnb_a_photo``, `doc_parse_tnb`)."""
+    """``(fields | None, lane)``: format A (``tnb_a``) or, when its switch is on, the photo layout of the
+    full bill (``tnb_a_photo``, `doc_parse_tnb`). The Express Payment screen (old ``tnb_b``) never locks."""
     fields = _parse_electricity_ab(text)
     if fields is not None:
-        return fields, ('tnb_a' if _is_format_a(text) else 'tnb_b')
+        return fields, 'tnb_a'
     if lane_on(PHOTO_SWITCH):
         photo = parse_tnb_photo(text)
         if photo is not None:
@@ -237,41 +248,40 @@ def _is_format_a(text: str) -> bool:
 
 
 def _parse_electricity_ab(text: str) -> Optional[dict]:
-    # Format A — the full TNB "Bil Elektrik Anda" bill (name + itemised charges).
-    if _is_format_a(text):
-        lines = _lines(text)
-        name, address_lines = '', []
-        # The ALAMAT POS block: first line is the account holder, the rest the address, to TARIKH BIL.
-        idx = next((k for k, ln in enumerate(lines) if re.search(r'alamat\s+pos', ln, re.IGNORECASE)), -1)
-        if idx >= 0:
-            end = next((k for k in range(idx + 1, len(lines))
-                        if re.search(r'tarikh\s+bil', lines[k], re.IGNORECASE)), len(lines))
-            block = [ln for ln in lines[idx + 1:end] if ln]
-            if block:
-                name, address_lines = block[0], block[1:]
-        amount = _first_rm_figure(find_value(text, r'caj\s+semasa\s*\(?\s*rm\s*\)?'))
-        if not (name or amount):             # didn't lock onto the bill → Gemini
-            return None
-        return {'name': name, 'address': ', '.join(address_lines), 'amount': amount,
-                'unpaid_balance': _first_rm_figure(find_value(text, r'baki\s+terdahulu\s*\(?\s*rm\s*\)?')),
-                'billing_period': find_value(text, r'tempoh\s+bil')}
+    # Format A only — the full TNB "Bil Elektrik Anda" bill (name + itemised charges). The old format
+    # B (myTNB Express Payment screen) is NOT a bill (S6 item 5, owner decision A): `not_the_bill_read`.
+    if not _is_format_a(text):
+        return None
+    lines = _lines(text)
+    name, address_lines = '', []
+    # The ALAMAT POS block: first line is the account holder, the rest the address, to TARIKH BIL.
+    idx = next((k for k, ln in enumerate(lines) if re.search(r'alamat\s+pos', ln, re.IGNORECASE)), -1)
+    if idx >= 0:
+        end = next((k for k in range(idx + 1, len(lines))
+                    if re.search(r'tarikh\s+bil', lines[k], re.IGNORECASE)), len(lines))
+        block = [ln for ln in lines[idx + 1:end] if ln]
+        if block:                            # S6 item 1: the address stops at its postcode / state line
+            name, address_lines = block[0], pdf_address(block[1:])
+    amount = _first_rm_figure(find_value(text, PDF_CAJ))
+    if not (name or amount):                 # didn't lock onto the bill → Gemini
+        return None
+    # S6 item 2: a figure two lines below its label, only when the summary reconciles to the sen.
+    amount, unpaid = pdf_skip_figures(lines, amount, _first_rm_figure(find_value(text, PDF_BAKI)))
+    period = find_value(text, r'tempoh\s+bil')
+    return {'name': name, 'address': ', '.join(address_lines), 'amount': amount, 'unpaid_balance': unpaid,
+            'billing_period': period, 'bill_date': pdf_bill_date(lines, period)}   # S6 item 3: Tarikh Bil
 
-    # Format B — the myTNB "Express Payment / Verify Your Account" screenshot. Students often
-    # submit this instead of the full bill; it has only the account number, address, and a
-    # single "MY AMOUNT DUE" (the total owed — NOT itemised, so no holder name / arrears /
-    # billing period). Capturing the amount + address deterministically beats Gemini's blank
-    # read (which mis-cascaded into "electricity not provided" + a wall of "not found" notes).
-    if has(text, r'express\s+payment') and has(text, r'amount\s+due'):
-        amount = _first_rm_figure(find_value(text, r'amount\s+due'))
-        if not amount:
+
+def not_the_bill_read(doc_type: str, text: str) -> Optional[dict]:
+    """S6 item 5: a myTNB Express Payment screen in the bill slot reads empty, no Gemini (the AI misread
+    them), lane-stamped; the existing 'wrong_doc' verdict + bill chips ask for the full bill. Else None."""
+    try:
+        if doc_type != 'electricity_bill' or _is_format_a(text) or not is_express_payment(text):
             return None
-        lines = _lines(text)
-        acct = next((i for i, l in enumerate(lines) if re.fullmatch(r'\d{10,12}', l)), -1)
-        end = next((i for i, l in enumerate(lines) if re.search(r'amount\s+due', l, re.IGNORECASE)), len(lines))
-        address = ', '.join(l.rstrip(',') for l in lines[acct + 1:end] if l) if acct >= 0 else ''
-        return {'name': '', 'address': address, 'amount': amount,
-                'unpaid_balance': '', 'billing_period': ''}
-    return None
+    except Exception:
+        return None
+    return {'fields': {}, 'warnings': [], 'error': '', 'capture': 'deterministic',
+            'parser_version': f'electricity_parse {EXPRESS_LANE} {ELECTRICITY_PARSER_VERSION}'}
 
 
 # ── P3: KWSP EPF statement — moved to `doc_parse_epf` (TD-317) ─────────────────

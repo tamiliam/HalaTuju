@@ -29,7 +29,10 @@ ORGANISATION, PROGRAMME, ENGAGEMENT, MONEY = 'organisation', 'programme', 'engag
 #: In the order the Permissions tab will show them (owner ruling 1: per page, shown in groups).
 GROUPS = (ORGANISATION, PROGRAMME, ENGAGEMENT, MONEY)
 VIEW, EDIT, PREPARE, CHECK, APPROVE = 'view', 'edit', 'prepare', 'check', 'approve'
-TIERS = (VIEW, EDIT, PREPARE, CHECK, APPROVE)
+#: TD-921 (owner "921 ok", 6 Dec): a fifth tier for "Manage applications" (`students.manage`): no existing
+#: tier fits, since `approve` is Reject on the Applications page. Appended, so no tier moves.
+MANAGE = 'manage'
+TIERS = (VIEW, EDIT, PREPARE, CHECK, APPROVE, MANAGE)
 
 #: Owner ruling 3: the organisation admin's lead-only powers become keys, but NO PRESET GRANTS THEM —
 #: only the org admin ticks them (T5g). Marked per row below. Since M3c (A9) the flag is data only: an
@@ -66,7 +69,12 @@ CATALOGUE_V2 = {
     # starts with it off). Not lead-only (S4): 0101 stores it on team rows; the flag is data only since M3c.
     'scholars.approve':      (PROGRAMME, 'scholars', APPROVE, False),
     'students.edit':         (PROGRAMME, 'students', EDIT, LEAD_ONLY),  # assign (never self), nudge
-    'students.approve':      (PROGRAMME, 'students', APPROVE, LEAD_ONLY),
+    'students.approve':      (PROGRAMME, 'students', APPROVE, LEAD_ONLY),  # TD-921: Reject applications only
+    # TD-921 (owner rule, "921 ok" 6 Dec): "Manage applications" — close an application before or after the
+    # award, reopen a recorded decision and cancel that reopen (door `manage_applications`,
+    # `surface_gates.may_manage_applications`). Lead-only like Reject; data step courses 0106 gave it to every
+    # `students.approve` holder, so nobody lost close.
+    'students.manage':       (PROGRAMME, 'students', MANAGE, LEAD_ONLY),
     'contracts.view':        (PROGRAMME, 'contracts', VIEW, LEAD_ONLY),
     'contracts.edit':        (PROGRAMME, 'contracts', EDIT, LEAD_ONLY),
     # Ruling 2: gift configuration stays under Programme, with each gift ("Programme Settings").
@@ -111,7 +119,7 @@ def _page_view(key):
 
 
 #: Rules as data: every non-view tier implies its page's view, where the page has one (`edit`,
-#: `prepare`, `check`, `approve` => `view`). ⚠ `approve` NEVER implies `edit` (nor `check`).
+#: `prepare`, `check`, `approve`, `manage` => `view`). ⚠ `approve` NEVER implies `edit` (nor `check`).
 IMPLIES = {k: (_page_view(k),) for k in CATALOGUE_V2 if _page_view(k)}
 
 #: Team tables T5b (owner 2026-11-03, "QC is self-sufficient"): the `qc` HAT implies `students.view` —
@@ -165,8 +173,11 @@ TABLE_GRANTS = {staff_tables.ADMINS: ORG_READ_V2}
 ADMIN_PRESET_V2 = tuple(k for k in CATALOGUE_V2 if k in {*ORG_READ_V2, *ADMIN_WORK_V2})
 
 #: M2b: each label's v2 part — what migration 0097 stored for it, what `preset_diff` / `table_presets`
-#: compare a stored v2 part with. `finance` read the organisation through its Admins seat, nothing more.
-V2_PRESETS = {'admin': ADMIN_PRESET_V2, 'finance': ORG_READ_V2}
+#: compare a stored v2 part with. S6c: `finance` is retired (TD-663); a leftover row is read as `admin`.
+V2_PRESETS = {'admin': ADMIN_PRESET_V2}
+#: S6c: a leftover retired label's v2 part, frozen (what 0097 stored for it): a leftover row is weighed against
+#: what its own label held (`staff_permissions.is_custom` / `preset_diff`), as at S6b — display only.
+LEGACY_V2_PRESETS = {'finance': ORG_READ_V2}
 
 #: M2b D3: never offered to anyone but the lead tier, not even after M3 (refused with its own code).
 #: `manage_team` (an old key) is lead-tier only already (`staff_permissions.LEAD_TIER_ONLY`).
@@ -221,9 +232,9 @@ LEAD_BY_ROLE_V2 = NEVER_GRANTABLE
 #: (owner Q-C, 23 Nov: each also opens to the Payments Approve switch).
 #: (A3's money carry-over by role, `LEAD_MONEY_UNTIL_M4`, is gone: TD-620.)
 ORG_ADMIN_POWERS = (
-    ('manage_team', ('courses/staff_permissions.py::resolve',)),
-    ('pay_bill', ('courses/staff_permissions_v2.py::effective_v2',)),
-    ('approve_requests', ('courses/staff_permissions_v2.py::effective_v2',)),
+    ('manage_team', ('courses/staff_permissions.py::on_record',)),   # the door is `resolve` (S6b A2)
+    ('pay_bill', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),   # door: `effective_v2`
+    ('approve_requests', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),
     ('payment_runs', ('scholarship/payments_chain.py::may_read', 'scholarship/payments_chain.py::may_prepare')),
     ('payment_fallback', ('scholarship/payments_chain.py::_fallback_may',)),
     ('platform_sponsors', ('scholarship/surface_gates.py::may_approve_platform_sponsors',)),
@@ -326,6 +337,7 @@ def effective_v2(admin):
                           the run's steps read the old keys and the helper, `payments_chain`)
       team member      -> as above
       anyone else      -> nothing (a referral partner, a source user, a mentor login)
+      not a member     -> nothing (S6b A2: never signed in, or archived: `sp.may_hold_roles`)
 
     ⚠ A GATE SINCE T5c (P1): `staff_tables.opens` reads it for the page doors. So it must NEVER ask a
     door (`staff_tables.may_*`) — it reads the tables and keys those doors were built from. It does NOT
@@ -334,17 +346,29 @@ def effective_v2(admin):
         return ()
     if admin.is_super:
         return V2_KEYS
+    return effective_v2_on_record(admin) if sp.may_hold_roles(admin) else ()
+
+
+def effective_v2_on_record(admin):
+    """THE RECORD, never a door (S6b A2, as `sp.on_record` is to `resolve`): the v2 keys `effective_v2`
+    answers, computed here alone, before the member gate, whatever the row's sign-in. For readers that
+    SHOW a target's switches (the Permissions tab's ``held``), so an invitee's stored set shows as stored
+    and a save never wipes it. What anyone may DO or SEE is `effective_v2`."""
+    if admin is None:
+        return ()
+    if admin.is_super:
+        return V2_KEYS
     if not getattr(admin, 'is_active', True):
         return ()
     lead = sp.is_lead_tier(admin)
-    if not lead and admin.role not in sp.TEAM_ROLES:
+    if not lead and sp.label_of(admin.role) not in sp.TEAM_ROLES:   # S6c: a leftover retired label
         return ()
-    held = set(through_aliases(sp.resolve(admin)))
+    held = set(through_aliases(sp.on_record(admin)))
     if staff_tables.in_admins(admin):     # the one table that grants page keys (no mentor query)
         held.update(TABLE_GRANTS[staff_tables.ADMINS])
     if lead:
         held.update(org_admin_v2(admin))
-        if sp.holds_org_admin_powers(admin):
+        if sp.org_admin_powers_on_record(admin):
             held.update((ORG_ADMIN_KEY, *LEAD_BY_ROLE_V2, PAYMENTS_VIEW))
     else:
         held.update(stored_v2(admin))

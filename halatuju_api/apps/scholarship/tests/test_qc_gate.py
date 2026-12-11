@@ -18,7 +18,7 @@ from apps.scholarship.models import (
 from apps.scholarship.sponsorship import is_fundable
 from apps.scholarship.tests.factories import (
     REPORTING_DATE as _QC_REPORTING_DATE, TEST_JWT_SECRET, auth_token as _token,
-    make_admin, make_application, make_cohort, make_student,
+    make_admin, make_application, make_cohort, make_student, make_working_admin,
 )
 
 
@@ -30,8 +30,8 @@ class TestQcGate(TestCase):
         org = cls.cohort.owning_organisation
         cls.superadmin = make_admin('super', uid='super-uid', super_admin=True,
                                     name='Super', email='super@example.com')
-        cls.qc = make_admin('qc', uid='qc-uid', owning_org=org,
-                            name='Quality Control', email='qc@example.com')
+        cls.qc = make_working_admin('qc', uid='qc-uid', owning_org=org,
+                                    name='Quality Control', email='qc@example.com')
         cls.reviewer = make_admin('reviewer', uid='rev-uid', owning_org=org,
                                   name='Reviewer', email='reviewer@example.com')
         cls.admin = make_admin('admin', uid='admin-uid', owning_org=org,
@@ -41,7 +41,7 @@ class TestQcGate(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p = make_student(supabase_user_id='s1', nric='030101-14-0001', name='Aisha')
+        p = make_student(supabase_user_id='s1', nric='030303-14-0001', name='Aisha')
         # An AWAITING-QC case on the RECOMMEND road: the reviewer verify-accepted it.
         self.app = make_application(
             'awaiting_qc', outcome='recommend', cohort=self.cohort, student=p,
@@ -178,7 +178,7 @@ class TestQcGate(TestCase):
 
     def test_qc_can_review_its_assigned_case(self):
         # A senior qc assigned a case can act on it (reviewer write) — e.g. the mentoring flag.
-        p = make_student(supabase_user_id='s-qc-rev', nric='030101-14-0007', name='Q')
+        p = make_student(supabase_user_id='s-qc-rev', nric='030303-14-0007', name='Q')
         app = make_application('interviewing', cohort=self.cohort, student=p,
                                reviewer=self.qc)
         self._auth('qc-uid')
@@ -188,7 +188,7 @@ class TestQcGate(TestCase):
 
     def test_qc_cannot_qc_its_own_reviewed_case(self):
         # An awaiting-QC case the qc themselves reviewed → self-QC guard blocks it (403).
-        p = make_student(supabase_user_id='s-qc-own', nric='030101-14-0008', name='O')
+        p = make_student(supabase_user_id='s-qc-own', nric='030303-14-0008', name='O')
         app = make_application('awaiting_qc', outcome='recommend', cohort=self.cohort,
                                student=p, reviewer=self.qc)
         self._auth('qc-uid')
@@ -227,7 +227,7 @@ class TestPublishBoundToQc(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p = make_student(supabase_user_id='pq1', nric='030101-14-0003', name='Devi')
+        p = make_student(supabase_user_id='pq1', nric='030303-14-0003', name='Devi')
         # A case awaiting QC whose profile the reviewer PREPARED but did not publish.
         self.app = make_application(
             'awaiting_qc', outcome='recommend', cohort=self.cohort, student=p,
@@ -306,7 +306,7 @@ class TestDeclineToQc(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p = make_student(supabase_user_id='sd1', nric='030101-14-0009', name='Nila')
+        p = make_student(supabase_user_id='sd1', nric='030303-14-0009', name='Nila')
         # A DECLINE verdict recorded and not yet submitted — the case is still 'interviewing'.
         self.app = make_application(
             'verdict_recorded', outcome='decline', cohort=self.cohort, student=p,
@@ -403,7 +403,7 @@ class TestQcGapFloor(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        p = make_student(supabase_user_id='sgf', nric='030101-14-0005', name='Mala')
+        p = make_student(supabase_user_id='sgf', nric='030303-14-0005', name='Mala')
         self.app = make_application(
             'awaiting_qc', outcome='recommend', cohort=self.cohort, student=p,
             reviewer=self.reviewer)

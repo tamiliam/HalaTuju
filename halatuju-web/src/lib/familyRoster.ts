@@ -12,10 +12,17 @@ export interface OtherMember {
   role: FamilyRole
   occupation: ProfessionCode
   occupation_other?: string
+  // Family list P3: "Name (as in IC)". Entries saved before names were asked have no `name` key.
+  name?: string
 }
 
+// The profile-save helpers live in `familyRosterSave.ts` (kept out of the profile's first load).
+import { MEMBER_NAME_MAX } from '@/lib/familyRosterSave'
+export { MEMBER_NAME_MAX, memberNameMissing, withMemberNames, siblingSplitPayload } from '@/lib/familyRosterSave'
+
 // Grouped for the dropdown's <optgroup>s. Order + codes match family.py exactly.
-export const PROFESSION_GROUPS: { groupKey: string; codes: ProfessionCode[] }[] = [
+// `groupKey: null` = a plain option after the last optgroup (no group label): only 'other'.
+export const PROFESSION_GROUPS: { groupKey: string | null; codes: ProfessionCode[] }[] = [
   {
     groupKey: 'employed',
     codes: [
@@ -33,9 +40,14 @@ export const PROFESSION_GROUPS: { groupKey: string; codes: ProfessionCode[] }[] 
     ],
   },
   {
-    groupKey: 'other',
-    codes: ['homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact', 'other'],
+    groupKey: 'notWorkingIncome',
+    codes: ['retired_pension', 'unable_allowance', 'unemployed_recent'],
   },
+  {
+    groupKey: 'notWorkingNoIncome',
+    codes: ['homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact'],
+  },
+  { groupKey: null, codes: ['other'] },
 ]
 
 export const PROFESSION_CODES: ProfessionCode[] = PROFESSION_GROUPS.flatMap((g) => g.codes)
@@ -98,6 +110,8 @@ export function cleanOtherMembers(raw: unknown): OtherMember[] {
     const entry: OtherMember = { role, occupation: occ }
     const other = ((m as OtherMember).occupation_other || '').trim().slice(0, 120)
     if (occ === 'other' && other) entry.occupation_other = other
+    // CONTRACT with the API: every member goes out with a `name` key (empty when blank).
+    entry.name = String((m as OtherMember).name ?? '').trim().slice(0, MEMBER_NAME_MAX)
     out.push(entry)
   }
   return out
@@ -114,4 +128,57 @@ const PERSON_NAME_RE = /^[A-Za-z][A-Za-z\s./@'-]*$/
 export function isValidPersonName(name: string | null | undefined): boolean {
   const t = (name || '').trim()
   return t === '' || PERSON_NAME_RE.test(t)   // empty is "not invalid" — required-ness is separate
+}
+
+/** Family list P4: the "Your story" label key for a role (father and mother have their own keys). */
+export function storyRoleKey(role: string): string {
+  const CA = 'scholarship.nextSteps.story.cardA'
+  return role === 'father' || role === 'mother' ? `${CA}.${role}` : `${CA}.role.${role}`
+}
+
+type Archived = { role: string; name: string; document_ids?: number[] | null }
+type Earner = { role: string; name: string }
+type Dropped = { role: string; name: string }
+
+/** Family list P4: the people a Story save took off the earner list, for the drop note. Salary route
+ *  only. `archived_earners` is per ROLE (its name is only the first named person of that role), so
+ *  (review round 1):
+ *   - WHICH roles: a role whose archived document ids hold an id that was not archived before the
+ *     save. Never by name, so renaming a person already archived brings no note.
+ *   - WHO: the PRE-save `household_earners` people of that role that are not in the POST-save list
+ *     (per role, names counted as a multiset). A removed person with no name, or no certain answer
+ *     (no list before the save, or nobody left it), gives the role alone, never a guessed name. */
+export function droppedBySave(
+  before: { archived_earners?: Archived[] | null; household_earners?: Earner[] | null },
+  after: { archived_earners?: Archived[] | null; household_earners?: Earner[] | null; income_route?: string | null },
+): Dropped[] {
+  if (after.income_route !== 'salary') return []
+  const oldIds = new Map<string, Set<number>>()
+  for (const p of before.archived_earners || []) {
+    const ids = oldIds.get(p.role) || new Set<number>()
+    for (const id of p.document_ids || []) ids.add(id)
+    oldIds.set(p.role, ids)
+  }
+  const out: Dropped[] = []
+  for (const p of after.archived_earners || []) {
+    const had = oldIds.get(p.role) || new Set<number>()
+    if (!(p.document_ids || []).some((id) => !had.has(id))) continue   // nothing new archived for this role
+    const left = new Map<string, number>()
+    for (const e of after.household_earners || []) {
+      if (e.role === p.role) left.set((e.name || '').trim(), (left.get((e.name || '').trim()) || 0) + 1)
+    }
+    const named: string[] = []
+    let unnamed = false
+    for (const e of Array.isArray(before.household_earners) ? before.household_earners : []) {
+      if (e.role !== p.role) continue
+      const name = (e.name || '').trim()
+      const n = left.get(name) || 0
+      if (n > 0) { left.set(name, n - 1); continue }   // still an earner after the save
+      if (name) named.push(name)
+      else unnamed = true
+    }
+    for (const name of named) out.push({ role: p.role, name })
+    if (unnamed || !named.length) out.push({ role: p.role, name: '' })
+  }
+  return out
 }

@@ -125,10 +125,10 @@ DOCUMENT_SETS = (
     'garbage-vision-fields',
 )
 
-_OK = {'student_verdict': 'ok', 'fields': {'name': 'Test Student', 'nric': '050101-01-1234'}}
+_OK = {'student_verdict': 'ok', 'fields': {'name': 'Test Student', 'nric': '030303-01-1234'}}
 _STR_FIELDS = {'student_verdict': 'ok',
                'fields': {'status': 'Lulus', 'year': '2025',
-                          'recipient_name': 'Test Student', 'recipient_nric': '050101-01-1234'}}
+                          'recipient_name': 'Test Student', 'recipient_nric': '030303-01-1234'}}
 
 
 def _add(application, doc_type, member='', fields=None, i=0, **columns):
@@ -665,6 +665,10 @@ class TheReadersAnswerTheSameWithAndWithoutASnapshot(TestCase):
             'present_doc_types': lambda: sorted(snap.present_doc_types(app)),
             'tagged_members': lambda: sorted(snap.tagged_members(
                 app, ('parent_ic', 'salary_slip', 'epf'))),
+            # Request #90 P2b2 (a24 budget): the course-switch check's superseded read.
+            'latest_superseded_doc': lambda: getattr(snap.latest_superseded_doc(app, 'str'), 'id', None),
+            'latest_superseded_doc/absent': lambda: getattr(
+                snap.latest_superseded_doc(app, 'salary_slip'), 'id', None),
         }
         for name, call in cases.items():
             with self.subTest(reader=name):

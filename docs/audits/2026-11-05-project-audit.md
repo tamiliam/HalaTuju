@@ -422,7 +422,7 @@ One row per item; verdicts copied from the six sweep tables. Evidence is shorten
 | TD-058 | Prod lacks Django contenttypes/auth tables | OPEN | technical-debt.md:1380 status "MANAGED, not fixed"; migrations still applied by hand via MCP SQL | low | L | none | infra |
 | TD-064 | Old is_super_admin kept beside role | OPEN | apps/courses/models_staff.py:162 field, :324 bridge, :294/:301 readers; admin.py:90 | low | M | none | staff permissions |
 | TD-065 | Sponsor/admin screens lack component tests | OPEN | no test files in web/src/app/sponsor/login, register, pool/[id]; no DocumentHelpCoach test | low | M | guard | tests |
-| TD-066 | TEMP help box with personal mobile live | OWNER | web/src/components/ScholarshipNextSteps.tsx:785,815 (TEMP tags); messages/en.json:1186 has 012-337 5709;… | - | - | - | application page |
+| TD-066 | TEMP help box with personal mobile live | OWNER | web/src/components/ScholarshipNextSteps.tsx:785,815 (TEMP tags); messages/en.json:1186 has 016-336 6127;… | - | - | - | application page |
 | TD-068 | Contractual decline sends generic email | OWNER | apps/scholarship/emails/decline_mail.py:33 contractual falls back to generic decline; no reason field; same… | - | - | - | org requests / decline |
 | TD-070 | Sponsor sign-in/vetting never click-tested | OPEN | CHANGELOG.md:24879 "Not click-tested"; no later live smoke recorded (verification gap, no code) | medium | S | none | sponsor |
 | TD-074 | Pool detail keyed by raw id; no filters | OPEN | apps/scholarship/urls.py:289 sponsor/pool/<int:pk>/; part (b) leak scan already done | low | M | security | sponsor |

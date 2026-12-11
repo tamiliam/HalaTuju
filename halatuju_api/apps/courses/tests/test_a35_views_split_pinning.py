@@ -254,7 +254,10 @@ NEW_PROFILE = {
     'household_size': None, 'father_name': '', 'father_occupation': '', 'father_occupation_other': '',
     'mother_name': '', 'mother_occupation': '', 'mother_occupation_other': '',
     'other_family_members': [], 'siblings_in_school': None, 'siblings_in_tertiary': None,
+    'siblings_finished_tertiary': None, 'siblings_finished_away': None,   # family list P1
+    'family_roster_version': None,
     'pathway_certainty': '', 'chosen_pathway': '', 'pre_u_track': '', 'pre_u_institution': '',
+    'pre_u_studied_at': '', 'held_results_locked': False, 'held_results_cleared_at': None,   # pre-U
     'chosen_programme': {}, 'pathways_considered': [], 'uncertainty_reasons': [], 'uncertainty_note': '',
     'merit_score': None, 'pathway': '', 'application_open': False, 'exam_type': 'spm',
     'results_exam_type': '', 'results_held': 'spm', 'stpm_grades': {}, 'stpm_cgpa': None,
@@ -285,25 +288,26 @@ class ProfileGetPins(TestCase):
 
     def test_a_populated_profile_with_a_matching_card_and_an_open_application(self):
         s = make_student(grades={'bm': 'A', 'eng': 'B+', 'math': 'A-', 'sci': 'B', 'hist': 'C'},
-                         name='ARUN A/L RAJU', nric='070101-14-1234', contact_email='other@example.test',
+                         name='ARUN A/L RAJU', nric='030303-14-1234', contact_email='other@example.test',
                          coq_score=7.5, stream_subjects=['phy', 'chem'], gender='Lelaki')
         app = make_application('submitted', student=s)
-        create_document(app, 'ic', vision_name='ARUN A/L RAJU', vision_nric='070101-14-1234')
+        create_document(app, 'ic', vision_name='ARUN A/L RAJU', vision_nric='030303-14-1234')
         d = self._get(s.supabase_user_id)
         want = dict(NEW_PROFILE, grades=s.grades, gender='Lelaki', name='ARUN A/L RAJU',
-                    nric='070101-14-1234', identity_verified=True, ic_card_nric='070101-14-1234',
+                    nric='030303-14-1234', identity_verified=True, ic_card_nric='030303-14-1234',
                     ic_card_name='ARUN A/L RAJU', contact_email='other@example.test',
                     contact_email_verified=False, merit_score=40.6, application_open=True,
-                    coq_score=7.5, stream_subjects=['phy', 'chem'])
+                    coq_score=7.5, stream_subjects=['phy', 'chem'],
+                    held_results_locked=True)   # pre-U sprint: an open application holds their results
         self.assertEqual(dict(d), want)
 
     def test_a_card_that_disagrees_is_flagged_and_not_verified(self):
-        s = make_student(name='BALA A/L SAMY', nric='070101-14-1234', contact_email='kid@example.test')
+        s = make_student(name='BALA A/L SAMY', nric='030303-14-1234', contact_email='kid@example.test')
         app = make_application('submitted', student=s)
-        create_document(app, 'ic', vision_name='SOMEONE ELSE', vision_nric='070101-14-9999')
+        create_document(app, 'ic', vision_name='SOMEONE ELSE', vision_nric='030303-14-9999')
         d = self._get(s.supabase_user_id)
         self.assertEqual(d['ic_flags'], ['nric_differs', 'name_differs'])
-        self.assertEqual((d['ic_card_nric'], d['ic_card_name']), ('070101-14-9999', 'SOMEONE ELSE'))
+        self.assertEqual((d['ic_card_nric'], d['ic_card_name']), ('030303-14-9999', 'SOMEONE ELSE'))
         self.assertFalse(d['identity_verified'])
         self.assertFalse(d['nric_locked'])
         self.assertTrue(d['application_open'])
@@ -311,15 +315,15 @@ class ProfileGetPins(TestCase):
 
     def test_a_superseded_card_decides_nothing(self):
         from django.utils import timezone
-        s = make_student(name='BALA A/L SAMY', nric='070101-14-1234')
+        s = make_student(name='BALA A/L SAMY', nric='030303-14-1234')
         app = make_application('submitted', student=s)
-        create_document(app, 'ic', vision_name='SOMEONE ELSE', vision_nric='070101-14-9999',
+        create_document(app, 'ic', vision_name='SOMEONE ELSE', vision_nric='030303-14-9999',
                         superseded_at=timezone.now())
         d = self._get(s.supabase_user_id)
         self.assertEqual((d['ic_flags'], d['ic_card_nric'], d['ic_card_name']), ([], '', ''))
 
     def test_a_locked_nric_is_served_locked_and_verified(self):
-        s = make_student(name='BALA A/L SAMY', nric='070101-14-1234', nric_verified=True)
+        s = make_student(name='BALA A/L SAMY', nric='030303-14-1234', nric_verified=True)
         d = self._get(s.supabase_user_id)
         self.assertTrue(d['nric_verified'])
         self.assertTrue(d['identity_verified'])
@@ -328,9 +332,9 @@ class ProfileGetPins(TestCase):
 
     def test_a_household_members_card_decides_nothing(self):
         # #67 scope 3 (L6): a household member's card is never the student's, as for the name lock.
-        s = make_student(name='BALA A/L SAMY', nric='070101-14-1234')
+        s = make_student(name='BALA A/L SAMY', nric='030303-14-1234')
         app = make_application('submitted', student=s)
-        create_document(app, 'ic', vision_name='SOMEONE ELSE', vision_nric='070101-14-9999',
+        create_document(app, 'ic', vision_name='SOMEONE ELSE', vision_nric='030303-14-9999',
                         household_member='father')
         d = self._get(s.supabase_user_id)
         self.assertEqual((d['ic_flags'], d['ic_card_nric'], d['ic_card_name']), ([], '', ''))
@@ -339,29 +343,29 @@ class ProfileGetPins(TestCase):
         # #67 scope 3 third pass (H1), through the real upload: her own card read a wrong digit and is
         # flagged; the card an officer asked for supersedes it and is the one the flags read.
         from apps.scholarship.tests.test_req67_ic_name_alignment import upload_and_read_ic
-        s = make_student(name='BALA A/L SAMY', nric='070101-14-1234')
+        s = make_student(name='BALA A/L SAMY', nric='030303-14-1234')
         app = make_application('shortlisted', student=s)
-        misread = '070101-14-1284'
+        misread = '030303-14-1284'
         upload_and_read_ic(self, app, 'own', name='BALA A/L SAMY', nric=misread,
                            second={'nric': misread, 'name': 'BALA A/L SAMY', 'address': ''})
         d = self._get(s.supabase_user_id)
         self.assertEqual(d['ic_card_nric'], misread)
         self.assertNotEqual(d['ic_flags'], [])
-        asked = upload_and_read_ic(self, app, 'asked', name='BALA A/L SAMY', nric='070101-14-1234',
+        asked = upload_and_read_ic(self, app, 'asked', name='BALA A/L SAMY', nric='030303-14-1234',
                                    request_code='officer_3')
         self.assertEqual((asked.request_code, asked.superseded_at), ('officer_3', None))
         d = self._get(s.supabase_user_id)
         self.assertEqual((d['ic_flags'], d['ic_card_nric'], d['ic_card_name']),
-                         ([], '070101-14-1234', 'BALA A/L SAMY'))
+                         ([], '030303-14-1234', 'BALA A/L SAMY'))
         self.assertTrue(d['nric_locked'])
         self.assertTrue(d['name_locked'])
         self.assertFalse(d['name_card_takeable'])       # her name is already the card's
 
     def test_the_card_name_is_takeable_only_when_the_lock_would_take_it(self):
         # #67 scope 3 (L1): locked, her own genuine well-read card, a different name -> offered.
-        s = make_student(name='BALA SAMY', nric='070101-14-1234', nric_verified=True)
+        s = make_student(name='BALA SAMY', nric='030303-14-1234', nric_verified=True)
         app = make_application('submitted', student=s)
-        doc = create_document(app, 'ic', vision_name='BALA A/L SAMY', vision_nric='070101-14-1234',
+        doc = create_document(app, 'ic', vision_name='BALA A/L SAMY', vision_nric='030303-14-1234',
                               vision_fields={'authenticity': {'status': 'genuine'}})
         self.assertTrue(self._get(s.supabase_user_id)['name_card_takeable'])
         doc.vision_fields = {'authenticity': {}}     # never scored genuine: the PUT would refuse it
@@ -381,9 +385,9 @@ class ProfileGetPins(TestCase):
             self.assertIsNone(self._get(s.supabase_user_id)['merit_score'])
 
     def test_a_failing_identity_read_is_swallowed(self):
-        s = make_student(name='BALA A/L SAMY', nric='070101-14-1234')
+        s = make_student(name='BALA A/L SAMY', nric='030303-14-1234')
         app = make_application('submitted', student=s)
-        create_document(app, 'ic', vision_name='BALA A/L SAMY', vision_nric='070101-14-1234')
+        create_document(app, 'ic', vision_name='BALA A/L SAMY', vision_nric='030303-14-1234')
         with patch('apps.scholarship.identity.compare', side_effect=RuntimeError('x')):
             d = self._get(s.supabase_user_id)
         self.assertEqual((d['identity_verified'], d['ic_flags'], d['ic_card_nric']), (False, [], ''))

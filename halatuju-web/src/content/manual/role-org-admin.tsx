@@ -95,12 +95,12 @@ export const roleOrgAdmin: ManualChapter = {
         that name. <strong>Mark as handled</strong> clears it, and a new concern raises it again. Nobody is
         emailed when a mentor logs a meeting.</p>
         <p className="mt-2"><strong>Staff who also mentor:</strong> on Team &rarr; Mentors, <strong>Add
-        Mentor</strong> lists your organisation admins, admins, reviewers and QC who are not
-        mentors yet (never finance). They keep their role and every page, and gain My students and a Mentoring
+        Mentor</strong> lists your organisation admins, admins and reviewers who are not
+        mentors yet. They keep their role and every page, and gain My students and a Mentoring
         card on their profile; no email is sent, so tell them yourself. Their row&rsquo;s &ldquo;Also in&rdquo;
         names their other tables. <strong>Stop mentoring</strong> ends their mentoring and leaves their staff sign-in
         alone; <strong>Mentor again</strong> (under Inactive) brings it back, with no students. Revoking them,
-        cancelling their invitation or switching them to Finance also ends it, and restoring them does not bring
+        or cancelling their invitation also ends it, and restoring them does not bring
         it back. Once they have mentored anybody they can be revoked, never deleted.</p></>
       ),
     },
@@ -112,13 +112,16 @@ export const roleOrgAdmin: ManualChapter = {
         <strong> Admin</strong>, a <strong>Reviewer</strong>, a <strong>Mentor</strong>, a <strong>Source</strong> or
         a <strong>Sponsor</strong>. Someone newly invited as an Admin starts with <em>Applications</em> and <em>View
         scholars</em> (reading every scholar&rsquo;s file); you switch on <em>Manage scholar files</em> and more
-        admin permissions on Team once they have joined. There is no separate &ldquo;View-only
-        admin&rdquo;, &ldquo;Finance&rdquo; or &ldquo;QC&rdquo; any more: a finance person is an Admin with
+        admin permissions on Team once they have joined. There is no separate
+        &ldquo;Finance&rdquo; or &ldquo;QC&rdquo; role: a person who approves money is an Admin with
         <em> Approve payment runs</em>, and a QC person is a Reviewer with <em>Quality check</em>.
           <span className="mt-2 block"><strong>Team</strong> has a table for each hat &mdash;
           <strong> Admins</strong>, <strong>Reviewers</strong> and <strong>Mentors</strong> &mdash; and one person can
           sit in more than one. &ldquo;Also in&rdquo; names the person&rsquo;s other tables; their permissions are
           on their own page (click the name).</span>
+          <span className="mt-2 block">Someone who has been invited but has not signed in yet is not on Team at
+          all: they wait on <strong>Invitations</strong> until they sign in, and only then appear on Team. They
+          cannot be given a case until they have joined.</span>
           <span className="mt-2 block"><strong>Add Admin</strong> and <strong>Add Reviewer</strong> (top right of
           the table) add somebody who is <em>already</em> in your team: added to Admins they get <em>See all
           students</em>, added to Reviewers they get <em>Review assigned students</em>. Nothing they had is taken
@@ -141,15 +144,15 @@ export const roleOrgAdmin: ManualChapter = {
           concerns raised and still open, and each scholar&rsquo;s standing &mdash; never the meeting notes, which
           stay on each scholar&rsquo;s file.</span>
           <span className="mt-2 block"><strong>Team &rarr; Emails</strong> has three sections. <strong>Admin
-          emails</strong> lists what your admins are sent today &mdash; the payment run approval and finance check,
+          emails</strong> lists what your admins are sent today &mdash; the payment run approval and check,
           the payment instruction to Vircle, questions and quotes on your requests, a badly overdue verdict,
           agreements waiting for countersignature and fully signed, invoices and receipts &mdash; with when each is
           sent and who receives it; their wording cannot be edited yet. <strong>Reviewer emails</strong> are the
           five you can edit and switch off, with the six we maintain. <strong>Mentor emails</strong> is the
           mentor&rsquo;s invitation, the same letter Invitations &rarr; Emails edits. <strong>Team &rarr;
           Terms</strong> has the same three sections, each marked Soon: nobody signs terms on Team yet.</span>
-          <span className="mt-2 block">On Team you can also <strong>Resend</strong> a sign-in invite or
-          <strong> Revoke</strong> (and later restore) access &mdash; each asks you first. One safeguard: you
+          <span className="mt-2 block">On Team you can <strong>Revoke</strong> (and later restore) access &mdash; it asks
+          you first. To <strong>Resend</strong> a sign-in invite, use the Invitations table. One safeguard: you
           can&rsquo;t revoke the <strong>last</strong> organisation admin &mdash; the Revoke option simply isn&rsquo;t
           offered on the sole admin, so your organisation is never left without one. An invited admin counts
           only once they have signed in.</span>
@@ -174,7 +177,8 @@ export const roleOrgAdmin: ManualChapter = {
         page (the Team tables themselves show no permissions). The card <strong>What &hellip; can do</strong> has one
         section for each table they sit in &mdash; <strong>Admin permissions</strong> (Applications, Scholars, Spending,
         Prepare, Check and Approve payment runs) if they are in Admins, <strong>Reviewer permissions</strong> (Review
-        assigned students and Quality check) if they are in Reviewers. Switch one on or off and the line underneath says what saving would do
+        assigned students and Quality check) if they are in Reviewers, <strong>Mentor permissions</strong> (Mentor assigned
+        students, and Super mentor, which is <em>Not active yet</em>) for every mentor. Switch one on or off and the line underneath says what saving would do
         &mdash; for example that giving someone <em>Approve payment runs</em> makes them the approver, so you
         stop approving runs. Nothing changes until you press <strong>Save changes</strong>; <strong>Reset</strong>
         puts the role&rsquo;s usual set back. A person whose set differs from their role shows a
@@ -188,6 +192,8 @@ export const roleOrgAdmin: ManualChapter = {
             same run &mdash; and nobody checks or approves a run they created.</li>
             <li>Somebody who is only a Reviewer keeps <em>Review assigned students</em> or <em>Quality
             check</em>; to take both away, use <strong>Remove from Reviewers</strong> (or revoke them).</li>
+            <li>A mentor who still has current scholars keeps <em>Mentor assigned students</em>: a red box says how many,
+            and Save stays off until the scholars are handed to another mentor.</li>
             <li>A revoked person&rsquo;s permissions can&rsquo;t be changed until you restore them.</li>
             <li>You cannot change your own permissions, another organisation admin&rsquo;s, or give anyone
             <em> Manage the team</em> &mdash; that stays with you.</li>
@@ -214,19 +220,25 @@ export const roleOrgAdmin: ManualChapter = {
       anchor: 'org-admin-assigning',
       title: 'Assigning applicants',
       body: (
-        <>On <strong>Applications</strong> you get an <strong>Assigned</strong> column. For a student at
-        <strong> Awaiting review</strong> it shows who has the case (<em>Unassigned</em> or the reviewer&rsquo;s
-        name): open the applicant&rsquo;s page to assign a reviewer there, or to reject before interview (see
-        below). For a student at <strong>Interviewing</strong> the column has an inline control to give the case
-        to another of <em>your</em> reviewers. You can only assign your own organisation&rsquo;s active reviewers, and never to yourself. A case can only change hands
+        <>On <strong>Applications</strong> you get an <strong>Assigned</strong> column. Once a reviewer
+        has the case, the column shows the reviewer&rsquo;s name. For a student at <strong>Awaiting review</strong>
+        with nobody yet, it shows <strong>Ready</strong>, with the applicant&rsquo;s language underneath (English,
+        Tamil or B. Malaysia), when a reviewer can take the case, or <strong>Not ready yet</strong> with a short
+        date (for example Dec 4) when it will be ready. At any other stage with nobody it shows a dash. The column
+        is only a read-out: open the applicant&rsquo;s page to assign or reassign a reviewer there, or to reject
+        before interview (see below). You can only assign your own organisation&rsquo;s active reviewers, and never to yourself. A case can only change hands
         while a review is live (Awaiting review / Interviewing) — the control is disabled otherwise.
-        <span className="mt-2 block">To see who can take more, open <strong>People</strong>. Each reviewer shows
+        <span className="mt-2 block">The reviewer filter on Applications (it starts at <strong>Anyone</strong>)
+        lists, under <strong>By reviewer</strong>, the reviewers of the gift you chose, then <strong>Past
+        reviewers</strong>: people who still hold one of that gift&rsquo;s cases but are no longer its reviewers.
+        Use it to find their cases; they are not offered when you assign.</span>
+        <span className="mt-2 block">To see who can take more, open <strong>Team</strong> &rarr; Reviewers. Each reviewer shows
         two figures: <strong>Awaiting review</strong> (cases they have not started) and <strong>Interviewing</strong>
         (cases they are working on). A grey 0 under Awaiting review means they can take a new case now, even
         while their interviews are still running.</span></>
       ),
       img: '/manual/org-admin-assign.png',
-      alt: 'The Assigned column and inline reviewer control (placeholder)',
+      alt: 'The Assigned column on Applications (placeholder)',
     },
     {
       anchor: 'org-admin-reviewer-notes',
@@ -260,8 +272,8 @@ export const roleOrgAdmin: ManualChapter = {
         If a reviewer is already on the case, set the reviewer back to <em>Unassigned</em> first. Whoever holds
         the quality control permission can do this (organisation admins and QC hold it); a reviewer never can.
         <span className="mt-2 block">First fill in the <strong>Reviewer Assessment</strong> box above, as a reviewer
-        does: <strong>Pass</strong> (yes, this is true) or <strong>Fail</strong> (no, or not proven) for Identity,
-        Academic, Pathway and Income. Every Fail asks <em>Why?</em>, with <em>Other</em> already chosen. Until all four
+        does, for Identity, Academic, Pathway and Income. You are assessing the student: mark <strong>Pass</strong> if
+        this fact is true for them, and <strong>Fail</strong> if it is not true or not proven. Every Fail asks <em>Why?</em>, with <em>Other</em> already chosen. Until all four
         are rated, a red line shows in the reject panel and Reject stays greyed. You can change them until someone
         submits: <strong>Yes, reject</strong> here, or a reviewer&rsquo;s recommendation. Taps alone save nothing. They are kept on the case where a reviewer&rsquo;s assessment goes, unless an
         assessment is already recorded there: that one stays as it is. Either way, the four facts and reasons you
@@ -318,7 +330,7 @@ export const roleOrgAdmin: ManualChapter = {
         <strong> general admin</strong> records it against the gift with the bank transfer reference and signs as
         recorder. <strong>You countersign</strong> — and only then is that money spendable on a student. Every
         signature must be a different person and each typed name must match that account&rsquo;s name exactly. If
-        your organisation has a <strong>finance admin</strong> there is a middle step, and until they have checked
+        an admin holds the <strong>Check payment runs</strong> switch there is a middle step, and until they have checked
         it you will see &ldquo;waiting for the finance check&rdquo; instead of a countersign button. (Credits
         keep this chain; payment runs changed in October 2026 &mdash; see Payment runs.)
         <br /><br />
@@ -381,9 +393,10 @@ export const roleOrgAdmin: ManualChapter = {
         for, which organisations its &ldquo;Who referred you?&rdquo; list offers — and whether that list also
         offers <strong>Facebook / WhatsApp</strong> and <strong>Halatuju.xyz</strong>; <strong>Other</strong> is
         always there; <strong>Academic results</strong> is always required, like household income: the SPM
-        results slip, or STPM-level results for a degree course where the intake sets a minimum STPM CGPA —
-        leave that minimum blank on <strong>Rules</strong> and the intake is SPM-only, with STPM-level holders tested
-        on their SPM grades — and its intake year — a source
+        results slip, or STPM-level results for a degree course where the intake sets a minimum CGPA — switch
+        the post-SPM results group off on <strong>Rules</strong> and the intake is SPM-only, with STPM-level holders
+        tested on their SPM grades; each rule there has its own switch, and an intake whose rules cannot be read
+        shows a prompt to close it — and its intake year — a source
         switched on in <strong>Sources</strong> joins no gift until you switch it on there),
         <strong> Payments</strong> and <strong>Spending</strong> —
         <strong> appears only once you are inside a gift</strong>. Open <strong>Programmes</strong> and choose a
@@ -407,9 +420,27 @@ export const roleOrgAdmin: ManualChapter = {
         <strong> AI score</strong> is the points won out of the best possible, as a whole percentage:
         100% means sure and right on every fact, 0% means no better than &ldquo;Unsure&rdquo; on every fact, and
         below 0% means its confident mistakes cost more than its right answers won. <strong>Points lost</strong>
-        and the <strong>By fact</strong> table show where it lost most. <strong>By reviewer</strong> gives plain
-        counts (applications, green but failed, unsure but passed, QC accepted, QC sent back) for organisation
-        admins only. Platform-only tools —
+        and the <strong>By fact</strong> table show where it lost most. Each part folds open and shut from its
+        heading; <strong>How scoring works</strong> opens the list of outcomes and marks. The line graph is the AI
+        score by month, with a gap for a month that has no decided application. <strong>By reviewer</strong>
+        (organisation admins and super admins) has two columns: <strong>Reviewer score</strong>, how often the AI agreed with
+        the reviewer&rsquo;s own call, and <strong>QC score</strong>, how often the AI agreed with the final
+        recorded call after QC. Both score the AI, not the person. Only cases QC accepted count for the QC score
+        (a case sent back or rejected does not, nor do QC checks made before this record began; if a decided case is
+        reopened and no new verdict is recorded, the earlier QC accept still counts), so it shows a
+        dash until QC has accepted one of that reviewer&rsquo;s cases. An <strong>AI score</strong> card (the score and how many
+        applications it covers) is the last card with the Applications figures here, and the last card in the
+        row at the top of the Programmes page. Super admins, organisation admins, admins who see every case and
+        reviewers with Quality check see the block (they do not get the card on an Overview); other reviewers, partners and mentors see neither.
+        <strong> AI prediction</strong> is also a switch in Customise, and the card follows it. Anyone who holds
+        the settings permission that opens Customise can switch it on or off, even if they cannot see AI data
+        themselves: they see only the switch, never the AI data, as with the other five switches. Each layout has
+        its own switch: the organisation layout has one, and a gift with its own layout keeps its own, so
+        switching it off in the organisation layout does not change that gift. Where it is off, the block and
+        the card are hidden for everyone who opens that page, including QC, organisation admins and super
+        admins. A super admin&rsquo;s platform-wide Overview with no gift chosen applies no layout, so the
+        block and the card always show there. The Programmes page does not
+        follow the switch: the block and the card always show there for those allowed to see them. Platform-only tools —
         adding organisations or referral partners — never appear for you; those stay with the HalaTuju
         platform team.</>
       ),
@@ -481,7 +512,7 @@ export const roleOrgAdmin: ManualChapter = {
         <>Each month a payment run is built in <strong>Payments</strong>. It lists the students
         who qualify for that month, with the amount each is due, and greys out the rest with the reason (no
         eWallet confirmed yet, already paid this month, no balance left, and so on). A general admin prepares
-        and signs it, then your <strong>finance admin approves</strong> it. Only at that approval is the payment
+        and signs it, then an admin with the <strong>Approve payment runs</strong> switch approves it. Only at that approval is the payment
         instruction emailed to Vircle with the file attached — nothing moves before that. You still create, edit
         and cancel runs, and you still put the organisation&rsquo;s money into Vircle (outside HalaTuju); what
         changed in October 2026 is that you <strong>no longer countersign</strong> each run. You are still
@@ -495,10 +526,10 @@ export const roleOrgAdmin: ManualChapter = {
       title: 'Who approves, and what breaks a signature',
       body: (
         <>Every signature on a run must belong to a <strong>different person</strong>, and each typed name must
-        match that account&rsquo;s name exactly. The approver is your <strong>finance admin</strong>; you can
-        appoint one yourself from <strong>Invitations</strong>, inviting them as <strong>Finance</strong>, and the
-        moment their account is active they approve &mdash; including a run already waiting. <strong>You approve a
-        run only when nobody else can</strong>: you have no active finance admin, the only one has not yet
+        match that account&rsquo;s name exactly. The approver is an admin who holds the <strong>Approve payment runs</strong> switch; you
+        give it to an Admin on <strong>Team</strong>, and the moment it is on they approve &mdash; including a run
+        already waiting. <strong>You approve a
+        run only when nobody else can</strong>: nobody else holds that switch, the only one has not yet
         signed in to HalaTuju, or the only one has already signed that run. The run then tells you so above the approve box, and the &ldquo;ready&rdquo; email comes
         to you. <strong>Editing a run after any signature returns it to draft and clears every signature
         collected so far</strong> — deliberately, so nobody signs one list and a different one goes out.</>
@@ -522,13 +553,30 @@ export const roleOrgAdmin: ManualChapter = {
       body: (
         <>When a student gives their own phone number as their parent&rsquo;s, the applicant page says
         <strong> &ldquo;Shared phone: call parent&rdquo;</strong>. It is not an accusation &mdash; many
-        families share a phone &mdash; it asks for a reasonable, recorded step: call, then press <strong>Record
-        call</strong> and choose the outcome, whether the parent was told about the bursary and agreed, the name
+        families share a phone &mdash; it asks for a reasonable, recorded step: call, then press the <strong>phone
+        icon</strong> beside the parent phone in Family &amp; finances (the pencil icon beside it edits the parent contact)
+        and choose the outcome, whether the parent was told about the bursary and agreed, the name
         they gave, and a note &mdash; choose Yes or No for consent; nothing is pre-selected. A confirmed call with
         consent clears the flag; until then the award good-news email waits, and so does signing the bursary
         agreement. If the parent gives a different number, &ldquo;Corrected&rdquo; saves it
         as the parent phone in the same step. The <strong>Shared phone: call parent</strong> button
         above the Applications list shows everyone still waiting for a call.</>
+      ),
+    },
+    {
+      anchor: 'org-admin-manage-applications',
+      title: 'Manage applications',
+      body: (
+        <>The <strong>Manage applications</strong> switch (Team, then Permissions, under Applications) lets
+        someone:
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li><strong>Close an application</strong>, before the award or after it.</li>
+            <li><strong>Reopen a recorded decision</strong>, and <strong>cancel that reopen</strong>.</li>
+            <li><strong>Allow a student extra uploads</strong> for one document &mdash; up to 4 at a time, and 8 in
+            total for that document.</li>
+          </ul>
+        You hold it, and you can give it to a team member. <strong>Reject applications</strong> is a separate
+        switch that only turns down a shortlisted applicant.</>
       ),
     },
     {
@@ -538,9 +586,8 @@ export const roleOrgAdmin: ManualChapter = {
         <>So expectations are clear, a few powers are deliberately kept with the HalaTuju platform team (not any
         organisation role):
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li><strong>Reopening a recorded decision</strong> (and cancelling a reopen).</li>
             <li><strong>Setting the award amount</strong> — a reviewer recommends; the amount is fixed by
-            pathway. (The <strong>Finance</strong> role, which you can appoint yourself, approves payment runs —
+            pathway. (The <strong>Approve payment runs</strong> switch approves payment runs —
             it does not set award amounts.)</li>
             <li><strong>Countersigning the bursary agreement.</strong></li>
             <li><strong>Appointing another organisation admin, or adding an organisation</strong> — ask the

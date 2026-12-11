@@ -140,6 +140,8 @@ class TestThePayloadIsStillAnAllowlist(_TwoGifts):
         data = AdminApplicationDetailSerializer(app).data
         extra = set(data) - set(AdminApplicationDetailSerializer.Meta.fields)
         self.assertEqual(extra, {'programme', 'income_declared', 'income_nonearning',
-                                 'guardian_ic_name_match', 'stpm_marks', 'decision_mail'})
+                                 'guardian_ic_name_match', 'stpm_marks', 'decision_mail',
+                                 'household_earners', 'archived_earners',
+                                 'family_old_words'})     # owner ruling S4 = A, named one by one
         # …and it is the LAST key, so every existing key kept its position.
         self.assertEqual(list(data)[-1], 'programme')

@@ -126,6 +126,10 @@ def reopen_decision(app, *, by_admin, reason, activity=True):
                                    'realtime_notified_at', 'updated_at'])
         app.decision_reopened_at = timezone.now()
         fields = ['decision_reopened_at']
+        # TD-783: the returned round is a fresh verdict clock, so clear the reminder stamps the
+        # first round left (assign_reviewer clears the same three on a reassignment).
+        app.review_nudged_soon_at = app.review_nudged_overdue_at = app.review_escalated_at = None
+        fields += ['review_nudged_soon_at', 'review_nudged_overdue_at', 'review_escalated_at']
         # Reopening returns the case one step toward the reviewer so it can be re-decided.
         # QC (2026-07) two-step mapping (kept invertible by cancel_reopen — the current status
         # uniquely identifies where it came from):
@@ -204,11 +208,11 @@ def cancel_reopen(app):
         raise ReopenError('not_reopened')
     target = _cancel_target(row, app.status)
     if target == 'recommended' and birth_state.ic_unlocked_for_rule(
-            app.profile, getattr(app.cohort, 'allowed_birth_states', None)):
+            app.profile, birth_state.cohort_rule(app.cohort)):
         raise ReopenError(birth_state.IC_UNLOCKED)
     if target == 'recommended' and birth_state.meets_rule(
             getattr(app.profile, 'nric', '') if app.profile else '',
-            getattr(app.cohort, 'allowed_birth_states', None)) is False:
+            birth_state.cohort_rule(app.cohort)) is False:
         raise ReopenError('birth_state_rule_failed')
 
     with transaction.atomic():

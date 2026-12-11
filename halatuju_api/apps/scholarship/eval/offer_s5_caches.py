@@ -38,18 +38,18 @@ SUFFIX = '.s5_exact.json'
 AI_SUFFIX = '.fresh_s4d.json'
 
 
-def s5_cache(eval_dir, key, profile_nric=''):
+def s5_cache(eval_dir, key, profile_nric='', profile_name=''):
     """The cache record for one letter, or None (neither an S5 lock nor a stored Exact read)."""
     snap = os.path.join(eval_dir, 'snapshots')
     vf = orc.stored_vision_fields(eval_dir, key)
     stored = vf.get('fields') if isinstance(vf.get('fields'), dict) else {}
     text, route = rp.production_text(snap, key)
     ex = exact_read(text, from_text_layer=route == 'text_layer', page1_layer=rp.page1_of(eval_dir, key, route),
-                    profile_nric=profile_nric)
+                    profile_nric=profile_nric, profile_name=profile_name)   # UMS C2: as production
     base = {'offer_parser_version': PARSER_VERSION, 'text_route': route,
             'stored_capture': str(vf.get('capture') or 'none')}
     if ex is not None:
-        return {**base, 's5': 'locked', 'fields': merge_over(stored, ex['fields']),
+        return {**base, 's5': 'locked', 'fields': merge_over(stored, ex['fields'], ex.get('rules_lane') or ''),
                 'nric_check_eval': ex['offer_reader_inputs']['nric_check']}
     if vf.get('capture') != 'deterministic':
         return None
@@ -63,7 +63,8 @@ def build(eval_dir, write=False):
     context = orc.read_json_file(os.path.join(eval_dir, 'context.json')) or {}
     counts, keys = Counter(), {}
     for key in orc.offer_keys(eval_dir):
-        rec = s5_cache(eval_dir, key, (context.get(key) or {}).get('profile_nric') or '')
+        rec = s5_cache(eval_dir, key, (context.get(key) or {}).get('profile_nric') or '',
+                       (context.get(key) or {}).get('profile_name') or '')
         if rec is None:
             continue
         counts[rec['s5'] + (':' + rec['fallback_guess'] if rec['s5'] == 'fallback' else '')] += 1

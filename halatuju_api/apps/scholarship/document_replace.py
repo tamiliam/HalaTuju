@@ -11,14 +11,13 @@ An upload is refused 409 `replace_limit_reached` once the slot holds `UPLOAD_LIM
 not the slot was emptied by Remove, whatever the read said about the copy (a returned or problem copy counts
 too: every accepted upload is a paid read), and whatever system ticket is open.
 
-The one exemption: an ask a PERSON raised for this slot's type (and member, where it names one) AFTER the
-slot's last upload. It lets ONE more upload in; that upload moves `last_upload_at` past the ask, so the ask
-is answered as far as the cap goes. A person's ask is (`human_asks`):
-- an officer's request (`source='officer'`, raised at `created_at`), or
-- any doc ask a reviewer re-opened with "Ask again" (`params['asked_again_at']`, stamped by the admin view).
-Never a system or Check 2 ticket on its own: those are raised by code, and the `<type>_missing` ticket that
-Remove re-opens (`resolution.after_document_deleted`) carries no person's stamp, so the student cannot make
-one herself. An officer's request also gives its own slot (its request code), which a student cannot invent:
+The one exemption: an officer's document request (`source='officer'`, raised at `created_at`) for this slot's
+type (and member, where it names one) AFTER the slot's last upload (`human_asks`). It lets ONE more upload in;
+that upload moves `last_upload_at` past the ask, so the ask is answered as far as the cap goes. TD-921 Q2=A:
+"Ask again" (reviewers and QC keep it) still stamps `params['asked_again_at']`, but the stamp NO LONGER lifts
+the limit; a person who wants more uploads in uses "Allow more uploads" (below). Never a system or Check 2
+ticket: those are raised by code, and the `<type>_missing` ticket that Remove re-opens
+(`resolution.after_document_deleted`) is not an officer's request, so the student cannot make one herself. An officer's request also gives its own slot (its request code), which a student cannot invent:
 `request_code_refusal` accepts only '' or the code of an officer document request on the case.
 
 THE BLOCKER ALLOWANCE (owner 2026-11-17, fix round 3). Before consent nobody can ask: the reviewer's
@@ -37,11 +36,17 @@ to support (`replace_limit_support`), because nobody can ask yet; after consent 
 Slots that predate the counter (no row yet) count their stored copies, superseded ones included; the row is
 seeded from those copies the first time it is written (an upload or a Remove), so history is never lost.
 The documents lock is checked first, in the view, exactly as for any upload.
+
+ALLOW MORE UPLOADS (TD-921 [H], closes TD-780). "Manage applications" (`manage_gates.may_grant_uploads`) may
+grant a slot `GRANT_MAX_EACH` (4) more uploads at a time, `GRANT_MAX_TOTAL` (8) in all (TD-921 Q1=A), with a
+reason (`grant_uploads`). The grants are summed into `DocumentSlotReplaces.granted` (never lowered) and each one
+is logged in `DocumentSlotGrant` (inserted only, never edited or deleted). With G = the slot's `granted`, every
+limit above moves up by G: four becomes 4 + G, the replaces shown 3 + G, the blocker ceiling 8 + G. A grant
+never messages the student.
 """
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Max
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -54,7 +59,9 @@ HARD_LIMIT = UPLOAD_LIMIT + BLOCKER_EXTRA
 REPLACE_LIMIT_REACHED = 'replace_limit_reached'
 REPLACE_LIMIT_SUPPORT = 'replace_limit_support'   # the body `code` before consent: no ask is possible
 BAD_REQUEST_CODE = 'bad_request_code'
-ASKED_AGAIN_AT = 'asked_again_at'   # ResolutionItem.params stamp written by the admin "Ask again"
+ASKED_AGAIN_AT = 'asked_again_at'   # ResolutionItem.params stamp written by "Ask again"; lifts nothing (Q2=A)
+GRANT_MAX_EACH = 4                  # TD-921 Q1=A: at most 4 more uploads per grant
+GRANT_MAX_TOTAL = 8                 # TD-921 Q1=A: at most 8 more uploads per slot, all grants together
 _MESSAGE = ('You have already replaced this document 3 times. If it is still wrong, '
             'your reviewer will ask you for what is needed.')
 # The web shows `scholarship.actionCentre.replaceLimitSupport` (en / ms / ta, with {supportEmail}); this is
@@ -92,9 +99,9 @@ def slot_members(app, doc_type, member, request_code):
 
 
 def human_asks(app):
-    """[(doc_type, member or '', raised_at)] for each OPEN doc ask a PERSON raised that the student can see:
-    an officer's request (its `created_at`) or any ask re-opened with "Ask again" (its stamp). A set-aside
-    auto item (recommended / funded) is not an ask. One query."""
+    """[(doc_type, member or '', raised_at)] for each OPEN officer document request the student can see (its
+    `created_at`). TD-921 Q2=A: an "Ask again" stamp (`ASKED_AGAIN_AT`) no longer counts. A set-aside auto item
+    (recommended / funded) is not an ask. One query."""
     from django.conf import settings as _settings
     from .models import ResolutionItem
     from .resolution import item_set_aside, item_student_visible
@@ -102,32 +109,31 @@ def human_asks(app):
     queries_live = getattr(_settings, 'CHECK2_STUDENT_QUERIES_ENABLED', False)
     aside = app.status in SET_ASIDE_STATES
     out = []
-    for item in ResolutionItem.objects.filter(application_id=app.id, status='open', kind='doc').exclude(doc_type=''):
+    for item in ResolutionItem.objects.filter(application_id=app.id, status='open', kind='doc',
+                                              source='officer').exclude(doc_type=''):
         if not item_student_visible(item, queries_live) or (aside and item_set_aside(item)):
             continue
         params = item.params if isinstance(item.params, dict) else {}
-        stamps = [item.created_at] if item.source == 'officer' else []
-        again = params.get(ASKED_AGAIN_AT)
-        again = parse_datetime(again) if isinstance(again, str) else None
-        if again is not None:
-            stamps.append(again)
-        if stamps:
-            out.append((item.doc_type, params.get('household_member') or '', max(stamps)))
+        out.append((item.doc_type, params.get('household_member') or '', item.created_at))
     return out
 
 
 class SlotBook:
-    """Every slot's upload count for one application: the counter rows, the stored copies of slots with no
-    row yet, and (read only when a slot is full) the open person-raised asks. Two queries, three at most;
-    the upload door and the documents list read the same answers from it."""
+    """Every slot's upload count for one application: the counter rows (with their granted extras), the stored
+    copies of slots with no row yet, and (read only when a slot is full) the open officer requests. Two queries,
+    three at most; the upload door, the documents list and the grant route read the same answers from it."""
 
     def __init__(self, app):
         from .models import DocumentSlotReplaces
         self.app = app
         key = ('doc_type', 'household_member', 'request_code')
-        self._rows = {(r['doc_type'], r['household_member'], r['request_code']): (r['uploads'], r['last_upload_at'])
-                      for r in DocumentSlotReplaces.objects.filter(application_id=app.id)
-                      .values(*key, 'uploads', 'last_upload_at')}
+        rows = DocumentSlotReplaces.objects.filter(application_id=app.id).values(
+            *key, 'uploads', 'last_upload_at', 'granted')
+        self._rows, self._granted = {}, {}
+        for r in rows:
+            k = (r['doc_type'], r['household_member'], r['request_code'])
+            self._rows[k] = (r['uploads'], r['last_upload_at'])
+            self._granted[k] = r['granted']
         self._copies = {(r['doc_type'], r['household_member'], r['request_code']): (r['n'], r['last'])
                         for r in ApplicantDocument.objects.filter(application_id=app.id).order_by()
                         .values(*key).annotate(n=Count('id'), last=Max('uploaded_at'))}
@@ -145,8 +151,12 @@ class SlotBook:
                 last = at
         return total, last
 
+    def granted(self, doc_type, members, request_code):
+        """G: the extra uploads granted to the slot, summed over its member rows (0 with no row)."""
+        return sum(self._granted.get((doc_type, m, request_code), 0) for m in dict.fromkeys(members))
+
     def asked_again(self, doc_type, members, request_code):
-        """True when a person asked for this slot's type (and member) after its last upload."""
+        """True when an officer requested this slot's type (and member) after its last upload."""
         _n, last = self.uploads(doc_type, members, request_code)
         if self._asks is None:
             self._asks = human_asks(self.app)
@@ -168,13 +178,15 @@ class SlotBook:
                 or any(t == doc_type and (who is None or who in members) for t, who in missing))
 
     def _blocker_left(self, doc_type, members, request_code, n):
-        if n >= HARD_LIMIT or not self.blocks_consent(doc_type, members, request_code):
+        ceiling = HARD_LIMIT + self.granted(doc_type, members, request_code)
+        if n >= ceiling or not self.blocks_consent(doc_type, members, request_code):
             return 0
-        return HARD_LIMIT - n
+        return ceiling - n
 
     def allowed(self, doc_type, members, request_code):
         n, _last = self.uploads(doc_type, members, request_code)
-        return (n < UPLOAD_LIMIT or self.asked_again(doc_type, members, request_code)
+        return (n < UPLOAD_LIMIT + self.granted(doc_type, members, request_code)
+                or self.asked_again(doc_type, members, request_code)
                 or self._blocker_left(doc_type, members, request_code, n) > 0)
 
     def support_only(self, doc_type, members, request_code):
@@ -188,14 +200,35 @@ class SlotBook:
         return max(0, n - 1)
 
     def replaces_left(self, doc_type, members, request_code):
-        """What the student pages show: the replaces left (0..3); once those are used, the blocker allowance
-        left (pre-consent, up to the hard ceiling), or 1 when a person's ask lets one more in."""
+        """What the student pages show: the replaces left (0..3 + G); once those are used, the blocker allowance
+        left (pre-consent, up to the hard ceiling), or 1 when an officer's request lets one more in."""
         n, _last = self.uploads(doc_type, members, request_code)
-        left = min(REPLACE_LIMIT, max(0, UPLOAD_LIMIT - n))
+        g = self.granted(doc_type, members, request_code)
+        left = min(REPLACE_LIMIT + g, max(0, UPLOAD_LIMIT + g - n))
         if left:
             return left
         ask = 1 if self.asked_again(doc_type, members, request_code) else 0
         return max(ask, self._blocker_left(doc_type, members, request_code, n))
+
+    def uploads_left(self, doc_type, members, request_code):
+        """What the grant screen shows: the uploads the slot still takes (the first one included, unlike
+        `replaces_left`); once those are used, the blocker allowance left, or 1 for an officer's request."""
+        n, _last = self.uploads(doc_type, members, request_code)
+        left = max(0, UPLOAD_LIMIT + self.granted(doc_type, members, request_code) - n)
+        if left:
+            return left
+        ask = 1 if self.asked_again(doc_type, members, request_code) else 0
+        return max(ask, self._blocker_left(doc_type, members, request_code, n))
+
+
+    def slot_keys(self):
+        """Every slot the case has (a counter row or a stored copy), once each: (doc_type, tagged member,
+        request code, member keys), the earner's pre-consent STR slot folded into one."""
+        out = {}
+        for dt, m, rc in sorted(set(self._rows) | set(self._copies)):
+            members = slot_members(self.app, dt, m, rc)
+            out.setdefault((dt, members[0], rc), members)
+        return [(dt, m, rc, members) for (dt, m, rc), members in out.items()]
 
 
 def _counter(application_id, doc_type, member, request_code, exclude_id=None):
@@ -254,3 +287,69 @@ def replace_refusal(app=None, support=False):
                         status=status.HTTP_409_CONFLICT)
     return Response({'error': REPLACE_LIMIT_REACHED, 'code': REPLACE_LIMIT_REACHED,
                      'message': _MESSAGE, 'limit': REPLACE_LIMIT}, status=status.HTTP_409_CONFLICT)
+
+
+GRANT_CAP_REACHED = 'grant_cap_reached'
+
+
+def _locked_grants(application_id, doc_type, members, request_code):
+    """{member: granted} over the slot's counter rows, each row locked (`select_for_update`, in pk order)."""
+    from .models import DocumentSlotReplaces
+    return dict(DocumentSlotReplaces.objects.select_for_update()
+                .filter(application_id=application_id, doc_type=doc_type, request_code=request_code,
+                        household_member__in=list(dict.fromkeys(members)))
+                .order_by('pk').values_list('household_member', 'granted'))
+
+
+def grant_uploads(app, admin, doc_type, member, request_code, extra, reason):
+    """Allow the slot `extra` more uploads (TD-921 [H]). The caller has checked who, `extra`, the reason and
+    the slot. ONE transaction: seed the counter row, lock the slot's rows, add `extra` to the tagged row's
+    `granted` and insert one `DocumentSlotGrant`. The cap (`GRANT_MAX_TOTAL` over the slot) is held twice: on
+    the locked read, and by the UPDATE itself (it touches the row only while the cap still has room), so a
+    grant read before another committed cannot pass it, even where the row lock is not real (SQLite).
+    Returns (granted after, None), or (None, left) when the cap refuses; nothing is written then."""
+    from .models import DocumentSlotGrant, DocumentSlotReplaces
+    members = slot_members(app, doc_type, member, request_code)
+    tagged = members[0]
+    with transaction.atomic():
+        _counter(app.id, doc_type, tagged, request_code)
+        held = _locked_grants(app.id, doc_type, members, request_code)
+        total = sum(held.values())
+        if total + extra > GRANT_MAX_TOTAL:
+            return None, max(0, GRANT_MAX_TOTAL - total)
+        others = total - held.get(tagged, 0)
+        moved = DocumentSlotReplaces.objects.filter(
+            application_id=app.id, doc_type=doc_type, household_member=tagged, request_code=request_code,
+            granted__lte=GRANT_MAX_TOTAL - others - extra).update(granted=F('granted') + extra)
+        if not moved:   # another grant committed after the read
+            now = sum(DocumentSlotReplaces.objects.filter(
+                application_id=app.id, doc_type=doc_type, request_code=request_code,
+                household_member__in=members).values_list('granted', flat=True))
+            return None, max(0, GRANT_MAX_TOTAL - now)
+        after = others + DocumentSlotReplaces.objects.get(
+            application_id=app.id, doc_type=doc_type, household_member=tagged, request_code=request_code).granted
+        DocumentSlotGrant.objects.create(
+            application=app, doc_type=doc_type, household_member=tagged, request_code=request_code,
+            extra=extra, granted_after=after, reason=reason, granted_by=admin,
+            granted_by_email=getattr(admin, 'email', '') or '')
+    return after, None
+
+
+def slot_overview(app):
+    """The grant screen's slots (`AdminAllowMoreUploadsView.get`): each slot's uploads, granted extras, the
+    uploads it still takes and its grants (a NAME only, never an email). Four queries, five at most."""
+    from .models import DocumentSlotGrant
+    book = SlotBook(app)
+    grants = {}
+    for g in (DocumentSlotGrant.objects.filter(application_id=app.id).select_related('granted_by')
+              .order_by('granted_at', 'pk')):
+        grants.setdefault((g.doc_type, g.household_member, g.request_code), []).append(
+            {'when': g.granted_at.isoformat(), 'by_name': (g.granted_by.name if g.granted_by else ''),
+             'extra': g.extra})
+    out = []
+    for dt, m, rc, members in book.slot_keys():
+        n, _last = book.uploads(dt, members, rc)
+        out.append({'doc_type': dt, 'household_member': m, 'request_code': rc, 'uploads': n,
+                    'granted': book.granted(dt, members, rc), 'allowed_left': book.uploads_left(dt, members, rc),
+                    'grants': grants.get((dt, m, rc), [])})
+    return out

@@ -9,7 +9,7 @@
  * fourth way: a declared amount backed by a school / ketua-kampung / penghulu / employer letter)
  * only the officer cockpit's copy was corrected, on 2026-09-07. So the one document proving an
  * informally-employed parent's wage sat under "Additional documents" on the confirmation screen
- * the student is asked to check before she submits. Real student: Janani.
+ * the student is asked to check before she submits. Real student: Revathi.
  *
  * All three readers now share `@/lib/docCategory`. This file asserts what she SEES: the letter
  * under Household income, and a genuine extra still under Additional documents — because a fix
@@ -154,6 +154,9 @@ describe('the results card reads the results we HOLD (TD-218)', () => {
     expect(screen.queryByText('STPM')).toBeNull()
     // positive: one of her ten SPM grades is drawn (Bahasa Tamil A, from the fixture)
     expect(screen.getAllByText(/ A\+?$/).length).toBeGreaterThan(0)
+    // the JKM question was withdrawn: no Receives JKM row, for any application
+    expect(screen.queryByText('scholarship.summary.field.receivesJkm')).toBeNull()
+    expect(screen.getByText('scholarship.summary.field.receivesStr')).toBeTruthy()
   })
 
   // Third results route S2b: never "MATRIC" in capitals, never an empty SPM row.

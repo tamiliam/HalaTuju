@@ -161,8 +161,8 @@ def held_set(target):
     """What `target` holds as the editor sees it: `resolve` (today's keys), then the stored v2 page keys
     (`stored_page_keys`; M2b, M3c), then Organisation admin powers when held (S2 / M4a)."""
     from apps.courses import staff_permissions as sp
-    powers = (_v2().ORG_ADMIN_KEY,) if sp.holds_org_admin_powers(target) else ()
-    return (*sp.resolve(target), *stored_page_keys(target), *powers)
+    powers = (_v2().ORG_ADMIN_KEY,) if sp.org_admin_powers_on_record(target) else ()
+    return (*sp.on_record(target), *stored_page_keys(target), *powers)
 
 
 def not_held(asked, by):
@@ -184,12 +184,12 @@ def not_held(asked, by):
 
 def v2_editor(target, by=None):
     """M2b D9: the v2 page keys by group for the Permissions tab — each ``{key, page, level, grantable,
-    reason, held}`` (``held`` = `effective_v2`, what opens today; ``reason`` = why it cannot be ticked)
+    reason, held}`` (``held`` = `effective_v2_on_record`, what the record opens; ``reason`` = why it cannot be ticked)
     — ``v2_held``, the STORED grantable keys the editor's ticks start from, and ``v2_preset``, the role's
     v2 part (`V2_PRESETS`) that "Custom" and Reset weigh it against — served, so the web keeps no copy."""
     from apps.courses import staff_permissions as sp
     v2 = _v2()
-    effective = set(v2.effective_v2(target))
+    effective = set(v2.effective_v2_on_record(target))   # S6b A2: the record, never the door
     # M3c (A12): a key the viewer cannot give is served with the reason 'not_held'.
     cannot = set(not_held(v2.CATALOGUE_V2, by))
 
@@ -202,9 +202,9 @@ def v2_editor(target, by=None):
     lead = sp.is_lead_tier(target)
     return {'v2_keys': groups, 'v2_held': list(stored_page_keys(target)),
             # S2 / M4a (owner Q1): an org admin card's Organisation admin powers switch and its plain list.
-            'org_admin_powers': ({'held': sp.holds_org_admin_powers(target),
+            'org_admin_powers': ({'held': sp.org_admin_powers_on_record(target),
                                   'powers': [code for code, _gates in v2.ORG_ADMIN_POWERS]} if lead else None),
-            'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(target.role, ())),
+            'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(sp.label_of(target.role), ())),
             # M3c (A12): today's keys the viewer cannot give (the v2 ones carry 'not_held').
             'keys_not_held': not_held(editable_keys(), by),
             # M2d D7: the pages short of Scholars for the person as held, for the tab's note at rest.
@@ -224,22 +224,9 @@ def scholars_gaps(keys):
     return list(dict.fromkeys(pages))
 
 
-#: The roles People lists on the REVIEWERS tab only (`adminStaff.byCategory`), and the keys that put
-#: somebody on that tab (`_ReviewersBase._reviewers`: team members holding `review` or `qc`).
-REVIEWERS_TAB_ROLES = ('reviewer', 'qc')
-REVIEWERS_TAB_KEYS = ('review', 'qc')
-
-
-def _refuse_unlisted(target, after):
-    """#39 S4 review fix 1: a Reviewer or QC whose set holds neither `review` nor `qc` would be on
-    NEITHER People tab — the Admins tab lists by role, the Reviewers tab by those keys — so nobody
-    could reach their card, Revoke or Delete again. Refused, so People always lists everyone."""
-    if target.role in REVIEWERS_TAB_ROLES and not set(REVIEWERS_TAB_KEYS) & set(after):
-        raise PermissionChangeRefused(
-            'would_leave_people', 400,
-            'A Reviewer or QC must keep "Review assigned students" or "Quality check", or they would '
-            'disappear from People. For someone who only needs Spending or to view, invite them as '
-            'an Admin instead.')
+# S6b (owner Q5): `REVIEWERS_TAB_ROLES` / `REVIEWERS_TAB_KEYS` and the `would_leave_people` refusal are
+# GONE. The Reviewers list reads the stored membership, so a Reviewer with every switch off stays listed
+# (and reachable) until someone presses Remove.
 
 
 def may_edit(target, by):
@@ -251,7 +238,7 @@ def may_edit(target, by):
         return False
     if target.is_super or not target.is_active:
         return False
-    return target.role in sp.TEAM_ROLES or (sp.is_lead_tier(target) and by is not None and by.is_super)
+    return sp.label_of(target.role) in sp.TEAM_ROLES or (sp.is_lead_tier(target) and by is not None and by.is_super)
 
 
 def _refuse_target(target, by):
@@ -260,7 +247,7 @@ def _refuse_target(target, by):
         raise PermissionChangeRefused(
             'own_permissions', 403, 'You cannot change your own permissions.')
     lead_by_super = sp.is_lead_tier(target) and by is not None and by.is_super
-    if target.is_super or (target.role not in sp.TEAM_ROLES and not lead_by_super):
+    if target.is_super or (sp.label_of(target.role) not in sp.TEAM_ROLES and not lead_by_super):
         raise PermissionChangeRefused(
             'not_editable', 400, "An organisation admin's, a super's or a referral partner's "
                                  'permissions are fixed and cannot be edited here.')
@@ -368,8 +355,8 @@ def plan_change(target, asked, *, by=None):
     Returns ``{'before', 'after', 'added', 'removed', 'stored', 'custom', 'v2_held', 'v2_gaps',
     'consequences'}`` — the
     keys as lists, today's in catalogue order then the v2 page keys (`held_set`); ``stored`` is what
-    the column will hold (None = the preset: M2b D7, only when the old part IS the role's preset and
-    no v2 key is asked). M2d D7: ``v2_gaps`` are the pages ``after`` holds short of Scholars, and
+    the column will hold (S6a: always a list, the preset too; `is_custom` compares it with the role's
+    preset). M2d D7: ``v2_gaps`` are the pages ``after`` holds short of Scholars, and
     ``consequences`` ends with `SCHOLARS_NEEDED` whenever there is one."""
     from apps.courses import staff_permissions as sp
     _refuse_target(target, by)
@@ -391,13 +378,11 @@ def plan_change(target, asked, *, by=None):
     if gives:
         raise PermissionChangeRefused(
             'not_held', 403, 'You can only give a permission you hold yourself.', keys=gives)
-    _refuse_unlisted(target, after)
     _refuse_stranding(target, before, after)
-    old = tuple(k for k in after if k in sp.CATALOGUE)
     if lead:     # M3c (D1): always a list; `manage_team` comes with the key (S2), never stored
         stored = [k for k in after if k not in sp.LEAD_BY_ROLE]
-    else:
-        stored = None if old == sp.preset_for(target.role) and old == after else list(after)
+    else:        # S6a: an explicit list, the preset too (never NULL)
+        stored = list(after)
     shadow = copy.copy(target)
     shadow.permissions = stored
     gaps = scholars_gaps(after)
@@ -470,6 +455,18 @@ def record(target, before, after, *, by, kind):
     return row
 
 
+def record_relabel(target, retired, held, *, by_email, by_role):
+    """S6c (TD-663): the ONE history row a retired label's relabel writes — D3's `retire_legacy_labels` (by the
+    data step) and `staff_lifecycle.change_role`'s pure-relabel switch (by whoever pressed) alike: kind
+    'role_change', `role` = the retired label, `before` == `after` == what they hold. No activity line: what the
+    person can do did not change (a role change that keeps the keys writes no `permissions_changed`)."""
+    from .models import StaffPermissionChange
+    return StaffPermissionChange.objects.create(
+        target=target, target_email=target.email or '', organisation_id=target.owning_organisation_id,
+        kind='role_change', role=retired, before=list(held), after=list(held), changed_by_email=by_email or '',
+        changed_by_role=by_role or '')
+
+
 def history_held(target):
     """What ``target`` holds, as a history row records it: `resolve`, then the stored v2 page keys (an
     organisation admin's through `org_admin_v2`, whose NULL reads as the full set; anybody else's through
@@ -505,16 +502,25 @@ def change_permissions(target_id, asked, *, by, dry_run=False, with_v2=True, wit
             raise PermissionChangeRefused('not_found', 404, 'Admin not found')
         if not with_v2 and isinstance(asked, (list, tuple)):
             asked = [*asked, *stored_page_keys(target)]
-        if not with_powers and isinstance(asked, (list, tuple)) and sp.holds_org_admin_powers(target):
+        if not with_powers and isinstance(asked, (list, tuple)) and sp.org_admin_powers_on_record(target):
             asked = [*asked, _v2().ORG_ADMIN_KEY]
         plan = plan_change(target, asked, by=by)
         # #39 S4 review fix 10: "changed" means what the person can DO changed. A list that resolves
         # to the same keys (a reordered or hand-written one) writes nothing and records nothing.
         plan['changed'] = plan['before'] != plan['after']
+        plan['stored'] = keep_mentor_part(target.permissions, plan['stored'])   # S6d: never moved by this save
         if dry_run or not plan['changed']:
             return target, plan
         PartnerAdmin.objects.filter(pk=target.pk, role=target.role, is_active=True).update(
             permissions=plan['stored'])
         target.permissions = plan['stored']
+        # S6b (owner Q8): the editor changes SWITCHES only, never membership — no join, no leave.
         record(target, plan['before'], plan['after'], by=by, kind='edit')
     return target, plan
+
+
+# ── S6d (owner Q6, TD-919): the Mentor switch lives in `mentor_switches_admin` (part 3b) ──────────────────────────
+def keep_mentor_part(old_stored, new_stored):
+    """`staff_permissions.keep_mentor_part`, for the writers in this app that rebuild a row's list."""
+    from apps.courses import staff_permissions as sp
+    return sp.keep_mentor_part(old_stored, new_stored)

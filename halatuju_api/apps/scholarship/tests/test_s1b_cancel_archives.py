@@ -1,4 +1,9 @@
-"""Sprint S1b (owner, 2026-11-19; closes TD-615): Cancel invitation ARCHIVES the never-signed-in invitee.
+"""Sprint S1b (owner, 2026-11-19; closes TD-615): Cancel invitation removes the never-signed-in invitee.
+
+⚠ S6b-2c (owner Q2) CHANGED WHAT "REMOVES" MEANS: a never-signed-in invitee holds no work, so Cancel now
+DELETES the row (and its invitations and its unused login) instead of archiving it; only a row carrying a
+trace (a footprint, e.g. an open case) still archives. The tests below were updated for that; the file keeps
+its name for the history. See `test_s6b2c_invitee_delete.py` for the new rules.
 
 Owner: "a person invited into a group who never accepts and never signs in is removed by Cancel invitation
 alone; the system removes them from the group and cancels the invitation." So `POST
@@ -71,20 +76,15 @@ class _Base(TestCase):
 
 
 class TestCancelArchivesTheInvitee(_Base):
-    def test_cancel_archives_a_never_signed_in_staff_invitee(self):
+    def test_cancel_deletes_a_never_signed_in_staff_invitee(self):
         inv, account = self.invite()
         with self.assertLogs('apps.scholarship.views_admin', level='INFO') as logs:
             r = self.cancel(self.lead, inv)
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertEqual(r.json(), {'id': inv.pk, 'status': 'revoked', 'login': 'deleted'})
-        inv.refresh_from_db()
-        account.refresh_from_db()
-        self.assertIsNotNone(inv.revoked_at)                       # a status, never a delete
-        self.assertTrue(Invitation.objects.filter(pk=inv.pk).exists())
-        self.assertIsNotNone(account.archived_at)                  # archived in the same step
-        self.assertFalse(account.is_active)
-        self.assertIsNone(account.supabase_user_id)                # the login link is cleared ...
-        self.gone.assert_called_once_with('uid-s1b-1')             # ... and the unused login retired
+        self.assertFalse(Invitation.objects.filter(pk=inv.pk).exists())          # S6b-2c Q2: deleted with the row
+        self.assertFalse(PartnerAdmin.objects.filter(pk=account.pk).exists())    # ... not archived
+        self.gone.assert_called_once_with('uid-s1b-1')             # and the unused login retired
         self.killed.assert_not_called()
         line = ' '.join(o for o in logs.output if 'AUDIT invitation_cancelled' in o)
         self.assertIn(f'id={inv.pk}', line)
@@ -99,7 +99,7 @@ class TestCancelArchivesTheInvitee(_Base):
             self.assertEqual(self.cancel(self.lead, inv).status_code, 200)
         audit = ' '.join(o for o in cancelled.output + archived.output if 'AUDIT' in o)
         self.assertIn('AUDIT invitation_cancelled', audit)
-        self.assertIn(f'AUDIT staff_archived by={self.lead.email} target={account.pk}', audit)
+        self.assertIn(f'AUDIT staff_invitee_deleted by={self.lead.email} target={account.pk}', audit)
         self.assertNotIn(EMAIL, audit)
         self.assertNotIn(NAME, audit)
         self.assertNotIn('Kavitha', audit)
@@ -108,7 +108,7 @@ class TestCancelArchivesTheInvitee(_Base):
         inv, account = self.invite()
         self.assertEqual(self.cancel(self.lead, inv).status_code, 200)
         again, back = self.invite(uid='uid-s1b-2')
-        self.assertEqual(back.pk, account.pk)                      # the same row, restored
+        self.assertNotEqual(back.pk, account.pk)                   # S6b-2c Q2: a brand-new row, the old one is gone
         self.assertNotEqual(again.pk, inv.pk)
         self.assertIsNone(back.archived_at)
         self.assertTrue(back.is_active)
@@ -118,10 +118,10 @@ class TestCancelArchivesTheInvitee(_Base):
 
     def test_the_archived_invitee_leaves_the_group_table(self):
         inv, account = self.invite()
-        self.assertIn(account.pk, self.reviewer_ids())             # invited into Reviewers
+        self.assertNotIn(account.pk, self.reviewer_ids())          # S6b: an invitee is not a member yet
         self.assertEqual(self.cancel(self.lead, inv).status_code, 200)
         ids = self.reviewer_ids()
-        self.assertNotIn(account.pk, ids)                          # before S1b: listed, switched off
+        self.assertNotIn(account.pk, ids)                          # and Cancel leaves them off the table
         self.assertIn(self.colleague.pk, ids)
 
     def test_the_archived_invitee_is_on_no_picker(self):
@@ -173,7 +173,7 @@ class TestTheFenceHolds(_Base):
         self.assertTrue(account.is_active)
 
     def test_an_org_admin_cannot_cancel_an_org_admin_invitation(self):
-        account = make_admin('org_admin', owning_org=self.org, uid='uid-s1b-oa')
+        account = make_admin('org_admin', owning_org=self.org, uid='uid-s1b-oa', first_seen_at=None)
         inv = invitations.create_or_refresh(
             audience='staff', email=account.email, role='org_admin', organisation=self.org,
             invited_by=self.super, partner_admin=account, credential_issued=True, ttl_days=7)
@@ -186,7 +186,7 @@ class TestTheFenceHolds(_Base):
 
 class TestASourceInvitationIsNotArchived(_Base):
     def test_a_source_invitee_is_switched_off_as_before_never_archived(self):
-        account = make_admin('source_partner', owning_org=self.org, uid='uid-s1b-src')
+        account = make_admin('source_partner', owning_org=self.org, uid='uid-s1b-src', first_seen_at=None)
         inv = invitations.create_or_refresh(
             audience='source_partner', email=account.email, role='source_partner', organisation=self.org,
             invited_by=self.lead, partner_admin=account, credential_issued=True, ttl_days=7)

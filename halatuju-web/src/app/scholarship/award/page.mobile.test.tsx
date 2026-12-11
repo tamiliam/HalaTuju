@@ -156,7 +156,7 @@ describe('one answer to the award, however many taps (Mobile M4 latch)', () => {
     fireEvent.change(screen.getByPlaceholderText('scholarship.award.bursary.guarantor.namePlaceholder'), { target: { value: 'Rahmah' } })
     fireEvent.change(screen.getByDisplayValue('scholarship.award.guardian.relationshipPlaceholder'), { target: { value: 'mother' } })
     const nrics = screen.getAllByPlaceholderText('XXXXXX-XX-XXXX')
-    fireEvent.change(nrics[nrics.length - 1], { target: { value: '700101105555' } })
+    fireEvent.change(nrics[nrics.length - 1], { target: { value: '030303105555' } })
     for (const box of screen.getAllByRole('checkbox')) fireEvent.click(box)
     const form = screen.getByRole('button', { name: 'scholarship.award.bursary.signSubmit' }).closest('form') as HTMLFormElement
     await act(async () => { fireEvent.submit(form); fireEvent.submit(form) })
@@ -173,7 +173,7 @@ async function fillSigning() {
   fireEvent.change(screen.getByPlaceholderText('scholarship.award.bursary.guarantor.namePlaceholder'), { target: { value: 'Rahmah' } })
   fireEvent.change(screen.getByDisplayValue('scholarship.award.guardian.relationshipPlaceholder'), { target: { value: 'mother' } })
   const nrics = screen.getAllByPlaceholderText('XXXXXX-XX-XXXX')
-  fireEvent.change(nrics[nrics.length - 1], { target: { value: '700101105555' } })
+  fireEvent.change(nrics[nrics.length - 1], { target: { value: '030303105555' } })
 }
 const signButton = () => screen.getByRole('button', { name: 'scholarship.award.bursary.signSubmit' }) as HTMLButtonElement
 

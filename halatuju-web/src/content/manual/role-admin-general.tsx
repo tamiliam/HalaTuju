@@ -1,6 +1,7 @@
 import type { ManualChapter } from './types'
 
-/** General admin chapter — the view-only remit. */
+/** General admin chapter. S6c (TD-663): the Finance chapter folded in (its Payments sections are below, shown by the
+ *  Approve payment runs switch); there is no view-only admin and no Finance role. */
 export const roleAdminGeneral: ManualChapter = {
   slug: 'role-admin-general',
   title: 'General admin',
@@ -12,10 +13,11 @@ export const roleAdminGeneral: ManualChapter = {
       anchor: 'admin-general-remit',
       title: 'Your remit',
       body: (
-        <>As a <strong>general admin</strong> you can <strong>read</strong> everything in your organisation — all
-        applications, the Sponsors list, the Invitations page — without acting on any of it. No verdicts,
-        no assignments, no staff changes. There is <strong>one exception, and it is money in</strong>: you are the
-        person who <em>prepares</em> it. See <em>Money: you prepare, someone else approves</em> below.
+        <>As a <strong>general admin</strong> you can <strong>read</strong> your organisation&rsquo;s applications, the
+        Sponsors list and the Invitations page, and you <em>prepare</em> the money that goes out. What more you can do
+        is set by the <strong>switches</strong> your organisation admin turns on for you on Team. No verdicts,
+        no assignments and no staff changes come with the role itself. See <em>Money: you prepare, someone else
+        approves</em> below.
         <br /><br />
         <em>Your organisation may have given you more than this role&rsquo;s usual set</em> &mdash; for
         example the Spending page. If it has, the parts of the Guide that describe it appear in the
@@ -84,7 +86,9 @@ export const roleAdminGeneral: ManualChapter = {
         wallet, sorted into categories, so you can see where the money goes. You can sort a purchase into a
         different category and <strong>flag a shop</strong> to look into it, with a note; a flag is your
         organisation&rsquo;s own working note and never changes any money or total. Like the rest of your
-        remit it is about the students&rsquo; spending, not their applications: it opens no application file.</>
+        remit it is about the students&rsquo; spending, not their applications: it opens no application file.
+        On the Students tab, the <strong>DuitNow</strong> column shows the money a student received from other
+        people by DuitNow transfer. Bursary top-ups are not counted in it.</>
       ),
     },
     {
@@ -96,8 +100,8 @@ export const roleAdminGeneral: ManualChapter = {
         first. Nothing you prepare pays out or becomes spendable on your signature alone.
         <br /><br />
         <strong>A payment run</strong> (<strong>Payments</strong> in the menu): you build the month&rsquo;s run and sign it,
-        then your <strong>finance admin approves</strong> it — and only at that approval is the instruction
-        emailed to Vircle. (If your organisation has no finance admin, the only one has not yet signed in, or the only one has already signed that
+        then an admin with the <strong>Approve payment runs</strong> switch approves it — and only at that approval is the
+        instruction emailed to Vircle. (If nobody else holds that switch, or the only one has already signed that
         run, your organisation admin approves instead.) Runs waiting for your signature are listed at the top of
         Payments under <strong>Waiting for you</strong>.
         <br /><br />
@@ -114,10 +118,69 @@ export const roleAdminGeneral: ManualChapter = {
       ),
     },
     {
+      anchor: 'admin-payments-where',
+      perm: 'payments_approve',
+      title: 'Payments: where to find it',
+      body: (
+        <>Point at the strip of icons on the left to open the menu, and choose <strong>Payments</strong> under
+        your organisation. You&rsquo;ll see the list of payment runs, newest first. A run waiting for your
+        approval is listed above them under <strong>Waiting for you</strong>, and the Payments row in the menu
+        carries a number when one is waiting.</>
+      ),
+      img: '/manual/finance-payments.png',
+      alt: 'The Payments page, reached from the organisation section of the menu',
+    },
+    {
+      anchor: 'admin-payments-approving',
+      perm: 'payments_approve',
+      title: 'Payments: approving a run',
+      body: (
+        <>With the <strong>Approve payment runs</strong> switch you approve what another admin prepared. Open a run
+        to see every student on it, the amount each is due, and the total. Download the <strong>CSV</strong>
+        &mdash; that is the exact file the payment instruction is built from, so check it, not just the screen.
+        When you are satisfied, type your <strong>full name</strong> in the <strong>Approved</strong> box and
+        click <strong>Approve &amp; send to Vircle</strong>. Your name must match the name on your account exactly,
+        and it is recorded against the run permanently. The instruction is emailed to Vircle at once, with you and
+        your organisation admins copied. For <strong>wallet credits</strong> you are the <strong>check</strong>
+        step: an admin records the credit, you check it, and your organisation admin countersigns.</>
+      ),
+      img: '/manual/finance-signature.png',
+      alt: 'The signature steps on a payment run',
+    },
+    {
+      anchor: 'admin-payments-not-right',
+      perm: 'payments_approve',
+      title: 'Payments: if something isn’t right',
+      body: (
+        <>Then <strong>don&rsquo;t approve</strong>. Ask whoever prepared it to correct it. Editing a run sends it
+        back to <strong>draft</strong> and clears every signature collected so far, so the corrected list is signed
+        again and comes back to you. That is deliberate: nobody should sign one list and have a different one go
+        out. Every signature on a run must belong to a <strong>different person</strong>, so you cannot approve a
+        run you prepared yourself; when no one else can approve it, your <strong>organisation admin</strong> does,
+        and the run says so. Your organisation may also give somebody a separate <strong>check</strong> step before
+        the approval; a run then shows three steps and waits for that check.</>
+      ),
+    },
+    {
+      anchor: 'admin-payments-funding-summary',
+      perm: 'payments_approve',
+      title: 'Payments: the funding summary',
+      body: (
+        <>Below the runs list is the <strong>funding summary</strong>: every student your organisation is currently
+        funding, what they were awarded, what has been paid so far, what remains, their eWallet ID, and when they
+        were last paid. Use it to answer &ldquo;how much of this award is left?&rdquo; without opening anything
+        else. If Vircle has given a student a wallet but has not yet told us it is switched on, an amber line above
+        the table <strong>names those students</strong>: ask Vircle to activate the wallet, or to press
+        <em> Get Details</em> on that student&rsquo;s row.</>
+      ),
+      img: '/manual/finance-funding-summary.png',
+      alt: 'The funding summary table on the Payments page',
+    },
+    {
       anchor: 'admin-general-why-no-buttons',
       title: 'Why other action buttons don’t appear',
       body: (
-        <>Outside the money paths above, the buttons that <em>change</em> things simply aren&rsquo;t shown to
+        <>Outside the money paths above and the switches you hold, the buttons that <em>change</em> things simply aren&rsquo;t shown to
         you — no invite, resend or revoke on the staff table, no approve/reject on sponsors, no verdict controls on
         a case. If you need something done, ask your <strong>organisation admin</strong> (or the HalaTuju team).
         This keeps a clean line between who <em>sees</em> and who <em>acts</em>, and it is also why you cannot

@@ -24,12 +24,13 @@ from .. import surface_gates
 from ..interview_completeness import decision_gate_applies, decision_refusal
 from ..verdict_context import verdict_context_or_empty
 from ..verdict_engine import build_verdict
-from ..models import ScholarshipApplication
 from ..services import AssignmentError, admin_reject, assign_reviewer, may_hand_to
 from ..status_lock import StatusRefused, lock_application_for
 
 from .applications import _detail_payload
 from .base import _AdminBase
+from .manage_gates import may_reopen   # TD-921: reopen and cancel-reopen
+from .verdict_metrics import AdminVerdictMetricsView  # moved (TD-921 P0), re-exported
 from .qc_checks import _accept_absolute_stop, _not_awaiting_qc, _overall
 
 
@@ -205,20 +206,20 @@ class AdminRecordVerdictView(_AdminBase):
 
 
 class AdminReopenDecisionView(_AdminBase):
-    """POST .../<pk>/reopen-decision/ {reason} — SUPER-ONLY. Reverse a recorded
-    decision to correct a reviewer error: holds the sponsor profile from the pool
-    (unpublishes), opens a DecisionReopen audit row attributed to the assigned
-    reviewer, and unlocks the decision panel + reviewer dropdown. A reason is
-    required (a reopen asserts a reviewer error)."""
+    """POST .../<pk>/reopen-decision/ {reason} — reverse a recorded decision to correct a
+    reviewer error: holds the sponsor profile from the pool (unpublishes), opens a DecisionReopen
+    audit row attributed to the assigned reviewer, and unlocks the decision panel + reviewer
+    dropdown. A reason is required (a reopen asserts a reviewer error).
+    WHO (TD-921, owner "921 ok"; was super only): the case read first (`_scoped_application`: 404
+    cross-org, 403 out of scope), then `manage_gates.may_reopen` (a super, or "Manage applications"
+    in the own organisation), else 403. The QC send-back reopen is another door, untouched."""
     def post(self, request, pk):
-        admin = self.get_admin(request)
-        if not admin:
-            return self._deny()
-        if not self.has_role(admin, 'super'):
-            return self._deny_role()
         app, _err = self._scoped_application(request, pk)
         if _err:
             return _err
+        admin = self.get_admin(request)
+        if not may_reopen(admin, app):
+            return self._deny_role()
         try:
             reopen_service.reopen_decision(
                 app, by_admin=admin, reason=request.data.get('reason'))
@@ -258,15 +259,17 @@ class AdminSubmitDeclineView(_AdminBase):
 
 def _email_reviewer(app, kind, comments):
     """Send the assigned reviewer the QC's comments: ``kind`` 'returned' (for revision) or
-    'rejected' (by QC). Called only after the decision's transaction has committed."""
+    'rejected' (by QC). Called only after the decision's transaction has committed. A returned
+    case carries its own link (#86); a rejected one is closed, so it keeps the dashboard link."""
     from .. import emails
     send = getattr(emails, f'send_qc_{kind}_email')   # read at call time, so a test can patch it
     reviewer = app.assigned_to
     if reviewer is not None and getattr(reviewer, 'email', ''):
+        extra = {'case_id': app.id} if kind == 'returned' else {}
         send(to_email=reviewer.email, reviewer_name=getattr(reviewer, 'name', ''),
              ref=pool.pool_ref(app.id),
              applicant_name=getattr(getattr(app, 'profile', None), 'name', '') or '',
-             qc_comments=comments)
+             qc_comments=comments, **extra)
 
 
 def _accept_refusal(request, app):
@@ -283,7 +286,7 @@ def _accept_refusal(request, app):
     # be changed after it (a MyKad matching the new number then locks it). An IC that
     # fails the intake's CURRENT rule joins the floor (passed only with a recorded reason).
     if birth_state.meets_rule(getattr(app.profile, 'nric', '') if app.profile else '',
-                              getattr(app.cohort, 'allowed_birth_states', None)) is False:
+                              birth_state.cohort_rule(app.cohort)) is False:
         gap_facts.append(birth_state.FLOOR_FACT)
     # TD-375: only TEXT is a reason (`_text`); the floor's 400 answers anything else.
     override = _text(request.data.get('override_reason')) if gap_facts else ''
@@ -481,18 +484,17 @@ class AdminQcDecisionView(_AdminBase):
 
 
 class AdminCancelReopenView(_AdminBase):
-    """POST .../<pk>/cancel-reopen/ — SUPER-ONLY. Close a reopen with NO change:
-    restore the profile to its prior published state and re-lock the panel. Does
-    NOT count as a reviewer correction (counting model B)."""
+    """POST .../<pk>/cancel-reopen/ — close a reopen with NO change: restore the profile to
+    its prior published state and re-lock the panel. Does NOT count as a reviewer correction
+    (counting model B). WHO: the reopen's own rule (TD-921: it goes with reopen), in the same
+    order — `_scoped_application`, then `manage_gates.may_reopen`, else 403."""
     def post(self, request, pk):
-        admin = self.get_admin(request)
-        if not admin:
-            return self._deny()
-        if not self.has_role(admin, 'super'):
-            return self._deny_role()
         app, _err = self._scoped_application(request, pk)
         if _err:
             return _err
+        admin = self.get_admin(request)
+        if not may_reopen(admin, app):
+            return self._deny_role()
         try:
             reopen_service.cancel_reopen(app)
         except reopen_service.ReopenError as e:
@@ -501,35 +503,6 @@ class AdminCancelReopenView(_AdminBase):
             return Response({'error': e.message, 'code': e.code},
                             status=status.HTTP_400_BAD_REQUEST)
         return Response(_detail_payload(app, admin))
-
-
-class AdminVerdictMetricsView(_AdminBase):
-    """GET .../verdict-metrics/?cohort=<id> — the override-rate roll-up ("how good is
-    the AI"): across applications whose verdict the officer has recorded, how often did
-    the human disagree with the AI's assertion, per fact. Read-only aggregate.
-
-    Role gate (TD-153 b, 2026-09-30): its one caller, `AiReliabilityCard`, belongs on the
-    Applications page (`/admin/scholarship`, hidden there since 2026-06-13), whose roles are
-    super / org_admin / admin / qc / reviewer — so reviewers and QC keep it; partner and finance
-    are refused. Since #39 Sprint 3 it reads the Applications page's own permissions (`see_all`
-    or `review`; T5b `qc` too, through `_b40_scope`), which the presets give to exactly those five. The card swallows an error silently, so a narrower gate would hide it unseen.
-    F4 (owner, 2026-11-23): reviewers see NO AI prediction card, so `review` alone is refused here
-    (scope 'all' only: `see_all`, QC's implied one); the Overview section drops `review` the same day."""
-    def get(self, request):
-        admin = self.get_admin(request)
-        if not admin:
-            return self._deny()
-        if self._b40_scope(admin) != 'all':   # F4: `see_all` (QC's implied one too); never `review` alone
-            return self._deny_role()
-        from ..prediction_metrics import metrics
-        # org-fence: _org_scoped applied below (fences the metrics roll-up).
-        qs = self._org_scoped(ScholarshipApplication.objects.all(), admin)   # super global
-        cohort = request.query_params.get('cohort')
-        if cohort:
-            qs = qs.filter(cohort_id=cohort if cohort.isdecimal() and len(cohort) <= 9 else 0)   # not a number / too big = id 0
-        # LL1: the counting and the QC / reviewer reads live in `prediction_metrics` (the Overview's
-        # `ai_prediction` section calls the same function); `by_reviewer` is the lead tier's only.
-        return Response(metrics(qs, admin))
 
 
 class AdminAssignReviewerView(_AdminBase):

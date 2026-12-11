@@ -5,7 +5,7 @@ No migration. Both Cloud Builds SUCCESS; web 200 / api 200.
 
 ## Problem
 The officer cockpit showed a student as *"CHOSEN PROGRAMME — / still-deciding: exploring"* even when
-they'd uploaded a **verified offer letter** confirming a place (real case: #25 SWETHA — a Form-6 offer
+they'd uploaded a **verified offer letter** confirming a place (real case: #25 MEERA — a Form-6 offer
 at SMK Tun Hussein Onn, identity-matched). The Pathway *verdict* was already green; only the stored
 `chosen_*` fields were stale, because they were only ever written when a student answered the
 `pathway_confirm` query — which never fires when there was nothing to confirm (the undecided→decided

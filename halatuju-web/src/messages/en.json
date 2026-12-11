@@ -1,5 +1,11 @@
 {
   "common": {
+    "chipState": {
+      "green": "matches",
+      "amber": "needs a look",
+      "red": "does not match",
+      "grey": "not checked"
+    },
     "appName": "HalaTuju",
     "continue": "Continue",
     "back": "Back",
@@ -573,6 +579,12 @@
     "getStartedFree": "Get Started — It's Free"
   },
   "onboarding": {
+    "switchSpmTitle": "Switch to SPM results?",
+    "switchSpmHeld": "You entered <b>{route}</b> results before: <b>{summary}</b>",
+    "switchSpmRemove": "If you continue with SPM, these {route} results will be removed when you save your SPM grades.",
+    "switchSpmNothing": "If you stop before you save, nothing changes.",
+    "switchSpmConfirm": "Yes, continue with SPM",
+    "switchSpmLocked": "Your application (open, closed or awarded) uses these {route} results, so they cannot be removed here. Please contact us if they need to change.",
     "streamTitle": "What stream did you take?",
     "streamSubtitle": "This helps us show you the right subjects for grade entry.",
     "scienceStream": "Science",
@@ -633,7 +645,7 @@
     "profileSubtitleNew": "A few more details to personalise your recommendations.",
     "state": "State",
     "selectState": "Select your state",
-    "school": "School",
+    "school": "Secondary School",
     "optional": "optional",
     "specialNeeds": "Special Needs",
     "coqScore": "Co-curricular Score",
@@ -939,6 +951,22 @@
     "quizNext": "Next"
   },
   "scholarship": {
+    "preU": {
+      "label": "Pre-U institution",
+      "tip": "Where you completed your STPM, Matriculation, Asasi or Diploma.",
+      "chip": {
+        "form6": "Form 6 schools",
+        "matric": "Matriculation",
+        "university": "Public universities",
+        "poly": "Polytechnics"
+      },
+      "placeholder": "Search or type the name",
+      "useAsTyped": "Not in the list? Use \"{typed}\" as typed"
+    },
+    "resultsSaveFailed": {
+      "title": "We could not save your results",
+      "body": "Your new results are not saved yet. Check your internet connection, then press “{button}” again."
+    },
     "nav": "{programmeName}",
     "finishSignIn": "Finish signing in",
     "apply": {
@@ -958,7 +986,6 @@
       "incomeLabel": "Combined monthly household income (RM)",
       "householdSizeLabel": "Number of people in my household",
       "strLabel": "My family receives STR (Sumbangan Tunai Rahmah).",
-      "jkmLabel": "My family receives JKM assistance.",
       "plan": {
         "question": "Have you received an offer for your next step of study?",
         "sure": "Yes, I have an offer",
@@ -1081,6 +1108,7 @@
         "tooLong": "Your answer to “{field}” is too long. Please shorten it and try again.",
         "name": "Please enter your full name.",
         "school": "Please enter your school.",
+        "preUStudiedAt": "Please enter where you completed your pre-U studies.",
         "nric": "Please enter a valid IC number (format XXXXXX-XX-XXXX).",
         "nricTaken": "This IC number is already linked to another account. Please check it.",
         "org": "Please tell us who referred you.",
@@ -1101,7 +1129,7 @@
       },
       "field": {
         "name": "Full name (as in your IC)",
-        "school": "School",
+        "school": "Secondary School",
         "ic": "IC number",
         "email": "Contact email",
         "org": "Who referred you?",
@@ -1159,7 +1187,7 @@
       },
       "tip": {
         "name": "Your full name as in your IC.",
-        "school": "The school where you sat for SPM or STPM.",
+        "school": "The secondary school where you sat for SPM.",
         "ic": "Used to confirm your identity. You can edit it until it's verified.",
         "org": "The organisation or coordinator who told you about this programme.",
         "state": "The state where you normally live. We save this to your profile when you submit, so you only need to update it in one place.",
@@ -1167,7 +1195,6 @@
         "income": "Add up the monthly income of everyone you counted above — salaries, business, pensions, and government aid (not just your parents'). An estimate is fine.",
         "household": "Count everyone who normally lives in your home and shares income or expenses — your parents/guardians, you, your brothers and sisters, and grandparents or relatives living with you. Include a working sibling if they live at home and contribute; don't count family who live elsewhere. Next, you'll total this group's monthly income.",
         "str": "Sumbangan Tunai Rahmah — government cash aid for lower-income households.",
-        "jkm": "Help from Jabatan Kebajikan Masyarakat (the welfare department).",
         "parentName": "Your parent's or guardian's name.",
         "parentPhone": "A number for your parent or guardian.",
         "callLang": "Which language should we use if we call you?",
@@ -1232,6 +1259,14 @@
       "story": {
         "langNote": "Tell us about yourself in your own words — in Bahasa Melayu, English, or Tamil, whichever you're most comfortable with. There are no wrong answers.",
         "soiNote": "Have more to say? You can upload a Statement of Intent in the Documents step.",
+        "dropNote": {
+          "one": "Because of this change, we will no longer use the documents of your {role} {name}. We keep them. If you change this back, we will use them again.",
+          "many": "Because of this change, we will no longer use the documents of {names}. We keep them. If you change this back, we will use them again.",
+          "noName": "Because of this change, we will no longer use the documents of your {role}. We keep them. If you change this back, we will use them again.",
+          "pair": "your {role} {name}",
+          "pairNoName": "your {role}",
+          "and": "and"
+        },
         "cardA": {
           "title": "About your family",
           "parentsHeading": "Your parents or guardians",
@@ -1242,6 +1277,7 @@
           "profession": "Profession",
           "professionPlaceholder": "Select…",
           "otherSpecify": "Please specify",
+          "earnerPensionKept": "Retired / pensioner",
           "unemployed": {
             "since": "Since when?",
             "reason": "What happened?",
@@ -1254,7 +1290,16 @@
           "siblingsHeading": "Your brothers & sisters",
           "siblingsSchool": "In primary or secondary school",
           "siblingsTertiary": "In college or university (now or before)",
-          "siblingsHint": "Please set both — even if the answer is 0.",
+          "siblingsHint": "Please set all three — even if the answer is 0.",
+          "addMemberTip": "Add only people who still live in your family home, for example a working brother or sister. Do not add anyone who has moved out.",
+          "memberName": "Name (as in IC)",
+          "memberNameRequired": "Please enter their name as in their IC.",
+          "recentUnemployedHint": "Upload this person's last payslip (not older than 12 months), or the PERKESO payment statement, under Household income.",
+          "siblingsTertiaryNow": "In college or university now",
+          "siblingsTertiaryFinished": "Finished college or university",
+          "siblingsFinishedHint": "Count all of them, even those who have moved out.",
+          "siblingsFinishedAway": "Of these, how many have moved out of the family home?",
+          "siblingsAwayTip": "Count only those who now live somewhere else for good, for example after marriage or for work.",
           "firstInFamilyNote": "You'd be the first in your family to go to university.",
           "familyContext": "Anything else about your family we should know? (who supports the family, any illness or hardship)",
           "familyContextPlaceholder": "We moved in with my grandmother after my father lost his job last year.",
@@ -1265,7 +1310,8 @@
           "group": {
             "employed": "Employed",
             "informal": "Self-employed / informal",
-            "other": "Not working / other"
+            "notWorkingIncome": "Not working, has income",
+            "notWorkingNoIncome": "Not working, no income"
           },
           "role": {
             "brother": "Brother",
@@ -1306,13 +1352,21 @@
             "agent": "Insurance / sales agent",
             "odd_jobs": "Odd jobs / daily wage",
             "self_employed": "Self-employed / freelance",
+            "retired_pension": "Retired, gets a pension",
+            "unable_allowance": "Unable to work, gets an allowance (JKM / PERKESO)",
+            "unemployed_recent": "Unemployed, job ended in the last 12 months",
             "homemaker": "Homemaker",
-            "retired": "Retired / pensioner",
-            "unemployed": "Unemployed",
-            "unable": "Unable to work (illness / disability)",
+            "retired": "Retired, no pension",
+            "unemployed": "Unemployed for more than 12 months, no income",
+            "unable": "Unable to work, no allowance",
             "deceased": "Passed away",
             "no_contact": "Not in contact",
             "other": "Other (specify)"
+          },
+          "profOld": {
+            "retired": "Retired / pensioner",
+            "unemployed": "Unemployed",
+            "unable": "Unable to work (illness / disability)"
           }
         },
         "cardAddress": {
@@ -1426,7 +1480,7 @@
       "help": {
         "ic": "A photo of the front of your MyKad. We'll use it to verify your identity and confirm that your name and IC number match your application and supporting documents.",
         "results_slip": "A photo or PDF of your official results slip.",
-        "str": "A MySTR app screenshot (Semakan Status or Dashboard) showing “Lulus”, or a photo/PDF of your STR approval letter — with the recipient's name and IC number.",
+        "str": "A MySTR app screenshot (Semakan Status) showing “Lulus”, or a photo/PDF of your STR approval letter — with the recipient's name and IC number.",
         "salary_slip": "A photo/PDF of your father/mother/guardian's latest salary slip.",
         "epf": "A photo/PDF of your father/mother/guardian's EPF (KWSP) statement.",
         "income_support_doc": "Any ONE of these is enough: a letter from the employer stating the wage, recent bank statements showing the income, or a letter from your community leader (penghulu / ketua kampung).",
@@ -1438,7 +1492,7 @@
         "photo": "A recent photo of yourself.",
         "parent_ic": "A photo of your father/mother/guardian's MyKad. We use it to verify supporting documents such as STR that are usually issued in their name.",
         "guardianship_letter": "A photo or PDF of a court-issued guardianship order or a written authorisation letter from your parent, showing that you are under their care.",
-        "birth_certificate": "A photo/PDF of your birth certificate, linking your mother to you.",
+        "birth_certificate": "A photo/PDF of your OWN birth certificate, the one that names you as the child. We use it to link your father or mother to you.",
         "coachLabel": "{personaName} · Helper",
         "editProfileName": "Edit your name in your profile",
         "adjustGrades": "Adjust my grades",
@@ -1467,19 +1521,24 @@
           "income_ic_needed": "You've uploaded an income document for this family member, but not that person's MyKad yet. The IC is required — please add it to complete your application, so we can confirm the income document belongs to them.",
           "income_rel_doc_needed": "This family member's IC is in and matches the income document. The last required step is the document that links them to you — a birth certificate for a mother, or a guardianship letter for a guardian. Please upload it to complete your application.",
           "income_rel_doc_unreadable": "You've uploaded your birth certificate (or guardianship letter), but we couldn't read the names on it that link this family member to you — it may be unclear, or the wrong document. Please check it's a clear photo or PDF of the actual document and upload it again to complete your application.",
-          "str_not_current": "We couldn't confirm this STR shows it was approved. To prove your family qualifies, upload your STR showing “Lulus” — a MySTR “Semakan Status” or Dashboard screenshot showing the status “Lulus” (with your parent's name and IC), or your official STR approval letter. A plain screenshot that shows “Lulus” is enough. Please make sure it's your STR (Sumbangan Tunai Rahmah) — a SARA letter is a different aid and isn't accepted on its own. No current STR? You can show your family's income with a salary slip / EPF instead. If your STR is from this year, we may have misread it — upload a clearer copy or the Semakan Status page.",
+          "bc_not_own": "This looks like your parent's own birth certificate, not yours. Please upload YOUR birth certificate, the one that names you as the child.",
+          "str_not_current": "We couldn't confirm this STR shows it was approved. To prove your family qualifies, upload your STR showing “Lulus” — a MySTR “Semakan Status” screenshot showing the status “Lulus” (with your parent's name and IC), or your official STR approval letter. A plain screenshot that shows “Lulus” is enough. Please make sure it's your STR (Sumbangan Tunai Rahmah) — a SARA letter is a different aid and isn't accepted on its own. No current STR? You can show your family's income with a salary slip / EPF instead. If your STR is from this year, we may have misread it — upload a clearer copy or the Semakan Status page.",
           "generic": "Something didn't look right with this upload. Have another look, then try uploading again."
         },
         "school_leaving_cert": "A photo/PDF of your school-leaving certificate (surat berhenti sekolah) or testimonial."
       },
       "income": {
         "title": "Proof of household income",
+        "earnersTitle": "Who in your household earns an income or pension?",
+        "earnersTip": "This list comes from {story}: everyone there who works or gets a pension. If a person is no longer in this list, we keep their documents, but we do not use them.",
+        "earnersNone": "{story} lists nobody who works or gets a pension.",
+        "editStoryAsk": "Missing someone, or something wrong?",
+        "editStoryLink": "Edit {story}",
         "wizard": {
           "intro": "Tell us about your family's situation. The more you can share, the faster we can approve your application — and the less chance of a delay.",
           "q1": "Do you have an STR (Sumbangan Tunai Rahmah) document?",
           "q2": "Whose income are you showing us?",
           "q2Str": "Whose STR document are you providing?",
-          "q2Multi": "Select all household members who are currently working (you may choose more than one):",
           "member": {
             "father": "Father",
             "mother": "Mother",
@@ -1597,7 +1656,6 @@
           "note": "Helpful extras — add what you have."
         }
       },
-      "choose": "Choose file",
       "replace": "Replace",
       "uploading": "Uploading…",
       "remove": "Remove",
@@ -1620,7 +1678,9 @@
         "address_mismatch": "The address on this bill doesn't match your home address. Please check it's the right bill.",
         "wrong_doc": "This doesn't look like the right kind of document. Please check the file you uploaded.",
         "unreadable": "We couldn't read this document clearly — our team will check it manually.",
-        "review_manually": "Received — our team will review this document."
+        "review_manually": "Received — our team will review this document.",
+        "incomplete": "We read this document, but some details weren't clear. Please upload a clearer copy.",
+        "read": "Received — we have read this document."
       },
       "file_too_large": "Each file must be under {mb} MB. Please upload a smaller or clearer photo.",
       "doc_limit_reached": "You've reached the maximum number of documents. Please remove any you no longer need.",
@@ -1631,10 +1691,6 @@
         "unreadable": "We couldn't read this document automatically — that's fine, the team will check it manually."
       },
       "vision": {
-        "good": "Looks good — your NRIC and name match the photo.",
-        "name-soft": "Your NRIC matches but the name on your IC does not. Please update your <link>profile</link> to match your NRIC.",
-        "nric-bad": "Hmm — the NRIC we read on the photo doesn't match what you entered. Please re-check.",
-        "unreadable": "We couldn't read the photo automatically — that's fine, the team will check it manually.",
         "note": "Just a hint — the team always reviews your documents."
       },
       "genuineness": {
@@ -1646,48 +1702,48 @@
         "offerNotOffer": "This can't be accepted as an offer letter from a public institution (for example, a private college's offer, or a document that is not an offer letter). Please upload your offer letter from a public university, polytechnic, college or skills institute."
       },
       "icCheck": {
+        "type": "Type",
         "icNo": "IC No",
         "name": "Name",
         "address": "Address",
-        "fromIc": "from your IC",
-        "notGenuine": "This doesn't look like a photo of a real MyKad. Please re-upload a clear photo of your actual MyKad. Nothing is blocked.",
-        "match": "Match",
-        "partial": "Partial match",
-        "mismatch": "Mismatch — re-check",
-        "unreadable": "Couldn't read",
-        "none": "Not read yet",
-        "fromTheirIc": "from their IC"
-      },
-      "incomeIcCheck": {
-        "linked": "Linked to your family",
-        "nameMismatch": "Name doesn't match — re-check",
-        "reviewing": "We'll review this",
-        "matchesProof": "Matches the {doc}",
-        "proofMismatch": "Doesn't match the {doc}"
+        "action": {
+          "reupload": "Upload a clear photo of your IC",
+          "reuploadTheirs": "Upload a clear photo of their IC",
+          "fixName": "Check the name you entered",
+          "fixIc": "Check the IC number you entered",
+          "fixProof": "Check this is the same person as on their income document",
+          "weCheck": "We will check this for you"
+        }
       },
       "incomeProofCheck": {
         "name": "Name",
         "icNo": "IC No",
         "amount": "Amount",
         "period": "Period",
-        "monthlyContribution": "Monthly contribution",
         "avgContribution": "Avg monthly contribution",
         "monthsAveraged": "Months averaged",
         "statementDate": "Statement date",
         "address": "Address on statement",
         "totalAccumulated": "Total saved (EPF)",
         "year": "Year",
-        "matchesIc": "Matches their IC",
-        "mismatchIc": "Doesn't match their IC — re-check",
-        "addIc": "Add their IC to auto-check",
-        "fromDoc": "from the document"
+        "fromDoc": "from the document",
+        "type": "Type",
+        "date": "Date",
+        "action": { "reupload": "Upload the full document", "fixName": "Tell us who this person is in your family list", "fixIc": "Check this person's IC No in your family list", "addDoc": "Add a payslip from the last 3 months", "weCheck": "We will check this for you" }
       },
       "utilityCheck": {
+        "type": "Type",
+        "name": "Name",
+        "date": "Date",
+        "action": {
+          "reupload": "Upload the full bill",
+          "fixName": "Tell us who this person is in your family list",
+          "fixAddress": "Correct your address, or upload a bill for your home",
+          "addDoc": "Add your latest bill",
+          "weCheck": "We will check this for you"
+        },
         "address": "Address",
-        "monthlyBill": "This month's bill",
-        "unpaidBalance": "Unpaid balance",
-        "addressOk": "Matches your home",
-        "addressMismatch": "Doesn't match your home — re-check"
+        "monthlyBill": "This month's bill"
       },
       "relCheck": {
         "child": "Child (you)",
@@ -1695,28 +1751,36 @@
         "father": "Father",
         "guardian": "Guardian",
         "ward": "Child in their care (you)",
-        "confirmed": "Confirmed",
-        "mismatch": "Doesn't match — re-check",
-        "checkNumber": "Name matches — check the IC number",
-        "checkNumberOneDigit": "Name matches — IC number differs by one digit (likely a scan misread)",
-        "reviewing": "We'll review this",
-        "checkName": "Spelt differently — same IC number",
-        "checkBoth": "Spelt differently — IC number differs by one digit"
+        "type": "Type",
+        "action": { "fixEntry": "Check the name and IC number you entered", "reupload": "Upload a clear copy of the whole document", "reuploadBc": "Upload your birth certificate" }
+      },
+      "offerCheck": {
+        "type": "Type",
+        "name": "Name",
+        "icNo": "IC No",
+        "course": "Course",
+        "reportingDate": "Reporting date",
+        "programme": "Programme",
+        "institution": "Institution",
+        "issuer": "Issued by",
+        "date": "Date",
+        "address": "Address",
+        "action": {
+          "reupload": "Upload a clear copy of your offer letter",
+          "addDoc": "Add a document that shows this is a real offer letter",
+          "fixName": "Check the name you entered",
+          "fixIc": "Check the IC number you entered",
+          "weCheck": "We will check this for you",
+          "mismatchHelp": "If we read it wrongly, upload a clearer copy. If it is not your letter, upload your own."
+        }
       },
       "strCheck": {
         "recipient": "Name",
         "icNo": "IC No",
         "status": "Status",
         "year": "Year",
-        "approved": "Approved",
-        "current": "Current",
-        "stale": "Out of date — needs this year's STR",
-        "future": "For a later year — we need this year's STR",
-        "rejected": "Not approved",
-        "unknown": "Not read yet",
-        "unconfirmed": "Approval not shown",
-        "wrong_type": "Not an STR document",
-        "unreadable": "Status couldn't be read"
+        "type": "Type",
+        "action": { "reupload": "Upload a clearer screenshot of your MySTR status page", "uploadStr": "Upload your MySTR status page", "salary": "Not an approval. Add a family member's payslip or EPF statement instead", "thisYear": "Upload this year's MySTR page that shows the approval date" }
       },
       "slipCheck": {
         "name": "Name",
@@ -1724,39 +1788,14 @@
         "results": "Results",
         "exam": "Exam",
         "fromSlip": "from your slip",
-        "allEntered": "all subjects entered",
-        "missing": "Not entered yet",
-        "notOnSlip": "Not on your slip",
-        "allMatch": "all grades match",
-        "youTyped": "you entered",
-        "slipSays": "slip says",
-        "uncertainNote": "We'll double-check these by hand",
-        "status": {
-          "match": "Match",
-          "mismatch": "Doesn't match",
-          "unreadable": "Couldn't read",
-          "uncertain": "Please check",
-          "partial": "Please check",
-          "pending": "Not checked yet"
-        }
+        "type": "Type",
+        "kind": "Qualification",
+        "cgpa": "CGPA"
       },
+      "semesterCheck": { "type": "Type", "name": "Name", "icNo": "IC No", "cgpa": "CGPA" },
+      "schoolLeavingCheck": { "type": "Type", "school": "School", "name": "Name", "icNo": "IC No", "behaviour": "Behaviour" },
       "pathwayCheck": {
-        "name": "Name",
-        "ic": "IC number",
-        "programme": "Programme",
-        "institution": "Institution",
-        "issuer": "Issued by",
-        "date": "Date",
-        "address": "Address",
-        "fromLetter": "from your letter",
-        "declaredNote": "Earlier you'd chosen:",
-        "status": {
-          "match": "Match",
-          "partial": "Partial match",
-          "mismatch": "Doesn't match",
-          "unreadable": "Couldn't read",
-          "pending": "Not checked yet"
-        }
+        "declaredNote": "Earlier you'd chosen:"
       },
       "unsupportedFormat": "We can only accept a photo or a PDF. Please upload a clear photo or PDF of your document."
     },
@@ -1828,9 +1867,9 @@
         "parent_ic_person_mismatch": "Your parent's or guardian's IC doesn't match your income documents (shown in red in the Documents step) — please check and re-upload.",
         "parent_link_mismatch": "Your birth certificate (or guardianship letter) doesn't link you to this parent or guardian — the names or IC numbers on it don't match yours or theirs (shown in red in the Documents step). Please check it is your own certificate and the right person's IC, and re-upload whichever is wrong.",
         "parent_name_link_mismatch": "The name on your father's or sibling's IC doesn't match your father's name as it appears in your own name (after A/L, A/P, bin or binti) or on your birth certificate (shown in red in the Documents step) — please check you uploaded the right person's IC.",
-        "results_slip_unreadable": "We couldn't read your results slip — please re-upload a clearer, straight-on photo in the Documents step.",
-        "offer_letter_unreadable": "We couldn't read your offer letter — please re-upload a clearer copy in the Documents step.",
-        "income_document_unreadable": "We couldn't read one of your income documents — please re-upload a clearer photo in the Documents step.",
+        "results_slip_unreadable": "We couldn't read your results slip — please re-upload a clearer, straight-on photo in the Documents step. You can also upload a scan of the printed document.",
+        "offer_letter_unreadable": "We couldn't read your offer letter — please re-upload a clearer copy in the Documents step. You can also upload a clear photo or scan of the printed document.",
+        "income_document_unreadable": "We couldn't read one of your income documents — please re-upload a clearer photo in the Documents step. You can also upload a scan of the printed document.",
         "parent_ic_missing": "Upload your parent's or guardian's IC in the Documents step.",
         "income_proof_missing": "Upload your STR (Sumbangan Tunai Rahmah) document in the Documents step.",
         "income_incomplete": "Complete the Household income section in the Documents step.",
@@ -1840,6 +1879,7 @@
         "str_stale": "Your STR is from an earlier year. Please upload this year's STR.",
         "str_stale_year": "Your STR is from {year}. Please upload this year's STR.",
         "str_not_this_year": "The STR page you uploaded is for a later year — it is probably next year's application status. Please upload this year's STR in the Documents step, or show a working family member's income instead (a payslip, EPF statement, or an amount with a supporting letter).",
+        "str_not_approved": "The STR page you uploaded only shows that the application was received or is still being processed (including an appeal) — it is not an approval. When you have one, upload the Semakan Status page that shows Lulus, or the approval letter. Otherwise, show a working family member's income instead (a payslip, EPF statement, or an amount with a supporting letter).",
         "str_not_household": "This STR isn't in the name of anyone in your family. Upload your own household's STR, or show your income another way.",
         "income_evidence_missing": "Show each working family member's income in the Documents step — a payslip, EPF statement, or a declared amount with a supporting letter.",
         "income_evidence_missing_member": "Show {member}'s income in the Documents step — a payslip, EPF, or an amount with a supporting letter.",
@@ -1858,7 +1898,7 @@
         "no_application": "We couldn't find your application.",
         "higher_results_missing": "Upload your STPM, Matriculation, Asasi or Diploma results in the Documents step.",
         "higher_results_name_mismatch": "The name on your results doesn't match yours — please re-upload your own results in the Documents step.",
-        "higher_results_unreadable": "We couldn't read your results — please upload a clearer copy in the Documents step.",
+        "higher_results_unreadable": "We couldn't read your results — please upload a clearer copy in the Documents step. You can also upload a clear photo or scan of the printed document.",
         "generic": "One item in the Documents step still needs your attention. Please check it."
       },
       "given": "Consent given. Thank you.",
@@ -1985,6 +2025,8 @@
     },
     "application": {
       "title": "Your application",
+      "signInTitle": "Sign in to see your application",
+      "signInBody": "Use the same Google account you applied with. You will come straight back to your application.",
       "none": "You haven't applied yet.",
       "applyCta": "Start your application",
       "receivedTitle": "Application received",
@@ -2066,7 +2108,6 @@
         "salary": "We don't receive STR"
       },
       "earnerQ": "Whose name is the STR registered in?",
-      "membersQ": "Who in your household earns an income? Tick everyone.",
       "member": {
         "father": "Father",
         "mother": "Mother",
@@ -2078,7 +2119,8 @@
       "cancel": "Cancel",
       "confirm": "Confirm & update my documents",
       "confirming": "Updating…",
-      "error": "Sorry, we couldn't update that. Please try again."
+      "error": "Sorry, we couldn't update that. Please try again.",
+      "nobodyWorks": "{story} lists nobody who works. Add the person who works in {story} first."
     },
     "actionCentre": {
       "title": "Almost there, {name}",
@@ -2092,6 +2134,9 @@
       "progressDone": "{done} of {total} done",
       "percentComplete": "{pct}% Complete",
       "toDo": "To do",
+      "groupImportant": "Important: these help your case a lot",
+      "groupUseful": "Useful: optional, only if you have one",
+      "usefulFold": "{count} optional items",
       "done": "Done",
       "fromAssistant": "From our review assistant",
       "fromReviewer": "From your reviewer",
@@ -2104,6 +2149,7 @@
       "send": "Send",
       "sending": "Sending…",
       "sendError": "Sorry, we couldn't send that. Please try again.",
+      "paramsChanged": "These details have changed. Please check them and confirm again.",
       "relevanceNudge": "That doesn't seem to answer the question — could you take another look at what's being asked?",
       "explanationPlaceholder": "Type your answer here…",
       "allDone": "All done — your application is complete!",
@@ -2136,7 +2182,7 @@
         },
         "results_slip_unreadable": {
           "title": "Re-upload a clearer results slip",
-          "desc": "The scan was unclear. Please upload a clearer copy."
+          "desc": "The scan was unclear. Please upload a clearer copy. You can also upload a clear photo or scan of the printed document."
         },
         "results_slip_name_mismatch": {
           "title": "Check the name on your results slip",
@@ -2160,7 +2206,7 @@
         },
         "income_proof_missing": {
           "title": "Upload your STR document",
-          "desc": "Your household is on the STR route, so please upload your STR (Sumbangan Tunai Rahmah) document. This is the income proof we need — a salary slip or EPF statement won't replace it."
+          "desc": "Your household is on the STR route, so please upload your STR (Sumbangan Tunai Rahmah) document. If you don't have one, income documents for the earner (a recent salary slip or EPF statement) are also accepted."
         },
         "income_earner_undeclared": {
           "title": "Tell us about your family's income",
@@ -2216,7 +2262,7 @@
         },
         "offer_unreadable": {
           "title": "Your offer letter was hard to read",
-          "desc": "The scan was unclear. Please upload a clearer copy."
+          "desc": "The scan was unclear. Please upload a clearer copy. You can also upload a clear photo or scan of the printed document."
         },
         "offer_no_identity": {
           "title": "Upload your personal offer letter",
@@ -2268,23 +2314,23 @@
         },
         "father_income_proof_missing": {
           "title": "Upload your father's income proof",
-          "desc": "Your father is working, but we don't have his income document yet. Please upload his latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your father is working, but we don't have his income document yet. Please upload his latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "mother_income_proof_missing": {
           "title": "Upload your mother's income proof",
-          "desc": "Your mother is working, but we don't have her income document yet. Please upload her latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your mother is working, but we don't have her income document yet. Please upload her latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "guardian_income_proof_missing": {
           "title": "Upload your guardian's income proof",
-          "desc": "Your guardian is working, but we don't have their income document yet. Please upload their latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your guardian is working, but we don't have their income document yet. Please upload their latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "brother_income_proof_missing": {
           "title": "Upload your elder brother's income proof",
-          "desc": "Your elder brother is working, but we don't have his income document yet. Please upload his latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your elder brother is working, but we don't have his income document yet. Please upload his latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "sister_income_proof_missing": {
           "title": "Upload your elder sister's income proof",
-          "desc": "Your elder sister is working, but we don't have her income document yet. Please upload her latest salary slip or EPF (KWSP) statement — we count the whole household's income."
+          "desc": "Your elder sister is working, but we don't have her income document yet. Please upload her latest salary slip or EPF (KWSP) statement — we count the whole household's income. This helps your case a lot."
         },
         "father_status_unknown": {
           "title": "Tell us about your father",
@@ -2295,12 +2341,12 @@
           "desc": "We don't have your mother's details. Is she working (and where), or is she a homemaker, retired, unemployed, passed away, or not in contact? This helps us understand your full household income."
         },
         "income_doc_stale": {
-          "title": "Upload a recent salary slip",
-          "desc": "The salary slip on file is more than three months old. Please upload a current one (within the last three months) so we have an up-to-date picture of the household income."
+          "title": "Optional: a newer payslip, only if you have one",
+          "desc": "The one we have is over three months old. If you don't have a newer one, that is fine."
         },
         "recent_letter_needed": {
           "title": "Upload your offer letter or a recent confirmation letter",
-          "desc": "The confirmation letter we have is too old. Please upload your offer letter, or a recent confirmation-of-studies letter from your institution."
+          "desc": "The confirmation letter we have is too old. Please upload your offer letter, or a recent confirmation-of-studies letter from your institution. This helps your case a lot."
         },
         "sibling_tertiary_funding": {
           "title": "Tell us about your sibling in further study",
@@ -2324,23 +2370,23 @@
         },
         "declared_income_evidence_missing": {
           "title": "Upload proof of your family's income",
-          "desc": "You told us a family member earns an informal wage, but we don't have a payslip for them. To support what you shared, please upload any one of these: a letter from their employer stating the wage, recent bank statements showing the income, or a letter from your community leader (penghulu / ketua kampung). Any one is enough."
+          "desc": "You told us a family member earns an informal wage, but we don't have a payslip for them. To support what you shared, please upload any one of these: a letter from their employer stating the wage, recent bank statements showing the income, or a letter from your community leader (penghulu / ketua kampung). Any one is enough. This helps your case a lot."
         },
         "unemployment_detail_unknown": {
           "title": "Tell us about the family member who isn't working",
           "desc": "You told us a family member is unemployed. Please tell us briefly why (for example: retrenched, health reasons, or caring for family) and roughly since when. It helps us understand your household's income."
         },
         "unemployment_epf_missing": {
-          "title": "Upload their EPF statement (optional)",
-          "desc": "If the family member who isn't working has an EPF (KWSP) statement, uploading it helps confirm they're not currently earning. This is optional — skip it if they don't have one."
+          "title": "Optional: their EPF statement, only if you have one",
+          "desc": "If the family member who isn't working has an EPF (KWSP) statement, it helps confirm they are not earning now. If they don't have one, that is fine."
         },
         "school_leaving_cert_missing": {
-          "title": "Upload your school-leaving certificate",
-          "desc": "We don't have your SPM results slip on file, so please upload your school-leaving certificate (surat berhenti sekolah) or a testimonial from your school. It confirms your school and the year you left."
+          "title": "Optional: your school-leaving certificate, only if you have one",
+          "desc": "We don't have your SPM results slip on file. A school-leaving certificate (surat berhenti sekolah) or a testimonial from your school confirms your school and the year you left. If you don't have one, that is fine."
         },
         "semester_result_missing": {
           "title": "Upload your latest semester result",
-          "desc": "As you're already studying, please upload your most recent semester result slip showing your current CGPA. It helps us see how you're doing right now."
+          "desc": "As you're already studying, please upload your most recent semester result slip showing your current CGPA. It helps us see how you're doing right now. This helps your case a lot."
         },
         "stpm_grades_incomplete": {
           "title": "Add the rest of your STPM subjects",
@@ -2351,84 +2397,84 @@
           "desc": "We are not sure the STPM co-curriculum score we have for you is right. Please check it and enter your score (out of 10)."
         },
         "epf_statement_missing": {
-          "title": "Upload your parent's EPF statement (optional)",
-          "desc": "If your working parent has an EPF (KWSP) statement, upload it alongside their payslip. It would help confirm their income."
+          "title": "Optional: your parent's EPF statement, only if you have one",
+          "desc": "If your working parent has an EPF (KWSP) statement, it helps confirm their income. If they don't have one, that is fine."
         },
         "father_epf_missing": {
-          "title": "Upload your father's EPF statement (optional)",
-          "desc": "If your father has an EPF (KWSP) statement, upload it alongside his payslip. It would help confirm his income."
+          "title": "Optional: your father's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm his income. If he doesn't have one, that is fine."
         },
         "mother_epf_missing": {
-          "title": "Upload your mother's EPF statement (optional)",
-          "desc": "If your mother has an EPF (KWSP) statement, upload it alongside her payslip. It would help confirm her income."
+          "title": "Optional: your mother's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm her income. If she doesn't have one, that is fine."
         },
         "guardian_epf_missing": {
-          "title": "Upload your guardian's EPF statement (optional)",
-          "desc": "If your guardian has an EPF (KWSP) statement, upload it alongside their payslip. It would help confirm their income."
+          "title": "Optional: your guardian's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm their income. If they don't have one, that is fine."
         },
         "brother_epf_missing": {
-          "title": "Upload your elder brother's EPF statement (optional)",
-          "desc": "If your elder brother has an EPF (KWSP) statement, upload it alongside his payslip. It would help confirm his income."
+          "title": "Optional: your elder brother's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm his income. If he doesn't have one, that is fine."
         },
         "sister_epf_missing": {
-          "title": "Upload your elder sister's EPF statement (optional)",
-          "desc": "If your elder sister has an EPF (KWSP) statement, upload it alongside her payslip. It would help confirm her income."
+          "title": "Optional: your elder sister's EPF statement, only if you have one",
+          "desc": "An EPF (KWSP) statement helps confirm her income. If she doesn't have one, that is fine."
         },
         "father_ic_for_str_missing": {
           "title": "Upload your father's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your father's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your father's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "mother_ic_for_str_missing": {
           "title": "Upload your mother's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your mother's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your mother's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "guardian_ic_for_str_missing": {
           "title": "Upload your guardian's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your guardian's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your guardian's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "brother_ic_for_str_missing": {
           "title": "Upload your elder brother's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your elder brother's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your elder brother's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "sister_ic_for_str_missing": {
           "title": "Upload your elder sister's IC",
-          "desc": "Your STR doesn't match anyone in your family yet. Upload your elder sister's IC (MyKad) so we can confirm it is your household's."
+          "desc": "Your STR doesn't match anyone in your family yet. Upload your elder sister's IC (MyKad) so we can confirm it is your household's. This helps your case a lot."
         },
         "father_ic_for_str_unreadable": {
           "title": "Re-upload your father's IC",
-          "desc": "The IC on file for him could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for him could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "mother_ic_for_str_unreadable": {
           "title": "Re-upload your mother's IC",
-          "desc": "The IC on file for her could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for her could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "guardian_ic_for_str_unreadable": {
           "title": "Re-upload your guardian's IC",
-          "desc": "The IC on file for them could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for them could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "brother_ic_for_str_unreadable": {
           "title": "Re-upload your elder brother's IC",
-          "desc": "The IC on file for him could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for him could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "sister_ic_for_str_unreadable": {
           "title": "Re-upload your elder sister's IC",
-          "desc": "The IC on file for her could not be read well enough to check your STR. Please upload a clear photo (MyKad)."
+          "desc": "The IC on file for her could not be read well enough to check your STR. Please upload a clear photo (MyKad). This helps your case a lot."
         },
         "str_needs_recipient_ic": {
           "title": "Upload the STR page with the recipient's IC number",
-          "desc": "We could not confirm whose STR this is from the name alone. Please upload an STR page that shows the recipient's IC number (the MySTR 'Semakan Status' page)."
+          "desc": "We could not confirm whose STR this is from the name alone. Please upload an STR page that shows the recipient's IC number (the MySTR 'Semakan Status' page). This helps your case a lot."
         },
         "utility_bill_missing": {
-          "title": "Upload a utility bill",
-          "desc": "Please upload a recent water or electricity bill for your home. It confirms your address and helps us understand your household. Either bill is fine."
+          "title": "Optional: a recent water or electricity bill, only if you have one",
+          "desc": "A recent water or electricity bill for your home helps us see where your family lives. If you don't have one, that is fine."
         },
         "water_bill_recheck": {
-          "title": "Upload a clear, recent water bill (optional)",
-          "desc": "We couldn't use your water bill — it may be missing, more than three months old, or hard to read. Please upload a clear water bill from the last three months, showing the full address and the amount."
+          "title": "Optional: a recent water bill, only if you have one",
+          "desc": "Only if you have one. A clear water bill from the last three months, showing the full address and the amount, helps us see where your family lives. If you don't have one, that is fine."
         },
         "electricity_bill_recheck": {
-          "title": "Upload a clear, recent electricity bill (optional)",
-          "desc": "We couldn't use your electricity bill — it may be missing, more than three months old, or hard to read. Please upload a clear electricity bill from the last three months, showing the full address and the amount."
+          "title": "Optional: a recent electricity bill, only if you have one",
+          "desc": "Only if you have one. A clear electricity bill from the last three months, showing the full address and the amount, helps us see where your family lives. If you don't have one, that is fine."
         },
         "deceased_parent_detail": {
           "title": "Tell us about your late parent",
@@ -2472,11 +2518,11 @@
         },
         "father_pension_proof_missing": {
           "title": "Upload your father's pension statement",
-          "desc": "You told us your father draws a pension or benefit. Please upload his latest pension or benefit statement — it counts as part of the household's income."
+          "desc": "You told us your father draws a pension or benefit. Please upload his latest pension or benefit statement — it counts as part of the household's income. This helps your case a lot."
         },
         "mother_pension_proof_missing": {
           "title": "Upload your mother's pension statement",
-          "desc": "You told us your mother draws a pension or benefit. Please upload her latest pension or benefit statement — it counts as part of the household's income."
+          "desc": "You told us your mother draws a pension or benefit. Please upload her latest pension or benefit statement — it counts as part of the household's income. This helps your case a lot."
         },
         "pathway_type_switch": {
           "title": "Confirm your pathway change",
@@ -2488,7 +2534,7 @@
         },
         "higher_results_unreadable": {
           "title": "Re-upload a clearer copy of your results",
-          "desc": "The scan was unclear. Please upload a clearer copy."
+          "desc": "The scan was unclear. Please upload a clearer copy. You can also upload a clear photo or scan of the printed document."
         },
         "higher_results_name_mismatch": {
           "title": "Check the name on your results",
@@ -2496,11 +2542,11 @@
         },
         "higher_results_requested": {
           "title": "Please upload your final {kind} results",
-          "desc": "Your final {kind} results are not on your application yet. Upload the official final result showing your name and CGPA clearly: for Matriculation or a Diploma, your final academic transcript (a semester result slip does not count)."
+          "desc": "Your final {kind} results are not on your application yet. Upload the official final result showing your name and CGPA clearly: for Matriculation or a Diploma, your final academic transcript (a semester result slip does not count). This helps your case a lot."
         },
         "higher_results_declare_requested": {
           "title": "Enter and upload your STPM, Matriculation, Asasi or Diploma results",
-          "desc": "A university degree needs your STPM, Matriculation, Asasi or Diploma results, but your application shows SPM results only. Enter those results on your results page, then upload the official final result showing your name and CGPA clearly. For Matriculation or a Diploma, that is your final academic transcript (a semester result slip does not count).",
+          "desc": "A university degree needs your STPM, Matriculation, Asasi or Diploma results, but your application shows SPM results only. Enter those results on your results page, then upload the official final result showing your name and CGPA clearly. For Matriculation or a Diploma, that is your final academic transcript (a semester result slip does not count). This helps your case a lot.",
           "onFile": {
             "title": "Enter your STPM, Matriculation, Asasi or Diploma results",
             "desc": "A university degree needs your STPM, Matriculation, Asasi or Diploma results, but your application shows SPM results only. We already have your results document, so you do not need to upload it again: just enter those results on your results page."
@@ -2544,6 +2590,7 @@
         "holderMismatch": "This account is not in your name. The bursary can only be paid into a bank account that belongs to you."
       },
       "updatePathwayOnProfile": "Update on your profile",
+      "updateHouseholdOnProfile": "Update on your profile",
       "addStpmSubjects": "Add my STPM subjects",
       "confirmStpmKoko": "Confirm my score",
       "enterHigherResults": "Enter my results",
@@ -2591,7 +2638,6 @@
         "householdIncome": "Household income",
         "householdSize": "Household size",
         "receivesStr": "Receives STR",
-        "receivesJkm": "Receives JKM",
         "parentsWork": "Parents' work",
         "familyContext": "Family situation",
         "decided": "Decided",
@@ -2933,6 +2979,7 @@
   },
   "authGate": {
     "applyReason": "Sign in and verify your identity to apply for B40 assistance.",
+    "applicationReason": "Sign in to see your application.",
     "title": "Create Your Free Student Account",
     "quizReason": "Create a free account to get personalised course rankings based on your interests.",
     "saveReason": "Create a free account to save your shortlist and access it from any device.",
@@ -3054,7 +3101,7 @@
       "neither": "We may have misread your card, or it may need to be re-uploaded. Please contact us and we'll sort it out.",
       "nameFromCard": "If your card is right, use the name on your IC below."
     },
-    "school": "School",
+    "school": "Secondary School",
     "email": "Email Address",
     "emailVerifyNote": "A verification link will be sent to your new email",
     "phoneVerifyNote": "We'll send a one-time code to your number to confirm it's yours.",
@@ -3070,8 +3117,8 @@
     "whatsappOn": "On",
     "whatsappOff": "Off",
     "angkaGiliran": "Angka Giliran",
-    "angkaGiliranHelper": "Your university application reference number (e.g. AB123C456)",
-    "angkaGiliranInvalid": "Wrong format — must be AB123C456 (2 letters, 3 digits, 1 letter, 3 digits)",
+    "angkaGiliranHelper": "Your SPM or STPM index number (e.g. AB123C456 for SPM, AB1234/5678 for STPM)",
+    "angkaGiliranInvalid": "Wrong format — use AB123C456 (SPM) or AB1234/5678 (STPM)",
     "optional": "optional",
     "applicationTracking": "Application Tracking",
     "notSet": "Not set — tap to add",
@@ -3234,6 +3281,7 @@
     "authOriginMismatch": "This sign-in began at a different web address from the one you have come back to ({host}), and the security key it created is stored only at the address it started from. Please sign in again, staying on the same address the whole way through.",
     "noAdminAccess": "This account does not have admin access.",
     "adminVerifyFailed": "Failed to verify admin access.",
+    "signInRetry": "We could not finish signing you in just now. Please try again in a moment.",
     "saveFailed": "Failed to save. Please try again.",
     "tempPasswordExpired": "Your temporary password has expired. Please ask whoever added you to re-send your sign-in details.",
     "accessWithdrawn": "Your access has been withdrawn. Please contact the person who invited you.",
@@ -3476,7 +3524,9 @@
         "notesFromReviewer": "{count} students with a new note from a reviewer",
         "notesFromReviewerOne": "1 student with a new note from a reviewer",
         "notesFromOrgAdmin": "{count} students with a new note from your org admin",
-        "notesFromOrgAdminOne": "1 student with a new note from your org admin"
+        "notesFromOrgAdminOne": "1 student with a new note from your org admin",
+        "newDocuments": "New documents from {count} students",
+        "newDocumentsOne": "New document from 1 student"
       },
       "goTo": "Go to {page}",
       "then": "then",
@@ -4201,10 +4251,11 @@
       "allAssignees": "Anyone",
       "byReviewer": "By reviewer",
       "pastReviewers": "Past reviewers",
+      "pastNotSignedIn": "{name} (not signed in yet)",
       "unassigned": "Unassigned",
       "assigned": "Assigned",
       "source": "Source",
-      "merit": "Merit /100",
+      "merit": "Merit",
       "qualShort": "Qual.",
       "applied": "Applied",
       "prev": "Previous",
@@ -4233,9 +4284,9 @@
         "before_interview": "before interview",
         "interview": "interview",
         "qc": "qc",
-        "contractual": "contractual"
+        "contractual": "contractual",
+        "rules_error": "rules error"
       },
-      "bornState": "Born: {state}",
       "reviewActions": "Review & actions",
       "assignTitle": "Assign a reviewer",
       "assignError": "Could not change the assignment.",
@@ -4632,10 +4683,6 @@
           "fact": "IC shows {ic_state}; the student says they live in {profile_state}.",
           "question": "Your IC shows you’re registered in {ic_state}, but you said you live in {profile_state}. Where are you living right now?"
         },
-        "jkm_high_income": {
-          "fact": "Family receives JKM aid despite household income of RM {income}/month.",
-          "question": "JKM often supports families with disability or caregiving needs. Could you tell me what your family is receiving JKM for?"
-        },
         "household_size_one": {
           "fact": "Household size is 1 — unusual for a student applying for financial assistance.",
           "question": "You mentioned you live alone — can you tell me about that? Are you a student living away from family?"
@@ -4726,7 +4773,9 @@
         "notWorkingSince": "Not working since {since}",
         "reason": "Reason: {reason}",
         "earners": "Household earners",
-        "noEarner": "No one named"
+        "noEarner": "No one named",
+        "siblingsAway": "Moved out: {n}",
+        "archived": "Archived (not on the family list)"
       },
       "call": {
         "needs": "Shared phone: call parent",
@@ -4776,6 +4825,14 @@
       "uncertaintyReasons": "Still-deciding reasons",
       "helpUniversity": "University application",
       "helpScholarship": "Scholarship application",
+      "scholarshipAppliedHold": "Scholarship(s) applied for/awarded",
+      "header": {
+        "nric": "NRIC",
+        "born": "Born",
+        "assignedTo": "Assigned reviewer",
+        "editParentPhone": "Edit parent phone",
+        "backShort": "Back"
+      },
       "plans": "Plans",
       "fears": "Worries",
       "dailyLife": "Daily life",
@@ -4813,9 +4870,10 @@
           "unknown": "Not chosen"
         }
       },
-      "meritScore": "Merit score (out of 100)",
+      "meritScore": "Merit score",
+      "meritExam": "({exam} {year})",
       "cgpa": "CGPA",
-      "preUInstitution": "Pre-U institution",
+      "preUStudiedAt": "Pre-U institution",
       "na": "N/A",
       "statedByStudent": "Stated by student",
       "examName": { "spm": "SPM", "stpm": "STPM" },
@@ -4886,7 +4944,8 @@
           "results_slip_unreadable": "The results slip could not be read — ask for a clearer copy.",
           "grades_unverified": "Grades not yet auto-checked against the slip — confirm them by eye.",
           "str_present_unverified": "STR document present but not yet matched to the household — confirm.",
-          "income_proof_missing": "No STR document uploaded — this household is on the STR route, so request the STR (a salary slip or EPF won't substitute).",
+          "str_verified_bc_eye_check": "STR verified. A name or IC number on the birth certificate is not an exact match — check the certificate by eye.",
+          "income_proof_missing": "No STR document uploaded — this household is on the STR route, so request the STR, or income documents for the earner instead (a recent salary slip or EPF statement is also accepted).",
           "income_earner_undeclared": "The student hasn't said whose income they're showing (the income wizard is incomplete) — we can't check the documents until they do.",
           "earner_ic_missing": "No IC uploaded for: {members} — we can't confirm the income documents belong to the family. Request it.",
           "earner_ic_unreadable": "Couldn't read the IC for: {members} — ask for a clearer photo.",
@@ -4895,19 +4954,21 @@
           "birth_cert_unreadable": "Nothing at all could be read off the birth certificate on file — it is the right kind of document, we simply couldn't read it. The student has been asked for a clearer copy. Do not read this as 'nothing wrong'.",
           "birth_cert_mismatch": "The birth certificate doesn't link the named mother to the student — check by eye.",
           "father_patronymic_mismatch": "The IC name for {members} doesn't match the father's name in the student's own IC — check the relationship.",
+          "father_marker_out_of_place": "The IC for {members} carries the student's father's name, but not where it should sit for this family member (e.g. a brother's card in the father's slot) — check by eye whose card it is. A birth certificate does not clear this note; you decide. The student is not told.",
           "guardianship_letter_missing": "Income shown is a guardian's, but no guardianship letter/order was uploaded. Request it.",
           "guardianship_letter_not_genuine": "The document in the guardianship-letter slot couldn't be read as a complete letter — it may be cropped or the wrong document, so the guardian↔student link can't be read off it. The student has been asked to upload the full, uncropped letter.",
           "guardianship_letter_unreadable": "Nothing at all could be read off the guardianship letter on file — it is the right kind of document, we simply couldn't read it. The student has been asked for a clearer copy. Do not read this as 'nothing wrong'.",
           "str_not_current_wrong_type": "Not an STR document — it doesn't count as STR proof. Assessing the salary documents; a valid STR is required from the student.",
           "str_not_current_rejected": "STR rejected (Ditolak) — it fails as STR proof. Assessing the salary documents instead.",
+          "str_not_current_not_approved": "STR not approved — the page shows only that the application was received or is still in process (Permohonan Diterima / Dalam Proses). It fails as STR proof. Assessing the salary documents instead.",
           "str_not_current_stale": "Approved last cycle only — that's stale, not proof of current need. The current cycle's status is required from the student before this counts.",
           "str_not_current_future": "The STR page is for a later year — most likely next year's application status, not this year's approval. This year's STR (or other income proof) is required from the student before this counts.",
           "str_not_current_unreadable": "Recognised STR page, but the approval line didn't read and no payment is shown — don't assume Lulus. A clear status is required from the student before this counts.",
           "str_not_current_unconfirmed": "Approved (Lulus), no payment date — treat as probable, not confirmed; verify the current cycle (Maklumat Pembayaran / live portal) before relying on it.",
           "str_recipient_mismatch": "The STR recipient isn't the declared earner — the name/IC on the STR doesn't match the earner's IC. Confirm.",
           "income_unverified_needs_interview": "Income can't be document-verified (informal / no payslip) — confirm during the interview via household size, dependents and lifestyle. Do NOT block.",
-          "income_per_capita_ok": "Per-capita income RM{amount} is below this gift's income limit (RM{ceiling}) — within the threshold.",
-          "income_above_b40_line": "Per-capita income RM{amount} is over this gift's income limit (RM{ceiling}) — recommend reject on income; override only if the interview surfaces genuine qualifying circumstances.",
+          "income_per_capita_ok": "Per-capita income RM{amount} is at most this gift's income limit (RM{ceiling}) — within the threshold.",
+          "income_above_b40_line": "Per-capita income RM{amount} is above this gift's income limit (RM{ceiling} per person) — recommend reject on income; override only if the interview surfaces genuine qualifying circumstances.",
           "income_not_means_tested": "This gift applies no household income limit, so income is not an eligibility test here — the documents are on file for your judgement, not for a threshold.",
           "income_salary_probable": "Salary documents put gross household income ~RM{amount}/month clearly under this gift's income limit — supports approval; confirm the household at interview.",
           "income_salary_unsure": "Gross household income ~RM{amount}/month sits near this gift's income limit — not a clear pass. Confirm the household composition (size, and whether another member is working) at interview to establish the true gross and per-capita before approving.",
@@ -5019,7 +5080,7 @@
         "owes": "The student still owes:",
         "stuck": "The student is currently stuck at the {step} step.",
         "awaitingConsent": "Everything's in — the student only needs to give consent, the final step.",
-        "none": "Nothing outstanding.",
+        "none": "Everything is in. The student only needs to press Submit.",
         "nudge": {
           "send": "Send reminder email",
           "again": "Send another reminder",
@@ -5052,6 +5113,7 @@
           "str_stale": "This year's STR — the one on file is from an earlier year (or a working family member's income instead)",
           "str_stale_year": "This year's STR — the one on file is from {year} (or a working family member's income instead)",
           "str_not_this_year": "This year's STR — the page on file is for a later year, probably next year's application (or a working family member's income instead)",
+          "str_not_approved": "An approved STR — the page on file only shows the application received or still in process, not an approval (or a working family member's income instead)",
           "income_proof_missing": "Their STR (Sumbangan Tunai Rahmah) document",
           "parent_ic_missing": "Their parent's or guardian's IC",
           "parent_ic_missing_member": "{member}'s IC",
@@ -5094,6 +5156,17 @@
         "title": "Recommendation",
         "savedAndAccepted": "Assessment saved — applicant accepted.",
         "notSubmittedIncomplete": "Assessment saved, but NOT sent to QC — this applicant still has required steps outstanding.",
+        "notSubmittedMissing": "Assessment saved, but NOT sent to QC — still missing: {steps}.",
+        "missingStep": {
+          "quiz": "the interest quiz",
+          "details": "the student's story",
+          "funding": "the funding needs",
+          "documents": "the required documents",
+          "consent": "the consent form",
+          "address": "the home address",
+          "guardianDocs": "the guardian's documents",
+          "family": "the family details"
+        },
         "notSubmittedStatus": "Assessment saved, but NOT sent to QC — this case is past the stage where it can be submitted.",
         "declineSentToQc": "Decline recorded — sent to QC for confirmation."
       },
@@ -5215,7 +5288,7 @@
         "mayAlreadyBeSaved": "Your decision may already be saved. Reload the page and check before pressing again.",
         "finaliseNoInterview": "Submit the interview findings before saving an assessment.",
         "rateTitle": "Reviewer Assessment",
-        "rateHelp": "Pass = yes, this is true. Fail = no, or not proven.",
+        "rateHelp": "You are assessing the student: mark Pass if this fact is true for them, and Fail if it is not true or not proven.",
         "failedAcceptWarn": "One fact failed. Do you want to accept?",
         "failWhy": "Why?",
         "failReasonLabel": "Reason",
@@ -5264,19 +5337,16 @@
         "reverifyButton": "Re-verify IC",
         "secondLook": {
           "title": "Facts in doubt",
-          "help": "The reviewer and the AI did not agree on these facts. You agree with the reviewer unless you tap Disagree.",
+          "help": "The reviewer failed these facts. Either the AI had passed the fact, or the reviewer still recommended the student. You may give your own verdict on each fact. It is optional.",
           "aiSaid": "AI said",
-          "reviewerSaid": "Reviewer said",
-          "disagree": "Disagree with the reviewer",
-          "undo": "You disagree. Tap to undo.",
-          "agree": "You agree with the reviewer.",
-          "butDecision": "but the decision is {decision}"
+          "reviewer": "Reviewer",
+          "yourVerdict": "QC's verdict"
         }
       },
       "caveats": {
         "studentAnswer": "Student's answer",
         "delete": "Delete",
-        "declined": "Student does not have this",
+        "declined": "Student declined",
         "declinedReasons": {
           "epf": {
             "no_epf_job": "Does not work in a job that pays EPF (for example self-employed, farmer, odd jobs)",
@@ -5304,10 +5374,19 @@
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
             "other": "Other"
+          },
+          "general": {
+            "not_have": "I do not have this document",
+            "cannot_get_now": "I cannot get it now",
+            "choose_not_to_give": "I choose not to give it",
+            "other": "Other"
           }
         }
       },
       "outstanding": {
+        "askedAt": "Asked {date}",
+        "uploadedAt": "Uploaded {date}",
+        "answeredAt": "Answered {date}",
         "title": "Check 2 — Outstanding",
         "subtitle": "Queries raised and/or documents requested by the system/reviewer",
         "questionLabel": "Question",
@@ -5321,9 +5400,124 @@
         "overflow": "{n} more question(s) queued — asked automatically once the current ones are answered or waived.",
         "empty": "Nothing outstanding — all student tasks are clear.",
         "hold": "Hold — needs a person",
-        "holdTip": "The student re-uploaded several times without a usable document. The loop was stopped and their best copy kept live — please review this one personally."
+        "numbersChanged": "The household numbers changed after the student confirmed these.",
+        "holdTip": "The student re-uploaded several times without a usable document. The loop was stopped and their best copy kept live — please review this one personally.",
+        "useful": "Useful",
+        "usefulTip": "Optional for the student: they may upload it or tell us they do not have it. While it is open it still holds the case, like any other ask."
+      },
+      "allowMore": {
+        "title": "Allow more uploads",
+        "button": "Allow more uploads",
+        "confirm": "Allow {n} more",
+        "confirmOne": "Allow 1 more",
+        "limitReached": "Upload limit reached. The student cannot send this document again.",
+        "openAgain": "Open again. The student has {n} uploads left.",
+        "openAgainOne": "Open again. The student has 1 upload left.",
+        "noneLeft": "No extra uploads left for this document.",
+        "given": "Extra uploads given so far: {granted} of {total}",
+        "used": "{granted} of {total} extra uploads used for this document.",
+        "trail": "Case trail",
+        "trailLine": "{name} allowed {n} more uploads",
+        "trailLineOne": "{name} allowed 1 more upload",
+        "howMany": "How many more uploads?",
+        "reason": "Reason",
+        "reasonHint": "At least {min} characters. The reason is kept in the case trail.",
+        "noMessage": "No message goes to the student. Tell the student that the document is open again.",
+        "refusal": {
+          "badExtra": "Choose one of the numbers offered.",
+          "reasonRequired": "Write a reason that is long enough.",
+          "badSlot": "This document is not on this case. Reload the page.",
+          "caseClosed": "This case is closed, so uploads cannot be opened again.",
+          "documentsLocked": "The student's documents are locked at this stage, so more uploads would not help.",
+          "capReached": "The limit of extra uploads for this document has been reached.",
+          "capReachedLeft": "Only {left} more extra uploads can be given for this document.",
+          "other": "Could not save. Please try again."
+        }
       },
       "docsDrawer": {
+        "noteGreen": "Accepted, with a note: {note}",
+        "reason": {
+          "notWaterBill": "Not a water bill.",
+          "notElectricityBill": "Not an electricity bill.",
+          "billOtherName": "Bill is in another person's name.",
+          "billAddressMismatch": "Address doesn't match the application.",
+          "billAddressUnchecked": "Address could not be checked.",
+          "billDateAgeing": "Bill is older than 3 months.",
+          "billDateStale": "Bill is older than 6 months.",
+          "billDateUnknown": "Bill date not shown.",
+          "incomeNotSalarySlip": "Not a salary slip.",
+          "incomeNotEpf": "Not an EPF statement.",
+          "incomeNameMismatch": "Name doesn't match the IC.",
+          "incomeNameNear": "Name is a near match. Check it by eye.",
+          "incomeIcMismatch": "IC No doesn't match the IC on file.",
+          "incomeIcUnreadable": "IC No could not be read.",
+          "incomeIcNear": "IC No is a near match. Check it by eye.",
+          "incomeAmountMisread": "Amount looks misread.",
+          "incomeDateOlder": "Older than 3 months.",
+          "incomeDateUnknown": "Date not shown.",
+          "incomeDateFuture": "Pay period is more than a month after the upload date.",
+          "incomeEvidenceUnread": "Document could not be read.",
+          "strNotStr": "Not an STR document.",
+          "strNameMismatch": "Name doesn't match any family IC.",
+          "strIcMismatch": "IC No doesn't match any family IC.",
+          "strStatusUnreadable": "Status could not be read.",
+          "strNotApproved": "Not an approval (application received or in process).",
+          "strWrongType": "Not an STR approval page (no approval shown).",
+          "strRejected": "Application rejected.",
+          "strYearUnconfirmed": "Approved, but the page does not prove this year.",
+          "strYearStale": "Page is from an earlier year.",
+          "strYearFuture": "Year shown is in the future.",
+          "strYearUnreadable": "Year not confirmed: the status could not be read.",
+          "acadMismatch": "Doesn't match what the student entered.",
+          "acadPartial": "A near match. Check it by eye.",
+          "acadUnreadable": "Could not be read.",
+          "acadUncertain": "Some of it is hard to read.",
+          "acadPending": "Not checked yet. Please look.",
+          "acadCapped": "Not checked: wrong document.",
+          "acadHigherKind": "A higher result was uploaded as the SPM slip.",
+          "acadFinalOwed": "Not the final result. The final one is still owed.",
+          "acadSuspect": "May not be genuine. Check it by eye.",
+          "typeSuspect": "The document looks unusual. Check it by eye.",
+          "acadNotSlip": "Not an SPM results slip.",
+          "acadNotHigher": "Not a higher results document.",
+          "acadNotSemester": "Not a semester result.",
+          "acadNotOnPage": "Not on this page.",
+          "acadIcNotPrinted": "This institution's slips do not print the IC.",
+          "acadCgpaNotPrinted": "Not printed on this slip.",
+          "acadCgpaCheckLatest": "May not be the latest semester. Check the latest semester.",
+          "acadInstNotShown": "Institution not shown on this page.",
+          "acadInstUntied": "Cannot tell where this is from or whose it is.",
+          "acadNotLeaving": "Not a school-leaving certificate.",
+          "acadKindDifferent": "A different qualification from the one entered.",
+          "acadKindSpm": "An SPM result, not a higher one.",
+          "acadKindUnknown": "Qualification could not be told.",
+          "acadKindUndeclared": "Kind not declared by the student. Check it by eye.",
+          "acadCgpaLabel": "Figure not clearly marked as the CGPA.",
+          "acadBehaviourBad": "Poor behaviour rating.",
+          "acadBehaviourConcern": "Behaviour rating needs a look.",
+          "acadBehaviourUnclassified": "Rating read, but not one we know.",
+          "relMismatch": "Does not match.",
+          "relCheckNumber": "Name matches. Check the IC No.",
+          "relCheckNear": "Name matches. IC No is one digit off.",
+          "relCheckName": "Spelt differently. Same IC No.",
+          "relCheckBoth": "Spelt differently. IC No is one digit off.",
+          "relCheckOne": "Only the name or the IC No could be compared. Check it by eye.",
+          "relNotBc": "Not a birth certificate.",
+          "offerNotOffer": "Not an offer letter from a public institution.",
+          "offerSuspect": "Looks unusual for an offer letter. Check it by eye.",
+          "offerNameMismatch": "Name on the letter doesn't match the student.",
+          "offerNameNear": "Name is a near match. Check it by eye.",
+          "offerNameUnreadable": "Name could not be read.",
+          "offerIcMismatch": "IC No on the letter belongs to another person.",
+          "offerIcUnreadable": "IC No could not be read.",
+          "offerIcNoProfile": "The student's profile has no IC No to compare it with.",
+          "offerPathwayMismatch": "Course differs from the student's choice. The student confirms it at submission.",
+          "offerPathwaySwitched": "Replaces an earlier offer for a different course.",
+          "offerDateNotShown": "Reporting date not shown on the letter.",
+          "icNotIc": "Not an IC.",
+          "icProofMismatch": "Doesn't match their income document.",
+          "icWrongCard": "May be another family member's card, or the number was misread."
+        },
         "title": "Documents",
         "subtitle": "Grouped by verification fact",
         "group": {
@@ -5347,6 +5541,7 @@
             "letter_unread": "the letter could not be read",
             "no_declared_amount": "no declared amount for it to support",
             "suspect": "its genuineness check flagged it",
+            "too_old": "older than 12 months",
             "approval_no_header": "an informal income document with no issuing body (header)",
             "approval_no_approver": "an informal income document not signed and stamped by an approver",
             "approval_no_header_approver": "an informal income document with no issuing body and no approver's signature or stamp",
@@ -5367,17 +5562,79 @@
           "pdfPhone": "A PDF opens in your phone's own viewer: every page, and you can zoom.",
           "openPdf": "Open the PDF"
         },
+        "readAt": "read {date}",
+        "readAtNone": "not read yet",
+        "uploadedIcon": "Uploaded",
+        "readIcon": "Read",
+        "notesHint": "AI notes: {count} - open the document",
+        "checks": {
+          "title": "Checks",
+          "readAt": "Read {datetime}",
+          "uploadedAt": "Uploaded {datetime}",
+          "empty": "No checks on this document yet",
+          "aiNotes": "AI notes",
+          "bill": {
+            "none": "Not shown",
+            "holder": "Name on the bill",
+            "appNames": "Names on the application",
+            "billAddress": "Address on the bill",
+            "appAddress": "Address on the application",
+            "billDate": "Bill date"
+          },
+          "income": {
+            "docName": "Name on the document",
+            "icName": "Name on the IC",
+            "docNric": "IC No on the document",
+            "icNric": "IC No on the IC",
+            "payPeriod": "Pay period",
+            "monthsAveraged": "Months averaged",
+            "figureRefused": "The amount looks misread. Check it on the document."
+          },
+          "academic": {
+            "onDoc": "{field} on the document",
+            "onApp": "{field} on the application",
+            "comparedWith": "{field} compared with",
+            "theIc": "the IC uploaded for them",
+            "theStudentName": "the student's name",
+            "theStudentNameIc": "the student's name and IC number",
+            "subjectsRead": "Subjects read",
+            "notEntered": "On the document, not entered",
+            "notOnDoc": "Entered, not on the document",
+            "gradesDiffer": "Grades that differ",
+            "checkByEye": "Check by eye",
+            "notChecked": "Entered, not checked",
+            "notRecognised": "Subjects not recognised",
+            "gradePair": "{subject}: {typed} entered, {slip} on the document"
+          },
+          "offer": {
+            "programme": "Programme on the letter",
+            "institution": "Institution on the letter",
+            "declared": "Chosen by the student",
+            "switchedFrom": "Switched from",
+            "issuer": "Issued by",
+            "date": "Letter date",
+            "address": "Address on the letter",
+            "noIcPrinted": "This issuer prints no IC",
+            "theAppIc": "the IC number on the application"
+          },
+          "identity": {
+            "theProof": "their income document",
+            "namePattern": "Name pattern",
+            "namePatternFits": "The last word of the student's name is the first word of the name on this card. A hint only: it does not prove they are father and child."
+          }
+        },
         "pill": {
+          "problem": "Problem",
           "verified": "Verified",
           "check": "Check",
           "unread": "Unread",
           "missing": "Missing"
         },
         "fact": {
+          "date": "Date",
           "name": "Name",
           "ic_no": "IC No",
-          "ic_no_mismatch": "IC No does not match the IC on file",
-          "ic_no_unreadable": "IC No could not be read",
+          "statementDate": "Statement date",
           "relationship": "Relationship",
           "wrong_card": "Wrong card",
           "subjects": "Subjects",
@@ -5386,22 +5643,19 @@
           "official": "Official",
           "reportingDate": "Reporting date",
           "switched": "Switched",
-          "recipient": "Recipient",
+          "recipient": "Name",
           "status": "Status",
-          "current": "Current",
-          "ageing": "Ageing",
-          "stale": "Outdated",
+          "current": "Year",
           "amount": "Amount",
           "period": "Period",
           "contribution": "Contribution",
-          "amount_unusable": "Amount looks misread",
-          "contribution_unusable": "Contribution looks misread",
           "balance": "Balance",
           "genuine": "Genuine",
           "wrongType": "Wrong type",
           "finalOwed": "Final transcript owed",
           "unreadable": "Could not read",
           "cgpa": "CGPA",
+          "kind": "Qualification",
           "child": "Child",
           "mother": "Mother",
           "father": "Father",
@@ -5413,7 +5667,9 @@
           "outstanding": "Outstanding",
           "school": "School",
           "behaviour": "Behaviour",
-          "type": "Type"
+          "type": "Type",
+          "institution": "Institution",
+          "withinLimit": "Within limit"
         },
         "billValue": {
           "amount": "Amount",
@@ -5465,7 +5721,6 @@
           }
         },
         "certValue": {
-          "school": "School",
           "behaviour": "Behaviour",
           "notes": "Notes"
         },
@@ -5480,10 +5735,13 @@
       "finalProfile": {
         "title": "Final profile (v2 — with interview)"
       },
-      "prefersLang": "Prefers {lang}",
       "assignedCell": {
         "notReady": "Not ready yet",
-        "readyOn": "Ready on {date}"
+        "ready": "Ready",
+        "langEn": "English",
+        "langMs": "B. Malaysia",
+        "langTa": "Tamil",
+        "readyOn": "{month} {day}"
       },
       "bursary": {
         "title": "Bursary agreement",
@@ -5536,7 +5794,7 @@
         "unassignAsk": "To reject before interview, ask someone who assigns reviewers to set the reviewer back to Unassigned first.",
         "reasonPlaceholder": "Choose the main reason",
         "reasons": {
-          "not_b40": "Not B40",
+          "not_b40": "Income above the gift's income limit",
           "not_government_institution": "Not attending a government institution",
           "results_too_low": "Results too low",
           "programme_requirements": "Does not meet programme requirements",
@@ -5571,7 +5829,9 @@
         },
         "or": "or"
       },
-      "newNote": "New note"
+      "newNote": "New note",
+      "newDocument": "New document",
+      "returnedByQc": "Returned by QC"
     },
     "students": "Students",
     "invite": "Invite",
@@ -5859,15 +6119,14 @@
     "adminEmail": "Admin email",
     "roleLabel": "Role",
     "roleHeader": "Role",
+    "invitedAs": "Invited as {role}",
     "role": {
       "super": "Super admin",
       "reviewer": "Reviewer",
       "viewer": "Viewer",
       "admin": "Admin",
       "partner": "Partner",
-      "qc": "Quality control",
       "org_admin": "Organisation admin",
-      "finance": "Finance admin",
       "source_partner": "Source",
       "mentor": "Mentor",
       "member": "Team member"
@@ -6070,7 +6329,7 @@
       "reviewer": "Invite a Reviewer"
     },
     "roleDesc": {
-      "admin": "Sees every page — view-only for now.",
+      "admin": "Prepares the money and reads the organisation's pages; the rest is set by their switches.",
       "partner": "An organisation's representative — sees only their own organisation's students.",
       "reviewer": "An individual reviewer — sees only the applicants assigned to them, and makes the final decision."
     },
@@ -6145,13 +6404,11 @@
       "tenantAdminName": "Administrator name",
       "tenantAdminEmail": "Administrator email",
       "createTenant": "Create organisation",
-      "viewOnlyNote": "You have view-only access to your organisation's staff. Ask an organisation admin to invite or change staff.",
+      "viewOnlyNote": "You can see your organisation's staff but not change it. Ask an organisation admin to invite or change staff.",
       "lastOrgAdmin": "This is the organisation's only administrator — assign another before revoking this one.",
       "staffRole": {
         "reviewer": "Reviewer",
-        "admin": "Admin",
-        "qc": "QC",
-        "finance": "Finance"
+        "admin": "Admin"
       },
       "sources": "Sources",
       "sourcesSub": "Referral organisations & apply-form source list"
@@ -6856,6 +7113,7 @@
         "spent": "Spent",
         "unsorted": "Not categorised",
         "balance": "Balance",
+        "duitnow": "DuitNow",
         "empty": "No student expenditure has been recorded."
       },
       "gaps": {
@@ -7297,6 +7555,7 @@
         "error": {
           "mentor_not_found": "That mentor cannot be found in this organisation.",
           "mentor_inactive": "That mentor has been deactivated.",
+          "mentor_switched_off": "That mentor's \"Mentor assigned students\" switch is off, so they cannot be given scholars.",
           "own_application": "A mentor cannot be assigned to their own application.",
           "already_assigned": "That mentor is already this scholar's mentor.",
           "file_closed": "This file is closed, so nothing can be changed.",
@@ -7531,7 +7790,8 @@
         "money": "Money",
         "attention": "Needs attention",
         "applications_series": "Applications and awards over time",
-        "money_series": "Money over time"
+        "money_series": "Money over time",
+        "ai_prediction": "AI prediction"
       },
       "allHidden": "Every panel on this Overview has been switched off for your organisation. An organisation admin can switch them back on with Customise.",
       "funnel": {
@@ -7657,20 +7917,23 @@
         "unmatchedReviewer": "Reviewer not matched to an account",
         "notGiven": "Not given",
         "unnamedReviewer": "Reviewer not named",
-        "counted": "Counted over {n} decided applications",
+        "nApplications": "{n} applications",
+        "howScoring": "How scoring works",
         "notScored": "{n} decided facts had no AI mark to compare and are not scored.",
         "scoreTile": "AI score",
-        "scoreSub": "{points} of a best {best} points. 100% = sure and right on every fact. 0% = no better than \"Unsure\" on every fact.",
-        "lostTile": "Points lost",
+        "trendTitle": "AI score by month",
+        "trendAria": "AI score by month, {n} months",
+        "trendPoint": "{month}: score {score}, points lost {lost}, {n} applications",
+        "trendEmpty": "Not enough months to draw a line yet.",
+        "pointsLostSoFar": "Points lost so far: {points}",
+        "noQc": "No QC second look yet",
         "mostFrom": "Most from {fact} ({points})",
         "nothingLost": "No points lost",
         "byFactHint": "Each fact lands in one of 5 outcomes, from what the AI said and what the reviewer decided.",
-        "nFacts": "{n} facts",
         "lost": "lost {points}",
         "pointsOfBest": "{points} of {best}",
         "reasonPassRuleNotMet": "AI said Rule not met, reviewer passed",
         "reasonPassUnverifiable": "AI said Can't verify, reviewer passed",
-        "reviewerFootnote": "Counts only. Green but failed: the AI was sure, but the reviewer failed the fact. Unsure but passed: the AI was in doubt, but the reviewer passed the fact.",
         "aiTeam": "For the AI team",
         "aiTeamOnly": "Only you see this part.",
         "nPassed": "{n} passed",
@@ -7703,11 +7966,9 @@
           "reviewer": "Reviewer",
           "applications": "Applications",
           "score": "Score",
+          "reviewerScore": "Reviewer score",
+          "qcScore": "QC score",
           "lostMost": "Where it lost most points",
-          "greenFailed": "Green but failed",
-          "unsurePassed": "Unsure but passed",
-          "qcAccepted": "QC accepted",
-          "qcSentBack": "QC sent back",
           "factsMarked": "Facts marked",
           "points": "Points"
         }
@@ -7859,8 +8120,8 @@
           "invite_mentor": "Inviting a mentor"
         },
         "when": {
-          "invite_admin": "Sent when you add somebody as an admin or finance — and again whenever you press Resend.",
-          "invite_reviewer": "Sent when you add somebody as a reviewer or QC — and again whenever you press Resend.",
+          "invite_admin": "Sent when you add somebody as an admin — and again whenever you press Resend.",
+          "invite_reviewer": "Sent when you add somebody as a reviewer — and again whenever you press Resend.",
           "invite_source": "Sent when you invite somebody for a source — and again whenever you press Resend. They sign in to follow their own students and witness contracts.",
           "invite_sponsor": "Sent when you invite somebody to become a donor. It links them to the ordinary sign-up, where they still give consent and are vetted.",
           "invite_mentor": "Sent when you invite a mentor — and again whenever you press Resend. It is the only email a mentor receives."
@@ -8027,7 +8288,6 @@
       "oneOpen": "Applications are accepted only while a round is open. One round per gift programme may be open at a time.",
       "oneOpenNamed": "{code} is currently accepting applications. One round per gift programme may be open at a time; close it before opening another.",
       "reqTitle": "Shortlisting requirements",
-      "reqHint": "Select the tests this programme applies and set a value for each. A test that is not selected is not applied.",
       "col": {
         "year": "Year",
         "name": "What students see",
@@ -8043,24 +8303,6 @@
         "opensOn": "Opens on",
         "closesOn": "Closes on"
       },
-      "req": {
-        "spmA": "SPM - minimum grades at A- or better",
-        "spmB": "SPM - further grades at B+ or better",
-        "spmBHint": "in addition to those above",
-        "spmC": "SPM - total grades at C or better",
-        "spmCHint": "including the A and B grades above",
-        "bornIn": "Born in",
-        "bornInHint": "Read from the IC number. Leave all unticked to accept students born anywhere.",
-        "startYears": "Course started in",
-        "startYearsHint": "Years separated by commas, e.g. 2025, 2026. Read from the offer letter once it is uploaded, so a student outside these years is flagged for the reviewer, never declined automatically. Leave empty to accept any start year.",
-        "pngk": "STPM - minimum PNGK",
-        "pngkHint": "Leave blank to make the intake SPM-only: students submit the SPM results slip, and STPM, Matriculation, Asasi or Diploma holders are tested on the SPM grades above.",
-        "merit": "Minimum merit point",
-        "meritHint": "UPU score out of 100. SPM applicants only.",
-        "income": "Household income at most (RM per month)",
-        "perPerson": "or, above that, income per person under (RM)",
-        "perPersonHint": "rescues a large household above the ceiling"
-      },
       "error": {
         "badCode": "The short code may use lower case letters, numbers and hyphens only.",
         "codeTaken": "That short code is already in use. Please choose another.",
@@ -8070,6 +8312,7 @@
         "notActive": "The gift programme must be live before a round can open.",
         "generic": "The change could not be saved. No changes were made.",
         "windowBackwards": "The closing date cannot come before the opening date.",
+        "rulesError": "The stored rules for this intake cannot be read. They need a technical correction before they can be changed or the round opened. No changes were made.",
         "badOpensOn": "Enter a valid opening date.",
         "badClosesOn": "Enter a valid closing date.",
         "roundFinished": "This round was closed for good and cannot be reopened.",
@@ -8611,13 +8854,93 @@
       "chooseHint": "You run more than one, so we will not guess. Choose one - you can also switch it from the trail at the top of the page."
     },
     "rules": {
-      "subtitle": "The criteria for this gift. A test that is not selected is not applied.",
       "editing": "Criteria for {year} — {name}.",
       "liveWarning": "A change to the criteria takes effect on save and applies to every application, including those already submitted. Unlike \"What we ask for\", the criteria are not frozen at submission, so a re-run would assess earlier applicants against the new value. Take care during an open intake.",
-      "untickNote": "Clear a test to stop applying it. An empty value means the test is not applied.",
       "noYear": "This gift has no intake year. The criteria are held on the intake year, so create one first.",
       "saved": "Saved",
-      "goToYear": "Create an intake year"
+      "goToYear": "Create an intake year",
+      "rulesError": "The stored rules for this intake cannot be read, so the boxes below are blank and cannot be saved. They need a technical correction: please contact the technical team."
+    },
+    "criteria": {
+      "technical": "Technical detail",
+      "results": "Results",
+      "join": {
+        "label": "Student must pass",
+        "own": "their highest result",
+        "all": "all of these",
+        "any": "any one of these"
+      },
+      "post": {
+        "title": "Post-SPM results",
+        "pngk": "Minimum PNGK / CGPA",
+        "pngkHint": "Out of 4.00.",
+        "meritHint": "Out of 100, from the PNGK / CGPA."
+      },
+      "spm": {
+        "title": "SPM results",
+        "meritHint": "Out of 100, from the grades and Co-curricular marks.",
+        "passAll": "No SPM test is on, so every SPM holder passes."
+      },
+      "merit": "Minimum merit point",
+      "grades": {
+        "first": "At least",
+        "next": "and at least",
+        "subjectsAt": "subjects at",
+        "orBetter": "or better",
+        "count": "Number of subjects",
+        "grade": "Grade",
+        "remove": "Remove this grade rule",
+        "add": "+ Add a grade rule",
+        "none": "No grade rule. Add one, or leave it empty to accept any SPM grades."
+      },
+      "income": {
+        "title": "Household income",
+        "household": "Household income at most (RM per month)",
+        "perPerson": "Income per person at most (RM per month)"
+      },
+      "bornIn": {
+        "title": "Born in",
+        "hint": "Read from the IC number. Leave every state switched off to accept students born anywhere."
+      },
+      "startYears": "Course started in",
+      "startYearsHint": "Years separated by commas, e.g. 2025, 2026. A student outside these years is flagged for the reviewer, never declined. Switch it off to accept any start year.",
+      "foot": "Switch a test off to stop applying it. Income, born-in and course start with nothing switched on are not applied. Results that are switched on must check something.",
+      "notReady": "The criteria settings for this intake are not ready yet. The rules shown are the ones in force today and they keep applying; you can change them here once the settings are ready.",
+      "cannotShow": "These rules include something this screen cannot show, so they cannot be changed here. Please contact the technical team.",
+      "reload": "Reload",
+      "closePrompt": "The rules for this open intake cannot be read. Close this intake to stop new applications, then contact the technical team.",
+      "problem": {
+        "gradeTwice": "Two grade rules use the same grade. Change one of them, or remove it.",
+        "meritNeedsFloor": "A post-SPM merit point needs a minimum PNGK / CGPA in the post-SPM results. Switch that on, or switch the merit point off.",
+        "yearsBlank": "Enter at least one course-start year, or switch it off.",
+        "pngkBlank": "Enter the minimum PNGK / CGPA, or switch it off.",
+        "pngkRange": "The minimum PNGK / CGPA must be a number from 0 to 4.00.",
+        "meritBlank": "Enter the minimum merit point, or switch it off.",
+        "meritRange": "The minimum merit point must be a number from 0 to 100.",
+        "countBlank": "Enter the number of subjects in every grade rule, or remove the rule.",
+        "countRange": "The number of subjects must be a whole number from 0 to 20.",
+        "incomeBlank": "Enter the income amount, or switch it off.",
+        "incomeRange": "Income must be a whole number of ringgit, at most RM100,000.",
+        "years": "Course-start years must be whole years between 2000 and 2100, separated by commas.",
+        "empty": "Switch on at least one test. With none on, every student would pass.",
+        "voidSpmDoor": "With \"any one of these\", the SPM results need a grade rule above 0, or every SPM holder would pass. Add one, or switch SPM results off.",
+        "voidSpmGroup": "The SPM results need a grade rule or a merit point above 0, or every SPM holder would pass. Add one, or switch SPM results off.",
+        "postNoFloor": "Post-SPM results need a minimum PNGK / CGPA. Switch it on, or switch post-SPM results off.",
+        "resultsNoTest": "The results switched on check nothing. Add a test or a merit point, or switch them off."
+      },
+      "error": {
+        "digestRequired": "The screen could not confirm these are the latest rules. Reload and try again.",
+        "generic": "The change could not be saved. No changes were made.",
+        "badCriteria": "These criteria were refused. No changes were made. The reasons are listed below.",
+        "rulesError": "The stored rules for this intake cannot be read. They need a technical correction. No changes were made.",
+        "notBuilt": "The criteria settings for this intake are not ready yet, so no changes were made.",
+        "ruleYearChanged": "Another intake year started taking applications, so these are now its rules. Check them and save again.",
+        "criteriaChanged": "Someone else changed these rules. Reload to see the latest.",
+        "beyondColumns": "These rules can only be changed in the criteria editor.",
+        "notFound": "This intake year could not be found. Reload the page.",
+        "forbidden": "You do not have permission to change these criteria.",
+        "network": "The server could not be reached. Check your connection and try again."
+      }
     },
     "people": {
       "title": "Team",
@@ -8751,7 +9074,6 @@
       "saved": "Saved. {name} sees the change on their next page.",
       "loadFailed": "Could not load {name}'s permissions.",
       "fixed": "{name}'s permissions are fixed and cannot be changed here.",
-      "unlistedHint": "A Reviewer or QC must keep “Review assigned students” or “Quality check”. For someone who only needs Spending or to view, invite them as an Admin instead.",
       "restoreFirst": "{name}’s access is revoked. Restore them before changing what they can do.",
       "effect": {
         "check_on": "Payment runs gain a check step: {name} checks each run before it is approved.",
@@ -8857,12 +9179,16 @@
         "desc": "Never to yourself."
       },
       "approveAwards": {
-        "name": "Reject or close applications",
-        "desc": "Stop an application before an award."
+        "name": "Reject applications",
+        "desc": "Turn down a shortlisted applicant before an award."
+      },
+      "manageApplications": {
+        "name": "Manage applications",
+        "desc": "Close an application before or after an award, reopen a recorded decision, and let a student upload more copies of a document."
       },
       "scholarsApprove": {
         "name": "Manage scholar files",
-        "desc": "Review results, add activity notes, decide thank-you messages, send and withdraw letters (suspension and termination included), and update or close a scholar's file. Brings View scholars."
+        "desc": "Review results, add activity notes, decide thank-you messages, send and withdraw letters (suspension and termination included), and update a scholar's file. Brings View scholars."
       }
     },
     "permV2": {
@@ -8923,11 +9249,6 @@
       "mentoringSince": "Mentoring since",
       "privacyNote": "A team member's home address is never shown here.",
       "mentorOnly": {
-        "intro": "{name} is a mentor. A mentor sees three things only:",
-        "students": "My students: the scholars assigned to them, and the meetings they log",
-        "scholars": "Scholars: the full file of each scholar they mentor now, read-only",
-        "profile": "Profile: their own details",
-        "none": "A mentor holds no permissions to change.",
         "more": "To give {name} more, add them to another Team table."
       },
       "revokeHasScholars": "They still mentor scholars ({n} now), so their access cannot be revoked. Move each one to another mentor first, then try again. Nothing was changed.",
@@ -9046,6 +9367,7 @@
         "query-reminders": "Query reminders",
         "results-due-reminders": "Results due reminders",
         "results-overdue-flag": "Results overdue flag",
+        "new-document-digest": "New document daily email",
         "application-reminders": "Application reminders",
         "backfill-assigned-profiles": "Sponsor profile drafts",
         "review-nudges": "Reviewer nudges",
@@ -9295,6 +9617,39 @@
     "mentors": {
       "nav": "Mentors",
       "title": "Mentors",
+      "switches": {
+        "assigned": "Mentor assigned students",
+        "assignedHint": "Meet and support the scholars assigned to them: open their files, log meetings and concerns, add activity notes.",
+        "super": "Super mentor",
+        "superHint": "See the mentoring of every scholar in the organisation, and review and act on what mentors escalate. Off by default.",
+        "notActiveYet": "Not active yet",
+        "box": "Mentor permissions",
+        "none": "This person has no Mentor switches to set: they have no sign-in yet, or have stopped mentoring.",
+        "notActiveYetLine": "It does nothing yet: it starts working when this feature is built.",
+        "affects": {
+          "none": "This affects no current scholars.",
+          "one": "This affects 1 current scholar.",
+          "many": "This affects {n} current scholars."
+        },
+        "error": {
+          "has_scholars": {
+            "one": "They have 1 current scholar assigned. Switching this off would leave them unable to support that scholar, so hand the scholar to another mentor first.",
+            "many": "They have {n} current scholars assigned. Switching this off would leave them unable to support those scholars, so hand the scholars to another mentor first.",
+            "some": "They have current scholars assigned. Switching this off would leave them unable to support those scholars, so hand the scholars to another mentor first."
+          },
+          "not_editable": "This person's permissions are fixed and cannot be changed here.",
+          "unknown_permission": "One of those switches is not known. Reload the page and try again.",
+          "bad_request": "The switches could not be read. Reload the page and try again.",
+          "not_active": "This sign-in is revoked. Restore it first, then change the switches.",
+          "not_a_mentor": "This person has stopped mentoring, so they have no Mentor switches.",
+          "not_stored": "The stored switches could not be read safely, so nothing was changed. Ask HalaTuju support.",
+          "own_permissions": "You cannot change your own switches.",
+          "not_found": "This mentor was not found. Reload the page.",
+          "forbidden": "You do not have the power to change these switches.",
+          "generic": "The switches could not be changed. Try again.",
+          "network": "The change could not be sent. Check your connection and try again."
+        }
+      },
       "intro": "The people who mentor your scholars — invited mentors who have signed in, and staff who also mentor. Invite a mentor from Invitations; each mentor fills in their own profile.",
       "invite": {
         "name": "Name",
@@ -9316,7 +9671,7 @@
         "active": "This mentor is already active.",
         "generic": "That did not work. Try again.",
         "not_arrived": "This mentor never signed in. Invite them again from Invitations → Mentor.",
-        "not_eligible": "This staff member cannot mentor (finance, revoked, or not a staff role).",
+        "not_eligible": "This staff member cannot mentor (revoked, or not a staff role).",
         "already_mentor": "This staff member is already a mentor.",
         "staff_mentor": "This mentor is a staff member: use Remove from Mentors. Add Mentor brings them back.",
         "not_staff": "Only a staff member's mentoring can be stopped this way.",
@@ -9386,7 +9741,7 @@
         "title": "Add a staff member as mentor",
         "intro": "They keep their role and everything they can do now. They gain \"My students\" and a Mentoring card on their profile. No email is sent — tell them yourself.",
         "search": "Find a staff member",
-        "shown": "Shown: organisation admins, admins, reviewers and QC of this organisation who are not mentors now, including anyone removed from Mentors (\"Mentored before\"). Finance and super admins cannot mentor.",
+        "shown": "Shown: organisation admins, admins and reviewers of this organisation who are not mentors now, including anyone removed from Mentors (\"Mentored before\"). Super admins cannot mentor.",
         "none": "No staff member to add.",
         "noMatch": "Nobody matches that.",
         "add": "Add {name} as mentor",
@@ -9975,6 +10330,7 @@
         "reviewers": "{name} is now in Reviewers."
       },
       "choose": "Choose a person",
+      "notSignedIn": "Not signed in yet",
       "search": "Search by name or email",
       "none": "Nobody else in the team can be added to this table. New people are invited on Invitations.",
       "loadFailed": "The team could not be loaded. Please try again.",
@@ -9991,7 +10347,6 @@
       },
       "leadChip": "Organisation admin (lead)",
       "leadNote": "Fixed: every admin permission plus the lead powers",
-      "noSelfQc": "Never quality-checks a case they reviewed",
       "removeFrom": {
         "admins": "Remove from Admins",
         "reviewers": "Remove from Reviewers"
@@ -10115,6 +10470,10 @@
       "lead_fixed": "The organisation admin always stays in Admins.",
       "qc_sees_all": "They already see every student through Quality check, so they are not added to Admins. Remove them from Reviewers first.",
       "not_arrived": "They have not signed in yet, so they cannot be left in No group. Withdraw their invitation on Invitations instead.",
+      "not_arrived_revoked": "Their access is switched off and they never signed in, so there is nothing to remove. To bring them back, invite them again. If that is refused, ask the platform team.",
+      "no_intended_role": "This invitation has no role recorded, so they cannot be added yet. Cancel it and invite them again.",
+      "invite_record_failed": "We could not save the invitation, so nothing was sent. Please try again.",
+      "login_cleanup_failed": "We could not remove their sign-in, so nothing was changed. Please try again, or tell support if it keeps happening.",
       "self": "You cannot do this to your own account.",
       "last_org_admin": "They are the only admin with full permissions. Another admin must have full permissions first.",
       "sole_org_admin": "They are the only admin with full permissions, so they cannot be suspended or deleted.",
@@ -10148,6 +10507,7 @@
       "restored": "{name} is restored.",
       "archived": "{name} was deleted. Their name stays on past records.",
       "erased": "{name} was deleted.",
+      "erasedLoginFailed": "{name} was removed, but their sign-in could not be removed. Please tell support.",
       "loadFailed": "The members list could not be loaded.",
       "empty": "Nobody has joined the team yet.",
       "noGroup": "No group",
@@ -10170,6 +10530,17 @@
     }
   },
   "documentsTab": {
+    "slip": {
+      "allEntered": "all subjects entered",
+      "missing": "Not entered yet",
+      "notOnSlip": "Not on your slip",
+      "allMatch": "all grades match",
+      "youTyped": "you entered",
+      "slipSays": "slip says",
+      "uncertainNote": "We'll double-check these by hand",
+      "cgpaNotOnSlip": "Not on this slip",
+      "action": { "fixEntry": "Check what you entered", "addDoc": "Upload your final result when you get it", "reuploadWhole": "Upload a clearer copy of the whole slip. You can also upload a clear photo or scan of the printed document.", "notOnPage": "Upload the full slip, showing your name and IC number.", "notSemester": "This is not a semester result. Upload your latest semester result slip." }
+    },
     "pathwayCheck": {
       "startYearOne": "This gift is for students whose course started in {year}. A reviewer will still look at your application and decide.",
       "startYearMany": "This gift is for students whose course started in {years} or {last}. A reviewer will still look at your application and decide."
@@ -10183,9 +10554,6 @@
     "higher": {
       "typeLabel": "Type of results:",
       "change": "Change",
-      "readOk": "{kind} results. CGPA {cgpa}, as entered on your application.",
-      "nameMismatch": "The name on these results doesn't match yours. Please upload your own results.",
-      "unreadable": "We couldn't read these results. Please upload a clearer copy.",
       "kind": {
         "stpm": "STPM",
         "matric": "Matriculation",
@@ -10219,12 +10587,23 @@
       "higher_results": "A photo or PDF of your official results slip or transcript, showing your CGPA.",
       "results_slip_optional": "A photo or PDF of your official SPM results slip. Optional for STPM, Matriculation, Asasi and Diploma applicants."
     },
+    "resultsNote": {
+      "postSpmTitle": "This gift needs results from after SPM",
+      "postSpmBody": "This gift is for students who already have STPM, Matriculation, Asasi or Diploma results. We only have your SPM results.",
+      "postSpmAdd": "If you have these results, add them by clicking the “{link}” link above. If you do not have them yet, this gift is not for you this time.",
+      "pngkOnly": "For this gift, we check your PNGK, not your SPM grades."
+    },
     "sample": {
       "link": "See a sample",
       "title": "Sample: {type}",
       "alt": "A drawing of a sample {type}",
       "caption": "This is a sample drawing, not a real {type}. Do not upload it.",
       "checkHeading": "What we check",
+      "either": "Send one of these two. Either one is enough.",
+      "part": {
+        "str_letter": "1. The STR approval letter (from Kementerian Kewangan)",
+        "str_portal": "2. Or: the MySTR Semakan Status screen"
+      },
       "check": {
         "mykad": { "p1": "IC number matches the one you typed", "p2": "Name is clear and matches your application", "p3": "Whole card in the picture, all four corners", "p4": "Photo is sharp, no glare" },
         "results_slip": { "p1": "Name and IC number match your application", "p2": "Year 2025 and your Angka Giliran", "p3": "All subjects and grades are shown", "p4": "Lembaga Peperiksaan header with crest" },
@@ -10240,7 +10619,8 @@
         "birth_certificate": { "p1": "Child's full name, same as the MyKad", "p2": "Register number and issuer (JPN Malaysia)", "p3": "Father's name and IC number are shown", "p4": "Mother's name and IC number are shown" },
         "payslip": { "p1": "Worker name matches and the month is recent", "p2": "EPF, SOCSO, EIS and PCB lines are shown", "p3": "Earnings and deductions add up", "p4": "Nett pay (take-home) is shown" },
         "epf_statement": { "p1": "Member name, IC number and member number", "p2": "Statement year and date", "p3": "Latest contributions are shown", "p4": "Account balances are shown" },
-        "str": { "p1": "Name and MyKad match the student or parent", "p2": "Status says Lulus (approved)", "p3": "Payment phases for this year (Fasa Bayaran)", "p4": "Total STR amount (Jumlah Bayaran)" },
+        "str_letter": { "p1": "Kementerian Kewangan Malaysia at the top", "p2": "Nama Penerima and IC number match the student or a parent", "p3": "The words “telah diluluskan” (approved)", "p4": "Letter date is this year" },
+        "str_portal": { "p1": "Name and MyKad match the student or a parent", "p2": "Status Permohonan Semasa says Lulus (approved)", "p3": "Maklumat Pembayaran is OPEN (tap it before the screenshot)", "p4": "Payment dates (Tarikh Kredit) are this year" },
         "bank_statement": { "p1": "Account holder is the student, not a parent", "p2": "Account number is readable and matches", "p3": "Bank name or logo at the top", "p4": "Statement date is a recent month" },
         "income_support_doc": { "p1": "Official stamp and signature of the Ketua Kampung", "p2": "Parent's name and IC match the application", "p3": "Monthly income (RM) is written", "p4": "Signed and dated recently" },
         "water_bill": { "p1": "Name and address match the parent or guardian", "p2": "Account number is shown", "p3": "Bill date is recent (last 3 months)", "p4": "Amount due (Jumlah Perlu Dibayar)" },
@@ -10252,15 +10632,15 @@
       "close": "Close"
     },
     "lockedNote": "Your interview stage has started, so this document can no longer be changed here. If something is missing, your reviewer will ask you for it.",
+    "income": { "notSalarySlip": "This isn't a salary slip. Upload their payslip, or show their income another way.", "cashPointer": "The document uploaded as their salary slip isn't a salary slip. If they're paid in cash or work informally, tell us here instead.", "strNotOnFile": "We could not find your STR on file yet. Upload it below; your answer is saved once it is on file.", "strUploadBelow": "Upload your STR below. No STR? Choose No to show income with payslips." },
     "actionCentre": {
       "takePhoto": "Take a photo",
       "replace": "Replace",
-      "replacesLeft": "You can replace this {n} more times.",
-      "replacesLeftOne": "You can replace this 1 more time.",
-      "replaceLimit": "You have used all 3 replaces for this document. If it is still wrong, your reviewer will ask you for what is needed.",
-      "replaceLimitSupport": "You have sent this document as many times as we can take before you submit. Please write to us at {supportEmail} and we will help.",
+      "replacesLeft": "{n} uploads left",
+      "replacesLeftOne": "1 upload left",
+      "replaceLimit": "You have used every upload for this document. Ask your reviewer if you need to send it again.",
+      "replaceLimitSupport": "You have used every upload for this document before you submit. Please write to us at {supportEmail} and we will help.",
       "section": {
-        "needs": "Needs you",
         "sent": "Sent, we are checking",
         "done": "Done"
       },
@@ -10278,7 +10658,7 @@
         "results_slip": "Why we ask: to check your exam results.",
         "higher_results": "Why we ask: to check your STPM, matriculation or other higher results.",
         "photo": "Why we ask: so we know who you are in person.",
-        "epf": "Why we ask: to see your parent's savings record.",
+        "epf": "Why we ask: to confirm your parent's income.",
         "str": "Why we ask: to confirm your family's STR status.",
         "statement_of_intent": "Why we ask: to hear in your own words why you want this.",
         "reference_letter": "Why we ask: so someone who knows you can speak for you.",
@@ -10345,6 +10725,12 @@
             "not_given_yet": "The school has not given it to me yet",
             "lost_asked_copy": "I lost it and I am asking for a copy",
             "cannot_reach_school": "I cannot reach the school",
+            "other": "Other"
+          },
+          "general": {
+            "not_have": "I do not have this document",
+            "cannot_get_now": "I cannot get it now",
+            "choose_not_to_give": "I choose not to give it",
             "other": "Other"
           }
         }

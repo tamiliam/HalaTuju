@@ -14,6 +14,7 @@ Per standard preset (a row exactly as the product makes it: `factories.make_admi
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses.models import PartnerAdmin
 from apps.scholarship.services import assignment
@@ -81,6 +82,7 @@ class StandardPresetsDoNotMove(TestCase):
                 lead = make_admin('org_admin', owning_org=org)
                 PartnerAdmin.objects.filter(pk=lead.pk).update(
                     permissions=v2.org_admin_list(lead, review=True))
+                staff_membership.join(lead, staff_membership.REVIEWER)   # S6b (Q8): joining seats; the key alone does not
                 cls.rows[shape] = lead
             else:
                 cls.rows[shape] = make_admin(shape, owning_org=org)

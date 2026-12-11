@@ -17,7 +17,7 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 
 installCockpitConsoleGuard()
@@ -26,7 +26,7 @@ const P = 'admin.scholarship.preInterview'
 const RV = 'admin.scholarship.recordVerdict'
 const FACTS = ['identity', 'academic', 'pathway', 'income'] as const
 const OFFER = { hold_hours: 24, reasons: ['not_b40'], note_max: 2000 }
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 /** The box's Pass for a fact (the only id the box gives), and the Fail beside it. */
 const pass = (f: string) => document.getElementById(`rate-fact-${f}-pass`) as HTMLButtonElement

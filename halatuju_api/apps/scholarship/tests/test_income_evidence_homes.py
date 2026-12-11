@@ -40,10 +40,13 @@ production, on the same household. Those are reported, never silently reconciled
 Fixtures come from the H5 factory (``apps.scholarship.tests.factories``); personal data is
 obviously fake.
 """
+from datetime import timedelta
+from unittest import mock
+
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.scholarship import income_engine, services, verdict_engine
+from apps.scholarship import family_asks, income_engine, services, verdict_engine
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.verdict_income_salary import verdict_income_salary
 from apps.scholarship.tests.factories import (APPROVED_INFORMAL_FIELDS, make_application, make_cohort,
@@ -94,7 +97,7 @@ def _str_doc(app, *, status='Lulus', year='2026', source_type='semakan_status',
 #: relationship arm of ``member_cluster_complete`` is not what any scenario is measuring.
 STUDENT_NAME = 'Anbu A/L Devaraj'
 FATHER_NAME = 'Devaraj A/L Munusamy'
-FATHER_NRIC = '700707-14-5001'
+FATHER_NRIC = '030303-14-5001'
 
 
 class IncomeHomesBase(TestCase):
@@ -218,7 +221,7 @@ class TestEachWayAlone(IncomeHomesBase):
         # F1 FIXED (TD-262 chunks 2+3). It used to read (False, 'need_proof'): the served answer
         # said her income IS shown while the officer-side completeness engine said it was NOT and
         # kept chasing the father for a payslip, because the owner's third way has no document
-        # TYPE and `_member_income_documented` read document types. Real student: Janani's
+        # TYPE and `_member_income_documented` read document types. Real student: one applicant's
         # household (TD-235 incident 2) — a ketua-kampung letter clears the submission gate, then
         # Check 2 chased a payslip she cannot get. Both homes now read `income_shown`.
         self.assertEqual(self.chased(app), (True, 'satisfied'))
@@ -460,7 +463,7 @@ class TestHouseholdShapes(IncomeHomesBase):
     def test_two_earners_one_evidenced(self):
         app = self._app(members=('father', 'mother'), mother_occupation='odd_jobs')
         self._ic(app)
-        _doc(app, 'parent_ic', 'mother', name='Kamala A/P Suppiah', nric='750808-14-5002')
+        _doc(app, 'parent_ic', 'mother', name='Kamala A/P Suppiah', nric='000101-14-5002')
         _doc(app, 'salary_slip', 'father', fields=_SLIP_FIELDS)
         self.assertIs(self.served(app, 'father'), True)
         self.assertIs(self.served(app, 'mother'), False)
@@ -474,7 +477,7 @@ class TestHouseholdShapes(IncomeHomesBase):
     def test_two_earners_neither_evidenced_names_both(self):
         app = self._app(members=('father', 'mother'), mother_occupation='odd_jobs')
         self._ic(app)
-        _doc(app, 'parent_ic', 'mother', name='Kamala A/P Suppiah', nric='750808-14-5002')
+        _doc(app, 'parent_ic', 'mother', name='Kamala A/P Suppiah', nric='000101-14-5002')
         blockers = services.income_doc_blockers(app)
         self.assertIn('income_evidence_missing:father', blockers)
         self.assertIn('income_evidence_missing:mother', blockers)
@@ -482,7 +485,7 @@ class TestHouseholdShapes(IncomeHomesBase):
     def test_guardian_route_adds_the_guardianship_letter(self):
         app = self._app(members=('guardian',),
                         other_family_members=[{'role': 'guardian', 'occupation': 'private'}])
-        _doc(app, 'parent_ic', 'guardian', name='Rajan A/L Perumal', nric='650606-14-5003')
+        _doc(app, 'parent_ic', 'guardian', name='Rajan A/L Perumal', nric='000101-14-5003')
         _doc(app, 'salary_slip', 'guardian', fields=_SLIP_FIELDS)
         self.assertIs(self.served(app, 'guardian'), True)
         self.assertEqual(self.drawn(app, 'guardian'),
@@ -522,15 +525,19 @@ class TestHouseholdShapes(IncomeHomesBase):
 
     def test_pensioner_route_reuses_the_payslip_slot(self):
         # ⚠ THE CODE WROTE THIS CODE, NOT THE BRIEF: the occupation is `retired`
-        # (`family.BENEFIT_OCC`), and there is no 'pensioner' code at all.
-        app = self._app(members=('father',), father_occupation='retired')
-        self._ic(app)
-        self.assertIn('father', income_engine.pension_members(app))
-        # No pension document TYPE exists — the pension statement reuses `salary_slip`
-        # (check2_queries: father_pension_proof_missing → doc_type 'salary_slip'), so a
-        # pension statement is income evidence through way 1 and no other.
-        _doc(app, 'salary_slip', 'father', fields=_SLIP_FIELDS)
-        self.assertIs(self.served(app), True)
+        # (`family.BENEFIT_OCC`), and there is no 'pensioner' code at all. Owner ruling 9 Dec 2026:
+        # the #117 pension ask runs only on a case submitted before the cut-off, so this reads one
+        # (the cut-off patched to the day after the case's stamp).
+        app = self._app(members=('father',), father_occupation='retired', submitted=True)
+        cut = app.profile_completed_at + timedelta(days=1)
+        with mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', cut):
+            self._ic(app)
+            self.assertIn('father', income_engine.pension_members(app))
+            # No pension document TYPE exists — the pension statement reuses `salary_slip`
+            # (check2_queries: father_pension_proof_missing → doc_type 'salary_slip'), so a
+            # pension statement is income evidence through way 1 and no other.
+            _doc(app, 'salary_slip', 'father', fields=_SLIP_FIELDS)
+            self.assertIs(self.served(app), True)
 
     def test_informal_earner_reaches_evidence_only_through_the_letter(self):
         app = self._app(members=('father',), father_occupation='odd_jobs',
@@ -770,7 +777,7 @@ class TestIncompleteStrCluster(IncomeHomesBase):
 
     #: The mother, obviously fake. Her name reaches the fixture through ``_app``'s ``mother_name``.
     MOTHER_NAME = 'Kamala A/P Suppiah'
-    MOTHER_NRIC = '750808-14-5002'
+    MOTHER_NRIC = '000101-14-5002'
 
     def _household(self, app):
         """Five people at home — without a household size ``income_headroom`` cannot compute and
@@ -899,9 +906,9 @@ class TestWhoseStrIsIt(IncomeHomesBase):
       family's own STR."""
 
     STRANGER_NAME = 'Roslan Bin Ahmad'
-    STRANGER_NRIC = '880808-10-5533'
+    STRANGER_NRIC = '030303-10-5533'
     MOTHER_NAME = 'Kamala A/P Suppiah'
-    MOTHER_NRIC = '750808-14-5002'
+    MOTHER_NRIC = '000101-14-5002'
     GUARDIAN_NAME = 'Selvi A/P Ramasamy'
     GUARDIAN_NRIC = '681212-14-5044'
 
@@ -925,7 +932,7 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         # Each field settles on its own — a name hit alone is a household match.
         app = self._app()
         self._ic(app)
-        _str_doc(app, recipient_name=FATHER_NAME, recipient_nric='990101-10-1111')
+        _str_doc(app, recipient_name=FATHER_NAME, recipient_nric='000101-10-1111')
         sc = income_engine.student_str_check(app.documents.get(doc_type='str'))
         self.assertEqual((sc['name_status'], sc['nric_status']), ('match', 'mismatch'))
         self.assertEqual(self.blockers(app), [])
@@ -949,7 +956,7 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         only place where an over-strict reading of "the family's own STR" actually shows."""
         app = self._app(route='str', members=(), earner='father')
         self._ic(app)
-        _str_doc(app, recipient_name=FATHER_NAME, recipient_nric='990101-10-1111')
+        _str_doc(app, recipient_name=FATHER_NAME, recipient_nric='000101-10-1111')
         self.assertEqual(self.blockers(app), [])
 
     def test_an_nric_only_match_is_the_familys_own_str_on_the_str_route(self):
@@ -1155,7 +1162,7 @@ class TestTheFallThroughGateStandsWithoutTheStr(IncomeHomesBase):
     STRANGER_NAME = 'Someone Else Bin Nobody'
     STRANGER_NRIC = '999999-14-9999'
     MOTHER_NAME = 'Kamala A/P Suppiah'
-    MOTHER_NRIC = '750808-14-5002'
+    MOTHER_NRIC = '000101-14-5002'
 
     #: The figure the family types into the cash door. Comfortably B40 for five people, so the
     #: salary reading bands 'verified' the moment the figure is ACCEPTED — which is exactly what
@@ -1387,7 +1394,7 @@ class TestTheRaisedFactKeepsTheStrEvidence(IncomeHomesBase):
     ⚠ NOTHING ELSE MOVES. Same status, same band, same unresolved list."""
 
     MOTHER_NAME = 'Kamala A/P Suppiah'
-    MOTHER_NRIC = '750808-14-5002'
+    MOTHER_NRIC = '000101-14-5002'
 
     def _raised_by_the_other_parent(self, *, size=5, other_family_members=()):
         app = self._app(route='str', members=(), earner='mother',

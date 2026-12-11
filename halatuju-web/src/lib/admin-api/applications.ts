@@ -10,8 +10,7 @@
  */
 import type { BursaryAgreement } from '@/lib/api'
 import type { IncomeShownMap } from '@/lib/incomeShown'
-import { adminFetch, adminMutate } from './client'
-import type { ApiOptions } from './client'
+import { adminFetch, adminMutate, type ApiOptions } from './client'
 import { DEFAULT_ADMIN_PAGE_SIZE } from './partners'
 import type { InterviewSchedule } from './interviews'
 import type {
@@ -238,7 +237,7 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
   siblings_studying_count: number | null
   // P2 (Check 2): the school/tertiary split — the family-burden breakdown
   siblings_in_school: number | null
-  siblings_in_tertiary: number | null
+  siblings_in_tertiary: number | null; siblings_finished_tertiary?: number | null; siblings_finished_away?: number | null
   // The student's "About your family" roster (served since 2026-06; typed for request #45).
   father_name?: string
   father_occupation?: string
@@ -254,6 +253,7 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
   /** Request #45: ids of the live parent/guardian ICs whose READ name matches `guardians[0].name`
    *  — matched on the server (`vision.name_match`). Absent/empty = no match → no tick. */
   guardian_ic_name_match?: number[] | null
+  family_old_words?: boolean | null   // owner ruling S4 = A: an old case shows the OLD job words
   family_context: string
   daily_life: string
   consent_to_contact: boolean
@@ -289,7 +289,7 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
    * worth of missing suffix than a permanent megabyte. `view.preUTrack.test.tsx` holds both.
    */
   pre_u_track_label?: string | null
-  pre_u_institution: string
+  pre_u_institution: string; pre_u_studied_at?: string   // pre-U sprint: where they COMPLETED it (profile)
   uncertainty_reasons: string[]
   uncertainty_note: string
   pathways_considered: string[]
@@ -314,7 +314,7 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
   rejected_by_unassigned?: boolean | null
   // TD-483 / S1: the doors' answers for THIS viewer, on the detail read and every write reply carrying the
   // case (`_detail_payload`). qc_refusal: the QC door's refusal code (null = may decide, or not a QC case).
-  qc_refusal?: string | null; can_qc?: boolean; can_close_pre_award?: boolean
+  qc_refusal?: string | null; can_qc?: boolean; can_close_pre_award?: boolean; can_reopen_decision?: boolean; can_grant_uploads?: boolean
   can_write?: boolean; can_cancel_decline?: boolean; can_tranche?: boolean; case_stage?: 'open' | 'past_award' | 'pre_award_end'
   // A1.13b: the case's latest award-withdrawal request and this viewer's step (`award_withdrawal_chain.
   // payload_for`). Null (or absent) unless the case is awarded or recommended and there is something to show.
@@ -359,8 +359,8 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
     income: { documented_total: number | null; all_known: boolean; genuine?: boolean; stated: number | null; matches: boolean
       // Request #54: the total READ so far, the earners holding it back, and whether any income doc is on file.
       read_total?: number | null; unchecked?: Array<{ member: string; reason: 'unverified' | 'unread' }>; has_documents?: boolean }
-    // `confirmed`: the student answered the household_size_confirm query — the cockpit then shows
-    // `described` (the roster count) with a tick + "Declared: {stated}" and uses it for per-capita.
+    // `confirmed`: the household_size_confirm query was accepted (student Yes or officer resolve, not waive)
+    // on today's numbers: the cockpit shows `described` with a tick + "Declared: {stated}" for per-capita.
     size: { described: number; stated: number | null; accounted: boolean; overcount: boolean; confirmed?: boolean }
   }
   documents: AdminApplicantDocument[]
@@ -370,10 +370,10 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
   // Phase C
   profile_completed_at: string | null
   completeness: AdminCompleteness
-  // The exact consent gate (services.consent_blockers) — the SAME list the student's
-  // submission enforces, so the officer's Blockers card and the student can never
-  // disagree. Income codes are member-qualified ("parent_ic_missing:mother").
-  // Empty = nothing outstanding.
+  handoff?: { ready: boolean; missing: string[] }   // owner 28 Nov: the QC hand-off's own answer; see lib/handoff.ts
+  // The exact consent gate (services.consent_blockers) — the SAME list the student's submission
+  // enforces, so the officer's Blockers card and the student can never disagree. Income codes are
+  // member-qualified ("parent_ic_missing:mother"). Empty = nothing outstanding.
   consent_blockers: string[]
   // The "you haven't submitted yet" reminder state (server-computed — see nudge.nudge_state).
   // Drives the Blockers-box reminder button; null-safe.

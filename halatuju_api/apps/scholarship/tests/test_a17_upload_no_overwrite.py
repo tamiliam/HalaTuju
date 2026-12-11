@@ -23,6 +23,7 @@ from apps.scholarship.models import ApplicantDocument, OrgRequest
 from apps.scholarship.tests.doc_keys import issued_key
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
 from apps.scholarship.tests.doc_upload import post_doc   # A2.3: upload, then the read
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 STUDENT = 'a17-student'
@@ -68,12 +69,12 @@ class _Base(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = make_cohort(code='a17', name='B40', year=2026)
-        cls.student = make_student(supabase_user_id=STUDENT, nric='030101-14-1717')
+        cls.student = make_student(supabase_user_id=STUDENT, nric='030303-14-0211')
         cls.app = make_application('shortlisted', cohort=cls.cohort, student=cls.student)
         cls.org = PartnerOrganisation.objects.create(code='a17-org', name='Org A17')
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='a17-oa', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='OrgAdmin', email='a17oa@x.com')
+            owning_organisation=cls.org, name='OrgAdmin', email='a17oa@x.com', first_seen_at=timezone.now())
         cls.req = OrgRequest.objects.create(
             organisation=cls.org, submitted_by=cls.org_admin, kind='bug',
             title='A bug', description='a screen crashed')

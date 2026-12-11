@@ -57,7 +57,8 @@ import InfoBox from '@/components/InfoBox'
 import Sheet from '@/components/Sheet'
 import { formatDate } from '@/lib/formatDate'
 import ChooseProgramme from '@/components/admin/ChooseProgramme'
-import RequirementFields from '@/components/admin/RequirementFields'
+import CriteriaEditor, { ServerProblemList } from '@/components/admin/CriteriaEditor'
+import { errorKey, stateToTree, EMPTY_STATE, type EditorState } from '@/lib/criteriaTree'
 import {
   getAdminIntakeYears, createAdminIntakeYear, updateAdminIntakeYear, finishAdminIntakeYear,
   type AdminIntakeYear,
@@ -66,8 +67,7 @@ import { Menu, MenuHeading, MenuItem } from '@/components/admin/Menu'
 // ⚠ In `lib`, not beside the page: a page module may carry NO export beyond its default, and
 // `next build` is the only gate that says so (Layer 1 F7c, three times).
 import {
-  draftToRequirements, EMPTY_REQUIREMENTS, outsideWindow, todayIso, windowState,
-  type RequirementDraft, type WindowState,
+  outsideWindow, todayIso, windowState, type WindowState,
 } from '@/lib/intakeYears'
 
 const CODE_OK = /^[a-z0-9][a-z0-9-]{1,49}$/
@@ -190,7 +190,10 @@ export default function IntakeYearTab() {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
-  const [draft, setDraft] = useState<RequirementDraft>(EMPTY_REQUIREMENTS)
+  // The new year's criteria (criteria editor Sprint 4), sent whole in the create (fix round 3).
+  const [draft, setDraft] = useState<EditorState>(EMPTY_STATE)
+  /** The server's bad_criteria problems for a refused create, in the admin's language. */
+  const [createProblems, setCreateProblems] = useState<string[]>([])
   /** The round being edited, and the boxes for it. Null = the dialog is shut. */
   const [editing, setEditing] = useState<AdminIntakeYear | null>(null)
   const [edit, setEdit] = useState(EMPTY_EDIT)
@@ -238,29 +241,55 @@ export default function IntakeYearTab() {
                       : c === 'round_finished' ? 'roundFinished'
                         : c === 'still_open' ? 'stillOpen'
                           : c === 'already_finished' ? 'alreadyFinished'
-                            : c === 'confirm_mismatch' ? 'confirmMismatch' : 'generic'
+                            : c === 'confirm_mismatch' ? 'confirmMismatch'
+                              // TD-774: an intake whose stored rules cannot be read is never opened.
+                              : c === 'rules_error' ? 'rulesError' : 'generic'
+
+  /** A refusal in words. A refused tree (bad_criteria, its reasons listed under the editor) and a
+   *  dropped connection read in the criteria editor's own words (`criteriaTree.errorKey`). */
+  const messageKey = (e: unknown) => {
+    const code = (e as { code?: string } | null)?.code
+    return code === 'bad_criteria' || code === 'network_failure'
+      ? errorKey(code) : `admin.years.error.${errKey(code)}`
+  }
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true); setError('')
     try { await fn(); await load(); return true } catch (e) {
-      setError(t(`admin.years.error.${errKey((e as { code?: string })?.code)}`)); return false
+      setError(t(messageKey(e))); return false
     } finally { setBusy(false) }
   }
 
+  const newTree = useMemo(() => stateToTree(draft), [draft])
+  // An empty tree is refused here too (the API answers 400 bad_criteria, "the tree checks
+  // nothing"): Create stays off with the reason shown, before any request.
+  const newProblems = newTree.problems
+
   const create = async () => {
-    if (programmeId === null) return
-    const ok = await run(() => createAdminIntakeYear(programmeId, {
-      code: form.code.trim().toLowerCase(), name: form.name.trim(), year: Number(form.year),
-      // ⚠ A BLANK BOX SENDS null, NOT '' — "no window stated" is a real answer and must reach the
-      // server as one. Sending an empty string would make an unstated window look like a failed
-      // parse; sending nothing at all would make it impossible to CLEAR one later.
-      opens_on: form.opens_on || null,
-      closes_on: form.closes_on || null,
-      ...draftToRequirements(draft),
-    }, { token: token! }))
-    if (ok) {
-      setOpen(false); setForm(EMPTY_FORM); setDraft(EMPTY_REQUIREMENTS)
-    }
+    if (programmeId === null || newProblems.length) return
+    setCreateProblems([])
+    // ⚠ ONE REQUEST, THE WHOLE TREE (criteria fix round 3). The columns cannot say every tree (an
+    // 'all' join, a count at A+, A, B or C+), so a create from columns then a PATCH could leave a
+    // year on LOOSER rules than shown. The server stores the year, the tree and its columns in one
+    // write, or nothing (views_admin/intake_years.py); a refusal names its reasons (bad_criteria).
+    const ok = await run(async () => {
+      try {
+        await createAdminIntakeYear(programmeId, {
+          code: form.code.trim().toLowerCase(), name: form.name.trim(), year: Number(form.year),
+          // ⚠ A BLANK BOX SENDS null, NOT '' — "no window stated" is a real answer and must reach the
+          // server as one. Sending an empty string would make an unstated window look like a failed
+          // parse; sending nothing at all would make it impossible to CLEAR one later.
+          opens_on: form.opens_on || null,
+          closes_on: form.closes_on || null,
+          criteria: newTree.tree,
+        }, { token: token! })
+      } catch (e) {
+        const sent = (e as { body?: { problems?: unknown } })?.body?.problems
+        setCreateProblems(Array.isArray(sent) ? sent.filter((x): x is string => typeof x === 'string') : [])
+        throw e
+      }
+    })
+    if (ok) { setOpen(false); setForm(EMPTY_FORM); setDraft(EMPTY_STATE) }
   }
 
   const startEdit = (y: AdminIntakeYear) => {
@@ -341,6 +370,14 @@ export default function IntakeYearTab() {
       </div>
 
       {error && <div className="mt-4"><InfoBox kind="block">{error}</InfoBox></div>}
+
+      {/* An OPEN round whose stored rules cannot be read holds every application: ask for it to be
+          closed (criteria Sprint 3 serves `rules_error_open` on the row). */}
+      {years.filter((y) => y.rules_error_open).map((y) => (
+        <div key={`rules-error-${y.id}`} className="mt-4" data-testid={`rules-error-open-${y.code}`}>
+          <InfoBox kind="block"><strong>{y.name}.</strong> {t('admin.criteria.closePrompt')}</InfoBox>
+        </div>
+      ))}
 
       {programme && (
         <>
@@ -473,7 +510,7 @@ export default function IntakeYearTab() {
             </button>
             {/* The label carries the promise: creating never opens. */}
             <button type="button" onClick={create}
-              disabled={busy || !form.name.trim() || !form.year.trim()
+              disabled={busy || !form.name.trim() || !form.year.trim() || newProblems.length > 0
                 || !CODE_OK.test(form.code.trim().toLowerCase())}
               className="rounded-lg bg-brand-fill px-5 py-2 text-sm font-semibold text-brand-fill-ink hover:bg-brand-fill-hover disabled:opacity-50">
               {t('admin.years.createClosed')}
@@ -532,11 +569,16 @@ export default function IntakeYearTab() {
 
             <hr className="mt-5 border-ground-100" />
             <p className="mt-4 text-sm font-semibold text-ground-700">{t('admin.years.reqTitle')}</p>
-            <p className="mt-0.5 text-xs text-ground-500">{t('admin.years.reqHint')}</p>
 
             <div className="mt-3">
-              <RequirementFields draft={draft} onChange={setDraft} idPrefix="new" />
+              <CriteriaEditor state={draft} onChange={setDraft} idPrefix="new" />
             </div>
+            {newProblems.length > 0 && (
+              <ul className="mt-3 list-disc pl-5 text-sm text-critical-600" data-testid="new-problems">
+                {newProblems.map((p) => <li key={p}>{t(`admin.criteria.problem.${p}`)}</li>)}
+              </ul>
+            )}
+            {createProblems.length > 0 && <ServerProblemList problems={createProblems} testId="new-server-problems" />}
 
             {error && <p className="mt-3 text-sm text-critical-600">{error}</p>}
         </Sheet>

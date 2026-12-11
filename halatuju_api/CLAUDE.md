@@ -23,6 +23,7 @@ and the current Next Sprint. The full text of everything else is in the docs bel
 - Run or change tests, gates, fixtures, the phone check → `docs/testing.md`
 - Touch code standards, a ledger, a budget, move a file, write a guard → `docs/code-standards.md`
 - Touch identity (claim / apply gate), income, course data, money, i18n delivery, request hours → `docs/domain-rules.md`
+- Change a chip's colour or weight, add a chip, change a card band, or change what blocks consent → `docs/card-points-system.html` (the Card Points System, a versioned KEY document: amend it and raise its version in the same change; published view https://claude.ai/artifact/49FLagqV5o7ezFAzBeeViK)
 - Need the system map, the engine's shape, or the key files → `docs/architecture.md`
 - Want older sprint state or the Mobile-native arc's rules by milestone → `docs/sprint-history.md`
 
@@ -75,9 +76,9 @@ GCP project `gen-lang-client-0871147736`, account `tamiliam@gmail.com`; Cloud Ru
 
 ## Security and access (full review: `docs/security-posture.md`)
 
-- **Roles** (`PartnerAdmin.role`): `super` (platform, cross-org), `org_admin`, `admin` (view-only),
-  `reviewer` (assigned applicants only), `qc`, `finance` (payment-run checker, no B40 data), `partner`
-  (referral org's own students). `role` is the only super marker; the old `is_super_admin` column is retired from the model (TD-064, migration 0093; column dropped by hand, then migration 0094). Sponsors are a
+- **Roles** (`PartnerAdmin.role`): `super` (platform, cross-org), `org_admin`, `admin` (what the switches grant),
+  `reviewer` (assigned applicants only), `partner`
+  (referral org's own students). `finance` and `qc` are retired as roles (S6c): a leftover row reads as `admin` / `reviewer` until D3 drops it; the `qc` PERMISSION key stays. `role` is the only super marker; the old `is_super_admin` column is retired from the model (TD-064, migration 0093; column dropped by hand, then migration 0094). Sponsors are a
   separate `Sponsor` identity. The role matrix is `docs/scholarship/role-matrix.md`.
 - **The organisation fence** is `_AdminBase` (`_org_scoped` / `_org_allows`); every new admin endpoint
   goes through it, and the H3 guard fails a wired route no test drives or that skips the fence.
@@ -174,14 +175,17 @@ Each was learned the hard way; the story is in `docs/sprint-history.md` and `doc
 
 Older state blocks and the Mobile-native arc's milestone-by-milestone rules: `docs/sprint-history.md` ("Moved from halatuju_api/CLAUDE.md Next Sprint, 2026-11-03").
 
-### Learning loop (LL): LL1, LL2, LL2b, LL3 and LL4 are LIVE (21 Nov 2026). LL5 is built on branch `ll5`, NOT landed
+### Document chip standard arc: CLOSED 4 Dec 2026 (head `602e4e5de` plus the close commits; docs `halatuju_api/docs/document-chip-standard.md`)
+- Every document family is on the standard: the server sends the chips and the pill, both screens draw only those; the officer profile ticks read the served officer chips (`parentName` keeps the old rule). Retrospective: `docs/retrospectives/retrospective-2026-12-04-chip-standard.md`.
+- Left from the arc: TD-908 to TD-913 (shrink the web `documentFacts` layer, `supportFacts`, test-only date helpers, the tick dry run only on branch `chip-tickdry7`, the Sol ms/ta review list, the fake-IC guard exceptions); TD-856 and TD-901 (19 ms/ta phone-test timeouts; its row comes with the Misc lane's branch).
+- Owed owner phone checks (list and status in the retrospective): Doc 7 (5 checks), tick switch, Fix 3 (TD-807) after release, Fix 4 v2 three-line case, chip-land3 (10 items). New chip words need `python -m apps.scholarship.eval.chip_words_catalog` and a translation.
 
-- LL5 (the replay human lens and the coach grade) waits for its own landing slot. The release lead lands it. It changes no live output: `ai_score.score_marks` and the `verdict_context` fingerprint key are refactored and give the same bytes; nothing live imports `coach_grade.py` or `eval/replay/`. No migration. Trailer: `Services: api`.
-- The lens is OFF unless `python -m replay.parent` gets `--human-lens`. The replay job image (`halatuju-replay`) does not change until the owner rebuilds it by hand from a main sha that holds LL5.
-- After such a rebuild, the replay refuses to start (exit 3) if its environment holds a non-empty `SECRET_KEY`, or a `REPLAY_FINGERPRINT_KEY` that is not exactly 64 hex characters. This is true with the lens on or off.
-- The lens must NOT run on real data yet. Three owner decisions are open (the release lead asks them after the landing): which answer is the truth when the QC overturned a Fail; where the exam file lives; who makes the derived key (no helper is built). The first live run needs the owner's yes and a time agreed with the release lead, never on a release slot.
-- How to read the report, and when a result blocks a release: `docs/replay-human-lens.md`. Owner steps: `docs/plans/2026-11-13-a5-replay-owner-steps.md` (step 2b and section 5b). Plan: `docs/plans/2026-11-18-learning-loop-roadmap.md`.
-- Owed by the owner: the phone checks for LL1, LL2, LL2b and LL4, and one for the withdraw card on the case page.
+### Learning loop (LL): LL1-LL6 LIVE (LL6 on 26 Nov 2026, main ee2d58f7b); LL6 closed as a build, its owner steps are open; LL7 round 3 waits
+- LL5 (replay human lens + coach grade) is live and closed. The lens has NOT run on real data.
+- **LL6 = exam-file home in one private Cloud Storage bucket** (owner decision 2 = B). LIVE since 26 Nov 2026 (store child `eval/replay/exam_store.py`, parent glue `exam_home.py`, flag `--human-lens-exam-bucket`, refusal codes `frozen_elsewhere` and `not_kept`, exit codes 3 and 4). NOT yet run against a real bucket; the bucket does not exist yet. Open owner steps, in order, in `docs/plans/2026-11-13-a5-replay-owner-steps.md`: 2b the derived key, made by hand once (no helper tool); 4b make the bucket and give the replay service account its two bucket-level roles; 4c the proof-first run on the EMPTY bucket with a dummy object (first: the job's image built again from a commit that holds LL6 and the LL7 gap table, and the job pointed at it; needs the owner's direct yes and a time agreed with the release lead). The proof-first run (4c) is itself a full lens run on production data, with no freeze. It needs the owner's yes, never on a release slot or an R3 run day. After step 4c has passed (the job run and the by-hand checks), the first FREEZE run follows on a fresh yes from the owner. Reading guide: `docs/replay-human-lens.md`.
+- **LL7 = close the gap** (standing cycle): rounds 1 and 2 done, no rule change. The routine is approved by the owner (26 Nov 2026): the workflow `Settings/_workflows/halatuju-close-the-gap.md` (workspace repo) plus a gap table in the lens result (`eval/replay/lens_gap.py`: error groups by band, fact, doubt code and programme, and the 3 largest; counts only). NEXT = round 3, only when 50 decided cases from 19 Nov 2026 onward exist (32 on 25 Nov; 42 on 26 Nov). Until then every report marks the old score as "weak". Do not start round 3 early.
+- Owed by the owner: five phone checks (LL1, LL2, LL2b, LL4, withdraw card). Plan: `docs/plans/2026-11-18-learning-loop-roadmap.md`; reading guide `docs/replay-human-lens.md`.
+
 - **From now on, any change to a model's files needs a version bump** in `apps/scholarship/model_versions/<model>.json` (and its version constant), or the guard tests `test_model_versions.py` and `test_model_digest.py` fail. Never re-seed a digest without a bump.
 
 ### STATE AT 2026-11-05 — T5c P5b + P5c LIVE (main 3c39489b, api-01255-zsm, web-01084-l6b; no migration)

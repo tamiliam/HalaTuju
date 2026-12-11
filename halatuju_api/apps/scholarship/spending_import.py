@@ -49,12 +49,15 @@ their own account: a parent registers and the student is added as a CHILD (`STAT
 in `sheets.py`). On such a wallet the parent is `Wallet User` and the student is `Child User` —
 populated on 28 of the 1,368 real rows, so this is live, not hypothetical.
 
-⚠ **`Entry Type` READS `CREDIT` ON A SPEND.** It is the counterparty's view of the ledger. Gate on
-`TX Type`, never on the word that sounds right.
+⚠⚠ **DIRECTION COMES FROM `duitnow_type`, NEVER FROM `TX Type` OR `Entry Type`** (TD-799). From
+about 16 Nov 2026 Vircle swapped the `TX Type` words (a shop payment reads `Received`), and
+`Entry Type` has drifted too. `spending_types` holds the rule; the stored `tx_type` is the DERIVED
+direction, so readers that filter `tx_type='SPEND'` stay right for old and new files alike. A
+blank or unknown DuitNow type is skipped as a named finding (`unknown_types`), never guessed.
 
-⚠ **NON-SPEND ROWS ARE STORED, NOT DISCARDED.** Two rows in the corpus are `RECEIVED` (money into a
-wallet from a person). Filtering them out at read time would make the store unable to answer a
-question it was given the data for. Readers narrow; the importer does not.
+⚠ **NON-SPEND ROWS ARE STORED, NOT DISCARDED.** Money into a wallet from a person is `RECEIVED`.
+Filtering it out at read time would make the store unable to answer a question it was given the
+data for. Readers narrow; the importer does not.
 
 ────────────────────────────────────────────────────────────────────────────────────────────────
 THE SEAM S2 WILL REUSE
@@ -71,9 +74,13 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+
+from .spending_findings import IDENTITY_FIELDS, IngestReport
+from .spending_types import (TX_SPEND, direction_for_duitnow_type, is_person_duitnow_type,
+                             printable_type_code)
 
 logger = logging.getLogger(__name__)
 
@@ -115,13 +122,9 @@ KNOWN_UNUSED_HEADERS = frozenset({'sender'})
 #: Accepted spellings of "this transaction succeeded".
 STATUS_OK = '00'
 
-#: `TX Type` for money leaving the wallet. The two other observed values are `RECEIVED`.
-TX_SPEND = 'SPEND'
-
-#: `duitnow_type` for a transfer to a PERSON rather than a shop. Measured, not guessed: it is the
-#: only non-merchant value in the corpus, and both rows carrying it are money coming IN.
-#: ⚠ This — never the shape of the merchant's name — is what decides "sent to a person". Half the
-#: real merchants are registered under an individual's name (hawker stalls, sundry shops).
+#: `TX_SPEND` (imported above) is the stored direction for money leaving the wallet.
+#: `DUITNOW_P2P` is ONE of the three person types (`spending_types.PERSON_DUITNOW_TYPES`); it stays
+#: for the callers and tests that name it. ⚠ Test person-ness with `is_person_duitnow_type`.
 DUITNOW_P2P = 'STATIC_CUSTOMER_QR_CODE_DUITNOW_P2P'
 
 _DATE_FORMATS = ('%d %b %Y', '%d %B %Y', '%Y-%m-%d', '%d/%m/%Y')
@@ -287,13 +290,14 @@ class SpendRow:
     merchant: str
     duitnow_type: str
     entry_type: str
-    tx_type: str
+    tx_type: str                     # DERIVED from duitnow_type; '' = unknown type (TD-799)
     status: str
     amount: Decimal | None
     holder_name: str
     child_name: str
     source_file: str
     row_number: int
+    tx_label: str = ''               # the raw TX Type word, compared and never trusted
 
     @property
     def spender_is_child(self) -> bool:
@@ -302,7 +306,7 @@ class SpendRow:
 
     @property
     def is_person_transfer(self) -> bool:
-        return self.duitnow_type == DUITNOW_P2P
+        return is_person_duitnow_type(self.duitnow_type)
 
     @property
     def is_spend(self) -> bool:
@@ -335,14 +339,16 @@ def rows_from_values(header_row, value_rows, source_file: str) -> tuple[list[Spe
     for number, row in enumerate(value_rows, start=2):     # row 1 is the header
         if not any(v is not None and str(v).strip() != '' for v in row):
             continue
+        duitnow_type = norm_text(cell(row, 'duitnow_type'))
         rows.append(SpendRow(
             txn_id=str(cell(row, 'txn_id') or '').strip(),
             txn_date=parse_txn_date(cell(row, 'txn_date')),
             wallet_id=norm_wallet(cell(row, 'wallet_id')),
             merchant=norm_text(cell(row, 'merchant')),
-            duitnow_type=norm_text(cell(row, 'duitnow_type')),
+            duitnow_type=duitnow_type,
             entry_type=norm_text(cell(row, 'entry_type')),
-            tx_type=norm_text(cell(row, 'tx_type')),
+            tx_type=direction_for_duitnow_type(duitnow_type),     # ⚠ never the TX Type word
+            tx_label=norm_text(cell(row, 'tx_type')),
             status=str(cell(row, 'status') or '').strip(),
             amount=parse_amount(cell(row, 'amount')),
             holder_name=_blank_to_empty(cell(row, 'holder_name')),
@@ -395,100 +401,12 @@ def rows_from_xlsx(path) -> tuple[list[SpendRow], list[str]]:
 #: `closed` is absent: a finished student needs no wallet.
 WALLET_EXPECTED_STATES = ('awarded', 'active', 'maintenance')
 
-#: The fields a repeated `txn_id` must agree on for first-copy-wins to be safe.
-_IDENTITY_FIELDS = ('txn_date', 'wallet_id', 'merchant', 'amount', 'tx_type', 'status')
+#: The fields a repeated `txn_id` must agree on (now defined beside `IngestReport`).
+_IDENTITY_FIELDS = IDENTITY_FIELDS
 
 
 def _identity(row) -> tuple:
     return tuple(getattr(row, f) for f in _IDENTITY_FIELDS)
-
-
-@dataclass
-class IngestReport:
-    """What one run found. **Printed in full in report mode and read before `--apply`.**
-
-    ⚠ Every "skip" here is a COUNTED, NAMED finding, never a quiet drop. See the module docstring:
-    the first analysis of this corpus lost 88 rows to a silent skip and under-reported the total by
-    RM621 without anything looking wrong.
-    """
-    files: list = field(default_factory=list)             # (name, parsed, new)
-    unreadable_files: list = field(default_factory=list)  # (name, message)
-    failed_reads: list = field(default_factory=list)      # names Drive LISTED, read failed (TD-242)
-    unknown_headers: set = field(default_factory=set)
-
-    rows_seen: int = 0
-    rows_stored: int = 0
-    rows_already_stored: int = 0
-
-    repeats_identical: int = 0
-    repeats_conflicting: list = field(default_factory=list)   # (txn_id, kept, incoming)
-
-    unparsed_amount: list = field(default_factory=list)       # (file, row_number, raw)
-    unparsed_date: list = field(default_factory=list)
-
-    unknown_wallets: dict = field(default_factory=dict)       # wallet -> row count
-    ambiguous_wallets: dict = field(default_factory=dict)     # wallet -> [application ids]
-    students_without_wallet: list = field(default_factory=list)
-
-    coverage_from: date | None = None
-    coverage_to: date | None = None
-    spend_rows: int = 0
-    spend_total: Decimal = Decimal('0.00')
-
-    @property
-    def needs_attention(self) -> bool:
-        """Whether a human must look. **This — and only this — decides whether an email is sent.**
-
-        ⚠ Silence must mean "nothing to report" (owner ruling). A run that found nothing sends
-        nothing; a weekly all-clear is a message nobody opens, and the week it matters it gets
-        skimmed with the rest.
-        """
-        return bool(self.unreadable_files or self.failed_reads or self.unknown_headers
-                    or self.repeats_conflicting
-                    or self.unparsed_amount or self.unparsed_date or self.unknown_wallets
-                    or self.ambiguous_wallets or self.students_without_wallet)
-
-    def lines(self) -> list[str]:
-        """Human-readable summary. Names wallets and application ids — never a student's name."""
-        out = [
-            f'files read           : {len(self.files)}',
-            f'rows seen            : {self.rows_seen}',
-            f'rows stored          : {self.rows_stored}',
-            f'rows already stored  : {self.rows_already_stored}',
-            f'repeats (identical)  : {self.repeats_identical}',
-            f'coverage             : {self.coverage_from} -> {self.coverage_to}',
-            f'SPEND rows           : {self.spend_rows}',
-            f'SPEND total          : RM{self.spend_total}',
-        ]
-        for name, parsed, new in self.files:
-            out.append(f'  {name}: parsed {parsed}, new {new}')
-        if self.unreadable_files:
-            out.append('UNREADABLE FILES (refused whole):')
-            out += [f'  {n}: {m}' for n, m in self.unreadable_files]
-        if self.failed_reads:
-            out.append(f'FILES LISTED BUT NOT READ (nothing stored from them - re-run): '
-                       f'{sorted(self.failed_reads)}')
-        if self.unknown_headers:
-            out.append(f'UNKNOWN COLUMNS (loaded anyway): {sorted(self.unknown_headers)}')
-        if self.repeats_conflicting:
-            out.append('REPEATED txn_id WITH DIFFERENT VALUES (a correction - resolve by hand):')
-            out += [f'  {t}: kept {k} / incoming {i}' for t, k, i in self.repeats_conflicting]
-        if self.unparsed_amount:
-            out.append('AMOUNTS THAT WOULD NOT PARSE:')
-            out += [f'  {f} row {r}: {v!r}' for f, r, v in self.unparsed_amount]
-        if self.unparsed_date:
-            out.append('DATES THAT WOULD NOT PARSE:')
-            out += [f'  {f} row {r}: {v!r}' for f, r, v in self.unparsed_date]
-        if self.unknown_wallets:
-            out.append('WALLETS MATCHING NO STUDENT (rows skipped):')
-            out += [f'  {w}: {n} rows' for w, n in sorted(self.unknown_wallets.items())]
-        if self.ambiguous_wallets:
-            out.append('WALLETS MATCHING MORE THAN ONE STUDENT (rows skipped):')
-            out += [f'  {w}: applications {ids}' for w, ids in sorted(self.ambiguous_wallets.items())]
-        if self.students_without_wallet:
-            out.append(f'FUNDED STUDENTS WITH NO WALLET RECORDED: '
-                       f'{sorted(self.students_without_wallet)}')
-        return out
 
 
 def files_needing_read(listing) -> list:
@@ -540,48 +458,10 @@ def files_needing_read(listing) -> list:
     return out
 
 
-def drive_sources(folder_path, *, reread=False):
-    """Every spending report in `folder_path` that needs reading, parsed → `ingest` input.
-
-    Returns `(sources, unreadable, failed_reads)`: the first two in the command's own shape, so the
-    Drive path and the local `--file` path hand `ingest` exactly the same thing; the third names
-    every listed file whose READ failed (TD-242). **No parsing rule lives here** — this is an
-    adapter, and `rows_from_values` remains the one parser.
-
-    ⚠⚠ **`reread=True` IGNORES "new or changed" AND READS EVERY FILE.** It exists for one
-    situation and it is not hypothetical: **the parser was wrong, so rows were dropped from files
-    we have already marked as read.** The `Sept` date bug (2026-09-12) lost every September
-    transaction, and fixing the parser alone would not have recovered a single one — the file was
-    imported this morning, so `files_needing_read` would skip it until somebody edited it.
-
-    ⚠ **IT IS SAFE BECAUSE `ingest` DEDUPS ON `txn_id`**, not because of anything here. Re-reading
-    a file already stored adds nothing and reports `rows already stored`. It is expensive, not
-    dangerous — which is exactly why it is a deliberate flag and never the default.
-    """
-    from . import sheets
-
-    listing = sheets.spending_reports_in(folder_path)
-    sources, unreadable, failed_reads = [], [], []
-    wanted = listing if reread else files_needing_read(listing)
-    for file_id, name, _modified in wanted:
-        values = sheets.read_spending_report(file_id)
-        if values is None:
-            # ⚠⚠ TD-242: a FAILED read of a file Drive just listed. On 2026-09-11 this was
-            # skipped like an empty sheet and the run said APPLIED, 63 payments short. It is a
-            # named finding now, so `needs_attention` is true and the alert email fires.
-            failed_reads.append(name)
-            continue
-        if not values:
-            # An EMPTY sheet (no cells at all): nothing to parse and nothing to report as a
-            # fault — the read worked and found nothing, which is not a file we lost.
-            continue
-        try:
-            rows, unknown = rows_from_values(values[0], values[1:], name)
-        except UnreadableReport as exc:
-            unreadable.append((name, str(exc)))
-            continue
-        sources.append((name, rows, unknown))
-    return sources, unreadable, failed_reads
+def drive_sources(folder_path, *, reread=False, evidence=None):
+    """The Drive adapter: moved to `spending_drive.drive_sources` (TD-799), the same contract."""
+    from . import spending_drive
+    return spending_drive.drive_sources(folder_path, reread=reread, evidence=evidence)
 
 
 def days_since_last_report() -> int | None:
@@ -615,8 +495,8 @@ def should_nudge(days, quiet_days) -> bool:
                 and days % quiet_days == 0)
 
 
-def _wallet_map() -> tuple[dict[str, int], dict[str, list]]:
-    """`{wallet digits: application id}` plus any wallet claimed by more than one application.
+def _wallet_map() -> tuple[dict[str, int], dict[str, list], dict[str, set]]:
+    """`{wallet: application id}`, wallets claimed twice, `{wallet: org ids}` (missing-row scope).
 
     ⚠ A SHARED WALLET IS NOT AN ERROR TO GUESS PAST. Two siblings on one parent-held account would
     produce it, and picking either application would file one student's spending against the other.
@@ -625,21 +505,21 @@ def _wallet_map() -> tuple[dict[str, int], dict[str, list]]:
     from .models import ScholarshipApplication
 
     owners: dict[str, list] = {}
-    # Deliberately platform-wide: this is the nightly IMPORT, not an admin surface. A
-    # Vircle export carries every tenant's students, and the fence lives on the SCREENS
-    # that read the result. ⚠ The pragma is the LAST line before the query - the guard
-    # looks 200 characters, so an explanation wedged between the two makes it fail.
+    orgs: dict[str, set] = {}
+    # Platform-wide on purpose: the nightly IMPORT (every tenant), fenced on the SCREENS.
+    # ⚠ The pragma stays the LAST line before the query: the guard looks 200 characters back.
     # org-fence: NONE, by design (the nightly import).
     rows = (ScholarshipApplication.objects
             .exclude(vircle_id='')
-            .values_list('id', 'vircle_id'))
-    for app_id, wallet in rows:
+            .values_list('id', 'vircle_id', 'owning_organisation_id'))
+    for app_id, wallet, org_id in rows:
         key = norm_wallet(wallet)
         if key:
             owners.setdefault(key, []).append(app_id)
+            orgs.setdefault(key, set()).update({org_id} - {None})
     unique = {w: ids[0] for w, ids in owners.items() if len(ids) == 1}
     ambiguous = {w: sorted(ids) for w, ids in owners.items() if len(ids) > 1}
-    return unique, ambiguous
+    return unique, ambiguous, orgs
 
 
 def _students_without_wallet() -> list:
@@ -655,7 +535,7 @@ def _students_without_wallet() -> list:
                 .values_list('id', flat=True))
 
 
-def ingest(sources, *, apply=False) -> IngestReport:
+def ingest(sources, *, apply=False, evidence=None) -> IngestReport:
     """Read every source and (optionally) store what is new. **Report-first by default.**
 
     `sources` is an iterable of `(name, rows, unknown_headers)` — already parsed, so this function
@@ -667,10 +547,12 @@ def ingest(sources, *, apply=False) -> IngestReport:
     """
     from django.db import transaction
 
+    from . import spending_coverage
     from .models import BursarySpendTxn
 
+    sources = list(sources)               # read twice: here and by the coverage check
     report = IngestReport()
-    wallets, ambiguous_map = _wallet_map()
+    wallets, ambiguous_map, wallet_orgs = _wallet_map()
     existing = {}
     # Deliberately platform-wide: this is the nightly IMPORT, not an admin surface. A
     # Vircle export carries every tenant's students, and the fence lives on the SCREENS
@@ -697,6 +579,13 @@ def ingest(sources, *, apply=False) -> IngestReport:
             if row.txn_date is None:
                 report.unparsed_date.append((name, row.row_number, row.txn_date))
                 continue
+            if not row.tx_type:
+                # ⚠ TD-799: an unknown or blank DuitNow type is NEVER guessed into a direction.
+                report.unknown_types.append(
+                    (name, row.row_number, printable_type_code(row.duitnow_type)))
+                continue
+            if row.tx_label and row.tx_label != row.tx_type:
+                report.label_disagreed += 1
 
             identity = _identity(row)
 
@@ -725,6 +614,8 @@ def ingest(sources, *, apply=False) -> IngestReport:
             seen_this_run[row.txn_id] = identity
             new_here += 1
             report.rows_stored += 1
+            report.stored_by_type[row.duitnow_type] = \
+                report.stored_by_type.get(row.duitnow_type, 0) + 1
             if row.is_spend:
                 report.spend_rows += 1
                 report.spend_total += row.amount
@@ -751,6 +642,9 @@ def ingest(sources, *, apply=False) -> IngestReport:
         report.files.append((name, len(rows), new_here))
 
     report.students_without_wallet = _students_without_wallet()
+    # Read-only and BEFORE the write (report and --apply agree); `evidence`: spending_coverage.
+    report.missing_from_newer, report.coverage_unchecked = (
+        spending_coverage.check_against_newer_exports(sources, evidence, wallet_orgs))
 
     if apply and to_create:
         with transaction.atomic():

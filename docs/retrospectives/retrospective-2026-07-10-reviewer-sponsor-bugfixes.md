@@ -15,7 +15,7 @@ surfaced while diagnosing). All three shipped and deployed the same day.
    orphaned user — Supabase rolls back the auth.users row on a failed invite.
 
 2. **QC reviewer could not propose interview times** (`441ad97b`, api rev `…00717`). The assigned
-   reviewer on #66 (Suresh, role `qc`) hit "Could not save" on **Propose times** for every time he
+   reviewer on #66 (the org admin, role `qc`) hit "Could not save" on **Propose times** for every time he
    picked. `scheduling._can_review` carried a **stale copy** of the reviewer-role set
    (`'reviewer','super'`) that never learned about the `qc`/`admin` roles added in the 2026-07
    assignment-write model — so an assigned qc passed the real write gate (`_can_review_app` =

@@ -4,6 +4,7 @@
  */
 import { adminFetch, adminMutate } from './client'
 import type { ApiOptions } from './client'
+import type { CriteriaTree } from '../criteriaTree'
 
 // ── Gift programmes and their intake years (Sabah S2b, 2026-09-02) ──────────────────────────────
 //
@@ -31,6 +32,10 @@ export interface ProgrammeRequirements {
    *  year. The same list switch: empty = not applied. Optional only because an api older than H3
    *  does not serve it. */
   allowed_start_years?: number[]
+  /** Criteria Sprint 3b review: true when the intake's STORED criteria tree could not be read
+   *  (`StoredTreeRefused`). Every value above is then served null (the lists too), never a guess;
+   *  absent on a readable row. Display only, never sent. */
+  rules_error?: boolean
 }
 
 /** What the screens SEND for the requirements: a number, null (untick), or — for a box holding a
@@ -38,7 +43,8 @@ export interface ProgrammeRequirements {
  *  NaN-turned-null as "switch this rule off" (`intakeYears.num`). The birth-state and start-year
  *  lists are sent whole, `[]` to clear; an entry the server does not accept is refused, never dropped. */
 export type RequirementsPayload = {
-  [K in Exclude<keyof ProgrammeRequirements, 'allowed_birth_states' | 'allowed_start_years'>]:
+  [K in Exclude<keyof ProgrammeRequirements,
+    'allowed_birth_states' | 'allowed_start_years' | 'rules_error'>]:
     number | string | null
 } & { allowed_birth_states: string[]; allowed_start_years: (number | string)[] }
 
@@ -150,6 +156,9 @@ export interface AdminIntakeYear {
   is_active: boolean
   applications: number
   requirements: ProgrammeRequirements
+  /** An OPEN round whose stored rules cannot be read: every application is held until the rules
+   *  are corrected, so the row asks the admin to close the round (criteria Sprint 3). */
+  rules_error_open?: boolean
   /** ⚠ THE ROUND'S STATED WINDOW, AND IT DESCRIBES — IT OPENS NOTHING (owner, 2026-09-06).
    *  `is_open` is the switch and stays the switch; these two say when the round is MEANT to run.
    *  `null` means no window was stated, which is a normal round — render a dash, not an error. */
@@ -258,11 +267,13 @@ export async function getAdminIntakeYears(programmeId: number, options?: ApiOpti
 }
 
 /** Create an intake year. It arrives CLOSED — opening is what lets real students in, and gets its
- *  own deliberate press. Requirement keys may be omitted; a `null` unticks that test. */
+ *  own deliberate press. Its rules come EITHER as the whole `criteria` tree (the editor; stored with
+ *  the columns that say it, in one write, or nothing - criteria fix round 3) OR as every
+ *  requirement key (a `null` unticks that test). Both at once is refused, `criteria_with_requirements`. */
 export async function createAdminIntakeYear(
   programmeId: number,
   body: { code: string; name: string; year: number; opens_on?: string | null; closes_on?: string | null }
-    & Partial<RequirementsPayload>,
+    & ({ criteria: CriteriaTree } | Partial<RequirementsPayload>),
   options?: ApiOptions,
 ) {
   return adminMutate<AdminIntakeYear>(

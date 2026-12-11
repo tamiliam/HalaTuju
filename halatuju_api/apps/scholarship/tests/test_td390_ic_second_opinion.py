@@ -25,8 +25,8 @@ _402 = ("All AI models failed: gemini-2.5-flash: 402 RESOURCE_EXHAUSTED. Your pr
         "depleted.; gemini-2.5-flash-lite: 402 RESOURCE_EXHAUSTED.")
 _REJECTED = 'No model could read this document: gemini-2.5-flash: 400 Unable to process input image.'
 _IMAGE = b'\xff\xd8\xff\xe0 not a real jpeg, never decoded'
-STUDENT_NRIC = '050101-14-1234'
-MISREAD_NRIC = '050101-14-1284'          # one glare-blurred digit
+STUDENT_NRIC = '030303-14-1234'
+MISREAD_NRIC = '030303-14-1284'          # one glare-blurred digit
 STUDENT_NAME = 'Kavitha A/P Rajan'
 
 
@@ -299,13 +299,14 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
                                other_family_members=[],
                                student=make_student(nric=STUDENT_NRIC, name='Arun A/L Muthu'))
         father = _doc(app, 'parent_ic', household_member='father', vision_run_at=timezone.now(),
-                      vision_name='MUTHU A/L RAMAN', vision_nric='690101-14-5671')   # clean read
+                      vision_name='MUTHU A/L RAMAN', vision_nric='030303-14-5671')   # clean read
         mother = _doc(app, 'parent_ic', household_member='mother')
-        _read(mother, nric='710202-14-5682', name='SITI BINTI AHMAD', second={'_error': _402})
+        # OCR-15 phase 2: a misread month (13) fails the free checks, so the AI is asked and is down.
+        _read(mother, nric='001301-14-5682', name='SITI BINTI AHMAD', second={'_error': _402})
         self.assertTrue(read_errors.ic_second_opinion_deferred(mother))
         self.assertFalse(read_errors.ic_second_opinion_deferred(father))
         _doc(app, 'str', household_member='father', vision_fields={
-            'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '650303-07-5123',
+            'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '000101-07-5123',
                        'status': 'Lulus', 'year': '2026', 'source_type': 'semakan_status'},
             'student_verdict': 'ok', 'error': ''})
         return app, mother
@@ -340,12 +341,13 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
                                other_family_members=[],
                                student=make_student(nric=STUDENT_NRIC, name='Arun A/L Muthu'))
         father = _doc(app, 'parent_ic', household_member='father')
-        _read(father, nric='690101-14-5671', name='MUTHU A/L RAMAN', second={'_error': _402})
+        # OCR-15 phase 2: a misread month (13) fails the free checks, so the AI is asked and is down.
+        _read(father, nric='031303-14-5671', name='MUTHU A/L RAMAN', second={'_error': _402})
         if mother_clean:
             _doc(app, 'parent_ic', household_member='mother', vision_run_at=timezone.now(),
-                 vision_name='SITI BINTI AHMAD', vision_nric='710202-14-5682')
+                 vision_name='SITI BINTI AHMAD', vision_nric='000101-14-5682')
         _doc(app, 'str', household_member='father', vision_fields={
-            'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '650303-07-5123',
+            'fields': {'recipient_name': 'LIM AH KOW', 'recipient_nric': '000101-07-5123',
                        'status': 'Lulus', 'year': '2026', 'source_type': 'semakan_status'},
             'student_verdict': 'ok', 'error': ''})
         return app

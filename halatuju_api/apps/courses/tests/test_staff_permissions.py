@@ -7,6 +7,7 @@ the platform roles are not editable, a typo raises, and `holders` counts members
 """
 import jwt
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.courses import staff_permissions as sp
@@ -14,38 +15,48 @@ from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship.tests.factories import make_admin
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
+#: S6b A2: a row holds keys only once it has signed in (`may_hold_roles`); the rules below are a member's.
+SIGNED_IN = timezone.now()
+
+
+def _lead(permissions):
+    """An organisation admin, its list set in hand (a pure read). S6c (TD-632): the lead tier is the OPEN
+    Organisation admin membership, never the label, so the row is a saved, joined one (`make_admin`)."""
+    row = make_admin('org_admin', first_seen_at=SIGNED_IN)
+    row.permissions = permissions
+    return row
 
 
 class Resolve(TestCase):
     def test_null_is_the_preset_of_the_role(self):
         for role, preset in sp.PRESETS.items():
             with self.subTest(role=role):
-                a = PartnerAdmin(role=role)
+                a = PartnerAdmin(first_seen_at=SIGNED_IN, role=role)
                 self.assertIsNone(a.permissions)
                 self.assertEqual(set(a.permission_set), set(preset))
                 self.assertFalse(sp.is_custom(a))
 
     def test_a_stored_list_replaces_the_preset(self):
         # Rohini's combination (Sprint 4 will make it through the screen; S3 by a reviewed update).
-        a = PartnerAdmin(role='reviewer', permissions=['review', 'spending'])
+        a = PartnerAdmin(first_seen_at=SIGNED_IN, role='reviewer', permissions=['review', 'spending'])
         self.assertEqual(a.permission_set, ('review', 'spending'))
         self.assertTrue(a.has_perm('spending'))
         self.assertFalse(a.has_perm('see_all'))
         self.assertTrue(sp.is_custom(a))
 
     def test_an_empty_stored_list_holds_nothing(self):
-        a = PartnerAdmin(role='admin', permissions=[])
+        a = PartnerAdmin(first_seen_at=SIGNED_IN, role='admin', permissions=[])
         self.assertEqual(a.permission_set, ())
         self.assertTrue(sp.is_custom(a))
 
     def test_a_stored_list_is_read_fail_closed(self):
-        a = PartnerAdmin(role='reviewer', permissions=[
+        a = PartnerAdmin(first_seen_at=SIGNED_IN, role='reviewer', permissions=[
             'review', 'review', 'bogus', 7, 'manage_team'])
         # unknown and non-string dropped; manage_team is never granted
         self.assertEqual(a.permission_set, ('review',))
 
     def test_qc_with_see_all_is_kept(self):
-        a = PartnerAdmin(role='reviewer', permissions=['qc', 'see_all'])
+        a = PartnerAdmin(first_seen_at=SIGNED_IN, role='reviewer', permissions=['qc', 'see_all'])
         self.assertEqual(a.permission_set, ('see_all', 'qc'))
 
     def test_qc_alone_brings_see_all(self):
@@ -53,10 +64,10 @@ class Resolve(TestCase):
         # fail-closed as a broken dependency); now `qc` IMPLIES `see_all` and reads as the QC preset.
         for role in ('reviewer', 'qc', 'admin', 'finance'):
             with self.subTest(role=role):
-                a = PartnerAdmin(role=role, permissions=['qc'])
+                a = PartnerAdmin(first_seen_at=SIGNED_IN, role=role, permissions=['qc'])
                 self.assertEqual(a.permission_set, ('see_all', 'qc'))
                 self.assertTrue(a.has_perm('see_all'))
-        b = PartnerAdmin(role='reviewer', permissions=['review', 'qc', 'bogus', 'manage_team'])
+        b = PartnerAdmin(first_seen_at=SIGNED_IN, role='reviewer', permissions=['review', 'qc', 'bogus', 'manage_team'])
         self.assertEqual(b.permission_set, ('review', 'see_all', 'qc'))
         self.assertEqual(sp.IMPLIES, {'qc': ('see_all',)})
         self.assertFalse(hasattr(sp, 'DEPENDS_ON'))         # the dependency is retired, not empty
@@ -67,30 +78,30 @@ class Resolve(TestCase):
     def test_a_non_list_is_read_as_nothing(self):
         for junk in ({'review': True}, 'review', 5):
             with self.subTest(junk=str(junk)):
-                self.assertEqual(PartnerAdmin(role='reviewer', permissions=junk).permission_set, ())
+                self.assertEqual(PartnerAdmin(first_seen_at=SIGNED_IN, role='reviewer', permissions=junk).permission_set, ())
 
     def test_an_org_admin_reads_their_stored_list_plus_manage_team_through_the_powers(self):
         # Sprint M3a (A1, A2): an organisation admin's list is READ, strictly, as a team member's is.
         # Migration 0098 REPLACED every org admin's list first, so a leftover payment key is gone before it
         # could be read (`test_m3_nobody_changes`). S2 / M4a: `manage_team` (O15) comes with Organisation
         # admin powers (`organisation.admin`, `holds_org_admin_powers`), no longer with the role alone.
-        a = PartnerAdmin(role='org_admin', permissions=['payments_approve', 'payments_check', sp.ORG_ADMIN_KEY])
+        a = _lead(['payments_approve', 'payments_check', sp.ORG_ADMIN_KEY])
         self.assertEqual(a.permission_set, ('payments_check', 'payments_approve', 'manage_team'))
         self.assertFalse(sp.is_custom(a))
         self.assertTrue(sp.is_lead_tier(a))
-        b = PartnerAdmin(role='org_admin', permissions=['review', 'see_all', 'manage_team', sp.ORG_ADMIN_KEY])
+        b = _lead(['review', 'see_all', 'manage_team', sp.ORG_ADMIN_KEY])
         self.assertEqual(b.permission_set, ('review', 'see_all', 'manage_team'))   # never stored: the powers
         self.assertFalse(sp.is_custom(b))
-        off = PartnerAdmin(role='org_admin', permissions=['review', 'see_all', 'manage_team'])
+        off = _lead(['review', 'see_all', 'manage_team'])
         self.assertEqual(off.permission_set, ('review', 'see_all'))                # powers off: no manage_team
         self.assertFalse(sp.holds_org_admin_powers(off))
-        for row in (PartnerAdmin(role='admin', permissions=[sp.ORG_ADMIN_KEY]),
-                    PartnerAdmin(role='super', permissions=[sp.ORG_ADMIN_KEY])):
+        for row in (PartnerAdmin(first_seen_at=SIGNED_IN, role='admin', permissions=[sp.ORG_ADMIN_KEY]),
+                    PartnerAdmin(first_seen_at=SIGNED_IN, role='super', permissions=[sp.ORG_ADMIN_KEY])):
             self.assertFalse(sp.holds_org_admin_powers(row), row.role)              # only an org admin
         # NULL (an invitation the old image wrote) or a non-list: the stored set, fail-safe.
         for junk in (None, {'review': True}, 'review'):
             with self.subTest(junk=str(junk)):
-                self.assertEqual(PartnerAdmin(role='org_admin', permissions=junk).permission_set,
+                self.assertEqual(_lead(junk).permission_set,
                                  sp.preset_for('org_admin'))
         self.assertEqual(sp.preset_for('org_admin'), sp._ordered((*sp.ORG_ADMIN_KEYS, *sp.LEAD_BY_ROLE)))
         self.assertEqual(sp.LEAD_BY_ROLE, ('manage_team',))
@@ -98,19 +109,19 @@ class Resolve(TestCase):
 
     def test_a_super_holds_every_key_by_role(self):
         # TD-064 (A1.10b): the role is the only super marker; the legacy flag is gone.
-        a = PartnerAdmin(role='super')
+        a = PartnerAdmin(first_seen_at=SIGNED_IN, role='super')
         self.assertEqual(a.permission_set, sp.CATALOGUE)
         self.assertFalse(sp.is_lead_tier(a))
         self.assertFalse(sp.is_custom(a))
 
     def test_a_partner_holds_nothing_whatever_is_stored(self):
-        a = PartnerAdmin(role='partner', permissions=['review', 'see_all'])
+        a = PartnerAdmin(first_seen_at=SIGNED_IN, role='partner', permissions=['review', 'see_all'])
         self.assertEqual(a.permission_set, ())
         self.assertFalse(sp.is_custom(a))
 
     def test_an_unknown_key_raises(self):
         with self.assertRaises(KeyError):
-            PartnerAdmin(role='super').has_perm('reveiw')
+            PartnerAdmin(first_seen_at=SIGNED_IN, role='super').has_perm('reveiw')
 
     def test_none_holds_nothing(self):
         self.assertEqual(sp.resolve(None), ())

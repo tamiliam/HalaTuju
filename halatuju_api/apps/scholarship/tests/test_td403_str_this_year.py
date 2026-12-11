@@ -31,9 +31,9 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student, matched_str_pair
 from apps.scholarship.tests.factories import create_document
 
-STUDENT_NRIC = '060606-14-1234'
+STUDENT_NRIC = '030303-14-1234'
 STUDENT = 'Anbu A/L Devaraj'
-FATHER, FATHER_NRIC = 'Devaraj A/L Munusamy', '700707-14-5671'
+FATHER, FATHER_NRIC = 'Devaraj A/L Munusamy', '000101-14-5671'
 MOTHER = 'Kamala A/P Suppiah'
 
 
@@ -96,7 +96,7 @@ class TheCurrencyLadder(TestCase):
             ('', '2025', 'letter', 'stale'),
             ('', '2026', 'semakan_status', 'unreadable'),      # this year, unread: as before
             ('', '', 'semakan_status', 'unreadable'),          # no year, unread: as before
-            ('Dalam proses', '2026', 'semakan_status', 'unreadable'),
+            ('Dalam proses', '2026', 'semakan_status', 'not_approved'),   # TD-718: red now
             # A dashboard still caps at unconfirmed this year — but its year is still read.
             ('Lulus', '2026', 'dashboard', 'unconfirmed'),
             ('Lulus', '', 'dashboard', 'unconfirmed'),

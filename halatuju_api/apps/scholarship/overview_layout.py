@@ -26,13 +26,20 @@ no migration — it only lets people change an order that is already stored.
 ⚠ A layout that hides every widget a role may see leaves that role with `sections: []` and a
 200: the page says "your organisation has switched every panel off". The 403 in the view stays
 on `sections_for(admin)` being empty — entitlement is a different question from preference.
+
+⚠ `ai_prediction` JOINED THE LIST LATER (AI prediction rework e11, 2026-12): before, it was a
+fixed section appended last. It is still gated by its keys (`SECTION_KEYS`, see_all or qc); the
+layout may only switch it off or move it. Lists stored before it joined lack it: `upgraded()`
+adds it, ON and last, on the read and on the PUT — in memory, never by writing on a read.
 """
 from __future__ import annotations
 
-#: The five widgets an organisation may switch off or reorder, in the default order. Must equal
+#: The six widgets an organisation may switch off or reorder, in the default order. Must equal
 #: `programme_overview.FULL` — `test_overview_layout` pins the two together, and it is a literal
 #: here (not an import) so this module has no dependency on the page module that reads it.
-CUSTOMISABLE = ('funnel', 'money', 'attention', 'applications_series', 'money_series')
+CUSTOMISABLE = ('funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction')
+#: The widget that joined after layouts were first stored (e11). See `upgraded()`.
+ADDED_LATER = 'ai_prediction'
 
 
 class OverviewLayoutError(ValueError):
@@ -82,6 +89,22 @@ def normalised(value):
     return [{'key': item['key'], 'on': bool(item['on'])} for item in value]
 
 
+def upgraded(value):
+    """BACK-COMPAT (e11): a list saved before `ai_prediction` joined, with that switch added ON, last.
+
+    ⚠ ONLY when `ai_prediction` is the ONE thing missing — the other five keys, once each. Any
+    other list comes back untouched, so `validate_sections` refuses it exactly as before (another
+    key missing, an unknown key, a duplicate, a bad flag). Pure: it never writes. The model's
+    `save()` does NOT call it, so the shell still cannot store a list with a widget missing.
+    """
+    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+        return value
+    older = sorted(k for k in CUSTOMISABLE if k != ADDED_LATER)
+    if sorted((item.get('key') for item in value), key=str) != older:
+        return value
+    return [*value, {'key': ADDED_LATER, 'on': True}]
+
+
 def for_org(org):
     """The organisation's stored layout, or the default when it has never saved one.
 
@@ -98,7 +121,7 @@ def _stored(model, **lookup):
     if not stored:
         return None
     try:
-        return normalised(stored)
+        return normalised(upgraded(stored))   # a pre-e11 list gains `ai_prediction`, in memory only
     except OverviewLayoutError:
         return None
 
@@ -135,7 +158,8 @@ def for_org_with_source(org):
 def apply(layout, role_sections):
     """The sections to build for this role under this layout, in layout order.
 
-    ⚠ NARROWS, ORDERS, NEVER WIDENS. A layout key the role is not entitled to is dropped; a role
+    ⚠ NARROWS, ORDERS, NEVER WIDENS. A layout key the role is not entitled to is dropped (so
+    `ai_prediction` switched ON still never reaches a role without see_all or qc); a role
     section outside `CUSTOMISABLE` (`mine`, `qc`) is appended untouched — it is a page, not a
     widget, and no organisation may switch a colleague's page off.
     """

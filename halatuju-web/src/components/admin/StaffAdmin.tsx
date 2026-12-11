@@ -18,9 +18,10 @@ import { formatDate } from '@/lib/formatDate'
 import PermissionChips from '@/components/admin/PermissionChips'
 import StaffAvatar from '@/components/admin/StaffAvatar'
 import { roleBadgeClass } from '@/lib/roleBadge'
-import { switchableTo } from '@/lib/staffRole'
+import { peopleRoleOf } from '@/lib/adminStaff'
+import { switchableTo, teamLabelRole } from '@/lib/staffRole'
 import { STAFF_STATUS_TONE, staffStatusKey } from '@/lib/staffStatus'
-import { scholarsRefusal } from '@/lib/staffRefusals'
+import { refusalOf, scholarsRefusal } from '@/lib/staffRefusals'
 import { AlsoIn, RemoveControl } from '@/components/admin/TeamTables'
 import StaffActions from '@/components/admin/StaffActions'
 
@@ -126,6 +127,12 @@ export function StaffTable({ rows: given, showOrg = false, canAct = true, busyId
       <span className="mt-0.5 block text-[11px] text-ground-500">{t('admin.team.leadNote')}</span>
     </span>
   ) : null
+
+  /** S6b: a never-signed-in invitee is not a member, so their badge says what they were invited as; every
+   *  other row reads exactly as before. People screens only (the Team branch never draws this). */
+  const roleWords = (a: AdminItem) => a.intended_role
+    ? t('admin.invitedAs', { role: t(`admin.role.${teamLabelRole(peopleRoleOf(a))}`) })
+    : t(`admin.role.${teamLabelRole(a.role)}`)
 
   /** The status a row shows. ⚠ THE RULE ITSELF NOW LIVES IN `lib/staffStatus` (2026-09-09) —
    *  the Reviewers table needed the same one the moment Revoke arrived on it, and this file
@@ -238,8 +245,8 @@ export function StaffTable({ rows: given, showOrg = false, canAct = true, busyId
                 </span>
               ) : (
               <span className="flex flex-wrap items-center gap-1">
-                <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${roleBadge(a.role)}`}>
-                  {t(`admin.role.${a.role}`)}
+                <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${roleBadge(peopleRoleOf(a))}`}>
+                  {roleWords(a)}
                 </span>
                 <PermissionChips row={a} />
               </span>
@@ -284,8 +291,8 @@ export function StaffTable({ rows: given, showOrg = false, canAct = true, busyId
                 <td className="px-4 py-3"><span className="flex flex-col gap-1">{leadCell(a)}<AlsoIn row={a} here="admins" /></span></td>
               </>) : (
               <td className="px-4 py-3">
-                <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${roleBadge(a.role)}`}>
-                  {t(`admin.role.${a.role}`)}
+                <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${roleBadge(peopleRoleOf(a))}`}>
+                  {roleWords(a)}
                 </span>
                 {/* #39 S4: what this person's set adds to (or takes from) the role. */}
                 {a.custom && <div className="mt-1"><PermissionChips row={a} /></div>}
@@ -345,7 +352,7 @@ export function useStaffAdmin(token: string | null | undefined, wantOrgs = false
     // O18 (M1a review): Revoke is refused `has_scholars` while they mentor anyone — said in the reader's language.
     setMessage({ type: code === 'already_on_team' ? 'warning' : 'error', text: code === 'last_org_admin'
       ? t('admin.administration.lastOrgAdmin')
-      : scholarsRefusal(err, t) ?? (err instanceof Error ? err.message : t('admin.actionFailed')) })
+      : scholarsRefusal(err, t) ?? refusalOf(err, t) ?? (err instanceof Error ? err.message : t('admin.actionFailed')) })
   }, [t])
 
   const invite = useCallback(async (data: Parameters<typeof inviteAdmin>[0]) => {
@@ -374,7 +381,11 @@ export function useStaffAdmin(token: string | null | undefined, wantOrgs = false
     if (!window.confirm(t(a.is_active ? 'admin.reviewers.revokeConfirm'
       : 'admin.reviewers.restoreConfirm', { name: a.name }))) return
     setBusyId(a.id)
-    try { await revokeAdmin(a.id, a.is_active ? 'revoke' : 'restore', { token }); load() }
+    try {
+      const r = await revokeAdmin(a.id, a.is_active ? 'revoke' : 'restore', { token })
+      if (r?.login === 'failed') setMessage({ type: 'warning', text: t('admin.staff.erasedLoginFailed', { name: a.name }) })
+      load()
+    }
     catch (err) { onError(err) } finally { setBusyId(null) }
   }, [token, load, onError, t])
 

@@ -106,12 +106,17 @@ class ServesTheDetailBlocks:
         (2026-07-15). Non-mutating: reports what the documents/roster say and whether they
         corroborate the student's stated figures — the reviewer reconciles a mismatch."""
         from .. import income_engine
+        from ..check2_confirms import household_size_confirmed_now
         size = income_engine.household_size_accounted(obj)
-        # `confirmed`: the student answered the household_size_confirm Check-2 query (Yes, the roster
-        # count is right). The cockpit then shows the roster count with a tick + "Declared: M" and
-        # uses it for per-capita — a non-mutating display switch, never a rewrite of the stated size.
-        size = {**size, 'confirmed': obj.resolution_items.filter(
-            code='household_size_confirm', resolved_by='student').exists()}
+        # `confirmed`: the household_size_confirm Check-2 query was accepted (the student said Yes,
+        # the roster count is right, or an officer resolved it; a waive is not an accept) AND today's
+        # roster count and stated size are the numbers on the ask (request #913, A3: accepted numbers
+        # that are not today's, or no over-count left, give no tick).
+        # The cockpit then shows the roster count with a tick + "Declared: M" and uses it for
+        # per-capita — a non-mutating display switch, never a rewrite of the stated size.
+        live = ({'described': size['described'], 'size': size['stated']}
+                if size['overcount'] else None)   # = household_size_shortfall, already computed
+        size = {**size, 'confirmed': household_size_confirmed_now(obj, shortfall=live)}
         return {
             'income': income_engine.household_income_reconciliation(obj),
             'size': size,
@@ -238,11 +243,27 @@ class ServesTheDetailBlocks:
         )  # ordered -created_at
         return ResolutionItemSerializer(queue, many=True).data
 
+    def _completeness(self, obj):
+        """`application_completeness` ONCE per serialised application, kept on THIS serializer (never
+        on the model instance, so a later payload of the same object recomputes) — `completeness`
+        and `handoff` share it, so the hand-off costs the detail GET no extra query."""
+        cache = self.__dict__.setdefault('_completeness_by_obj', {})
+        if id(obj) not in cache:
+            from ..services import application_completeness
+            cache[id(obj)] = application_completeness(obj)
+        return cache[id(obj)]
+
     def get_completeness(self, obj):
         """Phase C: the 7-part completeness breakdown, so the admin can see
         exactly which steps a student still owes (drives the accept-gate UI)."""
-        from ..services import application_completeness
-        return application_completeness(obj)
+        return self._completeness(obj)
+
+    def get_handoff(self, obj):
+        """Owner 28 Nov: may Recommend hand the case to QC — `{ready, missing}`, the SAME rule
+        verify-accept enforces (`services.handoff_ready`). The cockpit decides from this, never from
+        `completeness.complete`, which stays the full answer for every other screen."""
+        from ..services import handoff_payload
+        return handoff_payload(obj, self._completeness(obj))
 
     def get_consent_blockers(self, obj):
         """The exact gate that must clear before a shortlisted student can submit — the SAME

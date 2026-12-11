@@ -26,6 +26,9 @@ Growth tab's (after S1), except where the tab answers 200: the probe names no mo
 
 The web menu half (`MenuAndEndpointAgree`) hides the Scholars row from exactly the same shapes and offers
 it to the mentors (`teamTablesMatrix.test.ts`, `s1Moves.ts`).
+
+S5 (owner 3 Dec, Q1 = B): a mentor login's activity POST is opted in (a plain note on a CURRENT student), so
+the probe, no student of theirs, answers 404 like the reads. Every other write of theirs stays 403.
 """
 
 SCHOLARS_PREFIX = 'api/v1/admin/scholarship/scholars/'
@@ -39,6 +42,8 @@ S1_LIST = 'GET api/v1/admin/scholarship/scholars/'
 S1_WEB_PAGE = '/admin/scholars'
 S1_GROWTH = 'GET api/v1/admin/scholarship/scholars/<int:pk>/development/'
 S1_GROWTH_FILE = 'GET api/v1/admin/scholarship/scholars/<int:pk>/development/<int:mid>/file/'
+#: S5: the one write a mentor login's call reaches (`mentor_methods = ('get', 'post')`).
+S5_NOTE = 'POST api/v1/admin/scholarship/scholars/<int:pk>/activity/'
 
 
 def _s1b_mentor_cells(shape, before):
@@ -49,7 +54,7 @@ def _s1b_mentor_cells(shape, before):
             continue
         if p == S1_LIST:
             out[p] = 200
-        elif method == 'GET' or S1B_MENTORS[shape]:
+        elif method == 'GET' or S1B_MENTORS[shape] or p == S5_NOTE:
             out[p] = 404
     return out
 

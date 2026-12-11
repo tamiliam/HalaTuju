@@ -59,16 +59,17 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
     everyone."""
     from .income_engine import (member_relationship_status, relationship_doc_for,
                                 chain_verified_earner, earner_monthly_income,
-                                chain_link_status)
+                                chain_link_status, marker_out_of_place)
     from .income_shown import income_shown
     from .read_errors import ic_second_opinion_deferred
     evidence = []
     found = {
         'any_financial': False,   # ≥1 member supplied a payslip/EPF (or an ACCEPTED declared income)
-        'all_confirmed': True,    # every member's relationship is a positive 'match'
+        'all_confirmed': True,    # every member's relationship is a 'match' (a marker-only pending counts)
         'declared_backed': [], 'declared_unproven': [],   # Phase 2A: carried by a declared amount
         'declared_form': [],      # #374: carried by an approved DECLARATION form in the payslip slot
         'ic_missing': [], 'ic_unreadable': [], 'patronymic_mismatch': [], 'ic_deferred': [],
+        'marker_out_of_place': [],   # OCR-15 part B: reviewer-only note; it decides no band
         'bc_missing': False, 'bc_mismatch': False, 'letter_missing': False,
     }
     for m in members:
@@ -103,7 +104,9 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
         # IC-number chain: BC parent number == income-proof number confirms a mother/father earner
         # even when the IC uploaded in their slot is the wrong card or absent (#9). The parent row
         # only: the certificate's child row still decides (#78 review round 2).
-        if rel != 'match' and m in ('mother', 'father') and chain_verified_earner(application, m):
+        # OCR-15 part B: a marker out of place stays 'pending'; the chain is not asked (no new red).
+        if (rel != 'match' and m in ('mother', 'father') and chain_verified_earner(application, m)
+                and not marker_out_of_place(m, student_name, ic_name)):
             rel = chain_link_status(application)
         if rel == 'match':
             evidence.append(_item('relationship_confirmed', member=m))
@@ -113,6 +116,10 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
             else:
                 found['patronymic_mismatch'].append(m)
             found['all_confirmed'] = False
+        elif rel == 'pending' and marker_out_of_place(m, student_name, ic_name):
+            # OCR-15 part B review fix 2: a marker-only pending is today's match for every red
+            # (the over-line test runs); it only keeps the green off (`_salary_place_verdict`).
+            found['marker_out_of_place'].append(m)
         else:                       # 'unknown' (no patronymic) / 'pending' (not read) — no claim
             found['all_confirmed'] = False
 
@@ -228,7 +235,7 @@ def _salary_place_verdict(application, members, evidence, found, gap, review):
             # still places the final verdict; circumstances may apply at interview.
             return _fact('income', 'gap', evidence,
                          [_item('income_above_b40_line', amount=pc, ceiling=ceiling)])
-        if found['any_financial'] and band in ('probable', 'unsure'):
+        if found['any_financial'] and band in ('probable', 'unsure') and not found['marker_out_of_place']:
             # Under the (two-test) line — I4 keeps its historical binary green here: the
             # cluster is fully confirmed on this path, so the fall-through's thin-margin
             # 'unsure' demotion deliberately does NOT apply (that grading compensates for
@@ -286,7 +293,27 @@ def verdict_income_salary(application, student_name, present, any_route=False, u
     if found['any_financial']:
         evidence.append(_item('income_proof_present'))
     gap, review = _salary_unresolved(members, rel_docs, found)
-    return _salary_place_verdict(application, members, evidence, found, gap, review)
+    return with_marker_note(_salary_place_verdict(application, members, evidence, found, gap, review),
+                            found['marker_out_of_place'])
+
+
+def with_marker_note(fact, members):
+    """OCR-15 part B review: name a parentage marker that sits out of place (a brother's card in the
+    father's slot) for the REVIEWER. The item goes LAST, after the band is placed, so it decides no
+    band and leads no tile (``unresolved[0]`` is unchanged); it is not in ``CODE_TO_TICKET``, so no
+    student ticket, and the student payload never carries the verdict. Review fix 2: ONE note per
+    fact — a raised STR fact already carries the salary reading's note, so the members are merged
+    into it (in order, no repeats) even when the two lists differ."""
+    if not members:
+        return fact
+    for i, item in enumerate(fact['unresolved']):
+        if item.get('code') == 'father_marker_out_of_place':     # a new item: never mutate a shared one
+            have = list((item.get('params') or {}).get('members') or [])
+            fact['unresolved'][i] = _item('father_marker_out_of_place',
+                                          members=have + [m for m in dict.fromkeys(members) if m not in have])
+            return fact
+    fact['unresolved'].append(_item('father_marker_out_of_place', members=list(dict.fromkeys(members))))
+    return fact
 
 
 def salary_evidence_stands_without_the_str(application) -> bool:

@@ -2,13 +2,13 @@ import { earningMembers, sameMemberSet, isValidPersonName } from '@/lib/familyRo
 
 describe('isValidPersonName — guard a name field against numbers', () => {
   it('accepts real Malaysian names + connectors', () => {
-    for (const n of ['JAYAKUMAR A/L ANNAMARI', 'THANGAM A/P RAMASAMY', 'Siti @ Aishah',
+    for (const n of ['SELVAKUMAR A/L PERUMAL', 'THANGAM A/P RAMASAMY', 'Siti @ Aishah',
       "D'CRUZ", 'S. Kumar', 'Nur-Ain', '']) {
       expect(isValidPersonName(n)).toBe(true)
     }
   })
   it('rejects an IC / phone number typed into the name box', () => {
-    for (const n of ['750819145383', '810122-10-5834', 'Kumar 123', '012-227 4556', '@#$']) {
+    for (const n of ['030303145383', '030303-10-5834', 'Kumar 123', '010-000 0000', '@#$']) {
       expect(isValidPersonName(n)).toBe(false)
     }
   })
@@ -25,6 +25,17 @@ describe('earningMembers — roster professions → income earners', () => {
       .toEqual(['father'])
     expect(earningMembers({ father_occupation: 'unemployed', mother_occupation: 'retired' }))
       .toEqual([])
+  })
+
+  it('the three has-income codes are prefilled as workers; the three no-income codes are not', () => {
+    for (const c of ['retired_pension', 'unable_allowance', 'unemployed_recent']) {
+      expect(earningMembers({ father_occupation: c, other_family_members: [{ role: 'sister', occupation: c }] }))
+        .toEqual(['father', 'sister'])
+    }
+    for (const c of ['retired', 'unable', 'unemployed']) {
+      expect(earningMembers({ mother_occupation: c, other_family_members: [{ role: 'guardian', occupation: c }] }))
+        .toEqual([])
+    }
   })
 
   it('includes earning pool members (guardian / brother / sister), de-duped + ordered', () => {

@@ -1,7 +1,7 @@
 # Retrospective — Payments live-review arc (post-P3 hardening) — 2026-07-16/17
 
 The owner live-tested the freshly-cut-over Payments module with the real staff pair (Kulaly as
-maker, Suresh as approver) and drove six deploy rounds in ~24 hours. This is the arc that turned
+maker, the org admin as approver) and drove six deploy rounds in ~24 hours. This is the arc that turned
 the shipped module into the one that actually matches how BrightPath pays students.
 Commits `540f5a8c` · `cb22cf9a` · `b5fcf0d3` · `a765d419` · `1df757cf` · `d3a10f77`.
 
@@ -31,7 +31,7 @@ Commits `540f5a8c` · `cb22cf9a` · `b5fcf0d3` · `a765d419` · `1df757cf` · `d
 ## What Went Well
 
 - **Live testing with the real actors found what tests couldn't.** Every round came from the
-  owner (or Kulaly/Suresh) touching the real thing: the double-pay, the misleading reference,
+  owner (or Kulaly/the org admin) touching the real thing: the double-pay, the misleading reference,
   the skipped step 2, the E+12 Excel corruption, the demo account whose ID broke the 10-digit
   prefix assumption. The module's rules are now owner-verified, not just plan-verified.
 - **Read-only simulations before every data-affecting change** (pooler + local code) let the

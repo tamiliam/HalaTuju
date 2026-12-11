@@ -47,6 +47,9 @@ export interface SpendingStudentRow {
    *  the student's own and a parent may top it up. The sponsor card floors its version; an
    *  officer gets the real figure, because they are the one who should ask about it. */
   balance: string
+  /** Money RECEIVED FROM PEOPLE by DuitNow (the person types). Never a bursary top-up — those
+   *  are `paid`. Officer only: no sponsor payload carries it. `'0.00'` when none came in. */
+  duitnow_received: string
 }
 
 export interface SpendingOverview {

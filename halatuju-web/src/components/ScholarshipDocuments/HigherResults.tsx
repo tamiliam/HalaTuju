@@ -8,7 +8,8 @@
  *
  *  - `KindLine` — "Type of results: STPM · Change". READ-ONLY (D13: no type picker): the type is the
  *    results page's, and "Change" opens that page, returning here.
- *  - `HigherChecklist` — the read, in one line ("STPM results. CGPA 3.67, as entered …").
+ *  - (The read itself is the served chips, drawn by `AcademicChecklist` in `checklists.tsx`; the old
+ *    one-line `HigherChecklist` went at chip S5 Phase C.)
  *  - `HigherNote` — the ONE note the server chose (`higher_check.note`), in the help-coach style with
  *    one action. Never a block (D13):
  *      (D) an SPM slip in this card → "Move it to SPM results slip" (re-filed, file kept), and for the
@@ -77,25 +78,6 @@ export function KindLine({ kind, spmOnly = false }: { kind: string; spmOnly?: bo
       </button>
     </p>
   )
-}
-
-/**
- * The read, in ONE line (the approved mock): clean → "STPM results. CGPA 3.67, as entered on your
- * application."; another person's name / an unreadable copy → that, plainly. Nothing while unread,
- * and nothing when a note speaks instead (the note IS the line then).
- */
-export function HigherChecklist({ chk }: { chk: HigherCheck }) {
-  const { t } = useT()
-  const label = useKindLabel()
-  if (chk.note) return null
-  let line = ''
-  if (chk.name === 'mismatch') line = t('documentsTab.higher.nameMismatch')
-  else if (chk.readable === false) line = t('documentsTab.higher.unreadable')
-  else if (chk.kind_status === 'match' && chk.cgpa_status === 'match' && chk.cgpa_slip != null)
-    line = t('documentsTab.higher.readOk', { kind: label(chk.kind_held), cgpa: chk.cgpa_slip.toFixed(2) })
-  if (!line) return null
-  const bad = chk.name === 'mismatch' || chk.readable === false
-  return <p className={`mt-2 text-xs ${bad ? 'text-critical-600' : 'text-positive-700'}`}>{line}</p>
 }
 
 export function HigherNote({ doc, chk, token, onChanged }: {

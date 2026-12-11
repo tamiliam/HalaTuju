@@ -17,9 +17,13 @@ from .. import staff_activity
 from ..models import ReviewerProfile, ScholarshipApplication
 from ..serializers_admin import ReviewerProfileSerializer
 from ..services import PauseError, may_pause, set_paused
+from ..staff_lifecycle import has_signed_in
 
 from .base import _AdminBase
 from .gift_programmes import AdminProgrammeListView
+from ..staff_languages import (
+    REVIEW_FLUENCY as _REVIEW_FLUENCY, other_language_of, reviewer_languages as _reviewer_languages,
+)
 from ..staff_contact import (
     assigner_sees_phone, new_profile_defaults, works_with_students,
 )
@@ -31,10 +35,6 @@ from ..staff_contact import (
 logger = logging.getLogger('apps.scholarship.views_admin')
 
 
-#: Which languages count as "can review in this" — conversational or better. Mirrors
-#: `AdminAssignableAdminsView.langs`; both read `ReviewerProfile`, so keep them in step.
-_REVIEW_FLUENCY = ('conversational', 'fluent')
-
 #: An application still waiting for this reviewer's verdict. Narrower than "not decided":
 #: `ASSIGNABLE_STATUSES` is where a review is actually outstanding.
 _REVIEWER_OPEN_STATUSES = ('profile_complete', 'interviewing')
@@ -44,20 +44,6 @@ _REVIEWER_OPEN_STATUSES = ('profile_complete', 'interviewing')
 #: recommended on the way. ⚠ EXCEPT `closed` WITHOUT `recommended_at` (TD-352): an officer may now
 #: close a stalled case before QC ever accepted it, so `closed` counts here only with the stamp.
 _REVIEWER_PROGRESSED_STATUSES = ('recommended', 'awarded', 'active', 'maintenance', 'closed')
-
-
-def _reviewer_languages(admin):
-    rp = getattr(admin, 'reviewer_profile', None)
-    if rp is None:
-        return []
-    return [code for code, lvl in (('en', rp.english_fluency),
-                                   ('ms', rp.bm_fluency),
-                                   ('ta', rp.tamil_fluency)) if lvl in _REVIEW_FLUENCY]
-
-
-def _other_language(admin):
-    rp = getattr(admin, 'reviewer_profile', None)
-    return rp.spoken_other_language() if rp is not None else ''
 
 
 def _median_days(values):
@@ -190,7 +176,7 @@ def _reviewer_dict(admin, work):
         'languages': _reviewer_languages(admin),
         # Common profile S2: the optional fourth language, by NAME ('' when none or not spoken well
         # enough) — beside the en/ms/ta codes, never inside them.
-        'other_language': _other_language(admin),
+        'other_language': other_language_of(admin),
         # `open_now` stays: the revoke warning counts both kinds (request #51's analysis).
         'open_now': work['open_now'],
         'awaiting_review': work['awaiting_review'],
@@ -209,6 +195,8 @@ def _reviewer_dict(admin, work):
         # everybody predating the column is empty. 20 of 21 staff carry a value on production; the
         # screen must say "not recorded" rather than accuse somebody of never turning up.
         'last_seen_at': admin.last_seen_at,
+        # Lead ruling B (2026-12-02): False = invited, never signed in: "Not signed in yet", not Active.
+        'signed_in': has_signed_in(admin),
         # ⚠ THE GIFTS THIS PERSON COVERS (S-ASSIGN 2026-09-04; a LIST since multi-gift tagging,
         # 2026-11-06). `[]` MEANS EVERY GIFT — the permissive default, never a missing value; the
         # screen shows one "Every gift" chip for it. `ReviewerGift` rows, never the old column.
@@ -247,6 +235,10 @@ class _ReviewersBase(_AdminBase):
         from .. import surface_gates     # the activity list asks the same rule (S4 review M3)
         if not surface_gates.may_read_team(admin):
             return None, None, self._deny_role()
+        # S6b fix F1: a non-super of NO organisation is 403 here, as TD-851's picker (TD-627): `org_id None`
+        # below means "every organisation", so such a caller would otherwise read and act on all of them.
+        if surface_gates.org_less_non_super(admin):
+            return None, None, self._deny_role()
         org_id = None if self.has_role(admin, 'super') else admin.owning_organisation_id
         return admin, org_id, None
 
@@ -266,20 +258,20 @@ class _ReviewersBase(_AdminBase):
         """
         from apps.courses import public as courses_public, staff_permissions
         # org-fence: narrowed by owning_organisation for a non-super (org_id set by `_side`).
-        # ⚠ #39 Sprint 3: the TEAM MEMBERS who hold `review` or `qc` (was the roles reviewer, qc —
-        # exactly the presets holding either). The organisation admin's lead tier holds `qc` but
-        # stays OFF this tab by its tier (owner, 2026-10-19: "yes"), which `team_holding` guarantees —
-        # until Team -> Reviewers -> Add gives them `review` (Team tables T2, owner ruling 5).
-        # ⚠ NO SUPERS (owner, 2026-11-07: "I am listed as a reviewer. I am not really."). This read
-        # `Q(role='super') | ...` from the first reviewers surface onwards, so a super saw themselves
-        # on Team -> Reviewers; the table's own rule (`staff_tables.in_reviewers`) never counted them.
-        qs = (PartnerAdmin.objects
-              .filter(staff_permissions.team_holding(('review', 'qc'), with_lead=True))
-              .exclude(role='super').filter(archived_at__isnull=True)   # M1a: an archived row is on no list
-              .select_related('reviewer_profile', 'mentor')
-              .annotate(**courses_public.staff_gift.gift_annotation()).order_by('name'))
+        # ⚠ S6b (owner 6 Dec, Q5): the MEMBERS of the Reviewers role — an open `reviewer` membership row
+        # (`staff_membership.in_role`), never a switch: a Reviewer with every switch off stays listed until
+        # Remove. An organisation admin is here only once Team -> Reviewers -> Add joined them (T2 ruling 5).
+        # An INVITEE (never signed in) holds no row, so is on no table (Invite > Sign-in > Membership > Role;
+        # reverses lead ruling B, 2 Dec). ⚠ NO SUPERS (owner, 2026-11-07).
+        qs = courses_public.staff_membership.annotate(
+            PartnerAdmin.objects
+            .filter(courses_public.staff_membership.in_role('reviewer'))
+            .exclude(role='super').filter(archived_at__isnull=True)   # M1a: an archived row is on no list
+            .select_related('reviewer_profile', 'mentor')
+            .annotate(**courses_public.staff_gift.gift_annotation()).order_by('name'))
+        # The ACTIONABLE read (Pause, gifts) is working staff only, as the page's `pausable` says.
         if not include_revoked:
-            qs = qs.filter(is_active=True)
+            qs = staff_permissions.signed_in(qs.filter(is_active=True))
         if org_id is not None:
             qs = qs.filter(owning_organisation_id=org_id)
         return qs
@@ -394,7 +386,7 @@ class AdminReviewerDetailView(_ReviewersBase):
             # Reviewers and a review target; sprint LABELS review round), so the page offers Pause
             # exactly where the endpoint takes it (a Finance + Review person is pausable; Finance +
             # `see_all` outside Reviewers is not). The CALLER side (super / org_admin) stays the page's.
-            'pausable': may_pause(target),
+            'pausable': may_pause(target) and has_signed_in(target),
             # Sprint T3: the ONE person page's header and Profile tab (`staff_person`, all three details).
             'person': staff_person.person(target, rp),
         })
@@ -460,12 +452,8 @@ class AdminReviewerProgrammeView(_ReviewersBase):
             return err
         if not admin.has_perm('manage_team'):   # M3b G1 (who gets work, D4)
             return self._deny_role()
-        # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving.
-        # ⚠ A non-super with NO organisation makes `_side` return org_id None, which `_reviewers` reads
-        # as "no narrowing" (every organisation). Fail closed here: 404, never every org's people
-        # (TD-541 logs the same gap on the other reviewer endpoints).
-        if org_id is None and not admin.is_super:
-            return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
+        # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving. A non-super
+        # with NO organisation never gets here: `_side` refuses them (TD-541, closed in S6b).
         target = self._reviewers(org_id).filter(pk=pk).first()
         if target is None:
             return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)

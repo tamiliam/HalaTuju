@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import ReviewerProfile
 from apps.scholarship.reviewer_onboarding import reviewer_profile_complete
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 
@@ -39,7 +40,7 @@ class TestReviewerProfileComplete(TestCase):
     def setUp(self):
         self.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev', role='reviewer', is_active=True,
-            name='Kaneswaran', email='rev@x.com')
+            name='Kaneswaran', email='rev@x.com', first_seen_at=timezone.now())
 
     def _rp(self):
         rp, _ = ReviewerProfile.objects.get_or_create(partner_admin=self.reviewer)
@@ -96,14 +97,14 @@ class TestRoleEndpointExposesFlag(TestCase):
 
     def test_incomplete_reviewer_flag_false(self):
         PartnerAdmin.objects.create(
-            supabase_user_id='rev1', role='reviewer', is_active=True, name='R', email='r1@x.com')
+            supabase_user_id='rev1', role='reviewer', is_active=True, name='R', email='r1@x.com', first_seen_at=timezone.now())
         r = self._get_role('rev1')
         self.assertEqual(r.status_code, 200)
         self.assertFalse(r.json()['reviewer_profile_complete'])
 
     def test_complete_reviewer_flag_true(self):
         rev = PartnerAdmin.objects.create(
-            supabase_user_id='rev2', role='reviewer', is_active=True, name='R', email='r2@x.com')
+            supabase_user_id='rev2', role='reviewer', is_active=True, name='R', email='r2@x.com', first_seen_at=timezone.now())
         _fill(ReviewerProfile.objects.create(partner_admin=rev))
         self.assertTrue(self._get_role('rev2').json()['reviewer_profile_complete'])
 

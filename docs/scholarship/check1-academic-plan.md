@@ -17,7 +17,7 @@ useful"). We do **not** check school.
 
 ## The issue list (from the user's live test)
 
-The user uploaded *another* student's clear slip (Yeswindran's) onto Elanjelian's
+The user uploaded *another* student's clear slip (Dilan's) onto Elanjelian's
 application. Findings:
 
 1. **BUG — "Entered 0 of 9 subjects." (the headline)** Gemini glued the SPM grade-**band**

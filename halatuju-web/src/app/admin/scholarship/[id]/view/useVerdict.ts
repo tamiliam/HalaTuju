@@ -12,12 +12,16 @@ import {
 } from '@/lib/admin-api'
 import { isClearAccept, verdictSaveOutcome, verdictSaveErrorText } from '@/lib/officerCockpit'
 import { interviewRefusalText } from '@/lib/interviewCompleteness'
-import { qcRefusalText } from './QcPanel'
+import { qcRefusalText } from './qcRefusal'
 import type { CockpitCtx } from './cockpitCtx'
 import { reasonsToSend } from '@/lib/failReasons'
+import { useT } from '@/lib/i18n'
+import { notSubmittedIncompleteText } from './missingSteps'
+import { handoffMissing, handoffReady } from '@/lib/handoff'
 
 export function useVerdict(ctx: CockpitCtx, genLang: string) {
   const { id, token, t, app, setApp, setProfile, setBusy, setError } = ctx
+  const { contentLocale } = useT()   // #81: the missing steps are joined the way the words' language does it
   // Sprint 5 — Officer cockpit
   const [officerVerdict, setOfficerVerdict] = useState<Record<string, string>>({})
   const [verdictReason, setVerdictReason] = useState('')
@@ -106,13 +110,13 @@ export function useVerdict(ctx: CockpitCtx, genLang: string) {
         finalise,
         language: genLang,
       }, { token })
-      // Save verdict IS the decision: when the officer's verdict is a clear accept
-      // (Identity = Pass, nothing failed), the profile is complete, and the case is
-      // still live, accept in the same click. No separate IC-verify/lock step —
-      // identity was already verified at the consent gate.
+      // Save verdict IS the decision: when the server's hand-off says ready (owner 28 Nov:
+      // `handoff`, never `completeness.complete`) and the case is still live, accept in the
+      // same click. No separate IC-verify/lock step — identity was verified at the consent gate.
       let finalApp: AdminScholarshipDetail = result
       let accepted = false
-      const clearAccept = isClearAccept(!!result.completeness?.complete, result.status)
+      const ready = handoffReady(result)
+      const clearAccept = isClearAccept(ready, result.status)
       if (accept && clearAccept) {
         try {
           finalApp = await verifyAcceptApplication(id, {}, { token })
@@ -133,13 +137,14 @@ export function useVerdict(ctx: CockpitCtx, genLang: string) {
       const outcome = verdictSaveOutcome({
         acceptRequested: !!accept,
         accepted,
-        completenessComplete: !!result.completeness?.complete,
+        handoffReady: ready,
         status: result.status,
       })
       if (outcome === 'accepted') {
         setVerdictMsg(t('admin.scholarship.decision.savedAndAccepted')); setVerdictMsgTone('ok')
       } else if (outcome === 'not_submitted_incomplete') {
-        setVerdictMsg(t('admin.scholarship.decision.notSubmittedIncomplete')); setVerdictMsgTone('warn')
+        // #81: name the step(s) the server's hand-off still marks not done — its own list only.
+        setVerdictMsg(notSubmittedIncompleteText(t, handoffMissing(result), contentLocale)); setVerdictMsgTone('warn')
       } else if (outcome === 'not_submitted_status') {
         setVerdictMsg(t('admin.scholarship.decision.notSubmittedStatus')); setVerdictMsgTone('warn')
       } else if (finalise) {
@@ -199,7 +204,7 @@ export function useVerdict(ctx: CockpitCtx, genLang: string) {
     }
   }
 
-  // Reverse a recorded decision (super-only). Reopening HOLDS the sponsor profile from
+  // Reverse a recorded decision (served can_reopen_decision). Reopening HOLDS the sponsor profile from
   // the pool and unlocks the panel; a reason is required (it asserts a reviewer error).
   const doReopenDecision = async () => {
     if (!token || !reopenReason.trim()) return
@@ -233,7 +238,7 @@ export function useVerdict(ctx: CockpitCtx, genLang: string) {
   // reviewer at 'interviewing' with the gaps comments (emailed to the assigned reviewer).
   // V5 gap floor: while a verdict fact is red the server refuses accept (verdict_gap_floor);
   // a super passes it with overrideReason, which the server records.
-  // LL2b: `factChecks` = the QC's taps on the "Facts in doubt" block; undefined when no block shows.
+  // LL2b: `factChecks` = the QC's Pass / Fail answers in the "Facts in doubt" block; undefined when none is given.
   const doQcDecision = async (
     decision: 'accept' | 'reopen' | 'reject', overrideReason?: string,
     factChecks?: QcDecisionPayload['fact_checks'],

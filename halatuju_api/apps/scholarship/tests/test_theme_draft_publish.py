@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 
 from apps.courses import theme_tokens, theme_versions
 from apps.courses.models import OrganisationTheme, PartnerAdmin, PartnerOrganisation
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 URL = '/api/v1/admin/scholarship/organisation/theme/'
@@ -35,10 +36,10 @@ class TestDraftPublishRevert(TestCase):
         cls.org = PartnerOrganisation.objects.create(code='alpha', name='Alpha Foundation')
         PartnerAdmin.objects.create(
             supabase_user_id='oa-a', role='org_admin', is_active=True,
-            owning_organisation=cls.org, name='OrgAdmin A', email='oaa@x.com')
+            owning_organisation=cls.org, name='OrgAdmin A', email='oaa@x.com', first_seen_at=timezone.now())
         PartnerAdmin.objects.create(
             supabase_user_id='rev-a', role='reviewer', is_active=True,
-            owning_organisation=cls.org, name='Reviewer A', email='reva@x.com')
+            owning_organisation=cls.org, name='Reviewer A', email='reva@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

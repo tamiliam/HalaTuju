@@ -133,7 +133,7 @@ it('asks the server for a dry run and words the line from its answer (Rohini\'s 
 })
 
 it('names every consequence the server returns, and what is taken away', async () => {
-  const fin = { ...ROHINI, name: 'Suresh', role: 'finance', preset: ['payments_approve'],
+  const fin = { ...ROHINI, name: 'Sampel', role: 'finance', preset: ['payments_approve'],
                 permissions: ['payments_approve'] }
   mockApi.saveStaffPermissions.mockResolvedValue(plan({
     added: ['review'], removed: ['payments_approve'],
@@ -143,14 +143,14 @@ it('names every consequence the server returns, and what is taken away', async (
   fireEvent.click(toggle('payments_approve'))
   const line = await screen.findByRole('status')
   await waitFor(() => expect(line.textContent).toContain('admin.permEditor.effect.approver_fallback_on'))
-  expect(line.textContent).toContain('admin.permEditor.takes(name=Suresh;list=“admin.perm.payments_approve.name”)')
-  expect(line.textContent).toContain('admin.permEditor.effect.files_widened_assigned(name=Suresh)')
+  expect(line.textContent).toContain('admin.permEditor.takes(name=Sampel;list=“admin.perm.payments_approve.name”)')
+  expect(line.textContent).toContain('admin.permEditor.effect.files_widened_assigned(name=Sampel)')
   expect(line.textContent).not.toContain('admin.permEditor.nothingElse')
 })
 
 it('says the withdrawal approve seat needs every case, in all three languages', async () => {
   // A1.13b review fix: the server names `withdraw_approve_needs_view`; the line is worded per locale.
-  const fin = { ...ROHINI, name: 'Suresh', role: 'finance', preset: ['payments_approve'],
+  const fin = { ...ROHINI, name: 'Sampel', role: 'finance', preset: ['payments_approve'],
                 permissions: ['payments_approve'] }
   mockApi.saveStaffPermissions.mockResolvedValue(plan({
     added: ['award_withdraw_approve'], consequences: ['withdraw_approve_needs_view'],
@@ -159,7 +159,7 @@ it('says the withdrawal approve seat needs every case, in all three languages', 
   fireEvent.click(toggle('award_withdraw_approve'))
   const line = await screen.findByRole('status')
   await waitFor(() => expect(line.textContent).toContain(
-    'admin.permEditor.effect.withdraw_approve_needs_view(name=Suresh)'))
+    'admin.permEditor.effect.withdraw_approve_needs_view(name=Sampel)'))
   for (const messages of [en, ms, ta]) {
     const said = (messages as { admin: { permEditor: { effect: Record<string, string> } } })
       .admin.permEditor.effect.withdraw_approve_needs_view
@@ -241,12 +241,12 @@ it('drops the old preview the moment a new dry run starts, so Save cannot act on
   expect(save.disabled).toBe(false)
 })
 
-it('warns that a Reviewer holding neither Review nor Quality check would leave People (fix 1)', async () => {
+it('S6b (owner Q5): a Reviewer with every switch off draws no warning; they stay listed until Removed', async () => {
   mockApi.saveStaffPermissions.mockResolvedValue(plan({}))
   await open()
-  expect(screen.queryByTestId('unlisted-hint')).toBeNull()
   fireEvent.click(toggle('review'))
-  expect(screen.getByTestId('unlisted-hint').textContent).toBe('admin.permEditor.unlistedHint')
+  expect(screen.queryByTestId('unlisted-hint')).toBeNull()
+  expect(screen.queryByText('admin.permEditor.unlistedHint')).toBeNull()
 })
 
 it('tells a revoked person\'s admin to restore them first, with no switches (fix 8)', async () => {
@@ -281,7 +281,7 @@ describe('Changes', () => {
     expect(items[0].textContent).toContain(
       'admin.permHistory.on(perm=admin.perm.spending.name) · admin.permHistory.off(perm=admin.perm.payments_approve.name)')
     expect(items[0].textContent).toContain(`admin.permHistory.byAt(by=Priya Lead;at=${formatDateTime(AT)})`)
-    expect(items[1].textContent).toContain('admin.permHistory.roleReset(role=admin.role.qc)')
+    expect(items[1].textContent).toContain('admin.permHistory.roleReset(role=admin.role.reviewer)')
     // A super's change names the team, never an address.
     expect(items[1].textContent).toContain('by=admin.permHistory.team')
     // A data migration's change (sprint S1) says so, never a blank "by".
@@ -312,7 +312,7 @@ describe('Changes', () => {
     expect(within(items[1]).queryByRole('button')).toBeNull()
     expect(items[1].textContent).toContain('admin.permHistory.off(perm=admin.perm.qc.name)')
     expect(within(items[2]).queryByRole('button')).toBeNull()                 // a role reset reads as one
-    expect(items[2].textContent).toContain('admin.permHistory.roleReset(role=admin.role.qc)')
+    expect(items[2].textContent).toContain('admin.permHistory.roleReset(role=admin.role.reviewer)')
   })
 
   it('says there is nothing yet, naming the set the person holds', async () => {

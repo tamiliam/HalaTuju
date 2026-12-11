@@ -9,10 +9,11 @@ from unittest import mock
 from django.test import TestCase, override_settings
 from PIL import Image
 
+from apps.courses import staff_membership
 from apps.scholarship import staff_photo, storage
 from apps.scholarship.models import ReviewerProfile, StaffProfile
 from apps.scholarship.tests.factories import (
-    TEST_JWT_SECRET, authed_client, make_admin, make_org, make_source,
+    TEST_JWT_SECRET, authed_client, make_admin, make_org, make_source, make_working_admin,
 )
 
 ME = '/api/v1/admin/me/'
@@ -216,6 +217,7 @@ class TestPhoto(TestCase):
         self._post(upload(image_bytes()))
         path = StaffProfile.objects.get(partner_admin=self.me).photo_path
         with self.captureOnCommitCallbacks(execute=True):
+            staff_membership.erase_history(self.me)   # AdminDeleteView: the role rows first (PROTECT)
             self.me.delete()                       # what AdminDeleteView does (target.delete())
         self.assertIn(path, self.deleted)
 
@@ -234,8 +236,9 @@ class TestTeamAndSourcePhones(TestCase):
     def setUpTestData(cls):
         cls.org = make_org()
         cls.lead = make_admin('org_admin', owning_org=cls.org)
-        cls.shown = make_admin('reviewer', owning_org=cls.org, name='Shown')
-        cls.hidden = make_admin('reviewer', owning_org=cls.org, name='Hidden')
+        # Working staff (signed in): a never-signed-in invitee is not working staff (2026-12-01).
+        cls.shown = make_working_admin('reviewer', owning_org=cls.org, name='Shown')
+        cls.hidden = make_working_admin('reviewer', owning_org=cls.org, name='Hidden')
         StaffProfile.objects.create(partner_admin=cls.shown, phone='011-1111 1111', share_phone_with_team=True,
                                     photo_path=f'staff-photos/{cls.shown.id}/a.webp', street_address='1 Jalan Rahsia')
         StaffProfile.objects.create(partner_admin=cls.hidden, phone='012-2222 2222',
@@ -351,10 +354,10 @@ class TestTheFourthLanguage(TestCase):
         self.assertTrue(reviewer_profile_complete(me))
 
     def test_the_people_list_and_the_picker_name_it_beside_the_codes(self):
-        me = make_admin('reviewer', owning_org=self.org, name='Lina')
+        me = make_working_admin('reviewer', owning_org=self.org, name='Lina')     # signed in: listed
         StaffProfile.objects.create(partner_admin=me, english_fluency='fluent',
                                     other_language='Kadazandusun', other_language_fluency='conversational')
-        quiet = make_admin('reviewer', owning_org=self.org, name='Quiet')
+        quiet = make_working_admin('reviewer', owning_org=self.org, name='Quiet')
         StaffProfile.objects.create(partner_admin=quiet, other_language='Bajau', other_language_fluency='')
         client = authed_client(self.lead)
         with mock.patch('apps.scholarship.storage.create_signed_download_urls', return_value={}):
@@ -403,11 +406,12 @@ class ReviewFixesM1L2L3(TestCase):
         return authed_client(self.lead).get(f'/api/v1/admin/reviewers/{target.id}/').json()
 
     def test_m1_the_detail_serves_a_phone_only_to_reach_a_reviewer_or_when_shared(self):
-        reviewer = make_admin('reviewer', owning_org=self.org)
+        # Working staff (signed in), as recorded on 2026-12-01 (a pending invitee's page opens too: ruling B).
+        reviewer = make_working_admin('reviewer', owning_org=self.org)
         StaffProfile.objects.create(partner_admin=reviewer, phone='011-1111 1111')
-        qc = make_admin('qc', owning_org=self.org)
+        qc = make_working_admin('qc', owning_org=self.org)
         StaffProfile.objects.create(partner_admin=qc, phone='012-2222 2222')
-        shown_qc = make_admin('qc', owning_org=self.org)
+        shown_qc = make_working_admin('qc', owning_org=self.org)
         StaffProfile.objects.create(partner_admin=shown_qc, phone='013-3333 3333', share_phone_with_team=True)
         self.assertEqual(self._detail(reviewer)['phone'], '011-1111 1111')      # can be assigned cases
         self.assertEqual(self._detail(qc)['phone'], '')                          # no review, not shared

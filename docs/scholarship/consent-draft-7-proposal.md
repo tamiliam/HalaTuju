@@ -180,7 +180,7 @@ needed). Nothing here should ship piecemeal.
 1. **Lawyer review.** The consent is the legal artefact and this adds ongoing financial visibility.
 2. **The contract clause.** As it stands, `2026 BPB Student Agreement Final 240726` obliges the
    student to evidence use of funds **to the Donor** (= the Foundation; `counterparty_name` is
-   currently Suresh Thirugnanam), and its Confidentiality clause bars onward disclosure absent
+   currently the org admin), and its Confidentiality clause bars onward disclosure absent
    written agreement. There is no clause permitting reporting to a sponsor. Both documents change
    together or neither does.
 3. **Bump `CONSENT_VERSION` → `2026-draft-7`** (`services.py`).

@@ -30,11 +30,11 @@ spending. Today that is impossible: one person has one role, and only Admin and 
 open the Spending page.
 
 > Payments (option A): "Finance role currently doesn't have clear action items. I would like the role
-> to be able to approve payment — the work that Suresh does today."
+> to be able to approve payment — the work that the org admin does today."
 
 So a payment run becomes: an **Admin PREPARES** (and signs as maker) → **FINANCE APPROVES**, and
 that approval completes the run (Vircle releases the money to students). The organisation admin
-(Suresh) stops countersigning runs. Moving the organisation's money INTO Vircle is a manual step
+(the org admin) stops countersigning runs. Moving the organisation's money INTO Vircle is a manual step
 outside HalaTuju and is not modelled. Finance gets a clear "waiting for you" list, and the "run is
 ready" email goes to Finance. The maker can never be the approver. A third signer must still be
 possible later just by granting a permission.
@@ -60,7 +60,7 @@ possible later just by granting a permission.
 | Layer | Who | How their access is decided |
 |---|---|---|
 | **Platform** (outside this change) | `super`, referral `partner` | Exactly as today. A super passes every permission check and can still fill only ONE signature on a run. A partner has no team permissions. |
-| **Organisation lead** (a fixed tier) | `org_admin` (Suresh) | A fixed bundle that nobody edits: everything the role matrix gives an org_admin today (configuration, gifts, contracts, sponsors' acceptance, assigning cases, managing the team, the parent's contact, billing, requests) **minus countersigning payment runs**. They also act as the **fallback approver** when nobody else can approve a run (see "The payment chain"). |
+| **Organisation lead** (a fixed tier) | `org_admin` (the org admin) | A fixed bundle that nobody edits: everything the role matrix gives an org_admin today (configuration, gifts, contracts, sponsors' acceptance, assigning cases, managing the team, the parent's contact, billing, requests) **minus countersigning payment runs**. They also act as the **fallback approver** when nobody else can approve a run (see "The payment chain"). |
 | **Team members** | today's `admin`, `finance`, `qc`, `reviewer` | **A set of permissions.** `role` stays on the record as the **preset label** (where they sit on People, which invitation letter they get, which Guide chapter they open). The permissions decide what the converted gates allow. |
 
 ### The permission catalogue (8 keys, refined from the code)
@@ -208,7 +208,7 @@ editing an item at any signed status ──▶ draft, every signature cleared (u
   `payments_approve` holders **who have not already signed this run**. **If there are none, the
   organisation admin may approve** (today's path). This one live rule:
   - keeps every other tenant (no Finance person) working exactly as today;
-  - removes Suresh from BrightPath's chain as soon as a Finance person exists;
+  - removes the org admin from BrightPath's chain as soon as a Finance person exists;
   - can never strand a run: the sole approver who is also its maker, the last approver revoked or
     switched mid-run, or a run already `finance_checked` by the only Finance person (see in-flight).
   The payload serves `approver_fallback: true` so the page can explain why the org admin sees the
@@ -231,7 +231,7 @@ editing an item at any signed status ──▶ draft, every signature cleared (u
 |---|---|
 | `draft` | Unchanged. The maker signs and the email now goes to Finance. |
 | `admin_signed`, waiting for the org admin (organisation had no Finance person) | Under the new rule the approver is a `payments_approve` holder. If there is none, the org admin approves under the fallback, exactly as before. |
-| `admin_signed`, waiting for Finance's check (BrightPath today, if Finance exists) | Finance now APPROVES directly, and the run completes on that signature. Suresh's countersignature is skipped, which is the change the owner asked for. |
+| `admin_signed`, waiting for Finance's check (BrightPath today, if Finance exists) | Finance now APPROVES directly, and the run completes on that signature. The org admin's countersignature is skipped, which is the change the owner asked for. |
 | `finance_checked`, waiting for the org admin | Finance has already signed, so distinctness bars them from approving too. Nobody else is eligible, so **the fallback lets the org admin approve, exactly as today**. Nothing is stranded. |
 
 Belt and braces: the cutover note (`docs/scholarship/finance-approves-cutover.md`, Sprint 2) lists
@@ -351,7 +351,7 @@ migration, `courses/views_admin.py`, `courses/views_staff.py`, `courses/urls*.py
 
 ### Sprint 2 — Finance approves payment runs (high: money) · 8.0 h · Stage 2
 
-**Goal:** the owner's option A, live. Admin prepares, Finance approves, Suresh drops out, and
+**Goal:** the owner's option A, live. Admin prepares, Finance approves, the org admin drops out, and
 nothing in flight strands.
 
 **Scope:** `payments.sign` / `cancel` / `set_item` gates on `payments_*` (+ lead-tier
@@ -688,7 +688,7 @@ next free number in the tree; DDL + RLS + policy + ledger row in its docstring).
 | Stage | Sprints | What people notice | Released |
 |---|---|---|---|
 | 1 | S1 | Only the clearer invite message. | Alone |
-| 2 | S2 | Finance approves runs, has a "Waiting for you" list and gets the "ready" email; Suresh stops countersigning. | Alone (money; its own review) |
+| 2 | S2 | Finance approves runs, has a "Waiting for you" list and gets the "ready" email; the org admin stops countersigning. | Alone (money; its own review) |
 | 3 | S3 then S4 | S3: nothing (presets proven identical). S4: the permission editor. **Rohini can be given review + spending the day S4 is live.** | S3 may ship on its own, which keeps the blast radius small; S4 follows |
 
 If BrightPath needs Rohini sooner, the earliest honest point is **S3 live**, using a reviewed SQL

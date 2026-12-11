@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { getPendingSponsorCount, getAdminScopes, getPaymentRuns, type AdminScopes } from '@/lib/admin-api'
 import { adminSignOut } from '@/lib/admin-supabase'
+import { markAdminSigningOut } from '@/lib/adminReturnPath'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { useT } from '@/lib/i18n'
 import { useNavProbes } from '@/lib/useNavProbes'
@@ -27,6 +28,7 @@ import StaffAvatar from '@/components/admin/StaffAvatar'
 import { Icon } from '@/components/admin/icons'
 import { ThemeSegments } from '@/components/DisplaySegments'
 import Link from 'next/link'
+import { teamLabelRole } from '@/lib/staffRole'
 
 /**
  * The console shell: breadcrumb + scope sidebar + the account cluster.
@@ -338,6 +340,12 @@ function Chrome(
     }
     noteLine('notesFromReviewer', newNotes.from_reviewer, '/admin/scholarship')
     noteLine('notesFromOrgAdmin', newNotes.from_org_admin, '/admin/scholarship?assigned=me')
+    // #74: students who have answered something on a case this person holds; the list marks each one.
+    const docs = newNotes.new_documents ?? 0
+    if (docs > 0) {
+      out.push({ key: 'newDocuments', href: '/admin/scholarship?assigned=me', tone: 'info',
+        label: t(`admin.shell.attn.newDocuments${docs === 1 ? 'One' : ''}`, { count: String(docs) }) })
+    }
     return out
   }, [pendingSponsors, requestsWaiting, newNotes, t])
 
@@ -353,14 +361,15 @@ function Chrome(
     ? t('admin.role.super')
     : r === 'source_partner' && role?.source_name
       ? t('admin.sourceConsole.roleLine', { source: role.source_name, role: t('admin.role.source_partner') })
-      : role?.org_name || t(`admin.role.${r}`)
+      : role?.org_name || t(`admin.role.${teamLabelRole(r)}`)
 
   const utility = groups.find((g) => g.scope === 'utility')
   const hrefOf = (id: string) => utility?.items.find((i) => i.id === id)?.href
 
   // ⚠ ONE SIGN-OUT, TWO DOORS (Mobile M6a). The account menu and the phone menu's Log out call THIS
   // function — the exact body the account menu always ran — so the two can never drift apart.
-  const signOut = async () => { await adminSignOut(); router.replace('/admin/login') }
+  // The mark first: a deliberate sign-out never carries `?next=` (review round 2, lib/adminReturnPath).
+  const signOut = async () => { markAdminSigningOut(); await adminSignOut(); router.replace('/admin/login') }
 
   const orgName = role?.owning_org_name ?? role?.org_name
   // The phone row's two lines: the page's own name from the registry, then the gift on a programme

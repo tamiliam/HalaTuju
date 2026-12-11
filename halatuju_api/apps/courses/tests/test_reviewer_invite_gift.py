@@ -17,7 +17,7 @@ from apps.courses import staff_gift
 from apps.courses.models import PartnerAdmin, PartnerOrganisation
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
-    make_programme,
+    make_programme, make_working_admin,
 )
 
 INVITE = '/api/v1/admin/invite/'
@@ -26,6 +26,14 @@ INVITE = '/api/v1/admin/invite/'
 def _gift_ids(row):
     """The gift ids ``row`` covers, read from its `ReviewerGift` rows ([] = every gift)."""
     return [g.id for g in staff_gift.gifts_of(row)]
+
+
+def _intended(row):
+    """S6b: the role an invitee is invited as lives on the Invitation until the first sign-in."""
+    from apps.scholarship.models import Invitation
+    return Invitation.objects.get(partner_admin=row).role
+
+
 APPS = '/api/v1/admin/scholarship/applications/'
 CREATE = 'apps.courses.views_admin.http_requests.post'
 WELCOME = 'apps.courses.views_staff.send_partner_welcome_email'
@@ -73,7 +81,8 @@ class TestTheInviteAsksForTheGift(_Base):
         r = self._invite({'gift_scope': 'one', 'programme_id': self.gift_a.id})
         self.assertEqual(r.status_code, 201, r.content)
         row = PartnerAdmin.objects.get(email='new.reviewer@example.org')
-        self.assertEqual((row.role, _gift_ids(row)), ('reviewer', [self.gift_a.id]))
+        self.assertEqual((row.role, _gift_ids(row)), ('member', [self.gift_a.id]))   # S6b: bare; the gift is kept
+        self.assertEqual(_intended(row), 'reviewer')
 
     def test_a_gift_id_sent_as_text_is_accepted(self):
         r = self._invite({'gift_scope': 'one', 'programme_id': str(self.gift_b.id)})
@@ -107,7 +116,7 @@ class TestTheInviteAsksForTheGift(_Base):
         r = self._invite({'role': 'admin'})
         self.assertEqual(r.status_code, 201, r.content)
         row = PartnerAdmin.objects.get(email='new.reviewer@example.org')
-        self.assertEqual((row.role, _gift_ids(row)), ('admin', []))
+        self.assertEqual((row.role, _gift_ids(row), _intended(row)), ('member', [], 'admin'))
 
     def test_only_the_reviewer_is_gift_scoped(self):
         self.assertEqual(staff_gift.GIFT_SCOPED_ROLES, frozenset({'reviewer'}))
@@ -162,6 +171,11 @@ class TestAGiftAReviewerCannotReadAGiftBCase(_Base):
         self.assertEqual(r.status_code, 201, r.content)
         reviewer = PartnerAdmin.objects.get(email='new.reviewer@example.org')
         self.assertEqual(_gift_ids(reviewer), [self.gift_a.id])
+        # S6b: an invitee holds no role until the first sign-in joins it.
+        self.assertEqual(authed_client(reviewer).get('/api/v1/admin/role/').status_code, 200)
+        reviewer.refresh_from_db()
+        self.assertEqual(reviewer.role, 'reviewer')
+        self.assertEqual(_gift_ids(reviewer), [self.gift_a.id])
         mine = make_application(cohort=make_cohort(programme=self.gift_a), reviewer=reviewer)
         gift_b_case = make_application(cohort=make_cohort(programme=self.gift_b))
         self.assertEqual(gift_b_case.programme_id, self.gift_b.id)
@@ -183,10 +197,12 @@ class TestTheReport(_Base):
         return out.getvalue()
 
     def test_lists_only_reviewers_with_no_gift_and_writes_nothing(self):
-        unchosen = make_admin('reviewer', owning_org=self.bp, name='Hidden Name',
-                              email='hidden.person@example.org')
-        chosen = make_admin('reviewer', owning_org=self.bp, gifts=[self.gift_a])
-        an_admin = make_admin('admin', owning_org=self.bp)
+        # Working staff (signed in): the report reads the assignable rule, which leaves out a
+        # never-signed-in invitee (owner, 2026-12-01). The gift and the role decide here, not the sign-in.
+        unchosen = make_working_admin('reviewer', owning_org=self.bp, name='Hidden Name',
+                                      email='hidden.person@example.org')
+        chosen = make_working_admin('reviewer', owning_org=self.bp, gifts=[self.gift_a])
+        an_admin = make_working_admin('admin', owning_org=self.bp)
         before = list(PartnerAdmin.objects.order_by('id').values_list('id', 'programme_id', 'is_active'))
 
         text = self._report()
@@ -209,10 +225,10 @@ class TestTheReport(_Base):
     def test_an_admin_who_holds_review_is_listed_too(self):
         # Regression (A1.3 review): the report read role='reviewer' only, so an admin given the
         # `review` permission (assignable, gift NULL) was missed. Same rule as the assignable list.
-        reviews = make_admin('admin', owning_org=self.bp, name='Hidden Admin',
-                             email='hidden.admin@example.org')
+        reviews = make_working_admin('admin', owning_org=self.bp, name='Hidden Admin',
+                                     email='hidden.admin@example.org')     # signed in: working staff
         PartnerAdmin.objects.filter(pk=reviews.pk).update(permissions=['review'])
-        plain = make_admin('admin', owning_org=self.bp)
+        plain = make_working_admin('admin', owning_org=self.bp)
         before = list(PartnerAdmin.objects.order_by('id').values_list('id', 'programme_id', 'permissions'))
 
         text = self._report()

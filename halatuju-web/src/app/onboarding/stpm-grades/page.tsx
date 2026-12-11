@@ -8,17 +8,20 @@ import FlowHeader from '@/components/FlowHeader'
 import { PHONE_GUTTER, PHONE_ROWS } from '@/lib/phoneSection'   // rule 15 (Mobile M4c)
 import StpmSubjectRow, { StpmCountTag } from '@/components/StpmSubjectRow'
 import { MUET_BANDS } from '@/lib/subjects'
-import { STPM_SUBJECTS, stpmSubjectLabel, STPM_GRADES } from '@/lib/stpmResultsSubjects'
+import { STPM_SUBJECTS, STPM_GRADES } from '@/lib/stpmResultsSubjects'
 import { calculateCgpa, type StpmCgpaResult } from '@/lib/api'
 import SpmResultsBlock, { useSpmResultsBlock } from '@/components/SpmResultsBlock'
 import { keepOneHigherLocally } from '@/lib/resultsLocal'
 import { KEY_STPM_STREAM, KEY_STPM_GRADES, KEY_MUET_BAND, KEY_KOKO_SCORE, KEY_STPM_KOKO_CONFIRMED, KEY_STPM_CGPA, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE } from '@/lib/storage'
+import { forgetSpmSwitch } from '@/lib/resultsSwitch'
+import { markTertiaryCompleted } from '@/lib/heldResultsLocal'
+import { setOnboardingReturn } from '@/lib/scholarship'
 
 type Stream = 'science' | 'arts'
 
 export default function StpmGradesPage() {
   const router = useRouter()
-  const { t, contentLocale } = useT()
+  const { t } = useT()
 
   const [stream, setStream] = useState<Stream | null>(null)
   const [stpmGrades, setStpmGrades] = useState<Record<string, string>>({ PA: '' })
@@ -54,12 +57,12 @@ export default function StpmGradesPage() {
     if (!stream) return []
     return STPM_SUBJECTS.filter(
       s => s.stream === stream || s.stream === 'both'
-    )
+    ).sort((a, b) => a.name.localeCompare(b.name))
   }, [stream])
 
   // All non-PA subjects for the elective slot (any stream)
   const allOptionalSubjects = useMemo(() => {
-    return STPM_SUBJECTS.filter(s => s.id !== 'PA')
+    return STPM_SUBJECTS.filter(s => s.id !== 'PA').sort((a, b) => a.name.localeCompare(b.name))
   }, [])
 
   const handleStreamChange = (newStream: Stream) => {
@@ -152,8 +155,17 @@ export default function StpmGradesPage() {
     localStorage.setItem(KEY_EXAM_TYPE, 'stpm')
     // Completed, so it is a RESULT and not merely a selection — see results_exam_type.
     localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'stpm')
+    markTertiaryCompleted(localStorage)   // round 2: newer than a switch to SPM, so it is kept
+    forgetSpmSwitch(sessionStorage)   // pre-U sprint: completing STPM cancels a pending switch to SPM
     // One higher qualification at a time (S3a, D11/D13): the server clears the third route's too.
     keepOneHigherLocally('stpm', localStorage)
+    // TD-706 review round 1: sent here by the STPM quiz on its way back to the scholarship form.
+    // The profile step still runs (it saves the grades to the server), then its return marker sends
+    // the student back to the quiz, which returns to the form. Only the literal 'application' is
+    // honoured, mapped to a fixed path; the query value is never used as a URL.
+    if (new URLSearchParams(window.location.search).get('return') === 'application') {
+      setOnboardingReturn('/stpm/quiz?return=application')
+    }
     router.push('/onboarding/profile')
   }
 
@@ -249,7 +261,7 @@ export default function StpmGradesPage() {
                       <option value="">{t('onboarding.stpmSelectSubject')}</option>
                       {streamSubjects
                         .filter(s => !allSelected.includes(s.id) || s.id === subjectId)
-                        .map(s => <option key={s.id} value={s.id}>{stpmSubjectLabel(s, contentLocale)}</option>)}
+                        .map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   }
                   grade={subjectId ? gradeSelect(subjectId) : undefined}
@@ -267,7 +279,7 @@ export default function StpmGradesPage() {
                       <option value="">{t('onboarding.stpmElective')}</option>
                       {allOptionalSubjects
                         .filter(s => !allSelected.includes(s.id) || s.id === electiveSubject)
-                        .map(s => <option key={s.id} value={s.id}>{stpmSubjectLabel(s, contentLocale)}</option>)}
+                        .map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   }
                   grade={electiveSubject ? gradeSelect(electiveSubject) : undefined}

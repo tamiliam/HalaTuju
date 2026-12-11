@@ -183,9 +183,10 @@ _LADDER_CHIPS = {'identity': _identity_red_chips, 'academic': _academic_red_chip
 
 def _add_genuineness_caveat(application, fact, docs, step):
     """Surface WHY the genuineness step bit (the 'Official' dimension), decoupled from the content
-    chips. Identity → ``ic_low_confidence``; academic → ``document_not_genuine``; pathway → the
-    confident ``offer_not_official`` when fake (step 2, an award CONFIDENT_DISQUALIFIER), else the
-    softer ``document_not_genuine`` (suspect / cropped)."""
+    chips. Identity → ``ic_low_confidence``; academic → ``document_not_genuine``; pathway →
+    ``offer_not_official`` when fake (step 2), else the softer ``document_not_genuine`` (suspect /
+    cropped). Since P2b2 (request #90) ``offer_not_official`` is a caveat line only, no longer an award
+    CONFIDENT_DISQUALIFIER: a not-official offer is a red Type chip, so the card reads Can't verify."""
     if step == 0:
         return
     st = _suspect_genuineness(application, docs)
@@ -229,15 +230,52 @@ def _held_label(application):
     return courses_public.QUALIFICATION_LABELS.get(kind, kind)
 
 
-def _apply_genuineness_ladder(application, facts):
-    """Rebuild the identity/academic/pathway band as ``max(base, genuineness_step + red_chips)``,
-    floored at 'gap' (income keeps the flat cap). Downgrade-only: a genuine doc with clean content
-    (step 0, 0 chips) leaves the base untouched.
+# ── Request #90 P2b2 (2026-12-10): the CARD POINTS set the Identity, Academic and Pathway bands ──
+# Key document v1.2 (halatuju_api/docs/card-points-system.html): the points of the v1.1 chips REPLACE the
+# ladder arithmetic above, the TD-114 unscored floor and the base band's under-claims for these three cards.
+# The chips come from the ONE adapter (``card_chips``, ruling Q7 a), imported lazily so that importing an
+# engine never loads a chip module (import fence, lock 3). The ladder below now runs only for a card the
+# points cannot score (its document asked for as optional, not required: no card input), so such a card
+# keeps today's band. The caveat lines (ic_low_confidence, document_not_genuine, offer_not_official) are
+# still written: they say WHY, and none of them is a disqualifier any more (offer_not_official left
+# ``award.CONFIDENT_DISQUALIFIERS`` in P2b2: a not-official offer is a red Type, so Can't verify).
+# Income keeps its own model (P2f2 moves it).
 
-    PATHWAY uses the EFFECTIVE step (raw − the reporting-date bonus) for the BAND, but the RAW step
-    for the caveat — so a suspect-with-bonus offer can read Certain while the tile still carries the
-    truthful "may not be a genuine original" line (the Official chip stays amber, Check-2 still
-    requests the official copy). A ``str_verified``-style evidence line explains the lift."""
+#: The verdict status of each card-points band. Status stays the old four words so every reader of
+#: ``status`` (narrative, audit, cockpit) keeps working; ``fact['band']`` carries the exact band
+#: (``fact_bands`` reads it first). Rule not met and Can't verify are both 'gap' (a rule fact already was).
+STATUS_OF_BAND = {'certain': 'verified', 'probable': 'review', 'unsure': 'recommend',
+                  'unverifiable': 'gap', 'ruleNotMet': 'gap'}
+
+
+def card_point_scores(application, facts) -> dict:
+    """``{card: {'points', 'band', 'waiting', 'type_red'}}`` for the cards this application is scored on.
+    Pathway Rule not met comes from the facts' own rule codes (a private / funded / out-of-intake place);
+    Academic Rule not met from what the document shows (``academic_document_rule``)."""
+    from . import card_chips          # lazy: card_chips loads the chip modules (import fence, lock 3)
+    return card_chips.card_scores(application, card_chips.verdict_rule_codes(facts))
+
+
+def _set_card_band(fact, score):
+    """The card points' band on the fact. P2b2 review r1 finding 1: a card still Waiting (a document not
+    read yet, our read service down, a result still owed) adds no points, so its band can be Certain; its
+    STATUS is held at 'review', never 'verified', so no reader of status (the cockpit tile, the
+    submission_review ledger) calls a card Certain before its documents are read. The band stays as it is
+    (key document: Waiting is a display flag, never a band)."""
+    fact['band'] = score['band']
+    fact['points'] = score['points']
+    fact['waiting'] = bool(score['waiting'])
+    status = STATUS_OF_BAND[score['band']]
+    if fact['waiting'] and status == 'verified':
+        status = 'review'
+    fact['status'] = status
+
+
+def _apply_genuineness_ladder(application, facts):
+    """P2b2: the Identity / Academic / Pathway band is the card points' band (``card_point_scores``), with
+    the genuineness caveat lines added as before. A card the points cannot score keeps the old ladder
+    (``_ladder_band``). Income is untouched here."""
+    scores = card_point_scores(application, facts) if any(f['fact'] in _LADDER_DOCS for f in facts) else {}
     for fact in facts:
         docs = _LADDER_DOCS.get(fact['fact'])
         if not docs:
@@ -248,22 +286,35 @@ def _apply_genuineness_ladder(application, facts):
                 docs = ['higher_results', 'results_slip']   # unscored ("not checked") → Probable
             docs = _without_spm_scored_higher(application, fact, docs)
         step = _genuineness_step(application, docs)
-        band_step = step
-        if fact['fact'] == 'pathway':
-            band_step = _pathway_effective_step(application)
-            if band_step < step:                 # the bonus fired — say why the band lifted
-                fact['evidence'].append(_item('offer_reporting_official'))
-        chips = _LADDER_CHIPS[fact['fact']](application)
-        try:
-            base_i = _BAND_LADDER.index(fact['status'])
-        except ValueError:
-            base_i = 0
-        band_i = max(base_i, band_step + chips)
-        if band_i == 0 and _genuineness_unscored(application, docs):     # TD-114
-            band_i = _UNSCORED_FLOOR
-        fact['status'] = _BAND_LADDER[min(band_i, len(_BAND_LADDER) - 1)]
+        score = scores.get(fact['fact'])
+        if score is not None:
+            _set_card_band(fact, score)
+        else:
+            _ladder_band(application, fact, docs, step)
         _add_genuineness_caveat(application, fact, docs, step)
     return facts
+
+
+def _ladder_band(application, fact, docs, step):
+    """The pre-P2b2 ladder, for a card the points cannot score: ``max(base, genuineness_step +
+    red_chips)``, floored at 'gap', with the TD-114 unscored floor.
+
+    PATHWAY uses the EFFECTIVE step (raw − the reporting-date bonus) for the BAND, but the RAW step
+    for the caveat. A ``str_verified``-style evidence line explains the lift."""
+    band_step = step
+    if fact['fact'] == 'pathway':
+        band_step = _pathway_effective_step(application)
+        if band_step < step:                 # the bonus fired — say why the band lifted
+            fact['evidence'].append(_item('offer_reporting_official'))
+    chips = _LADDER_CHIPS[fact['fact']](application)
+    try:
+        base_i = _BAND_LADDER.index(fact['status'])
+    except ValueError:
+        base_i = 0
+    band_i = max(base_i, band_step + chips)
+    if band_i == 0 and _genuineness_unscored(application, docs):     # TD-114
+        band_i = _UNSCORED_FLOOR
+    fact['status'] = _BAND_LADDER[min(band_i, len(_BAND_LADDER) - 1)]
 
 
 def _without_spm_scored_higher(application, fact, docs):

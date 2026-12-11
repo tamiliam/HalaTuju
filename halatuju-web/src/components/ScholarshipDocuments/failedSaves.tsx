@@ -54,7 +54,10 @@ export function useFailedSaves() {
     })
   }
 
-  return { failed, pending, begin, settle }
+  /** Whether *ticket* is still the newest save of field *k* (the same test `settle` uses). */
+  const isLatest = (ticket: SaveTicket, k: string) => latest.current[k] === ticket.n
+
+  return { failed, pending, begin, settle, isLatest }
 }
 
 /** The alert for the failed fields among `fields`, drawn beside the answers it is about. */

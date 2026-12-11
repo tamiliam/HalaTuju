@@ -4,6 +4,7 @@ the one long read is now a helper per document family, same calls in the same or
 
 import logging
 import re
+from contextlib import contextmanager
 
 from django.utils import timezone
 
@@ -14,6 +15,7 @@ from ..read_errors import EMPTY_ANSWER, OCR_SERVICE_FAILED, is_ai_service_error,
 from .authenticity import add_read_authenticity
 from .judge import _any_field_filled, doc_student_verdict
 from .ocr import _doc_usage_ctx
+from .warning_topics import KEY as _WARNING_TOPICS_KEY
 from .. import vision as _v   # seams resolve on the package: one patch target reaches every caller
 
 logger = logging.getLogger(__package__)   # 'apps.scholarship.vision', one name as before the split
@@ -27,7 +29,12 @@ logger = logging.getLogger(__package__)   # 'apps.scholarship.vision', one name 
 #: 1.3.0 (OCR-first S5, 2026-11-20): the AI fallback reads on 3.8 Flash only (`slip_read.py`) — a
 #: closed grade enum, every answer checked, one 3.8 retry, a malformed answer a failed read; the
 #: diag's ``ai_calls`` says 2 when the retry answered.
-SLIP_READER_VERSION = 'spm_slip 1.3.0'
+#: 1.4.0 (spm-slip-guard, 2026-12-01, doc 6921): the parser also hands a SHORT read to the AI read — a
+#: subject total on a line split from its JUMLAH, a missing compulsory subject, an orphan subject or
+#: grade line (`slip_guard.under_read`). No row is recovered; a read that stands is unchanged.
+#: 1.5.0 (spm-slip-guard round 3): BM counts only as the first graded row; a split or noisy band
+#: modifier, a quote-hung orphan grade, the larger of two printed totals all send the slip to the AI.
+SLIP_READER_VERSION = 'spm_slip 1.5.0'
 
 #: Results that are NOT SPM, by the title the page prints, beside the higher kinds `results_kind`
 #: already recognises (STPM / Matriculation / Asasi / Diploma). Whole words only. A vocational
@@ -180,9 +187,13 @@ def _offer_context(doc, page1_text):
     return {'profile_nric': getattr(profile, 'nric', '') or '', 'page1_ocr': page1_text or ''}
 
 
-#: Keys of a read kept on the stored record beside its fields (S4: the offer reader's version + inputs).
+#: Keys of a read kept on the stored record beside its fields (S4: the offer reader's version + inputs;
+#: TD-735: a transcript's display-only year, `exam_year_read`, which no score or empty-read check sees;
+#: case 1048: the salary slip's display-only `warning_topics`, one code per warning).
 _EX_KEPT = ('parser_version', 'stpm_rows_from_entry', 'stpm_rows_sign_from_point', 'approval_read_error',
-            'approval_read_until', 'offer_reader_version', 'offer_reader_inputs', '_slip_ocr_diag')
+            'approval_read_until', 'offer_reader_version', 'offer_reader_inputs', '_slip_ocr_diag',
+            'exam_year_read', _WARNING_TOPICS_KEY,
+            'semester_reader_version', 'semester_reader_inputs')   # semester method Phase 1: the stamp
 
 
 
@@ -261,8 +272,10 @@ def _read_offer_letter(doc, ocr, _o, image_fn):
     _otext = (_o.get('text') if _o.get('text') is not None else (_r or {}).get('text', '')) or ''
     _ctx = _offer_context(doc, _otext)
     refused = {}
+    _profile = getattr(getattr(doc, 'application', None), 'profile', None)   # UMS C2: the 'partial' net
     ex = exact_offer_read(_otext, prior=getattr(doc, 'vision_fields', None), image=image,
-                          content_type=doc.content_type, why=refused, **_ctx)
+                          content_type=doc.content_type, why=refused,
+                          profile_name=getattr(_profile, 'name', '') or '', **_ctx)
     why = rules_lane_verdict(ex) if ex is not None else ''
     fallback = {'lane': ex.get('rules_lane'), 'reason': why} if why else (refused if ex is None and refused else None)
     if fallback:
@@ -283,7 +296,7 @@ def _read_birth_certificate(doc, ocr, image_fn, pre_words):
     the version (bilingual / mono), and reads each field from its label brackets — and returns
     None for a cropped/odd doc (so it can't invent a missing section, #27). On None → the gated
     Gemini-image fallback; OCR-text only if the image can't be fetched."""
-    from ..bc_parse import parse_bc
+    from ..bc_parse import BC_READER_VERSION, parse_bc
     image = image_fn()
     if pre_words is not None:
         wd = {'words': pre_words, 'error': None}
@@ -299,12 +312,18 @@ def _read_birth_certificate(doc, ocr, image_fn, pre_words):
         r = ocr if ocr is not None else _v.ocr_document(doc)
         ex = _v.extract_document_fields(r.get('text', ''), doc.doc_type)
         ex['capture'] = 'ai'
+    # Request #90 review F7: the fallback read carries the deterministic reader's version too — it is
+    # that reader's deferral which sent the document here. Only on a read with a real field filled
+    # (review r2): the stamp is not in `judge.BOOKKEEPING_FIELDS`, so on a blank answer it would make
+    # `_any_field_filled` true and turn the stored 'wrong_doc' into 'ok'. A blank read stays unstamped.
+    if parsed is None and isinstance(ex.get('fields'), dict) and _any_field_filled(ex['fields']):
+        ex['fields']['_bc_reader_version'] = BC_READER_VERSION
     return ex
 
 
 def _read_labelled_doc(doc, ocr, image_fn):
     """Every other type: the OCR text, read by its labels first, else by Gemini on the text."""
-    from ..doc_parse import parse_by_labels, rules_parser_version   # deterministic-first
+    from ..doc_parse import not_the_bill_read, parse_by_labels, rules_parser_version   # deterministic-first
     r = ocr if ocr is not None else _v.ocr_document(doc)
     if r['error'] or not (r['text'] or '').strip():   # Vision OCR down → OUR outage (TD-392a), not the file
         return {'fields': {}, 'warnings': [], 'error': (f"{OCR_SERVICE_FAILED}: {r['error']}"
@@ -312,7 +331,10 @@ def _read_labelled_doc(doc, ocr, image_fn):
     # Deterministic label capture first (never raises); None → Gemini. TD-319: so does an EPF table read 'unknown'.
     from ..epf_contribution_fallback import deterministic_or_epf_fallback
     parsed = parse_by_labels(doc.doc_type, r['text'])
-    if parsed is not None:
+    not_bill = None if parsed is not None else not_the_bill_read(doc.doc_type, r['text'])
+    if not_bill is not None:          # S6 item 5: an Express Payment screen, not a bill: no Gemini read
+        ex = not_bill
+    elif parsed is not None:
         ex = deterministic_or_epf_fallback(doc.doc_type, parsed, r['text'], _v.extract_document_fields)
         version = rules_parser_version(doc.doc_type, r['text'])   # OCR-first S6: the rules lane
         if version and ex.get('capture') == 'deterministic':   # never on a Gemini-filled 'mixed' read
@@ -320,14 +342,45 @@ def _read_labelled_doc(doc, ocr, image_fn):
     else:
         ex = _v.extract_document_fields(r['text'], doc.doc_type)
         ex['capture'] = 'ai'
+    # TD-718: an STR application details page is not a proof, whichever reader (rules / Gemini) read it.
+    from ..str_application_page import guard_str_source
+    ex = guard_str_source(doc.doc_type, ex, r['text'])
     return _read_approval(doc, ex, r['text'], image_fn)   # #374: informal income docs — one image call
+
+
+def _read_semester_result(doc, ocr, image_fn):
+    """Semester method Phase 1: the semester reader (`semester_read.read_semester`, through
+    `extract_document_fields`) on the uploaded file. An all-empty answer is a failed read, as for any AI
+    read (`_empty_answer_failed`), unless the page was read as another kind of document: that keeps its
+    kind, so the verdict can say "wrong document". With no file to show, the text read stands as before
+    (the old shape: no `semester_*` keys, no `student_no`, no stamp). The student number is dropped there
+    too (review r4, Finding 3): the old shape never had it, and a text read holding only that number is no
+    read of the result (it must not count as a filled field)."""
+    image = image_fn()
+    if image is None:
+        ex = _read_labelled_doc(doc, ocr, image_fn)
+        if isinstance(ex.get('fields'), dict):
+            ex['fields'] = {k: v for k, v in ex['fields'].items()
+                            if not k.startswith('semester_') and k != 'student_no'}
+        return ex
+    return _semester_file_read(doc, image)
+
+
+def _semester_file_read(doc, image):
+    """The semester reader on the file, and whether its answer is kept or emptied (pinned by the
+    ``semester_reader`` model; the text read above is not that model's read)."""
+    from .semester_read import keeps_wrong_kind
+    ex = _v.extract_document_fields('', doc.doc_type, image=image, content_type=doc.content_type)
+    ex['capture'] = 'ai'
+    return ex if keeps_wrong_kind(ex) else _empty_answer_failed(ex)
 
 
 def _build_read_result(doc, ex, *, names, postcode, city, street, check_address):
     """The stored record of a read: its fields and the student-facing verdict, or the error."""
     if ex['error']:   # OUR AI outage is a deferred read ('review_manually'), never the student's 'unreadable'
         svc = is_ai_service_error(ex['error'])
-        return {'fields': {}, 'warnings': [], 'student_verdict': 'review_manually' if svc else 'unreadable', **{k: ex[k] for k in ex if k in _EX_KEPT},
+        kept = {k: ex[k] for k in ex if k in _EX_KEPT and k != _WARNING_TOPICS_KEY}   # no warnings, no topics
+        return {'fields': {}, 'warnings': [], 'student_verdict': 'review_manually' if svc else 'unreadable', **kept,
                 'capture': ex.get('capture', 'ai'), 'error': ex['error'], 'service_error': svc}
     verdict = doc_student_verdict(doc.doc_type, ex['fields'], names=names,
                                   postcode=postcode, city=city, street=street,
@@ -359,18 +412,59 @@ def _store_field_read(doc, result):
     return result
 
 
-def _run_field_extraction_impl(doc, *, names, postcode='', city='', street='', check_address=False, ocr=None) -> dict:
-    """Extract fields + a deterministic student-facing verdict, store on the doc. Never blocks,
-    never raises. Pass ``ocr`` to reuse a prior OCR pass.
+#: The doc types an offline read (`read_fields_offline`) is proven for: their whole read (the labelled
+#: reader, `read_approval`, the genuineness scorer) runs on the text alone, or reaches a seam the offline
+#: guard refuses. EPF only (TD-EPF-1 Path B): another type needs its own review before it is added.
+OFFLINE_DOC_TYPES = frozenset({'epf'})
 
-    The **results slip** is read DETERMINISTICALLY by positional OCR first (the standardised SPM
-    table parses by geometry, immune to row-transposition); only if that can't lock onto the table
-    does it fall back to the IMAGE with Gemini. Higher results: `higher_results.extract`."""
+
+class PaidCallRefused(Exception):
+    """An offline read (`read_fields_offline`) reached a network or paid call (a Storage fetch, a Vision
+    or a Gemini call). The call was NOT made; the read is refused as a whole and nothing is stored.
+    The message names the seam only, never document text."""
+
+
+class _OfflineGuard:
+    """The seams of an offline read: each one refuses, and notes that it was reached, so a refusal a
+    caller swallows (`deterministic_or_epf_fallback` catches every exception) still refuses the read."""
+
+    def __init__(self):
+        self.reached = []
+
+    def refuse(self, seam):
+        self.reached.append(seam)
+        raise PaidCallRefused(seam)
+
+    def extract(self, *_args, **_kwargs):
+        self.refuse('gemini')
+
+    @contextmanager
+    def gemini_refused(self):
+        """While the read runs, the package seam `vision.extract_document_fields` (the one every reader in
+        this module calls) is this guard's refusal, then put back. The readers are NOT handed the refusal
+        as an argument: `_read_labelled_doc` is pinned by the ``semester_reader`` model (the text path
+        `_read_semester_result` falls back to), so its source stays as it is. Process-wide while it runs:
+        for a management command (one thread), never a request."""
+        saved = _v.extract_document_fields
+        _v.extract_document_fields = self.extract
+        try:
+            yield
+        finally:
+            _v.extract_document_fields = saved
+
+
+def _compute_field_read(doc, *, names, postcode='', city='', street='', check_address=False, ocr=None,
+                        offline=None) -> dict:
+    """The read itself (dispatch by type, the verdict, the genuineness step), NOT stored. ``offline``
+    (an `_OfflineGuard`) refuses the Storage fetch; None = the normal read. The Gemini text read is
+    refused by the caller around this call (`_OfflineGuard.gemini_refused`)."""
     # A full-pipeline ocr dict (ocr_document_full) may carry the fetched bytes + the word
     # boxes from its single Vision call — reuse them instead of re-downloading / re-billing.
     _o = ocr if isinstance(ocr, dict) else {}
 
     def _image():
+        if offline is not None:
+            offline.refuse('storage')
         return _o['image'] if _o.get('image') is not None else _v._fetch_image_bytes(doc.storage_path)
 
     pre_words = _o.get('words')                 # None = not computed (compute if needed)
@@ -383,10 +477,50 @@ def _run_field_extraction_impl(doc, *, names, postcode='', city='', street='', c
         ex = _read_higher_results(doc, ocr, _image)
     elif doc.doc_type == 'birth_certificate':
         ex = _read_birth_certificate(doc, ocr, _image, pre_words)
+    elif doc.doc_type == 'semester_result':
+        ex = _read_semester_result(doc, ocr, _image)
     else:
         ex = _read_labelled_doc(doc, ocr, _image)
 
     result = _build_read_result(doc, ex, names=names, postcode=postcode, city=city, street=street,
                                 check_address=check_address)
     add_read_authenticity(doc, result, ocr=ocr, image=image, image_fn=_image)
+    return result
+
+
+def _run_field_extraction_impl(doc, *, names, postcode='', city='', street='', check_address=False, ocr=None) -> dict:
+    """Extract fields + a deterministic student-facing verdict, store on the doc. Never blocks,
+    never raises. Pass ``ocr`` to reuse a prior OCR pass.
+
+    The **results slip** is read DETERMINISTICALLY by positional OCR first (the standardised SPM
+    table parses by geometry, immune to row-transposition); only if that can't lock onto the table
+    does it fall back to the IMAGE with Gemini. Higher results: `higher_results.extract`."""
+    result = _compute_field_read(doc, names=names, postcode=postcode, city=city, street=street,
+                                 check_address=check_address, ocr=ocr)
+    return _store_field_read(doc, result)
+
+
+def read_fields_offline(doc, *, text, names, postcode='', city='', street='', check_address=False) -> dict:
+    """TD-EPF-1 Path B: the SAME read `run_field_extraction_for_document` runs (`_compute_field_read`: the
+    labelled reader, `deterministic_or_epf_fallback`, the parser stamp, `read_approval`, the verdict, the
+    genuineness step) on ``text`` already held (the kept OCR text), handed in as the read's ``ocr``. Every
+    network or paid seam is refused (`_OfflineGuard`): no Storage fetch, no Vision, no Gemini. Raises
+    `PaidCallRefused` when the read reached one (e.g. an EPF contribution table read 'unknown', which a
+    normal read sends to Gemini). NOTHING is stored: the caller writes through `store_field_read`.
+    Only `OFFLINE_DOC_TYPES` (ValueError otherwise)."""
+    if doc.doc_type not in OFFLINE_DOC_TYPES:
+        raise ValueError(f'read_fields_offline: not proven for doc type {doc.doc_type!r}')
+    guard = _OfflineGuard()
+    with guard.gemini_refused():
+        result = _compute_field_read(doc, names=names, postcode=postcode, city=city, street=street,
+                                     check_address=check_address, ocr={'text': text or '', 'error': ''},
+                                     offline=guard)
+    if guard.reached:                            # refused inside a caller that swallows errors
+        raise PaidCallRefused(guard.reached[0])
+    return result
+
+
+def store_field_read(doc, result):
+    """Store a read made by `read_fields_offline` exactly as a normal read is stored (`_store_field_read`:
+    the clobber guard, TD-407's kept genuineness score, ``vision_fields_run_at``)."""
     return _store_field_read(doc, result)

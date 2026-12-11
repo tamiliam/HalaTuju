@@ -94,7 +94,7 @@ def _degree_course():
 
 def _app(profile_fields, plan, stage='shortlisted', **kw):
     _degree_course()
-    student = make_student(name='Priya', nric='030101-14-1234', **profile_fields)
+    student = make_student(name='Priya', nric='030303-14-1234', **profile_fields)
     return make_application(stage, student=student, **plan, **kw)
 
 
@@ -200,7 +200,9 @@ class TestTheReviewerSeesWhatItIs(TestCase):
             self.assertNotIn(false_chip, codes)
         item = next(i for i in f['unresolved'] if i['code'] == 'results_slip_is_higher')
         self.assertEqual(item['params'], {'kind': 'STPM'})
-        self.assertEqual(f['status'], 'review')
+        # Key doc v1.2, Academic "Document in the wrong slot": an STPM certificate in the SPM slot is a red
+        # Type (6) with the slot's chips red = Can't verify.
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
         self.assertNotIn("'E'", repr(f))                             # Lulus Penuh never read as E
         self.assertEqual(_academic_red_chips(_fresh(app)), 0)
 
@@ -212,14 +214,16 @@ class TestTheReviewerSeesWhatItIs(TestCase):
 
     @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
     def test_a_pre_c3_spm_list_score_is_no_signal(self):
-        """Scored against the SPM lists alone (1.4.0): not a measurement of an STPM slip → no step,
-        no "may not be genuine" caveat, no anomaly — the card is Probable on the base band."""
+        """Scored against the SPM lists alone (1.4.0): not a measurement of an STPM slip → no
+        "may not be genuine" caveat, no anomaly; the band is the wrong-slot band."""
         app = _app(SPM_HELD, POLY)
         doc = _doc(app, 'results_slip', STPM_CERT_READ, authenticity=PRE_C3_SPM_SCORE)
         self.assertTrue(wrong_slip.spm_genuineness_skipped(doc))
         f = _academic(app)
         self.assertNotIn('document_not_genuine', _codes(f['unresolved']))
-        self.assertEqual(f['status'], 'review')
+        # Key doc v1.2, Academic "Document in the wrong slot": an STPM certificate in the SPM slot is a red
+        # Type (6) with the slot's chips red = Can't verify.
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
         self.assertIsNone(anomaly_engine._detect_document_not_genuine(_fresh(app)))
 
     @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
@@ -232,16 +236,20 @@ class TestTheReviewerSeesWhatItIs(TestCase):
         self.assertFalse(wrong_slip.spm_genuineness_skipped(doc))
         f = _academic(app)
         self.assertIn('document_not_genuine', _codes(f['unresolved']))
-        self.assertEqual(f['status'], 'recommend')                  # C3's step 2 (not_<type>): Unsure
+        # Key doc v1.2, Academic "Document in the wrong slot": an STPM certificate in the SPM slot is a red
+        # Type (6) with the slot's chips red = Can't verify.
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
         self.assertIsNotNone(anomaly_engine._detect_document_not_genuine(_fresh(app)))
 
     @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
-    def test_c3_genuine_keeps_the_card_where_c3_put_it(self):
+    def test_c3_genuine_adds_no_not_genuine_caveat(self):
         app = _app(SPM_HELD, POLY)
         _doc(app, 'results_slip', STPM_CERT_READ, authenticity=C3_GENUINE)
         f = _academic(app)
         self.assertNotIn('document_not_genuine', _codes(f['unresolved']))
-        self.assertEqual(f['status'], 'review')
+        # Key doc v1.2, Academic "Document in the wrong slot": an STPM certificate in the SPM slot is a red
+        # Type (6) with the slot's chips red = Can't verify.
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
 
     def test_an_spm_slip_is_untouched(self):
         app = _app(SPM_HELD, POLY)

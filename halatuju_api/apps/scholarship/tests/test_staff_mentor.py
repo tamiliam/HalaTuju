@@ -2,8 +2,9 @@
 
 Doors, each driven through the real endpoints where one exists:
 
-- ADD (`admin/mentors/staff/`): org_admin / admin / reviewer / qc of the caller's organisation only; finance,
-  a super, a source user, a mentor login, a revoked row → refused; already a mentor → 409; another
+- ADD (`admin/mentors/staff/`): org_admin / admin / reviewer of the caller's organisation only (S6c: a leftover
+  qc row as a reviewer, a leftover finance row as an admin); a super, a source user, a mentor login, a revoked row
+  → refused; already a mentor → 409; another
   organisation's staff → 404; an admin (read-only) and a reviewer → 403. No email; no invitation.
 - IN: the staff mentor reaches the 7c desk AND keeps every staff route of their role; a staff member
   WITHOUT a mentor record is refused the desk; `admin/role/` says `mentoring`.
@@ -13,7 +14,7 @@ Doors, each driven through the real endpoints where one exists:
   Finance. Mentor again brings the mentor back, never an assignment; a Restore or a role change back
   brings nothing back.
 - 7a's mentor doors refuse a staff mentor, and `_switch_off` is NEVER reached for one.
-- A FINANCE ROW IS NEVER AN ACTIVE MENTOR through any door (lead ruling).
+- A LEFTOVER FINANCE ROW mentors as the Admin it reads as (S6c; before, the 2026-11-01 lead ruling refused it).
 - READERS: the Mentors list's tag and counts, the student's tab (the phone only once switched on),
   the profile's rules (`works_with_students`, `mentoring_area`), the self-mentor rule.
 """
@@ -54,10 +55,11 @@ class _Base(TestCase):
         self.org = self.app.owning_organisation
         self.lead = make_admin('org_admin', owning_org=self.org, name='Siti Rahmah')
         self.lead2 = make_admin('org_admin', owning_org=self.org)   # so a revoke is never the last one
-        self.officer = make_admin('admin', owning_org=self.org, name='Encik Faizal')
-        self.reviewer = make_admin('reviewer', owning_org=self.org, name='Ravi Kumar')
-        self.qc = make_admin('qc', owning_org=self.org)
-        self.finance = make_admin('finance', owning_org=self.org)
+        seen = {'first_seen_at': timezone.now()}   # S6b: a staff mentor is a MEMBER (signed in), or mentors nobody
+        self.officer = make_admin('admin', owning_org=self.org, name='Encik Faizal', **seen)
+        self.reviewer = make_admin('reviewer', owning_org=self.org, name='Ravi Kumar', **seen)
+        self.qc = make_admin('qc', owning_org=self.org, **seen)
+        self.finance = make_admin('finance', owning_org=self.org, **seen)
         self.kavitha = make_mentor(self.org)
         mail.outbox.clear()
 
@@ -114,7 +116,9 @@ class TestAdding(_Base):
         self.assertEqual(mail.outbox, [])
 
     def test_every_eligible_role(self):
-        for who in (self.lead2, self.officer, self.reviewer, self.qc):
+        # S6c: a leftover `qc` row reads as Reviewer and a leftover `finance` row as Admin (`label_of`, as D3
+        # relabels them), so both may mentor as their successor may: no lock-out, and D3 changes no one.
+        for who in (self.lead2, self.officer, self.reviewer, self.qc, self.finance):
             self.assertEqual(self.add(who).status_code, 201, who.role)
 
     def test_the_candidates_are_the_eligible_staff_of_the_organisation(self):
@@ -123,15 +127,16 @@ class TestAdding(_Base):
         source = make_admin('source_partner', owning_org=self.org)
         self.added(self.qc)
         ids = {s['id'] for s in authed_client(self.lead).get(STAFF).json()['staff']}
-        self.assertEqual(ids, {self.lead.pk, self.lead2.pk, self.officer.pk, self.reviewer.pk})
-        for absent in (other, revoked, source, self.finance, self.qc, mentoring._login(self.kavitha)):
+        # S6c: the leftover finance row reads as Admin (`label_of`), so it is offered as an Admin is.
+        self.assertEqual(ids, {self.lead.pk, self.lead2.pk, self.officer.pk, self.reviewer.pk, self.finance.pk})
+        for absent in (other, revoked, source, self.qc, mentoring._login(self.kavitha)):
             self.assertNotIn(absent.pk, ids)
 
     def test_the_refusals(self):
         revoked = make_admin('reviewer', owning_org=self.org, is_active=False)
         source = make_admin('source_partner', owning_org=self.org)
         org_super = make_admin('super', owning_org=self.org, super_admin=True)
-        for who in (self.finance, revoked, source, org_super, mentoring._login(self.kavitha)):
+        for who in (revoked, source, org_super, mentoring._login(self.kavitha)):   # S6c: finance reads as Admin
             r = self.add(who)
             self.assertEqual((r.status_code, r.json().get('code')), (400, 'not_eligible'), who.role)
             who.refresh_from_db()
@@ -338,13 +343,15 @@ class TestTheWaysOut(_Base):
     def test_cancelling_a_staff_invitation_is_refused_while_they_mentor(self):
         # S1b (owner, 2026-11-19): Cancel ARCHIVES the invitee, so it takes the archive's refusal (owner O7,
         # "refuse, never end"): 409 `has_unfinished_work` while they mentor anybody, and nothing changes.
-        invitee = make_admin('reviewer', owning_org=self.org)
+        # S6b: only a member (signed in) is assigned, so the assignment is made first and the row then reads
+        # as never signed in — the shape a pre-S6b staff mentor's open assignment can still have.
+        invitee = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())
+        mentor = self.added(invitee)
+        self.assign(mentor)
         PartnerAdmin.objects.filter(pk=invitee.pk).update(first_seen_at=None)
         inv = invitations.create_or_refresh(audience='staff', email=invitee.email, name=invitee.name,
                                             role='reviewer', organisation=self.org, partner_admin=invitee,
                                             invited_by=self.lead, credential_issued=False)
-        mentor = self.added(invitee)
-        self.assign(mentor)
         r = authed_client(self.lead).post(f'/api/v1/admin/invitations/{inv.pk}/cancel/', {}, format='json')
         self.assertEqual((r.status_code, r.json()['code']), (409, 'has_unfinished_work'), r.content)
         self.assertEqual(r.json()['work']['mentors']['scholars_now'], 1)
@@ -378,6 +385,7 @@ class TestTheWaysOut(_Base):
         mentor = self.added(self.officer)
         self.assign(mentor)
         self.act(mentor, 'stop')
+        PartnerAdmin.objects.filter(pk=self.officer.pk).update(first_seen_at=None)   # S6b: Delete needs never-signed-in
         r = authed_client(self.lead).delete(f'/api/v1/admin/admins/{self.officer.pk}/')
         self.assertEqual((r.status_code, r.json().get('code')), (409, 'has_work'))
         self.assertEqual(r.json()['work'], {'scholars_mentored': 1})
@@ -385,6 +393,7 @@ class TestTheWaysOut(_Base):
 
     def test_a_never_assigned_staff_mentor_may_be_deleted(self):
         mentor = self.added(self.officer)
+        PartnerAdmin.objects.filter(pk=self.officer.pk).update(first_seen_at=None)   # S6b: Delete needs never-signed-in
         r = authed_client(self.lead).delete(f'/api/v1/admin/admins/{self.officer.pk}/')
         self.assertEqual(r.status_code, 200, r.content)
         mentor.refresh_from_db()
@@ -393,14 +402,14 @@ class TestTheWaysOut(_Base):
         self.assertNotIn(mentor.pk, listed)
 
     def test_admin_to_finance_is_refused_and_mentoring_is_untouched(self):
-        # Team tables T2 (review 2026-11-03): no switch INTO finance any more (`label_retired`), so this
+        # Team tables T2 (review 2026-11-03): no switch INTO finance any more (S6c: 400 `role_not_switchable`; before: 409 `label_retired`), so this
         # way out of mentoring is gone; the staff mentor keeps mentoring.
         mentor = self.added(self.officer)
         self.assign(mentor)
         url = f'/api/v1/admin/admins/{self.officer.pk}/role/'
         for dry in (True, False):
             r = authed_client(self.lead).patch(url, {'role': 'finance', 'dry_run': dry}, format='json')
-            self.assertEqual((r.status_code, r.json()['code']), (409, 'label_retired'))
+            self.assertEqual((r.status_code, r.json()['code']), (400, 'role_not_switchable'))
         self.officer.refresh_from_db()
         self.assertEqual(self.officer.role, 'admin')
         self.assertTrue(self.officer.mentors_now)
@@ -420,30 +429,24 @@ class TestTheWaysOut(_Base):
         self.assertEqual(self.open_count(mentor), 1)
 
 
-class TestFinanceIsNeverAnActiveMentor(_Base):
-    """Lead ruling 2026-11-01: a finance row may KEEP a link (deactivated), never an active mentor."""
+class TestALeftoverFinanceRowMentorsAsAnAdmin(_Base):
+    """Lead ruling 2026-11-01 kept a finance row from ever mentoring actively. S6c (TD-663): `finance` is retired
+    and a leftover row reads as the Admin that D3 relabels it to (`staff_permissions.label_of`), so it may be
+    added and may Mentor again exactly as an Admin may, before and after D3 alike (D3 changes no one). The
+    readers still ask the mentor RECORD only (S6b), so a stopped record reads as not mentoring."""
 
     def test_through_every_door(self):
-        # Add: refused.
-        self.assertEqual(self.add(self.finance).json().get('code'), 'not_eligible')
-        # The role change into finance is refused since T2; a LEGACY finance row (made by the old switch,
-        # which stopped the mentoring in the same write) is reproduced here.
+        # The role change into finance is gone; a LEGACY finance row (made by the old switch, which stopped the
+        # mentoring in the same write) is reproduced here.
         mentor = self.added(self.officer)
         r = authed_client(self.lead).patch(f'/api/v1/admin/admins/{self.officer.pk}/role/', {'role': 'finance'},
                                            format='json')
-        self.assertEqual(r.json()['code'], 'label_retired')
+        self.assertEqual(r.json()['code'], 'role_not_switchable')
         staff_mentor.leave(self.officer, by='legacy')
         PartnerAdmin.objects.filter(pk=self.officer.pk).update(role='finance')
         mentor.refresh_from_db()
         self.assertIsNotNone(mentor.deactivated_at)
-        # Mentor again: refused, and nothing written.
-        self.assertEqual(self.act(mentor, 'resume').json().get('code'), 'not_eligible')
-        mentor.refresh_from_db()
-        self.assertIsNotNone(mentor.deactivated_at)
-        # 7a's Reactivate: refused (a staff login).
-        self.assertEqual(self.act(mentor, 'reactivate').json().get('code'), 'staff_mentor')
-        # Even with the mentor record forced active, the readers say no.
-        Mentor.objects.filter(pk=mentor.pk).update(deactivated_at=None)
+        # While the record is stopped, every reader says no (the record, never the label):
         self.officer.refresh_from_db()
         self.assertFalse(self.officer.mentors_now)
         self.assertFalse(works_with_students(self.officer))
@@ -451,6 +454,14 @@ class TestFinanceIsNeverAnActiveMentor(_Base):
         self.assertFalse(authed_client(self.officer).get('/api/v1/admin/role/').json()['mentoring'])
         self.assertNotIn(mentor.pk, [m['id'] for m in mentoring.assignable_mentors(self.app)])
         self.assertEqual(mentoring.refusal_for_mentor(self.app, mentor), 'mentor_inactive')
+        # 7a's Reactivate: refused (a staff login).
+        self.assertEqual(self.act(mentor, 'reactivate').json().get('code'), 'staff_mentor')
+        # Mentor again: as for an Admin (S6c; before, refused `not_eligible`).
+        self.assertEqual(self.act(mentor, 'resume').status_code, 200)
+        self.officer.refresh_from_db()
+        self.assertTrue(self.officer.mentors_now)
+        # Add: a leftover finance row with no mentor record is added as an Admin is (before, `not_eligible`).
+        self.assertEqual(self.add(self.finance).status_code, 201)
 
 
 class TestTheReaders(_Base):

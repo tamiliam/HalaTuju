@@ -14,13 +14,13 @@
  */
 import { act, fireEvent, screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { STAGES, OUTCOME_STAGES, type Stage } from '@/test/adminApplicationDetail'
 import type { AdminRoleName } from '@/lib/navigation'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const saveOffered = () => !!screen.queryByRole('button', { name: 'admin.scholarship.recordVerdict.save' })
   || !!screen.queryByRole('button', { name: 'admin.scholarship.recordVerdict.saveDecline' })
 const bar = () => document.querySelector('[data-decision-bar]')

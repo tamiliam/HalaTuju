@@ -36,7 +36,7 @@ class _AppFixture(TestCase):
     def setUpTestData(cls):
         cls.org = make_org(code='aa', name='Alpha Org')
         cohort = make_cohort(code='ca', name='A', year=2026, owning_organisation=cls.org)
-        prof = make_student(supabase_user_id='stud-a', nric='010101-14-0001', name='Stud A')
+        prof = make_student(supabase_user_id='stud-a', nric='000101-14-0001', name='Stud A')
         cls.app = make_application('submitted', cohort=cohort, student=prof)
 
 

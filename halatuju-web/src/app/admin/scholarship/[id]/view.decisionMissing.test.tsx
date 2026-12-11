@@ -7,7 +7,7 @@
  */
 import { act, fireEvent, screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildDocument, buildInterviewSession } from '@/test/adminApplicationDetail'
 import { joinFacts } from './view/DecisionMissing'
 import en from '@/messages/en.json'
@@ -17,7 +17,10 @@ import ta from '@/messages/ta.json'
 installCockpitConsoleGuard()
 beforeAll(() => { Element.prototype.scrollIntoView = jest.fn() })   // jsdom has none
 
-const loaded = () => screen.findByText('Test Student 07')
+// The name appearing is not "settled": the load's passive effects (DecisionCard's reset of its alert on a changed
+// list) are still queued, and on a slow machine a press made now has its alert wiped by that effect. Flush them
+// in act before any press. (Cloud Build flake, 24, 26 and 30 Nov.)
+const loaded = () => cockpitLoaded()
 const K = 'admin.scholarship.recordVerdict.'
 const btn = (key: string) => screen.getByRole('button', { name: `admin.scholarship.${key}` }) as HTMLButtonElement
 const outcome = () => (document.querySelector('[data-bar-outcome]') as HTMLElement).textContent

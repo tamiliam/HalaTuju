@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   getStpmQuizQuestions,
@@ -19,6 +19,7 @@ import {
   KEY_STPM_QUIZ_SIGNALS,
   KEY_STPM_QUIZ_BRANCH,
   KEY_REPORT_GENERATED,
+  KEY_QUIZ_SIGNALS,
 } from '@/lib/storage'
 
 const ICON_EMOJI: Record<string, string> = {
@@ -73,7 +74,11 @@ function convertGradesToApiFormat(stpmGrades: Record<string, string>): {
 
 export default function StpmQuizPage() {
   const router = useRouter()
-  const { isAuthenticated, isLoading: authLoading, showAuthGate } = useAuth()
+  const searchParams = useSearchParams()
+  // TD-706: ?return=application (the scholarship form's quiz link) sends the student back to the
+  // form after submit, as on the main quiz. Only that one value is honoured — no open redirect.
+  const returnTo = searchParams?.get('return')
+  const { isAuthenticated, isLoading: authLoading, showAuthGate, token } = useAuth()
   const { t, locale } = useT()
 
   // Quiz state
@@ -113,9 +118,14 @@ export default function StpmQuizPage() {
   useEffect(() => {
     if (authLoading || !isAuthenticated) return
 
+    // TD-706 review round 1: the grades step keeps the way back to the form. Only the literal
+    // 'application' is carried, as a fixed path; the query value is never used as a URL.
+    const gradesStep = returnTo === 'application'
+      ? '/onboarding/stpm-grades?return=application'
+      : '/onboarding/stpm-grades'
     const stpmGradesStr = localStorage.getItem(KEY_STPM_GRADES)
     if (!stpmGradesStr) {
-      router.push('/onboarding/stpm-grades')
+      router.push(gradesStep)
       return
     }
 
@@ -123,7 +133,7 @@ export default function StpmQuizPage() {
     const { subjects, grades } = convertGradesToApiFormat(stpmGrades)
 
     if (subjects.length < 2) {
-      router.push('/onboarding/stpm-grades')
+      router.push(gradesStep)
       return
     }
 
@@ -153,7 +163,7 @@ export default function StpmQuizPage() {
         setError(t('stpmQuiz.loadError'))
         setLoading(false)
       })
-  }, [authLoading, isAuthenticated, locale, router, t])
+  }, [authLoading, isAuthenticated, locale, router, t, returnTo])
 
   // After Q2 is answered, resolve Q3 and Q4 from the backend
   const handleQ2Answered = useCallback(async (q2OptionIndex: number) => {
@@ -165,7 +175,11 @@ export default function StpmQuizPage() {
 
     // Find the field signal from the chosen option
     const fieldSignal = Object.keys(chosenOption.signals).find(s => s.startsWith('field_'))
-    if (!fieldSignal) return
+    if (!fieldSignal) {
+      // No field to look up: there will be no Q3/Q4, so the total becomes the real length.
+      setQ2Resolved(true)
+      return
+    }
 
     const lang = locale === 'ms' ? 'bm' : locale
     q2Pending.current = true
@@ -232,13 +246,18 @@ export default function StpmQuizPage() {
 
     setSubmitting(true)
     try {
-      const result = await submitStpmQuiz(quizAnswers, apiSubjects, apiGrades, lang)
+      // TD-706: pass the token so the backend saves student_signals to the profile (the form's
+      // quiz_done). Without it the STPM result was never saved.
+      const result = await submitStpmQuiz(quizAnswers, apiSubjects, apiGrades, lang, token ? { token } : undefined)
       // Store signals in localStorage for dashboard to pick up
       localStorage.setItem(KEY_STPM_QUIZ_SIGNALS, JSON.stringify(result.student_signals))
       localStorage.setItem(KEY_STPM_QUIZ_BRANCH, result.branch)
       // Reset report gate — new quiz unlocks report generation
       localStorage.removeItem(KEY_REPORT_GENERATED)
-      router.push('/dashboard')
+      // TD-706 review round 1: the server now holds the STPM set, so a main-quiz copy left in this
+      // browser is stale. The sign-in sync would send it back up over the STPM set; drop it.
+      localStorage.removeItem(KEY_QUIZ_SIGNALS)
+      router.push(returnTo === 'application' ? '/scholarship/application' : '/dashboard')
     } catch {
       setError(t('stpmQuiz.submitError'))
       setSubmitting(false)
@@ -248,6 +267,15 @@ export default function StpmQuizPage() {
   const allAnswered = allQuestions.length > 0 && answers.every(a => a !== null)
 
   const answeredCount = answers.filter(a => a !== null).length
+
+  // Owner 2026-11-25: show the real total from the start. Q3 and Q4 are fetched after Q2, but their two
+  // slots are known (every Q2 answer has a Q3, and Q4 is always built), so pad until Q2 resolves.
+  const total = allQuestions.length + (q2Resolved ? 0 : 2)
+  // Dots: real questions, with two grey placeholders after Q2 until Q3/Q4 arrive (`real` = index in allQuestions).
+  const dots: { key: string; real: number | null }[] = allQuestions.map((q, i) => ({ key: q.id, real: i }))
+  if (!q2Resolved && allQuestions.length >= 2) {
+    dots.splice(2, 0, { key: 'pending-q3', real: null }, { key: 'pending-q4', real: null })
+  }
 
   // Auth gate
   if (!authLoading && !isAuthenticated) {
@@ -315,7 +343,7 @@ export default function StpmQuizPage() {
         <div className={`${PHONE_GUTTER} pb-4`}>
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-medium text-brand-fill-ink/90">
-              {t('quiz.questionOf', { current: String(currentStep + 1), total: String(allQuestions.length) })}
+              {t('quiz.questionOf', { current: String(currentStep + 1), total: String(total) })}
             </span>
             <span className="text-sm text-brand-fill-ink/60">
               {t('quiz.answered', { count: String(answeredCount) })}
@@ -324,7 +352,7 @@ export default function StpmQuizPage() {
           <div className="w-full bg-ground-0/20 rounded-full h-1.5">
             <div
               className="bg-ground-0 h-1.5 rounded-full transition-all duration-300"
-              style={{ width: `${((currentStep + 1) / allQuestions.length) * 100}%` }}
+              style={{ width: `${((currentStep + 1) / total) * 100}%` }}
             />
           </div>
         </div>
@@ -334,11 +362,22 @@ export default function StpmQuizPage() {
         {/* Step dots — md and up only (owner, 2026-11-02): ten 10 px dots cannot be 44 px targets on a phone,
             so a phone shows the header's progress bar and "Question n of N" and moves with Next / Previous. */}
         <div className="hidden md:flex justify-center gap-2 mb-6" data-testid="quiz-dots">
-          {allQuestions.map((q, i) => {
+          {dots.map((dot, d) => {
+            if (dot.real === null) {
+              return (
+                <span
+                  key={dot.key}
+                  data-testid="quiz-dot-pending"
+                  className="w-2.5 h-2.5 rounded-full bg-ground-300"
+                  aria-hidden="true"
+                />
+              )
+            }
+            const i = dot.real
             const hasAnswer = answers[i] !== null
             return (
               <button
-                key={q.id}
+                key={dot.key}
                 onClick={() => {
                   // Only allow navigating to answered questions or the current one
                   if (i <= currentStep || hasAnswer) goToStep(i)
@@ -350,7 +389,7 @@ export default function StpmQuizPage() {
                       ? 'bg-info-300'
                       : 'bg-ground-300'
                 }`}
-                aria-label={t('quiz.goToQuestion', { n: String(i + 1) })}
+                aria-label={t('quiz.goToQuestion', { n: String(d + 1) })}
               />
             )
           })}
@@ -413,7 +452,7 @@ export default function StpmQuizPage() {
               disabled={!allAnswered || submitting}
               className="btn-primary disabled:opacity-40"
             >
-              {submitting ? t('quiz.submitting') : t('quiz.seeResults')}
+              {submitting ? t('quiz.submitting') : t(returnTo === 'application' ? 'quiz.returnToApplication' : 'quiz.seeResults')}
             </button>
           ) : (
             <>

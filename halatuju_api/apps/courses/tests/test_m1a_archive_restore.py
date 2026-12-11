@@ -13,7 +13,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.courses import staff_reinvite, staff_tables
+from apps.courses import staff_reinvite
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import invitations, qc_separation
 from apps.scholarship.models import (
@@ -40,7 +40,11 @@ def _unused(uid):
 
 def no_group(target):
     """Sprint M2c (owner R2): Delete only from "No group". The end state of the Removes, set directly: a
-    staff row becomes a `member` with no keys, and its Mentor (if any) is stamped deactivated."""
+    staff row becomes a `member` with no keys, and its Mentor (if any) is stamped deactivated. S6b: a
+    Remove LEAVES the role, so its Admin / Reviewer membership rows are closed too (the tables read them)."""
+    from apps.courses import staff_membership
+    for role in (staff_membership.ADMIN, staff_membership.REVIEWER):
+        staff_membership.leave(target, role)
     if target.mentor_id:
         Mentor.objects.filter(pk=target.mentor_id).update(deactivated_at=timezone.now())
     if not target.is_mentor:
@@ -84,14 +88,14 @@ ArchiveCase, reviewed = _Base, _reviewed
 
 class TestStaffDeleteErasesOrArchives(_Base):
     def test_no_records_is_erased_as_today_even_with_the_flag(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         r = self.delete(self.lead, target, ARCHIVE)
         self.assertEqual(r.status_code, 200, r.content)
         self.assertNotIn('archived', r.json())
         self.assertFalse(PartnerAdmin.objects.filter(pk=target.pk).exists())
 
     def test_records_without_the_flag_keep_today_s_409(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(target)
         r = self.delete(self.lead, target)
         self.assertEqual((r.status_code, r.json()['code']), (409, 'has_work'))
@@ -124,7 +128,7 @@ class TestStaffDeleteErasesOrArchives(_Base):
 
     def test_a_staff_mentor_s_mentor_is_switched_off_and_the_link_kept(self):
         mentor = Mentor.objects.create(organisation=self.org)
-        target = make_admin('reviewer', owning_org=self.org, mentor=mentor)
+        target = make_admin('reviewer', owning_org=self.org, mentor=mentor, first_seen_at=None)
         _reviewed(target)
         self.assertEqual(self.delete(self.lead, target, ARCHIVE).status_code, 200)
         target.refresh_from_db()
@@ -140,7 +144,7 @@ class TestStaffDeleteErasesOrArchives(_Base):
         self.assertTrue(PartnerAdmin.objects.filter(pk=self.lead.pk, archived_at__isnull=True).exists())
 
     def test_only_json_true_asks_for_an_archive(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(target)
         for value in ('true', 1, 'yes'):
             with self.subTest(value=value):
@@ -157,7 +161,7 @@ class TestStaffDeleteErasesOrArchives(_Base):
         self.assertIsNone(sole.archived_at)
 
     def test_a_login_that_cannot_be_checked_writes_nothing(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(target)
         with patch(PLAN, return_value=('failed', None)):
             r = self.delete(self.lead, target, ARCHIVE)
@@ -180,26 +184,26 @@ class TestUnfinishedWorkRefusesDelete(_Base):
         self.gone.assert_not_called()
 
     def test_an_open_case(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         make_application('assigned', reviewer=target)
         self._refused(target, 'reviewers', 'open_cases')
 
     def test_a_payment_run_in_progress(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         PaymentRun.objects.create(organisation=self.org, payment_date=datetime.date(2026, 9, 1),
                                   reference=unique_suffix('M1A-'), created_by=target.email)
         self._refused(target, 'admins', 'runs_in_progress')
 
     def test_a_scholar_mentored_now(self):
         mentor = Mentor.objects.create(organisation=self.org)
-        target = make_admin('reviewer', owning_org=self.org, mentor=mentor)
+        target = make_admin('reviewer', owning_org=self.org, mentor=mentor, first_seen_at=None)
         MentorAssignment.objects.create(application=make_application('active'), mentor=mentor)
         self._refused(target, 'mentors', 'scholars_now')
 
 
 class TestAnArchivedRowIsOutOfReach(_Base):
     def setUp(self):
-        self.target = make_admin('reviewer', owning_org=self.org)
+        self.target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(self.target)
         self.assertEqual(self.delete(self.lead, self.target, ARCHIVE).status_code, 200)
 
@@ -240,9 +244,11 @@ class TestReinviteRestoresTheSameRow(_Base):
         self.assertEqual(PartnerAdmin.objects.filter(email__iexact=target.email).count(), 1)
         row = PartnerAdmin.objects.get(pk=target.pk)
         self.assertIsNone(row.archived_at)
+        # S6b: a restore joins nothing: a bare account; the Invitation keeps the intended role.
         self.assertEqual((row.is_active, row.supabase_user_id, row.first_seen_at, row.role, row.name),
-                         (True, 'uid-new', None, 'admin', 'Kavitha Again'))
-        self.assertEqual(row.permissions, staff_tables.invite_permissions('admin'))
+                         (True, 'uid-new', None, 'member', 'Kavitha Again'))
+        self.assertEqual(row.permissions, [])
+        self.assertEqual(Invitation.objects.filter(partner_admin=row).latest('pk').role, 'admin')
         self.assertEqual(StaffActivity.objects.filter(actor=row).count(), 1)   # history still theirs
         waiting = invitations.open_only(Invitation.objects.filter(partner_admin=row))
         self.assertEqual(waiting.count(), 1)
@@ -274,10 +280,15 @@ class TestReinviteRestoresTheSameRow(_Base):
     def test_qc_separation_survives_archive_and_restore(self):
         target, app = self._archived()
         app = ScholarshipApplication.objects.get(pk=app.pk)
-        r = self.invite(self.super, target.email, role='qc')
+        # S6c (TD-663): no invite gives the retired `qc` label any more (a super's request for it falls to the
+        # Reviewer default), and the separation reads the person's history, whatever the label: so a Reviewer.
+        r = self.invite(self.super, target.email, role='reviewer')
         self.assertEqual(r.status_code, 201, r.content)
         row = PartnerAdmin.objects.get(pk=target.pk)
-        self.assertEqual(row.role, 'qc')
+        self.assertEqual(row.role, 'member')                       # S6b: the restore is bare until sign-in
+        self.assertEqual(authed_client(row).get('/api/v1/admin/role/').status_code, 200)   # the join
+        row.refresh_from_db()
+        self.assertEqual(row.role, 'reviewer')
         self.assertEqual(qc_separation.refusal(row, app), qc_separation.SELF_REVIEW)
         self.assertIn(app.pk, qc_separation.barred_ids(row, ScholarshipApplication.objects.all()))
 
@@ -336,7 +347,7 @@ class TestMentorDoorArchiveAndRestore(_Base):
         self.assertEqual(MentorAssignment.objects.filter(mentor=mentor).count(), 1)   # history kept
 
     def test_an_archived_staff_member_is_sent_to_the_staff_invite(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         _reviewed(target)
         self.assertEqual(self.delete(self.lead, target, ARCHIVE).status_code, 200)
         r = self._mentor_invite(self.lead, target.email)

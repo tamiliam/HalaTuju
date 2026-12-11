@@ -37,11 +37,15 @@ describe('closeOffer', () => {
       reasons: ['graduated', 'completed', 'withdrawn', 'lapsed', 'terminated', 'stalled'],
     })
   })
-  test.each(PRE_AWARD_STATUSES)('%s, viewer not super/org_admin → no Close card (the api answers 403)', (status) => {
+  test.each(PRE_AWARD_STATUSES)('%s, served flag false → no Close card (the api answers 403)', (status) => {
     expect(closeOffer(status, false)).toEqual({ show: false, preAward: true, reasons: [] })
   })
-  test.each(POST_AWARD_STATUSES)('%s, any writer → unchanged by the role', (status) => {
-    expect(closeOffer(status, false)).toEqual(closeOffer(status, true))
+  // TD-921: a post-award close needs the served flag too (Manage applications), never key-blind.
+  test.each(['active', 'maintenance'])('%s, served flag false → no Close card (the api answers 403)', (status) => {
+    expect(closeOffer(status, false)).toEqual({ show: false, preAward: false, reasons: [] })
+  })
+  test('awarded stays hidden whatever the flag says', () => {
+    expect(closeOffer('awarded', false).show).toBe(false)
   })
   test.each(['rejected', 'withdrawn', 'closed', 'expired', ''])('%s → no Close card', (status) => {
     expect(closeOffer(status, true).show).toBe(false)
@@ -104,7 +108,7 @@ describe('drift — closure.py holds the same table', () => {
   })
 
   test('every reason offered is a model closure reason, and every model reason is offered somewhere', () => {
-    const model = pyChoiceValues(readApi('apps/scholarship/models/applications.py'), 'CLOSURE_REASONS')
+    const model = pyChoiceValues(readApi('apps/scholarship/models/application_choices.py'), 'CLOSURE_REASONS', false)
     expect(model.length).toBeGreaterThanOrEqual(6)
     expect(sorted(POST_AWARD_REASONS)).toEqual(sorted(model))
     for (const r of PRE_AWARD_REASONS) expect(model).toContain(r)

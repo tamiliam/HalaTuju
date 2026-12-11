@@ -43,7 +43,6 @@ NO_DOOR = {}
 
 # Documented-route commands: name -> why the release-decisions job route is enough.
 DOCUMENTED_ROUTE = {
-    'backfill_admin_seen': 'one-off; reach it through the release-decisions job args override (CLAUDE.md, How a change reaches production, item 12).',
     'backfill_higher_results_kind': ('Matric/Diploma M1 (2026-10-29) — hand-run through the release-decisions '
                                      'job args override (CLAUDE.md, How a change reaches production, item 12): '
                                      'report, then --apply. Lead-gated.'),
@@ -64,7 +63,24 @@ DOCUMENTED_ROUTE = {
                                 'the release-decisions job args override (CLAUDE.md, How a change '
                                 'reaches production, item 12): --dry-run, then --apply, AFTER the API '
                                 'deploy. Idempotent; lead-gated.'),
+    'family_earners_dry_run': ('Family list P2 go-live step 3 (docs/deployment.md, Family list go-live): '
+                               'read-only, ids and counts only; run through the release-decisions job '
+                               'args override (CLAUDE.md, How a change reaches production, item 12).'),
+    'family_quiet_sync': ('Family list P2 go-live steps 4 and 8 (docs/deployment.md, Family list go-live): '
+                          'count, then --apply on its own owner yes, through the release-decisions job args '
+                          'override (CLAUDE.md, How a change reaches production, item 12), with the '
+                          'execution set to the service value of CHECK2_STUDENT_QUERIES_ENABLED.'),
+    'realign_income_routes': ('Request #88 one-off (docs/deployment.md, Request #88: realign_income_routes): '
+                              'count, --dry-run, then --apply on its own owner yes, through the '
+                              'release-decisions job args override (CLAUDE.md, How a change reaches '
+                              'production, item 12), with the execution set to the service value of '
+                              'CHECK2_STUDENT_QUERIES_ENABLED.'),
 }
+
+# Family list P2 (review round 1): two go-live commands that do not follow the backfill_/repair_
+# naming but must still have a door; request #88 adds a third, the one-off realign_income_routes.
+# Scanned by name, so the guard covers them too.
+_ALSO_SCANNED = frozenset({'family_earners_dry_run', 'family_quiet_sync', 'realign_income_routes'})
 
 
 def _repair_commands():
@@ -78,7 +94,7 @@ def _repair_commands():
             if not name.endswith('.py') or name.startswith('_'):
                 continue
             stem = name[:-3]
-            if stem.startswith('backfill_') or stem.startswith('repair_'):
+            if stem.startswith('backfill_') or stem.startswith('repair_') or stem in _ALSO_SCANNED:
                 found.add(stem)
     return found
 
@@ -127,6 +143,7 @@ class TestEveryRepairHasADoor(SimpleTestCase):
         found = _repair_commands()
         self.assertGreaterEqual(len(found), 14, f'scan found only {len(found)} repair commands')
         self.assertIn('backfill_untagged_income_docs', found)     # the one that started this
+        self.assertTrue(_ALSO_SCANNED <= found, f'not found: {sorted(_ALSO_SCANNED - found)}')
 
     def test_the_command_that_started_this_has_its_door(self):
         self.assertEqual(CronRunView.JOBS.get('backfill-untagged-income-docs'),

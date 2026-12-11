@@ -131,7 +131,7 @@ Reused: `income_proof_missing`, `str_claimed_no_doc`, `str_present_unverified`, 
   verified / recommend / review / gap with the new reason codes (keep `str_verified` fast path).
 - **Full reason‑code chain:** `resolution.CODE_TO_TICKET` entries · officer i18n
   (`admin.scholarship.verdict.item.*`) · student ticket i18n (`scholarship.actionCentre.item.*`) ·
-  `actionCentre.ts KNOWN_CODES` — all ×3 locales. (Checklist from the Sharvin/`offer_no_identity` lesson.)
+  `actionCentre.ts KNOWN_CODES` — all ×3 locales. (Checklist from the Naveen/`offer_no_identity` lesson.)
 - **Officer cockpit:** Income tile lists which compulsory docs are missing/failing + the relationship status.
 - **Tests:** verdict roll‑up per scenario (STR‑verified, salary‑recommend, missing‑BC‑review, father‑mismatch,
   informal‑utilities, undeclared); i18n parity; resolution‑ticket mapping.

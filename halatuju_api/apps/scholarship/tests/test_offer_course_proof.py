@@ -32,7 +32,7 @@ ECON = 'Sarjana Muda Ekonomi dengan Kepujian #'
 EDU_HIST = 'Sarjana Muda Pendidikan (Sejarah) dengan Kepujian #'
 #: The #804 letter's own programme line (printed code included).
 LETTER_804 = 'SARJANA MUDA SAINS KEMASYARAKATAN DENGAN KEPUJIAN - US6310001'
-NAME, NRIC = 'TEST STUDENT A/P SAMPLE', '080101-01-0101'
+NAME, NRIC = 'TEST STUDENT A/P SAMPLE', '030303-01-0101'
 
 
 def seed_usm():
@@ -270,6 +270,20 @@ class HearingTest(_Tertiary):
     def test_an_autofilled_record_with_a_diploma_letter_is_asked(self):
         self._autofilled_is_asked('DIPLOMA SAINS KEMASYARAKATAN DENGAN KEPUJIAN - US6310001')
 
+    def test_an_undeclared_course_is_an_amber_course_chip_and_a_probable_card(self):
+        # Request #90 P2b2, key document v1.2 line 370: Course is green only when it matches what she
+        # declared. The letter's code is linked (a 'match' read) but the verdict still asks her to pick
+        # her course (pathway_undeclared): Course amber (2 points), the card Probable ('review').
+        from apps.scholarship import card_chips
+        from apps.scholarship.models import ApplicantDocument as Doc
+        self._autofilled_is_asked('DIPLOMA SAINS KEMASYARAKATAN DENGAN KEPUJIAN - US6310001')
+        f = self.pathway()
+        self.assertEqual((f['status'], f['points'], f['band']), ('review', 2, 'probable'))
+        doc = Doc.objects.get(application=self.app, doc_type='offer_letter')
+        rows = {r['key']: (r['status'], r['reason']) for r in card_chips.served_card_chips(
+            doc, card_chips._serializer())['rows']}
+        self.assertEqual(rows['pathway'], ('partial', 'to_confirm'))
+
     def test_states_another_level(self):
         from apps.scholarship.offer_course_match import states_another_level
         self.assertFalse(states_another_level('SAINS KEMASYARAKATAN DENGAN KEPUJIAN - US6310001', 'US6310001'))
@@ -412,9 +426,32 @@ class DoorsTest(_Tertiary):
     def test_check2_sync_raises_the_pick_ask(self):
         from apps.scholarship.check2_confirms import _sync_pathway_confirm
         self.offer(programme='SARJANA MUDA PSIKOLOGI DENGAN KEPUJIAN')
-        self.assertTrue(_sync_pathway_confirm(self.app, {}, timezone.now()))
+        self.assertTrue(_sync_pathway_confirm(self.app, {}, timezone.now(), may_ask=True))
         item = ResolutionItem.objects.get(application=self.app, code='pathway_undeclared')
         self.assertEqual((item.source, item.kind, item.status), ('check2', 'explanation', 'open'))
+
+    # A NEW pathway ask obeys the stage gate (the Completed stage only), like the household ask.
+    def test_check2_sync_raises_no_new_ask_when_the_machine_may_not_ask(self):
+        from apps.scholarship.check2_confirms import _sync_pathway_confirm
+        self.offer(programme='SARJANA MUDA PSIKOLOGI DENGAN KEPUJIAN')
+        self.assertIn('pathway_undeclared', self.codes())
+        self.assertFalse(_sync_pathway_confirm(self.app, {}, timezone.now(), may_ask=False))
+        self.assertFalse(_sync_pathway_confirm(self.app, {}, timezone.now()))   # shortlisted: worked out
+        self.assertFalse(ResolutionItem.objects.filter(application=self.app, source='check2').exists())
+
+    # An OPEN pathway ask follows the live verdict's params (whatever the stage), as the household
+    # ask does; a key the verdict no longer gives goes too. No re-notify, the ask stays open.
+    def test_an_open_ask_follows_the_live_params(self):
+        from apps.scholarship.check2_confirms import _sync_pathway_confirm
+        self.offer(programme='SARJANA MUDA PSIKOLOGI DENGAN KEPUJIAN')
+        live = next(i['params'] for i in self.pathway()['unresolved'] if i['code'] == 'pathway_undeclared')
+        item = ResolutionItem.objects.create(application=self.app, source='check2', code='pathway_undeclared',
+                                             fact='pathway', kind='explanation',
+                                             params={'programme': 'OLD PROGRAMME', 'stale': 1})
+        self.assertFalse(_sync_pathway_confirm(self.app, {'pathway_undeclared': item}, timezone.now()))
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.params), ('open', live))
+        self.assertNotIn('stale', item.params)
 
     def test_autofill_links_the_804_course(self):
         from apps.scholarship.services.offer_sync import autofill_pathway_from_offer

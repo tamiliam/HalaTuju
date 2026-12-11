@@ -50,7 +50,7 @@ from .exam_questions import (
 from .course_pathway import course_pathway_type
 from .csv_safe import csv_cell
 from .engine import calculate_merit_score, prepare_merit_inputs
-from .models import FieldTaxonomy, PartnerAdmin, StudentProfile
+from .models import FieldTaxonomy, Institution, PartnerAdmin, StudentProfile
 from .pismp_taxonomy import aliran_of
 from .search import _digits_expr as digits_expr
 from .search import apply_people_search, people_search_term
@@ -60,14 +60,14 @@ from .staff_archive import archive_asked, in_a_group_refusal
 from .staff_delete_rules import delete_fields, lock_org_admins_of, powers_holder_ids, sole_org_admin_ids
 from .staff_fence import _deletable_now as deletable_now
 from .staff_fence import _staff_target_manageable as staff_target_manageable
-from .staff_fence import staff_target_readable
+from .staff_fence import intended_role, staff_target_readable
 from .staff_gift import _as_id as gift_as_id
 from .staff_gift import _gift_refusal as gift_refusal
 from .staff_gift import _not_found as gift_not_found
 from .staff_gift import resolve_gifts
 from . import (
-    org_config, password_change_flag, staff_activity_hook, staff_archive, staff_gift,
-    staff_permissions, staff_reinvite, staff_tables, supabase_admin, theme_tokens, theme_versions,
+    org_config, password_change_flag, staff_activity_hook, staff_archive, staff_gift, staff_invitee,
+    staff_membership, staff_permissions, staff_reinvite, staff_tables, supabase_admin, theme_tokens, theme_versions,
 )
 from .tvet_families import family_of
 from .tvet_institutions import HELD
@@ -82,7 +82,7 @@ __all__ = [
     'diploma_is_public', 'has_stpm_results', 'heading_for', 'held_summary', 'is_tertiary',
     'merit_100', 'overall_cgpa', 'overall_from', 'results_held', 'spm_grades_for',
     'spm_grades_none_label', 'spm_slip_comparable', 'third_route_overall',
-    'FieldTaxonomy', 'PartnerAdmin', 'StudentProfile',
+    'FieldTaxonomy', 'Institution', 'PartnerAdmin', 'StudentProfile',
     'course_pathway_type', 'csv_cell', 'calculate_merit_score', 'prepare_merit_inputs',
     'aliran_of', 'digits_expr', 'apply_people_search', 'people_search_term',
     'STPM_CGPA_POINTS', 'calculate_stpm_cgpa', 'pngk_from_grades', 'stpm_cgpa_of',
@@ -90,12 +90,12 @@ __all__ = [
     'register_stpm_document_witness',
     'PartnerAdminMixin', 'is_google_email', 'fetch_auth_data', 'invitation_dict',
     'MARA_DIVISION', 'SPM_PATHWAYS',
-    'deletable_now', 'staff_target_manageable', 'staff_target_readable',
+    'deletable_now', 'staff_target_manageable', 'staff_target_readable', 'intended_role',
     'delete_fields', 'lock_org_admins_of', 'powers_holder_ids', 'sole_org_admin_ids', 'archive_asked', 'in_a_group_refusal',
     'gift_as_id', 'gift_refusal', 'gift_not_found', 'resolve_gifts',
     'contrast',
     # Module doors (F2b stage 2): the object IS the home module, so patches on it keep working.
-    'password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift',
+    'password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift', 'staff_invitee', 'staff_membership',
     'staff_permissions', 'staff_reinvite', 'staff_tables', 'supabase_admin',
     'theme_tokens', 'theme_versions',
     # H3b: the organisation tunables door, for new scholarship callers (older ones still import it

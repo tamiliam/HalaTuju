@@ -12,10 +12,14 @@ import type { ReactNode } from 'react'
 import type { StaffPermission } from '@/lib/staffPermissions'
 
 /** The concrete staff roles a chapter can be scoped to. `super` sees everything. */
-export type ManualRole = 'reviewer' | 'qc' | 'org_admin' | 'admin' | 'finance' | 'super'
+export type ManualRole = 'reviewer' | 'org_admin' | 'admin' | 'super'
+
+/** A chapter's owner: a role, or `qc` — the Quality check chapter belongs to NO login (S6c: QC is a switch on a
+ *  Reviewer), so only the holders of the switch (and an organisation admin / super) see its sections. */
+export type ChapterRole = ManualRole | 'qc'
 
 /** FAQ audiences (also the role-chapter audiences). `everyone` = shown to all roles. */
-export type Audience = 'everyone' | 'reviewer' | 'qc' | 'org_admin' | 'admin' | 'finance'
+export type Audience = 'everyone' | 'reviewer' | 'qc' | 'org_admin' | 'admin'
 
 /** One FAQ entry. Here, not in `faq.tsx`, so the per-audience FAQ files import it without a loop. */
 export type QA = { q: ReactNode; a: ReactNode }
@@ -47,7 +51,7 @@ export interface ManualChapter {
   /** Sidebar grouping. */
   group: 'basics' | 'role' | 'help'
   /** For a role chapter: which role it documents (drives visibility + the role badge). */
-  role?: ManualRole
+  role?: ChapterRole
   /** One-line sidebar/breadcrumb subtitle. */
   blurb?: string
   sections: ManualSection[]

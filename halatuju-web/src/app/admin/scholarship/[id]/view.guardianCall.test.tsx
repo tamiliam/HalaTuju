@@ -8,12 +8,12 @@
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const recordCall = () => screen.queryByRole('button', { name: 'admin.scholarship.call.record' })
 const flagged = () => ({ ...buildApplicationDetail('awarded'), guardian_needs_call: true })
 
@@ -34,7 +34,7 @@ describe('the shared-phone flag and Record call', () => {
     expect(recordCall()).toBeTruthy()
   })
 
-  it.each(['admin', 'reviewer', 'qc', 'finance'] as const)('%s may not', async (role) => {
+  it.each(['admin', 'reviewer'] as const)('%s may not', async (role) => {
     renderCockpit({ role, app: flagged() })
     await loaded()
     expect(recordCall()).toBeNull()

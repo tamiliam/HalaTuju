@@ -14,6 +14,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import staff_activity, staff_activity_backfill as backfill
 from apps.scholarship.models import (
@@ -42,7 +43,7 @@ class _World(TestCase):
         self.cohort = make_cohort()
         self.org = self.cohort.owning_organisation
         self.oa = make_admin('org_admin', owning_org=self.org, email='oa@example.test')
-        self.reviewer = make_admin('reviewer', owning_org=self.org, email='rev@example.test')
+        self.reviewer = make_admin('reviewer', owning_org=self.org, email='rev@example.test', first_seen_at=None)
         self.app = make_application('assigned', cohort=self.cohort, reviewer=self.reviewer)
         _existed_long_ago(self.oa, self.reviewer)
 
@@ -131,6 +132,7 @@ class TestNoTwinOfALiveRow(_World):
         self.assertEqual(report['skipped'][(str(V.ASSIGNED), backfill.AFTER_LIVE)], 1)
 
     def test_with_no_live_row_the_cutoff_is_the_moment_it_started(self):
+        PartnerAdmin.objects.filter(pk=self.oa.pk).update(first_seen_at=None)   # as recorded: no sign-in to rebuild
         start = timezone.now()
         self._event(when=start + timedelta(seconds=30))     # "during the run"
         report = self.report(now=start)
@@ -147,8 +149,8 @@ class TestNoTwinOfALiveRow(_World):
 class TestWhoTheActorIs(_World):
 
     def test_an_ambiguous_email_is_skipped_and_counted(self):
-        _existed_long_ago(make_admin('admin', owning_org=self.org, email='Twin@example.test'),
-                          make_admin('admin', owning_org=self.org, email='twin@example.test'))
+        _existed_long_ago(make_admin('admin', owning_org=self.org, email='Twin@example.test', first_seen_at=None),
+                          make_admin('admin', owning_org=self.org, email='twin@example.test', first_seen_at=None))
         self._event(by_email='twin@example.test')
         report = self.report()
         self.assertFalse(_rebuilt().filter(verb=V.ASSIGNED).exists())
@@ -177,11 +179,12 @@ class TestWhoTheActorIs(_World):
 class TestPurgedSubjects(_World):
 
     def test_a_deleted_staff_subject_still_rebuilds_with_no_subject(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         change = StaffPermissionChange.objects.create(
             target=target, target_email=target.email, organisation=self.org, kind='edit',
             before=['review'], after=['review', 'spending'], changed_by_email='oa@example.test')
         StaffPermissionChange.objects.filter(pk=change.pk).update(created_at=LONG_AGO)
+        staff_membership.erase_history(target)   # the erase path: the role rows first (PROTECT)
         target.delete()                                    # SET_NULL: the history row survives
         self.report()
         row = _rebuilt().get(verb=V.PERMISSIONS_CHANGED)

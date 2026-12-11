@@ -5,7 +5,7 @@ profession) plus an optional pool of brother/sister/guardian (coded profession).
 This module holds the profession taxonomy + the *pure* derivations that keep the
 two legacy columns in sync as OUTPUTS (not inputs):
 
-  - ``first_in_family``    → derived: True iff no sibling is in/through tertiary.
+  - ``first_in_family``    → derived: True iff no sibling is in/through tertiary (``tertiary_ever``).
   - ``parents_occupation`` → derived: a human summary built from the roster.
 
 Keeping the legacy columns populated means every downstream reader
@@ -18,6 +18,7 @@ sponsor-profile prompt + the officer summary; the frontend carries its own
 en/ms/ta labels keyed by the same code (``lib/familyRoster.ts``).
 """
 import re
+from types import SimpleNamespace
 
 # A person's NAME: letters + spaces + the connectors seen in Malaysian names — "/" (A/L, A/P, S/O,
 # D/O), "@" (alias), initials (.), apostrophe (D'CRUZ), hyphen (NUR-AIN). NO digits — an IC / phone
@@ -70,11 +71,15 @@ PROFESSION_CHOICES = (
     ('agent', 'Insurance / sales agent'),
     ('odd_jobs', 'Odd jobs / daily wage'),
     ('self_employed', 'Self-employed / freelance'),
-    # Not working / other
+    # Not working, has income (job-list split, owner 9 Dec 2026): earners, with the normal card
+    ('retired_pension', 'Retired, gets a pension'),
+    ('unable_allowance', 'Unable to work, gets an allowance (JKM / PERKESO)'),
+    ('unemployed_recent', 'Unemployed, job ended in the last 12 months'),
+    # Not working, no income: no card. Old codes keep their stored value; only the labels changed.
     ('homemaker', 'Homemaker'),
-    ('retired', 'Retired / pensioner'),
-    ('unemployed', 'Unemployed'),
-    ('unable', 'Unable to work (illness / disability)'),
+    ('retired', 'Retired, no pension'),
+    ('unemployed', 'Unemployed for more than 12 months, no income'),
+    ('unable', 'Unable to work, no allowance'),
     ('deceased', 'Passed away'),
     ('no_contact', 'Not in contact'),
     ('other', 'Other'),
@@ -82,16 +87,16 @@ PROFESSION_CHOICES = (
 PROFESSION_LABELS = dict(PROFESSION_CHOICES)
 PROFESSION_CODES = frozenset(PROFESSION_LABELS)
 
-#: Earning professions — used in Phase 2 (roster → income earners). NOT wired yet.
+#: Never earn: no card, no payslip ask. The job-list split's has-income codes earn, so are not here.
 NON_EARNING = frozenset({'homemaker', 'retired', 'unemployed', 'unable', 'deceased', 'no_contact'})
 
-#: Benefit-drawing statuses (#117, owner 2026-07-14): not employed, but may draw a RECURRING
-#: benefit — a pension (retired) or a disability/hardship allowance (unable to work). These sit in
-#: NON_EARNING too (membership left intact so nothing re-bands), but this narrower lens says: don't
-#: demand a payslip, yet DO ask what they draw and, if they draw something, ask for the statement —
-#: the ask-first→proof pattern (#126). A retired parent was otherwise invisible to the means test
-#: (classed non-earning → never asked → the pension neither requested nor counted).
+#: Plain 'retired' / 'unable' (no pension, no allowance): NON_EARNING, no card. The #117 pension ask
+#: (and the statement ask on a YES) runs only on a case submitted before go-live (owner 9 Dec 2026,
+#: ``pension.pension_members``); these are also the roles "old b" keeps as live (``kept_as_live``).
 BENEFIT_OCC = frozenset({'retired', 'unable'})
+
+#: Job-list split: the one code whose old payslip may still count (freshness.RECENTLY_UNEMPLOYED_SLIP_MONTHS).
+RECENTLY_UNEMPLOYED = 'unemployed_recent'
 
 #: Self-employed / informal earners — the "Self-employed / informal" block above (own-account,
 #: daily-wage, freelance). These typically have NO payslip and do NOT contribute to EPF, so the
@@ -120,6 +125,7 @@ PROFILE_FAMILY_FIELDS = (
     'father_name', 'father_occupation', 'father_occupation_other',
     'mother_name', 'mother_occupation', 'mother_occupation_other',
     'other_family_members', 'siblings_in_school', 'siblings_in_tertiary',
+    'siblings_finished_tertiary', 'siblings_finished_away', 'family_roster_version',
 )
 
 #: Application statuses where the scholarship decision is settled → the application's
@@ -127,10 +133,10 @@ PROFILE_FAMILY_FIELDS = (
 DECIDED_STATUSES = frozenset({'recommended', 'awarded', 'active', 'maintenance', 'closed', 'rejected', 'withdrawn', 'expired'})
 
 
-def copy_family_roster(src, dst):
-    """Copy the structured roster fields between a StudentProfile and a
-    ScholarshipApplication (they share field names). Pure — the caller saves dst."""
-    for field in PROFILE_FAMILY_FIELDS:
+def copy_family_roster(src, dst, fields=PROFILE_FAMILY_FIELDS):
+    """Copy the structured roster fields (all, or ``fields`` from ``roster_fields_to_copy``) between
+    a StudentProfile and a ScholarshipApplication (same field names). Pure — the caller saves dst."""
+    for field in fields:
         setattr(dst, field, getattr(src, field))
 
 
@@ -251,11 +257,239 @@ def occupation_label(code, other=''):
     return PROFESSION_LABELS.get(code or '', '')
 
 
+# ── The sibling split (family list P1, 2026-12) ─────────────────────────────────────────────────
+# Version 1 (``family_roster_version`` empty or 1, every row saved before P1): ``siblings_in_tertiary``
+# means "in college or university, now or before", and every counted sibling lives at home.
+# Version 2 (a save that carries ``siblings_finished_tertiary``): ``siblings_in_tertiary`` means
+# "in college NOW"; ``siblings_finished_tertiary`` holds those who finished, and
+# ``siblings_finished_away`` how many of those no longer live at home. Old rows are never
+# rewritten or re-asked. Read the counts only through the three helpers below.
+
+#: The roster version a save writes when it carries the "finished" count.
+ROSTER_VERSION_SPLIT = 2
+
+SPLIT_AWAY_ERROR = 'The number who moved out cannot be more than the number who finished.'
+MEMBER_NAME_MISSING = 'Enter the name (as in IC) of each family member you add.'
+MEMBER_NAME_BAD = 'Enter the name as printed on the IC — letters only, not the IC number.'
+FAMILY_EMPTY = 'Your family details cannot be left empty. Fill in at least one parent or family member.'
+
+
+def roster_version(obj):
+    """1 (the old meaning) unless the row was saved with the split."""
+    return getattr(obj, 'family_roster_version', None) or 1
+
+
+def _sibling_count(obj, field):
+    return getattr(obj, field, None) or 0
+
+
+def finished_tertiary(obj):
+    """Siblings who finished college or university. Always 0 on version 1 (the old count
+    folded them into ``siblings_in_tertiary``)."""
+    if roster_version(obj) < ROSTER_VERSION_SPLIT:
+        return 0
+    return _sibling_count(obj, 'siblings_finished_tertiary')
+
+
+def tertiary_ever(obj):
+    """Siblings in or through tertiary education — the first-in-family count. Version 1: the
+    "now or before" count. Version 2: now + finished. A sibling who moved out still counts."""
+    return _sibling_count(obj, 'siblings_in_tertiary') + finished_tertiary(obj)
+
+
+def siblings_at_home(obj):
+    """Siblings counted in the household. Version 1: school + tertiary, as before P1. Version 2:
+    school + now + finished - moved out, never below 0 (owner: a sibling who finished and moved
+    out is not part of the household). The moved-out number subtracted is never more than the
+    finished number (an empty one reads 0), so it can never take away a sibling who still studies."""
+    school = _sibling_count(obj, 'siblings_in_school')
+    now = _sibling_count(obj, 'siblings_in_tertiary')
+    if roster_version(obj) < ROSTER_VERSION_SPLIT:
+        return school + now
+    finished = finished_tertiary(obj)
+    away = min(_sibling_count(obj, 'siblings_finished_away'), finished)
+    return max(0, school + now + finished - away)
+
+
+def apply_split_marker(data):
+    """On a save that carries a "finished" count: mark the row version 2 and default moved out to 0
+    when the payload leaves it out. An empty (null) "finished" clears moved out too (cleared, not
+    refused). A save without the "finished" key leaves the version and moved out as they are (a
+    version 1 save stays version 1). Mutates and returns ``data``."""
+    if 'siblings_finished_tertiary' not in data:
+        return data
+    if data['siblings_finished_tertiary'] is None:
+        data['siblings_finished_away'] = None
+        return data
+    data['family_roster_version'] = ROSTER_VERSION_SPLIT
+    if data.get('siblings_finished_away') is None:
+        data['siblings_finished_away'] = 0
+    return data
+
+
+def sibling_split_error(data, stored=None):
+    """'' when the moved-out count fits, else ``SPLIT_AWAY_ERROR``. Reads the payload merged with
+    the stored row; a payload that carries "finished" without "moved out" means 0 moved out. A save
+    that touches neither count is not judged, so an odd stored row never blocks an unrelated save."""
+    if 'siblings_finished_tertiary' not in data and 'siblings_finished_away' not in data:
+        return ''
+    if 'siblings_finished_tertiary' in data:
+        finished = data['siblings_finished_tertiary']
+    else:
+        finished = getattr(stored, 'siblings_finished_tertiary', None)
+    if data.get('siblings_finished_away') is not None:
+        away = data['siblings_finished_away']
+    elif 'siblings_finished_tertiary' in data:
+        away = 0
+    else:
+        away = getattr(stored, 'siblings_finished_away', None)
+    if away is None:
+        return ''
+    return SPLIT_AWAY_ERROR if (away < 0 or away > (finished or 0)) else ''
+
+
+def _member_name(member):
+    name = member.get('name')
+    return name.strip() if isinstance(name, str) else ''      # never the text "True" or "5"
+
+
+def _nameless_members(members):
+    # The same count on both sides, NOT through the cleaner (review round 3): the profile door stores
+    # the list as sent, so a row with no occupation yet is a member too (stored: an old one; sent: an
+    # added one). P2 review round 1 (doors): EVERY row with no text name counts - no role filter, no
+    # cap - as that door also keeps an odd-case role ("Brother"), an unknown role and a 7th row.
+    if not isinstance(members, list):
+        return 0
+    return sum(1 for m in members if isinstance(m, dict) and not _member_name(m))
+
+
+def new_member_name_error(raw, stored_members=None):
+    """'' when the member list passes the name rule, else the message. A name, when given, must be
+    text and a person's name (``is_valid_person_name``). Entries saved before names were asked may
+    stay nameless; an ADDED entry needs one — the payload may not hold more nameless entries than
+    the stored list did (``_nameless_members``, occupation or not)."""
+    if not isinstance(raw, list):
+        return ''
+    for member in raw:
+        if isinstance(member, dict) and ((member.get('name') is not None and not isinstance(
+                member['name'], str)) or not is_valid_person_name(_member_name(member))):
+            return MEMBER_NAME_BAD
+    return MEMBER_NAME_MISSING if _nameless_members(raw) > _nameless_members(stored_members) else ''
+
+
+def is_new_family_client(data):
+    """THE test, on every door, of a save from the web that knows the split (P1): ONLY the
+    ``siblings_finished_tertiary`` key (null too), which the web live before P1 never sends.
+    CONTRACT: the new web sends it on EVERY save that carries any family field (the stored value,
+    null until answered). A member ``name`` key proves nothing: the old profile page sends the
+    member list back as it was served, names and all (review round 2)."""
+    return 'siblings_finished_tertiary' in data
+
+
+#: The split counts and the marker (version 1 reads them otherwise), and with the members, what a
+#: stale OLD web page may not change on a version 2 row (lead ruling, review round 1).
+SPLIT_COUNT_KEYS = ('siblings_in_tertiary', 'siblings_finished_tertiary', 'siblings_finished_away',
+                    'family_roster_version')
+SPLIT_KEYS = SPLIT_COUNT_KEYS + ('other_family_members',)
+
+
+def _old_echo_on_split_row(data, row):
+    # The live old web resends siblings_in_tertiary and the member list (as served, or edited
+    # without names) on EVERY save: on a version 2 row those are stale echoes, never edits.
+    return row is not None and roster_version(row) >= ROSTER_VERSION_SPLIT \
+        and not is_new_family_client(data)
+
+
+def roster_fields_to_copy(data, src, dst):
+    """The roster fields a two-way copy from ``src`` may write onto ``dst`` after the save ``data``:
+    all, except that an old-web save never overwrites a version 2 row's split counts or members,
+    and a lower roster version never overwrites a higher one's split counts or marker."""
+    skip = (SPLIT_KEYS if _old_echo_on_split_row(data, dst)
+            else SPLIT_COUNT_KEYS if roster_version(src) < roster_version(dst) else ())
+    return tuple(f for f in PROFILE_FAMILY_FIELDS if f not in skip)
+
+
+#: The roster values whose emptiness decides ``has_structured_roster``.
+_FILLED_KEYS = ('father_name', 'father_occupation', 'mother_name', 'mother_occupation',
+                'other_family_members')
+
+
+def _roster_writes(data, stored, copy_to):
+    """The filled-roster values the save ``data`` writes onto the application it is judged on: the
+    application door's own (the member list as the cleaner will store it), or, with ``copy_to``, the
+    profile door's copy (every field ``roster_fields_to_copy`` lets through, sent or as stored on the
+    profile, as ``copy_family_roster`` writes them; no family field sent, no copy)."""
+    if copy_to is None:
+        writes = {f: data[f] for f in _FILLED_KEYS if f in data}
+        if 'other_family_members' in writes:
+            writes['other_family_members'] = clean_other_members(writes['other_family_members'])
+        return writes
+    if not any(f in data for f in PROFILE_FAMILY_FIELDS):
+        return {}
+    copied = roster_fields_to_copy(data, stored, copy_to)
+    return {f: data.get(f, getattr(stored, f, None)) for f in _FILLED_KEYS if f in copied}
+
+
+def family_emptied_error(app, writes):
+    """``FAMILY_EMPTY`` when ``writes`` ({field: value}; a field not in it stays as stored) would
+    take the FILLED family list of a submitted application (``profile_completed_at`` set) to an
+    empty one, else ''. P2 review round 1 (doors): an emptied list sent the case back to the stored
+    ticks. Before submit, or on a list never filled, nothing is judged; a profile has no submit."""
+    if getattr(app, 'profile_completed_at', None) is None or not has_structured_roster(app):
+        return ''
+    after = SimpleNamespace(**{f: writes.get(f, getattr(app, f, None)) for f in _FILLED_KEYS})
+    return '' if has_structured_roster(after) else FAMILY_EMPTY
+
+
+def family_save_errors(data, stored=None, copy_to=None):
+    """THE family rule for every door (application details, profile PUT, profile sync), read against
+    the saved row ``stored`` (or None). First, on a version 2 row, an old-web save loses its
+    ``SPLIT_KEYS`` (removed from ``data``; every other field still saves). Then returns
+    ``{field: [message]}``, empty when it passes: the moved-out check, the member-name rule only on
+    a save from a new client (``is_new_family_client``), and for every client the emptied-list rule
+    (``family_emptied_error``) on the application ``stored``, or on ``copy_to``, the open application
+    the profile PUT copies the roster to."""
+    if _old_echo_on_split_row(data, stored):
+        for key in SPLIT_KEYS:
+            data.pop(key, None)
+    errors = {}
+    split = sibling_split_error(data, stored)
+    if split:
+        errors['siblings_finished_away'] = [split]
+    if 'other_family_members' in data and is_new_family_client(data):
+        named = new_member_name_error(data['other_family_members'],
+                                      getattr(stored, 'other_family_members', None))
+        if named:
+            errors['other_family_members'] = [named]
+    emptied = family_emptied_error(stored if copy_to is None else copy_to,
+                                   _roster_writes(data, stored, copy_to))
+    if emptied:
+        errors.setdefault('other_family_members', [emptied])
+    return errors
+
+
+def tidy_member_names(members):
+    """Profile door (it stores the member list as sent): trim each entry's ``name`` and cap it at
+    200 characters, as ``clean_other_members`` does; a blank or non-text name is dropped. Nothing
+    else changes. Returns the tidied list (a non-list is returned as it is)."""
+    if not isinstance(members, list):
+        return members
+    out = []
+    for member in members:
+        if isinstance(member, dict) and 'name' in member:
+            name = _member_name(member)[:200]
+            member = {k: v for k, v in member.items() if k != 'name'}
+            if name:
+                member['name'] = name
+        out.append(member)
+    return out
+
+
 def derive_first_in_family(application):
     """First-in-family is a CONSEQUENCE, not a self-declared toggle: True iff no
-    sibling is in or through tertiary education (the count the student enters as
-    "in college or university — now or before")."""
-    return (getattr(application, 'siblings_in_tertiary', None) or 0) == 0
+    sibling is in or through tertiary education (``tertiary_ever``: on version 1 the
+    "now or before" count; on version 2 "now" plus "finished", moved out or not)."""
+    return tertiary_ever(application) == 0
 
 
 def has_structured_roster(application):
@@ -287,24 +521,38 @@ def earning_members(application):
     return out
 
 
-def parents_occupation_summary(application):
-    """Build the legacy ``parents_occupation`` free-text from the structured roster,
-    so the sponsor-profile prompt + officer view keep working. Returns '' when nothing
-    structured is set (caller then leaves any existing free text untouched)."""
+def _roster_occupations(application, member):
+    """The occupation codes the family details hold for *member* — one for father/mother, every
+    matching entry of the pool for guardian/brother/sister. ``None`` when the details do not list
+    the member at all (father/mother: no name AND no occupation; others: no entry of that role)."""
+    if member in ('father', 'mother'):
+        name = (getattr(application, f'{member}_name', '') or '').strip()
+        occ = (getattr(application, f'{member}_occupation', '') or '').strip()
+        return [occ] if (name or occ) else None
+    found = [(m.get('occupation', '') or '').strip()
+             for m in (getattr(application, 'other_family_members', None) or [])
+             if isinstance(m, dict) and m.get('role') == member]
+    return found or None
+
+
+def parents_occupation_summary(application, label=occupation_label):
+    """Build the legacy ``parents_occupation`` free-text from the structured roster, so the sponsor-profile
+    prompt + officer view keep working. '' when nothing structured is set (caller then leaves any existing
+    free text untouched). ``label``: the job words (old ones on an old case, ``family_old_words``)."""
     parts = []
     if application.father_occupation:
-        lbl = occupation_label(application.father_occupation, application.father_occupation_other)
+        lbl = label(application.father_occupation, application.father_occupation_other)
         if lbl:
             parts.append(f'Father: {lbl}')
     if application.mother_occupation:
-        lbl = occupation_label(application.mother_occupation, application.mother_occupation_other)
+        lbl = label(application.mother_occupation, application.mother_occupation_other)
         if lbl:
             parts.append(f'Mother: {lbl}')
     for member in (application.other_family_members or []):
         if not isinstance(member, dict):
             continue
         role = ROLE_LABELS.get(member.get('role', ''), '')
-        lbl = occupation_label(member.get('occupation', ''), member.get('occupation_other', ''))
+        lbl = label(member.get('occupation', ''), member.get('occupation_other', ''))
         if role and lbl:
             parts.append(f'{role}: {lbl}')
     return '; '.join(parts)
@@ -312,7 +560,8 @@ def parents_occupation_summary(application):
 
 def clean_other_members(raw):
     """Validate/normalise the member pool to a list of {role, occupation,
-    occupation_other} dicts with known codes. Drops malformed entries; caps length.
+    occupation_other?, name?} dicts with known codes. Drops malformed entries; caps length.
+    The name (family list P1) is kept trimmed, at most 200 characters, when given.
     Pure — used by the serializer."""
     out = []
     if not isinstance(raw, list):
@@ -322,12 +571,16 @@ def clean_other_members(raw):
             continue
         role = member.get('role', '')
         occ = member.get('occupation', '')
-        if role not in ROLE_CODES or occ not in PROFESSION_CODES:
+        if not (isinstance(role, str) and isinstance(occ, str)) \
+                or role not in ROLE_CODES or occ not in PROFESSION_CODES:
             continue
         entry = {'role': role, 'occupation': occ}
-        other = (member.get('occupation_other', '') or '').strip()[:120]
+        other = str(member.get('occupation_other', '') or '').strip()[:120]
         if occ == 'other' and other:
             entry['occupation_other'] = other
+        name = _member_name(member)[:200]
+        if name:
+            entry['name'] = name
         out.append(entry)
     return out
 

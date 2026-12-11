@@ -14,9 +14,10 @@
  * third-route kind: an SPM or STPM student's sync never touches them.
  */
 import { syncProfile, type SyncProfileData } from '@/lib/api'
-import { browserMovesUp, completedQualificationsFor, isThirdRoute } from '@/lib/qualification'
+import { browserMovesUp, completedQualificationsFor, isTertiary, isThirdRoute } from '@/lib/qualification'
 import {
-  KEY_EXAM_TYPE, KEY_HIGHER_CGPA, KEY_HIGHER_INSTITUTION, KEY_HIGHER_KOKO, KEY_RESULTS_EXAM_TYPE,
+  KEY_EXAM_TYPE, KEY_HIGHER_CGPA, KEY_HIGHER_INSTITUTION, KEY_HIGHER_KOKO, KEY_RESULTS_COMPLETED_AT,
+  KEY_RESULTS_EXAM_TYPE,
 } from '@/lib/storage'
 
 type Readable = Pick<Storage, 'getItem'>
@@ -36,6 +37,10 @@ export function resultsSyncFields(store: Readable): Partial<SyncProfileData> {
   if (completed.length === 0) return out
   out.results_exam_type = recorded
   out.completed_qualifications = completed
+  // Pre-U sprint, review round 2: when the form was completed - after a switch to SPM the server
+  // takes a tertiary completion only if it is newer than the switch (`results_switch`).
+  const completedAt = store.getItem(KEY_RESULTS_COMPLETED_AT)
+  if (completedAt && isTertiary(recorded)) out.results_completed_at = completedAt
   if (isThirdRoute(recorded)) {
     out.higher_cgpa = num(store.getItem(KEY_HIGHER_CGPA))
     const diploma = recorded === 'diploma'
@@ -52,7 +57,7 @@ export function resultsSyncFields(store: Readable): Partial<SyncProfileData> {
  * yet (blank `results_exam_type` and an empty `completed_qualifications`) — an anonymous student's
  * first onboarding reaching the server. A recorded completion is never overwritten from here:
  * never demoted, never moved sideways — with ONE exception (round 2, finding B): a form completed
- * in this browser that moves her UP (held SPM → STPM / Matriculation / Asasi / Diploma) is sent,
+ * in this browser that moves them UP (held SPM → STPM / Matriculation / Asasi / Diploma) is sent,
  * or a returning SPM student who entered new results while signed out would lose them. A move
  * between two tertiary kinds is NOT sent: we cannot tell which form is newer. The results forms
  * themselves (`onboarding/profile`) still send it.
@@ -90,10 +95,10 @@ function isThirdRouteClosed(err: unknown): boolean {
  * ⚠ RELEASE SAFETY (S2b review). The profile sync, with ONE retry if the api refuses the third
  * route as shut (an api revision or env switch behind this web release): the third-route fields,
  * the completed list and any third-route exam / marker are dropped and the REST of the sync is
- * sent again — her name, grades and family details are never lost to a switch. Logged, so the
+ * sent again — their name, grades and family details are never lost to a switch. Logged, so the
  * mismatch is visible. Any other failure is thrown as before.
  */
-export async function syncProfileSafely(data: SyncProfileData, options: { token: string }) {
+async function syncThirdRouteSafely(data: SyncProfileData, options: { token: string }) {
   try {
     return await syncProfile(data, options)
   } catch (err) {
@@ -104,5 +109,28 @@ export async function syncProfileSafely(data: SyncProfileData, options: { token:
     if (isThirdRoute(rest.results_exam_type)) delete rest.results_exam_type
     console.warn('profile sync: third_route_closed — resent without the third-route results')
     return syncProfile(rest, options)
+  }
+}
+
+/** Pre-U sprint: the server refused the explicit clear (their application uses those results). */
+function isHeldClearRefused(err: unknown): boolean {
+  const e = err as { status?: number; fieldErrors?: unknown } | null
+  return !!e && e.status === 400 && JSON.stringify(e.fieldErrors ?? '').includes('clear_held_results')
+}
+
+/**
+ * The profile sync both doors use. Pre-U sprint: when the server refuses `clear_held_results` as
+ * locked (an application arrived after the dialog was shown), the clear is DELETED FROM `data` —
+ * so the caller can see it was not taken, tell the student and put the browser back on the held
+ * results (`onboarding/profile`, review round 1) — and the rest is sent again, under the
+ * never-demote guard as before. Then the third-route retry above, as before.
+ */
+export async function syncProfileSafely(data: SyncProfileData, options: { token: string }) {
+  try {
+    return await syncThirdRouteSafely(data, options)
+  } catch (err) {
+    if (!data.clear_held_results || !isHeldClearRefused(err)) throw err
+    delete data.clear_held_results
+    return syncThirdRouteSafely(data, options)
   }
 }

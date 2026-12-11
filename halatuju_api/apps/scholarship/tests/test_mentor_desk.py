@@ -455,10 +455,12 @@ class TestTheMentorMethodsAreTheListedOnes(TestCase):
         'AdminMyPendingView': ('get',),
         # Sprint S1 (S1-h) — the Scholars READS, for the mentor's own current students only (the writes none).
         **dict.fromkeys(('AdminScholarListView', 'AdminScholarFileView', 'AdminScholarResultsView',
-                         'AdminScholarMoneyView', 'AdminScholarContractView', 'AdminScholarActivityView',
+                         'AdminScholarMoneyView', 'AdminScholarContractView',
                          'AdminScholarLettersView', 'AdminScholarLetterPdfView', 'AdminScholarSurveysView',
                          'AdminScholarGrowthView', 'AdminScholarGrowthFileView', 'AdminScholarMentoringView'),
                         ('get',)),
+        # Sprint S5 (owner 3 Dec) — and the ONE scholar write: a plain note on their current student's log.
+        'AdminScholarActivityView': ('get', 'post'),
         # Sprint THANKS-SCHOLARS — the scholar's graduation thank-yous, read only (the decide POST none).
         'AdminScholarThanksView': ('get',),
     }

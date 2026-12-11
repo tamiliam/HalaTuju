@@ -39,6 +39,7 @@ from collections import OrderedDict
 from typing import Optional
 
 from . import pdfium_worker
+from .pdf_doubled_file import pdfium_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -130,12 +131,18 @@ def _account(digest: bytes) -> list:
     return row
 
 
-def ask(data: bytes, ops: list) -> Optional[list]:
+def ask(data: bytes, ops: list, account: Optional[bytes] = None) -> Optional[list]:
     """The answers to ``ops`` (one dict per operation, PNG blob indices replaced by the bytes), or None when the
     child timed out, crashed, exited non-zero or wrote anything that does not parse, or the document has spent its
-    budget, or no slot came free within its wait budget."""
-    digest = hashlib.sha256(data).digest()
-    keys = [_memo_key(digest, op) for op in ops]
+    budget, or no slot came free within its wait budget. ``account``: the upload whose budget pays when ``data`` is
+    pdfium's own copy of it (TD-REBUILD-HIDDEN, `pdf_rebuild_text`); the memo stays keyed on ``data``.
+    TD-827 r2: one byte-order mark before '%PDF-' is cut (`cut_bom`), nothing moved, so pdfium reads the bytes as a
+    viewer reads the stored file. ``account`` is cut the same way, so the upload and its copy share ONE budget.
+    Item 4 batch 3: a file written twice that `pdf_doubled_file.first_half` reads is handed over as its first half."""
+    data = pdfium_bytes(data)
+    own = hashlib.sha256(data).digest()
+    digest = own if account is None else hashlib.sha256(pdfium_bytes(account)).digest()
+    keys = [_memo_key(own, op) for op in ops]
     with _MEMO_LOCK:
         while True:
             if digest in _SPENT:
@@ -205,6 +212,7 @@ def _result_bytes(result) -> int:
     words = result.get('words')
     chars = result.get('chars')               # S-visible 2: the ``ink`` op's per-character rows
     return (sum(len(p) for p in result.get('pngs') or ()) + len(result.get('png') or b'')
+            + len(result.get('copy') or b'')          # TD-REBUILD-HIDDEN: pdfium's copy of a rebuilt file
             + (len(chars) * _WORD_BOX_BYTES if isinstance(chars, list) else 0)
             + (len(text) if isinstance(text, str) else 0)
             + (sum(len(str(w.get('text') or '')) + _WORD_BOX_BYTES for w in words if isinstance(w, dict))
@@ -226,9 +234,12 @@ def max_png_bytes(max_side_px: int) -> int:
 
 
 def max_output_bytes(ops: list) -> int:
-    """The most PNG bytes ``ops`` can make: one PNG per rendered page, one per stack, each within its raster bound."""
+    """The most PNG bytes ``ops`` can make: one PNG per rendered page, one per stack, each within its raster bound;
+    and a ``letters`` op's copy of a rebuilt file, within its ``max_copy``."""
     total = 0
     for op in ops:
+        if op.get('op') == 'letters' and op.get('save'):
+            total += int(op['max_copy'])
         if op.get('op') in ('render', 'stack'):
             count = len(op['pages']) if op['op'] == 'render' else 1
             total += count * max_png_bytes(op['scale'][1])
@@ -386,4 +397,6 @@ def _read_output(stream, n_ops: int, max_blobs: int) -> list:
             r['pngs'] = [blobs[i] for i in r['pngs']]
         if r.get('png') is not None:
             r['png'] = blobs[r['png']]
+        if r.get('copy') is not None:       # TD-REBUILD-HIDDEN: the ``letters`` op's copy
+            r['copy'] = blobs[r['copy']]
     return results

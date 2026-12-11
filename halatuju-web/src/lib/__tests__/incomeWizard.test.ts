@@ -1,3 +1,6 @@
+import en from '@/messages/en.json'
+import ms from '@/messages/ms.json'
+import ta from '@/messages/ta.json'
 import {
   incomeRequirements,
   relationshipDocFor,
@@ -190,14 +193,14 @@ describe('relationshipDocFor + wizardComplete', () => {
 
 describe('hasPatronymic — Malaysian parentage connectors', () => {
   it('detects A/L · A/P · S/O · D/O · bin · binti · @ (incl. spaced slash)', () => {
-    expect(hasPatronymic('SHAARVESHWAAR A/L SARAWANAN')).toBe(true)
-    expect(hasPatronymic('DIVASHINI A / P MURUGAN')).toBe(true)
+    expect(hasPatronymic('DHARSHAN KIRAN A/L SELVAM')).toBe(true)
+    expect(hasPatronymic('MEERA A / P SUBRAMANIAM')).toBe(true)
     expect(hasPatronymic('AHMAD BIN ALI')).toBe(true)
     expect(hasPatronymic('SITI BINTI OSMAN')).toBe(true)
     expect(hasPatronymic('LEE WEI @ ALI')).toBe(true)
   })
-  it('is false for a mononym (the #55 / DIVIYA case) and blanks', () => {
-    expect(hasPatronymic('DIVIYA')).toBe(false)
+  it('is false for a mononym (the #55 case) and blanks', () => {
+    expect(hasPatronymic('NILA')).toBe(false)
     expect(hasPatronymic('')).toBe(false)
     expect(hasPatronymic(null)).toBe(false)
     expect(hasPatronymic('BINTANG')).toBe(false)   // not a bare "bin" token
@@ -234,5 +237,23 @@ describe('mononym student → BC surfaced as optional father-link proof (#55)', 
       { income_route: 'salary', income_working_members: ['mother', 'father'] }, { studentHasPatronymic: false })
     // mother's block already carries the BC → not added again household-level
     expect(withMother.optional).not.toContain('birth_certificate')
+  })
+  it('request #87: salary + father + no connector → the BC is ASKED for (optional), never required', () => {
+    const r = incomeRequirements(
+      { income_route: 'salary', income_working_members: ['father'] }, { studentHasPatronymic: false })
+    expect(r.optional).toContain('birth_certificate')
+    expect(r.members.flatMap((b) => b.compulsory.map((d) => d.docType))).not.toContain('birth_certificate')
+    expect(relationshipDocFor('father')).toBe('')
+  })
+  it('request #87: the BC card asks for the student\'s OWN certificate and names the father as well as the mother', () => {
+    const help = (m: { scholarship: { docs: { help: { birth_certificate: string } } } }) =>
+      m.scholarship.docs.help.birth_certificate
+    expect(help(en)).toMatch(/OWN birth certificate/)
+    expect(help(en)).toMatch(/father/)
+    expect(help(en)).toMatch(/mother/)
+    expect(help(ms)).toMatch(/SENDIRI/)
+    expect(help(ms)).toMatch(/bapa/)
+    expect(help(ta)).toMatch(/தந்தை/)
+    expect(help(ta)).toMatch(/பிறப்புச் சான்றித/)
   })
 })

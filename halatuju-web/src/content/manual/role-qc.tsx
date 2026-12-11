@@ -26,6 +26,7 @@ export const roleQc: ManualChapter = {
     },
     {
       anchor: 'qc-overview',
+      perm: 'qc',
       title: 'Where you land: the queue',
       body: (
         <>Signing in brings you to <strong>Overview</strong>, the first entry under your gift in the menu. It
@@ -60,15 +61,27 @@ export const roleQc: ManualChapter = {
       title: 'Facts in doubt',
       body: (
         <>Above the buttons, a small <strong>Facts in doubt</strong> box lists only the facts where the reviewer
-        and the AI did not agree: the AI said green and the reviewer said Fail, or the reviewer said Fail but
-        still recommended the student. Each one shows what the AI said, what the reviewer said and their
-        reason. <strong>Doing nothing means you agree with the reviewer.</strong> If you do not, tap
-        <strong> Disagree with the reviewer</strong> on that fact; tap it again to undo. Your answer is sent with
-        your Accept, Reopen or Reject. On <strong>Accept</strong>, a fact you did not touch is recorded as
-        &ldquo;agreed&rdquo;. On <strong>Reopen</strong> or <strong>Reject</strong>, only a Disagree tap is
-        recorded; a fact you did not touch records nothing. It never blocks or delays your decision. Your
-        Accept and Reopen decisions are counted as <strong>QC accepted</strong> and <strong>QC sent back</strong>
-        in the <strong>By reviewer</strong> table of the AI prediction card, which organisation admins see.</>
+        and the AI did not agree: the AI had passed the fact when the reviewer decided and the reviewer said
+        Fail, or the reviewer said Fail but still recommended the student. Each fact has three rows: <strong>AI said</strong> (the same word as
+        the AI prediction card for that fact), <strong>Reviewer</strong> (Fail, with the reviewer&rsquo;s reason
+        in brackets when one was given) and a <strong>QC&rsquo;s verdict</strong> row with two buttons, <strong>Pass</strong> and <strong>Fail</strong>.
+        The word beside <strong>AI said</strong> is what the AI says now, and in a few cases it differs from what
+        the AI said when the reviewer decided (for example, a new document arrived after that).
+        Giving a verdict is optional. Nothing is chosen at the start; tap a button to choose it, tap the chosen
+        button again to remove your answer, or tap the other button to change it. Your answer is sent with your
+        Accept, Confirm decline, Reopen or Reject. A fact you did not touch records nothing. On
+        <strong> Accept</strong> or <strong>Confirm decline</strong>, both a Pass and a Fail are recorded. On <strong>Reopen</strong> or <strong>Reject</strong>, only a Pass is
+        recorded; a Fail is not kept. The box never changes the case, the reviewer&rsquo;s answer, the AI&rsquo;s
+        result, the award or what the student sees, and it never blocks or delays your decision. When you
+        <strong> Accept</strong>, the final recorded call after your check is what the <strong>QC score</strong> in
+        the <strong>By reviewer</strong> table of the AI prediction block (organisation admins and super admins see that table)
+        compares the AI with; a case you send back or reject is not counted, nor is an accept you made before the
+        QC activity log began. If someone with Manage applications reopens a decided
+        case and no new verdict is recorded, your earlier accept still counts. The QC score scores the AI, not
+        the reviewer and not you. You see the AI prediction block yourself, at the foot of the Programmes page
+        (with its <strong>AI score</strong> card at the end of the row at the top) and on a programme&rsquo;s
+        Overview. <strong>AI prediction</strong> is a switch in Customise, and each layout has its own: a gift
+        with its own layout keeps its own switch. Where the switch is off, the block is hidden for you too.</>
       ),
     },
     {

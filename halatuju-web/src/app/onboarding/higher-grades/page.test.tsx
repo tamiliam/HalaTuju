@@ -204,3 +204,28 @@ describe('the live figures come from the SERVER calculator, never a copy of the 
     expect(screen.queryByText('onboarding.meritLabel')).toBeNull()
   })
 })
+
+describe('request #91 — the SPM block shows BM subject names, A to Z', () => {
+  const texts = (select: HTMLSelectElement) =>
+    Array.from(select.options).filter((o) => o.value).map((o) => o.textContent as string)
+
+  it('lists the stream and elective pools in BM order while the reader is in English', () => {
+    render(<HigherGradesPage />)
+    fireEvent.click(screen.getByText('onboarding.spmAddElective'))
+
+    const selects = screen
+      .queryAllByText('onboarding.selectSubject')
+      .map((o) => o.closest('select') as HTMLSelectElement)
+    const stream = texts(selects[0])
+    const elective = texts(selects[4])
+    for (const names of [stream, elective]) {
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+    }
+    expect(stream[0]).toBe('Biologi')
+    expect(elective[0]).toBe('Al-Adab Wa Al-Balaghah')
+    expect(stream).toContain('Fizik')
+    expect(stream).not.toContain('Physics')
+    expect(elective).toContain('Ekonomi')
+    expect(elective).not.toContain('Economics')
+  })
+})

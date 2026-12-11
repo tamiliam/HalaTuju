@@ -35,7 +35,7 @@ const PAYLOAD = {
     { id: 41, name: 'Shah Izzati Afzan', email: 'shah@example.org', source_id: 2,
       source_name: 'LearnifAI', source_code: 'learnifi', organisation: 'harapan', is_active: true,
       first_seen_at: null, last_seen_at: null, manageable: true, invitation: null },
-    { id: 42, name: 'Audrey Koh Sui Ean', email: 'muet@example.org', source_id: 3,
+    { id: 42, name: 'Meena Lim Hui Min', email: 'muet@example.org', source_id: 3,
       source_name: 'MUETMyWay', source_code: 'muet', organisation: 'harapan', is_active: true,
       first_seen_at: '2026-10-20', last_seen_at: '2026-10-30', manageable: true,
       invitation: null },
@@ -183,7 +183,7 @@ describe('the Source roster', () => {
   it('I2: lists who is waiting only — no "Signed in" table, no Remove', () => {
     roster()
     expect(screen.getByTestId('source-waiting-31').textContent).toContain('LearnifAI')
-    expect(screen.queryByText('Audrey Koh Sui Ean')).toBeNull()   // joined: shown on Sources now
+    expect(screen.queryByText('Meena Lim Hui Min')).toBeNull()   // joined: shown on Sources now
     expect(screen.queryByText('admin.invitations.source.signedIn')).toBeNull()
     expect(screen.queryByText('admin.invitations.source.remove')).toBeNull()
     expect(screen.getAllByTestId('invitations-table')).toHaveLength(1)

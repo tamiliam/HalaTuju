@@ -33,8 +33,8 @@ jest.mock('@/lib/admin-api')
 const mockApi = api as jest.Mocked<typeof api>
 
 const ITEM = {
-  id: 1, application_id: 91, name: 'THEEPICAA A/P SELVAVINAYAGAM',
-  nric: '081119-05-0548', vircle_id: '8000400175153', activated: true,
+  id: 1, application_id: 91, name: 'MEERA A/P SUBRAMANIAM',
+  nric: '080101-00-0001', vircle_id: '8000400000001', activated: true,
   award_amount: '2000', paid_to_date: '400', amount: '200', credit_applied: '0',
   included: true, exclude_reason: '',
 }
@@ -44,11 +44,11 @@ const run = (over: Partial<api.PaymentRunDetail> = {}): api.PaymentRunDetail => 
   status: 'draft', total_amount: '11600', student_count: 58,
   items: [
     ITEM,
-    { ...ITEM, id: 2, application_id: 92, name: 'HARISH A/L SANGGAR', activated: false,
-      nric: '080923-06-0355', vircle_id: '8000400175166' },
-    { ...ITEM, id: 3, application_id: 93, name: 'YESWINDRAN A/L MURALY',
+    { ...ITEM, id: 2, application_id: 92, name: 'DHARSHAN KIRAN A/L SELVAM', activated: false,
+      nric: '080101-00-0002', vircle_id: '8000400000002' },
+    { ...ITEM, id: 3, application_id: 93, name: 'NILAVAN A/L CONTOH',
       included: false, amount: '0', exclude_reason: 'deferred to next month' },
-    { ...ITEM, id: 4, application_id: 94, name: 'THERESA ARUL MARY', credit_applied: '150' },
+    { ...ITEM, id: 4, application_id: 94, name: 'ANJALI MALAR DEVI', credit_applied: '150' },
   ],
   skipped: [], signatures: [],
   // #39 S2: who may edit and cancel is the SERVER's answer now (Prepare, or the org admin).
@@ -73,7 +73,7 @@ async function mount() {
 describe('the phone card carries every row, and every state a row can be in', () => {
   it('draws one card per student, in the table’s order', async () => {
     await mount()
-    for (const n of ['THEEPICAA', 'HARISH', 'YESWINDRAN', 'THERESA']) {
+    for (const n of ['MEERA', 'DHARSHAN', 'NILAVAN', 'ANJALI']) {
       expect(within(cards()).getByText(new RegExp(n))).toBeTruthy()
     }
   })
@@ -81,27 +81,27 @@ describe('the phone card carries every row, and every state a row can be in', ()
   it('keeps the not-activated warning welded to the e-wallet id', async () => {
     // The one fact on this row that stops a payment. Losing it in the move would be silent.
     await mount()
-    expect(within(cardFor('HARISH')).getByText(/notActivated/)).toBeTruthy()
-    expect(within(cardFor('THEEPICAA')).queryByText(/notActivated/)).toBeNull()
+    expect(within(cardFor('DHARSHAN')).getByText(/notActivated/)).toBeTruthy()
+    expect(within(cardFor('MEERA')).queryByText(/notActivated/)).toBeNull()
   })
 
   it('shows an excluded student’s REASON in full, not a truncated box', async () => {
     await mount()
-    const card = cardFor('YESWINDRAN')
+    const card = cardFor('NILAVAN')
     expect(within(card).getByText(/leftOut/)).toBeTruthy()
     expect(within(card).getByText(/deferred to next month/)).toBeTruthy()
   })
 
   it('keeps the credit note', async () => {
     await mount()
-    expect(within(cardFor('THERESA')).getByText(/creditApplied/)).toBeTruthy()
+    expect(within(cardFor('ANJALI')).getByText(/creditApplied/)).toBeTruthy()
   })
 })
 
 describe('the amount is read-only on a phone — the owner’s ruling', () => {
   it('prints the figure and names where to change it, on a DRAFT run', async () => {
     await mount()
-    const card = cardFor('THEEPICAA')
+    const card = cardFor('MEERA')
     // No money input anywhere in the card…
     expect(within(card).queryByRole('textbox')).toBeNull()
     expect(within(card).getByText('RM 200')).toBeTruthy()
@@ -118,7 +118,7 @@ describe('the amount is read-only on a phone — the owner’s ruling', () => {
   it('leaves the include toggle live on a draft and locked afterwards', async () => {
     // The toggle is why somebody opens a draft run on a phone at all.
     await mount()
-    const on = within(cardFor('THEEPICAA')).getByRole('switch')
+    const on = within(cardFor('MEERA')).getByRole('switch')
     expect(on.hasAttribute('disabled')).toBe(false)
 
     mockApi.getPaymentRun.mockResolvedValue(run({ status: 'completed' }))

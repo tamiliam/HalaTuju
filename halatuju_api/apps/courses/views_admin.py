@@ -21,7 +21,7 @@ from collections import Counter
 import requests as http_requests
 from django.conf import settings
 from django.utils import timezone
-from django.db import connection
+from django.db import connection, transaction
 from django.http import HttpResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -29,7 +29,7 @@ from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated, auth_sub
 from halatuju.pagination import FlexiblePageNumberPagination
 
 from . import (csv_safe, password_change_flag, referral_links, staff_activity_hook,
-               staff_permissions, staff_reinvite, staff_tables, supabase_admin)
+               staff_membership, staff_permissions, staff_reinvite, staff_tables, supabase_admin)
 from .recovery_session import is_fresh_recovery_for
 from .search import apply_people_search, people_search_term
 from .staff_fence import (   # moved there (M1a, moves only); re-exported for every old import
@@ -107,7 +107,7 @@ class PartnerAdminMixin:
             return None
 
         # Fast path: lookup by UID
-        admin = PartnerAdmin.objects.filter(supabase_user_id=user_id, is_active=True).select_related('org', 'owning_organisation').first()
+        admin = staff_membership.annotate(PartnerAdmin.objects.filter(supabase_user_id=user_id, is_active=True)).select_related('org', 'owning_organisation').first()   # S6b: roles, same query
         if admin:
             return admin
 
@@ -117,7 +117,7 @@ class PartnerAdminMixin:
         su = getattr(request, 'supabase_user', None) or {}
         email = su.get('email')
         if email:
-            admin = PartnerAdmin.objects.filter(email=email, supabase_user_id__isnull=True, is_active=True).select_related('org', 'owning_organisation').first()
+            admin = staff_membership.annotate(PartnerAdmin.objects.filter(email=email, supabase_user_id__isnull=True, is_active=True)).select_related('org', 'owning_organisation').first()
             if admin and supabase_admin.link_refusal(user_id, email) is None:
                 if not supabase_admin.link_login(admin, user_id, email):   # TD-441: compare-and-set
                     return None
@@ -171,24 +171,31 @@ class PartnerAdminMixin:
         return None, None, admin
 
 
-def _invitations_for(admins):
-    """`{partner_admin_id: Invitation}` for a page of staff, in ONE query.
+def _invitations_grouped(admins):
+    """`{partner_admin_id: [Invitation, ...]}` (newest first) for a page of staff, in ONE query.
 
     Two multi-valued relations counted in one queryset multiply each other, and an invitation is
     multi-valued per admin (a superseded grant leaves its history behind). So this is fetched
-    separately and joined in Python — the same discipline `_reviewer_workloads` documents.
+    separately and joined in Python — the same discipline `_reviewer_workloads` documents. S6b-2c: the whole
+    list per admin, so a table can judge a bare invitee by its intended role (`staff_fence.intended_role`)
+    with no query per row.
     """
     try:
         from apps.scholarship import public as scholarship_public
         Invitation = scholarship_public.Invitation
         out = {}
         for inv in (Invitation.objects.filter(audience='staff', partner_admin__in=admins)
-                    .order_by('partner_admin_id', '-created_at')):
-            out.setdefault(inv.partner_admin_id, inv)   # newest per admin wins
+                    .order_by('partner_admin_id', '-created_at', '-pk')):
+            out.setdefault(inv.partner_admin_id, []).append(inv)
         return out
-    except Exception:   # noqa: BLE001 — the staff table must render without it
-        logger.warning('Could not load invitations for the staff list', exc_info=True)
+    except Exception as exc:   # noqa: BLE001 — the staff table must render without it
+        logger.warning('Could not load invitations for the staff list: %s', type(exc).__name__)
         return {}
+
+
+def _invitations_for(admins):
+    """`{partner_admin_id: Invitation}`: the NEWEST invitation per admin, in ONE query (`_invitations_grouped`)."""
+    return {pk: invs[0] for pk, invs in _invitations_grouped(admins).items()}
 
 
 def _invitation_dict(inv):
@@ -197,6 +204,7 @@ def _invitation_dict(inv):
         return None
     from apps.scholarship import public as scholarship_public
     return {
+        'id': inv.id,   # S6b: so the screen can Resend or Cancel this invitation
         'status': scholarship_public.invitations.status_of(inv),
         'sent_at': inv.last_sent_at.isoformat() if inv.last_sent_at else None,
         'send_count': inv.send_count,
@@ -212,9 +220,12 @@ def _invitation_dict(inv):
 def _record_invitation(created_admin, role, organisation, *, invited_by, credential_issued):
     """Write the `Invitation` row for a staff invite that has just been provisioned.
 
-    ⚠ **BEST-EFFORT, ALWAYS.** The account exists and the email is about to go; failing the invite
-    because we could not file our own paperwork would be the tail wagging the dog. Returns None on
-    failure, and the callers below tolerate that.
+    ⚠ **TRANSACTIONAL, NOT BEST-EFFORT (S6b-2c).** It used to swallow a failure and return None, leaving an
+    invitee with no invitation: a bare row nobody could classify. It now writes inside its own savepoint and
+    RAISES on failure (the class only is logged, TD-862). The callers run it in the same transaction as the
+    account row it records (`AdminInviteView`) and answer 502 `invite_record_failed` with nothing left behind;
+    the Resend answers the same before any email. A Supabase login made just before stays: it is ours and
+    unused, so the next invite of the address adopts it (`staff_lifecycle.adoptable_login`).
 
     Imported inside the function: `courses` must not import `scholarship` at module scope (the
     dependency runs the other way), which is the same discipline `AdminRoleView` already follows
@@ -222,14 +233,15 @@ def _record_invitation(created_admin, role, organisation, *, invited_by, credent
     """
     try:
         from apps.scholarship import public as scholarship_public
-        return scholarship_public.invitations.create_or_refresh(
-            audience='staff', email=created_admin.email, name=created_admin.name, role=role,
-            organisation=organisation, partner_admin=created_admin,
-            invited_by=invited_by,   # TD-444: the caller's admin; a Resend's refresh keeps the first
-            credential_issued=credential_issued)
-    except Exception:   # noqa: BLE001
-        logger.warning('Could not record the invitation for %s', created_admin.email, exc_info=True)
-        return None
+        with transaction.atomic():
+            return scholarship_public.invitations.create_or_refresh(
+                audience='staff', email=created_admin.email, name=created_admin.name, role=role,
+                organisation=organisation, partner_admin=created_admin,
+                invited_by=invited_by,   # TD-444: the caller's admin; a Resend's refresh keeps the first
+                credential_issued=credential_issued)
+    except Exception as exc:   # noqa: BLE001
+        logger.warning('Could not record the invitation for admin %s: %s', created_admin.pk, type(exc).__name__)
+        raise
 
 
 def _record_invitation_send(inv, ok, error='', actor=None):
@@ -245,43 +257,28 @@ def _record_invitation_send(inv, ok, error='', actor=None):
 
 
 def _touch_seen(admin):
-    """Record that this person opened the console. Returns True the FIRST time only.
+    """Record that this person opened the console: `last_seen_at` only (the analogue of
+    `views_sponsor._touch_last_seen`).
 
-    The analogue of `views_sponsor._touch_last_seen`, which has been doing this for sponsors since
-    July while staff had nothing at all — the reason an invitation that was never acted on has been
-    indistinguishable from a colleague of a year.
+    S6b fix A4: `first_seen_at` is NOT stamped here any more. Its one writer at sign-in is
+    `invitations.arrive`, whose conditional UPDATE (rowcount 1 exactly once in a row's life) also
+    accepts the invitation and joins its role in one transaction; a second writer here could stamp a
+    row "signed in" with no join (an archived or revoked row, or `arrive` losing a race).
 
-    Two writes, because they answer two questions:
-
-    - **`first_seen_at` is a single conditional UPDATE**, filtered on the column still being NULL.
-      That makes it atomic and idempotent, and the rowcount is `1` exactly once in the row's life —
-      no second query needed, and it cannot double-fire under concurrent requests. **That rowcount
-      is the invitation-acceptance hook**, which is why this returns a bool.
-    - **`last_seen_at` is throttled**, because "are they still with us?" is measured in days and an
-      UPDATE on every console request buys no extra information.
-
-    `.update()` not `.save()`: never touches another field, cannot race with a concurrent write,
-    and a visit does not read as an edit to the account.
-
-    Best-effort throughout — nobody's console breaks because we could not record that they used it.
+    `last_seen_at` is throttled ("are they still with us?" is measured in days). `.update()` not
+    `.save()`: never touches another field, and a visit does not read as an edit to the account.
+    Best-effort — nobody's console breaks because we could not record that they used it.
     """
     from datetime import timedelta
-    first = False
     try:
         now = timezone.now()
-        if admin.first_seen_at is None:
-            first = bool(PartnerAdmin.objects.filter(pk=admin.pk, first_seen_at__isnull=True)
-                         .update(first_seen_at=now))
-            if first:
-                admin.first_seen_at = now
         hours = getattr(settings, 'ADMIN_SEEN_THROTTLE_HOURS', 24)
         if admin.last_seen_at and (now - admin.last_seen_at) < timedelta(hours=hours):
-            return first
+            return
         PartnerAdmin.objects.filter(pk=admin.pk).update(last_seen_at=now)
         admin.last_seen_at = now
     except Exception:   # noqa: BLE001 — telemetry must never break the caller
         pass
-    return first
 
 
 class AdminRoleView(PartnerAdminMixin, APIView):
@@ -300,19 +297,18 @@ class AdminRoleView(PartnerAdminMixin, APIView):
             # `withdrawn`: about THIS caller's own account only (`staff_reinvite.is_withdrawn`).
             return Response({'is_admin': False, 'withdrawn': staff_reinvite.is_withdrawn(
                 auth_sub(request), getattr(request, 'supabase_user', None))})
-        # ⚠ THE RETURN VALUE IS THE ACCEPTANCE. `_touch_seen` reports True on the FIRST arrival
-        # only — a conditional UPDATE whose rowcount is 1 exactly once in the row's life — so an
-        # invitation is closed at the one moment it can be, and cannot be re-accepted later.
-        if _touch_seen(admin):
-            staff_activity_hook.record(admin, 'first_sign_in')   # S3; best-effort, never raises
-            try:
-                from apps.scholarship import public as scholarship_public
-                scholarship_public.invitations.accept_for_admin(admin)
-            except Exception:   # noqa: BLE001 — bookkeeping never blocks a sign-in
-                logger.warning('Could not close the invitation for %s', admin.email, exc_info=True)
-        # reviewer_profile_complete: gates the reviewer's first-login landing (they stay on
-        # /admin/profile until their compulsory fields are filled). True for every non-reviewer.
+        # S6b: the FIRST arrival stamps first_seen_at, accepts the invitation and JOINS its role in ONE
+        # transaction (`invitations.arrive`); a failure refuses, retryable, with nothing written.
         from apps.scholarship import public as scholarship_public
+        if admin.first_seen_at is None:
+            try:
+                if scholarship_public.invitations.arrive(admin):
+                    staff_activity_hook.record(admin, 'first_sign_in')   # S3; best-effort, never raises
+            except Exception as exc:   # noqa: BLE001 — refused whole, never half-joined
+                logger.warning('First sign-in refused for admin %s: %s', admin.pk, type(exc).__name__)
+                return Response({'error': 'Please try again.', 'code': 'sign_in_retry'}, status=503)
+            admin = self._find_admin(request) or admin   # fix A4: the join (or a racer's) is read fresh
+        _touch_seen(admin)   # last_seen_at only now: the first-seen stamp is `arrive`'s
         reviewer_profile_complete = scholarship_public.reviewer_profile_complete
         from . import org_config
         return Response({
@@ -344,8 +340,8 @@ class AdminRoleView(PartnerAdminMixin, APIView):
             # S7d: a staff member who also mentors NOW (an active mentor record) gets My students in
             # their menu; their landing does not change. A mentor login reads its role instead.
             'mentoring': admin.mentors_now,
-            # Team tables T1: the tables this person sits in (`staff_tables.tables`, derived, never
-            # stored) — the menu, the page guards, the landing and the Guide read them.
+            # Team tables T1: the tables this person sits in (`staff_tables.tables`; S6b: the stored
+            # membership) — the menu, the page guards, the landing and the Guide read them.
             'tables': list(staff_tables.tables(admin)),
             # Team tables T5c P4a: the v2 keys the page doors ask (`staff_tables.page_keys`, never
             # null), so the menu shows an entry exactly when its door (`DOOR_KEYS`) opens.
@@ -543,7 +539,7 @@ def _fetch_auth_data(user_ids, purpose='CSV export'):
     Failures are logged but never break the caller. TD-294 (2026-10-03): ``purpose`` names the
     caller in that ERROR line — the officer's applicant-detail GET reads the login email through
     here too, and its failure used to be reported as a "CSV export" nobody had run. Since TD-290
-    the line reaches Cloud Logging at ERROR severity with its traceback in ``stack_trace``.
+    the line reaches Cloud Logging at ERROR severity; since TD-862 it names the class, no traceback.
     """
     if not user_ids:
         return {}
@@ -558,8 +554,8 @@ def _fetch_auth_data(user_ids, purpose='CSV export'):
                 uid: {'email': email or '', 'last_sign_in': lsi or ''}
                 for uid, email, lsi in cur.fetchall()
             }
-    except Exception:
-        logger.exception('Failed to fetch auth.users data for %s', purpose)
+    except Exception as exc:   # a failed look-up must never break the caller
+        logger.error('Failed to fetch auth.users data for %s: %s', purpose, type(exc).__name__)   # TD-862
         return {}
 
 
@@ -617,8 +613,8 @@ def _mentor_linked(admin):
     try:
         mentoring = _scholarship_staff_modules()[2]
         mentoring.end_if_self(admin.mentor, by='')
-    except Exception:   # a sign-in must never fail on this
-        logging.getLogger('apps.courses.views_admin').exception('end_if_self failed (admin %s)', admin.pk)
+    except Exception as exc:   # a sign-in must never fail on this
+        logger.error('end_if_self failed (admin %s): %s', admin.pk, type(exc).__name__)
 
 
 class AdminSetPasswordView(PartnerAdminMixin, APIView):
@@ -686,7 +682,7 @@ class AdminSetPasswordView(PartnerAdminMixin, APIView):
         except Exception:  # noqa: BLE001
             return Response({'error': 'supabase_unreachable'}, status=502)
         if pr.status_code not in (200, 201):
-            logger.error('set-password failed: %s %s', pr.status_code, pr.text)
+            logger.error('set-password failed: %s', pr.status_code)   # TD-862: no provider body
             return Response({'error': 'set_password_failed'}, status=502)
         return Response({'ok': True})
 
@@ -762,7 +758,7 @@ class AdminCourseDataCheckView(PartnerAdminMixin, APIView):
         try:
             call_command('course_data_check', stdout=io.StringIO())
         except Exception as e:  # noqa: BLE001 — report, never 500 the dashboard
-            import logging
-            logging.getLogger(__name__).warning('course_data_check failed: %s', e, exc_info=True)
-            return Response({'error': str(e)[:300], **_course_data_payload()}, status=200)
+            logger.warning('course_data_check failed: %s', type(e).__name__)   # TD-862: class only
+            return Response({'error': f'The check could not run ({type(e).__name__}).',
+                             **_course_data_payload()}, status=200)
         return Response(_course_data_payload())

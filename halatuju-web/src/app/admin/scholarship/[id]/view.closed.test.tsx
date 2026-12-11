@@ -21,13 +21,17 @@
  * stalled close hides the dead controls, and a funded close keeps its records (the decision trail,
  * the interview) through the record arms — both halves are asserted at the bottom of this file.
  */
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const student = await cockpitLoaded()
+  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
+  return student
+}
 
 /** The panel headings, which are the honest signal for "is this whole card on the page". */
 const DECISION = 'admin.scholarship.decision.title'
@@ -136,6 +140,8 @@ describe('a rejected case WITH a verdict — the trail is the audit record and s
     renderCockpit({ role: 'super', writes: true, stage: 'rejected' })
     await loaded()
     expect(screen.getByText('The evidence supports the conclusion recorded here.')).toBeTruthy()
+    // Owner, 28 Nov 2026: the box has no "Justification and conclusion" heading.
+    expect(screen.queryByText('admin.scholarship.recordVerdict.reasonLabel')).toBeNull()
     expect(screen.queryByPlaceholderText(
       'admin.scholarship.recordVerdict.reasonPlaceholder')).toBeNull()
     expect(screen.queryByRole('button',
@@ -146,6 +152,17 @@ describe('a rejected case WITH a verdict — the trail is the audit record and s
     renderCockpit({ role: 'super', writes: true, stage: 'rejected' })
     await loaded()
     expect(screen.getByText(INTERVIEW)).toBeTruthy()
+  })
+})
+
+describe('an open case — the justification box (owner, 28 Nov 2026)', () => {
+  it('has no visible heading but keeps its accessible name', async () => {
+    renderCockpit({ role: 'super', writes: true, stage: 'interviewing' })
+    await loaded()
+    const box = screen.getByLabelText('admin.scholarship.recordVerdict.reasonLabel')
+    expect(box.tagName).toBe('TEXTAREA')
+    const label = document.querySelector('label[for="verdict-reason"]')
+    expect(label?.className).toContain('sr-only')
   })
 })
 

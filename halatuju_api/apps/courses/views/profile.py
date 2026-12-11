@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from ..bumiputera import foreign_never_bumi, nationality_payload
+from .. import results_switch
 from ..exam_questions import results_held, third_route_payload
 from ..models import StudentProfile
 from ..serializers import ProfileUpdateSerializer
@@ -19,6 +20,23 @@ def _scholarship_public():
     one never runs at app-load."""
     from apps.scholarship import public as scholarship_public
     return scholarship_public
+
+
+def _family_list_errors(profile, validated, open_app=None):
+    """Family list P1, the application door's rules read against the stored profile
+    (`family.family_save_errors`): the moved-out count may not pass the finished count; on a save
+    from the new web only, a family member ADDED now needs a valid name (an old web's save passes as
+    before); a copy to `open_app` may not empty its filled list after submit (P2). Returns the 400
+    errors, or {} after marking a save that carries "finished" as version 2
+    (a null "finished" clears moved out) and trimming each member name (`tidy_member_names`)."""
+    family = _scholarship_public()
+    errors = family.family_save_errors(validated, profile, open_app)
+    if not errors:
+        family.apply_split_marker(validated)
+        if 'other_family_members' in validated:
+            validated['other_family_members'] = family.tidy_member_names(
+                validated['other_family_members'])
+    return errors
 
 
 class ProfileView(APIView):
@@ -215,11 +233,19 @@ class ProfileView(APIView):
             'other_family_members': profile.other_family_members,
             'siblings_in_school': profile.siblings_in_school,
             'siblings_in_tertiary': profile.siblings_in_tertiary,
+            'siblings_finished_tertiary': profile.siblings_finished_tertiary,   # family list P1
+            'siblings_finished_away': profile.siblings_finished_away,
+            'family_roster_version': profile.family_roster_version,
             # Pathway / "Your Plans" (profile-level home; two-way synced with an open application)
             'pathway_certainty': profile.pathway_certainty,
             'chosen_pathway': profile.chosen_pathway,
             'pre_u_track': profile.pre_u_track,
             'pre_u_institution': profile.pre_u_institution,
+            # Pre-U sprint: where pre-U was COMPLETED (not a pathway field), and whether the switch
+            # to SPM is refused because an application rests on the held results (`results_switch`).
+            'pre_u_studied_at': profile.pre_u_studied_at,
+            'held_results_locked': results_switch.held_results_locked(profile),
+            'held_results_cleared_at': profile.held_results_cleared_at,   # round 2: the switch's stamp
             'chosen_programme': profile.chosen_programme,
             'pathways_considered': profile.pathways_considered,
             'uncertainty_reasons': profile.uncertainty_reasons,
@@ -253,6 +279,12 @@ class ProfileView(APIView):
         serializer = ProfileUpdateSerializer(profile, data=request.data, partial=True)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        # The open application the roster/pathway copy below writes to, read BEFORE anything is
+        # saved: a copy that would empty its filled family list after submit refuses the whole PUT.
+        open_app = self._open_application(profile, serializer.validated_data)
+        family_errors = _family_list_errors(profile, serializer.validated_data, open_app)
+        if family_errors:
+            return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
 
         # #67 scope 3 (D3): once the IC lock is on, the name may change only to the card's own.
         # Refused whole (nothing saved), like a locked NRIC — the screen shows the padlock note.
@@ -293,27 +325,41 @@ class ProfileView(APIView):
         from apps.scholarship import public as scholarship_public
         PROFILE_FAMILY_FIELDS = scholarship_public.PROFILE_FAMILY_FIELDS
         PROFILE_PATHWAY_FIELDS = scholarship_public.PROFILE_PATHWAY_FIELDS
-        DECIDED_STATUSES = scholarship_public.DECIDED_STATUSES
         copy_family_roster = scholarship_public.copy_family_roster
         copy_pathway = scholarship_public.copy_pathway
         vd = serializer.validated_data
         family_changed = any(f in vd for f in PROFILE_FAMILY_FIELDS)
         pathway_changed = any(f in vd for f in PROFILE_PATHWAY_FIELDS)
         if family_changed or pathway_changed:
-            # Reverse relation, not an import: one fewer `courses -> scholarship` edge for an
-            # identical queryset (app-boundary standard).
-            open_app = (profile.scholarship_applications
-                        .exclude(status__in=DECIDED_STATUSES)
-                        .order_by('-id').first())
             if open_app is not None:
                 fields = []
                 if family_changed:
-                    copy_family_roster(profile, open_app); fields += list(PROFILE_FAMILY_FIELDS)
+                    # A stale old page on a version 2 application leaves its split and members;
+                    # a version 1 profile never overwrites a version 2 application's split.
+                    copy_fields = scholarship_public.roster_fields_to_copy(vd, profile, open_app)
+                    copy_family_roster(profile, open_app, copy_fields); fields += list(copy_fields)
+                    # Family list P1: first-in-family is DERIVED from the roster, as on the
+                    # application door; a /profile edit must not leave it stale.
+                    if scholarship_public.has_structured_roster(open_app):
+                        open_app.first_in_family = scholarship_public.derive_first_in_family(open_app)
+                        fields.append('first_in_family')
                 if pathway_changed:
                     copy_pathway(profile, open_app); fields += list(PROFILE_PATHWAY_FIELDS)
                 open_app.save(update_fields=fields)
 
         return Response({'message': 'Profile updated'})
+
+    @staticmethod
+    def _open_application(profile, validated):
+        """The student's latest undecided application when the PUT carries a family or pathway
+        field (the two-way copy's target), else None. Reverse relation, not an import: one fewer
+        `courses -> scholarship` edge for an identical queryset (app-boundary standard)."""
+        scholarship_public = _scholarship_public()
+        if not any(f in validated for f in (scholarship_public.PROFILE_FAMILY_FIELDS
+                                            + scholarship_public.PROFILE_PATHWAY_FIELDS)):
+            return None
+        return (profile.scholarship_applications
+                .exclude(status__in=scholarship_public.DECIDED_STATUSES).order_by('-id').first())
 
 
 class ProfileSyncView(APIView):
@@ -340,7 +386,7 @@ class ProfileSyncView(APIView):
         )
 
         # Seed-only name. This browser sync pre-fills the name from the Google sign-in
-        # display name (which can be a handle like "Sharmila 1204"). It may SEED a blank
+        # display name (which can be a handle like "Devika 1204"). It may SEED a blank
         # profile, but must never OVERWRITE a name already on file — the real legal name
         # is set deliberately at apply submit (the declaration signature), and a later
         # re-sign-in through the auth gate must not clobber it back to the Google handle.
@@ -356,6 +402,9 @@ class ProfileSyncView(APIView):
         serializer = ProfileUpdateSerializer(profile, data=data, partial=True)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        family_errors = _family_list_errors(profile, serializer.validated_data)   # family list P1
+        if family_errors:
+            return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
 
         overrides = foreign_never_bumi(profile, serializer.validated_data)    # Sprint B
         if 'name' in serializer.validated_data:      # scope 3b (E6): the card's words, tidied

@@ -21,6 +21,7 @@ from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin, PartnerOrganisation, StudentProfile
 from apps.scholarship.models import Programme, ScholarshipApplication, ScholarshipCohort
+from django.utils import timezone
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 URL = '/api/v1/admin/scholarship/applications/'
@@ -62,10 +63,10 @@ class ApplicationProgrammeFilterTest(TestCase):
 
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='org-admin', role='org_admin', is_active=True,
-            name='Org Admin', email='org@example.com', owning_organisation=cls.org)
+            name='Org Admin', email='org@example.com', owning_organisation=cls.org, first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='reviewer', role='reviewer', is_active=True,
-            name='Reviewer', email='rev@example.com', owning_organisation=cls.org)
+            name='Reviewer', email='rev@example.com', owning_organisation=cls.org, first_seen_at=timezone.now())
 
         cls.flagship_apps = [cls._app(cls.flagship_round, i) for i in range(3)]
         cls.second_apps = [cls._app(cls.second_round, 10 + i) for i in range(2)]

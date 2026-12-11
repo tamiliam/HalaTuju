@@ -36,8 +36,8 @@ describe('parse sanity — the server catalogue was really found', () => {
     expect(apiKeys[10]).toBe('manage_team')
   })
 
-  test('four team presets and a lead tier', () => {
-    expect(Object.keys(presets).sort()).toEqual(['admin', 'finance', 'qc', 'reviewer'])
+  test('two team presets and a lead tier', () => {
+    expect(Object.keys(presets).sort()).toEqual(['admin', 'reviewer'])
     expect(leadTier.length).toBeGreaterThan(2)
   })
 })
@@ -114,16 +114,16 @@ describe('admitsRow — the registry rows that read permissions (#39 S3)', () =>
     expect(canAccess('/admin/spending', 'reviewer', rohini)).toBe(true)
     expect(canAccess('/admin/scholarship', 'reviewer', rohini)).toBe(true)
     expect(canAccess('/admin/payments', 'reviewer', rohini)).toBe(false)
-    // Admin minus Spending; Finance + Review; Finance without Approve.
+    // Admin minus Spending; an Admin with Approve + Review; an Admin without Approve.
     expect(canAccess('/admin/spending', 'admin', ['see_all', 'payments_prepare'])).toBe(false)
-    expect(canAccess('/admin/scholarship', 'finance', ['payments_approve', 'review'])).toBe(true)
-    expect(canAccess('/admin/payments', 'finance', [])).toBe(false)
+    expect(canAccess('/admin/scholarship', 'admin', ['payments_approve', 'review'])).toBe(true)
+    expect(canAccess('/admin/payments', 'admin', [])).toBe(false)
   })
 
   test('sprint S1: Scholars opens by its own key, Applications by its own, whatever the label', () => {
     // reviewer, QC and an Applications-only admin: no Scholars
     expect(canAccess('/admin/scholars', 'reviewer', ['review'])).toBe(false)
-    expect(canAccess('/admin/scholars', 'qc', ['see_all', 'qc'])).toBe(false)
+    expect(canAccess('/admin/scholars', 'reviewer', ['see_all', 'qc'])).toBe(false)
     expect(canAccess('/admin/scholars', 'admin', ['see_all'])).toBe(false)
     // Scholars alone: Scholars, not Applications
     expect(canAccess('/admin/scholars', 'admin', ['scholars'])).toBe(true)
@@ -144,7 +144,7 @@ describe('admitsRow — the registry rows that read permissions (#39 S3)', () =>
   test('payments opens by its door, never by the role (S2 / M4a, TD-620); the keys decide, and no payload opens nothing', () => {
     expect(canAccess('/admin/payments', 'org_admin', leadTier)).toBe(false)               // a role string alone
     expect(canAccess('/admin/payments', 'org_admin', leadTier, false, ['payments.view'])).toBe(true)
-    expect(canAccess('/admin/payments', 'finance', ['payments_check'], false, [])).toBe(false)
+    expect(canAccess('/admin/payments', 'admin', ['payments_check'], false, [])).toBe(false)
     // NAVKEYS: a partner is served no keys (`resolve` → ()), so it opens no key row; the KEYS decide, not its role.
     expect(canAccess('/admin/spending', 'partner', [])).toBe(false)
     expect(canAccess('/admin/spending', 'reviewer')).toBe(false)
@@ -156,8 +156,8 @@ describe('admitsRow — the registry rows that read permissions (#39 S3)', () =>
 
 describe('the landing follows the served permissions, like the menu (#39 S3 review fix 3)', () => {
   const sets: Array<[string, string[]]> = [
-    ['reviewer', ['review', 'spending']], ['reviewer', []], ['finance', ['payments_approve', 'review']],
-    ['finance', []], ['admin', ['see_all', 'payments_prepare']], ['qc', ['see_all']],
+    ['reviewer', ['review', 'spending']], ['reviewer', []], ['admin', ['payments_approve', 'review']],
+    ['admin', []], ['admin', ['see_all', 'payments_prepare']], ['reviewer', ['see_all']],
   ]
   test.each(sets)('a %s holding %j lands somewhere that set may open', (role, permissions) => {
     const href = defaultRoute({ role, permissions })

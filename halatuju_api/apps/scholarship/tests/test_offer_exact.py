@@ -14,7 +14,7 @@ from apps.scholarship.offer_exact import exact_offer_read, exact_read, merge_ove
 from apps.scholarship.tests.factories import make_application
 from apps.scholarship.tests.test_offer_reader import png, text_pdf
 
-NAME, NRIC = 'ZORBEX A/L QUENTARO', '010203-14-5678'
+NAME, NRIC = 'ZORBEX A/L QUENTARO', '030303-14-5678'
 COLLEGE = 'KOLEJ MATRIKULASI ZANTHARION'
 
 
@@ -63,15 +63,15 @@ class TestTheIcGuardOnTheExactPath(SimpleTestCase):
         self.assertEqual(ex['offer_reader_inputs']['nric_check'], 'kept_profile')
 
     def test_another_persons_well_formed_labelled_ic_still_locks_that_is_a_wrong_person_letter(self):
-        ex = exact_offer_read(matric(), profile_nric='020304-14-1111')
+        ex = exact_offer_read(matric(), profile_nric='000101-14-1111')
         self.assertEqual(ex['fields']['candidate_nric'], NRIC)
 
     def test_a_malformed_labelled_ic_is_blanked_and_never_locks(self):
-        self.assertIsNone(exact_offer_read(matric(nric='019999-14-5678'), profile_nric='020304-14-1111'))
+        self.assertIsNone(exact_offer_read(matric(nric='019999-14-5678'), profile_nric='000101-14-1111'))
 
     def test_an_unlabelled_ic_locks_only_when_it_is_the_profile_ic(self):
         text = STPM.replace('No. Kad Pengenalan: ', 'Rujukan ')    # the first IC anywhere, source other
-        self.assertIsNone(exact_offer_read(text, profile_nric='020304-14-1111'))
+        self.assertIsNone(exact_offer_read(text, profile_nric='000101-14-1111'))
         self.assertIsNone(exact_offer_read(text))
         ex = exact_offer_read(text, profile_nric=NRIC)
         self.assertEqual(ex['offer_reader_inputs']['nric_check'], 'kept_corroborated')
@@ -90,7 +90,7 @@ class TestTheMerge(SimpleTestCase):
         self.assertEqual((f['reporting_date'], f['reporting_date_label']), ('1 Jan 2031', 'Tarikh Pendaftaran'))
         self.assertEqual(f['offer_date'], '3 MAC 2031')                # read → it wins
         self.assertEqual(f['reporting_venue'], '')                     # an AI-only key: blank (review L2)
-        self.assertEqual(f['_offer_parser_version'], '2.3.4')
+        self.assertEqual(f['_offer_parser_version'], '2.10.12')
         self.assertNotIn('_family', f)
 
     def test_a_read_reporting_date_wins_with_its_label(self):
@@ -124,18 +124,64 @@ class TestTheMerge(SimpleTestCase):
     def test_no_prior_read(self):
         self.assertEqual(merge_over(None, {})['campus'], '')
 
+    def test_r2_only_a_never_read_field_is_written_blank_over_the_ai_read(self):
+        # OCR-14 review r2: UNIMAS (no reporting date), UMK and UiTM (no offer date) blank ONLY what they never read.
+        blank = {'reporting_date': '', 'reporting_date_label': '', 'offer_date': ''}
+        f = merge_over(self.STALE, blank, 'ua:UNIMAS')
+        self.assertEqual((f['reporting_date'], f['reporting_date_label'], f['offer_date']), ('', '', '2 Jan 2031'))
+        f = merge_over(self.STALE, {**blank, 'reporting_date': '8 Jun 2031', 'reporting_date_label': 'L'}, 'ua:UNIMAS')
+        self.assertEqual((f['reporting_date'], f['reporting_date_label']), ('', ''))   # never a date it cannot read
+        for lane in ('ua:UMK', 'ua:UiTM'):
+            f = merge_over(self.STALE, blank, lane)
+            self.assertEqual((f['reporting_date'], f['reporting_date_label'], f['offer_date']),
+                             ('1 Jan 2031', 'Tarikh Pendaftaran', ''), lane)
+        self.assertEqual(merge_over(None, blank, 'ua:UNIMAS')['reporting_date'], '')
+
+    def test_r2_every_other_lane_and_field_merges_exactly_as_at_b0b5ea0f3(self):
+        # The merge as it was before review r1 (b0b5ea0f3), for every older lane and the government families.
+        def before(prior_fields, govt):
+            from apps.scholarship.offer_exact import OWNED, PRESERVED, _reads
+            out = dict(prior_fields) if isinstance(prior_fields, dict) else {}
+            out.update({k: govt.get(k, '') or '' for k in OWNED})
+            for group in PRESERVED:
+                mine = (govt.get(group[0]) or '').strip()
+                if not mine or (group[0] == 'reporting_date' and not _reads(mine)
+                                and _reads(out.get('reporting_date'))):
+                    continue
+                out.update({k: govt.get(k, '') or '' for k in group})
+            return out
+        priors = (None, {}, self.STALE, {**self.STALE, 'reporting_date': '31/02/2031'},
+                  {'reporting_date': 20310601, 'offer_date': None})
+        dates = ({}, {'reporting_date': '', 'reporting_date_label': 'Tarikh', 'offer_date': ''},
+                 {'reporting_date': '8 Jun 2031', 'reporting_date_label': 'L', 'offer_date': '3 Mar 2031'},
+                 {'reporting_date': '31/02/2031', 'reporting_date_label': 'x', 'offer_date': ''},
+                 {'reporting_date': '  ', 'reporting_date_label': 'y', 'offer_date': ' 4 Apr 2031 '})
+        never = {'ua:UiTM': {'offer_date'}, 'ua:UMK': {'offer_date'},
+                 'ua:UNIMAS': {'reporting_date', 'reporting_date_label'}}
+        for lane in ('', 'ua:UMS', 'ua:UM', 'ua:UPSI', 'ua:UUM', 'ua:UiTM', 'ua:UTHM', 'ua:UKM', 'ua:UTeM', 'ua:USM',
+                     'ua:UniSZA', 'ua:UNIMAS', 'ua:UMK', 'ua:NOPE'):
+            skip = never.get(lane, set())
+            for prior in priors:
+                for govt in dates:
+                    with self.subTest(lane=lane, prior=prior, govt=govt):
+                        got = merge_over(prior, {'campus': 'C', **govt}, lane)
+                        want = before(prior, {'campus': 'C', **govt})
+                        self.assertEqual({k: v for k, v in got.items() if k not in skip},
+                                         {k: v for k, v in want.items() if k not in skip})
+                        self.assertEqual({got[k] for k in skip}, {''} if skip else set())
+
 
 class TestPageOne(SimpleTestCase):
-    OTHER = 'QORIN A/L VESTRAN\nK/P: 130405100211\n'      # another person's identity lines
+    OTHER = 'QORIN A/L VESTRAN\nK/P: 000101100211\n'      # another person's identity lines
 
     def test_h1_a_vision_read_never_takes_its_identity_from_a_pdf_layer(self):
         # Review H1 probe: the body is Vision's text of letter B; a (hidden, short) page-1 layer names A.
-        ex = exact_read(matric(), from_text_layer=False, page1_layer=self.OTHER, profile_nric='130405100211')
+        ex = exact_read(matric(), from_text_layer=False, page1_layer=self.OTHER, profile_nric='000101100211')
         self.assertEqual((ex['fields']['candidate_name'], ex['fields']['candidate_nric']), (NAME, NRIC))
         self.assertEqual(ex['offer_reader_inputs']['nric_check'], 'kept_well_formed')   # never 'match' to A
 
     def test_h1_a_page_one_identity_that_disagrees_with_the_layer_never_locks(self):
-        self.assertIsNone(exact_read(matric(), from_text_layer=True, page1_layer=matric(nric='130405-10-0211')))
+        self.assertIsNone(exact_read(matric(), from_text_layer=True, page1_layer=matric(nric='000101-10-0211')))
         self.assertIsNone(exact_read(matric(), from_text_layer=True,
                                      page1_layer=matric().replace(NAME, 'PAGEONE A/L ONLY')))
         self.assertIsNotNone(exact_read(matric(), from_text_layer=True, page1_layer=matric()))
@@ -184,10 +230,10 @@ class TestTheVisionOfferBranch(TestCase):
         self.assertEqual(doc.vision_fields['fields']['campus'], '')
 
     def test_an_ic_the_guard_blanks_goes_to_the_ai_reader(self):
-        doc = self._doc('020304141111')
+        doc = self._doc('000101141111')
         with mock.patch('apps.scholarship.vision.extract_document_fields',
                         return_value={'fields': {}, 'warnings': [], 'error': ''}) as ai:
             vision._run_field_extraction_impl(doc, names=[doc.application.profile.name],
                                               ocr={'text': matric(nric='019999-14-5678'), 'error': '', 'image': png()})
         ai.assert_called_once()
-        self.assertEqual(ai.call_args.kwargs['profile_nric'], '020304141111')
+        self.assertEqual(ai.call_args.kwargs['profile_nric'], '000101141111')

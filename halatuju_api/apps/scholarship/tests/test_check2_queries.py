@@ -18,7 +18,7 @@ class _Base(TestCase):
 
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'c2q-{self.id()}', name='Priya Devi', nric='030101-14-1234',
+            supabase_user_id=f'c2q-{self.id()}', name='Priya Devi', nric='030303-14-1234',
             household_income=1200, household_size=3,
         )
         self.app = ScholarshipApplication.objects.create(
@@ -270,25 +270,45 @@ class TestUnemploymentQueries(_Base):
         self.assertEqual(item.status, 'resolved')
         self.assertEqual(item.resolved_by, 'system')
 
-    def test_epf_doc_request_raised_and_clears(self):
+    def test_no_epf_ask_for_an_unemployed_member(self):
+        """Income S1 (28 Nov 2026): an 'unemployed' member is never asked for an EPF statement."""
+        from apps.scholarship.income_engine import unemployment_epf_members
+        # The old trigger still reads him as an unemployed member with no EPF (the ask count it WOULD have
+        # raised: 1) ...
+        self.assertEqual(unemployment_epf_members(self.app), ['father'])
         sync_check2_queries(self.app)
-        # Per-member (2026-07-04): the EPF request is TAGGED to the unemployed member (father here).
+        # ... and the sync now raises none (count 0).
+        self.assertFalse(self.app.resolution_items.filter(code__endswith='_epf_missing').exists())
+
+    def test_no_epf_ask_for_any_unemployed_role(self):
+        from apps.scholarship.check2_queries import _gap_sets
+        self.app.mother_occupation = 'unemployed'
+        self.app.other_family_members = [{'role': r, 'occupation': 'unemployed'}
+                                         for r in ('guardian', 'brother', 'sister')]
+        self.app.save()
+        _, wanted = _gap_sets(self.app)
+        self.assertEqual({c for c in wanted if c.endswith('_epf_missing')}, set())
+
+    def test_an_open_epf_ask_for_an_unemployed_member_closes(self):
+        """The ask raised before this change closes on the next sync (it is no longer wanted)."""
+        from apps.scholarship.models import ResolutionItem
+        ResolutionItem.objects.create(
+            application=self.app, source='check2', code='father_epf_missing', fact='income', kind='doc',
+            doc_type='epf', params={'household_member': 'father'})
+        sync_check2_queries(self.app)
         item = self.app.resolution_items.get(code='father_epf_missing')
-        self.assertEqual((item.source, item.kind, item.doc_type, (item.params or {}).get('household_member')),
-                         ('check2', 'doc', 'epf', 'father'))
-        ApplicantDocument.objects.create(
-            application=self.app, doc_type='epf', household_member='father', storage_path='x/epf')
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+
+    def test_the_unemployment_detail_ask_still_follows(self):
         sync_check2_queries(self.app)
-        item.refresh_from_db()
-        self.assertEqual(item.status, 'resolved')
+        self.assertIn('unemployment_detail_unknown', self._codes())
 
     def test_no_queries_when_member_employed(self):
         self.app.father_occupation = 'gov'
         self.app.save()
         sync_check2_queries(self.app)
-        # Employed → the unemployment-SPECIFIC clarify doesn't fire. (The per-member EPF request is
-        # now shared across employed/unemployed — an employed father with a payslip but no EPF still
-        # gets a father_epf_missing corroboration ask; that's expected, not an unemployment query.)
+        # Employed → the unemployment-SPECIFIC clarify doesn't fire. (An employed father with a payslip
+        # but no EPF still gets a father_epf_missing corroboration ask; that is not an unemployment query.)
         self.assertFalse(self.app.resolution_items.filter(
             code='unemployment_detail_unknown').exists())
 
@@ -346,6 +366,53 @@ class TestHouseholdProofQueries(_Base):
         self.assertEqual(item.status, 'open')
         self.assertIsNone(item.resolved_at)
 
+    # Request #864: a studying sibling has no 'student' job code and lands on 'other'.
+    def test_864_studying_sister_on_other_not_asked_for_payslip(self):
+        self.app.other_family_members = [{'role': 'sister', 'occupation': 'other'}]
+        self.app.siblings_in_tertiary = 1
+        self.app.save()
+        sync_check2_queries(self.app)
+        self.assertFalse(self.app.resolution_items.filter(
+            code='sister_income_proof_missing').exists())
+
+    def test_864_open_sister_ask_closes_by_system_once_sibling_studies(self):
+        self.app.other_family_members = [{'role': 'sister', 'occupation': 'other'}]
+        self.app.save()                     # both sibling counters 0 → still asked (unchanged)
+        sync_check2_queries(self.app)
+        item = self.app.resolution_items.get(code='sister_income_proof_missing')
+        self.assertEqual(item.status, 'open')
+        self.app.siblings_in_tertiary = 1
+        self.app.save()
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+
+    def test_864_working_brother_beside_a_studying_one_still_asked_in_either_order(self):
+        # #864 review (D1): every listed brother is read, so a working one is never dropped.
+        student = {'role': 'brother', 'occupation': 'other'}
+        worker = {'role': 'brother', 'occupation': 'factory'}
+        for others in ([student, worker], [worker, student]):
+            with self.subTest(order=[m['occupation'] for m in others]):
+                self.app.resolution_items.all().delete()
+                self.app.other_family_members = others
+                self.app.siblings_in_school = 1
+                self.app.save()
+                sync_check2_queries(self.app)
+                self.assertIn('brother_income_proof_missing', self._codes())
+
+    def test_864_open_brother_ask_stays_open_when_a_studying_brother_is_listed_first(self):
+        self.app.other_family_members = [{'role': 'brother', 'occupation': 'factory'}]
+        self.app.save()
+        sync_check2_queries(self.app)
+        item = self.app.resolution_items.get(code='brother_income_proof_missing')
+        self.app.other_family_members = [{'role': 'brother', 'occupation': 'other'},
+                                         {'role': 'brother', 'occupation': 'factory'}]
+        self.app.siblings_in_school = 1
+        self.app.save()
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'open')
+
 
 class TestUtilityClarifyQueries(_Base):
     """#8: the utility holder/address consistency checks also surface as student
@@ -378,10 +445,10 @@ class TestUtilityClarifyQueries(_Base):
 
     def test_bill_in_declared_father_name_not_flagged(self):
         # Owner 2026-07-08: a bill in the DECLARED father's name is fine even with no parent IC on
-        # file — the SIVAKUMAR A/L KALIAPPAN over-ask. The 'whose bill?' query must not fire.
-        self.app.father_name = 'SIVAKUMAR A/L KALIAPPAN'
+        # file — the GANESAN A/L MUNIANDY over-ask. The 'whose bill?' query must not fire.
+        self.app.father_name = 'GANESAN A/L MUNIANDY'
         self.app.save()
-        self._add_water_bill(name='SIVAKUMAR A/L KALIAPPAN', address_match='found')
+        self._add_water_bill(name='GANESAN A/L MUNIANDY', address_match='found')
         sync_check2_queries(self.app)
         self.assertNotIn('utility_holder_unknown', self._codes())
 
@@ -404,7 +471,7 @@ class TestPathwayConfirmQuery(_Base):
     routed through Check 2 (source='check2', kind='confirm') so the flag governs it and it
     rides the query email — instead of being a hidden source='system' verdict item."""
 
-    _OFFER = {'candidate_name': 'Priya Devi', 'candidate_nric': '030101141234',
+    _OFFER = {'candidate_name': 'Priya Devi', 'candidate_nric': '030303141234',
               'programme': 'Tingkatan Enam', 'institution': 'SMK Temerloh'}
 
     def _add_offer(self, **over):
@@ -513,6 +580,108 @@ class TestReNotifyOnNewCheck2Item(_Base):
         sync_check2_queries(self.app)
         self.app.refresh_from_db()
         self.assertIsNone(self.app.query_raised_notified_at)
+
+    # Request 913: a household-size ask the SYSTEM closed re-opens when the over-count comes back,
+    # and the re-open re-notifies through the real caller, like the doc-kind and STPM re-opens.
+    def _size(self, size):
+        self.profile.household_size = size
+        self.profile.save(update_fields=['household_size'])
+
+    def _system_closed_size_ask(self):
+        self._size(2)                                 # roster describes 3 > 2 → the ask opens
+        sync_check2_queries(self.app)
+        item = self.app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual(item.status, 'open')
+        self._size(3)                                 # over-count gone → the system closes it
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+        self.app.query_raised_notified_at = timezone.now()
+        self.app.save(update_fields=['query_raised_notified_at'])
+        sync_check2_queries(self.app)                 # control: nothing new → stamp kept
+        self.app.refresh_from_db()
+        self.assertIsNotNone(self.app.query_raised_notified_at)
+        return item
+
+    def test_913_system_closed_size_ask_reopens_and_renotifies(self):
+        item = self._system_closed_size_ask()
+        others_before = self._codes() - {'household_size_confirm'}
+        self._size(1)                                 # the over-count comes back (3 > 1)
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by, item.resolved_at), ('open', '', None))
+        self.assertEqual((item.params['described'], item.params['size']), (3, 1))
+        self.assertEqual(self._codes() - {'household_size_confirm'}, others_before)  # only this one
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.query_raised_notified_at)   # re-notify armed
+
+    def test_913_size_ask_not_reopened_once_the_machine_may_not_ask(self):
+        item = self._system_closed_size_ask()
+        self.app.status = 'interviewing'              # past Completed: only an officer may ask
+        self.app.save(update_fields=['status'])
+        stamp = self.app.query_raised_notified_at
+        self._size(1)
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.query_raised_notified_at, stamp)   # untouched
+
+    # Request 913 (A3): a STUDENT-confirmed size ask holds only for the numbers confirmed. With the
+    # over-count still there but different numbers it re-opens (machine may ask), keeps the earlier
+    # answer as last_confirmed_*, and re-notifies through the real caller.
+    def _others(self, item):
+        return {(r.code, r.status, r.resolved_by)
+                for r in self.app.resolution_items.exclude(pk=item.pk)}
+
+    def _student_confirmed_size_ask(self):
+        self._size(2)                                 # roster describes 3 > 2 → the ask opens
+        sync_check2_queries(self.app)
+        item = self.app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual((item.status, item.params['described'], item.params['size']), ('open', 3, 2))
+        item.status, item.resolved_by, item.resolved_at = 'resolved', 'student', timezone.now()
+        item.save(update_fields=['status', 'resolved_by', 'resolved_at'])   # the student said Yes
+        self.app.query_raised_notified_at = timezone.now()
+        self.app.save(update_fields=['query_raised_notified_at'])
+        params_before = dict(item.params)
+        sync_check2_queries(self.app)                 # control: same numbers → nothing changes
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+        self.assertEqual(item.params, params_before)
+        self.app.refresh_from_db()
+        self.assertIsNotNone(self.app.query_raised_notified_at)   # stamp kept
+        return item
+
+    def test_913_student_confirmed_size_ask_reopens_on_new_numbers(self):
+        item = self._student_confirmed_size_ask()
+        confirmed_at = item.resolved_at
+        others_before = self._others(item)
+        self._size(1)                                 # over-count still there, new numbers (3 > 1)
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by, item.resolved_at), ('open', '', None))
+        self.assertEqual((item.params['described'], item.params['size']), (3, 1))
+        self.assertEqual(
+            (item.params['last_confirmed_described'], item.params['last_confirmed_size'],
+             item.params['last_confirmed_at']),
+            (3, 2, confirmed_at.isoformat()))
+        self.assertEqual(self._others(item), others_before)   # no other ask changed
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.query_raised_notified_at)   # re-notify armed
+
+    def test_913_student_confirmed_size_ask_kept_once_the_machine_may_not_ask(self):
+        item = self._student_confirmed_size_ask()
+        params_before = dict(item.params)
+        self.app.status = 'interviewing'              # past Completed: only an officer may ask
+        self.app.save(update_fields=['status'])
+        stamp = self.app.query_raised_notified_at
+        self._size(1)
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+        self.assertEqual(item.params, params_before)  # no last_confirmed_* trace written
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.query_raised_notified_at, stamp)   # untouched
 
 
 class TestV4PromotedAsks(_Base):

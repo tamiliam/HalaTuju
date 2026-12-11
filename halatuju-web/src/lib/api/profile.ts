@@ -51,6 +51,12 @@ export interface StudentProfile {
   name_card_takeable?: boolean
   name?: string
   school?: string
+  /** Pre-U sprint: where they COMPLETED their pre-U (not `pre_u_institution`, the destination). */
+  pre_u_studied_at?: string
+  /** Pre-U sprint: an application is in play, so the server refuses a switch to SPM. */
+  held_results_locked?: boolean
+  /** Pre-U sprint, review round 2: when the switch to SPM cleared the held results (ISO), or null. */
+  held_results_cleared_at?: string | null
   nric?: string
   address?: string
   postal_code?: string
@@ -109,9 +115,12 @@ export interface StudentProfile {
   mother_name?: string
   mother_occupation?: string
   mother_occupation_other?: string
-  other_family_members?: { role: 'brother' | 'sister' | 'guardian'; occupation: string; occupation_other?: string }[]
+  other_family_members?: { role: 'brother' | 'sister' | 'guardian'; occupation: string; occupation_other?: string; name?: string }[]
   siblings_in_school?: number | null
   siblings_in_tertiary?: number | null
+  siblings_finished_tertiary?: number | null
+  siblings_finished_away?: number | null
+  family_roster_version?: number | null
   // Pathway / "Your Plans" (profile-level home; two-way synced with an open application)
   pathway_certainty?: string
   chosen_pathway?: string
@@ -222,6 +231,11 @@ export interface SyncProfileData {
   preferred_state?: string
   name?: string
   school?: string
+  pre_u_studied_at?: string
+  /** Pre-U sprint: sent ONLY by the SPM grades save after they confirmed the switch dialog. */
+  clear_held_results?: boolean
+  /** Pre-U sprint, review round 2: when this browser completed its STPM / third-route form (ISO). */
+  results_completed_at?: string
   nric?: string
   referral_source?: string
   exam_type?: string

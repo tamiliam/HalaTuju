@@ -27,8 +27,9 @@ every field has ONE source, and any doubt returns no lock, so the letter goes to
 * name — the line straight after the ONE offer-date line ("Tarikh : 15 Ogos 2026"; two such lines
   above the title — a stamp's date — read no name), by the strict shared name rules; a certifier's or
   officer's line (PENDAFTAR, CANSELOR, NAIB, TIMBALAN, PEJABAT ...) is never a name, and a next line
-  that may be a wrapped name (a name connector or '@', a name-like column beside another, name-like with
-  no street word, or name-like words before a comma or KG / KAMPUNG) reads no name.
+  that may be a wrapped name (a name connector or '@', a name-like column beside another, or name-like
+  words before a street word or a postcode) reads no name. UMS C2: a one-column name-like line with no
+  street word is the first address line, so the name above it is read (no wrapped name was ever seen).
 * programme — from the label block between the title and the sentence: the "Program : ..." line (or,
   in a scan, the degree line after a bare "Program" label; a value may wrap onto ONE next line). It
   must AGREE, letter for letter, with the sentence "... untuk mendapat <programme> dan sebanyak ...";
@@ -61,6 +62,7 @@ from .offer_ums_refusal import _squeeze, _withdrawn, fold_lookalikes, status_sai
 LANE = 'ua:UMS'
 INSTITUTION = 'Universiti Malaysia Sabah'
 ISSUER = INSTITUTION                      # the letterhead's university (the answers' own convention)
+NAME_TAIL = '_name_tail'                  # C2 r1: the line read as the address under a kept name (never stored)
 #: The campuses a UMS letter prints ("Kampus : Kota Kinabalu"). A value outside this list is not read.
 CAMPUSES = ('Kota Kinabalu', 'Antarabangsa Labuan', 'Labuan', 'Sandakan')
 #: The most text a UMS page 1 holds (S1c): the 58 cached letters' largest page-1 text is under 5,000
@@ -211,11 +213,17 @@ def _may_wrap(raw: str) -> bool:
     a dash, at ANY street word (JALAN, LORONG, TAMAN, LOT, PETI ...), or at a postcode (five digits):
     name-like words before a street word or a postcode may be the name's tail (a house word ending them,
     "NO", "UNIT", is the address's own). A cut at ANY digit (a house number: "HAKIM 12 JALAN 5") was
-    measured and dropped: one genuine scanned letter's address line starts with a word and a house number."""
+    measured and dropped: one genuine scanned letter's address line starts with a word and a house number.
+    UMS C2 (2026-11-30): the default flips — a ONE-column line that is name-like with no street word is the
+    first ADDRESS line (a town, a village, a house name), not the name's tail. Measured: no wrapped name in
+    the corpus (35/35 one-line names, 7/7 live, the longest 42 characters), while this shape blanked the
+    name on four genuine letters. A name-like first column BESIDE another column still refuses; a wrapped
+    name the flip now cuts is caught by the 'partial' net in ``offer_exact`` (profile name, AI read)."""
     if _CONNECTOR.search(raw or ''):
         return True
-    first = _one_space(_COLUMNS.split((raw or '').strip())[0])
-    if _name_ok(first) and not _STREET_WORD.search(first):
+    columns = _COLUMNS.split((raw or '').strip())
+    first = _one_space(columns[0])
+    if len(columns) > 1 and _name_ok(first) and not _STREET_WORD.search(first):
         return True
     word, whole = re.match(r"([A-Za-z][A-Za-z'.]*)(?=[\s/(,;]|$)", first), _one_space(raw)
     if word and len(word.group(1).strip('.')) >= 2 and not _ADDRESS_START.match(word.group(1)):
@@ -234,13 +242,23 @@ def _may_wrap(raw: str) -> bool:
     return False
 
 
+def _read_as_address(raw: str) -> bool:
+    """UMS C2 review r1: True when the C2 default fired on the line under a kept name — ONE column, name-like,
+    no street word: the shape that used to blank the name and is now read as the first address line."""
+    columns = _COLUMNS.split((raw or '').strip())
+    first = _one_space(columns[0])
+    return len(columns) == 1 and bool(first) and _name_ok(first) and not _STREET_WORD.search(first)
+
+
 def _offer_date_and_name(lines, title_at):
-    """(offer date, name) from the head above the title: the name is the line right after the date. Both
-    '' when the head prints more than one "Tarikh" line (a stamp's own date: which one is the offer's?).
-    The name is '' when the line after it may be its wrapped tail (`_may_wrap`)."""
+    """(offer date, name, tail) from the head above the title: the name is the line right after the date.
+    All '' when the head prints more than one "Tarikh" line (a stamp's own date: which one is the offer's?).
+    The name is '' when the line after it may be its wrapped tail (`_may_wrap`). ``tail`` is that next line
+    when the C2 default read it as the address (`_read_as_address`), else '' — `offer_exact` refuses the lock
+    when any of its words is in the profile name (it may be the name's cut tail after all)."""
     dated = [ln for ln in lines[:title_at] if _OFFER_DATE.match(_one_space(ln)) or _OFFER_LABEL.match(_one_space(ln))]
     if len(dated) > 1:
-        return '', ''
+        return '', '', ''
     for i, ln in enumerate(lines[:title_at]):
         one = _one_space(ln)
         m = _OFFER_DATE.match(one)
@@ -256,8 +274,8 @@ def _offer_date_and_name(lines, title_at):
         if (_GAP.search(raw) or _blocked(name) or _STAMP.search(name) or not _name_ok(name)
                 or _ENDS_MARKER.search(name) or _may_wrap(after)):
             name = ''
-        return _one_space(m.group(1)), name
-    return '', ''
+        return _one_space(m.group(1)), name, (_one_space(after) if name and _read_as_address(after) else '')
+    return '', '', ''
 
 
 def _squash(s: str) -> str:
@@ -546,7 +564,7 @@ def read_ums(source: str):
         return None, 'no_title'
     if _withdrawn(source, lines[:title_at + 1]):
         return None, 'not_an_offer'
-    offer_date, name = _offer_date_and_name(lines, title_at)
+    offer_date, name, tail = _offer_date_and_name(lines, title_at)
     nric = _ic(lines, title_at)
     codes, bounded = _UPU_ANY.findall(source), _UPU_CODE.findall(source)
     code = codes[0] if len(set(codes)) == 1 and len(bounded) == len(codes) else ''   # any unbounded one: none
@@ -556,6 +574,7 @@ def read_ums(source: str):
         'institution': INSTITUTION, 'campus': _campus(lines, title_at), 'stream': '', 'intake': intake,
         'reporting_date': house_date(_reporting_date(lines)), 'reporting_date_label': 'Tarikh Lapor Diri',
         'reporting_venue': _same_line(_VENUE, lines), 'offer_date': offer_date, 'issuer': ISSUER,
+        **({NAME_TAIL: tail} if tail else {}),   # C2 r1: `offer_parse.diagnose_ums` moves it off the fields
     }
     empty = [k for k in ('candidate_name', 'candidate_nric', 'programme', 'intake', 'reporting_date') if not fields[k]]
     if empty:

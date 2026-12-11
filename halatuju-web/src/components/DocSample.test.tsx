@@ -67,12 +67,17 @@ describe('DocSample (the link and the viewer)', () => {
     for (const docType of Object.keys(SAMPLE_FILE)) {
       const { unmount } = render(<DocSample docType={docType} />)
       fireEvent.click(screen.getByText('See a sample'))
-      expect(screen.getByTestId('sample-check-heading').textContent).toBe('What we check')
-      const points = Array.from(screen.getByTestId('sample-check-list').querySelectorAll('li'))
-      expect(points.length).toBeGreaterThanOrEqual(1)
-      expect(points.length).toBeLessThanOrEqual(4)
-      // A missing key would show the raw key.
-      points.forEach((li) => expect(li.textContent).not.toContain('scholarship.docs'))
+      // One list per sample (STR has two, every other type one).
+      const lists = screen.getAllByTestId('sample-check-list')
+      expect(screen.getAllByTestId('sample-check-heading')).toHaveLength(lists.length)
+      screen.getAllByTestId('sample-check-heading').forEach((h) => expect(h.textContent).toBe('What we check'))
+      for (const list of lists) {
+        const points = Array.from(list.querySelectorAll('li'))
+        expect(points.length).toBeGreaterThanOrEqual(1)
+        expect(points.length).toBeLessThanOrEqual(4)
+        // A missing key would show the raw key.
+        points.forEach((li) => expect(li.textContent).not.toContain('documentsTab.sample'))
+      }
       unmount()
     }
   })
@@ -111,6 +116,68 @@ describe('DocSample (the link and the viewer)', () => {
     render(<DocSample docType="higher_results" kind="matric" />)
     fireEvent.click(screen.getByText('See a sample'))
     expect(screen.getByRole('img').getAttribute('src')).toBe('/samples/higher_results_matric.svg')
+  })
+})
+
+describe('DocSample for STR (two samples, stacked)', () => {
+  const openStr = () => {
+    render(<DocSample docType="str" />)
+    fireEvent.click(screen.getByText('See a sample'))
+  }
+
+  it('shows the either-one line, then the letter, then the MySTR screen, each with its heading and 4 points', () => {
+    openStr()
+    expect(screen.getByTestId('sample-either').textContent).toBe('Send one of these two. Either one is enough.')
+    const imgs = screen.getAllByRole('img')
+    expect(imgs.map((i) => i.getAttribute('src'))).toEqual(['/samples/str_letter.svg', '/samples/str_portal.svg'])
+    expect(screen.getAllByTestId('sample-part').map((h) => h.textContent)).toEqual([
+      '1. The STR approval letter (from Kementerian Kewangan)',
+      '2. Or: the MySTR Semakan Status screen',
+    ])
+    const lists = screen.getAllByTestId('sample-check-list')
+    expect(lists).toHaveLength(2)
+    lists.forEach((l) => expect(l.querySelectorAll('li')).toHaveLength(4))
+    expect(lists[0].textContent).toContain('telah diluluskan')
+    expect(lists[1].textContent).toContain('Maklumat Pembayaran is OPEN')
+  })
+
+  it('names the portal sample with its part heading in the alt text', () => {
+    openStr()
+    const [letter, portal] = screen.getAllByRole('img')
+    expect(letter.getAttribute('alt')).toContain('1. The STR approval letter')
+    expect(portal.getAttribute('alt')).toContain('2. Or: the MySTR Semakan Status screen')
+  })
+
+  it('each picture zooms on its own, and Close puts them back', () => {
+    openStr()
+    const imgs = screen.getAllByRole('img') as HTMLImageElement[]
+    const zooms = screen.getAllByTestId('sample-zoom')
+    expect(zooms).toHaveLength(2)
+    fireEvent.click(zooms[1])
+    expect(imgs[0].style.width).toBe('100%')
+    expect(imgs[1].style.width).toBe('220%')
+    fireEvent.click(zooms[0])
+    expect(imgs[0].style.width).toBe('220%')
+    fireEvent.click(zooms[1])
+    expect(imgs[1].style.width).toBe('100%')
+    fireEvent.click(screen.getByTestId('sample-close'))
+    fireEvent.click(screen.getByText('See a sample'))
+    ;(screen.getAllByRole('img') as HTMLImageElement[]).forEach((i) => expect(i.style.width).toBe('100%'))
+  })
+
+  it('the caption is shown once', () => {
+    openStr()
+    expect(screen.getAllByTestId('sample-caption')).toHaveLength(1)
+    expect(screen.getByTestId('sample-caption').textContent).toBe(
+      'This is a sample drawing, not a real STR document. Do not upload it.')
+  })
+
+  it('a one-sample type shows one picture, no either line and no part heading', () => {
+    render(<DocSample docType="epf" />)
+    fireEvent.click(screen.getByText('See a sample'))
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+    expect(screen.queryByTestId('sample-either')).toBeNull()
+    expect(screen.queryByTestId('sample-part')).toBeNull()
   })
 })
 

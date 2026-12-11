@@ -616,7 +616,7 @@ class _EndpointBase(TestCase):
         self.client = APIClient()
         self.admin = PartnerAdmin.objects.create(
             supabase_user_id='ep-admin', role='admin', is_active=True,
-            owning_organisation=self.org, name='Admin', email='adm@x.com')
+            owning_organisation=self.org, name='Admin', email='adm@x.com', first_seen_at=timezone.now())
 
     def auth(self, uid):
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token(uid)}')
@@ -679,7 +679,7 @@ class TestWhoMayOpenIt(_EndpointBase):
     def _admin(self, uid, role):
         PartnerAdmin.objects.create(
             supabase_user_id=uid, role=role, is_active=True,
-            owning_organisation=self.org, name=role, email=f'{uid}@x.com')
+            owning_organisation=self.org, name=role, email=f'{uid}@x.com', first_seen_at=timezone.now())
 
     def test_an_officer_may(self):
         for uid, role in (('ep-oa', 'org_admin'),):
@@ -786,7 +786,7 @@ class TestWhoMayOpenIt(_EndpointBase):
         account — an org_admin whose organisation was never set — into a platform reader."""
         PartnerAdmin.objects.create(
             supabase_user_id='ep-orphan', role='org_admin', is_active=True,
-            name='Orphan', email='o@x.com')
+            name='Orphan', email='o@x.com', first_seen_at=timezone.now())
         self.auth('ep-orphan')
         res = self.client.get(self.URL)
         self.assertEqual(res.status_code, 400)
@@ -799,7 +799,7 @@ class TestNothingIdentifyingLeaks(_EndpointBase):
     officer's own organisation's students on an admin-only surface."""
 
     PLANTED = {
-        'nric': '880101-14-5501',
+        'nric': '030303-14-5501',
         'contact_phone': '0139998888',
         'address': '12 Jalan Rahsia, Taman Sulit',
         'contact_email': 'secret.student@example.com',

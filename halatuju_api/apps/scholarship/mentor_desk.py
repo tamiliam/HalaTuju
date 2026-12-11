@@ -27,6 +27,8 @@ The HTTP shapes are `views_admin/mentor_students.py`; the meeting validation and
   first leaves nothing open of theirs, and the log is refused (`not_found`, the same 404). A saved
   meeting is never edited. A CONCERN ("Tell the team I am worried about this student") rides on the
   meeting and logs `mentor_concern_raised`; staff clear it (`mentoring.handle_concern`).
+- NOTES (S5, owner 3 Dec): the mentor adds a plain note from the scholar FILE's activity log, not this desk
+  (`add_own_note`, under the same lock and re-check; `views_admin.base.note_rights` decides who).
 - NO EMAIL to anyone, ever, from this door (the system never emails a mentor; the student is not told).
 """
 from django.db import transaction
@@ -43,8 +45,18 @@ from .results_review import latest_accepted
 def mentor_of(login):
     """The caller's own `Mentor`, or None: not a mentor, or not mentoring now. S7d: a STAFF member with
     an active mentor record is one too (`PartnerAdmin.mentors_now` — never a finance row, a revoked
-    login or a stopped mentor), and keeps every staff page of their role besides."""
+    login or a stopped mentor), and keeps every staff page of their role besides.
+
+    ⚠ S6d part 3b (owner, 10 Dec): THE GATE of every mentor door. With the switch "Mentor assigned students"
+    off (`staff_permissions.mentor_assigned_on`) it is None, exactly as a reviewer with `review` off has the
+    B40 scope 'none': My students and the student page, the scholar file and every tab of it, a module file,
+    meetings, concerns, activity notes, My pending's mentee card and My programmes all answer as for someone
+    who does not mentor (the doors' own 403, before any student is looked up). The person stays on Mentors
+    (`mentors_now`) and keeps every staff power of their own (the Mentoring tab's keys never read this)."""
     if login is None or not login.mentors_now:
+        return None
+    from apps.courses.public import staff_permissions as sp
+    if not sp.mentor_assigned_on(login):
         return None
     return login.mentor
 
@@ -186,7 +198,8 @@ def log_own_session(login, application_id, *, met_on, mode, minutes=None, notes=
                     concern=False):
     """The MENTOR logs one meeting with their current student. Refusals (`MentoringError`): not_found
     (not their current student, now or by the time the lock is held), file_closed, and 7b's bad_date,
-    future_date, bad_mode, bad_minutes, notes_required, too_long, before_assignment. Returns the row."""
+    future_date, bad_mode, bad_minutes, notes_required, too_long, before_assignment. A mentor switched off never
+    gets here (`mentor_of`: the desk's 403). Returns the row."""
     assignment = assignment_for(login, application_id)
     if assignment is None:
         raise MentoringError('not_found')
@@ -210,3 +223,19 @@ def log_own_session(login, application_id, *, met_on, mode, minutes=None, notes=
                                      'mentor': mentoring.mentor_name(current.mentor),
                                      'session_id': session.pk})
     return session
+
+
+def add_own_note(login, application, assignment, body):
+    """S5 (owner 3 Dec, Q1 = B, Q2, Q3): the caller's PLAIN note on their current student's activity log —
+    kind `note`, never "Staff only" — under 7b's row lock, RE-CHECKED as `log_own_session` does: a staff
+    End, a change of mentor, a Deactivate or a closure that committed first leaves no open row of theirs,
+    and nothing is written (`not_found`, the same 404: a mentor never reaches a closed file, so never
+    409). `assignment` is the one `views_admin.base.note_rights` found. Raises `MentoringError`, or
+    `activity.ActivityError` (empty_body / too_long). Returns the row."""
+    from . import activity
+    with transaction.atomic():
+        row, current = mentoring._locked_open(application)
+        if (current is None or current.pk != assignment.pk or current.mentor_id != login.mentor_id
+                or current.mentor.deactivated_at is not None or not maintenance_scope.is_in_maintenance(row)):
+            raise MentoringError('not_found')
+        return activity.add_entry(row, 'note', body, actor_email=login.email or '', internal=False)

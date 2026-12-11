@@ -59,17 +59,20 @@ class _Base(TestCase):
         cls.other_cohort = ScholarshipCohort.objects.create(
             code='rv2-2026', name='RV2', year=2026, owning_organisation=cls.other)
 
+        # Working staff have SIGNED IN (a never-signed-in invitee is listed but labelled, and is not
+        # pausable: owner 2026-12-01, lead ruling B 2026-12-02).
+        seen = timezone.now()
         cls.oa = PartnerAdmin.objects.create(
-            supabase_user_id='rv-oa', role='org_admin', is_active=True,
+            supabase_user_id='rv-oa', role='org_admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Dina', email='dina@rv.test')
         cls.reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='rv-r1', role='reviewer', is_active=True,
+            supabase_user_id='rv-r1', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Anand', email='anand@rv.test')
         cls.reviewer2 = PartnerAdmin.objects.create(
-            supabase_user_id='rv-r2', role='reviewer', is_active=True,
+            supabase_user_id='rv-r2', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Kavitha', email='kavitha@rv.test')
         cls.foreign_reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='rv-x', role='reviewer', is_active=True,
+            supabase_user_id='rv-x', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.other, name='Intruder', email='x@rv2.test')
         cls.revoked = PartnerAdmin.objects.create(
             supabase_user_id='rv-off', role='reviewer', is_active=False,
@@ -156,6 +159,8 @@ class TestTheTable(_Base):
             # `is_active` because revoked is NOT paused and the screen has to say which;
             # `last_seen_at` because NULL means not recorded, never "never signed in".
             'is_active', 'last_seen_at',
+            # Lead ruling B (2026-12-02): False = invited, never signed in ("Not signed in yet", never Active).
+            'signed_in',
             # Multi-gift (owner, 2026-11-06): the gifts covered, [] = every gift, and the
             # organisation whose gifts the pop-over may offer.
             'gifts', 'organisation_id',
@@ -261,7 +266,7 @@ class TestTheFigures(_Base):
         # backwards: a reviewer's decline ALWAYS routes through QC, and QC accepting it stamps
         # `rejected_by` with the QC's name. So a rejector who is not the reviewer is the ORDINARY
         # case. It mislabelled 6 of BrightPath's 13 rejections — telling five volunteers they had
-        # been overruled when they had declined a student and been agreed with. Vanitha's #56 is
+        # been overruled when they had declined a student and been agreed with. Malathi's #56 is
         # this exact shape, and the owner spotted it by reading her record.
         app = self._app(reviewer=self.reviewer, status='rejected', decided_days_ago=5,
                         nric_seed='31')
@@ -471,17 +476,18 @@ class TestWhichGiftAReviewerCovers(TestCase):
         cls.foreign_gift = Programme.objects.create(
             organisation=cls.other, code='gv-x', name_en='Another Tenant Gift')
 
+        seen = timezone.now()      # working staff have signed in: gifts take only them (owner rule, 2026-12-01)
         cls.oa = PartnerAdmin.objects.create(
-            supabase_user_id='gv-oa', role='org_admin', is_active=True,
+            supabase_user_id='gv-oa', role='org_admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Dina', email='dina@gv.test')
         cls.plain_admin = PartnerAdmin.objects.create(
-            supabase_user_id='gv-ad', role='admin', is_active=True,
+            supabase_user_id='gv-ad', role='admin', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Kulaly', email='kulaly@gv.test')
         cls.reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='gv-r1', role='reviewer', is_active=True,
+            supabase_user_id='gv-r1', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.org, name='Anand', email='anand@gv.test')
         cls.foreign_reviewer = PartnerAdmin.objects.create(
-            supabase_user_id='gv-x', role='reviewer', is_active=True,
+            supabase_user_id='gv-x', role='reviewer', is_active=True, first_seen_at=seen,
             owning_organisation=cls.other, name='Intruder', email='x@gv2.test')
 
     def setUp(self):

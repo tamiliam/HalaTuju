@@ -3,10 +3,10 @@
  *
  * Logic lives here (node-testable) so the page component stays a thin renderer.
  */
-import type { StudentProfile, ScholarshipApplication } from '@/lib/api'
-import { cleanOtherMembers, type OtherMember } from '@/lib/familyRoster'
+import type { StudentProfile } from '@/lib/api'
 import { safeSession, type StorageLike } from './applyReturn'
 import { asQualification, isThirdRoute, isTertiary, type Qualification } from './qualification'
+import { preUStudiedAtPrefill } from './preUStudiedAt'
 
 // SPM grades that count as an "A" for the shortlist (A+, A and A- all count,
 // matching the backend's count_spm_a_grades and the B40 candidate profiles).
@@ -299,6 +299,7 @@ export interface ApplyFormState {
   // NRIC is edited here but saved via the validated claim path, not the payload.
   name: string
   school: string
+  preUStudiedAt: string   // pre-U sprint: where they COMPLETED their pre-U (tertiary only; profile)
   nric: string
   referringOrg: ReferringOrg
   homeState: string
@@ -307,7 +308,6 @@ export interface ApplyFormState {
   householdIncome: string   // strings for controlled inputs
   householdSize: string
   receivesStr: boolean
-  receivesJkm: boolean
   parentName: string
   parentPhone: string
   callLanguage: CallLanguage
@@ -345,6 +345,7 @@ export function profileToApplyDefaults(profile?: StudentProfile | null): ApplyFo
   return {
     name: profile?.name ?? '',
     school: profile?.school ?? '',
+    preUStudiedAt: preUStudiedAtPrefill(profile),   // stored, else the STPM prefill (TD-734)
     // Pre-filled values are masked too, so an older unformatted profile value
     // still displays as XXXXXX-XX-XXXX / 0XX-XXX XXXX.
     nric: formatNric(profile?.nric ?? ''),
@@ -357,7 +358,6 @@ export function profileToApplyDefaults(profile?: StudentProfile | null): ApplyFo
     householdIncome: profile?.household_income != null ? String(profile.household_income) : '',
     householdSize: profile?.household_size != null ? String(profile.household_size) : '',
     receivesStr: !!profile?.receives_str,
-    receivesJkm: !!profile?.receives_jkm,
     parentName: guardian?.name ?? '',
     parentPhone: formatPhone(guardian?.phone ?? ''),
     // Default to "Any (no preference)" (mixed) rather than an empty prompt — most
@@ -431,6 +431,7 @@ export interface ApplicationPayload {
   // server-side). NRIC is NOT here — it goes through the claim path on submit.
   name: string
   school: string
+  pre_u_studied_at: string   // synced to the profile only (never the pathway fields)
   preferred_state: string
   contact_phone: string
   preferred_call_language: string
@@ -439,7 +440,6 @@ export interface ApplicationPayload {
   household_income: number | null
   household_size: number | null
   receives_str: boolean
-  receives_jkm: boolean
   intends_tertiary_2026: boolean
   consent_to_contact: boolean
   // My Plans + My Support (Sprint 10; Plans redesign adds certainty + chosen pathway)
@@ -483,6 +483,7 @@ export function buildApplicationPayload(form: ApplyFormState): ApplicationPayloa
   return {
     name: form.name.trim(),
     school: form.school.trim(),
+    pre_u_studied_at: form.preUStudiedAt.trim(),
     preferred_state: form.homeState,
     contact_phone: form.phone.trim(),
     preferred_call_language: form.callLanguage,
@@ -491,7 +492,6 @@ export function buildApplicationPayload(form: ApplyFormState): ApplicationPayloa
     household_income: toIntOrNull(form.householdIncome),
     household_size: toIntOrNull(form.householdSize),
     receives_str: form.receivesStr,
-    receives_jkm: form.receivesJkm,
     intends_tertiary_2026: form.intendsTertiary2026,
     consent_to_contact: form.consentToContact,
     // My Plans + My Support — rank is derived from the top-3 selection order.
@@ -540,6 +540,7 @@ export function applyFormError(form: ApplyFormState, examType?: Qualification): 
   // About Me — all required.
   if (!form.name.trim()) return 'name'
   if (!form.school.trim()) return 'school'
+  if (isTertiary(examType) && !form.preUStudiedAt.trim()) return 'preUStudiedAt'   // results tab
   if (!NRIC_RE.test(form.nric.trim())) return 'nric'
   if (!form.referringOrg) return 'org'
   if (!form.homeState) return 'state'
@@ -585,7 +586,7 @@ export function applyFormError(form: ApplyFormState, examType?: Qualification): 
   if (!form.declarationName.trim()) return 'declaration'
   // The full name is entered twice (About Me + declaration signature); they MUST
   // match before submitting. This forces a real legal name into About Me — which
-  // otherwise pre-fills with the Google handle (e.g. 'Sharmila 1204'). Hard block.
+  // otherwise pre-fills with the Google handle (e.g. 'Anita 1204'). Hard block.
   if (declarationNameMismatch(form)) return 'declarationMismatch'
   return null
 }
@@ -651,201 +652,13 @@ export function peekOnboardingReturn(storage?: StorageLike): string | null {
   return s?.getItem(ONBOARDING_RETURN_KEY) ?? null
 }
 
-// ── STEP 2: deeper-info + funding-need form (Sprint 4b) ──────────────────
-
-export interface DetailsFormState {
-  // Card A — About your family (redesign 2026-06): structured roster. first_in_family
-  // + parents_occupation are DERIVED on the backend from this, so the form no longer
-  // holds/sends them. occupation_other only matters when occupation === 'other'.
-  fatherName: string
-  fatherOccupation: string          // a PROFESSION_CODE, '' = not yet chosen
-  fatherOccupationOther: string
-  motherName: string
-  motherOccupation: string
-  motherOccupationOther: string
-  otherFamilyMembers: OtherMember[]
-  // Phase 2B: unemployment detail per 'unemployed' roster member — {member: {reason, since}}.
-  nonEarning: Record<string, { reason?: string; since?: string }>
-  // Sibling steppers — default 0 (a real "none" answer; no confusing "not set" state).
-  siblingsInSchool: number
-  siblingsInTertiary: number
-  familyContext: string
-  // Card B — About you (S2; aspirations/plans/fears pre-existing, daily_life new)
-  aspirations: string
-  plans: string
-  fears: string
-  dailyLife: string
-  // Legacy field (kept for backward compatibility; no longer part of completeness)
-  justification: string
-  // "How you'd use the support" — the S3 reframe
-  fundingCategories: string[]
-  fundingNote: string
-  programmeMonths: string  // string for the <select>; converted to int|null in buildDetailsPayload
-  // Address (S14) — under "About your family" in the Story tab. Round-trips
-  // through the profile (the save endpoint writes it to profile.address/etc).
-  // State is sourced from /apply (profile.preferred_state) and not editable here.
-  address: string
-  postalCode: string
-  city: string
-}
-
-export function emptyDetailsForm(): DetailsFormState {
-  return {
-    // Card A — About your family (structured roster)
-    fatherName: '',
-    fatherOccupation: '',
-    fatherOccupationOther: '',
-    motherName: '',
-    motherOccupation: '',
-    motherOccupationOther: '',
-    otherFamilyMembers: [],
-    nonEarning: {},
-    siblingsInSchool: 0,
-    siblingsInTertiary: 0,
-    familyContext: '',
-    // Card B — About you
-    aspirations: '',
-    plans: '',
-    fears: '',
-    dailyLife: '',
-    justification: '',
-    // Funding
-    fundingCategories: [],
-    fundingNote: '',
-    programmeMonths: '',
-    // Address
-    address: '',
-    postalCode: '',
-    city: '',
-  }
-}
-
-export function applicationToDetailsForm(app: ScholarshipApplication): DetailsFormState {
-  const fn = app.funding_need
-  return {
-    // Card A — About your family (structured roster)
-    fatherName: app.father_name || '',
-    fatherOccupation: app.father_occupation || '',
-    fatherOccupationOther: app.father_occupation_other || '',
-    motherName: app.mother_name || '',
-    motherOccupation: app.mother_occupation || '',
-    motherOccupationOther: app.mother_occupation_other || '',
-    otherFamilyMembers: Array.isArray(app.other_family_members) ? app.other_family_members : [],
-    nonEarning: (app.income_nonearning && typeof app.income_nonearning === 'object'
-      ? app.income_nonearning : {}) as Record<string, { reason?: string; since?: string }>,
-    siblingsInSchool: app.siblings_in_school ?? 0,
-    siblingsInTertiary: app.siblings_in_tertiary ?? 0,
-    familyContext: app.family_context || '',
-    // Card B — About you
-    aspirations: app.aspirations || '',
-    plans: app.plans || '',
-    fears: app.fears || '',
-    dailyLife: app.daily_life || '',
-    justification: app.justification || '',
-    // Funding
-    fundingCategories: fn?.categories ?? [],
-    fundingNote: fn?.funding_note ?? '',
-    programmeMonths: fn?.programme_months != null ? String(fn.programme_months) : '',
-    // Address — pre-fill from the profile fields the read serializer exposes.
-    address: app.address || '',
-    postalCode: app.postal_code || '',
-    city: app.city || '',
-  }
-}
-
-/** Keep unemployment detail ONLY for members who are currently 'unemployed' in the roster,
- *  so a member who changed occupation doesn't leave stale reason/since data behind. */
-function pruneNonEarning(f: DetailsFormState): Record<string, { reason?: string; since?: string }> {
-  const unemployed = new Set<string>()
-  if (f.fatherOccupation === 'unemployed') unemployed.add('father')
-  if (f.motherOccupation === 'unemployed') unemployed.add('mother')
-  for (const m of f.otherFamilyMembers) {
-    if (m.occupation === 'unemployed' && m.role) unemployed.add(m.role)
-  }
-  const out: Record<string, { reason?: string; since?: string }> = {}
-  for (const [member, detail] of Object.entries(f.nonEarning || {})) {
-    if (!unemployed.has(member) || !detail) continue
-    const reason = (detail.reason || '').trim()
-    const since = (detail.since || '').trim()
-    if (reason || since) out[member] = { ...(reason ? { reason } : {}), ...(since ? { since } : {}) }
-  }
-  return out
-}
-
-export function buildDetailsPayload(f: DetailsFormState): Record<string, unknown> {
-  // Convert programmeMonths string to int or null
-  const pm = f.programmeMonths.trim()
-  const programmeMonthsInt = pm !== '' ? (parseInt(pm, 10) || null) : null
-
-  return {
-    // Card A — About your family (structured roster). first_in_family +
-    // parents_occupation are DERIVED on the backend from these — not sent here.
-    father_name: f.fatherName.trim(),
-    father_occupation: f.fatherOccupation,
-    father_occupation_other: f.fatherOccupation === 'other' ? f.fatherOccupationOther.trim() : '',
-    mother_name: f.motherName.trim(),
-    mother_occupation: f.motherOccupation,
-    mother_occupation_other: f.motherOccupation === 'other' ? f.motherOccupationOther.trim() : '',
-    other_family_members: cleanOtherMembers(f.otherFamilyMembers),
-    income_nonearning: pruneNonEarning(f),
-    siblings_in_school: f.siblingsInSchool,
-    siblings_in_tertiary: f.siblingsInTertiary,
-    family_context: f.familyContext.trim(),
-    // Card B — About you
-    aspirations: f.aspirations.trim(),
-    plans: f.plans.trim(),
-    fears: f.fears.trim(),
-    daily_life: f.dailyLife.trim(),
-    justification: f.justification.trim(),
-    funding_need: {
-      categories: f.fundingCategories,
-      funding_note: f.fundingNote.trim(),
-      programme_months: programmeMonthsInt,
-    },
-    // Address — backend save_application_details writes these to the profile.
-    address: f.address.trim(),
-    postal_code: f.postalCode.trim(),
-    city: f.city.trim(),
-  }
-}
+// The deeper-info (Step 2) form (`DetailsFormState`, `emptyDetailsForm`, `applicationToDetailsForm`,
+// `buildDetailsPayload`) lives in the leaf `./scholarshipDetails`: /scholarship/apply never uses it.
 
 // The next-steps shell, the Story label map and the document/question requirement readers live
 // in the leaf `./nextSteps` (2026-10-05 — `/profile`'s first-load budget).
 
-// ── Save-error helpers (actionable validation messages) ──────────────────
-// The Story/Funding label map is `STORY_FIELD_LABEL_KEYS` in `./nextSteps`; the same idea for
-// the /apply form's typed fields (profile + application):
-export const APPLY_FIELD_LABEL_KEYS: Record<string, string> = {
-  name: 'scholarship.apply.field.name',
-  school: 'scholarship.apply.field.school',
-  contact_phone: 'scholarship.apply.field.phone',
-  preferred_state: 'scholarship.apply.field.state',
-  declaration_name: 'scholarship.apply.declaration.signLabel',
-  other_scholarships_text: 'scholarship.apply.otherScholarshipsLabel',
-  anything_else: 'scholarship.apply.anythingElseLabel',
-  uncertainty_note: 'scholarship.apply.plan.uncertainNoteLabel',
-}
-
-/**
- * Walk a DRF 400 error body and return the first field key whose message is a
- * length-limit error (possibly nested, e.g. funding_need.funding_note), or null.
- * Lets the caller show "Your answer to "<question>" is too long" instead of a
- * generic "could not save".
- */
-export function firstTooLongField(errors: unknown): string | null {
-  if (!errors || typeof errors !== 'object') return null
-  for (const [key, val] of Object.entries(errors as Record<string, unknown>)) {
-    if (Array.isArray(val)) {
-      if (val.some((m) => typeof m === 'string' && /no more than|too long|characters/i.test(m))) {
-        return key
-      }
-    } else if (val && typeof val === 'object') {
-      const nested = firstTooLongField(val)
-      if (nested) return nested
-    }
-  }
-  return null
-}
+// Save-error helpers (`firstTooLongField`, `APPLY_FIELD_LABEL_KEYS`) live in the leaf `./applyTooLong`.
 
 // ── Documents (Sprint 5b / S4 redesign) ─────────────────────────────────
 

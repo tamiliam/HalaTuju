@@ -7,12 +7,13 @@
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
-const correct = () => screen.queryByRole('button', { name: 'profile.edit' })
+const loaded = () => cockpitLoaded()
+// The pencil icon beside the parent phone on the Family & finances card, named "Edit parent phone".
+const correct = () => screen.queryByRole('button', { name: 'admin.scholarship.header.editParentPhone' })
 
 describe('the Correct action on the parent/guardian phone', () => {
   it.each(['super', 'org_admin'] as const)('%s is offered it', async (role) => {
@@ -21,7 +22,7 @@ describe('the Correct action on the parent/guardian phone', () => {
     expect(correct()).toBeTruthy()
   })
 
-  it.each(['admin', 'reviewer', 'qc', 'finance'] as const)('%s is not', async (role) => {
+  it.each(['admin', 'reviewer'] as const)('%s is not', async (role) => {
     renderCockpit({ role, stage: 'awarded' })
     await loaded()
     expect(correct()).toBeNull()

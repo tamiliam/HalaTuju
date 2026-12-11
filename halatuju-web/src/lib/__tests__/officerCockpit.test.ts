@@ -3,7 +3,6 @@ import {
   BAND_TONE,
   factBandOf,
   groupDocumentsByFact,
-  documentPill,
   documentFacts,
   utilityBillValues,
   schoolLeavingValues,
@@ -26,6 +25,7 @@ import {
   showsPostSubmissionCards,
   rejectionTrail,
   spmExamYear,
+  higherCollegeRead,
   type TimelineSource,
   type DecisionTrailInput,
 } from '@/lib/officerCockpit'
@@ -278,45 +278,6 @@ describe('spmExamYear', () => {
   })
 })
 
-// ── documentPill (rolls up the fact colours) ──────────────────────────────────
-
-describe('documentPill', () => {
-  it('unread when no fact can be assessed', () => {
-    expect(documentPill(doc({ doc_type: 'ic' }))).toBe('unread')
-  })
-
-  it('verified when every assessable fact is verified', () => {
-    expect(documentPill(doc({ doc_type: 'ic', vision_nric_verdict: 'match', vision_name_verdict: 'match' }))).toBe('verified')
-  })
-
-  it('verified when only one fact is known and it matches', () => {
-    expect(documentPill(doc({ doc_type: 'ic', vision_nric_verdict: 'match', vision_name_verdict: '' }))).toBe('verified')
-  })
-
-  it('check when any fact mismatches', () => {
-    expect(documentPill(doc({ doc_type: 'ic', vision_nric_verdict: 'mismatch', vision_name_verdict: 'match' }))).toBe('check')
-  })
-
-  it('check when a fact is partial', () => {
-    expect(documentPill(doc({ doc_type: 'ic', vision_nric_verdict: 'match', vision_name_verdict: 'partial' }))).toBe('check')
-  })
-
-  it('earner IC is judged by its income relationship check — a readable IC is Verified, not the old false Unread', () => {
-    expect(documentPill(doc({ doc_type: 'parent_ic', income_ic_check: icCheck({ member: 'mother', readable: true }) }))).toBe('verified')
-  })
-
-  it('str pill rolls up recipient/IC/currency', () => {
-    expect(documentPill(doc({ doc_type: 'str', str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: 'current' }) }))).toBe('verified')
-    expect(documentPill(doc({ doc_type: 'str', str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: 'stale' }) }))).toBe('check')
-    // Nothing read (recipient/IC no_ref + current 'unknown') → unread, NOT a false Verified.
-    expect(documentPill(doc({ doc_type: 'str', str_check: strCheck({ current_status: 'unknown' }) }))).toBe('unread')
-  })
-
-  it('unread when the per-fact check has not run', () => {
-    expect(documentPill(doc({ doc_type: 'salary_slip' }))).toBe('unread')
-  })
-})
-
 // ── documentFacts (per-doc coloured labels — only what the doc provides) ───────
 
 describe('documentFacts', () => {
@@ -345,6 +306,22 @@ describe('documentFacts', () => {
       .toEqual([{ key: 'name', status: 'verified' }, { key: 'subjects', status: 'partial' }, { key: 'results', status: 'verified' }])
   })
 
+  it('TD-733: a slip school is a tick only, never a chip (owner 25 Nov), whether it matches or not', () => {
+    const base = { name: 'match', subjects: 'match', results: 'match' } as const
+    for (const school_status of ['match', 'mismatch', 'no_ref'] as const) {
+      expect(documentFacts(doc({ doc_type: 'results_slip', academic_check: acadCheck({ ...base, school: 'SMK X', school_status }) }))
+        .map((f) => f.key)).toEqual(['name', 'subjects', 'results'])
+    }
+  })
+
+  it('TD-734: higherCollegeRead gives the live higher-results college, or empty', () => {
+    const hd = (institution: string, rest = {}) => doc({ doc_type: 'higher_results', higher_check: { institution } as HigherCheck, ...rest })
+    expect(higherCollegeRead([hd(' KOLEJ MATRIKULASI PAHANG ')])).toBe('KOLEJ MATRIKULASI PAHANG')
+    expect(higherCollegeRead([hd('X', { superseded_at: '2026-11-01' })])).toBe('')
+    expect(higherCollegeRead([hd('')])).toBe('')
+    expect(higherCollegeRead(undefined)).toBe('')
+  })
+
   it('higher results (STPM exact-read S3) → its own facts, plus the Genuine chip once an STPM page is scored', () => {
     const hc: HigherCheck = { name: 'match', candidate_name: '', exam: '', kind_held: 'stpm', kind_detected: 'stpm',
       kind_status: 'match', cgpa_slip: 3.5, cgpa_entered: 3.5, cgpa_status: 'match', grades_status: '',
@@ -355,7 +332,8 @@ describe('documentFacts', () => {
     expect(documentFacts(higher(null))).toEqual(base)                                     // not scored: unchanged
     expect(documentFacts(higher({ status: 'genuine', reason: '', doc_seen: 'stpm_slip' }))).toEqual(base)
     expect(documentFacts(higher({ status: 'not_higher_results', reason: '', doc_seen: 'x' })))   // ruling 1A
-      .toEqual([...base, { key: 'wrongType', status: 'not' }])
+      .toEqual([{ key: 'name', status: 'not' }, { key: 'type', status: 'verified' }, { key: 'cgpa', status: 'not' },
+        { key: 'wrongType', status: 'not' }])   // name + cgpa capped; type uncapped
     expect(documentFacts(higher({ status: 'suspect', reason: '', doc_seen: 'stpm_slip' })))
       .toEqual([...base, { key: 'genuine', status: 'partial' }])
   })
@@ -382,9 +360,9 @@ describe('documentFacts', () => {
       { key: 'ic_no', status: 'not' },           // NRIC mismatch → red
       { key: 'behaviour', status: 'verified' },  // good conduct → green
     ])
-    // clean case: the school + conduct VALUES are hidden (redundant with the green chips); only notes.
-    expect(schoolLeavingValues(d).map((v) => v.labelKey)).toEqual(['notes'])
-    expect(schoolLeavingValues(d).find((v) => v.labelKey === 'notes')!.value).toContain('Pengawas')
+    // clean case: the school + conduct VALUES are hidden (redundant with the green chips); the notes
+    // (activities) are no longer a drawer value at all (TD-817: they show in the Checks panel only).
+    expect(schoolLeavingValues(d)).toEqual([])
   })
 
   it('school-leaving cert discrepancies → red chips + the value surfaces for the officer', () => {
@@ -394,8 +372,9 @@ describe('documentFacts', () => {
       activities: '' } })
     expect(documentFacts(d).find((f) => f.key === 'school')!.status).toBe('not')     // mismatch → red
     expect(documentFacts(d).find((f) => f.key === 'behaviour')!.status).toBe('not')  // poor conduct → red
-    // a mismatched school + poor conduct → their values surface (no leadership notes on this one)
-    expect(schoolLeavingValues(d).map((v) => v.labelKey)).toEqual(['school', 'behaviour'])
+    // poor conduct → its value surfaces (the notes never show in the drawer, TD-817); the mismatched school
+    // shows only in the opened document's Checks panel (chip S5 Phase D: no school in the drawer)
+    expect(schoolLeavingValues(d).map((v) => v.labelKey)).toEqual(['behaviour'])
   })
 
   it('school-leaving cert not read yet → no facts, no values', () => {
@@ -403,8 +382,8 @@ describe('documentFacts', () => {
     expect(schoolLeavingValues(doc({ doc_type: 'school_leaving_cert' }))).toEqual([])
   })
 
-  it('str → Recipient, IC No, Status, Current (Status is the 3rd required variable)', () => {
-    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ name_status: 'match', nric_status: 'mismatch', current_status: 'stale' }) })))
+  it('str → Name, IC No, Status, Year (keys recipient / ic_no / status / current; chip Sprint 4)', () => {
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001', name_status: 'match', nric_status: 'mismatch', current_status: 'stale' }) })))
       .toEqual([
         { key: 'recipient', status: 'verified' },
         { key: 'ic_no', status: 'not' },
@@ -413,15 +392,50 @@ describe('documentFacts', () => {
       ])
   })
 
-  it('str Current chip is DATE-only — dated→green, prior-year→amber, else grey "we don\'t know"', () => {
+  it('TD-718: a received / appeal-pending STR → Status chip RED, like a SALINAN; Current stays grey', () => {
+    const facts = (s: StrStatus) =>
+      documentFacts(doc({ doc_type: 'str', str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: s }) }))
+    for (const s of ['not_approved', 'wrong_type'] as StrStatus[]) {
+      expect(facts(s).find((f) => f.key === 'status')!.status).toBe('not')       // red, never "Lulus"
+      expect(facts(s).find((f) => f.key === 'current')!.status).toBe('unknown')  // no date claim
+    }
+  })
+
+  it('a wrong-type STR (not_str) caps Name, IC No and Status red; the Year keeps its own colour', () => {
+    const d = doc({ doc_type: 'str', authenticity: { status: 'not_str', reason: 'x' },
+      str_check: strCheck({ name: 'TEST STUDENT ONE', nric: '000000-00-0000', name_status: 'match', nric_status: 'match', current_status: 'current' }) })
+    const f = (k: string) => documentFacts(d).find((x) => x.key === k)!.status
+    expect(f('type')).toBe('not')
+    expect(f('recipient')).toBe('not')
+    expect(f('ic_no')).toBe('not')
+    expect(f('status')).toBe('not')
+    expect(f('current')).toBe('verified')   // the Year is not capped: it is judged by its own word
+  })
+
+  it('a real MySTR page with no approval (genuine + wrong_type) gets no Type fact', () => {
+    const facts = documentFacts(doc({ doc_type: 'str', authenticity: { status: 'genuine', reason: '' },
+      str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: 'wrong_type' }) }))
+    expect(facts.some((f) => f.key === 'type')).toBe(false)
+    expect(facts.find((f) => f.key === 'status')!.status).toBe('not')
+  })
+
+  it('no IC No fact when no number was read (nric empty)', () => {
+    const keys = documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '', name_status: 'match', current_status: 'current' }) }))
+      .map((f) => f.key)
+    expect(keys).toEqual(['recipient', 'status', 'current'])
+  })
+
+  it('str Year chip (chip Sprint 4): dated this year green, any other read amber, never red; not an approval grey', () => {
     const cur = (s: StrStatus) =>
       documentFacts(doc({ doc_type: 'str', str_check: strCheck({ current_status: s }) }))
         .find((f) => f.key === 'current')!.status
     expect(cur('current')).toBe('verified')      // 🟢 dated this cycle
     expect(cur('stale')).toBe('partial')         // 🟡 prior-year (a real concern)
     expect(cur('future')).toBe('partial')        // 🟡 a LATER year's page (TD-403) — not this year's
-    expect(cur('unconfirmed')).toBe('unknown')   // ⚪ approved but no date → we don't know
-    expect(cur('unreadable')).toBe('unknown')    // ⚪ couldn't tell
+    expect(cur('unconfirmed')).toBe('partial')   // 🟡 approved but no date (chip Sprint 4)
+    expect(cur('unreadable')).toBe('partial')    // 🟡 couldn't tell (chip Sprint 4)
+    expect(cur('not_approved')).toBe('unknown')  // ⚪ not an approval (Status chip carries the red)
+    expect(cur('unknown')).toBe('unknown')       // ⚪ not read yet
     expect(cur('rejected')).toBe('unknown')      // ⚪ date n/a (Status chip carries the red)
     expect(cur('wrong_type')).toBe('unknown')    // ⚪ date n/a (Status chip carries the red)
   })
@@ -452,6 +466,44 @@ describe('documentFacts', () => {
                 { key: 'cgpa', status: 'unknown' }])
     // unread → no chips (row shows "Unread")
     expect(documentFacts(doc({ doc_type: 'semester_result' }))).toEqual([])
+  })
+
+  it('semester method: new reads say why a name / IC is blank; a wrong document is a red Type with Name / IC capped', () => {
+    const sem = (c: Record<string, unknown>) => documentFacts(doc({ doc_type: 'semester_result',
+      semester_check: { name: '', nric: '', cgpa: '', name_status: 'match', nric_status: 'match', ...c } }))
+    // good new read → all green
+    expect(sem({ cgpa: '3.2', institution_status: 'shown', kind_status: 'match', cgpa_status: 'read' }))
+      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' }, { key: 'cgpa', status: 'verified' }])
+    // review r4: a transcript's page-1 CGPA in a file of more pages → amber CGPA (check the latest semester), never green
+    expect(sem({ cgpa: '3.2', institution_status: 'shown', kind_status: 'match', cgpa_status: 'check_latest', cgpa_term: 'TEST TERM' }))
+      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' }, { key: 'cgpa', status: 'partial' }])
+    // IC not printed (listed issuer) → grey; not on the page / not legible → amber
+    expect(sem({ nric_status: 'not_printed' }).map((f) => f.status)).toEqual(['verified', 'unknown', 'unknown'])
+    expect(sem({ name_status: 'not_on_page', nric_status: 'not_legible' }).map((f) => f.status)).toEqual(['partial', 'partial', 'unknown'])
+    // institution not shown / untied → amber Institution chip; shown → none
+    expect(sem({ institution_status: 'untied' }).map((f) => f.key)).toEqual(['name', 'ic_no', 'institution', 'cgpa'])
+    expect(sem({ institution_status: 'shown' }).map((f) => f.key)).toEqual(['name', 'ic_no', 'cgpa'])
+    // wrong document → red Type, Name and IC capped red, no Institution
+    expect(sem({ kind_status: 'not_semester_result', institution_status: 'not_shown' }))
+      .toEqual([{ key: 'type', status: 'not' }, { key: 'name', status: 'not' }, { key: 'ic_no', status: 'not' }, { key: 'cgpa', status: 'unknown' }])
+  })
+
+  it('semester CGPA chip follows the served cgpa_status (review r5, Finding 3)', () => {
+    const cgpa = (c: Record<string, unknown>) => documentFacts(doc({ doc_type: 'semester_result',
+      semester_check: { name: '', nric: '', cgpa: '', name_status: 'match', nric_status: 'match', ...c } }))
+      .find((f) => f.key === 'cgpa')?.status
+    // a stored value from an older read that is no CGPA ("0", "0.00") is served with no 'read': never green
+    expect(cgpa({ cgpa: '0', cgpa_status: '' })).toBe('unknown')
+    expect(cgpa({ cgpa: '0.00', cgpa_status: '' })).toBe('unknown')
+    expect(cgpa({ cgpa: '3.45', cgpa_status: 'read' })).toBe('verified')
+    expect(cgpa({ cgpa: '3.45', cgpa_status: 'check_latest' })).toBe('partial')
+    expect(cgpa({ cgpa: '', cgpa_status: 'not_legible' })).toBe('unknown')
+    expect(cgpa({ cgpa: '', cgpa_status: 'not_printed' })).toBe('unknown')
+    expect(cgpa({ cgpa: '3.45', cgpa_status: 'not_legible' })).toBe('unknown')   // the status wins over a value
+    // an older payload with no cgpa_status keeps the old rule: a value is green, none is grey
+    expect(cgpa({ cgpa: '3.45' })).toBe('verified')
+    expect(cgpa({ cgpa: '  ' })).toBe('unknown')
+    expect(cgpa({ cgpa: null })).toBe('unknown')
   })
 
   it('birth certificate → Child, Mother, Father (carries the mother relationship)', () => {
@@ -497,12 +549,13 @@ describe('documentFacts', () => {
   // BrightPath #23. An unreadable certificate buckets EVERY row to `no_ref`, which renders as
   // three grey chips — indistinguishable from a document that checked out, which is exactly the
   // owner's complaint ("we could not read it scores the same as it checked out"). One amber row.
-  it('a certificate nothing could be read from is ONE amber row, not three greys', () => {
+  it('a certificate nothing could be read from shows every name chip amber, not three greys', () => {
     const rows = documentFacts(doc({
       doc_type: 'birth_certificate',
       bc_check: { child_name: '', child_status: 'no_ref', mother_name: '', mother_nric: '', mother_status: 'no_ref', father_name: '', father_status: 'no_ref', bc_number: '', link: 'grey', unreadable: true },
     }))
-    expect(rows).toEqual([{ key: 'unreadable', status: 'partial' }])
+    // Chip S6: each name chip is amber (no single 'unreadable' chip, no grey).
+    expect(rows).toEqual([{ key: 'child', status: 'partial' }, { key: 'mother', status: 'partial' }, { key: 'father', status: 'partial' }])
     // Without the flag the same three `no_ref` rows still render as they always did.
     expect(documentFacts(doc({
       doc_type: 'birth_certificate',
@@ -519,23 +572,23 @@ describe('documentFacts', () => {
       ...(status ? { authenticity: { status, reason: 'x' } } : {}) }))
     const rows = (f: ReturnType<typeof documentFacts>) => f.filter((x) => ['child', 'mother', 'father'].includes(x.key))
 
-    it('a WRONG-TYPE upload (not_birth_certificate) shows no green tick, and the Wrong type chip', () => {
+    it('a WRONG-TYPE upload (not_birth_certificate) shows no green tick: a red Type chip and every name chip red', () => {
       const f = bc('not_birth_certificate')
       expect(rows(f).every((x) => x.status === 'not')).toBe(true)
       expect(f.some((x) => x.status === 'verified')).toBe(false)
-      expect(f).toContainEqual({ key: 'wrongType', status: 'not' })
+      expect(f[0]).toEqual({ key: 'type', status: 'not' })
     })
-    it('a SUSPECT one is never an unqualified green: the amber Genuine chip sits beside the reads', () => {
+    it('a SUSPECT one is never an unqualified green: the amber Type chip sits beside the reads', () => {
       // The house rule (owner 2026-07-07): suspect does NOT cap the reads — it adds the amber chip.
       const f = bc('suspect')
-      expect(f).toContainEqual({ key: 'genuine', status: 'partial' })
+      expect(f).toContainEqual({ key: 'type', status: 'partial' })
       expect(rows(f).map((x) => x.status)).toEqual(['verified', 'verified', 'verified'])
     })
-    it('review F1: unreadable AND wrong-type (a selfie in the BC slot) shows the red Wrong type chip too', () => {
+    it('review F1: unreadable AND wrong-type (a selfie in the BC slot) shows the red Type chip and every name chip red', () => {
       const f = documentFacts(doc({ doc_type: 'birth_certificate',
         bc_check: { ...MATCHED, child_status: 'no_ref', mother_status: 'no_ref', father_status: 'no_ref', unreadable: true },
         authenticity: { status: 'not_birth_certificate', reason: 'a selfie' } }))
-      expect(f).toEqual([{ key: 'unreadable', status: 'partial' }, { key: 'wrongType', status: 'not' }])
+      expect(f).toEqual([{ key: 'type', status: 'not' }, { key: 'child', status: 'not' }, { key: 'mother', status: 'not' }, { key: 'father', status: 'not' }])
     })
     it('a genuine (or unscored) certificate is exactly as before', () => {
       for (const status of [undefined, 'genuine', 'likely_genuine'] as const) {
@@ -546,51 +599,38 @@ describe('documentFacts', () => {
     })
   })
 
-  it('an unreadable guardianship letter is ONE amber row too', () => {
+  it('an unreadable guardianship letter shows Guardian and Ward amber', () => {
     expect(documentFacts(doc({
       doc_type: 'guardianship_letter',
       guardianship_check: { guardian_name: '', guardian_nric: '', guardian_status: 'no_ref', ward_name: '', ward_status: 'no_ref', link: 'grey', doc_kind: '', unreadable: true },
-    }))).toEqual([{ key: 'unreadable', status: 'partial' }])
+    }))).toEqual([{ key: 'guardian', status: 'partial' }, { key: 'ward', status: 'partial' }])
   })
 
-  it('utility bill → Address, Current, Reasonable (Outstanding only when arrears > charge)', () => {
+  it('utility bill → Name, Address, Date (chip Sprint 2; Reasonable / Outstanding are not chips)', () => {
     const util = (o: Partial<NonNullable<AdminApplicantDocument['utility_check']>>) =>
       ({ name: '', address: '', monthly_bill: '', unpaid_balance: '', address_status: '',
         current_status: 'unknown', bill_month: '', reasonable_status: 'unknown', reasonable_detail: '',
         outstanding_status: '', name_note: '', ...o } as NonNullable<AdminApplicantDocument['utility_check']>)
-    // Address found, recent bill, both bills cheap, arrears exceed the charge → all four green.
-    expect(documentFacts(doc({ doc_type: 'water_bill', utility_check: util({
-      address_status: 'found', current_status: 'current', reasonable_status: 'reasonable', outstanding_status: 'arrears' }) })))
+    const facts = (o: Partial<NonNullable<AdminApplicantDocument['utility_check']>>) =>
+      documentFacts(doc({ doc_type: 'water_bill', utility_check: util(o) }))
+    // A family holder, address found, a recent bill → all three green; arrears add no chip.
+    expect(facts({ name: 'SAMPLE HOLDER', address_status: 'found', current_status: 'current',
+      reasonable_status: 'reasonable', outstanding_status: 'arrears' }))
       .toEqual([
+        { key: 'name', status: 'verified' },
         { key: 'address', status: 'verified' },
-        { key: 'current', status: 'verified' },
-        { key: 'reasonable', status: 'verified' },
-        { key: 'outstanding', status: 'verified' },
+        { key: 'date', status: 'verified' },
       ])
-    // Recency is a 3-tier traffic light (owner 2026-07-10): current ≤3mo → green 'Current'; ageing
-    // 3–6mo → amber 'Ageing' (accepted, not re-asked); stale >6mo → red 'Outdated'. The LABEL changes
-    // with the tier so a red chip never reads the contradictory word "Current".
-    // Stale (>6mo) bill, only one bill, no arrears → red 'stale'; Reasonable grey, no Outstanding.
-    // Address 'unconfirmed' (couldn't confirm — bilingual town / abbreviation / partial OCR) is
-    // AMBER, not red: only a true 'mismatch' (a different home) is red.
-    expect(documentFacts(doc({ doc_type: 'electricity_bill', utility_check: util({
-      address_status: 'unconfirmed', current_status: 'stale', reasonable_status: 'partial', reasonable_detail: 'electricity_only' }) })))
-      .toEqual([
-        { key: 'address', status: 'partial' },
-        { key: 'stale', status: 'not' },
-        { key: 'reasonable', status: 'unknown' },
-      ])
-    // ageing (3–6mo) → amber 'Ageing'; current (≤3mo) → green 'Current'.
-    expect(documentFacts(doc({ doc_type: 'water_bill', utility_check: util({ current_status: 'ageing' }) }))
-      .find((f) => f.key === 'ageing')?.status).toBe('partial')
-    expect(documentFacts(doc({ doc_type: 'water_bill', utility_check: util({ current_status: 'current' }) }))
-      .find((f) => f.key === 'current')?.status).toBe('verified')
-    // Only a genuine 'mismatch' (different home) is red.
-    expect(documentFacts(doc({ doc_type: 'water_bill', utility_check: util({ address_status: 'mismatch' }) }))
-      .find((f) => f.key === 'address')?.status).toBe('not')
-    // High combined consumption stays amber (soft proxy, never red).
-    expect(documentFacts(doc({ doc_type: 'water_bill', utility_check: util({ reasonable_status: 'high' }) })).find((f) => f.key === 'reasonable')?.status)
-      .toBe('partial')
+    // No name on the bill → grey; 'unrelated' → red (even with no name served).
+    expect(facts({}).find((f) => f.key === 'name')?.status).toBe('unknown')
+    expect(facts({ name_note: 'unrelated' }).find((f) => f.key === 'name')?.status).toBe('not')
+    // ONE Date chip: current green, ageing amber, stale red, unknown AMBER.
+    const date = (s: string) => facts({ current_status: s as 'current' }).find((f) => f.key === 'date')?.status
+    expect([date('current'), date('ageing'), date('stale'), date('unknown')]).toEqual(['verified', 'partial', 'not', 'partial'])
+    // Address: only a genuine 'mismatch' is red; couldn't-confirm words are amber; blank is grey.
+    const addr = (s: string) => facts({ address_status: s }).find((f) => f.key === 'address')?.status
+    expect([addr('found'), addr('mismatch'), addr('unconfirmed'), addr('unreadable'), addr('not_found'), addr('')])
+      .toEqual(['verified', 'not', 'partial', 'partial', 'partial', 'unknown'])
   })
 
   it('returns [] when the check has not run', () => {
@@ -637,9 +677,8 @@ describe('documentFacts', () => {
       outstanding_status: '', name_note: '' } as NonNullable<AdminApplicantDocument['utility_check']>
     const facts = documentFacts(doc({ doc_type: 'electricity_bill', utility_check: util,
       authenticity: { status: 'not_electricity_bill', reason: 'water bill in the slot' } }))
-    expect(facts.find((f) => f.key === 'wrongType')?.status).toBe('not')
-    expect(facts.find((f) => f.key === 'address')?.status).toBe('not')   // capped — read off the wrong doc
-    expect(facts.find((f) => f.key === 'current')?.status).toBe('not')
+    // chip Sprint 2: on a bill the genuineness chip is the Type chip, drawn first
+    expect(facts.map((f) => [f.key, f.status])).toEqual([['type', 'not'], ['name', 'not'], ['address', 'not'], ['date', 'not']])
   })
 
   it('electricity bill scored genuine → no chip (renders normally)', () => {
@@ -648,70 +687,86 @@ describe('documentFacts', () => {
       outstanding_status: '', name_note: '' } as NonNullable<AdminApplicantDocument['utility_check']>
     const facts = documentFacts(doc({ doc_type: 'electricity_bill', utility_check: util,
       authenticity: { status: 'genuine', reason: '' } }))
-    expect(facts.some((f) => f.key === 'wrongType')).toBe(false)
+    expect(facts.some((f) => f.key === 'type' || f.key === 'wrongType')).toBe(false)
     expect(facts.find((f) => f.key === 'address')?.status).toBe('verified')
   })
 
-  // ── Offer letter: THE OWNER'S CHIP TABLE (2026-11-02, offer exact-read S6) — green fine, yellow
-  // look, red wrong. Pathway is NEVER red; Official green / yellow / red; Name / IC unreadable is
-  // yellow; a Reporting date chip (green read, yellow not printed). Replaces the 2026-07-08 tests that
-  // painted Pathway red on any not-genuine offer. ──
+  // ── Offer letter: THE OWNER'S CHIP TABLE (chip S7, 1 Dec 2026): Type first and only when not genuine;
+  // Name, IC No, Pathway, Reporting date. Pathway is never red; Name / IC No red only on mismatch; a red
+  // Type greys Pathway (Q1 a); a switch folds into an amber Pathway (Q2 a); Reporting date green only when
+  // official, else plain (Q3 a); an unread letter is all grey. ──
   const offer = (pc: Partial<NonNullable<AdminApplicantDocument['pathway_check']>>, status?: string) =>
     documentFacts(doc({ doc_type: 'offer_letter', pathway_check: pathCheck(pc),
       authenticity: status ? { status: status as 'genuine', reason: '' } : null }))
   const chip = (facts: { key: string; status: string }[], key: string) => facts.find((f) => f.key === key)?.status
+  const reasonOf = (facts: { key: string; reason?: string }[], key: string) => facts.find((f) => f.key === key)?.reason
 
-  it('offer letter: a genuine matching offer is all green, with a green Official chip', () => {
+  it('offer letter: a genuine matching offer has no Type chip; Name, IC No, Pathway green; a plain date', () => {
     const f = offer({ pathway: 'match', reporting_date: '20 Jul 2026' }, 'genuine')
-    expect(f.map((x) => x.key)).toEqual(['name', 'ic_no', 'pathway', 'official', 'reportingDate'])
-    expect(f.every((x) => x.status === 'verified')).toBe(true)
+    expect(f.map((x) => x.key)).toEqual(['name', 'ic_no', 'pathway', 'reportingDate'])
+    expect(f.filter((x) => x.status === 'verified').map((x) => x.key)).toEqual(['name', 'ic_no', 'pathway'])
+    expect(f[3]).toMatchObject({ kind: 'plain', value: '20 Jul 2026', status: 'unknown' })
   })
 
-  it('offer letter: Official is yellow for suspect and red for not_offer_letter; absent when unscored', () => {
-    expect(chip(offer({}, 'suspect'), 'official')).toBe('partial')
-    expect(chip(offer({}, 'not_offer_letter'), 'official')).toBe('not')
-    expect(chip(offer({}), 'official')).toBeUndefined()
+  it('offer letter: Type is amber for suspect and red for not_offer_letter, shown first; absent when genuine or unscored', () => {
+    expect(offer({}, 'suspect')[0]).toMatchObject({ key: 'type', status: 'partial', reason: 'suspect' })
+    expect(offer({}, 'not_offer_letter')[0]).toMatchObject({ key: 'type', status: 'not', reason: 'not_offer_letter' })
+    expect(chip(offer({}), 'type')).toBeUndefined()
+    expect(chip(offer({}, 'likely_genuine'), 'type')).toBeUndefined()
   })
 
-  it('offer letter: Pathway is NEVER red — mismatch, unknown, suspect and a fake all read yellow', () => {
-    for (const [pc, st] of [[{ pathway: 'mismatch' }, 'genuine'], [{ pathway: 'unknown' }, 'genuine'],
-                            [{ pathway: 'match' }, 'not_offer_letter'], [{ pathway: 'mismatch' }, 'not_offer_letter'],
-                            [{ pathway: 'unknown' }, 'suspect']] as const) {
-      expect(chip(offer(pc, st), 'pathway')).toBe('partial')
-    }
+  it('offer letter: a red Type greys the Pathway (reason = the type word); Name and IC No keep their colours', () => {
+    const f = offer({ pathway: 'match', name: 'mismatch', ic: 'unreadable' }, 'not_offer_letter')
+    expect([chip(f, 'pathway'), reasonOf(f, 'pathway')]).toEqual(['unknown', 'not_offer_letter'])
+    expect([chip(f, 'name'), chip(f, 'ic_no')]).toEqual(['not', 'partial'])
   })
 
-  it('offer letter: Pathway is green when it matches, or a genuine offer set an empty pick (app 329)', () => {
+  it('offer letter: Pathway is never red; mismatch is amber, match / set by a genuine offer is green', () => {
+    expect(chip(offer({ pathway: 'mismatch' }, 'genuine'), 'pathway')).toBe('partial')
+    expect(chip(offer({ pathway: 'unknown' }, 'genuine'), 'pathway')).toBe('unknown')
     expect(chip(offer({ pathway: 'match' }, 'suspect'), 'pathway')).toBe('verified')
     expect(chip(offer({ pathway: 'unknown', pathway_set_by_offer: true }, 'genuine'), 'pathway')).toBe('verified')
-    expect(chip(offer({ pathway: 'unknown', pathway_set_by_offer: true }, 'not_offer_letter'), 'pathway')).toBe('partial')
   })
 
-  it('offer letter: Name / IC unreadable are yellow (a blank IC is often correct); mismatch stays red', () => {
+  it('offer letter: a course switch folds into an amber Pathway (reason switched); a mismatch keeps its word', () => {
+    const sw = { programme: 'A', institution: 'B' }
+    const f = offer({ pathway: 'match', switched_from: sw }, 'genuine')
+    expect(f.map((x) => x.key)).not.toContain('switched')
+    expect([chip(f, 'pathway'), reasonOf(f, 'pathway')]).toEqual(['partial', 'switched'])
+    expect(reasonOf(offer({ pathway: 'mismatch', switched_from: sw }, 'genuine'), 'pathway')).toBe('mismatch')
+  })
+
+  it('offer letter: Name / IC unreadable are amber; mismatch is red; a no-IC issuer is grey with no reason', () => {
     const f = offer({ name: 'unreadable', ic: 'unreadable' }, 'genuine')
     expect([chip(f, 'name'), chip(f, 'ic_no')]).toEqual(['partial', 'partial'])
     const g = offer({ name: 'mismatch', ic: 'mismatch' }, 'genuine')
     expect([chip(g, 'name'), chip(g, 'ic_no')]).toEqual(['not', 'not'])
     expect(chip(offer({ name: 'partial' }, 'genuine'), 'name')).toBe('partial')
+    const h = offer({ ic: 'not_printed' }, 'genuine')
+    expect([chip(h, 'ic_no'), reasonOf(h, 'ic_no')]).toEqual(['unknown', ''])
   })
 
-  it('offer letter: the Reporting date chip is green when read, yellow when not printed, absent before a read', () => {
-    expect(chip(offer({ reporting_date: '8 Jun 2026' }, 'genuine'), 'reportingDate')).toBe('verified')
-    expect(chip(offer({ reporting_date: '' }, 'genuine'), 'reportingDate')).toBe('partial')
-    expect(chip(offer({ name: 'pending', ic: 'pending' }), 'reportingDate')).toBeUndefined()
+  it('offer letter: Reporting date is green only when official, plain otherwise, amber when blank', () => {
+    expect(chip(offer({ reporting_date: '8 Jun 2026', reporting_official: true }, 'genuine'), 'reportingDate')).toBe('verified')
+    expect(chip(offer({ reporting_date: '8 Jun 2026' }, 'genuine'), 'reportingDate')).toBe('unknown')
+    const blank = offer({ reporting_date: '' }, 'genuine')
+    expect([chip(blank, 'reportingDate'), reasonOf(blank, 'reportingDate')]).toEqual(['partial', 'not_shown'])
   })
 
-  it('offer letter: no offer chip is ever red except Name / IC mismatch and a not_offer_letter Official', () => {
+  it('offer letter: an unread letter draws every chip grey and every fact is unknown', () => {
+    const f = offer({ name: 'pending', ic: 'pending' })
+    expect(f.map((x) => x.status)).toEqual(['unknown', 'unknown', 'unknown', 'unknown'])
+  })
+
+  it('offer letter: only Name / IC mismatch and a not_offer_letter Type are ever red', () => {
     const f = offer({ name: 'unreadable', ic: 'match', pathway: 'mismatch', reporting_date: '' }, 'suspect')
     expect(f.filter((x) => x.status === 'not')).toEqual([])
-    expect(documentPill(doc({ doc_type: 'offer_letter', pathway_check: pathCheck({}),
-      authenticity: { status: 'suspect', reason: '' } }))).toBe('check')
   })
 
   it('offer letter: every chip key has a label in en / ms / ta', () => {
     for (const m of [enMessages, msMessages, taMessages]) {
       const fact = (m as { admin: { scholarship: { docsDrawer: { fact: Record<string, string> } } } }).admin.scholarship.docsDrawer.fact
-      for (const k of ['name', 'ic_no', 'pathway', 'official', 'reportingDate', 'switched']) expect(fact[k]).toBeTruthy()
+      for (const k of ['type', 'name', 'ic_no', 'pathway', 'reportingDate']) expect(fact[k]).toBeTruthy()
     }
   })
 
@@ -735,84 +790,32 @@ describe('documentFacts', () => {
       .toEqual(['name', 'ic_no'])
   })
 
-  // ── Proof chips (Item C): EPF/salary show IC No when the proof carries one ──
-  it('epf chips: Name + IC No + Contribution + Balance + Current (from the EPF points)', () => {
-    expect(documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
-        member: 'mother', ic_present: true, points: [
-          { key: 'avgContribution', value: '300.00' },
-          { key: 'totalAccumulated', value: '98730.34' },
-          { key: 'statementDate', value: '2026' }] } })))
-      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' },
-                { key: 'contribution', status: 'verified' }, { key: 'balance', status: 'verified' },
-                { key: 'current', status: 'verified' }])
+  // ── TD-742 (owner ruling 25 Nov 2026): the served DISPLAY words win, the old fields are the fallback ──
+  it('TD-742 parent_ic: display_wrong_card false hides a decision-side wrong_card (case 177 shape)', () => {
+    // A junk STR recipient (':') made the decision say wrong_card; the card's own number is the
+    // chained number, so the display says no wrong card.
+    expect(documentFacts(doc({ doc_type: 'parent_ic',
+      income_ic_check: icCheck({ member: 'mother', readable: true, name_status: 'match',
+                                 chain_verified: true, wrong_card: true, display_wrong_card: false }) })).map((f) => f.key))
+      .toEqual(['name', 'ic_no'])
   })
 
-  it('epf chips stay present (grey) when a field was not read — consistent set', () => {
-    const facts = documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
-        member: 'mother', ic_present: true, points: [] } }))
-    expect(facts.map((f) => f.key)).toEqual(['name', 'ic_no', 'contribution', 'balance', 'current'])
-    expect(facts.filter((f) => ['contribution', 'balance', 'current'].includes(f.key))
-      .every((f) => f.status === 'unknown')).toBe(true)
+  it('TD-742 str: a recipient not read is grey, never the forced green', () => {
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001',
+      name_status: 'match', nric_status: 'match', display_name_status: 'not_read', display_nric_status: 'match' }) })).slice(0, 2))
+      .toEqual([
+        { key: 'recipient', status: 'unknown' },
+        { key: 'ic_no', status: 'verified' },
+      ])
   })
 
-  it('salary slip: Amount + Period ALWAYS shown (grey when not read) — consistent 4-chip set', () => {
-    const facts = (pts: { key: string; value: string }[]) => documentFacts(doc({ doc_type: 'salary_slip',
-      income_proof_check: { name: 'X', nric: '', name_status: 'match', nric_status: 'no_ref',
-        member: 'father', ic_present: true, points: pts } }))
-    expect(facts([{ key: 'amount', value: '2000' }, { key: 'period', value: 'Apr 2026' }]).map((f) => f.key))
-      .toEqual(['name', 'amount', 'period'])
-    const noAmt = facts([{ key: 'period', value: 'Apr 2026' }])   // an EPF-in-the-slot has no amount
-    expect(noAmt.map((f) => f.key)).toEqual(['name', 'amount', 'period'])  // amount not dropped
-    expect(noAmt.find((f) => f.key === 'amount')!.status).toBe('unknown')  // …shown grey instead
-  })
-
-  // TD-220: the payslip IC chip SAYS which red it is — the reader disagreed, or read nothing.
-  describe('TD-220 — the payslip IC chip names its failure', () => {
-    const slip = (nric: string, nric_status: IncomeProofCheck['nric_status'],
-                  extra: Partial<AdminApplicantDocument> = {}) =>
-      documentFacts(doc({ doc_type: 'salary_slip', ...extra,
-        income_proof_check: { name: 'X', nric, name_status: 'match', nric_status,
-          member: 'father', ic_present: true, points: [] } }))
-    const ic = (facts: ReturnType<typeof documentFacts>) => facts.filter((f) => f.key.startsWith('ic_no'))
-
-    it('a number READ that differs from the IC on file → "does not match", red (#73\'s case)', () => {
-      expect(ic(slip('751206-06-5041', 'mismatch'))).toEqual([{ key: 'ic_no_mismatch', status: 'not' }])
-    })
-    it('the same on an EPF statement', () => {
-      expect(ic(documentFacts(doc({ doc_type: 'epf', income_proof_check: { name: 'X',
-        nric: '751206-06-5041', name_status: 'match', nric_status: 'mismatch', member: 'father',
-        ic_present: true, points: [] } })))).toEqual([{ key: 'ic_no_mismatch', status: 'not' }])
-    })
-    it('a slip the reader could not read at all → "could not be read", red', () => {
-      for (const sv of ['unreadable', 'wrong_doc']) {
-        expect(ic(slip('', 'no_ref', { vision_fields: { student_verdict: sv } } as Partial<AdminApplicantDocument>)))
-          .toEqual([{ key: 'ic_no_unreadable', status: 'not' }])
-      }
-    })
-    it('the neighbours are unchanged: a match is plain green, an absent number on a READ slip shows nothing', () => {
-      expect(ic(slip('751206-08-5941', 'match'))).toEqual([{ key: 'ic_no', status: 'verified' }])
-      expect(ic(slip('751206-08-5941', 'no_ref'))).toEqual([{ key: 'ic_no', status: 'unknown' }])
-      expect(ic(slip('', 'no_ref', { vision_fields: { student_verdict: 'ok' } } as Partial<AdminApplicantDocument>)))
-        .toEqual([])
-      // review F2: an `incomplete` slip with no number read shows no IC chip (as the comment says)
-      expect(ic(slip('', 'no_ref', { vision_fields: { student_verdict: 'incomplete' } } as Partial<AdminApplicantDocument>)))
-        .toEqual([])
-    })
-    it('both labels exist in all three languages (the drawer looks them up by key)', () => {
-      for (const messages of [enMessages, msMessages, taMessages]) {
-        const fact = messages.admin.scholarship.docsDrawer.fact as Record<string, string>
-        expect(String(fact.ic_no_mismatch || '').length).toBeGreaterThan(0)
-        expect(String(fact.ic_no_unreadable || '').length).toBeGreaterThan(0)
-      }
-    })
-    it('a WRONG-TYPE slip keeps the plain red IC chip — the Wrong type chip says why', () => {
-      const f = slip('751206-06-5041', 'mismatch', { authenticity: { status: 'not_salary_slip', reason: 'x' } })
-      expect(ic(f)).toEqual([{ key: 'ic_no', status: 'not' }])
-      expect(ic(slip('', 'no_ref', { authenticity: { status: 'not_salary_slip', reason: 'x' },
-        vision_fields: { student_verdict: 'wrong_doc' } } as Partial<AdminApplicantDocument>))).toEqual([])
-    })
+  it('TD-742 str: an older payload without display fields reads the decision fields', () => {
+    expect(documentFacts(doc({ doc_type: 'str', str_check: strCheck({ nric: '030303010001',
+      name_status: 'match', nric_status: 'match' }) })).slice(0, 2))
+      .toEqual([
+        { key: 'recipient', status: 'verified' },
+        { key: 'ic_no', status: 'verified' },
+      ])
   })
 
   it('genuineness gate: an IC flagged not_ic (WRONG TYPE) reads RED with a Wrong-type chip', () => {
@@ -839,33 +842,13 @@ describe('documentFacts', () => {
       { key: 'genuine', status: 'partial' }])
   })
 
-  // ── genuineness tone (owner 2026-07-07): WRONG-TYPE (red) caps the reads; SUSPECT (amber) never does ──
-  it('a salary slip the wrong-type backstop reads as an EPF → RED reads + Wrong type chip', () => {
-    const facts = documentFacts(doc({ doc_type: 'salary_slip',
-      income_proof_check: { name: 'X', nric: '', name_status: 'match', nric_status: 'no_ref',
-        member: 'father', ic_present: true, points: [{ key: 'amount', value: '300' }] },
-      authenticity: { status: 'not_salary_slip', reason: 'reads as an epf' } }))
-    expect(facts.find((f) => f.key === 'name')!.status).toBe('not')   // earner read is off the wrong paper
-    expect(facts).toContainEqual({ key: 'wrongType', status: 'not' })
-  })
-
-  it('6-extend: an EPF flagged not_epf → RED reads + Wrong type chip (even the value chips do not green)', () => {
-    const facts = documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
-        member: 'mother', ic_present: true, points: [] },
-      authenticity: { status: 'not_epf', reason: 'withdrawal form' } }))
-    expect(facts.find((f) => f.key === 'name')!.status).toBe('not')
-    expect(facts.find((f) => f.key === 'ic_no')!.status).toBe('not')
-    expect(facts).toContainEqual({ key: 'wrongType', status: 'not' })
-  })
-
-  it('a SUSPECT STR keeps its variable chips + an AMBER Genuine chip (suspect never caps)', () => {
+  it('a SUSPECT STR keeps its variable chips + an AMBER Type chip (suspect never caps; chip Sprint 4)', () => {
     const facts = documentFacts(doc({ doc_type: 'str',
       str_check: strCheck({ name_status: 'match', nric_status: 'match', current_status: 'current' }),
       authenticity: { status: 'suspect', reason: 'thin signatures' } }))
     expect(facts.find((f) => f.key === 'recipient')!.status).toBe('verified')
     expect(facts.find((f) => f.key === 'status')!.status).toBe('verified')
-    expect(facts).toContainEqual({ key: 'genuine', status: 'partial' })
+    expect(facts).toContainEqual({ key: 'type', status: 'partial' })
     expect(facts.some((f) => f.status === 'not')).toBe(false)   // suspect reds NOTHING
   })
 
@@ -889,13 +872,17 @@ describe('documentFacts', () => {
     expect(facts).toContainEqual({ key: 'wrongType', status: 'not' })
   })
 
-  it('6-extend: a GENUINE authenticity adds no cap (normal chips stand)', () => {
-    const facts = documentFacts(doc({ doc_type: 'epf',
-      income_proof_check: { name: 'X', nric: '750721-04-5130', name_status: 'match', nric_status: 'match',
-        member: 'mother', ic_present: true, points: [{ key: 'avgContribution', value: '300' }] },
-      authenticity: { status: 'genuine', reason: '' } }))
-    expect(facts.find((f) => f.key === 'name')!.status).toBe('verified')
-    expect(facts.some((f) => f.key === 'wrongType' || f.key === 'genuine')).toBe(false)
+  // Chip Clean 2: the web no longer works out salary slip / EPF chips (the drawer and cards draw the served
+  // chips, and no profile tick reads these types). Only the shared Type chip, if any, comes back.
+  it('salary slip and EPF: no income chips are worked out any more', () => {
+    const check = { name: 'X', nric: '000000-00-0011', name_status: 'match', nric_status: 'match',
+      member: 'father', ic_present: true, points: [{ key: 'amount', value: '2000' }, { key: 'period', value: 'Apr 2099' }] } as IncomeProofCheck
+    for (const dt of ['salary_slip', 'epf']) {
+      expect(documentFacts(doc({ doc_type: dt, income_proof_check: check }))).toEqual([])
+      const keys = documentFacts(doc({ doc_type: dt, income_proof_check: check,
+        authenticity: { status: `not_${dt}`, reason: 'x' } })).map((f) => f.key)
+      expect(keys.some((k) => ['name', 'ic_no', 'date', 'amount', 'contribution'].includes(k))).toBe(false)
+    }
   })
 })
 
@@ -1426,7 +1413,7 @@ describe('isClearAccept', () => {
 })
 
 describe('verdictSaveOutcome', () => {
-  const base = { acceptRequested: true, accepted: false, completenessComplete: true, status: 'interviewing' }
+  const base = { acceptRequested: true, accepted: false, handoffReady: true, status: 'interviewing' }
 
   it('accepted when the submit went through', () => {
     expect(verdictSaveOutcome({ ...base, accepted: true })).toBe('accepted')
@@ -1435,7 +1422,7 @@ describe('verdictSaveOutcome', () => {
     expect(verdictSaveOutcome({ ...base, acceptRequested: false })).toBe('saved')
   })
   it('names the outstanding steps when the profile is incomplete', () => {
-    expect(verdictSaveOutcome({ ...base, completenessComplete: false })).toBe('not_submitted_incomplete')
+    expect(verdictSaveOutcome({ ...base, handoffReady: false })).toBe('not_submitted_incomplete')
   })
   it('names the stage when the case is past submitting', () => {
     expect(verdictSaveOutcome({ ...base, status: 'active' })).toBe('not_submitted_status')
@@ -1647,34 +1634,34 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
       recommended_by: '',
       recommended_by_name: '',
       recommended_at: null,
-      rejected_by: 'suresh@example.com',
-      rejected_by_name: 'Suresh Thirugnanam',
+      rejected_by: 'reviewerb@example.com',
+      rejected_by_name: 'Reviewer Contoh B',
       rejected_at: '2026-07-23T00:00:00Z',
       last_decision_reopen: null,
       ...over,
     }
   }
 
-  // The #56 case: Vanitha interviewed and recorded the decline, Suresh QC-accepted it. Before
-  // this, the card read a lone "Declined by Suresh" — the reviewer had vanished from the record.
+  // The #56 case: Reviewer Contoh A interviewed and recorded the decline, Reviewer B QC-accepted it. Before
+  // this, the card read a lone "Declined by Reviewer B" — the reviewer had vanished from the record.
   it('shows reviewer-declined then QC-accepted-the-decline (the #56 case)', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'vanitha@example.com',
-      verdict_decided_by_name: 'Vanitha',
+      verdict_decided_by: 'reviewera@example.com',
+      verdict_decided_by_name: 'Reviewer Contoh A',
       verdict_decided_at: '2026-07-22T00:00:00Z',
     }))
     expect(steps).toEqual([
-      { kind: 'reviewerDeclined', name: 'Vanitha', date: '2026-07-22T00:00:00Z' },
-      { kind: 'qcAcceptedDecline', name: 'Suresh Thirugnanam', date: '2026-07-23T00:00:00Z' },
+      { kind: 'reviewerDeclined', name: 'Reviewer Contoh A', date: '2026-07-22T00:00:00Z' },
+      { kind: 'qcAcceptedDecline', name: 'Reviewer Contoh B', date: '2026-07-23T00:00:00Z' },
     ])
   })
 
   it('collapses to one step when the same person recorded and confirmed (a super)', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'Suresh@Example.com',   // case-insensitive match
-      verdict_decided_by_name: 'Suresh Thirugnanam',
+      verdict_decided_by: 'ReviewerB@Example.com',   // case-insensitive match
+      verdict_decided_by_name: 'Reviewer Contoh B',
       verdict_decided_at: '2026-07-22T00:00:00Z',
     }))
     expect(steps.map((s) => s.kind)).toEqual(['reviewerDeclined', 'declined'])
@@ -1683,20 +1670,20 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   it('keeps the one-line record for a rejection with no recorded verdict', () => {
     // Engine buckets (merit/need/ineligible) and the org-admin reject at shortlisted.
     expect(rejectionTrail(rejected())).toEqual([
-      { kind: 'declined', name: 'Suresh Thirugnanam', date: '2026-07-23T00:00:00Z' },
+      { kind: 'declined', name: 'Reviewer Contoh B', date: '2026-07-23T00:00:00Z' },
     ])
   })
 
   it('threads a QC reopen of a RECOMMEND: recommended → reopened (with reason) → declined', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'accept' },
-      verdict_decided_by: 'kanes@example.com',
-      verdict_decided_by_name: 'Kaneswaran',
+      verdict_decided_by: 'reviewerc@example.com',
+      verdict_decided_by_name: 'Reviewer Contoh C',
       verdict_decided_at: '2026-07-22T00:00:00Z',
       last_decision_reopen: {
-        reopened_by: 'suresh@example.com',
-        reopened_by_name: 'Suresh Thirugnanam',
-        reviewer_name: 'Kaneswaran',
+        reopened_by: 'reviewerb@example.com',
+        reopened_by_name: 'Reviewer Contoh B',
+        reviewer_name: 'Reviewer Contoh C',
         reason: 'Merit is 5A-, not selected.',
         created_at: '2026-07-23T00:00:00Z',
       },
@@ -1711,12 +1698,12 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   it('threads a reopened DECLINE: declined → reopened → QC accepted the decline', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'decline' },
-      verdict_decided_by: 'vanitha@example.com',
-      verdict_decided_by_name: 'Vanitha',
+      verdict_decided_by: 'reviewera@example.com',
+      verdict_decided_by_name: 'Reviewer Contoh A',
       verdict_decided_at: '2026-07-22T00:00:00Z',
       last_decision_reopen: {
-        reopened_by: 'suresh@example.com', reopened_by_name: 'Suresh Thirugnanam',
-        reviewer_name: 'Vanitha', reason: 'Confirm with the student first.',
+        reopened_by: 'reviewerb@example.com', reopened_by_name: 'Reviewer Contoh B',
+        reviewer_name: 'Reviewer Contoh A', reason: 'Confirm with the student first.',
         created_at: '2026-07-22T06:00:00Z',
       },
     }))
@@ -1726,11 +1713,11 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   it('keeps the recommend trail on a post-award contractual decline', () => {
     const steps = rejectionTrail(rejected({
       officer_verdict: { overall: 'accept' },
-      verdict_decided_by: 'divya@example.com',
-      verdict_decided_by_name: 'Divya Adinarayanan',
+      verdict_decided_by: 'reviewerd@example.com',
+      verdict_decided_by_name: 'Reviewer Contoh D',
       verdict_decided_at: '2026-07-22T00:00:00Z',
-      recommended_by: 'suresh@example.com',
-      recommended_by_name: 'Suresh Thirugnanam',
+      recommended_by: 'reviewerb@example.com',
+      recommended_by_name: 'Reviewer Contoh B',
       recommended_at: '2026-07-23T00:00:00Z',
     }))
     expect(steps.map((s) => s.kind)).toEqual([
@@ -1739,7 +1726,7 @@ describe('rejectionTrail — a decline names the reviewer AND the QC', () => {
   })
 
   it('falls back to the email, then an em dash, when no name is resolved', () => {
-    expect(rejectionTrail(rejected({ rejected_by_name: '' }))[0].name).toBe('suresh@example.com')
+    expect(rejectionTrail(rejected({ rejected_by_name: '' }))[0].name).toBe('reviewerb@example.com')
     expect(rejectionTrail(rejected({ rejected_by_name: '', rejected_by: '' }))[0].name).toBe('—')
   })
 })

@@ -22,6 +22,10 @@ digital PDF's page-1 layer, read here from the corpus's own PDF, free) and the p
 
 The offer date is scored but is not core (its wrong count is printed). By split, family and input kind.
 
+THE IPG CAMPUS LIST (TD-841): this check reads no catalogue. Every letter is read with an EMPTY IPG list
+(`exact_read(..., ipg_campuses=())`), so a PISMP letter cannot lock its campus and falls back; the report
+says "campus not measured" for PISMP (counts only) and never reads the database, so no traceback.
+
 THE PIPELINE (`--base`, default `.fresh_s4d.json` = the AI reader 2.3.0): the production read — the lock
 merged over the AI read (`offer_exact.merge_over`), else the AI read — scored fully exact per split, on the
 letters that hold a base read (the acceptance numbers: dev ≥ 89/126, held-out ≥ 63/90).
@@ -87,14 +91,16 @@ def check_corpus(eval_dir, base=DEFAULT_BASE, split_file=orc.SPLIT_PATH):
         ex = exact_read(text, from_text_layer=route == 'text_layer', page1_layer=rp.page1_of(eval_dir, key, route),
                         page1_layout=rp.page1_layout_of(eval_dir, key, route),
                         page_texts=rp.page_texts_of(eval_dir, key, route),
-                        profile_nric=(context.get(key) or {}).get('profile_nric') or '')
+                        profile_nric=(context.get(key) or {}).get('profile_nric') or '',
+                        profile_name=(context.get(key) or {}).get('profile_name') or '',   # UMS C2: as production
+                        ipg_campuses=())       # TD-841: no catalogue read here; the PISMP campus is not measured
         fields = ex['fields'] if ex else None
         outcome, bad, od = classify(answer, family, fields)
         base_read = orc.read_json_file(os.path.join(snap, key + base)) if base else None
         pipe = None
         if answer and base_read is not None:
             ai = base_read.get('fields') or (base_read.get('vision_fields') or {}).get('fields') or {}
-            read = merge_over(ai, fields) if fields else ai
+            read = merge_over(ai, fields, (ex or {}).get('rules_lane') or '') if fields else ai
             pipe = orc.fully_exact(orc.score_letter(answer, read, family))
         rows.append({'key': key, 'split': 'heldout' if key in heldout else 'dev', 'family': family,
                      'kind': rp.input_kind3(eval_dir, key, route),
@@ -118,6 +124,8 @@ def summarise(all_rows, split):
     stored_det = [r for r in all_rows if r['stored_capture'] == 'deterministic']
     return {
         'split': split, 'parser_version': offer_parse.PARSER_VERSION, 'letters': len(rows),
+        'ipg_campus_list': rp.campus_list_summary(()),
+        'pismp_not_measured': sum(1 for r in rows if r['family'] == 'pismp'),
         'outcome': {o: sum(1 for r in rows if r['outcome'] == o) for o in OUTCOMES},
         'by_family': _table(rows, 'family'), 'by_input_kind': _table(rows, 'kind'),
         'bad': {r['key']: f"{r['outcome']} {','.join(r['fields_bad'])}".strip()
@@ -136,7 +144,10 @@ def summarise(all_rows, split):
 def print_summary(s):
     print(f"Offer letters - the Exact read (offer_parse {s['parser_version']}) | split: {s['split']} | "
           f"letters: {s['letters']} | locks, whole corpus: {s['locks_whole_corpus']}")
+    print(rp.campus_list_line(s['ipg_campus_list']))
     print('outcome: ' + '  '.join(f'{o} {n}' for o, n in s['outcome'].items()))
+    if s['pismp_not_measured']:
+        print(f"  ({s['pismp_not_measured']} PISMP letter(s) are in these counts as FALLBACK: campus not measured)")
     for label in ('by_family', 'by_input_kind'):
         print(f'\n{label}  ' + ' / '.join(OUTCOMES))
         for g, c in s[label].items():

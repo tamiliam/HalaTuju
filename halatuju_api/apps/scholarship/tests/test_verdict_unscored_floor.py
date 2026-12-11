@@ -5,6 +5,9 @@ rule 1): a fact cannot be Certain unless a genuineness check RAN and passed on i
 not-run → Probable at most. A floor, not a step — it does not stack with red chips the way a
 `suspect` score does. Inert while `DOC_GENUINENESS_CHECK_ENABLED` is off.
 
+P2b2 (2026-12-10): the card points replace this floor (docs/decisions.md:21988; key doc v1.2
+lines 343 and 661), so an unscored IC, slip or offer now reads Certain.
+
 The fixtures borrow `test_verdict_engine`'s helpers through the MODULE, never by binding its
 `TestCase` classes to a name here (lessons.md, 2026-09-30: pytest would collect them twice).
 """
@@ -40,9 +43,11 @@ class UnscoredAnchorFloorTest(tve._Base):
 
     # ── identity ───────────────────────────────────────────────────────────────
     @_ON
-    def test_an_unscored_ic_is_probable_not_certain(self):
+    def test_an_unscored_ic_is_certain(self):
+        # P2b2: the TD-114 unscored floor is replaced by card points (docs/decisions.md:21988;
+        # key doc line 343).
         self._ic()
-        self.assertEqual(tve._facts(self.app)['identity']['status'], 'review')
+        self.assertEqual(tve._facts(self.app)['identity']['status'], 'verified')
 
     @_ON
     def test_a_genuine_ic_still_reads_certain(self):
@@ -63,10 +68,11 @@ class UnscoredAnchorFloorTest(tve._Base):
 
     # ── academic ───────────────────────────────────────────────────────────────
     @_ON
-    def test_an_unscored_slip_is_probable_not_certain(self):
+    def test_an_unscored_slip_is_certain(self):
+        # P2b2: the TD-114 unscored floor is replaced (docs/decisions.md:21988; key doc line 343).
         self.profile.grades = {'bm': 'A-'}; self.profile.save()
         self._slip([{'subject': 'Bahasa Melayu', 'grade': 'A-'}])
-        self.assertEqual(tve._facts(self.app)['academic']['status'], 'review')
+        self.assertEqual(tve._facts(self.app)['academic']['status'], 'verified')
 
     @_ON
     def test_the_floor_does_not_stack_with_a_red_chip(self):
@@ -81,13 +87,16 @@ class UnscoredAnchorFloorTest(tve._Base):
     def test_a_legacy_unknown_status_counts_as_unscored(self):
         # Any stored value that folds to no signal ('' after canonical_status) is unscored.
         self.profile.grades = {'bm': 'A-'}; self.profile.save()
+        # P2b2: unscored no longer floors the card (docs/decisions.md:21988; key doc line 343).
         _auth(self._slip([{'subject': 'Bahasa Melayu', 'grade': 'A-'}]), '')
-        self.assertEqual(tve._facts(self.app)['academic']['status'], 'review')
+        self.assertEqual(tve._facts(self.app)['academic']['status'], 'verified')
 
     # ── pathway ────────────────────────────────────────────────────────────────
     @_ON
-    def test_an_unscored_offer_is_probable_and_a_genuine_one_certain(self):
+    def test_an_unscored_offer_is_certain_like_a_genuine_one(self):
+        # P2b2: key doc v1.2 line 661 ("The points replace every special rule: ... the 'unscored
+        # document' cap"); docs/decisions.md:21988.
         offer = self._offer()
-        self.assertEqual(tve._facts(self.app)['pathway']['status'], 'review')
+        self.assertEqual(tve._facts(self.app)['pathway']['status'], 'verified')
         _auth(offer, 'genuine')
         self.assertEqual(tve._facts(self.app)['pathway']['status'], 'verified')

@@ -4,8 +4,8 @@ from django.test import SimpleTestCase
 from apps.courses import exam_questions, public
 
 # F2b stage 2: modules scholarship reaches through the door (the facade object IS the home module).
-_MODULE_DOORS = ('password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift',
-                 'staff_reinvite', 'staff_tables', 'supabase_admin',
+_MODULE_DOORS = ('password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift', 'staff_invitee',
+                 'staff_membership', 'staff_reinvite', 'staff_tables', 'supabase_admin',
                  'theme_tokens', 'theme_versions')
 
 
@@ -46,6 +46,7 @@ _CATALOGUE_HOMES = {
     'gift_refusal': ('staff_gift', '_gift_refusal'),
     'gift_not_found': ('staff_gift', '_not_found'),
     'resolve_gifts': ('staff_gift', 'resolve_gifts'),
+    'intended_role': ('staff_fence', 'intended_role'),   # S6b review R1: Cancel judges a bare invitee by it
 }
 
 
@@ -60,7 +61,7 @@ class TestTheFacadeIsTheSameObjects(SimpleTestCase):
 
     def test_every_listed_name_is_the_home_module_object(self):
         for name in public.__all__:
-            if name in ('register_stpm_document_witness', 'StudentProfile', 'FieldTaxonomy', 'contrast',
+            if name in ('register_stpm_document_witness', 'StudentProfile', 'FieldTaxonomy', 'Institution', 'contrast',
                         'PartnerAdmin', 'org_config', 'staff_permissions', *_MODULE_DOORS):
                 continue            # not exam_questions names; pinned in test_scholarship_public_facade
             if name in _CATALOGUE_HOMES:
@@ -81,7 +82,7 @@ class TestStageOneNames(SimpleTestCase):
     def test_every_stage_one_name_is_listed_and_is_the_home_object(self):
         from importlib import import_module
         stage_one = list(_CATALOGUE_HOMES)[list(_CATALOGUE_HOMES).index('PartnerAdminMixin'):]
-        self.assertEqual(len(stage_one), 19)       # S2 / M4a: + lock_org_admins_of, + powers_holder_ids
+        self.assertEqual(len(stage_one), 20)       # S2 / M4a: + lock_org_admins_of, + powers_holder_ids; S6b R1: + intended_role
         for name in stage_one:
             module, home_name = _CATALOGUE_HOMES[name]
             with self.subTest(name=name):

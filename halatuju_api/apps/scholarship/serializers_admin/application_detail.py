@@ -19,6 +19,7 @@ from .handover import ServesTheHandover
 class AdminApplicationDetailSerializer(ServesTheHandover, ServesTheDetailBlocks, ServesTheDetailPeople, _gift.ServesTheGift, _dmail.ServesTheDecisionMail, _family.ServesTheFamilyAnswers, _stpm.ServesTheStpmMarks, _notes.ServesTheStudentsResultsNotes, serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
     school = serializers.SerializerMethodField()
+    pre_u_studied_at = serializers.SerializerMethodField()   # pre-U sprint: the Academic box's Pre-U institution
     # NRIC shown in full so the admin can compare it to the uploaded MyKad at verify time.
     nric = serializers.CharField(source='profile.nric', read_only=True)
     nric_verified = serializers.BooleanField(source='profile.nric_verified', read_only=True)
@@ -87,6 +88,7 @@ class AdminApplicationDetailSerializer(ServesTheHandover, ServesTheDetailBlocks,
     # not offer a form the server will refuse (see services.officer_requests_state).
     officer_requests = serializers.SerializerMethodField()
     completeness = serializers.SerializerMethodField()
+    handoff = serializers.SerializerMethodField()   # owner 28 Nov: the QC hand-off's own {ready, missing}
     consent_blockers = serializers.SerializerMethodField()
     # The "you haven't submitted yet" nudge state (drives the Blockers-box reminder button):
     # applicable / sent_at / available / available_at. Server-computed — the FE only renders it.
@@ -184,7 +186,7 @@ class AdminApplicationDetailSerializer(ServesTheHandover, ServesTheDetailBlocks,
     class Meta:
         model = ScholarshipApplication
         fields = [
-            'id', 'name', 'school', 'nric', 'nric_verified', 'profile_id', 'qualification',
+            'id', 'name', 'school', 'pre_u_studied_at', 'nric', 'nric_verified', 'profile_id', 'qualification',
             'spm_a_count', 'merit_score', 'stpm_pngk', 'overall_cgpa', 'household_income',
             'household_size',
             'receives_str', 'receives_jkm', 'intended_pathway', 'intends_tertiary_2026',
@@ -234,7 +236,7 @@ class AdminApplicationDetailSerializer(ServesTheHandover, ServesTheDetailBlocks,
             # its reveal date — drives the cockpit "scheduled — cancel/hold" banners.
             'pending_rejection_category', 'decline_due_at', 'award_due_at',
             # Phase C handoff + interview funnel
-            'profile_completed_at', 'completeness', 'consent_blockers', 'nudge', 'interview_session',
+            'profile_completed_at', 'completeness', 'handoff', 'consent_blockers', 'nudge', 'interview_session',
             'interview_gaps', 'interview_gaps_run_at', 'interview_schedule',
             'assigned_to_id', 'assigned_to_name', 'assigned_at', 'assignable', 'needs_new_holder',
             'may_unassign',

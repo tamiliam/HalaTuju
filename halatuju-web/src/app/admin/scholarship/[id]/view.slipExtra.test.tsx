@@ -11,13 +11,13 @@
  */
 import { screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
-import { buildDocument, buildVerdict } from '@/test/adminApplicationDetail'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
+import { buildServedDocument, buildVerdict, fakeServedChip } from '@/test/adminApplicationDetail'
 import type { AcademicCheck } from '@/lib/api'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const SUBJECTS_CHIP = 'admin.scholarship.docsDrawer.fact.subjects'
 
 const check = (over: Partial<AcademicCheck>): AcademicCheck => ({
@@ -26,27 +26,30 @@ const check = (over: Partial<AcademicCheck>): AcademicCheck => ({
   ...over,
 })
 
-const mount = async (academic: AcademicCheck, verdict = buildVerdict()) => {
+const mount = async (academic: AcademicCheck, subjects: 'red' | 'green', verdict = buildVerdict()) => {
+  // What the server serves (doc_chip_parity: slip subjects mismatch = red, a clean slip = green).
+  const chips = [fakeServedChip('name', 'green', 'match'), fakeServedChip('subjects', subjects, subjects === 'red' ? 'mismatch' : 'match'),
+    fakeServedChip('results', 'green', 'match')]
   renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: {
-    documents: [buildDocument('results_slip', { id: 320, academic_check: academic })], verdict } })
+    documents: [buildServedDocument('results_slip', chips, { id: 320, academic_check: academic })], verdict } })
   await loaded()
 }
 
 describe('an entered subject the slip does not show', () => {
   it('⚠ REDS THE SUBJECTS CHIP when the server serves an extra-only mismatch', async () => {
-    await mount(check({ subjects: 'mismatch', extra: ['Fizik'] }))
-    expect(screen.getByText(SUBJECTS_CHIP).className).toContain('text-critical-600')
+    await mount(check({ subjects: 'mismatch', extra: ['Fizik'] }), 'red')
+    expect(screen.getByText(SUBJECTS_CHIP).className).toContain('text-critical-700')
   })
 
   it('and the control: a clean slip check keeps the chip green', async () => {
-    await mount(check({}))
+    await mount(check({}), 'green')
     expect(screen.getByText(SUBJECTS_CHIP).className).toContain('text-positive-700')
   })
 
   it('the Academic card names the new item', async () => {
     const verdict = buildVerdict({ academic: 'review' }).map((f) => f.fact === 'academic'
       ? { ...f, unresolved: [{ code: 'academic_extra_subjects', params: { subjects: 'Fizik' } }] } : f)
-    await mount(check({ subjects: 'mismatch', extra: ['Fizik'] }), verdict)
+    await mount(check({ subjects: 'mismatch', extra: ['Fizik'] }), 'red', verdict)
     expect(screen.getAllByText('admin.scholarship.verdict.item.academic_extra_subjects').length)
       .toBeGreaterThan(0)
   })

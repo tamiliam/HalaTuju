@@ -150,6 +150,8 @@ class TestNoStaffPathReachesASourceUser(TestCase):
             made = authed_client(self.super).post('/api/v1/admin/invite/', body, format='json')
         self.assertEqual(made.status_code, 201, made.content)
         row = PartnerAdmin.objects.get(email='newsource@gmail.com')
-        self.assertEqual((row.role, row.source_id), ('reviewer', None))
+        self.assertEqual((row.role, row.source_id), ('member', None))   # S6b: bare until sign-in
+        from apps.scholarship.models import Invitation   # the fallback intends the reviewer, never the kind
+        self.assertEqual(Invitation.objects.get(partner_admin=row).role, 'reviewer')
         self.assertFalse(PartnerAdmin.objects.filter(role='source_partner')
                          .exclude(pk=self.user.pk).exists())

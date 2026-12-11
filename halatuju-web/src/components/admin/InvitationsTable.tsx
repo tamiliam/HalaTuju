@@ -85,8 +85,8 @@ export default function InvitationsTable({ rows, canAct, busyId, onResend, onCan
   onResend?: (r: InvitationRow) => void
   /** TD-214: withdraw an unanswered invitation. Offered on the same rows as Resend. */
   onCancel?: (r: InvitationRow) => void
-  /** Which rows THIS viewer may cancel (default: all). An org_admin never gets it on an
-   *  organisation-admin row — one they could not have sent; the server 404s it anyway. */
+  /** Which rows THIS viewer may cancel (default: all). The staff page passes the served
+   *  `may_cancel` (S6b): the server's own Cancel fence, never a role rule kept here. */
   canCancel?: (r: InvitationRow) => boolean
   /** Which rows THIS viewer may resend (default: all). Source and Mentor pass the server's
    *  `manageable` rule for the account behind the row. */

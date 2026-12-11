@@ -8,31 +8,51 @@
  */
 import {
   groupDocumentsByFact,
-  documentPill,
-  documentFacts,
-  utilityBillValues,
   schoolLeavingValues,
   incomeSubSections,
   docIconFor,
   earnerMemberFor,
   viewerKind,
-  type FactStatus,
   type IncomeSlot,
 } from '@/lib/officerCockpit'
-import type { AdminScholarshipDetail, AdminApplicantDocument } from '@/lib/admin-api'
+import { useState } from 'react'
+import type { AdminScholarshipDetail, AdminApplicantDocument, UploadSlot } from '@/lib/admin-api'
 import type { ViewerDoc } from '@/components/DocViewer'
 
-import { missingHigherKind, type T } from './shared'
+import { billChecksFor } from '@/lib/billChecks'
+import { INCOME_DOC_TYPES } from '@/lib/incomeChecks'
+import { PILL_STATE, STATE_COLOURS } from '@/lib/docChips'
+import { DocPill } from '@/components/DocChip'
 
-export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunVision }: {
+import { missingHigherKind, type T } from './shared'
+import { AllowMoreDialog, AllowMoreRow, slotForDoc, useAllowMoreSlots } from './AllowMoreDialog'
+import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
+import { ACADEMIC_DOC_TYPES, ChipLine, DocTimes, NotesIcon, drawerChips, drawerPill } from './docChipRow'
+
+/** The AI's free-text warnings for a document (any type), blanks dropped. Counted on the row, read in the Checks panel (TD-817). */
+const warningsOf = (d: AdminApplicantDocument): string[] =>
+  // A slip recognised as a higher result: its SPM read warnings stay hidden (fe48cd362, #388).
+  d.academic_check?.higher_kind ? [] : (Array.isArray(d.vision_fields?.warnings) ? d.vision_fields!.warnings! : []).filter((w) => typeof w === 'string' && w.trim())
+
+/** Family list P5: the served `archived_earners` (papers of a person NOT on the family list), declared here
+ *  because `admin-api/applications.ts` is at its line limit. Absent (an older api) = nothing archived. */
+type ArchivedDetail = AdminScholarshipDetail & { archived_earners?: { role: string; name: string; document_ids?: number[] | null }[] | null }
+
+export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token, setViewerDoc, doReRunVision }: {
   app: AdminScholarshipDetail
   t: T
   busy: string
   /** The served `can_write` (POST-AWARD-CUT): Re-run is a write, so it shows only to who may write. */
   canWrite: boolean
+  /** The served `can_grant_uploads` (TD-921 [H]): the Allow more uploads button and its slots exist only when true. */
+  canGrantUploads?: boolean
+  /** The admin's token, for the allow-more route only (a drawer outside the cockpit passes none and never calls it). */
+  token?: string | null
   setViewerDoc: (doc: ViewerDoc | null) => void
   doReRunVision: (docId: number) => void
 }) {
+  const slots = useAllowMoreSlots(app.id, token, canGrantUploads === true)
+  const [allowing, setAllowing] = useState<{ slot: UploadSlot; label: string } | null>(null)
   return (<>
 
       {/* ── Documents drawer — grouped by fact ────────────────────────────────── */}
@@ -44,15 +64,6 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
         {(() => {
           const groups = groupDocumentsByFact(app.documents)
           const sectionKeys = ['identity', 'academic', 'pathway', 'income', 'additional', 'other'] as const
-          const pillClass = (p: 'verified' | 'check' | 'unread') => {
-            if (p === 'verified') return 'bg-positive-100 text-positive-700'
-            if (p === 'check') return 'bg-caution-100 text-caution-700'
-            return 'bg-ground-100 text-ground-500'
-          }
-          // The doc-type icon sits in a badge tinted by the SAME verdict as the pill.
-          const iconBadge = (p: 'verified' | 'check' | 'unread') =>
-            p === 'verified' ? 'bg-positive-50' : p === 'check' ? 'bg-caution-50' : 'bg-ground-100'
-          const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
           // Standard, student-independent label per doc type (the actual filename is shown
           // muted in brackets below). parent_ic → "Mother's IC" etc. when the earner is known.
           const TYPE_KEYS = new Set(['ic', 'parent_ic', 'results_slip', 'offer_letter', 'str',
@@ -90,56 +101,26 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
           // Open the document in the in-cockpit viewer (embedded, never a download).
           const openViewer = (d: AdminApplicantDocument) => {
             if (!d.download_url) return
+            // The income panel builder is its own chunk: fetched only for a salary slip, EPF, support document or STR page (the STR one is its own chunk too).
+            const chips = drawerChips(d)
+            const loadIncome = INCOME_DOC_TYPES.includes(d.doc_type)
+              ? () => import('@/lib/incomePanel').then((m) => m.incomeChecksFor(d, app, chips))
+              : d.doc_type === 'str' ? () => import('@/lib/strPanel').then((m) => m.strChecksFor(d, app, chips)) : undefined
+            // The academic block (chip S5) is built inside the viewer's lazy chunk (no chunk of its own: a new
+            // chunk grows every route's runtime): a results slip, higher results, semester result or school-leaving certificate.
+            const academic = ACADEMIC_DOC_TYPES.includes(d.doc_type) ? { doc: d, app } : undefined
+            const relationship = d.doc_type === 'birth_certificate' || d.doc_type === 'guardianship_letter' ? { doc: d, app } : undefined
+            const offer = d.doc_type === 'offer_letter' ? { doc: d, app } : undefined
+            // Chip Doc 7: an IC's Name and IC No are read only in the opened panel, never on the drawer row.
+            const identity = d.doc_type === 'ic' || d.doc_type === 'parent_ic' ? { doc: d, app } : undefined
             setViewerDoc({
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
+              checks: { chips, loadIncome, academic, relationship, offer, identity, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
+                bill: billChecksFor(d, app), notes: warningsOf(d), docType: d.doc_type },
             })
           }
-          const factClass = (s: FactStatus) =>
-            s === 'verified' ? 'text-positive-700' : s === 'partial' ? 'text-caution-700'
-              : s === 'not' ? 'text-critical-600' : 'text-ground-400'
           const subLabel = 'text-xs md:text-[10px] font-semibold uppercase tracking-widest text-ground-400 mb-1.5'
-          // Line 2: the coloured fact-labels — only the facts THIS document provides. A results slip
-          // also surfaces the SPM exam YEAR, an offer letter its intake (course-start) YEAR — coloured
-          // by currency vs the cohort (green = current, amber = off), so the officer sees at a glance
-          // whether the slip/offer belongs to this round.
-          const yearChip = (d: AdminApplicantDocument): { text: string; status: string } | null => {
-            if (d.doc_type === 'results_slip' && d.academic_check?.exam_year)
-              return { text: t('admin.scholarship.docsDrawer.examYear', { year: d.academic_check.exam_year }),
-                       status: d.academic_check.exam_year_status || '' }
-            if (d.doc_type === 'higher_results' && d.higher_check?.exam_year)
-              return { text: t('admin.scholarship.docsDrawer.stpmExamYear', { year: d.higher_check.exam_year }),
-                       status: d.higher_check.exam_year_status || '' }
-            if (d.doc_type === 'offer_letter' && d.pathway_check?.intake_year)
-              return { text: t('admin.scholarship.docsDrawer.intakeYear', { year: d.pathway_check.intake_year }),
-                       status: d.pathway_check.intake_year_status || '' }
-            return null
-          }
-          const yearClass = (s: string) =>
-            s === 'current' ? 'text-positive-700' : s === 'off' ? 'text-caution-700' : 'text-ground-500'
-          const factLine = (d: AdminApplicantDocument) => {
-            const facts = documentFacts(d)
-            const yc = yearChip(d)
-            if (facts.length === 0 && !yc) return null
-            return (
-              <p className="mt-0.5 flex flex-wrap items-center text-[11px]">
-                {facts.map((f, i) => (
-                  <span key={`${f.key}-${i}`} className="flex items-center">
-                    {i > 0 && <span className="text-ground-300 mx-1.5">·</span>}
-                    <span className={`font-medium ${factClass(f.status)}`}>
-                      {t(`admin.scholarship.docsDrawer.fact.${f.key}`)}
-                    </span>
-                  </span>
-                ))}
-                {yc && (
-                  <span className="flex items-center">
-                    {facts.length > 0 && <span className="text-ground-300 mx-1.5">·</span>}
-                    <span className={`font-medium ${yearClass(yc.status)}`}>{yc.text}</span>
-                  </span>
-                )}
-              </p>
-            )
-          }
           // Placeholder label for a missing compulsory income doc (+ the member, salary route).
           const slotLabel = (docType: string, member: string) => {
             const base = t(`admin.scholarship.docsDrawer.type.${docType}`)
@@ -152,11 +133,15 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
           // `unusable` (TD-262) is a SERVED reason code: this document was offered as an earner's
           // income evidence and cannot carry it. The row still shows — the officer must see what
           // the family sent — with a red "not usable" line naming why, and the Missing row beside.
+          const archivedIds = new Set<number>(((app as ArchivedDetail).archived_earners || []).flatMap((a) => a.document_ids || []))
+          // TD-921 [H]: the first live row of a slot carries its limit line, button and trail (a replaced copy never does).
+          const claimed = new Set<string>()
           const docRow = (d: AdminApplicantDocument, unusable = '') => {
-            const p = documentPill(d)
+            const p = drawerPill(d)
+            const chips = drawerChips(d)
             return (
               <li key={d.id} className="flex items-start gap-2 py-2.5 md:rounded-lg md:border md:border-ground-100 md:p-2.5 md:hover:bg-ground-50">
-                <span className={`shrink-0 mt-0.5 flex h-7 w-7 items-center justify-center rounded-md text-sm ${iconBadge(p)}`} aria-hidden>
+                <span className={`shrink-0 mt-0.5 flex h-7 w-7 items-center justify-center rounded-md text-sm ${STATE_COLOURS[PILL_STATE[p]].badge}`} aria-hidden>
                   {docIconFor(d.doc_type)}
                 </span>
                 <div className="flex-1 min-w-0">
@@ -172,9 +157,14 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                         {docLabel(d)}
                       </span>
                     )}
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${pillClass(p)}`}>
-                      {t(`admin.scholarship.docsDrawer.pill.${p}`)}
-                    </span>
+                    <DocPill pill={p} className={PHONE_PILL_SM}>{t(`admin.scholarship.docsDrawer.pill.${p}`)}</DocPill>
+                    {archivedIds.has(d.id) && (
+                      <span className="rounded bg-ground-100 px-1.5 py-0.5 text-xs text-ground-600" data-testid={`archived-${d.id}`}>
+                        {t('admin.scholarship.familyAnswers.archived')}
+                      </span>
+                    )}
+                    {/* No file link = the row cannot be opened, so the notes could not be read: no icon. */}
+                    <NotesIcon count={d.download_url ? warningsOf(d).length : undefined} t={t} />
                     {/* Capture confidence: read deterministically (fixed labels) or by AI? Shown on
                         every read doc — field-extracted docs AND the identity ICs (read via the MyKad
                         OCR path). The stored `capture` tag wins; when absent (older extractions) the
@@ -195,7 +185,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       return (
                         <span
                           title={t(`admin.scholarship.docsDrawer.capture.${cap}.hint`)}
-                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium ${
+                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium ${PHONE_PILL_XS} ${
                             cap === 'deterministic'
                               // A CATEGORY: how the value was produced — read deterministically, or
                               // derived by a model. Two kinds, so the neutral one keeps the ground
@@ -208,18 +198,22 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       )
                     })()}
                   </div>
-                  {d.original_filename && (
-                    <p className="text-xs md:text-[11px] text-ground-400 truncate max-w-[230px] max-md:max-w-full max-md:whitespace-normal max-md:break-all" title={d.original_filename}>
-                      ({trunc(d.original_filename, 30)})
-                    </p>
-                  )}
-                  {factLine(d)}
+                  <DocTimes doc={d} t={t} />
+                  <ChipLine chips={chips} t={t} />
                   {/* TD-157: a Singapore payslip is counted in ringgit — say at what, and at which rate. */}
                   {d.sgd_conversion && (
                     <p className="mt-0.5 text-xs md:text-[11px] text-ground-600" data-testid="sgd-conversion">
                       {t('admin.scholarship.docsDrawer.sgdConverted', d.sgd_conversion)}
                     </p>
                   )}
+                  {(() => {
+                    const slot = d.superseded_at ? null : slotForDoc(slots.data, d)
+                    if (!slot || !slots.data) return null
+                    const key = `${slot.doc_type}|${slot.household_member}|${slot.request_code}`
+                    if (claimed.has(key)) return null
+                    claimed.add(key)
+                    return <AllowMoreRow slot={slot} data={slots.data} t={t} onAllow={() => setAllowing({ slot, label: docLabel(d) })} />
+                  })()}
                   {unusable && (
                     <p className="text-xs md:text-[11px] font-medium text-critical-600 mt-0.5">
                       {t('admin.scholarship.docsDrawer.notUsable.label')}
@@ -227,25 +221,9 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       {t(`admin.scholarship.docsDrawer.notUsable.reason.${unusable}`)}
                     </p>
                   )}
-                  {/* Key values FIRST (directly under the facts), so every note falls below them —
-                      consistent for both water and electricity. */}
-                  {(() => {
-                    const vals = utilityBillValues(d)
-                    return vals.length > 0 ? (
-                      <p className="text-xs md:text-[11px] text-ground-500 mt-0.5">
-                        {vals.map((v, i) => (
-                          <span key={v.labelKey}>
-                            {i > 0 && <span className="text-ground-300"> · </span>}
-                            <span className="text-ground-400">{t(`admin.scholarship.docsDrawer.billValue.${v.labelKey}`)} </span>
-                            {v.value ?? t(`admin.scholarship.docsDrawer.billValue.${v.valueKey}`)}
-                          </span>
-                        ))}
-                      </p>
-                    ) : null
-                  })()}
-                  {/* School-leaving cert values (owner 2026-07-15): the school name, the conduct
-                      rating, and the co-curricular / leadership notes — under the School/Name/IC/
-                      Behaviour chips. */}
+                  {/* School-leaving cert values (owner 2026-07-15): a middling or poor conduct rating
+                      under the chips (the notes moved to the Checks panel, TD-817). The school name moved to the
+                      opened Checks panel at chip S5 Phase D. */}
                   {(() => {
                     const vals = schoolLeavingValues(d)
                     return vals.length > 0 ? (
@@ -260,25 +238,11 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                       </p>
                     ) : null
                   })()}
-                  {/* CRITICAL, not caution. The generic vision warnings two blocks below are
-                      `caution-600`; "this bill is in an unrelated person's name" is a different
-                      order of thing — it is evidence the document may not belong to this household
-                      at all. Orange used to hold them apart; sharing `caution` would have
-                      flattened the distinction an officer most needs to see. */}
-                  {d.utility_check?.name_note === 'unrelated' && (
-                    <p className="text-xs md:text-[11px] text-critical-600 mt-0.5">
-                      {t('admin.scholarship.docsDrawer.utilityNote.unrelated', { name: d.utility_check.name })}
-                    </p>
-                  )}
-                  {(d.utility_check?.reasonable_detail === 'water_only'
-                    || d.utility_check?.reasonable_detail === 'electricity_only') && (
-                    <p className="text-xs md:text-[11px] text-ground-400 mt-0.5">
-                      {t(`admin.scholarship.docsDrawer.utilityNote.${d.utility_check.reasonable_detail}`)}
-                    </p>
-                  )}
-                  {d.vision_fields?.warnings && d.vision_fields.warnings.length > 0 && !d.academic_check?.higher_kind && (
-                    <p className="text-xs md:text-[11px] text-caution-700 mt-0.5">{d.vision_fields.warnings.join('; ')}</p>
-                  )}
+                  {/* Chip Sprint 2: a bill's holder name, the unrelated-name note, the water/electricity-only note
+                      and its amount values moved to the opened Checks panel (`DocChecksPanel`); the drawer shows no
+                      name or address. */}
+                  {/* TD-817: the AI's free-text warnings and the school-leaving notes show only in the opened
+                      document's Checks panel (a grey note icon with a count marks them here). */}
                 </div>
                 {canWrite && (
                   <div className="shrink-0 flex flex-col items-end gap-0.5 mt-0.5">
@@ -301,7 +265,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                 <span className="text-sm font-medium text-ground-500">{slotLabel(s.docType, s.member)}</span>
                 <span className="text-xs md:text-[11px] text-ground-400"> — {t('admin.scholarship.docsDrawer.notUploaded')}</span>
               </div>
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-critical-100 text-critical-600">
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold bg-critical-100 text-critical-600 ${PHONE_PILL_SM}`}>
                 {t('admin.scholarship.docsDrawer.pill.missing')}
               </span>
             </li>
@@ -310,8 +274,9 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
             // Fixed-height, scrollable FROM md: a long document list (11+) no longer pushes the
             // rest of the cockpit down — the header stays put and the groups scroll. ⚠ NOT on a phone
             // (Mobile M6b): a scroll box inside a scrolling page traps the thumb, so there the list runs
-            // in the page.
-            <div className="space-y-4 md:max-h-[28rem] md:overflow-y-auto md:pr-1" data-docs-list>
+            // in the page. `relative`: the chips' sr-only words are position:absolute; without a positioned
+            // box here they escape the scroll box and grow the PAGE on desktop (owner, case 196, 11 Dec).
+            <div className="relative space-y-4 md:max-h-[28rem] md:overflow-y-auto md:pr-1" data-docs-list>
               {sectionKeys.map((key) => {
                 const docs = groups[key]
                 if (key === 'income') {
@@ -359,7 +324,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
                             </span>
                             <span className="text-xs md:text-[11px] text-ground-400"> — {t('admin.scholarship.docsDrawer.notUploaded')}</span>
                           </div>
-                          <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-critical-100 text-critical-600">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold bg-critical-100 text-critical-600 ${PHONE_PILL_SM}`}>
                             {t('admin.scholarship.docsDrawer.pill.missing')}
                           </span>
                         </li>
@@ -385,5 +350,10 @@ export function DocumentsDrawer({ app, t, busy, canWrite, setViewerDoc, doReRunV
         })()}
       </div>
 
+      {allowing && slots.data && (
+        <AllowMoreDialog appId={app.id} token={token} slot={allowing.slot} data={slots.data} label={allowing.label} t={t}
+          onClose={() => setAllowing(null)}
+          onDone={() => { setAllowing(null); void slots.reload() }} />
+      )}
   </>)
 }

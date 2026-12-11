@@ -17,6 +17,8 @@ import { hasApplyReturn, clearApplyReturn, popOnboardingReturn, peekOnboardingRe
 import { peekApplyDraft } from '@/lib/applyDraftPeek'   // the apply form's draft, during the edit-results detour
 import { applyPagePath } from '@/lib/applyPagePath'
 import { isMalaysian } from '@/lib/bumiputera'
+import { applyHeldClear, heldResultsSummary, restoreAfterRefusedClear, settleHeldClear } from '@/lib/resultsSwitch'
+import { useToast } from '@/components/ToastContext'
 import Toggle from '@/components/Toggle'
 
 const MALAYSIAN_STATES = [
@@ -29,7 +31,8 @@ const MALAYSIAN_STATES = [
 export default function ProfileInputPage() {
   const router = useRouter()
   const { t } = useT()
-  const { token, isAnonymous, refreshProfile, session } = useAuth()
+  const { token, isAnonymous, refreshProfile, session, profile } = useAuth()
+  const { showToast } = useToast()
   const uid = session?.user?.id
   const [gender, setGender] = useState<string>('')
   const [nationality, setNationality] = useState<string>('malaysian')
@@ -53,6 +56,9 @@ export default function ProfileInputPage() {
   // the student just answered it on "About Me". Set only from those sources, never from typing,
   // so the box cannot vanish under a student who is filling it in.
   const [schoolKnown, setSchoolKnown] = useState<boolean>(false)
+  // The sync was tried and failed: this page stays, keeps what was typed, and says so (a red box
+  // above the buttons). Cleared on the next press; a press that saves moves on as normal.
+  const [saveFailed, setSaveFailed] = useState(false)
 
   // Back = the results form this student came from (S2b: three forms now, not one).
   const [backPath, setBackPath] = useState(resultsEditPath('spm'))
@@ -104,8 +110,11 @@ export default function ProfileInputPage() {
   // What is saved: the answer for a Malaysian, null for a Foreign student (the server agrees).
   const savedBumiputera = malaysian ? bumiputera : null
 
+  const continueLabel = returnPath ? t('onboarding.saveAndReturn') : returning ? t('onboarding.saveReturnToApplication') : t('onboarding.seeRecommendations')
+
   const handleContinue = async () => {
     if (!isComplete) return
+    setSaveFailed(false)
 
     // Preserve CoQ score set on grades page
     const existing = localStorage.getItem(KEY_PROFILE)
@@ -205,12 +214,35 @@ export default function ProfileInputPage() {
         } catch { /* ignore */ }
       }
 
+      // Pre-U sprint: the ONE door that may send the explicit clear — they confirmed the switch to SPM
+      // and saved their SPM grades (`lib/resultsSwitch`). It also drops this browser's STPM fields.
+      const sentClear = applyHeldClear(syncPayload, sessionStorage, localStorage)
+
+      let synced = false
       try {
         await syncProfileSafely(syncPayload, { token })
+        synced = true
         localStorage.removeItem(KEY_STPM_KOKO_CONFIRMED)
+        const refused = sentClear && !syncPayload.clear_held_results
+        settleHeldClear(sessionStorage, localStorage, sentClear && !refused)
+        if (refused) {
+          // Review round 1: the server kept the held results (an application rests on them).
+          // This browser goes back to them too, and the student is told in the dialog's words.
+          restoreAfterRefusedClear(localStorage, profile?.results_held)
+          const { route } = heldResultsSummary(profile ?? {}, (k) => t(`onboarding.higherKind.${k}`))
+          showToast(t('onboarding.switchSpmLocked', { route }), 'error')
+        }
         await refreshProfile()
-      } catch {
-        // Continue even if sync fails — localStorage has the data
+      } catch (err) {
+        // The results never reached the server: moving on would show the old ones (the apply page
+        // reads the server's). Only when a retry can work (a network failure: fetch throws a
+        // TypeError; a 5xx; a 408 or 429) stay, keep what was typed, and say so. Anything else (a
+        // refused value, the NRIC-required 403 with no status, a bad 200 body) moves on as before,
+        // since a retry never helps. A failure AFTER the save (the profile re-read) still moves on.
+        const status = (err as { status?: unknown } | null)?.status
+        const retryable = err instanceof TypeError
+          || (typeof status === 'number' && (status >= 500 || status === 408 || status === 429))
+        if (!synced && retryable) { setSaveFailed(true); return }
       }
     }
 
@@ -314,7 +346,7 @@ export default function ProfileInputPage() {
           {!(returning && !returnPath && schoolKnown) && (
           <div className="mb-6" data-testid="onboarding-school">
             <label className="block text-sm font-medium text-ground-700 mb-2">
-              {t('onboarding.school')} <span className="text-ground-400 font-normal">({t('onboarding.optional')})</span>
+              {t('onboarding.school')}
             </label>
             <SchoolSelect value={school} onChange={setSchool} />
           </div>
@@ -429,6 +461,13 @@ export default function ProfileInputPage() {
           </div>
         </div>
 
+        {saveFailed && (
+          <div role="alert" className="mb-4 rounded-xl border border-critical-200 bg-critical-50 px-4 py-3 text-sm">
+            <p className="font-medium text-critical-800">{t('scholarship.resultsSaveFailed.title')}</p>
+            <p className="mt-1 text-critical-700">{t('scholarship.resultsSaveFailed.body', { button: continueLabel })}</p>
+          </div>
+        )}
+
         {/* Navigation */}
         <div className="flex justify-between items-center">
           <Link
@@ -442,7 +481,7 @@ export default function ProfileInputPage() {
             disabled={!isComplete}
             className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {returnPath ? t('onboarding.saveAndReturn') : returning ? t('onboarding.saveReturnToApplication') : t('onboarding.seeRecommendations')}
+            {continueLabel}
           </button>
         </div>
       </div>

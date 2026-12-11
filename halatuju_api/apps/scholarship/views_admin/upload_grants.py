@@ -1,0 +1,92 @@
+"""TD-921 [H] (closes TD-780): "Allow more uploads" on a document slot, logged and capped.
+
+`GET  admin/scholarship/applications/<pk>/documents/allow-more/` serves the case's slots: uploads so far,
+extras granted, the uploads each still takes and its grants (`document_replace.slot_overview`). It is served
+HERE and not in the case detail, whose query count is pinned (`test_query_budgets`); the case detail serves
+only the flag `can_grant_uploads`.
+
+`POST` the same path `{doc_type, household_member, request_code, extra, reason}` grants `extra` (1..4) more
+uploads to that slot, at most 8 in all (`document_replace.GRANT_MAX_EACH` / `GRANT_MAX_TOTAL`, TD-921 Q1=A).
+
+Gate order: 401 (no session); 404 (no such case, or another organisation's: `_scoped_application`); 403 (out
+of the caller's read scope, or not `manage_gates.may_grant_uploads`); then 400 `bad_extra`,
+`reason_required` (under 10 characters), `bad_slot`; then 409 `case_closed` (ended, not reopened:
+`services.review_writes_closed`, the rule the review doors and scheduling already ask),
+`documents_locked` (the student's own documents lock for this type, `document_lock.doc_type_open`: a grant
+would be useless), `grant_cap_reached` with `{left}`. A grant never messages the student.
+"""
+from rest_framework import status
+from rest_framework.response import Response
+
+from .. import document_replace
+from ..models import ApplicantDocument
+from ..services import review_writes_closed
+from ..views.document_lock import DOCUMENTS_LOCKED, doc_type_open
+from .base import _AdminBase
+from .manage_gates import may_grant_uploads
+
+_REASON_MIN = 10
+_DOC_TYPES = frozenset(k for k, _label in ApplicantDocument.DOC_TYPES)
+_MEMBERS = frozenset(k for k, _label in ApplicantDocument.HOUSEHOLD_MEMBER_CHOICES) | {''}
+
+
+def _bad(code, **extra):
+    return Response({'error': code, 'code': code, **extra}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def _conflict(code, **extra):
+    return Response({'error': code, 'code': code, **extra}, status=status.HTTP_409_CONFLICT)
+
+
+def _limits():
+    return {'grant_max_each': document_replace.GRANT_MAX_EACH, 'grant_max_total': document_replace.GRANT_MAX_TOTAL}
+
+
+class AdminAllowMoreUploadsView(_AdminBase):
+    """The case's slots (GET) and one grant (POST); who: `manage_gates.may_grant_uploads`."""
+
+    def _case(self, request, pk):
+        app, err = self._scoped_application(request, pk)
+        if err:
+            return None, None, err
+        admin = self.get_admin(request)
+        if not may_grant_uploads(admin, app):
+            return None, None, self._deny_role()
+        return app, admin, None
+
+    def get(self, request, pk):
+        app, _admin, err = self._case(request, pk)
+        if err:
+            return err
+        return Response({**_limits(), 'slots': document_replace.slot_overview(app)})
+
+    def post(self, request, pk):
+        app, admin, err = self._case(request, pk)
+        if err:
+            return err
+        data = request.data if isinstance(request.data, dict) else {}
+        extra = data.get('extra')
+        if isinstance(extra, bool) or not isinstance(extra, int) or not 1 <= extra <= document_replace.GRANT_MAX_EACH:
+            return _bad('bad_extra', max=document_replace.GRANT_MAX_EACH)
+        reason = data.get('reason')
+        reason = reason.strip() if isinstance(reason, str) else ''
+        if len(reason) < _REASON_MIN:
+            return _bad('reason_required')
+        doc_type, member, request_code = (data.get('doc_type'), data.get('household_member') or '',
+                                          data.get('request_code') or '')
+        if (doc_type not in _DOC_TYPES or not isinstance(member, str) or member not in _MEMBERS
+                or not isinstance(request_code, str)
+                or document_replace.request_code_refusal(app, doc_type, member, request_code) is not None):
+            return _bad('bad_slot')
+        if review_writes_closed(app):   # ended, not reopened: the review track's own rule (`services.decline`)
+            return _conflict('case_closed')
+        if not doc_type_open(app, doc_type):
+            return _conflict(DOCUMENTS_LOCKED)
+        granted, left = document_replace.grant_uploads(app, admin, doc_type, member, request_code, extra, reason)
+        if granted is None:
+            return _conflict(document_replace.GRANT_CAP_REACHED, left=left)
+        members = document_replace.slot_members(app, doc_type, member, request_code)
+        book = document_replace.SlotBook(app)
+        uploads, _last = book.uploads(doc_type, members, request_code)
+        return Response({'granted': granted, 'extra': extra, 'uploads': uploads,
+                         'allowed_left': book.uploads_left(doc_type, members, request_code), **_limits()})

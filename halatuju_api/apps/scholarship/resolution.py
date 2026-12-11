@@ -26,6 +26,7 @@ with the user 2026-06-02):
 from django.db import IntegrityError
 from django.utils import timezone
 
+from .family_asks import family_raise_is_silent   # family list P2: an old case's family ask is quiet
 from .genuineness.offer_issuers import hold_for_officer, officer_must_close, release_not_checked_holds
 from .income_str_ownership import hold_if_str_unmatched, str_upload_unmatched
 from .higher_results import TICKETS as _HIGHER_TICKETS, match_verdict as _higher_match_verdict  # S3a
@@ -197,7 +198,7 @@ def sync_resolution_items(application):
     existing = {r.code: r for r in application.resolution_items.filter(source='system')}
     now = timezone.now()
 
-    raised_student_visible = False
+    raised_student_visible = set()    # the codes of the new student-visible items
     for code, info in wanted.items():
         if code in existing or not may_ask:
             continue
@@ -212,7 +213,7 @@ def sync_resolution_items(application):
             # STUDENT_DOC_REQUEST_CODES (see views.ResolutionItemListView._student_visible) —
             # so only those should trigger a re-notify.
             if code in STUDENT_DOC_REQUEST_CODES:
-                raised_student_visible = True
+                raised_student_visible.add(code)
         except IntegrityError:
             pass  # created concurrently by another request — fine
 
@@ -229,9 +230,10 @@ def sync_resolution_items(application):
             item.resolved_at = now
             item.save(update_fields=['status', 'resolved_by', 'resolved_at'])
 
-    if raised_student_visible:
+    if raised_student_visible and not family_raise_is_silent(application, raised_student_visible):
         # A new student-visible doc-request appeared after the one-time notify → re-announce it
         # (local import: services imports this module, so avoid a circular import at module load).
+        # Family list P2: not when every new ask is a family ask on an old case or in the quiet pass.
         from .services import bump_query_notify_on_new_item
         bump_query_notify_on_new_item(application)
 
@@ -254,10 +256,14 @@ def after_document_deleted(application, doc_type):
                 if c in STUDENT_DOC_REQUEST_CODES and CODE_TO_TICKET[c].get('doc_type') == doc_type]
         # Only a ticket the SYSTEM or the STUDENT closed: an officer's hand resolution is a
         # decision ("awaiting UPU"), and its typed reason is the audit trail — kept (review fix).
+        # Income S1b: a ticket the student DECLINED ("I don't have this") is never re-asked, even once a
+        # later upload superseded the decline (review L3).
+        from .optional_asks import declined_q
         reopened = application.resolution_items.filter(
             source='system', status='resolved', resolved_by__in=('system', 'student'),
             code__in=back,
-        ).update(status='open', resolved_by='', resolved_at=None, resolution_doc=None)
+        ).exclude(declined_q()).update(
+            status='open', resolved_by='', resolved_at=None, resolution_doc=None)
         if reopened:
             from .services import bump_query_notify_on_new_item
             bump_query_notify_on_new_item(application)
@@ -280,6 +286,11 @@ def resolve_item(item, *, text='', doc=None, by='student'):
     item.resolved_at = timezone.now()
     item.save(update_fields=['status', 'resolution_text', 'resolution_doc',
                              'resolved_by', 'resolved_at'])
+    if by == 'student' and doc is None:
+        # #74: a typed answer or a confirm tells the case holder ("New document"). A document resolve comes
+        # from the read of an upload the upload door has already announced (`after_student_upload`).
+        from . import staff_notifications
+        staff_notifications.student_answered(item.application, [item.id])
     return item
 
 
@@ -420,6 +431,9 @@ def resolve_doc_items_for_upload(application, doc):
                 held_any = True
                 continue
             resolve_item(item, doc=doc, by='student')
+        if verdict == 'ok':          # S1b review L3: an upload that answers a declined ask supersedes it
+            from .optional_asks import supersede_on_upload
+            supersede_on_upload(application, doc, rc, upload_member)
         if str_still_insufficient:
             # A valid-but-still-not-current STR: non-'ok' so the FE surfaces the Action-Centre coach's
             # detail advice, while the task stays open. NOT 'mismatch'/'unreadable' — the scan was fine.

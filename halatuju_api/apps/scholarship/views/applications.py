@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from .. import gift_sources, request_ip
+from ..income_route_guard import refuses_str_route, refuses_str_switch, str_route_refusal
 from ..models import ScholarshipApplication
 from ..serializers import (
     ApplicationCreateSerializer,
@@ -116,6 +117,13 @@ class ApplicationListCreateView(APIView):
             return Response({'error': 'referral_source_not_offered', 'code': 'referral_source_not_offered'},
                             status=status.HTTP_400_BAD_REQUEST)
 
+        # A submit needs a school: the one sent, else the one already on the profile. A blank sent
+        # beside a stored school keeps the stored one (`sync_profile_fields`). Refused as a field
+        # error on `school`, which the apply form maps to the About Me step.
+        if not ((validated.get('school') or '').strip() or (profile.school or '').strip()):
+            return Response({'school': ['Please enter your school.']},
+                            status=status.HTTP_400_BAD_REQUEST)
+
         lang = request.data.get('lang') or 'en'
         to_email = profile.contact_email or supabase_user.get('email') or ''
         application, refused = submit_application(   # TD-348 / TD-351: the gate re-asked under a lock
@@ -178,8 +186,11 @@ class ApplicationDetailView(APIView):
                 {'error': 'Details can only be added once your application is shortlisted.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        serializer = ApplicationDetailsUpdateSerializer(data=request.data)
+        serializer = ApplicationDetailsUpdateSerializer(
+            data=request.data, context={'application': application})   # family list P1 checks
         serializer.is_valid(raise_exception=True)
+        if refuses_str_route(application, serializer.validated_data.get('income_route')):   # request #88
+            return Response(str_route_refusal(), status=status.HTTP_400_BAD_REQUEST)
         save_application_details(application, serializer.validated_data)
         # If a confirmed profile was edited back to incomplete, un-confirm it so
         # the funnel stays honest.
@@ -207,9 +218,11 @@ class IncomeRouteSwitchView(APIView):
             return Response(
                 {'error': 'Your income details can only be changed while your application is active.',
                  'code': 'not_editable'}, status=status.HTTP_403_FORBIDDEN)
-        serializer = IncomeRouteSwitchSerializer(data=request.data)
+        serializer = IncomeRouteSwitchSerializer(data=request.data, context={'application': application})
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
+        if refuses_str_switch(application, d['income_route']):   # request #88: before consent only
+            return Response(str_route_refusal(), status=status.HTTP_400_BAD_REQUEST)
         switch_income_route(application, route=d['income_route'],
                             earner=d.get('income_earner', ''),
                             members=d.get('income_working_members', []), by='student')

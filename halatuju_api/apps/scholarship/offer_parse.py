@@ -9,7 +9,7 @@ info-block fields are read by ONE shared block reader (`_read_block`, S5): every
 taken by its SHAPE, in letter order, whatever the layout (label block then value block, label and
 value interleaved, label and value glued on one line). CONSERVATIVE: returns None (→ Gemini) unless
 it locks a coherent read incl. the fields the verdict needs. University (ua_offer) offers vary and
-stay on Gemini, except the UMS template (OCR-first S1, `offer_parse_university`). PISMP deferred.
+stay on Gemini, except the UMS template (OCR-first S1, `offer_parse_university`). PISMP: OCR-19.
 
 Output mirrors the Gemini offer schema fields read by pathway_engine.student_offer_check:
   candidate_name, candidate_nric, candidate_nric_source, programme, programme_code, institution,
@@ -339,7 +339,29 @@ _REQUIRED_STREAM = ('stpm', 'matriculation')
 # (pdf_object_identity): a second copy anywhere in the raw bytes or an object stream, a header pdfium may read
 # differently, or an object stream no entry names refuses the file. 5 genuine incremental-update fixtures are now
 # refused by the layer gate (owner: strict) and go to the Vision route; every other letter reads as before.
-PARSER_VERSION = '2.3.4'
+# 2.3.6 (TD-740, 2026-11-25) — pdfium hides a page whose text object reaches past the page box it draws (CropBox
+# cut to the MediaBox, judged through every form's matrix): pypdf reads off-page text, pdfium never draws it.
+# 2.4.0 (OCR-13 phase 2, 2026-11-26) — the UiTM rules lane: `family_of` reads 'uitm', `diagnose_uitm` locks a
+# digital UiTM degree letter from its page-1 layout (`offer_parse_uitm`, `offer_parse_lanes`); every other family reads as before.
+# Phase 3 (same day, same unreleased version): 'uum', `diagnose_uum` (`offer_parse_uum`), a lock with no IC.
+# Phase 4 (same day, same unreleased version): 'um', `diagnose_um` (`offer_parse_um`), the IC guard as usual.
+# Phase 5 (same day, same unreleased version): 'upsi', `diagnose_upsi` (`offer_parse_upsi`), a lock with no IC.
+# 2.5.0 (OCR-14 phase 1, 2026-11-26) — owner words for ten more lanes (UTeM measured: no Asasi excuse), and
+# UNIMAS / UTHM in `offer_exact.ISSUER_PRINTS_NO_IC`. No reader dispatches to them yet: every letter reads as before.
+# Phase 2 (same day, same unreleased version): 'unimas', `diagnose_unimas` (`offer_parse_unimas`), a lock with no IC.
+# Phase 3 (same day, same unreleased version): 'uthm', `diagnose_uthm` (`offer_parse_uthm`), a lock with no IC.
+# Phase 4 (same day, same unreleased version): 'ukm', `diagnose_ukm` (`offer_parse_ukm`), the IC guard as usual.
+# Phases 5, 6 and 8 (same day, same unreleased version): 'utem', 'usm', 'unisza' (`diagnose_<family>` in
+# `offer_parse_<family>`), each unlabelled IC corroborate-only (source 'other').
+# Phase 7 (same day, same unreleased version): 'umk', `diagnose_umk` (`offer_parse_umk`), the IC guard as usual.
+# 2.6.0 (OCR-14b-1): 'umpsa', `diagnose_umpsa` (`offer_parse_umpsa`), the IC guard as usual; the UniSZA withdrawal
+# note excused (owner, 27 Nov). 2.7.0 (OCR-14b-2/3; 2.6.0 was live): 'unimap', `diagnose_unimap`
+# (`offer_parse_unimap`), its unlabelled IC corroborate-only (source 'other').
+# 2.8.0 (OCR-19): 'pismp', `diagnose_pismp` (`offer_parse_pismp`), the IPG teacher-training offer, the IC guard as usual.
+# 2.9.0 (UMS C2): a one-column name-like line under a UMS name is the first address line, not a wrapped
+# tail; a UMS lock whose name only partly matches the profile name is refused (`offer_exact.name_cut_verdict`).
+# 2.10.0 (OCR-19 owed): PISMP subjects closed to the catalogue. 2.10.1 (TD-REBUILD-HIDDEN): pdfium's own copy.
+PARSER_VERSION = '2.10.12'  # 2.10.7 TD-938; 2.10.8 real trailer; 2.10.9 shifted rows; 2.10.10 twice; 2.10.11 TD-948; 2.10.12 TD-952
 # A bare ringgit amount ("RM499.00") — the matriculation letter's "Yuran Pendaftaran" value, and a
 # tell that the positional block pairing has shifted if it turns up in a text slot.
 _MONEY_RE = re.compile(r'^RM\s*[\d,]+(?:\.\d{2})?$', re.IGNORECASE)
@@ -400,7 +422,7 @@ def _diagnose_ums(out: dict, text: str, page1_text: str, page1_layout: str, page
     (``foreign_letters``, owner words review rounds 2-3; never on a scan); last, a later page showing a second
     offer refuses (``second_offer``, MED 3)."""
     from .offer_owner_words import missing
-    from .offer_parse_university import LANE, MAX_LETTER_CHARS, name_in_plain, read_ums
+    from .offer_parse_university import LANE, MAX_LETTER_CHARS, NAME_TAIL, name_in_plain, read_ums
     from .offer_ums_refusal import (anchor_refusal, foreign_letters, later_pages_refusal, letter_refusal,
                                     page_texts_refusal)
     if out['portal']:
@@ -414,6 +436,7 @@ def _diagnose_ums(out: dict, text: str, page1_text: str, page1_layout: str, page
     digital = bool(page1_layout.strip())
     pages = [_SPACES.sub(' ', _ZERO_WIDTH.sub('', t or '')) for t in (page_texts or ())]
     fields, reason = read_ums(page1_layout if digital else text)
+    out['name_tail'] = (fields or {}).pop(NAME_TAIL, '')   # C2 r1: off the fields, for `offer_exact` only
     out['fields'], out['titled'] = fields, fields is not None
     shown = page1_layout if digital else text    # page 1 only: no phrase across a page break (review round 1)
     early = page_texts_refusal(pages) if digital else ''
@@ -450,12 +473,18 @@ def _rules_exit(out: dict, shown: str) -> dict:
     digital PDF's page-1 TEXT LAYER, not checked for visibility, a scan its own text) or whose parsed programme or
     stream says ASASI (whole, glued, spaced or OCR-misread)
     (`offer_owner_words.ai_only`) does not lock — guard ``asasi_ai_read`` — and the AI reads the letter (owner,
-    20 Nov: "For now, let AI handle Asasi"). A letter already refused keeps its own guard."""
-    from .offer_owner_words import ai_only
+    20 Nov: "For now, let AI handle Asasi"). A letter already refused keeps its own guard.
+    OCR-13: a UNIVERSITY lock (it carries ``rules_lane``) is judged per lane: its one excused letterhead line
+    blanked first (`ai_only_on_lane`; UiTM's "Asasi & Diploma" office line only), and an English "Foundation in"
+    programme counts as Asasi (`programme_ai_only`, the programme field only). The government families as before."""
+    from .offer_owner_words import ai_only, ai_only_on_lane, programme_ai_only
     lock = out['locked']
     if not lock:
         return out
-    guard = (ai_only(shown) or ai_only(lock.get('programme') or '') or ai_only(lock.get('stream') or ''))
+    lane = lock.get('rules_lane') or ''
+    guard = ((ai_only_on_lane(lane, shown) if lane else ai_only(shown))
+             or (programme_ai_only if lane else ai_only)(lock.get('programme') or '')
+             or ai_only(lock.get('stream') or ''))
     if guard:
         out['locked'], out['guard'] = None, guard
     return out
@@ -463,14 +492,36 @@ def _rules_exit(out: dict, shown: str) -> dict:
 
 def family_of(text: str) -> str:
     """The family `diagnose` reads ``text`` as: a government family ('stpm', 'matriculation', 'polytechnic'),
-    else 'ums' for the UMS offer title, else ''. ONE helper for `diagnose` and `offer_exact._ums_family`
-    (S1c), so the lane switch and the parser never disagree on which letter is a UMS letter."""
+    else 'ums' for the UMS offer title, else 'uitm' for a UiTM offer, else 'uum' for a UUM admissions letter, else
+    'um' for a UM admissions letter, else 'upsi' for a UPSI one (OCR-13), else 'unimas' for a UNIMAS one,
+    else 'uthm' for a UTHM one, else 'ukm' for a UKM one, else 'utem' for a UTeM one, else 'usm' for a USM one, else 'umk' for a UMK one, else 'unisza' for a UniSZA one (OCR-14), else 'umpsa' for a UMPSA one (OCR-14b), else 'unimap' for a UniMAP one (OCR-14b-2), else 'pismp' for an IPG PISMP one (OCR-19), else ''. ONE helper for `diagnose` and `offer_exact._ums_family` (S1c), so the lane switch and the
+    parser never disagree on which letter is a UMS letter."""
+    from .offer_parse_uitm import is_uitm
+    from .offer_parse_um import is_um
+    from .offer_parse_unimas import is_unimas
+    from .offer_parse_ukm import is_ukm
+    from .offer_parse_umk import is_umk
+    from .offer_parse_umpsa import is_umpsa
+    from .offer_parse_pismp import is_pismp
+    from .offer_parse_unimap import is_unimap
+    from .offer_parse_unisza import is_unisza
     from .offer_parse_university import is_ums
+    from .offer_parse_upsi import is_upsi
+    from .offer_parse_uthm import is_uthm
+    from .offer_parse_usm import is_usm
+    from .offer_parse_utem import is_utem
+    from .offer_parse_uum import is_uum
     up = _SPACES.sub(' ', _ZERO_WIDTH.sub('', text or '')).upper()
-    return _detect(up) or ('ums' if is_ums(up) else '')
+    return _detect(up) or ('ums' if is_ums(up) else 'uitm' if is_uitm(up) else 'uum' if is_uum(up)
+                           else 'um' if is_um(up) else 'upsi' if is_upsi(up) else 'unimas' if is_unimas(up)
+                           else 'uthm' if is_uthm(up) else 'ukm' if is_ukm(up) else 'utem' if is_utem(up)
+                           else 'usm' if is_usm(up) else 'umk' if is_umk(up)
+                           else 'unisza' if is_unisza(up) else 'umpsa' if is_umpsa(up)
+                           else 'unimap' if is_unimap(up) else 'pismp' if is_pismp(up) else '')
 
 
-def diagnose(text: str, page1_text: str = None, page1_layout: str = '', page_texts=None) -> dict:
+def diagnose(text: str, page1_text: str = None, page1_layout: str = '', page_texts=None, blank_page2=False,
+             ipg_campuses=()) -> dict:
     """The parser's whole walk, for `parse_govt_offer` and the eval (`offer_replay`): ``{family,
     titled, portal, fields (the read before the exit checks, or None), empty_required, guard, locked}``
     — ``locked`` is the lock (the field dict) or None.
@@ -479,7 +530,9 @@ def diagnose(text: str, page1_text: str = None, page1_layout: str = '', page_tex
     layer (`offer_exact` decides — review H1). The identity is read from it, AND from ``text``: when the
     two disagree (another IC, another name) the letter does not lock (guard ``identity_disagree``).
     ``page1_layout`` is that page's LAYOUT text (`pdf_rules_pages.pdf_page1_layout`) — read by the UMS family
-    only (`_diagnose_ums`), with ``page_texts`` (`pdf_pages.pdf_page_texts`: each page's drawn text, render-mode visible)."""
+    only (`_diagnose_ums`), with ``page_texts`` (`pdf_pages.pdf_page_texts`: each page's drawn text, render-mode visible).
+    ``blank_page2`` (`offer_exact.blank_page2_excused`) reaches the UniMAP branch only (OCR-14b-3); ``ipg_campuses``
+    (`offer_exact.ipg_campus_names`, the closed IPG list; TD-841) the PISMP branch only: none given, no campus locks."""
     text = _SPACES.sub(' ', _ZERO_WIDTH.sub('', text or ''))   # no-break spaces as spaces; no zero-width
     page1_text = _SPACES.sub(' ', _ZERO_WIDTH.sub('', page1_text or ''))
     up = text.upper()
@@ -490,6 +543,13 @@ def diagnose(text: str, page1_text: str = None, page1_layout: str = '', page_tex
         layout = _SPACES.sub(' ', _ZERO_WIDTH.sub('', page1_layout or ''))
         return _rules_exit(_diagnose_ums(out, text, page1_text, layout, page_texts),
                            layout if layout.strip() else text)
+    if fam in ('uitm', 'uum', 'um', 'upsi', 'unimas', 'uthm', 'ukm', 'utem', 'usm', 'umk', 'unisza', 'umpsa', 'unimap', 'pismp'):  # OCR-13/14/19: their branches live in `offer_parse_lanes`
+        from . import offer_parse_lanes as lanes
+        layout = _SPACES.sub(' ', _ZERO_WIDTH.sub('', page1_layout or ''))
+        branch = getattr(lanes, f'diagnose_{fam}')
+        extra = (bool(blank_page2),) if fam == 'unimap' else ()      # OCR-14b-3: the one lane with the excuse
+        extra = (tuple(ipg_campuses or ()),) if fam == 'pismp' else extra   # TD-841: the closed campus list
+        return _rules_exit(branch(out, text, page1_text, layout, page_texts, *extra), layout if layout.strip() else text)
     if not fam:
         return out
     return _rules_exit(_diagnose_govt(out, fam, text, page1_text, up), page1_text if page1_text.strip() else text)
@@ -520,8 +580,11 @@ def _diagnose_govt(out: dict, fam: str, text: str, page1_text: str, up: str) -> 
     # correctly). A bare N.N. token is NEVER a valid stream / institution / programme.
     from .card_display import looks_like_clause_number, looks_like_date
     slots = ('stream', 'institution', 'programme')
+    from .offer_ums_refusal import not_official_said
     if out['guard']:
         pass
+    elif not_official_said(text) or not_official_said(page1_text):
+        out['guard'] = 'not_an_offer'           # OCR-14 (owner 26 Nov): "bukan surat tawaran rasmi" never locks
     elif any(looks_like_clause_number(fields.get(k, '')) for k in slots):
         out['guard'] = 'clause_number'
     # ⚠⚠ THE #125 / #142 FAULT HAPPENED TWICE BECAUSE THE FIRST FIX WAS SCOPED TO ONE PARSER. A DATE

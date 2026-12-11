@@ -1,5 +1,7 @@
 # Organisation Role Matrix — canonical spec (owner-settled 2026-07-15)
 
+> **S6c (web, 2026-12):** the roles `finance` and `qc`, the QC role label and the "view-only admin" are RETIRED. A leftover `finance` row reads as Admin and a leftover `qc` row as Reviewer (server `LEGACY_LABELS`, web `teamLabelRole`) until D3 drops them; what a person can do is set by their switches (`payments_approve`, `qc`, ...). The Finance and QC rows below, and "view-only" wording, are historical.
+
 The authoritative permission matrix for organisation-level roles. UI and gates must match
 this table; change the table first (owner decision), then the code. Platform roles
 (`super`, referral `partner`) sit above/outside this matrix. See also
@@ -45,6 +47,11 @@ Reading Payments (list, run, CSV, funding summary) is open to anybody holding an
 the lead tier.
 
 ### 2. The presets (`PRESETS`; a NULL `PartnerAdmin.permissions` means "the preset")
+
+**S6a (2026-12-06):** a NULL still READS as the preset, but every writer now stores the explicit list (the preset
+too), and D1 (`seed_role_memberships`) writes the remaining NULL team rows out as the list they read as (an org
+admin NULL as `ORG_ADMIN_FULL`). Nobody's keys change. Role membership is also stored now
+(`team_role_memberships`, a dual write); the tables below are still DERIVED until S6b.
 
 | Role (preset label) | Holds | Note |
 |---|---|---|
@@ -125,6 +132,11 @@ org admin keeping `see_all` (`services.R1_SUPER_TARGET_ROLES`) may still HOLD a 
 | **Reviewer** (`reviewer`) | **Own work only** — own open cases with the verdict-due date per case (open / due soon / overdue) + own pace. **No money, no programme-wide funnel** | View assigned · review assigned | ✗ *(vetting REMOVED — was reviewer-gated pre-2026-07-15)* | ✗ | edit | view |
 
 ## Cross-cutting rules
+
+- **Who holds a role (S6b, owner 6 Dec: Invite > Sign-in > Membership > Role):** an invitee (never signed in)
+  holds no role and no keys, and sees nothing until their first sign-in, when they join the role they were invited
+  to. Only a member holds a role. The stored membership rows decide the Admins, Reviewers and Mentors tables, not
+  the label or the switches: a Reviewer with every switch off stays a Reviewer, and a key alone seats nobody.
 
 - **"(no conflict)" — two-person control:** whoever recorded a verdict (`verdict_decided_by`)
   can never QC that case; the assigned reviewer can never QC their own case. Applies to
@@ -310,10 +322,14 @@ narrows **inside** the organisation fence and can never widen it.
   documents, money and family data on it. **Scope:** `mentor_desk.current_assignments` (open assignment,
   own organisation, in maintenance, never their own application); anything else per-scholar is one 404.
   **End condition:** access ends the moment the mentoring ends (the student leaves the list; every door
-  404s). **Read-only:** every write answers 403 on their own student, 404 elsewhere; the file serves
-  `mentor_view: true` and the web shows no control. "Staff only" activity rows and their counts never
-  reach them. A person holding `scholars` who also mentors reads the whole organisation (`'all'` wins).
-  Meetings are still logged on My students, unchanged.
+  404s). **Read-only but one write:** every write answers 403 on their own student, 404 elsewhere, except
+  a plain activity note (S5, owner 3 Dec): the CURRENT mentor may add `kind: 'note'` on that student
+  (`base.note_rights`; other kinds 400, "Staff only" 400; after the mentoring ends 404). The file serves
+  `mentor_view: true`, `can_write_activity: true` and `can_mark_staff_only: false`; the web draws only the
+  note box, without the "Staff only" toggle. "Staff only" activity rows and their counts never reach them.
+  A View scholars holder without Manage who mentors a student may note that student only (Q5). A person
+  holding `scholars` who also mentors reads the whole organisation (`'all'` wins). Meetings are still
+  logged on My students, unchanged. Mentor switches: TD-919.
 - **Menu row:** `perms: ['scholars']`, roles super / org_admin / admin / source_partner / mentor, plus a
   staff member who mentors (`staffMentors`), inside a gift (`needsProgramme`; a mentor login skips the gift
   wait). A `source_partner` keeps the row and sees `components/source/*`.
@@ -347,7 +363,7 @@ fence.
 
 **⚠ REWRITTEN 2026-10-19 — request #39 Sprint 2, owner ruling (option A):** *"Finance role currently
 doesn't have clear action items. I would like the role to be able to approve payment — the work that
-Suresh does today."* The gates read **permissions** (`apps/scholarship/payments_chain.py`); the
+The org admin does today."* The gates read **permissions** (`apps/scholarship/payments_chain.py`); the
 presets give exactly the access below. The earlier wording (Finance CHECKS, the org admin
 countersigns) is superseded; see `docs/decisions.md` 2026-10-19.
 

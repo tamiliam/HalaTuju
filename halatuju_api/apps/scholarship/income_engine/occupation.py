@@ -23,7 +23,11 @@ def sibling_tertiary_funding_unknown(application):
     "which institution + course is your sibling at (or if working, where), and how is it funded /
     what do they earn?" query (household burden + the not-double-funded picture). A one-line,
     non-sensitive question. (Fires on the count; the bundled copy invites all angles at once — the
-    flat Check-2 queue has no branch-on-answer follow-up, owner 2026-07-08.)"""
+    flat Check-2 queue has no branch-on-answer follow-up, owner 2026-07-08.)
+
+    Family list P1: on a version 2 row ``siblings_in_tertiary`` is "in college NOW", so a sibling
+    who only FINISHED (``siblings_finished_tertiary``) costs nothing and raises no ask. Version 1
+    keeps its "now or before" count, as before."""
     return (getattr(application, 'siblings_in_tertiary', None) or 0) > 0
 
 
@@ -136,9 +140,13 @@ def _has_read_doc(application, doc_type):
 
     ⚠ TD-282 changed the first argument from the related MANAGER to the APPLICATION, so the read
     can come from the shared snapshot. Both callers already hold the application, and both still
-    ask ``_docs_or_none`` first for the test-double case."""
+    ask ``_docs_or_none`` first for the test-double case.
+
+    TD-NEW-SEM320: the verdict is taken through ``semester_status.stored_verdict``, so a stored 'ok'
+    on an exam-body final in the semester slot does not clear the semester ask."""
+    from ..semester_status import stored_verdict
     for d in live_docs(application, doc_type):
-        if (getattr(d, 'vision_fields', None) or {}).get('student_verdict', '') == 'ok':
+        if stored_verdict(doc_type, getattr(d, 'vision_fields', None)) == 'ok':
             return True
     return False
 

@@ -7,8 +7,8 @@ HTTP shapes:
   with `?org=`). I4: `programme_ids` are the gifts they mentor in (`[]` / absent = every gift);
 - `AdminMentorsView` — `GET admin/mentors/`: every mentor of the caller's organisation (a super:
   every organisation's, narrowed by `?org=`), with the status counts;
-- `AdminMentorView` — `PATCH admin/mentors/<id>/` `{name?, email?}`: staff correct a name or an
-  address until the first sign-in (409 `managed_by_mentor` after it);
+- `AdminMentorView` — `PATCH admin/mentors/<id>/` `{name?, email?}`: staff correct a name or an address until the
+  first sign-in (409 `managed_by_mentor` after it). S6d: every mentor's switches are `mentor_switches.py`;
 - `AdminMentorView.delete` — Sprint T2 (D6): `DELETE admin/mentors/<id>/` a pure mentor with no work;
 - `AdminMentorActionView` — `POST admin/mentors/<id>/<resend|revoke|deactivate|reactivate|stop|resume>/`;
 - `AdminStaffMentorsView` — S7d (2026-11-01): `GET admin/mentors/staff/` the staff the "Add a staff member
@@ -30,6 +30,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from apps.courses.models import PartnerAdmin
+from apps.courses.public import staff_membership
 
 from .base import _AdminBase, scholars_scope
 from .source_users import _error, _iso
@@ -135,7 +136,7 @@ def invite_mentor(request, admin):
     }, status=status.HTTP_201_CREATED)
 
 
-def mentor_rows(caller, mentors, *, team=False):
+def mentor_rows(caller, mentors, *, team=False, logins=None):
     """The Mentors page's rows for ``mentors`` — ONE query each for the logins, their profiles and
     their invitations, whatever the page size. An ALLOWLIST: name, email (never the phone: no group table
     shows one, M1a O16; the person page's `person` block has it, `staff_person.phone_of`), status, area,
@@ -145,13 +146,13 @@ def mentor_rows(caller, mentors, *, team=False):
 
     ``team`` (Team tables T3, the Team -> Mentors table): also `tables` / `lead` (the "Also in" chips,
     `staff_tables.tables`) and the work columns `meetings_90`, `last_meeting`, `concerns_open`
-    (`mentor_detail.team_columns`, ONE more query)."""
+    (`mentor_detail.team_columns`, ONE more query). ``logins``: the detail page's own (S6d), not read twice."""
     from .. import mentor_gift, mentor_invite, staff_footprint
     from ..mentoring import scholars_now
     from ..models import Invitation, ReviewerProfile
     # The mentor rides along: `status_of` / `mentors_now` read `login.mentor` (no query per row).
-    logins = {a.mentor_id: a for a in PartnerAdmin.objects.filter(mentor__in=mentors)
-              .select_related('mentor')}
+    logins = logins or {a.mentor_id: a for a in staff_membership.annotate(PartnerAdmin.objects)
+                        .filter(mentor__in=mentors).select_related('mentor')}
     # Sprint T2, review S1: every login's footprint in ONE query for the page (`footprints`).
     footprints = staff_footprint.footprints(list(logins.values()))
     now = scholars_now([m.pk for m in mentors])   # S7b: ONE query for every row's open assignments
@@ -333,17 +334,17 @@ class AdminMentorView(_MentorsBase):
     """GET admin/mentors/<id>/ — Team tables T3: the MENTOR DETAIL page (`mentor_detail.py`). The Mentors
     table's own readers (super, org_admin, admin — `_reader`; else 403), the organisation fence (`_in_scope`:
     another organisation's mentor 404), and only a mentor the table lists (one with a login; else 404).
-    `{mentor: <the table's row>, mentoring_since, figures, current, past, programmes}` — never a meeting
-    note. I4: `programmes` are the organisation's gifts the details box may tick (`mentor_gift.choices`).
+    `{mentor: <the table's row>, mentoring_since, figures, current, past, programmes, switches, history}`, never a note.
+    I4: `programmes` are the gifts the details box may tick (`mentor_gift.choices`); S6d: `switches`, below.
 
-    PATCH admin/mentors/<id>/ `{name?, email?}` — staff correct a name or an address UNTIL the
-    first sign-in. 200 the row; 400 `bad_email` / `name_required` / `not_active` / `bad_request`;
-    404; 409 `managed_by_mentor` (signed in: the mentor's details are theirs) or `already_staff`;
-    500 `not_configured`; 502 `create_failed` / `retire_failed`. A new address is a new sign-in and
-    is sent the invitation (`mentor_invite.edit`)."""
+    PATCH admin/mentors/<id>/ `{name?, email?}` — staff correct a name or an address UNTIL the first sign-in.
+    200 the row; 400 `bad_email` / `name_required` / `not_active` / `bad_request`; 404; 409 `managed_by_mentor`
+    (signed in: the mentor's details are theirs) or `already_staff`; 500 `not_configured`; 502 `create_failed` /
+    `retire_failed`. A new address is a new sign-in and is sent the invitation (`mentor_invite.edit`)."""
 
     def get(self, request, pk):
         from .. import mentor_detail, mentor_gift
+        from . import mentor_switches                 # S6d: {keys, held, may_change} or null, and its history
         admin, err = self._reader(request)
         if err:
             return err
@@ -353,19 +354,19 @@ class AdminMentorView(_MentorsBase):
         mentor = scope.filter(pk=pk, users__isnull=False).select_related('organisation').first()
         if mentor is None:
             return _error('not_found', status.HTTP_404_NOT_FOUND)
-        row = mentor_rows(admin, [mentor], team=True)[0]
-        # Sprint T3: the ONE person page's header and Profile tab (`staff_person`, the admin and reviewer
-        # details' own block), and — for a mentor's own login (D8) — the tables this viewer could add
-        # them to (`staff_tables_admin.addable_tables`, the Add sheet's own rule). ONE query: the login
-        # with its profile and mentor.
+        # Sprint T3: the ONE person page's header and Profile tab (`staff_person`, the admin and reviewer details' own
+        # block), and — for a mentor's own login (D8) — the tables this viewer could add them to
+        # (`staff_tables_admin.addable_tables`, the Add sheet's own rule). ONE query, handed to `mentor_rows` too (S6d).
         from .. import staff_person, staff_tables_admin
-        login = (PartnerAdmin.objects.select_related('reviewer_profile', 'mentor')
+        login = (staff_membership.annotate(PartnerAdmin.objects).select_related('reviewer_profile', 'mentor')
                  .filter(mentor=mentor).order_by('id').first())
-        # T3 review fix 1: the profile's background fields only for a viewer who could open this person by
-        # the admin or reviewer route under those routes' fences (`staff_person.opens_elsewhere`).
+        row = mentor_rows(admin, [mentor], team=True, logins={mentor.pk: login})[0]
+        # T3 review fix 1: background fields only where `staff_person.opens_elsewhere`; S6d: the Mentor box + history.
         extra = {'person': staff_person.person(login, full=staff_person.opens_elsewhere(admin, login)),
                  'may_add': staff_tables_admin.addable_tables(admin, login) if login.is_mentor else [],
-                 'programmes': mentor_gift.choices(mentor.organisation_id)}   # I4
+                 'programmes': mentor_gift.choices(mentor.organisation_id),   # I4
+                 'switches': mentor_switches.switches_box(admin, mentor, login)}
+        extra['history'] = mentor_switches.switches_history(admin, login, extra['switches'])   # S6d part 3
         if not self.sees_scholars(admin):
             # T3 review: the mentor's own row only — no scholar, figure or concern (`sees_scholars`).
             row['concerns_open'] = None

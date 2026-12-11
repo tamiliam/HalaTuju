@@ -139,5 +139,6 @@ from .reviewer_interviews import (
     send_verdict_escalation_email
 )
 from .staff_note_mail import build_staff_note_email, send_staff_note_email
+from .new_document_mail import build_new_document_digest, send_new_document_digest
 
 __all__ = [n for n in dir() if not n.startswith("__")]

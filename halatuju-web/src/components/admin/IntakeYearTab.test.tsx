@@ -432,9 +432,11 @@ describe('the date boxes', () => {
   })
 })
 
-// Request #31: the create form carries the "Born in" group too, and a new round created with
-// nothing ticked is created with the rule OFF — an empty list, sent, never a missing key.
-describe('creating a round with a birth-state rule', () => {
+// Criteria fix round 3 (review R2, blocker 1): the create sends the editor's WHOLE tree in the
+// POST, and nothing else about the rules — the server stores the year, the tree and the columns in
+// one write, or nothing. No follow-up GET or PATCH: a create-then-PATCH could leave a year on
+// looser rules than the admin saw. (The request itself, through the real client: IntakeYearCreate.test.tsx.)
+describe('creating a round with criteria (criteria fix round 3)', () => {
   const fill = () => {
     fireEvent.click(screen.getByText('+ admin.years.new'))
     fireEvent.change(document.getElementById('y-year') as HTMLInputElement, { target: { value: '2027' } })
@@ -442,25 +444,107 @@ describe('creating a round with a birth-state rule', () => {
     fireEvent.change(document.getElementById('y-name') as HTMLInputElement, { target: { value: 'Intake 2027' } })
   }
 
-  beforeEach(() => { mockApi.createAdminIntakeYear.mockResolvedValue(year({ id: 11, code: 'bp-2027' })) })
-
-  it('sends the ticked states in the server order', async () => {
-    await loaded()
-    fill()
-    fireEvent.click(document.getElementById('new-born-sarawak') as HTMLInputElement)
-    fireEvent.click(document.getElementById('new-born-sabah') as HTMLInputElement)
-    fireEvent.click(screen.getByText('admin.years.createClosed'))
-    await waitFor(() => expect(mockApi.createAdminIntakeYear).toHaveBeenCalled())
-    expect(mockApi.createAdminIntakeYear.mock.calls[0][1].allowed_birth_states)
-      .toEqual(['sabah', 'sarawak'])
+  beforeEach(() => {
+    mockApi.createAdminIntakeYear.mockResolvedValue(year({ id: 11, code: 'bp-2027' }))
   })
 
-  it('sends an empty list when nothing is ticked', async () => {
+  const bodyOf = () => mockApi.createAdminIntakeYear.mock.calls[0][1] as Record<string, unknown>
+  const noFollowUp = () => {
+    expect(mockApi.getIntakeYearCriteria).not.toHaveBeenCalled()
+    expect(mockApi.saveIntakeYearCriteria).not.toHaveBeenCalled()
+    expect(mockApi.updateAdminIntakeYear).not.toHaveBeenCalled()
+  }
+
+  it('sends the tree and no requirement column', async () => {
     await loaded()
     fill()
+    fireEvent.click(screen.getByTestId('new-born-sarawak'))
+    fireEvent.click(screen.getByTestId('new-born-sabah'))
     fireEvent.click(screen.getByText('admin.years.createClosed'))
-    await waitFor(() => expect(mockApi.createAdminIntakeYear).toHaveBeenCalled())
-    expect(mockApi.createAdminIntakeYear.mock.calls[0][1].allowed_birth_states).toEqual([])
+    await waitFor(() => expect(mockApi.createAdminIntakeYear).toHaveBeenCalledTimes(1))
+    expect(Object.keys(bodyOf()).sort()).toEqual(['closes_on', 'code', 'criteria', 'name', 'opens_on', 'year'])
+    expect(bodyOf().criteria).toEqual({ all: [{ section: 'born_in', any: ['sabah', 'sarawak'] }] })
+    noFollowUp()
+  })
+
+  it('a tree the columns cannot say goes whole in the one request', async () => {
+    await loaded()
+    fill()
+    fireEvent.click(screen.getByTestId('new-household-switch'))
+    fireEvent.change(screen.getByTestId('new-household-value'), { target: { value: '5000' } })
+    fireEvent.click(screen.getByTestId('new-per-person-switch'))
+    fireEvent.change(screen.getByTestId('new-per-person-value'), { target: { value: '900' } })
+    fireEvent.click(screen.getByTestId('new-income-join-all'))
+    fireEvent.click(screen.getByText('admin.years.createClosed'))
+    await waitFor(() => expect(mockApi.createAdminIntakeYear).toHaveBeenCalledTimes(1))
+    expect(bodyOf().criteria).toEqual({ all: [{ section: 'income', all: [
+      { test: 'household_income_max', rm: 5000 }, { test: 'income_per_person_under', rm: 900 }] }] })
+    expect(bodyOf()).not.toHaveProperty('income_ceiling')
+    noFollowUp()
+    await waitFor(() => expect(screen.queryByText('admin.years.createClosed')).toBeNull())
+  })
+
+  it('refuses an empty tree on screen: Create sleeps and says why', async () => {
+    await loaded()
+    fill()
+    expect((screen.getByText('admin.years.createClosed') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('new-problems').textContent).toContain('admin.criteria.problem.empty')
+    fireEvent.click(screen.getByText('admin.years.createClosed'))
+    expect(mockApi.createAdminIntakeYear).not.toHaveBeenCalled()
+  })
+
+  it('shows a refused create in the admin language, unknown reasons under technical detail', async () => {
+    mockApi.createAdminIntakeYear.mockRejectedValue(Object.assign(new Error('x'), {
+      code: 'bad_criteria', status: 400,
+      body: { problems: ['the tree checks nothing, so every student would pass: add at least one section', 'zzz new rule'] },
+    }))
+    await loaded()
+    fill()
+    fireEvent.click(screen.getByTestId('new-born-sabah'))
+    fireEvent.click(screen.getByText('admin.years.createClosed'))
+    await waitFor(() => expect(screen.getByTestId('new-server-problems').textContent)
+      .toContain('admin.criteria.problem.empty'))
+    expect(screen.getByTestId('new-server-problems').textContent).not.toContain('the tree checks nothing')
+    expect(screen.getByTestId('new-server-problems-technical').textContent).toContain('admin.criteria.technical')
+    expect(screen.getByTestId('new-server-problems-technical').textContent).toContain('zzz new rule')
+    // The headline is the criteria editor's own refusal, not "could not be saved".
+    expect(screen.getAllByText('admin.criteria.error.badCriteria').length).toBeGreaterThan(0)
+    noFollowUp()
+  })
+
+  it.each([
+    ['code_taken', 'admin.years.error.codeTaken'],
+    ['window_backwards', 'admin.years.error.windowBackwards'],
+    ['network_failure', 'admin.criteria.error.network'],
+    ['missing_requirement', 'admin.years.error.generic'],
+  ])('a %s refusal reads as %s, and nothing follows', async (code, key) => {
+    mockApi.createAdminIntakeYear.mockRejectedValue(Object.assign(new Error('x'), { code, status: 400, body: {} }))
+    await loaded()
+    fill()
+    fireEvent.click(screen.getByTestId('new-born-sabah'))
+    fireEvent.click(screen.getByText('admin.years.createClosed'))
+    await waitFor(() => expect(screen.getAllByText(key).length).toBeGreaterThan(0))
+    noFollowUp()
+  })
+
+  it('a half-filled test keeps Create asleep and says why', async () => {
+    await loaded()
+    fill()
+    fireEvent.click(screen.getByTestId('new-household-switch'))
+    expect((screen.getByText('admin.years.createClosed') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('new-problems').textContent).toContain('admin.criteria.problem.incomeBlank')
+  })
+})
+
+describe('an open round whose rules cannot be read', () => {
+  it('asks for the round to be closed', async () => {
+    mockApi.getAdminIntakeYears.mockResolvedValue({
+      programme: { id: 1, code: 'bp', name_en: 'BrightPath Bursary', is_active: true },
+      years: [year({ rules_error_open: true })],
+    })
+    render(<IntakeYearTab />)
+    await waitFor(() => expect(screen.getByTestId(`rules-error-open-${year().code}`).textContent)
+      .toContain('admin.criteria.closePrompt'))
   })
 })
 

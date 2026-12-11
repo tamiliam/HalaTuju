@@ -59,7 +59,7 @@ const updateMock = updateProfile as jest.Mock
 const claimMock = claimNric as jest.Mock
 
 const BASE = {
-  name: 'TEST STUDENT', gender: 'female', nationality: 'malaysian', nric: '050202-02-2022',
+  name: 'TEST STUDENT', gender: 'female', nationality: 'malaysian', nric: '030303-02-2022',
   preferred_state: 'Kedah', address: '12 Jalan A', postal_code: '08000', city: 'Sungai Petani',
   household_income: 2500, household_size: 5, angka_giliran: 'AB123C456',
   contact_email: 'c@example.com', contact_email_verified: true, contact_phone: '012-345 6789',
@@ -269,10 +269,10 @@ describe('identity section', () => {
   })
 
   it('shows the card flags and what is fixable when the IC is editable', async () => {
-    await mount({ nric_locked: false, ic_flags: ['name_differs'], ic_card_nric: '050202-02-2023', ic_card_name: 'CARD NAME' })
+    await mount({ nric_locked: false, ic_flags: ['name_differs'], ic_card_nric: '030303-02-2023', ic_card_name: 'CARD NAME' })
     editSection(0)
     expect(screen.getByText('profile.icFlagTitle')).toBeTruthy()
-    expect(screen.getByText('050202-02-2023')).toBeTruthy()
+    expect(screen.getByText('030303-02-2023')).toBeTruthy()
     expect(screen.getByText('CARD NAME')).toBeTruthy()
   })
 
@@ -287,25 +287,45 @@ describe('identity section', () => {
     expect(claimMock).not.toHaveBeenCalled()
   })
 
-  it('refuses an IC that belongs to someone else and never sends confirm', async () => {
-    claimMock.mockResolvedValue({ status: 'exists' })
-    await mount({ nric_locked: false })
-    editSection(0)
-    fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '060303-03-3033' } })
-    await save()
-    expect(claimMock).toHaveBeenCalledWith('060303-03-3033', false, { token: 'tkn' })
-    expect(mockToast.showToast).toHaveBeenCalledWith('profile.icTaken', 'error')
-    expect(updateMock).not.toHaveBeenCalled()
-  })
+  describe('with a valid-by-age IC typed in', () => {
+    // TD-870 edge: validateIc takes the age from new Date().getFullYear(). The fake IC below is
+    // born 2003 (age 23 in 2026), so pin the clock to 2026 or these two cases would start to fail
+    // on 1 January 2027. Only Date is faked: every timer stays real, so waitFor and the async
+    // save keep working.
+    beforeAll(() => {
+      jest.useFakeTimers({
+        now: new Date('2026-06-15T12:00:00'),
+        doNotFake: [
+          'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame',
+          'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate',
+          'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
+        ],
+      })
+    })
+    afterAll(() => {
+      jest.useRealTimers()
+    })
 
-  it('a server refusal of the IC is a flat refusal', async () => {
-    claimMock.mockRejectedValue(new Error('403'))
-    await mount({ nric_locked: false })
-    editSection(0)
-    fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '060303-03-3033' } })
-    await save()
-    expect(mockToast.showToast).toHaveBeenCalledWith('profile.icRefused', 'error')
-    expect(updateMock).not.toHaveBeenCalled()
+    it('refuses an IC that belongs to someone else and never sends confirm', async () => {
+      claimMock.mockResolvedValue({ status: 'exists' })
+      await mount({ nric_locked: false })
+      editSection(0)
+      fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '030303-03-3033' } })
+      await save()
+      expect(claimMock).toHaveBeenCalledWith('030303-03-3033', false, { token: 'tkn' })
+      expect(mockToast.showToast).toHaveBeenCalledWith('profile.icTaken', 'error')
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    it('a server refusal of the IC is a flat refusal', async () => {
+      claimMock.mockRejectedValue(new Error('403'))
+      await mount({ nric_locked: false })
+      editSection(0)
+      fireEvent.change(screen.getByLabelText('profile.icMasked'), { target: { value: '030303-03-3033' } })
+      await save()
+      expect(mockToast.showToast).toHaveBeenCalledWith('profile.icRefused', 'error')
+      expect(updateMock).not.toHaveBeenCalled()
+    })
   })
 
   it('saves the whole profile payload without the nric, then refreshes and leaves the editor', async () => {
@@ -464,11 +484,38 @@ describe('application section', () => {
     expect((screen.getByText('profile.save') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('uppercases and trims Angka Giliran to nine characters', async () => {
+  it('the School label is not marked optional', async () => {
     await mount()
     editSection(4)
-    fireEvent.change(screen.getByPlaceholderText('AB123C456'), { target: { value: 'ab123c4567890' } })
-    expect((screen.getByPlaceholderText('AB123C456') as HTMLInputElement).value).toBe('AB123C456')
+    expect(screen.getByText('profile.school')).toBeTruthy()
+    expect(screen.queryByText(/profile\.optional/)).toBeNull()
+  })
+
+  it('an empty School is refused on Save and nothing is sent', async () => {
+    await mount({ school: '' })
+    editSection(4)
+    await save()
+    expect(mockToast.showToast).toHaveBeenCalledWith('scholarship.apply.error.school', 'error')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('a School is sent on Save', async () => {
+    await mount({ school: 'SMK Contoh' })
+    editSection(4)
+    await save()
+    await waitFor(() => expect(updateMock).toHaveBeenCalled())
+    expect(updateMock.mock.calls[0][0]).toMatchObject({ school: 'SMK Contoh' })
+  })
+
+  it('uppercases, drops spaces and cuts Angka Giliran to eleven characters (the STPM shape fits)', async () => {
+    await mount()
+    editSection(4)
+    const box = () => screen.getByPlaceholderText('AB123C456') as HTMLInputElement
+    fireEvent.change(box(), { target: { value: 'ab 1234/5678xyz' } })
+    expect(box().value).toBe('AB1234/5678')
+    fireEvent.change(box(), { target: { value: 'ab123c4567890' } })
+    expect(box().value).toBe('AB123C45678')   // 11 characters, neither shape → flagged
+    expect(screen.getByText('profile.angkaGiliranInvalid')).toBeTruthy()
   })
 
   it('the plans row opens the picker, and a third-route holder reads the CGPA label', async () => {

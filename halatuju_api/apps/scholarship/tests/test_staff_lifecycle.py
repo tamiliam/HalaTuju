@@ -17,7 +17,6 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.courses import staff_permissions as sp
-from apps.courses import staff_permissions_v2 as v2
 from apps.courses.models import PartnerAdmin, StudentProfile
 from apps.scholarship import invitations, payments
 from apps.scholarship.models import Invitation, PaymentRun
@@ -60,16 +59,16 @@ class TestChangeRole(TestCase):
     def test_no_switch_into_finance_or_qc_any_more(self):
         # Team tables T2 (lead ruling, review 2026-11-03): "Finance" and "QC" are permissions on Team now.
         # Refused BEFORE the old finance-entry rules (open cases, runs), dry run or not; nothing moves.
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         cohort = make_cohort(owning_organisation=self.org)
         make_application('assigned', reviewer=target, cohort=cohort)
         PaymentRun.objects.create(organisation=self.org, created_by=target.email,
                                   payment_date=datetime.date(2026, 10, 1))
         for dry in (True, False):
             r = _role(self.org_admin, target, 'finance', dry_run=dry)
-            self.assertEqual((r.status_code, r.json()['code']), (409, 'label_retired'))
-        rev = make_admin('reviewer', owning_org=self.org, paused_at=timezone.now())
-        self.assertEqual(_role(self.org_admin, rev, 'qc').json()['code'], 'label_retired')
+            self.assertEqual((r.status_code, r.json()['code']), (400, 'role_not_switchable'))
+        rev = make_admin('reviewer', owning_org=self.org, paused_at=timezone.now(), first_seen_at=None)
+        self.assertEqual(_role(self.org_admin, rev, 'qc').json()['code'], 'role_not_switchable')
         target.refresh_from_db()
         rev.refresh_from_db()
         self.assertEqual((target.role, rev.role), ('admin', 'reviewer'))
@@ -77,7 +76,7 @@ class TestChangeRole(TestCase):
         self.assertFalse(payments.credit_check_required(self.org))
 
     def test_finance_to_admin_is_audited(self):
-        target = make_admin('finance', owning_org=self.org)
+        target = make_admin('finance', owning_org=self.org, first_seen_at=None)
         with self.assertLogs('apps.scholarship.views_admin', level='INFO') as logs:
             r = _role(self.org_admin, target, 'admin')
         self.assertEqual(r.status_code, 200, r.content[:300])
@@ -86,7 +85,7 @@ class TestChangeRole(TestCase):
         self.assertIn(f'by={self.org_admin.email} target={target.pk} from=finance to=admin', line)
 
     def test_a_dry_run_names_the_consequence_and_writes_nothing(self):
-        target = make_admin('finance', owning_org=self.org)
+        target = make_admin('finance', owning_org=self.org, first_seen_at=None)
         r = _role(self.org_admin, target, 'admin', dry_run=True)
         self.assertEqual(r.status_code, 200, r.content[:300])
         # TD-475 (A1.10a): the switch keeps payments_approve, so the credit check does not move.
@@ -107,12 +106,12 @@ class TestChangeRole(TestCase):
 
     def test_with_another_finance_admin_there_is_no_consequence(self):
         make_admin('finance', owning_org=self.org, first_seen_at=timezone.now())     # TD-560: signed in
-        target = make_admin('finance', owning_org=self.org)
+        target = make_admin('finance', owning_org=self.org, first_seen_at=None)
         self.assertIsNone(_role(self.org_admin, target, 'admin').json()['consequence'])
         self.assertTrue(payments.credit_check_required(self.org))
 
     def test_qc_to_reviewer_keeps_their_cases_and_their_keys(self):
-        target = make_admin('qc', owning_org=self.org)
+        target = make_admin('qc', owning_org=self.org, first_seen_at=None)
         app = make_application('assigned', reviewer=target,
                                cohort=make_cohort(owning_organisation=self.org))
         r = _role(self.org_admin, target, 'reviewer')
@@ -129,15 +128,15 @@ class TestChangeRole(TestCase):
                  ('finance', 'partner'), ('qc', '')]
         for old, new in cases:
             with self.subTest(old=old, new=new):
-                target = make_admin(old, owning_org=self.org)
+                target = make_admin(old, owning_org=self.org, first_seen_at=None)
                 r = _role(self.org_admin, target, new)
                 self.assertEqual((r.status_code, r.json()['code']), (400, 'role_not_switchable'))
                 target.refresh_from_db()
                 self.assertEqual(target.role, old)
 
     def test_a_super_cannot_switch_an_org_admin_partner_or_super_either(self):
-        for target in (make_admin('org_admin', owning_org=self.org),
-                       make_admin('partner', org=self.other),
+        for target in (make_admin('org_admin', owning_org=self.org, first_seen_at=None),
+                       make_admin('partner', org=self.other, first_seen_at=None),
                        make_admin('super', super_admin=True)):
             with self.subTest(role=target.role):
                 for new in ('admin', 'finance', 'reviewer', 'qc'):
@@ -145,33 +144,33 @@ class TestChangeRole(TestCase):
                     self.assertEqual(r.json()['code'], 'role_not_switchable')
 
     def test_a_super_switches_any_organisations_staff(self):
-        target = make_admin('qc', owning_org=self.other)
+        target = make_admin('qc', owning_org=self.other, first_seen_at=None)
         self.assertEqual(_role(self.super, target, 'reviewer').status_code, 200)
 
     def test_another_organisations_staff_and_a_peer_org_admin_are_404(self):
-        self.assertEqual(_role(self.foreign_admin, make_admin('admin', owning_org=self.org),
+        self.assertEqual(_role(self.foreign_admin, make_admin('admin', owning_org=self.org, first_seen_at=None),
                                'finance').status_code, 404)
-        peer = make_admin('org_admin', owning_org=self.org)
+        peer = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
         self.assertEqual(_role(self.org_admin, peer, 'admin').status_code, 404)
         self.assertEqual(authed_client(self.org_admin).patch(
             '/api/v1/admin/admins/999999/role/', {'role': 'qc'}, format='json').status_code, 404)
 
     def test_only_a_super_or_an_org_admin_may_switch(self):
-        target = make_admin('reviewer', owning_org=self.org)
+        target = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         for role in ('admin', 'finance', 'qc', 'reviewer'):
             with self.subTest(caller=role):
-                r = _role(make_admin(role, owning_org=self.org), target, 'qc')
+                r = _role(make_admin(role, owning_org=self.org, first_seen_at=None), target, 'qc')
                 self.assertEqual(r.status_code, 403)
         target.refresh_from_db()
         self.assertEqual(target.role, 'reviewer')
 
     def test_a_revoked_account_is_restored_first(self):
-        target = make_admin('finance', owning_org=self.org, is_active=False)
+        target = make_admin('finance', owning_org=self.org, is_active=False, first_seen_at=None)
         r = _role(self.org_admin, target, 'admin')
         self.assertEqual((r.status_code, r.json()['code']), (400, 'not_active'))
 
     def test_L1_a_malformed_body_is_a_400_never_a_500(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         url = f'/api/v1/admin/admins/{target.pk}/role/'
         client = authed_client(self.org_admin)
         for body in ({'role': 5}, {'role': ['finance']}, {'role': None}, {}, ['finance']):
@@ -182,7 +181,7 @@ class TestChangeRole(TestCase):
         self.assertEqual(target.role, 'admin')
 
     def test_a_pause_is_kept_between_reviewer_and_qc(self):
-        target = make_admin('qc', owning_org=self.org, paused_at=timezone.now())
+        target = make_admin('qc', owning_org=self.org, paused_at=timezone.now(), first_seen_at=None)
         self.assertEqual(_role(self.org_admin, target, 'reviewer').status_code, 200)
         target.refresh_from_db()
         self.assertIsNotNone(target.paused_at)
@@ -195,7 +194,7 @@ class TestChangeRole(TestCase):
         app = make_application('awaiting_qc', outcome='recommend', reviewer=recorder,
                                cohort=make_cohort(owning_organisation=self.org))
         type(app).objects.filter(pk=app.pk).update(
-            assigned_to=make_admin('reviewer', owning_org=self.org))
+            assigned_to=make_admin('reviewer', owning_org=self.org, first_seen_at=None))
         type(recorder).objects.filter(pk=recorder.pk).update(permissions=['review', 'see_all', 'qc'])
         r = authed_client(recorder).post(
             f'/api/v1/admin/scholarship/applications/{app.pk}/qc-decision/',
@@ -203,7 +202,7 @@ class TestChangeRole(TestCase):
         self.assertEqual((r.status_code, r.json().get('code')), (403, 'self_verdict_qc_forbidden'))
 
     def test_an_open_invitation_carries_the_new_role_and_an_answered_one_does_not(self):
-        target = make_admin('qc', owning_org=self.org)
+        target = make_admin('qc', owning_org=self.org, first_seen_at=None)
         old = invitations.create_or_refresh(audience='staff', email=target.email, role='qc',
                                             organisation=self.org, partner_admin=target, ttl_days=7)
         Invitation.objects.filter(pk=old.pk).update(accepted_at=timezone.now())
@@ -224,7 +223,7 @@ class TestCancelKillsThePassword(TestCase):
         cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def _staff_inv(self, role='reviewer', **kw):
-        account = make_admin(role, owning_org=self.org, **kw)
+        account = make_admin(role, owning_org=self.org, **{'first_seen_at': None, **kw})
         inv = invitations.create_or_refresh(
             audience='staff', email=account.email, role=role, organisation=self.org,
             invited_by=self.org_admin, partner_admin=account, credential_issued=True, ttl_days=7)
@@ -313,7 +312,7 @@ class TestCancelKillsThePassword(TestCase):
 
     def test_a_revoked_login_with_a_stale_temp_password_is_now_swept(self):
         # The daily job used to read active accounts only.
-        account = make_admin('reviewer', owning_org=self.org, is_active=False)
+        account = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
         stale = (timezone.now() - datetime.timedelta(days=30)).isoformat()
         user = _auth_user(account.supabase_user_id, account.email)
         user['app_metadata']['temp_password_issued_at'] = stale
@@ -325,7 +324,7 @@ class TestCancelKillsThePassword(TestCase):
         self.assertTrue(any(u.endswith(account.supabase_user_id) for u in urls))
 
     def test_L4_a_revoked_row_whose_login_is_also_a_student_is_not_swept(self):
-        account = make_admin('reviewer', owning_org=self.org, is_active=False)
+        account = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
         StudentProfile.objects.create(supabase_user_id=account.supabase_user_id, name='Student')
         stale = (timezone.now() - datetime.timedelta(days=30)).isoformat()
         user = _auth_user(account.supabase_user_id, account.email)
@@ -354,7 +353,7 @@ class TestInviteAgainAfterCancel(TestCase):
     def _cancelled(self, role='reviewer', email=None, org=None):
         org = org or self.org
         kw = {'email': email} if email else {}
-        account = make_admin(role, owning_org=org, **kw)
+        account = make_admin(role, owning_org=org, first_seen_at=None, **kw)
         inv = invitations.create_or_refresh(
             audience='staff', email=account.email, role=role, organisation=org,
             partner_admin=account, credential_issued=True, ttl_days=7)
@@ -381,10 +380,9 @@ class TestInviteAgainAfterCancel(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn(password, mail.outbox[0].body)
         account.refresh_from_db()
-        self.assertEqual((account.is_active, account.role, account.name), (True, 'admin', 'Again'))
-        # Team tables T2: brought back as an Admin, they start at the minimum — never the old set.
-        # S1: and Scholars; M2b: plus the admin pages the label opened (ADMIN_PRESET_V2).
-        self.assertEqual(account.permissions, ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])
+        self.assertEqual((account.is_active, account.role, account.name), (True, 'member', 'Again'))
+        # S6b: brought back, they are a bare account (never the old set); the Admin start joins at sign-in.
+        self.assertEqual(account.permissions, [])
         new = Invitation.objects.filter(partner_admin=account).exclude(pk=old.pk).get()
         self.assertEqual((new.role, new.credential_issued, invitations.status_of(new)),
                          ('admin', True, 'invited'))
@@ -392,7 +390,7 @@ class TestInviteAgainAfterCancel(TestCase):
         self.assertEqual(invitations.status_of(old), 'revoked')
 
     def test_an_active_account_is_still_refused(self):
-        account = make_admin('reviewer', owning_org=self.org)
+        account = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         with patch(f'{REQ}.get') as get, patch(f'{REQ}.put') as put, patch(f'{REQ}.post') as post:
             r = self._invite(account.email)
         self.assertEqual(r.status_code, 409)
@@ -428,7 +426,7 @@ class TestInviteAgainAfterCancel(TestCase):
     def test_H1_a_legacy_revoked_WORKER_is_never_resurrected(self):
         # The reviewer's reproduction: a revoked admin, first_seen_at NULL (not recorded), who
         # signed in long ago and made a draft payment run, re-invited as finance under a new name.
-        worker = make_admin('admin', owning_org=self.org, is_active=False, name='Old Name')
+        worker = make_admin('admin', owning_org=self.org, is_active=False, name='Old Name', first_seen_at=None)
         PaymentRun.objects.create(organisation=self.org, created_by=worker.email,
                                   payment_date=datetime.date(2026, 10, 1))
         user = _auth_user(worker.supabase_user_id, worker.email, signed_in=True, owes=False)
@@ -489,7 +487,7 @@ class TestResendAndSignIn(TestCase):
         cls.org_admin = make_admin('org_admin', owning_org=cls.org)
 
     def test_resend_is_refused_for_a_switched_off_account(self):
-        target = make_admin('reviewer', owning_org=self.org, is_active=False)
+        target = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
         with patch(f'{REQ}.put') as put:
             r = authed_client(self.org_admin).post(f'/api/v1/admin/admins/{target.pk}/resend/')
         self.assertEqual((r.status_code, r.json()['code']), (400, 'not_active'))
@@ -497,7 +495,7 @@ class TestResendAndSignIn(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def test_the_role_check_tells_a_withdrawn_account_so_and_nobody_else(self):
-        target = make_admin('reviewer', owning_org=self.org, is_active=False)
+        target = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
         body = authed_client(target).get('/api/v1/admin/role/').json()
         self.assertEqual(body, {'is_admin': False, 'withdrawn': True})
         stranger = authed_client('a-uid-nobody-has').get('/api/v1/admin/role/').json()
@@ -517,7 +515,7 @@ class TestResendAndSignIn(TestCase):
         # Cancelled before their first Google sign-in, so the row has no UID to match on.
         # Audit SEC-02: "confirmed" is the server's `email_confirmed_at`, never a token claim.
         make_admin('reviewer', owning_org=self.org, is_active=False, uid=None,
-                   email='cancelled.google@gmail.com')
+                   email='cancelled.google@gmail.com', first_seen_at=None)
         PartnerAdmin.objects.filter(email='cancelled.google@gmail.com').update(supabase_user_id=None)
         read = 'apps.courses.supabase_admin.read_auth_user'
         confirmed = {'id': 'google-sub-td335', 'email': 'cancelled.google@gmail.com',
@@ -548,7 +546,7 @@ class TestDeleteRemovesTheLogin(TestCase):
         return authed_client(self.org_admin).delete(f'/api/v1/admin/admins/{target.pk}/')
 
     def test_delete_then_invite_again_is_a_brand_new_person(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         with patch(f'{REQ}.get', return_value=_resp(
                 body=_auth_user(target.supabase_user_id, target.email))), \
                 patch(f'{REQ}.delete', return_value=_resp(200)) as gone:
@@ -566,12 +564,12 @@ class TestDeleteRemovesTheLogin(TestCase):
         password = create.call_args[1]['json']['password']
         self.assertIn(password, mail.outbox[-1].body)
         again = PartnerAdmin.objects.get(email=target.email)
-        self.assertEqual((again.supabase_user_id, again.role), ('brand-new-uid', 'admin'))
-        # T2 / S1: the minimum; M2b: plus ADMIN_PRESET_V2.
-        self.assertEqual(again.permissions, ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])
+        self.assertEqual((again.supabase_user_id, again.role), ('brand-new-uid', 'member'))
+        # S6b: a bare account; the Invitation keeps the intended role.
+        self.assertEqual((again.permissions, Invitation.objects.get(partner_admin=again).role), ([], 'admin'))
 
     def test_a_login_that_is_also_a_student_survives(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         StudentProfile.objects.create(supabase_user_id=target.supabase_user_id, name='Student Too')
         with patch(f'{REQ}.get') as get, patch(f'{REQ}.delete') as gone:
             self.assertEqual(self._delete(target).status_code, 200)
@@ -580,7 +578,7 @@ class TestDeleteRemovesTheLogin(TestCase):
         self.assertTrue(StudentProfile.objects.filter(supabase_user_id=target.supabase_user_id).exists())
 
     def test_a_login_they_have_used_with_their_own_password_is_kept(self):
-        target = make_admin('finance', owning_org=self.org)
+        target = make_admin('finance', owning_org=self.org, first_seen_at=None)
         user = _auth_user(target.supabase_user_id, target.email, signed_in=True, owes=False)
         with patch(f'{REQ}.get', return_value=_resp(body=user)), \
                 patch(f'{REQ}.delete') as gone, patch(f'{REQ}.put') as put:
@@ -589,7 +587,7 @@ class TestDeleteRemovesTheLogin(TestCase):
         put.assert_not_called()
 
     def test_a_used_login_with_another_identity_only_loses_its_temp_password(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         user = _auth_user(target.supabase_user_id, target.email, signed_in=True,
                           providers=('email', 'google'))
         with patch(f'{REQ}.get', return_value=_resp(body=user)), \
@@ -599,7 +597,7 @@ class TestDeleteRemovesTheLogin(TestCase):
         self.assertTrue(put.call_args[1]['json']['app_metadata']['temp_password_expired'])
 
     def test_supabase_down_deletes_nothing(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         with patch(f'{REQ}.get', return_value=_resp(503)), patch(f'{REQ}.delete') as gone:
             r = self._delete(target)
         self.assertEqual((r.status_code, r.json()['code']), (502, 'login_cleanup_failed'))
@@ -607,14 +605,14 @@ class TestDeleteRemovesTheLogin(TestCase):
         self.assertTrue(PartnerAdmin.objects.filter(pk=target.pk).exists())
 
     def test_a_login_already_gone_at_supabase_does_not_block_the_delete(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         with patch(f'{REQ}.get', return_value=_resp(404)), patch(f'{REQ}.delete') as gone:
             self.assertEqual(self._delete(target).status_code, 200)
         gone.assert_not_called()
 
     def test_M1_a_finance_checker_or_an_approver_who_signed_a_run_has_work(self):
-        checker = make_admin('finance', owning_org=self.org)
-        approver = make_admin('org_admin', owning_org=self.org)
+        checker = make_admin('finance', owning_org=self.org, first_seen_at=None)
+        approver = make_admin('org_admin', owning_org=self.org, first_seen_at=None)
         PaymentRun.objects.create(organisation=self.org, created_by='maker@example.test',
                                   status='completed', finance_signed_email=checker.email,
                                   org_admin_signed_email=approver.email,
@@ -631,7 +629,7 @@ class TestDeleteRemovesTheLogin(TestCase):
 
     def test_M2_the_row_goes_FIRST_and_a_failed_row_delete_never_touches_the_login(self):
         from django.db import DatabaseError
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         with patch(f'{REQ}.get', return_value=_resp(
                 body=_auth_user(target.supabase_user_id, target.email))), \
                 patch(f'{REQ}.delete') as gone, \
@@ -642,7 +640,7 @@ class TestDeleteRemovesTheLogin(TestCase):
         self.assertTrue(PartnerAdmin.objects.filter(pk=target.pk).exists())
 
     def test_M2_a_login_removal_failing_after_the_row_is_gone_is_logged_and_adopted_later(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         uid, email = target.supabase_user_id, target.email
         user = _auth_user(uid, email)
         with patch(f'{REQ}.get', return_value=_resp(body=user)), \
@@ -733,7 +731,7 @@ class TestDeleteRemovesTheLogin(TestCase):
         self.assertTrue(put.called)
 
     def test_N2_a_login_another_staff_row_owns_is_never_adopted(self):
-        other = make_admin('reviewer', owning_org=self.org)
+        other = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         login = {'id': other.supabase_user_id, 'email': 'second@example.org',
                  'identities': [{'provider': 'email'}], 'last_sign_in_at': None,
                  'app_metadata': {'must_change_password': True}}
@@ -744,7 +742,7 @@ class TestDeleteRemovesTheLogin(TestCase):
         self.assertIsNone(PartnerAdmin.objects.get(email='second@example.org').supabase_user_id)
 
     def test_N1_the_reinvite_after_cancel_never_overwrites_a_password_chosen_elsewhere(self):
-        account = make_admin('reviewer', owning_org=self.org, is_active=False)
+        account = make_admin('reviewer', owning_org=self.org, is_active=False, first_seen_at=None)
         user = _auth_user(account.supabase_user_id, account.email, signed_in=True, owes=True)
         user['app_metadata']['temp_password_expired'] = True
         with patch(f'{REQ}.get', return_value=_resp(body=user)), patch(f'{REQ}.put') as put:
@@ -755,7 +753,7 @@ class TestDeleteRemovesTheLogin(TestCase):
         put.assert_not_called()
 
     def test_a_login_whose_address_no_longer_matches_is_kept(self):
-        target = make_admin('admin', owning_org=self.org)
+        target = make_admin('admin', owning_org=self.org, first_seen_at=None)
         user = _auth_user(target.supabase_user_id, 'someone.else@example.org')
         with patch(f'{REQ}.get', return_value=_resp(body=user)), \
                 patch(f'{REQ}.delete') as gone, patch(f'{REQ}.put') as put:
@@ -765,10 +763,10 @@ class TestDeleteRemovesTheLogin(TestCase):
 
     def test_still_refused_for_work_including_a_reviewers(self):
         # D6 (2026-11-08): a reviewer is deletable now, but one who has held a case is not.
-        worked = make_admin('admin', owning_org=self.org)
+        worked = make_admin('admin', owning_org=self.org, first_seen_at=None)
         PaymentRun.objects.create(organisation=self.org, created_by=worked.email,
                                   payment_date=datetime.date(2026, 9, 1))
-        rev = make_admin('reviewer', owning_org=self.org)
+        rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         make_application('assigned', reviewer=rev)
         with patch(f'{REQ}.get') as get, patch(f'{REQ}.delete') as gone:
             self.assertEqual(self._delete(worked).json()['code'], 'has_work')

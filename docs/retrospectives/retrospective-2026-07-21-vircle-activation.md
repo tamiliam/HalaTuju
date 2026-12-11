@@ -37,7 +37,7 @@
   trusted a memory note instead of checking the live env / scheduler. Fix: for any claim about a
   feature flag or a scheduled job, run `gcloud run services describe` / `gcloud scheduler jobs list`
   FIRST — memory rots, env is truth. (→ lessons.md.)
-- **Backfilled a field in the wrong format.** Symptom: the 8 backfilled mobiles read `019-459 2358`
+- **Backfilled a field in the wrong format.** Symptom: the 8 backfilled mobiles read `019-555 0100`
   while every student-confirmed row reads `+60…`; the owner spotted the mismatch. Root cause: I wrote
   the backfill from the raw `contact_phone` without checking how the live confirm path stores the
   value. Fix: when backfilling a field, mirror the exact normalisation the write-path uses (here the

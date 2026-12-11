@@ -31,7 +31,7 @@ def _name_status(candidate: str, profile_name: str, extracted: bool) -> str:
     """'match' / 'partial' / 'mismatch' / 'unreadable' / 'pending'.
 
     Identity is ANCHORED on the IC (exact ``name_match`` there); the offer-letter name is soft
-    corroboration read by image OCR, which echoes/doubles letters ("LAKSMITHAA" for LAKSMITHA,
+    corroboration read by image OCR, which echoes/doubles letters ("KOGILAA" for KOGILA,
     #48). So a ``name_match`` mismatch is RESCUED when the tolerant same-person-across-two-
     documents matcher reads a clean match (doubled letter / w–v / boundary noise) — the exact
     counterpart of ``_nric_close`` below for the offer NRIC. A genuinely different name still flags.
@@ -79,21 +79,59 @@ def _nric_close(a: str, b: str, max_edits: int = 2) -> bool:
     return prev[-1] <= max_edits
 
 
-def _ic_status(candidate_nric: str, profile_nric: str, extracted: bool) -> str:
-    """'match' / 'mismatch' / 'unreadable' / 'pending'.
+def _ic_status(candidate_nric: str, profile_nric: str, extracted: bool, not_printed: bool = False) -> str:
+    """'match' / 'mismatch' / 'unreadable' / 'not_printed' / 'pending'.
 
     Identity is ANCHORED on the IC (read reliably + matched to the profile in the IC path); the
     offer-letter NRIC is only soft corroboration. So an exact match OR an OCR-close near-match
     (``_nric_close`` — a dropped/garbled digit) is 'match'; only a GROSS difference is 'mismatch'
     (a genuinely different person). This prevents a flaky offer-NRIC OCR from raising a false
-    wrong-person flag while still catching a real one."""
+    wrong-person flag while still catching a real one.
+
+    OCR-13 (owner, 26 Nov): ``not_printed`` (`offer_ic_not_printed`) — the letter's issuer prints no IC
+    by design — turns a read letter's blank IC into 'not_printed' (grey "Not printed"), never 'match'.
+    Every consumer treats it exactly as 'unreadable'; no verdict, band or block moves."""
     if not candidate_nric:
-        return 'unreadable' if extracted else 'pending'
+        if not extracted:
+            return 'pending'
+        return 'not_printed' if not_printed else 'unreadable'
     if not profile_nric:
         return 'pending'
     if nric_match(candidate_nric, profile_nric) or _nric_close(candidate_nric, profile_nric):
         return 'match'
     return 'mismatch'
+
+
+#: OCR-13: the letter's institution line, folded (`_norm_fold_upper_alnum`), -> the rules lane of an issuer
+#: that prints NO IC (`offer_exact.ISSUER_PRINTS_NO_IC`). EXACT names only: the full name, the acronym, or
+#: both ("... SULTAN IDRIS (UPSI)"). A near name, a campus tail or a hostel line never resolves (-> 'unreadable').
+_NO_IC_ISSUER_NAMES = {name: lane for full, acr, lane in (
+    ('UNIVERSITI UTARA MALAYSIA', 'UUM', 'ua:UUM'),
+    ('UNIVERSITI PENDIDIKAN SULTAN IDRIS', 'UPSI', 'ua:UPSI'),
+    ('UNIVERSITI MALAYSIA SARAWAK', 'UNIMAS', 'ua:UNIMAS'),              # OCR-14 (owner 26 Nov: "Same as UUM")
+    ('UNIVERSITI TUN HUSSEIN ONN MALAYSIA', 'UTHM', 'ua:UTHM')) for name in (full, acr, f'{full} {acr}')}
+
+
+def no_ic_issuer_lane(institution) -> str:
+    """The `ISSUER_PRINTS_NO_IC` lane an offer's institution line names exactly, or ''."""
+    from .genuineness.results_doc import _norm_fold_upper_alnum
+    from .offer_exact import ISSUER_PRINTS_NO_IC
+    lane = _NO_IC_ISSUER_NAMES.get(_norm_fold_upper_alnum(str(institution or '')).strip(), '')
+    return lane if lane in ISSUER_PRINTS_NO_IC else ''
+
+
+def offer_ic_not_printed(vision_fields) -> bool:
+    """True when the offer's issuer prints no IC by design (OCR-13): a rules lock that says so
+    (`offer_exact.exact_read`'s ``nric_not_printed``), or a read whose own institution line names a
+    `ISSUER_PRINTS_NO_IC` university exactly (`no_ic_issuer_lane`). Pure; reads stored fields only."""
+    from .offer_exact import ISSUER_PRINTS_NO_IC
+    vf = vision_fields if isinstance(vision_fields, dict) else {}
+    inputs = vf.get('offer_reader_inputs') if isinstance(vf.get('offer_reader_inputs'), dict) else {}
+    if inputs.get('reader') == 'deterministic' and inputs.get('nric_not_printed') is True \
+            and inputs.get('rules_lane') in ISSUER_PRINTS_NO_IC:
+        return True
+    f = vf.get('fields') if isinstance(vf.get('fields'), dict) else {}
+    return bool(no_ic_issuer_lane(f.get('institution')))
 
 
 # ── Reporting-date BONUS (owner 2026-07-08) — a positive per-issuer fingerprint ──────────
@@ -171,18 +209,17 @@ def offer_pathway_switch(application):
     ``{from_programme, from_institution, to_programme, to_institution}`` or None. Surfaced ALWAYS —
     even after the student confirms the new pathway — so a switch never passes unnoticed (a confirmed
     switch used to read a silent Certain green). Pure read; no writes."""
-    from .models import ApplicantDocument
+    from .document_snapshot import latest_superseded_doc
     live = _latest_offer(application)
     if live is None:
         return None
-    prev = (ApplicantDocument.objects.filter(
-                application=application, doc_type='offer_letter', superseded_at__isnull=False)
-            .order_by('-superseded_at').first())
+    prev = latest_superseded_doc(application, 'offer_letter')     # snapshot-aware (a24 query budget)
     if prev is None:
         return None
     lc, pc = student_offer_check(live), student_offer_check(prev)
+    from .institution_same import institutions_differ   # the same university written two ways is no switch
     if _field_status(pc['programme'], lc['programme']) == 'clash' \
-            or _field_status(pc['institution'], lc['institution']) == 'clash':
+            or institutions_differ(pc['institution'], lc['institution']):
         return {'from_programme': pc['programme'], 'from_institution': pc['institution'],
                 'to_programme': lc['programme'], 'to_institution': lc['institution']}
     return None
@@ -224,7 +261,7 @@ def is_confirmation_letter(doc) -> bool:
     programme she is ON, which can differ from her offer — so it never writes a course pick
     (`offer_sync` autofill / realign, `offer_link` link / fill)."""
     from .genuineness.bands import stored_authenticity
-    from .genuineness.offer_rulings import CONFIRMATION_SEEN
+    from .genuineness.offer_confirmations import CONFIRMATION_SEEN
     return stored_authenticity(getattr(doc, 'vision_fields', None)).get('doc_seen', '') in CONFIRMATION_SEEN
 
 
@@ -350,7 +387,7 @@ def student_offer_check(doc) -> dict:
 
     return {
         'name': _name_status(cn, pname, extracted),
-        'ic': _ic_status(cnric, pnric, extracted),
+        'ic': _ic_status(cnric, pnric, extracted, not_printed=offer_ic_not_printed(vf)),   # OCR-13
         'candidate_name': cn,
         'candidate_nric': cnric,
         'programme': programme,

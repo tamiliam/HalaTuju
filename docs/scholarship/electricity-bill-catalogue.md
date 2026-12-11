@@ -48,7 +48,7 @@ We categorise by PRESENTATION**, which is what varies and what a recogniser must
 
 **Two cross-cutting FLAGS (tags, not categories):**
 - **Undated** (~8 live) — no machine-readable billing period. The class that loops the student
-  (the stale/undated re-ask; #130, and app #63 Jayashree 2026-07-09).
+  (the stale/undated re-ask; #130, and app #63 Harini 2026-07-09).
 - **Company/landlord account** — holder is `SDN BHD` / `ENTERPRISE` / `TRADING` etc., not the family
   (rented premises; the bill is the landlord's). ~1 live (EXCELCROP SDN BHD, app #63).
 
@@ -119,6 +119,27 @@ The scorer + Extraction-v2 are **built, wired, and live in code**, but existing 
 - **DONE 2026-07-10 — Extraction-v2 + genuineness fingerprint** (this doc): `electricity_doc.py`
   (`MODEL_VERSION 1.0.0`, per-family), wired at extraction + the cockpit wrong-type chip; the new
   fields added to the schema + prompt. Calibrated on 27 live OCR'd bills (0 false-rejects).
+- **BUILT 2026-12-02 (not live) — OCR roadmap S6 (OCR-18), the free rules read of format A (the
+  PDF text layer), `ELECTRICITY_PARSER_VERSION` 1.2.0.** Helpers in `doc_parse_tnb.py`
+  (`pdf_address`, `pdf_skip_figures`, `pdf_bill_date`):
+  - **Address:** stops at the first postcode line, plus the next line only when it is a state. The
+    text layer runs a "Sila ..." notice, a digits line and the "Jumlah Bil (RM)" label and figure on
+    after the state line, before TARIKH BIL; those are no longer part of the address. No postcode
+    line: the lines read as before.
+  - **Money printed two lines below its label** ("Caj Semasa (RM)", "Pelarasan Penggenapan" or
+    "Penggenapan", <charge>, <rounding>): filled only when Baki + Caj + rounding equal the Jumlah Bil
+    figure to the sen, with exactly one rounding figure (|r| <= 0.05) in the block. Otherwise the
+    field stays blank. A plain read is never replaced.
+  - **`bill_date`:** format A now gives the Tarikh Bil, only as `dd.mm.yyyy`, a real date 0-31 days
+    after the Tempoh Bil ends; blank otherwise or with no period. Because `_bill_as_of` prefers
+    `bill_date`, a format A rules read dates a bill by its issue month, about one month newer than
+    its period-start month (the Gemini read already does this).
+  - **Photo lane (switch off):** a Jumlah Bil figure printed BEFORE its label (rounding then total in
+    the Penggenapan zone, nothing after the label) is read; the reconcile and itemised check decide.
+  - **Format B is gone (owner decision A, 2026-12-02):** the myTNB Express Payment / Verify Your
+    Account screen is NOT a bill. It never locks; the read door gives it an empty deterministic read
+    (`parser_version` `electricity_parse tnb_express 1.2.0`, no Gemini), so the student gets the
+    existing `wrong_doc` verdict and "Upload the full bill".
 - **Normalisation note (still open, minor):** billing-period separators + month language (EN/Malay)
   and the optional `RM` prefix are inconsistent across the corpus — a normaliser would tidy display;
   the currency + scorer already tolerate the variance.

@@ -29,7 +29,7 @@ from apps.scholarship.models import (
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 ADULT_NRIC = '000101-10-1233'   # born 2000 → adult
 MINOR_NRIC = '100101-10-1234'   # born 2010 → minor
-GUARANTOR_NRIC = '700101-10-5555'
+GUARANTOR_NRIC = '030303-10-5555'
 GUARANTOR_NAME = 'Rahmah Binti Ahmad'
 GUARANTOR_PHONE = '013-1112222'
 
@@ -45,10 +45,10 @@ def _ensure_active_template(cohort):
     """Post-cutover, a flag-on signing goes through the ACTIVE contract template of the
     application's GIFT (per gift since TD-229, 2026-10-03 — it was the org's).
     Point the cohort at BrightPath (the org migration 0098 seeds) and deploy a template
-    whose counterparty is 'Suresh' — the name the old `FOUNDATION_SIGNATORY_NAME` setting
+    whose counterparty is 'Sampel' — the name the old `FOUNDATION_SIGNATORY_NAME` setting
     carried, kept here so the render assertions in this module stay valid. That setting was
     DELETED in Org Config Sprint F (dead since Sprint 5 moved the party onto the template);
-    'Suresh' is now just this fixture's chosen name. Idempotent within a test."""
+    'Sampel' is now just this fixture's chosen name. Idempotent within a test."""
     import datetime
     from apps.scholarship import contract_scope, contracts
     from apps.scholarship.tests.contract_helpers import brightpath_org, seed_draft
@@ -65,7 +65,7 @@ def _ensure_active_template(cohort):
         # Written for THIS cohort's gift — a template seeded for another gift (the flagship)
         # would govern none of these students, which is the rule TD-229 built.
         t = seed_draft('2026-bursary-test', programme=cohort.programme.code)
-        contracts.update_config(t, counterparty_name='Suresh', counterparty_nric='000000-00-0000')
+        contracts.update_config(t, counterparty_name='Sampel', counterparty_nric='000000-00-0000')
         contracts.record_vetting(t, vetted_by_name='Legal Reviewer',
                                  vetted_on=datetime.date(2026, 7, 1), attested_by_email='a@b.c')
         contracts.submit_for_deployment(t)
@@ -295,9 +295,9 @@ class TestBursaryService(TestCase):
             guarantor_relationship='mother')
         ag = app.bursary_agreement
         # The Foundation signatory IS named…
-        self.assertIn('Suresh', ag.rendered_html)
+        self.assertIn('Sampel', ag.rendered_html)
         data = BursaryAgreementSerializer(ag).data
-        self.assertEqual(data['foundation_signatory_name'], 'Suresh')
+        self.assertEqual(data['foundation_signatory_name'], 'Sampel')
         # …but the donor is NEVER named anywhere.
         blob = ag.rendered_html + str(data)
         self.assertNotIn('Jane Sponsor', blob)

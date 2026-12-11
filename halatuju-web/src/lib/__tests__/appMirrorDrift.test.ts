@@ -162,7 +162,7 @@ describe('who may write on a case — view.tsx canWrite is SERVED by views_admin
     // One classification (`staff_lifecycle.case_stage`): open, past the award, or ended before it.
     expect(rule).toContain('stage = case_stage(app, status)')
     expect(rule).toContain('return may_write_file(admin, app)')
-    expect(rule).toContain('return surface_gates.may_decide(admin)')
+    expect(rule).toContain('return surface_gates.may_manage_applications(admin) and reads_application(admin, app)')   // TD-921: was may_decide
     // The cancel-decline door (owner 17 Nov) and the tranche door are served too, beside `can_write`.
     expect(rule).toContain('return may_write_case(admin, app, status=back_to)')
     expect(rule).toContain('can_write = may_write_case(admin, app)')
@@ -173,17 +173,21 @@ describe('who may write on a case — view.tsx canWrite is SERVED by views_admin
     // The tranche door refuses on the same predicate the flag serves.
     expect(readApi('apps/scholarship/views_admin/lifecycle.py')).toContain('if tranche_key_held(admin, app):')
     const view = web('src/app/admin/scholarship/[id]/view.tsx')
-    expect(view).toContain("served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, caseOpen: app.case_stage === 'open' }")
+    expect(view).toContain("served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, canReopen: app.can_reopen_decision === true, grantUploads: app.can_grant_uploads === true, caseOpen: app.case_stage === 'open' }")
     expect(view).toContain('const canWrite = served.current.write, canTranche = served.current.tranche, canQc = served.current.qc')
     // S1 (TD-664 a-c): the QC door, the pre-award close door and the case's stage are served beside them,
     // and every write reply that carries the case serves them too (`_detail_payload`).
     expect(rule).toContain("'can_qc': may_qc(admin)")
-    expect(rule).toContain("'can_close_pre_award': can_write and surface_gates.may_decide(admin)")
+    expect(rule).toContain("'can_close_pre_award': can_write and surface_gates.may_manage_applications(admin)")
+    expect(rule).toContain("'can_reopen_decision': may_reopen(admin, app)")
     expect(rule).toContain("'case_stage': case_stage(app)}")
     expect(view).not.toContain("hasPerm(role, 'qc')")
     expect(view).not.toContain("holdsDoor(role, 'decide')")
     const qc = web('src/app/admin/scholarship/[id]/view/QcPanel.tsx')
-    expect(qc).toContain('return app.qc_refusal || null')
+    // chip S3 bundle trim: the refusal rule moved to its own small file; same two assertions, both files.
+    const refusal = web('src/app/admin/scholarship/[id]/view/qcRefusal.ts')
+    expect(refusal).toContain('return app.qc_refusal || null')
+    expect(refusal).not.toContain('role?.')
     expect(qc).not.toContain('role?.')
     // POST-AWARD-CUT: the old browser copy of the rule is gone, and must not come back.
     expect(view).not.toContain("const canWrite = hasPerm(role, 'qc')")
@@ -192,9 +196,12 @@ describe('who may write on a case — view.tsx canWrite is SERVED by views_admin
 })
 
 describe('the income route switch — IncomeRouteSwitch.tsx vs wizardComplete (lib/incomeWizard.ts)', () => {
-  it('the same completeness rule: STR needs an earner, salary needs at least one member', () => {
+  // Family list P4 review round 1: the switch's salary choice no longer needs a member in the browser
+  // (the api decides from "Your story" and refuses when nobody works), so it is never a dead end.
+  it('STR needs an earner as wizardComplete; salary is always confirmable (the api decides who works)', () => {
     const sw = web('src/components/IncomeRouteSwitch.tsx')
-    expect(sw).toContain("const valid = route === 'str' ? !!earner : route === 'salary' ? members.length > 0 : false")
+    expect(sw).toContain("const valid = route === 'str' ? !!earner : route === 'salary'")
+    expect(sw).not.toContain('members.length > 0')
     expect(wizardComplete({ income_route: 'str', income_earner: 'father' })).toBe(true)
     expect(wizardComplete({ income_route: 'str', income_earner: '' })).toBe(false)
     expect(wizardComplete({ income_route: 'salary', income_working_members: ['mother'] })).toBe(true)
@@ -206,13 +213,16 @@ describe('the income route switch — IncomeRouteSwitch.tsx vs wizardComplete (l
 describe('the income wizard component — IncomeWizard.tsx', () => {
   const wiz = web('src/components/ScholarshipDocuments/IncomeWizard.tsx')
 
-  it('the prefilled working members are persisted, as effective_working_members reconstructs them', () => {
+  // Family list P4 (plan item 8): the wizard no longer WRITES the roster-seeded working members; the
+  // api works them out from "Your story" (and effective_working_members still rebuilds an empty list).
+  it('the prefilled working members are not written; effective_working_members reconstructs them', () => {
     const rel = readApi('apps/scholarship/income_engine/relationships.py')
     const fn = rel.slice(rel.indexOf('def effective_working_members('), rel.indexOf('def member_relationship_status('))
     expect(fn).toContain('tagged_members')       // (1) the members the tagged documents name
     expect(fn).toContain('earning_members')      // (2) else the declared earners on the roster
     expect(wiz).toContain('income_working_members')
-    expect(wiz).toMatch(/patch\.income_working_members\s*=/)
+    expect(wiz).not.toMatch(/patch\.income_working_members\s*=/)
+    expect(wiz).not.toMatch(/save\(\{\s*income_working_members/)
   })
 
   it("the card's slot match: (type, member) pair, or a legacy untagged copy for the STR-earner docs", () => {
@@ -242,7 +252,7 @@ describe('the name, glued — ScholarshipConsent.tsx vs vision/names.py', () => 
 
   // KNOWN EXCEPTION D (not income, but a name gate): the api strips MORE noise before comparing —
   // bt / bte / anak / ak, the honorifics (sdri, encik, puan, dr, datuk …), a slash with stray spaces
-  // ("A / P"), and a marker glued to a name ("LAKSMITHAA/P"). The web strips the original nine tokens
+  // ("A / P"), and a marker glued to a name ("KOGILAA/P"). The web strips the original nine tokens
   // only. So a name the api reads as equal can read as unequal on the consent form. The web errs
   // towards "does not match" (the safe side). Owner decides whether to widen it; pinned as it is.
   it('KNOWN EXCEPTION D: the web strips fewer noise tokens than the api', () => {

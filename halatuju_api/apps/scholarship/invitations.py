@@ -9,6 +9,7 @@ own record rather than columns on `PartnerAdmin`.
 stay true; when the cron stops, the screen lies — exactly the failure `temp_password_expired` has
 today, sitting in Supabase metadata that nothing reads back.
 """
+import logging
 import secrets
 
 from django.db.models import Exists, OuterRef
@@ -16,6 +17,8 @@ from django.utils import timezone
 
 from . import staff_activity
 from .models import Invitation
+
+logger = logging.getLogger(__name__)
 
 #: How long a staff invitation is good for. ⚠ MUST TRACK THE TEMP-PASSWORD TTL: the login gate
 #: refuses an unchanged temp password past the TTL, so a different number here would let the
@@ -81,7 +84,7 @@ KIND_AUDIENCE = {
 #: chosen from here (`emails.reviewer_mail._invite_kind_for_role` → `invite_source`), the same rule
 #: that picks the admin and reviewer letters.
 KIND_ROLES = {
-    KIND_ADMINS: ('admin', 'finance', 'org_admin'),
+    KIND_ADMINS: ('admin', 'finance', 'org_admin'),   # S6c: a leftover retired label stays listed until D3
     KIND_REVIEWERS: ('reviewer', 'qc'),
     KIND_SOURCE: ('source_partner',),
 }
@@ -98,10 +101,11 @@ ACCOUNT_AUDIENCES = ('staff', 'source_partner', 'mentor')
 MENTOR_AUDIENCE = 'mentor'
 
 #: kind → the roles INVITABLE from this page. Note `org_admin`'s absence; see above.
-#: ⚠ TEAM TABLES T2 (owner rulings 4 and 8): ONE Admin and ONE Reviewer — "Finance" and "QC" are no
-#: longer labels anybody is invited as (an invited Admin starts at `see_all`; a finance person is an Admin
-#: with `payments_approve`, a QC person a Reviewer with `qc`, ticked on Team). An OLD pending finance / qc
-#: invitation still accepts, and may still be cancelled (`KIND_CANCELLABLE_ROLES`).
+#: ⚠ TEAM TABLES T2 (owner rulings 4 and 8), retired in S6c (TD-663): ONE Admin and ONE Reviewer. A money
+#: checker or approver is an Admin with the Payments switches, a QC person a Reviewer with `qc`. An OLD open
+#: finance / qc invitation is never relabelled (D3 `retire_legacy_labels` leaves it): it still accepts, joining its
+#: successor with its OWN label's starting keys (`staff_membership.join_invited`, `staff_tables.join_permissions`),
+#: and may be cancelled (`KIND_CANCELLABLE_ROLES`).
 KIND_INVITABLE_ROLES = {
     KIND_ADMINS: ('admin',),
     KIND_REVIEWERS: ('reviewer',),
@@ -112,7 +116,7 @@ KIND_INVITABLE_ROLES = {
 
 
 #: kind → the roles an org admin may CANCEL an open invitation of: everything this page ever sent,
-#: so a pending invitation from before T2 (finance, qc) is not stranded. Never `org_admin`.
+#: so a pending invitation from before T2 (finance, qc: D3 never relabels one) is not stranded. Never `org_admin`.
 KIND_CANCELLABLE_ROLES = {
     KIND_ADMINS: ('admin', 'finance'),
     KIND_REVIEWERS: ('reviewer', 'qc'),
@@ -233,6 +237,64 @@ def is_open(inv):
     return inv.accepted_at is None and inv.revoked_at is None
 
 
+# ── who may act on a row (S6b, owner: rows the caller may not manage show no Resend / Cancel) ─────
+def may_cancel(admin, inv, invitations=None):
+    """THE INVITATIONS CANCEL'S FENCE, ONE HOME: may ``admin`` withdraw ``inv``, an invitation ALREADY inside
+    their organisation fence (a queryset filter at both callers)? False = `AdminInvitationCancelView`'s 404; the
+    list serves it per row as `may_cancel`. Refused: no `invitations.edit`; a MENTOR invitation (withdrawn on the
+    Mentors page); a super's account; a source user the caller may not manage (`source_invite.manageable`); and
+    for a non-super, a staff invitation outside what this page ever sent (`KIND_CANCELLABLE_ROLES`), judged on
+    the invitation's role AND the account's role NOW, a bare invitee by its INTENDED role (S6b R1: one a super
+    has since promoted to org_admin is not theirs), AND the ACCOUNT one they may manage
+    (`staff_invitee.manageable_as_invited`, Resend's own rule): the organisation fence judges the INVITATION's
+    organisation only, and another organisation's account under it must never be erased from here (S6b review).
+    ``invitations``: the account's preloaded staff rows (`intended_role`), so a list asks this with no query per
+    row."""
+    from apps.courses import public as courses_public
+    from . import mentor_invite, source_invite, surface_gates
+    if not surface_gates.may_edit_invitations(admin) or inv.audience == mentor_invite.AUDIENCE:
+        return False
+    account = inv.partner_admin if inv.audience in ACCOUNT_AUDIENCES else None
+    if account is not None and account.is_super:
+        return False
+    if inv.audience == 'source_partner' and not source_invite.manageable(admin, account):
+        return False
+    if admin.is_super or inv.audience != 'staff':
+        return True
+    invitable = {r for roles in KIND_CANCELLABLE_ROLES.values() for r in roles}
+    if inv.role not in invitable:
+        return False
+    return account is None or (
+        (courses_public.intended_role(account, invitations=invitations) or account.role) in (*invitable, 'member')
+        and courses_public.staff_invitee.manageable_as_invited(admin, account, invitations))
+
+
+def row_rights(admin, invs):
+    """``{invitation id: (may_resend, may_cancel)}`` for a page of invitations (`AdminInvitationsView`), each
+    decided by the SAME fence its endpoint enforces, so the page offers a button only where the action would
+    act: a STAFF row's Resend is the account's (`staff_invitee.resend_refusal`), a SPONSOR's is the invitations
+    POST (`invitations.edit`), a SOURCE's and a MENTOR's are their own pages' (`source_invite.manageable`,
+    `mentor_invite.manageable`). Cancel is `may_cancel`. ``invs`` come with ``mentor`` select_related and
+    ``partner_admin__invitations`` prefetched (ONE query for the page), so no row costs a query: an account's
+    rows, newest first, are what `intended_role` reads for a never-signed-in invitee."""
+    from apps.courses import public as courses_public
+    from . import mentor_invite, source_invite, surface_gates
+    out = {}
+    for i in invs:
+        pa = i.partner_admin
+        own = sorted(pa.invitations.all(), key=lambda x: (x.created_at, x.pk), reverse=True) if pa else []
+        if i.audience == 'staff' and pa is not None:
+            resend = courses_public.staff_invitee.resend_refusal(admin, pa, own) is None
+        elif i.audience == 'source_partner':
+            resend = source_invite.manageable(admin, pa)
+        elif i.audience == mentor_invite.AUDIENCE:
+            resend = mentor_invite.manageable(admin, i.mentor)
+        else:
+            resend = surface_gates.may_edit_invitations(admin)
+        out[i.id] = (resend, may_cancel(admin, i, own))
+    return out
+
+
 # ── writing ──────────────────────────────────────────────────────────────────────
 def open_invitation(audience, email):
     return open_only(Invitation.objects.filter(
@@ -317,19 +379,19 @@ def record_send(inv, ok, error='', *, actor=None):
     return inv
 
 
-def accept_for_admin(admin, now=None):
+def accept_for_admin(admin, now=None, *, strict=False):
     """Close this person's open staff — or SOURCE — invitation, because they have just arrived.
 
     ⚠ A SOURCE USER'S TOO (source sign-in S2, roadmap conflict C4). Its invitation provisions a
     `PartnerAdmin` up front exactly as a staff one does, so its first sign-in is its acceptance; left
     out, a source who had arrived would sit in Waiting for ever. (`ACCOUNT_AUDIENCES`.)
 
-    ⚠ Called from `_touch_seen`'s FIRST-ARRIVAL rowcount, which is `1` exactly once in a row's life.
+    ⚠ Called from `arrive`, on the FIRST-ARRIVAL rowcount, which is `1` exactly once in a row's life.
     That is what makes acceptance un-repeatable: there is no second moment at which this fires, so
     an invitation cannot be re-accepted after it was superseded or revoked.
 
-    Best-effort — somebody signing in must never be blocked by our bookkeeping about how they came
-    to be here.
+    Best-effort unless ``strict`` (S6b: `arrive` passes it, so a failure rolls the whole first sign-in
+    back). Returns how many it closed.
 
     Each invitation it closes is an `invitation_accepted` row on the arriving person's own activity
     list (common profile S3) — written here, the one place an invitation is accepted.
@@ -343,11 +405,57 @@ def accept_for_admin(admin, now=None):
             pk__in=[pk for pk, _ in closing],
             accepted_at__isnull=True, revoked_at__isnull=True).update(accepted_at=now)
     except Exception:  # noqa: BLE001 — closing sibling invitations is best-effort; the accept itself stands
+        if strict:
+            raise
         return 0
     for pk, org_id in (closing if done else ()):
         staff_activity.record(admin, staff_activity.INVITATION_ACCEPTED, ('invitation', pk),
                               organisation=org_id)
     return done
+
+
+def arrive(admin, now=None):
+    """S6b: THE FIRST SIGN-IN, in ONE transaction (owner, 6 Dec: Invite > Sign-in > Membership > Role).
+
+    The conditional first-seen UPDATE (rowcount 1 exactly once in a row's life), the acceptance of the
+    open invitation(s) and the JOIN of the staff invitation's intended role
+    (`staff_membership.join_invited`: the membership row, the role label and its preset keys as a list)
+    commit together or not at all. Returns True on the first arrival, False on any later one. RAISES on
+    a failure, with nothing written and ``admin.first_seen_at`` back to None: `AdminRoleView` refuses
+    the sign-in with a retryable error, so nobody is ever left signed in but half-joined.
+    A cancelled or run-out invitation is not open, so it joins nothing: the person signs in a bare
+    member with no role (an org admin may Add them). An archived or revoked row is not stamped at all
+    (returns False): only an active, unarchived row arrives (fix A3)."""
+    from django.db import transaction
+    from apps.courses.public import PartnerAdmin, staff_membership
+    now = now or timezone.now()
+    try:
+        with transaction.atomic():
+            # fix A3: an archived or revoked row is never stamped "signed in" (and so never joins)
+            if not PartnerAdmin.objects.filter(pk=admin.pk, first_seen_at__isnull=True, archived_at__isnull=True,
+                                               is_active=True).update(first_seen_at=now):
+                return False
+            admin.first_seen_at = now
+            staff_inv = joinable_invitation(admin, now)
+            accept_for_admin(admin, now, strict=True)
+            staff_membership.join_invited(admin, staff_inv)
+    except Exception:
+        admin.first_seen_at = None
+        raise
+    return True
+
+
+def joinable_invitation(admin, now):
+    """The staff invitation a first sign-in at ``now`` would JOIN: the newest open one, unless its
+    credential has run out by ``now`` (EXPIRED: the join lapsed with it; `no_reply` never expires). None
+    otherwise. `arrive`'s own choice (S6b R2; the `staff_activity_hook.joinable` seam and the backfill command
+    that read it were removed 8 Dec 2026)."""
+    staff_inv = Invitation.objects.filter(
+        audience='staff', partner_admin=admin, accepted_at__isnull=True, revoked_at__isnull=True,
+    ).select_related('invited_by').order_by('-created_at').first()
+    if staff_inv is not None and status_of(staff_inv, now) not in (INVITED, NO_REPLY):
+        return None
+    return staff_inv
 
 
 def revoke(inv, now=None):

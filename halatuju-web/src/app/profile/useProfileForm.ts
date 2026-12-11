@@ -3,6 +3,7 @@
  * (incomplete counts, household validity, IC edit rights). A3.9: moved verbatim from `src/app/profile/page.tsx` (the 1,274-line page); no behaviour change.
  */
 import { useState, useCallback } from 'react'
+import { preUStudiedAtPrefill } from '@/lib/preUStudiedAt'
 import { useAuth } from '@/lib/auth-context'
 import { useT } from '@/lib/i18n'
 import { formatIc } from '@/lib/ic-utils'
@@ -82,6 +83,8 @@ export function useProfileForm() {
   const [angkaGiliran, setAngkaGiliran] = useState('')
   // Guided school (optional) — shown in the Application Tracking card above Angka Giliran.
   const [school, setSchool] = useState('')
+  // Where they completed their pre-U (profile-only; seeded with the TD-734 STPM prefill).
+  const [preUStudiedAt, setPreUStudiedAt] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [contactEmailVerified, setContactEmailVerified] = useState(false)
   const [contactPhone, setContactPhone] = useState('')
@@ -155,6 +158,8 @@ export function useProfileForm() {
         otherFamilyMembers: Array.isArray(profileData.other_family_members) ? profileData.other_family_members : [],
         siblingsInSchool: profileData.siblings_in_school ?? 0,
         siblingsInTertiary: profileData.siblings_in_tertiary ?? 0,
+        siblingsFinishedTertiary: profileData.siblings_finished_tertiary ?? null,
+        siblingsFinishedAway: profileData.siblings_finished_away ?? null,
       })
       setMeritScore(profileData.merit_score ?? null)
       setProfileObj(profileData)
@@ -172,6 +177,7 @@ export function useProfileForm() {
       })
       setAngkaGiliran(profileData.angka_giliran || '')
       setSchool(profileData.school || '')
+      setPreUStudiedAt(preUStudiedAtPrefill(profileData))
       setContactEmail(profileData.contact_email || '')
       setContactEmailVerified(profileData.contact_email_verified || false)
       setContactPhone(profileData.contact_phone || '')
@@ -197,7 +203,7 @@ export function useProfileForm() {
   const updateFamily = <K extends keyof FamilyRosterForm>(key: K, value: FamilyRosterForm[K]) =>
     setFamily(prev => ({ ...prev, [key]: value }))
   const addFamilyMember = () =>
-    setFamily(prev => ({ ...prev, otherFamilyMembers: [...prev.otherFamilyMembers, { role: 'brother', occupation: '' }] }))
+    setFamily(prev => ({ ...prev, otherFamilyMembers: [...prev.otherFamilyMembers, { role: 'brother', occupation: '', name: '' }] }))
   const removeFamilyMember = (i: number) =>
     setFamily(prev => ({ ...prev, otherFamilyMembers: prev.otherFamilyMembers.filter((_, j) => j !== i) }))
   const updateFamilyMember = (i: number, patch: Partial<OtherMember>) =>
@@ -295,6 +301,8 @@ export function useProfileForm() {
     setAngkaGiliran,
     school,
     setSchool,
+    preUStudiedAt,
+    setPreUStudiedAt,
     contactEmail,
     setContactEmail,
     contactEmailVerified,

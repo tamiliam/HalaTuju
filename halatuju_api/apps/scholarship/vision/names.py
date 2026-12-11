@@ -9,7 +9,7 @@ from ..name_order import patronymic_reversed
 # Stripped before name comparison — common MyKad name suffixes / parentage markers.
 _NAME_NOISE = re.compile(
     # MyKad parentage tokens + Malay/English honorifics that prefix a name on official
-    # letters (e.g. an offer addressed to "SDRI THEEPICAA …") — stripped so the name
+    # letters (e.g. an offer addressed to "SDRI HARINI …") — stripped so the name
     # matches the profile name regardless of the title.
     # The slash markers tolerate stray whitespace around the slash ("A/ P", "A / P",
     # "A /P") — a student who types their name that way otherwise leaves orphan single
@@ -21,7 +21,7 @@ _NAME_NOISE = re.compile(
     flags=re.IGNORECASE,
 )
 
-# An OCR read that GLUES a slash parentage marker onto the name ("LAKSMITHAA/P VIJAYAN", #48)
+# An OCR read that GLUES a slash parentage marker onto the name ("KOGILAA/P GOVINDAN", #48)
 # defeats _NAME_NOISE — its \b never fires mid-word, so the leftover "a"+"p" letters pollute the
 # token set AND the glued comparison (name_match's boundary tolerance), producing a false red Name
 # chip on the student's own document. These two patterns re-insert the lost space around a glued
@@ -171,7 +171,7 @@ def canonical_name_tokens(s: str) -> set:
 def _canonical_name_seq(s: str) -> list:
     """Like canonical_name_tokens but ORDER-PRESERVING (a list) — so the words can be
     glued back in their printed order. Needed to compare a name that an OCR space SPLIT
-    inside a token (RUSHAINDRA → "RUSHAIND RA") or GLUED across a real space."""
+    inside a token (SANGEETHA → "SANGEET HA") or GLUED across a real space."""
     if not s:
         return []
     cleaned = _NAME_NOISE.sub(' ', _split_glued_markers(s.lower()))
@@ -269,7 +269,7 @@ def name_match(extracted: str, profile_name: str) -> str:
         return 'match'
     if a < b or b < a:
         return 'partial'
-    # An OCR space split or glued a name token (RUSHAINDRA ↔ "RUSHAIND RA"), shifting a
+    # An OCR space split or glued a name token (SANGEETHA ↔ "SANGEET HA"), shifting a
     # boundary so the token sets differ — compare the names glued (spelling-exact for
     # identity). Strictly boundary tolerance; spelling differences still mismatch.
     if _glued_equal(extracted, profile_name, fold=False):
@@ -282,15 +282,15 @@ def name_match(extracted: str, profile_name: str) -> str:
 # typed (identity). But the income/relationship checks compare the SAME real person's name
 # across TWO documents (the father's name in the student's IC patronymic vs the father's own
 # IC; an STR recipient vs the earner's IC), where Malaysian-Tamil/Indian romanisation legit-
-# imately varies — Sara**v**anan vs Sara**w**anan (v/w), a doubled letter, a trailing silent
+# imately varies — De**v**akumar vs De**w**akumar (v/w), a doubled letter, a trailing silent
 # 'h', or a single-character OCR slip. A false 'mismatch' there wrongly red-flags a real
-# family link (the "Sarawanan A/L Supramaniam" call), so those comparisons use the tolerant
+# family link (the "Dewakumar A/L Muthusamy" call), so those comparisons use the tolerant
 # matcher below. It is STRICTLY more lenient than name_match (it can only turn a mismatch into
 # a match, never the reverse), so identity — which keeps using name_match — is never weakened.
 
 def _fold_name_token(tok: str) -> str:
     """Conservative romanisation folding so two spellings of ONE Tamil/Indian name agree:
-    w→v, collapse a doubled letter (Pilaapparao≈Pilaaparao), drop a trailing silent 'h'."""
+    w→v, collapse a doubled letter (Karuppaiyah≈Karupaiyah), drop a trailing silent 'h'."""
     t = tok.replace('w', 'v')
     folded = []
     for ch in t:
@@ -345,7 +345,7 @@ def relationship_name_match(extracted: str, reference: str) -> str:
         used[hit] = True
     if matched:
         return 'match' if len(a) == len(b) else 'partial'
-    # Token-by-token failed: an OCR space split a name token (RUSHAINDRA → "RUSHAIND RA")
+    # Token-by-token failed: an OCR space split a name token (SANGEETHA → "SANGEET HA")
     # or glued two — the boundary moved, so the token sets can't line up. Compare the names
     # GLUED (folded), which is agnostic to where the spaces fell. Strictly mismatch→match.
     return 'match' if _glued_equal(extracted, reference, fold=True) else 'mismatch'

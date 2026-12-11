@@ -33,8 +33,18 @@ _SOFT_EVIDENCE = frozenset({
 })
 
 
+#: Request #90 P2b2 review r1 finding 5: the label of each band key a fact carries (``fact['band']``, the
+#: card points' band on Identity, Academic and Pathway; ``fact_bands.BANDS``).
+_BAND_LABEL = {'certain': 'Certain', 'probable': 'Probable', 'unsure': 'Unsure',
+               'unverifiable': "Can't verify", 'ruleNotMet': 'Rule not met'}
+
+
 def _fact_band(fact):
-    """Certain / Probable / Unsure / Can't-verify — the tile's band for this fact."""
+    """Certain / Probable / Unsure / Can't-verify / Rule not met — the tile's band for this fact. A fact
+    that carries its own ``band`` (P2b2) is that band, as ``fact_bands.fact_band`` reads it; the status
+    rules below are only for a fact with no band (Income, or a verdict built before P2b2)."""
+    if fact.get('band') in _BAND_LABEL:
+        return _BAND_LABEL[fact['band']]
     status = fact.get('status')
     if status == 'verified':
         return 'Certain'
@@ -55,6 +65,8 @@ _CODE_GLOSS = {
     'str_not_current': {
         'wrong_type': 'the document in the STR slot is NOT an STR — it does not count as STR proof',
         'rejected': 'the STR application was rejected (Ditolak) — not approved',
+        'not_approved': 'the STR page shows only that the application was received or is still in process '
+                        '— not an approval',
         'stale': "the STR is from an EARLIER year — not this year's proof",
         'future': "the STR page is for a LATER year (likely next year's application status) — not this year's proof",
         'unreadable': 'the STR approval status could not be read and no payment is shown',
@@ -63,6 +75,8 @@ _CODE_GLOSS = {
     'str_verified': 'a current, approved STR whose recipient is the declared earner',
     'str_recipient_mismatch': 'the STR recipient is not the declared earner ({members})',
     'str_present_unverified': 'an STR is present but its recipient could not be confirmed',
+    'str_verified_bc_eye_check': ('the STR is verified; a name or IC number on the birth certificate '
+                                  'is not an exact match, so check the certificate by eye'),
     'income_proof_missing': 'no STR document was uploaded (this household is on the STR route)',
     # earner identity + relationship
     'earner_ic_present': "the earner's IC is on file: {name}",
@@ -70,6 +84,7 @@ _CODE_GLOSS = {
     'earner_ic_unreadable': "the earner's IC could not be read ({members})",
     'relationship_confirmed': "the earner is confirmed as the student's parent/guardian",
     'father_patronymic_mismatch': "the earner IC name does not match the father's name in the student's IC ({members})",
+    'father_marker_out_of_place': "the IC for {members} carries the student's father's name, but not where it should sit for that family member",
     'birth_cert_missing': 'a working member is the mother but no birth certificate links her to the student',
     'birth_cert_mismatch': 'the birth certificate does not link the named mother to the student',
     'guardianship_letter_missing': "income shown is a guardian's, but no guardianship letter was uploaded",
@@ -79,7 +94,7 @@ _CODE_GLOSS = {
     'income_salary_unsure': ("gross household income ~RM{amount}/month sits NEAR this gift's income limit — not a clear pass; the "
                              'household composition (its size, and whether another member works) sets the true gross and per-capita'),
     'income_above_b40_line': "per-capita income RM{amount} is OVER this gift's income limit (RM{ceiling}) — income does not support the application",
-    'income_per_capita_ok': "per-capita income RM{amount} is below this gift's income limit (RM{ceiling})",
+    'income_per_capita_ok': "per-capita income RM{amount} is at most this gift's income limit (RM{ceiling})",
     'income_unverified_needs_interview': 'income cannot be document-verified (informal / no payslip) — confirm at interview',
     'income_not_means_tested': ('this gift applies NO household income limit, so income is not an eligibility test here — '
                                 'do not reason about a threshold, and do not treat the absence of one as a pass'),

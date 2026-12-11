@@ -6,7 +6,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from django.core.mail import EmailMessage
 from .sending import _send_html, _send_plain
-from .shared import _P, logger
+from .shared import _P, _log_send_failure, logger
 
 
 # ── Reviewer emails — shared bits (one greeting, one CTA, one sign-off) ────────
@@ -22,6 +22,15 @@ def _reviewer_dashboard_cta():
     return f'Open in your reviewer dashboard:\n{frontend}/admin/login'
 
 
+def _reviewer_case_cta(case_id):
+    """#86 (27 Nov 2026): the CTA pointed at ONE case. It rides in the shared `dashboard_link`
+    value, so a stored template (which holds `{dashboard_link}`) carries the case link with no
+    data change. No id -> the shared dashboard CTA, unchanged."""
+    if not case_id:
+        return _reviewer_dashboard_cta()
+    return f'Open the case in your reviewer dashboard:\n{_P.frontend_url}/admin/scholarship/{case_id}'
+
+
 def _reviewer_subject(base, ref):
     """Append the Scholar-code (ref) so reviewers can triage from the subject line."""
     return f'{base} — {ref}' if ref else base
@@ -31,14 +40,18 @@ def _reviewer_subject(base, ref):
 _REVIEWER_SENT = 'sent'
 _REVIEWER_STOPPED = 'stopped'
 _REVIEWER_LEGACY = 'legacy'
+#: The row governed and the send FAILED. Like SENT it means the caller is done: it must NOT fall
+#: through to the built-in body (that would send a second mail for one event).
+_REVIEWER_FAILED = 'failed'
 
 
-def _reviewer_render(kind, to_email, context):
+def _reviewer_render(kind, to_email, context, reply_to=None):
     """Send one of the five reviewer emails FROM ITS STORED TEMPLATE, if there is one.
 
-    Returns `_REVIEWER_SENT` (the row governed and we sent), `_REVIEWER_STOPPED` (the row exists
-    and is switched OFF — send nothing), or `_REVIEWER_LEGACY` (no row: the caller falls through
-    to its hard-coded body below).
+    Returns `_REVIEWER_SENT` (the row governed and we sent), `_REVIEWER_FAILED` (the row governed
+    and the send failed: never falls through to the built-in body), `_REVIEWER_STOPPED` (the row
+    exists and is switched OFF — send nothing), or `_REVIEWER_LEGACY` (no row: the caller falls
+    through to its hard-coded body below).
 
     ⚠ **THE FALLBACK KEYS ON "NO ROW", NOT ON THE SWITCH, AND THAT IS THE WHOLE DESIGN.** These
     five are live emails today. Keying the fallback on `enabled` would mean an owner who ticks one
@@ -65,27 +78,38 @@ def _reviewer_render(kind, to_email, context):
         ctx = dict(context)
         ctx.setdefault('dashboard_link', _reviewer_dashboard_cta())
         subject, text_body, html_body = partner_comms.render(kind, tpl, ctx)
-    except Exception:
-        logger.warning('Reviewer template render failed for %s; using the built-in body',
-                       kind, exc_info=True)
+    except Exception as exc:
+        logger.warning('Reviewer template render failed for %s (%s); using the built-in body',
+                       kind, type(exc).__name__)
         return _REVIEWER_LEGACY
     # ⚠ The SENDER stays `interview@` with the interview unsubscribe headers, the same envelope
     # these five have always used. `_send_html` defaults to it; naming it is cheaper than the
     # request-#3 trap in reverse, where the wrong alias looked identical at the call site.
-    _send_html(to_email, subject, html_body, text_body)
-    return _REVIEWER_SENT
+    # Keyword arguments, so the two bodies can never swap again (they did: the text part once held
+    # the HTML and the HTML part the text).
+    sent = _send_html(to_email, subject, text_body=text_body, html_body=html_body, reply_to=reply_to)
+    return _REVIEWER_SENT if sent else _REVIEWER_FAILED
 
 
-def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='', review_by=''):
+def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='', review_by='',
+                                 reply_to=None):
     """F7: notify a reviewer that an applicant has been assigned to them. English-only
     (reviewers are internal staff). Sent on each (re)assignment — never re-sent for an
     unchanged assignee, because assign_reviewer short-circuits a no-op before this fires.
     From the monitored interview@ alias so 'reply to reassign' actually reaches a person.
-    Best-effort — swallows send failures so a mail hiccup never breaks the assignment."""
+    ``reply_to`` (owner, 29 Nov 2026): a list holding ONLY the admin who assigned the case, so a
+    reply reaches that person; None keeps the interview alias. Best-effort — swallows send failures
+    so a mail hiccup never breaks the assignment.
+
+    Returns True when sent, False when the send FAILED, and None when nothing was due to go (the
+    stored template is switched off, or no address): the assign queue records only a False as a
+    failed mail, and it must never read a switched-off template as one."""
     outcome = _reviewer_render('reviewer_assigned', to_email, {
         'reviewer_name': reviewer_name, 'ref': ref, 'programme': programme,
         'review_by': review_by,
-    })
+    }, reply_to=reply_to)
+    if outcome is _REVIEWER_STOPPED:
+        return None
     if outcome is not _REVIEWER_LEGACY:
         return outcome is _REVIEWER_SENT
     reviewer = reviewer_name or 'there'
@@ -102,16 +126,15 @@ def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='
         f"Can't take this one? Just reply and we'll reassign it.\n\n"
         f'{_REVIEWER_SIGNOFF}'
     )
-    return _send_plain(to_email, _reviewer_subject('New applicant assigned to you', ref), body)
+    return _send_plain(to_email, _reviewer_subject('New applicant assigned to you', ref), body,
+                       reply_to=reply_to)
 
 
 _PARTNER_ROLE_LABELS = {
     'admin': 'an administrator',
-    'finance': 'a finance administrator',
     'org_admin': 'an organisation administrator',
     'partner': 'a partner organisation representative',
     'reviewer': 'a reviewer',
-    'qc': 'a quality-control reviewer',
     'super': 'a super administrator',
 }
 
@@ -185,9 +208,9 @@ def _invite_render(kind, context, must_contain=()):
                                'using the built-in body', kind)
                 return None
         return subject, text_body
-    except Exception:
-        logger.warning('Invitation template render failed for %s; using the built-in body',
-                       kind, exc_info=True)
+    except Exception as exc:
+        logger.warning('Invitation template render failed for %s (%s); using the built-in body',
+                       kind, type(exc).__name__)
         return None
 
 
@@ -254,7 +277,8 @@ def build_partner_welcome_email(to_email, name, role, temp_password=None, google
     `programme_name` — never a literal.
     """
     who = name or 'there'
-    role_label = _PARTNER_ROLE_LABELS.get(role, 'a team member')
+    from apps.courses.public import staff_permissions   # S6c: a retired label reads as its successor
+    role_label = _PARTNER_ROLE_LABELS.get(staff_permissions.label_of(role), 'a team member')
     frontend = _P.frontend_url
     link = f'{frontend}/admin/login'
     org = _P.org_short_name
@@ -302,7 +326,7 @@ def build_partner_welcome_email(to_email, name, role, temp_password=None, google
     return f'Your access to {org}', body
 
 
-def send_partner_welcome_email(to_email, name, role, temp_password=None, google=False):
+def send_partner_welcome_email(to_email, name, role, temp_password=None, google=False, *, ref=None):
     """Onboard a new partner admin / reviewer. English-only (internal staff), like every other
     admin-facing email here.
 
@@ -330,18 +354,21 @@ def send_partner_welcome_email(to_email, name, role, temp_password=None, google=
             reply_to=[_P.email_support],
         ).send()
         return True
-    except Exception:
-        logger.warning('Failed to send partner welcome email to %s', to_email, exc_info=True)
+    except Exception as exc:
+        _log_send_failure('partner welcome email', exc, ref=ref)
         return False
 
 
-def send_qc_returned_email(to_email, reviewer_name, *, ref='', applicant_name='', qc_comments=''):
+def send_qc_returned_email(to_email, reviewer_name, *, ref='', applicant_name='', qc_comments='',
+                           case_id=None):
     """QC (2026-07): notify a reviewer that quality control has RETURNED their case for revision,
     carrying the QC's comments (what was missing / the gaps). English-only (internal staff), from
-    the monitored interview@ alias. Best-effort — a mail hiccup never breaks the QC action."""
+    the monitored interview@ alias. Best-effort — a mail hiccup never breaks the QC action.
+    `case_id` (#86): the link goes straight to that case, see `_reviewer_case_cta`."""
+    cta = _reviewer_case_cta(case_id)
     outcome = _reviewer_render('qc_returned', to_email, {
         'reviewer_name': reviewer_name, 'ref': ref, 'applicant_name': applicant_name,
-        'qc_comments': qc_comments,
+        'qc_comments': qc_comments, 'dashboard_link': cta,
     })
     if outcome is not _REVIEWER_LEGACY:
         return outcome is _REVIEWER_SENT
@@ -354,7 +381,7 @@ def send_qc_returned_email(to_email, reviewer_name, *, ref='', applicant_name=''
         f'What to address:\n{qc_comments}\n\n'
         f'Please review the points above, update your findings/verdict, and resubmit. Everything '
         f'you need is in your reviewer dashboard:\n\n'
-        f'{_reviewer_dashboard_cta()}\n\n'
+        f'{cta}\n\n'
         f'{_REVIEWER_SIGNOFF}'
     )
     return _send_plain(to_email, _reviewer_subject('Case returned by QC — action needed', ref), body)

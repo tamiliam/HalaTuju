@@ -29,7 +29,7 @@ from apps.scholarship.tests.test_offer_reader import text_pdf
 from apps.scholarship.vision.field_extraction import _build_read_result
 from apps.scholarship.vision.judge import BOOKKEEPING_FIELDS, doc_student_verdict
 
-FAKE_IC = '010203-14-5678'
+FAKE_IC = '030303-14-5678'
 #: What a model answers for a white page: every offer field blank, the IC source 'none'.
 EMPTY_OFFER = {**{f: '' for f in orr._FIELDS}, 'candidate_nric_source': 'none', 'warnings': []}
 
@@ -62,8 +62,14 @@ class BookkeepingNeverFillsARead(SimpleTestCase):
         for doc_type, fields in alone.items():
             with self.subTest(doc_type):
                 self.assertEqual(doc_student_verdict(doc_type, fields, names=['X']), 'wrong_doc')
+        # The ten semester_* keys joined the list with the semester method (1.39.0); test_semester_doors.py holds
+        # them to the schema.
         self.assertEqual(BOOKKEEPING_FIELDS, {'candidate_nric_source', '_slip_ocr_diag', 'results_kind_detected',
-                                              'results_kind_markers', 'results_kind_issuer'})
+                                              'results_kind_markers', 'results_kind_issuer',
+                                              'semester_name_state', 'semester_nric_state',
+                                              'semester_student_no_state', 'semester_institution_state',
+                                              'semester_cgpa_state', 'semester_cgpa_label', 'semester_cgpa_term',
+                                              'semester_doc_kind', 'semester_capture', 'semester_cut_off'})
 
     def test_one_real_field_still_fills_it(self):
         self.assertEqual(doc_student_verdict('offer_letter', {'candidate_nric_source': 'none',
@@ -77,7 +83,7 @@ class AnEmptyOfferAnswerIsAFailedRead(SimpleTestCase):
             ex = orr.read_offer('', image=_png(), content_type='image/png')
         self.assertGreaterEqual(gem.call_count, 1)
         self.assertEqual((ex['error'], ex['fields']), (EMPTY_ANSWER, {}))
-        self.assertEqual(ex['offer_reader_version'], '2.10.0')
+        self.assertEqual(ex['offer_reader_version'], '2.15.0')
         self.assertEqual(_verdict('offer_letter', ex)['student_verdict'], 'unreadable')
 
     def test_the_marked_white_page_with_an_ic_in_its_footer_is_still_a_failed_read(self):

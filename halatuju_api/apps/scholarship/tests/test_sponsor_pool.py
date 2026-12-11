@@ -34,7 +34,7 @@ TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 # university, never the school). Everything here — including the PARENTS' — must stay out.
 IDENTIFIERS = {
     'name': 'Zxqvbn Identifiable',
-    'nric': '050505-10-9999',
+    'nric': '030303-10-9999',
     'school': 'SMK Secret School',
     'address': '99 Jalan Rahsia',
     'city': 'Siretown',
@@ -42,7 +42,7 @@ IDENTIFIERS = {
     'contact_email': 'leak@secret.example',
     # Parent/guardian identity must never cross to a sponsor either.
     'parent_name': 'Qwfpgj Guardianperson',
-    'parent_nric': '060606-11-7777',
+    'parent_nric': '000101-11-7777',
 }
 
 
@@ -590,7 +590,7 @@ class TestAnonScan(TestCase):
         self.assertIn('name', pool.scan_profile_pii('The student, Zxqvbn, is bright.', self.profile))
 
     def test_catches_nric_phone_email(self):
-        txt = 'Reach 050505-10-9999 or 012-999 8888 or leak@secret.example'
+        txt = 'Reach 030303-10-9999 or 012-999 8888 or leak@secret.example'
         f = pool.scan_anon_for_identifiers(txt, self.profile)
         self.assertIn('nric', f)
         self.assertIn('phone', f)
@@ -767,8 +767,8 @@ class TestAdminAnonProfile(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-        PartnerAdmin.objects.create(supabase_user_id='rev', role='reviewer', is_active=True, name='Rev', email='r@x.com')
-        PartnerAdmin.objects.create(supabase_user_id='vie', role='admin', is_active=True, name='Vie', email='v@x.com')
+        PartnerAdmin.objects.create(supabase_user_id='rev', role='reviewer', is_active=True, name='Rev', email='r@x.com', first_seen_at=timezone.now())
+        PartnerAdmin.objects.create(supabase_user_id='vie', role='admin', is_active=True, name='Vie', email='v@x.com', first_seen_at=timezone.now())
 
     def setUp(self):
         self.client = APIClient()

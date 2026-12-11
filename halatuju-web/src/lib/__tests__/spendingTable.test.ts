@@ -20,7 +20,7 @@ const shop = (over: Partial<SpendingMerchantRow>): SpendingMerchantRow => ({
 
 const student = (over: Partial<SpendingStudentRow>): SpendingStudentRow => ({
   application_id: 1, name: 'Aisyah', transactions: 1, spent: '10.00', unplaced: '0.00',
-  paid: '200.00', balance: '190.00', ...over,
+  paid: '200.00', balance: '190.00', duitnow_received: '0.00', ...over,
 })
 
 const LABELS = { food: 'Food & drink', groceries: 'Groceries', unsorted: 'Not yet sorted' }
@@ -172,6 +172,32 @@ describe('sorting the students', () => {
     expect(studentFirstDir('balance')).toBe('asc')
     expect(studentFirstDir('spent')).toBe('desc')
     expect(studentFirstDir('unplaced')).toBe('desc')
+    expect(studentFirstDir('duitnow')).toBe('desc')
+  })
+
+  test('DuitNow received sorts as money, not as text (spending item 5)', () => {
+    // As text, '100.00' < '9.00'; as money it is the other way round.
+    const rows = [student({ name: 'Small', duitnow_received: '9.00' }),
+                  student({ name: 'None', duitnow_received: '0.00' }),
+                  student({ name: 'Big', duitnow_received: '100.00' })]
+    expect(sortStudents(rows, 'duitnow', 'desc').map((r) => r.name))
+      .toEqual(['Big', 'Small', 'None'])
+    expect(sortStudents(rows, 'duitnow', 'asc').map((r) => r.name))
+      .toEqual(['None', 'Small', 'Big'])
+  })
+
+  test('a row WITHOUT duitnow_received sorts as RM0.00, as it is shown (review round 2)', () => {
+    // An older API sends no field; the table and card show RM0.00, so the sort must agree.
+    const missing = student({ name: 'Missing' }) as Partial<SpendingStudentRow>
+    delete missing.duitnow_received
+    const rows = [student({ name: 'Small', duitnow_received: '9.00' }),
+                  missing as SpendingStudentRow,
+                  student({ name: 'Debt', duitnow_received: '-1.00' }),
+                  student({ name: 'Big', duitnow_received: '100.00' })]
+    expect(sortStudents(rows, 'duitnow', 'desc').map((r) => r.name))
+      .toEqual(['Big', 'Small', 'Missing', 'Debt'])
+    expect(sortStudents(rows, 'duitnow', 'asc').map((r) => r.name))
+      .toEqual(['Debt', 'Missing', 'Small', 'Big'])
   })
 
   test('a student with no name recorded sorts LAST, both directions', () => {
@@ -271,7 +297,7 @@ describe('every column can be sorted and every column has a name', () => {
   const MERCHANT_KEYS: MerchantSortKey[] =
     ['shop', 'countedAs', 'decidedBy', 'visits', 'total', 'average', 'lastSeen', 'decidedAt']
   const STUDENT_KEYS: StudentSortKey[] =
-    ['name', 'transactions', 'spent', 'unplaced', 'balance']
+    ['name', 'transactions', 'spent', 'unplaced', 'balance', 'duitnow']
 
   test('shops', () => {
     expect(Object.keys(MERCHANT_SORT_LABEL).sort()).toEqual([...MERCHANT_KEYS].sort())

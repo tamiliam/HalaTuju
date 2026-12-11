@@ -35,26 +35,26 @@ class SchedulingServiceTests(TestCase):
     def setUpTestData(cls):
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            name='Rohini', email='rohini@example.com')
+            name='Rohini', email='rohini@example.com', first_seen_at=timezone.now())
         cls.other_reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev2-uid', role='reviewer', is_active=True,
-            name='Bala', email='bala@example.com')
+            name='Bala', email='bala@example.com', first_seen_at=timezone.now())
         cls.viewer = PartnerAdmin.objects.create(
             supabase_user_id='view-uid', role='admin', is_active=True,
-            name='Viewer', email='viewer@example.com')
+            name='Viewer', email='viewer@example.com', first_seen_at=timezone.now())
         # A senior 'qc' reviewer — assignable + reviews its assigned cases (2026-07). Must be
         # able to propose interview times on a case assigned to it (regression: a stale role
         # tuple in scheduling._can_review blocked this with 'not_reviewer' — 2026-07-10).
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='qc-uid', role='qc', is_active=True,
-            name='Suresh', email='qc@example.com')
+            name='Sampel', email='qc@example.com', first_seen_at=timezone.now())
         # A 'partner' (org rep) is never a review target — the genuine not_reviewer case.
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='partner-uid', role='partner', is_active=True,
             name='Partner', email='partner@example.com')
         cls.cohort = make_cohort(code='c', name='B40', year=2026)
         cls.profile = make_student(
-            supabase_user_id='stud', nric='030101-14-1234', name='Priya')
+            supabase_user_id='stud', nric='030303-14-1234', name='Priya')
 
     def setUp(self):
         self.app = make_application(
@@ -93,7 +93,7 @@ class SchedulingServiceTests(TestCase):
     # ── status advances when the interview process starts ─────────────────────
     def _pc_app(self, uid='stud-pc'):
         p = make_student(
-            supabase_user_id=uid, nric='990101-14-9999', name='Devi')
+            supabase_user_id=uid, nric='000101-14-9999', name='Devi')
         return make_application(
             'profile_complete', cohort=self.cohort, student=p,
             notify_email=f'{uid}@example.com', assigned_to=self.reviewer)
@@ -117,7 +117,7 @@ class SchedulingServiceTests(TestCase):
 
     # ── proposing requires an assignment (hotfix 2026-07-03; closes the super bypass) ─────────
     def _unassigned_pc_app(self, uid='stud-unassigned'):
-        p = make_student(supabase_user_id=uid, nric='990202-14-8888', name='Nita')
+        p = make_student(supabase_user_id=uid, nric='000101-14-8888', name='Nita')
         return make_application(
             'profile_complete', cohort=self.cohort, student=p,
             notify_email=f'{uid}@example.com')   # NO assigned_to
@@ -308,7 +308,7 @@ class SchedulingServiceTests(TestCase):
 
     def _other_app(self, uid='stud2'):
         p = make_student(
-            supabase_user_id=uid, nric='800101-14-5678', name='Bala Jr')
+            supabase_user_id=uid, nric='000101-14-5678', name='Bala Jr')
         return make_application(
             'interviewing', cohort=self.cohort, student=p,
             notify_email=f'{uid}@example.com', assigned_to=self.reviewer)
@@ -531,7 +531,7 @@ class SchedulingServiceTests(TestCase):
         from apps.scholarship.emails import english_only_email
         def mk(locale, call, eng):
             p = make_student(
-                supabase_user_id=f'eo-{locale}-{call}-{eng}', nric='030101-14-1234',
+                supabase_user_id=f'eo-{locale}-{call}-{eng}', nric='030303-14-1234',
                 name='X', grades=({'eng': eng} if eng else {}), preferred_call_language=call)
             return make_application(
                 'interviewing', cohort=self.cohort, student=p, locale=locale)
@@ -544,7 +544,7 @@ class SchedulingServiceTests(TestCase):
 
     def test_propose_email_drops_bm_for_english_only_student(self):
         p = make_student(
-            supabase_user_id='eo-prop', nric='030101-14-9999', name='Anya Rao',
+            supabase_user_id='eo-prop', nric='030303-14-9999', name='Anya Rao',
             grades={'eng': 'A+'}, preferred_call_language='en')
         app = make_application(
             'interviewing', cohort=self.cohort, student=p, notify_email='anya@example.com',
@@ -763,10 +763,10 @@ class ReminderCronTests(TestCase):
     def setUpTestData(cls):
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            name='Rohini', email='rohini@example.com')
+            name='Rohini', email='rohini@example.com', first_seen_at=timezone.now())
         cls.cohort = make_cohort(code='c', name='B40', year=2026)
         cls.profile = make_student(
-            supabase_user_id='stud', nric='030101-14-1234', name='Priya')
+            supabase_user_id='stud', nric='030303-14-1234', name='Priya')
 
     def _booked_app(self, start):
         return make_application(
@@ -1004,12 +1004,12 @@ class SchedulingEndpointTests(TestCase):
             name='Super', email='super@example.com')
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev-uid', role='reviewer', is_active=True,
-            owning_organisation=org, name='Rohini', email='rohini@example.com')
+            owning_organisation=org, name='Rohini', email='rohini@example.com', first_seen_at=timezone.now())
         cls.other_reviewer = PartnerAdmin.objects.create(
             supabase_user_id='rev2-uid', role='reviewer', is_active=True,
-            owning_organisation=org, name='Bala', email='bala@example.com')
+            owning_organisation=org, name='Bala', email='bala@example.com', first_seen_at=timezone.now())
         cls.profile = make_student(
-            supabase_user_id='stud', nric='030101-14-1234', name='Priya')
+            supabase_user_id='stud', nric='030303-14-1234', name='Priya')
 
     def setUp(self):
         self.client = APIClient()
@@ -1124,7 +1124,7 @@ class SchedulingEndpointTests(TestCase):
 
     def test_student_cannot_book_others_application(self):
         other_profile = make_student(
-            supabase_user_id='other', nric='040101-14-9999', name='Other')
+            supabase_user_id='other', nric='000101-14-9999', name='Other')
         slot = scheduling.propose_slots(self.app, reviewer=self.reviewer,
                                         starts=[timezone.now() + timedelta(days=5)])[0]
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("other")}')

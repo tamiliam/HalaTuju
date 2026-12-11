@@ -68,7 +68,10 @@ class ResolutionItemListView(APIView):
         _is_review_auto = item_set_aside
 
         items = [i for i in app.resolution_items.all() if _student_visible(i)]
-        openq = [i for i in items if i.status == 'open']
+        # Income S2b (owner item C): a Useful ask an open Important ask already covers (same document,
+        # same member) is not shown twice. Display only: it stays open, the reviewer sees both.
+        from ..ask_tiers import hide_covered_twins
+        openq = hide_covered_twins([i for i in items if i.status == 'open'])
         resolved = [i for i in items if i.status == 'resolved'][:10]
         # Recommended onward: lift the OPEN review-phase items out of the actionable queue into a
         # SET-ASIDE bucket (the FE renders them struck-through amber). Resolved items stay as they
@@ -84,6 +87,30 @@ class ResolutionItemListView(APIView):
         })
 
 
+def _resolve_as_shown(item, shown, text):
+    """The student's resolve of a one-tap confirm that sent ``shown``: the check and the save as ONE
+    step. A sync on another request may have moved the ask's params (or closed it) since the view's
+    first check, while the relevance judge ran. So: re-read the row under a lock (taken here, after
+    the judge: no lock is ever held across an AI call), check it is still open and still the details
+    shown, and save from that FRESH row, so no stale field is written back. The lock is released when
+    the block commits. Returns ``(saved item, None)``, or ``(None, refusal)`` with nothing changed."""
+    from django.db import transaction
+    from ..check2_confirms import offer_moved_from_ask, shown_params_changed
+    from ..models import ResolutionItem
+    from ..resolution import resolve_item
+    with transaction.atomic():
+        fresh = ResolutionItem.objects.select_for_update().filter(pk=item.pk, status='open').first()
+        if fresh is None:
+            return None, Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
+        fresh.application = item.application   # the same row; keeps what the view already set on it
+        # A pathway Yes writes the LIVE offer (confirm_pathway, below), so that offer must be the
+        # one on the ask too: a newer offer the sync has not yet mirrored is refused the same way.
+        if shown_params_changed(fresh, shown) or offer_moved_from_ask(fresh):
+            return None, Response({'error': 'params_changed', 'code': 'params_changed',
+                                   'params': fresh.params}, status=status.HTTP_409_CONFLICT)
+        return resolve_item(fresh, text=text, by='student'), None
+
+
 class ResolutionItemResolveView(APIView):
     """POST {text} to resolve a confirm/explanation ticket the caller owns. Doc
     tickets resolve implicitly when the document is uploaded (the upload re-syncs
@@ -91,6 +118,7 @@ class ResolutionItemResolveView(APIView):
     permission_classes = [SupabaseIsAuthenticated]
 
     def post(self, request, pk):
+        from ..check2_confirms import shown_params_changed
         from ..models import ResolutionItem
         from ..resolution import VIRCLE_CODE, resolve_item
         from ..serializers import ResolutionItemSerializer
@@ -108,7 +136,8 @@ class ResolutionItemResolveView(APIView):
         # here.)
         if item.code != VIRCLE_CODE and querying_locked(item.application):
             return Response({'error': 'querying_closed'}, status=status.HTTP_400_BAD_REQUEST)
-        # H7: "I don't have this" - a reason (+ note) closes an OPTIONAL document ask. A required one refuses.
+        # H7 + income S1b: "I don't have this" - a reason (+ note) closes any Check 2 document ask the
+        # student can see (system, officer or check2). A post-award task or a non-document ask refuses.
         if 'reason' in request.data:
             from .. import optional_asks
             err = optional_asks.decline(item, request.data.get('reason'), request.data.get('note'))
@@ -120,6 +149,15 @@ class ResolutionItemResolveView(APIView):
                              'doc_type': item.doc_type}, status=status.HTTP_400_BAD_REQUEST)
         if item.kind == 'human':   # reviewer-only — not the student's to answer
             return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
+        # A one-tap confirm sends the details its page SHOWED. An open ask follows the live values,
+        # so a stale page must not confirm numbers it never showed: refuse, change nothing, and send
+        # the current params for the page to refresh. A request with no `shown` (a bundle cached
+        # from before this check) is accepted as before. Checked again under a lock just before the
+        # save (below), as the params may move while the relevance judge runs.
+        shown = request.data.get('shown')
+        if shown is not None and shown_params_changed(item, shown):
+            return Response({'error': 'params_changed', 'code': 'params_changed',
+                             'params': item.params}, status=status.HTTP_409_CONFLICT)
         text = (request.data.get('text') or '').strip()
         if item.kind in ('explanation', 'clarify') and not text:
             return Response({'error': 'text_required'}, status=status.HTTP_400_BAD_REQUEST)
@@ -169,7 +207,12 @@ class ResolutionItemResolveView(APIView):
                     verdict = judge_answer_relevance(question, text)
                 if not verdict['on_topic']:
                     return Response({'resolved': False, 'nudge': verdict['nudge']})
-        resolve_item(item, text=text, by='student')
+        if shown is None:
+            resolve_item(item, text=text, by='student')
+        else:
+            item, refused = _resolve_as_shown(item, shown, text)
+            if refused:
+                return refused
         # Vircle Airtable push (2026-09-09): the student just said "installed, and this is my
         # mobile" — that is the agreed moment Vircle is told WHO to expect (never earlier: the
         # student may register with a different phone than the application's). Best-effort by

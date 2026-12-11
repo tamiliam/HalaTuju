@@ -84,10 +84,34 @@ SCHOLAR_CALLERS = ('admin_invited_a', 'scholars_viewer_a', 'scholars_manager_a')
 #: `review` (the test assigns app_a to it). Not manifest columns: `test_money_past_the_award_needs_view_scholars`
 #: holds them refused on every money act on app_a's file.
 MONEY_CALLERS = ('see_all_prepare_a', 'review_prepare_a')
+#: TD-921: Manage applications (`students.manage`) alone. Not a manifest column. It brings no Applications read
+#: (`b40_scope` asks `see_all` / `review` / `qc`), so, like the writers above, it writes nowhere: the case-stage
+#: replay sweeps it, and `test_td921_no_widening` holds it to the close and reopen doors.
+MANAGE_APP_CALLERS = ('apps_manage_only_a',)
 
 #: S3 / M4b: the wallet-credit seats, by key and not by label. Not manifest columns: `test_access_matrix` holds
 #: them to the credit routes and drives one credit through the chain (`test_a_credit_runs_by_switch`).
 CREDIT_CALLERS = ('sponsors_editor_a',)
+
+#: S5 (owner 3 Dec, Q1 = B, Q5): the mentor callers, by assignment and not by label. Not manifest columns but
+#: `mentor_a` (the assigned one): `test_s5_nobody_changes` holds them to the activity POST and every other scholar
+#: write. `mentor_unassigned_a` mentors nobody; `mentor_past_a`'s assignment to student A has ENDED;
+#: `staff_mentor_view_a` is a team member with View scholars (not Manage) holding a mentor record — student A
+#: has ONE open assignment (mentor_a's), so the test moves it to them inside a rolled-back block.
+MENTOR_CALLERS = ('mentor_a', 'mentor_unassigned_a', 'mentor_past_a', 'staff_mentor_view_a')
+
+#: S6b-2c' (owner 6 Dec, Invite > Sign-in > Membership > Role): the three callers that prove the order at every
+#: door. Not manifest columns: `test_access_matrix` sweeps them against `member_a`'s answer (the self doors
+#: only: profile, sign-in, role). `invitee_pending` holds an open staff invitation, has never signed in, and
+#: carries the keys an old invite wrote (an invitee holds none: only a member does); `member_no_role` is a
+#: bare signed-in member with no open membership; `reviewer_all_off` is in Reviewers with every switch off
+#: (owner Q5: listed there, yet refused at every Reviewer door).
+PENDING_CALLERS = ('invitee_pending', 'member_no_role', 'reviewer_all_off', 'invitee_d2')
+#: S6b-2d: `invitee_d2` is a pending invitee AFTER D2 bucket 1 (`prune_never_signed_in`): bare `member`, no keys,
+#: never signed in, an open staff invitation carrying its intended role (reviewer). Swept with the three above.
+#: `keys_no_join` (TD-947) is signed in and holds the `review` key on its row, but has NO membership (owner Q8: a
+#: key alone seats nobody). Not a manifest column: `test_access_matrix` records what it opens, as it stands.
+KEYS_NO_JOIN = 'keys_no_join'
 
 #: Callers that authenticate with a shared secret instead of a JWT. They carry no JWT, so on every
 #: other route they ARE the anonymous caller (only the three internal views read these headers —
@@ -301,7 +325,7 @@ def build_world():
     from apps.scholarship import pool
     from apps.scholarship.models import (
         AwardWithdrawalRequest, BankAccount, Consent, Disbursement, Donation, GraduationMessage,
-        Invitation, Invoice, InvoiceReceipt, Letter, MentorAssignment, OrgBillingCorrection,
+        Invitation, Invoice, InvoiceReceipt, Letter, Mentor, MentorAssignment, OrgBillingCorrection,
         OrgRequest, PaymentRun, PaymentRunItem, ProgrammeReferralSource, Referee, ResolutionItem,
         SemesterResult, Sponsor, SponsorProgrammeMembership, Sponsorship,
     )
@@ -368,6 +392,11 @@ def build_world():
     PartnerAdmin.objects.filter(pk=w.scholars_manager_a.pk).update(permissions=[*viewer, 'scholars.approve'])
     for who in (w.admin_invited_a, w.scholars_viewer_a, w.scholars_manager_a):
         who.refresh_from_db()
+    # S5 (Q5): View scholars (the viewer's list, no Manage) and a mentor record of organisation A.
+    w.staff_mentor_view_a = make_admin('admin', owning_org=w.org_a, pre_s4=True)
+    PartnerAdmin.objects.filter(pk=w.staff_mentor_view_a.pk).update(
+        permissions=viewer, mentor=Mentor.objects.create(organisation=w.org_a))
+    w.staff_mentor_view_a.refresh_from_db()
     # Review round 2 (H1): two keys that WRITE but give no READ of a case, outside JWT_ROLES like the
     # granted member. `test_access_matrix` sweeps them in the case-stage replay, where they are allowed nowhere.
     # S4: `scholars_only_a` is View scholars alone (made as before 0101, so it writes nothing at all now), and
@@ -381,6 +410,7 @@ def build_world():
     w.see_all_prepare_a = make_admin('admin', owning_org=w.org_a, permissions=['see_all', 'payments_prepare'])
     w.review_prepare_a = make_admin('reviewer', owning_org=w.org_a, permissions=['review', 'payments_prepare'])
     w.approve_only_a = make_admin('admin', owning_org=w.org_a, permissions=['students.approve'])
+    w.apps_manage_only_a = make_admin('admin', owning_org=w.org_a, permissions=['students.manage'])
     w.qc_a = make_admin('qc', owning_org=w.org_a)
     w.reviewer_a = make_admin('reviewer', owning_org=w.org_a, gifts=[w.gift_a])
     w.reviewer_a2 = make_admin('reviewer', owning_org=w.org_a, gifts=[w.gift_a])
@@ -390,6 +420,8 @@ def build_world():
     w.source_a = make_admin('source_partner', owning_org=w.org_a, source=w.source_obj_a)
     w.mentor_a = make_admin('mentor', owning_org=w.org_a)
     w.mentor_obj_a = w.mentor_a.mentor
+    w.mentor_unassigned_a = make_admin('mentor', owning_org=w.org_a)
+    w.mentor_past_a = make_admin('mentor', owning_org=w.org_a)
 
     w.student_a = make_shortlistable_student()
     w.student_b = make_shortlistable_student()
@@ -399,6 +431,9 @@ def build_world():
     # guarantor-PIN routes have a rightful caller: they act on the caller's own current case.
     w.app_b = make_application('awarded', cohort=w.cohort_a, student=w.student_b,
                                reviewer=w.reviewer_a2)
+    # S5: an ENDED assignment of `mentor_past_a` to student A, then mentor_a's open one.
+    past = MentorAssignment.objects.create(application=w.app_a, mentor=w.mentor_past_a.mentor)
+    MentorAssignment.objects.filter(pk=past.pk).update(ended_at=timezone.now())
     MentorAssignment.objects.create(application=w.app_a, mentor=w.mentor_obj_a)
 
     # ── money around student A ──
@@ -513,6 +548,20 @@ def build_world():
     from apps.courses.models import PartnerAdmin
     PartnerAdmin.objects.update(first_seen_at=now)
 
+    # S6b-2c': the order's three callers, made AFTER the stamp above (the invitee must stay never-signed-in).
+    w.invitee_pending = make_admin('admin', owning_org=w.org_a, first_seen_at=None, joined=False)
+    Invitation.objects.create(
+        audience='staff', email=w.invitee_pending.email, name='Waiting', code=f'am-pending-{w.org_a.pk}',
+        expires_at=now + datetime.timedelta(days=7), partner_admin=w.invitee_pending)
+    w.member_no_role = make_admin('member', owning_org=w.org_a)
+    w.reviewer_all_off = make_admin('reviewer', owning_org=w.org_a, permissions=[])
+    # S6b-2d: D2 bucket 1's shape (role bare, keys none, still never signed in, the invitation keeps the role).
+    w.invitee_d2 = make_admin('member', owning_org=w.org_a, first_seen_at=None, permissions=[])
+    Invitation.objects.create(
+        audience='staff', email=w.invitee_d2.email, name='Waiting', role='reviewer', code=f'am-d2-{w.org_a.pk}',
+        expires_at=now + datetime.timedelta(days=7), partner_admin=w.invitee_d2)
+    w.keys_no_join = make_admin('reviewer', owning_org=w.org_a, permissions=['review'], joined=False)
+
     # ── one client per caller ──
     w.clients = {}
     for role in JWT_ROLES:
@@ -524,6 +573,7 @@ def build_world():
     for role in SECRET_ROLES:
         w.clients[role] = APIClient(raise_request_exception=False)
     for role in ('admin_granted_a', *WRITERS_WITHOUT_A_READ, *PAYMENT_CALLERS, *CREDIT_CALLERS, *SCHOLAR_CALLERS,
-                 *MONEY_CALLERS):
+                 *MONEY_CALLERS, *MANAGE_APP_CALLERS, *PENDING_CALLERS, KEYS_NO_JOIN,
+                 *(r for r in MENTOR_CALLERS if r not in JWT_ROLES)):
         w.clients[role] = authed_client(getattr(w, role), APIClient(raise_request_exception=False))
     return w

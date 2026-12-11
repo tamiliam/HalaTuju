@@ -91,11 +91,11 @@ def interleaved_layout(rows, *, year='2025', **who):
     return '\n'.join(out) + '\n' + _TAIL.format(year=year)
 
 
-_WHO_A = dict(name='MEENA A/P TESTRAJ', member_no='90000017', nric='850505105050',
+_WHO_A = dict(name='MEENA A/P TESTRAJ', member_no='90000017', nric='030303140202',
               employer='000123456', stmt_date='31/05/2026', balance='31,250.40')
-_WHO_B = dict(name='KUMARAN A/L CONTOHAN', member_no='90000025', nric='780808085858',
+_WHO_B = dict(name='KUMARAN A/L CONTOHAN', member_no='90000025', nric='030303140204',
               employer='000654321', stmt_date='31/12/2025', balance='182,004.15')
-_WHO_C = dict(name='SITI BINTI SAMPEL', member_no='90000033', nric='900909095959',
+_WHO_C = dict(name='SITI BINTI SAMPEL', member_no='90000033', nric='030303140207',
               employer='000777888', stmt_date='30/06/2026', balance='64,880.00')
 
 #: BLOCK order, five equal months. Majikan 230.00 + Ahli 195.00 = 425.00 each, so the totals are
@@ -141,6 +141,47 @@ TIADA = (_head(year='2026', **_WHO_A) + '- Tiada Transaksi\n' + _TAIL.format(yea
 #: contribution table is not there to read → 'unknown' (TD-319's case).
 TRUNCATED = _HEAD.format(**_WHO_B, year='2026').split('JUMLAH SIMPANAN')[0] + \
     'JUMLAH SIMPANAN: RM12,000.00\n'
+
+#: TD-EPF part 2: the myEPF PDF TEXT LAYER (not OCR). Its layout, copied from a masked view of two
+#: real statements: inline "label : value" rows, and a NOTE under RINGKASAN AKAUN whose sentence
+#: says "jumlah simpanan" ABOVE the real "JUMLAH SIMPANAN: RM<x>" line. The sentence has a comma
+#: before its only figure (an age), so the first-match read took ',' and stored a bare 'RM'.
+#: Every name, number, address, amount and the note's wording here is INVENTED.
+TEXT_LAYER_NOTE = ('Akaun 55 merujuk kepada jumlah simpanan yang dipindahkan dari Akaun Persaraan, '
+                   'Akaun Sejahtera dan Akaun Fleksibel apabila ahli mencapai umur 55')
+TEXT_LAYER = f"""1)
+2)
+3)
+SULIT DAN PERSENDIRIAN
+
+RAVI A/L CONTOHSAMY
+NO 12 JALAN CONTOH 4/1
+48000 RAWANG
+Selangor
+PENYATA AHLI TAHUN 2026
+RINGKASAN AKAUN
+**Nota:
+Dividen Tahun 2025: Dividen Telah Dikreditkan
+{TEXT_LAYER_NOTE}
+tahun.
+No. Ahli KWSP : 90000041 Tarikh Penyata : 31/10/2026
+No. Kad Pengenalan : 030303140208
+No. Majikan : 000999111
+JUMLAH SIMPANAN: RM8,150.00
+Jenis Akaun Baki Pembuka(RM) Masuk(RM) Keluar/Pindahan(RM) Dividen(RM) Jumlah(RM)
+Akaun Emas 100.00 50.00 0.00 0.00 150.00
+Akaun 55 8,000.00 0.00 0.00 0.00 8,000.00
+JUMLAH (RM) 8,150.00
+CARUMAN SEMASA
+*Caruman semasa merujuk kepada transaksi caruman bagi tahun 2026 sahaja.
+Bulan
+Caruman Transaksi Tarikh Caruman Majikan(RM) Caruman Ahli(RM) Jumlah(RM)
+Jan-26 Caruman 15/01/2026 300.00 250.00 550.00
+Feb-26 Caruman 16/02/2026 300.00 250.00 550.00
+JUMLAH (RM) 1,100.00
+PENGELUARAN
+- Tiada Transaksi
+"""
 
 #: name -> (text, the months a WHOLE table read gives, Σ Majikan, Σ Ahli), the last three None
 #: where the statement has no table to split.

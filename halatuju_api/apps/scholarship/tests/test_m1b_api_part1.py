@@ -136,15 +136,15 @@ class TestTheRowSaysWhatTheRemoveAnswers(_Base):
         super().setUp()
         self.cohort = make_cohort(owning_organisation=self.org)
         now = timezone.now()
-        self.never_rev = make_admin('reviewer', owning_org=self.org)
-        self.never_adm = make_admin('admin', owning_org=self.org)
-        self.never_busy = make_admin('reviewer', owning_org=self.org)
+        self.never_rev = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
+        self.never_adm = make_admin('admin', owning_org=self.org, first_seen_at=None)
+        self.never_busy = make_admin('reviewer', owning_org=self.org, first_seen_at=None)
         self.arrived_rev = make_admin('reviewer', owning_org=self.org, first_seen_at=now)
         self.busy_rev = make_admin('reviewer', owning_org=self.org, first_seen_at=now)
-        self.never_both = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'scholars'])
+        self.never_both = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'scholars'], first_seen_at=None)
         # M1b part 2: `_plan_remove` asks about unfinished payment runs before the last group, so a
         # never-signed-in admin holding a run reads `run_in_progress`, not `not_arrived`.
-        self.never_runner = make_admin('admin', owning_org=self.org)
+        self.never_runner = make_admin('admin', owning_org=self.org, first_seen_at=None)
         _run(self.org, by=self.never_runner.email)
         for who in (self.never_busy, self.busy_rev):
             make_application('assigned', reviewer=who, cohort=self.cohort)
@@ -170,6 +170,16 @@ class TestTheRowSaysWhatTheRemoveAnswers(_Base):
         # `_refuse_no_group`'s order: not signed in is said before the open case.
         self.assertEqual(sta.row_fields(self.lead, [self.never_busy], open_counts={self.never_busy.pk: 1})
                          [self.never_busy.pk]['remove'], {'reviewers': sta.NOT_ARRIVED})
+
+    def test_a_revoked_never_signed_in_last_group_does_not_send_you_to_invitations(self):
+        # Revoking closed their invitation, so "withdraw it on Invitations" was a dead end: the row
+        # reads its own code instead. A revoked person who HAS signed in keeps `last_table`.
+        PartnerAdmin.objects.filter(pk__in=[self.never_rev.pk, self.arrived_rev.pk]).update(is_active=False)
+        self.never_rev.refresh_from_db()
+        self.arrived_rev.refresh_from_db()
+        fields = sta.row_fields(self.lead, [self.never_rev, self.arrived_rev])
+        self.assertEqual(fields[self.never_rev.pk]['remove'], {'reviewers': sta.REVOKED_NOT_ARRIVED})
+        self.assertEqual(fields[self.arrived_rev.pk]['remove'], {'reviewers': sta.LAST_TABLE})
 
     def test_every_row_matches_the_action(self):
         expected = {

@@ -24,7 +24,7 @@ The rule (settled 2026-05-24 — see docs/scholarship/b40-decision-redesign-plan
                    else gross household income <= income_ceiling (the DOSM B40 line)
                    → PASS (bucket B);
                    else (above the B40 ceiling) the large-family safety net:
-                   per-capita (household_income / household_size) < per_capita_ceiling
+                   per-capita (household_income / household_size) <= per_capita_ceiling
                    → PASS (bucket B); else REJECT
   → SHORTLIST if all pass, else REJECT.  No score, no weights, no hardship flags.
   (2026-06: anyone at/under the B40 gross ceiling is in; per-capita now only rescues
@@ -247,7 +247,8 @@ def _income_ok(profile, cohort):
       • Gross household income <= the B40 ``income_ceiling`` → PASS (bucket B):
         anyone at or below the DOSM B40 line is in, regardless of household size.
       • Above the B40 ceiling → the large-family safety net: per-capita
-        (income / size) < ``per_capita_ceiling`` → PASS (bucket B); else REJECT (need).
+        (income / size) <= ``per_capita_ceiling`` → PASS (bucket B; on the line passes, ruling A,
+        27 Nov 2026); else REJECT (need).
     """
     ceiling = cohort.income_ceiling
     pc_ceiling = cohort.per_capita_ceiling
@@ -271,27 +272,52 @@ def _income_ok(profile, cohort):
     if not inc:
         return False, '', 'no STR and household income not provided'
 
-    # B40 by gross income — at or below the ceiling is in, whatever the family size.
+    # The gift's household line — at or below it is in, whatever the family size. The wording
+    # names the gift's own lines, never "B40" (criteria S3a, owner 26 Nov 2026), and is identical
+    # to `criteria.income_ok` (replay_criteria compares the reasons).
     if ceiling is not None and inc <= ceiling:
-        return True, 'B', f'household income RM{inc:.0f} <= RM{ceiling} (B40)'
+        return True, 'B', f'household income RM{inc:.0f} <= RM{ceiling} (household line)'
 
     # Above the gross ceiling (or none set) — the large-family rescue, if this programme offers it.
     if pc_ceiling is None:
         return False, '', f'income RM{inc:.0f} > RM{ceiling}'
     size = getattr(profile, 'household_size', None) if profile else None
     if not size or size <= 0:
-        return False, '', (f'income RM{inc:.0f} > RM{ceiling} '
-                           f'and household size not provided')
+        return False, '', f'{income_above(inc, ceiling)} and household size not provided'
     per_capita = inc / size
-    if per_capita < pc_ceiling:
-        return True, 'B', (f'income RM{inc:.0f} above B40 ceiling but per-capita '
-                           f'RM{per_capita:.0f} < RM{pc_ceiling}')
-    return False, '', (f'income RM{inc:.0f} > RM{ceiling} and per-capita '
-                       f'RM{per_capita:.0f} >= RM{pc_ceiling}')
+    # Ruling A (owner, 27 Nov 2026): ON the per-person line passes ("at most RM Y"). Changed here
+    # too, though this is the replay's yardstick: `criteria.income_ok` and this must agree, or the
+    # replay reports a false difference at the line and `rescore_pending_decisions` HOLDS every
+    # pending row on it (new != old) instead of re-scoring it to the ruled answer.
+    if per_capita <= pc_ceiling:
+        above = f' > RM{ceiling} but' if ceiling is not None else ','
+        return True, 'B', (f'income RM{inc:.0f}{above} per-capita '
+                           f'RM{per_capita:.0f} <= RM{pc_ceiling} (per-person line)')
+    return False, '', (f'{income_above(inc, ceiling)} and per-capita '
+                       f'RM{per_capita:.0f} > RM{pc_ceiling}')
+
+
+def income_above(inc, ceiling):
+    """The opening of an income refusal: "income RM X > RM <household line>", or - a gift with
+    only a per-person line (criteria Sprint 3b) - "income RM X" alone, never "> RMNone". Shared
+    with `criteria.income_ok`, so both gates word a refusal identically (replay_criteria compares)."""
+    return f'income RM{inc:.0f} > RM{ceiling}' if ceiling is not None else f'income RM{inc:.0f}'
 
 
 def evaluate(application, cohort):
-    """Return a ShortlistResult for the application against the cohort thresholds."""
+    """Return a ShortlistResult for the application against the intake's criteria TREE.
+
+    Criteria editor Sprint 2: the gate reads `ScholarshipCohort.criteria` (`criteria.tree_of`: the
+    stored tree, or - while it is NULL - today's meaning of the old columns, exactly
+    `evaluate_columns`; so the deploy changes no decision, and intake 5's switch waits for
+    `build_criteria_trees --apply`). The columns gate below stays as `evaluate_columns`: the
+    replay's yardstick and the guard in `rescore_pending_decisions` (owner ruling 6)."""
+    from . import criteria     # criteria imports this module at the top
+    return criteria.evaluate(application, criteria.tree_of(cohort))
+
+
+def evaluate_columns(application, cohort):
+    """The pre-Sprint-2 gate on the cohort's columns. Return a ShortlistResult."""
     profile = getattr(application, 'profile', None)
 
     # 1. Hard gates → 'ineligible' (out of scope, not a merit/need shortfall)

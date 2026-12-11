@@ -25,8 +25,12 @@ export const basicsStatuses: ManualChapter = {
             sponsor funds the student.</li>
             <li><strong>Rejected</strong> / <strong>Expired</strong> — declined, or lapsed without completing. A
             rejected case carries one small chip saying where it was turned down: <em>merit</em>, <em>need</em>,
-            <em> state</em>, <em>shortlisted</em>, <em>before interview</em>, <em>interview</em>, <em>qc</em> or
-            <em> contractual</em>.</li>
+            <em> state</em>, <em>ineligible</em>, <em>shortlisted</em>, <em>before interview</em>,
+            <em> interview</em>, <em>qc</em> or <em>contractual</em>. A case that is not rejected may carry
+            a <em>rules error</em> chip: its intake&rsquo;s saved entry rules could not be read, so nothing
+            about that rule is shown for it. The saved rules need a technical correction: contact the
+            technical team. The gift&rsquo;s Rules tab shows a warning for that intake and will not save,
+            and the intake cannot be opened until it is corrected.</li>
           </ul>
           <span className="mt-2 block">Most review work happens on <em>Awaiting review</em> and
           <em> Interviewing</em>; QC work is on <em>Interviewed</em> (awaiting QC).</span></>
@@ -36,7 +40,7 @@ export const basicsStatuses: ManualChapter = {
       anchor: 'status-colours',
       title: 'Reopened',
       body: (
-        <>If a recorded decision is <strong>reopened</strong> (only a super-admin can do this), the case shows a
+        <>If a recorded decision is <strong>reopened</strong> (anyone holding <em>Manage applications</em> can do this), the case shows a
         <strong> Reopened</strong> banner and returns to the reviewer to revise. It&rsquo;s the one way a
         finished case comes back — everything else moves forward.</>
       ),

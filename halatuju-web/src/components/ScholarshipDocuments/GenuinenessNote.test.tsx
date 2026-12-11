@@ -77,16 +77,23 @@ describe('GenuinenessNote — an uploaded sample (H9)', () => {
       'This looks like a sample, not your real document. Please upload your own.')
   })
 
-  test('the IC checklist says sample, not "not a real MyKad", for a flagged sample', () => {
-    const ic = (seen: string) => ({
-      id: 1, doc_type: 'ic', vision_run_at: '2026-11-01T09:00:00Z', vision_nric: '', vision_name: '',
-      vision_nric_verdict: '', vision_name_verdict: '',
-      authenticity: { status: 'not_ic', reason: '', doc_seen: seen },
-    }) as unknown as ApplicantDocument
-    const { unmount } = render(<ICChecklist doc={ic('sample_document')} t={t} />)
+  // chip S9 B2: the IC card draws the note the SERVER served (key 'genuineness', kind 'note', its label).
+  const ic = (chips: unknown[]) => ({
+    id: 1, doc_type: 'ic', vision_run_at: '2026-11-01T09:00:00Z', vision_nric: '', vision_name: '',
+    vision_nric_verdict: '', vision_name_verdict: '',
+    authenticity: { status: 'not_ic', reason: '', doc_seen: 'sample_document' }, chips,
+  }) as unknown as ApplicantDocument
+  const note = (label: string) => ({ key: 'genuineness', status: 'partial', state: 'amber', student_action: 'none',
+    kind: 'note', label: `scholarship.docs.${label}` })
+
+  test('the IC checklist draws the served sample-copy note', () => {
+    render(<ICChecklist doc={ic([note('genuineness.sampleDoc')])} t={t} />)
     expect(screen.getByText('scholarship.docs.genuineness.sampleDoc')).toBeTruthy()
-    unmount()
-    render(<ICChecklist doc={ic('')} t={t} />)
-    expect(screen.getByText('scholarship.docs.icCheck.notGenuine')).toBeTruthy()
+  })
+
+  test('B1: no served note chip, no amber note, even when the raw authenticity says not genuine', () => {
+    const { container } = render(<ICChecklist doc={ic([])} t={t} />)
+    expect(container.textContent).not.toContain('genuineness')
+    expect(container.querySelector('.bg-caution-50')).toBeNull()
   })
 })

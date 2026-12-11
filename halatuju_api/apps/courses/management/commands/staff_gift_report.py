@@ -7,8 +7,9 @@ rows nobody is known to have chosen that: they predate the rule that a reviewer 
 gifts. The OWNER decides each row (some gifts, or every gift) and sets it on Team → Reviewers.
 
 "Reviewer" here means everyone who REVIEWS: the reviewer role plus any team member given `review`
-(`staff_gift.unchosen_rows`, the assignable list's rule). It prints the row id, the role, the organisation code, whether the account is switched on, whether
-a first sign-in is on record, and how many gifts the organisation runs. No name and no email.
+(`staff_gift.unchosen_rows`, the assignable list's rule). A pending invitee (never signed in) is NOT
+listed until they sign in (owner's rule, 2 Dec 2026). It prints the row id, the role, the organisation
+code, whether the account is switched on, and how many gifts the organisation runs. No name and no email.
 """
 from django.apps import apps
 from django.core.management.base import BaseCommand
@@ -36,6 +37,5 @@ class Command(BaseCommand):
             self.stdout.write('\t'.join([
                 str(row.id), row.role, org,
                 'yes' if row.is_active else 'no',
-                'yes' if row.first_seen_at else 'not recorded',
                 str(gifts[row.owning_organisation_id]),
             ]))

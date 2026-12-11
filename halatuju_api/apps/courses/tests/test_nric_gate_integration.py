@@ -113,7 +113,7 @@ class NricGateIntegrationTest(TestCase):
     def test_authenticated_user_with_nric_can_save(self):
         """Authenticated user WITH NRIC can access protected endpoints."""
         user_id = 'user-with-nric-integration'
-        StudentProfile.objects.create(supabase_user_id=user_id, nric='010101-01-1234')
+        StudentProfile.objects.create(supabase_user_id=user_id, nric='030303-01-1234')
         _setup_auth_with_anon(self, user_id, is_anonymous=False)
         try:
             response = self.client.post(
@@ -161,7 +161,7 @@ class NricGateIntegrationTest(TestCase):
         try:
             response = self.client.post(
                 '/api/v1/profile/claim-nric/',
-                {'nric': '010101-01-1234'},
+                {'nric': '030303-01-1234'},
                 format='json',
             )
             # Should NOT be 403 (claim-nric is whitelisted)

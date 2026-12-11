@@ -4,6 +4,7 @@ Resolving a programme/round, creating an application, scoring and releasing it.
 Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
 """
+import logging
 from datetime import timedelta
 
 from django.utils import timezone
@@ -15,6 +16,8 @@ from ..models import ScholarshipApplication, ScholarshipCohort
 from ..shortlisting import evaluate
 from .errors import AmbiguousOpenCohort
 from .profile_sync import _APP_FIELDS, build_intake_snapshot, sync_profile_fields
+
+logger = logging.getLogger('apps.scholarship.services')
 
 
 
@@ -162,7 +165,7 @@ def create_application(*, profile, cohort, validated_data, to_email, lang='en', 
     # Promote the declaration signature — the name the student deliberately typed
     # "as in their IC" on the truthfulness declaration — to the canonical profile
     # name. It is the most reliable name we hold: the About Me field is pre-filled
-    # from the Google sign-in display name (often a handle like "Sharmila 1204") and
+    # from the Google sign-in display name (often a handle like "Devika 1204") and
     # can ride through unchanged, whereas the declaration is a deliberate, gated
     # capture. Promoting it means profile.name carries the real legal name from
     # submit onward, so every identity check, email and sponsor profile reads it
@@ -345,19 +348,61 @@ def rescore_pending_decisions():
     applicants are judged by the new rule before their verdict goes out. Decisions
     already released (and emailed) are NEVER touched. A decision whose verdict stays the
     same keeps its send time; one whose verdict flips is re-timed from submitted_at by the
-    new verdict's current delay (TD-369). Returns a summary of any flips."""
+    new verdict's current delay (TD-369). Returns a summary of any flips.
+
+    ⚠ OWNER RULING 6 (criteria editor Sprint 2, 2026-11-26): existing decisions must not change by
+    the switch to the criteria tree. A pending application that was ALREADY SCORED, whose stored
+    verdict is what the old columns gate still says, but which the tree would decide differently
+    (today only intake 5's SPM-only students, the CGPA trap switched off) is HELD: not re-scored,
+    its stored decision kept, its id listed under 'held' for a person to look at. Never silent.
+    A fresh scoring (submit, or an unscored row) always uses the tree.
+
+    TD-774 (criteria Sprint 3b): an intake whose STORED tree is refused (`StoredTreeRefused`) is
+    checked BEFORE any of its rows is touched and skipped WHOLE - logged at ERROR, listed under
+    'refused_intakes' ({id, code}) - and the other intakes carry on. Never half-applied.
+
+    Review R1 (criteria Sprint 3), should-fix 4: the hold is for THE SWITCH-OVER only - an intake
+    whose stored tree is its columns' tree (`criteria_write.same_tree` with `from_legacy`). Once
+    the criteria API stores a tree the columns cannot say, the columns are a partial picture of the
+    rules: comparing against them would hold rows the edit is meant to re-score, so that intake's
+    rows are re-scored on the tree."""
+    from ..criteria import StoredTreeRefused, from_legacy, tree_of
+    from ..criteria_write import same_tree
+    from ..shortlisting import evaluate_columns
     pending = list(
         ScholarshipApplication.objects
         .filter(status='submitted', decision_released_at__isnull=True)
         .select_related('cohort', 'profile', 'owning_organisation__configuration')
     )
-    changed = []
+    changed, held, refused, refused_ids, skipped = [], [], [], set(), 0
+    beyond_ids = set()
+    for cohort in {a.cohort_id: a.cohort for a in pending if a.cohort_id}.values():
+        try:
+            tree_of(cohort)
+        except StoredTreeRefused:
+            logger.error('rescore_pending_decisions: intake %s (%s) skipped whole: its stored '
+                         'criteria tree is refused', cohort.id, cohort.code)
+            refused.append({'id': cohort.id, 'code': cohort.code})
+            refused_ids.add(cohort.id)
+            continue
+        if cohort.criteria is not None and not same_tree(cohort.criteria, from_legacy(cohort)):
+            beyond_ids.add(cohort.id)
     for application in pending:
+        if application.cohort_id in refused_ids:
+            skipped += 1
+            continue
         before = application.verdict
+        if before and application.cohort_id not in beyond_ids:
+            new = evaluate(application, application.cohort)
+            old = evaluate_columns(application, application.cohort)
+            if new.verdict != old.verdict and before == old.verdict:
+                held.append(application.id)
+                continue
         result = score_application(application, rescore=True)
         if result.verdict != before:
             changed.append({
                 'id': application.id, 'from': before or '(unscored)',
                 'to': result.verdict, 'reason': result.reason,
             })
-    return {'rescored': len(pending), 'changed': changed}
+    return {'rescored': len(pending) - len(held) - skipped, 'changed': changed, 'held': held,
+            'refused_intakes': refused}

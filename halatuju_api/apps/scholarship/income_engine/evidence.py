@@ -22,9 +22,10 @@ from ..genuineness.bands import stored_status
 from ..document_snapshot import has_live_doc, latest_doc
 from ..income_str_ownership import str_check_names_a_stranger
 from .identity_checks import _cluster_docs, _member_ic_doc, student_income_ic_check, student_income_proof_check
-from .relationships import effective_working_members, relationship_doc_for
+from .relationships import (effective_working_members, marker_out_of_place, relationship_doc_for,
+                            student_name_for_link)
 from .salary_figures import _doc_fields, _epf_monthly_salary
-from .str_route import STR_NOT_THIS_YEAR_STATES, student_str_check
+from .str_route import STR_FAILED_STATES, STR_NOT_THIS_YEAR_STATES, student_str_check
 
 
 def has_valid_str(application):
@@ -114,7 +115,8 @@ def str_not_breached(application):
         return False
     sc = student_str_check(str_doc)
     cs = (sc or {}).get('current_status', '')
-    if not cs or cs in ('wrong_type', 'rejected') + STR_NOT_THIS_YEAR_STATES:   # failed, or not this year's
+    # failed (TD-718: a received / appeal-pending page too), or not this year's
+    if not cs or cs in STR_FAILED_STATES + STR_NOT_THIS_YEAR_STATES:
         return False
     auth = stored_status(getattr(str_doc, 'vision_fields', None))           # TD-293
     return not (auth and auth not in ('genuine', 'likely_genuine'))   # a positive non-genuine call → breached
@@ -161,9 +163,13 @@ def usable_salary_slip(application, member) -> bool:
     requirement. SOFT: the miss becomes a Check-2 're-upload the payslip' item, never a hard trap.
     TD-410 (owner 2026-10-27, option A): a slip flagged as possibly FAKE no longer counts either
     (`income_shown.proof_flagged`); an INFORMAL slip (`suspect`, family `informal`) and one with no
-    genuineness signal still do."""
+    genuineness signal still do.
+    Job-list split: a recently unemployed member's slip older than 12 months does not count
+    (``freshness.slip_too_old_for_member``)."""
     from ..income_shown import proof_flagged
+    from .freshness import slip_too_old_for_member
     return any(not proof_flagged(d, 'salary_slip')
+               and not slip_too_old_for_member(application, d, member=member)
                for d in _cluster_docs(application, member, 'salary_slip'))
 
 
@@ -246,6 +252,18 @@ def cluster_income_matched(application, member):
     return income_shown(application, member).shown or str_recipient_matched(application)
 
 
+def _cluster_link_status(application, icc):
+    """The card's link to the student AS THE STUDENT-SIDE GATES READ IT. OCR-15 part B review: a
+    parentage marker only out of place (the card's ``name_status`` 'pending' for that reason alone)
+    was 'match' before part B, so every gate built on this cluster stays exactly as today; only the
+    reviewer's verdict sees the 'pending' (part B never adds a red, a block or a ticket)."""
+    st = icc.get('name_status')
+    if st == 'pending' and marker_out_of_place(
+            icc.get('member') or '', student_name_for_link(application), (icc.get('name') or '').strip()):
+        return 'match'
+    return st
+
+
 def member_cluster_complete(application, member):
     """True when this working member's salary-route income cluster is COMPLETE and COHERENT on its
     own — the unit behind the "one complete, clean earner cluster is enough to submit" gate (owner
@@ -267,11 +285,14 @@ def member_cluster_complete(application, member):
     if ic is None:
         return False
     icc = student_income_ic_check(ic)
-    if not icc or not icc.get('readable') or icc.get('name_status') != 'match':
+    if not icc or not icc.get('readable') or _cluster_link_status(application, icc) != 'match':
         return False
     if not member_income_evidenced(application, member):
         return False
+    from .freshness import slip_too_old_for_member
     for p in _cluster_docs(application, member, 'salary_slip'):
+        if slip_too_old_for_member(application, p, member=member):
+            continue                  # job-list split, review round 2 (N1): it counts for nothing
         pc = student_income_proof_check(p)
         if pc and 'mismatch' in (pc.get('name_status'), pc.get('nric_status')):
             return False

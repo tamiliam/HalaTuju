@@ -160,17 +160,15 @@ const ALLOWED: Entry[] = [
   ['app/admin/organisation/staff/page.tsx', "subRole === 'reviewer' && (", 1, 'TARGET', 'the role being invited decides the gift fields'],
   ['app/admin/organisation/staff/page.tsx', "subRole === 'reviewer' ? t(", 1, 'TARGET', 'the role being invited decides the gift fields'],
   ['app/admin/organisation/staff/page.tsx', "subRole === 'reviewer' && nothingTicked(rGifts)", 2, 'TARGET', 'a reviewer being invited needs at least one gift ticked (form check and button state)'],
-  ['app/admin/organisation/staff/page.tsx', "r === 'super' || !row.role", 1, 'TARGET', 'canCancel: which invitations may be cancelled (a rule about the invited role)'],
   ['components/admin/StaffAdmin.tsx', "a.role === 'super' || a.manageable === false", 1, 'TARGET', 'a super row is not acted on by the team'],
   ['components/admin/StaffAdmin.tsx', "orgAdmin={a.role === 'org_admin'}", 1, 'TARGET', 'an organisation admin row is labelled as one'],
   ['components/admin/StaffAdmin.tsx', "a.role === 'org_admin' && a.is_active && a.owning_org_id", 1, 'TARGET', 'the sole organisation admin cannot be removed'],
   ['components/admin/StaffAdmin.tsx', "x.role === 'org_admin' && x.is_active", 1, 'TARGET', 'the sole organisation admin cannot be removed'],
-  ['components/admin/PermissionEditor.tsx', "['reviewer', 'qc'].includes(view.role)", 1, 'TARGET', 'the edited person\'s unlisted keys'],
   ['components/admin/person/MentorGroupPage.tsx', "mentor?.mentor.staff_role === 'org_admin'", 1, 'TARGET', 'the mentor shown is an organisation admin'],
   ['components/admin/person/ReviewerGroupPage.tsx', "data.reviewer?.role === 'org_admin'", 1, 'TARGET', 'the reviewer shown is an organisation admin'],
   ['components/mentors/MentorsAdmin.tsx', "m.staff_role !== 'member'", 1, 'TARGET', 'returning mentors are staff, not members'],
-  ['lib/adminStaff.ts', "PROGRAMME_STAFF_ROLES = ['reviewer', 'admin', 'qc', 'org_admin', 'finance', 'member']", 1, 'TARGET', 'which listed people are programme staff'],
-  ['lib/adminStaff.ts', '(PROGRAMME_STAFF_ROLES as readonly string[]).includes(role)', 1, 'TARGET', 'which listed people are programme staff'],
+  ['lib/adminStaff.ts', "PROGRAMME_STAFF_ROLES = ['reviewer', 'admin', 'org_admin', 'member']", 1, 'TARGET', 'which listed people are programme staff'],
+  ['lib/adminStaff.ts', '(PROGRAMME_STAFF_ROLES as readonly string[]).includes(teamLabelRole(role))', 1, 'TARGET', 'which listed people are programme staff'],
   ['lib/adminStaff.ts', "a.role === 'partner'", 1, 'TARGET', 'the partner list'],
   ['lib/adminStaff.ts', "a.role === 'org_admin' && !a.is_super_admin", 1, 'TARGET', 'the organisation-admin list'],
   ['lib/assignOptions.ts', "isSuper || rv.role === 'reviewer'", 1, 'TARGET', 'who may be handed a case when the server serves no assignable flag'],
@@ -184,14 +182,16 @@ const ALLOWED: Entry[] = [
   ['app/admin/scholarship/[id]/view/ReviewerNotesCard.tsx', "n.author_role === 'reviewer'", 2, 'DISPLAY', 'names which side a note came from (#73), and tints it'],
   ['content/manual/index.ts', `${SUPER}) return 'super'`, 1, 'DISPLAY', 'the Guide\'s chapters by role'],
   ['content/manual/index.ts', `!role || ${SUPER}) return []`, 1, 'DISPLAY', 'the Guide\'s chapters by role'],
-  ['content/manual/index.ts', "role.role === 'reviewer' || role.role === 'qc' || role.role === 'org_admin'", 3, 'DISPLAY', 'the Guide\'s chapters by role'],
-  ['content/manual/index.ts', "|| role.role === 'admin' || role.role === 'finance')", 2, 'DISPLAY', 'the Guide\'s chapters by role'],
+  ['content/manual/index.ts', "role.role === 'reviewer' || role.role === 'org_admin' || role.role === 'admin'", 3, 'DISPLAY', 'the Guide\'s chapters by role'],
+  ['content/manual/index.ts', "role.role === 'finance') return 'admin'", 1, 'DISPLAY', 'the Guide\'s chapters by role'],
   ['content/manual/index.ts', "seesAllRoles = role === 'super' || role === 'org_admin'", 2, 'DISPLAY', 'the Guide\'s chapters by role'],
   ['content/manual/index.ts', "(TEAM_ROLES as readonly string[]).includes(role.role ?? '')", 1, 'DISPLAY', 'the Guide reads a team member\'s keys'],
+  ['content/manual/index.ts', "role.role === 'qc') return 'reviewer'", 1, 'DISPLAY', 'a leftover qc row reads as a Reviewer (S6c legacy read)'],
+  ['content/manual/faq.tsx', "own !== 'qc' ? ['qc']", 2, 'DISPLAY', 'the FAQ adds the Quality check audience for a holder of the qc switch'],
   ['content/manual/faq.tsx', "if (role === 'super') return ['everyone'", 1, 'DISPLAY', 'the FAQ\'s audiences by role'],
   ['content/manual/faq.tsx', "return role === 'super' || role === 'org_admin'", 2, 'DISPLAY', 'the FAQ\'s audiences by role'],
-  ['lib/profileCards.ts', "['admin', 'qc', 'reviewer', 'source_partner'].includes(role)", 1, 'DISPLAY', 'activity filter chips: a shortcut, never a fence'],
-  ['lib/profileCards.ts', "['admin', 'finance'].includes(role)", 1, 'DISPLAY', 'activity filter chips: a shortcut, never a fence'],
+  ['lib/profileCards.ts', "['admin', 'reviewer', 'source_partner'].includes(role)", 1, 'DISPLAY', 'activity filter chips: a shortcut, never a fence'],
+  ['lib/profileCards.ts', "role === 'admin'", 1, 'DISPLAY', 'activity filter chips: a shortcut, never a fence'],
   ['lib/profileCards.ts', "ctx.role === 'org_admin') lines.push", 1, 'DISPLAY', 'the "what you can do" lines on the profile'],
   ['lib/profileCards.ts', "ctx.role === 'partner') lines.push", 1, 'DISPLAY', 'the "what you can do" lines on the profile'],
   ['lib/profileCards.ts', "ctx.role === 'source_partner') lines.push", 1, 'DISPLAY', 'the "what you can do" lines on the profile'],
@@ -199,16 +199,16 @@ const ALLOWED: Entry[] = [
   ['lib/profileCards.ts', "ctx.role !== 'mentor' && mentorsNow(ctx)", 1, 'DISPLAY', 'the "what you can do" lines on the profile'],
   // ── NAVKEYS (2026-11-16): the navigation registry. The MENU class is gone: a row with a door reads it alone, a
   // row the server gates by a key names it (`perms`), and `roles` holds only WHO THE LOGIN IS (`admitsRow`).
-  ['lib/navigation.ts', "['super', 'admin', 'org_admin', 'partner', 'reviewer', 'qc', 'finance', 'source_partner', 'mentor', 'member']", 1, 'DISPLAY', 'ROLE_NAMES, the list of labels (held to the server\'s ROLE_CHOICES)'],
+  ['lib/navigation.ts', "['super', 'admin', 'org_admin', 'partner', 'reviewer', 'source_partner', 'mentor', 'member']", 1, 'DISPLAY', 'ROLE_NAMES, the list of labels (held to the server\'s ROLE_CHOICES)'],
   ['lib/navigation.ts', "roles: ['super']", 4, 'PLATFORM', 'Course data, Organisations, Referral partners, Billing rates: the platform super only'],
   ['lib/navigation.ts', "roles: ['super', 'partner']", 2, 'PLATFORM', 'Dashboard and Students: the platform super, and the referral-partner KIND whose two pages they are'],
-  ['lib/navigation.ts', "roles: ['super', 'org_admin', 'admin', 'finance', 'qc', 'reviewer', 'mentor']", 1, 'LANDING', 'Programmes, the front door every organisation login lands on (defaultRoute); a holder of programmes.edit is also admitted by its door (NAVKEYS review)'],
-  ['lib/navigation.ts', "roles: ['super', 'org_admin', 'admin', 'finance', 'qc', 'reviewer', 'source_partner']", 1, 'SERVER', 'the gift Overview row: the server shapes the page by keys (programme_overview.sections_for, LABELS) and refuses a login holding none; the row\'s list moves with TD-632'],
-  ['lib/navigation.ts', "roles: ['super', 'admin', 'org_admin', 'reviewer', 'qc', 'finance']", 2, 'DISPLAY', 'the Guide and FAQ rows: the roles the manual writes a chapter for (manualRole); help pages, never a fence'],
+  ['lib/navigation.ts', "roles: ['super', 'org_admin', 'admin', 'reviewer', 'mentor']", 1, 'LANDING', 'Programmes, the front door every organisation login lands on (defaultRoute); a holder of programmes.edit is also admitted by its door (NAVKEYS review)'],
+  ['lib/navigation.ts', "roles: ['super', 'org_admin', 'admin', 'reviewer', 'source_partner']", 1, 'SERVER', 'the gift Overview row: the server shapes the page by keys (programme_overview.sections_for, LABELS) and refuses a login holding none; the row\'s list moves with TD-632'],
+  ['lib/navigation.ts', "roles: ['super', 'admin', 'org_admin', 'reviewer']", 2, 'DISPLAY', 'the Guide and FAQ rows: the roles the manual writes a chapter for (manualRole); help pages, never a fence'],
   ['lib/navigation.ts', "roles: ['mentor']", 1, 'KIND', 'My students, the mentor login\'s own page (staff who mentor by the mentor record)'],
   ['lib/navigation.ts', "roles: ['source_partner']", 1, 'KIND', 'Applications for a source login renders its own page and endpoint; staff by the key'],
   ['lib/navigation.ts', "roles: ['source_partner', 'mentor']", 1, 'KIND', 'Scholars for a source or mentor login: its own page, or its own students; staff by the key'],
-  ['lib/staffPermissions.ts', "TEAM_ROLES = ['admin', 'finance', 'qc', 'reviewer']", 1, 'SERVER', 'the server\'s TEAM_ROLES (who carries a permission set), held by a drift test'],
+  ['lib/staffPermissions.ts', "TEAM_ROLES = ['admin', 'reviewer']", 1, 'SERVER', 'the server\'s TEAM_ROLES (who carries a permission set), held by a drift test'],
   ['lib/staffPermissions.ts', 'if (row.roles?.includes(role)) return true', 1, 'KIND', 'admitsRow: a row\'s KIND or PLATFORM logins (who the login is), never a staff role on a key row'],
   // ── FALSE: not a role ────────────────────────────────────────────────────────────────────────────────────
   ['app/admin/scholarship/[id]/view/QcPanel.tsx', "busy === 'qc' ? t(", 3, 'FALSE', 'a busy state named qc'],
@@ -289,8 +289,10 @@ describe('TD-623 / A10 (web): a role name is never a permission gate', () => {
     // About 90% of the 156 hits counted when this floor was set (TD-623 review): a scan that quietly loses a
     // pattern or a directory falls through it. S3 / M4b (23 Nov): 137 hits after the sprint DELETED the four
     // money role reads in `sponsorDetail.ts` (served flags now); the floor follows a deletion, never a lost
-    // read — the next test still pins every kept entry's exact count.
-    expect(HITS.length).toBeGreaterThanOrEqual(137)
+    // read — the next test still pins every kept entry's exact count. S6b: 136 after the PermissionEditor
+    // `unlisted` role read went with the would_leave_people hint (owner Q5).
+    // S6b: 135 after the Invitations Cancel/Resend buttons read served flags (decision A).
+    expect(HITS.length).toBeGreaterThanOrEqual(135)
     expect(HITS.some((h) => h.file === 'lib/superRole.ts')).toBe(true)
   })
 

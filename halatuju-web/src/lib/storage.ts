@@ -42,6 +42,9 @@ export const KEY_EXAM_TYPE = 'halatuju_exam_type'
  * editors when their form is finished, and synced to `profile.results_exam_type`.
  */
 export const KEY_RESULTS_EXAM_TYPE = 'halatuju_results_exam_type'
+/** Pre-U sprint, review round 2: when the STPM / third-route form was completed (ISO time), set
+ *  beside KEY_RESULTS_EXAM_TYPE and synced as `results_completed_at` (`lib/heldResultsLocal`). */
+export const KEY_RESULTS_COMPLETED_AT = 'halatuju_results_completed_at'
 
 /** Third results route (S2b): the Matriculation / Asasi / Diploma CGPA AS PRINTED (number as string).
  *  Which of the three is KEY_EXAM_TYPE / KEY_RESULTS_EXAM_TYPE. The overall CGPA is never stored
@@ -121,6 +124,10 @@ export const KEY_SPONSOR_PENDING = 'halatuju_sponsor_pending'
 /** F4 — the referral code from a /sponsor?ref=<code> invite link. Captured on
  *  arrival and read at register time so attribution survives the sign-in round-trip. */
 export const KEY_SPONSOR_REF = 'halatuju_sponsor_ref'
+
+/** Pre-U sprint: the STPM-to-SPM switch they confirmed (`lib/resultsSwitch`) — in SESSIONSTORAGE,
+ *  as {state: 'confirmed' | 'ready', at}, good for 30 minutes after the yes (review round 1). */
+export const KEY_CLEAR_HELD_PENDING = 'halatuju_clear_held_pending'
 
 // ── Display constants ────────────────────────────────────────────────
 

@@ -9,7 +9,7 @@ export const ORG_ADMIN_PAGE_KEYS: readonly string[] = [
   'invitations.view', 'invitations.edit', 'team.view', 'sources.view', 'sources.edit',
   'sponsors.view', 'sponsors.edit', 'sponsors.approve', 'billing.view', 'billing.edit',
   'requests.view', 'requests.edit', 'requests.approve', 'settings.edit',
-  'students.view', 'students.edit', 'students.approve', 'contracts.view', 'contracts.edit', 'programmes.edit',
+  'students.view', 'students.edit', 'students.approve', 'students.manage', 'contracts.view', 'contracts.edit', 'programmes.edit',
   'announcements.view', 'announcements.edit', 'surveys.view', 'surveys.edit',
   'development.view', 'development.edit', 'mentoring.view', 'mentoring.edit',
   'payments.view', 'spending.view', 'spending.edit', 'qc',

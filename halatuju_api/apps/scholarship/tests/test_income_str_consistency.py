@@ -22,8 +22,8 @@ def _mk_app(*, route='str', earner='father', size=4, uid):
     cohort = ScholarshipCohort.objects.create(code=f'c{uid}'[:12], name='B40', year=2026,
                                               per_capita_ceiling=1584)
     profile = StudentProfile.objects.create(
-        supabase_user_id=f'sic-{uid}', name='DIVASHINI A/P MURUGAN',
-        nric='080115-05-0132', household_size=size)
+        supabase_user_id=f'sic-{uid}', name='THENMOZHI A/P KUMARAN',
+        nric='030303-14-0270', household_size=size)
     return ScholarshipApplication.objects.create(
         cohort=cohort, profile=profile, status='shortlisted',
         income_route=route, income_earner=earner)
@@ -56,16 +56,19 @@ class TestSharedRedStates(TestCase):
         # uses these shared tuples instead of two typed-out copies. That was a pure move ONLY
         # because their members equal the copies it replaced; changing either tuple now changes
         # the income verdict too, so it must be a deliberate, owner-approved rule change.
+        # TD-718 (owner ruling 2026-11-25: "a received application is a failed STR route"): the
+        # deliberate, owner-approved change — 'not_approved' joins the red states, hence the coach's.
         self.assertEqual(set(STR_COACH_STATES),
-                         {'stale', 'future', 'rejected', 'unconfirmed', 'wrong_type', 'unreadable'})
-        self.assertEqual(len(STR_COACH_STATES), 6)
+                         {'stale', 'future', 'rejected', 'unconfirmed', 'wrong_type', 'unreadable',
+                          'not_approved'})
+        self.assertEqual(len(STR_COACH_STATES), 7)
         self.assertEqual(STR_NOT_THIS_YEAR_STATES, ('stale', 'future'))
 
     def test_cluster_coach_nudges_on_wrong_type(self):
         # A SALINAN/SARA in the STR slot reads wrong_type — the coach used to go silent
         # on it (the officer saw red, the student heard nothing).
         app = _mk_app(uid='coach-wt')
-        _doc(app, 'parent_ic', vision_name='MURUGAN A/L KESAVAN')
+        _doc(app, 'parent_ic', vision_name='KUMARAN A/L KANNIAH')
         _doc(app, 'str', fields={'status': '', 'source_type': 'unknown'})
         self.assertEqual(income_cluster_advice(app, 'father'), 'str_not_current')
 
@@ -91,7 +94,7 @@ class TestMemberIcSelection(TestCase):
         # #17: mother is the earner; the father's (newer) card must not be picked.
         app = _mk_app(earner='mother', uid='ic-member')
         mother = _doc(app, 'parent_ic', member='mother', vision_name='MEENA A/P RAJU')
-        _doc(app, 'parent_ic', member='father', vision_name='MURUGAN A/L KESAVAN')
+        _doc(app, 'parent_ic', member='father', vision_name='KUMARAN A/L KANNIAH')
         self.assertEqual(_member_ic_doc(app, 'mother').id, mother.id)
 
 
@@ -104,6 +107,6 @@ class TestPendingIcDoesNotBlameRelDoc(TestCase):
         app = _mk_app(earner='mother', uid='ic-pending')
         _doc(app, 'parent_ic', member='mother', run=False)          # pending OCR
         _doc(app, 'str', fields={'status': 'Lulus', 'year': '2026', 'source_type': 'letter'})
-        _doc(app, 'birth_certificate', fields={'bc_child_name': 'DIVASHINI A/P MURUGAN',
+        _doc(app, 'birth_certificate', fields={'bc_child_name': 'THENMOZHI A/P KUMARAN',
                                                'bc_mother_name': 'MEENA A/P RAJU'})
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')

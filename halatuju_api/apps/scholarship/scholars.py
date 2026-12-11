@@ -367,7 +367,8 @@ def file_payload(app, *, with_internal=True):
     }
 
 
-def controls(app, *, can_write, can_hold, can_review_results=None, can_write_activity=False):
+def controls(app, *, can_write, can_hold, can_review_results=None, can_write_activity=False,
+             can_mark_staff_only=False, can_close=False):
     """What the file's header may OFFER this officer (maintenance S3 — the sub-state and Close moved
     here from the cockpit). An offer, never the gate: `AdminMaintenanceSubstateView` and
     `AdminCloseApplicationView` judge every request again.
@@ -376,13 +377,17 @@ def controls(app, *, can_write, can_hold, can_review_results=None, can_write_act
         `_may_write_file`; `can_write` when not given) while she is in maintenance;
       * `can_write_activity` — may add an activity note: the activity POST's door
         (`AdminScholarActivityView.post`: `_may_write_file`, then in maintenance, else 409
-        `file_closed`). Its own key (sprint S1): S4 moves the file write key, S5 gives mentors notes;
+        `file_closed`). Its own key (sprint S1): S4 moves the file write key, S5 gives mentors notes
+        (`views_admin.base.note_rights`, served as the door);
+      * `can_mark_staff_only` — may mark a note "Staff only" (`internal`): `note_rights` again — Manage
+        scholar files, never a mentor (S5, owner Q3); the composer draws the toggle only then;
       * `can_set_substate` — may write this case (`_can_review_app`) and the case takes a sub-state
         (`maintenance.can_set_substate`);
       * `can_hold` — may move it to or from `on_hold`: the door's own rule (`views_admin.base.may_hold`: the
         case half and Payments: Prepare, owner Q-B; S4 served it as the door, not the payments key alone);
       * `close_reasons` — the closure table for this status (`closure.reasons_for`), empty when the
-        close would be refused;
+        close would be refused; TD-921: empty unless `can_close` (the close door's own rule: the case
+        write AND "Manage applications", `surface_gates.may_manage_applications`);
       * `close_refusal` — `sponsorship_open` for an AWARDED case still holding the sponsor's offer or
         paid money: `close_application` refuses it and no admin door releases it (TD-366). Said, not
         silently hidden (S1 review L4).
@@ -398,10 +403,11 @@ def controls(app, *, can_write, can_hold, can_review_results=None, can_write_act
         'can_review_results': bool((can_write if can_review_results is None else can_review_results)
                                    and maintenance_scope.is_in_maintenance(app)),
         'can_write_activity': bool(can_write_activity and maintenance_scope.is_in_maintenance(app)),
+        'can_mark_staff_only': bool(can_mark_staff_only and maintenance_scope.is_in_maintenance(app)),
         'can_set_substate': bool(can_write and can_set_substate(app)),
         'can_hold': bool(can_hold),
         'close_reasons': (list(closure.reasons_for(app.status))
-                          if can_write and post_award and not refusal else []),
+                          if can_close and post_award and not refusal else []),
         'close_refusal': refusal,
     }
 

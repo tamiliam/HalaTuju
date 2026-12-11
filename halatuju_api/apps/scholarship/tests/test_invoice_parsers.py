@@ -236,7 +236,7 @@ ANTHROPIC_AUG = ANTHROPIC_SEP.replace('Sep 3 Oct 3, 2026', 'Aug 3 Sep 3, 2026') 
 GCP_STATEMENT_AUG = """Page 1 of 2
 Statement
 To
-Ve Elanjelian
+Se Anbuselan
 ..............................................................01D44F-1CA89B-18AB53
 ..............................................................31 Aug 2026
 Details

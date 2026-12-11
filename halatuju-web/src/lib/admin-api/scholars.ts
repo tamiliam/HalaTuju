@@ -131,6 +131,8 @@ export interface ScholarControls {
   close_refusal: '' | 'sponsorship_open'
   /** Sprint S1 (access): the activity door's answer — a `scholars` holder on an open file. Absent = no box. */
   can_write_activity?: boolean
+  /** S5: a Staff only note is open to this caller (never a mentor, owner 3 Dec Q3). */
+  can_mark_staff_only?: boolean
 }
 
 export type ActivityKind = 'note' | 'call' | 'meeting' | 'email' | 'system'

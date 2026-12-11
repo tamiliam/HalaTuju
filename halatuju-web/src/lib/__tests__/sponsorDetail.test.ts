@@ -13,7 +13,7 @@ const credit = (over: Partial<AdminSponsorCredit> = {}): AdminSponsorCredit => (
   external_reference: 'TRF-1',
   status: 'draft',
   is_spendable: false,
-  recorded_by: 'Poongulali Veeran',
+  recorded_by: 'Mala Sample',
   recorded_at: '2026-07-27T02:00:00Z',
   finance_checked_by: '',
   finance_checked_at: null,
@@ -59,7 +59,7 @@ describe('creditChain', () => {
     // suddenly render a missing middle step, implying somebody skipped it.
     const done = credit({
       status: 'confirmed',
-      confirmed_by: 'Suresh Thirugnanam',
+      confirmed_by: 'Kumar Sample',
       confirmed_at: '2026-07-27T03:00:00Z',
     })
     expect(creditChain(done, true).map((s) => s.key)).toEqual(['recorded', 'approved'])

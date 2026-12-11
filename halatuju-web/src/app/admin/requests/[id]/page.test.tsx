@@ -85,7 +85,7 @@ const analysis = (over: Partial<api.OrgRequestAnalysis> = {}): api.OrgRequestAna
 
 const approvedAnalysis = (over: Partial<api.OrgRequestAnalysis> = {}) =>
   analysis({
-    approved_at: '2026-07-31T04:00:00Z', approved_by_name: 'Ve. Elanjelian',
+    approved_at: '2026-07-31T04:00:00Z', approved_by_name: 'Se. Mathivanan',
     is_current: true, ...over,
   })
 
@@ -594,7 +594,7 @@ describe('who accepted the quote (TD-418, owner 2026-10-29)', () => {
    *  account, so "the customer accepted" and "accepted on their behalf" must read differently. */
   it('names the customer who accepted their own quote', async () => {
     await show({ quote_hours: '82.0', approved_at: '2026-10-26T17:15:00Z',
-      approved_by_name: 'Suresh Thiru', approved_by_role: 'org_admin' })
+      approved_by_name: 'Rajan Sample', approved_by_role: 'org_admin' })
     expect(screen.getByTestId('accepted-by').textContent)
       .toContain('admin.requests.detail.acceptedBy')
   })

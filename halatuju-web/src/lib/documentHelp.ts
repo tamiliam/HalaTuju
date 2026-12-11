@@ -8,7 +8,7 @@ import { relationshipDocFor, type WorkingMember } from './incomeWizard'
 // unreadable + unconfirmed + future, TD-403) — the STR currency states for which the doc-anchored
 // Gopal coaches. Keep in step with income_engine.py / help_engine.py.
 // drift-test: halatuju-web/src/lib/__tests__/strCoachDrift.test.ts
-const STR_COACH_STATES = new Set(['wrong_type', 'rejected', 'stale', 'unreadable', 'unconfirmed', 'future'])
+const STR_COACH_STATES = new Set(['wrong_type', 'rejected', 'stale', 'not_approved', 'unreadable', 'unconfirmed', 'future'])
 
 // Verdict codes the backend + these fallbacks share (same set as help_engine.VERDICT_GUIDANCE).
 export const HELP_VERDICTS = [
@@ -48,6 +48,8 @@ export const HELP_VERDICTS = [
   // Income cluster — the relationship doc IS uploaded but unreadable / the wrong document
   // (e.g. an IC sent as a birth cert), so the earner-to-student link can't be confirmed.
   'income_rel_doc_unreadable',
+  // Request #87 — the birth certificate is a parent's OWN (its child is the parent on file).
+  'bc_not_own',
   // STR document is out of date (older year / not approved) — STR is awarded annually.
   'str_not_current',
   // H9: the upload is one of our sample drawings (or stamped SAMPLE / CONTOH), not a real document.

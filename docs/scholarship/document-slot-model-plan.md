@@ -120,7 +120,7 @@ slots + the STR/salary display rules; (S3) Check-2/ResolutionItem slot-tagging. 
 
 ## Open decisions for owner
 - App **#8**: RESOLVED — STR is an application form (not approval) → stays salary; chase father's salary/EPF (proof outstanding).
-- App **#9**: obtain Theresa's STR upload (she has it offline) — route is already correct (STR); no flip needed.
+- App **#9**: obtain Anjali's STR upload (she has it offline) — route is already correct (STR); no flip needed.
 - App **#12**: the one route flip → STR/mother (passing Lulus STR), via the audited switch service in the migration.
 - Whether to also purge orphaned storage blobs from the hand-deletes (harmless if left).
 - Guardianship-letter slot member: store as `guardian` (recommended) vs `''`.

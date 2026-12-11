@@ -30,7 +30,7 @@ rebuilt as a worklist over a roster. Migration `scholarship/0144`.
   (platform) vs Source Partner (organisation) on the same day the `audience` enum was being
   written, so the vocabulary went into the schema rather than being retrofitted.
 - **Deploying in three small pieces** meant each was verifiable alone. Sprint 1's stamp was
-  confirmed working on production (Suresh, 06:31) before anything depended on it.
+  confirmed working on production (the org admin, 06:31) before anything depended on it.
 
 ## What went wrong
 

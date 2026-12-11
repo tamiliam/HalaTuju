@@ -20,3 +20,22 @@ def checked_other_language(attrs, instance=None):
     if bool(value('other_language')) != bool(value('other_language_fluency')):
         raise serializers.ValidationError({'other_language': 'other_language_incomplete'})
     return attrs
+
+
+#: Which languages count as "can review in this" — conversational or better. Mirrors
+#: `AdminAssignableAdminsView.langs`; both read `ReviewerProfile`, so keep them in step.
+REVIEW_FLUENCY = ('conversational', 'fluent')
+
+
+def reviewer_languages(admin):
+    rp = getattr(admin, 'reviewer_profile', None)
+    if rp is None:
+        return []
+    return [code for code, lvl in (('en', rp.english_fluency),
+                                   ('ms', rp.bm_fluency),
+                                   ('ta', rp.tamil_fluency)) if lvl in REVIEW_FLUENCY]
+
+
+def other_language_of(admin):
+    rp = getattr(admin, 'reviewer_profile', None)
+    return rp.spoken_other_language() if rp is not None else ''

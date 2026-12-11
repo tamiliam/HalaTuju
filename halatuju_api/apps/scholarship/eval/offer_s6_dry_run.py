@@ -154,8 +154,12 @@ def deploy_one(application):
     offer = latest_doc(application, 'offer_letter')
     if offer is None:
         return None
+    # Request #90 P2b2: the live verdict's Pathway band is the card points' band (a ``band`` key the
+    # frozen ladder patches never reach). The OLD side switches the card points off for this one call, as
+    # ``band_shift_report.live_ladder_verdict`` does, so the frozen pre-S6 ladder below sets the band again.
     with mock.patch.dict(verdict_ladder._LADDER_CHIPS, {'pathway': old_pathway_red_chips}), \
-            mock.patch.object(verdict_ladder, '_OFFER_CHIP_RED', {'mismatch', 'unreadable'}):
+            mock.patch.object(verdict_ladder, '_OFFER_CHIP_RED', {'mismatch', 'unreadable'}), \
+            mock.patch.object(verdict_ladder, 'card_point_scores', return_value={}):
         band_old = pathway_band(application)
     band_new = pathway_band(application)
     open_app = application.profile_completed_at is None

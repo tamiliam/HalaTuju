@@ -55,7 +55,7 @@ Worktree `.worktrees/data-quality` (branch `feat/data-quality`), plus earlier co
    Restored both via the cockpit Re-run.
 
 2. **STPM school catalogue-matching nearly re-assigned students to the wrong school.**
-   *Symptom:* a dry-run would have set Swetha's "SMK Tun Hussein Onn" → "Bandar Tun Hussein Onn 2" and
+   *Symptom:* a dry-run would have set Meera's "SMK Tun Hussein Onn" → "Bandar Tun Hussein Onn 2" and
    "SMK Pulau Sebang" → "SMJK Pulau Sebang".
    *Root cause:* an STPM bidang lists ~250 near-identically-named schools; distinctive-token matching
    drops the `SMK`/`SMJK` prefix as generic and subset-alignment treats a more-specific name as a match.

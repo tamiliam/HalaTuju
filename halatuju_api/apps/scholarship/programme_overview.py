@@ -63,7 +63,7 @@ _ZERO = Decimal('0.00')
 _CENTS = Decimal('0.01')
 
 #: Every widget, in the page's default order (the layout may narrow and reorder them).
-FULL = ('funnel', 'money', 'attention', 'applications_series', 'money_series')
+FULL = ('funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction')
 #: The two PAGES: a person's own queue (`mine`) and the QC queue (`qc`), never a widget.
 PAGES = ('qc', 'mine')
 
@@ -89,7 +89,7 @@ def may_customise(admin):
 def _admins_see_all(admin):
     """Team members: `see_all` as `staff_tables.admin_keys` counts it, never QC's (LABELS review round)."""
     if staff_tables.team_member(admin):
-        return staff_tables.in_admins(admin) and 'see_all' in staff_tables.admin_keys(admin)
+        return staff_tables.in_admins(admin) and admin.has_perm('see_all') and 'see_all' in staff_tables.admin_keys(admin)
     return staff_tables.in_admins(admin) and admin.has_perm('see_all')
 
 
@@ -105,7 +105,7 @@ def sections_for(admin):
     if admin is None:
         return ()
     pages = PAGES if staff_tables.team_member(admin) else ()
-    return tuple(s for s in (*FULL, 'ai_prediction', *pages) if _opens(admin, s))
+    return tuple(s for s in (*FULL, *pages) if _opens(admin, s))
 
 
 # ── the fence ─────────────────────────────────────────────────────────────────────────────────
@@ -337,18 +337,17 @@ def attention(scope, *, now, clocks, organisation=None):
     ⚠ `awaiting_qc` is `status == 'interviewed'` — the reviewer has submitted, so its verdict
     clock has stopped and it is NOT double-counted in `with_reviewer`.
     """
-    from .review_sla import AWAITING_VERDICT, review_band
+    from .review_sla import NUDGEABLE, has_clock, review_band
     from .services.queries_sla import assignable_now
 
     unassigned = assignable_now(scope, now, organisation).count()
     with_reviewer = due_soon = overdue = awaiting_qc = 0     # S3 / M4b: ONE read for both (the Overview's query budget)
-    waiting = Case(When(AWAITING_VERDICT, then=Value(True)), default=Value(False), output_field=BooleanField())
-    for assigned_at, status, is_waiting in scope.filter(AWAITING_VERDICT | Q(status='interviewed')).values_list(
-            'assigned_at', 'status', waiting):
+    for assigned_at, status, is_waiting, reopened_at in scope.filter(NUDGEABLE | Q(status='interviewed')).annotate(
+            waiting=has_clock()).values_list('assigned_at', 'status', 'waiting', 'decision_reopened_at'):
         awaiting_qc += status == 'interviewed'
         if is_waiting:
             with_reviewer += 1
-            band = review_band(assigned_at, now=now, clocks=clocks)
+            band = review_band(assigned_at, now=now, clocks=clocks, reopened_at=reopened_at)
             overdue += band == 'overdue'
             due_soon += band == 'due_soon'
     return {'unassigned': unassigned, 'with_reviewer': with_reviewer, 'due_soon': due_soon, 'overdue': overdue,
@@ -587,15 +586,14 @@ def mine(scope, admin, *, now, clocks, organisation_id=None, programme=None, coh
     as how long a student waited, not as how fast this reviewer is.
     """
     from .pool import pool_ref
-    from .review_sla import AWAITING_VERDICT, review_band, review_due
+    from .review_sla import REVIEWERS_TURN, has_clock, returned_by_qc, review_band, review_due
     from .views_admin import _reviewer_workloads
-
-    cases = []
-    counts = {'open': 0, 'due_soon': 0, 'overdue': 0}
-    rows = (scope.filter(AWAITING_VERDICT, assigned_to=admin)
-            .values_list('id', 'profile__name', 'status', 'assigned_at'))
-    for app_id, name, status, assigned_at in rows:
-        band = review_band(assigned_at, now=now, clocks=clocks)
+    cases, counts = [], {'open': 0, 'due_soon': 0, 'overdue': 0}
+    # #81 + #86: the reviewer's TURN (a returned or stuck case too); only an undecided one has a clock.
+    rows = returned_by_qc(scope.filter(REVIEWERS_TURN, assigned_to=admin)).annotate(clocked=has_clock()).values_list(
+        'id', 'profile__name', 'status', 'assigned_at', 'clocked', 'returned_by_qc', 'decision_reopened_at')
+    for app_id, name, status, assigned_at, clocked, returned, reopened_at in rows:
+        band = review_band(assigned_at, now=now, clocks=clocks, reopened_at=reopened_at) if clocked else None  # 513: none
         # ⚠ `open` IS THE WHOLE POPULATION, and the band names are NOT keys to index by — the
         # band `'open'` shares its name with the total, so `counts[band] += 1` would count an
         # untroubled case twice. Spelled out rather than clever.
@@ -607,17 +605,17 @@ def mine(scope, admin, *, now, clocks, organisation_id=None, programme=None, coh
         # ⚠ THROUGH `review_due`, NOT `assigned_at + clocks[0]`. Writing the arithmetic out here
         # would be exactly the fourth copy `review_sla` was created to prevent — and the one the
         # reviewer actually READS, so it is the worst place of all to let it drift.
-        due_at = review_due(assigned_at, clocks=clocks)
+        due_at = review_due(assigned_at, clocks=clocks, reopened_at=reopened_at) if band else None
         cases.append({
             'id': app_id,
             'ref': pool_ref(app_id) or '',
             'applicant_name': name or '',
             'status': status,
             'assigned_at': assigned_at.isoformat(),
-            'due_at': due_at.isoformat(),
-            'band': band,
+            'due_at': due_at.isoformat() if due_at else None,
+            'band': band, 'returned_by_qc': returned,
         })
-    cases.sort(key=lambda c: (c['due_at'], c['id']))
+    cases.sort(key=lambda c: (c['due_at'] is None, c['due_at'] or '', c['id']))
     work = _reviewer_workloads(
         [admin], organisation_id=organisation_id, programme=programme,
         cohort=cohort).get(admin.id, {})

@@ -9,6 +9,8 @@
  * working — and the cockpit used to show none of it: only the parent CONTACT box, which officers
  * then read as "the family". This lists what the student said, in the student form's own words
  * (`scholarship.nextSteps.story.cardA.*`), with no ticks: these are claims, not checked facts.
+ * On an old case (`family_old_words`, owner ruling S4 = A) the three re-worded jobs read in the
+ * old words (`cardA.profOld.*`), as on live.
  *
  * ⚠ NO NEW AUDIENCE. It sits in the same card as the household income and is gated exactly as
  * that is: by the page gate. The payload is role-invariant by owner decision
@@ -21,6 +23,8 @@ import type { T } from './shared'
 const CA = 'scholarship.nextSteps.story.cardA'
 const FA = 'admin.scholarship.familyAnswers'
 const OTHER_ROLES = new Set(['brother', 'sister', 'guardian'])
+/** The job codes whose words changed at the job-list split (`cardA.profOld` holds the old words). */
+const OLD_WORD_CODES = new Set(['retired', 'unemployed', 'unable'])
 
 type Member = { key: string; role: string; name?: string; occupation?: string; occupationOther?: string }
 
@@ -42,7 +46,8 @@ export function familyMembers(app: AdminScholarshipDetail): Member[] {
 }
 
 /** Who the income wizard names as earning: the STR route's one earner, or the salary route's
- *  working members. `null` when the student has not answered it yet (no line is shown). */
+ *  working members. `null` when the student has not answered it yet. An empty list = the student
+ *  answered and nobody earns: the only case that shows the "Household earners" line (TD-962). */
 export function householdEarners(app: AdminScholarshipDetail): string[] | null {
   if (app.income_route === 'str') return app.income_earner ? [app.income_earner] : []
   if (app.income_route === 'salary') return Array.isArray(app.income_working_members) ? app.income_working_members : []
@@ -55,12 +60,18 @@ const monthYear = (s: string) => (/^\d{4}-\d{2}$/.test(s) ? `${s.slice(5)}/${s.s
 export function FamilyAnswers({ app, t }: { app: AdminScholarshipDetail; t: T }) {
   const members = familyMembers(app)
   const earners = householdEarners(app)
+  // Family list P5: no tick warnings any more (the list of who works is worked out from "Your story",
+  // so there is nothing to disagree with).
   const declared = app.income_declared || {}
   const nonEarning = app.income_nonearning || {}
   const roleLabel = (role: string) => t(OTHER_ROLES.has(role) ? `${CA}.role.${role}` : `${CA}.${role}`)
+  // Owner ruling S4 = A: a case first submitted before the job-list split shows the OLD job words
+  // for the three codes that kept their code but changed their words, so it reads as on live.
+  const oldWords = app.family_old_words === true
   const occupationLabel = (m: Member) => {
     if (!m.occupation) return null
     if (m.occupation === 'other' && m.occupationOther?.trim()) return m.occupationOther.trim()
+    if (oldWords && OLD_WORD_CODES.has(m.occupation)) return t(`${CA}.profOld.${m.occupation}`)
     return t(`${CA}.prof.${m.occupation}`)
   }
 
@@ -96,10 +107,13 @@ export function FamilyAnswers({ app, t }: { app: AdminScholarshipDetail; t: T })
           })}
         </ul>
       )}
-      {earners && (
-        <p className="mt-2 text-sm text-ground-800">
+      {/* TD-962: this line shows ONLY when the student answered and nobody earns. When somebody
+          earns, the "Earns" tags above say who. An earner who is not in the family list above is
+          not named on this card ([B] owner question 2, still open). */}
+      {earners && earners.length === 0 && (
+        <p className="mt-2 text-sm text-ground-800" data-testid="no-earner-line">
           <span className="text-xs text-ground-400 uppercase tracking-wider">{t(`${FA}.earners`)}: </span>
-          {earners.length ? earners.map(roleLabel).join(', ') : t(`${FA}.noEarner`)}
+          {t(`${FA}.noEarner`)}
         </p>
       )}
     </div>

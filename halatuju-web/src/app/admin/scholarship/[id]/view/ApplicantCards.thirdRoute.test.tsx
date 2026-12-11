@@ -4,16 +4,22 @@
  * Third results route S2b — the reviewer's Academic card for a Matriculation / Asasi / Diploma
  * holder: "Matriculation · CGPA 3.47" (the SERVER's overall CGPA — the same line the sponsor card
  * carries), the CGPA as printed and the co-curriculum score beside it (a Diploma: where it is
- * from, instead), the MUET band, the served 0-100 merit, and her SPM grades under "SPM prerequisites".
+ * from, instead), the MUET band, the served 0-100 merit, and their SPM grades under "SPM prerequisites".
  * Never "MATRIC", never an STPM grade list, never the SPM exam year on a merit SPM did not produce.
  */
 import { cleanup, render, screen } from '@testing-library/react'
 
+import enMessages from '@/messages/en.json'
 import type { AdminScholarshipDetail } from '@/lib/admin-api'
 import { ApplicantCards } from './ApplicantCards'
 import type { T } from './shared'
 
-const t = ((k: string) => k) as unknown as T
+// The two merit-bracket templates are the REAL English ones; every other key stays a bare key.
+const sch = (enMessages as unknown as { admin: { scholarship: Record<string, string> } }).admin.scholarship
+const t = ((k: string, p?: Record<string, string>) => {
+  const tpl = k === 'admin.scholarship.meritExam' ? sch.meritExam : null
+  return tpl ? tpl.replace(/\{(\w+)\}/g, (_m, n) => p?.[n] ?? '') : k
+}) as unknown as T
 
 function renderWith(extra: Partial<AdminScholarshipDetail> & Record<string, unknown>,
   vtip: (f: string) => string | undefined = () => undefined) {
@@ -37,17 +43,17 @@ function renderWith(extra: Partial<AdminScholarshipDetail> & Record<string, unkn
 const value = (label: string) =>
   screen.getByText(label).parentElement?.querySelector('dd')?.textContent
 const sub = (label: string) =>
-  screen.getByText(label).parentElement?.querySelector('p')?.textContent
+  screen.getByText(label).parentElement?.querySelector('p')?.textContent ?? undefined
 
 const MATRIC = {
   qualification: 'matric', merit_score: 86.75, overall_cgpa: 3.47, higher_cgpa: 3.5, higher_koko: 8,
   higher_institution_type: '', muet_band: 4, spm_prereq_grades: { bm: 'A', math: 'B+' },
 }
 
-it('names the exam under the merit (no year yet), with ONE CGPA slot and the MUET band', () => {
+it('shows the bare merit, no exam bracket (no year read), with ONE CGPA slot and the MUET band', () => {
   renderWith(MATRIC)
   expect(value('admin.scholarship.meritScore')).toBe('86.75')
-  expect(sub('admin.scholarship.meritScore')).toBe('admin.scholarship.qualificationLabel.matric')
+  expect(sub('admin.scholarship.meritScore')).toBeUndefined()   // no grey line under it any more
   expect(screen.getAllByText('admin.scholarship.cgpa')).toHaveLength(1)
   expect(value('admin.scholarship.cgpa')).toBe('3.50')
   expect(value('MUET')).toBe('4')
@@ -56,15 +62,38 @@ it('names the exam under the merit (no year yet), with ONE CGPA slot and the MUE
     'admin.scholarship.stpmGrades']) expect(screen.queryByText(gone)).toBeNull()
 })
 
-it('a Matriculation card has a Pre-U institution row: the value, or N/A when empty', () => {
-  renderWith({ ...MATRIC, pre_u_institution: 'KM Selangor' } as never)
-  expect(value('admin.scholarship.preUInstitution')).toBe('KM Selangor')
-  cleanup()
-  renderWith(MATRIC)
-  expect(value('admin.scholarship.preUInstitution')).toBe('admin.scholarship.na')
+it('with a transcript year read, the merit names the qualification and year, e.g. "(Matriculation 2025)" (TD-735)', () => {
+  renderWith({ ...MATRIC, documents: [{ doc_type: 'higher_results', superseded_at: null,
+    higher_check: { institution: '', exam_year: '2025', exam_year_status: 'current' } }] } as never)
+  expect(value('admin.scholarship.meritScore')).toBe('86.75 (admin.scholarship.qualificationLabel.matric 2025)')
 })
 
-it('shows her SPM grades (the block) under "SPM prerequisites", as an STPM card names them (owner, 2026-11-16)', () => {
+const READ_DOC = (institution: string) => ({
+  doc_type: 'higher_results', superseded_at: null, higher_check: { institution },
+})
+
+// Pre-U sprint (owner, 2026-11-26): the slip's college read is NOT a field any more — it will be a
+// tick on their stated pre-U institution in a later step. The slot shows where they say they studied.
+it('a Matriculation card shows their stated pre-U institution; the slip read is no longer its own row', () => {
+  renderWith({ ...MATRIC, pre_u_studied_at: 'Kolej Matrikulasi Pahang',
+    documents: [READ_DOC('KOLEJ MATRIKULASI JOHOR')] } as never)
+  expect(value('admin.scholarship.preUStudiedAt')).toBe('KOLEJ MATRIKULASI PAHANG')
+  expect(screen.queryByText('KOLEJ MATRIKULASI JOHOR')).toBeNull()
+  expect(screen.queryAllByRole('img')).toHaveLength(0)
+})
+
+it('with no stated pre-U institution, the slot says N/A (the typed college is the NEXT one, not shown there)', () => {
+  renderWith({ ...MATRIC, pre_u_institution: 'KM Selangor' } as never)
+  expect(value('admin.scholarship.preUStudiedAt')).toBe('admin.scholarship.na')
+})
+
+it('the typed college (the NEXT one) moves to the Institution row, Stated by student', () => {
+  renderWith({ ...MATRIC, pre_u_institution: 'KM Selangor' } as never)
+  expect(value('admin.scholarship.institution')).toBe('Kolej Matrikulasi Selangor')   // via expandMatricInstitution
+  expect(screen.getAllByText('admin.scholarship.statedByStudent').length).toBeGreaterThan(0)
+})
+
+it('shows their SPM grades (the block) under "SPM prerequisites", as an STPM card names them (owner, 2026-11-16)', () => {
   renderWith(MATRIC)
   expect(screen.getByText('admin.scholarship.spmPrereq')).toBeTruthy()
   expect(screen.queryByText('admin.scholarship.spmGrades')).toBeNull()
@@ -77,7 +106,7 @@ it('an SPM student keeps the plain "SPM grades" label', () => {
   expect(screen.queryByText('admin.scholarship.spmPrereq')).toBeNull()
 })
 
-it('her SPM chips carry the slip tick, as an SPM student\'s do (owner, 2026-10-30)', () => {
+it('their SPM chips carry the slip tick, as an SPM student\'s do (owner, 2026-10-30)', () => {
   const app = {
     status: 'shortlisted', grades: {}, documents: [], guardians: [], consents: [], top_choices: [],
     chosen_pathway: '', chosen_programme: {}, pathway_certainty: 'sure', pathways_considered: [],
@@ -94,19 +123,18 @@ it('her SPM chips carry the slip tick, as an SPM student\'s do (owner, 2026-10-3
   expect(screen.getAllByRole('img').map((i) => i.getAttribute('title'))).toEqual(['slip'])
 })
 
-it('a Diploma: its name under the merit, no year, no "Diploma from" or co-curriculum line', () => {
+it('a Diploma: the bare merit, no bracket, no year, no "Diploma from" or co-curriculum line', () => {
   renderWith({ ...MATRIC, qualification: 'diploma', overall_cgpa: 2.8, higher_cgpa: 2.8,
     higher_koko: null, higher_institution_type: 'public', merit_score: 70 })
-  expect(sub('admin.scholarship.meritScore')).toBe('admin.scholarship.qualificationLabel.diploma')
+  expect(value('admin.scholarship.meritScore')).toBe('70')
   expect(value('admin.scholarship.cgpa')).toBe('2.80')
-  expect(screen.getByText('admin.scholarship.preUInstitution')).toBeTruthy()
+  expect(screen.getByText('admin.scholarship.preUStudiedAt')).toBeTruthy()
   expect(screen.queryByText('admin.scholarship.diplomaFrom')).toBeNull()
   expect(screen.queryByText('admin.scholarship.higherKoko')).toBeNull()
 })
 
 it('an unusable merit and CGPA read N/A, never a made-up figure', () => {
   renderWith({ ...MATRIC, qualification: 'asasi', overall_cgpa: null, merit_score: null, higher_cgpa: null })
-  expect(sub('admin.scholarship.meritScore')).toBe('admin.scholarship.qualificationLabel.asasi')
   expect(value('admin.scholarship.meritScore')).toBe('admin.scholarship.na')
   expect(value('admin.scholarship.cgpa')).toBe('admin.scholarship.na')
 })
@@ -118,9 +146,9 @@ it('an STPM card has one CGPA slot, the MUET band and no Pre-U institution row',
   expect(screen.getByText('admin.scholarship.stpmGrades')).toBeTruthy()
 })
 
-// Request #62, owner 2026-11-06: three exclusive routes. A third-route student's SPM chips are her
+// Request #62, owner 2026-11-06: three exclusive routes. A third-route student's SPM chips are their
 // SPM prereq ONLY — an earlier SPM-page entry in `grades` is never drawn, never merged over it.
-it('draws only her SPM prereq, never her earlier `grades` (three exclusive routes)', () => {
+it('draws only their SPM prereq, never their earlier `grades` (three exclusive routes)', () => {
   renderWith({ ...MATRIC, grades: { math: 'D', eng: 'C' } })
   expect(screen.getByText('math')).toBeTruthy()
   expect(screen.getByText('B+')).toBeTruthy()          // the prereq's Matematik, not `grades`' D

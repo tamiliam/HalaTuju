@@ -43,6 +43,7 @@ from ``recommended`` on, the published ``SponsorProfile`` + the active share con
 award amount ARE what makes the stage what it is (``pool.eligible_pool_queryset``), so those
 are built.
 """
+import contextlib
 import datetime
 import itertools
 import uuid
@@ -87,9 +88,10 @@ def unique_suffix(prefix=''):
 # ── Obviously-fake but FORMAT-VALID personal data ───────────────────────────────────────────
 #: Malaysian NRIC is ``YYMMDD-PB-###G``; ``services.age_from_nric`` parses the first six digits
 #: as a date, so the date has to be real. 2003-03-03 makes every factory student an ADULT (the
-#: guardian-consent and guardian-document gates then do not apply unless a test asks for them),
-#: and the ``030303-14-`` stem is used by no hand-written fixture in the suite, so a factory
-#: student can never collide with one at the soft-NRIC uniqueness check in ``verify-accept``.
+#: guardian-consent and guardian-document gates then do not apply unless a test asks for them).
+#: Since TD-843, hand-written fixtures use the ``030303-14-`` stem too. A test that puts a
+#: factory student and a hand-written one through the soft-NRIC uniqueness check in
+#: ``verify-accept`` must give them different serials.
 _NRIC_STEM = '030303-14-'
 
 
@@ -281,9 +283,26 @@ def make_cohort(*, programme=_UNSET, **kw):
     kw.setdefault('code', unique_suffix('cohort-'))
     kw.setdefault('name', 'Test Bursary Programme 2026')
     kw.setdefault('year', 2026)
+    # Criteria Sprint 3b: the model no longer gives a new intake the flagship's bars (a blank is
+    # no rule). The factory states them, so every test written against the old defaults keeps its
+    # meaning; pass a bar as None for an intake without it.
+    from apps.scholarship.criteria_new import FORMER_MODEL_DEFAULTS
+    for field, value in FORMER_MODEL_DEFAULTS.items():
+        kw.setdefault(field, value)
     if programme is not None:
         kw.setdefault('owning_organisation', programme.organisation)
     return ScholarshipCohort.objects.create(programme=programme, **kw)
+
+
+def no_rules(**rules):
+    """A body for the intake-year CREATE that sends EVERY requirement key (Sprint 3b review: a key
+    left out is refused, `missing_requirement`), each one stated as "no rule" (null / []), with
+    ``rules`` laid over it. Spread it into the POST: ``{'code': ..., **no_rules(income_ceiling=5860)}``."""
+    from apps.scholarship.views_admin.gifts import (
+        BIRTH_STATES_FIELD, REQUIREMENT_FIELDS, START_YEARS_FIELD,
+    )
+    return {**dict.fromkeys(REQUIREMENT_FIELDS), BIRTH_STATES_FIELD: [], START_YEARS_FIELD: [],
+            **rules}
 
 
 _M0097 = import_module('apps.courses.migrations.0097_store_admin_v2_keys')
@@ -291,12 +310,16 @@ _M0098 = import_module('apps.courses.migrations.0098_store_org_admin_keys')
 _M0099 = import_module('apps.courses.migrations.0099_grant_scholars_approve')
 _M0100 = import_module('apps.courses.migrations.0100_store_org_admin_powers')
 _M0101 = import_module('apps.courses.migrations.0101_grant_scholars_manage')
+_M0106 = import_module('apps.courses.migrations.0106_grant_students_manage')
 #: M3c: the list a live organisation admin row stored after 0098 then 0099 (0099 APPENDS
 #: `scholars.approve`, so it sits last, not in catalogue order). `make_admin(..., pre_m4a=True)` makes it.
 ORG_ADMIN_PRE_M4A = (*_M0098.PLANNED[0], _M0099.KEY)
 #: M4a: the list a live organisation admin row stores after 0100 too (0100 APPENDS `organisation.admin`
-#: last). `make_admin('org_admin')` makes it.
-ORG_ADMIN_MIGRATED = (*ORG_ADMIN_PRE_M4A, _M0100.KEY)
+#: last). `make_admin('org_admin', pre_td921=True)` makes it.
+ORG_ADMIN_PRE_TD921 = (*ORG_ADMIN_PRE_M4A, _M0100.KEY)
+#: TD-921: and after 0106 (it inserts `students.manage` before any mentor part, so last on a row without one).
+#: `make_admin('org_admin')` makes it.
+ORG_ADMIN_MIGRATED = (*ORG_ADMIN_PRE_TD921, _M0106.KEY)
 #: M4a (owner 2026-11-19): the ONE owner-ruled change to what an organisation admin's v2 keys READ. The four
 #: money switches become display-only for them (their gates read the old `payments_*` keys and the powers)
 #: and the powers key itself is read. The "nobody changes" tests apply it to the old read and to nothing else.
@@ -310,7 +333,7 @@ def m4a_display(keys):
 
 
 def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False, uid=None, pre_m2b=False,
-               pre_m3=False, pre_m4a=False, pre_s4=False, **kw):
+               pre_m3=False, pre_m4a=False, pre_s4=False, pre_td921=False, joined=True, **kw):
     """A ``PartnerAdmin``. ``role`` is any of ``PartnerAdmin.ROLE_CHOICES``; ``super_admin=True``
     sets the platform-super flag (which most permission code reads instead of the role).
 
@@ -340,9 +363,22 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
     ⚠ S4: then 0101 gives "Manage scholar files" (`scholars.approve`) to every team row holding View scholars
     (`0101.plan_row`), as every live stored list holds it after the data step. ``pre_s4=True`` stops after 0100
     (``pre_m4a`` implies it): the row as it stood before 0101, which is ALSO the shape of a team member newly
-    invited to Admins after it (owner Q-E: the admin preset brings View scholars on and Manage off).
+    invited to Admins after it (owner Q-E: the admin preset brings View scholars on and Manage off). S6b A2:
+    the row has SIGNED IN (`first_seen_at` now; only a member holds keys): ``first_seen_at=None`` is an invitee.
+
+    ⚠ TD-921: then 0106 gives "Manage applications" (`students.manage`) to every list holding
+    `students.approve` (`0106.plan_row`), as every live stored list holds it after the data step.
+    ``pre_td921=True`` stops before 0106 (the earlier ``pre_*`` flags imply it): a holder of approve alone.
+
+    ⚠ S6b: the TABLES READ STORED MEMBERSHIP. A labelled team row is made JOINED — the open
+    `TeamRoleMembership` rows the D1 seed gives that label and keys (`staff_membership.seat_roles`), as a
+    person who has joined holds them. ``joined=False`` makes the row with NO membership (an invitee written
+    before S6b, or a key-holder never added: owner Q8). A bare invitee (role ``member``) has none either way.
     """
-    if role not in dict(PartnerAdmin.ROLE_CHOICES):
+    from apps.courses.staff_permissions import LEGACY_LABELS
+    # S6c: a RETIRED label (`finance`, `qc`) is no choice any more, but a leftover row may still carry one
+    # until the D3 data step relabels it (`retire_legacy_labels`): the fixture makes that row on purpose.
+    if role not in dict(PartnerAdmin.ROLE_CHOICES) and role not in LEGACY_LABELS:
         raise _StageError(
             f'unknown admin role {role!r}; PartnerAdmin.ROLE_CHOICES are: '
             f'{", ".join(code for code, _ in PartnerAdmin.ROLE_CHOICES)}')
@@ -352,22 +388,23 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
         owning_org = owning_org if owning_org is not None else make_org()
         kw['source'] = make_source(organisation=owning_org)
     if role == PartnerAdmin.MENTOR_ROLE and 'mentor' not in kw:
-        # ⚠ The same for a MENTOR login (S7a): its mentor record is made, owned by `owning_org`.
-        from apps.scholarship.models import Mentor
+        from apps.scholarship.models import Mentor   # S7a: its record made, owned by `owning_org`
         owning_org = owning_org if owning_org is not None else make_org()
         kw['mentor'] = Mentor.objects.create(organisation=owning_org)
     n = _n()
     kw.setdefault('name', f'Test {role.replace("_", " ").title()} {n}')
     kw.setdefault('email', f'{role}{n}@example.test')
     kw.setdefault('is_active', True)
+    kw.setdefault('first_seen_at', timezone.now())   # S6b A2: a SIGNED-IN member; an invitee passes None
     kw.setdefault('owning_organisation', owning_org)
     # Multi-gift (2026-11-06): ``programme=`` (one gift) or ``gifts=[..]`` become `ReviewerGift`
     # rows through the product's one writer — the old column is never read any more.
     gifts = list(kw.pop('gifts', ())) + ([kw.pop('programme')] if kw.get('programme') else [])
     kw.pop('programme', None)
-    admin = PartnerAdmin.objects.create(
-        supabase_user_id=uid or unique_suffix(f'{role}-uid-'),
-        role='super' if super_admin else role, org=org, **kw)
+    with unjoined():                     # S6b: seeded below, after the data steps (or not: ``joined``)
+        admin = PartnerAdmin.objects.create(
+            supabase_user_id=uid or unique_suffix(f'{role}-uid-'),
+            role='super' if super_admin else role, org=org, **kw)
     if not pre_m2b and not super_admin:
         plan = _M0097.plan_row(admin.pk, admin.role, admin.is_active, admin.permissions, row_id=None)
         if plan is not None:
@@ -375,16 +412,59 @@ def make_admin(role='reviewer', *, org=None, owning_org=None, super_admin=False,
             admin.permissions = plan[1]
     if not (pre_m2b or pre_m3) and not super_admin:
         steps = (_M0098, _M0099) if pre_m4a else (_M0098, _M0099, _M0100) if pre_s4 \
-            else (_M0098, _M0099, _M0100, _M0101)
+            else (_M0098, _M0099, _M0100, _M0101) if pre_td921 else (_M0098, _M0099, _M0100, _M0101, _M0106)
         for step in steps:
             plan = step.plan_row(admin.role, admin.permissions)
-            if plan is not None:            # 0098-0100: (before, after); 0101: (kind, before, after)
+            if plan is not None:            # 0098-0100: (before, after); 0101, 0106: (kind, before, after)
                 PartnerAdmin.objects.filter(pk=admin.pk).update(permissions=plan[-1])
                 admin.permissions = plan[-1]
     if gifts:
         from apps.courses import staff_gift
         staff_gift.set_gifts(admin, gifts)
+    if joined and not super_admin and not _UNJOINED:
+        _seed(admin)
     return admin
+
+
+_UNJOINED = []
+
+
+@contextlib.contextmanager
+def unjoined():
+    """S6b: a fixture row CREATED inside this block gets no membership row (an invitee written before
+    S6b, or a key-holder nobody added: owner Q8). See `seed_joined`."""
+    _UNJOINED.append(True)
+    try:
+        yield
+    finally:
+        _UNJOINED.pop()
+
+
+def _seed(admin):
+    from apps.courses import staff_membership, staff_tables
+    if admin.is_super or admin.archived_at is not None:
+        return
+    for r in sorted(staff_membership.seat_roles(staff_tables.seated(admin))):
+        staff_membership.join(admin, r)
+
+
+def seed_joined(sender, instance, created, raw=False, **kw):
+    """S6b (`conftest`, a post_save hook for the suite only): a labelled team row a test CREATES is made
+    JOINED, the production shape after the D1 seed — the roles its label and keys gave
+    (`staff_membership.seat_roles`). A bare invitee (`member`) gets none; nor does a row made inside
+    `unjoined()`."""
+    if created and not raw and not _UNJOINED:
+        _seed(instance)
+
+
+def make_working_admin(role='reviewer', **kw):
+    """A ``make_admin`` row that has SIGNED IN (``first_seen_at`` set): WORKING staff.
+
+    ⚠ Owner rule 2026-12-01: a person who has never signed in (``first_seen_at`` null) is a pending
+    invitee — never on a picker and never counted as staff; the Reviewers table and page list them
+    labelled "Not signed in yet" (lead ruling B, 2026-12-02) (`staff_lifecycle.has_signed_in` /
+    `staff_permissions.signed_in`). S6b A2: ``make_admin`` now defaults to signed in too; this name stays."""
+    return make_admin(role, **kw)
 
 
 def admin_site_role_change(admin, role):
@@ -393,7 +473,6 @@ def admin_site_role_change(admin, role):
     role change outside the app's own writers.)"""
     from django.contrib import admin as django_admin
     from django.contrib.auth import get_user_model
-    from django.forms.models import model_to_dict
     from django.test import RequestFactory
     from apps.courses.admin import PartnerAdminAdmin
     user = get_user_model().objects.filter(username='site-admin').first() or \
@@ -402,10 +481,10 @@ def admin_site_role_change(admin, role):
     request.user = user
     model_admin = PartnerAdminAdmin(PartnerAdmin, django_admin.site)
     row = PartnerAdmin.objects.get(pk=admin.pk)
-    form_class = model_admin.get_form(request, row, change=True)
-    data = {k: ('' if v is None else v) for k, v in model_to_dict(row, fields=form_class.base_fields).items()}
-    data['role'] = role
-    form = form_class(data=data, instance=row)
+    # S6b: the form posts the role alone. Re-posting every field as one value cleared the split date-time
+    # fields (first_seen_at, archived_at, ...: `_0` / `_1` widgets), so a member read as never signed in.
+    form_class = model_admin.get_form(request, row, change=True, fields=['role'])
+    form = form_class(data={'role': role}, instance=row)
     if not form.is_valid():
         raise AssertionError(f'the admin form refused the change: {form.errors.as_json()}')
     model_admin.save_model(request, form.save(commit=False), form, change=True)
@@ -474,7 +553,7 @@ def authed_client(admin_or_uid, client=None):
 
 
 # ── The household's own STR ─────────────────────────────────────────────────────────────────
-def matched_str_pair(application, *, name='AROON A/L SAMY', nric='700101-14-5003', member='',
+def matched_str_pair(application, *, name='AROON A/L SAMY', nric='030303-14-0201', member='',
                      year='2026', status='Lulus', source_type=None):
     """A parent's IC and the household STR, both READ and naming the same person — what a real
     family's upload leaves. Since the owner's ruling of 2026-10-25 an STR is income proof at the

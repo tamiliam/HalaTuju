@@ -48,8 +48,8 @@ from .relationships import (
     _MEMBER_ORDER, _PATRONYMIC_MEMBERS, _PATRONYMIC_RE, _RELATIONSHIP_DOC, _bc_link,
     effective_working_members, father_link, father_name_from_ic,
     father_relationship, father_via_bc, guardian_link, guardian_relationship, letter_names,
-    link_numbers, member_relationship_status, mother_relationship, relationship_doc_for,
-    student_name_for_link, working_members
+    link_numbers, marker_out_of_place, member_relationship_status, mother_link_rows,
+    mother_relationship, relationship_doc_for, student_name_for_link, working_members
 )
 from .salary_figures import (
     _AMOUNT_RE, _EPF_CONTRIB_RATE, _NET_OVER_GROSS_TOL, _SLIP_EPF_HI, _SLIP_EPF_LO,
@@ -59,16 +59,19 @@ from .salary_figures import (
 from .identity_checks import (
     _RESOLVABLE_INCOME_DOCS, _bc_anchorable, _bc_doc, _bc_parent_identity, _cluster_docs,
     _cluster_proof_identity, _doc_person_name, _member_ic_doc, _name_matched_members,
-    _proof_member, _roster_candidates, chain_link_status, chain_verified_earner, implied_single_member,
-    name_contradicts_tag, parent_ic_reference, resolved_member_for, student_income_ic_check,
+    _proof_member, _roster_candidates, chain_link_rows, chain_link_status, chain_verified_earner,
+    implied_single_member,
+    name_contradicts_tag, parent_ic_reference, resolved_member_for,
+    student_income_ic_check,
     student_income_proof_check
 )
+from .parent_ic_sources import parent_ic_corroboration, parent_ic_sources
 from .doc_checks import (
     _REL_DOC_READ_FIELDS, relationship_doc_unreadable, student_bc_check,
     student_guardianship_check, student_income_support_check
 )
 from .str_route import (
-    STR_COACH_STATES, STR_NOT_THIS_YEAR_STATES, STR_RED_STATES, _STR_APPROVED_WORDS, _STR_CURRENCY_RANK,
+    STR_COACH_STATES, STR_FAILED_STATES, STR_NOT_THIS_YEAR_STATES, STR_RED_STATES, _STR_APPROVED_WORDS, _STR_CURRENCY_RANK,
     _STR_RECOGNISED_SOURCES, _STR_REJECTED_WORDS, _STR_SOURCE_RANK, _STR_YEAR_RE, _str_currency,
     _str_recipient_household_match, str_proof_quality, str_this_year, student_str_check
 )
@@ -94,7 +97,7 @@ from .freshness import (
     income_dedup_rank, stale_income_proof
 )
 from .amounts import (
-    _HEADROOM_THIN_RM, _INCOME_CONVERT_STATUSES, _SGD_EMPLOYER_RE, _slip_is_sgd, _to_myr,
+    _INCOME_CONVERT_STATUSES, _SGD_EMPLOYER_RE, _slip_is_sgd, _to_myr,
     earner_monthly_income, income_headroom, income_per_capita, income_test_configured,
     sgd_to_myr_rate, slip_epf_divergence
 )

@@ -35,6 +35,10 @@ _NOT_LOGIC = {
     'apps/scholarship/models/__init__.py:*':
         'The ORM table classes: what is stored, not how it is judged. A field change comes with '
         'a migration and the rule that reads the field lives in a listed file.',
+    'apps/scholarship/institution_same.py:institutions_differ':
+        'Decides only whether the reviewer banner and offer chip say "Course switched" '
+        '(pathway_engine.offer_pathway_switch). That note is deliberately NOT a verdict item '
+        '(verdict_pathway.py NB), so it can never move a verdict answer.',
 }
 
 #: Listed files whose OWN imports the walk does not follow, each for a reason.
@@ -56,6 +60,10 @@ _TRANSPORT = (
     'KNOWN GAP. The shared Gemini call and image/PDF preparation used by every AI job. The prompt, '
     "schema and cascade are this model's own files and pins; a change to how the image is "
     "prepared or the call is made can still move answers without a bump.")
+_ERROR_TEXT = (
+    'The error strings of the shared Gemini call (the CASCADE_FAILED / DOCUMENT_FAILED prefix and each '
+    "model's message), which genuineness/ai_model.py also writes. Every genuineness caller reads only "
+    'whether an error is there (no signal), never its text, so these cannot move an answer.')
 _COURSES = (
     'KNOWN GAP. The courses app catalogue API (labels, families, qualification rules): another '
     'app, much of it data that changes without a deploy at all.')
@@ -63,12 +71,14 @@ _COURSES = (
 _VERDICT_SECOND_LEVEL = [f'apps/scholarship/{name}.py:*' for name in (
     'academic_compare', 'academic_engine', 'card_display', 'exam_years', 'family',
     'genuineness/offer_issuers', 'higher_owed', 'income_declaration', 'income_shown',
-    'income_str_ownership', 'name_order', 'offer_course_match', 'offer_pathway', 'pathway_engine',
-    'pathway_match', 'read_errors', 'results_kind', 'results_route', 'services/__init__',
+    'income_str_ownership', 'name_order', 'offer_course_match', 'offer_pathway',
+    'pathway_match', 'read_errors', 'results_kind', 'services/__init__',
     'services/offer_link', 'session_year', 'stpm_names', 'str_check_memo', 'vision/__init__',
     'wrong_slip')]
 _VISION = 'apps/scholarship/vision/__init__.py'
 _G = 'apps/scholarship/genuineness'
+_GEN_AI_ERRORS = {f'apps/scholarship/gemini.py:{n} via {_G}/ai_model.py': _ERROR_TEXT
+                  for n in ('cascade_failure', 'document_failure')}
 _NOT_REACHED_FROM_MISFILED_AS = (
     "Named in the pinned results_doc.misfiled_as closure, but only on branches misfiled_as never "
     "takes: it scores STR with doc_type='str', whose identity path returns before the band, the "
@@ -91,15 +101,91 @@ _FIELD_READER = (
     'per-doc-type prompts, _FIELD_SCHEMAS and _DOC_HINTS, so a prompt or schema change there can move '
     "what the empty-read check sees without a bump. The OCR-11 pin holds only the reader's own check.")
 
+_SEMESTER_FILE_PIN = 'pin:apps/scholarship/vision/field_extraction.py:_semester_file_read'
+_VERDICT_PIN = 'pin:apps/scholarship/vision/judge.py:doc_student_verdict'
+_SEMESTER_RESULT_PIN = 'pin:apps/scholarship/vision/field_extraction.py:_read_semester_result'
+_SEMESTER_TEXT_PATH = (
+    'KNOWN GAP (review r4). The old OCR-text read that _read_semester_result falls back to when there is '
+    'no file (_read_labelled_doc: the label parsers, the EPF fallback, the STR guard, the approval read, '
+    'the OCR call and the shared field read). It is not the semester reader\'s read (no stamp). The pin '
+    'holds the choice between the two paths and the text-path filter (the semester_* keys and the '
+    'student number dropped), so a change to either moves this digest; SEMESTER_TEXT_HINT is pinned too.')
+_SEMESTER_TEXT_DEPS = [
+    'apps/scholarship/doc_parse.py:not_the_bill_read',
+    'apps/scholarship/doc_parse.py:parse_by_labels', 'apps/scholarship/doc_parse.py:rules_parser_version',
+    'apps/scholarship/epf_contribution_fallback.py:deterministic_or_epf_fallback',
+    'apps/scholarship/income_declaration.py:read_approval', 'apps/scholarship/read_errors.py:OCR_SERVICE_FAILED',
+    'apps/scholarship/read_errors.py:is_ocr_service_error', 'apps/scholarship/str_application_page.py:guard_str_source',
+    f'{_VISION}:extract_document_fields', f'{_VISION}:ocr_document']
+_SEMESTER_SEAM = (
+    'KNOWN GAP. The package seam the semester file read calls. For a semester_result with a file it '
+    'returns the pinned gemini_read.semester_hand_off answer; the rest of the function reads other '
+    'document types. Deleting the hand-off call there would not move this digest.')
+_NO_ADDRESS_CHECK = (
+    'Reached only when check_address is true, which every caller sets for the two bill types alone '
+    '(BILL_DOC_TYPES), never for a semester_result. It cannot move a semester verdict.')
+_RESULTS_FILING = (
+    'KNOWN GAP. results_route is listed since criteria Sprint 2 (it holds gift_asks_higher, the document '
+    'rule). These are its document-FILING helpers (which slot an upload lands in, which copy is kept): '
+    'second-level, as they were while the whole file was a known gap. A change can move a filed slot '
+    'without a bump.')
+_SEMESTER_ASK_ONLY = (
+    "TD-NEW-SEM320. Pinned on the semester_reader model (review r2), so a change to it moves that model's "
+    'digest. occupation._has_read_doc reads a stored semester verdict through it. It changes only a '
+    'semester_result answer, which only epf_evidence.semester_result_gap asks for, and only check2_queries '
+    '(the semester ask) calls that; no verdict_* file does. For every other document type it returns the '
+    "stored verdict unchanged, so this model's version does not move with it.")
+_COURSE_TABLE = (
+    'The courses app table class (what is stored). The one query on it, destination(), is in '
+    'results_route, a listed file; the rows themselves are data that changes without a deploy.')
+_REGISTER_ITSELF = (
+    'The register: verdict_context stores the versions it lists beside each record. It never '
+    'changes an answer; a version bump moves the record, which is the point.')
+_TICKS_CUT_OFF = (
+    'KNOWN GAP (owner ruling "old b", 8 Dec 2026). A deploy date, not a rule: it is set once, at deploy '
+    'step 0, to the moment the release is cut, and production will not start while it is the placeholder. '
+    'The rule that reads it (family_earners.kept_as_live) is in a listed file. Pinning it would move this '
+    'digest on the deploy commit itself.')
+
+_P2F1_REPORT_ONLY = ('Report only (request #90 P2f1, shadow): card_chips.income_doc_payload / income_chip_rows '
+                     'are called by band_shift_report alone, never by the verdict; they join the files at P2f2.')
+
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
 _KNOWN_GAPS = {
     'verdict_engine': {
         **dict.fromkeys(_VERDICT_SECOND_LEVEL, _SECOND_LEVEL),
+        **{f'apps/scholarship/{dep} via apps/scholarship/results_route.py': _RESULTS_FILING for dep in (
+            'promotion.py:should_promote', 'resolution.py:sync_resolution_items',
+            'results_requests.py:requested_kind')},
+        'apps/courses/models/__init__.py:StpmCourse via apps/scholarship/results_route.py': _COURSE_TABLE,
+        'apps/scholarship/model_registry.py:MODELS via apps/scholarship/verdict_context.py': _REGISTER_ITSELF,
+        'apps/scholarship/family_asks.py:FAMILY_TICKS_KEPT_BEFORE via apps/scholarship/family_earners.py':
+            _TICKS_CUT_OFF,
+        'apps/scholarship/semester_status.py:stored_verdict via apps/scholarship/income_engine/occupation.py':
+            _SEMESTER_ASK_ONLY,
         'apps/courses/public.py:*': _COURSES,
         'apps/scholarship/stpm_parse.py:*': _OWN_MODEL,
         'apps/scholarship/matric_parse.py:*': _OWN_MODEL,
         'apps/scholarship/poly_diploma_parse.py:*': _OWN_MODEL,
+        # Request #90 P2b2: card_chips (the ONE adapter) builds the serializer only to call its chip
+        # methods; the chip logic they reach (doc_chips_academic/identity/offer) is in the files. The
+        # serializer class also carries storage URLs, replace slots and display text, which never reach a
+        # band, so pinning the whole class would drag them into the digest. A chip-method change in the
+        # serializer itself changes a band with no bump - the reviewer was told.
+        'apps/scholarship/serializers/documents.py:ApplicantDocumentSerializer via apps/scholarship/card_chips.py':
+            'Glue only: the adapter calls the serializer chip methods; their chip logic is in the files.',
+        # Request #90 P2f1 joined with P2b2 (16:00 stack, 2026-12-11): P2f1 added a SHADOW income
+        # pass-through to the end of card_chips.py (income_doc_payload, income_chip_rows). Only the
+        # band-shift report's income-chip section calls it; no verdict path does, so these imports cannot
+        # change an answer today. Scoped to card_chips.py only. When P2f2 lets the income chips reach a
+        # band, these files join MODELS['verdict_engine']['files'] and the version bumps.
+        **{f'apps/scholarship/{dep} via apps/scholarship/card_chips.py': _P2F1_REPORT_ONLY for dep in (
+            'doc_chips.py:STATES', 'doc_chips.py:fact_chips',
+            'doc_chips_income.py:v11_income_proof_rows', 'doc_chips_income.py:v11_str_rows',
+            'doc_chips_income.py:v11_support_doc_rows',
+            'doc_chips_relationship.py:v11_bc_rows', 'doc_chips_relationship.py:v11_guardianship_rows',
+            'sgd_conversion.py:AdminApplicantDocumentSerializer')},
     },
     'results_doc': {
         'apps/courses/public.py:*': _COURSES,
@@ -111,20 +197,24 @@ _KNOWN_GAPS = {
         **{f'{_G}/declaration_doc.py:{n} via {_APPROVAL_PIN}': _OTHER_MODELS_FILE for n in (
             'DECLARATION', 'income_doc_genuineness')},
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
+        **_GEN_AI_ERRORS,
     },
     'school_leaving_doc': {f'{dep} via {_MISFILED_AS_PIN}': _NOT_REACHED_FROM_MISFILED_AS
                            for dep in _MISFILED_AS_UNREACHED},
     'ic': {
         f'{_VISION}:_call_gemini_json': _TRANSPORT,
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
+        **_GEN_AI_ERRORS,
     },
     'supporting_doc': {
         f'{_VISION}:_call_gemini_json': _TRANSPORT,
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
+        **_GEN_AI_ERRORS,
     },
     'sample_stamp': {
         f'{_VISION}:_call_gemini_json': _TRANSPORT,
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
+        **_GEN_AI_ERRORS,
     },
     'offer_reader': {
         f'{_VISION}:_call_gemini_json': _TRANSPORT,
@@ -132,14 +222,35 @@ _KNOWN_GAPS = {
         f'{_VISION}:_is_pdf': _TRANSPORT,
         'apps/scholarship/pdf_pages.py:*': _TRANSPORT,
     },
+    'semester_reader': {   # semester method Phase 1: the same shared call and page preparation as offer_reader
+        f'{_VISION}:_call_gemini_json': _TRANSPORT,
+        f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
+        f'{_VISION}:_is_pdf': _TRANSPORT,
+        # review round 1: usable_text_layer (what text goes into the prompt) is a pin now; these only
+        # count, render and lift the raw text of the pages
+        **{f'apps/scholarship/pdf_pages.py:{n}': _TRANSPORT for n in (
+            'pdf_page_count', 'pdf_page_pngs', 'pdf_page_texts')},
+        f'{_VISION}:extract_document_fields via {_SEMESTER_FILE_PIN}': _SEMESTER_SEAM,
+        f'apps/scholarship/vision/match.py:address_match via {_VERDICT_PIN}': _NO_ADDRESS_CHECK,
+        **{f'{dep} via {_SEMESTER_RESULT_PIN}': _SEMESTER_TEXT_PATH for dep in _SEMESTER_TEXT_DEPS},
+    },
     'offer_parse': {
         f'{_VISION}:_is_pdf via apps/scholarship/offer_exact.py': _TRANSPORT,
         'apps/scholarship/offer_course_match.py:pinned_match via apps/scholarship/offer_exact.py': (
             'KNOWN GAP. The catalogue match that a rules lane lock must pass (offer_exact.rules_lane_verdict) '
             'reads the course catalogue, which changes without a deploy, and its code reaches offer_pathway, '
             'catalogue_levels, school_names and the courses models (shared with the AI path). A change there '
-            'can open or close a rules lane with no offer_parse bump; it can only send a letter to the AI, '
-            'never change what the parser read.'),
+            'can open or close a rules lane with no offer_parse bump; THIS match can only send a letter to the '
+            'AI, never change what the parser read. Other catalogue rows can: the IPG-* rows change what the '
+            'PISMP lane reads (TD-841; the Institution entry below).'),
+        'apps/courses/public.py:Institution via apps/scholarship/offer_exact.py': (
+            'KNOWN GAP (TD-841). offer_exact.ipg_campus_names reads the catalogue Institution rows IPG-* at '
+            'run time: the closed campus list the PISMP rules lane matches TEMPAT PENGAJIAN against. These '
+            'rows are live data that change without a deploy, so adding, removing or renaming an IPG-* row '
+            'moves the PISMP campus lock (a campus that locked may now read empty:campus, or the reverse) '
+            'with NO offer_parse bump - it changes what the parser read, not only whether a lane opens. The '
+            'list size and a short digest of the sorted names are printed by eval/offer_replay.py and '
+            'eval/ocr_first_dryrun.py, so a replay or dry run shows which list it ran against.'),
     },
 }
 
@@ -157,13 +268,23 @@ _NOT_A_MODEL_VERSION = {
         'A hash of the IC second-opinion READ prompt (NRIC / name / address): it keys the reuse of '
         'a stored second reading. A field reader, not a scorer; IC genuineness is its own '
         "registered model ('ic', genuineness/ic.py MODEL_VERSION).",
+    'apps/scholarship/vision/parent_ic_checks.py:PARENT_IC_RULES_VERSION':
+        'The free checks on a parent IC read (OCR-15 phase 2): they only decide whether the '
+        'card is sent to the AI for a second reading, and are stamped into vision_fields. A '
+        'gate on a field reader, not a scorer; IC genuineness is its own registered model.',
     'apps/scholarship/vision/field_extraction.py:SLIP_READER_VERSION':
         'The SPM slip field read (OCR to fields). Not on the LL3 model list; a reader, not a '
         'scorer. To register it, add it to MODELS.',
+    'apps/scholarship/bc_parse.py:BC_READER_VERSION':
+        'The deterministic birth-certificate field read (word boxes to fields), stamped on the '
+        'stored read as _bc_reader_version (request #90 stamp guard). A reader, not a scorer; '
+        'BC genuineness is its own registered model. To register it, add it to MODELS.',
     'apps/scholarship/doc_parse.py:ELECTRICITY_PARSER_VERSION':
         'The OCR-first TNB bill field read (OCR to fields), stamped on the stored read. A reader, '
-        'not a scorer, and switched off for the photo lane; the genuineness cascade is its own '
-        "registered model ('electricity_doc'). To register it, add it to MODELS.",
+        'not a scorer. Format A (the PDF text layer) is live and its Tarikh Bil drives the bill '
+        'currency (`income_engine.utilities._bill_as_of`); the photo lane is switched off. The '
+        "genuineness cascade is its own registered model ('electricity_doc'). Registration "
+        'unchanged: to register it, add it to MODELS.',
     'apps/scholarship/doc_parse_epf.py:EPF_PARSER_VERSION':
         'The OCR-first EPF statement field read (OCR to fields), stamped on the stored read. A '
         'reader, not a scorer; the income engine decides from its figures. To register it, add '
@@ -189,6 +310,10 @@ _KNOWN_GAPS_OUTSIDE_THE_WALK = {
     'apps/scholarship/income_engine/amounts.py:SGD_TO_MYR_RATE':
         'A setting: the SGD to MYR rate behind Singapore salaries. Changing it moves verdict '
         'engine income answers with no bump.',
+    'apps/scholarship/genuineness/ai_model.py:GENUINENESS_MODEL':
+        'A setting (Django setting or env var, OCR-16) that moves the four genuineness reads (ic, '
+        'results_doc, supporting_doc, sample_stamp) from the 2.5 cascade to one 3.8 Flash model. Not '
+        'in any digest: switching it changes their answers with no bump.',
     'apps/scholarship/genuineness/sample_stamp.py:SAMPLE_CHECK_ENABLED':
         'An env var that turns the sample check on or off. Not in any digest.',
     'apps/scholarship/genuineness/__init__.py:def assess':
@@ -457,3 +582,20 @@ class TestTheRegisterCannotGoStale(SimpleTestCase):
             '_NOT_A_MODEL_VERSION WITH A REASON:\n  ' + '\n  '.join(unknown)))
         self.assertEqual(sorted(set(_NOT_A_MODEL_VERSION) - found), [],
                          'these _NOT_A_MODEL_VERSION entries name nothing now; delete them')
+
+
+class TestTheTicksCutOffGapStaysADate(SimpleTestCase):
+    """Owner ruling "old b", review round 2: the known gap for FAMILY_TICKS_KEPT_BEFORE excuses ONE
+    deploy date, read by ONE listed file. If family_earners starts reading any other name from
+    family_asks, that name must be listed, pinned or given its own reason, not ride on this one."""
+    _KEY = 'apps/scholarship/family_asks.py:FAMILY_TICKS_KEPT_BEFORE via apps/scholarship/family_earners.py'
+
+    def test_the_gap_is_recorded_with_its_reason(self):
+        self.assertEqual(_KNOWN_GAPS['verdict_engine'].get(self._KEY), _TICKS_CUT_OFF)
+        self.assertIn('apps/scholarship/family_earners.py', _registered_files('verdict_engine'))
+        self.assertNotIn('apps/scholarship/family_asks.py', _registered_files('verdict_engine'))
+
+    def test_family_earners_reads_only_the_date_from_family_asks(self):
+        names = {name for target, name in registry.model_imports(API_ROOT, 'apps/scholarship/family_earners.py')
+                 if target == 'apps/scholarship/family_asks.py'}
+        self.assertEqual(names, {'FAMILY_TICKS_KEPT_BEFORE'})

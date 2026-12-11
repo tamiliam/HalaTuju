@@ -29,7 +29,10 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: jest.fn() }),
   usePathname: () => '/onboarding/stpm-grades',
 }))
-jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en' }) }))
+let mockLocale = 'en'
+jest.mock('@/lib/i18n', () => ({
+  useT: () => ({ t: (k: string) => k, locale: mockLocale, contentLocale: mockLocale }),
+}))
 /**
  * The server's calculator (`stpm_pngk.stpm_calculation`), faked by its contract: a PNGK only from
  * PA + three graded subjects, a merit only with a co-curriculum score too.
@@ -81,7 +84,71 @@ beforeEach(() => {
   localStorage.clear()
   push.mockClear()
   mockProfile = {}
+  mockLocale = 'en'
   mockCalculateCgpa.mockClear()
+})
+
+describe('request #91 — subject names are always Bahasa Melayu, A to Z', () => {
+  const texts = (select: HTMLSelectElement) =>
+    Array.from(select.options).filter((o) => o.value).map((o) => o.textContent as string)
+  const sortedBm = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b))
+  const selectOf = (placeholder: string) =>
+    screen.getAllByText(placeholder)[0].closest('select') as HTMLSelectElement
+
+  it.each(['en', 'ta'])('STPM stream and elective lists show BM names, sorted, with the reader in %s', (lang) => {
+    mockLocale = lang
+    localStorage.setItem(KEY_STPM_STREAM, 'science')
+    render(<StpmGradesPage />)
+
+    const stream = texts(selectOf('onboarding.stpmSelectSubject'))
+    expect(stream).toEqual(sortedBm(stream))
+    expect(stream[0]).toBe('Biologi')
+    expect(stream).toContain('Fizik')
+    expect(stream).not.toContain('Physics')
+    expect(stream).not.toContain('இயற்பியல்')
+
+    fireEvent.click(screen.getByText(/^\+ onboarding\.addElective$/))
+    const elective = texts(selectOf('onboarding.stpmElective'))
+    expect(elective).toEqual(sortedBm(elective))
+    expect(elective[0]).toBe('Bahasa Arab')
+    expect(elective).toContain('Perakaunan')
+    expect(elective).not.toContain('Accounting')
+    expect(elective).not.toContain('PA')
+    expect(elective).not.toContain('Pengajian Am')
+  })
+
+  it('a saved STPM pick still shows as selected', () => {
+    mockLocale = 'ta'
+    localStorage.setItem(KEY_STPM_STREAM, 'science')
+    localStorage.setItem(KEY_STPM_GRADES, JSON.stringify({ PA: 'A', MATH_T: 'A', PHYSICS: 'A', CHEMISTRY: 'B' }))
+    render(<StpmGradesPage />)
+
+    const picked = screen
+      .getAllByText('onboarding.stpmSelectSubject')
+      .map((o) => (o.closest('select') as HTMLSelectElement).value)
+    expect(picked).toEqual(['MATH_T', 'PHYSICS', 'CHEMISTRY'])
+  })
+
+  it('the shared SPM block lists electives in BM A to Z, and keeps a saved pick selected', () => {
+    localStorage.setItem(KEY_SPM_PREREQ, JSON.stringify(PREREQ))
+    localStorage.setItem(KEY_SPM_ELEKTIF, JSON.stringify(ELECTIVES))
+    localStorage.setItem(KEY_SPM_STREAM, 'science')
+    render(<StpmGradesPage />)
+
+    const selects = screen
+      .queryAllByText('onboarding.selectSubject')
+      .map((o) => o.closest('select') as HTMLSelectElement)
+    const elective = selects[4]
+    expect(elective.value).toBe('ekonomi')
+    const names = texts(elective)
+    expect(names).toEqual(sortedBm(names))
+    expect(names[0]).toBe('Al-Adab Wa Al-Balaghah')
+    expect(names).toContain('Ekonomi')
+    expect(names).not.toContain('Economics')
+    const aliran = texts(selects[0])
+    expect(aliran).toEqual(sortedBm(aliran))
+    expect(aliran[0]).toBe('Biologi')
+  })
 })
 
 describe('the SPM-prerequisite section rebuilds from the durable record', () => {
@@ -167,7 +234,7 @@ describe('the elective slots', () => {
 describe('a simulated login restores the record (the real AuthProvider hydrate)', () => {
   it('re-hydrates the STPM path and leaves the SPM path hydrate as it was', async () => {
     mockProfile = {
-      nric: '900101-01-1234',
+      nric: '030303-01-1234',
       exam_type: 'stpm',
       grades: { bm: 'A', eng: 'A' },
       stream_subjects: ['phy', 'chem'],
@@ -201,7 +268,7 @@ describe('a simulated login restores the record (the real AuthProvider hydrate)'
     // re-derives the aliran from the grades it was given.
     localStorage.setItem(KEY_SPM_ALIRAN, JSON.stringify(['bio']))
     mockProfile = {
-      nric: '900101-01-1234', exam_type: 'stpm',
+      nric: '030303-01-1234', exam_type: 'stpm',
       spm_prereq_grades: PREREQ, spm_elective_subjects: ELECTIVES, spm_stream: 'science',
     }
     const { unmount } = render(<AuthProvider><div>app</div></AuthProvider>)
@@ -213,7 +280,7 @@ describe('a simulated login restores the record (the real AuthProvider hydrate)'
   })
 
   it('writes nothing for a profile that never entered SPM prerequisites', async () => {
-    mockProfile = { nric: '900101-01-1234', exam_type: 'spm', grades: { bm: 'A' } }
+    mockProfile = { nric: '030303-01-1234', exam_type: 'spm', grades: { bm: 'A' } }
     render(<AuthProvider><div>app</div></AuthProvider>)
     await waitFor(() => expect(localStorage.getItem(KEY_GRADES)).not.toBeNull())
 
@@ -287,6 +354,50 @@ describe('the required SPM block prefills from the SPM grades on file', () => {
     const bmRow = screen.getByText('Bahasa Melayu').parentElement as HTMLElement
     expect((bmRow.querySelector('select') as HTMLSelectElement).value).toBe('C')
   })
+})
+
+// ── TD-706 review round 1, follow-up (a): back to the STPM quiz, and on to the form ─────────────
+// The STPM quiz sends a student with no grades here as ?return=application. Continue still goes to
+// the profile step (it saves the grades to the server); the onboarding return marker then sends the
+// student to the quiz with return=application. Only that literal value is honoured.
+describe('TD-706 — the way back to the STPM quiz', () => {
+  const MARKER = 'halatuju_onboarding_return_to'
+  const ready = () => {
+    localStorage.setItem(KEY_STPM_STREAM, 'science')
+    localStorage.setItem(KEY_STPM_GRADES, JSON.stringify({ PA: 'A', MATH_T: 'A', PHYSICS: 'A', CHEMISTRY: 'B' }))
+    localStorage.setItem(KEY_MUET_BAND, '4')
+    localStorage.setItem(KEY_SPM_PREREQ, JSON.stringify(CORE))
+    localStorage.setItem(KEY_KOKO_SCORE, '8')
+  }
+  const continueAt = async (search: string) => {
+    window.history.pushState({}, '', `/onboarding/stpm-grades${search}`)
+    ready()
+    render(<StpmGradesPage />)
+    const button = screen.getByText('common.continue').closest('button') as HTMLButtonElement
+    await waitFor(() => expect(button.disabled).toBe(false))
+    fireEvent.click(button)
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/onboarding/profile'))
+  }
+  beforeEach(() => { sessionStorage.clear() })
+  afterEach(() => { window.history.pushState({}, '', '/') })
+
+  it('return=application: through the profile step, then back to the quiz with it', async () => {
+    await continueAt('?return=application')
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(sessionStorage.getItem(MARKER)).toBe('/stpm/quiz?return=application')
+  })
+
+  it('no return value: no marker, exactly as before', async () => {
+    await continueAt('')
+    expect(sessionStorage.getItem(MARKER)).toBeNull()
+  })
+
+  it.each(['https://evil.example', '/admin', 'dashboard', 'Application', 'application/../admin'])(
+    'any other return value is dropped (%s)', async (value) => {
+      await continueAt(`?return=${encodeURIComponent(value)}`)
+      expect(sessionStorage.getItem(MARKER)).toBeNull()
+      expect(push).toHaveBeenCalledTimes(1)
+    })
 })
 
 // ── STPM CGPA sprint C2 (owner 2026-10-28; mock approved): the CGPA is worked out, the merit apart ──

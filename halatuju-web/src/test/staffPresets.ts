@@ -23,7 +23,7 @@ export const STAFF_PRESETS: Record<string, string[]> = (() => {
   for (const row of m[1].matchAll(/^\s+'([a-z_]+)':\s*\(([^)]*)\)/gm)) {
     out[row[1]] = [...row[2].matchAll(/'([a-z_]+)'/g)].map((x) => x[1])
   }
-  if (Object.keys(out).length < 4) throw new Error('staffPresets: fewer than four presets read')
+  if (Object.keys(out).length < 2) throw new Error('staffPresets: fewer than two presets read')
   return out
 })()
 

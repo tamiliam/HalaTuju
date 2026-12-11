@@ -93,7 +93,7 @@ file for copy asserting its absence.
 **Nothing a student sees changes** unless somebody renames a code — and then their old link still
 works, which is the whole point.
 
-## Owner post-check (as the BrightPath `org_admin`, elanjelian@me.com)
+## Owner post-check (as the BrightPath `org_admin`, owner.admin@example.com)
 
 1. Organisation → Overview → **⋮ on a gift → Copy apply link.** Paste it somewhere: it should read
    `https://halatuju.xyz/scholarship/apply?p=<code>`, and the card should say "Link copied".

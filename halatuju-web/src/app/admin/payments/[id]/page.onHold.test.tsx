@@ -27,7 +27,7 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/lib/admin-api')
 
 const mockApi = api as jest.Mocked<typeof api>
-const SIG = { name: 'Kulaly Maker', email: 'k@x.com', at: '2026-10-19T02:00:00Z' }
+const SIG = { name: 'Rani Maker', email: 'k@x.com', at: '2026-10-19T02:00:00Z' }
 const ITEM = {
   id: 9, application_id: 41, name: 'Student A', nric: '000101-14-0001', vircle_id: '8000400170001',
   activated: true, award_amount: '2000.00', paid_to_date: '0.00', amount: '200.00',

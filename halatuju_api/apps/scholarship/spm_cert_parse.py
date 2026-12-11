@@ -68,7 +68,8 @@ def parse_spm_cert(text, words=None, pdf=None):
     (`pdf_pages.first_page_drawn`). A hidden page 1 (e.g. its Vision read failed, so no words came in)
     gives no words → None → the Gemini read of the image, never the hidden text."""
     try:
-        if words is None and isinstance(pdf, (bytes, bytearray)) and bytes(pdf[:5]) == b'%PDF-':
+        from .pdf_xref_rows import pdf_head
+        if words is None and pdf_head(pdf):            # TD-827: one byte-order mark before '%PDF-' too
             from .pdf_pages import first_page_drawn
             words = _pdf_words(bytes(pdf)) if first_page_drawn(bytes(pdf)) else None
         return _read(words, (text or '').upper()) if words else None

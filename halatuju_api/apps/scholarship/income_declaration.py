@@ -179,7 +179,7 @@ WHITE_PAGE_INK_SHARE = 0.002
 WHITE_CHECK_MAX_PIXELS = 16_000_000
 #: Round 3: the only formats the white check opens. Some PIL openers decode the whole image inside `open`,
 #: before any size check (an ICO wrapping a huge PNG); any other format is not white (the read goes ahead).
-#: HEIF is added only while `pillow_heif` has registered it (`imaging.convert_heic_to_jpeg`).
+#: TD-701: HEIF is NOT opened here (its decode size is unverified; HEIC is turned into JPEG at upload).
 #: Round 4: TIFF dropped (a small header over one huge tile is decoded whole); a TIFF page gets the paid read.
 WHITE_CHECK_FORMATS = ('JPEG', 'PNG', 'GIF', 'BMP', 'WEBP')
 
@@ -201,9 +201,8 @@ def approval_page_white(img: bytes) -> bool:
     opened (one huge tile behind a small header is decoded whole)."""
     import io
     from PIL import Image
-    formats = WHITE_CHECK_FORMATS + (('HEIF',) if 'HEIF' in Image.OPEN else ())
     try:
-        with Image.open(io.BytesIO(img), formats=formats) as im:   # the header only: nothing is decoded yet
+        with Image.open(io.BytesIO(img), formats=WHITE_CHECK_FORMATS) as im:   # the header only: nothing is decoded yet
             if im.mode in ('I', 'F') or im.mode.startswith('I;'):
                 return False
             if im.width * im.height > WHITE_CHECK_MAX_PIXELS:   # round 4: every format, by the header size
@@ -212,11 +211,15 @@ def approval_page_white(img: bytes) -> bool:
                 im.draft('L', (1600, 1600))
             if im.width * im.height > WHITE_CHECK_MAX_PIXELS:
                 return False
-            if im.mode in ('RGBA', 'LA', 'PA') or (im.mode == 'P' and 'transparency' in im.info):
-                rgba = im.convert('RGBA')
-                page = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
-                page.alpha_composite(rgba)
-                grey = page.convert('L')
+            if im.mode in ('RGBA', 'LA') or im.mode in ('PA', 'P') and (im.mode == 'PA' or 'transparency' in im.info):
+                # TD-701: paste in greyscale, one 'L' page and an 'L' mask, never a full-size RGBA page
+                src = im
+                if im.mode in ('PA', 'P'):
+                    src = im.convert('RGBA')   # a palette image has no alpha channel until it is converted
+                mask = src.getchannel('A')
+                page = Image.new('L', src.size, 255)
+                page.paste(src.convert('L'), mask=mask)
+                grey = page
             else:
                 grey = im.convert('L')
         counts = grey.histogram()
@@ -319,7 +322,19 @@ def is_informal(doc) -> bool:
                     or _bank_statement(f.get('kind'), _seen(doc), f.get('issuer_header')))
     if dt != 'salary_slip' or _seen(doc) not in _INFORMAL_SLIP_FAMILIES:
         return False
-    return not (_seen(doc) == 'informal' and _names_a_government_body(f.get('issuer_header')))
+    return not (_seen(doc) == 'informal' and not _read_as_voucher(doc)
+                and _names_a_government_body(f.get('issuer_header')))
+
+
+def _read_as_voucher(doc) -> bool:
+    """Request #88 Part 2 (review round 1): a slip the salary model read as a PAYMENT VOUCHER (salary_doc 1.4.0,
+    `markers.voucher`) is always informal: a government letterhead never lifts it out of the approval rule (an
+    aid voucher printed by a Jabatan is not an official payslip). Review round 2: so is ANY informal read of a
+    voucher-TITLED document (`markers.voucher_title`, stored on every 1.4.0 read): one printing a wage label
+    (ELAUN) takes the wage-label path, not the voucher rule, and must not escape the approval rule either."""
+    from .genuineness.bands import stored_authenticity
+    markers = stored_authenticity(getattr(doc, 'vision_fields', None)).get('markers')
+    return isinstance(markers, dict) and (markers.get('voucher') is True or markers.get('voucher_title') is True)
 
 
 #: Hotfix 2026-10-28: a printed payslip / pension statement whose letterhead (read off the IMAGE) names a
@@ -480,8 +495,12 @@ def member_approval_state(application, member) -> str:
     told to try later, never blamed), ``'unapproved'`` (checked, no header / approver — ask for it signed
     and stamped), or ``''`` (neither — the ordinary "show their income" ask)."""
     from .income_engine import _cluster_docs
+    from .income_engine.freshness import slip_too_old_for_member
     from .income_shown import income_support_doc_read, income_support_docs
-    docs = list(_cluster_docs(application, member, 'salary_slip')) + [
+    # Job-list split, review round 1 (F1): a slip too old to count for a recently unemployed member
+    # can never carry his income, stamped or not, so it never makes this 'unchecked'/'unapproved'.
+    docs = [d for d in _cluster_docs(application, member, 'salary_slip')
+            if not slip_too_old_for_member(application, d, member=member)] + [
         d for d in income_support_docs(application, member) if income_support_doc_read(d)]
     if any(approval_unchecked(d) for d in docs):
         return 'unchecked'

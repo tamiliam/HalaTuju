@@ -12,6 +12,8 @@ Django's registry — because a module imported from the foot of `models.py` mus
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Now
+from django.utils import timezone
 
 from . import staff_permissions
 
@@ -27,14 +29,15 @@ MEMBER_ROLE = 'member'
 #: view that has not opted in, never on a staff list. One tuple, so a reader cannot forget one.
 NOT_STAFF_ROLES = (SOURCE_ROLE, MENTOR_ROLE)
 #: Student maintenance S7d (owner, 2026-11-01): the STAFF roles that may ALSO mentor, on the same login
-#: (`scholarship/staff_mentor.py`). Never finance, never a super, a partner or a source user.
-STAFF_MENTOR_ROLES = ('org_admin', 'admin', 'reviewer', 'qc')
-#: The roles a row carrying `mentor_id` may hold (the database check). `finance` is here ONLY so an
-#: Admin -> Finance switch can KEEP the link with the mentor DEACTIVATED (lead ruling 2026-11-01): the
-#: mentor's name lives on this login, and every scholar's mentoring history reads it. A finance row is
-#: never an ACTIVE mentor — `mentors_now` says so and every door refuses it (`staff_mentor.py`).
-#: M1a: `member` too, for the same reason (a person removed from their last group keeps the link).
-MENTOR_LINK_ROLES = (MENTOR_ROLE, *STAFF_MENTOR_ROLES, 'finance', MEMBER_ROLE)
+#: (`scholarship/staff_mentor.py`). Never a super, a partner or a source user. S6c: the retired `qc`
+#: label left with the label itself (TD-663; production held no `qc` row).
+STAFF_MENTOR_ROLES = ('org_admin', 'admin', 'reviewer')
+#: The roles a row carrying `mentor_id` may hold (the database check). M1a: `member` too (a person removed
+#: from their last group keeps the link, the mentor deactivated: the mentor's name lives on this login).
+#: ⚠ S6c: the two RETIRED labels (`qc`, `finance`) stay in the CHECK, in its old order, until a migration
+#: after the D3 data step narrows it: narrowing it in S6c's own migration would refuse a leftover row before
+#: D3 relabels it (docs/plans/s6c-deploy-order.md). No writer gives either label any more.
+MENTOR_LINK_ROLES = (MENTOR_ROLE, 'org_admin', 'admin', 'reviewer', 'qc', 'finance', MEMBER_ROLE)
 
 
 class PartnerAdmin(models.Model):
@@ -86,8 +89,7 @@ class PartnerAdmin(models.Model):
         ('org_admin', 'Organisation admin'),
         ('partner', 'Partner'),
         ('reviewer', 'Reviewer'),
-        ('qc', 'Quality control'),
-        ('finance', 'Finance admin'),
+        # S6c (TD-663): 'qc' and 'finance' retired; D3 relabels a leftover row (`retire_legacy_labels`)
         ('source_partner', 'Source partner'),   # a literal: the web's drift test parses this list
         ('mentor', 'Mentor'),
         ('member', 'No group'),
@@ -289,13 +291,18 @@ class PartnerAdmin(models.Model):
 
     @property
     def mentors_now(self):
-        """S7d: does this login mentor students NOW? A mentor record that is not deactivated, on a role
-        that may mentor (a mentor login, or `STAFF_MENTOR_ROLES` — never finance, never a super) and
-        an active login. THE rule for the mentor's desk, the menu's My students and the profile's
-        Mentoring card (`scholarship.mentor_desk.mentor_of`, `staff_contact.works_with_students`)."""
-        if self.mentor_id is None or not self.is_active or self.is_super:
-            return False
-        if self.role != MENTOR_ROLE and self.role not in STAFF_MENTOR_ROLES:
+        """S7d: does this login mentor students NOW? A mentor record that is not deactivated, on an active
+        login, never a super. THE rule for the mentor's desk, the menu's My students and the profile's
+        Mentoring card (`scholarship.mentor_desk.mentor_of`, `staff_contact.works_with_students`).
+        S6b: the Mentor role's membership IS the mentor record — no label is read. A row that may not
+        mentor (a Finance switch, "No group") keeps its link only with the mentor DEACTIVATED (their
+        writers stop it: `staff_mentor.leave`), and the database check (`MENTOR_LINK_ROLES`) keeps the
+        link off every other kind of account. Owner (6 Dec): only MEMBERS hold roles and Mentor is one, so the
+        login must be a member too (`staff_membership.may_hold_roles`: signed in, not archived) — a mentor
+        record forced active on a never-signed-in or archived row outside every writer never reads as
+        mentoring. Still no label check."""
+        from .staff_membership import may_hold_roles   # a leaf; inside the call, as the model is in it
+        if self.mentor_id is None or not self.is_active or not may_hold_roles(self):
             return False
         return self.mentor.deactivated_at is None
 
@@ -385,3 +392,51 @@ class ReviewerGift(models.Model):
 
     def __str__(self):
         return f'{self.partner_admin_id} covers gift {self.programme_id}'
+
+
+class TeamRoleMembership(models.Model):
+    """ONE PERSON'S PLACE IN ONE TEAM ROLE (ACCESS-BY-SWITCHES S6a, owner rulings 6 Dec 2026).
+
+    The owner: a person is in a role because they JOINED it, and leaves it only by LEAVING (Invite >
+    Sign-in > Membership > Role). One row per person per role joined, kept as HISTORY: `left_at` NULL
+    while they are in the role; a Leave stamps `left_at` / `left_by` and never deletes the row. At most
+    ONE open row per (person, role) (the partial unique below). An archived person has every row closed.
+
+    ⚠ S6a IS A DUAL WRITE: nothing READS these rows yet. The tables are still DERIVED
+    (`courses/staff_tables.py`); every writer that can move a derived table writes the row beside it
+    (`courses/staff_membership.sync`), and `test_s6_membership_drift` holds stored == derived for every
+    row. S6b turns the readers to this table. The Mentor role stays on the mentor record (`mentors_now`).
+
+    Columns nullable or with `db_default`, so the old image keeps running between migrate and deploy
+    (it never touches this table). PROTECT on the member: an erase (a person with no records) deletes
+    their rows on purpose first (`staff_membership.erase_history`); nothing else may.
+    """
+    ADMIN = 'admin'
+    REVIEWER = 'reviewer'
+    ORG_ADMIN = 'org_admin'
+    ROLE_CHOICES = [(ADMIN, 'Admin'), (REVIEWER, 'Reviewer'), (ORG_ADMIN, 'Organisation admin')]
+
+    partner_admin = models.ForeignKey(PartnerAdmin, on_delete=models.PROTECT, related_name='role_memberships')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    joined_at = models.DateTimeField(default=timezone.now, db_default=Now())
+    joined_by = models.ForeignKey(PartnerAdmin, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='+', help_text='Who added them. NULL for a sign-in or the D1 seed.')
+    left_at = models.DateTimeField(null=True, blank=True, help_text='NULL while they are in the role.')
+    left_by = models.ForeignKey(PartnerAdmin, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='+')
+    # A string reference: no `courses -> scholarship` import (the `mentor` / `source` precedent).
+    invitation = models.ForeignKey('scholarship.Invitation', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+', help_text='The invitation that brought them in, if one did.')
+
+    class Meta:
+        db_table = 'team_role_memberships'
+        constraints = [
+            models.UniqueConstraint(fields=['partner_admin', 'role'], condition=Q(left_at__isnull=True),
+                                    name='team_role_membership_one_open_per_role'),
+            models.CheckConstraint(condition=Q(role__in=('admin', 'reviewer', 'org_admin')),
+                                   name='team_role_membership_role_known'),
+        ]
+
+    def __str__(self):
+        state = 'open' if self.left_at is None else 'left'
+        return f'{self.partner_admin_id} {self.role} ({state})'

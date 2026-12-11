@@ -29,6 +29,7 @@ from unittest import mock
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.courses import staff_membership
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses import staff_tables as st
@@ -38,6 +39,7 @@ _M0097 = import_module('apps.courses.migrations.0097_store_admin_v2_keys')   # M
 _M0098 = import_module('apps.courses.migrations.0098_store_org_admin_keys')   # M3a: same app
 _M0099 = import_module('apps.courses.migrations.0099_grant_scholars_approve')  # M3c: same app
 _M0100 = import_module('apps.courses.migrations.0100_store_org_admin_powers')  # M4a: same app
+_M0106 = import_module('apps.courses.migrations.0106_grant_students_manage')   # TD-921: same app
 
 #: The live shapes (investigation F; T1 matrix `SHAPES`), plus qc / super / partner for completeness.
 SHAPES = {
@@ -71,7 +73,7 @@ _EVERY_PAGE_KEY = (
     'sponsors.view', 'sponsors.edit', 'sponsors.check', 'sponsors.approve', 'billing.view',
     'billing.edit', 'requests.view', 'requests.edit', 'requests.approve', 'settings.edit',
     'students.view', 'scholars.view', 'scholars.approve', 'students.edit', 'students.approve', 'contracts.view',
-    'contracts.edit',
+    'contracts.edit', 'students.manage',   # TD-921 ("921 ok"): Manage applications, the fifth tier
     'programmes.edit', *_ENGAGEMENT_ALL, 'payments.view', 'payments.prepare', 'payments.check',
     'payments.approve', 'spending.view', 'spending.edit')
 #: M4a (TD-620, owner-ruled): an organisation admin no longer holds the four money keys by role (nothing
@@ -132,11 +134,14 @@ def _make(spec, org):
             PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[1])
             a.refresh_from_db()
         steps = (_M0098, _M0099) if spec.get('unkeyed') else (_M0098, _M0099, _M0100)   # M3a, M3c, M4a
-        for step in steps:                                                               # as live
+        for step in (*steps, _M0106):                                    # as live; TD-921: then 0106
             plan = step.plan_row(a.role, a.permissions)
-            if plan:
-                PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[1])
+            if plan:                                           # 0106 answers (kind, before, after)
+                PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[-1])
                 a.refresh_from_db()
+    if not a.is_super:   # S6b (owner Q8): a key alone seats nobody, so the row joins as the D1 seed joined
+        for role in sorted(staff_membership.seat_roles(st.seated(a))):   # it: the live shape of its final keys
+            staff_membership.join(a, role)
     return a
 
 
@@ -162,7 +167,8 @@ class Vocabulary(TestCase):
         self.assertEqual(marked, {
             'programmes.edit', 'invitations.edit', 'sponsors.approve', 'billing.view', 'billing.edit',
             'requests.view', 'requests.edit', 'requests.approve', 'settings.edit', 'contracts.view',
-            'contracts.edit', 'students.edit', 'students.approve'})   # M3c D5
+            'contracts.edit', 'students.edit', 'students.approve',   # M3c D5
+            'students.manage'})                                        # TD-921 ("921 ok")
         # S4 (declared): `scholars.approve` left the set; 0101 stores it on every View scholars holder's row.
         self.assertFalse(v2.CATALOGUE_V2['scholars.approve'][3])
 
@@ -329,6 +335,7 @@ def _doors():
         # M4a: approving a request is an Organisation admin power (`org_admin_powers` below).
         'requests': (surface_gates.requests_role, ('requests.view', 'requests.edit')),
         'requests_decide': (surface_gates.may_decide_requests, ('requests.approve',)),
+        'manage_applications': (surface_gates.may_manage_applications, ('students.manage',)),   # TD-921
         'invoices': (surface_gates.may_read_invoices, ('billing.view',)),
         'overview_layout': (programme_overview.may_customise, ('settings.edit',)),
         'lead_powers': (sp.is_lead_tier, ('programmes.edit', 'students.edit', 'students.approve',
@@ -402,8 +409,8 @@ class LandingContent(TestCase):
         self.assertEqual(set(refused), {'partner'})
         self.assertEqual(set(opened), {s for s, p in self.people.items() if p.is_active} - {'partner'})
         org = make_org()
-        live_mentor = make_admin('mentor', owning_org=org)
-        stopped = make_admin('mentor', owning_org=org)
+        live_mentor = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())   # S6b: a member
+        stopped = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())
         stopped.mentor.deactivated_at = timezone.now()
         stopped.mentor.save()
         stopped.refresh_from_db()
@@ -608,6 +615,8 @@ class DoorKeysTable(TestCase):
             'settings': ('settings.edit',), 'programme_settings': ('programmes.edit',),
             'assign': ('students.edit',), 'students_write': ('students.edit',),
             'decide': ('students.approve',), 'sponsor_vet': ('sponsors.approve',),
+            # TD-921 ("921 ok"): close (before / after award), reopen, cancel-reopen on their own switch.
+            'manage_applications': ('students.manage',),
             'billing_read': ('billing.view',), 'billing_write': ('billing.edit',),
             'requests_read': ('requests.view',),
             'requests_write': ('requests.edit',), 'requests_decide': ('requests.approve',),

@@ -108,10 +108,10 @@ export function activityFilters(ctx: ProfileCardContext): ActivityFilter[] {
   const has = (keys: readonly string[]) => keys.some((k) => ctx.permissions?.includes(k))
   const role = ctx.role ?? ''
   const out: ActivityFilter[] = ['all']
-  if (ctx.isSuper || has(CASE_PERMS) || ['admin', 'qc', 'reviewer', 'source_partner'].includes(role)) {
+  if (ctx.isSuper || has(CASE_PERMS) || ['admin', 'reviewer', 'source_partner'].includes(role)) {
     out.push('students')
   }
-  if (ctx.isSuper || has(MONEY_PERMS) || ['admin', 'finance'].includes(role)) out.push('money')
+  if (ctx.isSuper || has(MONEY_PERMS) || role === 'admin') out.push('money')
   out.push('profile')
   return out
 }

@@ -55,8 +55,12 @@ class _Base(TestCase):
         self.cohort = make_cohort(owning_organisation=self.org)
         self.reviewer = make_admin('reviewer', owning_org=self.org, email='rev73@example.test',
                                    first_seen_at=timezone.now())
-        self.org_admin = make_admin('org_admin', owning_org=self.org, email='oa73@example.test')
-        self.org_admin2 = make_admin('org_admin', owning_org=self.org, email='oa73b@example.test')
+        # Signed in: the org-admin side hears a reviewer's note only from working staff — a
+        # never-signed-in invitee is not alerted (owner, 2026-12-01; `test_signed_in_working_staff`).
+        self.org_admin = make_admin('org_admin', owning_org=self.org, email='oa73@example.test',
+                                    first_seen_at=timezone.now())
+        self.org_admin2 = make_admin('org_admin', owning_org=self.org, email='oa73b@example.test',
+                                     first_seen_at=timezone.now())
         self.app = make_application('assigned', cohort=self.cohort, reviewer=self.reviewer)
 
     def _post(self, who, body=MARK, app=None):
@@ -507,10 +511,13 @@ class BellCountTest(_Base):
         self._post(self.reviewer, app=second)
         r = authed_client(self.org_admin).get(COUNT)
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data, {'from_reviewer': 2, 'from_org_admin': 0})
-        self.assertEqual(authed_client(self.reviewer).get(COUNT).data, {'from_reviewer': 0, 'from_org_admin': 0})
+        # #74: the bell also serves `new_documents` (cases with an unseen new-document row); none here.
+        self.assertEqual(r.data, {'from_reviewer': 2, 'from_org_admin': 0, 'new_documents': 0})
+        self.assertEqual(authed_client(self.reviewer).get(COUNT).data,
+                         {'from_reviewer': 0, 'from_org_admin': 0, 'new_documents': 0})
         self._post(self.org_admin)
-        self.assertEqual(authed_client(self.reviewer).get(COUNT).data, {'from_reviewer': 0, 'from_org_admin': 1})
+        self.assertEqual(authed_client(self.reviewer).get(COUNT).data,
+                         {'from_reviewer': 0, 'from_org_admin': 1, 'new_documents': 0})
 
     def test_opening_the_notes_takes_the_student_off_the_count(self):
         self._post(self.reviewer)
@@ -535,7 +542,8 @@ class BellCountTest(_Base):
         self.assertIsNone(sup.owning_organisation_id)
         self._post(self.org_admin, app=held)
         self.assertEqual(staff_notifications.unseen_counts(sup), {'from_reviewer': 0, 'from_org_admin': 1})
-        self.assertEqual(authed_client(sup).get(COUNT).data, {'from_reviewer': 0, 'from_org_admin': 1})
+        self.assertEqual(authed_client(sup).get(COUNT).data,
+                         {'from_reviewer': 0, 'from_org_admin': 1, 'new_documents': 0})
 
     def test_one_query(self):
         self._post(self.reviewer)

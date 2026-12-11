@@ -88,6 +88,13 @@ def may_assign(admin):
     return staff_tables.opens_door(admin, 'assign')
 
 
+def org_less_non_super(admin):
+    """A non-super of NO organisation (TD-627): `assignment.may_hand_to` hands such a caller nobody, and the
+    plain assign picker list (`AdminAssignableAdminsView`, TD-851) refuses them, so its organisation filter
+    never reads "no organisation" as a tenant of its own. A super of no organisation is not one."""
+    return not admin.is_super and admin.owning_organisation_id is None
+
+
 def may_work_students(admin):
     """Nudge a student, the parent-call filter, correct a guardian, write notes for the reviewer:
     `students.edit` (M3b G5)."""
@@ -95,8 +102,17 @@ def may_work_students(admin):
 
 
 def may_decide(admin):
-    """Drop a shortlisted applicant, close an application before award: `students.approve` (M3b G5)."""
+    """Turn down a shortlisted applicant ("Reject applications"): `students.approve` (M3b G5). TD-921: reject
+    only; a close and a reopen ask `may_manage_applications`."""
     return staff_tables.opens_door(admin, 'decide')
+
+
+def may_manage_applications(admin):
+    """TD-921 (owner "921 ok", 6 Dec): "Manage applications" (`students.manage`, door `manage_applications`) —
+    close an application before or after the award, reopen a recorded decision and cancel that reopen, and the
+    writes on a case that ended before the award. Organisation-blind: each door adds its own fence
+    (`views_admin.base.may_write_case`, `views_admin.manage_gates.may_reopen`)."""
+    return staff_tables.opens_door(admin, 'manage_applications')
 
 
 def may_vet_sponsors(admin):

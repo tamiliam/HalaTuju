@@ -32,12 +32,15 @@ export const COUNTED: Record<string, string> = {
 }
 
 const PLAIN = new Set([
-  'last_table', 'mentors_only', 'lead_fixed', 'qc_sees_all', 'not_arrived', 'self', 'last_org_admin',
+  'last_table', 'mentors_only', 'lead_fixed', 'qc_sees_all', 'not_arrived', 'not_arrived_revoked', 'self', 'last_org_admin',
   'sole_org_admin', 'has_unfinished_work', 'staff_mentor',
   // M2c (owner R2): Delete is only from No group.
   'in_a_group',
   // 409 on an Erase whose person gained work on record since the list was read: the list reloads.
   'has_work',
+  // S6b: Resend with no open invitation (409); an invitation that could not be recorded (502); a sign-in
+  // that could not be checked before a Cancel, Revoke or Delete (502). Each in its own words, never the generic.
+  'no_intended_role', 'invite_record_failed', 'login_cleanup_failed',
 ])
 
 export function refusalWords(code: string | null | undefined, t: T,

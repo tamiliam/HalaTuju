@@ -29,7 +29,7 @@ const chip = () => screen.queryByRole('button', { name: 'admin.scholarship.call.
 beforeEach(() => {
   jest.clearAllMocks()
   mockApi.getScholarshipApplications.mockResolvedValue(EMPTY)
-  mockApi.getAssignableAdmins.mockResolvedValue({ admins: [], past_assignees: [] })
+  mockApi.getAssigneeFilter.mockResolvedValue({ reviewers: [], past_assignees: [] })
   mockApi.getSourceNames.mockResolvedValue({ sources: [] })   // the Source filter's names (Sprint C)
 })
 
@@ -45,7 +45,7 @@ it.each([
   expect(chip()!.getAttribute('aria-pressed')).toBe('true')
 })
 
-it.each(['admin', 'reviewer', 'qc'])('is not offered to %s', async (role) => {
+it.each(['admin', 'reviewer'])('is not offered to %s', async (role) => {
   authRole = { role }
   render(<AdminScholarshipList />)
   await waitFor(() => expect(mockApi.getScholarshipApplications).toHaveBeenCalled())

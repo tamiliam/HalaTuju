@@ -37,6 +37,10 @@ class ApplicationReadSerializer(StudentMaintenanceFields, serializers.ModelSeria
     completeness = serializers.SerializerMethodField()
     requirements = serializers.SerializerMethodField()
     income_shown = serializers.SerializerMethodField()
+    # Family list P2: who earns, worked out from Your story (None / [] when not worked out).
+    income_working_members = serializers.SerializerMethodField()
+    household_earners = serializers.SerializerMethodField()
+    archived_earners = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
     # The address decision/comms emails are actually sent to (resolved at submit).
     notify_email = serializers.EmailField(read_only=True)
@@ -91,13 +95,32 @@ class ApplicationReadSerializer(StudentMaintenanceFields, serializers.ModelSeria
             # Income Check-1 wizard answers.
             'income_route', 'income_earner', 'income_working_members', 'income_declared',
             'income_nonearning', 'siblings_in_school', 'siblings_in_tertiary',
+            # Family list P1: the sibling split and its version (read-only for the version).
+            'siblings_finished_tertiary', 'siblings_finished_away', 'family_roster_version',
             # Address pre-fill (profile-derived, read-only here; written via
             # ApplicationDetailsUpdateSerializer + save_application_details).
             'address', 'postal_code', 'city', 'preferred_state',
             'funding_need', 'completeness', 'requirements', 'notify_email', 'contact_phone',
-            'income_shown',
+            'income_shown', 'household_earners', 'archived_earners',
             'form_data', 'intake_snapshot',
         ]
+
+    def get_income_working_members(self, obj):
+        """The stored ticks, except on an undecided salary case with a roster, where it is the
+        list worked out from Your story (``family_earners``). Same key, so any reader missed
+        still gets the right list."""
+        from ..family_earners import derives, evidence_roles
+        return evidence_roles(obj) if derives(obj) else obj.income_working_members
+
+    def get_household_earners(self, obj):
+        """``[{'role', 'name', 'kind'}]`` ('work' or 'pension'), or None off the worked-out case."""
+        from ..family_earners import household_earners
+        return household_earners(obj)
+
+    def get_archived_earners(self, obj):
+        """``[{'role', 'name', 'document_ids'}]``: papers of people no longer on the list."""
+        from ..family_earners import archived_earners
+        return archived_earners(obj)
 
     def get_status(self, obj):
         # The student-facing status is deliberately MASKED (an embargoed decline reads as the

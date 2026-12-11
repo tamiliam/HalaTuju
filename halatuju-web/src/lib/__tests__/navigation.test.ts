@@ -128,22 +128,9 @@ describe('visibleNav per role', () => {
     ],
     // ⚠ `finance` still has Payments and still has NO Spending — the move changed where the
     // row sits, never who may open it.
-    // ⚠⚠ **`programmeOverview` IS A DELIBERATE WIDENING FOR `finance` (2026-09-15), AND IT IS THE
-    // ONE ROW IT HAS THAT APPLICATIONS IS NOT.** Applications is a list of PEOPLE and `_b40_scope`
-    // is 'none' for finance, so that row could only ever 403. The Overview hands finance
-    // AGGREGATES — committed, paid, remaining, spent, per month, per category — and never a name,
-    // a file or a verdict, because the server does not build those sections for it
-    // (`sections_for`, by keys; each preset pinned by `test_the_key_set_per_role_is_exact`). Recorded in
-    // `docs/decisions.md` and `role-matrix.md`; typed out here so it stays a deliberate act.
-    finance: [
-      'programmes', 'staff', 'reviewers', 'sponsors',
-      'programmeOverview', 'payments',
-      'profile', 'guide', 'faq',
-    ],
     // Maintenance S2 (2026-10-29): `scholars` carries exactly the Applications roles and keys —
     // a scholar file is a view of an application the reader can already open (server: same rule).
     // Sprint S1: the qc and reviewer presets carry no `scholars` key, so the Scholars row is gone.
-    qc: ['programmes', 'programmeOverview', 'applications', 'profile', 'guide', 'faq'],
     reviewer: ['programmes', 'programmeOverview', 'applications', 'profile', 'guide', 'faq'],
     partner: ['overview', 'students', 'profile'],
     // Source sign-in (2026-10-30): the three Programme rows reviewers use — their pages render the
@@ -167,10 +154,6 @@ describe('visibleNav per role', () => {
     // Probes dark: Requests hides, Billing degrades to "soon" but still appears.
     const ids = visibleNav(ctx(role)).flatMap((g) => g.items.map((i) => i.id))
     expect(ids).toEqual(EXPECTED[role])
-  })
-
-  it('finance never reaches Applications — it has no B40 scope at all', () => {
-    expect(canAccess('/admin/scholarship', 'finance')).toBe(false)
   })
 
   /*
@@ -266,7 +249,7 @@ describe('visibleNav per role', () => {
     expect(canAccess('/admin/scholars', 'mentor', [])).toBe(true)
     expect(canAccess('/admin/scholars/104', 'mentor', [])).toBe(true)
     // No staff role sees or opens it (the server refuses them too).
-    for (const role of ['super', 'admin', 'org_admin', 'partner', 'reviewer', 'qc', 'finance', 'source_partner'] as const) {
+    for (const role of ['super', 'admin', 'org_admin', 'partner', 'reviewer', 'source_partner'] as const) {
       expect(canAccess('/admin/my-students', role, [])).toBe(false)
     }
     for (const href of ['/admin', '/admin/organisation/team',
@@ -278,7 +261,7 @@ describe('visibleNav per role', () => {
   })
 
   it('S7d: a staff member who mentors now gains My students and keeps their own menu and landing', () => {
-    for (const role of ['org_admin', 'admin', 'reviewer', 'qc'] as const) {
+    for (const role of ['org_admin', 'admin', 'reviewer'] as const) {
       // NAVKEYS: on the keys the server serves the preset (no `permissions` would open no key row at all).
       const plain = visibleNav(ctx(role))
       const mentoring = visibleNav({ ...ctx(role), mentoring: true })
@@ -422,7 +405,7 @@ describe('probe gating reproduces the 404-means-invisible contract', () => {
   })
 
   it('the role check still wins — a live probe cannot reveal it to the wrong role', () => {
-    expect(canSee(item('billing'), ctx('finance', { billing: 'live' }))).toBe('hide')
+    expect(canSee(item('billing'), ctx('admin', { billing: 'live' }))).toBe('hide')
     expect(canSee(item('requests'), ctx('reviewer', { requests: 'live' }))).toBe('hide')
   })
 })
@@ -691,12 +674,10 @@ describe('visibleNav groups', () => {
       expect(chosen.items.map((i) => i.id)).toEqual(expect.arrayContaining(['payments', 'spending']))
     })
 
-    // ⚠ F3 (adversarial review, 2026-09-28): the first cut hid Payments from FINANCE too, and the
-    // Programmes page shows finance no gift cards — so its only way in was Overview → crumb. For a
-    // role with no door the row stays, and the page's own question IS the door.
-    it('⚠ finance and admin KEEP Payments with no gift chosen — the page asks them', () => {
-      const fin = visibleNav(noGift('finance')).find((g) => g.scope === 'programme')!
-      expect(fin.items.map((i) => i.id)).toEqual(['programmeOverview', 'payments'])
+    // ⚠ F3 (adversarial review, 2026-09-28): the first cut hid Payments from a role the Programmes page shows
+    // no gift cards — so its only way in was Overview → crumb. For a role with no door the row stays, and the
+    // page's own question IS the door.
+    it('⚠ admin KEEPS Payments with no gift chosen — the page asks them', () => {
       const adm = visibleNav(noGift('admin')).find((g) => g.scope === 'programme')!
       expect(adm.items.map((i) => i.id)).toEqual(expect.arrayContaining(['payments', 'spending']))
     })
@@ -863,8 +844,6 @@ describe('defaultRoute', () => {
     // T5c P5: Programmes is the first organisation row and every partner-login role may open it.
     expect(defaultRoute({ role: 'org_admin' })).toBe('/admin/organisation/programmes')
     expect(defaultRoute({ role: 'admin' })).toBe('/admin/organisation/programmes')
-    expect(defaultRoute({ role: 'finance' })).toBe('/admin/organisation/programmes')
-    expect(defaultRoute({ role: 'qc' })).toBe('/admin/organisation/programmes')
     expect(defaultRoute({ role: 'mentor' })).toBe('/admin/organisation/programmes')
     // A source user is not on the partner login and has no organisation row: its own Overview.
     expect(defaultRoute({ role: 'source_partner' })).toBe('/admin/programme/overview')
@@ -874,9 +853,6 @@ describe('defaultRoute', () => {
     for (const r of ROLE_NAMES) {
       expect(canAccess(defaultRoute({ role: r }), r)).toBe(true)
     }
-    // The bug this replaces, named so it cannot come back: finance may not see Applications.
-    expect(canAccess('/admin/scholarship', 'finance')).toBe(false)
-    expect(defaultRoute({ role: 'finance' })).not.toBe('/admin/scholarship')
   })
 
   // A landing page must be a page. `billingRates` is reserved and `billing`/`requests` are dark
@@ -895,7 +871,7 @@ describe('defaultRoute', () => {
 // a door or a key now, and the answer per preset is the one their role lists gave.
 describe('canAccess', () => {
   it.each([
-    ['/admin/payments', ['super', 'admin', 'org_admin', 'finance']],
+    ['/admin/payments', ['super', 'admin', 'org_admin']],
     ['/admin/contracts', ['super', 'org_admin']],
     ['/admin/sources', ['super', 'org_admin', 'admin']],
     ['/admin/billing', ['super', 'org_admin']],
@@ -1022,18 +998,18 @@ describe('programmeGroupFolded', () => {
   })
 
   // ⚠ THE TWO EXEMPTIONS, AND THE REASON EACH IS NOT A COURTESY.
-  it('a reviewer and a QC ALWAYS keep it — it is their only row, folded they have no sidebar', () => {
-    for (const role of ['reviewer', 'qc'] as const) {
+  it('a reviewer ALWAYS keeps it — it is their only row, folded they have no sidebar', () => {
+    for (const role of ['reviewer'] as const) {
       expect(groupsAt(role, '/admin/profile')).toEqual(['organisation', 'programme', 'utility'])
       expect(groupsAt(role, '/admin/scholarship')).toContain('programme')
     }
   })
 
-  it('a plain admin and finance ALWAYS keep it — the Programmes page shows them no gift to click', () => {
+  it('a plain admin ALWAYS keeps it — the Programmes page shows them no gift to click', () => {
     // The gift cards on /admin/organisation/programmes mirror the programmes endpoint's gate (the
     // `programme_settings` key, which the server serves neither role), so these two have no door
     // INTO a gift. Folding would strand them.
-    for (const role of ['admin', 'finance'] as const) {
+    for (const role of ['admin'] as const) {
       expect(groupsAt(role, '/admin/organisation')).toContain('programme')
       expect(groupsAt(role, '/admin')).toContain('programme')
     }

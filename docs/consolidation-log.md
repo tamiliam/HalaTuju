@@ -7,6 +7,25 @@ Consolidation Review (see `Settings/_workflows/small-change-lane.md` Part B).
 
 _(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries are clustered in that review, and line by line in git at the commit before it)_
 
+- 2026-12-02 TD-842 step 3: mail and alert failure logs (invitation, org-request, referral, partner, student query, payment, invoice, withdrawal, alerts) and the decline release hold the mail kind, a record id or ref and exception class only, no address or traceback - api, emails/*, services/decline.py, three invite senders
+- 2026-12-02 TD-842 step 2: failed-send logs hold the mail kind, application id and exception class only, no address or traceback - api, emails/shared.py, sending.py, student_decisions.py, usage.py
+- 2026-11-28 aa079ffd0 fix: apply draft drops My Plans answered under other results (TD-785) - web, lib/applyDraft.ts
+- 2026-12-01 558bd1efb 915059483 fix: #807 a short SPM slip read for a tertiary holder shows the Subjects chip amber (TD-834) - api, doc_chips_academic.py, academic_engine.py
+- 2026-12-01 fb7e0943d test: the decisionMissing greyed-press test no longer flakes (TD-835) - web, view.decisionMissing.test.tsx
+- 2026-12-01 6d9b146b6 89193b79d aa1663d67 c911f5b51 fix: spm-slip-guard - a short deterministic SPM slip read goes to the AI read (TD-836) - api, slip_guard.py, academic_engine.py, vision/field_extraction.py
+- 2026-12-01 ff93d8339 test: one shared settled-load helper for the cockpit tests (TD-837) - web, cockpit tests
+- 2026-12-01 b7ea39737 a578c6be8 3dd966e41 9ccbb13f2 eb1e83b5b 03461db32 fix: Check 2 asks - the household size ask follows the live numbers; a studying sibling is not asked for a salary slip (requests 913, 864) - api, check2_confirms.py, income_engine/gaps.py, detail_blocks.py
+- 2026-12-01 5d2e380ad 33321f38e cff938c9b fix: Check 2 pick 4a - a sibling whose typed occupation says they study is not chased for a salary slip (TD-838) - api, income_engine/studying.py, gaps.py, informal.py, epf_evidence.py
+- 2026-12-01 1b5862fcc, 1f913eabd (review r1; the r2 nits commit follows) fix: a two-month period such as Dis 2025 - Jan 2026 reads as Jan 2026, not Jan 2025 (TD-807, verdict engine 2026-12-01.1) - api, income_engine/utilities.py, eval/td807_month_range_count.py
+- 2026-12-02 7d0169180 5f5c5bab8 0bf256095 c43e418aa fix: TD-842 step 1 - job logs hold ids, counts and exception class names only, no personal data - api, seven management commands (backfill_admin_seen, backfill_invitations, grandfather_sponsor_terms, import_vircle_csv, send_application_nudges, send_application_reminders, stuck_report)
+- 2026-12-02 e71dd8f1d 031f12e51 0dd198cf7 f4feae24f fix: the assignment email replies go to the admin who assigned the case; the five reviewer mails send the right body in each part; a failed reviewer mail is recorded as failed (TD-845) - api, assign_notify.py, emails/reviewer_mail.py
+- 2026-12-02 93b187fc6 ebdf1ae54 92f7c4952 23040243a b611e4445 35ba3de15 360a000ea 505f91381 1a539b567 0eaf9262b 7468b3e5c fd4cb8631 feat: semester results method - a reader for the slip (page 1 first), honest statuses and words, a re-read job that takes ids; the real re-read not run (TD-846, TD-847, TD-848, TD-842) - api + web, vision/semester_read.py, semester_status.py, doc_chips_academic.py, reextract_documents.py
+
+- 2026-12-02 429b69e05 84d41c6bd 4a27fbcf3 e30fdc6bf 6e88492db cfcf53199 05c1d6a45 b350112b7 990a19ede fix: Check 2 ask life cycle - a one-tap answer carries what the screen showed, a stale tap is refused, a sync never rewrites a close (TD-849) - api + web, check2_confirms.py, views/resolution.py, views_admin/resolution.py, services/confirmation.py, ActionCard.tsx, OutstandingPanel.tsx
+
+- 2026-12-02 b751d980c cffa3243c a9b43eec0 af942ae0d 1047b5472 c406bc9f6 fix: Reviewer Fix A - a never-signed-in invitee is not working staff (rule B: still listed on the Reviewers table and page, labelled Not signed in yet); plain words in the Assigned column (TD-844) - api + web, staff_permissions.py, staff_languages.py, staff_notifications.py, views_admin/reviewers.py, AssignListPicker.tsx, TeamTables.tsx
+- 2026-12-02 bf5d6d6dd 97dad4ba9 af79f4d57 a5498f77f 063afb41e fix: Reviewer Fix B - the Applications Assigned-to filter reads its own list, per gift (TD-850) - api + web, assignee_filter.py, views_admin/lifecycle.py, views_admin/base.py, scholarship/page.tsx
+
 
 ## Sprints since the last review
 
@@ -57,6 +76,7 @@ _Logged late on 2026-11-12 by catch-up sprint C1: the audit run (Waves 1-4, depl
 - 2026-11-12 Lane B org request #66, IIUM English offer letters — 6f203e7f1 a663a84e2 dc52986f3 d75b3e192 43ecb9210
 - 2026-11-12 Invitations I1 and I2 (one form per tab; one person per source) — 3bd60f90d ff3c6affa
 - 2026-11-25 LL5 replay human lens and coach grade — e8dc4270a 71bfd6c78 e398b0377 3b0a75e75 91aa0cb8a d84d2c37a 91b20e5f8 a89205c0c 5f12fc40c 5afdc6bba 6fc5c3a38 2650870c0 e598488c2 83c279264 996451c18 9f64020f7 f51501989 75cb1e21f 84a4991b3 8e6b033d2 b552db273 ed7e61b6d bc36d7937
+- 2026-12-04 Document chip standard arc, 26 Nov to 4 Dec (feat/fix/refactor commits, all chip sprints and review rounds) — efa5594de 3953f8e89 6796e0aec 4c758e9e8 997b6fb16 b28393af6 1faa51329 20e3b137d 790530b8c 04434d142 421fe77a5 f32864dd0 974bca1c7 f22f96116 551e40736 24e8bfb2f 849a2a7a9 752ecea0c 3df250b9a fd27c787a 5118f2b33 3a9467b9c 66beb19b1 8a3f08abe 841ce3863 ea5a4a2eb b70ef3ba9 652850cd9 71ce02dd8 5bd8392fc 4f9da5971 5e6a3fc91 e1fc94c07 4124875f3 c37325217 744ce4916 a7fdc3cac dee411186 9c9d445f6 f802f1df5 877d72462 544f0ed0a f39be7f56 709760d5f 232caa403 5f3cf060b 5b25f695e 0e663be41 00b746267 2cb0a3f34 e0bc8edd0 1a3fd5bc1 eb1c239bb bd20c7782 61df54f46 689ee27eb f1869a311 0938c2940
 
 ## Reviews
 
@@ -929,3 +949,4 @@ misfiled under this section.
 **Close out.** Pending cleared (counter reset). Guardrail (`wat_lint` misclassification check) and the casing guard
 landed in-cycle; the extraction cluster is parked as TD-151 for a dedicated sprint.
 - 2026-11-10 ba65a15a fix(web): team-membership small change - review follow-ups (InfoTip flips above and closes when its i leaves view; phone hidden by default in StaffAdmin via showPhone; web: InfoTip, InfoTipBubble, StaffAdmin, organisations/partners pages + tests; CHANGELOG)
+- 2026-12-02 866ac171c fix: assignable-admins plain reply behind the assign door (TD-851) - api + web, views_admin/lifecycle.py, [id]/view.tsx

@@ -52,8 +52,10 @@ def sees_every_gift(admin, b40_scope):
 
 def lands(admin, b40_scope):
     """Who opens the Overview landing at all — this read and its pending cards (`my_pending`, T5c P5b):
-    a person who sees every gift, sits at the Reviewers table, or mentors now. Nobody else (403)."""
-    return (sees_every_gift(admin, b40_scope) or staff_tables.in_reviewers(admin)
+    a person who sees every gift, sits at the Reviewers table HOLDING `review` (the key every other Reviewer
+    door asks: `b40_scope` 'assigned', `my_pending`'s review cards — owner Q5, S6b-2c': a Reviewer with every
+    switch off stays listed but lands nowhere), or mentors now. Nobody else (403)."""
+    return (sees_every_gift(admin, b40_scope) or (staff_tables.in_reviewers(admin) and admin.has_perm('review'))
             or mentor_desk.mentor_of(admin) is not None)
 
 

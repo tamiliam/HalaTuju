@@ -94,7 +94,7 @@ class Command(BaseCommand):
                     after = f'STALE-KEPT [{after}] (re-run failed; stored read preserved)'
             except Exception as e:  # noqa: BLE001 — mark + report so one broken doc never wedges the pass
                 ok = False
-                after = f'ERROR {str(e)[:55]}'
+                after = f'ERROR {type(e).__name__}'   # class only: a message may quote document text
                 doc.refresh_from_db()
             vf = doc.vision_fields or {}
             vf[PASS_MARKER] = True if ok else 'error'

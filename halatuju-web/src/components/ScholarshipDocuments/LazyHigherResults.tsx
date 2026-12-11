@@ -41,12 +41,8 @@ export function LazyHigherDetails({ doc, chk, token, onChanged }: {
 }) {
   const m = useHigherModule()
   if (!m) return null
-  return (
-    <>
-      <m.HigherChecklist chk={chk} />
-      <m.HigherNote doc={doc} chk={chk} token={token} onChanged={onChanged} />
-    </>
-  )
+  // chip Sprint 5 Phase C: the read is the served chips (`AcademicChecklist`); the one-line read went
+  return <m.HigherNote doc={doc} chk={chk} token={token} onChanged={onChanged} />
 }
 
 /** S4 (#43, D15): a higher result in the SPM card — the note, and "Move it to … results". */

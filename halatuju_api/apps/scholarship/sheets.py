@@ -361,10 +361,6 @@ def _sheet_values_or_none(spreadsheet_id, cell_range):
 #: Deliberately brand-neutral (no "BrightPath"): a second tenant's export would carry its own name.
 _SPENDING_FILENAME_RE = re.compile(r'^\d{4}-\d{2}-\d{2}\b.*usage report', re.I)
 
-#: Wide enough for any report seen (the busiest week was 377 rows x 11 columns) with headroom.
-#: The API trims trailing empties, so over-asking costs nothing.
-_SPENDING_RANGE = 'A1:Z5000'
-
 
 def spending_reports_in(folder_path):
     """List the Vircle spending exports in ``folder_path`` → ``[(file_id, name, modified)]``.
@@ -426,8 +422,11 @@ def read_spending_report(file_id):
 
     ⚠ TD-242: the two are different findings — Drive LISTED this file, so a failed read is a file
     we know exists and got nothing from (`drive_sources` reports it). Never raises.
+    ⚠ TD-799: ONE fixed `A1:Z5000` read cut a longer sheet short in silence (a full export is
+    5,237 rows). `spending_sheet` now reads the WHOLE grid in pages, or fails the read.
     """
-    return _sheet_values_or_none(file_id, _SPENDING_RANGE)
+    from apps.scholarship import spending_sheet
+    return spending_sheet.read_whole_sheet(file_id)
 
 
 def _find_file_in_folder(drive, folder_id, name):

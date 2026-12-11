@@ -109,13 +109,13 @@ class TestStrCurrency(SimpleTestCase):
 
 class TestFatherNameFromIc(SimpleTestCase):
     def test_a_p_connector(self):
-        self.assertEqual(father_name_from_ic('DIVASHINI A/P MURUGAN'), 'MURUGAN')
+        self.assertEqual(father_name_from_ic('THENMOZHI A/P KUMARAN'), 'KUMARAN')
 
     def test_a_l_connector(self):
-        self.assertEqual(father_name_from_ic('SHARVIN A/L MARAN'), 'MARAN')
+        self.assertEqual(father_name_from_ic('NAVEEN A/L SEGAR'), 'SEGAR')
 
     def test_spaced_connector(self):
-        self.assertEqual(father_name_from_ic('SHARVANI A / P KANAGEVELLU'), 'KANAGEVELLU')
+        self.assertEqual(father_name_from_ic('ELARA A / P RAMACHANDRAN'), 'RAMACHANDRAN')
 
     def test_bin_and_binti(self):
         self.assertEqual(father_name_from_ic('AHMAD BIN ALI'), 'ALI')
@@ -138,81 +138,81 @@ class TestFatherNameFromIc(SimpleTestCase):
 class TestRelationshipChecks(SimpleTestCase):
     def test_father_match_subset_of_full_name(self):
         # Father's given name from the student IC appears in the earner's fuller IC name.
-        self.assertEqual(father_relationship('DIVASHINI A/P MURUGAN', 'MURUGAN A/L KESAVAN'), 'match')
+        self.assertEqual(father_relationship('THENMOZHI A/P KUMARAN', 'KUMARAN A/L KANNIAH'), 'match')
 
     def test_father_exact_match(self):
         self.assertEqual(father_relationship('AHMAD BIN ALI', 'ALI BIN OSMAN'), 'match')
 
     def test_father_mismatch_disjoint(self):
-        self.assertEqual(father_relationship('DIVASHINI A/P MURUGAN', 'RAJU A/L SAMY'), 'mismatch')
+        self.assertEqual(father_relationship('THENMOZHI A/P KUMARAN', 'RAJU A/L SAMY'), 'mismatch')
 
     def test_father_unknown_without_patronymic(self):
         self.assertEqual(father_relationship('TAN WEI MING', 'TAN AH KOW'), 'unknown')
 
     def test_father_pending_without_earner_name(self):
-        self.assertEqual(father_relationship('DIVASHINI A/P MURUGAN', ''), 'pending')
+        self.assertEqual(father_relationship('THENMOZHI A/P KUMARAN', ''), 'pending')
 
     # ── #55: mononym student → father link via the birth certificate ──────────────
     def test_father_via_bc_match(self):
-        # student DIVIYA (no patronymic); BC child=DIVIYA, BC father=SARAVANAN A/L VENU;
-        # earner IC = SARAVANAN A/L VENU.
+        # student THARSHINI (no patronymic); BC child=THARSHINI, BC father=GUNALAN A/L RAJOO;
+        # earner IC = GUNALAN A/L RAJOO.
         self.assertEqual(
-            father_via_bc('DIVIYA', 'SARAVANAN A/L VENU', 'DIVIYA', 'SARAVANAN A/L VENU'), 'match')
+            father_via_bc('THARSHINI', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'match')
 
     def test_father_via_bc_mismatch_wrong_child_or_father(self):
         self.assertEqual(
-            father_via_bc('SOMEONE A/P ELSE', 'SARAVANAN A/L VENU', 'DIVIYA', 'SARAVANAN A/L VENU'),
+            father_via_bc('SOMEONE A/P ELSE', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'),
             'mismatch')
         self.assertEqual(
-            father_via_bc('DIVIYA', 'OTHERMAN A/L X', 'DIVIYA', 'SARAVANAN A/L VENU'), 'mismatch')
+            father_via_bc('THARSHINI', 'OTHERMAN A/L X', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'mismatch')
 
     def test_father_via_bc_pending_when_bc_not_read(self):
-        self.assertEqual(father_via_bc('', '', 'DIVIYA', 'SARAVANAN A/L VENU'), 'pending')
+        self.assertEqual(father_via_bc('', '', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'pending')
 
     def test_father_link_patronymic_wins_ignores_bc(self):
         # A normal applicant (has a patronymic) is unaffected — the BC is never consulted.
         self.assertEqual(
-            father_link('SHAARVESHWAAR A/L SARAVANAN', 'SARAWANAN A/L SUPRAMANIAM'), 'match')
+            father_link('KAVIRAJAN A/L DEVAKUMAR', 'DEWAKUMAR A/L MUTHUSAMY'), 'match')
 
     def test_father_link_mononym_uses_bc(self):
         self.assertEqual(
-            father_link('DIVIYA', 'SARAVANAN A/L VENU', 'DIVIYA', 'SARAVANAN A/L VENU'), 'match')
+            father_link('THARSHINI', 'GUNALAN A/L RAJOO', 'THARSHINI', 'GUNALAN A/L RAJOO'), 'match')
 
     def test_father_link_mononym_without_bc_stays_unknown(self):
         # No BC uploaded yet → still 'officer reviews', never a false match/mismatch.
-        self.assertEqual(father_link('DIVIYA', 'SARAVANAN A/L VENU'), 'unknown')
+        self.assertEqual(father_link('THARSHINI', 'GUNALAN A/L RAJOO'), 'unknown')
 
     def test_member_status_father_uses_bc_fallback(self):
         self.assertEqual(
-            member_relationship_status('father', 'DIVIYA', 'SARAVANAN A/L VENU',
-                                       bc_child_name='DIVIYA', bc_father_name='SARAVANAN A/L VENU'),
+            member_relationship_status('father', 'THARSHINI', 'GUNALAN A/L RAJOO',
+                                       bc_child_name='THARSHINI', bc_father_name='GUNALAN A/L RAJOO'),
             'match')
 
     def test_member_status_sibling_does_not_use_bc(self):
         # A sibling earner is verified by the shared patronymic only; the BAPA field is the
         # father's, not the sibling's, so a mononym student's sibling stays 'unknown'.
         self.assertEqual(
-            member_relationship_status('brother', 'DIVIYA', 'BROTHER A/L VENU',
-                                       bc_child_name='DIVIYA', bc_father_name='VENU'),
+            member_relationship_status('brother', 'THARSHINI', 'BROTHER A/L VENU',
+                                       bc_child_name='THARSHINI', bc_father_name='VENU'),
             'unknown')
 
     def test_mother_match(self):
         self.assertEqual(
-            mother_relationship('DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN',
-                                'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN'), 'match')
+            mother_relationship('THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN',
+                                'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN'), 'match')
 
     def test_mother_mismatch_wrong_child(self):
         self.assertEqual(
             mother_relationship('SOMEONE ELSE', 'KAMALA A/P RAMAN',
-                                'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN'), 'mismatch')
+                                'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN'), 'mismatch')
 
     def test_mother_mismatch_wrong_mother(self):
         self.assertEqual(
-            mother_relationship('DIVASHINI A/P MURUGAN', 'STRANGER WOMAN',
-                                'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN'), 'mismatch')
+            mother_relationship('THENMOZHI A/P KUMARAN', 'STRANGER WOMAN',
+                                'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN'), 'mismatch')
 
     def test_mother_pending_when_bc_blank(self):
-        self.assertEqual(mother_relationship('', '', 'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN'),
+        self.assertEqual(mother_relationship('', '', 'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN'),
                          'pending')
 
     def test_guardian_match_and_mismatch(self):
@@ -224,33 +224,33 @@ class TestRelationshipChecks(SimpleTestCase):
 class TestNameTransliterationTolerance(SimpleTestCase):
     """#2 (2026-06-11) — relationship / cross-document name matching tolerates Malaysian-
     Tamil/Indian romanisation + OCR variance, so a real family link is not falsely red-flagged
-    (the 'Sarawanan A/L Supramaniam' call). It is STRICTLY more lenient than the exact identity
+    (the 'Dewakumar A/L Muthusamy' example). It is STRICTLY more lenient than the exact identity
     matcher — it can only turn a mismatch into a match, never the reverse."""
 
     def test_father_v_w_transliteration_matches(self):
-        # Student IC patronymic 'SARAVANAN' (v) vs the father's own IC 'SARAWANAN' (w) is ONE
+        # Student IC patronymic 'DEVAKUMAR' (v) vs the father's own IC 'DEWAKUMAR' (w) is ONE
         # name — it must NOT read as a mismatch.
         self.assertEqual(
-            father_relationship('SHAARVESHWAAR A/L SARAVANAN', 'SARAWANAN A/L SUPRAMANIAM'),
+            father_relationship('KAVIRAJAN A/L DEVAKUMAR', 'DEWAKUMAR A/L MUTHUSAMY'),
             'match')
 
     def test_matcher_folds_w_v_doubles_and_trailing_h(self):
-        self.assertNotEqual(relationship_name_match('SARAVANAN', 'SARAWANAN'), 'mismatch')     # v/w
+        self.assertNotEqual(relationship_name_match('DEVAKUMAR', 'DEWAKUMAR'), 'mismatch')     # v/w
         self.assertNotEqual(relationship_name_match('LETCHUMANAN', 'LECHUMANAN'), 'mismatch')  # 1-char
         self.assertNotEqual(relationship_name_match('VINOTH', 'VINOT'), 'mismatch')            # silent h
 
     def test_genuinely_different_people_still_mismatch(self):
         # The tolerance must NOT merge distinct names — a false family link is the real harm.
         for a, b in [('SUPPIAH', 'RAMASAMY'), ('RAMASAMY', 'RAMAKRISHNAN'),
-                     ('MURUGAN', 'KESAVAN'), ('SIVA', 'SIRA'), ('VANI', 'RATHA')]:
+                     ('KUMARAN', 'KANNIAH'), ('SIVA', 'SIRA'), ('VANI', 'RATHA')]:
             self.assertEqual(relationship_name_match(a, b), 'mismatch', f'{a} vs {b}')
 
     def test_strictly_more_lenient_than_identity_matcher(self):
         # Differential audit: wherever the EXACT identity matcher matches, the tolerant one must
         # too (it only ADDS matches) — so the untouched identity path is never weakened.
-        pairs = [('MURUGAN', 'MURUGAN A/L KESAVAN'), ('AHMAD BIN ALI', 'ALI BIN OSMAN'),
+        pairs = [('KUMARAN', 'KUMARAN A/L KANNIAH'), ('AHMAD BIN ALI', 'ALI BIN OSMAN'),
                  ('KAMALA A/P RAMAN', 'KAMALA A/P RAMAN'), ('SARAVANAN', 'SUPPIAH'),
-                 ('VASAGI A/P SADAYEL', 'VASAGI A/P SADAYEL')]
+                 ('SARASWATHI A/P MUTHAIYAH', 'SARASWATHI A/P MUTHAIYAH')]
         for a, b in pairs:
             if name_match(a, b) != 'mismatch':
                 self.assertNotEqual(relationship_name_match(a, b), 'mismatch', f'{a} vs {b}')
@@ -439,36 +439,36 @@ class TestSalaryRoute(SimpleTestCase):
     def test_member_relationship_routes_to_patronymic_for_siblings(self):
         # A brother's IC carries the SAME father's name as the student → match.
         self.assertEqual(
-            member_relationship_status('brother', 'DIVASHINI A/P MURUGAN',
-                                       'RAJESH A/L MURUGAN'), 'match')
+            member_relationship_status('brother', 'THENMOZHI A/P KUMARAN',
+                                       'RAJESH A/L KUMARAN'), 'match')
 
     def test_member_relationship_sister_mismatch(self):
         self.assertEqual(
-            member_relationship_status('sister', 'DIVASHINI A/P MURUGAN',
+            member_relationship_status('sister', 'THENMOZHI A/P KUMARAN',
                                        'PRIYA A/P STRANGER'), 'mismatch')
 
     def test_member_relationship_mother_uses_birth_cert(self):
         self.assertEqual(
-            member_relationship_status('mother', 'DIVASHINI A/P MURUGAN', 'KAMALA A/P RAMAN',
-                                       bc_child_name='DIVASHINI A/P MURUGAN',
+            member_relationship_status('mother', 'THENMOZHI A/P KUMARAN', 'KAMALA A/P RAMAN',
+                                       bc_child_name='THENMOZHI A/P KUMARAN',
                                        bc_mother_name='KAMALA A/P RAMAN'), 'match')
 
     def test_member_relationship_guardian_uses_letter(self):
         self.assertEqual(
-            member_relationship_status('guardian', 'DIVASHINI A/P MURUGAN', 'RAJA A/L KUMAR',
+            member_relationship_status('guardian', 'THENMOZHI A/P KUMARAN', 'RAJA A/L KUMAR',
                                        letter_name='RAJA A/L KUMAR'), 'match')
 
 
 class TestIncomeIcCheck(SimpleTestCase):
     """The per-document income IC check (father/sibling paths need no DB)."""
     @staticmethod
-    def _doc(member, ic_name, *, run=True, error='', nric='800101-01-1234', address='KL'):
+    def _doc(member, ic_name, *, run=True, error='', nric='030303-01-1234', address='KL'):
         # No income proof in this cluster (empty documents) → the proof-match check is a no-op;
         # these tests only exercise the father/sibling relationship (patronymic) path.
         _empty_qs = SimpleNamespace(order_by=lambda *a, **k: SimpleNamespace(first=lambda: None),
                                     first=lambda: None)
         app = SimpleNamespace(income_earner='', income_route='',
-                              profile=SimpleNamespace(name='DIVASHINI A/P MURUGAN'),
+                              profile=SimpleNamespace(name='THENMOZHI A/P KUMARAN'),
                               documents=SimpleNamespace(filter=lambda **kw: _empty_qs))
         return SimpleNamespace(doc_type='parent_ic', household_member=member,
                                vision_nric=nric, vision_name=ic_name, vision_address=address,
@@ -479,15 +479,15 @@ class TestIncomeIcCheck(SimpleTestCase):
         self.assertIsNone(student_income_ic_check(SimpleNamespace(doc_type='ic')))
 
     def test_father_match_surfaces_values_and_links(self):
-        chk = student_income_ic_check(self._doc('father', 'MURUGAN A/L KESAVAN'))
+        chk = student_income_ic_check(self._doc('father', 'KUMARAN A/L KANNIAH'))
         self.assertEqual(chk['member'], 'father')
-        self.assertEqual(chk['name'], 'MURUGAN A/L KESAVAN')
-        self.assertEqual(chk['nric'], '800101-01-1234')
+        self.assertEqual(chk['name'], 'KUMARAN A/L KANNIAH')
+        self.assertEqual(chk['nric'], '030303-01-1234')
         self.assertEqual(chk['name_status'], 'match')
         self.assertTrue(chk['readable'])
 
     def test_brother_shared_patronymic_matches(self):
-        chk = student_income_ic_check(self._doc('brother', 'RAJESH A/L MURUGAN'))
+        chk = student_income_ic_check(self._doc('brother', 'RAJESH A/L KUMARAN'))
         self.assertEqual(chk['name_status'], 'match')
 
     def test_sibling_disjoint_name_mismatches(self):
@@ -701,6 +701,143 @@ class TestIncomeHeadroom(SimpleTestCase):
         self.assertEqual(band, 'unknown')
 
 
+class TestIncomeHeadroomMatchesTheGate(SimpleTestCase):
+    """TD-771 (owner ruling, 26 Nov 2026): the officer band says 'over' exactly when the gate
+    (`criteria.income_ok`) refuses - income passes on EITHER the gift's household line OR its
+    per-person line. Ruling A (owner, 27 Nov 2026): ON either line passes; 1 sen above fails.
+    The lines are each gift's own."""
+
+    def _band(self, gross, size, cohort):
+        app = _app([_bill('salary_slip', {'gross_income': str(gross)})], household_size=size)
+        app.cohort = cohort
+        return income_headroom(app, ['father'])[0]
+
+    def _gate_ok(self, gross, size, cohort):
+        from apps.scholarship import criteria
+        profile = SimpleNamespace(receives_str=False, household_income=gross, household_size=size)
+        return criteria.income_ok(profile, criteria.section(criteria.tree_of(cohort), 'income'))[0]
+
+    def _check(self, cohort, cases):
+        for gross, size, want in cases:
+            with self.subTest(gross=gross, size=size):
+                band = self._band(gross, size, cohort)
+                self.assertEqual(band == 'over', want == 'over', band)
+                self.assertEqual(band == 'over', not self._gate_ok(gross, size, cohort))
+                if want != 'any':
+                    self.assertEqual(band, want)
+
+    def test_ruling_a_intake_1_five_people_on_7920_passes(self):
+        # RM7,920 / 5 = RM1,584: exactly ON the per-person line (ruling A: met) and above RM5,860.
+        # 1 sen per person above (RM7,920.05) is over.
+        intake_1 = SimpleNamespace(income_ceiling=5860, per_capita_ceiling=1584)
+        self._check(intake_1, [(7920, 5, 'unsure'), (7919, 5, 'unsure'), (7920.05, 5, 'over'),
+                               (7921, 5, 'over')])
+
+    def test_on_the_per_person_line_has_zero_headroom_not_negative(self):
+        # Ruling A, the headroom side: ON the line is a pass with exactly RM0 of room left; 1 sen
+        # per person above it is 'over'. Below the line the room is positive.
+        intake_1 = SimpleNamespace(income_ceiling=5860, per_capita_ceiling=1584)
+        for gross, size, band, room in ((7920, 5, 'unsure', 0), (7919, 5, 'unsure', 1), (6336, 4, 'unsure', 0)):
+            with self.subTest(gross=gross, size=size):
+                app = _app([_bill('salary_slip', {'gross_income': str(gross)})], household_size=size)
+                app.cohort = intake_1
+                got_band, ctx = income_headroom(app, ['father'])
+                self.assertEqual((got_band, ctx['breach_room']), (band, room))
+        self.assertEqual(self._band(7920.05, 5, intake_1), 'over')
+
+    def test_household_line_passes_on_the_line(self):
+        # Two people: the household line (RM5,860) is the more generous one.
+        intake_1 = SimpleNamespace(income_ceiling=5860, per_capita_ceiling=1584)
+        self._check(intake_1, [(5859, 2, 'unsure'), (5860, 2, 'unsure'), (5861, 2, 'over')])
+
+    def test_per_person_line_passes_on_the_line(self):
+        # Intake 5's own lines (RM5,860 / RM900): 7 people on RM6,300 is RM900 each, ON the line
+        # (ruling A: passes); RM6,300.07 is 1 sen each above it.
+        intake_5 = SimpleNamespace(income_ceiling=5860, per_capita_ceiling=900)
+        self._check(intake_5, [(6299, 7, 'any'), (6300, 7, 'any'), (6300.07, 7, 'over'),
+                               (6301, 7, 'over')])
+
+    def test_a_gift_with_only_the_per_person_line(self):
+        pc_only = SimpleNamespace(income_ceiling=None, per_capita_ceiling=1584)
+        self._check(pc_only, [(6335, 4, 'unsure'), (6336, 4, 'unsure'), (6336.04, 4, 'over'),
+                              (6337, 4, 'over'), (1000, 4, 'probable')])
+
+    def test_a_gift_with_only_the_household_line_is_judged_on_that_line(self):
+        # Criteria S3a (owner, 26 Nov 2026): no per-person line - the band is judged on the
+        # household line alone (it used to read 'unknown'). ON the line passes, as the gate.
+        # Thin yardstick = the line's share per person: RM5,860 / 4 = RM1,465.
+        gross_only = SimpleNamespace(income_ceiling=5860, per_capita_ceiling=None)
+        self._check(gross_only, [(5859, 4, 'unsure'), (5860, 4, 'unsure'), (5861, 4, 'over'),
+                                 (4396, 4, 'unsure'), (4395, 4, 'probable'), (1000, 4, 'probable')])
+
+    def test_a_one_line_gift_quotes_only_its_own_line(self):
+        # The officer copy's per-person figure is never 0 / a line the gift lacks.
+        gross_only = SimpleNamespace(income_ceiling=5860, per_capita_ceiling=None)
+        app = _app([_bill('salary_slip', {'gross_income': '8000'})], household_size=4)
+        app.cohort = gross_only
+        band, ctx = income_headroom(app, ['father'])
+        self.assertEqual((band, ctx['per_capita_ceiling'], ctx['gross_ceiling']), ('over', 1465, 5860))
+        pc_only = SimpleNamespace(income_ceiling=None, per_capita_ceiling=1180)
+        app.cohort = pc_only
+        band, ctx = income_headroom(app, ['father'])
+        self.assertEqual((band, ctx['per_capita_ceiling'], ctx['gross_ceiling']), ('over', 1180, 0))
+
+    def test_no_line_at_all_is_still_unknown(self):
+        nothing = SimpleNamespace(income_ceiling=None, per_capita_ceiling=None)
+        self.assertEqual(self._band(2000, 4, nothing), 'unknown')
+
+    def test_the_lines_are_read_from_the_stored_tree(self):
+        # A stored tree wins over the columns: its per-person line RM1,000 makes 5 on RM5,001
+        # (RM1,000.20 each, above the line) 'over' once the household line RM4,000 is also failed.
+        # 5 on RM5,000 is ON that line, which passes (ruling A).
+        import json
+        from apps.scholarship import criteria
+        columns = SimpleNamespace(income_ceiling=5860, per_capita_ceiling=1584)
+        tree = criteria.from_legacy(SimpleNamespace(**dict(vars(cohort_defaults()), income_ceiling=4000,
+                                                           per_capita_ceiling=1000)))
+        stored = SimpleNamespace(**dict(vars(columns), criteria=json.loads(json.dumps(tree))))
+        self.assertEqual(self._band(5000, 5, columns), 'probable')
+        self.assertEqual(self._band(5001, 5, stored), 'over')
+        self.assertFalse(self._gate_ok(5001, 5, stored))
+        self.assertNotEqual(self._band(5000, 5, stored), 'over')
+        self.assertTrue(self._gate_ok(5000, 5, stored))
+
+
+class TestThinMarginIsTheGiftsOwnLine(SimpleTestCase):
+    """Criteria S3a (owner, 26 Nov 2026): the 'thin' margin (breach room under which the band is
+    'unsure', not 'probable') is the gift's own per-person line, not a universal RM1,584. Each
+    live intake's line, at the boundary, for a household of 4: the breach room is the more
+    generous line (RM5,860, or 4 x RM1,584 = RM6,336 on intake 1) less the household's income;
+    thin exactly when it is under the intake's per-person line."""
+
+    INTAKES = {1: 1584, 3: 1180, 4: 1000, 5: 900}
+
+    def _band(self, gross, pc_line):
+        app = _app([_bill('salary_slip', {'gross_income': str(gross)})], household_size=4)
+        app.cohort = SimpleNamespace(income_ceiling=5860, per_capita_ceiling=pc_line)
+        return income_headroom(app, ['father'])
+
+    def test_each_intake_thin_margin_is_its_own_per_person_line(self):
+        for intake, line in self.INTAKES.items():
+            on_the_margin = max(5860, 4 * line) - line   # breach room == the line: not thin
+            for gross, want in ((on_the_margin, 'probable'), (on_the_margin + 1, 'unsure'),
+                                (on_the_margin - 1, 'probable')):
+                with self.subTest(intake=intake, gross=gross):
+                    band, ctx = self._band(gross, line)
+                    self.assertEqual(band, want)
+                    self.assertEqual(ctx['per_capita_ceiling'], line)
+
+    def test_intake_5_no_longer_reads_thin_on_the_old_universal_yardstick(self):
+        # Breach room RM1,000: under the old RM1,584 it was 'unsure'; intake 5's line is RM900.
+        self.assertEqual(self._band(4860, 900)[0], 'probable')
+        self.assertEqual(self._band(5336, 1584)[0], 'unsure')   # intake 1: room RM1,000 < RM1,584
+
+
+def cohort_defaults():
+    from apps.scholarship.tests.test_criteria import cohort
+    return cohort()
+
+
 class TestDeclaredIncome(SimpleTestCase):
     """Phase 2A — a working member's DECLARED informal income: accepted on a valid STR (the
     means-test) or a supporting doc, else UNPROVEN → income stays Unsure until evidence lands."""
@@ -870,6 +1007,106 @@ class TestHouseholdCompleteness(SimpleTestCase):
         self.assertIn({'member': 'father', 'need': 'status'}, gaps)     # blank parent → status
         self.assertIn({'member': 'brother', 'need': 'proof'}, gaps)     # other-member → proof only
         self.assertEqual(member_income_status(app, 'brother'), 'need_proof')
+
+    # ── Request #864: a studying sibling on 'other' is not chased for a payslip ──
+    def _member_gaps(self, app, member):
+        return [g for g in household_status_gaps(app) if g['member'] == member]
+
+    def test_864_sister_other_with_tertiary_sibling_no_proof_gap(self):
+        app = self._roster(father='gov', mother='homemaker', siblings_tertiary=1,
+                           others=[{'role': 'sister', 'occupation': 'other'}])
+        self.assertEqual(self._member_gaps(app, 'sister'), [])
+
+    def test_864_brother_other_with_school_siblings_no_proof_gap(self):
+        app = self._roster(father='gov', mother='homemaker', siblings_school=2,
+                           others=[{'role': 'brother', 'occupation': 'other'}])
+        self.assertEqual(self._member_gaps(app, 'brother'), [])
+
+    def test_864_brother_other_no_studying_sibling_still_asked(self):
+        for count in (0, None):
+            with self.subTest(count=count):
+                app = self._roster(father='gov', mother='homemaker',
+                                   siblings_school=count, siblings_tertiary=count,
+                                   others=[{'role': 'brother', 'occupation': 'other'}])
+                self.assertEqual(self._member_gaps(app, 'brother'),
+                                 [{'member': 'brother', 'need': 'proof'}])
+
+    def test_864_brother_other_double_without_counter_columns_still_asked(self):
+        app = self._roster(father='gov', mother='homemaker',
+                           others=[{'role': 'brother', 'occupation': 'other'}])
+        del app.siblings_in_school, app.siblings_in_tertiary
+        self.assertEqual(self._member_gaps(app, 'brother'),
+                         [{'member': 'brother', 'need': 'proof'}])
+
+    def test_864_brother_formal_job_with_tertiary_sibling_still_asked(self):
+        app = self._roster(father='gov', mother='homemaker', siblings_tertiary=1,
+                           others=[{'role': 'brother', 'occupation': 'factory'}])
+        self.assertEqual(self._member_gaps(app, 'brother'),
+                         [{'member': 'brother', 'need': 'proof'}])
+
+    def test_864_parent_and_guardian_other_unchanged(self):
+        app = self._roster(father='other', mother='homemaker', siblings_tertiary=1,
+                           others=[{'role': 'guardian', 'occupation': 'other'}])
+        self.assertEqual(member_income_status(app, 'father'), 'need_proof')
+        self.assertEqual(member_income_status(app, 'guardian'), 'need_proof')
+        self.assertIn({'member': 'father', 'need': 'proof'}, household_status_gaps(app))
+        self.assertIn({'member': 'guardian', 'need': 'proof'}, household_status_gaps(app))
+
+    def test_864_member_income_status_itself_unchanged(self):
+        # The rule lives in household_status_gaps only; the shared status read stays as it was.
+        app = self._roster(father='gov', mother='homemaker', siblings_tertiary=1,
+                           others=[{'role': 'sister', 'occupation': 'other'}])
+        self.assertEqual(member_income_status(app, 'sister'), 'need_proof')
+
+    # #864 review (D1): the rule reads EVERY listed brother or sister of a role, not just the first.
+    # One entry with a real earning job code keeps the ask, whatever the list order.
+    def test_864_one_working_brother_still_asked_in_either_order(self):
+        student = {'role': 'brother', 'occupation': 'other'}
+        worker = {'role': 'brother', 'occupation': 'factory'}
+        for others in ([student, worker], [worker, student]):
+            with self.subTest(order=[m['occupation'] for m in others]):
+                app = self._roster(father='gov', mother='homemaker', siblings_school=1,
+                                   others=others)
+                self.assertEqual(self._member_gaps(app, 'brother'),
+                                 [{'member': 'brother', 'need': 'proof'}])
+
+    def test_864_one_working_sister_still_asked_in_either_order(self):
+        student = {'role': 'sister', 'occupation': 'other'}
+        worker = {'role': 'sister', 'occupation': 'factory'}
+        for others in ([student, worker], [worker, student]):
+            with self.subTest(order=[m['occupation'] for m in others]):
+                app = self._roster(father='gov', mother='homemaker', siblings_tertiary=1,
+                                   others=others)
+                self.assertEqual(self._member_gaps(app, 'sister'),
+                                 [{'member': 'sister', 'need': 'proof'}])
+
+    def test_864_every_listed_sibling_on_other_not_asked(self):
+        for role in ('brother', 'sister'):
+            with self.subTest(role=role):
+                app = self._roster(father='gov', mother='homemaker', siblings_school=1,
+                                   others=[{'role': role, 'occupation': 'other'},
+                                           {'role': role, 'occupation': 'other'}])
+                self.assertEqual(self._member_gaps(app, role), [])
+
+    def test_864_other_beside_a_non_earning_sibling_not_asked_in_either_order(self):
+        # The only possible earner is the 'other' entry, the one #864 reads as studying; the rest
+        # are recorded as not earning. Before #864 the answer hung on the list order.
+        for code in ('unemployed', 'homemaker', 'retired', 'unable', 'deceased', 'no_contact'):
+            student = {'role': 'brother', 'occupation': 'other'}
+            idle = {'role': 'brother', 'occupation': code}
+            for others in ([student, idle], [idle, student]):
+                with self.subTest(order=[m['occupation'] for m in others]):
+                    app = self._roster(father='gov', mother='homemaker', siblings_school=1,
+                                       others=others)
+                    self.assertEqual(self._member_gaps(app, 'brother'), [])
+
+    def test_864_other_beside_a_blank_sibling_still_asked(self):
+        # A blank occupation is not known to be non-earning, so it never silences the ask.
+        app = self._roster(father='gov', mother='homemaker', siblings_school=1,
+                           others=[{'role': 'brother', 'occupation': 'other'},
+                                   {'role': 'brother', 'occupation': ''}])
+        self.assertEqual(self._member_gaps(app, 'brother'),
+                         [{'member': 'brother', 'need': 'proof'}])
 
     # ── P4: household-size over-count signal ──
     def test_overcount_flags(self):
@@ -1059,18 +1296,18 @@ class TestUtilityBillRecheck(SimpleTestCase):
 
 class TestUtilityNameAgainstRoster(SimpleTestCase):
     """Owner 2026-07-08 — a bill in the DECLARED father/mother name is NOT a stranger, even with no
-    parent IC on file (the SIVAKUMAR A/L KALIAPPAN over-ask)."""
+    parent IC on file (the GANESAN A/L MUNIANDY over-ask)."""
 
     def test_declared_father_name_is_related(self):
         app = _app([], student_name='Anand')
-        app.father_name = 'SIVAKUMAR A/L KALIAPPAN'
+        app.father_name = 'GANESAN A/L MUNIANDY'
         app.mother_name = ''
         app.other_family_members = []
-        self.assertFalse(_utility_name_unrelated(app, 'SIVAKUMAR A/L KALIAPPAN'))
+        self.assertFalse(_utility_name_unrelated(app, 'GANESAN A/L MUNIANDY'))
 
     def test_true_stranger_still_flags(self):
         app = _app([], student_name='Anand')
-        app.father_name = 'SIVAKUMAR A/L KALIAPPAN'
+        app.father_name = 'GANESAN A/L MUNIANDY'
         app.mother_name = ''
         app.other_family_members = []
         self.assertTrue(_utility_name_unrelated(app, 'RANDOM STRANGER BIN NOBODY'))
@@ -1145,7 +1382,7 @@ class TestUtilityCurrency(SimpleTestCase):
         self.assertEqual(_bill_month_label({'billing_period': 'Mac 2026'}), 'Mar 2026')            # Malay
         self.assertEqual(_bill_month_label({'billing_period': '05/2026'}), 'May 2026')
         self.assertEqual(_bill_month_label({'billing_period': '2026-11'}), 'Nov 2026')
-        # A dd.mm.yyyy range (Tempoh Bil) resolves to its month.
+        # Two dd.mm.yyyy dates with no range word between them read the FIRST (request #88 Part 2, round 2, N1).
         self.assertEqual(_bill_month_label({'billing_period': '03.05.2026 02.06.2026'}), 'May 2026')
         # bill_date (Tarikh Bil) is preferred over the period, same as currency.
         self.assertEqual(_bill_month_label({'bill_date': '18.04.2026', 'billing_period': 'Jan 2026'}), 'Apr 2026')
@@ -1158,7 +1395,7 @@ class TestUtilityCurrency(SimpleTestCase):
 
     def test_bill_date_preferred_over_period(self):
         # TARIKH BIL (a single point-in-time date) anchors currency over the TEMPOH BIL range (owner
-        # 2026-07-09). Here the range start reads Jan (stale from Jun) but the bill date is Apr → current.
+        # 2026-07-09). Here the range reads Feb (its later end, TD-807; ageing from Jun) but the bill date is Apr → current.
         self.assertEqual(_utility_currency(
             {'bill_date': '18.04.2026', 'billing_period': 'Jan 2026 - Feb 2026'}, self.TODAY), 'current')
         # No bill_date → falls back to the period (backward-compatible with today's cohort). Jan reads
@@ -1203,31 +1440,31 @@ class TestUtilityReasonable(SimpleTestCase):
 
 class TestHolderNameReconciliation(SimpleTestCase):
     def test_cut_letter_recovered_from_clean_bill(self):
-        # The water bill was creased so the 'T' was cut → 'HANA BALAN'; the electricity
-        # bill reads it cleanly → 'THANA BALAN'. Both rows should report the clean name.
-        docs = [_bill('water_bill', {'amount': '89', 'name': 'HANA BALAN A/L NARAYANAN'}),
-                _bill('electricity_bill', {'amount': '67', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L SARAWANAN')
-        self.assertEqual(utility_check(docs[0])['name'], 'THANA BALAN A/L NARAYANAN')   # water row
-        self.assertEqual(utility_check(docs[1])['name'], 'THANA BALAN A/L NARAYANAN')   # elec row
+        # The water bill was creased so the 'T' was cut → 'HIVA MOHAN'; the electricity
+        # bill reads it cleanly → 'THIVA MOHAN'. Both rows should report the clean name.
+        docs = [_bill('water_bill', {'amount': '89', 'name': 'HIVA MOHAN A/L SUBRAMANI'}),
+                _bill('electricity_bill', {'amount': '67', 'name': 'THIVA MOHAN A/L SUBRAMANI'})]
+        app = _app(docs, household_size=5, student_name='KAVIRAJAN A/L DEWAKUMAR')
+        self.assertEqual(utility_check(docs[0])['name'], 'THIVA MOHAN A/L SUBRAMANI')   # water row
+        self.assertEqual(utility_check(docs[1])['name'], 'THIVA MOHAN A/L SUBRAMANI')   # elec row
 
     def test_holder_unknown_flag_quotes_the_clean_name(self):
-        docs = [_bill('water_bill', {'amount': '89', 'name': 'HANA BALAN A/L NARAYANAN'}),
-                _bill('electricity_bill', {'amount': '67', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L SARAWANAN')
-        self.assertEqual(utility_holder_unknown(app), 'THANA BALAN A/L NARAYANAN')
+        docs = [_bill('water_bill', {'amount': '89', 'name': 'HIVA MOHAN A/L SUBRAMANI'}),
+                _bill('electricity_bill', {'amount': '67', 'name': 'THIVA MOHAN A/L SUBRAMANI'})]
+        app = _app(docs, household_size=5, student_name='KAVIRAJAN A/L DEWAKUMAR')
+        self.assertEqual(utility_holder_unknown(app), 'THIVA MOHAN A/L SUBRAMANI')
 
     def test_two_genuinely_different_holders_never_merge(self):
         # Father's bill vs a stranger's bill — different people, so neither is rewritten.
-        docs = [_bill('water_bill', {'amount': '50', 'name': 'SARAWANAN A/L SUPRAMANIAM'}),
-                _bill('electricity_bill', {'amount': '50', 'name': 'THANA BALAN A/L NARAYANAN'})]
-        app = _app(docs, household_size=5, student_name='SHAARVESHWAAR A/L SARAWANAN')
-        self.assertEqual(utility_check(docs[0])['name'], 'SARAWANAN A/L SUPRAMANIAM')
-        self.assertEqual(utility_check(docs[1])['name'], 'THANA BALAN A/L NARAYANAN')
+        docs = [_bill('water_bill', {'amount': '50', 'name': 'DEWAKUMAR A/L MUTHUSAMY'}),
+                _bill('electricity_bill', {'amount': '50', 'name': 'THIVA MOHAN A/L SUBRAMANI'})]
+        app = _app(docs, household_size=5, student_name='KAVIRAJAN A/L DEWAKUMAR')
+        self.assertEqual(utility_check(docs[0])['name'], 'DEWAKUMAR A/L MUTHUSAMY')
+        self.assertEqual(utility_check(docs[1])['name'], 'THIVA MOHAN A/L SUBRAMANI')
 
     def test_single_bill_unchanged(self):
-        app = _app([_bill('water_bill', {'amount': '40', 'name': 'HANA BALAN A/L NARAYANAN'})], household_size=4)
-        self.assertEqual(_reconciled_holder_name(app, 'HANA BALAN A/L NARAYANAN'), 'HANA BALAN A/L NARAYANAN')
+        app = _app([_bill('water_bill', {'amount': '40', 'name': 'HIVA MOHAN A/L SUBRAMANI'})], household_size=4)
+        self.assertEqual(_reconciled_holder_name(app, 'HIVA MOHAN A/L SUBRAMANI'), 'HIVA MOHAN A/L SUBRAMANI')
 
 
 # ── Arrears: a CREDIT balance must read as zero owed, not positive arrears ────────────
@@ -1347,15 +1584,15 @@ class TestUtilityCheck(SimpleTestCase):
         self.assertEqual(utility_check(app2.documents.filter(doc_type='water_bill').first(), today=self.TODAY)['outstanding_status'], '')
 
     def test_name_note_unrelated_when_stranger(self):
-        docs = [_bill('water_bill', {'amount': '20', 'name': 'RAJESWARI A/P RAMALINGAM'}),
-                _bill('parent_ic', name='MURUGAN A/L KESAVAN')]
-        app = _app(docs, household_size=4, student_name='DIVASHINI A/P MURUGAN')
+        docs = [_bill('water_bill', {'amount': '20', 'name': 'KALAIVANI A/P MUTHUVELLU'}),
+                _bill('parent_ic', name='KUMARAN A/L KANNIAH')]
+        app = _app(docs, household_size=4, student_name='THENMOZHI A/P KUMARAN')
         self.assertEqual(utility_check(docs[0], today=self.TODAY)['name_note'], 'unrelated')
 
     def test_name_note_blank_when_matches_parent_ic(self):
-        docs = [_bill('water_bill', {'amount': '20', 'name': 'MURUGAN A/L KESAVAN'}),
-                _bill('parent_ic', name='MURUGAN A/L KESAVAN')]
-        app = _app(docs, household_size=4, student_name='DIVASHINI A/P MURUGAN')
+        docs = [_bill('water_bill', {'amount': '20', 'name': 'KUMARAN A/L KANNIAH'}),
+                _bill('parent_ic', name='KUMARAN A/L KANNIAH')]
+        app = _app(docs, household_size=4, student_name='THENMOZHI A/P KUMARAN')
         self.assertEqual(utility_check(docs[0], today=self.TODAY)['name_note'], '')
 
     def test_name_note_blank_when_blank_name(self):
@@ -1371,19 +1608,19 @@ class TestUtilityCheck(SimpleTestCase):
 
 class TestUtilityHolderUnknown(SimpleTestCase):
     def test_returns_name_when_stranger(self):
-        docs = [_bill('water_bill', {'amount': '20', 'name': 'RAJESWARI A/P RAMALINGAM'}),
-                _bill('parent_ic', name='MURUGAN A/L KESAVAN')]
-        app = _app(docs, student_name='DIVASHINI A/P MURUGAN')
-        self.assertEqual(utility_holder_unknown(app), 'RAJESWARI A/P RAMALINGAM')
+        docs = [_bill('water_bill', {'amount': '20', 'name': 'KALAIVANI A/P MUTHUVELLU'}),
+                _bill('parent_ic', name='KUMARAN A/L KANNIAH')]
+        app = _app(docs, student_name='THENMOZHI A/P KUMARAN')
+        self.assertEqual(utility_holder_unknown(app), 'KALAIVANI A/P MUTHUVELLU')
 
     def test_none_when_holder_is_a_parent(self):
-        docs = [_bill('electricity_bill', {'amount': '20', 'name': 'MURUGAN A/L KESAVAN'}),
-                _bill('parent_ic', name='MURUGAN A/L KESAVAN')]
-        app = _app(docs, student_name='DIVASHINI A/P MURUGAN')
+        docs = [_bill('electricity_bill', {'amount': '20', 'name': 'KUMARAN A/L KANNIAH'}),
+                _bill('parent_ic', name='KUMARAN A/L KANNIAH')]
+        app = _app(docs, student_name='THENMOZHI A/P KUMARAN')
         self.assertIsNone(utility_holder_unknown(app))
 
     def test_none_when_no_utility_bill(self):
-        app = _app([_bill('ic')], student_name='DIVASHINI A/P MURUGAN')
+        app = _app([_bill('ic')], student_name='THENMOZHI A/P KUMARAN')
         self.assertIsNone(utility_holder_unknown(app))
 
 
@@ -1514,11 +1751,11 @@ from apps.scholarship.income_engine import (  # noqa: E402 — import kept besid
 )
 from apps.scholarship.resolution import doc_match_verdict  # noqa: E402 — import kept beside the tests that use it
 
-_STUDENT = 'THERESA D/O RAJAN'
+_STUDENT = 'CHRISTINA D/O RAJAN'
 _MOTHER = 'MARY THOMAS'
 _FATHER = 'RAJAN KUMAR'
-_MOTHER_NRIC = '750721-04-5130'
-_FATHER_NRIC = '720314-04-1122'
+_MOTHER_NRIC = '030303-04-5130'
+_FATHER_NRIC = '000101-04-1122'
 
 
 class _ChainQS(list):
@@ -1580,7 +1817,7 @@ def _epf_doc(*, nric=_MOTHER_NRIC, name=_MOTHER):
 def _chain_app(docs, *, route='str', earner='mother'):
     app = SimpleNamespace(income_route=route, income_earner=earner,
                           income_working_members=['mother'] if route == 'salary' else [],
-                          profile=SimpleNamespace(name=_STUDENT, nric='050101-04-9999'),
+                          profile=SimpleNamespace(name=_STUDENT, nric='030303-04-9999'),
                           cohort=SimpleNamespace(year=2026))
     app.documents = _ChainDocs(docs)
     for d in docs:
@@ -1628,7 +1865,7 @@ class TestIcNumberChain(SimpleTestCase):
 
     # ── One-digit OCR drift still chains WHEN the name corroborates ────────────
     def test_one_digit_drift_with_name_corroboration_chains(self):
-        app = _chain_app([_wrong_card_ic(), _bc_doc(mother_nric='750721-04-5131'), _str_doc()])
+        app = _chain_app([_wrong_card_ic(), _bc_doc(mother_nric='030303-04-5131'), _str_doc()])
         self.assertTrue(chain_verified_earner(app, 'mother'))
 
     # ── The chain does NOT fire — reds preserved ──────────────────────────────
@@ -1648,7 +1885,7 @@ class TestIcNumberChain(SimpleTestCase):
     def test_different_number_no_corroboration_stays_blocked(self):
         # Wrong person entirely: BC mother number != STR number, and the card disagrees too.
         ic = _wrong_card_ic()
-        _chain_app([ic, _bc_doc(mother_nric='990101-14-7777'), _str_doc()])
+        _chain_app([ic, _bc_doc(mother_nric='000101-14-7777'), _str_doc()])
         chk = student_income_ic_check(ic)
         self.assertFalse(chk['chain_verified'])
         self.assertEqual(doc_match_verdict(ic), 'mismatch')
@@ -1709,20 +1946,20 @@ class TestFilledChildNricCanOnlyHelp(SimpleTestCase):
         return student_bc_check(bc)['child_status']
 
     def test_both_agree_is_green(self):
-        self.assertEqual(self._child_status(child=_STUDENT, child_nric='050101-04-9999'), 'match')
+        self.assertEqual(self._child_status(child=_STUDENT, child_nric='030303-04-9999'), 'match')
 
     def test_name_agrees_but_number_does_not_is_amber_not_red(self):
-        self.assertEqual(self._child_status(child=_STUDENT, child_nric='060202-05-1234'), 'check')
+        self.assertEqual(self._child_status(child=_STUDENT, child_nric='000101-05-1234'), 'check')
 
     def test_a_matching_number_rescues_a_differently_spelt_name(self):
         # Request #19, on the child row: exact number, tolerable spelling → amber, never red.
         self.assertEqual(
-            self._child_status(child='THAVAMALAR A/P VIJAYAN', child_nric='050101-04-9999'),
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric='030303-04-9999'),
             'check_name')
 
     def test_a_row_that_was_already_red_stays_red(self):
         self.assertEqual(
-            self._child_status(child='THAVAMALAR A/P VIJAYAN', child_nric='060202-05-1234'),
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric='000101-05-1234'),
             'mismatch')
 
     def test_a_name_with_no_number_is_decided_by_the_name(self):
@@ -1731,4 +1968,4 @@ class TestFilledChildNricCanOnlyHelp(SimpleTestCase):
         # NAME ALONE. A far name with no number is still red.
         self.assertEqual(self._child_status(child=_STUDENT, child_nric=''), 'match')
         self.assertEqual(
-            self._child_status(child='THAVAMALAR A/P VIJAYAN', child_nric=''), 'mismatch')
+            self._child_status(child='PUNITHA A/P SUBBIAH', child_nric=''), 'mismatch')

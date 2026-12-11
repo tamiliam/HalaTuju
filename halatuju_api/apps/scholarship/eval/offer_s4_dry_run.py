@@ -254,8 +254,10 @@ def s5_fields(eval_dir, key, cache, doc, profile_nric):
     from apps.scholarship.eval.offer_replay import page1_of, production_text
     from apps.scholarship.offer_exact import exact_read
     text, route = production_text(os.path.join(eval_dir, 'snapshots'), key)
+    profile = getattr(doc.application, 'profile', None)
     ex = exact_read(text, from_text_layer=route == 'text_layer', page1_layer=page1_of(eval_dir, key, route),
-                    prior=doc.vision_fields, profile_nric=profile_nric)
+                    prior=doc.vision_fields, profile_nric=profile_nric,
+                    profile_name=getattr(profile, 'name', '') or '')   # UMS C2: as production
     if ex is None:
         live = doc.vision_fields.get('fields') if isinstance(doc.vision_fields, dict) else None
         return dict(live or {}), 's5:ic_refused_live'

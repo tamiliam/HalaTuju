@@ -14,16 +14,28 @@ import { getProfile, syncProfile } from '@/lib/api'
 import {
   KEY_EXAM_TYPE, KEY_GRADES, KEY_HIGHER_CGPA, KEY_HIGHER_INSTITUTION, KEY_HIGHER_KOKO, KEY_PROFILE,
   KEY_RESULTS_EXAM_TYPE, KEY_SPM_PREREQ, KEY_STPM_CGPA, KEY_STPM_GRADES, KEY_KOKO_SCORE,
-  KEY_STPM_KOKO_CONFIRMED,
+  KEY_STPM_KOKO_CONFIRMED, KEY_CLEAR_HELD_PENDING,
 } from '@/lib/storage'
+import { confirmSpmSwitch, markSpmSaved } from '@/lib/resultsSwitch'
+import { setApplyReturn } from '@/lib/scholarship'
 
 const push = jest.fn()
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
-jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en' }) }))
-jest.mock('@/lib/auth-context', () => ({
-  useAuth: () => ({ token: 'tkn', isAnonymous: false, refreshProfile: jest.fn(() => Promise.resolve()) }),
+let mockAuthProfile: Record<string, unknown> | null = null
+const mockShowToast = jest.fn()
+jest.mock('@/lib/i18n', () => ({
+  useT: () => ({
+    t: (k: string, p?: Record<string, string>) => (p?.route ? `${k}|${p.route}` : p?.button ? `${k}|${p.button}` : k),
+    locale: 'en',
+  }),
 }))
+jest.mock('@/lib/auth-context', () => ({
+  useAuth: () => ({
+    token: 'tkn', isAnonymous: false, refreshProfile: jest.fn(() => Promise.resolve()), profile: mockAuthProfile,
+  }),
+}))
+jest.mock('@/components/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }))
 jest.mock('@/lib/api', () => ({
   getProfile: jest.fn(),
   syncProfile: jest.fn(() => Promise.resolve({})),
@@ -53,6 +65,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   localStorage.clear()
   sessionStorage.clear()
+  mockAuthProfile = null
   // Bumi coverage Sprint B: a Malaysian answers Bumiputera before continuing.
   ;(getProfile as jest.Mock).mockResolvedValue({ gender: 'female', bumiputera: false })
   localStorage.setItem(KEY_PROFILE, JSON.stringify({ gender: 'female', bumiputera: false }))
@@ -142,6 +155,96 @@ it('any other failure is not retried', async () => {
   expect(syncMock).toHaveBeenCalledTimes(1)
 })
 
+// Step 3 sprint C: a sync that was tried and failed keeps the student here, with what she typed,
+// and says so above the buttons. Before, the page moved on silently and the apply form showed the
+// OLD results (it reads the server's).
+describe('a failed save stays on the page and says so', () => {
+  const fail = () => syncMock.mockRejectedValueOnce(Object.assign(new Error('API error: 500'), { status: 500 }))
+  const button = () => screen.getByRole('button', { name: /onboarding\.seeRecommendations/ })
+
+  it('the failure: a red alert above the buttons, no navigation, the button still pressable', async () => {
+    fail()
+    localStorage.setItem(KEY_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    await finish()
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('scholarship.resultsSaveFailed.title')
+    expect(alert.textContent).toContain('scholarship.resultsSaveFailed.body|onboarding.seeRecommendations')
+    expect(push).not.toHaveBeenCalled()
+    expect((button() as HTMLButtonElement).disabled).toBe(false)
+    expect(localStorage.getItem(KEY_GRADES)).toBe(JSON.stringify(SPM))      // what she typed is kept
+  })
+
+  it('a retry that saves clears the alert and moves on as normal', async () => {
+    fail()
+    await finish()
+    await screen.findByRole('alert')
+    await act(async () => { fireEvent.click(button()) })
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'))
+    expect(syncMock).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('names the button it shows: back to the application', async () => {
+    setApplyReturn()
+    fail()
+    render(<ProfileInputPage />)
+    await waitFor(() => expect(getProfile).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    const back = screen.getByRole('button', { name: /onboarding\.saveReturnToApplication/ })
+    await act(async () => { fireEvent.click(back) })
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('scholarship.resultsSaveFailed.body|onboarding.saveReturnToApplication')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('a network failure (no status) stays with the alert too', async () => {
+    syncMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await finish()
+    expect((await screen.findByRole('alert')).textContent).toContain('scholarship.resultsSaveFailed.title')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('a 400 (the server refused the values; a retry never helps) moves on as before, with no alert', async () => {
+    syncMock.mockRejectedValueOnce(Object.assign(new Error('API error: 400'), {
+      status: 400, fieldErrors: { higher_cgpa: ['out of range'] },
+    }))
+    await finish()
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a 429 (too many requests; a retry can work) stays with the alert', async () => {
+    syncMock.mockRejectedValueOnce(Object.assign(new Error('API error: 429'), { status: 429 }))
+    await finish()
+    expect((await screen.findByRole('alert')).textContent).toContain('scholarship.resultsSaveFailed.title')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  // Review round 2: api/client throws the NRIC-required 403 as a plain Error with NO status, and
+  // /profile/sync/ is not on the NRIC whitelist. Staying would trap a student with no NRIC for good.
+  it('the NRIC-required error (no status) moves on as before, with no alert', async () => {
+    syncMock.mockRejectedValueOnce(new Error('NRIC verification required'))
+    await finish()
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a bad 200 body (SyntaxError) moves on as before, with no alert', async () => {
+    syncMock.mockRejectedValueOnce(new SyntaxError('Unexpected token < in JSON'))
+    await finish()
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a save that works shows no alert', async () => {
+    await finish()
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
 it('C4: a score just saved on the STPM step is sent as confirmed, once; a resend is not', async () => {
   localStorage.setItem(KEY_STPM_GRADES, JSON.stringify({ PA: 'A', MATH_T: 'A', PHYSICS: 'A', CHEMISTRY: 'B' }))
   localStorage.setItem(KEY_KOKO_SCORE, '8')
@@ -157,4 +260,53 @@ it('C4: a stored score with no fresh STPM-step save carries no confirmation', as
   const sent = await finish()
   expect(sent.stpm_koko).toBe(8)
   expect(sent.stpm_koko_confirmed).toBeUndefined()
+})
+
+// Pre-U sprint, review round 1 (finding 6): a refused clear is never silent, and this browser goes
+// back to the results the server still holds.
+describe('the switch to SPM at the sync', () => {
+  const switchReady = () => {
+    mockAuthProfile = { results_held: 'stpm', stpm_cgpa: 3.42 }
+    localStorage.setItem(KEY_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    localStorage.setItem(KEY_STPM_GRADES, JSON.stringify({ PA: 'A' }))
+    confirmSpmSwitch(sessionStorage)
+    markSpmSaved(sessionStorage)
+  }
+
+  it('a taken clear: sent once, the local STPM copies removed, no message', async () => {
+    switchReady()
+    const sent = await finish()
+    expect(sent.clear_held_results).toBe(true)
+    expect(sent).not.toHaveProperty('stpm_grades')
+    await waitFor(() => expect(localStorage.getItem(KEY_STPM_GRADES)).toBeNull())
+    expect(sessionStorage.getItem(KEY_CLEAR_HELD_PENDING)).toBeNull()
+    expect(localStorage.getItem(KEY_RESULTS_EXAM_TYPE)).toBe('spm')
+    expect(mockShowToast).not.toHaveBeenCalled()
+  })
+
+  it("a refused clear tells the student in the dialog's words and restores the held route", async () => {
+    switchReady()
+    syncMock.mockRejectedValueOnce(Object.assign(new Error('API error: 400'), {
+      status: 400, fieldErrors: { clear_held_results: ['Your application uses the results you hold.'] },
+    }))
+    await finish()
+    await waitFor(() => expect(syncMock).toHaveBeenCalledTimes(2))
+    expect(syncMock.mock.calls[1][0]).not.toHaveProperty('clear_held_results')
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('onboarding.switchSpmLocked|STPM', 'error'))
+    expect(localStorage.getItem(KEY_EXAM_TYPE)).toBe('stpm')
+    expect(localStorage.getItem(KEY_RESULTS_EXAM_TYPE)).toBe('stpm')
+    expect(localStorage.getItem(KEY_STPM_GRADES)).not.toBeNull()          // kept: the server still holds them
+    expect(sessionStorage.getItem(KEY_CLEAR_HELD_PENDING)).toBeNull()
+  })
+
+  it('no fresh yes: an SPM save sends no clear', async () => {
+    mockAuthProfile = { results_held: 'stpm' }
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    sessionStorage.setItem(KEY_CLEAR_HELD_PENDING, JSON.stringify({ state: 'ready', at: Date.now() - 31 * 60 * 1000 }))
+    const sent = await finish()
+    expect(sent).not.toHaveProperty('clear_held_results')
+  })
 })

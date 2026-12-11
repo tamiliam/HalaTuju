@@ -20,8 +20,8 @@ FORM = ('BORANG PENGESAHAN PENDAPATAN IBU BAPA / PENJAGA\n'
 UNTITLED = FORM.replace('BORANG PENGESAHAN PENDAPATAN IBU BAPA / PENJAGA', 'MAKLUMAT IBU BAPA')
 GOVT_SLIP = ('JABATAN AKAUNTAN NEGARA MALAYSIA\nPENYATA GAJI BAGI BULAN MAC 2026\nGRED: N19\n'
              'GAJI POKOK 2,100.00  ELAUN 300.00  POTONGAN 150.00  GAJI BERSIH 2,250.00')
-STUDENT, STUDENT_NRIC = 'DIVASHINI A/P MURUGAN', '080115-05-0132'
-FATHER, FATHER_NRIC = 'MURUGAN A/L SUBRAMANIAM', '700707-05-5671'
+STUDENT, STUDENT_NRIC = 'THENMOZHI A/P KUMARAN', '030303-05-0132'
+FATHER, FATHER_NRIC = 'KUMARAN A/L SUBRAMANIAM', '000101-05-5671'
 APPROVED = {'issuer_header': 'JAWATANKUASA KEMAJUAN DAN KESELAMATAN KAMPUNG CONTOH',
             'approver_name': 'ENCIK CONTOH', 'approver_title': 'Ketua Kampung', 'has_stamp_or_signature': 'yes'}
 
@@ -632,7 +632,7 @@ class _Case(TestCase):
         kw.setdefault('income_working_members', ['father'])
         kw.setdefault('mother_occupation', 'homemaker')
         return make_application(
-            'profile_complete', income_earner='', father_name='Murugan', father_occupation='fisherman',
+            'profile_complete', income_earner='', father_name='Kumaran', father_occupation='fisherman',
             other_family_members=[], student=make_student(name=STUDENT, nric=STUDENT_NRIC), **kw)
 
     def _father_ic(self, app):

@@ -7,12 +7,12 @@
  */
 import { screen } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { readWeb } from '@/test/sourceGuard'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 const REQUEST = {
   id: 7, status: 'pending' as const, your_step: null, requested_by_name: 'A Maker',
   requested_at: '2026-11-10T00:00:00Z', expires_at: '2026-11-24T00:00:00Z', explanation: 'Moved abroad',

@@ -1,5 +1,11 @@
 {
   "common": {
+    "chipState": {
+      "green": "sepadan",
+      "amber": "perlu dilihat",
+      "red": "tidak sepadan",
+      "grey": "belum disemak"
+    },
     "appName": "HalaTuju",
     "continue": "Teruskan",
     "back": "Kembali",
@@ -573,6 +579,12 @@
     "getStartedFree": "Mulakan — Percuma"
   },
   "onboarding": {
+    "switchSpmTitle": "Tukar kepada keputusan SPM?",
+    "switchSpmHeld": "Anda telah memasukkan keputusan <b>{route}</b> sebelum ini: <b>{summary}</b>",
+    "switchSpmRemove": "Jika anda teruskan dengan SPM, keputusan {route} ini akan dipadam apabila anda menyimpan gred SPM anda.",
+    "switchSpmNothing": "Jika anda berhenti sebelum menyimpan, tiada apa yang berubah.",
+    "switchSpmConfirm": "Ya, teruskan dengan SPM",
+    "switchSpmLocked": "Permohonan anda (yang masih dibuka, telah ditutup atau telah ditaja) menggunakan keputusan {route} ini, jadi ia tidak boleh dipadam di sini. Sila hubungi kami jika ia perlu diubah.",
     "streamTitle": "Aliran apa yang anda ambil?",
     "streamSubtitle": "Ini membantu kami menunjukkan subjek yang betul untuk kemasukan gred.",
     "scienceStream": "Sains",
@@ -633,7 +645,7 @@
     "profileSubtitleNew": "Beberapa butiran lagi untuk memperibadikan cadangan anda.",
     "state": "Negeri",
     "selectState": "Pilih negeri anda",
-    "school": "Sekolah",
+    "school": "Sekolah Menengah",
     "optional": "pilihan",
     "specialNeeds": "Keperluan Khas",
     "coqScore": "Markah Kokurikulum",
@@ -939,6 +951,22 @@
     "quizNext": "Seterusnya"
   },
   "scholarship": {
+    "preU": {
+      "label": "Institusi pra-U",
+      "tip": "Tempat anda menamatkan STPM, Matrikulasi, Asasi atau Diploma.",
+      "chip": {
+        "form6": "Sekolah Tingkatan 6",
+        "matric": "Matrikulasi",
+        "university": "Universiti awam",
+        "poly": "Politeknik"
+      },
+      "placeholder": "Cari atau taip nama",
+      "useAsTyped": "Tiada dalam senarai? Guna \"{typed}\" seperti yang ditaip"
+    },
+    "resultsSaveFailed": {
+      "title": "Kami tidak dapat menyimpan keputusan anda",
+      "body": "Keputusan baharu anda belum disimpan. Semak sambungan internet anda, kemudian tekan “{button}” sekali lagi."
+    },
     "nav": "{programmeName}",
     "finishSignIn": "Selesaikan log masuk",
     "apply": {
@@ -958,7 +986,6 @@
       "incomeLabel": "Jumlah pendapatan isi rumah bulanan (RM)",
       "householdSizeLabel": "Bilangan ahli isi rumah saya",
       "strLabel": "Keluarga saya menerima STR (Sumbangan Tunai Rahmah).",
-      "jkmLabel": "Keluarga saya menerima bantuan JKM.",
       "plan": {
         "question": "Have you received an offer for your next step of study?",
         "sure": "Yes, I have an offer",
@@ -1081,6 +1108,7 @@
         "tooLong": "Jawapan anda untuk “{field}” terlalu panjang. Sila pendekkan dan cuba lagi.",
         "name": "Sila masukkan nama penuh anda.",
         "school": "Sila masukkan sekolah anda.",
+        "preUStudiedAt": "Sila masukkan tempat anda menamatkan pengajian pra-U.",
         "nric": "Sila masukkan nombor IC yang sah (format XXXXXX-XX-XXXX).",
         "nricTaken": "Nombor IC ini sudah dikaitkan dengan akaun lain. Sila semak semula.",
         "org": "Sila beritahu kami siapa yang merujuk anda.",
@@ -1101,7 +1129,7 @@
       },
       "field": {
         "name": "Nama penuh (seperti dalam IC anda)",
-        "school": "Sekolah",
+        "school": "Sekolah Menengah",
         "ic": "Nombor IC",
         "email": "E-mel hubungan",
         "org": "Siapa yang merujuk anda?",
@@ -1159,7 +1187,7 @@
       },
       "tip": {
         "name": "Nama penuh anda seperti dalam IC.",
-        "school": "Sekolah tempat anda menduduki SPM atau STPM.",
+        "school": "Sekolah menengah tempat anda menduduki SPM.",
         "ic": "Digunakan untuk mengesahkan identiti anda. Anda boleh menyuntingnya sehingga ia disahkan.",
         "org": "Organisasi atau penyelaras yang memberitahu anda tentang program ini.",
         "state": "Negeri tempat anda biasa tinggal. Kami simpan ke profil anda apabila anda hantar, jadi anda hanya perlu kemas kini di satu tempat sahaja.",
@@ -1167,7 +1195,6 @@
         "income": "Jumlahkan pendapatan bulanan semua orang yang anda kira di atas — gaji, perniagaan, pencen dan bantuan kerajaan (bukan hanya ibu bapa anda). Anggaran boleh diterima.",
         "household": "Kira semua orang yang biasa tinggal di rumah anda dan berkongsi pendapatan atau perbelanjaan — ibu bapa/penjaga, anda, adik-beradik, serta datuk nenek atau saudara yang tinggal bersama. Masukkan adik-beradik yang bekerja jika mereka tinggal di rumah dan menyumbang; jangan kira ahli keluarga yang tinggal di tempat lain. Seterusnya, anda akan jumlahkan pendapatan bulanan kumpulan ini.",
         "str": "Sumbangan Tunai Rahmah — bantuan tunai kerajaan untuk isi rumah berpendapatan rendah.",
-        "jkm": "Bantuan daripada Jabatan Kebajikan Masyarakat.",
         "parentName": "Nama ibu bapa atau penjaga anda.",
         "parentPhone": "Nombor untuk ibu bapa atau penjaga anda.",
         "callLang": "Bahasa apa yang patut kami gunakan jika kami menelefon anda?",
@@ -1232,6 +1259,14 @@
       "story": {
         "langNote": "Ceritakan tentang diri anda dengan kata-kata sendiri — dalam Bahasa Melayu, Bahasa Inggeris, atau Tamil, mana-mana yang anda lebih selesa. Tiada jawapan yang salah.",
         "soiNote": "Ada lebih banyak yang ingin disampaikan? Anda boleh memuat naik Penyataan Niat dalam langkah Dokumen.",
+        "dropNote": {
+          "one": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {role} anda, {name}. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "many": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {names}. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "noName": "Kerana perubahan ini, kami tidak akan menggunakan lagi dokumen {role} anda. Kami masih menyimpannya. Jika anda mengubahnya semula, kami akan menggunakannya semula.",
+          "pair": "{role} anda {name}",
+          "pairNoName": "{role} anda",
+          "and": "dan"
+        },
         "cardA": {
           "title": "Tentang keluarga anda",
           "parentsHeading": "Ibu bapa atau penjaga anda",
@@ -1242,6 +1277,7 @@
           "profession": "Pekerjaan",
           "professionPlaceholder": "Pilih…",
           "otherSpecify": "Sila nyatakan",
+          "earnerPensionKept": "Pesara",
           "unemployed": {
             "since": "Sejak bila?",
             "reason": "Apa yang berlaku?",
@@ -1254,7 +1290,16 @@
           "siblingsHeading": "Adik-beradik anda",
           "siblingsSchool": "Di sekolah rendah atau menengah",
           "siblingsTertiary": "Di kolej atau universiti (sekarang atau sebelum ini)",
-          "siblingsHint": "Sila isi kedua-duanya — walaupun jawapannya 0.",
+          "siblingsHint": "Sila isi ketiga-tiganya — walaupun jawapannya 0.",
+          "addMemberTip": "Tambah hanya mereka yang masih tinggal di rumah keluarga anda, contohnya abang, kakak atau adik yang bekerja. Jangan tambah sesiapa yang sudah berpindah keluar.",
+          "memberName": "Nama (seperti dalam KP)",
+          "memberNameRequired": "Sila masukkan nama mereka seperti dalam KP.",
+          "recentUnemployedHint": "Muat naik slip gaji terakhir orang ini (tidak lebih daripada 12 bulan), atau penyata bayaran PERKESO, di bawah Pendapatan isi rumah.",
+          "siblingsTertiaryNow": "Di kolej atau universiti sekarang",
+          "siblingsTertiaryFinished": "Sudah tamat kolej atau universiti",
+          "siblingsFinishedHint": "Kira semua mereka, termasuk yang sudah berpindah keluar.",
+          "siblingsFinishedAway": "Daripada mereka, berapa orang sudah berpindah keluar dari rumah keluarga?",
+          "siblingsAwayTip": "Kira hanya mereka yang kini tinggal di tempat lain secara tetap, contohnya selepas berkahwin atau kerana bekerja.",
           "firstInFamilyNote": "Anda akan menjadi yang pertama dalam keluarga melanjutkan ke universiti.",
           "familyContext": "Ada apa-apa lagi tentang keluarga anda yang kami perlu tahu? (siapa yang menyara keluarga, sebarang penyakit atau kesusahan)",
           "familyContextPlaceholder": "Kami berpindah ke rumah nenek selepas bapa saya hilang kerja tahun lepas.",
@@ -1265,7 +1310,8 @@
           "group": {
             "employed": "Bekerja (formal)",
             "informal": "Bekerja sendiri / tidak formal",
-            "other": "Tidak bekerja / lain-lain"
+            "notWorkingIncome": "Tidak bekerja, ada pendapatan",
+            "notWorkingNoIncome": "Tidak bekerja, tiada pendapatan"
           },
           "role": {
             "brother": "Abang / Adik lelaki",
@@ -1306,13 +1352,21 @@
             "agent": "Ejen insurans / jualan",
             "odd_jobs": "Kerja sambilan / upah harian",
             "self_employed": "Bekerja sendiri / bebas",
+            "retired_pension": "Pesara, menerima pencen",
+            "unable_allowance": "Tidak dapat bekerja, menerima elaun (JKM / PERKESO)",
+            "unemployed_recent": "Menganggur, berhenti kerja dalam 12 bulan lepas",
             "homemaker": "Suri rumah",
-            "retired": "Pesara",
-            "unemployed": "Menganggur",
-            "unable": "Tidak dapat bekerja (penyakit / kurang upaya)",
+            "retired": "Pesara, tiada pencen",
+            "unemployed": "Menganggur lebih 12 bulan, tiada pendapatan",
+            "unable": "Tidak dapat bekerja, tiada elaun",
             "deceased": "Telah meninggal dunia",
             "no_contact": "Tiada hubungan",
             "other": "Lain-lain (nyatakan)"
+          },
+          "profOld": {
+            "retired": "Pesara",
+            "unemployed": "Menganggur",
+            "unable": "Tidak dapat bekerja (penyakit / kurang upaya)"
           }
         },
         "cardAddress": {
@@ -1426,7 +1480,7 @@
       "help": {
         "ic": "Gambar bahagian depan MyKad anda. Kami akan menggunakannya untuk mengesahkan identiti anda dan memastikan nama serta nombor KP anda sepadan dengan permohonan dan dokumen sokongan anda.",
         "results_slip": "Gambar atau PDF slip keputusan rasmi anda.",
-        "str": "Tangkapan skrin aplikasi MySTR (Semakan Status atau Dashboard) yang menunjukkan “Lulus”, atau gambar/PDF surat kelulusan STR anda — dengan nama dan nombor KP penerima.",
+        "str": "Tangkapan skrin aplikasi MySTR (Semakan Status) yang menunjukkan “Lulus”, atau gambar/PDF surat kelulusan STR anda — dengan nama dan nombor KP penerima.",
         "salary_slip": "Gambar/PDF slip gaji terkini bapa/ibu/penjaga anda.",
         "epf": "Gambar/PDF penyata KWSP bapa/ibu/penjaga anda.",
         "income_support_doc": "Mana-mana SATU daripada ini sudah memadai: surat daripada majikan menyatakan gaji, penyata bank terkini yang menunjukkan pendapatan, atau surat daripada ketua komuniti anda (penghulu / ketua kampung).",
@@ -1437,7 +1491,7 @@
         "offer_letter": "Gambar atau PDF surat tawaran anda untuk pengajian lanjutan di universiti, kolej, atau institusi lain pilihan anda.",
         "parent_ic": "Gambar MyKad bapa/ibu/penjaga anda. Kami menggunakannya untuk mengesahkan dokumen sokongan seperti STR yang biasanya dikeluarkan atas nama mereka.",
         "guardianship_letter": "Gambar atau PDF perintah penjagaan dari mahkamah atau surat kebenaran bertulis daripada ibu bapa anda, menunjukkan bahawa anda berada di bawah jagaan mereka.",
-        "birth_certificate": "Gambar/PDF sijil kelahiran anda, mengaitkan ibu anda dengan anda.",
+        "birth_certificate": "Gambar/PDF sijil kelahiran anda SENDIRI, iaitu sijil yang menamakan anda sebagai anak. Kami menggunakannya untuk mengaitkan bapa atau ibu anda dengan anda.",
         "photo": "Gambar terkini anda.",
         "coachLabel": "{personaName} · Pembantu",
         "editProfileName": "Betulkan nama anda dalam profil",
@@ -1467,19 +1521,24 @@
           "income_ic_needed": "Anda telah memuat naik dokumen pendapatan untuk ahli keluarga ini, tetapi belum MyKad orang itu. IC diperlukan — sila tambahkannya untuk melengkapkan permohonan anda, supaya kami dapat mengesahkan dokumen pendapatan itu milik mereka.",
           "income_rel_doc_needed": "IC ahli keluarga ini telah dimuat naik dan sepadan dengan dokumen pendapatan. Langkah terakhir yang diperlukan ialah dokumen yang menghubungkan mereka dengan anda — sijil kelahiran untuk ibu, atau surat penjagaan untuk penjaga. Sila muat naik untuk melengkapkan permohonan anda.",
           "income_rel_doc_unreadable": "Anda telah memuat naik sijil kelahiran (atau surat penjagaan), tetapi kami tidak dapat membaca nama padanya yang menghubungkan ahli keluarga ini dengan anda — mungkin tidak jelas, atau dokumen yang salah. Sila pastikan ia gambar atau PDF yang jelas bagi dokumen sebenar dan muat naik semula untuk melengkapkan permohonan anda.",
-          "str_not_current": "Kami tidak dapat mengesahkan STR ini menunjukkan ia telah diluluskan. Untuk membuktikan keluarga anda layak, muat naik STR yang menunjukkan “Lulus” — tangkapan skrin MySTR “Semakan Status” atau Dashboard yang menunjukkan status “Lulus” (dengan nama ibu bapa anda dan IC), atau surat kelulusan STR rasmi anda. Tangkapan skrin yang jelas menunjukkan “Lulus” sudah memadai. Pastikan ia STR (Sumbangan Tunai Rahmah) anda — surat SARA ialah bantuan berbeza dan tidak diterima dengan sendirinya. Tiada STR semasa? Anda boleh tunjukkan pendapatan keluarga dengan slip gaji / KWSP sebagai ganti. Jika STR anda bagi tahun ini, mungkin kami tersalah baca — muat naik salinan yang lebih jelas atau halaman Semakan Status.",
+          "bc_not_own": "Ini kelihatan seperti sijil kelahiran ibu bapa anda sendiri, bukan sijil anda. Sila muat naik sijil kelahiran ANDA, iaitu sijil yang menamakan anda sebagai anak.",
+          "str_not_current": "Kami tidak dapat mengesahkan STR ini menunjukkan ia telah diluluskan. Untuk membuktikan keluarga anda layak, muat naik STR yang menunjukkan “Lulus” — tangkapan skrin MySTR “Semakan Status” yang menunjukkan status “Lulus” (dengan nama ibu bapa anda dan IC), atau surat kelulusan STR rasmi anda. Tangkapan skrin yang jelas menunjukkan “Lulus” sudah memadai. Pastikan ia STR (Sumbangan Tunai Rahmah) anda — surat SARA ialah bantuan berbeza dan tidak diterima dengan sendirinya. Tiada STR semasa? Anda boleh tunjukkan pendapatan keluarga dengan slip gaji / KWSP sebagai ganti. Jika STR anda bagi tahun ini, mungkin kami tersalah baca — muat naik salinan yang lebih jelas atau halaman Semakan Status.",
           "generic": "Ada sesuatu yang tidak kena dengan muat naik ini. Semak semula, kemudian cuba muat naik lagi."
         },
         "school_leaving_cert": "Foto/PDF sijil berhenti sekolah (surat berhenti sekolah) atau testimonial anda."
       },
       "income": {
         "title": "Bukti pendapatan isi rumah",
+        "earnersTitle": "Siapakah dalam isi rumah anda yang mempunyai pendapatan atau pencen?",
+        "earnersTip": "Senarai ini diambil daripada {story}: semua yang bekerja atau menerima pencen. Jika seseorang tiada lagi dalam senarai ini, kami masih menyimpan dokumennya, tetapi kami tidak menggunakannya.",
+        "earnersNone": "{story} tidak menyenaraikan sesiapa yang bekerja atau menerima pencen.",
+        "editStoryAsk": "Ada yang tertinggal atau salah?",
+        "editStoryLink": "Sunting {story}",
         "wizard": {
           "intro": "Beritahu kami tentang situasi keluarga anda. Lebih banyak yang anda kongsi, lebih cepat kami boleh meluluskan permohonan anda — dan kurang kemungkinan tertangguh.",
           "q1": "Adakah anda mempunyai dokumen STR (Sumbangan Tunai Rahmah)?",
           "q2": "Pendapatan siapa yang anda tunjukkan kepada kami?",
           "q2Str": "Dokumen STR siapa yang anda berikan?",
-          "q2Multi": "Pilih semua ahli isi rumah yang sedang bekerja (anda boleh pilih lebih daripada satu):",
           "member": {
             "father": "Bapa",
             "mother": "Ibu",
@@ -1597,7 +1656,6 @@
           "note": "Tambahan yang berguna — muat naik apa yang anda ada."
         }
       },
-      "choose": "Pilih fail",
       "replace": "Gantikan",
       "uploading": "Memuat naik…",
       "remove": "Buang",
@@ -1620,7 +1678,9 @@
         "address_mismatch": "Alamat pada bil ini tidak sepadan dengan alamat rumah anda. Sila pastikan ia bil yang betul.",
         "wrong_doc": "Ini nampaknya bukan jenis dokumen yang betul. Sila semak fail yang anda muat naik.",
         "unreadable": "Kami tidak dapat membaca dokumen ini dengan jelas — pasukan kami akan menyemaknya secara manual.",
-        "review_manually": "Diterima — pasukan kami akan menyemak dokumen ini."
+        "review_manually": "Diterima — pasukan kami akan menyemak dokumen ini.",
+        "incomplete": "Kami telah membaca dokumen ini, tetapi beberapa butiran tidak jelas. Sila muat naik salinan yang lebih jelas.",
+        "read": "Diterima — kami telah membaca dokumen ini."
       },
       "file_too_large": "Setiap fail mestilah di bawah {mb} MB. Sila muat naik gambar yang lebih kecil atau lebih jelas.",
       "doc_limit_reached": "Anda telah mencapai bilangan dokumen maksimum. Sila buang mana-mana yang anda tidak perlukan lagi.",
@@ -1631,10 +1691,6 @@
         "unreadable": "Kami tidak dapat membaca dokumen ini secara automatik — tidak mengapa, pasukan kami akan menyemaknya secara manual."
       },
       "vision": {
-        "good": "Kelihatan baik — NRIC dan nama anda sepadan dengan gambar.",
-        "name-soft": "NRIC anda sepadan tetapi nama pada IC anda tidak. Sila kemas kini <link>profil</link> anda supaya sepadan dengan NRIC anda.",
-        "nric-bad": "Hmm — NRIC yang kami baca pada gambar tidak sepadan dengan yang anda masukkan. Sila semak semula.",
-        "unreadable": "Kami tidak dapat membaca gambar secara automatik — tidak mengapa, pasukan akan menyemak secara manual.",
         "note": "Hanya petunjuk — pasukan sentiasa menyemak dokumen anda."
       },
       "genuineness": {
@@ -1646,48 +1702,48 @@
         "offerNotOffer": "Ini tidak boleh diterima sebagai surat tawaran daripada institusi awam (contohnya, tawaran kolej swasta, atau dokumen yang bukan surat tawaran). Sila muat naik surat tawaran anda daripada universiti awam, politeknik, kolej atau institut kemahiran."
       },
       "icCheck": {
+        "type": "Jenis",
         "icNo": "No. KP",
         "name": "Nama",
         "address": "Alamat",
-        "fromIc": "daripada KP anda",
-        "notGenuine": "Ini tidak kelihatan seperti foto MyKad sebenar. Sila muat naik semula foto MyKad sebenar anda yang jelas. Tiada apa-apa disekat.",
-        "match": "Sepadan",
-        "partial": "Sepadan sebahagian",
-        "mismatch": "Tidak sepadan — semak semula",
-        "unreadable": "Tidak dapat dibaca",
-        "none": "Belum dibaca",
-        "fromTheirIc": "daripada IC mereka"
-      },
-      "incomeIcCheck": {
-        "linked": "Berkait dengan keluarga anda",
-        "nameMismatch": "Nama tidak sepadan — semak semula",
-        "reviewing": "Kami akan semak ini",
-        "matchesProof": "Sepadan dengan {doc}",
-        "proofMismatch": "Tidak sepadan dengan {doc}"
+        "action": {
+          "reupload": "Muat naik foto KP anda yang jelas",
+          "reuploadTheirs": "Muat naik foto KP mereka yang jelas",
+          "fixName": "Semak nama yang anda masukkan",
+          "fixIc": "Semak nombor KP yang anda masukkan",
+          "fixProof": "Pastikan ini orang yang sama seperti pada dokumen pendapatan mereka",
+          "weCheck": "Kami akan menyemak perkara ini untuk anda"
+        }
       },
       "incomeProofCheck": {
         "name": "Nama",
         "icNo": "No. KP",
         "amount": "Jumlah",
         "period": "Tempoh",
-        "monthlyContribution": "Caruman bulanan",
         "avgContribution": "Purata caruman bulanan",
         "monthsAveraged": "Bilangan bulan dipuratakan",
         "statementDate": "Tarikh penyata",
         "address": "Alamat pada penyata",
         "totalAccumulated": "Jumlah simpanan (KWSP)",
         "year": "Tahun",
-        "matchesIc": "Sepadan dengan KP mereka",
-        "mismatchIc": "Tidak sepadan dengan KP mereka — semak semula",
-        "addIc": "Muat naik KP mereka untuk semak automatik",
-        "fromDoc": "daripada dokumen"
+        "fromDoc": "daripada dokumen",
+        "type": "Jenis",
+        "date": "Tarikh",
+        "action": { "reupload": "Muat naik dokumen penuh", "fixName": "Beritahu kami siapa orang ini dalam senarai keluarga anda", "fixIc": "Semak No. IC orang ini dalam senarai keluarga anda", "addDoc": "Tambah slip gaji dari 3 bulan terakhir", "weCheck": "Kami akan menyemak perkara ini untuk anda" }
       },
       "utilityCheck": {
+        "type": "Jenis",
+        "name": "Nama",
+        "date": "Tarikh",
+        "action": {
+          "reupload": "Muat naik bil penuh",
+          "fixName": "Beritahu kami siapa orang ini dalam senarai keluarga anda",
+          "fixAddress": "Betulkan alamat anda, atau muat naik bil untuk rumah anda",
+          "addDoc": "Tambah bil terkini anda",
+          "weCheck": "Kami akan menyemak perkara ini untuk anda"
+        },
         "address": "Alamat",
-        "monthlyBill": "Bil bulan ini",
-        "unpaidBalance": "Baki tertunggak",
-        "addressOk": "Sepadan dengan rumah anda",
-        "addressMismatch": "Tidak sepadan dengan rumah anda — semak semula"
+        "monthlyBill": "Bil bulan ini"
       },
       "relCheck": {
         "child": "Anak (anda)",
@@ -1695,28 +1751,36 @@
         "father": "Bapa",
         "guardian": "Penjaga",
         "ward": "Anak dalam jagaan mereka (anda)",
-        "confirmed": "Disahkan",
-        "mismatch": "Tidak sepadan — semak semula",
-        "checkNumber": "Nama sepadan — semak nombor KP",
-        "checkNumberOneDigit": "Nama sepadan — nombor KP berbeza satu digit (mungkin salah baca imbasan)",
-        "reviewing": "Kami akan semak ini",
-        "checkName": "Ejaan berbeza — nombor KP yang sama",
-        "checkBoth": "Ejaan berbeza — nombor KP berbeza satu digit"
+        "type": "Jenis",
+        "action": { "fixEntry": "Semak nama dan nombor KP yang anda masukkan", "reupload": "Muat naik salinan penuh dokumen yang jelas", "reuploadBc": "Muat naik sijil kelahiran anda" }
+      },
+      "offerCheck": {
+        "type": "Jenis",
+        "name": "Nama",
+        "icNo": "No. KP",
+        "course": "Kursus",
+        "reportingDate": "Tarikh lapor diri",
+        "programme": "Program",
+        "institution": "Institusi",
+        "issuer": "Dikeluarkan oleh",
+        "date": "Tarikh",
+        "address": "Alamat",
+        "action": {
+          "reupload": "Muat naik salinan surat tawaran anda yang jelas",
+          "addDoc": "Tambah dokumen yang menunjukkan ini surat tawaran sebenar",
+          "fixName": "Semak nama yang anda masukkan",
+          "fixIc": "Semak nombor KP yang anda masukkan",
+          "weCheck": "Kami akan menyemak perkara ini untuk anda",
+          "mismatchHelp": "Jika kami tersalah baca, muat naik salinan yang lebih jelas. Jika ini bukan surat anda, muat naik surat anda sendiri."
+        }
       },
       "strCheck": {
         "recipient": "Nama",
         "icNo": "No. KP",
         "status": "Status",
         "year": "Tahun",
-        "approved": "Diluluskan",
-        "current": "Terkini",
-        "stale": "Lapuk — perlukan STR tahun ini",
-        "future": "Untuk tahun hadapan — kami perlukan STR tahun ini",
-        "rejected": "Tidak diluluskan",
-        "unknown": "Belum dibaca",
-        "unconfirmed": "Kelulusan tidak ditunjukkan",
-        "wrong_type": "Bukan dokumen STR",
-        "unreadable": "Status tidak dapat dibaca"
+        "type": "Jenis",
+        "action": { "reupload": "Muat naik tangkapan skrin halaman status MySTR yang lebih jelas", "uploadStr": "Muat naik halaman status MySTR anda", "salary": "Bukan kelulusan. Tambah slip gaji atau penyata KWSP ahli keluarga", "thisYear": "Muat naik halaman MySTR tahun ini yang menunjukkan tarikh kelulusan" }
       },
       "slipCheck": {
         "name": "Nama",
@@ -1724,39 +1788,14 @@
         "results": "Keputusan",
         "exam": "Peperiksaan",
         "fromSlip": "daripada slip anda",
-        "allEntered": "semua mata pelajaran dimasukkan",
-        "missing": "Belum dimasukkan",
-        "notOnSlip": "Tiada pada slip anda",
-        "allMatch": "semua gred sepadan",
-        "youTyped": "anda masukkan",
-        "slipSays": "slip menyatakan",
-        "uncertainNote": "Kami akan semak semula secara manual",
-        "status": {
-          "match": "Sepadan",
-          "mismatch": "Tidak sepadan",
-          "unreadable": "Tidak dapat dibaca",
-          "uncertain": "Sila semak",
-          "partial": "Sila semak",
-          "pending": "Belum disemak"
-        }
+        "type": "Jenis",
+        "kind": "Kelayakan",
+        "cgpa": "PNGK"
       },
+      "semesterCheck": { "type": "Jenis", "name": "Nama", "icNo": "No. KP", "cgpa": "PNGK" },
+      "schoolLeavingCheck": { "type": "Jenis", "school": "Sekolah", "name": "Nama", "icNo": "No. KP", "behaviour": "Kelakuan" },
       "pathwayCheck": {
-        "name": "Nama",
-        "ic": "Nombor KP",
-        "programme": "Program",
-        "institution": "Institusi",
-        "issuer": "Dikeluarkan oleh",
-        "date": "Tarikh",
-        "address": "Alamat",
-        "fromLetter": "daripada surat anda",
-        "declaredNote": "Sebelum ini anda memilih:",
-        "status": {
-          "match": "Sepadan",
-          "partial": "Sepadan sebahagian",
-          "mismatch": "Tidak sepadan",
-          "unreadable": "Tidak dapat dibaca",
-          "pending": "Belum disemak"
-        }
+        "declaredNote": "Sebelum ini anda memilih:"
       },
       "unsupportedFormat": "Kami hanya menerima foto atau PDF. Sila muat naik foto atau PDF dokumen anda yang jelas."
     },
@@ -1828,9 +1867,9 @@
         "parent_ic_person_mismatch": "IC ibu bapa atau penjaga anda tidak sepadan dengan dokumen pendapatan anda (ditunjukkan merah dalam langkah Dokumen) — sila semak dan muat naik semula.",
         "parent_link_mismatch": "Sijil kelahiran (atau surat penjagaan) anda tidak mengaitkan anda dengan ibu bapa atau penjaga ini — nama atau nombor IC padanya tidak sepadan dengan maklumat anda atau mereka (ditunjukkan merah dalam langkah Dokumen). Sila pastikan ia sijil anda sendiri dan IC orang yang betul, dan muat naik semula yang salah.",
         "parent_name_link_mismatch": "Nama pada IC bapa atau adik-beradik anda tidak sepadan dengan nama bapa anda seperti yang tertera dalam nama anda sendiri (selepas A/L, A/P, bin atau binti) atau pada sijil kelahiran anda (ditunjukkan merah dalam langkah Dokumen) — sila semak sama ada anda memuat naik IC orang yang betul.",
-        "results_slip_unreadable": "Kami tidak dapat membaca slip keputusan anda — sila muat naik semula salinan yang lebih jelas dan lurus dalam langkah Dokumen.",
-        "offer_letter_unreadable": "Kami tidak dapat membaca surat tawaran anda — sila muat naik semula salinan yang lebih jelas dalam langkah Dokumen.",
-        "income_document_unreadable": "Kami tidak dapat membaca salah satu dokumen pendapatan anda — sila muat naik semula foto yang lebih jelas dalam langkah Dokumen.",
+        "results_slip_unreadable": "Kami tidak dapat membaca slip keputusan anda — sila muat naik semula salinan yang lebih jelas dan lurus dalam langkah Dokumen. Anda juga boleh memuat naik imbasan dokumen bercetak itu.",
+        "offer_letter_unreadable": "Kami tidak dapat membaca surat tawaran anda — sila muat naik semula salinan yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.",
+        "income_document_unreadable": "Kami tidak dapat membaca salah satu dokumen pendapatan anda — sila muat naik semula foto yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik imbasan dokumen bercetak itu.",
         "parent_ic_missing": "Muat naik IC ibu bapa atau penjaga anda dalam langkah Dokumen.",
         "income_proof_missing": "Muat naik dokumen STR (Sumbangan Tunai Rahmah) anda dalam langkah Dokumen.",
         "income_incomplete": "Lengkapkan bahagian Pendapatan isi rumah dalam langkah Dokumen.",
@@ -1840,6 +1879,7 @@
         "str_stale": "STR anda adalah daripada tahun sebelumnya. Sila muat naik STR tahun ini.",
         "str_stale_year": "STR anda adalah bagi tahun {year}. Sila muat naik STR tahun ini.",
         "str_not_this_year": "Halaman STR yang anda muat naik adalah untuk tahun hadapan — mungkin status permohonan tahun depan. Sila muat naik STR tahun ini dalam langkah Dokumen, atau tunjukkan pendapatan ahli keluarga yang bekerja (slip gaji, penyata KWSP, atau jumlah dengan surat sokongan).",
+        "str_not_approved": "Halaman STR yang anda muat naik hanya menunjukkan permohonan telah diterima atau masih dalam proses (termasuk rayuan) — ia bukan kelulusan. Apabila ada, muat naik halaman Semakan Status yang menunjukkan Lulus, atau surat kelulusan. Jika tidak, tunjukkan pendapatan ahli keluarga yang bekerja (slip gaji, penyata KWSP, atau jumlah dengan surat sokongan).",
         "str_not_household": "STR ini bukan atas nama sesiapa dalam keluarga anda. Muat naik STR isi rumah anda sendiri, atau tunjukkan pendapatan anda dengan cara lain.",
         "income_evidence_missing": "Tunjukkan pendapatan setiap ahli keluarga yang bekerja dalam langkah Dokumen — slip gaji, penyata KWSP, atau jumlah yang diisytiharkan dengan surat sokongan.",
         "income_evidence_missing_member": "Tunjukkan pendapatan {member} dalam langkah Dokumen — slip gaji, KWSP, atau jumlah dengan surat sokongan.",
@@ -1858,7 +1898,7 @@
         "no_application": "Kami tidak dapat menemui permohonan anda.",
         "higher_results_missing": "Muat naik keputusan STPM, Matrikulasi, Asasi atau Diploma anda dalam langkah Dokumen.",
         "higher_results_name_mismatch": "Nama pada keputusan anda tidak sepadan dengan nama anda — sila muat naik semula keputusan anda sendiri dalam langkah Dokumen.",
-        "higher_results_unreadable": "Kami tidak dapat membaca keputusan anda — sila muat naik salinan yang lebih jelas dalam langkah Dokumen.",
+        "higher_results_unreadable": "Kami tidak dapat membaca keputusan anda — sila muat naik salinan yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.",
         "generic": "Satu item dalam langkah Dokumen masih perlu perhatian anda. Sila semaknya."
       },
       "given": "Persetujuan diberikan. Terima kasih.",
@@ -1985,6 +2025,8 @@
     },
     "application": {
       "title": "Permohonan anda",
+      "signInTitle": "Log masuk untuk melihat permohonan anda",
+      "signInBody": "Gunakan akaun Google yang sama semasa anda memohon. Anda akan kembali terus ke permohonan anda.",
       "none": "Anda belum memohon lagi.",
       "applyCta": "Mulakan permohonan anda",
       "receivedTitle": "Permohonan diterima",
@@ -2066,7 +2108,6 @@
         "salary": "Kami tidak menerima STR"
       },
       "earnerQ": "STR didaftarkan atas nama siapa?",
-      "membersQ": "Siapa dalam isi rumah anda yang memperoleh pendapatan? Tandakan semua.",
       "member": {
         "father": "Bapa",
         "mother": "Ibu",
@@ -2078,7 +2119,8 @@
       "cancel": "Batal",
       "confirm": "Sahkan & kemas kini dokumen saya",
       "confirming": "Mengemas kini…",
-      "error": "Maaf, kami tidak dapat mengemas kini. Sila cuba lagi."
+      "error": "Maaf, kami tidak dapat mengemas kini. Sila cuba lagi.",
+      "nobodyWorks": "{story} tidak menyenaraikan sesiapa yang bekerja. Tambah orang yang bekerja dalam {story} dahulu."
     },
     "actionCentre": {
       "title": "Hampir siap, {name}",
@@ -2092,6 +2134,9 @@
       "progressDone": "{done} daripada {total} selesai",
       "percentComplete": "{pct}% Lengkap",
       "toDo": "Untuk dibuat",
+      "groupImportant": "Penting: ini sangat membantu permohonan anda",
+      "groupUseful": "Berguna: pilihan, hanya jika anda ada",
+      "usefulFold": "{count} perkara pilihan",
       "done": "Selesai",
       "fromAssistant": "Daripada pembantu semakan kami",
       "fromReviewer": "Daripada penyemak anda",
@@ -2104,6 +2149,7 @@
       "send": "Hantar",
       "sending": "Menghantar…",
       "sendError": "Maaf, kami tidak dapat menghantarnya. Sila cuba lagi.",
+      "paramsChanged": "Butiran ini telah berubah. Sila semak dan sahkan sekali lagi.",
       "relevanceNudge": "Itu nampaknya tidak menjawab soalan — boleh anda lihat semula apa yang ditanya?",
       "explanationPlaceholder": "Taip jawapan anda di sini…",
       "allDone": "Semua selesai — permohonan anda lengkap!",
@@ -2136,7 +2182,7 @@
         },
         "results_slip_unreadable": {
           "title": "Muat naik semula slip keputusan yang lebih jelas",
-          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "results_slip_name_mismatch": {
           "title": "Semak nama pada slip keputusan",
@@ -2160,7 +2206,7 @@
         },
         "income_proof_missing": {
           "title": "Muat naik dokumen STR anda",
-          "desc": "Isi rumah anda menggunakan laluan STR, jadi sila muat naik dokumen STR (Sumbangan Tunai Rahmah) anda. Inilah bukti pendapatan yang kami perlukan — slip gaji atau penyata KWSP tidak boleh menggantikannya."
+          "desc": "Isi rumah anda menggunakan laluan STR, jadi sila muat naik dokumen STR (Sumbangan Tunai Rahmah) anda. Jika anda tiada STR, dokumen pendapatan pencari nafkah (slip gaji terkini atau penyata KWSP) juga diterima."
         },
         "income_earner_undeclared": {
           "title": "Beritahu kami tentang pendapatan keluarga anda",
@@ -2216,7 +2262,7 @@
         },
         "offer_unreadable": {
           "title": "Surat tawaran sukar dibaca",
-          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan kurang jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "offer_no_identity": {
           "title": "Muat naik surat tawaran peribadi anda",
@@ -2268,23 +2314,23 @@
         },
         "father_income_proof_missing": {
           "title": "Muat naik bukti pendapatan bapa anda",
-          "desc": "Bapa anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Bapa anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "mother_income_proof_missing": {
           "title": "Muat naik bukti pendapatan ibu anda",
-          "desc": "Ibu anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Ibu anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "guardian_income_proof_missing": {
           "title": "Muat naik bukti pendapatan penjaga anda",
-          "desc": "Penjaga anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) mereka — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Penjaga anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) mereka — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "brother_income_proof_missing": {
           "title": "Muat naik bukti pendapatan abang anda",
-          "desc": "Abang anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Abang anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "sister_income_proof_missing": {
           "title": "Muat naik bukti pendapatan kakak anda",
-          "desc": "Kakak anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah."
+          "desc": "Kakak anda bekerja, tetapi kami belum ada dokumen pendapatannya. Sila muat naik slip gaji terkini atau penyata KWSP (EPF) beliau — kami mengira pendapatan seluruh isi rumah. Ini sangat membantu permohonan anda."
         },
         "father_status_unknown": {
           "title": "Beritahu kami tentang bapa anda",
@@ -2295,12 +2341,12 @@
           "desc": "Kami tiada maklumat ibu anda. Adakah dia bekerja (dan di mana), atau seorang suri rumah, pesara, menganggur, telah meninggal dunia, atau tiada dalam hubungan? Ini membantu kami memahami jumlah penuh pendapatan isi rumah anda."
         },
         "income_doc_stale": {
-          "title": "Muat naik slip gaji terkini",
-          "desc": "Slip gaji dalam fail berusia lebih tiga bulan. Sila muat naik slip terkini (dalam tempoh tiga bulan lepas) supaya kami ada gambaran pendapatan isi rumah yang terkini."
+          "title": "Pilihan: slip gaji yang lebih baharu, hanya jika anda ada",
+          "desc": "Slip yang kami ada berusia lebih tiga bulan. Jika anda tiada yang lebih baharu, tidak mengapa."
         },
         "recent_letter_needed": {
           "title": "Muat naik surat tawaran atau surat pengesahan terkini",
-          "desc": "Surat pengesahan dalam fail kami sudah terlalu lama. Sila muat naik surat tawaran anda, atau surat pengesahan belajar terkini daripada institusi anda."
+          "desc": "Surat pengesahan dalam fail kami sudah terlalu lama. Sila muat naik surat tawaran anda, atau surat pengesahan belajar terkini daripada institusi anda. Ini sangat membantu permohonan anda."
         },
         "sibling_tertiary_funding": {
           "title": "Ceritakan tentang adik-beradik anda dalam pengajian lanjutan",
@@ -2324,23 +2370,23 @@
         },
         "declared_income_evidence_missing": {
           "title": "Muat naik bukti pendapatan keluarga anda",
-          "desc": "Anda memberitahu kami seorang ahli keluarga memperoleh gaji tidak formal, tetapi kami tiada slip gaji untuknya. Untuk menyokong apa yang anda kongsikan, sila muat naik mana-mana satu daripada ini: surat daripada majikan menyatakan gaji, penyata bank terkini yang menunjukkan pendapatan, atau surat daripada ketua komuniti anda (penghulu / ketua kampung). Mana-mana satu sudah memadai."
+          "desc": "Anda memberitahu kami seorang ahli keluarga memperoleh gaji tidak formal, tetapi kami tiada slip gaji untuknya. Untuk menyokong apa yang anda kongsikan, sila muat naik mana-mana satu daripada ini: surat daripada majikan menyatakan gaji, penyata bank terkini yang menunjukkan pendapatan, atau surat daripada ketua komuniti anda (penghulu / ketua kampung). Mana-mana satu sudah memadai. Ini sangat membantu permohonan anda."
         },
         "unemployment_detail_unknown": {
           "title": "Beritahu kami tentang ahli keluarga yang tidak bekerja",
           "desc": "Anda memberitahu kami seorang ahli keluarga menganggur. Sila beritahu kami secara ringkas mengapa (contohnya: diberhentikan kerja, sebab kesihatan, atau menjaga keluarga) dan lebih kurang sejak bila. Ini membantu kami memahami pendapatan isi rumah anda."
         },
         "unemployment_epf_missing": {
-          "title": "Muat naik penyata KWSP mereka (pilihan)",
-          "desc": "Jika ahli keluarga yang tidak bekerja mempunyai penyata KWSP, memuat naiknya membantu mengesahkan mereka tidak berpendapatan sekarang. Ini pilihan — langkau jika mereka tiada."
+          "title": "Pilihan: penyata KWSP mereka, hanya jika anda ada",
+          "desc": "Jika ahli keluarga yang tidak bekerja mempunyai penyata EPF (KWSP), ia membantu mengesahkan mereka tidak berpendapatan sekarang. Jika mereka tiada, tidak mengapa."
         },
         "school_leaving_cert_missing": {
-          "title": "Muat naik sijil berhenti sekolah anda",
-          "desc": "Kami tiada slip keputusan SPM anda dalam fail, jadi sila muat naik sijil berhenti sekolah (surat berhenti sekolah) atau testimonial dari sekolah anda. Ia mengesahkan sekolah dan tahun anda berhenti."
+          "title": "Pilihan: sijil berhenti sekolah anda, hanya jika anda ada",
+          "desc": "Kami tiada slip keputusan SPM anda dalam fail. Sijil berhenti sekolah atau testimonial dari sekolah anda mengesahkan sekolah dan tahun anda berhenti. Jika tiada, tidak mengapa."
         },
         "semester_result_missing": {
           "title": "Muat naik keputusan semester terkini anda",
-          "desc": "Oleh kerana anda sedang belajar, sila muat naik slip keputusan semester terkini anda yang menunjukkan PNGK semasa. Ia membantu kami melihat pencapaian anda sekarang."
+          "desc": "Oleh kerana anda sedang belajar, sila muat naik slip keputusan semester terkini anda yang menunjukkan PNGK semasa. Ia membantu kami melihat pencapaian anda sekarang. Ini sangat membantu permohonan anda."
         },
         "stpm_grades_incomplete": {
           "title": "Tambah subjek STPM anda yang lain",
@@ -2351,84 +2397,84 @@
           "desc": "Kami tidak pasti markah kokurikulum STPM yang kami ada untuk anda adalah betul. Sila semak dan masukkan markah anda (daripada 10)."
         },
         "epf_statement_missing": {
-          "title": "Muat naik penyata KWSP ibu/bapa anda (pilihan)",
-          "desc": "Jika ibu/bapa anda yang bekerja mempunyai penyata EPF (KWSP), muat naik bersama slip gaji mereka. Ia akan membantu mengesahkan pendapatan mereka."
+          "title": "Pilihan: penyata KWSP ibu/bapa anda, hanya jika anda ada",
+          "desc": "Jika ibu/bapa anda yang bekerja mempunyai penyata EPF (KWSP), ia membantu mengesahkan pendapatan mereka. Jika tiada, tidak mengapa."
         },
         "father_epf_missing": {
-          "title": "Muat naik penyata KWSP bapa anda (pilihan)",
-          "desc": "Jika bapa anda mempunyai penyata EPF (KWSP), muat naik bersama slip gajinya. Ia akan membantu mengesahkan pendapatannya."
+          "title": "Pilihan: penyata KWSP bapa anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan dia. Jika dia tiada, tidak mengapa."
         },
         "mother_epf_missing": {
-          "title": "Muat naik penyata KWSP ibu anda (pilihan)",
-          "desc": "Jika ibu anda mempunyai penyata EPF (KWSP), muat naik bersama slip gajinya. Ia akan membantu mengesahkan pendapatannya."
+          "title": "Pilihan: penyata KWSP ibu anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan dia. Jika dia tiada, tidak mengapa."
         },
         "guardian_epf_missing": {
-          "title": "Muat naik penyata KWSP penjaga anda (pilihan)",
-          "desc": "Jika penjaga anda mempunyai penyata EPF (KWSP), muat naik bersama slip gaji mereka. Ia akan membantu mengesahkan pendapatan mereka."
+          "title": "Pilihan: penyata KWSP penjaga anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan mereka. Jika mereka tiada, tidak mengapa."
         },
         "brother_epf_missing": {
-          "title": "Muat naik penyata KWSP abang anda (pilihan)",
-          "desc": "Jika abang anda mempunyai penyata EPF (KWSP), muat naik bersama slip gajinya. Ia akan membantu mengesahkan pendapatannya."
+          "title": "Pilihan: penyata KWSP abang anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan dia. Jika dia tiada, tidak mengapa."
         },
         "sister_epf_missing": {
-          "title": "Muat naik penyata KWSP kakak anda (pilihan)",
-          "desc": "Jika kakak anda mempunyai penyata EPF (KWSP), muat naik bersama slip gajinya. Ia akan membantu mengesahkan pendapatannya."
+          "title": "Pilihan: penyata KWSP kakak anda, hanya jika anda ada",
+          "desc": "Penyata EPF (KWSP) membantu mengesahkan pendapatan dia. Jika dia tiada, tidak mengapa."
         },
         "father_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan bapa anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) bapa anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) bapa anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "mother_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan ibu anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) ibu anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) ibu anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "guardian_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan penjaga anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) penjaga anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) penjaga anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "brother_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan abang anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) abang anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) abang anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "sister_ic_for_str_missing": {
           "title": "Muat naik kad pengenalan kakak anda",
-          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) kakak anda supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Nama pada dokumen STR anda belum sepadan dengan mana-mana ahli keluarga anda. Sila muat naik kad pengenalan (MyKad) kakak anda supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "father_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan bapa anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan bapa anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan bapa anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "mother_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan ibu anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan ibu anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan ibu anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "guardian_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan penjaga anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan penjaga anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan penjaga anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "brother_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan abang anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan abang anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan abang anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "sister_ic_for_str_unreadable": {
           "title": "Muat naik semula kad pengenalan kakak anda",
-          "desc": "Kami tidak dapat membaca kad pengenalan kakak anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda."
+          "desc": "Kami tidak dapat membaca kad pengenalan kakak anda dengan cukup jelas untuk menyemaknya dengan dokumen STR anda. Sila muat naik gambar kad pengenalan (MyKad) beliau yang jelas dan lengkap supaya kami dapat mengesahkan STR itu milik isi rumah anda. Ini sangat membantu permohonan anda."
         },
         "str_needs_recipient_ic": {
           "title": "Muat naik halaman STR yang menunjukkan nombor IC penerima",
-          "desc": "Kami tidak dapat mengesahkan pemilik STR ini berdasarkan nama sahaja. Sila muat naik halaman STR yang menunjukkan nombor IC penerima (halaman 'Semakan Status' MySTR)."
+          "desc": "Kami tidak dapat mengesahkan pemilik STR ini berdasarkan nama sahaja. Sila muat naik halaman STR yang menunjukkan nombor IC penerima (halaman 'Semakan Status' MySTR). Ini sangat membantu permohonan anda."
         },
         "utility_bill_missing": {
-          "title": "Muat naik bil utiliti",
-          "desc": "Sila muat naik bil air atau elektrik terkini untuk rumah anda. Ia mengesahkan alamat anda dan membantu kami memahami isi rumah anda. Mana-mana bil boleh."
+          "title": "Pilihan: bil air atau elektrik terkini, hanya jika anda ada",
+          "desc": "Bil air atau elektrik terkini untuk rumah anda membantu kami melihat di mana keluarga anda tinggal. Jika tiada, tidak mengapa."
         },
         "water_bill_recheck": {
-          "title": "Muat naik bil air yang jelas dan terkini",
-          "desc": "Kami tidak dapat menggunakan bil air anda — mungkin ia tiada, melebihi tiga bulan, atau sukar dibaca. Sila muat naik bil air yang jelas dalam tempoh tiga bulan lepas, menunjukkan alamat penuh dan jumlahnya."
+          "title": "Pilihan: bil air terkini, hanya jika anda ada",
+          "desc": "Hanya jika anda ada. Bil air yang jelas dalam tempoh tiga bulan lepas, menunjukkan alamat penuh dan jumlahnya, membantu kami melihat di mana keluarga anda tinggal. Jika tiada, tidak mengapa."
         },
         "electricity_bill_recheck": {
-          "title": "Muat naik bil elektrik yang jelas dan terkini",
-          "desc": "Kami tidak dapat menggunakan bil elektrik anda — mungkin ia tiada, melebihi tiga bulan, atau sukar dibaca. Sila muat naik bil elektrik yang jelas dalam tempoh tiga bulan lepas, menunjukkan alamat penuh dan jumlahnya."
+          "title": "Pilihan: bil elektrik terkini, hanya jika anda ada",
+          "desc": "Hanya jika anda ada. Bil elektrik yang jelas dalam tempoh tiga bulan lepas, menunjukkan alamat penuh dan jumlahnya, membantu kami melihat di mana keluarga anda tinggal. Jika tiada, tidak mengapa."
         },
         "deceased_parent_detail": {
           "title": "Beritahu kami tentang ibu/bapa anda yang telah meninggal",
@@ -2472,11 +2518,11 @@
         },
         "father_pension_proof_missing": {
           "title": "Muat naik penyata pencen bapa anda",
-          "desc": "Anda memberitahu bapa anda menerima pencen atau bantuan. Sila muat naik penyata pencen atau bantuan terkininya — ia dikira sebagai sebahagian daripada pendapatan isi rumah."
+          "desc": "Anda memberitahu bapa anda menerima pencen atau bantuan. Sila muat naik penyata pencen atau bantuan terkininya — ia dikira sebagai sebahagian daripada pendapatan isi rumah. Ini sangat membantu permohonan anda."
         },
         "mother_pension_proof_missing": {
           "title": "Muat naik penyata pencen ibu anda",
-          "desc": "Anda memberitahu ibu anda menerima pencen atau bantuan. Sila muat naik penyata pencen atau bantuan terkininya — ia dikira sebagai sebahagian daripada pendapatan isi rumah."
+          "desc": "Anda memberitahu ibu anda menerima pencen atau bantuan. Sila muat naik penyata pencen atau bantuan terkininya — ia dikira sebagai sebahagian daripada pendapatan isi rumah. Ini sangat membantu permohonan anda."
         },
         "pathway_type_switch": {
           "title": "Sahkan perubahan laluan anda",
@@ -2488,7 +2534,7 @@
         },
         "higher_results_unreadable": {
           "title": "Muat naik semula salinan keputusan yang lebih jelas",
-          "desc": "Imbasan tidak jelas. Sila muat naik salinan yang lebih jelas."
+          "desc": "Imbasan tidak jelas. Sila muat naik salinan yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu."
         },
         "higher_results_name_mismatch": {
           "title": "Semak nama pada keputusan anda",
@@ -2496,11 +2542,11 @@
         },
         "higher_results_requested": {
           "title": "Sila muat naik keputusan akhir {kind} anda",
-          "desc": "Keputusan akhir {kind} anda belum ada dalam permohonan anda. Muat naik keputusan akhir rasmi dengan nama dan PNGK anda jelas kelihatan: bagi Matrikulasi atau Diploma, transkrip akademik akhir anda (slip keputusan semester tidak dikira)."
+          "desc": "Keputusan akhir {kind} anda belum ada dalam permohonan anda. Muat naik keputusan akhir rasmi dengan nama dan PNGK anda jelas kelihatan: bagi Matrikulasi atau Diploma, transkrip akademik akhir anda (slip keputusan semester tidak dikira). Ini sangat membantu permohonan anda."
         },
         "higher_results_declare_requested": {
           "title": "Isi dan muat naik keputusan STPM, Matrikulasi, Asasi atau Diploma anda",
-          "desc": "Program ijazah universiti memerlukan keputusan STPM, Matrikulasi, Asasi atau Diploma anda, tetapi permohonan anda hanya menunjukkan keputusan SPM. Isi keputusan tersebut di halaman keputusan anda, kemudian muat naik keputusan akhir rasmi dengan nama dan PNGK anda jelas kelihatan. Bagi Matrikulasi atau Diploma, itu ialah transkrip akademik akhir anda (slip keputusan semester tidak dikira).",
+          "desc": "Program ijazah universiti memerlukan keputusan STPM, Matrikulasi, Asasi atau Diploma anda, tetapi permohonan anda hanya menunjukkan keputusan SPM. Isi keputusan tersebut di halaman keputusan anda, kemudian muat naik keputusan akhir rasmi dengan nama dan PNGK anda jelas kelihatan. Bagi Matrikulasi atau Diploma, itu ialah transkrip akademik akhir anda (slip keputusan semester tidak dikira). Ini sangat membantu permohonan anda.",
           "onFile": {
             "title": "Isi keputusan STPM, Matrikulasi, Asasi atau Diploma anda",
             "desc": "Program ijazah universiti memerlukan keputusan STPM, Matrikulasi, Asasi atau Diploma anda, tetapi permohonan anda hanya menunjukkan keputusan SPM. Kami sudah ada dokumen keputusan anda, jadi anda tidak perlu memuat naiknya semula: hanya isi keputusan tersebut di halaman keputusan anda."
@@ -2544,6 +2590,7 @@
         "holderMismatch": "Akaun ini bukan atas nama anda. Biasiswa hanya boleh dibayar ke akaun bank milik anda sendiri."
       },
       "updatePathwayOnProfile": "Kemas kini di profil anda",
+      "updateHouseholdOnProfile": "Kemas kini di profil anda",
       "addStpmSubjects": "Tambah subjek STPM saya",
       "confirmStpmKoko": "Sahkan markah saya",
       "enterHigherResults": "Isi keputusan saya",
@@ -2591,7 +2638,6 @@
         "householdIncome": "Pendapatan isi rumah",
         "householdSize": "Saiz isi rumah",
         "receivesStr": "Menerima STR",
-        "receivesJkm": "Menerima JKM",
         "parentsWork": "Pekerjaan ibu bapa",
         "familyContext": "Keadaan keluarga",
         "decided": "Sudah pasti",
@@ -2933,6 +2979,7 @@
   },
   "authGate": {
     "applyReason": "Log masuk dan sahkan identiti anda untuk memohon bantuan B40.",
+    "applicationReason": "Log masuk untuk melihat permohonan anda.",
     "title": "Cipta Akaun Pelajar Percuma Anda",
     "quizReason": "Cipta akaun percuma untuk mendapatkan kedudukan kursus yang diperibadikan berdasarkan minat anda.",
     "saveReason": "Cipta akaun percuma untuk menyimpan senarai pendek anda dan mengaksesnya dari mana-mana peranti.",
@@ -3054,7 +3101,7 @@
       "neither": "Mungkin kami salah membaca kad anda, atau ia perlu dimuat naik semula. Sila hubungi kami dan kami akan uruskannya.",
       "nameFromCard": "Jika kad anda betul, gunakan nama pada IC anda di bawah."
     },
-    "school": "Sekolah",
+    "school": "Sekolah Menengah",
     "email": "Alamat Emel",
     "emailVerifyNote": "Pautan pengesahan akan dihantar ke emel baharu anda",
     "phoneVerifyNote": "Kami akan menghantar kod sekali guna ke nombor anda untuk mengesahkan ia milik anda.",
@@ -3070,8 +3117,8 @@
     "whatsappOn": "Hidup",
     "whatsappOff": "Mati",
     "angkaGiliran": "Angka Giliran",
-    "angkaGiliranHelper": "Nombor rujukan permohonan universiti anda (cth. AB123C456)",
-    "angkaGiliranInvalid": "Format salah — mestilah AB123C456 (2 huruf, 3 digit, 1 huruf, 3 digit)",
+    "angkaGiliranHelper": "Nombor indeks SPM atau STPM anda (cth. AB123C456 untuk SPM, AB1234/5678 untuk STPM)",
+    "angkaGiliranInvalid": "Format salah — gunakan AB123C456 (SPM) atau AB1234/5678 (STPM)",
     "optional": "pilihan",
     "applicationTracking": "Penjejakan Permohonan",
     "notSet": "Belum diisi — ketik untuk tambah",
@@ -3234,6 +3281,7 @@
     "authOriginMismatch": "Log masuk ini bermula di alamat web yang berbeza daripada alamat yang anda kembali ini ({host}), dan kunci keselamatan yang dijananya hanya tersimpan di alamat asal tersebut. Sila log masuk semula dan kekal pada alamat yang sama sepanjang proses.",
     "noAdminAccess": "Akaun ini tiada akses pentadbir.",
     "adminVerifyFailed": "Gagal mengesahkan akses pentadbir.",
+    "signInRetry": "Kami tidak dapat melengkapkan log masuk anda sekarang. Sila cuba lagi sebentar nanti.",
     "saveFailed": "Gagal menyimpan. Sila cuba lagi.",
     "tempPasswordExpired": "Kata laluan sementara anda telah tamat tempoh. Sila minta orang yang menambah anda untuk menghantar semula butiran log masuk anda.",
     "accessWithdrawn": "Akses anda telah ditarik balik. Sila hubungi orang yang menjemput anda.",
@@ -3476,7 +3524,9 @@
         "notesFromReviewer": "{count} pelajar dengan nota baharu daripada penyemak",
         "notesFromReviewerOne": "1 pelajar dengan nota baharu daripada penyemak",
         "notesFromOrgAdmin": "{count} pelajar dengan nota baharu daripada pentadbir organisasi anda",
-        "notesFromOrgAdminOne": "1 pelajar dengan nota baharu daripada pentadbir organisasi anda"
+        "notesFromOrgAdminOne": "1 pelajar dengan nota baharu daripada pentadbir organisasi anda",
+        "newDocuments": "New documents from {count} students",
+        "newDocumentsOne": "New document from 1 student"
       },
       "goTo": "Pergi ke {page}",
       "then": "kemudian",
@@ -4201,10 +4251,11 @@
       "allAssignees": "Sesiapa sahaja",
       "byReviewer": "Mengikut penemu duga",
       "pastReviewers": "Penemu duga terdahulu",
+      "pastNotSignedIn": "{name} (belum log masuk)",
       "unassigned": "Belum ditugaskan",
       "assigned": "Ditugaskan",
       "source": "Sumber",
-      "merit": "Merit /100",
+      "merit": "Merit",
       "qualShort": "Kelayakan",
       "applied": "Memohon",
       "prev": "Sebelumnya",
@@ -4233,9 +4284,9 @@
         "before_interview": "sebelum temu duga",
         "interview": "temu duga",
         "qc": "qc",
-        "contractual": "kontrak"
+        "contractual": "kontrak",
+        "rules_error": "ralat syarat"
       },
-      "bornState": "Lahir: {state}",
       "reviewActions": "Semakan & tindakan",
       "assignTitle": "Tugaskan penyemak",
       "assignError": "Tidak dapat menukar tugasan.",
@@ -4632,10 +4683,6 @@
           "fact": "IC menunjukkan {ic_state}; pelajar menyatakan tinggal di {profile_state}.",
           "question": "IC anda menunjukkan anda berdaftar di {ic_state}, tetapi anda berkata tinggal di {profile_state}. Di mana anda tinggal sekarang?"
         },
-        "jkm_high_income": {
-          "fact": "Keluarga menerima bantuan JKM walaupun pendapatan isi rumah RM {income}/bulan.",
-          "question": "JKM sering menyokong keluarga dengan keperluan OKU atau penjagaan. Bolehkah anda kongsi apa yang keluarga anda terima JKM untuk?"
-        },
         "household_size_one": {
           "fact": "Saiz isi rumah ialah 1 — luar biasa untuk pelajar yang memohon bantuan kewangan.",
           "question": "Anda menyebut anda tinggal sendirian — bolehkah anda kongsi tentang itu? Adakah anda pelajar yang tinggal jauh dari keluarga?"
@@ -4726,7 +4773,9 @@
         "notWorkingSince": "Tidak bekerja sejak {since}",
         "reason": "Sebab: {reason}",
         "earners": "Pencari nafkah",
-        "noEarner": "Tiada yang dinamakan"
+        "noEarner": "Tiada yang dinamakan",
+        "siblingsAway": "Sudah berpindah: {n}",
+        "archived": "Diarkibkan (tiada dalam senarai keluarga)"
       },
       "call": {
         "needs": "Telefon dikongsi: hubungi ibu bapa",
@@ -4776,6 +4825,14 @@
       "uncertaintyReasons": "Sebab masih memutuskan",
       "helpUniversity": "Permohonan universiti",
       "helpScholarship": "Permohonan biasiswa",
+      "scholarshipAppliedHold": "Biasiswa dipohon/dianugerahkan",
+      "header": {
+        "nric": "NRIC",
+        "born": "Tempat lahir",
+        "assignedTo": "Penilai ditugaskan",
+        "editParentPhone": "Edit telefon ibu bapa",
+        "backShort": "Kembali"
+      },
       "plans": "Rancangan",
       "fears": "Kebimbangan",
       "dailyLife": "Kehidupan harian",
@@ -4813,9 +4870,10 @@
           "unknown": "Belum dipilih"
         }
       },
-      "meritScore": "Skor merit (daripada 100)",
+      "meritScore": "Skor merit",
+      "meritExam": "({exam} {year})",
       "cgpa": "PNGK",
-      "preUInstitution": "Institusi pra-U",
+      "preUStudiedAt": "Institusi pra-U",
       "na": "T/B",
       "statedByStudent": "Dinyatakan oleh pelajar",
       "examName": { "spm": "SPM", "stpm": "STPM" },
@@ -4886,7 +4944,8 @@
           "results_slip_unreadable": "Slip keputusan tidak dapat dibaca — minta salinan yang lebih jelas.",
           "grades_unverified": "Gred belum disemak automatik dengan slip — sahkan secara visual.",
           "str_present_unverified": "Dokumen STR ada tetapi belum dipadankan dengan isi rumah — sahkan.",
-          "income_proof_missing": "Tiada dokumen STR dimuat naik — isi rumah ini menggunakan laluan STR, jadi minta STR (slip gaji atau KWSP tidak boleh menggantikannya).",
+          "str_verified_bc_eye_check": "STR disahkan. Nama atau nombor KP pada sijil kelahiran tidak sepadan sepenuhnya — semak sijil itu secara visual.",
+          "income_proof_missing": "Tiada dokumen STR dimuat naik — isi rumah ini menggunakan laluan STR, jadi minta STR, atau dokumen pendapatan pencari nafkah sebagai ganti (slip gaji terkini atau penyata KWSP juga diterima).",
           "income_earner_undeclared": "Pelajar belum memberitahu pendapatan siapa yang ditunjukkan (wizard pendapatan belum lengkap) — kami tidak dapat menyemak dokumen sehingga itu.",
           "earner_ic_missing": "Tiada KP dimuat naik untuk: {members} — kami tidak dapat mengesahkan dokumen pendapatan milik keluarga. Minta KP itu.",
           "earner_ic_unreadable": "KP untuk {members} tidak dapat dibaca — minta gambar yang lebih jelas.",
@@ -4895,19 +4954,21 @@
           "birth_cert_unreadable": "Tiada apa-apa dapat dibaca daripada sijil kelahiran dalam fail — ia jenis dokumen yang betul, cuma tidak dapat dibaca. Pelajar telah diminta menghantar salinan yang lebih jelas. Jangan anggap ini sebagai 'tiada masalah'.",
           "birth_cert_mismatch": "Sijil kelahiran tidak mengaitkan nama ibu dengan pelajar — semak dengan mata.",
           "father_patronymic_mismatch": "Nama pada KP untuk {members} tidak sepadan dengan nama bapa dalam KP pelajar sendiri — semak hubungan.",
+          "father_marker_out_of_place": "KP untuk {members} membawa nama bapa pelajar, tetapi bukan di tempat yang sepatutnya bagi ahli keluarga ini (cth. kad abang dalam slot bapa) — semak dengan mata kad siapa ini. Sijil kelahiran tidak menghapuskan nota ini; anda yang memutuskan. Pelajar tidak diberitahu.",
           "guardianship_letter_missing": "Pendapatan yang ditunjukkan ialah penjaga, tetapi tiada surat/perintah penjagaan dimuat naik. Minta surat itu.",
           "guardianship_letter_not_genuine": "Dokumen dalam slot surat penjagaan tidak dapat dibaca sebagai surat yang lengkap — mungkin terpotong atau dokumen yang salah, jadi kaitan penjaga↔pelajar tidak dapat dibaca daripadanya. Pelajar diminta memuat naik surat penuh tanpa dipotong.",
           "guardianship_letter_unreadable": "Tiada apa-apa dapat dibaca daripada surat penjagaan dalam fail — ia jenis dokumen yang betul, cuma tidak dapat dibaca. Pelajar telah diminta menghantar salinan yang lebih jelas. Jangan anggap ini sebagai 'tiada masalah'.",
           "str_not_current_wrong_type": "Bukan dokumen STR — ia tidak dikira sebagai bukti STR. Menilai dokumen gaji; STR yang sah diperlukan daripada pelajar.",
           "str_not_current_rejected": "STR ditolak (Ditolak) — ia gagal sebagai bukti STR. Menilai dokumen gaji sebaliknya.",
+          "str_not_current_not_approved": "STR tidak diluluskan — halaman hanya menunjukkan permohonan diterima atau masih dalam proses (Permohonan Diterima / Dalam Proses). Ia gagal sebagai bukti STR. Menilai dokumen gaji sebaliknya.",
           "str_not_current_stale": "Diluluskan kitaran lalu sahaja — ia sudah lapuk, bukan bukti keperluan semasa. Status kitaran semasa diperlukan daripada pelajar sebelum ini dikira.",
           "str_not_current_future": "Halaman STR ini untuk tahun hadapan — kemungkinan besar status permohonan tahun depan, bukan kelulusan tahun ini. STR tahun ini (atau bukti pendapatan lain) diperlukan daripada pelajar sebelum ini dikira.",
           "str_not_current_unreadable": "Halaman STR yang dikenali, tetapi baris status tidak terbaca dan tiada bayaran ditunjukkan — jangan andaikan Lulus. Status yang jelas diperlukan daripada pelajar sebelum ini dikira.",
           "str_not_current_unconfirmed": "Diluluskan (Lulus), tiada tarikh bayaran — anggap sebagai berkemungkinan, belum disahkan; sahkan kitaran semasa (Maklumat Pembayaran / portal langsung) sebelum bergantung padanya.",
           "str_recipient_mismatch": "Penerima STR bukan pencari nafkah yang diisytiharkan — nama/KP pada STR tidak sepadan dengan KP pencari nafkah. Sahkan.",
           "income_unverified_needs_interview": "Pendapatan tidak dapat disahkan melalui dokumen (tidak formal / tiada slip gaji) — sahkan semasa temu duga melalui saiz isi rumah, tanggungan dan gaya hidup. JANGAN sekat.",
-          "income_per_capita_ok": "Pendapatan per kapita RM{amount} di bawah had pendapatan pemberian ini (RM{ceiling}) — dalam ambang.",
-          "income_above_b40_line": "Pendapatan per kapita RM{amount} melebihi had pendapatan pemberian ini (RM{ceiling}) — disyorkan tolak atas pendapatan; batalkan hanya jika temu duga mendedahkan keadaan yang benar-benar melayakkan.",
+          "income_per_capita_ok": "Per-capita income RM{amount} is at most this gift's income limit (RM{ceiling}) — within the threshold.",
+          "income_above_b40_line": "Per-capita income RM{amount} is above this gift's income limit (RM{ceiling} per person) — recommend reject on income; override only if the interview surfaces genuine qualifying circumstances.",
           "income_not_means_tested": "Pemberian ini tidak menetapkan had pendapatan isi rumah, jadi pendapatan bukan ujian kelayakan di sini — dokumen ada dalam fail untuk pertimbangan anda, bukan untuk sesuatu ambang.",
           "income_salary_probable": "Dokumen gaji menunjukkan pendapatan kasar isi rumah ~RM{amount}/bulan jelas di bawah had pendapatan pemberian ini — menyokong kelulusan; sahkan isi rumah semasa temu duga.",
           "income_salary_unsure": "Pendapatan kasar isi rumah ~RM{amount}/bulan hampir dengan had pendapatan pemberian ini — bukan lulus yang jelas. Sahkan komposisi isi rumah (bilangan ahli, dan sama ada ada ahli lain yang bekerja) semasa temu duga untuk menentukan pendapatan kasar dan per kapita sebenar sebelum meluluskan.",
@@ -5019,7 +5080,7 @@
         "owes": "Pelajar ini masih perlu menyediakan:",
         "stuck": "Pelajar ini kini tersekat pada langkah {step}.",
         "awaitingConsent": "Semuanya lengkap — pelajar hanya perlu memberi persetujuan, langkah terakhir.",
-        "none": "Tiada perkara tertunggak.",
+        "none": "Semuanya lengkap. Pelajar hanya perlu menekan butang Hantar permohonan.",
         "nudge": {
           "send": "Hantar e-mel peringatan",
           "again": "Hantar peringatan lagi",
@@ -5052,6 +5113,7 @@
           "str_stale": "STR tahun ini — yang ada daripada tahun sebelumnya (atau pendapatan ahli keluarga yang bekerja)",
           "str_stale_year": "STR tahun ini — yang ada bagi tahun {year} (atau pendapatan ahli keluarga yang bekerja)",
           "str_not_this_year": "STR tahun ini — halaman yang ada untuk tahun hadapan, mungkin permohonan tahun depan (atau pendapatan ahli keluarga yang bekerja)",
+          "str_not_approved": "STR yang diluluskan — halaman yang ada hanya menunjukkan permohonan diterima atau masih dalam proses, bukan kelulusan (atau pendapatan ahli keluarga yang bekerja)",
           "income_proof_missing": "Dokumen STR (Sumbangan Tunai Rahmah) mereka",
           "parent_ic_missing": "IC ibu bapa atau penjaga mereka",
           "parent_ic_missing_member": "IC {member}",
@@ -5094,6 +5156,17 @@
         "title": "Cadangan",
         "savedAndAccepted": "Penilaian disimpan — pemohon diterima.",
         "notSubmittedIncomplete": "Penilaian disimpan, tetapi TIDAK dihantar ke QC — pemohon ini masih mempunyai langkah wajib yang belum selesai.",
+        "notSubmittedMissing": "Penilaian disimpan, tetapi TIDAK dihantar ke QC — masih belum lengkap: {steps}.",
+        "missingStep": {
+          "quiz": "kuiz minat",
+          "details": "kisah pelajar",
+          "funding": "keperluan pembiayaan",
+          "documents": "dokumen yang diperlukan",
+          "consent": "borang persetujuan",
+          "address": "alamat rumah",
+          "guardianDocs": "dokumen penjaga",
+          "family": "butiran keluarga"
+        },
         "notSubmittedStatus": "Penilaian disimpan, tetapi TIDAK dihantar ke QC — kes ini sudah melepasi peringkat yang boleh dihantar.",
         "declineSentToQc": "Penolakan direkodkan — dihantar ke QC untuk pengesahan."
       },
@@ -5215,7 +5288,7 @@
         "mayAlreadyBeSaved": "Keputusan anda mungkin sudah disimpan. Muat semula halaman dan semak sebelum menekan sekali lagi.",
         "finaliseNoInterview": "Hantar penemuan temu duga sebelum menyimpan penilaian.",
         "rateTitle": "Penilaian Penyemak",
-        "rateHelp": "Lulus = ya, ini benar. Gagal = tidak, atau tidak dibuktikan.",
+        "rateHelp": "Anda menilai pelajar: tandakan Lulus jika fakta ini benar bagi mereka, dan Gagal jika tidak benar atau tidak dibuktikan.",
         "failedAcceptWarn": "Satu fakta gagal. Adakah anda mahu menerima?",
         "failWhy": "Mengapa?",
         "failReasonLabel": "Sebab",
@@ -5264,50 +5337,56 @@
         "reverifyButton": "Sahkan semula IC",
         "secondLook": {
           "title": "Fakta yang diragui",
-          "help": "Penyemak dan AI tidak sependapat tentang fakta ini. Anda bersetuju dengan penyemak melainkan anda menekan Tidak setuju.",
+          "help": "Penyemak menggagalkan fakta ini. Sama ada AI telah meluluskan fakta itu, atau penyemak tetap mengesyorkan pelajar itu. Anda boleh memberikan keputusan anda sendiri bagi setiap fakta. Ini tidak wajib.",
           "aiSaid": "Kata AI",
-          "reviewerSaid": "Kata penyemak",
-          "disagree": "Tidak setuju dengan penyemak",
-          "undo": "Anda tidak setuju. Tekan untuk batal.",
-          "agree": "Anda bersetuju dengan penyemak.",
-          "butDecision": "tetapi keputusannya {decision}"
+          "reviewer": "Penyemak",
+          "yourVerdict": "Keputusan QC"
         }
       },
       "caveats": {
         "studentAnswer": "Jawapan pelajar",
         "delete": "Padam",
-        "declined": "Student does not have this",
+        "declined": "Pelajar menolak",
         "declinedReasons": {
           "epf": {
-            "no_epf_job": "Does not work in a job that pays EPF (for example self-employed, farmer, odd jobs)",
-            "abroad": "Works abroad",
-            "cannot_get_now": "Has EPF, but cannot get the statement now",
-            "not_with_us": "Does not live with us, or we have no contact",
-            "other": "Other"
+            "no_epf_job": "Tidak bekerja dalam pekerjaan yang mencarum KWSP (contohnya bekerja sendiri, petani, kerja sambilan)",
+            "abroad": "Bekerja di luar negara",
+            "cannot_get_now": "Ada KWSP, tetapi tidak dapat mendapatkan penyatanya sekarang",
+            "not_with_us": "Tidak tinggal bersama kami, atau kami tiada hubungan dengannya",
+            "other": "Lain-lain"
           },
           "electricity_bill": {
-            "landlord_pays": "The landlord pays it, or it is in the rent",
-            "shared_meter": "We share a meter with another house",
-            "no_supply": "We have no electricity supply",
-            "lost_bill": "We lost the bill and cannot get a copy",
-            "other": "Other"
+            "landlord_pays": "Tuan rumah yang membayarnya, atau ia termasuk dalam sewa",
+            "shared_meter": "Kami berkongsi meter dengan rumah lain",
+            "no_supply": "Kami tiada bekalan elektrik",
+            "lost_bill": "Kami kehilangan bil dan tidak dapat mendapatkan salinannya",
+            "other": "Lain-lain"
           },
           "water_bill": {
-            "no_water_bill": "We use a well, river or hill water (no water bill)",
-            "landlord_pays": "The landlord pays it, or it is in the rent",
-            "shared_meter": "We share a meter with another house",
-            "lost_bill": "We lost the bill and cannot get a copy",
-            "other": "Other"
+            "no_water_bill": "Kami menggunakan air perigi, sungai atau bukit (tiada bil air)",
+            "landlord_pays": "Tuan rumah yang membayarnya, atau ia termasuk dalam sewa",
+            "shared_meter": "Kami berkongsi meter dengan rumah lain",
+            "lost_bill": "Kami kehilangan bil dan tidak dapat mendapatkan salinannya",
+            "other": "Lain-lain"
           },
           "school_leaving_cert": {
-            "not_given_yet": "The school has not given it to me yet",
-            "lost_asked_copy": "I lost it and I am asking for a copy",
-            "cannot_reach_school": "I cannot reach the school",
-            "other": "Other"
+            "not_given_yet": "Pihak sekolah belum memberikannya kepada saya",
+            "lost_asked_copy": "Saya kehilangannya dan sedang memohon salinan",
+            "cannot_reach_school": "Saya tidak dapat menghubungi pihak sekolah",
+            "other": "Lain-lain"
+          },
+          "general": {
+            "not_have": "Saya tiada dokumen ini",
+            "cannot_get_now": "Saya tidak dapat mendapatkannya sekarang",
+            "choose_not_to_give": "Saya memilih untuk tidak memberikannya",
+            "other": "Lain-lain"
           }
         }
       },
       "outstanding": {
+        "askedAt": "Asked {date}",
+        "uploadedAt": "Uploaded {date}",
+        "answeredAt": "Answered {date}",
         "title": "Semakan 2 — Belum selesai",
         "subtitle": "Pertanyaan yang dibangkitkan dan/atau dokumen yang diminta oleh sistem/penyemak",
         "questionLabel": "Soalan",
@@ -5321,9 +5400,124 @@
         "overflow": "{n} lagi soalan beratur — akan ditanya secara automatik sebaik yang semasa dijawab atau dikecualikan.",
         "empty": "Tiada yang belum selesai — semua tugasan pelajar telah jelas.",
         "hold": "Tahan — perlu semakan orang",
-        "holdTip": "Pelajar memuat naik beberapa kali tanpa dokumen yang boleh digunakan. Gelung dihentikan dan salinan terbaik mereka dikekalkan — sila semak yang ini secara peribadi."
+        "numbersChanged": "Bilangan isi rumah telah berubah selepas pelajar mengesahkannya.",
+        "holdTip": "Pelajar memuat naik beberapa kali tanpa dokumen yang boleh digunakan. Gelung dihentikan dan salinan terbaik mereka dikekalkan — sila semak yang ini secara peribadi.",
+        "useful": "Berguna",
+        "usefulTip": "Pilihan bagi pelajar: mereka boleh memuat naiknya atau memberitahu kami mereka tiada. Selagi ia terbuka, ia masih menahan kes seperti permintaan lain."
+      },
+      "allowMore": {
+        "title": "Benarkan lebih banyak muat naik",
+        "button": "Benarkan lebih banyak muat naik",
+        "confirm": "Benarkan {n} lagi",
+        "confirmOne": "Benarkan 1 lagi",
+        "limitReached": "Had muat naik dicapai. Pelajar tidak boleh menghantar dokumen ini lagi.",
+        "openAgain": "Dibuka semula. Pelajar ada {n} muat naik lagi.",
+        "openAgainOne": "Dibuka semula. Pelajar ada 1 muat naik lagi.",
+        "noneLeft": "Tiada muat naik tambahan lagi untuk dokumen ini.",
+        "given": "Muat naik tambahan yang diberi setakat ini: {granted} daripada {total}",
+        "used": "{granted} daripada {total} muat naik tambahan telah digunakan untuk dokumen ini.",
+        "trail": "Jejak kes",
+        "trailLine": "{name} membenarkan {n} lagi muat naik",
+        "trailLineOne": "{name} membenarkan 1 lagi muat naik",
+        "howMany": "Berapa banyak lagi muat naik?",
+        "reason": "Sebab",
+        "reasonHint": "Sekurang-kurangnya {min} aksara. Sebab disimpan dalam jejak kes.",
+        "noMessage": "Tiada mesej dihantar kepada pelajar. Beritahu pelajar bahawa dokumen telah dibuka semula.",
+        "refusal": {
+          "badExtra": "Pilih salah satu nombor yang ditawarkan.",
+          "reasonRequired": "Tulis sebab yang cukup panjang.",
+          "badSlot": "Dokumen ini tiada dalam kes ini. Muat semula halaman.",
+          "caseClosed": "Kes ini telah ditutup, jadi muat naik tidak boleh dibuka semula.",
+          "documentsLocked": "Dokumen pelajar dikunci pada peringkat ini, jadi muat naik tambahan tidak membantu.",
+          "capReached": "Had muat naik tambahan untuk dokumen ini telah dicapai.",
+          "capReachedLeft": "Hanya {left} muat naik tambahan lagi boleh diberi untuk dokumen ini.",
+          "other": "Tidak dapat disimpan. Sila cuba lagi."
+        }
       },
       "docsDrawer": {
+        "noteGreen": "Diterima, dengan catatan: {note}",
+        "reason": {
+          "notWaterBill": "Bukan bil air.",
+          "notElectricityBill": "Bukan bil elektrik.",
+          "billOtherName": "Bil atas nama orang lain.",
+          "billAddressMismatch": "Alamat tidak sepadan dengan permohonan.",
+          "billAddressUnchecked": "Alamat tidak dapat disemak.",
+          "billDateAgeing": "Bil lebih lama daripada 3 bulan.",
+          "billDateStale": "Bil lebih lama daripada 6 bulan.",
+          "billDateUnknown": "Tarikh bil tidak ditunjukkan.",
+          "incomeNotSalarySlip": "Bukan slip gaji.",
+          "incomeNotEpf": "Bukan penyata KWSP.",
+          "incomeNameMismatch": "Nama tidak sepadan dengan IC.",
+          "incomeNameNear": "Nama hampir sepadan. Semak dengan mata.",
+          "incomeIcMismatch": "No. IC tidak sepadan dengan IC dalam rekod.",
+          "incomeIcUnreadable": "No. IC tidak dapat dibaca.",
+          "incomeIcNear": "No. IC hampir sepadan. Semak dengan mata.",
+          "incomeAmountMisread": "Amaun mungkin tersalah baca.",
+          "incomeDateOlder": "Lebih lama daripada 3 bulan.",
+          "incomeDateUnknown": "Tarikh tidak ditunjukkan.",
+          "incomeDateFuture": "Tempoh gaji lebih sebulan selepas tarikh muat naik.",
+          "incomeEvidenceUnread": "Dokumen tidak dapat dibaca.",
+          "strNotStr": "Bukan dokumen STR.",
+          "strNameMismatch": "Nama tidak sepadan dengan mana-mana KP keluarga.",
+          "strIcMismatch": "No. KP tidak sepadan dengan mana-mana KP keluarga.",
+          "strStatusUnreadable": "Status tidak dapat dibaca.",
+          "strNotApproved": "Bukan kelulusan (permohonan diterima atau dalam proses).",
+          "strWrongType": "Bukan halaman kelulusan STR (tiada kelulusan ditunjukkan).",
+          "strRejected": "Permohonan ditolak.",
+          "strYearUnconfirmed": "Diluluskan, tetapi halaman ini tidak membuktikan tahun ini.",
+          "strYearStale": "Halaman ini dari tahun lebih awal.",
+          "strYearFuture": "Tahun yang ditunjukkan ialah tahun hadapan.",
+          "strYearUnreadable": "Tahun belum disahkan: status tidak dapat dibaca.",
+          "acadMismatch": "Tidak sepadan dengan maklumat yang dimasukkan pelajar.",
+          "acadPartial": "Hampir sepadan. Semak sendiri.",
+          "acadUnreadable": "Tidak dapat dibaca.",
+          "acadUncertain": "Sebahagiannya sukar dibaca.",
+          "acadPending": "Belum disemak. Sila lihat.",
+          "acadCapped": "Tidak disemak: dokumen salah.",
+          "acadHigherKind": "Keputusan peringkat tinggi dimuat naik sebagai slip SPM.",
+          "acadFinalOwed": "Bukan keputusan akhir. Keputusan akhir belum diserahkan.",
+          "acadSuspect": "Mungkin tidak tulen. Semak sendiri.",
+          "typeSuspect": "Dokumen ini kelihatan luar biasa. Semak sendiri.",
+          "acadNotSlip": "Bukan slip keputusan SPM.",
+          "acadNotHigher": "Bukan dokumen keputusan peringkat tinggi.",
+          "acadNotSemester": "Bukan keputusan semester.",
+          "acadNotOnPage": "Tiada pada halaman ini.",
+          "acadIcNotPrinted": "Slip institusi ini tidak mencetak nombor KP.",
+          "acadCgpaNotPrinted": "Tidak dicetak pada slip ini.",
+          "acadCgpaCheckLatest": "Mungkin bukan semester terkini. Semak semester terkini.",
+          "acadInstNotShown": "Institusi tidak dipaparkan pada halaman ini.",
+          "acadInstUntied": "Tidak dapat dipastikan dari mana dokumen ini datang atau milik siapa.",
+          "acadNotLeaving": "Bukan sijil berhenti sekolah.",
+          "acadKindDifferent": "Kelayakan berbeza daripada yang dimasukkan.",
+          "acadKindSpm": "Keputusan SPM, bukan peringkat tinggi.",
+          "acadKindUnknown": "Kelayakan tidak dapat dikenal pasti.",
+          "acadKindUndeclared": "Jenis tidak diisytiharkan oleh pelajar. Semak sendiri pada dokumen.",
+          "acadCgpaLabel": "Angka tidak jelas ditanda sebagai PNGK.",
+          "acadBehaviourBad": "Penilaian kelakuan lemah.",
+          "acadBehaviourConcern": "Penilaian kelakuan perlu dilihat.",
+          "acadBehaviourUnclassified": "Penilaian dibaca, tetapi tidak dikenali.",
+          "relMismatch": "Tidak sepadan.",
+          "relCheckNumber": "Nama sepadan. Semak No. IC.",
+          "relCheckNear": "Nama sepadan. No. IC berbeza satu digit.",
+          "relCheckName": "Ejaan berbeza. No. IC sama.",
+          "relCheckBoth": "Ejaan berbeza. No. IC berbeza satu digit.",
+          "relCheckOne": "Hanya nama atau No. IC dapat dibandingkan. Semak dengan mata.",
+          "relNotBc": "Bukan sijil kelahiran.",
+          "offerNotOffer": "Bukan surat tawaran daripada institusi awam.",
+          "offerSuspect": "Nampak luar biasa untuk surat tawaran. Semak sendiri pada surat.",
+          "offerNameMismatch": "Nama pada surat tidak sepadan dengan pelajar.",
+          "offerNameNear": "Nama hampir sepadan. Semak sendiri pada surat.",
+          "offerNameUnreadable": "Nama tidak dapat dibaca.",
+          "offerIcMismatch": "No. KP pada surat milik orang lain.",
+          "offerIcUnreadable": "No. KP tidak dapat dibaca.",
+          "offerIcNoProfile": "Profil pelajar tiada No. KP untuk dibandingkan.",
+          "offerPathwayMismatch": "Kursus berbeza daripada pilihan pelajar. Pelajar mengesahkannya semasa penghantaran.",
+          "offerPathwaySwitched": "Menggantikan tawaran terdahulu untuk kursus yang berbeza.",
+          "offerDateNotShown": "Tarikh lapor diri tidak dinyatakan pada surat.",
+          "icNotIc": "Bukan KP.",
+          "icProofMismatch": "Tidak sepadan dengan dokumen pendapatan mereka.",
+          "icWrongCard": "Mungkin kad ahli keluarga lain, atau nombor tersalah baca."
+        },
         "title": "Dokumen",
         "subtitle": "Dikumpulkan mengikut fakta pengesahan",
         "group": {
@@ -5347,6 +5541,7 @@
             "letter_unread": "surat itu tidak dapat dibaca",
             "no_declared_amount": "tiada jumlah diisytiharkan untuk disokong",
             "suspect": "semakan ketulenannya menandakannya",
+            "too_old": "lebih lama daripada 12 bulan",
             "approval_no_header": "dokumen pendapatan tidak formal tanpa badan pengeluar (kepala surat)",
             "approval_no_approver": "dokumen pendapatan tidak formal yang tidak ditandatangani dan dicop oleh pengesah",
             "approval_no_header_approver": "dokumen pendapatan tidak formal tanpa badan pengeluar dan tanpa tandatangan atau cop pengesah",
@@ -5367,17 +5562,79 @@
           "pdfPhone": "PDF dibuka dalam pemapar telefon anda sendiri: setiap halaman, dan anda boleh zum.",
           "openPdf": "Buka PDF"
         },
+        "readAt": "dibaca {date}",
+        "readAtNone": "belum dibaca",
+        "uploadedIcon": "Uploaded",
+        "readIcon": "Read",
+        "notesHint": "Nota AI: {count} - buka dokumen",
+        "checks": {
+          "title": "Semakan",
+          "readAt": "Dibaca {datetime}",
+          "uploadedAt": "Dimuat naik {datetime}",
+          "empty": "Belum ada semakan pada dokumen ini",
+          "aiNotes": "Nota AI",
+          "bill": {
+            "none": "Tidak dipaparkan",
+            "holder": "Nama pada bil",
+            "appNames": "Nama dalam permohonan",
+            "billAddress": "Alamat pada bil",
+            "appAddress": "Alamat dalam permohonan",
+            "billDate": "Tarikh bil"
+          },
+          "income": {
+            "docName": "Nama pada dokumen",
+            "icName": "Nama pada IC",
+            "docNric": "No. IC pada dokumen",
+            "icNric": "No. IC pada IC",
+            "payPeriod": "Tempoh gaji",
+            "monthsAveraged": "Bulan dipuratakan",
+            "figureRefused": "Jumlah nampaknya tersalah baca. Semak pada dokumen."
+          },
+          "academic": {
+            "onDoc": "{field} pada dokumen",
+            "onApp": "{field} dalam permohonan",
+            "comparedWith": "{field} dibandingkan dengan",
+            "theIc": "KP yang dimuat naik untuk mereka",
+            "theStudentName": "nama pelajar",
+            "theStudentNameIc": "nama dan nombor KP pelajar",
+            "subjectsRead": "Subjek dibaca",
+            "notEntered": "Pada dokumen, tidak dimasukkan",
+            "notOnDoc": "Dimasukkan, tiada pada dokumen",
+            "gradesDiffer": "Gred yang berbeza",
+            "checkByEye": "Semak dengan mata",
+            "notChecked": "Dimasukkan, belum disemak",
+            "notRecognised": "Subjek tidak dikenali",
+            "gradePair": "{subject}: {typed} dimasukkan, {slip} pada dokumen"
+          },
+          "offer": {
+            "programme": "Program pada surat",
+            "institution": "Institusi pada surat",
+            "declared": "Dipilih oleh pelajar",
+            "switchedFrom": "Bertukar daripada",
+            "issuer": "Dikeluarkan oleh",
+            "date": "Tarikh surat",
+            "address": "Alamat pada surat",
+            "noIcPrinted": "Pengeluar ini tidak mencetak No. KP",
+            "theAppIc": "nombor KP pada permohonan"
+          },
+          "identity": {
+            "theProof": "dokumen pendapatan mereka",
+            "namePattern": "Corak nama",
+            "namePatternFits": "Perkataan terakhir nama pelajar ialah perkataan pertama nama pada kad ini. Petunjuk sahaja: ia tidak membuktikan mereka bapa dan anak."
+          }
+        },
         "pill": {
+          "problem": "Masalah",
           "verified": "Disahkan",
           "check": "Semak",
           "unread": "Belum dibaca",
           "missing": "Tiada"
         },
         "fact": {
+          "date": "Tarikh",
           "name": "Nama",
           "ic_no": "No. IC",
-          "ic_no_mismatch": "No. IC tidak sepadan dengan IC dalam rekod",
-          "ic_no_unreadable": "No. IC tidak dapat dibaca",
+          "statementDate": "Tarikh penyata",
           "relationship": "Hubungan",
           "wrong_card": "Kad salah",
           "subjects": "Subjek",
@@ -5386,22 +5643,19 @@
           "official": "Rasmi",
           "reportingDate": "Tarikh lapor diri",
           "switched": "Ditukar",
-          "recipient": "Penerima",
+          "recipient": "Nama",
           "status": "Status",
-          "current": "Semasa",
-          "ageing": "Agak lama",
-          "stale": "Terlalu lama",
+          "current": "Tahun",
           "amount": "Jumlah",
           "period": "Tempoh",
           "contribution": "Caruman",
-          "amount_unusable": "Jumlah kelihatan salah baca",
-          "contribution_unusable": "Caruman kelihatan salah baca",
           "balance": "Baki",
           "genuine": "Tulen",
           "wrongType": "Jenis salah",
           "finalOwed": "Transkrip akhir belum diterima",
           "unreadable": "Tidak dapat dibaca",
           "cgpa": "PNGK",
+          "kind": "Kelayakan",
           "child": "Anak",
           "mother": "Ibu",
           "father": "Bapa",
@@ -5413,7 +5667,9 @@
           "outstanding": "Tunggakan",
           "school": "Sekolah",
           "behaviour": "Kelakuan",
-          "type": "Jenis"
+          "type": "Jenis",
+          "institution": "Institusi",
+          "withinLimit": "Dalam had"
         },
         "billValue": {
           "amount": "Amaun",
@@ -5465,7 +5721,6 @@
           }
         },
         "certValue": {
-          "school": "Sekolah",
           "behaviour": "Kelakuan",
           "notes": "Nota"
         },
@@ -5480,10 +5735,13 @@
       "finalProfile": {
         "title": "Profil akhir (v2 — dengan temu duga)"
       },
-      "prefersLang": "Suka {lang}",
       "assignedCell": {
         "notReady": "Belum sedia",
-        "readyOn": "Sedia pada {date}"
+        "ready": "Sedia",
+        "langEn": "B. Inggeris",
+        "langMs": "B. Malaysia",
+        "langTa": "B. Tamil",
+        "readyOn": "{day} {month}"
       },
       "bursary": {
         "title": "Perjanjian biasiswa",
@@ -5536,7 +5794,7 @@
         "unassignAsk": "Untuk menolak sebelum temu duga, minta seseorang yang menugaskan penyemak untuk menetapkan penyemak kembali kepada Belum ditugaskan dahulu.",
         "reasonPlaceholder": "Pilih sebab utama",
         "reasons": {
-          "not_b40": "Bukan B40",
+          "not_b40": "Pendapatan melebihi had pemberian ini",
           "not_government_institution": "Tidak belajar di institusi kerajaan",
           "results_too_low": "Keputusan terlalu rendah",
           "programme_requirements": "Tidak memenuhi syarat program",
@@ -5571,7 +5829,9 @@
         },
         "or": "atau"
       },
-      "newNote": "Nota baharu"
+      "newNote": "Nota baharu",
+      "newDocument": "New document",
+      "returnedByQc": "Dikembalikan oleh QC"
     },
     "students": "Pelajar",
     "invite": "Jemputan",
@@ -5859,15 +6119,14 @@
     "adminEmail": "Emel pentadbir",
     "roleLabel": "Peranan",
     "roleHeader": "Peranan",
+    "invitedAs": "Dijemput sebagai {role}",
     "role": {
       "super": "Pentadbir utama",
       "reviewer": "Penilai",
       "viewer": "Pemerhati",
       "admin": "Pentadbir",
       "partner": "Rakan kongsi",
-      "qc": "Kawalan mutu",
       "org_admin": "Pentadbir organisasi",
-      "finance": "Pentadbir kewangan",
       "source_partner": "Sumber",
       "mentor": "Mentor",
       "member": "Ahli pasukan"
@@ -6070,7 +6329,7 @@
       "reviewer": "Jemput Penyemak"
     },
     "roleDesc": {
-      "admin": "Melihat setiap halaman — baca sahaja buat masa ini.",
+      "admin": "Prepares the money and reads the organisation's pages; the rest is set by their switches.",
       "partner": "Wakil organisasi — melihat pelajar organisasi mereka sahaja.",
       "reviewer": "Penyemak individu — melihat pemohon yang ditugaskan kepada mereka sahaja, dan membuat keputusan akhir."
     },
@@ -6145,13 +6404,11 @@
       "tenantAdminName": "Nama pentadbir",
       "tenantAdminEmail": "E-mel pentadbir",
       "createTenant": "Cipta organisasi",
-      "viewOnlyNote": "Anda mempunyai akses lihat sahaja kepada kakitangan organisasi anda. Minta pentadbir organisasi untuk menjemput atau menukar kakitangan.",
+      "viewOnlyNote": "You can see your organisation's staff but not change it. Ask an organisation admin to invite or change staff.",
       "lastOrgAdmin": "Ini satu-satunya pentadbir organisasi — lantik seorang lagi sebelum menarik balik yang ini.",
       "staffRole": {
         "reviewer": "Penilai",
-        "admin": "Pentadbir",
-        "qc": "Kawalan mutu",
-        "finance": "Kewangan"
+        "admin": "Pentadbir"
       },
       "sources": "Sumber",
       "sourcesSub": "Organisasi rujukan & senarai sumber borang permohonan"
@@ -6856,6 +7113,7 @@
         "spent": "Dibelanjakan",
         "unsorted": "Belum dikategorikan",
         "balance": "Baki",
+        "duitnow": "DuitNow",
         "empty": "Tiada perbelanjaan pelajar direkodkan."
       },
       "gaps": {
@@ -7297,6 +7555,7 @@
         "error": {
           "mentor_not_found": "Mentor itu tidak ditemui dalam organisasi ini.",
           "mentor_inactive": "Mentor itu telah dinyahaktifkan.",
+          "mentor_switched_off": "Suis \"Bimbing pelajar yang ditugaskan\" mentor itu dimatikan, jadi dia tidak boleh diberi penerima biasiswa.",
           "own_application": "Mentor tidak boleh ditetapkan kepada permohonan mereka sendiri.",
           "already_assigned": "Mentor itu sudah pun mentor penerima biasiswa ini.",
           "file_closed": "Fail ini telah ditutup, jadi tiada apa yang boleh diubah.",
@@ -7531,7 +7790,8 @@
         "money": "Wang",
         "attention": "Perlu perhatian",
         "applications_series": "Permohonan dan tajaan mengikut masa",
-        "money_series": "Wang mengikut masa"
+        "money_series": "Wang mengikut masa",
+        "ai_prediction": "Ramalan AI"
       },
       "allHidden": "Setiap panel pada Gambaran keseluruhan ini telah dimatikan untuk organisasi anda. Pentadbir organisasi boleh menghidupkannya semula melalui Sesuaikan.",
       "funnel": {
@@ -7657,20 +7917,23 @@
         "unmatchedReviewer": "Penyemak tidak dipadankan dengan akaun",
         "notGiven": "Tidak diberi",
         "unnamedReviewer": "Penyemak tanpa nama",
-        "counted": "Counted over {n} decided applications",
+        "nApplications": "{n} permohonan",
+        "howScoring": "How scoring works",
         "notScored": "{n} decided facts had no AI mark to compare and are not scored.",
-        "scoreTile": "AI score",
-        "scoreSub": "{points} of a best {best} points. 100% = sure and right on every fact. 0% = no better than \"Unsure\" on every fact.",
-        "lostTile": "Points lost",
+        "scoreTile": "Skor AI",
+        "trendTitle": "AI score by month",
+        "trendAria": "AI score by month, {n} months",
+        "trendPoint": "{month}: score {score}, points lost {lost}, {n} applications",
+        "trendEmpty": "Not enough months to draw a line yet.",
+        "pointsLostSoFar": "Points lost so far: {points}",
+        "noQc": "No QC second look yet",
         "mostFrom": "Most from {fact} ({points})",
         "nothingLost": "No points lost",
         "byFactHint": "Each fact lands in one of 5 outcomes, from what the AI said and what the reviewer decided.",
-        "nFacts": "{n} facts",
         "lost": "lost {points}",
         "pointsOfBest": "{points} of {best}",
         "reasonPassRuleNotMet": "AI said Rule not met, reviewer passed",
         "reasonPassUnverifiable": "AI said Can't verify, reviewer passed",
-        "reviewerFootnote": "Counts only. Green but failed: the AI was sure, but the reviewer failed the fact. Unsure but passed: the AI was in doubt, but the reviewer passed the fact.",
         "aiTeam": "For the AI team",
         "aiTeamOnly": "Only you see this part.",
         "nPassed": "{n} passed",
@@ -7703,11 +7966,9 @@
           "reviewer": "Penyemak",
           "applications": "Permohonan",
           "score": "Score",
+          "reviewerScore": "Reviewer score",
+          "qcScore": "QC score",
           "lostMost": "Where it lost most points",
-          "greenFailed": "Green but failed",
-          "unsurePassed": "Unsure but passed",
-          "qcAccepted": "QC accepted",
-          "qcSentBack": "QC sent back",
           "factsMarked": "Facts marked",
           "points": "Points"
         }
@@ -7859,8 +8120,8 @@
           "invite_mentor": "Menjemput mentor"
         },
         "when": {
-          "invite_admin": "Dihantar apabila anda menambah seseorang sebagai pentadbir atau kewangan — dan setiap kali anda menekan Hantar Semula.",
-          "invite_reviewer": "Dihantar apabila anda menambah seseorang sebagai penilai atau QC — dan setiap kali anda menekan Hantar Semula.",
+          "invite_admin": "Sent when you add somebody as an admin — and again whenever you press Resend.",
+          "invite_reviewer": "Sent when you add somebody as a reviewer — and again whenever you press Resend.",
           "invite_source": "Dihantar apabila anda menjemput seseorang bagi sesuatu sumber — dan sekali lagi setiap kali anda menekan Hantar semula. Mereka log masuk untuk mengikuti pelajar mereka sendiri dan menjadi saksi kontrak.",
           "invite_sponsor": "Dihantar apabila anda menjemput seseorang menjadi penderma. Ia memautkan mereka ke pendaftaran biasa, di mana mereka tetap memberi persetujuan dan disaring.",
           "invite_mentor": "Dihantar apabila anda menjemput mentor — dan sekali lagi setiap kali anda menekan Hantar semula. Ini satu-satunya e-mel yang diterima oleh mentor."
@@ -8027,7 +8288,6 @@
       "oneOpen": "Permohonan hanya diterima semasa sesuatu pusingan dibuka. Satu pusingan bagi setiap program hadiah boleh dibuka pada satu masa.",
       "oneOpenNamed": "{code} sedang menerima permohonan. Satu pusingan bagi setiap program hadiah boleh dibuka pada satu masa; tutupnya sebelum membuka yang lain.",
       "reqTitle": "Syarat penyenaraian pendek",
-      "reqHint": "Pilih ujian yang dikenakan oleh program ini dan tetapkan nilai bagi setiap satu. Ujian yang tidak dipilih tidak dikenakan.",
       "col": {
         "year": "Tahun",
         "name": "Apa yang pelajar lihat",
@@ -8043,24 +8303,6 @@
         "opensOn": "Dibuka pada",
         "closesOn": "Ditutup pada"
       },
-      "req": {
-        "spmA": "SPM - minimum grades at A- or better",
-        "spmB": "SPM - further grades at B+ or better",
-        "spmBHint": "in addition to those above",
-        "spmC": "SPM - jumlah gred C dan ke atas",
-        "spmCHint": "termasuk gred A dan B di atas",
-        "bornIn": "Lahir di",
-        "bornInHint": "Dibaca daripada nombor IC. Biarkan semua tidak bertanda untuk menerima pelajar yang lahir di mana-mana.",
-        "startYears": "Kursus bermula pada",
-        "startYearsHint": "Tahun dipisahkan dengan koma, cth. 2025, 2026. Dibaca daripada surat tawaran setelah dimuat naik, jadi pelajar di luar tahun ini ditandakan untuk penyemak, tidak sekali-kali ditolak secara automatik. Biarkan kosong untuk menerima sebarang tahun mula.",
-        "pngk": "STPM - minimum PNGK",
-        "pngkHint": "Biarkan kosong untuk menjadikan ambilan ini SPM sahaja: pelajar menghantar slip keputusan SPM, dan pemegang STPM, Matrikulasi, Asasi atau Diploma diuji pada gred SPM di atas.",
-        "merit": "Mata merit minimum",
-        "meritHint": "UPU score out of 100. SPM applicants only.",
-        "income": "Household income at most (RM per month)",
-        "perPerson": "or, above that, income per person under (RM)",
-        "perPersonHint": "rescues a large household above the ceiling"
-      },
       "error": {
         "badCode": "The short code may use lower case letters, numbers and hyphens only.",
         "codeTaken": "That short code is already in use. Please choose another.",
@@ -8070,6 +8312,7 @@
         "notActive": "Program hadiah mesti aktif sebelum sesuatu pusingan boleh dibuka.",
         "generic": "Perubahan tidak dapat disimpan. Tiada perubahan dibuat.",
         "windowBackwards": "Tarikh tutup tidak boleh sebelum tarikh buka.",
+        "rulesError": "Syarat yang disimpan bagi pengambilan ini tidak dapat dibaca. Ia perlu dibetulkan secara teknikal sebelum boleh diubah atau pusingan dibuka. Tiada perubahan dibuat.",
         "badOpensOn": "Masukkan tarikh pembukaan yang sah.",
         "badClosesOn": "Masukkan tarikh penutupan yang sah.",
         "roundFinished": "Pusingan ini telah ditamatkan sepenuhnya dan tidak boleh dibuka semula.",
@@ -8611,13 +8854,93 @@
       "chooseHint": "Anda menjalankan lebih daripada satu, jadi kami tidak akan meneka. Pilih satu - anda juga boleh menukarnya dari jejak di bahagian atas halaman."
     },
     "rules": {
-      "subtitle": "Kriteria bagi hadiah ini. Ujian yang tidak dipilih tidak dikenakan.",
       "editing": "Kriteria bagi {year} — {name}.",
       "liveWarning": "Perubahan kriteria berkuat kuasa apabila disimpan dan terpakai kepada semua permohonan, termasuk yang telah dihantar. Tidak seperti \"Apa yang kami minta\", kriteria tidak dibekukan pada masa penghantaran, jadi penilaian semula akan menilai pemohon terdahulu mengikut nilai baharu. Berhati-hati semasa pengambilan sedang dibuka.",
-      "untickNote": "Kosongkan ujian untuk berhenti mengenakannya. Nilai kosong bermaksud ujian itu tidak dikenakan.",
       "noYear": "Hadiah ini tiada tahun pengambilan. Kriteria disimpan pada tahun pengambilan, jadi ciptakan satu terlebih dahulu.",
       "saved": "Disimpan",
-      "goToYear": "Cipta tahun pengambilan"
+      "goToYear": "Cipta tahun pengambilan",
+      "rulesError": "Syarat yang disimpan bagi pengambilan ini tidak dapat dibaca, jadi kotak di bawah kosong dan tidak boleh disimpan. Ia perlu dibetulkan secara teknikal: sila hubungi pasukan teknikal."
+    },
+    "criteria": {
+      "technical": "Butiran teknikal",
+      "results": "Keputusan",
+      "join": {
+        "label": "Pelajar mesti lulus",
+        "own": "their highest result",
+        "all": "semua ini",
+        "any": "salah satu daripada ini"
+      },
+      "post": {
+        "title": "Keputusan lepas SPM",
+        "pngk": "PNGK / CGPA minimum",
+        "pngkHint": "Daripada 4.00.",
+        "meritHint": "Daripada 100, berdasarkan PNGK / CGPA."
+      },
+      "spm": {
+        "title": "Keputusan SPM",
+        "meritHint": "Out of 100, from the grades and Co-curricular marks.",
+        "passAll": "Tiada ujian SPM dihidupkan, jadi setiap pemegang SPM lulus."
+      },
+      "merit": "Mata merit minimum",
+      "grades": {
+        "first": "Sekurang-kurangnya",
+        "next": "dan sekurang-kurangnya",
+        "subjectsAt": "subjek pada gred",
+        "orBetter": "atau lebih baik",
+        "count": "Bilangan subjek",
+        "grade": "Gred",
+        "remove": "Buang peraturan gred ini",
+        "add": "+ Tambah peraturan gred",
+        "none": "Tiada peraturan gred. Tambah satu, atau biarkan kosong untuk menerima apa-apa gred SPM."
+      },
+      "income": {
+        "title": "Pendapatan isi rumah",
+        "household": "Pendapatan isi rumah paling tinggi (RM sebulan)",
+        "perPerson": "Income per person at most (RM per month)"
+      },
+      "bornIn": {
+        "title": "Tempat lahir",
+        "hint": "Dibaca daripada nombor kad pengenalan. Biarkan semua negeri dimatikan untuk menerima pelajar yang lahir di mana-mana."
+      },
+      "startYears": "Kursus bermula pada",
+      "startYearsHint": "Tahun dipisahkan dengan koma, cth. 2025, 2026. Pelajar di luar tahun ini ditandakan untuk penyemak, tidak pernah ditolak. Matikannya untuk menerima apa-apa tahun mula.",
+      "foot": "Matikan ujian untuk berhenti menggunakannya. Pendapatan, tempat lahir dan permulaan kursus tanpa apa-apa yang dihidupkan tidak digunakan. Keputusan yang dihidupkan mesti menyemak sesuatu.",
+      "notReady": "Tetapan kriteria untuk pengambilan ini belum sedia. Peraturan yang dipaparkan ialah peraturan yang berkuat kuasa hari ini dan terus digunakan; anda boleh mengubahnya di sini apabila tetapan sudah sedia.",
+      "cannotShow": "Peraturan ini mengandungi sesuatu yang tidak dapat dipaparkan oleh skrin ini, jadi ia tidak boleh diubah di sini. Sila hubungi pasukan teknikal.",
+      "reload": "Muat semula",
+      "closePrompt": "Peraturan untuk pengambilan yang dibuka ini tidak dapat dibaca. Tutup pengambilan ini untuk menghentikan permohonan baharu, kemudian hubungi pasukan teknikal.",
+      "problem": {
+        "gradeTwice": "Dua peraturan gred menggunakan gred yang sama. Tukar salah satu, atau buangnya.",
+        "meritNeedsFloor": "Mata merit lepas SPM memerlukan PNGK / CGPA minimum dalam keputusan lepas SPM. Hidupkannya, atau matikan mata merit.",
+        "yearsBlank": "Masukkan sekurang-kurangnya satu tahun mula kursus, atau matikannya.",
+        "pngkBlank": "Masukkan PNGK / CGPA minimum, atau matikannya.",
+        "pngkRange": "PNGK / CGPA minimum mestilah nombor dari 0 hingga 4.00.",
+        "meritBlank": "Masukkan mata merit minimum, atau matikannya.",
+        "meritRange": "Mata merit minimum mestilah nombor dari 0 hingga 100.",
+        "countBlank": "Masukkan bilangan subjek dalam setiap peraturan gred, atau buang peraturan itu.",
+        "countRange": "Bilangan subjek mestilah nombor bulat dari 0 hingga 20.",
+        "incomeBlank": "Masukkan jumlah pendapatan, atau matikannya.",
+        "incomeRange": "Pendapatan mestilah nombor bulat dalam ringgit, paling tinggi RM100,000.",
+        "years": "Tahun mula kursus mestilah tahun penuh antara 2000 dan 2100, dipisahkan dengan koma.",
+        "empty": "Hidupkan sekurang-kurangnya satu ujian. Tanpa sebarang ujian, setiap pelajar akan lulus.",
+        "voidSpmDoor": "Dengan \"salah satu daripada ini\", keputusan SPM memerlukan peraturan gred melebihi 0, atau setiap pemegang SPM akan lulus. Tambah satu, atau matikan keputusan SPM.",
+        "voidSpmGroup": "Keputusan SPM memerlukan peraturan gred atau mata merit melebihi 0, atau setiap pemegang SPM akan lulus. Tambah satu, atau matikan keputusan SPM.",
+        "postNoFloor": "Keputusan lepas SPM memerlukan PNGK / CGPA minimum. Hidupkannya, atau matikan keputusan lepas SPM.",
+        "resultsNoTest": "Keputusan yang dihidupkan tidak menyemak apa-apa. Tambah ujian atau mata merit, atau matikannya."
+      },
+      "error": {
+        "digestRequired": "Skrin tidak dapat mengesahkan bahawa ini peraturan terkini. Muat semula dan cuba lagi.",
+        "generic": "Perubahan tidak dapat disimpan. Tiada perubahan dibuat.",
+        "badCriteria": "Kriteria ini ditolak. Tiada perubahan dibuat. Sebabnya disenaraikan di bawah.",
+        "rulesError": "Peraturan yang disimpan untuk pengambilan ini tidak dapat dibaca. Ia memerlukan pembetulan teknikal. Tiada perubahan dibuat.",
+        "notBuilt": "Tetapan kriteria untuk pengambilan ini belum sedia, jadi tiada perubahan dibuat.",
+        "ruleYearChanged": "Tahun pengambilan lain telah mula menerima permohonan, jadi ini kini peraturannya. Semak dan simpan sekali lagi.",
+        "criteriaChanged": "Orang lain telah mengubah peraturan ini. Muat semula untuk melihat yang terkini.",
+        "beyondColumns": "Peraturan ini hanya boleh diubah dalam editor kriteria.",
+        "notFound": "Tahun pengambilan ini tidak ditemui. Muat semula halaman.",
+        "forbidden": "Anda tiada kebenaran untuk mengubah kriteria ini.",
+        "network": "Pelayan tidak dapat dihubungi. Semak sambungan anda dan cuba lagi."
+      }
     },
     "people": {
       "title": "Pasukan",
@@ -8751,7 +9074,6 @@
       "saved": "Disimpan. {name} melihat perubahan pada halaman seterusnya.",
       "loadFailed": "Kebenaran {name} tidak dapat dimuatkan.",
       "fixed": "Kebenaran {name} adalah tetap dan tidak boleh diubah di sini.",
-      "unlistedHint": "Penilai atau Kawalan mutu mesti mengekalkan “Nilai pelajar yang ditugaskan” atau “Kawalan mutu”. Bagi seseorang yang hanya memerlukan Perbelanjaan atau untuk melihat, jemput mereka sebagai Pentadbir.",
       "restoreFirst": "Akses {name} telah ditarik balik. Pulihkan aksesnya sebelum mengubah apa yang boleh dilakukannya.",
       "effect": {
         "check_on": "Larian pembayaran mendapat langkah semakan: {name} menyemak setiap larian sebelum diluluskan.",
@@ -8857,12 +9179,16 @@
         "desc": "Tidak sekali-kali kepada diri sendiri."
       },
       "approveAwards": {
-        "name": "Tolak atau tutup permohonan",
-        "desc": "Hentikan permohonan sebelum anugerah diberi."
+        "name": "Tolak permohonan",
+        "desc": "Tolak pemohon yang disenarai pendek sebelum anugerah diberi."
+      },
+      "manageApplications": {
+        "name": "Urus permohonan",
+        "desc": "Tutup permohonan sebelum atau selepas anugerah, buka semula keputusan yang telah direkodkan, dan benarkan pelajar memuat naik lebih banyak salinan dokumen."
       },
       "scholarsApprove": {
         "name": "Urus fail penerima biasiswa",
-        "desc": "Semak keputusan, tambah nota aktiviti, putuskan mesej terima kasih, hantar dan tarik balik surat (termasuk penggantungan dan penamatan), serta kemas kini atau tutup fail penerima biasiswa. Termasuk Lihat penerima biasiswa."
+        "desc": "Semak keputusan, tambah nota aktiviti, putuskan mesej terima kasih, hantar dan tarik balik surat (termasuk penggantungan dan penamatan), serta kemas kini fail penerima biasiswa. Termasuk Lihat penerima biasiswa."
       }
     },
     "permV2": {
@@ -8923,11 +9249,6 @@
       "mentoringSince": "Mentor sejak",
       "privacyNote": "Alamat rumah ahli pasukan tidak pernah dipaparkan di sini.",
       "mentorOnly": {
-        "intro": "{name} ialah mentor. Mentor hanya melihat tiga perkara:",
-        "students": "Pelajar saya: penerima biasiswa yang diserahkan kepada mereka, dan pertemuan yang mereka rekodkan",
-        "scholars": "Penerima biasiswa: fail penuh setiap penerima biasiswa yang mereka bimbing sekarang, baca sahaja",
-        "profile": "Profil: butiran mereka sendiri",
-        "none": "Mentor tidak memegang kebenaran untuk diubah.",
         "more": "Untuk memberi {name} lebih, tambah mereka ke jadual Pasukan yang lain."
       },
       "revokeHasScholars": "Mereka masih membimbing penerima biasiswa ({n} kini), jadi akses mereka tidak boleh ditarik balik. Pindahkan setiap seorang kepada mentor lain dahulu, kemudian cuba lagi. Tiada apa-apa yang diubah.",
@@ -9046,6 +9367,7 @@
         "query-reminders": "Peringatan pertanyaan",
         "results-due-reminders": "Peringatan keputusan perlu dihantar",
         "results-overdue-flag": "Bendera keputusan lewat",
+        "new-document-digest": "New document daily email",
         "application-reminders": "Peringatan permohonan",
         "backfill-assigned-profiles": "Draf profil penaja",
         "review-nudges": "Gesaan penyemak",
@@ -9295,6 +9617,39 @@
     "mentors": {
       "nav": "Mentor",
       "title": "Mentor",
+      "switches": {
+        "assigned": "Bimbing pelajar yang ditugaskan",
+        "assignedHint": "Bertemu dan menyokong penerima biasiswa yang ditugaskan kepadanya: membuka fail mereka, mencatat pertemuan dan kebimbangan, menambah nota aktiviti.",
+        "super": "Mentor utama",
+        "superHint": "Lihat bimbingan setiap penerima biasiswa dalam organisasi, serta semak dan ambil tindakan atas perkara yang dibawa naik oleh mentor. Dimatikan secara lalai.",
+        "notActiveYet": "Belum aktif",
+        "box": "Kebenaran mentor",
+        "none": "Orang ini tiada suis Mentor untuk ditetapkan: mereka belum mempunyai log masuk, atau telah berhenti membimbing.",
+        "notActiveYetLine": "Ia belum berfungsi lagi: ia akan mula berfungsi apabila ciri ini siap dibina.",
+        "affects": {
+          "none": "Ini tidak melibatkan mana-mana penerima biasiswa semasa.",
+          "one": "Ini melibatkan 1 penerima biasiswa semasa.",
+          "many": "Ini melibatkan {n} penerima biasiswa semasa."
+        },
+        "error": {
+          "has_scholars": {
+            "one": "Mereka mempunyai 1 penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu.",
+            "many": "Mereka mempunyai {n} penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu.",
+            "some": "Mereka mempunyai penerima biasiswa semasa yang ditugaskan. Mematikan suis ini akan menyebabkan mereka tidak dapat menyokong penerima biasiswa itu, jadi serahkan penerima biasiswa itu kepada mentor lain dahulu."
+          },
+          "not_editable": "Kebenaran orang ini adalah tetap dan tidak boleh ditukar di sini.",
+          "unknown_permission": "Salah satu suis itu tidak dikenali. Muat semula halaman dan cuba lagi.",
+          "bad_request": "Suis tidak dapat dibaca. Muat semula halaman dan cuba lagi.",
+          "not_active": "Log masuk ini telah ditarik balik. Pulihkannya dahulu, kemudian tukar suis.",
+          "not_a_mentor": "Orang ini telah berhenti membimbing, jadi dia tiada suis Mentor.",
+          "not_stored": "Suis yang disimpan tidak dapat dibaca dengan selamat, jadi tiada apa yang diubah. Hubungi sokongan HalaTuju.",
+          "own_permissions": "Anda tidak boleh menukar suis anda sendiri.",
+          "not_found": "Mentor ini tidak ditemui. Muat semula halaman.",
+          "forbidden": "Anda tidak mempunyai kuasa untuk menukar suis ini.",
+          "generic": "Suis tidak dapat ditukar. Cuba lagi.",
+          "network": "Perubahan tidak dapat dihantar. Semak sambungan anda dan cuba lagi."
+        }
+      },
       "intro": "Orang yang membimbing penerima biasiswa anda — mentor jemputan yang telah log masuk, dan kakitangan yang juga membimbing. Jemput mentor dari Jemputan; setiap mentor mengisi profil mereka sendiri.",
       "invite": {
         "name": "Nama",
@@ -9316,7 +9671,7 @@
         "active": "Mentor ini sudah aktif.",
         "generic": "Tindakan itu tidak berjaya. Cuba lagi.",
         "not_arrived": "Mentor ini tidak pernah log masuk. Jemput mereka sekali lagi dari Jemputan → Mentor.",
-        "not_eligible": "Kakitangan ini tidak boleh menjadi mentor (kewangan, telah ditarik balik, atau bukan peranan kakitangan).",
+        "not_eligible": "This staff member cannot mentor (revoked, or not a staff role).",
         "already_mentor": "Kakitangan ini sudah menjadi mentor.",
         "staff_mentor": "Mentor ini ialah kakitangan: gunakan Keluarkan daripada Mentor. Tambah Mentor boleh menambah mereka semula.",
         "not_staff": "Hanya bimbingan kakitangan boleh dihentikan dengan cara ini.",
@@ -9386,7 +9741,7 @@
         "title": "Tambah kakitangan sebagai mentor",
         "intro": "Mereka mengekalkan peranan dan semua yang boleh mereka lakukan sekarang. Mereka mendapat \"Pelajar saya\" dan kad Bimbingan pada profil mereka. Tiada e-mel dihantar — beritahu mereka sendiri.",
         "search": "Cari kakitangan",
-        "shown": "Ditunjukkan: pentadbir organisasi, pentadbir, penilai dan kawalan mutu organisasi ini yang bukan mentor sekarang, termasuk sesiapa yang telah dikeluarkan daripada Mentor (\"Pernah menjadi mentor\"). Pentadbir kewangan dan pentadbir utama tidak boleh menjadi mentor.",
+        "shown": "Shown: organisation admins, admins and reviewers of this organisation who are not mentors now, including anyone removed from Mentors (\"Mentored before\"). Super admins cannot mentor.",
         "none": "Tiada kakitangan untuk ditambah.",
         "noMatch": "Tiada yang sepadan.",
         "add": "Tambah {name} sebagai mentor",
@@ -9975,6 +10330,7 @@
         "reviewers": "{name} kini dalam Penilai."
       },
       "choose": "Pilih seseorang",
+      "notSignedIn": "Belum log masuk",
       "search": "Cari mengikut nama atau e-mel",
       "none": "Tiada orang lain dalam pasukan boleh ditambah ke jadual ini. Orang baharu dijemput di Jemputan.",
       "loadFailed": "Pasukan tidak dapat dimuatkan. Sila cuba lagi.",
@@ -9991,7 +10347,6 @@
       },
       "leadChip": "Pentadbir organisasi (ketua)",
       "leadNote": "Tetap: setiap kebenaran pentadbir serta kuasa ketua",
-      "noSelfQc": "Tidak pernah menyemak mutu kes yang dinilainya sendiri",
       "removeFrom": {
         "admins": "Keluarkan daripada Pentadbir",
         "reviewers": "Keluarkan daripada Penilai"
@@ -10115,6 +10470,10 @@
       "lead_fixed": "Pentadbir organisasi sentiasa kekal dalam Pentadbir.",
       "qc_sees_all": "Mereka sudah melihat semua pelajar melalui Kawalan mutu, jadi mereka tidak ditambah ke Pentadbir. Keluarkan mereka daripada Penilai dahulu.",
       "not_arrived": "Mereka belum log masuk, jadi mereka tidak boleh dibiarkan dalam Tiada kumpulan. Tarik balik jemputan mereka di Jemputan.",
+      "not_arrived_revoked": "Akses mereka telah ditutup dan mereka tidak pernah log masuk, jadi tiada apa yang perlu dikeluarkan. Untuk membawa mereka kembali, jemput mereka sekali lagi. Jika itu ditolak, hubungi pasukan platform.",
+      "no_intended_role": "Jemputan ini tiada peranan yang direkodkan, jadi mereka belum boleh ditambah. Batalkan jemputan itu dan jemput mereka semula.",
+      "invite_record_failed": "Kami tidak dapat menyimpan jemputan itu, jadi tiada apa yang dihantar. Sila cuba lagi.",
+      "login_cleanup_failed": "Kami tidak dapat membuang log masuk mereka, jadi tiada apa yang diubah. Sila cuba lagi, atau beritahu pasukan sokongan jika ia berterusan.",
       "self": "Anda tidak boleh melakukan ini pada akaun anda sendiri.",
       "last_org_admin": "Mereka satu-satunya pentadbir dengan kebenaran penuh. Pentadbir lain mesti mempunyai kebenaran penuh dahulu.",
       "sole_org_admin": "Mereka satu-satunya pentadbir dengan kebenaran penuh, jadi mereka tidak boleh digantung atau dipadam.",
@@ -10148,6 +10507,7 @@
       "restored": "{name} telah dipulihkan.",
       "archived": "{name} telah dipadam. Nama mereka kekal pada rekod lama.",
       "erased": "{name} telah dipadam.",
+      "erasedLoginFailed": "{name} telah dikeluarkan, tetapi log masuk mereka tidak dapat dibuang. Sila beritahu pasukan sokongan.",
       "loadFailed": "Senarai ahli tidak dapat dimuatkan.",
       "empty": "Belum ada sesiapa yang menyertai pasukan.",
       "noGroup": "Tiada kumpulan",
@@ -10170,6 +10530,17 @@
     }
   },
   "documentsTab": {
+    "slip": {
+      "allEntered": "semua mata pelajaran dimasukkan",
+      "missing": "Belum dimasukkan",
+      "notOnSlip": "Tiada pada slip anda",
+      "allMatch": "semua gred sepadan",
+      "youTyped": "anda masukkan",
+      "slipSays": "slip menyatakan",
+      "uncertainNote": "Kami akan semak semula secara manual",
+      "cgpaNotOnSlip": "Tiada pada slip ini",
+      "action": { "fixEntry": "Semak maklumat yang anda masukkan", "addDoc": "Muat naik keputusan akhir anda apabila diterima", "reuploadWhole": "Muat naik salinan slip penuh yang lebih jelas. Anda juga boleh memuat naik foto atau imbasan yang jelas bagi dokumen bercetak itu.", "notOnPage": "Muat naik slip penuh yang menunjukkan nama dan nombor KP anda.", "notSemester": "Ini bukan keputusan semester. Muat naik slip keputusan semester terkini anda." }
+    },
     "pathwayCheck": {
       "startYearOne": "Pemberian ini untuk pelajar yang kursusnya bermula pada {year}. Seorang penyemak tetap akan melihat permohonan anda dan membuat keputusan.",
       "startYearMany": "Pemberian ini untuk pelajar yang kursusnya bermula pada {years} atau {last}. Seorang penyemak tetap akan melihat permohonan anda dan membuat keputusan."
@@ -10183,9 +10554,6 @@
     "higher": {
       "typeLabel": "Jenis keputusan:",
       "change": "Tukar",
-      "readOk": "Keputusan {kind}. PNGK {cgpa}, seperti yang dimasukkan dalam permohonan anda.",
-      "nameMismatch": "Nama pada keputusan ini tidak sepadan dengan nama anda. Sila muat naik keputusan anda sendiri.",
-      "unreadable": "Kami tidak dapat membaca keputusan ini. Sila muat naik salinan yang lebih jelas.",
       "kind": {
         "stpm": "STPM",
         "matric": "Matrikulasi",
@@ -10219,12 +10587,23 @@
       "higher_results": "Gambar atau PDF slip keputusan atau transkrip rasmi anda, yang menunjukkan PNGK anda.",
       "results_slip_optional": "Gambar atau PDF slip keputusan SPM rasmi anda. Pilihan bagi pemohon STPM, Matrikulasi, Asasi dan Diploma."
     },
+    "resultsNote": {
+      "postSpmTitle": "Program ini memerlukan keputusan selepas SPM",
+      "postSpmBody": "Program ini untuk pelajar yang sudah ada keputusan STPM, Matrikulasi, Asasi atau Diploma. Kami hanya ada keputusan SPM anda.",
+      "postSpmAdd": "Jika anda ada keputusan ini, tambahkannya dengan menekan pautan “{link}” di atas. Jika anda belum ada keputusan ini, program ini bukan untuk anda kali ini.",
+      "pngkOnly": "Untuk program ini, kami menyemak PNGK anda, bukan gred SPM."
+    },
     "sample": {
-      "link": "See a sample",
-      "title": "Sample: {type}",
-      "alt": "A drawing of a sample {type}",
-      "caption": "This is a sample drawing, not a real {type}. Do not upload it.",
-      "checkHeading": "What we check",
+      "link": "Lihat contoh",
+      "title": "Contoh: {type}",
+      "alt": "Lukisan contoh {type}",
+      "caption": "Ini lukisan contoh, bukan {type} sebenar. Jangan muat naik.",
+      "checkHeading": "Apa yang kami semak",
+      "either": "Hantar salah satu sahaja. Satu sudah cukup.",
+      "part": {
+        "str_letter": "1. Surat kelulusan STR (daripada Kementerian Kewangan)",
+        "str_portal": "2. Atau: skrin Semakan Status MySTR"
+      },
       "check": {
         "mykad": { "p1": "IC number matches the one you typed", "p2": "Name is clear and matches your application", "p3": "Whole card in the picture, all four corners", "p4": "Photo is sharp, no glare" },
         "results_slip": { "p1": "Name and IC number match your application", "p2": "Year 2025 and your Angka Giliran", "p3": "All subjects and grades are shown", "p4": "Lembaga Peperiksaan header with crest" },
@@ -10240,22 +10619,23 @@
         "birth_certificate": { "p1": "Child's full name, same as the MyKad", "p2": "Register number and issuer (JPN Malaysia)", "p3": "Father's name and IC number are shown", "p4": "Mother's name and IC number are shown" },
         "payslip": { "p1": "Worker name matches and the month is recent", "p2": "EPF, SOCSO, EIS and PCB lines are shown", "p3": "Earnings and deductions add up", "p4": "Nett pay (take-home) is shown" },
         "epf_statement": { "p1": "Member name, IC number and member number", "p2": "Statement year and date", "p3": "Latest contributions are shown", "p4": "Account balances are shown" },
-        "str": { "p1": "Name and MyKad match the student or parent", "p2": "Status says Lulus (approved)", "p3": "Payment phases for this year (Fasa Bayaran)", "p4": "Total STR amount (Jumlah Bayaran)" },
+        "str_letter": { "p1": "Kementerian Kewangan Malaysia di bahagian atas", "p2": "Nama Penerima dan nombor KP sepadan dengan pelajar atau ibu/bapa", "p3": "Perkataan “telah diluluskan”", "p4": "Tarikh surat ialah tahun ini" },
+        "str_portal": { "p1": "Nama dan No. MyKad sepadan dengan pelajar atau ibu/bapa", "p2": "Status Permohonan Semasa menunjukkan Lulus", "p3": "Maklumat Pembayaran DIBUKA (tekan sebelum tangkap skrin)", "p4": "Tarikh bayaran (Tarikh Kredit) ialah tahun ini" },
         "bank_statement": { "p1": "Account holder is the student, not a parent", "p2": "Account number is readable and matches", "p3": "Bank name or logo at the top", "p4": "Statement date is a recent month" },
         "income_support_doc": { "p1": "Official stamp and signature of the Ketua Kampung", "p2": "Parent's name and IC match the application", "p3": "Monthly income (RM) is written", "p4": "Signed and dated recently" },
         "water_bill": { "p1": "Name and address match the parent or guardian", "p2": "Account number is shown", "p3": "Bill date is recent (last 3 months)", "p4": "Amount due (Jumlah Perlu Dibayar)" },
         "electricity_bill": { "p1": "Name and address of the account holder", "p2": "Bill date and billing period are recent", "p3": "Amount and usage breakdown", "p4": "TNB logo and account number" }
       },
-      "zoomHint": "Tap the picture to make it bigger.",
-      "enlarge": "Make the sample bigger",
-      "shrink": "Make the sample smaller",
-      "close": "Close"
+      "zoomHint": "Tekan gambar untuk membesarkannya.",
+      "enlarge": "Besarkan contoh",
+      "shrink": "Kecilkan contoh",
+      "close": "Tutup"
     },
     "lockedNote": "Peringkat temu duga anda telah bermula, jadi dokumen ini tidak lagi boleh diubah di sini. Jika ada yang kurang, penyemak anda akan memintanya daripada anda.",
+    "income": { "notSalarySlip": "Ini bukan slip gaji. Muat naik slip gaji mereka, atau tunjukkan pendapatan mereka dengan cara lain.", "cashPointer": "Dokumen yang dimuat naik sebagai slip gaji mereka bukan slip gaji. Jika mereka dibayar tunai atau bekerja secara tidak formal, beritahu kami di sini.", "strNotOnFile": "Kami belum menemui STR anda dalam rekod. Muat naik di bawah; jawapan anda disimpan sebaik sahaja STR itu ada dalam rekod kami.", "strUploadBelow": "Muat naik STR anda di bawah. Tiada STR? Pilih Tidak untuk menunjukkan pendapatan dengan slip gaji." },
     "actionCentre": {
       "takePhoto": "Ambil gambar",
       "section": {
-        "needs": "Perlu tindakan anda",
         "sent": "Dihantar, kami sedang menyemak",
         "done": "Selesai"
       },
@@ -10273,7 +10653,7 @@
         "results_slip": "Sebab kami minta: untuk menyemak keputusan peperiksaan anda.",
         "higher_results": "Sebab kami minta: untuk menyemak keputusan STPM, matrikulasi atau keputusan tinggi anda yang lain.",
         "photo": "Sebab kami minta: supaya kami mengenali anda secara peribadi.",
-        "epf": "Sebab kami minta: untuk melihat rekod simpanan ibu bapa anda.",
+        "epf": "Sebab kami minta: untuk mengesahkan pendapatan ibu bapa anda.",
         "str": "Sebab kami minta: untuk mengesahkan status STR keluarga anda.",
         "statement_of_intent": "Sebab kami minta: untuk mendengar sendiri daripada anda mengapa anda mahukannya.",
         "reference_letter": "Sebab kami minta: supaya seseorang yang mengenali anda dapat menyokong anda.",
@@ -10294,10 +10674,10 @@
       },
       "stillChecking": "Kami telah menerima muat naik anda dan sedang menyemaknya — tunggu sebentar, kemudian muat semula halaman ini.",
       "replace": "Replace",
-      "replacesLeft": "You can replace this {n} more times.",
-      "replacesLeftOne": "You can replace this 1 more time.",
-      "replaceLimit": "You have used all 3 replaces for this document. If it is still wrong, your reviewer will ask you for what is needed.",
-      "replaceLimitSupport": "You have sent this document as many times as we can take before you submit. Please write to us at {supportEmail} and we will help.",
+      "replacesLeft": "Tinggal {n} muat naik",
+      "replacesLeftOne": "Tinggal 1 muat naik",
+      "replaceLimit": "Anda telah menggunakan semua muat naik untuk dokumen ini. Tanya penyemak anda jika anda perlu menghantarnya semula.",
+      "replaceLimitSupport": "Anda telah menggunakan semua muat naik untuk dokumen ini sebelum anda menghantar permohonan. Sila tulis kepada kami di {supportEmail} dan kami akan membantu.",
       "setAside": "Diketepikan",
       "setAsideNote": "Ini sebahagian daripada semakan permohonan anda. Kini setelah anda menerima bursari, anda tidak perlu menjawabnya.",
       "retry": {
@@ -10311,41 +10691,47 @@
         "body": "Terima kasih — kami telah menerima apa yang anda hantar. Pasukan kami kini sedang menyemaknya secara peribadi, jadi buat masa ini tiada apa lagi yang perlu anda muat naik di sini. Kami akan menghubungi anda jika kami memerlukan apa-apa lagi."
       },
       "decline": {
-        "button": "I don't have this",
-        "ask": "Why don't you have it?",
-        "cancel": "Cancel",
-        "noteLabel": "Tell us why (required)",
-        "send": "Send",
-        "sending": "Sending…",
-        "error": "Sorry, we couldn't send that. Please try again.",
-        "youTold": "You told us: {reason}",
+        "button": "Saya tidak memilikinya",
+        "ask": "Mengapa anda tiada dokumen ini?",
+        "cancel": "Batal",
+        "noteLabel": "Beritahu kami sebabnya (wajib)",
+        "send": "Hantar",
+        "sending": "Menghantar…",
+        "error": "Maaf, kami tidak dapat menghantarnya. Sila cuba lagi.",
+        "youTold": "Anda memberitahu kami: {reason}",
         "reasons": {
           "epf": {
-            "no_epf_job": "Does not work in a job that pays EPF (for example self-employed, farmer, odd jobs)",
-            "abroad": "Works abroad",
-            "cannot_get_now": "Has EPF, but cannot get the statement now",
-            "not_with_us": "Does not live with us, or we have no contact",
-            "other": "Other"
+            "no_epf_job": "Tidak bekerja dalam pekerjaan yang mencarum KWSP (contohnya bekerja sendiri, petani, kerja sambilan)",
+            "abroad": "Bekerja di luar negara",
+            "cannot_get_now": "Ada KWSP, tetapi tidak dapat mendapatkan penyatanya sekarang",
+            "not_with_us": "Tidak tinggal bersama kami, atau kami tiada hubungan dengannya",
+            "other": "Lain-lain"
           },
           "electricity_bill": {
-            "landlord_pays": "The landlord pays it, or it is in the rent",
-            "shared_meter": "We share a meter with another house",
-            "no_supply": "We have no electricity supply",
-            "lost_bill": "We lost the bill and cannot get a copy",
-            "other": "Other"
+            "landlord_pays": "Tuan rumah yang membayarnya, atau ia termasuk dalam sewa",
+            "shared_meter": "Kami berkongsi meter dengan rumah lain",
+            "no_supply": "Kami tiada bekalan elektrik",
+            "lost_bill": "Kami kehilangan bil dan tidak dapat mendapatkan salinannya",
+            "other": "Lain-lain"
           },
           "water_bill": {
-            "no_water_bill": "We use a well, river or hill water (no water bill)",
-            "landlord_pays": "The landlord pays it, or it is in the rent",
-            "shared_meter": "We share a meter with another house",
-            "lost_bill": "We lost the bill and cannot get a copy",
-            "other": "Other"
+            "no_water_bill": "Kami menggunakan air perigi, sungai atau bukit (tiada bil air)",
+            "landlord_pays": "Tuan rumah yang membayarnya, atau ia termasuk dalam sewa",
+            "shared_meter": "Kami berkongsi meter dengan rumah lain",
+            "lost_bill": "Kami kehilangan bil dan tidak dapat mendapatkan salinannya",
+            "other": "Lain-lain"
           },
           "school_leaving_cert": {
-            "not_given_yet": "The school has not given it to me yet",
-            "lost_asked_copy": "I lost it and I am asking for a copy",
-            "cannot_reach_school": "I cannot reach the school",
-            "other": "Other"
+            "not_given_yet": "Pihak sekolah belum memberikannya kepada saya",
+            "lost_asked_copy": "Saya kehilangannya dan sedang memohon salinan",
+            "cannot_reach_school": "Saya tidak dapat menghubungi pihak sekolah",
+            "other": "Lain-lain"
+          },
+          "general": {
+            "not_have": "Saya tiada dokumen ini",
+            "cannot_get_now": "Saya tidak dapat mendapatkannya sekarang",
+            "choose_not_to_give": "Saya memilih untuk tidak memberikannya",
+            "other": "Lain-lain"
           }
         }
       },

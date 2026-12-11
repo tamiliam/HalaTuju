@@ -75,7 +75,7 @@ class ApplicantDocument(models.Model):
     HOUSEHOLD_MEMBER_CHOICES = [
         ('', 'Not applicable'),
         ('father', 'Father'), ('mother', 'Mother'), ('guardian', 'Legal guardian'),
-        ('brother', 'Elder brother'), ('sister', 'Elder sister'),
+        ('brother', 'Brother'), ('sister', 'Sister'),
     ]
     application = models.ForeignKey(
         ScholarshipApplication, on_delete=models.CASCADE, related_name='documents',
@@ -207,6 +207,9 @@ class DocumentSlotReplaces(models.Model):
     request_code = models.CharField(max_length=20, blank=True, default='')
     uploads = models.PositiveSmallIntegerField(default=0)
     last_upload_at = models.DateTimeField(null=True, blank=True)
+    # TD-921 [H]: the extra uploads "Manage applications" allowed this row, never lowered (each grant is
+    # logged in `DocumentSlotGrant`). The cap is `document_replace.GRANT_MAX_TOTAL` over the slot's rows.
+    granted = models.PositiveSmallIntegerField(default=0, db_default=0)  # db_default: the old image inserts
 
     class Meta:
         db_table = 'document_slot_replaces'
@@ -218,6 +221,31 @@ class DocumentSlotReplaces(models.Model):
 
     def __str__(self):
         return f'{self.doc_type}/{self.household_member} x{self.uploads} for application #{self.application_id}'
+
+
+class DocumentSlotGrant(models.Model):
+    """TD-921 [H]: ONE row per grant of extra uploads to a document slot (who, when, which slot, how many, why).
+    The app only ever INSERTS here (`document_replace.grant_uploads`); no code edits or deletes a row, so it is
+    the log the cockpit trail reads. `granted_by_email` is a snapshot kept for the record when the person is
+    later removed; it is never served to anyone but a super. CASCADE with the application, like its counter."""
+    application = models.ForeignKey(ScholarshipApplication, on_delete=models.CASCADE, related_name='slot_grants')
+    doc_type = models.CharField(max_length=30)
+    household_member = models.CharField(max_length=10, blank=True, default='')
+    request_code = models.CharField(max_length=20, blank=True, default='')
+    extra = models.PositiveSmallIntegerField()                 # 1..GRANT_MAX_EACH
+    granted_after = models.PositiveSmallIntegerField()         # the slot's grant total after this one
+    reason = models.TextField()
+    granted_by = models.ForeignKey('courses.PartnerAdmin', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    granted_by_email = models.EmailField(blank=True, default='')
+    granted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'document_slot_grants'
+        indexes = [models.Index(fields=['application', 'doc_type'], name='document_slot_grants_app_type')]
+
+    def __str__(self):
+        return f'+{self.extra} {self.doc_type}/{self.household_member} for application #{self.application_id}'
 
 
 OCR_TEXT_SOURCES = [('pdf_text_layer', 'PDF text layer'), ('vision_ocr', 'Cloud Vision OCR'), ('other', 'Other')]

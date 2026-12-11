@@ -93,16 +93,18 @@ def is_sole_org_admin(target, lock=False):
     return _last_holder(target, powers_holder_ids(target.owning_organisation_id, lock=lock))
 
 
-def sole_org_admin_ids(caller, targets):
+def sole_org_admin_ids(caller, targets, whole=False):
     """The ids among ``targets`` that `is_sole_org_admin` would refuse: ONE query for a whole table (the
     organisations' active org admins, counted and then read for the powers), and none at all unless the
-    caller is a super with an active org admin listed."""
+    caller is a super with an active org admin listed. ``whole=True`` (the Staff list: every signed-in,
+    unarchived row of whole organisations, so every counted org admin of theirs) counts from ``targets``
+    themselves, with no query (S6b A2: its budget is fixed; an archived row is inactive, never counted)."""
     from .staff_permissions import holds_org_admin_powers
     live = [t for t in targets if _live_org_admin(t)]
     if caller is None or not caller.is_super or not live:
         return set()
     rows, holders = {}, set()
-    for a in _org_admins(owning_organisation_id__in={t.owning_organisation_id for t in live}):
+    for a in (live if whole else _org_admins(owning_organisation_id__in={t.owning_organisation_id for t in live})):
         rows.setdefault(a.owning_organisation_id, set()).add(a.id)
         if holds_org_admin_powers(a):
             holders.add(a.id)
@@ -111,17 +113,21 @@ def sole_org_admin_ids(caller, targets):
             or _last_holder(t, holders & rows.get(t.owning_organisation_id, set()))}
 
 
-def delete_fields(caller, target, work=None, sole=None):
+def delete_fields(caller, target, work=None, sole=None, invitations=None):
     """`work`, `deletable`, `delete_never` and `revocable` for one row. ``work`` is the row's entry of
     `staff_footprint.footprints` (a table) or None to read this one person's; ``sole`` is the table's
     `sole_org_admin_ids`, or None to ask for this one person. TD-616 (sprint S1): not `deletable` while
-    in a group (`staff_tables.groups_to_leave`, the `in_a_group` refusal of every Delete door)."""
+    in a group (`staff_tables.groups_to_leave`, the `in_a_group` refusal of every Delete door).
+    S6b-2c: ``invitations`` (the target's preloaded rows, a list; a table passes them so no query is made per
+    row) judges a bare invitee by its INTENDED role (`staff_fence.manageable_as_invited`); None = the plain fence."""
     from . import staff_tables
+    from .staff_fence import manageable_as_invited
     from .views_admin import _deletable_now, _staff_target_manageable, scholarship_staff
     if work is None:
         staff_footprint, _ = scholarship_staff()
         work = staff_footprint.footprint(target)
-    manageable = _staff_target_manageable(caller, target)
+    manageable = (_staff_target_manageable(caller, target) if invitations is None
+                  else manageable_as_invited(caller, target, invitations))
     alone = manageable and (target.id in sole if sole is not None else is_sole_org_admin(target))
     # `_deletable_now` with NO work answers the rule alone: may this caller ever delete this row?
     never = alone or target.pk == caller.pk or not _deletable_now(caller, target, work={})   # M1a: never yourself

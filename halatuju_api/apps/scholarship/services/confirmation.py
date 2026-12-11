@@ -55,7 +55,10 @@ def confirm_profile(application):
     requirements.freeze(application, save=False)
     application.status = 'profile_complete'
     application.profile_completed_at = timezone.now()
-    application.save(update_fields=['status', 'profile_completed_at', 'requirements_snapshot'])
+    from ..family_earners import keep_first_submit
+    keep_first_submit(application)          # the FIRST submit only; a re-submit keeps the old date
+    application.save(update_fields=['status', 'profile_completed_at', 'first_submitted_at',
+                                    'requirements_snapshot'])
     # Best-effort admin notification (never blocks the confirm).
     name = getattr(application.profile, 'name', '') if application.profile else ''
     send_profile_complete_admin_email(application_id=application.id, applicant_name=name,
@@ -114,6 +117,14 @@ def _is_confirmation(offer):
     return False
 
 
+def confirmable_offer(application):
+    """The offer letter ``confirm_pathway`` writes from (the latest live one), or None."""
+    from ..models import ApplicantDocument
+    return (ApplicantDocument.objects.filter(
+                application=application, doc_type='offer_letter', superseded_at__isnull=True)
+            .order_by(*SNAPSHOT_ORDER).first())
+
+
 def confirm_pathway(application):
     """Record the student's latest offer letter as their FINAL chosen pathway.
 
@@ -123,11 +134,8 @@ def confirm_pathway(application):
     reads 'verified'. Idempotent-ish (re-confirming just refreshes the snapshot).
     Returns False when there's no offer letter to confirm."""
     from .. import offer_pathway as op
-    from ..models import ApplicantDocument
     from ..pathway_engine import student_offer_check
-    offer = (ApplicantDocument.objects.filter(
-                application=application, doc_type='offer_letter', superseded_at__isnull=True)
-             .order_by(*SNAPSHOT_ORDER).first())
+    offer = confirmable_offer(application)
     if offer is None or _is_confirmation(offer):     # S6 review M9: never the pick from a confirmation
         return False
     chk = student_offer_check(offer)

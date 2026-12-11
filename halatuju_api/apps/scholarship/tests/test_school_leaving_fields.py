@@ -15,7 +15,7 @@ from apps.scholarship.tests.factories import create_document
 STD_CERT = (
     "SMK SEKSYEN 10 KOTA DAMANSARA\nSIJIL BERHENTI SEKOLAH\n"
     "1. Nama Murid : AARON A/L BALA\n2. Nama Bapa/Penjaga : BALA A/L RAJ\n"
-    "3. No. Kad Pengenalan : 080114-10-1495\n"
+    "3. No. Kad Pengenalan : 030303-10-1495\n"
     "13. Kurikulum/Sukan/Badan Khas:\n"
     "a. Jawatan : NAIB BENDAHARI PERSATUAN BAHASA TAMIL\n"
     "b. Jawatan : AHLI AKTIF KELAB KABADI\n"
@@ -31,7 +31,7 @@ class TestSchoolLeavingParser(SimpleTestCase):
         r = self._p(STD_CERT)
         self.assertIsNotNone(r)
         self.assertEqual(r['name'], 'AARON A/L BALA')
-        self.assertEqual(r['nric'], '080114-10-1495')
+        self.assertEqual(r['nric'], '030303-10-1495')
         self.assertIn('SMK SEKSYEN 10', r['school'])
         self.assertEqual(r['kelakuan'], 'TERPUJI')
 
@@ -123,7 +123,7 @@ class TestSchoolLeavingCheck(TestCase):
     def setUp(self):
         cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
         self.profile = StudentProfile.objects.create(
-            supabase_user_id='sl2', nric='080114-10-1495', name='AARON A/L BALA',
+            supabase_user_id='sl2', nric='030303-10-1495', name='AARON A/L BALA',
             school='SMK SEKSYEN 10 KOTA DAMANSARA')
         self.app = ScholarshipApplication.objects.create(
             cohort=cohort, profile=self.profile, status='profile_complete')
@@ -134,32 +134,32 @@ class TestSchoolLeavingCheck(TestCase):
             vision_fields={'student_verdict': 'ok', 'fields': fields}, uploaded_at=timezone.now())
 
     def test_ocr_noise_on_a_tamil_name_is_not_a_wrong_person(self):
-        """#118 (owner 2026-07-25): the cert OCR dropped one letter — "THACAYAHNI" for
-        "THACHAYAHNI" — and read the NRIC exactly right, while the same student's offer letter,
+        """#118 (owner 2026-07-25): the cert OCR dropped one letter — "VAISNAVINI" for
+        "VAISHNAVINI" — and read the NRIC exactly right, while the same student's offer letter,
         results slip and semester result all spelled the name correctly and showed green. A red Name
         chip beside a green IC on one document is OCR noise, not a different person. The check uses
         the TOLERANT same-person matcher (as the offer and income branches already did); the strict
         form stays on the IC identity anchor."""
-        self.profile.name = 'THACHAYAHNI A/P KRISHNAN'
+        self.profile.name = 'VAISHNAVINI A/P GOPALAN'
         self.profile.save(update_fields=['name'])
         c = student_school_leaving_check(self._doc({
-            'name': 'THACAYAHNI A/P KRISHNAN', 'nric': '080114-10-1495',
+            'name': 'VAISNAVINI A/P GOPALAN', 'nric': '030303-10-1495',
             'school': 'SMK SEKSYEN 10 KOTA DAMANSARA', 'kelakuan': 'TERPUJI'}))
         self.assertEqual(c['name_status'], 'match')
         self.assertEqual(c['nric_status'], 'match')
 
     def test_a_genuinely_different_name_still_flags(self):
         # The tolerance must not swallow a real wrong-person cert (#30's cert read
-        # "POOVENTHIMANAR MARIMUTU" against "POVIENTHIRAN A/L R MARIMUTU" — too far to rescue,
+        # a reordered, respelt form of the student's own name — too far to rescue,
         # correctly a human's call).
         c = student_school_leaving_check(self._doc({
-            'name': 'SITI NURHALIZA BINTI TARUDIN', 'nric': '080114-10-1495',
+            'name': 'NURUL HUDA BINTI KAMARUDDIN', 'nric': '030303-10-1495',
             'school': 'SMK SEKSYEN 10 KOTA DAMANSARA', 'kelakuan': 'TERPUJI'}))
         self.assertEqual(c['name_status'], 'mismatch')
 
     def test_match_and_values(self):
         c = student_school_leaving_check(self._doc({
-            'name': 'AARON A/L BALA', 'nric': '080114-10-1495',
+            'name': 'AARON A/L BALA', 'nric': '030303-10-1495',
             'school': 'SMK SEKSYEN 10 KOTA DAMANSARA',
             'kelakuan': 'TERPUJI', 'activities': 'Ketua Pengawas'}))
         self.assertEqual(c['name_status'], 'match')
@@ -170,7 +170,7 @@ class TestSchoolLeavingCheck(TestCase):
 
     def test_nric_and_school_mismatch(self):
         c = student_school_leaving_check(self._doc({
-            'name': 'SOMEONE ELSE', 'nric': '010101-01-0101',
+            'name': 'SOMEONE ELSE', 'nric': '000101-01-0101',
             'school': 'SEKOLAH MENENGAH TOTALLY DIFFERENT PLACE', 'kelakuan': '', 'activities': ''}))
         self.assertEqual(c['nric_status'], 'mismatch')
         self.assertEqual(c['school_status'], 'mismatch')
@@ -195,7 +195,7 @@ class TestSchoolLeavingCheck(TestCase):
 
     def test_serializer_exposes_check(self):
         from apps.scholarship.serializers import ApplicantDocumentSerializer as S
-        d = self._doc({'name': 'AARON A/L BALA', 'nric': '080114-10-1495', 'school': 'SMK X',
+        d = self._doc({'name': 'AARON A/L BALA', 'nric': '030303-10-1495', 'school': 'SMK X',
                        'kelakuan': 'BAIK', 'activities': ''})
         data = S(d).data
         self.assertEqual(data['school_leaving_check']['kelakuan'], 'BAIK')

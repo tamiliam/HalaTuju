@@ -83,15 +83,17 @@ class Tables(TestCase):
                                            permissions=['review', 'see_all', 'spending'])), ())
 
     def test_mentors_is_mentors_now(self):
-        mentor = self._a('mentor')
+        mentor = self._a('mentor', first_seen_at=timezone.now())     # S6b: only a member (signed in) mentors
         self.assertEqual(st.tables(mentor), ('mentors',))
-        lead = self._a('org_admin', mentor=Mentor.objects.create(organisation=self.org))
+        lead = self._a('org_admin', mentor=Mentor.objects.create(organisation=self.org), first_seen_at=timezone.now())
         self.assertEqual(st.tables(lead), ('admins', 'mentors'))
         stopped = Mentor.objects.create(organisation=self.org, deactivated_at=timezone.now())
         self.assertEqual(st.tables(self._a('reviewer', mentor=stopped)), ('reviewers',))
-        # A finance row is never an active mentor (7d), so never at Mentors.
-        self.assertEqual(st.tables(self._a('finance', mentor=Mentor.objects.create(organisation=self.org))),
-                         ('admins',))
+        # S6b (brief "Mentor stays where it is"; owner Q7: a Finance label is an Admin with its switches): Mentors
+        # reads the mentor RECORD, no label. A finance row is kept off Mentors by its writers, which keep its
+        # record DEACTIVATED (7d); that is the shape it holds.
+        stopped_f = Mentor.objects.create(organisation=self.org, deactivated_at=timezone.now())
+        self.assertEqual(st.tables(self._a('finance', mentor=stopped_f)), ('admins',))
 
 
 class PageGate(TestCase):
@@ -106,9 +108,14 @@ class PageGate(TestCase):
         # Every role × every custom set (unsaved rows: a pure read): T1's rule, restated, still answers
         # for the stored lists migrations 0097 and 0098 left (M2b: the label opens nothing by itself any
         # more; M3a: an organisation admin's powers are stored keys).
+        # S6c (TD-632): the lead tier is the open Organisation admin membership, never the label, so the org
+        # admin is one saved, joined row whose list is set in hand for each set.
+        lead = make_admin('org_admin', owning_org=self.org)
         for role in ('admin', 'finance', 'qc', 'reviewer', 'org_admin'):
             for keys in _subsets(('review', 'see_all', 'qc', 'spending', 'payments_approve')):
-                a = PartnerAdmin(role=role, permissions=list(keys), is_active=True)
+                a = lead if role == 'org_admin' else PartnerAdmin(role=role, is_active=True,
+                                                                  first_seen_at=timezone.now())   # S6b A2: a member
+                a.permissions = list(keys)
                 plan = _M0097.plan_row(None, role, True, list(keys), row_id=None)  # M2b: the rows 0097 left
                 a.permissions = plan[1] if plan else a.permissions
                 plan = _M0098.plan_row(role, a.permissions)                         # M3a: the rows 0098 left

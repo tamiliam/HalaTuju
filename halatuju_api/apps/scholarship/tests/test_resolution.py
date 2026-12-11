@@ -27,8 +27,8 @@ class _Base(TestCase):
 
     def setUp(self):
         self.profile = make_student(
-            supabase_user_id=f'res-{self.id()}', name='THERESA ARUL MARY A/P A.PHILIPS',
-            nric='080115-05-0132', preferred_state='Melaka',
+            supabase_user_id=f'res-{self.id()}', name='ANJALI MALAR DEVI A/P S.PRAKASH',
+            nric='030303-05-0132', preferred_state='Melaka',
             household_income=1800, household_size=4, receives_str=False, receives_jkm=False,
         )
         # Check-2 gate: queries only exist AFTER the student submits their /application
@@ -104,14 +104,14 @@ class TestMappingExclusions(_Base):
         # three deliberately-excluded codes. Walk the income wizard (str/father +
         # earner IC) so income produces str_present_unverified, not the ticketable
         # income_earner_undeclared.
-        self.profile.name = 'DIVASHINI A/P MURUGAN'
+        self.profile.name = 'THENMOZHI A/P KUMARAN'
         self.profile.save()
         self.app.income_route = 'str'
         self.app.income_earner = 'father'
         self.app.save()
         ApplicantDocument.objects.create(
             application=self.app, doc_type='parent_ic',
-            storage_path=f'{self.app.id}/parent_ic/x', vision_name='MURUGAN A/L KESAVAN',
+            storage_path=f'{self.app.id}/parent_ic/x', vision_name='KUMARAN A/L KANNIAH',
             vision_run_at=timezone.now())
         _add_ic(self.app, error='Vision API down')                       # ic_service_down
         _add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')  # grades_unverified
@@ -137,14 +137,14 @@ class TestIdempotencyAndLifecycle(_Base):
     def test_auto_resolve_when_gap_clears(self):
         # Walk the income wizard (str/father + earner IC) → an income_proof_missing
         # gap appears until the STR is uploaded.
-        self.profile.name = 'DIVASHINI A/P MURUGAN'
+        self.profile.name = 'THENMOZHI A/P KUMARAN'
         self.profile.save()
         self.app.income_route = 'str'
         self.app.income_earner = 'father'
         self.app.save()
         ApplicantDocument.objects.create(
             application=self.app, doc_type='parent_ic',
-            storage_path=f'{self.app.id}/parent_ic/x', vision_name='MURUGAN A/L KESAVAN',
+            storage_path=f'{self.app.id}/parent_ic/x', vision_name='KUMARAN A/L KANNIAH',
             vision_run_at=timezone.now())
         codes = self._codes(sync_resolution_items(self.app))
         self.assertIn('income_proof_missing', codes)
@@ -159,7 +159,7 @@ class TestIdempotencyAndLifecycle(_Base):
         # A 'confirm' ticket whose underlying condition PERSISTS (here an NRIC mismatch —
         # the IC's number differs from the typed one) must not be re-created once the
         # student resolves it: confirm = acknowledge/explain, not fix-the-data.
-        _add_ic(self.app, nric='710829-02-5709', name=self.profile.name)  # != profile.nric
+        _add_ic(self.app, nric='000101-02-5709', name=self.profile.name)  # != profile.nric
         _add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')
         _add_doc(self.app, 'str', name_match='found')
         sync_resolution_items(self.app)
@@ -242,7 +242,7 @@ class TestStudentQueueViewGate(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.profile = make_student(supabase_user_id='res-view-stu', nric='030101-14-1234',
+        self.profile = make_student(supabase_user_id='res-view-stu', nric='030303-14-1234',
                                     name='Stu')
         self.app = make_application('shortlisted', cohort=self.cohort, student=self.profile)
         # Two tickets already in the DB (as if generated prematurely under old behaviour).
@@ -292,7 +292,7 @@ class TestCheck2QueriesInStudentQueue(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.profile = make_student(
-            supabase_user_id='c2-stu', nric='030101-14-1234', name='Stu',
+            supabase_user_id='c2-stu', nric='030303-14-1234', name='Stu',
             household_income=1200, household_size=5)
         self.app = make_application(
             'profile_complete', cohort=self.cohort, student=self.profile,
@@ -760,7 +760,7 @@ class TestAnswerRelevanceNudgeView(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.profile = make_student(
-            supabase_user_id='rel-stu', nric='030101-14-1234', name='Stu')
+            supabase_user_id='rel-stu', nric='030303-14-1234', name='Stu')
         self.app = make_application('profile_complete', cohort=self.cohort,
                                     student=self.profile)
         self.item = add_officer_item(self.app, kind='explanation',
@@ -844,3 +844,164 @@ class TestStrNotCurrentReupload(_Base):
         task.refresh_from_db()
         self.assertEqual(task.status, 'resolved')
         self.assertEqual(verdict, 'ok')
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=_TEST_JWT_SECRET)
+class TestOneTapPathwayConfirmFromAStalePage(TestCase):
+    """Item 7: the pathway one-tap confirms send the details their page SHOWED; an open ask follows
+    the live verdict, so details that moved since the page loaded are refused (409 params_changed)
+    and nothing changes. No `shown` (an old cached bundle) is accepted as before."""
+
+    SWITCH = {'programme': 'Program Ijazah Sarjana Muda Perguruan', 'institution': 'IPG Kampus Contoh',
+              'declared_pathway': 'stpm', 'offer_pathway': 'pismp', 'bidang': 'BAHASA TAMIL',
+              'course_id': 'PISMP-T01', 'course_name': 'Bahasa Tamil Pendidikan Rendah (SJKT)',
+              'aliran': 'sjkt'}
+
+    def setUp(self):
+        self.student = make_student(supabase_user_id='stale-page-stu')
+        self.app = make_application('profile_complete', student=self.student)
+        self.client = APIClient()
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_token("stale-page-stu")}')
+
+    def _item(self, code, params):
+        return ResolutionItem.objects.create(application=self.app, source='check2', code=code,
+                                             fact='pathway', kind='confirm', params=params)
+
+    def _post(self, item, **body):
+        return self.client.post(f'/api/v1/scholarship/resolution-items/{item.id}/resolve/',
+                                {'text': 'confirmed', **body}, format='json')
+
+    def test_a_type_switch_whose_course_moved_is_refused(self):
+        item = self._item('pathway_type_switch', self.SWITCH)
+        stale = {**self.SWITCH, 'course_name': 'Pendidikan Awal Kanak-kanak'}
+        r = self._post(item, shown=stale)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json(), {'error': 'params_changed', 'code': 'params_changed',
+                                    'params': self.SWITCH})
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('open', ''))
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.pathway_confirmed_at)
+
+    def test_a_type_switch_the_page_showed_resolves(self):
+        item = self._item('pathway_type_switch', {**self.SWITCH, 'aliran_hint': 'sjkt'})
+        self.assertEqual(self._post(item, shown=dict(self.SWITCH)).status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
+
+    def test_a_pathway_confirm_whose_offer_moved_is_refused(self):
+        params = {'programme': 'Diploma Kejuruteraan', 'institution': 'Politeknik Contoh',
+                  'declared_programme': 'Asasi Sains', 'declared_institution': 'Kolej Contoh'}
+        item = self._item('pathway_confirm', params)
+        r = self._post(item, shown={**params, 'institution': 'Politeknik Lama'})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['params'], params)
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'open')
+
+    def test_a_missing_key_on_both_sides_is_the_same(self):
+        params = {'programme': 'Diploma Kejuruteraan', 'institution': 'Politeknik Contoh',
+                  'declared_programme': '', 'declared_institution': ''}
+        item = self._item('pathway_confirm', params)
+        shown = {'programme': 'Diploma Kejuruteraan', 'institution': 'Politeknik Contoh'}
+        self.assertEqual(self._post(item, shown=shown).status_code, 200)
+
+    def test_no_shown_is_accepted_as_before(self):
+        item = self._item('pathway_type_switch', self.SWITCH)
+        self.assertEqual(self._post(item).status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'resolved')
+
+
+class TestShownParamsCompare(TestCase):
+    """The compare behind item 7: only the keys a one-tap card is built from, normalised alike."""
+
+    def _changed(self, code, params, shown):
+        from apps.scholarship.check2_confirms import shown_params_changed
+        return shown_params_changed(ResolutionItem(code=code, params=params), shown)
+
+    def test_numbers_and_text_compare_alike(self):
+        for shown in ({'described': 5, 'size': 2}, {'described': '5', 'size': '2'},
+                      {'described': 5.0, 'size': ' 2'}):
+            with self.subTest(shown=shown):
+                self.assertFalse(self._changed('household_size_confirm',
+                                               {'described': 5, 'size': 2}, shown))
+        self.assertTrue(self._changed('household_size_confirm', {'described': 5, 'size': 2},
+                                      {'described': 6, 'size': 2}))
+
+    def test_another_code_never_counts_as_changed(self):
+        for code in ('pathway_undeclared', 'transport_cost_unknown'):
+            with self.subTest(code=code):
+                self.assertFalse(self._changed(code, {'programme': 'A'}, {'programme': 'B'}))
+
+    def test_a_shown_that_is_not_an_object_reads_as_empty(self):
+        self.assertTrue(self._changed('household_size_confirm', {'described': 5, 'size': 2}, 'x'))
+
+
+class TestNumbersChangedOnAStudentHouseholdAnswer(TestCase):
+    """Item 9: the officer's answered list keeps a student's household-size answer; the item says
+    (numbers_changed) when the numbers she confirmed are no longer today's, so the panel shows a
+    grey note and no tick. Every other item, and an open or officer-closed one, says False."""
+
+    def setUp(self):
+        from apps.scholarship.check2_queries import _sync_household_size_confirm
+        student = make_student(household_income=2000, household_size=2, receives_str=False,
+                               receives_jkm=False)
+        self.app = make_application('profile_complete', student=student, father_occupation='driver',
+                                    mother_occupation='homemaker', siblings_in_school=2,
+                                    siblings_in_tertiary=0, other_family_members=[])  # 5 > 2
+        self.sync = lambda may_ask=False: _sync_household_size_confirm(
+            self.app, {r.code: r for r in self.app.resolution_items.filter(source='check2')},
+            timezone.now(), may_ask=may_ask)
+        self.sync(may_ask=True)                             # raise the ask
+        self.item = self.app.resolution_items.get(code='household_size_confirm')
+
+    def _flag(self):
+        from apps.scholarship.serializers import ResolutionItemSerializer
+        self.item.refresh_from_db()
+        return ResolutionItemSerializer(self.item).data['numbers_changed']
+
+    def _grow(self):
+        self.app.siblings_in_school = 3                     # described 6, size 2
+        self.app.save(update_fields=['siblings_in_school'])
+
+    def test_an_open_ask_is_not_flagged(self):
+        self.assertFalse(self._flag())
+
+    def test_a_student_answer_on_todays_numbers_is_not_flagged(self):
+        resolve_item(self.item, text='confirmed', by='student')
+        self.assertFalse(self._flag())
+
+    def test_a_student_answer_on_old_numbers_is_flagged(self):
+        resolve_item(self.item, text='confirmed', by='student')
+        self._grow()
+        self.sync()                                         # past asking: the answer stays as it is
+        self.assertEqual((self.item.status, self.item.resolved_by), ('resolved', 'student'))
+        self.assertTrue(self._flag())
+
+    def test_an_officer_closed_ask_is_not_flagged(self):
+        self.item.status, self.item.resolved_by = 'resolved', 'officer@example.org'
+        self.item.save(update_fields=['status', 'resolved_by'])
+        self._grow()
+        self.assertFalse(self._flag())
+
+    def test_another_code_is_not_flagged(self):
+        other = ResolutionItem.objects.create(application=self.app, source='check2', code='pathway_confirm',
+                                              fact='pathway', kind='confirm', status='resolved',
+                                              resolved_by='student', params={})
+        from apps.scholarship.serializers import ResolutionItemSerializer
+        self.assertFalse(ResolutionItemSerializer(other).data['numbers_changed'])
+
+    def test_the_officer_detail_serves_the_flag(self):
+        from apps.scholarship.serializers_admin.detail_blocks import ServesTheDetailBlocks
+        from apps.scholarship.models import ScholarshipApplication
+        resolve_item(self.item, text='confirmed', by='student')
+        self._grow()
+        # Past the Completed stage: the cockpit's own sync may not re-ask, so the answer stays.
+        # (At the Completed stage it re-opens the ask on the new numbers instead: no flag needed.)
+        self.app.status = 'interviewed'
+        self.app.save(update_fields=['status'])
+        app = ScholarshipApplication.objects.get(pk=self.app.pk)
+        items = ServesTheDetailBlocks().get_resolution_items(app)
+        self.assertEqual([(i['code'], i['numbers_changed']) for i in items
+                          if i['code'] == 'household_size_confirm'], [('household_size_confirm', True)])

@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * "Record call" beside the parent/guardian phone (request #26, the owner's consent framing of
- * 2026-10-05): reasonable, RECORDED steps that the parent is on board — not fraud prevention.
+ * The "Record call" phone icon beside the parent/guardian phone on the Family & finances card (request #26, the
+ * owner's consent framing of 2026-10-05): reasonable, RECORDED steps that the parent is on board — not fraud prevention.
  *
  * Super + org_admin only (the caller decides who sees it; `AdminGuardianCallView` refuses everyone
  * else, with the correction's organisation fence). Two rules keep the record TRUE (second review):
@@ -21,7 +21,8 @@ import { useState } from 'react'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { recordGuardianCall, type GuardianCallOutcome } from '@/lib/admin-api'
 import { isValidMobile, toLocalPhone } from '@/lib/guardianPhone'
-import { GUARDIAN_REFUSAL } from './GuardianCorrect'
+import { GUARDIAN_REFUSAL, ICON_BUTTON_LAST } from './GuardianCorrect'
+import { HeaderIcon } from './HeaderIcons'
 import type { T } from './shared'
 
 /** Every outcome, and its (short — the catalogue rides on every route) label key. */
@@ -75,8 +76,8 @@ export function GuardianCallRecord({ appId, phone, t, onDone }: {
 
   if (!open) {
     return (
-      <button type="button" onClick={begin} className="ml-2 text-xs font-medium text-primary-600 hover:underline max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center">
-        {t('admin.scholarship.call.record')}
+      <button type="button" onClick={begin} aria-label={t('admin.scholarship.call.record')} className={ICON_BUTTON_LAST}>
+        <HeaderIcon name="phone" />
       </button>
     )
   }
@@ -84,7 +85,7 @@ export function GuardianCallRecord({ appId, phone, t, onDone }: {
   // No number on file: nothing was dialled, so the only honest record is the number now obtained.
   const outcomes = shown ? ALL : ['parent_number_corrected' as const]
   return (
-    <div role="dialog" aria-label={t('admin.scholarship.call.record')} className="mt-2 space-y-2 rounded-lg border border-ground-200 bg-ground-50 p-3">
+    <div role="dialog" aria-label={t('admin.scholarship.call.record')} className="mt-2 basis-full space-y-2 rounded-lg border border-ground-200 bg-ground-50 p-3">
       <select aria-label={t('admin.scholarship.call.record')} value={outcome} onChange={e => setOutcome(e.target.value as GuardianCallOutcome | '')} className={field}>
         <option value="">—</option>
         {outcomes.map(o => <option key={o} value={o}>{t(`admin.scholarship.call.${LABEL[o]}`)}</option>)}

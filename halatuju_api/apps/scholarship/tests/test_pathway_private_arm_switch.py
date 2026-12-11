@@ -80,7 +80,7 @@ class _OfferBase(TestCase):
     def setUp(self):
         self.profile = StudentProfile.objects.create(
             supabase_user_id=f'arm-{self.id()}', name='HARINISHA A/P ANANDAN',
-            nric='080219-10-1512', household_income=1800, household_size=4,
+            nric='030303-10-1512', household_income=1800, household_size=4,
         )
         self.app = ScholarshipApplication.objects.create(
             cohort=self.cohort, profile=self.profile, status='profile_complete',
@@ -123,11 +123,11 @@ class TestPathwaySwitch(_OfferBase):
         self._offer(fields={'programme': 'Asasi Teknologi Kejuruteraan',
                             'institution': 'Politeknik Nilai',
                             'candidate_name': 'HARINISHA A/P ANANDAN',
-                            'candidate_nric': '080219101512'}, superseded=True)
+                            'candidate_nric': '030303101512'}, superseded=True)
         return self._offer(fields={'programme': 'DSPD - Diploma Sains Komputer',
                                    'institution': 'Universiti Teknologi Malaysia',
                                    'candidate_name': 'HARINISHA A/P ANANDAN',
-                                   'candidate_nric': '080219101512'},
+                                   'candidate_nric': '030303101512'},
                            authenticity=live_auth)
 
     def test_switch_detected_any_to_any(self):
@@ -154,10 +154,47 @@ class TestPathwaySwitch(_OfferBase):
         self.assertNotIn('pathway_switched', _codes(pathway['unresolved']))
         self.assertIsNotNone(offer_pathway_switch(self.app))  # the banner still has its data
 
+    def _pathway_and_course(self):
+        from apps.scholarship import card_chips
+        pathway = {f['fact']: f for f in build_verdict(self.app)}['pathway']
+        live = ApplicantDocument.objects.get(application=self.app, doc_type='offer_letter',
+                                             superseded_at__isnull=True)
+        rows = card_chips.served_card_chips(live, card_chips._serializer())['rows']
+        return pathway, {r['key']: (r['status'], r['reason']) for r in rows}.get('pathway')
+
+    def test_a_confirm_after_the_live_offer_makes_the_switch_green(self):
+        # Key document v1.2 line 370 (owner 9 Dec): her "Use the course on my letter" tap, made at or
+        # after the live offer arrived, turns Course green; the banner data stays.
+        live = self._switch_pair(live_auth={'status': 'genuine', 'doc_seen': 'ua_offer'})
+        self.app.pathway_confirmed_at = live.uploaded_at + timezone.timedelta(minutes=5)
+        self.app.save(update_fields=['pathway_confirmed_at'])
+        pathway, course = self._pathway_and_course()
+        self.assertEqual(pathway['status'], 'verified')
+        self.assertEqual(course[0], 'verified')
+        self.assertIsNotNone(offer_pathway_switch(self.app))
+
+    def test_a_confirm_before_a_newer_offer_keeps_the_switch_amber(self):
+        # The tap was for an EARLIER letter: the newer offer still shows amber 'switched' (owner Q2).
+        live = self._switch_pair(live_auth={'status': 'genuine', 'doc_seen': 'ua_offer'})
+        self.app.pathway_confirmed_at = live.uploaded_at - timezone.timedelta(days=1)
+        self.app.save(update_fields=['pathway_confirmed_at'])
+        pathway, course = self._pathway_and_course()
+        self.assertEqual(pathway['status'], 'review')
+        self.assertEqual(course, ('partial', 'switched'))
+
+    def test_a_confirmed_private_arm_switch_is_still_cant_verify(self):
+        live = self._switch_pair(live_auth={'status': 'not_offer_letter', 'doc_seen': 'ua_offer'})
+        self.app.pathway_confirmed_at = live.uploaded_at + timezone.timedelta(minutes=5)
+        self.app.save(update_fields=['pathway_confirmed_at'])
+        pathway, course = self._pathway_and_course()
+        self.assertEqual(pathway['status'], 'gap')
+        self.assertNotEqual(course[0], 'verified')
+
     def test_private_arm_switch_is_fail(self):
         # The #13 shape: switched INTO a private continuing-education arm → the veto makes it
-        # not_offer_letter (−2) → Unsure (S6: no Pathway chip stacks on it, 2026-11-02 table) and the
-        # submission blocks (rule 1). The verdict comes from the veto, not the switch.
+        # not_offer_letter → Can't verify and the submission blocks (rule 1). The verdict comes
+        # from the veto, not the switch. P2b2: Type red not-official = 6 points = Can't verify
+        # (key doc Pathway table, line 353; docs/decisions.md:21994-21996).
         self._switch_pair(live_auth={'status': 'not_offer_letter', 'doc_seen': 'ua_offer'})
         self.app.pathway_confirmed_at = timezone.now()
         self.app.save(update_fields=['pathway_confirmed_at'])
@@ -165,7 +202,7 @@ class TestPathwaySwitch(_OfferBase):
             application=self.app, doc_type='offer_letter', superseded_at__isnull=True).first()
         self.assertEqual(offer_official_status(offer), 'not_genuine')
         pathway = {f['fact']: f for f in build_verdict(self.app)}['pathway']
-        self.assertEqual(pathway['status'], 'recommend')     # Unsure — from the veto, not the switch
+        self.assertEqual(pathway['status'], 'gap')           # Can't verify — from the veto, not the switch
         from apps.scholarship.pathway_engine import offer_fails
         self.assertTrue(offer_fails(offer))
         self.assertIsNotNone(offer_pathway_switch(self.app))

@@ -355,7 +355,7 @@ const DYNAMIC: Array<[string, string[]]> = [
   // ── The Administration hub cards and roles, and the sponsor tabs: keys OUTSIDE the namespace
   //    whose page depends on them, which is why each old guard asserted them by hand.
   ['the Administration panel’s roles and Sources card',
-    ['admin.role.org_admin', 'admin.role.qc',
+    ['admin.role.org_admin', 'admin.role.reviewer',
      'admin.administration.sources', 'admin.administration.sourcesSub']],
   ['the three sponsor tab labels',
     ['admin.sponsors.tabSponsors', 'admin.sponsors.tabEmails', 'admin.sponsors.tabTerms']],

@@ -19,14 +19,14 @@
  */
 import { screen, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildDocument } from '@/test/adminApplicationDetail'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 import type { IncomeShownAnswer, IncomeShownMap } from '@/lib/incomeShown'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 const MISSING = 'admin.scholarship.docsDrawer.pill.missing'
 const NOT_USABLE = 'admin.scholarship.docsDrawer.notUsable.label'
@@ -73,6 +73,21 @@ describe('an unusable income document is listed, marked, and chased', () => {
     expect(income.getAllByText(MISSING)).toHaveLength(1)                // the income slot
   })
 
+  it('a slip OLDER THAN 12 MONTHS of a recently unemployed earner: listed, with its reason (job-list split)', async () => {
+    const slip = buildDocument('salary_slip', { id: 404, household_member: 'father' })
+    renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: {
+      documents: [fatherIc(), slip],
+      income_shown: shownFor({
+        unusable: [{ doc_id: 404, doc_type: 'salary_slip', reason: 'too_old' }] }),
+    } })
+    await loaded()
+    const income = within(incomeBlock())
+    expect(income.getByTitle(FILE('salary_slip'))).toBeTruthy()
+    expect(income.getByText(NOT_USABLE, { exact: false })).toBeTruthy()
+    expect(income.getByText(REASON('too_old'), { exact: false })).toBeTruthy()
+    expect(income.getAllByText(MISSING)).toHaveLength(1)
+  })
+
   it('⚠ A BLANK EPF: the same treatment — nothing could be read off it', async () => {
     const epf = buildDocument('epf', { id: 402, household_member: 'father' })
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: {
@@ -89,7 +104,7 @@ describe('an unusable income document is listed, marked, and chased', () => {
 
   it('a DECLARED amount + a letter that READ is evidence — no Missing row, no reason', async () => {
     // The owner's third way (2026-07-25). This household could submit and was chased for a payslip
-    // it cannot produce (F1, application 144 / Janani); the panel now agrees it is evidenced.
+    // it cannot produce (F1, application 144 / Revathi); the panel now agrees it is evidenced.
     const letter = buildDocument('income_support_doc', { id: 403, household_member: 'father' })
     renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: {
       documents: [fatherIc(), letter],

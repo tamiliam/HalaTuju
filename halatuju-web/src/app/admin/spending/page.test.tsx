@@ -80,12 +80,12 @@ const OVERVIEW: api.SpendingOverview = {
   ],
   students: [
     { application_id: 7, name: 'NURUL TEST', transactions: 24, spent: '400.00',
-      unplaced: '20.00', paid: '600.00', balance: '200.00' },
+      unplaced: '20.00', paid: '600.00', balance: '200.00', duitnow_received: '0.00' },
     // ⚠ A NEGATIVE BALANCE IS REAL: the wallet is the student's own and a parent may top it
     // up, so they can spend more than we released. It must render, and it must not read as
     // an error — the officer is the person who should notice it and ask.
     { application_id: 8, name: 'AMIR TEST', transactions: 3, spent: '90.00',
-      unplaced: '0.00', paid: '50.00', balance: '-40.00' },
+      unplaced: '0.00', paid: '50.00', balance: '-40.00', duitnow_received: '75.00' },
   ],
   wallet_gaps: { unseen_students: [], shared_wallets: {}, data_to: '2026-08-31' },
   categories: [
@@ -815,6 +815,57 @@ describe('the Students tab', () => {
     expect(bodyRows()[0].textContent).toContain('AMIR TEST')
   })
 
+  it('has a DuitNow column straight after Balance (spending item 5)', async () => {
+    render(<SpendingPage />)
+    await openTab('students')
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent || '')
+    const balance = headers.findIndex((h) => h.includes('admin.spending.students.balance'))
+    expect(balance).toBeGreaterThan(-1)
+    expect(headers[balance + 1]).toContain('admin.spending.students.duitnow')
+    expect(headers).toHaveLength(balance + 2)   // the last column: nothing after it
+  })
+
+  it('shows DuitNow received in the money format, and a zero as RM0.00', async () => {
+    render(<SpendingPage />)
+    await openTab('students')
+    const nurul = bodyRows().find((r) => (r.textContent || '').includes('NURUL TEST'))!
+    const amir = bodyRows().find((r) => (r.textContent || '').includes('AMIR TEST'))!
+    const last = (r: HTMLElement) => within(r).getAllByRole('cell').slice(-1)[0].textContent
+    expect(last(nurul)).toBe('RM0.00')
+    expect(last(amir)).toBe('RM75.00')
+  })
+
+  it('lists DuitNow as one more item on each phone card', async () => {
+    render(<SpendingPage />)
+    await openTab('students')
+    const cards = within(screen.getByTestId('student-cards'))
+    expect(cards.getAllByText(/admin\.spending\.students\.duitnow/)).toHaveLength(2)
+    expect(cards.getByText('RM75.00')).not.toBeNull()
+  })
+
+  it('shows RM0.00 when a row carries no DuitNow figure (an older API), table and card', async () => {
+    // Review round 1, nit 5: a missing field must read as none, never "RMNaN" or a blank.
+    const { duitnow_received: _gone, ...older } = OVERVIEW.students[0]
+    // The cast stands for a server that does not send the field, which the type says it always does.
+    const row = { ...older, unplaced: '5.00', balance: '10.00' } as (typeof OVERVIEW.students)[number]
+    mockApi.getSpendingOverview.mockResolvedValue({ ...OVERVIEW, students: [row] })
+    render(<SpendingPage />)
+    await openTab('students')
+    const shown = bodyRows().find((r) => (r.textContent || '').includes('NURUL TEST'))!
+    expect(within(shown).getAllByRole('cell').slice(-1)[0].textContent).toBe('RM0.00')
+    const cards = within(screen.getByTestId('student-cards'))
+    expect(cards.getAllByText('RM0.00')).toHaveLength(1)
+  })
+
+  it('sorts by DuitNow received, largest first', async () => {
+    render(<SpendingPage />)
+    await openTab('students')
+    fireEvent.click(screen.getByRole('button', { name: /admin\.spending\.students\.duitnow/ }))
+    expect(bodyRows()[0].textContent).toContain('AMIR TEST')
+    fireEvent.click(screen.getByRole('button', { name: /admin\.spending\.students\.duitnow/ }))
+    expect(bodyRows()[0].textContent).toContain('NURUL TEST')
+  })
+
   it('says so when nobody has spent anything', async () => {
     mockApi.getSpendingOverview.mockResolvedValue({ ...OVERVIEW, students: [] })
     render(<SpendingPage />)
@@ -862,13 +913,6 @@ describe('who may open it', () => {
     for (const role of ['super', 'org_admin', 'admin'] as const) {
       expect(canAccess('/admin/spending', role)).toBe(true)
     }
-  })
-
-  it('refuses finance, unlike the Payments page next door', () => {
-    // ⚠ `_b40_scope` promises a finance admin never sees student data beyond the Payments
-    // allowlist. This screen carries names beside purchases, so the pair must stay apart.
-    expect(canAccess('/admin/payments', 'finance')).toBe(true)
-    expect(canAccess('/admin/spending', 'finance')).toBe(false)
   })
 
   it('refuses a reviewer and a partner', () => {

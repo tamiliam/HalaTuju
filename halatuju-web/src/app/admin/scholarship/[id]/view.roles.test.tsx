@@ -17,14 +17,18 @@
  *    stage gate is `ORG_REJECT_FROM` — one status. A card rendered outside either is not a
  *    cosmetic bug: it is a button that looks live and answers 400 or 403.
  */
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit, ASSIGNED_ADMIN_ID } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded, ASSIGNED_ADMIN_ID } from '@/test/renderCockpit'
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 
 installCockpitConsoleGuard()
 
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = async () => {
+  const student = await cockpitLoaded()
+  await act(async () => { await import('./view/QcPanel'); await new Promise((r) => setTimeout(r, 0)) })
+  return student
+}
 const qcPanel = () => screen.queryByText('admin.scholarship.qcDecision.title')
 const rejectCard = () => screen.queryByRole('button', { name: 'admin.scholarship.orgReject.start' })
 /** Access S1: the panel reads the served `can_qc` (`views_admin.base.may_qc`, the QC door's own key) and the
@@ -34,7 +38,7 @@ const QC_WRITER = { can_write: true, can_cancel_decline: true, can_tranche: true
 
 // ── The QC gate ──────────────────────────────────────────────────────────────────────────────
 describe('the QC decision panel at AWAITING QC', () => {
-  it.each(['super', 'qc', 'org_admin'] as const)('%s may act as the second pair of eyes',
+  it.each(['super', 'reviewer', 'org_admin'] as const)('%s may act as the second pair of eyes',
     async (role) => {
       renderCockpit({ role, writes: QC, stage: 'awaiting_qc', build: { outcome: 'recommend' } })
       await loaded()
@@ -43,7 +47,7 @@ describe('the QC decision panel at AWAITING QC', () => {
       expect(screen.getByRole('button', { name: 'admin.scholarship.qcDecision.reopen' })).toBeTruthy()
     })
 
-  it.each(['reviewer', 'admin', 'finance', 'partner'] as const)('%s does not', async (role) => {
+  it.each(['reviewer', 'admin', 'partner'] as const)('%s does not', async (role) => {
     renderCockpit({ role, stage: 'awaiting_qc', build: { outcome: 'recommend' } })
     await loaded()
     expect(qcPanel()).toBeNull()
@@ -57,7 +61,7 @@ describe('the QC decision panel at AWAITING QC', () => {
     await loaded()
     expect(qcPanel()).toBeTruthy()
     admin.unmount()
-    renderCockpit({ role: 'qc', permissions: ['see_all'],
+    renderCockpit({ role: 'reviewer', permissions: ['see_all'],
       stage: 'awaiting_qc', build: { outcome: 'recommend' } })
     await loaded()
     expect(qcPanel()).toBeNull()
@@ -75,7 +79,7 @@ describe('the QC decision panel at AWAITING QC', () => {
     // Two-person control. Signed in as a `qc` whose own admin id IS the assignee's.
     // The server's separation rule answers it (`qc_refusal`); the cockpit shows that answer.
     renderCockpit({
-      role: 'qc', adminId: ASSIGNED_ADMIN_ID, writes: QC,
+      role: 'reviewer', adminId: ASSIGNED_ADMIN_ID, writes: QC,
       stage: 'awaiting_qc', build: { outcome: 'recommend', qc_refusal: 'self_qc_forbidden' },
     })
     await loaded()
@@ -86,7 +90,7 @@ describe('the QC decision panel at AWAITING QC', () => {
   it('reads CONFIRM DECLINE, not Accept, when the verdict is a decline', async () => {
     // A decline at QC confirms a REJECTION, not a recommendation (owner 2026-07-19). The red
     // primary button is the whole difference between upholding a decline and awarding a bursary.
-    renderCockpit({ role: 'qc', writes: QC_WRITER, stage: 'awaiting_qc', build: { outcome: 'decline' } })
+    renderCockpit({ role: 'reviewer', writes: QC_WRITER, stage: 'awaiting_qc', build: { outcome: 'decline' } })
     await loaded()
     expect(screen.getByRole('button',
       { name: 'admin.scholarship.qcDecision.confirmDecline' })).toBeTruthy()
@@ -99,7 +103,7 @@ describe('the QC decision panel at AWAITING QC', () => {
 
   it('is not offered before the case reaches QC, nor after', async () => {
     for (const stage of ['interviewing', 'recommended'] as const) {
-      const view = renderCockpit({ role: 'qc', writes: QC, stage })
+      const view = renderCockpit({ role: 'reviewer', writes: QC, stage })
       await loaded()
       expect(qcPanel()).toBeNull()
       view.unmount()
@@ -107,7 +111,7 @@ describe('the QC decision panel at AWAITING QC', () => {
   })
 
   it('accepting sends the QC decision, with no comment attached', async () => {
-    const { api } = renderCockpit({ role: 'qc', writes: QC_WRITER, stage: 'awaiting_qc',
+    const { api } = renderCockpit({ role: 'reviewer', writes: QC_WRITER, stage: 'awaiting_qc',
                                     build: { outcome: 'recommend' } })
     await loaded()
     api.recordQcDecision.mockResolvedValue(buildApplicationDetail('recommended'))
@@ -122,7 +126,7 @@ describe('the QC decision panel at AWAITING QC', () => {
 
   it('reopening refuses to send until the gaps are written down', async () => {
     // The comment is emailed to the reviewer and is the only thing telling her what to fix.
-    const { api } = renderCockpit({ role: 'qc', writes: QC_WRITER, stage: 'awaiting_qc',
+    const { api } = renderCockpit({ role: 'reviewer', writes: QC_WRITER, stage: 'awaiting_qc',
                                     build: { outcome: 'recommend' } })
     await loaded()
     fireEvent.click(screen.getByRole('button', { name: 'admin.scholarship.qcDecision.reopen' }))
@@ -156,7 +160,7 @@ describe('rejecting a stuck applicant outright', () => {
     expect(rejectCard()).toBeTruthy()
   })
 
-  it.each(['reviewer', 'admin', 'qc', 'finance'] as const)('%s is not', async (role) => {
+  it.each(['reviewer', 'admin'] as const)('%s is not', async (role) => {
     renderCockpit({ role, stage: 'shortlisted' })
     await loaded()
     expect(rejectCard()).toBeNull()

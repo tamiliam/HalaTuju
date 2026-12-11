@@ -3,7 +3,7 @@ Academic verification (Sprint 2 of the verification-verdict roadmap).
 
 Two checks the officer otherwise does by eye, against the results slip:
   - **Completeness** — is every subject ON the slip entered in the system?
-    (Theresa entered 8 of her 10 — missing Moral + Tamil Literature.)
+    (One student entered 8 of her 10 — missing Moral + Tamil Literature.)
   - **Accuracy** — for the subjects entered, do the TYPED grades match the
     grades printed on the slip? Typed and OCR'd are two independent readings;
     agreement is strong verification, disagreement pinpoints the one cell.
@@ -378,7 +378,7 @@ def _slip_name(rows):
 # The SPM exam YEAR must be read from the exam TITLE / foot label — never a stray 20xx elsewhere on
 # the page. A downloaded slip prints the DOWNLOAD timestamp at the very top ("12/04/2026, 07:25 …"),
 # so a naive "first 20xx in the text" grabs the print year (2026), not the exam year (2025) — #8
-# YESWINDRAN read "TAHUN 2026" off a 2025 slip → a false amber "off-cohort" chip. Anchor to the
+# One case read "TAHUN 2026" off a 2025 slip → a false amber "off-cohort" chip. Anchor to the
 # label; return '' rather than a wrong year (better no chip than a lie).
 _EXAM_YEAR_ANCHORS = (
     r'PELAJARAN\s+MALAYSIA\s+TAHUN\s+(20\d{2})',   # "SIJIL PELAJARAN MALAYSIA TAHUN 2025" (slip+cert)
@@ -449,8 +449,8 @@ def _declared_subject_count(full_upper: str):
 def parse_spm_slip(words):
     """Deterministic positional parse of SPM-slip OCR words →
     ``{candidate_name, exam, results: [{subject, grade, band}]}``, or **None** to fall
-    back to Gemini (not an SPM slip, fewer than 3 subject rows recognised, or fewer rows
-    than the slip's own declared subject total — an under-read)."""
+    back to Gemini (not an SPM slip, fewer than 3 subject rows recognised, or an under-read:
+    `slip_guard.under_read` — short of the printed total, a compulsory subject, an orphan line)."""
     rows = _group_rows(words)
     if not rows:
         return None
@@ -474,14 +474,15 @@ def parse_spm_slip(words):
     # so flattened OCR splits each grade from its subject (dropping subjects AND mis-pairing
     # the ones it keeps with a neighbour's grade). A partial/mis-aligned read is worse than no
     # read, so discard it → the Gemini IMAGE reader handles the 2-D table. (#66/doc912:
-    # declared SEPULUH=10, positional parse recovered only 4, 3 of them mis-graded.)
-    declared = _declared_subject_count(full)
-    if declared and len(results) < declared:
+    # declared SEPULUH=10, positional parse recovered only 4, 3 of them mis-graded.) Since spm_slip
+    # 1.4.0 also a total split from its JUMLAH, a missing compulsory subject, an orphan line (doc 6921).
+    from .slip_guard import under_read
+    if under_read(rows, results, _declared_subject_count(full)):
         return None
     # The slip's measured tilt (0.0 when upright; ~±90 for a sideways photo). Surfaced so the
     # help coach can give POINTED advice — "your slip was at an angle, retake it flat" — but
     # ONLY when the skew actually coincides with a doubtful read (a cleanly-read rotated slip
-    # like Pavalaharasi's must not be nagged). The verdict layer decides; this just reports it.
+    # like Yazhini's must not be nagged). The verdict layer decides; this just reports it.
     usable = [w for w in (words or []) if (w.get('text') or '').strip()]
     skew = round(_dominant_angle(usable), 1)
     # _debug_rows: the raw grouped OCR lines (top-to-bottom) — a temporary diagnostic so
@@ -687,6 +688,9 @@ def student_slip_check(doc) -> dict:
         'exam_year_status': exam_year_status, 'was_skewed': was_skewed,
         'missing': cmp['missing'], 'mismatched': cmp['mismatched'],
         'uncertain': cmp['uncertain'], 'slip_count': cmp['slip_count'], 'extra': cmp['extra'],
+        # #807 (owner 1 Dec): CHIP ONLY. A short read that left a typed subject unchecked. Only
+        # ``doc_chips_academic`` reads it (Subjects amber); 'subjects' above and every verdict stay.
+        'subjects_short': bool(cmp.get('short_read')) and bool(cmp.get('unchecked')),
     }
 
 
@@ -721,8 +725,10 @@ def semester_check(doc) -> dict:
         nric_status = 'no_ref'
     else:
         nric_status = 'match' if vision.nric_match(nric, snric) else 'mismatch'
-    return {'name': name, 'nric': nric, 'cgpa': cgpa,
-            'name_status': name_status, 'nric_status': nric_status}
+    # Semester method Phase 2a: a semester-reader read also serves its statuses; an old read is unchanged.
+    from .semester_status import semester_statuses
+    return semester_statuses(vf, f, {'name': name, 'nric': nric, 'cgpa': cgpa,
+                                     'name_status': name_status, 'nric_status': nric_status})
 
 
 # Conduct rating → quality (owner 2026-07-15): a good rating chips green, a poor one RED (a reviewer
@@ -755,9 +761,8 @@ def _school_match(cert: str, profile: str) -> str:
     Kebangsaan). Pure; never raises.
 
     Both sides go through ``school_name_core`` (owner, 2026-10-31): the NAME is compared, never the
-    ", TOWN" our lists add to a same-name school ("SMK CONVENT, TAIPING" is "SMK CONVENT" here). ⚠ The
-    SPM slip's school tick is PAUSED (decisions.md 2026-10-30) and has no code yet; when it is built,
-    compare through THIS function so the same rule holds."""
+    ", TOWN" our lists add to a same-name school ("SMK CONVENT, TAIPING" is "SMK CONVENT" here). The
+    SPM slip's school (TD-733, `academic_compare.slip_school`) is compared through THIS function too."""
     a, b = _school_tokens(school_name_core(cert)), _school_tokens(school_name_core(profile))
     if not a or not b:
         return 'no_ref'

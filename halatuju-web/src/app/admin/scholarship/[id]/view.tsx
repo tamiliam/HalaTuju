@@ -30,7 +30,7 @@ import { useT } from '@/lib/i18n'
 import { effectiveRole } from '@/lib/navigation'
 import { holdsDoor, mayOpen } from '@/lib/pageGuard'
 import { usePinProgramme } from '@/lib/programmeScopeCore'
-import InterviewScheduleCard from '@/components/admin/InterviewScheduleCard'
+import { LazyInterviewScheduleCard } from './view/LazyInterviewSchedule'   // first-load budget, 25 Nov
 import RecordState from '@/components/admin/RecordState'
 import {
   getScholarshipApplication,
@@ -43,10 +43,12 @@ import {
 import { PRE_INTERVIEW_CATEGORY } from '@/lib/applicationStatus'
 import { nudgeButton } from '@/lib/blockers'
 import { showsNotesCard, showsDocumentsAndPredictionBoxes } from '@/lib/cockpitStages'
-import DocViewer, { type ViewerDoc } from '@/components/DocViewer'
+import type { ViewerDoc } from '@/components/DocViewer'
+import { LazyDocViewer } from './view/LazyDocViewer'
 
 import { GroupLabel } from './view/shared'
-import { CockpitHeader } from './view/CockpitHeader'
+import { HeaderBanners } from './view/HeaderBanners'
+import { CaseHeader } from './view/CaseHeader'
 import { ApplicantCards, householdFigures } from './view/ApplicantCards'
 import { VerificationVerdict } from './view/VerificationVerdict'
 import { GeneratedProfile, StudentOwnWords } from './view/GeneratedProfile'
@@ -55,13 +57,13 @@ import { RefereesPanel, InterviewStage } from './view/InterviewPanels'
 import { DocumentsDrawer } from './view/DocumentsDrawer'
 import { RateAndEstimate } from './view/RateAndEstimate'
 import { BlockersPanel } from './view/BlockersPanel'
-import { QcPanel } from './view/QcPanel'
-import { ReverifyIcCard } from './view/ReverifyIcCard'   // TD-378
+import { LazyQcPanel, qcShows } from './view/LazyQcPanel'   // chip S3 bundle trim
+import { LazyReverifyIcCard, needsIcReverify } from './view/LazyReverifyIcCard'   // TD-378, bundle trim
 import { OrgRejectPanel } from './view/OrgRejectPanel'
 import { AssignAndWitness } from './view/AssignAndWitness'
 import { LazyPreInterviewOption, LazyPreInterviewRecord } from './view/LazyPreInterview'   // request #75
 import { ReviewerNotesCard } from './view/ReviewerNotesCard'
-import { PostAwardPanels } from './view/PostAwardPanels'
+import { LazyPostAwardPanels, postAwardShows } from './view/LazyPostAwardPanels'   // first-load budget, 4 Dec
 import { LazyWithdrawAwardCard } from './view/LazyWithdrawAwardCard'
 import { DecisionCard } from './view/DecisionCard'
 import { DecisionBar, decisionBarShows } from './view/DecisionBar'
@@ -151,8 +153,8 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   // `may_qc`; the backend separation guard still answers `qc_refusal`), `can_close_pre_award` (the close door's
   // pre-award test) and `case_stage` (the decision bar shows only on an open case: the verdict door answers
   // `case_closed` otherwise). drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
-  const served = useRef({ write: false, cancelDecline: false, tranche: false, qc: false, closePreAward: false, caseOpen: false })
-  if (typeof app?.can_write === 'boolean') served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, caseOpen: app.case_stage === 'open' }
+  const served = useRef({ write: false, cancelDecline: false, tranche: false, qc: false, closePreAward: false, canReopen: false, grantUploads: false, caseOpen: false })
+  if (typeof app?.can_write === 'boolean') served.current = { write: app.can_write, cancelDecline: app.can_cancel_decline === true, tranche: app.can_tranche === true, qc: app.can_qc === true, closePreAward: app.can_close_pre_award === true, canReopen: app.can_reopen_decision === true, grantUploads: app.can_grant_uploads === true, caseOpen: app.case_stage === 'open' }
   const canWrite = served.current.write, canTranche = served.current.tranche, canQc = served.current.qc
   const [caseSummary, setCaseSummary] = useState<VerdictCaseSummary | null>(null)
   const [profile, setProfile] = useState<AdminSponsorProfile | null>(null)
@@ -231,11 +233,15 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
         postAward.setBursary(d.bursary_agreement ?? null)
       })
       .catch(() => { if (id === liveId.current) setError(t('admin.scholarship.loadFailed')) })
-    getAssignableAdmins({ token }, id).then((r) => setAdmins(r.admins)).catch(() => {})   // TD-634: per case
     // Check-2 case summary — fetched lazily (in parallel), server-cached; dark-flag aware.
     getVerdictCaseSummary(id, { token })
       .then((s) => { if (id === liveId.current) setCaseSummary(s) }).catch(() => {})
   }, [token, id, live, liveId, setApp])
+  // TD-851: the picker's list sits behind the assign door, so a viewer without it never asks for it.
+  useEffect(() => {
+    if (!token || !id || !canAssign) return
+    getAssignableAdmins({ token }, id).then((r) => setAdmins(r.admins)).catch(() => {})   // TD-634: per case
+  }, [token, id, canAssign])
 
   // Re-check 4: nothing is drawn against a record that is not this case's (the key makes it so).
   if (!app || app.id !== id) return <RecordState loading={!error} />
@@ -280,7 +286,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   } = postAward
   return (
     <div className="space-y-4 pb-10">
-      <DocViewer doc={viewerDoc} onClose={() => setViewerDoc(null)} />
+      {viewerDoc && <LazyDocViewer doc={viewerDoc} onClose={() => setViewerDoc(null)} />}
       {q && (
         <ConfirmSheet
           t={t} title={t(q.title)} question={t(q.question)} confirmLabel={t(q.title)}
@@ -288,16 +294,13 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
           onCancel={() => actions.setAsk(null)} onConfirm={actions.confirmAsk}
         />
       )}
-      <CockpitHeader
-        app={app} t={t} vtip={vtip} busy={busy} canWrite={canWrite} canCancelDecline={served.current.cancelDecline}
+      <HeaderBanners
+        app={app} t={t} busy={busy} canWrite={canWrite} canCancelDecline={served.current.cancelDecline}
         doCancelDecline={doCancelDecline} doHoldAward={doHoldAward}
       />
+      <CaseHeader app={app} t={t} vtip={vtip} canWrite={canWrite} />
 
-
-      <ApplicantCards
-        app={app} t={t} vtip={vtip} {...household}
-        canCorrectGuardian={canAssign} onGuardianCorrected={refreshApp}
-      />
+      <ApplicantCards app={app} t={t} vtip={vtip} {...household} canCorrectGuardian={canAssign} onGuardianCorrected={refreshApp} />
 
 
       {/* Review & actions — interactive panels. Hidden only for PRE-shortlist
@@ -348,7 +351,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
       {/* Interview scheduling — the assigned reviewer proposes times (dark behind the flag) */}
       {app.interview_schedule?.enabled && app.assigned_to_id != null &&
         ['profile_complete', 'interviewing'].includes(app.status) && (
-        <InterviewScheduleCard
+        <LazyInterviewScheduleCard
           appId={id} token={token || ''} schedule={app.interview_schedule}
           onChange={(s) => setApp((prev) => (prev?.id === app.id ? { ...prev, interview_schedule: s } : prev))}
         />
@@ -370,7 +373,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
 
       {showsDocumentsAndPredictionBoxes(app.status) && (
         <DocumentsDrawer
-          app={app} t={t} busy={busy} canWrite={canWrite} setViewerDoc={setViewerDoc} doReRunVision={doReRunVision}
+          app={app} t={t} busy={busy} canWrite={canWrite} canGrantUploads={served.current.grantUploads} token={token} setViewerDoc={setViewerDoc} doReRunVision={doReRunVision}
         />
       )}
 
@@ -392,7 +395,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
 
 
       <DecisionCard
-        app={app} t={t} busy={busy} canWrite={canWrite} isSuper={isSuper} error={error}
+        app={app} t={t} busy={busy} canWrite={canWrite} canReopen={served.current.canReopen} error={error}
         decisionLocked={decisionLocked} decisionReopened={decisionReopened} decisionRecorded={decisionRecorded} caseOpen={served.current.caseOpen}
         reopenOpen={reopenOpen} setReopenOpen={setReopenOpen} reopenReason={reopenReason}
         setReopenReason={setReopenReason} doReopenDecision={doReopenDecision} doCancelReopen={doCancelReopen}
@@ -411,15 +414,19 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
       />
 
 
-      <ReverifyIcCard app={app} t={t} token={token} busy={busy} canQc={canQc} onDone={showReply} />
-      <QcPanel
-        app={app} t={t} busy={busy} canQc={canQc} doQcDecision={doQcDecision}
-        qcReopenOpen={qcReopenOpen} setQcReopenOpen={setQcReopenOpen}
-        qcComments={qcComments} setQcComments={setQcComments}
-        qcRejectMode={qcRejectMode} setQcRejectMode={setQcRejectMode}
-        qcOverrideOpen={qcOverrideOpen} setQcOverrideOpen={setQcOverrideOpen}
-        qcOverrideReason={qcOverrideReason} setQcOverrideReason={setQcOverrideReason}
-      />
+      {needsIcReverify(app, canQc) && (
+        <LazyReverifyIcCard app={app} t={t} token={token} busy={busy} canQc={canQc} onDone={showReply} />
+      )}
+      {qcShows(app, canQc) && (
+        <LazyQcPanel
+          app={app} t={t} busy={busy} canQc={canQc} doQcDecision={doQcDecision}
+          qcReopenOpen={qcReopenOpen} setQcReopenOpen={setQcReopenOpen}
+          qcComments={qcComments} setQcComments={setQcComments}
+          qcRejectMode={qcRejectMode} setQcRejectMode={setQcRejectMode}
+          qcOverrideOpen={qcOverrideOpen} setQcOverrideOpen={setQcOverrideOpen}
+          qcOverrideReason={qcOverrideReason} setQcOverrideReason={setQcOverrideReason}
+        />
+      )}
 
 
       {/* Owner 2026-11-23: a reject before interview shows its record FIRST, the "Rejection
@@ -457,7 +464,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
 
       </div>{/* end cockpit grid */}
 
-      <PostAwardPanels
+      {postAwardShows(app, served.current.closePreAward) && <LazyPostAwardPanels
         app={app} t={t} busy={busy} isSuper={isSuper} canWrite={canWrite} canTranche={canTranche} canClosePreAward={served.current.closePreAward} mayOpenFile={mayOpen('/admin/scholars', role)}
         bursary={bursary} bursaryMsg={bursaryMsg}
         doCountersignBursary={doCountersignBursary} doWitnessBursary={doWitnessBursary}
@@ -467,7 +474,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
         doSetSubstate={doSetSubstate}
         closeReason={closeReason} setCloseReason={setCloseReason}
         closeMsg={closeMsg} doClose={doClose}
-      />
+      />}
       {(app.withdrawal_request?.status || app.withdrawal_request?.your_step) && <LazyWithdrawAwardCard app={app} t={t} token={token} onChanged={setApp} />}
 
       {/* Mobile M6b: a phone's way back to the decision. It jumps; it never saves (see DecisionBar). */}

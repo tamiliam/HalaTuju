@@ -61,7 +61,7 @@ from django.urls import resolve
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort,
-    make_org, make_programme, make_shortlistable_student, make_source,
+    make_org, make_programme, make_shortlistable_student, make_source, make_working_admin,
 )
 from apps.scholarship.tests.test_income_whose_str_vouches import WhoseStrBase
 from apps.scholarship.tests.test_assign_query_budget import ASSIGN_BUDGETS
@@ -721,11 +721,14 @@ class TestTheStaffListsQueryBudget(TestCase):
         n = int(size.split('-')[0])
         org = make_org()
         for i in range(n):
-            staff = make_admin('reviewer' if i % 2 else 'finance', owning_org=org)
+            # Working staff (signed in), as on 2026-12-01: the lists' size is the working staff's.
+            staff = make_working_admin('reviewer' if i % 2 else 'finance', owning_org=org)
             if not i % 2:                    # a finance person GIVEN review: a custom set
                 PartnerAdmin.objects.filter(pk=staff.pk).update(
                     permissions=['payments_approve', 'review'])
-        client = authed_client(make_admin('org_admin', owning_org=org))
+                from apps.courses import staff_membership   # S6b: a key seats no one; they are ADDED
+                staff_membership.join(staff, 'reviewer')
+        client = authed_client(make_working_admin('org_admin', owning_org=org))   # listed too: signed in
         url = f'/{route}'
         self.assertEqual(client.get(url).status_code, 200)            # warm-up, as above
         with CaptureQueriesContext(connection) as captured:
@@ -840,7 +843,7 @@ class TestTheProgrammesLandingQueryBudget(TestCase):
         n = int(fixture.split('-')[-2])
         org = make_org()
         gifts = [make_programme(organisation=org) for _ in range(1 if 'mentor' in fixture else n)]
-        mentor = make_admin('mentor', owning_org=org)
+        mentor = make_admin('mentor', owning_org=org, first_seen_at=timezone.now())   # S6b: a member
         for i in range(n if 'mentor' in fixture else len(gifts)):
             cohort = make_cohort(programme=gifts[i % len(gifts)])
             make_application('submitted', cohort=cohort)

@@ -6,7 +6,7 @@
  * group pages the viewer may open (U4); a group page opened for somebody not in that group replaces itself
  * with their first group page, or the Staff tab when they are in none (item 6, U5).
  */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import AdminGroupPage from './AdminGroupPage'
 import ReviewerGroupPage from './ReviewerGroupPage'
 import MentorGroupPage from './MentorGroupPage'
@@ -82,7 +82,7 @@ describe('U2: each group page draws only its own parts; About on all three (U3)'
     expect(screen.queryByTestId('perm-section-admins')).toBeNull()
   })
 
-  it('the mentor page: mentor figures and scholars, About; no reviewer parts, no Permissions tab', async () => {
+  it('the mentor page: mentor figures and scholars, About; no reviewer parts; the Permissions tab is the Mentor switches (S6d part 4)', async () => {
     mM.getMentorDetail.mockResolvedValue(mentorDetail(ALL_THREE, { mentor: mentorRow({ id: 4, staff_role: 'admin' }) }))
     render(<MentorGroupPage id={4} />)
     await header()
@@ -90,7 +90,9 @@ describe('U2: each group page draws only its own parts; About on all three (U3)'
     expect(screen.getByTestId('mentor-figures')).toBeTruthy()
     expect(screen.getByTestId('person-profile')).toBeTruthy()
     expect(screen.queryByTestId('reviewer-outcomes')).toBeNull()
-    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+    expect(screen.queryAllByRole('tab')).toHaveLength(2)
+    fireEvent.click(screen.getByText('admin.person.tabPermissions'))
+    expect(screen.getByTestId('mentor-permissions')).toBeTruthy()
     expect(mR.getReviewerDetail).not.toHaveBeenCalled()
     expect(mA.getStaffPermissions).not.toHaveBeenCalled()
   })

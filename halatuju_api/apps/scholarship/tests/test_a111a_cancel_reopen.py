@@ -2,6 +2,7 @@
 
 The probe (TD-486): awaiting-QC decline -> QC reopen -> reviewer submit-decline -> super cancel-reopen
 used to end at `recommended` with a decline verdict, past the QC decision.
+TD-921: reopen and cancel-reopen open to Manage applications (`students.manage`), not to a super alone.
 """
 from django.test import TestCase, override_settings
 
@@ -44,6 +45,25 @@ class TestCancelReopenFromTheRecord(TestCase):
         self.assertEqual(app.status, 'interviewed')           # still AWAITING QC — the QC decides
         self.assertIsNone(app.decision_reopened_at)
         self.assertIsNone(app.recommended_at)
+
+    def test_td921_cancel_reopen_is_manage_applications_inside_the_fence(self):
+        """An organisation admin (0106 gives them the key) cancels; without the key 403; another org 404."""
+        from apps.courses.models import PartnerAdmin
+        lead = make_admin('org_admin', owning_org=self.org)
+        keyless = make_admin('org_admin', owning_org=self.org)
+        PartnerAdmin.objects.filter(pk=keyless.pk).update(
+            permissions=[k for k in keyless.permissions if k != 'students.manage'])
+        keyless.refresh_from_db()
+        outsider = make_admin('org_admin', owning_org=make_org())
+        app = self._app('decline')
+        reopen.reopen_decision(app, by_admin=self.super, reason='x')
+        url = f'/api/v1/admin/scholarship/applications/{app.pk}/cancel-reopen/'
+        self.assertEqual(authed_client(outsider).post(url, {}, format='json').status_code, 404)
+        self.assertEqual(authed_client(keyless).post(url, {}, format='json').status_code, 403)
+        r = authed_client(lead).post(url, {}, format='json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        app.refresh_from_db()
+        self.assertIsNone(app.decision_reopened_at)
 
     def test_a_qc_reopen_cancelled_at_once_returns_to_awaiting_qc(self):
         app = self._app('decline')

@@ -95,7 +95,7 @@ const PATRONYMIC_MEMBERS = new Set<string>(['father', 'brother', 'sister'])
 // drift-test: halatuju-web/src/lib/__tests__/incomeWizardDrift.test.ts
 // Malaysian patronymic connectors (A/L, A/P, S/O, D/O, bin, binti, @). A name that
 // carries one names the father, so a father/sibling link can be read off the shared
-// name. A mononym like "DIVIYA" carries none → that link must be proved another way
+// name. A mononym like "NIRMALA" carries none → that link must be proved another way
 // (the birth certificate, which names both parents). Mirrors income_engine's connector.
 const PATRONYMIC_RE = /(^|\s)(a\s*\/\s*[lp]|s\s*\/\s*o|d\s*\/\s*o|bin|binti|@)(\s|$)/i
 
@@ -142,7 +142,7 @@ export function salaryMemberBlocks(members: WorkingMember[] | null | undefined):
  *  single-earner shape; the salary route is driven by income_working_members.
  *  `opts.studentHasPatronymic === false` (a mononym student — known once the IC is read)
  *  surfaces the birth certificate as an OPTIONAL father-link proof on a patronymic route,
- *  since the shared-name match can't apply (the #55 / DIVIYA case). */
+ *  since the shared-name match can't apply (the #55 / NIRMALA case). */
 export function incomeRequirements(
   a: IncomeAnswers,
   opts?: { studentHasPatronymic?: boolean },

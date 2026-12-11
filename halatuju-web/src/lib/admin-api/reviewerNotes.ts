@@ -47,12 +47,18 @@ export async function addReviewerNote(id: number, body: string, options?: ApiOpt
  * has not seen (the "New note" mark). */
 export interface NewNoteListFields {
   new_note?: boolean
+  /** #74: SERVED - a student answered an outstanding item on a case this person holds (the "New document" mark). */
+  new_document?: boolean
+  /** #86: SERVED - an open QC send-back (the "Returned by QC" mark). */
+  returned_by_qc?: boolean
 }
 
 /** The bell line's numbers (#73): how many STUDENTS have a note from the other side the caller has not seen. */
 export interface NewNoteCount {
   from_reviewer: number
   from_org_admin: number
+  /** #74: students whose case this person holds and who have answered an outstanding item they have not seen. */
+  new_documents?: number
 }
 
 export async function getNewNoteCount(options?: ApiOptions) {

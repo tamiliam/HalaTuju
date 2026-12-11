@@ -8,7 +8,7 @@
 
 ## Context
 
-The org admin role (`org_admin`, shipped 2026-07-15) is "true super admin within the organisation" (owner's words), but today its write powers stop at QC + staff invites. Owner exploration (as `elanjelian@me.com`, a second BrightPath org_admin) plus the owner's permission matrix produced this batch: (1) org admins assign reviewers from the applicants list; (2) org admins get the three cockpit action boxes (Check-2 outstanding / interview stage / recommendation) on ANY own-org application; (3) BUG — the QC box is invisible to org admins (frontend `canQc` never learned the role; backend already accepts it); (4) a last-org-admin revoke guard; (5) a NEW verdict-recorder QC guard so the broadened powers can't collapse two-person control; **(6) QC becomes hybrid — review-all like org_admin, protected by the same guard; (7) sponsor vetting MIGRATES to org_admin (today it is reviewer-gated — investigation finding) and sponsor visibility tightens per the matrix; (8) the view-only `admin` role gets READ-ONLY access to the Administration org section.** Deliberately WITHHELD from all organisation roles (owner-approved — do not add): decision reopen/cancel-reopen, award-amount setting, bursary countersign, appointing another org_admin. The Finance role stays future (payout rails).
+The org admin role (`org_admin`, shipped 2026-07-15) is "true super admin within the organisation" (owner's words), but today its write powers stop at QC + staff invites. Owner exploration (as `owner.admin@example.com`, a second BrightPath org_admin) plus the owner's permission matrix produced this batch: (1) org admins assign reviewers from the applicants list; (2) org admins get the three cockpit action boxes (Check-2 outstanding / interview stage / recommendation) on ANY own-org application; (3) BUG — the QC box is invisible to org admins (frontend `canQc` never learned the role; backend already accepts it); (4) a last-org-admin revoke guard; (5) a NEW verdict-recorder QC guard so the broadened powers can't collapse two-person control; **(6) QC becomes hybrid — review-all like org_admin, protected by the same guard; (7) sponsor vetting MIGRATES to org_admin (today it is reviewer-gated — investigation finding) and sponsor visibility tightens per the matrix; (8) the view-only `admin` role gets READ-ONLY access to the Administration org section.** Deliberately WITHHELD from all organisation roles (owner-approved — do not add): decision reopen/cancel-reopen, award-amount setting, bursary countersign, appointing another org_admin. The Finance role stays future (payout rails).
 
 ## Ground rules
 
@@ -47,8 +47,8 @@ The org admin role (`org_admin`, shipped 2026-07-15) is "true super admin within
 
 ## Rollout (after suite green + push + build SUCCESS by SHA)
 
-1. Smoke as the owner's org_admin test account (`elanjelian@me.com`): assign a reviewer from the list; open an unassigned application — the three boxes act; the QC box is visible; record-then-QC on the same case is refused; Administration shows no Revoke on a sole tenant admin.
-2. Owner then reverts `elanjelian@me.com` → `reviewer` (owner-gated, Supabase MCP) and briefs Suresh.
+1. Smoke as the owner's org_admin test account (`owner.admin@example.com`): assign a reviewer from the list; open an unassigned application — the three boxes act; the QC box is visible; record-then-QC on the same case is refused; Administration shows no Revoke on a sole tenant admin.
+2. Owner then reverts `owner.admin@example.com` → `reviewer` (owner-gated, Supabase MCP) and briefs the org admin.
 3. Sprint-close workflow; update the admin Guide/FAQ if they describe assignment or QC powers (currency rule); memory update (`halatuju_org_roles_billing.md`: batch SHIPPED, list what remains parked).
 
 ## Sizing & risks

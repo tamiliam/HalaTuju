@@ -27,7 +27,7 @@ class _Base(TestCase):
         self.profile = StudentProfile.objects.create(
             supabase_user_id=f'anom-{self.id()}',
             name='Priya Devi',
-            nric='030101-14-1234',
+            nric='030303-14-1234',
             preferred_state='Selangor',
             household_income=2000,
             household_size=4,
@@ -52,7 +52,7 @@ def _add_ic(app, *, vision_nric='', vision_name='', vision_address=''):
 
 class TestVisionNricMismatch(_Base):
     def test_flag_when_ocr_nric_differs(self):
-        _add_ic(self.app, vision_nric='710829-02-5709', vision_name=self.profile.name)
+        _add_ic(self.app, vision_nric='030303-02-5709', vision_name=self.profile.name)
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertIn('vision_nric_mismatch', codes)
 
@@ -100,20 +100,25 @@ class TestAddressStateMismatch(_Base):
         self.assertNotIn('address_state_mismatch', codes)
 
 
-class TestJkmHighIncome(_Base):
-    def test_flag_when_jkm_with_income_over_3000(self):
+class TestJkmHighIncomeRetired(_Base):
+    """Item D (owner, 2026-12-03): the JKM rule is retired. An unchecked JKM tick set against a
+    self-reported income no longer raises a flag; need rests on the income documents."""
+
+    def test_no_flag_when_jkm_ticked_with_income_5000(self):
         self.profile.receives_jkm = True
         self.profile.household_income = 5000
         self.profile.save()
-        codes = [a['code'] for a in detect_anomalies(self.app)]
-        self.assertIn('jkm_high_income', codes)
+        anomalies = detect_anomalies(self.app)
+        self.assertNotIn('jkm_high_income', [a['code'] for a in anomalies])
+        self.assertEqual(anomalies, [])
 
-    def test_no_flag_when_jkm_with_low_income(self):
+    def test_no_flag_just_over_the_old_threshold(self):
         self.profile.receives_jkm = True
-        self.profile.household_income = 2500
+        self.profile.household_income = 3001     # the old rule fired above RM3,000
         self.profile.save()
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('jkm_high_income', codes)
+        self.assertEqual(codes, [])
 
 
 class TestHouseholdSizeOne(_Base):
@@ -270,18 +275,18 @@ class TestAnomalyShape(_Base):
     def test_multiple_flags_in_registration_order(self):
         """Order is stable + matches the _DETECTORS tuple — so the admin
         always sees the same flags in the same order for the same data."""
-        # Trigger flags from two detectors registered in this order (jkm_high_income then
+        # Trigger flags from two detectors registered in this order (household_size_one then
         # funding_other_without_note) and confirm the output preserves _DETECTORS order.
-        self.profile.receives_jkm = True
-        self.profile.household_income = 5000
+        # (Item D: re-pointed from the retired jkm_high_income; it still proves the order.)
+        self.profile.household_size = 1
         self.profile.save()
         FundingNeed.objects.create(
             application=self.app, categories=['other'], funding_note='',
         )
         codes = [a['code'] for a in detect_anomalies(self.app)]
-        # jkm comes before funding_other in _DETECTORS.
+        # household_size_one comes before funding_other in _DETECTORS.
         self.assertEqual(codes, [
-            'jkm_high_income',
+            'household_size_one',
             'funding_other_without_note',
         ])
 
@@ -307,19 +312,19 @@ class TestParentIcNameMismatch(_Base):
 
     def test_flag_when_ocr_name_differs_from_typed_guardian(self):
         self._add_guardian_consent(name='Grandma Lim')
-        _add_parent_ic(self.app, vision_nric='600101-14-0001', vision_name='Totally Different Person')
+        _add_parent_ic(self.app, vision_nric='030303-14-0001', vision_name='Totally Different Person')
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertIn('parent_ic_name_mismatch', codes)
 
     def test_no_flag_when_names_match(self):
         self._add_guardian_consent(name='GRANDMA LIM')
-        _add_parent_ic(self.app, vision_nric='600101-14-0001', vision_name='Grandma Lim')
+        _add_parent_ic(self.app, vision_nric='030303-14-0001', vision_name='Grandma Lim')
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('parent_ic_name_mismatch', codes)
 
     def test_no_flag_when_no_active_consent(self):
         """Without a guardian consent row, there's no typed name to compare against."""
-        _add_parent_ic(self.app, vision_nric='600101-14-0001', vision_name='Anyone')
+        _add_parent_ic(self.app, vision_nric='030303-14-0001', vision_name='Anyone')
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('parent_ic_name_mismatch', codes)
 
@@ -332,7 +337,7 @@ class TestParentIcUnderage(_Base):
         self.assertIn('parent_ic_underage', codes)
 
     def test_no_flag_when_parent_ic_is_adult(self):
-        _add_parent_ic(self.app, vision_nric='710101-14-2222', vision_name='Adult Person')
+        _add_parent_ic(self.app, vision_nric='030303-14-2222', vision_name='Adult Person')
         codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('parent_ic_underage', codes)
 

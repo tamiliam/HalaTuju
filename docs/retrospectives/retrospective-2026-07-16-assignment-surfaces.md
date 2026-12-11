@@ -6,7 +6,7 @@ P1–P3 sprint (same repo, different files; commits interleaved cleanly on main)
 
 ## What Was Built
 
-1. **Cockpit assign dropdown honesty** (`ec9279ed`) — #66 was assigned to Suresh (as `qc`, later
+1. **Cockpit assign dropdown honesty** (`ec9279ed`) — #66 was assigned to the org admin (as `qc`, later
    promoted `org_admin`), but the dropdown read "Unassigned": its option list was
    reviewer/super-only and a controlled `<select>` whose value matches no option silently shows
    the default. Fix: always render the current assignee; a super may pick any review-capable
@@ -30,7 +30,7 @@ P1–P3 sprint (same repo, different files; commits interleaved cleanly on main)
 6. **Investigations closing with NO change:** (a) #56/#118 offers scoring `ua_offer`/suspect are
    CORRECT — they are online announcements (pemakluman) of STPM offers whose text mentions a UKM
    campus (hence the UA-name anchor); owner policy floors an announcement at suspect. The
-   `stpm`-classified population is uniformly genuine (24 × 0.867). (b) Suresh (org_admin) CAN
+   `stpm`-classified population is uniformly genuine (24 × 0.867). (b) the org admin (org_admin) CAN
    QC-reopen #21 then decline; the FE deliberately offers no direct decline at Awaiting QC — the
    recorded-verdict freeze preserves the two-person trail.
 
@@ -58,7 +58,7 @@ P1–P3 sprint (same repo, different files; commits interleaved cleanly on main)
    `feedback_stpm_announcement_suspect_correct` saved (check announcement-vs-letter before
    proposing scorer changes); the standing rule — read the scorer's own History comment for the
    policy before calling a verdict wrong.
-2. **I answered a capability question from the API layer only.** Symptom: told the owner Suresh
+2. **I answered a capability question from the API layer only.** Symptom: told the owner the org admin
    "could decline straight from Awaiting QC"; the FE deliberately never offers that (the
    decision panel freezes once a verdict is recorded). Root cause: traced the endpoint gate but
    not the UI affordance — for a "can X do Y" question the answer is the INTERSECTION of both.

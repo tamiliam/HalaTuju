@@ -11,11 +11,12 @@ import logging
 from types import SimpleNamespace
 
 from ..document_snapshot import latest_doc, live_docs
+from ..doc_parse_epf import epf_shown_balance, epf_shown_date
 from ..read_errors import ic_second_opinion_deferred
 from ..vision import nric_close, relationship_name_match as name_match
 from .buckets import _name_bucket, _nric_bucket
-from .relationships import (member_relationship_status, relationship_inputs_and_numbers,
-                            student_name_for_link)
+from .relationships import (marker_out_of_place, member_relationship_status,
+                            relationship_inputs_and_numbers, student_name_for_link)
 from .salary_figures import _doc_fields
 
 
@@ -109,13 +110,21 @@ def chain_link_status(application) -> str:
     → 'match'; an amber one (an exact name + a far child number) → 'pending', never a confirm; a
     red one → 'mismatch' (the chain needs the child's name to pass, so it never newly reds). The
     case-page chip (`doc_checks.student_bc_check`) reads the same rule, so the two agree."""
-    from .match_bands import chained_link, link_status, score_row
+    from .match_bands import link_status
+    return link_status(chain_link_rows(application)['link'])
+
+
+def chain_link_rows(application) -> dict:
+    """The two rows `chain_link_status` decides on — the certificate's child row and the chain's
+    green parent row — and their link (`match_bands.chained_rows`). Request #90 reads their
+    colours for the reason line; ONE scoring, shared with the decision."""
+    from .match_bands import chained_rows, score_row
     f = _doc_fields(_bc_doc(application))
     profile = getattr(application, 'profile', None)
     child = score_row((f.get('bc_child_name', '') or '').strip(), f.get('bc_child_nric', ''),
                       (student_name_for_link(application), getattr(profile, 'name', '') or ''),
                       getattr(profile, 'nric', '') or '')
-    return link_status(chained_link(child))
+    return chained_rows(child)
 
 
 def student_income_ic_check(doc):
@@ -140,6 +149,7 @@ def student_income_ic_check(doc):
     readable = bool(getattr(doc, 'vision_run_at', None)) and not getattr(doc, 'vision_error', '') and bool(name)
 
     name_status = 'pending'
+    out_of_place = False      # OCR-15 part B: the marker sits in the wrong place on the card
     if not member or not name:
         name_status = 'unknown' if (readable and not member) else 'pending'
     else:
@@ -151,6 +161,7 @@ def student_income_ic_check(doc):
         name_status = member_relationship_status(member, student_name, name,
                                                  bc_child, bc_mother, letter_name, bc_father,
                                                  letter_ward, nums)
+        out_of_place = marker_out_of_place(member, student_name, name)
 
     # Cross-check against the cluster's income proof (STR / salary slip) — the reason the
     # earner IC is uploaded. Green when the IC's name + number match the proof's recipient.
@@ -178,7 +189,9 @@ def student_income_ic_check(doc):
     wrong_card = False
     if chain_verified:
         wrong_card = 'mismatch' in (name_status, proof_name_status, proof_nric_status)
-        if name_status != 'match':               # a link that already matches stays (the callers' rule)
+        # A link that already matches stays (the callers' rule); OCR-15 part B: so does a marker
+        # out of place ('pending'), or the chain could newly red it.
+        if name_status != 'match' and not out_of_place:
             name_status = chain_link_status(app)     # the parent row only (#78 review round 2)
     # TD-390: the card needed the Gemini second opinion and our outage skipped it — a mismatch read
     # off half a read is not a finding. Pending until the hourly sweep re-reads it; never a match.
@@ -230,6 +243,10 @@ def parent_ic_reference(doc):
     except Exception:   # the lookup runs AFTER a paid read: a failure keeps the cheap reading (empty ref)
         logging.getLogger('apps.scholarship.income_engine').warning('parent_ic_reference failed; empty reference')
         return SimpleNamespace(nric='', names=[])
+
+
+# OCR-15 part A: ``parent_ic_corroboration`` / ``parent_ic_sources`` moved to
+# ``parent_ic_sources.py`` at 1.2.0 (this file was near the 600-line cap).
 
 
 def _cluster_docs(application, member, doc_type):
@@ -485,8 +502,9 @@ def student_income_proof_check(doc):
         avg = (f.get('avg_monthly_contribution') or f.get('monthly_contribution') or '').strip()
         raw_points = [('avgContribution', avg),
                       ('monthsAveraged', f.get('months_counted')),
-                      ('totalAccumulated', f.get('latest_balance')),
-                      ('statementDate', f.get('statement_date') or f.get('year') or f.get('last_contribution')),
+                      ('totalAccumulated', epf_shown_balance(f.get('latest_balance'))),   # TD-EPF-DISPLAY: old reads
+                      ('statementDate', epf_shown_date(f.get('statement_date')) or f.get('year')
+                       or f.get('last_contribution')),
                       ('address', f.get('address'))]
     points = [{'key': k, 'value': (v or '').strip()} for k, v in raw_points if (v or '').strip()]
 

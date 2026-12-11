@@ -16,6 +16,7 @@ from importlib import import_module
 
 from django.test import TestCase
 
+from apps.courses import staff_membership
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
 from apps.courses import staff_tables as st
@@ -26,6 +27,7 @@ M = import_module('apps.courses.migrations.0097_store_admin_v2_keys')
 M0098 = import_module('apps.courses.migrations.0098_store_org_admin_keys')
 M0099 = import_module('apps.courses.migrations.0099_grant_scholars_approve')
 M0100 = import_module('apps.courses.migrations.0100_store_org_admin_powers')
+M0106 = import_module('apps.courses.migrations.0106_grant_students_manage')   # TD-921: run after 0100
 
 
 def _old_resolve(a):
@@ -52,12 +54,17 @@ def _old_in_admins(a):
     return a.role in ('admin', 'finance') or bool(st.admin_keys(a))
 
 
+#: `staff_permissions.TEAM_ROLES` as it stood at M2b (S6c retired `finance` and `qc` from it; the OLD rule is
+#: frozen, or a pre-M2b finance row would be read by today's code on the "before" side).
+_OLD_TEAM_ROLES = ('admin', 'finance', 'qc', 'reviewer')
+
+
 def _old_effective(a):
     """`staff_permissions_v2.effective_v2` as it stood before M2b: the `admin` label granted the admin work
     pages (`LABEL_GRANTS`) and the label-or-key Admins seat granted the organisation read pages."""
     if a.role == sp.LEAD_ROLE and a.is_active and not a.is_super:
         return m4a_display(_old_lead_v2(a))        # unchanged by M2b (the M3a copy; M4a's display change)
-    if a.is_super or not a.is_active or a.role not in sp.TEAM_ROLES:
+    if a.is_super or not a.is_active or a.role not in _OLD_TEAM_ROLES:
         return v2.effective_v2(a)                  # unchanged by M2b: no stored-key branch reached
     held = set(v2.through_aliases(sp.resolve(a)))
     if _old_in_admins(a):
@@ -109,11 +116,18 @@ class NobodyChanges(TestCase):
         plan = M.plan_row(a.pk, a.role, a.is_active, a.permissions, row_id=row_id)
         if plan is not None:
             PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[1])
-        for step in (M0098, M0099, M0100):                     # M3a, M3c, M4a: the next data steps, in order
+        # M3a, M3c, M4a, then TD-921 (owner "921 ok"): the next data steps, in order. 0106 gives the lead's
+        # stored list `students.manage`, the key the old read (the live preset) already holds. `plan[-1]` is
+        # the "after" list in both plan shapes ((before, after) and 0106's (kind, before, after)).
+        for step in (M0098, M0099, M0100, M0106):
             a = PartnerAdmin.objects.get(pk=a.pk)
             plan = step.plan_row(a.role, a.permissions)
             if plan is not None:
-                PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[1])
+                PartnerAdmin.objects.filter(pk=a.pk).update(permissions=plan[-1])
+        a = PartnerAdmin.objects.get(pk=a.pk)
+        if not a.is_super:   # S6b (Q8): then the D1 seed, as live: a key alone seats nobody, the seed joined them
+            for role in sorted(staff_membership.seat_roles(st.seated(a))):
+                staff_membership.join(a, role)
         return PartnerAdmin.objects.get(pk=a.pk)
 
     def test_every_shape_keeps_its_tables_its_keys_and_every_door(self):

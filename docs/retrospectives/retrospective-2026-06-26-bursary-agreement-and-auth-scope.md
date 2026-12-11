@@ -9,7 +9,7 @@
 
 1. **Conditional Bursary Award Agreement — Phase 1 (headline, DARK).** Award acceptance becomes a binding tri-partite
    contract that *preserves anonymity*: **student** (primary) + **parent/guardian as surety/guarantor** ↔ the
-   **Foundation** (interim signatory "Suresh"), with the referring **partner org** as a **non-blocking witness**, and the
+   **Foundation** (interim signatory "Sampel"), with the referring **partner org** as a **non-blocking witness**, and the
    **donor never a party or named**. New `BursaryAgreement` model snapshots the exact wording signed (`rendered_html` +
    `agreement_sha256`), freezes the particulars (amount + RM500/10×RM250 schedule + institution + course), records all
    four signatures, and stores a generated **PDF** (`xhtml2pdf`, `b40-documents` private bucket). The parent surety is
@@ -51,7 +51,7 @@
    existing working-table pattern. *Fix / system change:* for any new table, mirror the established pattern —
    `ENABLE ROW LEVEL SECURITY` but **NOT FORCE** (verify `relforcerowsecurity = false`), as `whatsapp_messages` /
    `course_data_status` already do. The `get_advisors` INFO row for an RLS-on/no-policy table is expected, not an error.
-4. **I theorised the auth trigger before checking the data.** *Symptom:* I initially attributed Suresh's session-kick to
+4. **I theorised the auth trigger before checking the data.** *Symptom:* I initially attributed the org admin's session-kick to
    the global-signOut path. *Root cause:* hypothesising a mechanism before pulling the actual identity/role rows — the
    global-signOut doesn't fire for him because he is `is_admin=true` across all three UIDs; the kick was Supabase
    same-identity session handling. *Fix / system change:* for an auth-behaviour report, pull the specific user's

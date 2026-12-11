@@ -1,38 +1,18 @@
 """A staff member's lifecycle after the invitation: changing their role, and what a CANCEL or a
 DELETE does to their sign-in (staff lifecycle sprint, 2026-10-09).
 
-⚠ **A ROLE CHANGES ONLY WITHIN ITS PAIR** (owner, 2026-10-09): Admin ↔ Finance and Reviewer ↔ QC.
-Never to or from `org_admin`, `super` or `partner` — those are appointments (a super installs an
-organisation admin; a partner is the course selector's referral world), and a role switch that
-could reach one would be a privilege path that skips the invite. Same-role and cross-pair requests
-are refused with the same code, because both are "not a switch this screen makes".
+⚠ **A ROLE CHANGES ONLY OUT OF A RETIRED LABEL** (S6c, TD-663): finance -> admin and qc -> reviewer, the
+pairs `staff_permissions.LEGACY_LABELS` names. Never to or from `org_admin`, `super` or `partner` (those are
+appointments; a switch that could reach one would be a privilege path that skips the invite). The switches
+INTO Finance or QC, and the steps that guarded them (open cases, runs in progress, the pause cleared), went
+with the labels: a money checker or approver is an Admin with the Payments switches, a QC person a Reviewer
+with "Quality check". The D3 data step relabels every leftover row, so after it this screen switches nobody.
 
-⚠ **A SWITCH MAY NOT STRAND WORK.** `finance` has no B40 scope at all (`_b40_scope` → 'none') and is
-not a review target (`services.is_review_target`), so an admin with cases assigned to them would leave
-those cases with an owner who cannot open them. Refused while they hold any in-play case
-(`OPEN_CASE_STATUSES` — a case stops being open once the student is awarded, R5 M2c) and while a
-payment run they made or signed is still waiting (as finance they would be its APPROVER and could
-not sign it again: the three-distinct-signers rule). Reviewer ↔ QC strands nothing — both are review roles and keep their
-assigned cases; the QC self-check guard still stops anybody QC-ing a verdict they recorded.
-
-⚠ **AN APPROVE HOLDER CHANGES TWO CHAINS, LIVE** (#39 Sprint 2). The `finance` preset holds
-`payments_approve`, so appointing the first holder makes them the approver and the fallback goes off
-(`payments.approver_fallback`; S2 / M4a: the fallback is anybody with Organisation admin powers or Approve
-who has not signed the run); and since TD-475 (A1.10a, 2026-11-07) the wallet credit check turns on the
-same KEY (`payments.credit_check_required`: an active holder of `payments_approve` who has signed in,
-TD-560), so the same appointment arms the credit check. A switch KEEPS the keys
-(T2, below), so a switch no longer moves either chain; adding or removing the key on Team does, and
-`staff_tables_admin.plan_table_change` says so (`finance_check_off`, code kept for the screen).
-
-⚠ **A SWITCH TO A ROLE THAT MAY NOT MENTOR ENDS MENTORING** (S7d, 2026-11-01): a staff member who also
-mentors and is switched Admin → Finance stops mentoring in the same transaction (`staff_mentor.leave`:
-the mentor stamped deactivated, every open assignment ended, the link kept); the dry run says so first
-(`stops_mentoring`). Reviewer ↔ QC keeps it. Switching back never brings it back (Mentor again does).
-
-⚠ **A SWITCH KEEPS THE PERSON'S KEYS EXACTLY** (Team tables T2, lead ruling 2026-11-03; it RESET a custom set
-to the new preset in #39 Sprint 4): `change_role` writes the resolved keys back (NULL only when they equal the
-new role's preset), so no switch gives or takes a key. And no switch goes INTO `finance` or `qc` any more
-(`RETIRED_LABELS`, 409 `label_retired`): those are permissions on Team now.
+⚠ **A SWITCH KEEPS THE PERSON'S KEYS EXACTLY** (Team tables T2, lead ruling 2026-11-03): `change_role` writes
+the resolved keys back as a list, so no switch gives or takes a key, and neither money chain (the approval
+fallback, the credit check) moves; adding or removing a Payments switch on Team does, and
+`staff_tables_admin.plan_table_change` says so (`finance_check_off`, a code kept for the screen). A staff
+mentor keeps mentoring (both sides of a pair may mentor).
 
 ⚠ **A LOGIN IS ONLY EVER REMOVED WHEN IT IS OURS AND UNUSED.** `retire_login` deletes the Supabase
 user only when nothing else rides on it (no student profile, profile alias or sponsor account),
@@ -43,13 +23,13 @@ login alone, so the person keeps an account that simply no longer opens the cons
 from django.db import transaction
 from django.db.models import Q
 
-#: The only switches this screen makes. Symmetric by construction.
-ROLE_PAIRS = {'admin': 'finance', 'finance': 'admin', 'reviewer': 'qc', 'qc': 'reviewer'}
+from apps.courses.public import staff_permissions as _staff_permissions
 
-#: Team tables T2 (lead ruling, review 2026-11-03): "Finance" and "QC" are no longer labels anybody is
-#: switched INTO (owner rulings 4, 8). A switch OUT (finance -> admin, qc -> reviewer) stays, and keeps the
-#: person's resolved keys EXACTLY — no gain, no loss.
-RETIRED_LABELS = ('finance', 'qc')
+#: The only switches this screen makes: OUT of a retired label into its successor (finance -> admin,
+#: qc -> reviewer), keeping the person's resolved keys EXACTLY. S6c (TD-663): the labels are retired and the
+#: switches INTO them (and their steps) are gone; D3 relabels every leftover row, so after it this screen
+#: switches nobody. The one home of the two spellings is `staff_permissions.LEGACY_LABELS`.
+ROLE_PAIRS = _staff_permissions.LEGACY_LABELS
 
 FINANCE_CHECK_ON = 'finance_check_on'
 FINANCE_CHECK_OFF = 'finance_check_off'
@@ -210,31 +190,11 @@ def plan_role_change(target, new_role):
     if target.is_super or ROLE_PAIRS.get(old) != new_role:
         raise RoleChangeRefused(
             'role_not_switchable', 400,
-            'That role change is not available. Admin and Finance switch with each other, and '
-            'Reviewer and QC switch with each other.')
-    if new_role in RETIRED_LABELS:
-        raise RoleChangeRefused(
-            'label_retired', 409,
-            '"Finance" and "QC" are no longer roles. Give the person "Approve payment runs" or "Quality '
-            'check" on Team instead.')
+            'That role change is not available. Give the person switches on Team instead.')
     if not target.is_active:
         raise RoleChangeRefused(
             'not_active', 400,
             f"{target.name}'s access is revoked. Restore them before changing their role.")
-    # ⚠ Unreachable since T2 (`RETIRED_LABELS` refuses a switch INTO finance above); kept, with its
-    # consequences below, should the owner ever bring the label back.
-    if new_role == 'finance':
-        n = open_cases(target)
-        if n:
-            raise RoleChangeRefused(
-                'has_open_cases', 409,
-                f'{target.name} has {n} open case(s) assigned. A finance admin cannot work on '
-                'cases, so hand them to someone else first.', open_cases=n)
-        if runs_in_progress(target):
-            raise RoleChangeRefused(
-                'run_in_progress', 409,
-                f'{target.name} made or signed a payment run that is not finished. A finance '
-                'admin approves runs and cannot approve their own, so finish it first.')
     # TD-475 (A1.10a): the wallet credit check turns on the KEY `payments_approve`, which a switch KEEPS
     # (T2), so no switch arms or disarms it any more: the consequence is always None. Kept in the plan
     # (and `FINANCE_CHECK_ON` / `FINANCE_CHECK_OFF` kept as codes) because the screen reads it; a key
@@ -251,9 +211,9 @@ def plan_role_change(target, new_role):
             # T2: the keys are KEPT across a switch out (materialised; NULL only when equal to the new
             # preset), so nothing is reset and the key consequences are none.
             'permissions_reset': False,
-            'keeps': list(staff_permissions.resolve(target)),
+            'keeps': list(staff_permissions.on_record(target)),
             'consequences': staff_permissions_admin.consequences(
-                target, staff_permissions.resolve(target), staff_permissions.resolve(target))}
+                target, staff_permissions.on_record(target), staff_permissions.on_record(target))}
 
 
 def change_role(target_id, new_role, *, dry_run=False, by=None):
@@ -261,9 +221,7 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
 
     The row is LOCKED for the plan and the write, so a revoke or another switch landing in between
     cannot be overwritten; the UPDATE also carries the role it expects, belt and braces. Writes
-    `role` (the only super marker since TD-064; never 'super' here) and, moving to finance, clears
-    `paused_at` (pause is meaningless for a role that is never assigned work, and a
-    "Paused" pill on a finance admin would be a control that lies — `set_paused`'s own rule). An
+    `role` (the only super marker since TD-064; never 'super' here); a pause is kept. An
     OPEN invitation for this person carries the new role too: the Invitations page shows the role
     from it, and a Resend reads the account's.
 
@@ -282,33 +240,35 @@ def change_role(target_id, new_role, *, dry_run=False, by=None):
         plan = plan_role_change(target, new_role)
         if dry_run:
             return target, plan
-        before = staff_permissions.resolve(target)
-        # T2 (review 2026-11-03): the person's resolved keys are KEPT exactly — stored NULL only when they
-        # equal the new role's preset. A switch never gives or takes a key.
-        # M2b: the stored v2 keys are kept too, and a switch TO `admin` stores `ADMIN_PRESET_V2` — the
-        # admin work pages the `admin` label opened by itself before M2b, so the switch does what it did.
-        v2 = staff_permissions_admin._v2()
-        v2_before = v2.stored_v2(target)
-        v2_after = v2.v2_order({*v2_before, *(v2.ADMIN_PRESET_V2 if new_role == 'admin' else ())})
-        kept = (None if tuple(before) == staff_permissions.preset_for(new_role) and not v2_after
-                else [*before, *v2_after])
-        fields = {'role': new_role, 'permissions': kept}
-        # ⚠ A pause is KEPT between reviewer and QC on purpose: both are review roles that can be
-        # assigned work, so "no new work for now" still means something; only Finance clears it.
-        if new_role == 'finance':
-            fields['paused_at'] = None
+        before = staff_permissions.on_record(target)
+        # T2 (review 2026-11-03): the person's resolved keys are KEPT exactly (S6a: always as a list, never
+        # NULL). A switch never gives or takes a key.
+        # S6c (TD-663): `plan_role_change` accepts ONLY a switch out of a leftover retired label into its own
+        # successor (finance -> admin, qc -> reviewer: `ROLE_PAIRS`), so every switch is a PURE RELABEL, as D3's:
+        # the row already reads as its successor (`label_of`) with its own stored keys, so it adds nothing (the
+        # M2b `ADMIN_PRESET_V2` a switch TO `admin` once stored would be a gain the D3 relabel never gives).
+        # The ordinary-switch branches went in review round 1 (unreachable: `test_every_switch_is_a_relabel`).
+        held = staff_permissions_admin.history_held(target)
+        kept = [*before, *staff_permissions_admin._v2().stored_v2(target)]   # S6a: an explicit list, never NULL
+        kept = staff_permissions.keep_mentor_part(target.permissions, kept)    # S6d: a relabel keeps the Mentor part
+        fields = {'role': new_role, 'permissions': kept}   # a pause is KEPT (both sides may hold work)
         PartnerAdmin.objects.filter(pk=target.pk, role=plan['from'], is_active=True).update(**fields)
         invitations.open_only(Invitation.objects.filter(
             audience='staff', partner_admin=target)).update(role=new_role)
         for k, v in fields.items():
             setattr(target, k, v)
+        from apps.courses.public import staff_membership
+        # S6b: leave the old label's role, join the new one's (finance -> admin and qc -> reviewer stay
+        # inside one role, so nothing moves); never a sync from the derived tables (circular now).
+        staff_membership.switch_label(target, plan['from'], new_role, by=by)
         if target.is_staff_mentor and new_role not in PartnerAdmin.STAFF_MENTOR_ROLES:
             from . import staff_mentor
             staff_mentor.leave(target, by=getattr(by, 'email', '') or '')
-        if plan['permissions_reset'] or v2_after != v2_before:
-            staff_permissions_admin.record(target, [*before, *v2_before],
-                                           [*staff_permissions.resolve(target), *v2_after],
-                                           by=by, kind='role_change')
+        # S6c: the same history row D3's relabel writes — ONE 'role_change', `role` = the retired label,
+        # `before` = `after` = what they hold (by whoever pressed, where D3's is the data step).
+        staff_permissions_admin.record_relabel(
+            target, plan['from'], held, by_email=getattr(by, 'email', ''),
+            by_role='super' if getattr(by, 'is_super', False) else getattr(by, 'role', ''))
     return target, plan
 
 
@@ -368,24 +328,37 @@ def plan_login_retirement(admin):
     'kept', 'none' (no login linked), or `GONE` / `INERT` / `FAILED` from the read. Only `FAILED`
     should stop the delete. Read-only: the caller acts AFTER the row is gone (`retire_login`), so a
     failure deleting the row can never leave it pointing at a removed login (review M2)."""
+    return login_plan_and_use(admin)[:2]
+
+
+def login_plan_and_use(admin):
+    """`plan_login_retirement`'s ``(word, account)`` plus ``used``, from the SAME Supabase read (no extra call).
+
+    ``used`` is False ONLY with positive proof that the login never signed in: no UID at all ('none': no
+    login ever existed; `get_admin` links the UID on the first sign-in), or a successful read of an existing
+    account with an empty ``last_sign_in_at``. True when that read shows a sign-in. None (unknown) when the
+    login was not read (shared with a student, alias or sponsor) or the read gave `FAILED` (Supabase down or
+    erroring), `GONE` (404, no such account) or `INERT` (no Supabase settings). S6b-2c fix F1 / round 2 G1:
+    an empty `first_seen_at` is "not recorded", not "never signed in", so `staff_invitee.erase_locked`
+    deletes only when ``used`` is False."""
     from apps.courses import public as courses_public
     uid = admin.supabase_user_id
     if not uid:
-        return 'none', None
+        return 'none', None, False
     if login_used_elsewhere(uid):
-        return 'kept', None
+        return 'kept', None, None
     account = courses_public.supabase_admin.read_auth_user(uid)
-    if not isinstance(account, dict):
-        return account, None
+    if not isinstance(account, dict):   # FAILED / GONE / INERT: unknown, never proof of "unused" (G1)
+        return account, None, None
+    used = bool(account.get('last_sign_in_at'))
     if (account.get('email') or '').strip().lower() != (admin.email or '').strip().lower():
-        return 'kept', None
+        return 'kept', None, used
     owes = courses_public.password_change_flag.rotation_state(account)[0] is not None
-    never_signed_in = not account.get('last_sign_in_at')
-    if _identity_providers(account) <= {'email'} and (never_signed_in or owes):
-        return 'delete', account
+    if _identity_providers(account) <= {'email'} and (not used or owes):
+        return 'delete', account, used
     if owes:
-        return 'kill', account
-    return 'kept', None
+        return 'kill', account, used
+    return 'kept', None, used
 
 
 def retire_login(uid, plan, account):

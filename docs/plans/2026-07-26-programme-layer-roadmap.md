@@ -13,7 +13,7 @@
 Two prospects arrived in the same week:
 
 1. **Inspire Society** (`inspiresociety.org`) — financial assistance for STPM students. A separate legal entity → a genuine second **Organisation**, and the trigger for a DPA (which makes Sprint E erasure hard-blocking, not conditional).
-2. **BrightPath Sabah** — a benefactor found by Suresh, ~**RM100,000**, targeting Sabah students. Same organisation, same team, same brand; different rules and a **restricted fund**. This is a second **Programme**, not a second Organisation.
+2. **BrightPath Sabah** — a benefactor found by the org admin, ~**RM100,000**, targeting Sabah students. Same organisation, same team, same brand; different rules and a **restricted fund**. This is a second **Programme**, not a second Organisation.
 
 The owner's model (stated 2026-07-26, mirroring Supabase's Organisation → Project shape):
 
@@ -256,7 +256,7 @@ money moving (see the owner gate under P2b).
 |---|---|---|
 | Record + sign | `role == 'admin'` or super | **Poongulali Veeran** (`admin`) |
 | Finance check | `role == 'finance'` or super | *dark — none appointed* |
-| Confirm | `role == 'org_admin'` or super | **Suresh Thirugnanam** (`org_admin`) |
+| Confirm | `role == 'org_admin'` or super | **the org admin** (`org_admin`) |
 
 ⚠ **Do NOT gate the maker on `org_admin`** — Poongulali is a plain `admin`, so that would lock
 the actual operator out. Same pairing as the student payment chain, deliberately.
@@ -316,7 +316,7 @@ it is how *every* sponsor's money enters the platform until BrightPath's CLBG is
 
 **⚠ P4 IS THE PRIMARY FUNDING PATH, NOT AN EDGE CASE (owner, 2026-07-26).** BrightPath has no
 registered legal entity yet — a CLBG is with a company secretary, some months away. Until it exists,
-**every** sponsor pays into Suresh's personal account and he credits their wallet by hand: *"Real
+**every** sponsor pays into the org admin's personal account and he credits their wallet by hand: *"Real
 money is off the platform, but the consequences aren't."* Build it as a first-class audited flow.
 **Architectural instruction:** an admin-recorded credit and a future gateway donation are **the same
 record with different provenance** (one `source` field + external reference) — never two parallel

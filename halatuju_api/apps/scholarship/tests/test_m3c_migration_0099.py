@@ -23,6 +23,7 @@ M0098 = import_module('apps.courses.migrations.0098_store_org_admin_keys')
 FULL_0098, REVIEWING_0098 = M0098.PLANNED
 FULL = [*FULL_0098, M.KEY]
 REVIEWING = [*REVIEWING_0098, M.KEY]
+LATER_KEY = 'students.manage'   # TD-921: 0106's key, after this step
 
 
 class FrozenConstants(TestCase):
@@ -30,9 +31,11 @@ class FrozenConstants(TestCase):
         self.assertEqual(M.ROLE, sp.LEAD_ROLE)
         self.assertIn(M.KEY, v2.ORG_ADMIN_V2)
         self.assertIn(M.KEY, v2.CATALOGUE_V2)
-        self.assertEqual(set((*M0098.V2_KEYS, M.KEY)), set(v2.ORG_ADMIN_V2))
-        self.assertEqual(len((*M0098.V2_KEYS, M.KEY)), len(v2.ORG_ADMIN_V2))
-        self.assertEqual(set(FULL), set(v2.ORG_ADMIN_SET))
+        # TD-921 ("921 ok"): `students.manage` joined the live set after 0099; migration 0106 adds it.
+        live_v2 = [k for k in v2.ORG_ADMIN_V2 if k != LATER_KEY]
+        self.assertEqual(set((*M0098.V2_KEYS, M.KEY)), set(live_v2))
+        self.assertEqual(len((*M0098.V2_KEYS, M.KEY)), len(live_v2))
+        self.assertEqual(set(FULL), set(v2.ORG_ADMIN_SET) - {LATER_KEY})
         self.assertEqual(tuple(FULL), ORG_ADMIN_PRE_M4A)   # M4a: 0100 appends after
 
     def test_the_key_is_grantable_and_not_held_by_role(self):

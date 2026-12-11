@@ -148,7 +148,7 @@ class _AppBase(TestCase):
 
     def _app(self):
         profile = make_student(
-            supabase_user_id=f'fam-{self.id()}', name='Priya Devi', nric='030101-14-1234')
+            supabase_user_id=f'fam-{self.id()}', name='Priya Devi', nric='030303-14-1234')
         return make_application('submitted', cohort=self.cohort, student=profile)
 
 
@@ -286,7 +286,7 @@ class ConsentRedGateTests(TestCase):
     def _app_with_doc(self, doc_type):
         from apps.scholarship.models import ApplicantDocument
         profile = make_student(
-            supabase_user_id=f'red-{self.id()}', name='X', nric='030101-14-1234')
+            supabase_user_id=f'red-{self.id()}', name='X', nric='030303-14-1234')
         app = make_application('submitted', cohort=self.cohort, student=profile)
         ApplicantDocument.objects.create(application=app, doc_type=doc_type, storage_path='x')
         return app
@@ -324,7 +324,7 @@ class ConsentRedGateTests(TestCase):
 
     def test_a_red_FATHER_row_does_not_block(self):
         """⚠ BrightPath #23, owner 2026-09-08: *"A red on the father row does NOT [stop a
-        submission], because a father may legitimately have no Malaysian number — Lina's does
+        submission], because a father may legitimately have no Malaysian number — Nila's does
         not — and that must never be what stops a student."*
 
         The father row compares the certificate against the patronymic in the STUDENT'S OWN name,
@@ -400,7 +400,7 @@ class ConsentRedGateTests(TestCase):
         from apps.scholarship.models import ApplicantDocument
         from apps.scholarship.services import document_unreadable_blockers
         profile = make_student(
-            supabase_user_id=f'sal-{self.id()}', name='Y', nric='030202-14-2345')
+            supabase_user_id=f'sal-{self.id()}', name='Y', nric='000101-14-2345')
         app = make_application(
             'submitted', cohort=self.cohort, student=profile, income_route='salary',
             income_working_members=['mother'])
@@ -416,16 +416,16 @@ class ConsentRedGateTests(TestCase):
 class PersonNameValidatorTests(TestCase):
     def test_is_valid_person_name_accepts_names_rejects_numbers(self):
         from apps.scholarship import family
-        for good in ('JAYAKUMAR A/L ANNAMARI', 'THANGAM A/P RAMASAMY', 'Siti @ Aishah',
+        for good in ('RAVINDRAN A/L MUTHAIYAN', 'THANGAM A/P RAMASAMY', 'Siti @ Aishah',
                      "D'CRUZ", 'S. Kumar', 'Nur-Ain', ''):
             self.assertTrue(family.is_valid_person_name(good), good)
-        for bad in ('750819145383', '810122-10-5834', 'Kumar 123', '012-227 4556', '@#$'):
+        for bad in ('030303145383', '030303-10-5834', 'Kumar 123', '012-227 4556', '@#$'):
             self.assertFalse(family.is_valid_person_name(bad), bad)
 
     def test_details_serializer_rejects_ic_in_name_field(self):
         from apps.scholarship.serializers import ApplicationDetailsUpdateSerializer
-        s = ApplicationDetailsUpdateSerializer(data={'father_name': '750819145383'})
+        s = ApplicationDetailsUpdateSerializer(data={'father_name': '030303145383'})
         self.assertFalse(s.is_valid())
         self.assertIn('father_name', s.errors)
-        ok = ApplicationDetailsUpdateSerializer(data={'father_name': 'JAYAKUMAR A/L ANNAMARI'})
+        ok = ApplicationDetailsUpdateSerializer(data={'father_name': 'RAVINDRAN A/L MUTHAIYAN'})
         self.assertTrue(ok.is_valid(), ok.errors)

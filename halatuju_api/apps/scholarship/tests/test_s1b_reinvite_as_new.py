@@ -52,18 +52,29 @@ class TestAReInviteAfterCancelBehavesAsNew(_Base):
     def reinvited(self, *, mentor=False):
         first, account = self.invite(self.lead_again, email=AGAIN, uid='uid-again-1')
         PartnerAdmin.objects.filter(pk=account.pk).update(created_at=timezone.now() - timedelta(days=30))
-        if mentor:   # added to Mentors before they ever signed in
-            self.add_to_mentors(self.lead_again, account)
+        if mentor:   # S6b: the door refuses a never-signed-in invitee; a link left from before is planted
+            self.add_to_mentors(self.lead_again, account, status=400)
+            self.link_mentor(account)
         self.assertEqual(self.cancel(self.lead_again, first).status_code, 200)
-        first.refresh_from_db()
-        self.revoked_at = first.revoked_at
+        self.assertFalse(PartnerAdmin.objects.filter(pk=account.pk).exists())   # S6b-2c Q2: Cancel DELETES
         inv, back = self.invite(self.lead_again, email=AGAIN, uid='uid-again-2')
-        self.assertEqual(back.pk, account.pk)          # the same row, restored (M1a)
+        self.assertNotEqual(back.pk, account.pk)       # a brand-new row: nothing of the old one is left
         return first, inv, back
 
-    def add_to_mentors(self, lead, account):
+    def add_to_mentors(self, lead, account, status=201):
         r = authed_client(lead).post('/api/v1/admin/mentors/staff/', {'admin_id': account.pk}, format='json')
-        self.assertEqual(r.status_code, 201, r.content[:300])
+        self.assertEqual(r.status_code, status, r.content[:300])
+        if status == 400:   # S6b (owner, 6 Dec): an invitee is not a member yet, so not eligible
+            self.assertEqual(r.json()['code'], 'not_eligible')
+
+    def link_mentor(self, account):
+        """A mentor link on an invitee, set directly: the door no longer makes one before a sign-in."""
+        mentor = Mentor.objects.create(organisation=self.org_again, created_by_email='')
+        PartnerAdmin.objects.filter(pk=account.pk).update(mentor=mentor)
+        account.refresh_from_db()
+
+    def sign_in(self, account):
+        self.assertEqual(authed_client(account).get('/api/v1/admin/role/').status_code, 200)
 
     def swap(self, lead, org, account, *invs):
         out = {account.pk: 'PERSON', account.email: 'EMAIL', lead.pk: 'LEAD', lead.email: 'LEAD_EMAIL',
@@ -77,9 +88,9 @@ class TestAReInviteAfterCancelBehavesAsNew(_Base):
         from apps.scholarship import staff_mentor, staff_tables_admin
         c, swap = authed_client(lead), self.swap(lead, org, account, inv)
 
-        def get(url):
+        def get(url, status=200):
             r = c.get(url)
-            self.assertEqual(r.status_code, 200, (url, r.content[:300]))
+            self.assertEqual(r.status_code, status, (url, r.content[:300]))
             return r.json()
 
         def mine(rows):
@@ -90,7 +101,7 @@ class TestAReInviteAfterCancelBehavesAsNew(_Base):
             'invitations_all': get('/api/v1/admin/invitations/?kind=reviewers&all=1'),
             'admins_list': mine(get('/api/v1/admin/admins/')['admins']),
             'reviewers_list': mine(get('/api/v1/admin/reviewers/')['reviewers']),
-            'reviewer_page': get(f'/api/v1/admin/reviewers/{account.pk}/'),
+            'reviewer_page': get(f'/api/v1/admin/reviewers/{account.pk}/', status=404),   # S6b: no role yet
             'person_page': get(f'/api/v1/admin/admins/{account.pk}/permissions/'),
             'my_pending': get('/api/v1/admin/scholarship/my-pending/'),
             'mentors_list': mine(get('/api/v1/admin/mentors/')['mentors']),
@@ -127,13 +138,11 @@ class TestAReInviteAfterCancelBehavesAsNew(_Base):
                          self.first_sign_in(new, inv_new, self.lead_new, self.org_new))
         inv_again.refresh_from_db()
         self.assertIsNotNone(inv_again.accepted_at)
-        old.refresh_from_db()
-        self.assertIsNone(old.accepted_at)                      # the cancelled one is never "accepted"
-        self.assertEqual(old.revoked_at, self.revoked_at)       # and its record is untouched
+        self.assertFalse(Invitation.objects.filter(pk=old.pk).exists())   # the cancelled one went with its row
 
-    def test_the_cancelled_invitation_stays_as_the_record_but_on_no_list(self):
+    def test_the_cancelled_invitation_is_gone_and_only_the_new_one_is_listed(self):
         old, inv, again = self.reinvited()
-        self.assertTrue(Invitation.objects.filter(pk=old.pk, revoked_at=self.revoked_at).exists())
+        self.assertFalse(Invitation.objects.filter(pk=old.pk).exists())   # S6b-2c Q2: deleted with its row
         for url in ('/api/v1/admin/invitations/?kind=reviewers',
                     '/api/v1/admin/invitations/?kind=reviewers&all=1'):
             body = authed_client(self.lead_again).get(url).json()
@@ -155,12 +164,13 @@ class TestAReInviteAfterCancelBehavesAsNew(_Base):
         got = self.served(self.lead_again, self.org_again, again, inv_again)
         self.maxDiff = None
         self.assertEqual(got, want)
-        self.assertTrue(got['mentor_picker'])                   # Add to Mentors offers them again
+        self.assertFalse(got['mentor_picker'])                  # S6b: not offered until they sign in, as a new one
         self.assertEqual(got['mentors_list'], [])                # never "Mentored before"
         # The mentor record made for them stays, deactivated, as the record.
         self.assertTrue(Mentor.objects.filter(organisation=self.org_again,
                                               deactivated_at__isnull=False).exists())
-        self.add_to_mentors(self.lead_again, again)               # and adding them works as for anyone
+        self.sign_in(again)
+        self.add_to_mentors(self.lead_again, again)               # and then adding them works as for anyone
 
     def test_a_restored_person_who_had_signed_in_keeps_their_joined_date(self):
         from apps.courses import staff_archive
@@ -178,8 +188,8 @@ class TestAReInviteAfterCancelBehavesAsNew(_Base):
         from apps.scholarship.models import MentorAssignment
         from apps.scholarship.tests.factories import make_application
         first, account = self.invite(self.lead_again, email=AGAIN, uid='uid-again-1')
-        self.add_to_mentors(self.lead_again, account)
-        account.refresh_from_db()
+        self.add_to_mentors(self.lead_again, account, status=400)   # S6b: not before a sign-in
+        self.link_mentor(account)
         MentorAssignment.objects.create(application=make_application('submitted'), mentor=account.mentor,
                                         ended_at=timezone.now())   # mentored once, now ended
         self.assertEqual(self.cancel(self.lead_again, first).status_code, 200)
@@ -209,7 +219,7 @@ class TestOwnerRuling23NovTheChangesListAndPastMentoring(TestAReInviteAfterCance
         old = self.change(account, self.org_again, self.lead_again)   # a key change before the Cancel
         self.assertEqual(self.cancel(self.lead_again, first).status_code, 200)
         inv, back = self.invite(self.lead_again, email=AGAIN, uid='uid-again-2')
-        self.assertEqual(back.pk, account.pk)
+        self.assertNotEqual(back.pk, account.pk)   # S6b-2c Q2: Cancel deleted the old row
         return old, inv, back
 
     def test_the_changes_list_of_a_re_invited_person_reads_as_a_brand_new_invitees(self):
@@ -221,7 +231,7 @@ class TestOwnerRuling23NovTheChangesListAndPastMentoring(TestAReInviteAfterCance
         self.maxDiff = None
         self.assertEqual(got, want)
         self.assertEqual(got['person_page']['history'], [])
-        self.assertTrue(StaffPermissionChange.objects.filter(pk=old.pk, target=again).exists())   # kept
+        self.assertFalse(StaffPermissionChange.objects.filter(pk=old.pk, target=again).exists())   # not theirs
         later = self.change(again, self.org_again, self.lead_again)   # a change after the re-invite shows
         self.assertEqual([h['at'] for h in self.history(self.lead_again, again)],
                          [later.created_at.isoformat().replace('+00:00', 'Z')])
@@ -257,8 +267,8 @@ class TestOwnerRuling23NovTheChangesListAndPastMentoring(TestAReInviteAfterCance
         from apps.scholarship.tests.factories import make_application
         inv_new, new = self.fresh()
         first, account = self.invite(self.lead_again, email=AGAIN, uid='uid-again-1')
-        self.add_to_mentors(self.lead_again, account)
-        account.refresh_from_db()
+        self.add_to_mentors(self.lead_again, account, status=400)   # S6b: not before a sign-in
+        self.link_mentor(account)
         mentor_id, app = account.mentor_id, make_application('submitted')
         done = MentorAssignment.objects.create(application=app, mentor=account.mentor, ended_at=timezone.now())
         MentoringSession.objects.create(application=app, mentor=account.mentor, assignment=done,
@@ -281,7 +291,7 @@ class TestOwnerRuling23NovTheChangesListAndPastMentoring(TestAReInviteAfterCance
         for key in ('admins_list', 'reviewers_list'):
             self.assertEqual(bare(got[key]), bare(want[key]), key)
         self.assertEqual(bare([got['person_page']]), bare([want['person_page']]))
-        self.assertTrue(got['mentor_picker'])                     # Add to Mentors offers them again
+        self.assertFalse(got['mentor_picker'])                    # S6b: offered once they have signed in
         self.assertEqual(got['mentors_list'], [])                  # never "Mentored before"
         self.assertIsNone(got['person_page']['person']['mentor_id'])
 
@@ -290,6 +300,7 @@ class TestOwnerRuling23NovTheChangesListAndPastMentoring(TestAReInviteAfterCance
         before = file()
         self.assertEqual([(h['id'], h['name']) for h in before['history']], [(done.pk, NAME)])
         self.assertEqual([m['mentor_name'] for m in before['meetings']], [NAME])
+        self.sign_in(again)
         self.add_to_mentors(self.lead_again, again)                # added like anyone
         again.refresh_from_db()
         self.assertEqual(again.mentor_id, mentor_id)               # the same record, switched back on

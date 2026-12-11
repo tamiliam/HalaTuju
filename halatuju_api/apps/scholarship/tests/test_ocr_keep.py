@@ -9,6 +9,7 @@ the text; no serializer carries it, and only the listed modules may name it.
 The write is handed to ``transaction.on_commit``, and a TestCase never commits, so each read runs inside
 ``self.committed()`` (``captureOnCommitCallbacks(execute=True)``), which runs the write as a commit would.
 """
+import ast
 import os
 import re
 from contextlib import ExitStack
@@ -35,7 +36,7 @@ def _vision(text=VISION_TEXT, error=None):
 class _Base(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.app = make_application(student=make_student(name='MADE UP NAME', nric='010101-01-0101'))
+        cls.app = make_application(student=make_student(name='MADE UP NAME', nric='030303-01-0101'))
 
     def doc(self, doc_type='epf', content_type='image/jpeg'):
         return create_document(application=self.app, doc_type=doc_type, storage_path='blob',
@@ -240,7 +241,7 @@ class TestDeletedWithTheDocument(_Base):
         self.assertFalse(ApplicantDocumentOcrText.objects.exists())
 
     def test_deleting_the_application_deletes_the_text(self):
-        app = make_application(student=make_student(name='OTHER MADE UP', nric='020202-02-0202'))
+        app = make_application(student=make_student(name='OTHER MADE UP', nric='000101-02-0202'))
         doc = create_document(application=app, doc_type='epf', storage_path='blob2')
         self._keep(doc)
         ScholarshipApplication.objects.filter(pk=app.pk).delete()
@@ -261,26 +262,286 @@ class TestPrivate(_Base):
         names = {f.name for f in ApplicantDocument._meta.get_fields()}
         self.assertFalse({n for n in names if 'ocr' in n.lower()})
 
-    ALLOWED = {
+    #: (a) The only modules that may name the table (migrations aside): its model and ocr_keep.
+    TABLE = {
         'scholarship/models/__init__.py',
         'scholarship/models/documents.py',
         'scholarship/ocr_keep.py',
-        # #85: reads the stored text (in memory only, never printed) to re-score payslips without a read.
-        'scholarship/management/commands/rescore_salary_statutory.py',
-        'scholarship/vision/ocr.py',
     }
-    PATTERN = re.compile(r'ApplicantDocumentOcrText|applicant_document_ocr_text|ocr_keep')
+    #: (b) Each owner-approved read-only job and the ONLY ocr_keep read functions it may call.
+    READERS = {
+        # #85: re-scores payslips on their stored text (in memory only, never printed), no read, no AI call.
+        'scholarship/management/commands/rescore_salary_statutory.py': {'kept_texts'},
+        # Request #88 Part 2 Rule 2 (owner-approved spec): re-chips stored not_salary payslips that are payment
+        # vouchers, on their stored text in memory only (never printed), no read, no AI call.
+        'scholarship/management/commands/rechip_salary_vouchers.py': {'kept_texts'},
+        # Request #88 (owner go, 11 Dec 2026): which voucher check named stored slips fail, true/false only,
+        # on their stored text in memory only (never printed), read-only transaction, no read, no AI call.
+        'scholarship/management/commands/voucher_marker_check.py': {'kept_texts'},
+        # OCR-15: the one-off parent IC capture asks which documents already have text (ids only).
+        'scholarship/management/commands/capture_parent_ic_text.py': {'ids_with_kept_text'},
+        # OCR-16: the paid eval scores slips on their text and finds sample words (ids printed only).
+        'scholarship/management/commands/eval_genuineness_38.py': {'kept_texts', 'ids_with_kept_text_containing'},
+        # TD-EPF-1 Path B: re-parses EPF statements on their stored text with the rules reader (no network or
+        # paid call; the text stays in memory, output by class only). Owner-approved 6 Dec 2026.
+        'scholarship/management/commands/reparse_epf_kept_text.py': {'ids_with_kept_text', 'kept_texts'},
+        # OCR-15 part A 1.2.0: the parent IC read drops a corroborating document whose kept text is the card's
+        # own page or shows a MyKad face. IDS ONLY: the text is compared inside ocr_keep and never returned.
+        # The one live-path reader: owner-approved 29 Nov (ids only).
+        'scholarship/vision/ic.py': {'ids_with_kept_text_like'},
+    }
+    #: (c) ``writes_refused`` is process-wide (module + class state): one-off command processes only.
+    WRITE_GUARD = {'scholarship/management/commands/eval_genuineness_38.py'}
+    #: (d) The modules that call ``ocr_keep.keep`` (unchanged by the read path).
+    KEEPERS = {
+        'scholarship/vision/ocr.py',
+        'scholarship/vision/ic.py',   # OCR-15: the IC / parent IC read keeps its Vision text
+        'scholarship/management/commands/capture_parent_ic_text.py',
+    }
+    #: The class name, its lower-case model label ('applicantdocumentocrtext', also inside Django's default
+    #: 'scholarship_applicantdocumentocrtext') and its db table, in any case (raw SQL, apps.get_model).
+    TABLE_PATTERN = re.compile(r'applicant_?document_?ocr_?text', re.IGNORECASE)
+    #: Naming ocr_keep at all (an import, an alias, a docstring) is for the modules above only.
+    MODULE_PATTERN = re.compile(r'ocr_keep')
 
-    def test_nothing_else_names_it(self):
-        """No serializer, admin, export or view may name the table: only these modules."""
-        apps_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        found = set()
+    @staticmethod
+    def _apps_dir():
+        return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+    @classmethod
+    def _app_sources(cls):
+        """``{module path: source}`` for the app modules (tests and migrations aside)."""
+        apps_dir, out = cls._apps_dir(), {}
         for root, dirs, files in os.walk(apps_dir):
             dirs[:] = [d for d in dirs if d not in ('tests', 'migrations', '__pycache__')]
             for name in files:
                 if name.endswith('.py'):
                     path = os.path.join(root, name)
                     with open(path, encoding='utf-8') as fh:
-                        if self.PATTERN.search(fh.read()):
-                            found.add(os.path.relpath(path, apps_dir).replace(os.sep, '/'))
-        self.assertEqual(found, self.ALLOWED)
+                        out[os.path.relpath(path, apps_dir).replace(os.sep, '/')] = fh.read()
+        return out
+
+    @classmethod
+    def _naming(cls, pattern):
+        """The app modules whose source matches ``pattern``."""
+        return {path for path, src in cls._app_sources().items() if pattern.search(src)}
+
+    @staticmethod
+    def _ocr_keep_uses(source):
+        """Every ocr_keep attribute ``source`` uses, by its AST (comments and docstrings do not count): each
+        ``<alias>.<name>`` and ``from ...ocr_keep import <name>``. A use that is not a plain one-level
+        attribute (the bare module passed on or to getattr, ``alias.keep.__globals__``, ``import *``, a
+        dotted ``import ...ocr_keep``) is recorded under a name no list allows, so it always fails."""
+        tree = ast.parse(source)
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        aliases, uses = set(), set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                if (node.module or '').split('.')[-1] == 'ocr_keep':
+                    uses |= {a.name for a in node.names}            # '*' included: no list allows it
+                aliases |= {a.asname or a.name for a in node.names if a.name == 'ocr_keep'}
+            elif isinstance(node, ast.Import):
+                for a in node.names:
+                    if a.name.split('.')[-1] == 'ocr_keep':
+                        if a.asname:
+                            aliases.add(a.asname)
+                        else:
+                            uses.add('<dotted import>')
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in aliases:
+                parent = parents.get(node)
+                if not (isinstance(parent, ast.Attribute) and parent.value is node):
+                    uses.add('<bare module>')
+                elif isinstance(parents.get(parent), ast.Attribute):
+                    uses.add(f'{parent.attr}.<deeper>')
+                else:
+                    uses.add(parent.attr)
+        return uses
+
+    @classmethod
+    def _ocr_keep_breaches(cls, sources):
+        """``{module: (uses not on its line, its read functions it no longer uses)}``; empty when clean.
+        Every module may use ``keep`` and the constants; a reader job also its own read functions (and the
+        eval ``writes_refused``). Anything else (another read, a private name like ``_kept_rows``) fails."""
+        base = {'keep'} | {n for n in vars(ocr_keep) if re.fullmatch(r'[A-Z][A-Z0-9_]*', n)}
+        out = {}
+        for path, src in sources.items():
+            if path == 'scholarship/ocr_keep.py':
+                continue
+            allowed = cls.READERS.get(path, set()) | ({'writes_refused'} if path in cls.WRITE_GUARD else set())
+            used = cls._ocr_keep_uses(src) - base
+            if used != allowed:
+                out[path] = (used - allowed, allowed - used)
+        return out
+
+    def test_nothing_else_names_it(self):
+        """No serializer, admin, export, view or job may name the table: only its model and ocr_keep."""
+        self.assertEqual(self._naming(self.TABLE_PATTERN), self.TABLE)
+
+    def test_each_job_calls_only_its_own_reads_and_no_private_name(self):
+        self.assertEqual(self._ocr_keep_breaches(self._app_sources()), {})
+
+    def test_only_the_listed_modules_name_ocr_keep(self):
+        """A new module cannot reach the text through an alias: naming ocr_keep at all needs a list."""
+        self.assertEqual(self._naming(self.MODULE_PATTERN),
+                         set(self.READERS) | self.KEEPERS | {'scholarship/ocr_keep.py', 'scholarship/models/documents.py'})
+
+    def test_the_table_pattern_catches_every_spelling(self):
+        for bad in ("apps.get_model('scholarship', 'applicantdocumentocrtext')",
+                    "apps.get_model('scholarship', 'ApplicantDocumentOcrText')",
+                    'SELECT text FROM APPLICANT_DOCUMENT_OCR_TEXT', 'select * from applicant_document_ocr_text',
+                    'FROM scholarship_applicantdocumentocrtext'):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.TABLE_PATTERN.search(bad))
+        self.assertFalse(self.TABLE_PATTERN.search('from apps.scholarship import ocr_keep'))
+        self.assertFalse(self.TABLE_PATTERN.search('applicant_documents'))
+
+    def test_the_use_check_fails_a_synthetic_bad_module(self):
+        """Synthetic sources only (no real module is edited): each getaround is caught."""
+        keeper, job = 'scholarship/vision/ocr.py', 'scholarship/management/commands/capture_parent_ic_text.py'
+        clean = 'from .. import ocr_keep\nocr_keep.keep(d, t, source=ocr_keep.VISION_OCR)\n'
+        self.assertEqual(self._ocr_keep_breaches({keeper: clean}), {})
+        for src, caught in (
+                ('from .. import ocr_keep\nocr_keep._kept_rows(ids)\n', '_kept_rows'),
+                ('from .. import ocr_keep as k\nk.kept_texts(ids)\n', 'kept_texts'),
+                ('from ..ocr_keep import _kept_rows\n', '_kept_rows'),
+                ('from apps.scholarship.ocr_keep import *\n', '*'),
+                ('from .. import ocr_keep\ngetattr(ocr_keep, "_kept_rows")(ids)\n', '<bare module>'),
+                ('from .. import ocr_keep\nocr_keep.keep.__globals__\n', 'keep.<deeper>'),
+                ('import apps.scholarship.ocr_keep\n', '<dotted import>'),
+                ('import apps.scholarship.ocr_keep as k\nk._refusing\n', '_refusing'),
+                ('from .. import ocr_keep\nwith ocr_keep.writes_refused("x"):\n    pass\n', 'writes_refused')):
+            with self.subTest(src=src):
+                self.assertEqual(self._ocr_keep_breaches({keeper: src})[keeper][0], {caught})
+        # A job calling a read function not on its line fails, and so does one that dropped its own.
+        bad_job = 'from apps.scholarship import ocr_keep\nocr_keep.kept_texts(ids)\n'
+        self.assertEqual(self._ocr_keep_breaches({job: bad_job})[job], ({'kept_texts'}, {'ids_with_kept_text'}))
+        # writes_refused anywhere but the eval fails, even in another reader job.
+        guarded = 'from apps.scholarship import ocr_keep\nocr_keep.ids_with_kept_text(i)\nocr_keep.writes_refused("x")\n'
+        self.assertEqual(self._ocr_keep_breaches({job: guarded})[job], ({'writes_refused'}, set()))
+
+
+class TestTheReadPath(_Base):
+    """OCR-16: the one approved read path. Synthetic text; each read is bounded by the caller's ids."""
+
+    def _store(self, text, reader='test'):
+        doc = self.doc()
+        with self.committed():
+            self.assertTrue(ocr_keep.keep(doc, text, source='other', reader=reader))
+        return doc
+
+    def test_kept_texts_returns_only_the_ids_asked_for(self):
+        a, b, plain = self._store('MADE UP A'), self._store('MADE UP B'), self.doc()
+        self.assertEqual(ocr_keep.kept_texts([a.pk, plain.pk]), {a.pk: 'MADE UP A'})
+        self.assertEqual(ocr_keep.kept_texts({a.pk, b.pk}), {a.pk: 'MADE UP A', b.pk: 'MADE UP B'})
+        self.assertEqual(ocr_keep.kept_texts([]), {})
+        self.assertEqual(ocr_keep.kept_texts(ApplicantDocument.objects.filter(pk=b.pk).values('pk')),
+                         {b.pk: 'MADE UP B'})
+
+    def test_ids_with_kept_text_and_by_reader(self):
+        a, b, plain = self._store('MADE UP A', reader='one'), self._store('MADE UP B', reader='two'), self.doc()
+        ids = [a.pk, b.pk, plain.pk]
+        self.assertEqual(ocr_keep.ids_with_kept_text(ids), {a.pk, b.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text(ids, reader='two'), {b.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text([plain.pk]), set())
+
+    def test_ids_with_kept_text_containing_any_word_ignoring_case(self):
+        a, b, c = self._store('MADE UP Sample STAMP'), self._store('made up contoh'), self._store('MADE UP')
+        ids = [a.pk, b.pk, c.pk]
+        self.assertEqual(ocr_keep.ids_with_kept_text_containing(('sample', 'contoh'), ids), {a.pk, b.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_containing(('sample',), [b.pk, c.pk]), set())
+        self.assertEqual(ocr_keep.ids_with_kept_text_containing((), ids), set())   # no words is never "all"
+
+    def test_a_read_without_ids_is_refused(self):
+        self._store('MADE UP A')
+        for bad in (None, 5, '5'):
+            with self.subTest(bad=bad), self.assertRaises(TypeError):
+                ocr_keep.kept_texts(bad)
+            with self.subTest(bad=bad), self.assertRaises(TypeError):
+                ocr_keep.ids_with_kept_text(bad)
+            with self.subTest(bad=bad), self.assertRaises(TypeError):
+                ocr_keep.ids_with_kept_text_containing(('made',), bad)
+            with self.subTest(bad=bad), self.assertRaises(TypeError):
+                ocr_keep.ids_with_kept_text_like(bad, same_as='MADE UP A')
+
+    def test_ids_with_kept_text_like_the_same_page_or_a_marker(self):
+        """OCR-15 1.2.0: ids only. The same page folds case, spacing and punctuation; a marker must be
+        whole words (KEWARGANEGARAAN is not WARGANEGARA); a blank page and no markers match nothing."""
+        same = self._store('Made  up\nCARD, face')
+        marked = self._store('SLIP GAJI\nWARGANEGARA MADE UP')
+        inside = self._store('KEWARGANEGARAAN MADE UP')
+        other = self._store('SLIP GAJI MADE UP')
+        ids = [same.pk, marked.pk, inside.pk, other.pk, self.doc().pk]
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='MADE UP CARD FACE',
+                                                          markers=('WARGANEGARA',)), {same.pk, marked.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='MADE UP CARD FACE'), {same.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, markers=('Warganegara',)), {marked.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='  '), set())
+        self.assertEqual(ocr_keep.ids_with_kept_text_like([other.pk], same_as='MADE UP CARD FACE',
+                                                          markers=('WARGANEGARA',)), set())
+
+    def test_ids_with_kept_text_like_or_none_adds_the_ids_with_no_text(self):
+        """OCR-15 1.2.1: ``or_none`` also returns the asked ids with nothing stored (fail closed),
+        never an id that was not asked for; off by default."""
+        same, other, plain = self._store('MADE UP CARD'), self._store('SLIP GAJI MADE UP'), self.doc()
+        stranger = self.doc()
+        ids = [same.pk, other.pk, plain.pk]
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='MADE UP CARD', or_none=True),
+                         {same.pk, plain.pk})
+        self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='MADE UP CARD'), {same.pk})
+        self.assertNotIn(stranger.pk, ocr_keep.ids_with_kept_text_like(ids, or_none=True))
+        self.assertEqual(ocr_keep.ids_with_kept_text_like([], or_none=True), set())
+
+    def test_or_none_counts_text_that_folds_to_nothing_as_no_text(self):
+        """OCR-15 part A review nit: kept text of punctuation alone (folds to nothing) is no text."""
+        dashes, words = self._store('--- / ...'), self._store('MADE UP WORDS')
+        self.assertEqual(ocr_keep.ids_with_kept_text_like([dashes.pk, words.pk], or_none=True),
+                         {dashes.pk})
+
+    def test_the_reads_never_log_the_text(self):
+        a = self._store('MADE UP SECRET')
+        with self.assertNoLogs('apps.scholarship.ocr_keep'):
+            ocr_keep.kept_texts([a.pk])
+            ocr_keep.ids_with_kept_text_containing(('secret',), [a.pk])
+            ocr_keep.ids_with_kept_text_like([a.pk], same_as='MADE UP SECRET', markers=('SECRET',))
+
+
+class TestWritesRefused(_Base):
+    """OCR-16: the read-only jobs' write guard, owned here: no keep, no direct save, restored after."""
+
+    def test_keep_stores_nothing_inside_it(self):
+        doc = self.doc()
+        with ocr_keep.writes_refused('a made up job'), self.committed():
+            self.assertFalse(ocr_keep.keep(doc, 'MADE UP TEXT', source='other'))
+        self.assertIsNone(self.kept(doc))
+
+    def test_a_write_handed_on_before_it_and_run_inside_it_is_lost(self):
+        """Dropped, not held: nothing is stored inside the block, nor after it."""
+        doc = self.doc()
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            self.assertTrue(ocr_keep.keep(doc, 'MADE UP TEXT', source='other'))
+        with ocr_keep.writes_refused('a made up job'):
+            for fn in callbacks:
+                fn()
+        self.assertIsNone(self.kept(doc))
+
+    def test_a_direct_save_raises_and_is_restored_after(self):
+        doc = self.doc()
+        with ocr_keep.writes_refused('a made up job'):
+            with self.assertRaisesMessage(RuntimeError, 'a made up job writes no OCR text'):
+                ApplicantDocumentOcrText.objects.create(document=doc, text='MADE UP', source='other')
+            with ocr_keep.writes_refused('nested'):
+                self.assertFalse(ocr_keep.keep(doc, 'MADE UP', source='other'))
+            self.assertFalse(ocr_keep.keep(doc, 'MADE UP', source='other'))   # still refused after the inner one
+        self.assertFalse(ApplicantDocumentOcrText.objects.exists())
+        with self.committed():
+            self.assertTrue(ocr_keep.keep(doc, 'MADE UP AFTER', source='other'))
+        self.assertEqual(self.kept(doc).text, 'MADE UP AFTER')
+        self.assertEqual(ocr_keep._refusing, 0)
+        self.assertNotIn('save', vars(ApplicantDocumentOcrText))   # back to the inherited Model.save
+
+    def test_restored_when_the_job_raises(self):
+        with self.assertRaises(ValueError), ocr_keep.writes_refused('a made up job'):
+            raise ValueError('made up')
+        self.assertNotIn('save', vars(ApplicantDocumentOcrText))
+        self.assertEqual(ocr_keep._refusing, 0)

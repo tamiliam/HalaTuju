@@ -160,7 +160,7 @@ class OurOutageIsNotTheStudentsUnreadableDocument(TestCase):
         app = make_application('shortlisted', income_route='str', income_earner='mother')
         now = timezone.now()
         _doc(app, 'parent_ic', household_member='mother', vision_run_at=now,
-             vision_name='SITI BINTI AHMAD', vision_nric='750101-14-5678')
+             vision_name='SITI BINTI AHMAD', vision_nric='030303-14-5678')
         bc = _doc(app, 'birth_certificate', vision_run_at=now, vision_fields_run_at=now,
                   vision_fields=dict(_SERVICE_READ))
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
@@ -403,7 +403,9 @@ class ADeferredReadAsksTheStudentForNothing(TestCase):
         app = make_application('profile_complete')
         _doc(app, 'offer_letter', vision_fields=dict(_SERVICE_READ))
         pathway = next(f for f in build_verdict(app) if f['fact'] == 'pathway')
-        self.assertEqual(pathway['status'], 'review')
+        # Key doc v1.2, principle: "A document still being read gives no colour. The card shows Waiting. It
+        # never blocks." (0 points, the waiting flag.)
+        self.assertEqual((pathway['waiting'], pathway['points']), (True, 0))
         self.assertEqual([i['code'] for i in pathway['unresolved']], ['offer_not_read_yet'])
         self.assertNotIn('offer_not_read_yet', CODE_TO_TICKET)
         self.assertNotIn('offer_not_read_yet', _ticketable_unresolved(app))
@@ -412,7 +414,7 @@ class ADeferredReadAsksTheStudentForNothing(TestCase):
         from apps.scholarship.income_engine import relationship_doc_unreadable, student_bc_check
         app = make_application('profile_complete', income_route='str', income_earner='mother')
         _doc(app, 'parent_ic', household_member='mother', vision_run_at=timezone.now(),
-             vision_name='SITI BINTI AHMAD', vision_nric='750101-14-5678')
+             vision_name='SITI BINTI AHMAD', vision_nric='030303-14-5678')
         bc = _doc(app, 'birth_certificate', vision_fields=dict(_SERVICE_READ))
         self.assertFalse(relationship_doc_unreadable(bc))
         self.assertFalse(student_bc_check(bc)['unreadable'])
@@ -434,7 +436,7 @@ class ADeferredReadAsksTheStudentForNothing(TestCase):
         self.assertNotEqual(verdict_for_document(str_doc), 'str_not_current')
         self.assertNotIn('str_not_current', self._asks(app))
         # A real read whose approval did not show still reads 'unreadable' and still asks.
-        str_doc.vision_fields = {'fields': {'recipient_name': 'SITI BINTI AHMAD', 'status': 'Dalam proses',
+        str_doc.vision_fields = {'fields': {'recipient_name': 'SITI BINTI AHMAD', 'status': '',  # TD-718
                                             'source_type': 'semakan_status'},
                                  'student_verdict': 'ok', 'error': ''}
         str_doc.save(update_fields=['vision_fields'])
@@ -447,7 +449,7 @@ class ADeferredReadAsksTheStudentForNothing(TestCase):
         from apps.scholarship.verdict_engine import build_verdict
         app = make_application('profile_complete', income_route='str', income_earner='father')
         _doc(app, 'parent_ic', household_member='father', vision_run_at=timezone.now(),
-             vision_name='KUMAR A/L RAJU', vision_nric='700101-14-5677')
+             vision_name='KUMAR A/L RAJU', vision_nric='000101-14-5677')
         str_doc = _doc(app, 'str', household_member='father', vision_fields=dict(_SERVICE_READ))
 
         def income():
@@ -455,7 +457,7 @@ class ADeferredReadAsksTheStudentForNothing(TestCase):
         deferred = income()
         self.assertIn('str_present_unverified', [i['code'] for i in deferred['unresolved']])
         self.assertNotIn('str_not_current', self._asks(app))
-        str_doc.vision_fields = {'fields': {'recipient_name': 'KUMAR A/L RAJU', 'status': 'Dalam proses',
+        str_doc.vision_fields = {'fields': {'recipient_name': 'KUMAR A/L RAJU', 'status': '',  # TD-718
                                             'source_type': 'semakan_status'},
                                  'student_verdict': 'ok', 'error': ''}
         str_doc.save(update_fields=['vision_fields'])
@@ -825,25 +827,25 @@ class TheOutageAlertCoversGeminiReads(TestCase):
 @override_settings(GEMINI_API_KEY='test-key')
 class TheCascadeErrorCarriesEveryModel(TestCase):
     def test_the_json_seam_reports_each_models_own_error(self):
-        client = _gemini_client({'gemini-3.8-flash': '3.8: 429 RESOURCE_EXHAUSTED', 'gemini-2.5-flash': _402,
-                                 'gemini-2.5-flash-lite': 'lite: 503 UNAVAILABLE'})
+        client = _gemini_client({'gemini-3.8-flash': '3.8: 429 RESOURCE_EXHAUSTED', 'gemini-3.6-flash': _402,
+                                 'gemini-3.5-flash-lite': 'lite: 503 UNAVAILABLE'})
         with patch('google.genai.Client', return_value=client):
             err = vision._call_gemini_json('prompt', {'type': 'object'})['_error']
-        self.assertEqual(client.asked, ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'])
+        self.assertEqual(client.asked, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'])
         self.assertTrue(err.startswith('All AI models failed: gemini-3.8-flash: 3.8: 429'))
-        self.assertIn('gemini-2.5-flash: 402', err)
-        self.assertIn('gemini-2.5-flash-lite: lite: 503 UNAVAILABLE', err)
+        self.assertIn('gemini-3.6-flash: 402', err)
+        self.assertIn('gemini-3.5-flash-lite: lite: 503 UNAVAILABLE', err)
         self.assertLessEqual(len(err), 600)
 
     def test_the_prose_seam_reports_each_models_own_error(self):
         from apps.scholarship.profile_engine import _call_gemini_text
-        client = _gemini_client({'gemini-3.8-flash': '3.8 down', 'gemini-2.5-flash': _402,
-                                 'gemini-2.5-flash-lite': 'lite down'})
+        client = _gemini_client({'gemini-3.8-flash': '3.8 down', 'gemini-3.6-flash': _402,
+                                 'gemini-3.5-flash-lite': 'lite down'})
         with patch('google.genai.Client', return_value=client):
             err = _call_gemini_text('prompt', 'English')['error']
         self.assertIn('gemini-3.8-flash: 3.8 down', err)
-        self.assertIn('gemini-2.5-flash: 402', err)
-        self.assertIn('gemini-2.5-flash-lite: lite down', err)
+        self.assertIn('gemini-3.6-flash: 402', err)
+        self.assertIn('gemini-3.5-flash-lite: lite down', err)
 
     def test_long_errors_are_cut_so_every_model_still_shows(self):
         err = gemini.cascade_failure([('gemini-2.5-pro', 'x' * 5000), ('gemini-2.5-flash', _402 * 5),

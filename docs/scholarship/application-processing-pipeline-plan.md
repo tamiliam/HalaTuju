@@ -73,7 +73,7 @@ reviewer-query-raised. **Thank-you notices** punctuate every submit/all-answered
 - Any yellow → **Cikgu Gopal** advises — **only after an upload**, advice **sticks**
   (no re-popup on page load), **plain-friendly tone** (no "dear"), and always calls it
   the **"B40 Assistance Programme"** (never "HalaTuju Scholarship").
-- The **name truncation** ("THEEPICAA AP" → full) is **already** resolved here as a soft
+- The **name truncation** ("HARINI AP" → full) is **already** resolved here as a soft
   "partial" (NRIC is the hard key) — **no work needed**; what looked like a repeat on the
   cockpit is the OLD anomaly box re-raising it (see the consolidation note).
 
@@ -86,8 +86,8 @@ failing item, never what *passed*, and (b) overlapped with Gopal). Layout:
 Identity card (IC)            [Replace]
 NRICF.pdf · 117 KB            [Remove]
 • IC No:   710829-02-5709                          [Match | Partial | Mismatch]
-• Name:    ELANJELIAN A/L VENUGOPAL                 [Match | Partial | Mismatch]
-• Address: C65B JALAN SEJATI, …, 08000 …, KEDAH     [data point — NOT a blocker]
+• Name:    ANBUSELAN A/L SENDURAJAN                 [Match | Partial | Mismatch]
+• Address: C12A JALAN CONTOH 3, …, 08000 …, KEDAH     [data point — NOT a blocker]
   ↳ CIKGU GOPAL — detailed advice (only when there is a real problem)
 ```
 - **IC No** + **Name** are the real identity checks → real **Match / Partial / Mismatch**
@@ -210,11 +210,11 @@ batch (one deploy), separate from the bigger Check-2 state-machine sprint.
 
 1. **Cockpit layout overflow (REAL BUG).** The two-column grid
    (`admin/scholarship/[id]/page.tsx:427` `lg:grid-cols-[1fr_340px]`) breaks for
-   applicants with **long verdict-tile text** (Theresa, PAVALAHARASI, NESHA): the left
+   applicants with **long verdict-tile text** (three applicants; names removed): the left
    column has **no `min-w-0`**, so long unbreakable content stops it shrinking and pushes
-   the **Record-verdict panel off-screen**. Fine for short-text applicants (THEEPICAA).
+   the **Record-verdict panel off-screen**. Fine for short-text applicants (HARINI).
    **Fix:** `min-w-0` on the left column (line 430) + the tile grid/tiles; wrap/clamp the
-   tile subtitle text (`break-words` / line-clamp). Verify on Theresa + a long-pathway case.
+   tile subtitle text (`break-words` / line-clamp). Verify on Anjali + a long-pathway case.
 2. **Record-verdict message colour.** Saving a partial verdict shows a **GREEN** box
    "Verdict saved. Generate a draft profile first before finalising." Green implies done,
    but the work is **incomplete** (not finalised). **Fix:** make this an **amber/yellow**

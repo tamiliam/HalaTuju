@@ -53,7 +53,7 @@ beforeEach(() => {
   authRole = { role: 'org_admin' }
   scope = { chosen: '', programme: null }
   mockApi.getScholarshipApplications.mockResolvedValue(EMPTY_LIST)
-  mockApi.getAssignableAdmins.mockResolvedValue({ admins: [], past_assignees: [] })
+  mockApi.getAssigneeFilter.mockResolvedValue({ reviewers: [], past_assignees: [] })
   mockApi.getSourceNames.mockResolvedValue({ sources: [] })   // the Source filter's names (Sprint C)
 })
 
@@ -163,7 +163,7 @@ describe('the Source filter and tooltips read the registry', () => {
     // Superseded "a role the Sources endpoint refuses gets only the fixed three": the names now
     // come from an endpoint every list role may call, so their filter names the sources too.
     mockApi.getSourceNames.mockResolvedValue({ sources: [{ code: 'smc', name: 'Sri Murugan Centre' }] })
-    for (const role of ['reviewer', 'qc']) {
+    for (const role of ['reviewer']) {
       authRole = { role }
       const { unmount } = render(<AdminScholarshipList />)
       const filter = await screen.findByLabelText('admin.scholarship.allSources') as HTMLSelectElement
@@ -271,7 +271,7 @@ describe('the page refuses a role the registry never gave it', () => {
   })
 
   it('still lets every role the registry DOES list through', async () => {
-    for (const role of ['super', 'org_admin', 'admin', 'qc', 'reviewer']) {
+    for (const role of ['super', 'org_admin', 'admin', 'reviewer']) {
       authRole = { role }
       const { unmount } = render(<AdminScholarshipList />)
       await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeTruthy())

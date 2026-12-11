@@ -53,8 +53,8 @@ class _Base(TestCase):
         _Base._seq += 1
         prof = StudentProfile.objects.create(
             supabase_user_id=f'inst-{self.id()}-{_Base._seq}',
-            name=over.pop('name', 'LAKSMITHA A/P VIJAYAN'),
-            nric=over.pop('nric', '080725-04-0054'))
+            name=over.pop('name', 'MALINA A/P MANIKKAM'),
+            nric=over.pop('nric', '030303-14-0274'))
         defaults = dict(cohort=self.cohort, profile=prof, status='profile_complete',
                         chosen_pathway='', pre_u_institution='', pre_u_track='',
                         pathway_certainty='uncertain', chosen_programme={})
@@ -261,7 +261,7 @@ class TestSyncInstitutionFromCatalogue(_Base):
     # ── every guard in autofill_pathway_from_offer is now BELOW the write ─────
 
     def test_autofill_fills_it_past_the_wrong_person_name_guard(self):
-        """#48 exactly: the offer OCR doubled a letter ("LAKSMITHAA"), autofill returned at the
+        """#48 exactly: the offer OCR doubled a letter ("MALINAA"), autofill returned at the
         wrong-person guard, and the institution was lost while the already-hoisted reporting date
         landed — a ticked date beside an empty Institution."""
         app = self._picked()

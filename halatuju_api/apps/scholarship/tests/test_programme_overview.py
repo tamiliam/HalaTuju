@@ -99,7 +99,7 @@ class _Base(TestCase):
         def staff(uid, role, org=cls.org, **kw):
             return PartnerAdmin.objects.create(
                 supabase_user_id=uid, role=role, is_active=True, owning_organisation=org,
-                name=uid, email=f'{uid}@ov.test', **kw)
+                name=uid, email=f'{uid}@ov.test', **{'first_seen_at': timezone.now(), **kw})
 
         cls.su = PartnerAdmin.objects.create(
             supabase_user_id='ov-su', role='super', is_active=True,
@@ -114,7 +114,7 @@ class _Base(TestCase):
         cls.other_oa = staff('ov-other-oa', 'org_admin', org=cls.other_org)
         cls.homeless_oa = PartnerAdmin.objects.create(
             supabase_user_id='ov-homeless', role='org_admin', is_active=True,
-            name='Homeless', email='homeless@ov.test')
+            name='Homeless', email='homeless@ov.test', first_seen_at=timezone.now())
 
         now = timezone.now()
         cls.now = now
@@ -236,8 +236,10 @@ class _Base(TestCase):
 #: is a date, not a person or a sum, so every role may read it.
 _ALWAYS = {'programme', 'generated_at', 'data_to', 'sections', 'intake', 'intakes'}
 _FULL = _ALWAYS | {'funnel', 'money', 'attention', 'applications_series', 'money_series'}
-#: The five customisable widgets, in default order — must equal `overview_layout.CUSTOMISABLE`.
-_WIDGETS = ['funnel', 'money', 'attention', 'applications_series', 'money_series']
+#: The six customisable widgets, in default order — must equal `overview_layout.CUSTOMISABLE`.
+#: e11 (2026-12): `ai_prediction` joined, last; `_OLDER` is a list stored before it did.
+_WIDGETS = ['funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction']
+_OLDER = _WIDGETS[:-1]
 
 
 class RolesAndShapeTests(_Base):
@@ -659,7 +661,7 @@ class MineTests(_Base):
         cases = {c['id']: c for c in self._body('ov-rev')['mine']['cases']}
         self.assertEqual(set(cases[self.r_soon.id]),
                          {'id', 'ref', 'applicant_name', 'status',
-                          'assigned_at', 'due_at', 'band'})
+                          'assigned_at', 'due_at', 'band', 'returned_by_qc'})
         self.assertEqual(cases[self.r_soon.id]['band'], 'due_soon')
         self.assertEqual(cases[self.r_over.id]['band'], 'overdue')
         self.assertEqual(cases[self.r_open.id]['band'], 'open')
@@ -742,7 +744,7 @@ class LayoutTests(_Base):
 
     def test_sections_follow_the_stored_order(self):
         self._store(self._rows(['money_series', 'funnel', 'money', 'attention',
-                                'applications_series']))
+                                'applications_series', 'ai_prediction']))
         self.assertEqual(self._body('ov-oa')['sections'],
                          ['money_series', 'funnel', 'money', 'attention', 'applications_series',
                           'ai_prediction'])
@@ -778,7 +780,7 @@ class LayoutTests(_Base):
 
     def test_no_row_means_every_widget_on_in_default_order(self):
         body = self._body('ov-oa')
-        self.assertEqual(body['sections'], [*_WIDGETS, 'ai_prediction'])
+        self.assertEqual(body['sections'], _WIDGETS)   # e11: `ai_prediction` is ON and last by default
         self.assertEqual(body['layout'], self._rows(_WIDGETS))
 
     def test_the_platform_scope_with_no_gift_has_no_layout_to_apply(self):
@@ -825,7 +827,7 @@ class GiftLayoutTests(_Base):
     def test_a_gift_layout_applies_to_that_gift_only(self):
         self._store_org(self._rows(_WIDGETS, off=('funnel',)))
         self._store_gift(self.gift, self._rows(['money', 'funnel', 'attention',
-                                                'applications_series', 'money_series'],
+                                                'applications_series', 'money_series', 'ai_prediction'],
                                                off=('attention',)))
         body = self._body('ov-oa')
         self.assertEqual(body['sections'],
@@ -850,6 +852,94 @@ class GiftLayoutTests(_Base):
         body = self._body('ov-su')
         self.assertNotIn('money_series', body['sections'])
         self.assertEqual(body['layout_source'], 'gift')
+
+
+class AiPredictionSwitchTests(_Base):
+    """e11 (2026-12): `ai_prediction` is a Customise switch. The layout may switch it off or move it;
+    it NEVER hands it to a role whose keys do not open it (reviewer, finance, partner)."""
+
+    _MIDDLE = ['funnel', 'ai_prediction', 'money', 'attention', 'applications_series', 'money_series']
+
+    @staticmethod
+    def _rows(order, off=()):
+        return [{'key': k, 'on': k not in off} for k in order]
+
+    def _store_org(self, sections):
+        from apps.scholarship.models import OrganisationOverviewLayout
+        OrganisationOverviewLayout.objects.update_or_create(
+            organisation=self.org, defaults={'sections': sections})
+
+    def _store_gift(self, gift, sections):
+        from apps.scholarship.models import ProgrammeOverviewLayout
+        ProgrammeOverviewLayout.objects.update_or_create(
+            programme=gift, defaults={'sections': sections})
+
+    def _assert_none_for(self, uids, query='?programme=ov-gift'):
+        for uid in uids:
+            with self.subTest(uid=uid, query=query):
+                body = self._body(uid, query)
+                self.assertNotIn('ai_prediction', body['sections'])
+                self.assertNotIn('ai_prediction', body)
+
+    def test_switched_on_it_never_reaches_a_role_without_the_keys(self):
+        from apps.scholarship import overview_layout
+        self._store_org(self._rows(self._MIDDLE))
+        self._assert_none_for(('ov-rev', 'ov-fin'))
+        self._assert_none_for(('ov-rev', 'ov-fin'), '?programme=ov-gift2')
+        self.assertEqual(self._get('ov-ptr').status_code, 403)   # a partner has no Overview at all
+        # ...and `apply()`, handed the partner's (empty) entitlement, adds nothing.
+        self.assertEqual(programme_overview.sections_for(self.ptr), ())
+        self.assertEqual(overview_layout.apply(self._rows(self._MIDDLE), ()), [])
+
+    def test_switched_off_it_is_absent_even_for_org_admin_and_qc(self):
+        self._store_org(self._rows(_WIDGETS, off=('ai_prediction',)))
+        self._assert_none_for(('ov-oa', 'ov-qc', 'ov-adm', 'ov-su'))
+        self.assertEqual(self._body('ov-qc')['sections'], ['qc'])
+        self.assertEqual(self._body('ov-oa')['sections'], _OLDER)
+
+    def test_switched_on_it_sits_at_the_layouts_position(self):
+        self._store_org(self._rows(self._MIDDLE, off=('attention',)))
+        body = self._body('ov-oa')
+        self.assertEqual(body['sections'],
+                         ['funnel', 'ai_prediction', 'money', 'applications_series', 'money_series'])
+        self.assertIn('score', body['ai_prediction'])
+        self.assertEqual(self._body('ov-qc')['sections'], ['ai_prediction', 'qc'])
+
+    def test_a_gift_layout_switches_it_for_that_gift_only(self):
+        self._store_gift(self.gift, self._rows(_WIDGETS, off=('ai_prediction',)))
+        self._assert_none_for(('ov-oa', 'ov-qc'))
+        self.assertIn('ai_prediction', self._body('ov-oa', '?programme=ov-gift2')['sections'])
+        self.assertIn('ai_prediction', self._body('ov-qc', '?programme=ov-gift2')['sections'])
+        # ON in the middle of the gift's own layout: placed there, and still never widened.
+        self._store_gift(self.gift, self._rows(self._MIDDLE))
+        self.assertEqual(self._body('ov-oa')['sections'], self._MIDDLE)
+        self._assert_none_for(('ov-rev', 'ov-fin'))
+
+    def test_a_stored_five_key_layout_keeps_its_order_and_gains_the_switch(self):
+        """BACK-COMPAT: rows saved before e11 hold five keys. They are read as they are, plus
+        `ai_prediction` ON at the end — never reset to the default — and the row is NOT rewritten."""
+        from apps.scholarship.models import OrganisationOverviewLayout, ProgrammeOverviewLayout
+        older = self._rows(['money_series', 'funnel', 'money', 'attention', 'applications_series'],
+                           off=('money',))
+        # `bulk_create` skips `save()`: the row exactly as a pre-e11 save left it.
+        OrganisationOverviewLayout.objects.bulk_create(
+            [OrganisationOverviewLayout(organisation=self.org, sections=older)])
+        body = self._body('ov-oa', '?programme=ov-gift2')
+        self.assertEqual(body['layout'], older + [{'key': 'ai_prediction', 'on': True}])
+        self.assertEqual(body['layout_source'], 'organisation')
+        self.assertEqual(body['sections'],
+                         ['money_series', 'funnel', 'attention', 'applications_series', 'ai_prediction'])
+        self.assertEqual(OrganisationOverviewLayout.objects.get(organisation=self.org).sections, older)
+        # The same for a gift's own pre-e11 row.
+        gift_older = self._rows(_OLDER, off=('funnel',))
+        ProgrammeOverviewLayout.objects.bulk_create(
+            [ProgrammeOverviewLayout(programme=self.gift, sections=gift_older)])
+        body = self._body('ov-oa')
+        self.assertEqual(body['layout_source'], 'gift')
+        self.assertEqual(body['sections'],
+                         ['money', 'attention', 'applications_series', 'money_series', 'ai_prediction'])
+        self.assertEqual(ProgrammeOverviewLayout.objects.get(programme=self.gift).sections, gift_older)
+        self._assert_none_for(('ov-rev', 'ov-fin'))
 
 
 class AiTeamFoldTests(_Base):

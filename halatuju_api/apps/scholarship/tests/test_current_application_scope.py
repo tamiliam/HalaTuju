@@ -106,7 +106,7 @@ class TestTheEndpointsRefuseRatherThanMisattribute(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.profile = _student(nric='010101010101')
+        self.profile = _student(nric='030303140231')
         for code, stage in (('a-2026', 'profile_complete'), ('b-2026', 'shortlisted')):
             make_application(stage, cohort=_cohort(code), student=self.profile)
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {auth_token(USER)}')

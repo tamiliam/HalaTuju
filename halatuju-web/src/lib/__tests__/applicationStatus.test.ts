@@ -155,6 +155,7 @@ describe('rejectionChip (owner 2026-11-23): the ONE second chip, labelled from t
     ['interview', 'admin.scholarship.rejectionChip.interview'],
     ['qc', 'admin.scholarship.rejectionChip.qc'],
     ['contractual', 'admin.scholarship.rejectionChip.contractual'],
+    ['rules_error', 'admin.scholarship.rejectionChip.rules_error'],
     ['ineligible', 'admin.scholarship.reject.category.ineligible'],
   ])('%s -> %s', (code, key) => {
     expect(rejectionChip({ rejection_chip: code })).toBe(key)
@@ -167,7 +168,7 @@ describe('rejectionChip (owner 2026-11-23): the ONE second chip, labelled from t
 
   it.each([['en', en], ['ms', ms], ['ta', ta]])('%s has a label for every chip', (_lang, messages) => {
     const m = messages as unknown as { admin: { scholarship: {
-      rejectionChip: Record<string, string>; reject: { category: Record<string, string> }; bornState: string } } }
+      rejectionChip: Record<string, string>; reject: { category: Record<string, string> } } } }
     for (const code of REJECTION_CHIPS) {
       const label = code === 'ineligible' ? m.admin.scholarship.reject.category.ineligible
         : m.admin.scholarship.rejectionChip[code]
@@ -175,6 +176,5 @@ describe('rejectionChip (owner 2026-11-23): the ONE second chip, labelled from t
     }
     expect(Object.keys(m.admin.scholarship.rejectionChip).sort())
       .toEqual(REJECTION_CHIPS.filter((c) => c !== 'ineligible').sort())
-    expect(m.admin.scholarship.bornState).toContain('{state}')
   })
 })

@@ -11,25 +11,11 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { AdminScholarshipDetail, QcDecisionPayload } from '@/lib/admin-api'
 
 import type { T } from './shared'
+import { qcRefusalFor, qcRefusalText } from './qcRefusal'
 import Toggle from '@/components/Toggle'
-import { FactsInDoubt, factChecksFor, inDoubtOf } from './FactsInDoubt'
+import { FactsInDoubt, factChecksFor, inDoubtOf, type QcAnswer } from './FactsInDoubt'
 
-/** TD-483: the cockpit's words for a QC-door refusal code (`qc_separation.MESSAGES`), or null for a
- * code it does not know (the caller then shows the server's English sentence). */
-export function qcRefusalText(code: string | null | undefined, t: T): string | null {
-  const known = ['self_qc_forbidden', 'self_verdict_qc_forbidden', 'self_assigned_qc_forbidden',
-    'self_interview_qc_forbidden', 'self_review_qc_forbidden',
-    'profile_pending',   // A2.1: the final profile is still being written
-    'profile_failed']    // A2.1: the final profile could not be written (reopen for the reviewer)
-  return code && known.includes(code) ? t(`admin.scholarship.qcDecision.refusal.${code}`) : null
-}
-
-/** TD-483: why the QC door would refuse this viewer, or null. Served, never derived (S1, TD-664 b):
- * the server's `qc_refusal` is the same separation rule the door asks, and every reply that carries
- * the case carries it (`_detail_payload`). */
-export function qcRefusalFor(app: AdminScholarshipDetail): string | null {
-  return app.qc_refusal || null
-}
+const NO_ANSWERS: Readonly<Record<string, QcAnswer>> = {}
 
 export function QcPanel({
   app, t, busy, canQc, doQcDecision,
@@ -54,14 +40,16 @@ export function QcPanel({
   qcOverrideReason: string
   setQcOverrideReason: Dispatch<SetStateAction<string>>
 }) {
-  // LL2b: the QC's "Disagree" taps on the facts in doubt, kept for THIS case and THIS verdict round
-  // only (another application, or a new verdict after a reopen, starts with no taps). With no fact in
-  // doubt no block shows and no `fact_checks` key is sent — the request is exactly as before LL2b.
+  // LL2b: the QC's Pass / Fail answers on the facts in doubt, kept for THIS case and THIS verdict round
+  // only (another application, or a new verdict after a reopen, starts with none). With no fact in
+  // doubt, or none answered, no `fact_checks` key is sent: the server then writes nothing (an empty
+  // object would store an empty answer set), exactly as before LL2b.
   const round = `${app.id}:${app.verdict_decided_at ?? ''}`
-  const [taps, setTaps] = useState<{ round: string; facts: string[] }>({ round, facts: [] })
-  const tapped = taps.round === round ? taps.facts : []
+  const [taps, setTaps] = useState<{ round: string; facts: Record<string, QcAnswer> }>({ round, facts: {} })
+  const answers = taps.round === round ? taps.facts : NO_ANSWERS
   const doubt = inDoubtOf(app)
-  const checks = doubt.length > 0 ? factChecksFor(doubt, tapped) : undefined
+  const given = factChecksFor(doubt, answers)
+  const checks = Object.keys(given).length > 0 ? given : undefined
   const decide = (decision: 'accept' | 'reopen' | 'reject', overrideReason?: string) =>
     doQcDecision(decision, overrideReason, checks)
   return (<>
@@ -105,8 +93,8 @@ export function QcPanel({
               {canQc && <> {t('admin.scholarship.qcDecision.gapFloorSuper')}</>}
             </p>
           )}
-          <FactsInDoubt items={doubt} t={t} tapped={tapped} busy={!!busy}
-            setTapped={(facts) => setTaps({ round, facts })} />
+          <FactsInDoubt items={doubt} t={t} bands={app.ai_fact_bands} answers={answers} busy={!!busy}
+            setAnswers={(facts) => setTaps({ round, facts })} />
           {!qcReopenOpen && !qcOverrideOpen ? (
             <div className="grid grid-cols-2 gap-2">
               <button

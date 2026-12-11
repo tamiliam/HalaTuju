@@ -22,16 +22,16 @@
  *    the reviewer her verdict was not submitted, and the Save button offered to generate a final
  *    profile a decline does not produce. The wording must follow the RECORDED OUTCOME.
  */
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
-import { installCockpitConsoleGuard, renderCockpit } from '@/test/renderCockpit'
+import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
 import { buildApplicationDetail, buildInterviewSession } from '@/test/adminApplicationDetail'
 import { AdminScholarshipDetailView } from './view'
 
 installCockpitConsoleGuard()
 
 /** The case has arrived — the first paint is the loading line, the payload comes by promise. */
-const loaded = () => screen.findByText('Test Student 07')
+const loaded = () => cockpitLoaded()
 
 const button = (key: string) =>
   screen.getByRole('button', { name: `admin.scholarship.${key}` }) as HTMLButtonElement
@@ -41,6 +41,9 @@ const noButton = (key: string) =>
   screen.queryByRole('button', { name: `admin.scholarship.${key}` })
 
 // ── Request #24: the decline road has its own words ──────────────────────────────────────────
+/** TD-921: Reopen follows the served `can_reopen_decision`, never the role. */
+const REOPENER = { can_write: true, can_cancel_decline: true, can_tranche: true, can_reopen_decision: true }
+
 describe('a verdict saved but not yet submitted says which verdict it was', () => {
   it('a DECLINE recorded at interviewing gets the decline banner and the decline Save label',
      async () => {
@@ -125,7 +128,7 @@ describe('a half-completed Approve leaves the reviewer a button she can press', 
      async () => {
     // The third state, and the one the lock exists FOR: once the case really has moved to QC
     // the verdict is frozen. A super may still Reopen it; nobody may edit it in place.
-    renderCockpit({ role: 'super', writes: true, stage: 'awaiting_qc', build: { outcome: 'recommend' } })
+    renderCockpit({ role: 'super', writes: REOPENER, stage: 'awaiting_qc', build: { outcome: 'recommend' } })
     await loaded()
     expect(noButton('recordVerdict.approve')).toBeNull()
     expect(noButton('recordVerdict.decline')).toBeNull()
@@ -158,7 +161,7 @@ describe('every interview question needs an answer before the reviewer decides',
     interview_session: buildInterviewSession({ findings }),
     ...extra,
   })
-  const ROLES = ['super', 'org_admin', 'qc', 'admin', 'reviewer'] as const
+  const ROLES = ['super', 'org_admin', 'reviewer', 'admin'] as const
 
   it('⚠ #32: a submitted interview with an unanswered item keeps both asleep, for every role',
      async () => {
@@ -296,6 +299,42 @@ describe('every interview question needs an answer before the reviewer decides',
     expect(screen.queryByText('admin.scholarship.recordVerdict.finaliseOk')).toBeNull()
   })
 
+  it('#81: an Approve the completeness gate holds back names the missing step, not the general line',
+     async () => {
+    const { api, app, press } = await pressSaveAndFinalise()
+    api.recordVerdict.mockResolvedValue({ ...app,
+      completeness: { ...app.completeness, quiz_done: false, complete: false },
+      finalise_result: { ok: true } } as never)
+    press()
+    expect((await screen.findAllByText('admin.scholarship.decision.notSubmittedMissing')).length)
+      .toBeGreaterThan(0)
+    expect(screen.queryByText('admin.scholarship.decision.notSubmittedIncomplete')).toBeNull()
+    expect(api.verifyAcceptApplication).not.toHaveBeenCalled()
+  })
+
+  it('owner 28 Nov: case 513 — the served hand-off is ready, so Approve submits though the quiz is gone',
+     async () => {
+    const { api, app, press } = await pressSaveAndFinalise()
+    api.recordVerdict.mockResolvedValue({ ...app,
+      completeness: { ...app.completeness, quiz_done: false, complete: false },
+      handoff: { ready: true, missing: [] }, finalise_result: { ok: true } } as never)
+    api.verifyAcceptApplication.mockResolvedValue({ ...app, status: 'interviewed' } as never)
+    press()
+    await waitFor(() => expect(api.verifyAcceptApplication).toHaveBeenCalled())
+    expect(screen.queryByText('admin.scholarship.decision.notSubmittedMissing')).toBeNull()
+  })
+
+  it('owner 28 Nov: a served hand-off that is not ready holds Approve back, whatever completeness says',
+     async () => {
+    const { api, app, press } = await pressSaveAndFinalise()
+    api.recordVerdict.mockResolvedValue({ ...app, completeness: { ...app.completeness, complete: true },
+      handoff: { ready: false, missing: ['consent_done'] }, finalise_result: { ok: true } } as never)
+    press()
+    expect((await screen.findAllByText('admin.scholarship.decision.notSubmittedMissing')).length)
+      .toBeGreaterThan(0)
+    expect(api.verifyAcceptApplication).not.toHaveBeenCalled()
+  })
+
   it('#75 re-check 4: a verdict message never follows the officer to the next case', async () => {
     const { api, app, press, rerender } = await pressSaveAndFinalise()
     api.recordVerdict.mockResolvedValue({ ...app, completeness: { complete: true },
@@ -416,7 +455,7 @@ describe('reopening a recorded decision', () => {
     // A reopen asserts a reviewer error and is counted against her, so the reason is not
     // optional. Asserted through the button's own state, not through the handler.
     const { api } = renderCockpit({
-      role: 'super', writes: true, stage: 'awaiting_qc', build: { outcome: 'recommend' } })
+      role: 'super', writes: REOPENER, stage: 'awaiting_qc', build: { outcome: 'recommend' } })
     await loaded()
     fireEvent.click(button('recordVerdict.reopen'))
     expect(button('recordVerdict.reopenConfirm').disabled).toBe(true)
@@ -429,7 +468,7 @@ describe('reopening a recorded decision', () => {
 
   // TD-349: the api refuses to reopen a decline whose email is still embargoed (decline_pending).
   it('a PENDING decline offers its cancel in Reopen\'s place, never a Reopen', async () => {
-    const { api, app } = renderCockpit({ role: 'super', writes: true, stage: 'rejected' })   // email embargoed
+    const { api, app } = renderCockpit({ role: 'super', writes: REOPENER, stage: 'rejected' })   // email embargoed
     api.cancelPendingDecline.mockResolvedValue(app)
     await loaded()
     expect(noButton('recordVerdict.reopen')).toBeNull()
@@ -446,7 +485,7 @@ describe('reopening a recorded decision', () => {
   })
 
   it('once the decline email has gone, Reopen is offered again', async () => {
-    renderCockpit({ role: 'super', writes: true, stage: 'rejected',
+    renderCockpit({ role: 'super', writes: REOPENER, stage: 'rejected',
                     build: { pending_rejection_category: '', decline_due_at: null } })
     await loaded()
     expect(button('recordVerdict.reopen')).toBeTruthy()

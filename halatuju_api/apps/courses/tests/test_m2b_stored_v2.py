@@ -9,6 +9,7 @@ required).
 from importlib import import_module
 
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.courses import staff_permissions as sp
 from apps.courses import staff_permissions_v2 as v2
@@ -38,7 +39,9 @@ class AdminPreset(TestCase):
         self.assertTrue(set(v2.ADMIN_PRESET_V2) < set(v2.GRANTABLE_V2))
 
     def test_the_label_presets(self):
-        self.assertEqual(v2.V2_PRESETS, {'admin': v2.ADMIN_PRESET_V2, 'finance': v2.ORG_READ_V2})
+        # S6c (TD-663): `finance` left the presets; a leftover finance row is weighed against the Admin's (its
+        # Custom badge and chips only: `V2_PRESETS` opens no door). Before: + 'finance': ORG_READ_V2.
+        self.assertEqual(v2.V2_PRESETS, {'admin': v2.ADMIN_PRESET_V2})
 
     def test_the_label_grant_and_the_label_seat_are_gone(self):
         self.assertFalse(hasattr(v2, 'LABEL_GRANTS'))
@@ -46,7 +49,7 @@ class AdminPreset(TestCase):
 
     def test_an_invited_admin_starts_with_it(self):
         self.assertEqual(st.invite_permissions('admin'), ['see_all', 'scholars', *v2.ADMIN_PRESET_V2])
-        self.assertIsNone(st.invite_permissions('reviewer'))
+        self.assertEqual(st.invite_permissions('reviewer'), ['review'])   # S6a: the preset as a list
 
 
 class Refusals(TestCase):
@@ -77,7 +80,7 @@ class Refusals(TestCase):
 
 class StoredV2(TestCase):
     def _row(self, role, permissions):
-        return PartnerAdmin(role=role, permissions=permissions, is_active=True)
+        return PartnerAdmin(role=role, permissions=permissions, is_active=True, first_seen_at=timezone.now())
 
     def test_null_and_non_list_store_none(self):
         self.assertEqual(v2.stored_v2(self._row('admin', None)), ())
@@ -101,7 +104,7 @@ class OrgAdminVocabulary(TestCase):
     def test_the_stored_v2_set_is_every_catalogue_key_less_never_grantable_and_aliases(self):
         expected = tuple(k for k in v2.CATALOGUE_V2 if k not in v2.NEVER_GRANTABLE and k not in v2.ALIAS_V2)
         self.assertEqual(v2.ORG_ADMIN_V2, expected)
-        self.assertEqual(len(v2.ORG_ADMIN_V2), 26)      # M3c (D5): + scholars.approve
+        self.assertEqual(len(v2.ORG_ADMIN_V2), 27)      # M3c (D5): + scholars.approve; TD-921: + students.manage
         self.assertEqual(v2.ORG_ADMIN_SET, (*sp.ORG_ADMIN_KEYS, *v2.ORG_ADMIN_V2))
 
     def test_what_the_role_gives(self):
@@ -119,11 +122,13 @@ class OrgAdminVocabulary(TestCase):
         # M3c (A9): an org admin may give every key they store (A12 asks that they hold it). M4a: plus the
         # team View switch `payments.view` (an org admin stores no Payments switch; Q3).
         self.assertEqual(set(v2.GRANTABLE_V2), {*v2.ORG_ADMIN_V2, 'payments.view'})
-        self.assertEqual(len(v2.GRANTABLE_V2), 27)
+        self.assertEqual(len(v2.GRANTABLE_V2), 28)      # TD-921 ("921 ok"): + students.manage
         self.assertEqual(tuple(k for k in v2.GRANTABLE_V2 if k != 'payments.view'), tuple(v2.ORG_ADMIN_V2))
 
     def test_stored_v2_reads_nothing_for_an_org_admin(self):
-        row = PartnerAdmin(role='org_admin', permissions=list(v2.ORG_ADMIN_SET), is_active=True)
+        # S6c (TD-632): the lead tier is the open Organisation admin membership, so a saved, joined row.
+        row = make_admin('org_admin', first_seen_at=timezone.now())   # S6b A2: a member
+        row.permissions = list(v2.ORG_ADMIN_SET)
         self.assertEqual(v2.stored_v2(row), ())
         self.assertTrue(set(v2.ORG_ADMIN_V2) <= set(v2.effective_v2(row)))
 
@@ -185,7 +190,9 @@ class TheLabelSeatsNobody(TestCase):
         before, after = _M0097.plan_row(a.pk, a.role, a.is_active, a.permissions, row_id=None)
         PartnerAdmin.objects.filter(pk=a.pk).update(permissions=after)
         a.refresh_from_db()
-        self.assertEqual(st.tables(a), ('admins', 'reviewers'))
+        # S6b, owner Q8: the keys open the pages but seat nobody; the D1 seed (run after 0097) records the
+        # row JOINED to Admins. Before S6b the stored keys seated it here.
+        self.assertEqual(st.tables(a), ('reviewers',))
         self.assertTrue(st.may_read_org(a) and st.may_do_admin_work(a))
 
     def test_a_stored_v2_key_seats_at_admins_and_an_unstorable_one_does_not(self):

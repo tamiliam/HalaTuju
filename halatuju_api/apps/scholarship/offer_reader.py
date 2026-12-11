@@ -10,7 +10,7 @@ WHAT CHANGED FROM THE UNVERSIONED READER (S3 measured it: 53 of 216 letters full
   * **Inputs.** Up to `MAX_PAGES` pages, ONE image per page (it was page 1 only), at
     `MEDIA_RESOLUTION` high — S3 found every image sent as 258 tokens, a low-detail view whatever
     its size; a 2026-11-01 probe on a synthetic A4 page measured 258 at the default and at medium,
-    3,354 at high (Gemini 2.5 "pan and scan"). A digital PDF's own text layer for those pages goes
+    3,354 at high (the 2.5 models' "pan and scan"). A digital PDF's own text layer for those pages goes
     beside the images (it was never shown), so spellings and numbers are read from real characters.
   * **Schema.** `institution` is the institution's NAME only; the new `campus` holds the campus /
     branch ('' when none); a hostel / residential college / reporting venue goes in neither but in
@@ -97,15 +97,9 @@ confidence threshold (the owner's long-term direction) can slot in front of them
 INVISIBLE (a scanner app's OCR overlay on a photo, render mode 3 / 7) has no text layer
 (`pdf_pages.pdf_page_texts`, per page): its text is never shown, and the second read of such a page 1
 is the page-1 image, as for a scanned PDF. Drawn text is shown as before. Prompt and schema unchanged.
-2.8.0 — OCR-FIRST S1 (2026-11-19). A UMS offer letter can be read by fixed rules first
-(`offer_parse_university`, lane 'ua:UMS'); the AI reader is the fallback whenever the rules do not lock,
-the lane switch (env `OCR_FIRST_LANES`) is off, or the catalogue match is not unique. Prompt and
-schema unchanged.
-
-2.9.0 - OCR-FIRST S1c (2026-11-19). The UMS rules read refuses more (TD-699), so more UMS letters may
-reach this reader: a reporting range wrapped across lines, more withdrawal words, any programme label
-line, an '@' or "NAME, KG ..." line under the name, text longer than a page 1. Prompt and schema
-unchanged; the lane stays off by default.
+2.8.0 — OCR-FIRST S1 (2026-11-19): a UMS letter can be read by fixed rules first (`offer_parse_university`, lane
+'ua:UMS'); this reader is the fallback when the rules refuse, the lane (`OCR_FIRST_LANES`) is off or the match is
+not unique. 2.9.0 - S1c (2026-11-19): the UMS rules refuse more (TD-699). Prompt and schema unchanged.
 
 2.10.0 — NOTHING READ IS A FAILED READ (OCR-11, owner 2026-11-21). An answer with EVERY field of `_FIELDS`
 blank after the second read (a white or blank page image; `candidate_nric_source` and the warnings say
@@ -113,6 +107,26 @@ nothing about the page and are not counted) is returned as an error (`read_error
 stored "cannot read" (`unreadable`), never a stored 'ok' offer that says nothing. The check runs on the
 model's answer, before the IC guard, so a text-layer IC backstop never makes an empty read whole. Prompt,
 schema, inputs and the calls made are unchanged.
+
+2.11.0 - OCR-13 PHASE 2, THE UiTM RULES LANE (2026-11-26). A digital UiTM degree offer letter can be read by
+fixed rules first (`offer_parse_uitm`, lane 'ua:UiTM', off by default); this reader stays the fallback whenever
+the rules refuse (a scan, a diploma / asasi / pre-diploma, a wrapped name, a second offer on a later page), the
+lane is off, or the catalogue match is not unique. Prompt and schema unchanged.
+
+2.12.0 - OCR-14 PHASE 1, TEN MORE UNIVERSITIES' OWNER WORDS (2026-11-26). The owner's words for UKM, UMK, UMPSA,
+UniMAP, UNIMAS, UniSZA, UPM, USM, UTeM and UTHM (offer_parse 2.5.0; measured, UTeM needs no Asasi excuse).
+UNIMAS and UTHM print no IC (owner, 26 Nov: "Same as UUM"): a blank IC there shows "Not printed". Phase 2 adds
+the UNIMAS rules reader (`offer_parse_unimas`, lane 'ua:UNIMAS', off by default; current layout degree letters
+only); phase 3 the UTHM one (`offer_parse_uthm`, lane 'ua:UTHM'); phase 4 the UKM one (`offer_parse_ukm`, 'ua:UKM',
+IC read); phase 5 the UTeM one ('ua:UTeM'); phase 6 the USM one ('ua:USM'); phase 7 the UMK one ('ua:UMK', IC read);
+phase 8 the UniSZA one ('ua:UniSZA'); all off, degree letters only. This reader stays the fallback; the other three
+(UMPSA, UniMAP, UPM) come here. Prompt and schema unchanged.
+2.13.0 - OCR-14b-1 (2026-11-27). offer_parse 2.6.0: the UMPSA rules reader (`offer_parse_umpsa`, 'ua:UMPSA', off;
+2026/27 degree letters only, IC read); the UniSZA withdrawal note excused (owner, 27 Nov). Prompt and schema unchanged.
+OCR-14b-2 (same version): the UniMAP rules reader (`offer_parse_unimap`, 'ua:UniMAP', off; degree letters).
+2.14.0 - OCR-17 (2026-11-28): MODEL_CASCADE 3.8, 3.6, 3.5-Lite (no 2.5); prompt, schema unchanged.
+2.15.0 - UMS C2 (2026-11-30): offer_parse 2.9.0, the UMS name rule; a UMS name that may be cut short (no profile
+name, the line read as the address shares a word with it, a 'partial' match) comes here. Prompt, schema unchanged.
 
 VERSIONING (memory: feedback_doc_recognition_versioning). `OFFER_READER_VERSION` is semantic and is
 stored on every AI offer read as `vision_fields['offer_reader_version']`, with what was shown in
@@ -129,13 +143,13 @@ import re
 logger = logging.getLogger(__name__)
 
 #: Semantic version of the AI offer reader — see the module docstring.
-OFFER_READER_VERSION = '2.10.0'
+OFFER_READER_VERSION = '2.15.0'
 #: Pages of a PDF shown to Gemini: an e-registration slip can sit in front of the offer and the
 #: reporting date can be on page 2 (owner notes, S1); later pages are mostly reply forms.
 MAX_PAGES = 3
 #: The text layer shown beside the images, at most (3 pages of an offer is ~6-9k characters).
 MAX_TEXT_CHARS = 8000
-#: `GenerateContentConfig.media_resolution` for the PAGE-1 call. Gemini 2.5 takes it for the whole
+#: `GenerateContentConfig.media_resolution` for the PAGE-1 call. The 2.5 models take it for the whole
 #: call, and applies "pan and scan" only to a call with ONE image (measured, S4 pilot): so page 1 goes
 #: alone, and the later-pages call is sent at the default.
 MEDIA_RESOLUTION = 'MEDIA_RESOLUTION_HIGH'

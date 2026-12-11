@@ -436,13 +436,13 @@ class TestPartnerEmailEndpoints(TestCase):
         tenant = _tenant()
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='pc-oa', role='org_admin', is_active=True,
-            owning_organisation=tenant, name='OrgAdmin', email='oa@example.org')
+            owning_organisation=tenant, name='OrgAdmin', email='oa@example.org', first_seen_at=timezone.now())
         cls.reviewer = PartnerAdmin.objects.create(
             supabase_user_id='pc-rev', role='reviewer', is_active=True,
-            owning_organisation=tenant, name='Reviewer', email='rev@example.org')
+            owning_organisation=tenant, name='Reviewer', email='rev@example.org', first_seen_at=timezone.now())
         cls.qc = PartnerAdmin.objects.create(
             supabase_user_id='pc-qc', role='qc', is_active=True,
-            owning_organisation=tenant, name='QC', email='qc@example.org')
+            owning_organisation=tenant, name='QC', email='qc@example.org', first_seen_at=timezone.now())
         cls.partner = PartnerAdmin.objects.create(
             supabase_user_id='pc-par', role='partner', is_active=True,
             org=PartnerOrganisation.objects.create(code='pc-rp', name='RP', is_referral_partner=True),
@@ -636,13 +636,26 @@ class TestPartnerEmailEndpoints(TestCase):
 
 class TestLastFingerprint(TestCase):
     def test_reads_the_newest_successful_send(self):
+        # TD-775: explicit, distinct times (Windows' clock tick could make two now() calls equal).
         org = _org('smc', email='smc@example.org')
-        PartnerEmailLog.objects.create(organisation=org, kind='weekly_summary', ok=True,
-                                       fingerprint='old', recipients=['a@b.c'])
+        now = timezone.now()
+        old = PartnerEmailLog.objects.create(organisation=org, kind='weekly_summary', ok=True,
+                                             fingerprint='old', recipients=['a@b.c'])
         newest = PartnerEmailLog.objects.create(organisation=org, kind='weekly_summary', ok=True,
                                                 fingerprint='new', recipients=['a@b.c'])
-        PartnerEmailLog.objects.filter(pk=newest.pk).update(sent_at=timezone.now())
+        PartnerEmailLog.objects.filter(pk=old.pk).update(sent_at=now - timedelta(days=1))
+        PartnerEmailLog.objects.filter(pk=newest.pk).update(sent_at=now)
         self.assertEqual(partner_comms.last_fingerprint(org, 'weekly_summary'), 'new')
+
+    def test_a_tie_on_the_send_time_reads_the_later_row(self):
+        """TD-775: two sends logged at the same instant order by id, never at random."""
+        org = _org('smc', email='smc@example.org')
+        now = timezone.now()
+        for fp in ('first', 'second'):
+            row = PartnerEmailLog.objects.create(organisation=org, kind='weekly_summary', ok=True,
+                                                 fingerprint=fp, recipients=['a@b.c'])
+            PartnerEmailLog.objects.filter(pk=row.pk).update(sent_at=now)
+        self.assertEqual(partner_comms.last_fingerprint(org, 'weekly_summary'), 'second')
 
     def test_never_sent_is_blank(self):
         org = _org('smc', email='smc@example.org')

@@ -223,6 +223,12 @@ _SIGNAL_LABELS = {
     'field_agriculture': 'agriculture', 'field_heavy_industry': 'heavy industry',
     'field_electrical': 'electrical', 'field_civil': 'civil & construction',
     'field_aero_marine': 'aeronautical & marine', 'field_oil_gas': 'oil & gas',
+    # TD-706: the STPM quiz's own field_interest signals (its health/business/creative reuse the
+    # labels above). The main quiz never makes these keys, so its output cannot move. The STPM
+    # shape has no work_preference_signals, so an STPM student's read is fields only.
+    'field_engineering': 'engineering', 'field_pure_science': 'pure & applied science',
+    'field_tech': 'technology & computing', 'field_education': 'education',
+    'field_law': 'law', 'field_finance': 'accounting & finance',
     'hands_on': 'hands-on work', 'problem_solving': 'problem-solving',
     'people_helping': 'helping people', 'creative': 'creative work',
 }
@@ -250,6 +256,17 @@ def _quiz_interests(application):
             if lbl and lbl not in labels:
                 labels.append(lbl)
     return ', '.join(labels) if labels else 'not provided'
+
+
+def _quiz_work_style(application):
+    """TD-706: the ' + work style' part of the prompts' quiz line. The STPM quiz's saved shape
+    (it always carries riasec_seed) has no work_preference_signals, so for it the line names
+    interests only. Any other shape, or no quiz, keeps the words as they were (byte-identical)."""
+    profile = application.profile
+    signals = getattr(profile, 'student_signals', None) if profile else None
+    if isinstance(signals, dict) and 'riasec_seed' in signals:
+        return ''
+    return ' + work style'
 
 
 def _render_qa(application):
@@ -384,7 +401,7 @@ _OFFICER_FACT_LABELS = {
     'identity': 'Identity',
     'academic': 'Academic record',
     'pathway': 'Pathway / offer',
-    'income': 'Household income (B40 need)',
+    'income': "Household income (within the gift's own income cut-off)",
 }
 
 

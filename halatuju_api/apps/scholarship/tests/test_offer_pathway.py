@@ -147,8 +147,8 @@ _STPM_HEAD = [
     'KEMENTERIAN PENDIDIKAN MALAYSIA',
     'SEKTOR OPERASI SEKOLAH',
     'TAWARAN KEMASUKAN KE TINGKATAN ENAM SEMESTER 1 TAHUN 2026',
-    'Nama : TAMOTHARAN A/L GUNASEGARAN',
-    'No. Kad Pengenalan : 080101-01-1234',
+    'Nama : SARAVANAN A/L NADARAJAN',
+    'No. Kad Pengenalan : 030303-01-1234',
 ]
 
 
@@ -203,8 +203,8 @@ class _Base(TestCase):
     def _app(self, **over):
         prof = StudentProfile.objects.create(
             supabase_user_id=f'op-{self.id()}-{over.get("tag", "")}',
-            name=over.pop('name', 'SWETHA A/P PILAAPPARAO'),
-            nric=over.pop('nric', '081011-01-1416'))
+            name=over.pop('name', 'MEERA A/P SUBRAMANIAM'),
+            nric=over.pop('nric', '030303-01-1416'))
         defaults = dict(cohort=self.cohort, profile=prof, status='profile_complete',
                         chosen_pathway='', pre_u_institution='', pre_u_track='',
                         pathways_considered=['stpm'], pathway_certainty='uncertain',
@@ -375,7 +375,7 @@ class TestAutofillPathwayFromOffer(_Base):
     def test_wrong_person_offer_does_not_autofill(self):
         app = self._app()
         self._offer(app, 'Tingkatan Enam Semester 1', 'SMK X',
-                    name='YESWINDRAN A/L MURALY', nric='081227020661')
+                    name='DILAN A/L SEKARAN', nric='030303020661')
         self.assertFalse(autofill_pathway_from_offer(app))
         app.refresh_from_db()
         self.assertEqual(app.chosen_pathway, '')
@@ -517,7 +517,7 @@ class TestPolyInstitutionFromLiveOffer(_Base):
     def test_wrong_person_offer_is_blank(self):
         app = self._poly_app()
         self._offer(app, 'DIPLOMA PERAKAUNAN', 'POLITEKNIK SEBERANG PERAI',
-                    name='SOMEONE ELSE', nric='990101010101')
+                    name='SOMEONE ELSE', nric='030303010101')
         self.assertEqual(op.poly_institution_from_live_offer(app), '')
 
     def test_offer_campus_not_of_course_is_blank(self):

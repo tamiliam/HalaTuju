@@ -6,8 +6,9 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from __future__ import annotations
 
-import datetime
 import re
+
+from django.utils import timezone
 
 from ..document_snapshot import live_docs
 from .salary_figures import _doc_fields, _parse_rm
@@ -27,6 +28,13 @@ from .utilities import _parse_billing_month, _reconciled_holder_name, _utility_n
 # handled by _str_currency → 'stale'; EPF statements are often annual, so this targets
 # salary slips only — exactly the reviewer behaviour.)
 _INCOME_DOC_CURRENT_MONTHS = 3
+#: Job-list split (owner 9 Dec 2026): a member on "Unemployed, job ended in the last 12 months"
+#: (``family.RECENTLY_UNEMPLOYED``) may hold only his last slip, from before the job ended. A slip
+#: not older than this many months is usable income paper for him and counts in the normal way;
+#: an older one is not usable. Applies to that member only.
+RECENTLY_UNEMPLOYED_SLIP_MONTHS = 12
+# "Today" for a slip's age is the MALAYSIAN date (TD-209): ``timezone.localdate()``, never the UTC
+# date. A caller may pass ``today=``; tests fix the day by patching ``timezone.localdate``.
 
 
 def _salary_period_age_months(f, today):
@@ -39,21 +47,90 @@ def _salary_period_age_months(f, today):
     return (today.year - year) * 12 + (today.month - month)
 
 
+def recently_unemployed(application, member):
+    """True when the family details hold *member* and every occupation they hold for that role is
+    ``family.RECENTLY_UNEMPLOYED``. A role shared with another code (two brothers, one working)
+    is not, so the 12-month reading never reaches a working member's slip."""
+    from ..family import RECENTLY_UNEMPLOYED, _roster_occupations
+    try:
+        codes = _roster_occupations(application, (member or '').strip()) if member else None
+    except (AttributeError, TypeError):
+        # A junk roster entry (an occupation that is not text) reads as not recently unemployed,
+        # so the slip reads as it always did (review round 1: F4 passes the member, which reaches here).
+        return False
+    return bool(codes) and all(code == RECENTLY_UNEMPLOYED for code in codes)
+
+
+def _slip_holder_earns_nothing(application, member):
+    """True when the family details hold *member* and every occupation they hold for that role is a
+    no-income line (``family.NON_EARNING``). A role shared with an earner (two brothers, one working)
+    is not. Read like ``recently_unemployed``: a junk roster entry reads as False."""
+    from ..family import NON_EARNING, _roster_occupations
+    try:
+        codes = _roster_occupations(application, (member or '').strip()) if member else None
+    except (AttributeError, TypeError):
+        return False
+    return bool(codes) and all(code in NON_EARNING for code in codes)
+
+
+def recent_slip_age(application, doc, today=None, member=None):
+    """The pay-period age in months of *doc*, a slip read for a recently unemployed member
+    (``recently_unemployed``); None for any other slip, or when the period cannot be read.
+
+    *member* is the member the caller is asking about. Review round 1 (F4): on the STR route a
+    BLANK-tagged slip counts for the earner (``identity_checks._cluster_docs``), so the slip's own
+    tag cannot say whose it is; every caller that knows the member passes it. With no *member*
+    (``stale_income_proof``, which asks about no one) the slip's own tag is read, as before."""
+    if member is None:
+        member = getattr(doc, 'household_member', '')
+    member = (member or '').strip()
+    if not recently_unemployed(application, member):
+        return None
+    return _salary_period_age_months(_doc_fields(doc), today or timezone.localdate())
+
+
+def slip_too_old_for_member(application, doc, today=None, member=None):
+    """True when *doc* is a slip of a recently unemployed member whose pay period is older than
+    ``RECENTLY_UNEMPLOYED_SLIP_MONTHS``: it is not usable income paper, as if it were missing.
+    A slip whose period cannot be read is never rejected by age; every other member's slip is
+    untouched (False). *member*: the member asked about (``recent_slip_age``)."""
+    age = recent_slip_age(application, doc, today, member=member)
+    return age is not None and age > RECENTLY_UNEMPLOYED_SLIP_MONTHS
+
+
 def stale_income_proof(application, today=None):
     """True when a salary slip is on file but NONE is current (every readable one is older
     than ~3 months) — the student should upload a recent slip. False when there is a current
     slip, no salary slip at all, or no slip period could be read (never guess from an
-    unreadable date). Pure; tolerant of a test double without `.documents`."""
+    unreadable date). Pure; tolerant of a test double without `.documents`.
+
+    Job-list split: every slip of a recently unemployed member (``recently_unemployed``, read from
+    the slip's own tag) is left out of the reading, whatever its age: one no older than
+    ``RECENTLY_UNEMPLOYED_SLIP_MONTHS`` is his usable paper (his last slip is all he has), and an
+    older one counts for nothing (review round 2, S1: the missing-paper ask covers it). Neither
+    counts as current, so every other member's old slip still raises this ask as before.
+
+    On a new case or a draft, a slip tagged to a member on a no-income line
+    (``_slip_holder_earns_nothing``) is left out too: he earns nothing, so his old slip raises no
+    ask. On an old case, or inside ``family_earners.before_job_split`` (the dry run's "before"),
+    it is read as on live (``family_earners.reads_before_job_split``, as the F5 EPF rule does)."""
     if today is None:
-        today = datetime.date.today()
+        today = timezone.localdate()             # TD-209: the Malaysian date (was the server's)
     docs = getattr(application, 'documents', None)
     if docs is None:
         return False
     slips = list(live_docs(application, 'salary_slip'))
     if not slips:
         return False
+    from ..family_earners import reads_before_job_split
+    old_case = reads_before_job_split(application)   # as on live: an old case, or the dry run's before
     ages = []
     for s in slips:
+        tag = (getattr(s, 'household_member', '') or '').strip()
+        if recently_unemployed(application, tag):
+            continue
+        if not old_case and _slip_holder_earns_nothing(application, tag):
+            continue
         age = _salary_period_age_months(_doc_fields(s), today)
         if age is not None:
             ages.append(age)
@@ -130,6 +207,56 @@ def _dedup_clean_rank(doc):
     return 1
 
 
+#: TD-718 (owner ruling 2026-11-25; repair rounds 4-5): the household STR de-dupe ranks the live
+#: currency (``student_str_check``) in THREE tiers — HIGHER wins, across household members. The tier
+#: lifts a copy ABOVE the base order only on POSITIVE evidence, never on absence of evidence, and never
+#: on a judgement that can change after the de-dupe ran (which ICs are on file, how they read). And
+#: (round 5) only on evidence that is ON THE PAGE ITSELF plus the household's IC cards — never on
+#: evidence borrowed from another income document:
+#:   2 — an approval (``current`` / ``unconfirmed``) whose OWN recipient name or NRIC hits a household
+#:       member's IC card (``str_route.str_recipient_hits_a_household_card``), taken WITHOUT the
+#:       IC-number chain: ``chain_verified_earner`` compares the birth certificate with the NEWEST live
+#:       STR, so while two copies are live an outsider's approval borrowed the family's newer page's
+#:       match and buried it (round 5). The check's own 'match' is required too, so tier 2 always
+#:       implies the TD-409 same-slot guard ``promotion._str_matched(doc, counting=True)`` — the same
+#:       idea, minus the chain (a test pins the implication). No lower tier ever supersedes it, whatever
+#:       the dates — not even a rejection filed under ANOTHER member (owner 2026-07-07: a valid, genuine,
+#:       approved STR wins regardless of the member tag). In the SAME slot a rejection still replaces it
+#:       through ``promotion.should_promote`` (a rejection is news).
+#:   1 — every OTHER approval (no own card hit: not judged yet, pending our read, a stranger's, or one
+#:       matched only through the birth-certificate chain), plus
+#:       ``rejected`` and ``unreadable`` (amber, passes the gate): between themselves the base order
+#:       (has-a-date, recency, upload) decides exactly as before TD-718, so a newer unread page replaces
+#:       a rejection or an unmatched approval, and a newer rejection replaces an unread page. A
+#:       stranger's copy is NOT demoted below this (round 3's stranger tier is gone): that verdict
+#:       depends on the ICs on file and their OCR, so it can be wrong or late.
+#:   0 — every other state (``not_approved``, ``wrong_type``, ``stale``, ``future``, blank / unknown):
+#:       all fail the gate, so none may supersede tiers 1-2. Agrees with the same-slot order in
+#:       ``str_route._STR_CURRENCY_RANK`` (unreadable above not_approved / stale / future / wrong_type).
+_STR_APPROVED_STATES = ('current', 'unconfirmed')      # the same pair as promotion._str_matched(counting=True)
+_STR_DEDUP_TIER = {'current': 1, 'unconfirmed': 1, 'rejected': 1, 'unreadable': 1}   # 2: own-card approval
+#: Every NON-STR doc gets this constant, so salary / EPF / bill ordering is unchanged.
+_NON_STR_DEDUP_TIER = 1
+
+
+def _dedup_str_rank(doc):
+    """TD-718 (rounds 4-5): 2 for an approval whose OWN recipient name or NRIC hits a household IC card
+    (``str_recipient_hits_a_household_card``, no IC-number chain; the same idea as
+    ``promotion._str_matched(doc, counting=True)``, minus the chain, so tier 2 implies it); 1 for every
+    other approval (unjudged, pending, a stranger's, or matched only through the chain), a rejection and
+    an unread page; 0 for every other state; ``_NON_STR_DEDUP_TIER`` for every NON-STR doc. Pure; never
+    raises on an empty reading or a doc with no application."""
+    if getattr(doc, 'doc_type', '') != 'str':
+        return _NON_STR_DEDUP_TIER
+    from .str_route import str_recipient_hits_a_household_card, student_str_check
+    sc = student_str_check(doc) or {}
+    state = sc.get('current_status')
+    if (state in _STR_APPROVED_STATES and 'match' in (sc.get('name_status'), sc.get('nric_status'))
+            and str_recipient_hits_a_household_card(doc)):
+        return 2
+    return _STR_DEDUP_TIER.get(state, 0)
+
+
 def income_dedup_rank(doc):
     """Which live copy of an income proof KEEPS the slot — HIGHER wins. Pure; reads stored fields.
 
@@ -141,16 +268,27 @@ def income_dedup_rank(doc):
     usable). By ``doc_quality`` the photo wins; by this rank the payslip does. At upload both run —
     promotion first, then ``dedupe_income_proof`` — so the de-dup is what makes the promote proxy
     safe for these types, and any OTHER caller settling an income slot must run this one too.
+    TD-718: for STR, the currency TIER comes second (``_dedup_str_rank``: an approval whose own page
+    hits a household IC card 2; any other approval, a rejection or an unread page 1; every failing
+    state 0) — the STR dedupe is household-wide, so without it a newer received / application page
+    filed under another member buried a live Lulus or a live amber page. Only positive evidence on the
+    page itself (its name or NRIC hits a card) lifts an approval above the base order (rounds 4-5),
+    so an approval nobody matched yet — an outsider's, one whose member's IC is not on file, or one
+    matched only through the birth-certificate chain (which reads the newest live STR, not this page) —
+    competes with the family's own pages by the usual date and upload order.
     """
-    return (_doc_genuine_rank(doc), _dedup_clean_rank(doc),
+    return (_doc_genuine_rank(doc), _dedup_str_rank(doc), _dedup_clean_rank(doc),
             1 if _income_doc_recency(doc) else 0,
             _income_doc_recency(doc) or (0, 0), doc.id)
 
 
 def dedupe_income_proof(application, member, doc_type):
     """Collapse LIVE copies of ``doc_type`` to a SINGLE best live doc, superseding the rest into
-    Old / Replaced. Ranks by (genuine, has-a-date, recency, id): a genuine copy is never superseded
-    by a non-genuine one, then the newest pay month / latest-dated STR wins, then the latest upload.
+    Old / Replaced. Ranks by (genuine, STR tier, has-a-date, recency, id): a genuine copy is never
+    superseded by a non-genuine one; an approved STR whose own recipient hits a household card never by
+    any other STR, and any other approval, a rejected or an unread one never by a failing state (TD-718,
+    ``_dedup_str_rank``; between those the usual order decides); then the newest pay month /
+    latest-dated STR wins, then the latest upload.
     Runs across request_codes (an officer re-request no longer leaves a parallel live copy). Retains
     the superseded rows + blobs — never a hard delete. Returns the superseded ids.
 

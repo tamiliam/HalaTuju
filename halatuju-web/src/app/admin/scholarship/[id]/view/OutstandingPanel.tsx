@@ -8,10 +8,14 @@
  */
 import type { Dispatch, SetStateAction } from 'react'
 import { showsCheck2Box } from '@/lib/officerCockpit'
-import { LATE_HIGHER_ASKS, itemCopy, localiseParams, titleSourceFor } from '@/lib/actionCentre'
+import { LATE_HIGHER_ASKS, isUseful, itemCopy, localiseParams, titleSourceFor } from '@/lib/actionCentre'
 import type { AdminScholarshipDetail, AdminResolutionItem } from '@/lib/admin-api'
 
 import { REQUEST_CATEGORIES, REQ_CAT, type ResolvedReq, type T } from './shared'
+import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
+import { declineList } from '@/lib/declineList'
+import { formatReadTime, MY_TIME_ZONE } from '@/lib/docChips'
+import { useDateLocale } from './docChipRow'
 
 /** The refusal codes `resolution-items/` answers with that have their own words. */
 const REQUEST_REFUSAL_CODES = ['querying_closed', 'prompt_required', 'bad_kind', 'bad_member', 'results_kind_required']
@@ -66,6 +70,20 @@ export function OutstandingPanel({
   // Request #40: while the student is still at their Documents step the server refuses every
   // request (the student cannot see one yet), so the controls are replaced by one line saying so.
   const documentsStep = app.officer_requests === 'documents_step'
+  const dateLocale = useDateLocale()
+  // #74: "Asked 2 Dec, 10:15 · Uploaded 9 Dec, 21:47" in Malaysia time. The second part shows only when the
+  // student answered (`answered_at`); an open item, or one an admin or the system closed, shows "Asked" alone.
+  const askedLine = (item: AdminResolutionItem): string => {
+    const at = (iso: string | null | undefined) => formatReadTime(iso, { locale: dateLocale, timeZone: MY_TIME_ZONE })
+    const asked = at(item.created_at)
+    const answered = at(item.answered_at)
+    const parts = [asked && t('admin.scholarship.outstanding.askedAt', { date: asked })]
+    if (answered) {
+      parts.push(t(item.kind === 'doc' && typeof item.params?.declined_reason !== 'string' ? 'admin.scholarship.outstanding.uploadedAt' : 'admin.scholarship.outstanding.answeredAt',
+        { date: answered }))
+    }
+    return parts.filter(Boolean).join(' · ')
+  }
   return (<>
 
       {/* ── Check 2 — Outstanding: student-facing tasks only (queries + doc requests).
@@ -84,7 +102,7 @@ export function OutstandingPanel({
           {(() => {
             const n = app.resolution_items?.length ?? 0
             return n > 0 ? (
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-caution-100 text-caution-700">
+              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold bg-caution-100 text-caution-700 ${PHONE_PILL_SM}`}>
                 {n} {n === 1 ? t('admin.scholarship.outstanding.itemOne') : t('admin.scholarship.outstanding.itemMany')}
               </span>
             ) : null
@@ -137,7 +155,12 @@ export function OutstandingPanel({
                       }
                       return (
                         <li key={item.id} className="flex items-start gap-2.5 py-3 max-md:border-b max-md:border-ground-100 md:rounded-lg md:border md:border-ground-100 md:bg-ground-50 md:p-3">
-                          {answered ? (
+                          {answered && item.numbers_changed ? (
+                            // Item 9: the numbers the student confirmed are no longer today's: no tick.
+                            <svg className="mt-0.5 h-5 w-5 shrink-0 text-ground-400" viewBox="0 0 20 20" fill="currentColor" aria-label="Numbers changed">
+                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16z" clipRule="evenodd" />
+                            </svg>
+                          ) : answered ? (
                             <svg className="mt-0.5 h-5 w-5 shrink-0 text-positive-700" viewBox="0 0 20 20" fill="currentColor" aria-label="Answered">
                               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
                             </svg>
@@ -155,6 +178,17 @@ export function OutstandingPanel({
                               <span className="ml-0.5 rounded bg-ground-200 px-1.5 py-0.5 text-[11px] text-ground-500 align-middle">{item.fact}</span>
                               {' '}
                               <span className="rounded bg-ground-200 px-1.5 py-0.5 text-[11px] text-ground-500 align-middle">{item.kind}</span>
+                              {/* Income S2: a Useful ask (optional, may be declined) is tagged; an
+                                  Important one has no tag. Tone only: the case's hold is unchanged. */}
+                              {isUseful(item) && (
+                                <>
+                                  {' '}
+                                  <span title={t('admin.scholarship.outstanding.usefulTip')}
+                                    className="rounded border border-ground-300 px-1.5 py-0.5 text-[11px] text-ground-500 align-middle">
+                                    {t('admin.scholarship.outstanding.useful')}
+                                  </span>
+                                </>
+                              )}
                               {/* Circuit-breaker (Phase 2/4): the student re-uploaded past the limit
                                   without a usable doc — the loop was stopped and their best copy kept
                                   live. A HOLD for a human, not an auto-resolve. */}
@@ -177,13 +211,16 @@ export function OutstandingPanel({
                             {detail && (
                               <p className="mt-1 text-xs text-ground-500 break-words">{detail}</p>
                             )}
+                            {askedLine(item) && (
+                              <p className="mt-1 text-xs text-ground-400" data-asked-line>{askedLine(item)}</p>
+                            )}
                             {answered && typeof item.params?.declined_reason === 'string' && (
                               <div className="mt-2 rounded-md border border-primary-100 bg-primary-50 p-2">
                                 <p className="text-xs md:text-[11px] font-semibold uppercase tracking-wide text-primary-700">
                                   {t('admin.scholarship.caveats.declined')}
                                 </p>
                                 <p className="mt-0.5 text-sm text-ground-800 break-words">
-                                  {t(`admin.scholarship.caveats.declinedReasons.${item.doc_type}.${item.params.declined_reason}`)}
+                                  {t(`admin.scholarship.caveats.declinedReasons.${declineList(item)}.${item.params.declined_reason}`)}
                                   {typeof item.params.declined_note === 'string' && item.params.declined_note ? `: ${item.params.declined_note}` : ''}
                                 </p>
                               </div>
@@ -195,6 +232,9 @@ export function OutstandingPanel({
                                 </p>
                                 <p className="mt-0.5 text-sm text-ground-800 break-words">{item.resolution_text}</p>
                               </div>
+                            )}
+                            {answered && item.numbers_changed && (
+                              <p className="mt-1 text-xs text-ground-500">{t('admin.scholarship.outstanding.numbersChanged')}</p>
                             )}
                           </div>
                           {/* Answered items are auto-accepted (the Q&A is the record — no

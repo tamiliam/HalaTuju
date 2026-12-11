@@ -8,11 +8,10 @@ Part of the `views_admin` package. Every name below is re-exported from
 from django.db.models import IntegerField, OuterRef, Q, Subquery
 
 from .. import branding
-from ..birth_state import stored_keys
 from ..closure import ever_awarded_q
 from ..intake_round import round_state
 from ..models import Donation, ScholarshipApplication
-from ..start_year import FIELD as START_YEARS_FIELD, stored_years
+from ..start_year import FIELD as START_YEARS_FIELD
 
 
 # ── Gift programmes and their intake years (Sabah S2b, 2026-09-02) ───────────────────────────────
@@ -20,7 +19,7 @@ from ..start_year import FIELD as START_YEARS_FIELD, stored_years
 # Until now neither a Programme nor a ScholarshipCohort could be created anywhere: no endpoint, no
 # screen, and `scholarship` registers no models in Django admin either. Standing up a second gift
 # meant an engineer writing SQL. That is the whole reason this exists — the owner's acceptance test
-# is "Suresh, as org admin, can do everything on his own without any work from me".
+# is "Sampel, as org admin, can do everything on his own without any work from me".
 #
 # ⚠ THE FENCE IS THE ORGANISATION, EXACTLY AS `AdminProgrammeConfigurationView` DOES IT:
 # `organisation_id` derived from the caller's own `owning_organisation`, and anything outside it is
@@ -341,7 +340,33 @@ def _cohort_row(c):
         # ⚠ THE BIRTH STATES ARE READ AS THE GATE READS THEM (`birth_state.stored_keys`, TD-373):
         # a hand-edited bare string or wrong-case key is served as a list, so the Rules tab shows
         # it ticked rather than nothing, and the next Save cannot silently clear a live rule.
-        'requirements': {**{f: getattr(c, f) for f in REQUIREMENT_FIELDS},
-                         BIRTH_STATES_FIELD: stored_keys(getattr(c, BIRTH_STATES_FIELD)),
-                         START_YEARS_FIELD: stored_years(getattr(c, START_YEARS_FIELD))},
+        # ⚠ CRITERIA SPRINT 3b (TD-772): every value is read from the criteria tree the gate reads
+        # (`criteria_read.column_values`: the stored tree, else the columns), so the Rules tab
+        # shows the rule that decides, never a stale column beside a stored tree.
+        'requirements': (reqs := _requirements_row(c)),
+        # TD-774 item 4 (criteria Sprint 3): an intake TAKING APPLICATIONS whose stored rules are
+        # refused. Submits on it already fail closed and opening it is refused; this flag is the
+        # prompt to close it now (closing is always allowed). The Rules tab shows the rules-error
+        # box for that round today; the Sprint 4 editor shows a "close now" prompt from this flag.
+        'rules_error_open': bool(c.is_open and reqs.get('rules_error')),
     }
+
+
+def _requirements_row(c):
+    """The Rules tab's values for one intake, read from the tree the gate reads.
+
+    ⚠ A REFUSED STORED TREE FAILS THIS ROW ONLY (adversarial review, Sprint 3b). `tree_of` raises
+    `StoredTreeRefused` (already logged at ERROR); raising here would 500 the whole intake list -
+    the only screen where an admin can fix it - and the finish view, after `finished_at` is saved.
+    So the row says ``rules_error: True`` with every value null (the chip's behaviour), never a
+    guessed value. A readable row carries no ``rules_error`` key."""
+    from ..criteria import StoredTreeRefused
+    from ..criteria_read import column_values
+    try:
+        values = column_values(c)
+    except StoredTreeRefused:
+        return {**dict.fromkeys(REQUIREMENT_FIELDS), BIRTH_STATES_FIELD: None,
+                START_YEARS_FIELD: None, 'rules_error': True}
+    return {**{f: values[f] for f in REQUIREMENT_FIELDS},
+            BIRTH_STATES_FIELD: values[BIRTH_STATES_FIELD],
+            START_YEARS_FIELD: values[START_YEARS_FIELD]}
