@@ -19,7 +19,7 @@ Rules:
   invitations, usage, the Gemini cascade message).
 """
 from . import (
-    birth_state, constants, emails, gemini, identity, invitations, mentoring, staff_footprint,
+    birth_state, constants, contact_change, emails, gemini, identity, invitations, mentoring, staff_footprint,
     staff_lifecycle, staff_mentor, staff_work, usage, whatsapp,
 )
 from .criteria import StoredTreeRefused
@@ -45,6 +45,7 @@ __all__ = [
     'ApplicantDocument', 'DECIDED_STATUSES', 'GUARDED_ROSTER_FIELDS', 'Invitation',
     'PATHWAY_CLEARABLE', 'PROFILE_FAMILY_FIELDS',
     'PROFILE_PATHWAY_FIELDS', 'Programme', 'apply_split_marker', 'birth_state', 'constants',
+    'contact_change',
     'copy_family_roster', 'copy_pathway', 'derive_first_in_family', 'emails',
     'family_save_errors', 'gemini', 'has_structured_roster', 'identity', 'invitations',
     'is_complete_submission',

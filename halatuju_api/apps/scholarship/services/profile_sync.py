@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.courses import public as courses_public
 
+from .. import contact_change
 from ..shortlisting import count_spm_a_grades
 
 # Financial fields the apply form may collect/refresh. Their canonical home is
@@ -107,6 +108,7 @@ def sync_profile_fields(profile, data):
     if profile is None:
         return []
     updated = []
+    old_phone = profile.contact_phone
     # #67 scope 3 (D3): once the IC lock is on, the form may change the name only to the card's
     # own — anything else keeps the stored name, silently (the rest of the form still syncs).
     # Scope 3b (E6): an accepted locked name that is the card's words is stored tidied.
@@ -133,8 +135,9 @@ def sync_profile_fields(profile, data):
             profile.guardians = merged
             updated.append('guardians')
 
-    # Changing the contact phone invalidates any prior verification (mirrors PUT /profile/).
-    if 'contact_phone' in updated:
+    # Changing the contact phone invalidates any prior verification (mirrors PUT /profile/). Data
+    # Safety S3 (F5): only a different number, not the same one formatted another way.
+    if 'contact_phone' in updated and contact_change.phone_changed(old_phone, profile.contact_phone):
         profile.contact_phone_verified = False
         updated.append('contact_phone_verified')
 

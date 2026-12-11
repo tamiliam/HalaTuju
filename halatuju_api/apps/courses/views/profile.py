@@ -340,11 +340,15 @@ class ProfileView(APIView):
         overrides.update(foreign_never_bumi(profile, serializer.validated_data))
         profile = serializer.save(**overrides)
 
-        # Reset verification when contact details actually change
-        if 'contact_email' in serializer.validated_data and profile.contact_email != old_contact_email:
+        # Reset verification when contact details actually change. Data Safety S3 (F5): compared
+        # normalised, so the same address or number sent again keeps "verified".
+        contact = _scholarship_public().contact_change
+        if ('contact_email' in serializer.validated_data
+                and contact.email_changed(old_contact_email, profile.contact_email)):
             profile.contact_email_verified = False
             profile.save(update_fields=['contact_email_verified'])
-        if 'contact_phone' in serializer.validated_data and profile.contact_phone != old_contact_phone:
+        if ('contact_phone' in serializer.validated_data
+                and contact.phone_changed(old_contact_phone, profile.contact_phone)):
             profile.contact_phone_verified = False
             profile.save(update_fields=['contact_phone_verified'])
 
