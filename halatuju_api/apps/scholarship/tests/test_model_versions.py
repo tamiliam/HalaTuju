@@ -149,6 +149,9 @@ _TICKS_CUT_OFF = (
 
 _P2F1_REPORT_ONLY = ('Report only (request #90 P2f1, shadow): card_chips.income_doc_payload / income_chip_rows '
                      'are called by band_shift_report alone, never by the verdict; they join the files at P2f2.')
+_P2F2B_REPORT_ONLY = ('Report only (request #90 P2f2b, shadow): income_engine.support_letter_proof and '
+                      'card_chips.income_card_input are called by tests alone today, never by the verdict, a '
+                      'serializer or a gate; they join the files at the Income switch.')
 
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
@@ -186,6 +189,11 @@ _KNOWN_GAPS = {
             'doc_chips_income.py:v11_support_doc_rows',
             'doc_chips_relationship.py:v11_bc_rows', 'doc_chips_relationship.py:v11_guardianship_rows',
             'sgd_conversion.py:AdminApplicantDocumentSerializer')},
+        # Request #90 P2f2b-1 (shadow): support_letter_proof cleans the two names before comparing, as
+        # link_display.income_ic_display does. Only the report-only income adapter calls it; no verdict
+        # path does. Scoped to identity_checks.py only; joins the files when the income chips reach a band.
+        'apps/scholarship/name_guard.py:clean_person_name via apps/scholarship/income_engine/identity_checks.py':
+            _P2F2B_REPORT_ONLY,
     },
     'results_doc': {
         'apps/courses/public.py:*': _COURSES,

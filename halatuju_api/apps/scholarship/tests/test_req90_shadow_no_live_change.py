@@ -38,8 +38,10 @@ from django.utils import timezone
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
 
-#: Still shadow after P2b2: the consent gate's v1.1 rules (P2c) and the band-shift report.
-SHADOW = ('apps.scholarship.card_blocks', 'apps.scholarship.management.commands.band_shift_report')
+#: Still shadow after P2b2: the consent gate's v1.1 rules (P2c) and the band-shift report. Request #90
+#: P2f2a: the Income card points (``card_points_income``) are shadow too until the Income switch.
+SHADOW = ('apps.scholarship.card_blocks', 'apps.scholarship.management.commands.band_shift_report',
+          'apps.scholarship.card_points_income')
 #: LIVE since P2b2: the card points set the Identity, Academic and Pathway bands.
 LIVE_CARD = ('apps.scholarship.card_points', 'apps.scholarship.card_chips',
              'apps.scholarship.academic_document_rule')
