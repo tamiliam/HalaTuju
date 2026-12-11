@@ -86,6 +86,17 @@ class TestTheAssignedReviewer(_Base):
         self.assertFalse(served_write_flags(self.reviewer, app)['can_grant_uploads'])
         self.assertEqual(self.grant(app, self.other_reviewer).status_code, 200)
 
+    def test_a_reassigned_case_drops_an_old_reviewer_who_can_still_read_it(self):
+        # Review round 1: with `see_all` the old reviewer still READS the case after the move, so the fence
+        # (`_scoped_application`) lets them in; only the assignment check (`may_call_grant_uploads`) refuses.
+        reader = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all'])
+        app = self.case(reviewer=reader)
+        self.assertEqual(self.grant(app, reader).status_code, 200)
+        self.assertTrue(self.flag(app, reader))
+        ScholarshipApplication.objects.filter(pk=app.pk).update(assigned_to=self.other_reviewer)
+        self.assertEqual(self.grant(app, reader).status_code, 403)
+        self.assertIs(self.flag(app, reader), False)
+
     def test_the_key_is_what_counts_not_the_role_label(self):
         # an assigned reviewer whose "Review assigned students" is switched off grants nothing
         no_key = make_admin('reviewer', owning_org=self.org, permissions=['see_all'])
@@ -188,6 +199,19 @@ class TestEachSlotSaysWhetherAGrantIsPossible(_Base):
         got = self.slots(funded, self.manager)
         self.assertIs(got['bank_statement']['can_grant'], True)
         self.assertIs(got['salary_slip']['can_grant'], False)
+
+
+    def test_show_it_where_it_works_higher_results_at_awaiting_qc_stays_grantable(self):
+        # Owner ruling (12 Dec 2026, review round 1 finding 1): "show it where it works". At Awaiting QC (status
+        # `interviewed`) the higher-results asks stay open (`higher_owed.LATE_ASK_STATUSES`), so that slot serves
+        # `grant_open` True while the other slots serve False.
+        app = self.case('awaiting_qc', outcome='recommend')
+        self.assertEqual(app.status, 'interviewed')
+        _stored(app)
+        _stored(app, 'higher_results', '')
+        slots = self.slots(app, self.manager)
+        self.assertIs(slots['higher_results']['grant_open'], True)
+        self.assertIs(slots['salary_slip']['grant_open'], False)
 
 
 class TestTheCapIsShared(_Base):

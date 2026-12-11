@@ -1,8 +1,10 @@
 """TD-921 [H] (closes TD-780): "Allow more uploads" on a document slot, logged and capped (Q1=A: 4 a grant,
 8 a slot). The route `admin/scholarship/applications/<pk>/documents/allow-more/` (GET the slots, POST a grant),
-who may (`manage_gates.may_grant_uploads`, the rule of `may_reopen`), the gate order, the per-status answer,
-the SlotBook arithmetic after a grant, the log, and the cap under a stale read. Migration 0227 is pinned too.
-The reviewer's share and the per-slot `can_grant` (TD-NEW-grant-button-closed-case): `test_upload_grants_reviewer`.
+who may (`manage_gates.may_call_grant_uploads`: the rule of `may_reopen`, or the assigned reviewer of an open
+case), the gate order, the per-status answer, the SlotBook arithmetic after a grant, the log, and the cap under a
+stale read. Migration 0227 is pinned too. The assigned-reviewer case, the served `can_grant_uploads`
+(`may_grant_uploads`) and the per-slot `grant_open` / `can_grant` (TD-NEW-grant-button-closed-case) are covered
+in `test_upload_grants_reviewer`.
 """
 import json
 from datetime import timedelta

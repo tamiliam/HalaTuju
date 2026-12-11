@@ -52,16 +52,16 @@ def _limits():
 def _with_can_grant(app, slots):
     """Each slot plus `grant_open` and `can_grant`. `grant_open`: the POST's own 409 rules would let a grant in
     now (the case not closed, `review_writes_closed`, asked once; the type's documents open, `doc_type_open`,
-    asked per type only on a locked case). `can_grant`: that, and room left under the cap (`GRANT_MAX_TOTAL`
+    with the lock (`querying_locked`) worked out once and handed to it). `can_grant`: that, and room left under the cap (`GRANT_MAX_TOTAL`
     less the slot's `granted`). The web draws no row where `grant_open` is false, and the "none left" line
     where it is true but `can_grant` is not."""
     closed = review_writes_closed(app)
-    every_type_open = not closed and not querying_locked(app)
+    locked = not closed and querying_locked(app)
     open_types = {}
     for slot in slots:
         dt = slot['doc_type']
         if dt not in open_types:
-            open_types[dt] = every_type_open or (not closed and doc_type_open(app, dt))
+            open_types[dt] = not closed and doc_type_open(app, dt, locked=locked)
         slot['grant_open'] = open_types[dt]
         slot['can_grant'] = open_types[dt] and slot['granted'] < document_replace.GRANT_MAX_TOTAL
     return slots

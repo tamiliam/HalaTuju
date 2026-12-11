@@ -368,9 +368,11 @@ def crit_added_cells(row):
 
 
 #: TD-921 P3 (owner Q1=A, 6 Dec): "Allow more uploads" (`AdminAllowMoreUploadsView`). A NEW route, so NEW cells,
-#: derived from the reopen cell: the same door (`manage_gates.may_grant_uploads` is `may_reopen`) behind the same
-#: fence (`_scoped_application`). A shape that reaches reopen (400, empty body) reads the slots (GET 200) and has its
+#: derived from the reopen cell: the door (`manage_gates.may_call_grant_uploads`: the rule of `may_reopen`, or the
+#: ASSIGNED reviewer of an open case) behind the same fence (`_scoped_application`). The matrix case is unassigned,
+#: so here the door is reopen's. A shape that reaches reopen (400, empty body) reads the slots (GET 200) and has its
 #: empty body refused (POST 400 `bad_extra`); every other shape gets reopen's own refusal. Nobody's cell moves.
+#: The assigned-reviewer case (TD-NEW-grant-button-closed-case) is covered in `test_upload_grants_reviewer`.
 P3_ROUTE = 'api/v1/admin/scholarship/applications/<int:pk>/documents/allow-more/'
 
 

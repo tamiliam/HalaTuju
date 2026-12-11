@@ -224,7 +224,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                     const key = `${slot.doc_type}|${slot.household_member}|${slot.request_code}`
                     if (claimed.has(key)) return null
                     claimed.add(key)
-                    return <AllowMoreRow slot={slot} data={slots.data} t={t} onAllow={() => setAllowing({ slot, label: docLabel(d) })} />
+                    return <AllowMoreRow slot={slot} data={slots.data} t={t} label={docLabel(d)} onAllow={() => setAllowing({ slot, label: docLabel(d) })} />
                   })()}
                   {unusable && (
                     <p className="text-xs md:text-[11px] font-medium text-critical-600 mt-0.5">
