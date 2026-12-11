@@ -249,9 +249,11 @@ MENTORING_KEYS = ('no_mentor', 'asked_for_help', 'mentor_concerned')
 MENTORING_ROW_KEYS = ('mentor', 'asked_for_help', 'mentor_concerned', 'last_met', 'next_meeting_due')
 
 
-def summary(qs, below, overdue):
+def summary(qs, below, overdue, **extra):
     """The tiles, counted in ONE query over the scoped files (annotated — `base_queryset(closed=None)`):
-    the in-maintenance counts, the closed files, and the students under their minimum (S4a)."""
+    the in-maintenance counts, the closed files, and the students under their minimum (S4a). `extra`
+    (S6e part 1a-C2, the Overview's Scholars section): more `{key: Q}` counts over the same in-maintenance
+    population, in the same aggregate, returned under their keys."""
     live = maintenance_scope.in_maintenance_q()
     row = qs.aggregate(
         in_programme=Count('id', filter=live),
@@ -265,8 +267,9 @@ def summary(qs, below, overdue):
         no_mentor=Count('id', filter=live & Q(has_mentor=False)),
         asked_for_help=Count('id', filter=live & ASKED_FOR_HELP_Q),
         # S7c: the "Mentor concerned · n" pill, over the same population as its filter's list.
-        mentor_concerned=Count('id', filter=live & Q(has_open_concern=True)))
-    return {k: row[k] or 0 for k in SUMMARY_KEYS}
+        mentor_concerned=Count('id', filter=live & Q(has_open_concern=True)),
+        **{key: Count('id', filter=live & cond) for key, cond in extra.items()})
+    return {k: row[k] or 0 for k in (*SUMMARY_KEYS, *extra)}
 
 
 def _gift(app):

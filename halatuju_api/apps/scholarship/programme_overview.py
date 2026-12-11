@@ -56,14 +56,14 @@ from django.utils import timezone
 
 from apps.courses.public import staff_tables
 
-from . import payments, prediction_metrics, spend_report, surface_gates
+from . import overview_scholars, payments, prediction_metrics, spend_report, surface_gates
 from .spending_import import TX_SPEND
 
 _ZERO = Decimal('0.00')
 _CENTS = Decimal('0.01')
 
 #: Every widget, in the page's default order (the layout may narrow and reorder them).
-FULL = ('funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction')
+FULL = ('funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction', 'scholars')
 #: The two PAGES: a person's own queue (`mine`) and the QC queue (`qc`), never a widget.
 PAGES = ('qc', 'mine')
 
@@ -77,7 +77,7 @@ PAGES = ('qc', 'mine')
 #: and QC get no money and no programme-wide funnel: an Overview handing over what the menu withholds is decorative.
 MONEY_KEYS = ('spending', 'payments_prepare', 'payments_check', 'payments_approve')
 SECTION_KEYS = {'funnel': ('see_all',), 'money': MONEY_KEYS, 'attention': ('see_all',),
-                'applications_series': ('see_all',), 'money_series': MONEY_KEYS,
+                'applications_series': ('see_all',), 'money_series': MONEY_KEYS, 'scholars': ('scholars',),  # `_opens`
                 'qc': ('qc',), 'mine': ('review',), 'ai_prediction': ('see_all', 'qc')}   # F4: never `review`
 
 
@@ -94,6 +94,8 @@ def _admins_see_all(admin):
 
 
 def _opens(admin, section):
+    if section == 'scholars':
+        return overview_scholars.opens(admin)
     if SECTION_KEYS[section] == ('see_all',):
         return _admins_see_all(admin)
     return any(admin.has_perm(k) for k in SECTION_KEYS[section]) or (SECTION_KEYS[section] is MONEY_KEYS and payments.may_read(admin))
@@ -822,6 +824,8 @@ def build(admin, org, programme, *, cohort=None, now=None, withhold=()):
         }
     if 'ai_prediction' in sections:
         payload['ai_prediction'] = prediction_metrics.metrics(scope, admin)
+    if 'scholars' in sections:
+        payload['scholars'] = overview_scholars.scholars_section(scope, admin, programme, cohort)
     if 'mine' in sections:
         payload['mine'] = mine(
             scope, admin, now=now, clocks=clocks,

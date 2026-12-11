@@ -32,18 +32,21 @@ fixed section appended last. It is still gated by its keys (`SECTION_KEYS`, see_
 layout may only switch it off or move it. Lists stored before it joined lack it: `upgraded()`
 adds it, ON and last, on the read and on the PUT — in memory, never by writing on a read.
 
-`ADDED_LATER` is a tuple (S6e): `upgraded()` adds whichever of its keys a stored list lacks, ON, at
-the end, in that order — still in memory only, never a migration and never a write on a read.
+⚠ `scholars` JOINED THE SAME WAY (S6e part 1a-C2, plan 3a, owner 11 Dec 2026): the Scholars tiles,
+gated by the Scholars key (`programme_overview.SECTION_KEYS`, `overview_scholars.opens`). `ADDED_LATER`
+is a tuple: `upgraded()` adds whichever of its keys a stored list lacks, ON, at the end, in that
+order — still in memory only, never a migration and never a write on a read.
 """
 from __future__ import annotations
 
-#: The six widgets an organisation may switch off or reorder, in the default order. Must equal
+#: The seven widgets an organisation may switch off or reorder, in the default order. Must equal
 #: `programme_overview.FULL` — `test_overview_layout` pins the two together, and it is a literal
 #: here (not an import) so this module has no dependency on the page module that reads it.
-CUSTOMISABLE = ('funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction')
-#: The widgets that joined after layouts were first stored (e11), in the order `upgraded()` appends
-#: them. See `upgraded()`.
-ADDED_LATER = ('ai_prediction',)
+CUSTOMISABLE = ('funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction',
+                'scholars')
+#: The widgets that joined after layouts were first stored (e11; `scholars`, S6e part 1a-C2), in the
+#: order `upgraded()` appends them. See `upgraded()`.
+ADDED_LATER = ('ai_prediction', 'scholars')
 
 
 class OverviewLayoutError(ValueError):

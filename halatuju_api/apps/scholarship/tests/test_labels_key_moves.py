@@ -30,6 +30,10 @@ APPLICANT = ('funnel', 'attention', 'applications_series')
 # (a Customise switch); `FULL_AI` is spelled out so it still pins the order `sections_for` serves.
 AI = 'ai_prediction'
 FULL_AI = ('funnel', 'money', 'attention', 'applications_series', 'money_series', AI)
+# S6e part 1a-C2: `scholars` (the Overview's Scholars section) opens on the Scholars key and is served after
+# `ai_prediction`. DECLARED MOVE: every seat below that holds that key now gets the section.
+SC = 'scholars'
+FULL_SC = (*FULL_AI, SC)
 
 
 class EverySectionHasAKey(TestCase):
@@ -66,9 +70,9 @@ class TheOverviewMovesForHandGrantedKeys(TestCase):
         self.assertEqual(staff_tables.INVITE_START, {'admin': ('see_all', 'scholars')})
         start = staff_tables.invite_permissions('admin')
         self.assertFalse(set(po.MONEY_KEYS) & set(start))
-        self.assertEqual(po.sections_for(self.custom('admin', start)), (*APPLICANT, AI))
+        self.assertEqual(po.sections_for(self.custom('admin', start)), (*APPLICANT, AI, SC))
         # One money key ticked brings the money back.
-        self.assertEqual(po.sections_for(self.custom('admin', [*start, 'spending'])), FULL_AI)
+        self.assertEqual(po.sections_for(self.custom('admin', [*start, 'spending'])), FULL_SC)
 
     def test_an_admin_without_see_all_gets_no_applicant_widgets(self):
         self.assertEqual(po.sections_for(self.custom('admin', ['spending', 'payments_prepare'])),
@@ -91,9 +95,10 @@ class TheOverviewMovesForHandGrantedKeys(TestCase):
 
     def test_qc_given_any_other_admin_seat_never_opens_the_applicant_widgets(self):
         # Review round: whatever seats a QC person at Admins (a money key, `scholars`, a stored page key),
-        # their `see_all` stays QC's. A page key opens no section here; the preset answer stands.
+        # their `see_all` stays QC's. A page key opens no section here; the preset answer stands. S6e part
+        # 1a-C2: `scholars` is now also a section's key, so it opens the Scholars section (and only that).
         for extra, served in ((['payments_approve'], ('money', 'money_series', AI, 'qc')),
-                              (['scholars'], (AI, 'qc')),
+                              (['scholars'], (AI, SC, 'qc')),
                               (['team.view'], (AI, 'qc')),
                               (['announcements.view'], (AI, 'qc')),
                               (['sponsors.view'], (AI, 'qc'))):
@@ -114,19 +119,19 @@ class TheOverviewMovesForHandGrantedKeys(TestCase):
 
     def test_an_admin_given_review_gets_their_own_page_too(self):
         keys = ['see_all', 'scholars', 'spending', 'payments_prepare', 'review']
-        self.assertEqual(po.sections_for(self.custom('admin', keys)), (*FULL_AI, 'mine'))
+        self.assertEqual(po.sections_for(self.custom('admin', keys)), (*FULL_SC, 'mine'))
 
     def test_an_org_admin_without_spending_but_a_payment_key_gets_the_money(self):
         lead = make_admin('org_admin', owning_org=self.org)
         kept = [k for k in lead.permissions if k != 'spending'] + ['payments_approve']
         PartnerAdmin.objects.filter(pk=lead.pk).update(permissions=kept)
-        self.assertEqual(po.sections_for(PartnerAdmin.objects.get(pk=lead.pk)), FULL_AI)
+        self.assertEqual(po.sections_for(PartnerAdmin.objects.get(pk=lead.pk)), FULL_SC)
 
     def test_the_lead_and_the_super_never_get_the_personal_pages(self):
         lead = make_admin('org_admin', owning_org=self.org)
         PartnerAdmin.objects.filter(pk=lead.pk).update(permissions=['review', *lead.permissions])
-        self.assertEqual(po.sections_for(PartnerAdmin.objects.get(pk=lead.pk)), FULL_AI)
-        self.assertEqual(po.sections_for(make_admin('super', super_admin=True)), FULL_AI)
+        self.assertEqual(po.sections_for(PartnerAdmin.objects.get(pk=lead.pk)), FULL_SC)
+        self.assertEqual(po.sections_for(make_admin('super', super_admin=True)), FULL_SC)
 
 
 @override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
