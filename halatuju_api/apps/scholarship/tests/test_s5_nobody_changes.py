@@ -4,7 +4,9 @@ and NOBODY else's answer changes.
 Brief `docs/plans/2026-11-25-s5-mentor-notes-brief.md`. Swept on the access matrix's world (`access_world`):
   * the activity POST opens by the CURRENT assignment (Q1 = B): the assigned mentor and a View scholars holder
     who mentors student A (Q5) write a note; an unassigned mentor, a past mentor and organisation B get 404;
-  * every OTHER scholar write still refuses every mentor caller;
+  * every other scholar write refuses every mentor, except MENTOR_ONLY_WRITES (`test_access_matrix`, one entry:
+    the S6e part 1a-D Growth review door, owner 11 Dec 2026, held the other way by
+    `test_access_matrix.test_a_mentor_only_write_admits_only_her_mentor`);
   * for every other caller the note's answer and the served `can_write_activity` equal today's rule (S4's
     Manage scholar files on their own organisation, frozen below); the ONLY cells that differ are the
     mentors named in `GAINED`;
@@ -22,6 +24,7 @@ from apps.scholarship import surface_gates
 from apps.scholarship.models import MentorAssignment
 from apps.scholarship.tests import access_world
 from apps.scholarship.tests import test_access_matrix as matrix
+from apps.scholarship.tests.test_access_matrix import MENTOR_ONLY_WRITES
 
 #: The access matrix's module world, built once for this module too.
 world = matrix.world
@@ -84,6 +87,7 @@ def test_mentor_notes_open_by_assignment(world):
                    'staff_mentor_view_a': 201, 'org_admin_b': 404}, got
 
 
+#: Every other scholar write refuses every mentor, except MENTOR_ONLY_WRITES (left out of SCHOLAR_WRITE_PAIRS).
 OTHER_WRITES = [p for p in matrix.SCHOLAR_WRITE_PAIRS if p != (NOTE_ROUTE, 'post')]
 
 
@@ -99,6 +103,7 @@ def test_every_other_scholar_write_still_refuses_every_mentor(world, route, meth
 
 def test_the_other_writes_are_served():
     assert len(OTHER_WRITES) == len(matrix.SCHOLAR_WRITE_PAIRS) - 1 and len(OTHER_WRITES) >= 7, OTHER_WRITES
+    assert not {route for route, _ in OTHER_WRITES} & set(MENTOR_ONLY_WRITES), OTHER_WRITES
 
 
 @pytest.mark.django_db
