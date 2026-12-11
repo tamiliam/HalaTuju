@@ -15,7 +15,8 @@ Plan `docs/plans/data-safety-s2-plan.md`. No migration. Services: both.
 - The story page's Save (`ScholarshipNextSteps`) sends only what changed since the saved copy and names an emptied answer in `clear_fields` (`changedDetailsPayload`); the diff rule has one home, `lib/changedPayload.ts`, shared with `/profile`.
 - `/profile`: when a refused name (403 `name_locked`) was the only change, there is no empty retry and no "saved"; the page re-loads and says the name is held to the IC.
 - Tests: `test_blank_guard.py` (17), `profilePayload.test.ts`, `resultsClears.test.ts`, `scholarshipDetails.changed.test.ts`, two sync tests, the name-only refusal; older blank-overwrite tests moved to the new rule.
-- Not built: F9 (needs a column), the `income_*` and SPM split keys.
+- Review round 1: the sign-in and page sync (`POST /profile/sync/`) run the same blank guard for every source; a blank occupation keeps the "other job" text; a new pathway or a move to "uncertain" lets its old dependants clear; only changed keys travel inside the family, pathway and roster (the sibling split as a pair); the results marker names each removed subject and is forgotten on reload or a failed sync; the PUT copy reverts completeness only when it changed an input.
+- Not built: F9 (needs a column), the `income_*` and SPM split keys, a catalogue-driven story optional list, a note when a named clear is refused.
 
 ### feat: Data Safety sprint S1 - after Submit, the sign-in sync fills empty fields and never replaces a saved one (2026-12-10, branch s1-sync-guard, not live)
 

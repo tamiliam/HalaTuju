@@ -16,7 +16,7 @@ import { browserMovesUp } from '@/lib/qualification'
 import { dropLocalHeldResults, serverHoldsSpmOnly } from '@/lib/heldResultsLocal'
 import type { StudentProfile } from '@/lib/api'
 import type { Session } from '@supabase/supabase-js'
-import { KEY_GRADES, KEY_PROFILE, KEY_QUIZ_SIGNALS, KEY_STPM_QUIZ_SIGNALS, KEY_STPM_GRADES, KEY_STPM_CGPA, KEY_KOKO_SCORE, KEY_MUET_BAND, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE, KEY_RESULTS_COMPLETED_AT, KEY_PENDING_AUTH_ACTION, isStalePendingAction, KEY_ALIRAN, KEY_ELEKTIF, KEY_SPM_PREREQ, KEY_SPM_ELEKTIF, KEY_SPM_STREAM, KEY_SPM_ALIRAN, KEY_HIGHER_CGPA, KEY_HIGHER_KOKO, KEY_HIGHER_INSTITUTION, KEY_OWNER, rememberBursaryFile, clearStudentTab, claimStudentData } from '@/lib/storage'
+import { KEY_GRADES, KEY_PROFILE, KEY_QUIZ_SIGNALS, KEY_STPM_QUIZ_SIGNALS, KEY_STPM_GRADES, KEY_STPM_CGPA, KEY_KOKO_SCORE, KEY_MUET_BAND, KEY_EXAM_TYPE, KEY_RESULTS_EXAM_TYPE, KEY_RESULTS_COMPLETED_AT, KEY_PENDING_AUTH_ACTION, isStalePendingAction, KEY_ALIRAN, KEY_ELEKTIF, KEY_SPM_PREREQ, KEY_SPM_ELEKTIF, KEY_SPM_STREAM, KEY_SPM_ALIRAN, KEY_HIGHER_CGPA, KEY_HIGHER_KOKO, KEY_HIGHER_INSTITUTION, KEY_OWNER, KEY_RESULTS_CLEARS, rememberBursaryFile, clearStudentTab, claimStudentData } from '@/lib/storage'
 
 /** TD-458: the real (non-anonymous) user id of a session, else null. */
 const realUserId = (s: Session | null) => (s && !s.user?.is_anonymous && s.user?.id) || null
@@ -25,7 +25,6 @@ const realUserId = (s: Session | null) => (s && !s.user?.is_anonymous && s.user?
 // (no Supabase, no API) so a results page can ask "is the cache ready?" without pulling this
 // provider into its bundle. Re-exported here, so every existing import is unchanged.
 import { AuthContext } from '@/lib/authContextCore'
-import { forgetResultsClears } from '@/lib/resultsClears'
 import type { AuthContextValue, AuthGateOptions, AuthGateReason, AuthStatus } from '@/lib/authContextCore'
 export { AuthContext, useSavedResultsReady } from '@/lib/authContextCore'
 export type { AuthGateReason, AuthStatus } from '@/lib/authContextCore'
@@ -36,7 +35,9 @@ export type { AuthGateReason, AuthStatus } from '@/lib/authContextCore'
  * can mark the moment it has run — see `profileCached` and `useSavedResultsReady`.
  */
 function cacheProfile(profile: StudentProfile) {
-  forgetResultsClears(localStorage)   // Data Safety S2: the server's results are the truth again
+  // Data Safety S2: the server's results are the truth again, so a removal marker is forgotten
+  // (inline, not `lib/resultsClears`, so the shared bundle stays the same size).
+  localStorage.removeItem(KEY_RESULTS_CLEARS)
   if (profile.grades && Object.keys(profile.grades).length > 0) {
     localStorage.setItem(KEY_GRADES, JSON.stringify(profile.grades))
   }

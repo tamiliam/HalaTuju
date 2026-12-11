@@ -63,6 +63,32 @@ the a37 field-order pin was updated for it.
   i18n, jest 653 suites, 10165 tests). The first run's one failure (the Bumiputera scope list) was fixed first. `npm run bundle-budget -- --gate` ok (median 155.418 kB, 0.6 kB
   under). `mobile-check` not run: no layout or visual change.
 
+## Review round 1 fixes (11 Dec 2026)
+
+1. HIGH. `POST /profile/sync/` now runs the same blank guard after `filter_sync` for every source (the PUT
+   fields, the roster and the pathway, honouring `clear_fields`). The onboarding sync sends `preferred_state`
+   only when it is not blank.
+2. HIGH. A blank occupation no longer wipes the "other job" text: the occupation is worked out after the drop,
+   so a blank incoming value counts as the stored one (`blank_guard.occupation_other_clears`).
+3. MEDIUM. Derived pathway clears (`blank_guard.pathway_clears`): a new `chosen_pathway` lets blank
+   `pre_u_track`, `pre_u_institution` and `chosen_programme` through; a move to `uncertain` lets blank
+   `chosen_pathway` and `chosen_programme` through. These apply at the profile door only; the application-side
+   offer guards are unchanged.
+4. MEDIUM. `/profile` and the story page send only the changed keys inside the family list, the pathway and
+   the roster too. The one pair is the sibling split (`siblings_finished_tertiary`, `siblings_finished_away`):
+   `family.apply_split_marker` sets moved-out to 0 when finished comes alone, so they travel together.
+5. MEDIUM. The results marker names each removed subject (`grades:phy`); the backstop lets only those subjects
+   drop and merges the map's other stored subjects back (a whole-map name drops nothing). The marker is
+   forgotten when results reload from the server (`auth-context` `cacheProfile`) and when the sync fails.
+6. LOW. The PUT copy runs `revert_if_profile_incomplete` only when it changed a completeness input.
+   The reload forget is inline in `auth-context` (`localStorage.removeItem`): importing `lib/resultsClears`
+   there put `/scholarship/application` 0.09 kB over its first-load budget. Test: `resultsClearsReload.test.tsx`.
+7. LOW. See the follow-ups (the catalogue-driven optional list, the refused-clear note, `contact_phone`).
+
+Round 1 gates (11 Dec): API targeted runs (blank guard, backstop, sync and profile: 579 passed; courses plus
+scholarship doors 2714; family and pathway 719), `manage.py check` clean, `makemigrations --check` no changes.
+Web `npm run gates` passes (654 suites, 10169 tests); `bundle-budget --gate` ok (median 155.421 kB). No migration.
+
 ## Doubts for the owner (D2)
 
 1. RESOLVED (coordinator, 11 Dec): after a `name_locked` refusal on `/profile`, when the name was the only
@@ -76,4 +102,8 @@ the a37 field-order pin was updated for it.
 - F9: a server-stored STPM stream needs a new column (a migration), so it was not built; S1's web derivation
   still covers the page.
 - The `income_*` fields and the SPM split keys on the application are not blank-guarded yet.
+- The story page's optional list is hand-kept; making it follow the catalogue (`requirements.resolve`) is not
+  small, so it is left for a later sprint.
+- A note to the student when a named clear is refused (a required field) - today the saved answer just stays.
+- `contact_phone` left as it is, for the owner.
 - Local runs need the Python 3.11 venv; the repo's 3.12 `.venv` is refused.
