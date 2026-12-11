@@ -236,6 +236,8 @@ additive and nullable or defaulted), not "no DB change".
 - Serve the profile to a mentor only when it is published, through the one home of the rule sponsors are served by (never a copy). A draft or unreviewed profile shows the mentor nothing; a test pins that.
 - Opus build, Opus adversarial review aimed at what mentors can see, and a phone check with a mentor account.
 - Never raise a query budget: if `last_met` presses one, ask Wipe Guard.
+- The one home is `pool.profile_published(application)`, a single function in `pool.py`. `is_pool_eligible` and the mentor file read it. `access_manifest.json` stays route-level; the field pins live in tests (Wipe Guard, 11 Dec).
+- Sponsor side (owner, 12 Dec 2026): "Why should the sponsor not see the scholar he sponsored?" A sponsor's view of their own scholar is NOT hidden, so S6e makes no sponsor-side change. The pool detail is already published-only (it reads `display_pool_queryset`). One edge is left. After a reopen that ends without the profile being published again, a new unchecked write-up could reach the "my scholars" page. That edge is the lead's TD-NEW sponsor-my-student-anon-unpublished. If it is ever fixed, the likely shape is "keep showing the last checked text", never hiding it.
 
 ## 4. S6f: Super mentor powers and escalations
 
