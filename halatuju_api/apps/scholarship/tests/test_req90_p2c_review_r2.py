@@ -74,6 +74,16 @@ class PathwayOnRealRowsTests(TestCase):
         self.assertIn(('offer_letter', '', ''), slots)
         self.assertNotIn(EVERY_SLOT, missing)
 
+    def test_a_funded_or_abroad_course_pick_is_pathway_rule_not_met(self):
+        """The student's OWN course pick (not the offer) can break the rule: the card code is the same
+        pathway_rule_not_met, so its label must tell her to change the course as well as the offer."""
+        app = make_application('shortlisted', chosen_pathway='poly')
+        app.chosen_programme = {'course_id': 'X1', 'course_name': 'American Degree Program (ADP)'}
+        app.save(update_fields=['chosen_programme'])
+        self.assertIn(B.PATHWAY_RULE_NOT_MET, consent_blockers(app))
+        slots, missing = consent_blocking_slots(app)
+        self.assertIn(('offer_letter', '', ''), slots)
+
     def test_an_stpm_offer_that_is_not_official_blocks(self):
         app = make_application('shortlisted', chosen_pathway='stpm')
         doc = read_offer(app, {'candidate_nric': app.profile.nric, 'programme': 'TINGKATAN 6',

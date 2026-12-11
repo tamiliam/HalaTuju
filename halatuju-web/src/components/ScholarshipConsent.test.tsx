@@ -106,7 +106,7 @@ describe('Fix 4a: each blocker names the document, the person and the action', (
     ['academic_unverifiable', /We can't confirm your results yet/],
     ['academic_rule_not_met', /do not meet this scholarship's results rule/],
     ['pathway_unverifiable', /We can't confirm your place of study yet/],
-    ['pathway_rule_not_met', /a course this scholarship cannot fund/],
+    ['pathway_rule_not_met', /or the course you chose breaks a scholarship rule/],
   ])('#90 P2c: %s has its own line and no Partial match note', async (code, text) => {
     await renderWith([code])
     expect(screen.getByText(text)).toBeTruthy()

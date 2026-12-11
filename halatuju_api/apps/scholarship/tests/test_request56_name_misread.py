@@ -18,6 +18,7 @@ from apps.scholarship.name_misread import LOOK_ALIKE_PAIRS, MIN_PART_LETTERS, on
 from apps.scholarship.resolution import doc_match_verdict
 from apps.scholarship.services.blockers import document_red_blockers
 from apps.scholarship.services.completeness import application_completeness
+from apps.scholarship.services.consent_blockers import consent_blockers
 from apps.scholarship.tests.factories import make_application, make_student, matched_str_pair
 from apps.scholarship.tests.test_third_route_s3 import (
     DEGREE, MATRIC_PATHWAY, SPM_HELD, STPM_HELD, STPM_READ, _degree_course,
@@ -158,18 +159,20 @@ class TestTheHigherResults(TestCase):
         app, doc = self._upload('RQHQNA A/P GOPAL')
         self.assertEqual(_slip_name_status(doc), 'mismatch')
         self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # the consent gate itself blocks
         self.assertFalse(application_completeness(app)['documents_done'])
-        self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})
 
     def test_one_letter_in_each_of_two_parts_still_blocks(self):
         app, doc = self._upload('RQHANA A/P GQPAL')
         self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # the consent gate itself blocks
         self.assertFalse(application_completeness(app)['documents_done'])
 
     def test_a_short_part_still_blocks(self):
         app = _app(STPM_HELD, DEGREE, name='TAN AH KOK')
         _doc(app, 'higher_results', {**STPM_READ, 'candidate_name': 'TAN AH KOW'}, verdict='name_mismatch')
         self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # the consent gate itself blocks
         self.assertFalse(application_completeness(app)['documents_done'])
 
     def test_a_near_miss_of_a_parents_name_is_not_the_students_document(self):
@@ -210,6 +213,7 @@ class TestTheSpmSlip(TestCase):
         app, doc = self._upload('RQHQNA A/P GOPAL')
         self.assertEqual(_slip_name_status(doc), 'mismatch')
         self.assertIn('results_slip_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # the consent gate itself blocks
         self.assertFalse(application_completeness(app)['documents_done'])
         self.assertEqual(verdict_for_document(doc), 'slip_name_mismatch')
         self.assertEqual(_academic_red_chips(app), 1)
@@ -223,6 +227,7 @@ class TestTheSpmSlip(TestCase):
         app, doc = self._upload('ROHANI A/P GOPAL')          # vowel for vowel: another name
         self.assertEqual(_slip_name_status(doc), 'mismatch')
         self.assertIn('results_slip_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # the consent gate itself blocks
         self.assertEqual(_academic_red_chips(app), 1)
 
 
