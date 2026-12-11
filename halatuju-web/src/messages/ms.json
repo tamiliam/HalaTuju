@@ -1945,13 +1945,13 @@
           "any": "{doc} tidak dapat dibaca"
         },
         "rule": {
-          "pathway_offer_private": "Surat tawaran itu daripada institusi swasta. Hanya kursus universiti awam layak",
-          "pathway_funded_or_abroad": "Kursus itu dibiayai sepenuhnya atau di luar negara. Kedua-duanya tidak disokong oleh pemberian ini",
-          "pathway_start_year_outside": "Kursus itu bermula di luar tahun yang diterima oleh pemberian ini",
-          "academic_rule_not_met": "Keputusan dalam fail tidak memenuhi syarat keputusan pemberian ini"
+          "pathway_offer_private": "Surat tawaran itu daripada institusi swasta. Hanya institusi awam yang layak: universiti awam, politeknik, kolej komuniti, matrikulasi, Tingkatan 6, IKBN, IKM atau ILP",
+          "pathway_funded_or_abroad": "Kursus itu dibiayai sepenuhnya atau di luar negara. Kedua-duanya tidak disokong oleh biasiswa ini",
+          "pathway_start_year_outside": "Kursus itu bermula di luar tahun yang diterima oleh biasiswa ini",
+          "academic_rule_not_met": "Keputusan dalam fail tidak memenuhi syarat keputusan biasiswa ini"
         },
         "ruleNeed": {
-          "pathway_offer_private": "Surat tawaran daripada universiti awam, jika pelajar mempunyainya.",
+          "pathway_offer_private": "Surat tawaran daripada institusi awam (universiti awam, politeknik, kolej komuniti, matrikulasi, Tingkatan 6, IKBN, IKM atau ILP), jika pelajar mempunyainya.",
           "pathway_funded_or_abroad": "Surat tawaran bagi kursus di Malaysia yang belum dibiayai sepenuhnya, jika pelajar mempunyainya.",
           "pathway_start_year_outside": "Surat tawaran bagi kursus yang bermula pada tahun yang diterima, jika pelajar mempunyainya.",
           "academic_rule_not_met": "Slip keputusan akhir yang terkini, jika keputusannya memenuhi syarat."
@@ -5047,13 +5047,13 @@
             "any": "{doc} tidak dapat dibaca"
           },
           "rule": {
-            "pathway_offer_private": "Surat tawaran itu daripada institusi swasta. Hanya kursus universiti awam layak",
-            "pathway_funded_or_abroad": "Kursus itu dibiayai sepenuhnya atau di luar negara. Kedua-duanya tidak disokong oleh pemberian ini",
-            "pathway_start_year_outside": "Kursus itu bermula di luar tahun yang diterima oleh pemberian ini",
-            "academic_rule_not_met": "Keputusan dalam fail tidak memenuhi syarat keputusan pemberian ini"
+            "pathway_offer_private": "Surat tawaran itu daripada institusi swasta. Hanya institusi awam yang layak: universiti awam, politeknik, kolej komuniti, matrikulasi, Tingkatan 6, IKBN, IKM atau ILP",
+            "pathway_funded_or_abroad": "Kursus itu dibiayai sepenuhnya atau di luar negara. Kedua-duanya tidak disokong oleh biasiswa ini",
+            "pathway_start_year_outside": "Kursus itu bermula di luar tahun yang diterima oleh biasiswa ini",
+            "academic_rule_not_met": "Keputusan dalam fail tidak memenuhi syarat keputusan biasiswa ini"
           },
           "ruleNeed": {
-            "pathway_offer_private": "Surat tawaran daripada universiti awam, jika pelajar mempunyainya.",
+            "pathway_offer_private": "Surat tawaran daripada institusi awam (universiti awam, politeknik, kolej komuniti, matrikulasi, Tingkatan 6, IKBN, IKM atau ILP), jika pelajar mempunyainya.",
             "pathway_funded_or_abroad": "Surat tawaran bagi kursus di Malaysia yang belum dibiayai sepenuhnya, jika pelajar mempunyainya.",
             "pathway_start_year_outside": "Surat tawaran bagi kursus yang bermula pada tahun yang diterima, jika pelajar mempunyainya.",
             "academic_rule_not_met": "Slip keputusan akhir yang terkini, jika keputusannya memenuhi syarat."

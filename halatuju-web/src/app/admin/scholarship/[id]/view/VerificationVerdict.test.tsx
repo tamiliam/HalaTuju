@@ -119,8 +119,8 @@ describe('mock v2, Case 2: some documents uploaded', () => {
     ])
     expect(row(container, 'academic')).toBeNull()
     expect(lines(row(container, 'pathway')!)).toEqual([
-      'Found: The offer letter is from a private institution. Only public-university courses qualify.',
-      'Needed: An offer letter from a public university, if the student has one.',
+      'Found: The offer letter is from a private institution. Only public institutions count: public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP.',
+      'Needed: An offer letter from a public institution (public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP), if the student has one.',
     ])
   })
 

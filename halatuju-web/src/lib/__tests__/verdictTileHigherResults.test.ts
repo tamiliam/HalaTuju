@@ -62,7 +62,7 @@ describe('Academic row - from the card note', () => {
       found: [{ doc: 'results_slip', track: 'spm_slip', chip: 'results', state: 'red', reason: '', points: 6 }],
       needed: [{ doc: 'results_slip', action: 'check' }],
     }), tEn)
-    expect(l.found.map((s) => s.text)).toEqual(["The results on file do not meet this gift's results rule"])
+    expect(l.found.map((s) => s.text)).toEqual(["The results on file do not meet this bursary's results rule"])
     expect(l.needed).toEqual(['The latest, final results slip, if it shows results that meet the rule.'])
     expect(l.needLabel).toBe('admin.scholarship.verdict.notes.needed')
   })

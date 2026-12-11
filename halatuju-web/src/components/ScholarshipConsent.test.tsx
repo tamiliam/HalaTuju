@@ -160,7 +160,7 @@ describe('#90 P2d2: a red card reads its served note row, in the officer words w
     await renderWith(['pathway_rule_not_met', 'str_missing'], [pathwayNote])
     const row = screen.getByTestId('consent-note-pathway')
     expect(row.textContent).toContain('Found: The offer letter is from a private institution.')
-    expect(row.textContent).toContain('Needed: An offer letter from a public university, if the student has one.')
+    expect(row.textContent).toContain('Needed: An offer letter from a public institution (public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP), if the student has one.')
     // Income lines are unchanged until Sprint 3.
     expect(screen.getByText(/Upload your STR document/)).toBeTruthy()
   })

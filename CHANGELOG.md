@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### feat: Request #90 P2d2 - the Blockers box and the student consent page read the cards (2026-12-11, branch feat/req90-p2d2, not live)
 
+- Owner ruling w1 (review r1): the card-note rule sentences say "bursary" not "gift" (en and ms; ta already used its bursary word), and the private-offer rule and its need line list every public institution that counts (student and officer copies, parity kept); drift test pins blockers.ts CARD_BLOCK_CODES to card_blocks._CODE; parity cases gain an Academic rule note.
 - Officer Blockers box (mock v2): "Still needed before consent", the unfinished form steps by name ("All done." when none), then one sentence per red band naming the red cards ("See the cards."), then today's income lines; no "stuck at" line. Student consent page: a red card's line is its served note row (`card_notes`), in the cockpit's Found / Needed words without points (`lib/cardNoteRows.ts`, words copied under `scholarship.consent.notes`). The 14 removed blocker codes' labels are gone (en/ms/ta).
 
 ### feat: Request #90 P2d1 - the AI Prediction tiles show the band only, and one row per card says why (2026-12-11, branch feat/req90-p2d1, not live)

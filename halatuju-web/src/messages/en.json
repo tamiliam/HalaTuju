@@ -1945,13 +1945,13 @@
           "any": "The {doc} cannot be read"
         },
         "rule": {
-          "pathway_offer_private": "The offer letter is from a private institution. Only public-university courses qualify",
-          "pathway_funded_or_abroad": "The course is fully funded or is overseas. Neither is supported by this gift",
-          "pathway_start_year_outside": "The course started outside the years this gift accepts",
-          "academic_rule_not_met": "The results on file do not meet this gift's results rule"
+          "pathway_offer_private": "The offer letter is from a private institution. Only public institutions count: public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP",
+          "pathway_funded_or_abroad": "The course is fully funded or is overseas. Neither is supported by this bursary",
+          "pathway_start_year_outside": "The course started outside the years this bursary accepts",
+          "academic_rule_not_met": "The results on file do not meet this bursary's results rule"
         },
         "ruleNeed": {
-          "pathway_offer_private": "An offer letter from a public university, if the student has one.",
+          "pathway_offer_private": "An offer letter from a public institution (public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP), if the student has one.",
           "pathway_funded_or_abroad": "An offer letter for a course in Malaysia that is not already fully funded, if the student has one.",
           "pathway_start_year_outside": "An offer letter for a course that started in an accepted year, if the student has one.",
           "academic_rule_not_met": "The latest, final results slip, if it shows results that meet the rule."
@@ -5047,13 +5047,13 @@
             "any": "The {doc} cannot be read"
           },
           "rule": {
-            "pathway_offer_private": "The offer letter is from a private institution. Only public-university courses qualify",
-            "pathway_funded_or_abroad": "The course is fully funded or is overseas. Neither is supported by this gift",
-            "pathway_start_year_outside": "The course started outside the years this gift accepts",
-            "academic_rule_not_met": "The results on file do not meet this gift's results rule"
+            "pathway_offer_private": "The offer letter is from a private institution. Only public institutions count: public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP",
+            "pathway_funded_or_abroad": "The course is fully funded or is overseas. Neither is supported by this bursary",
+            "pathway_start_year_outside": "The course started outside the years this bursary accepts",
+            "academic_rule_not_met": "The results on file do not meet this bursary's results rule"
           },
           "ruleNeed": {
-            "pathway_offer_private": "An offer letter from a public university, if the student has one.",
+            "pathway_offer_private": "An offer letter from a public institution (public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP), if the student has one.",
             "pathway_funded_or_abroad": "An offer letter for a course in Malaysia that is not already fully funded, if the student has one.",
             "pathway_start_year_outside": "An offer letter for a course that started in an accepted year, if the student has one.",
             "academic_rule_not_met": "The latest, final results slip, if it shows results that meet the rule."

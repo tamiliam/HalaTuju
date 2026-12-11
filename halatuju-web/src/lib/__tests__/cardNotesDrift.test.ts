@@ -10,6 +10,7 @@
  *    the chips that make up "the whole document cannot be read".
  */
 import { INTERVIEW_SIGNALS, READ_CHIPS } from '@/lib/officerCockpit'
+import { CARD_BLOCK_CODES } from '@/lib/blockers'
 import { pySeq, readApi } from '@/test/apiSource'
 
 const KEPT_OUT: Record<string, string> = {
@@ -40,5 +41,25 @@ describe('cockpit mirrors of the card-notes backend rules', () => {
     }
     expect(Object.keys(tracks).length).toBeGreaterThanOrEqual(5)
     expect(Object.fromEntries(Object.entries(READ_CHIPS).map(([k, v]) => [k, [...v]]))).toEqual(tracks)
+  })
+
+  it('CARD_BLOCK_CODES (blockers.ts) is card_blocks._CODE: same codes, same card and band', () => {
+    const src = readApi('apps/scholarship/card_blocks.py')
+    const consts: Record<string, string> = {}
+    for (const s of [src, readApi('apps/scholarship/fact_bands.py')]) {
+      for (const m of Array.from(s.matchAll(/^([A-Z_]+) = '(\w+)'/gm))) consts[m[1]] = m[2]
+    }
+    const block = src.match(/^_CODE = \{([\s\S]*?)\}\n/m)
+    if (!block) throw new Error('drift test: _CODE = {...} not found in card_blocks.py')
+    const server: Record<string, { card: string; band: string }> = {}
+    for (const m of Array.from(block[1].matchAll(/\('(\w+)', (\w+)\): (\w+)/g))) {
+      const band = consts[m[2]] ?? ''
+      const code = consts[m[3]]
+      if (!code || !band) throw new Error(`drift test: cannot resolve ${m[0]} in card_blocks._CODE`)
+      // Identity has no rules, so its rule-not-met entry maps to the unverifiable code ("never reached").
+      if (!(code in server)) server[code] = { card: m[1], band }
+    }
+    expect(Object.keys(server).length).toBeGreaterThanOrEqual(5)
+    expect(CARD_BLOCK_CODES).toEqual(server)
   })
 })

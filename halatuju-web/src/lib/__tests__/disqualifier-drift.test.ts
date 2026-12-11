@@ -50,12 +50,12 @@ describe('Pathway row - the broken rule leads', () => {
   })
   test('#804: the start-year rule is the first thing the row says', () => {
     const l = cardNoteLines(note(['pathway_start_year_outside']), tEn)
-    expect(l.found[0].text).toBe('The course started outside the years this gift accepts')
+    expect(l.found[0].text).toBe('The course started outside the years this bursary accepts')
   })
   test('IPTS offers: the private-offer rule leads, its own Course chip is not repeated', () => {
     const l = cardNoteLines(note(['pathway_offer_private']), tEn)
-    expect(l.found.map((s) => s.text)).toEqual(['The offer letter is from a private institution. Only public-university courses qualify'])
-    expect(l.needed).toEqual(['An offer letter from a public university, if the student has one.'])
+    expect(l.found.map((s) => s.text)).toEqual(['The offer letter is from a private institution. Only public institutions count: public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP'])
+    expect(l.needed).toEqual(['An offer letter from a public institution (public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP), if the student has one.'])
   })
   test('every rule code the row can name is a backend confident disqualifier', () => {
     for (const code of ['pathway_funded_or_abroad', 'pathway_start_year_outside', 'pathway_offer_private']) {
