@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Data Safety sprint S3 - submitted cases are protected from deletes and silent resets (2026-12-11, branch s3-delete-guard, not live)
+
+Plan `docs/plans/data-safety-s3-plan.md`. No migration. Services: api.
+
+- F6 (D3 = refuse): the super-admin student delete answers 409 `student_has_submitted_case` while the student has a live submitted case ("Close or withdraw the case first"). Closed, withdrawn, expired and rejected (not reopened) cases do not block it. One home: `apps/courses/student_delete_guard.py`.
+- F7: after Submit, the IC, parent IC, results slip and higher results can be replaced but not removed (409 `compulsory_document_kept`, `document_lock.compulsory_remove_refusal`). Optional documents and the existing locks are unchanged.
+- F5: the contact "verified" marks reset only when the normalised email or phone really changes, on `PUT /profile/` and on the apply write-back (`apps/scholarship/contact_change.py`).
+- F8: completing the Matric / Asasi / Diploma form no longer wipes STPM results an application rests on, nor the STPM form the third route's (`results_switch.keep_locked_results`). A page save or PUT is refused (400 `held_results_locked`); a sign-in resend or an unmarked bundle keeps the stored results. With no application in play, the switches clear as before (owner rule, 11 Dec).
+- Tests: four new files (35 tests) and two older tests moved from "un-submit on remove" to the refusal.
+- Not built: web wording for the new refusals, income documents in the compulsory set, a warning dialog for the STPM <-> third-route switch.
+
 ### feat: Data Safety sprint S2 - a blank save never wipes a saved answer (2026-12-11, branch s2-blank-guard, not live)
 
 Plan `docs/plans/data-safety-s2-plan.md`. No migration. Services: both.
