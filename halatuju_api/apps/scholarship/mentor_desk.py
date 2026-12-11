@@ -235,6 +235,35 @@ def log_own_session(login, application_id, *, met_on, mode, minutes=None, notes=
     return session
 
 
+def review_own_task(login, application_id, module_id, comment):
+    """S6e part 1a-D (owner, 11 Dec 2026): the CURRENT mentor marks their own scholar's Growth task reviewed,
+    with a comment the scholar sees — the admins' own rule (`development_progress.review`), with the actor's
+    email set HERE, never from a body. The module is one the scholar can see (`development.modules_for_file`:
+    the scholar's own organisation, live or started). Under 7b's row lock, RE-CHECKED as `log_own_session`
+    does: a staff End, a change of mentor, a Deactivate or a closure that committed first writes nothing.
+    Raises `MentoringError('not_found')` (not their current scholar, now or once the lock is held: the one
+    404) or `DevelopmentError` (`not_found`: no such module for her; `nothing_to_review`: no task sent yet;
+    `comment_too_long`). Returns the progress row."""
+    from .development import DevelopmentError, modules_for_file
+    from .development_progress import review
+    assignment = assignment_for(login, application_id)
+    if assignment is None:
+        raise MentoringError('not_found')
+    module = modules_for_file(assignment.application).filter(pk=module_id).first()
+    if module is None:
+        raise DevelopmentError('not_found')
+    with transaction.atomic():
+        row, current = mentoring._locked_open(assignment.application)
+        if (current is None or current.pk != assignment.pk or current.mentor_id != login.mentor_id
+                or current.mentor.deactivated_at is not None or not maintenance_scope.is_in_maintenance(row)):
+            raise MentoringError('not_found')
+        try:
+            return review(module, row.pk, comment, by_email=login.email or '')
+        except DevelopmentError as e:
+            # The module is hers to see; no progress row only means she has sent nothing yet.
+            raise DevelopmentError('nothing_to_review' if e.code == 'not_found' else e.code) from e
+
+
 def add_own_note(login, application, assignment, body):
     """S5 (owner 3 Dec, Q1 = B, Q2, Q3): the caller's PLAIN note on their current student's activity log —
     kind `note`, never "Staff only" — under 7b's row lock, RE-CHECKED as `log_own_session` does: a staff

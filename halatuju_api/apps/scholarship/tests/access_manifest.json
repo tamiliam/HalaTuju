@@ -3672,6 +3672,22 @@
    "note": ""
   },
   {
+   "route": "api/v1/admin/scholarship/scholars/<int:pk>/development/<int:mid>/review/",
+   "method": "post",
+   "allow": [
+    "mentor_a"
+   ],
+   "hide": [
+    "super",
+    "org_admin_a",
+    "admin_a",
+    "org_admin_b"
+   ],
+   "object": "app_a",
+   "flags": [],
+   "note": "object app_a: reached by mentor_a only (S6e part 1a-D, owner 11 Dec 2026: the CURRENT mentor marks their own scholar's Growth task reviewed, through mentor_desk.review_own_task; the world seeds no sent task, so mentor_a meets 409 nothing_to_review past the fence); admins who are not her mentor get 404 and keep their own door (development/<pk>/progress/<app_id>/review/); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/letters/",
    "method": "get",
    "allow": [

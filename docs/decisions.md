@@ -1,5 +1,14 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-12 — A mentor may mark their own scholar's Growth task reviewed, with a comment (owner, 11 Dec 2026; S6e part 1a-D)
+
+- **The ruling.** A mentor may mark their own scholar's Growth task reviewed, with a comment (owner, 11 Dec 2026; plan `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` section 3a). The comment is the one the scholar already sees on their own Growth page.
+- **Who.** The scholar's CURRENT mentor only: an open assignment, in the mentor's own organisation, on a scholar in maintenance (`mentor_desk.assignment_for`, the `mentor_of` gate), re-checked under the row lock as `log_own_session` does, so an End, a change of mentor, a Deactivate or a closure that commits first writes nothing. A team member who also mentors reviews only their own current scholars this way. The door is `POST admin/scholarship/scholars/<pk>/development/<mid>/review/` (`AdminScholarGrowthReviewView`, through `_AdminBase` / `_ScholarsBase._file_for`), and the one home is `mentor_desk.review_own_task`, which calls the admins' rule `development_progress.review`.
+- **What is accepted.** The scholar and the module from the URL, and `comment` from the body (optional, as on the admins' door; the same length limit). Everything else in the body is ignored: reviewer, time, email, status, points, admin fields and module content. The reviewer's email is set on the server from the signed-in mentor.
+- **What is refused.** One 404 for an ended assignment, a scholar who is not theirs (the same answer as a missing one), another organisation's scholar (even with a forged assignment), a module the scholar cannot see, and an admin who is not her mentor. A reviewer-only or partner account is refused (403). No task sent yet is 409 `nothing_to_review`; a long comment is 400 `comment_too_long`. A mentor still cannot edit a module or use the admins' review door.
+- **The answer.** The Growth tab's own payload (`development_progress.scholar_file_payload`), so the mentor sees only what the file shows for Growth; never who reviewed, and no admin fields.
+- **Admins unchanged.** The admins' door (`development/<pk>/progress/<app_id>/review/`) and its rule are untouched.
+
 ## 2026-12-12 — A mentor's Overview cards are the to-do cards: Meeting due, First meeting, Asked for help (plan 3a, owner 11 Dec; S6e part 1a-C)
 
 - **What a mentor sees (plan 3a "mentoring details", owner 11 Dec 2026).** A mentor's pending cards on the Overview are now `meeting_due`, `first_meeting` and `asked_help` only; `mentees` and `not_met` go. Each card carries `filter`, the Scholars list query it opens (`rhythm=meeting_due`, `rhythm=first_meeting`, `mentoring=asked_for_help`, plus `mentor=<their mentor id>` so an admin who also mentors opens their own scholars; a mentor-only reader's `?mentor=` is ignored by the list). A mentor whose assignments have all ended gets no card.

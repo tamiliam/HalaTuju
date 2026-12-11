@@ -10,7 +10,7 @@ from django.urls import path
 from .views_admin import (
     AdminModuleActionView, AdminModuleCsvView, AdminModuleLessonFileSignView, AdminModuleLessonFileView,
     AdminModuleProgressView, AdminModuleScholarView, AdminModulesView, AdminModuleView, AdminScholarGrowthFileView,
-    AdminScholarGrowthView,
+    AdminScholarGrowthReviewView, AdminScholarGrowthView,
 )
 from .views_bursary import BursaryGrowthLessonView, BursaryGrowthTaskView, BursaryGrowthView
 
@@ -28,6 +28,8 @@ urlpatterns = [
     path(f'{STAFF}<int:pk>/<str:action>/', AdminModuleActionView.as_view()),
     path('admin/scholarship/scholars/<int:pk>/development/', AdminScholarGrowthView.as_view()),
     path('admin/scholarship/scholars/<int:pk>/development/<int:mid>/file/', AdminScholarGrowthFileView.as_view()),
+    # S6e part 1a-D (owner, 11 Dec 2026): the CURRENT mentor marks her Growth task reviewed.
+    path('admin/scholarship/scholars/<int:pk>/development/<int:mid>/review/', AdminScholarGrowthReviewView.as_view()),
     path(MINE, BursaryGrowthView.as_view()),
     path(f'{MINE}<int:pk>/', BursaryGrowthView.as_view()),
     path(f'{MINE}<int:pk>/lessons/<int:lid>/<str:action>/', BursaryGrowthLessonView.as_view()),

@@ -168,8 +168,10 @@ OBJECT_IDS = (
     ('api/v1/admin/scholarship/announcements/', {'pk': 'announcement_a'}),
     ('api/v1/admin/scholarship/surveys/', {'pk': 'survey_a'}),
     ('api/v1/admin/scholarship/development/', {'pk': 'module_a', 'app_id': 'app_a'}),
+    # `mid`: the Growth module on a scholar's file (S6e part 1a-D), so the mentor's review door meets a real module.
     ('api/v1/admin/scholarship/scholars/', {'pk': 'app_a', 'result_id': 'result_a',
-                                           'lid': 'letter_a', 'message_id': 'grad_message_a'}),
+                                           'lid': 'letter_a', 'message_id': 'grad_message_a',
+                                           'mid': 'module_a'}),
     ('api/v1/admin/scholarship/applications/', {'pk': 'app_a', 'ref_id': 'referee_a',
                                                'doc_id': 'document_a'}),
     ('api/v1/admin/source/', {'pk': 'app_a'}),
