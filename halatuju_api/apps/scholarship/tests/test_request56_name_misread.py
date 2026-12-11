@@ -28,6 +28,11 @@ from apps.scholarship.verdict_ladder import _academic_red_chips
 from apps.scholarship.tests.factories import create_document
 
 OWN = 'ROHANA A/P GOPAL'
+# A real passing slip (3 subjects at A, matching what she typed), so a name mismatch is the only thing that can raise
+# academic_unverifiable in the SPM tests below.
+SLIP_RESULTS = [{'subject': 'Bahasa Melayu', 'grade': 'A'}, {'subject': 'Bahasa Inggeris', 'grade': 'A'},
+                {'subject': 'Matematik', 'grade': 'A'}]
+SPM_TYPED = {**SPM_HELD, 'grades': {'bm': 'A', 'eng': 'A', 'math': 'A'}}   # the same three, as typed
 MISREAD = 'RQHANA A/P GOPAL'          # the #56 shape: one O read as Q, in one part
 
 
@@ -192,8 +197,8 @@ class TestTheSpmSlip(TestCase):
     """The same shared compare on the SPM results slip."""
 
     def _upload(self, name, verdict='name_mismatch'):
-        app = _app(SPM_HELD, MATRIC_PATHWAY)
-        doc = _doc(app, 'results_slip', {'candidate_name': name, 'results': []}, verdict=verdict)
+        app = _app(SPM_TYPED, MATRIC_PATHWAY)
+        doc = _doc(app, 'results_slip', {'candidate_name': name, 'results': SLIP_RESULTS}, verdict=verdict)
         return app, doc
 
     def test_a_one_letter_misread_passes_with_a_reviewer_note(self):
@@ -207,6 +212,7 @@ class TestTheSpmSlip(TestCase):
         f = _academic(app)
         self.assertIn('results_slip_name_near', {i['code'] for i in f['unresolved']})
         self.assertNotIn('results_slip_name_mismatch', {i['code'] for i in f['unresolved']})
+        self.assertNotIn('academic_unverifiable', consent_blockers(app))   # a near-match must not block the gate
         self.assertNotEqual(f['status'], 'verified')
 
     def test_another_name_still_blocks(self):
@@ -222,6 +228,7 @@ class TestTheSpmSlip(TestCase):
         app, doc = self._upload(OWN, verdict='ok')
         self.assertEqual(_slip_name_status(doc), 'match')
         self.assertIn('results_slip_name_ok', {i['code'] for i in _academic(app)['evidence']})
+        self.assertNotIn('academic_unverifiable', consent_blockers(app))
 
     def test_a_sibling_one_letter_off_still_blocks(self):
         app, doc = self._upload('ROHANI A/P GOPAL')          # vowel for vowel: another name

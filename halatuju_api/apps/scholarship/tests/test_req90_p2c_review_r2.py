@@ -83,6 +83,7 @@ class PathwayOnRealRowsTests(TestCase):
         self.assertIn(B.PATHWAY_RULE_NOT_MET, consent_blockers(app))
         slots, missing = consent_blocking_slots(app)
         self.assertIn(('offer_letter', '', ''), slots)
+        self.assertNotIn(EVERY_SLOT, missing)
 
     def test_an_stpm_offer_that_is_not_official_blocks(self):
         app = make_application('shortlisted', chosen_pathway='stpm')
