@@ -154,6 +154,35 @@ class TestTheDoors(TestCase):
         app.refresh_from_db()
         self.assertEqual((app.uncertainty_note, app.status), ('A note', 'shortlisted'))
 
+    # Review round 1 -------------------------------------------------------------------------------
+    def test_a_blank_job_keeps_the_other_text_on_both_homes(self):
+        app = self._open_app(father_occupation='other', father_occupation_other='Fisherman',
+                             app_father_occupation='other', app_father_occupation_other='Fisherman')
+        self._put(app.profile, {'father_occupation': '', 'father_occupation_other': ''})
+        app.profile.refresh_from_db()
+        self.assertEqual(app.profile.father_occupation_other, 'Fisherman')
+        self._patch(app, {'father_occupation': '', 'father_occupation_other': ''})
+        app.profile.refresh_from_db()
+        self.assertEqual((app.father_occupation_other, app.profile.father_occupation_other),
+                         ('Fisherman', 'Fisherman'))
+
+    def test_a_new_pathway_lets_its_old_dependants_go(self):
+        prof = make_student(pathway_certainty='certain', chosen_pathway='stpm', pre_u_track='science',
+                            pre_u_institution='SMK CONTOH')
+        self._put(prof, {'pre_u_track': '', 'pre_u_institution': ''})            # stale blanks: kept
+        self.assertEqual((prof.pre_u_track, prof.pre_u_institution), ('science', 'SMK CONTOH'))
+        self._put(prof, {'chosen_pathway': 'matric', 'pre_u_track': '', 'pre_u_institution': ''})
+        self.assertEqual((prof.chosen_pathway, prof.pre_u_track, prof.pre_u_institution), ('matric', '', ''))
+        self._put(prof, {'pathway_certainty': 'uncertain', 'chosen_pathway': ''})
+        self.assertEqual((prof.pathway_certainty, prof.chosen_pathway), ('uncertain', ''))
+
+    def test_put_copy_never_reverts_for_a_hole_it_did_not_touch(self):
+        app = make_application('profile_complete', cohort=self.cohort, status='profile_complete',
+                               uncertainty_note='A note')
+        self._put(app.profile, {'uncertainty_note': 'A note'})     # the copy changes nothing
+        app.refresh_from_db()
+        self.assertEqual(app.status, 'profile_complete')
+
 
 def _sync(prof, data, source):
     request = RequestFactory().post('/api/v1/profile/sync/', data=data, content_type='application/json')
@@ -183,6 +212,12 @@ class TestTheOwnerCases(TestCase):
                          EIGHT)
         self.assertEqual(_sync(prof, {'grades': dict(CORE), 'clear_fields': ['grades']}, 'page').grades,
                          CORE)
+
+    def test_a_page_or_unmarked_sync_never_blanks_a_saved_answer(self):
+        prof = make_student(preferred_state='Selangor', gender='male')
+        for source in ('page', 'unmarked'):
+            prof = _sync(prof, {'gender': 'female', 'preferred_state': ''}, source)
+            self.assertEqual((prof.gender, prof.preferred_state), ('female', 'Selangor'))
 
     def test_switching_back_to_spm_still_deletes_the_stpm_results(self):
         prof = make_student(exam_type='stpm', results_exam_type='stpm', grades=dict(EIGHT),

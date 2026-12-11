@@ -12,10 +12,11 @@ in its explicit clear flag (``clear_fields``, a list of field names; never a col
 field cannot be cleared by a blank at all: the student changes it to another real value instead. A
 clear flag naming a required field is ignored. Each door lists its own optional fields.
 
-One derived clear needs no flag: an ``*_occupation_other`` text stops applying when the same write
+Derived clears need no flag: an ``*_occupation_other`` text stops applying when the same write
 (or the saved row) gives that parent an occupation other than ``'other'``
-(`occupation_other_clears`), so its blank is let through. Readers only show the text beside
-``'other'`` (`family.occupation_label`).
+(`occupation_other_clears`); a new pathway, or turning uncertain, lets the answers that hung on the
+old choice go (`pathway_clears`). Readers only show the text beside ``'other'``
+(`family.occupation_label`).
 
 Used by: `PUT /profile/` (`views/profile.py`), the story/details PATCH (`scholarship.services.details`),
 the two-way family roster and pathway copies (`scholarship.family_copy`), the school guard
@@ -58,12 +59,36 @@ def requested_clears(data):
 
 def occupation_other_clears(stored, data):
     """The ``*_occupation_other`` fields whose blank may pass: the parent's occupation, as this write
-    leaves it, is not ``'other'``, so the free text no longer applies."""
+    leaves it, is not ``'other'``, so the free text no longer applies. A BLANK incoming occupation is
+    refused by the guard, so it counts as the stored one (review round 1: a blank job must not take
+    the saved "other" text with it)."""
     out = set()
     for other, code in _OCCUPATION_OTHER.items():
-        occupation = data[code] if code in data else getattr(stored, code, '')
+        saved = getattr(stored, code, '')
+        occupation = keep_unless_blank(saved, data[code]) if code in data else saved
         if (occupation or '') != 'other':
             out.add(other)
+    return frozenset(out)
+
+
+#: The pathway answers that depend on the chosen pathway / on being certain (`PathwayPicker` blanks
+#: them when the student changes her choice, review round 1).
+_PATHWAY_DEPENDANTS = ('pre_u_track', 'pre_u_institution', 'chosen_programme')
+_CERTAIN_DEPENDANTS = ('chosen_pathway', 'chosen_programme')
+
+
+def pathway_clears(stored, data):
+    """The pathway fields whose blank may pass because the student changed what they hang on, in the
+    same write: a NEW non-blank ``chosen_pathway`` lets its track, place and programme go; a
+    ``pathway_certainty`` turning to ``'uncertain'`` lets the chosen pathway and programme go. A real
+    change always goes through (owner rule); a stale blank alone still never does."""
+    out = set()
+    new_pathway = data.get('chosen_pathway')
+    if not is_empty(new_pathway) and new_pathway != getattr(stored, 'chosen_pathway', None):
+        out.update(_PATHWAY_DEPENDANTS)
+    if data.get('pathway_certainty') == 'uncertain' \
+            and getattr(stored, 'pathway_certainty', None) != 'uncertain':
+        out.update(_CERTAIN_DEPENDANTS)
     return frozenset(out)
 
 

@@ -54,12 +54,15 @@ def _drop_blank_overwrites(profile, data, raw):
     """Data Safety S2 (F5, F16): drop from the PUT's validated ``data`` every blank that would
     overwrite a saved answer (`blank_guard`), unless the field is optional and named in the explicit
     clear flag (read from the ``raw`` payload). A parent's "other job" text clears when that parent's
-    job is no longer 'other'. Returns the clear names the roster / pathway copies honour."""
+    job is no longer 'other'; a new pathway lets its old dependants go on the profile (the copy to an
+    application keeps its offer guards). Used by PUT and by every sync source. Returns the clear
+    names the roster / pathway copies honour."""
     family = _scholarship_public()
+    derived = blank_guard.pathway_clears(profile, data)     # profile only: the offer guards stand
     clear = blank_guard.requested_clears(raw) | blank_guard.occupation_other_clears(profile, data)
     blank_guard.drop_blank_overwrites(
         profile, data, _PUT_GUARDED + family.GUARDED_ROSTER_FIELDS + family.PROFILE_PATHWAY_FIELDS,
-        _PUT_CLEARABLE | family.ROSTER_CLEARABLE | family.PATHWAY_CLEARABLE, clear)
+        _PUT_CLEARABLE | family.ROSTER_CLEARABLE | family.PATHWAY_CLEARABLE | derived, clear | derived)
     return clear
 
 
@@ -360,6 +363,8 @@ class ProfileView(APIView):
         if family_changed or pathway_changed:
             if open_app is not None:
                 fields = []
+                before = {f: getattr(open_app, f) for f in PROFILE_FAMILY_FIELDS + PROFILE_PATHWAY_FIELDS
+                          + ('first_in_family',)}
                 if family_changed:
                     # A stale old page on a version 2 application leaves its split and members;
                     # a version 1 profile never overwrites a version 2 application's split.
@@ -375,9 +380,10 @@ class ProfileView(APIView):
                     copy_pathway(profile, open_app, clear); fields += list(PROFILE_PATHWAY_FIELDS)
                 open_app.save(update_fields=fields)
                 # Data Safety S2 (F10): as on the application door, a submitted case the copy left
-                # incomplete goes back to the wizard (the blank guard above means a copy can no
-                # longer make the hole; this keeps the funnel honest if anything else did).
-                scholarship_public.revert_if_profile_incomplete(open_app)
+                # incomplete goes back to the wizard; only when the copy changed one of its answers
+                # (review round 1: never for a hole this save did not touch).
+                if any(before.get(f) != getattr(open_app, f) for f in fields):
+                    scholarship_public.revert_if_profile_incomplete(open_app)
 
         return Response({'message': 'Profile updated'})
 
@@ -442,6 +448,8 @@ class ProfileSyncView(APIView):
         family_errors = _family_list_errors(profile, serializer.validated_data)   # family list P1
         if family_errors:
             return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
+        # Data Safety S2 review round 1: every source, as on PUT (a page or unmarked save too).
+        _drop_blank_overwrites(profile, serializer.validated_data, request.data)
 
         overrides = foreign_never_bumi(profile, serializer.validated_data)    # Sprint B
         if 'name' in serializer.validated_data:      # scope 3b (E6): the card's words, tidied
