@@ -109,6 +109,8 @@ const UNWORDED_BASELINE = new Set([
   'not_bank_statement', 'not_document', 'not_guardianship_letter', 'not_income_support_doc',
   'not_other', 'not_photo', 'not_reference_letter', 'not_spm', 'not_statement_of_intent',
   'no_father', 'off',
+  // shadow, request #90 P2f1; P2f2 gives them officer lines when they go live
+  'over_limit', 'cannot_verify', 'unapproved',
 ])
 
 describe('chip words drift (server catalog vs the web words)', () => {

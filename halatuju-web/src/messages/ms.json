@@ -5401,6 +5401,7 @@
         "usefulTip": "Pilihan bagi pelajar: mereka boleh memuat naiknya atau memberitahu kami mereka tiada. Selagi ia terbuka, ia masih menahan kes seperti permintaan lain."
       },
       "docsDrawer": {
+        "noteGreen": "Diterima, dengan catatan: {note}",
         "reason": {
           "notWaterBill": "Bukan bil air.",
           "notElectricityBill": "Bukan bil elektrik.",
@@ -5631,7 +5632,8 @@
           "school": "Sekolah",
           "behaviour": "Kelakuan",
           "type": "Jenis",
-          "institution": "Institusi"
+          "institution": "Institusi",
+          "withinLimit": "Dalam had"
         },
         "billValue": {
           "amount": "Amaun",
