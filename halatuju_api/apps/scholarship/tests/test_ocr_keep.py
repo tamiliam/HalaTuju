@@ -275,6 +275,9 @@ class TestPrivate(_Base):
         # Request #88 Part 2 Rule 2 (owner-approved spec): re-chips stored not_salary payslips that are payment
         # vouchers, on their stored text in memory only (never printed), no read, no AI call.
         'scholarship/management/commands/rechip_salary_vouchers.py': {'kept_texts'},
+        # Request #88 (owner go, 11 Dec 2026): which voucher check named stored slips fail, true/false only,
+        # on their stored text in memory only (never printed), read-only transaction, no read, no AI call.
+        'scholarship/management/commands/voucher_marker_check.py': {'kept_texts'},
         # OCR-15: the one-off parent IC capture asks which documents already have text (ids only).
         'scholarship/management/commands/capture_parent_ic_text.py': {'ids_with_kept_text'},
         # OCR-16: the paid eval scores slips on their text and finds sample words (ids printed only).
