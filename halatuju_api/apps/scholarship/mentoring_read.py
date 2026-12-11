@@ -86,8 +86,10 @@ def file_payload(caller, application, *, names_only=False, mentor_id=None):
         'history': [{'id': r.pk, 'mentor_id': r.mentor_id, 'name': (facts.get(r.mentor_id) or {}).get('name', ''),
                      'started_at': r.started_at, 'ended_at': r.ended_at, 'end_reason': r.end_reason,
                      'ended_by': _who(people, r.ended_by_email, names_only=names_only),
-                     'meetings': counts.get(r.pk, 0)}
+                     'meetings': counts.get(r.pk, 0), 'handover_note': r.handover_note}
                     for r in rows if r.ended_at is not None],
+        # S6e (owner, 11 Dec 2026): the note the previous mentoring left for the one running now.
+        'handover_note': handover_for(rows, current),
         'meetings': [{'id': s.pk, 'met_on': s.met_on, 'mode': s.mode, 'minutes': s.minutes,
                       'notes': s.notes, 'next_step': s.next_step,
                       'mentor_name': (facts.get(s.mentor_id) or {}).get('name', ''),
@@ -115,7 +117,19 @@ def file_payload(caller, application, *, names_only=False, mentor_id=None):
         for h in body['history']:
             h.pop('end_reason')
             h.pop('ended_by')
+            h.pop('handover_note')      # only the one left for THEM (below), never an older one
+        if current is None or current.mentor_id != mentor_id:
+            body['handover_note'] = ''  # a former mentor loses it
     return body
+
+
+def handover_for(rows, current):
+    """S6e: the handover note the mentoring just before ``current`` left (``rows`` newest first), or ''.
+    Only an assignment that ended no later than ``current`` started counts."""
+    if current is None:
+        return ''
+    before = [r for r in rows if r.ended_at is not None and r.pk != current.pk and r.ended_at <= current.started_at]
+    return before[0].handover_note if before else ''
 
 
 def _open_concern(sessions):

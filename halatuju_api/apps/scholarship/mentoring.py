@@ -302,19 +302,20 @@ def _clean_reason(reason):
     return text
 
 
-def assign(caller, application, mentor, *, reason='', email_student=True):
+def assign(caller, application, mentor, *, reason='', email_student=True, handover_note=''):
     """Make ``mentor`` this scholar's mentor: the open assignment (if any) ends with ``reason`` (staff
     only) and the new one starts — one transaction. Then, outside it, the student is emailed when
     ``email_student`` and the organisation's switch allow. Returns ``(assignment, emailed)``.
 
     Refusals (`MentoringError`): forbidden, not_found, file_closed, mentor_not_found,
     mentor_inactive, mentor_switched_off, own_application, mentor_not_in_gift, already_assigned,
-    too_long, conflict (a racing request won)."""
+    too_long, conflict (a racing request won). ``handover_note`` (S6e): kept on the ENDED row for the next
+    mentor (`mentoring_read`); never logged, never in the activity meta."""
     _check_caller(caller, application)
     refusal = refusal_for_mentor(application, mentor)
     if refusal:
         raise MentoringError(refusal)
-    reason = _clean_reason(reason)
+    reason, note = _clean_reason(reason), _clean_reason(handover_note)
     by = (caller.email or '')[:254]
     try:
         with transaction.atomic():
@@ -333,7 +334,7 @@ def assign(caller, application, mentor, *, reason='', email_student=True):
             now = timezone.now()
             if current is not None:
                 MentorAssignment.objects.filter(pk=current.pk, ended_at__isnull=True).update(
-                    ended_at=now, ended_by_email=by, end_reason=reason)
+                    ended_at=now, ended_by_email=by, end_reason=reason, handover_note=note)
             new = MentorAssignment.objects.create(application=row, mentor=mentor, started_by_email=by)
             meta = {'mentor_id': mentor.pk, 'mentor': mentor_name(mentor)}
             if current is None:
@@ -353,11 +354,12 @@ def assign(caller, application, mentor, *, reason='', email_student=True):
     return new, emailed
 
 
-def end(caller, application, *, reason=''):
-    """End this scholar's mentoring (staff): the open assignment gets ``ended_at`` and ``reason``.
+def end(caller, application, *, reason='', handover_note=''):
+    """End this scholar's mentoring (admin): the open assignment gets ``ended_at``, ``reason`` and the
+    ``handover_note`` (S6e) for whoever mentors next.
     Refusals: forbidden, not_found, file_closed, no_mentor, too_long. Returns the ended row."""
     _check_caller(caller, application)
-    reason = _clean_reason(reason)
+    reason, note = _clean_reason(reason), _clean_reason(handover_note)
     by = (caller.email or '')[:254]
     with transaction.atomic():
         row, current = _locked_open(application)
@@ -365,17 +367,17 @@ def end(caller, application, *, reason=''):
             raise MentoringError('file_closed')
         if current is None:
             raise MentoringError('no_mentor')
-        _end_row(row, current, by=by, reason=reason, cause=CAUSE_STAFF)
+        _end_row(row, current, by=by, reason=reason, cause=CAUSE_STAFF, note=note)
     logger.info('AUDIT mentor_ended app=%s mentor=%s by=%s', application.pk, current.mentor_id, by)
     current.refresh_from_db()
     return current
 
 
-def _end_row(application, assignment, *, by, reason, cause):
+def _end_row(application, assignment, *, by, reason, cause, note=''):
     """End ONE open assignment and log it, inside the caller's transaction. False when it had already
     ended (a concurrent end won)."""
     done = MentorAssignment.objects.filter(pk=assignment.pk, ended_at__isnull=True).update(
-        ended_at=timezone.now(), ended_by_email=(by or '')[:254], end_reason=reason)
+        ended_at=timezone.now(), ended_by_email=(by or '')[:254], end_reason=reason, handover_note=note)
     if done:
         activity.log_event(application, EVENT_MENTOR_ENDED, actor_email=by,
                            meta={'mentor_id': assignment.mentor_id, 'mentor': mentor_name(assignment.mentor),

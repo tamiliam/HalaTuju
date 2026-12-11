@@ -2,8 +2,8 @@
 `apps/scholarship/mentoring.py`; THIS module is the fence and the HTTP shapes:
 
 - `AdminScholarMentoringView` — `GET admin/scholarship/scholars/<pk>/mentoring/`;
-- `AdminScholarMentoringActionView` — `POST .../mentoring/assign/` `{mentor_id, reason, email_student}`
-  and `POST .../mentoring/end/` `{reason}`, and (S7c) `POST .../mentoring/handle-concern/` — "Mark as
+- `AdminScholarMentoringActionView` — `POST .../mentoring/assign/` `{mentor_id, reason, email_student, handover_note}`
+  and `POST .../mentoring/end/` `{reason, handover_note}`, and (S7c) `POST .../mentoring/handle-concern/` — "Mark as
   handled": every open concern the mentor raised on this file (idempotent);
 - `AdminScholarMentoringSessionsView` — `POST .../mentoring/sessions/` `{met_on, mode, minutes, notes,
   next_step}`.
@@ -101,6 +101,7 @@ class AdminScholarMentoringActionView(_MentoringBase):
             return err
         data = _data(request)
         reason = data.get('reason', '')
+        note = data.get('handover_note', '')     # S6e: for the next mentor, on Change / End
         emailed = None
         try:
             if action == 'assign':
@@ -109,10 +110,10 @@ class AdminScholarMentoringActionView(_MentoringBase):
                     return _mentoring_refusal('bad_request')
                 mentor = Mentor.objects.filter(pk=int(raw)).first()
                 email = data.get('email_student', True)
-                _row, emailed = mentoring.assign(admin, app, mentor, reason=reason,
+                _row, emailed = mentoring.assign(admin, app, mentor, reason=reason, handover_note=note,
                                                  email_student=email is not False)
             elif action == 'end':
-                mentoring.end(admin, app, reason=reason)
+                mentoring.end(admin, app, reason=reason, handover_note=note)
             else:
                 mentoring.handle_concern(admin, app)
         except mentoring.MentoringError as e:
