@@ -466,6 +466,8 @@ class TestTheMentorMethodsAreTheListedOnes(TestCase):
         'AdminScholarThanksView': ('get',),
         # S6e review 1 (owner) — log a meeting with their own current scholar from Scholars, as My students does.
         'AdminScholarMentoringSessionsView': ('post',),
+        # S6e part 1a-D (owner, 11 Dec 2026) — mark their own current scholar's Growth task reviewed, with a comment.
+        'AdminScholarGrowthReviewView': ('post',),
     }
 
     def test_the_closed_list(self):

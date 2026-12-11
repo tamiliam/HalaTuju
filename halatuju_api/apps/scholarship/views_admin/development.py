@@ -11,6 +11,8 @@ own; a super with no organisation must name a gift (400 `programme_required`). A
 organisation is 404 on EVERY door — the CSV, a lesson file, a scholar's upload and the scholar file's tab
 included. Scholars' work carries their names: staff only, never a sponsor or partner door. Each write leaves an
 AUDIT line; nothing is written on a scholar's file. One class per url shape.
+The scholar file's Growth tab reads for a mentor on their own current scholar (S1-h), and S6e part 1a-D adds ONE
+mentor write there: the current mentor marks a task reviewed (`AdminScholarGrowthReviewView`).
 """
 import logging
 
@@ -20,7 +22,8 @@ from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 from .. import development as svc
-from .. import development_emails, development_files, development_progress
+from .. import development_emails, development_files, development_progress, mentor_desk
+from ..mentoring import MentoringError
 from ..models import DevelopmentModule, ModuleLesson
 from ..survey_results import audiences
 from .base import _AdminBase
@@ -328,3 +331,35 @@ class AdminScholarGrowthFileView(_ScholarsBase):
             return _module_not_found()
         logger.warning('AUDIT scholar_task_file app=%s module=%s by=%s', app.id, mid, admin.email)
         return Response({'url': url, 'expires_in': development_files.SIGNED_FOR})
+
+
+class AdminScholarGrowthReviewView(_ScholarsBase):
+    """POST admin/scholarship/scholars/<pk>/development/<mid>/review/ `{comment}` — S6e part 1a-D (owner, 11 Dec
+    2026, decisions.md): the scholar's CURRENT mentor marks her Growth task reviewed, with a comment she sees.
+    A new MENTOR write door; admins keep theirs (`AdminModuleScholarView` .../progress/<app>/review/, unchanged).
+
+    WHO: the Growth tab's readers (`_file_for`, then a mentor or `development.view`) who are ALSO this scholar's
+    current mentor (`mentor_desk.assignment_for`, the `mentor_of` gate). Everyone else is the one 404 — another
+    mentor's scholar, an ended assignment, another organisation's, an unknown id, and an admin who is not her
+    mentor (who has their own door); a reviewer-only or partner account is refused at `_file_for` (403).
+    WHAT IS READ: the module (the URL) and `comment` only. Who reviewed and when are set on the server
+    (`mentor_desk.review_own_task`); `reviewed_by`, `reviewed_at`, `by_email`, `status` or any module field in
+    the body is ignored, and nothing of the module is written. ANSWER: the Growth tab's own payload
+    (`scholar_file_payload`, what the file shows for Growth: never who reviewed). Refusals: 404; 409
+    `nothing_to_review`; 400 `comment_too_long`."""
+    mentor_methods = ('post',)
+
+    def post(self, request, pk, mid):
+        app, admin, err = self._file_for(request, pk, mentor_may_write=True)
+        if err:
+            return err
+        if not (self._as_mentor(admin) or svc.may_read_development(admin)):
+            return self._deny_role()
+        try:   # her CURRENT mentor only: `mentor_desk.assignment_for` (the `mentor_of` gate), re-checked under lock
+            mentor_desk.review_own_task(admin, pk, mid, _data(request).get('comment'))
+        except MentoringError:
+            return _module_not_found()
+        except svc.DevelopmentError as e:
+            return _module_refusal(e)
+        logger.warning('AUDIT module_reviewed_by_mentor id=%s app=%s by=%s', mid, app.id, admin.email)
+        return Response(development_progress.scholar_file_payload(app))
