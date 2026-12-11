@@ -153,6 +153,8 @@ LABEL_PREFIXES = ('_D', '_I', '_U', '_S', '_L', '_O')
 NOT_CHIP_WORDS = {
     ('checkword', 'warn'): 'tone-variant NAME inside _SUPPORT_TONE (picks a tone; never served)',
     ('checkword', 'info'): 'tone-variant NAME inside _SUPPORT_TONE (picks a tone; never served)',
+    ('reason', 'verified'): "doc_chips_offer.v11_offer_rows tests status in ('unknown', 'verified') (request #90); "
+                            'the tuple rule reads that membership tuple as (status, reason). A tone, never a reason',
 }
 
 
