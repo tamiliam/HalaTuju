@@ -23,6 +23,7 @@ from .doc_chips_academic import SLIP_IC_NOT_CAPTURED, read_check, v11_higher_row
 from .doc_chips_identity import v11_ic_rows
 from .doc_chips_offer import is_empty, is_unread, v11_offer_rows, v11_wholly_unreadable
 from .document_snapshot import latest_doc, snapshot_unless_open
+from .read_errors import ic_second_opinion_deferred
 
 #: The live verdict's disqualifier codes that are a Pathway rule failing (key document: a funded or
 #: overseas place, a private institution, a start year outside the intake). ``offer_not_official`` is
@@ -82,7 +83,8 @@ def ic_entry(doc, s):
     p = doc_payload(doc, s)
     waiting = (doc.vision_run_at is None or ic_service_down(doc)
                or (not p['vision_name_verdict'] and not p['vision_nric_verdict']))
-    return _entry('ic', [] if waiting else v11_ic_rows(p), waiting)
+    # TD-390: a deferred IC No second opinion is a tie we cannot check, so Name takes its weight (card_points).
+    return dict(_entry('ic', [] if waiting else v11_ic_rows(p), waiting), ic_no_deferred=ic_second_opinion_deferred(doc))
 
 
 def higher_track(doc, check=None) -> str:

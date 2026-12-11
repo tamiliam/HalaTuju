@@ -549,8 +549,9 @@ def _rows(track, **not_green):
     return [(k, *v) if isinstance(v, tuple) else (k, v) for k, v in vals.items()]
 
 
-def _entry(track, missing=False, **not_green):
-    return {'track': track, 'rows': [] if missing else _rows(track, **not_green), 'missing': missing}
+def _entry(track, missing=False, issuer_prints_no_ic=False, **not_green):
+    return {'track': track, 'rows': [] if missing else _rows(track, **not_green), 'missing': missing,
+            'issuer_prints_no_ic': issuer_prints_no_ic}
 
 
 #: Key document v1.2 example tables (Academic, Pathway; a few Identity rows; the 27-row Identity table is
@@ -575,7 +576,7 @@ KEY_DOCUMENT_EXAMPLES = (
     ('STPM CGPA + results red', [[_entry('stpm', cgpa='not', results='not')]], False, 6, 'unverifiable'),
     ('Qualification red', [[_entry('stpm', kind='not')]], False, 3, 'probable'),
     ('Higher results missing', [[_entry('higher', missing=True)]], False, 21, 'unverifiable'),
-    ('Diploma, no IC printed, name red', [[_entry('higher', ic=('unknown', 'not_printed'), name='not')]], False, 6,
+    ('Diploma, no IC printed, name red', [[_entry('higher', ic=('unknown', 'not_read'), name='not')]], False, 6,
      'unverifiable'),
     # Academic: ruling Q3 (Both adds up; Either takes the fewer points)
     ('Both: SPM name amber + STPM CGPA amber', [[_entry('spm_slip', name='partial'),
@@ -589,8 +590,8 @@ KEY_DOCUMENT_EXAMPLES = (
     ('Offer reporting date not shown', [[_entry('offer', reportingDate='unknown')]], False, 0, 'certain'),
     ('Offer course amber', [[_entry('offer', pathway='partial')]], False, 2, 'probable'),
     ('Offer name red, IC green', [[_entry('offer', name='not')]], False, 3, 'probable'),
-    ("Offer name red, no IC (someone else's)", [[_entry('offer', name='not', ic_no=('unknown', 'not_printed'))]], False, 6,
-     'unverifiable'),
+    ("Offer name red, no IC (someone else's)",
+     [[_entry('offer', name='not', ic_no=('unknown', ''), issuer_prints_no_ic=True)]], False, 6, 'unverifiable'),
     ('Offer type + course amber', [[_entry('offer', type='partial', pathway='partial')]], False, 4, 'unsure'),
     ('Offer name red + course amber', [[_entry('offer', name='not', pathway='partial')]], False, 5, 'unsure'),
     ('Offer name + IC red', [[_entry('offer', name='not', ic_no='not')]], False, 6, 'unverifiable'),

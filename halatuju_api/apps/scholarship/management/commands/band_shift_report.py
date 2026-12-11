@@ -34,8 +34,9 @@ READ-ONLY: ONE read-only transaction, always rolled back, with every write, stor
 
 ``--ic-weight-move`` (owner decision idA, 11 Dec): the Identity, Academic and Pathway card-points bands
 with the OLD IC No weight move (Name takes the IC No weight for ANY grey or absent IC No) against the NEW
-one (only when no IC number is printed, ``card_points._no_ic_number``). Per card, the old -> new band pairs
-that changed, open and submitted apart, with the ids. Same read-only transaction; it never sets exit 1.
+one (only when no IC number is printed or the tie cannot be checked, ``card_points._no_ic_number``). Per
+card, the old -> new band pairs that changed, open and submitted apart, with the ids. Same read-only
+transaction; it never sets exit 1.
 """
 from __future__ import annotations
 
@@ -407,8 +408,9 @@ def render_income(t) -> list:
 
 
 # ── owner decision idA (11 Dec): the IC No weight move, old rule against new, counts and ids only ─────────
-def _pre_ida_no_ic_number(rows, ic_key, issuer_prints_no_ic=False) -> bool:
-    """The rule before idA: ANY grey (or absent) IC No moved its weight onto Name."""
+def _pre_ida_no_ic_number(rows, ic_key, track=None, no_ic_flag=False) -> bool:
+    """The rule before idA: ANY grey (or absent) IC No moved its weight onto Name (whatever the track,
+    the reason or the entry flags)."""
     row = next((r for r in rows if r[0] == ic_key), None)
     return row is None or row[1] == 'unknown'
 

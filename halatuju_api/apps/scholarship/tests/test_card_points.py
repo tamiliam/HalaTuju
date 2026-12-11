@@ -80,9 +80,9 @@ class AcademicExampleTests(SimpleTestCase):
         self.assertEqual(score['band'], RULE_NOT_MET)
 
     def test_no_ic_printed_gives_name_weight_two(self):
-        # Owner decision idA: the weight moves only when the grey IC No says no number is printed.
-        printed_none = [r if r[0] != 'ic' else ('ic', N, 'not_printed') for r in rows(DIPLOMA, name=R)]
-        score = P.card_score([[{'track': 'higher', 'rows': printed_none}]])
+        # The real stored row shape: a Diploma IC No is grey 'not_read' (no higher read keeps an IC), a tie
+        # we cannot check, so Name takes weight 2 (key document v1.2; owner decision idA, review r1).
+        score = P.card_score([[{'track': 'higher', 'rows': rows(DIPLOMA, ic=(N, 'not_read'), name=R)}]])
         self.assertEqual((score['points'], score['band']), (6, UNVERIFIABLE))
         not_checked = P.card_score([[{'track': 'higher', 'rows': rows(DIPLOMA, ic=N, name=R)}]])
         self.assertEqual((not_checked['points'], not_checked['band']), (3, PROBABLE))
@@ -103,7 +103,7 @@ class PathwayExampleTests(SimpleTestCase):
         ('Reporting date amber costs nothing', {'reportingDate': A}, 0, CERTAIN),
         ('Course amber', {'pathway': A}, 2, PROBABLE),
         ('Name red, IC No green', {'name': R}, 3, PROBABLE),
-        ('Name red, no IC printed', {'name': R, 'ic_no': (N, 'not_printed')}, 6, UNVERIFIABLE),
+        ('Name red, no IC printed', {'name': R, 'ic_no': (N, ''), 'issuer_prints_no_ic': True}, 6, UNVERIFIABLE),
         ('Type amber + Course amber', {'type': A, 'pathway': A}, 4, UNSURE),
         ('Name red + Course amber', {'name': R, 'pathway': A}, 5, UNSURE),
         ('Name red + IC No red', {'name': R, 'ic_no': R}, 6, UNVERIFIABLE),
@@ -113,7 +113,12 @@ class PathwayExampleTests(SimpleTestCase):
     def test_the_examples(self):
         for label, chips, pts, band in self.CASES:
             with self.subTest(label):
-                score = P.card_score([[{'track': 'offer', 'rows': rows(OFFER, **chips)}]])
+                # A real offer row from an issuer that prints no IC: grey, reason '', the entry flag set
+                # (doc_chips_offer; card_chips.offer_entry).
+                chips = dict(chips)
+                flag = chips.pop('issuer_prints_no_ic', False)
+                score = P.card_score([[{'track': 'offer', 'rows': rows(OFFER, **chips),
+                                        'issuer_prints_no_ic': flag}]])
                 self.assertEqual((score['points'], score['band']), (pts, band))
 
     def test_course_red_is_rule_not_met(self):
