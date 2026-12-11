@@ -309,8 +309,9 @@ export const REVIEWER_FAQ: QA[] = [
       a: <>Yes, on a case assigned to you that is still open. In <strong>Documents</strong>, the row reads
         <em> Upload limit reached.</em> with an <strong>Allow more uploads</strong> link: choose how many more and
         give a short reason. Each document can be given up to 8 extra uploads in all. The link shows only where a
-        grant would work: never on a rejected or closed case, and from <strong>Awaiting QC</strong> on only for a
-        document the case still asks for (for example, higher results while the interview is being checked). See
+        grant would work: never on a rejected, closed, withdrawn or expired case (unless its decision has been
+        reopened), and from <strong>Awaiting QC</strong> on only for a document the student can still send at that
+        stage (for example, higher results while the interview is being checked). See
         <em> Allow more uploads</em> in the Guide.</>,
     },
     ...REVIEWER_FAQ_LATER,
