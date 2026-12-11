@@ -1,5 +1,10 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-11 — The switch down is open until Submit; an award keeps the student (owner rulings, Data Safety S3)
+
+- **Route switch (owner, 11 Dec 2026).** A student may switch down (STPM or Matric to SPM, and the STPM <-> third-route clear), with the warning, until Submit. It is refused only while a SUBMITTED case (S1's test: `first_submitted_at`, `profile_completed_at` or a submitted-only status) is open. Withdrawn, expired and rejected-not-reopened never lock; a reopened rejection locks; a closed case locks (it may have been awarded). Moving up stays allowed after Submit. One rule: `results_switch.held_results_locked`.
+- **Student delete (owner, 11 Dec 2026).** A case that was ever awarded blocks the delete, even when closed. Withdrawn, expired, rejected and closed-without-award cases do not; open submitted cases still block. "Awarded" is read on either of the two signs the code has (`closure.ever_awarded_q`, or the `awarded_at` / `active_at` stamps), so a fallen-through award also blocks (lead choice, fails closed). This is a different question from a COUNT, which still reads `ever_awarded_q` alone; the delete's filter is `closure.award_ever_made_q`, kept in `closure.py` so `test_awarded_one_definition.py` holds unchanged. Home of the refusal: `courses/student_delete_guard.py`. Plan: `docs/plans/data-safety-s3-plan.md`, "Owner rulings 11 Dec".
+
 ## 2026-12-09 — A leftover Finance person may be added as a mentor (owner, S6c)
 
 - **Owner, 9 Dec 2026, choice A:** "Admin is Admin." From S6c on, a leftover `finance` row reads as Admin (`label_of`), so an org admin may add that person as a mentor; nothing makes them one automatically. The 1 Nov 2026 rule "finance is never an active mentor" (Team tables T3 entry, 3 Nov 2026: "never finance (cannot mentor)") ends with the Finance label, by the owner's choice on 9 Dec 2026. Built in `staff_mentor.eligible`; pinned by `test_s6c_leftover_rows.test_a_leftover_finance_row_may_mentor`.

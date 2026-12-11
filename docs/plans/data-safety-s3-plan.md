@@ -1,6 +1,7 @@
 # Data Safety S3 — Submitted cases are protected from deletes
 
-Status: BUILT 11 Dec 2026 on branch `s3-delete-guard` (local only), stacked on S2 head b8a86e28a. Not merged, not live.
+Status: BUILT 11 Dec 2026 on branch `s3-delete-guard` (local only), stacked on S2 head b8a86e28a. Owner rulings of
+11 Dec built the same day (section "Owner rulings 11 Dec"). Not merged, not live.
 Roadmap: `docs/plans/data-safety-roadmap.md` (S3 section; findings F5, F6, F7, F8; owner ruling D3).
 No migration. Services: api (the web is unchanged; see Follow-ups).
 
@@ -88,6 +89,67 @@ status in `SUBMITTED_STATUSES`.
 - `scholarship/views_admin/requests_delivery.py` L407-440: the org-request attachment delete is locked by
   `org_requests.can_attach` once a quote is accepted. It is not a student case. No change.
 
+## Owner rulings 11 Dec
+
+Built on 11 Dec 2026, after the first S3 build, in two commits. No migration.
+
+### Ruling 1 — the route switch down is open until Submit
+
+- **The rule.** A student may switch down (STPM or Matric to SPM, and the STPM <-> third-route clear), with the
+  warning, until Submit. The switch is refused only while a SUBMITTED case is still open.
+  - Submitted is S1's test, now with ONE home: `courses/profile_sync_rule.py` `submitted_q` (L140). `applies`
+    (L147), the student delete guard and the lock all read it.
+  - Withdrawn, expired, and rejected-not-reopened cases never lock. A reopened rejection locks. A closed case
+    still locks (it may have been awarded).
+  - Moving UP (SPM to STPM or the third route) is not a clear and stays allowed after Submit.
+- **Change.** `courses/results_switch.py` `held_results_locked` (L84) filters on `submitted_q()` before the
+  ended-status excludes. The same function serves the warned switch (`apply_spm_switch`), the F8 clear
+  (`keep_locked_results`, L162) and the `held_results_locked` flag on GET /profile/. The module note says so.
+- The web is unchanged in behaviour: it only reads the served flag. One comment in
+  `halatuju-web/src/components/onboarding/SpmSwitchDialog.tsx` was brought in line with the rule.
+- **Tests.** `courses/tests/test_data_safety_s3_results_lock.py` `TestOwnerRuling11Dec` (L142): a draft (at
+  `submitted` and at `shortlisted`) switches, the results clear and the stamp is set; submitted open cases
+  (`profile_complete`, `interviewing`, `recommended`) and a sent-back case refuse; withdrawn, expired and rejected
+  allow; a reopened rejection refuses; closed refuses (funded, and closed before an award); the F8 Matric page
+  save follows the same rule; moving up after Submit saves. Each test checks the GET /profile/ flag as well.
+- **Tests that pinned "a draft locks", now re-pinned:**
+  - `scholarship/tests/test_preu_school.py` `TestTheSwitchToSpm`: the five lock tests built their case at
+    `submitted` (a draft). They now use `profile_complete`; the assertions are unchanged.
+  - `courses/tests/test_data_safety_s3_results_lock.py`: the `_locked` fixture and the ended-case test move from
+    `submitted` to `profile_complete`.
+  - `courses/tests/test_a35_views_split_pinning.py`
+    `test_a_populated_profile_with_a_matching_card_and_an_open_application`: a `submitted` application (a draft)
+    now reads `held_results_locked: False`.
+
+### Ruling 2 — a case ever awarded blocks the student delete
+
+- **The rule.** A case that was EVER AWARDED blocks the delete, even when closed. Withdrawn, expired, rejected
+  and closed-without-award cases do not. Open submitted cases still block, as built.
+- **The award marker.** The code has two signs of an award, and they disagree:
+  - `scholarship/closure.py` `ever_awarded_q` (L60): the ONE answer to "how many were awarded" on the gift cards
+    and the awards chart. It counts awarded, active or maintenance now, or closed with `active_at`. It leaves out
+    an award that fell through before funding (sponsor withdrew, student declined), on purpose.
+  - `ScholarshipApplication.awarded_at`: stamped once when a funder commits (`sponsorship/offers.py`,
+    `stamp_first`) and never cleared, so it outlives a fallen-through award (`award_revert.revert_to_pool` keeps
+    it). `staff_lifecycle._ended_past_the_award` reads it for exactly that reason.
+  - As briefed, the guard blocks on EITHER. `active_at` (funded once, never cleared) is read beside them, so a
+    funded case that ended any other way (withdrawn) blocks too.
+- **Change.** `courses/student_delete_guard.py`:
+  - `awarded_cases` (L54) filters on `scholarship/closure.py` `award_ever_made_q` (L74):
+    `ever_awarded_q() | awarded_at set | active_at set`. It lives in `closure.py` beside the count's answer,
+    because `test_awarded_one_definition.py` allows an `awarded_at__isnull` filter only there; its docstring says
+    it is NOT a count. It comes through `apps.scholarship.public` (a new name door; the facade pin lists it),
+    imported inside the function, so the courses -> scholarship import rule holds.
+  - `delete_refusal` (L61) asks the award first and answers 409 `student_has_awarded_case` with its own message
+    (L41): "This student has a scholarship case that was awarded. The case must keep its student, so the
+    student cannot be deleted." The old message ("Close or withdraw the case first") would be wrong advice for a
+    closed award. A live submitted case still answers `student_has_submitted_case`, unchanged.
+- **Tests.** `courses/tests/test_data_safety_s3_delete.py` `TestAnAwardedCaseBlocks` (L82): closed after funding
+  blocks; closed straight from `awarded` (never active, so outside `ever_awarded_q`) blocks on `awarded_at`;
+  awarded or funded then withdrawn blocks; a fallen-through award later rejected blocks; a live award answers
+  with the award message; a closed case without an award (closed at Submitted or Recommended, TD-488) is deleted.
+  The older "closed lets it through" test now uses a pre-award close, and adds expired.
+
 ## Tests (all new tests use the factory)
 
 | File | Tests | What it pins |
@@ -123,11 +185,12 @@ status in `SUBMITTED_STATUSES`.
 
 ## Doubts for the owner
 
-- **The deliberate-switch rule.** The warned switch to SPM was already refused while an application rests on
-  the results (pre-U sprint). S3 keeps that, and gives the STPM <-> Matric clear the same lock. If the owner's
-  11 Dec rule means a warned switch must work even WITH an application in play, that conflicts with the pre-U
-  lock and needs a ruling.
-- **Rejected cases.** A rejected case that has not been reopened does not block the student delete (D3 says
-  "close or withdraw"; a rejection is final). `held_results_locked` makes the same call for results. A closed
-  case also lets the delete through, but `held_results_locked` treats a closed case as locked (it may have been
-  awarded).
+- **Settled 11 Dec 2026** (see "Owner rulings 11 Dec"): the switch down works until Submit, and a closed case
+  blocks the delete only when it was awarded.
+- **A draft whose verdict is already computed.** An application at `submitted` or `shortlisted` has been scored by
+  the engine on the results it carried, but it is not "submitted" by S1's test, so it no longer locks the switch.
+  This follows the ruling; the application keeps its own intake copy of the results.
+- **A reopened rejection that was never submitted** (rejected at intake, before Submit) does not lock: the lock
+  asks for a submitted case first. A reopened rejection after Submit locks, as ruled.
+- **A fallen-through award blocks the delete for good.** Its `awarded_at` stays, so even after it is rejected or
+  closed the student cannot be deleted. This is the "block on either sign" choice; it fails closed.
