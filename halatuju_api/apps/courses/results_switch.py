@@ -35,6 +35,17 @@ sync doors send it as ``results_completed_at``. On a stamped profile a tertiary 
 exam, list and results) is DROPPED unless it was completed after the stamp, so an older device can
 never put the cleared results back, and a real move back made after the switch saves. A profile
 never switched has no stamp, and nothing changes for it.
+
+⚠ THE STPM <-> THIRD-ROUTE CLEAR HAS THE SAME LOCK (Data Safety S3, F8; `keep_locked_results`).
+Completing the Matriculation / Asasi / Diploma form clears the STPM results, and completing the STPM
+form clears the third route's (`ProfileUpdateSerializer._one_higher_qualification`, owner rulings D11/D13). Neither
+is the deliberate, warned switch above; both used to run with no lock, so a Matric save could wipe the
+STPM results an application rests on. Now, when the clear would take STORED results off a profile
+whose application rests on them (`held_results_locked`): a deliberate save (a page save, `PUT /profile/`)
+is refused like the switch (400 ``held_results_locked``), and the sign-in resend or an unmarked old
+bundle keeps the stored results by dropping the write's results completion (a resend never 400s the
+whole sync). Without such an application, or with nothing stored to wipe, both clears run as before,
+and so does the warned switch to SPM.
 """
 from django.utils import timezone
 from rest_framework import serializers
@@ -61,6 +72,10 @@ _STPM_FIELDS = ('stpm_grades', 'stpm_cgpa', 'stpm_koko', 'stpm_koko_confirmed')
 _HIGHER_FIELDS = ('higher_cgpa', 'higher_koko', 'higher_institution_type')
 
 
+LOCKED_CODE = 'held_results_locked'
+LOCKED_MESSAGE = 'Your application uses the results you hold; contact us to change them.'
+
+
 def held_results_locked(profile):
     """True when the student has an application that still rests on their held results."""
     if profile is None or getattr(profile, 'pk', None) is None:
@@ -79,9 +94,7 @@ def apply_spm_switch(instance, attrs):
         return False
     if held_results_locked(instance):
         raise serializers.ValidationError(
-            {'clear_held_results': [serializers.ErrorDetail(
-                'Your application uses the results you hold; contact us to change them.',
-                code='held_results_locked')]})
+            {'clear_held_results': [serializers.ErrorDetail(LOCKED_MESSAGE, code=LOCKED_CODE)]})
     attrs.update({k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
                   for k, v in CLEARED.items()})
     attrs['held_results_cleared_at'] = timezone.now()   # the stamp a stale browser is read against
@@ -121,10 +134,39 @@ def _drop_stale_completion(instance, attrs):
         return
     if completed_at is not None and completed_at > stamp:
         return
+    _drop_tertiary_completion(attrs)
+
+
+def _drop_tertiary_completion(attrs):
+    """Drop a write's tertiary completion: its exam, list and results (the stored ones stand)."""
     for f in ('results_exam_type', 'completed_qualifications') + _STPM_FIELDS + _HIGHER_FIELDS:
         attrs.pop(f, None)
     if is_tertiary(attrs.get('exam_type')):
         attrs.pop('exam_type')
+
+
+def _stored(instance, route):
+    """True when ``instance`` holds ``route``'s results on file ('stpm' or 'third')."""
+    if route == 'stpm':
+        return (bool(getattr(instance, 'stpm_grades', None) or {})
+                or getattr(instance, 'stpm_cgpa', None) is not None)
+    return getattr(instance, 'higher_cgpa', None) is not None
+
+
+def keep_locked_results(instance, attrs, wiped, quiet):
+    """F8 (see the module note): asked before the one-higher-qualification clear takes ``wiped``
+    ('stpm' or 'third') off the profile. Returns True when the clear must NOT run: the stored results
+    of ``wiped`` are kept and the write's results completion is dropped (``quiet``: the sign-in
+    resend, an unmarked old bundle). A deliberate save is refused instead (400). False otherwise."""
+    if instance is None or getattr(instance, 'pk', None) is None or not _stored(instance, wiped):
+        return False
+    if not held_results_locked(instance):
+        return False
+    if not quiet:
+        raise serializers.ValidationError(
+            {'results_exam_type': [serializers.ErrorDetail(LOCKED_MESSAGE, code=LOCKED_CODE)]})
+    _drop_tertiary_completion(attrs)
+    return True
 
 
 def ignore_stale_held_resend(instance, attrs):

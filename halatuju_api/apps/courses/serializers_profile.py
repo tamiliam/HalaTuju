@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from rest_framework import serializers
 
-from . import angka_giliran as ag_index, grade_map_backstop, quiz_signals, results_switch
+from . import angka_giliran as ag_index, grade_map_backstop, profile_sync_rule, quiz_signals, results_switch
 from .exam_questions import QUALIFICATIONS, THIRD_ROUTE, is_tertiary, results_held
 from .models import StudentProfile
 
@@ -178,8 +178,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         if pngk is not None:
             attrs['stpm_cgpa'] = pngk
 
-    @staticmethod
-    def _one_higher_qualification(attrs):
+    def _one_higher_qualification(self, attrs):
         """⚠ ONE HIGHER QUALIFICATION AT A TIME (third results route S3a, owner ruling D11/D13).
         A write that COMPLETES the third-route form — its marker kept above AND its CGPA in this
         payload — clears any earlier STPM entries; one that completes the STPM form — marker kept
@@ -187,12 +186,17 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         over a stale browser copy riding in the same sync (the web resends its stored STPM CGPA on
         every finish), and BEFORE the bookkeeping below, so `completed_qualifications` is pruned to
         match and the no-demote guard reads the switch as the deliberate move it is (the old
-        results are no longer on file). A marker sent with no results behind it clears nothing."""
+        results are no longer on file). A marker sent with no results behind it clears nothing.
+        Data Safety S3 (F8): never over STORED results an application rests on
+        (`results_switch.keep_locked_results`: a page save or PUT is refused, a resend keeps them)."""
         kept = (attrs.get('results_exam_type') or '').strip().lower()
+        quiet = self.context.get('sync_source') in (profile_sync_rule.SIGNIN, profile_sync_rule.UNMARKED)
         if kept in THIRD_ROUTE and attrs.get('higher_cgpa') is not None:
-            attrs['stpm_grades'], attrs['stpm_cgpa'], attrs['stpm_koko'] = {}, None, None
+            if not results_switch.keep_locked_results(self.instance, attrs, 'stpm', quiet):
+                attrs['stpm_grades'], attrs['stpm_cgpa'], attrs['stpm_koko'] = {}, None, None
         elif kept == 'stpm' and (attrs.get('stpm_grades') or attrs.get('stpm_cgpa') is not None):
-            attrs['higher_cgpa'], attrs['higher_koko'], attrs['higher_institution_type'] = None, None, ''
+            if not results_switch.keep_locked_results(self.instance, attrs, 'third', quiet):
+                attrs['higher_cgpa'], attrs['higher_koko'], attrs['higher_institution_type'] = None, None, ''
 
     def _never_demote_held_results(self, attrs, _merged, _backed):
         """⚠ S2b review (HIGH): a sync may NOT move a profile DOWN from tertiary results it still
