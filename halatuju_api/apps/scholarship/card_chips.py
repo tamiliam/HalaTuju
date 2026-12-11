@@ -18,7 +18,7 @@ every chip red (``missing``).
 from __future__ import annotations
 
 from . import academic_document_rule, card_points, requirements
-from .card_points import CARDS        # not card_blocks: that is the consent gate's (P2c), still shadow
+from .card_points import CARDS        # not card_blocks: that is the consent gate's (live since P2c)
 from .doc_chips_academic import SLIP_IC_NOT_CAPTURED, read_check, v11_higher_rows, v11_slip_rows
 from .doc_chips_identity import v11_ic_rows
 from .doc_chips_offer import is_empty, is_unread, v11_offer_rows, v11_wholly_unreadable
@@ -272,14 +272,15 @@ def academic_card_input(application, required, s, rule_codes=frozenset()) -> dic
 def offer_entry(doc, s, course_breaks_rule=False, course_to_confirm=False):
     """The offer letter, and whether its Type chip is red (not an official offer). A letter that cannot be
     read at all (``v11_wholly_unreadable``, key document line 90) counts as missing: every chip red, Can't
-    verify, and no Type is judged on it (a letter we cannot read is not called not-official).
-    ``course_to_confirm``: the verdict still asks her to confirm the course (rulings 2 and 3)."""
+    verify, and no Type is judged on it (a letter we cannot read is not called not-official). It is marked
+    ``unreadable`` (P2c review r1 finding 3) so the note asks for a clearer copy, not an upload: the letter
+    IS on file. ``course_to_confirm``: the verdict still asks her to confirm the course (rulings 2 and 3)."""
     if doc is None:
         return _missing('offer'), False
     p = doc_payload(doc, s)
     c = p['pathway_check'] if isinstance(p['pathway_check'], dict) else {}
     if v11_wholly_unreadable(p, c):
-        return _missing('offer'), False
+        return dict(_missing('offer'), unreadable=True), False
     waiting = is_empty(c) or is_unread(c)
     # Built ONCE (review r1 finding 4): the course flags change only the Course row, never the Type row.
     rows = v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule, course_to_confirm=course_to_confirm)
@@ -293,14 +294,6 @@ def offer_flags(rule_codes) -> dict:
     codes = set(rule_codes or ())
     return {'course_breaks_rule': bool(codes & PATHWAY_RULE_CODES & COURSE_RULE_CODES),
             'course_to_confirm': bool(codes & COURSE_CONFIRM_CODES)}
-
-
-def offer_letter_wholly_unreadable(doc, check) -> bool:
-    """``v11_wholly_unreadable`` on one stored offer letter and its ``pathway_check`` words, for the
-    band-shift report: the report reads the chip rule through this adapter and never imports a chip module
-    itself (ruling Q7, the import fence). Same answer as ``offer_entry`` uses."""
-    vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
-    return v11_wholly_unreadable({'vision_fields': vf}, check)
 
 
 def card_inputs(application, rule_codes=frozenset()) -> dict:

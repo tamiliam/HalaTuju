@@ -23,66 +23,40 @@ from apps.scholarship.tests.factories import create_document, make_application, 
 CMD = 'apps.scholarship.management.commands.band_shift_report.compare_case'
 
 
-def row(i, submitted=False, old=None, new=None, old_codes=(), new_codes=(), unguarded=None, shift=False,
-        name_only=False):
+def row(i, submitted=False, old=None, new=None, old_codes=(), new_codes=(), shift=False):
     old = old or {}
     new = new or {}
     return {'id': i, 'submitted': submitted,
             'old_bands': {c: old.get(c, CERTAIN) for c in ('identity', 'academic', 'pathway')},
             'new_bands': {c: new.get(c, CERTAIN) for c in ('identity', 'academic', 'pathway')},
-            'old_codes': list(old_codes), 'new_codes': list(new_codes),
-            'unguarded_codes': list(new_codes if unguarded is None else unguarded), 'slip_ic_name_shift': shift,
-            R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN: name_only}
+            'old_codes': list(old_codes), 'new_codes': list(new_codes), 'slip_ic_name_shift': shift}
 
 
-NAME_ONLY = R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN
-NAME_ONLY_LINE = (f'open expected_lose_block {NAME_ONLY}=1 ids=21 reason: v1.1: Name-only unreadable offer '
-                  'letter, IC No green -> Probable, no block')
+class OldGateColumnDroppedTests(SimpleTestCase):
+    """#90 P2c fix round 2 (review r1 finding 1): since P2c the live gate IS the card gate, so the report's
+    "old gate" column is not an old side any more. Its card-block lines are dropped and one line says why."""
 
+    def test_the_report_says_why_and_prints_no_old_gate_card_lines(self):
+        lines = R.render_report(R.band_shift_tally([row(1, old_codes=['offer_letter_unreadable'])]))
+        self.assertIn(R.OLD_GATE_DROPPED, lines)
+        self.assertIn('no longer comparable', R.OLD_GATE_DROPPED)
+        for gone in ('open gain_block', 'open lose_block', 'open expected_lose_block', 'submitted_would_block'):
+            with self.subTest(gone=gone):
+                self.assertFalse(any(line.startswith(gone) for line in lines))
 
-def name_only_row(i=21, new_band=PROBABLE, old_codes=('offer_letter_unreadable',), **kw):
-    """An open case today's gate holds on ``offer_letter_unreadable`` whose shadow Pathway card is Probable."""
-    return row(i, old={'pathway': UNVERIFIABLE}, new={'pathway': new_band}, old_codes=old_codes,
-               new_codes=[], name_only=True, **kw)
+    def test_an_old_per_document_code_counts_for_nothing(self):
+        """The old codes never come back from the live gate; a made-up one is neither a block nor a loss."""
+        t = R.band_shift_tally([row(2, old_codes=['ic_missing', 'offer_letter_unreadable'])])
+        self.assertEqual(sum(t['card_block'].values()), 0)
+        self.assertNotIn('lose', t)
+        self.assertNotIn('expected_lose', t)
 
-
-class ExpectedLossTests(SimpleTestCase):
-    """Lead ruling, 10 Dec: the Name-only unreadable offer letter (IC No green) losing its block is the
-    intended v1.1 result. Counted and listed on its own line, never among the unexpected losses."""
-
-    def test_counted_apart_with_its_reason(self):
-        t = R.band_shift_tally([name_only_row()])
-        self.assertEqual(t['expected_lose'][NAME_ONLY], [21])
-        self.assertEqual((t['lose']['pathway'], t['lose_reason']['offer_letter_unreadable']), (0, 0))
-        lines = R.render_report(t)
-        self.assertIn(NAME_ONLY_LINE, lines)
-        self.assertIn('open lose_block (unexpected) identity=0 academic=0 pathway=0', lines)
-
-    def test_anything_else_stays_an_unexpected_loss(self):
-        cases = {
-            'flag not set': row(22, old={'pathway': UNVERIFIABLE}, new={'pathway': PROBABLE},
-                                old_codes=['offer_letter_unreadable']),
-            'new band not Probable': name_only_row(23, new_band=UNSURE),
-            'another pathway code lost too': name_only_row(
-                24, old_codes=('offer_letter_unreadable', 'offer_letter_mismatch')),
-            'a different pathway code': name_only_row(25, old_codes=('offer_letter_mismatch',)),
-        }
-        for why, r in cases.items():
-            with self.subTest(why=why):
-                t = R.band_shift_tally([r])
-                self.assertEqual(t['expected_lose'][NAME_ONLY], [])
-                self.assertEqual(t['lose']['pathway'], 1)
-
-    def test_only_the_pathway_card(self):
-        r = row(26, old_codes=['ic_unreadable'], new_codes=[], name_only=True)
-        self.assertIsNone(R.expected_loss(r, 'identity'))
-        t = R.band_shift_tally([r])
-        self.assertEqual((t['lose']['identity'], t['expected_lose'][NAME_ONLY]), (1, []))
-
-    def test_a_submitted_case_is_never_an_expected_loss(self):
-        """The submitted checks stay exactly as they are: a submitted case that lost a code is a lost block."""
-        t = R.band_shift_tally([name_only_row(27, submitted=True)])
-        self.assertEqual((t['expected_lose'][NAME_ONLY], t['lost_ids']), ([], [27]))
+    def test_the_ids_lines_carry_no_old_block(self):
+        lines = R.case_lines(row(3, new_codes=[IDENTITY_UNVERIFIABLE]))
+        self.assertEqual(len(lines), 3)
+        self.assertFalse(any('old_block' in line for line in lines))
+        self.assertTrue(lines[0].endswith('new_block=1'))
+        self.assertTrue(lines[2].endswith('new_block=0'))
 
 
 class TallyTests(SimpleTestCase):
@@ -95,15 +69,18 @@ class TallyTests(SimpleTestCase):
         self.assertEqual(t['matrix'][('academic', 'open')][(CERTAIN, CERTAIN)], 2)
         self.assertEqual((t['open'], t['submitted'], t['changed']['identity']), (2, 1, 1))
 
-    def test_gain_and_lose_blocks_by_reason(self):
+    def test_open_card_blocks_by_card_and_reason(self):
         t = R.band_shift_tally([row(1, new_codes=[IDENTITY_UNVERIFIABLE]),
                      row(2, old_codes=['offer_letter_unreadable']),
-                     row(3, new_codes=[PATHWAY_OFFER_NOT_OFFICIAL_STPM])])
-        self.assertEqual((t['gain']['identity'], t['gain']['pathway'], t['lose']['pathway']), (1, 1, 1))
-        self.assertEqual(t['gain_reason'][IDENTITY_UNVERIFIABLE], 1)
-        self.assertEqual(t['lose_reason']['offer_letter_unreadable'], 1)
+                     row(3, new_codes=[PATHWAY_OFFER_NOT_OFFICIAL_STPM]),
+                     row(4, submitted=True, old_codes=[IDENTITY_UNVERIFIABLE], new_codes=[IDENTITY_UNVERIFIABLE])])
+        self.assertEqual((t['card_block']['identity'], t['card_block']['pathway']), (1, 1))   # open only
+        self.assertEqual(t['card_block_reason'][IDENTITY_UNVERIFIABLE], 1)
         self.assertEqual(t['new_block'][PATHWAY_OFFER_NOT_OFFICIAL_STPM], [3])
         lines = R.render_report(t)
+        self.assertIn('open card_block identity=1 academic=0 pathway=1', lines)
+        self.assertIn(f'open card_block_by_reason {IDENTITY_UNVERIFIABLE}=1 {PATHWAY_OFFER_NOT_OFFICIAL_STPM}=1',
+                      lines)
         self.assertIn('open new block: STPM offer not official (pathway_offer_not_official_stpm)=1 ids=3', lines)
         self.assertIn('open new block: academic rule not met (academic_rule_not_met)=0 ids=', lines)
         self.assertFalse(any('contested' in line for line in lines))
@@ -114,8 +91,8 @@ class TallyTests(SimpleTestCase):
                      row(6, submitted=True, new_codes=[ACADEMIC_RULE_NOT_MET])])
         lines = R.render_report(t)
         self.assertIn('open academic_rule_not_met=2 ids=4,5', lines)
-        # A gain only for 4 (5 was blocked already on the old side).
-        self.assertIn('open new block: academic rule not met (academic_rule_not_met)=1 ids=4', lines)
+        # #90 P2c fix round 2: every open case the gate holds on it (no old side to compare with).
+        self.assertIn('open new block: academic rule not met (academic_rule_not_met)=2 ids=4,5', lines)
 
     def test_slip_ic_name_shift_counted_open_and_submitted_apart(self):
         t = R.band_shift_tally([row(1, shift=True), row(2), row(3, submitted=True, shift=True), row(4, shift=True)])
@@ -147,16 +124,12 @@ class TallyTests(SimpleTestCase):
         self.assertFalse(R.academic_owed_after_submit([fact('pathway', higher_owed.NOTE_CODE)]))
         self.assertFalse(R.academic_owed_after_submit([]))
 
-    def test_a_block_kept_is_neither_gained_nor_lost(self):
-        t = R.band_shift_tally([row(1, old_codes=['ic_missing'], new_codes=[IDENTITY_UNVERIFIABLE])])
-        self.assertEqual((sum(t['gain'].values()), sum(t['lose'].values())), (0, 0))
-
     def test_submitted_added_blocks(self):
         t = R.band_shift_tally([row(7, submitted=True, new_codes=[IDENTITY_UNVERIFIABLE])])
         self.assertEqual(t['added_ids'], [7])
         self.assertIn('submitted_added_blocks=1', R.render_report(t))
-        t = R.band_shift_tally([row(8, submitted=True, unguarded=[IDENTITY_UNVERIFIABLE])])
-        self.assertEqual((t['added_ids'], t['would_block']), ([], 1))
+        t = R.band_shift_tally([row(8, submitted=True)])
+        self.assertEqual(t['added_ids'], [])
         self.assertEqual(R.render_report(t)[-2:], ['submitted_added_blocks=0', 'submitted_lost_blocks=0'])
 
     def test_submitted_lost_blocks(self):
@@ -401,23 +374,26 @@ class CommandTests(TestCase):
         self.assertIn('submitted_lost_blocks=1', out.getvalue())
 
     def test_a_submitted_student_with_no_slip_keeps_her_block_end_to_end(self):
-        """Review r1 finding 1 (a): no slip on file after submit -> today's results_slip_missing, and the
-        shadow list keeps it (nothing dropped, nothing added)."""
+        """Review r1 finding 1 (a): no slip on file after submit -> nothing dropped, nothing added. Since #90
+        P2c ``old_codes`` is the live gate, which gives a submitted case no card code (nothing new blocks after
+        submit), so the old results_slip_missing is gone from it and the two lists stay equal."""
         done = make_application('profile_complete')
         row_ = R.compare_case(done)
-        self.assertIn('results_slip_missing', row_['old_codes'])
+        self.assertNotIn('results_slip_missing', row_['old_codes'])
+        self.assertFalse({'academic_unverifiable', 'identity_unverifiable', 'pathway_unverifiable'} & set(row_['old_codes']))
         self.assertEqual(row_['new_codes'], row_['old_codes'])
         text = self._run('--ids', str(done.id))
         self.assertIn('submitted_lost_blocks=0', text)
         self.assertIn('submitted_added_blocks=0', text)
         self.assertIn('errors=0', text)
 
-    def test_an_expected_loss_never_sets_exit_1(self):
+    def test_the_run_says_why_the_old_gate_column_is_gone(self):
+        """#90 P2c fix round 2 (review r1 finding 1), end to end: the reason line, no old_block per card."""
         open_app = make_application('shortlisted')
-        fake = name_only_row(open_app.id)
-        with mock.patch(CMD, return_value=fake):
-            text = self._run()                                  # no SystemExit
-        self.assertIn(f'open expected_lose_block {NAME_ONLY}=1 ids={open_app.id} reason: ', text)
+        text = self._run('--ids', str(open_app.id))
+        self.assertIn(R.OLD_GATE_DROPPED, text)
+        self.assertNotIn('old_block=', text)
+        self.assertNotIn('expected_lose_block', text)
         self.assertIn('submitted_lost_blocks=0', text)
 
     def test_an_error_is_named_and_sets_exit_1(self):

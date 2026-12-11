@@ -1,13 +1,19 @@
 """The student's consent."""
+import logging
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from .. import request_ip
+from ..card_blocks import verdict_of
+from ..card_notes import card_notes
+from ..document_snapshot import snapshot_unless_open
 from ..models import Consent
 from ..read_errors import ic_second_opinion_deferred
 from ..serializers import ConsentCreateSerializer, ConsentSerializer
+from ..services.consent_blockers import CHECKS_UNAVAILABLE, FAIL_SOFT_ERRORS
 from ..services import (
     consent_blockers,
     CONSENT_VERSION,
@@ -16,6 +22,18 @@ from ..services import (
     record_consent,
 )
 from .common import _current_application
+
+logger = logging.getLogger(__name__)
+
+
+def _consent_gate(app):
+    """``consent_blockers``, but a fault of ours gives the system block ``checks_unavailable`` (logged, no
+    PII) instead of a 500 (P2c review r1 finding 4). Never empty on a fault: consent stays refused."""
+    try:
+        return consent_blockers(app)
+    except FAIL_SOFT_ERRORS:
+        logger.exception('consent gate failed for application %s', app.pk)
+        return [CHECKS_UNAVAILABLE]
 
 
 class ConsentView(APIView):
@@ -41,6 +59,18 @@ class ConsentView(APIView):
             )
         if parent_ic is not None and ic_second_opinion_deferred(parent_ic):
             parent_ic = None    # TD-400: half a read gives no live "doesn't match"; the POST says try later
+        blockers, notes = ['no_application'], []
+        if app:
+            with snapshot_unless_open(app):
+                # #90 P2c: the gate and the card notes read ONE verdict, built once for this request.
+                if app.profile_completed_at is None:
+                    try:
+                        app._cached_verdict = verdict_of(app)
+                        notes = card_notes(app)
+                    except FAIL_SOFT_ERRORS:  # P2c review r1 finding 4: no 500, the gate says why
+                        logger.exception('consent page: card notes failed for application %s', app.pk)
+                        notes = []
+                blockers = _consent_gate(app)
         return Response({
             'is_minor': is_minor(profile) if profile else False,
             'consent_version': CONSENT_VERSION,
@@ -57,7 +87,10 @@ class ConsentView(APIView):
             # Every unmet precondition for giving consent (empty = ready). The FE
             # renders these as a checklist and keeps the consent button disabled
             # until it's empty; the POST enforces the same list (defence-in-depth).
-            'blockers': consent_blockers(app) if app else ['no_application'],
+            'blockers': blockers,
+            # #90 P2c: the rows under the Identity / Academic / Pathway cards (codes; the FE words them).
+            # Before submit only (after submit nothing new blocks).
+            'card_notes': notes,
         })
 
     def post(self, request):
@@ -70,8 +103,9 @@ class ConsentView(APIView):
         # Consent is the FINAL step: the profile must be complete, the required
         # documents uploaded, and the uploaded IC must be readable + match the
         # student's name/NRIC. Return ALL outstanding items at once so the student
-        # can fix them in one pass (the FE shows the same list). Hard block.
-        blockers = consent_blockers(app)
+        # can fix them in one pass (the FE shows the same list). Hard block. A fault of ours is the
+        # system block ``checks_unavailable``: still a refusal, never a 500 (P2c review r1 finding 4).
+        blockers = _consent_gate(app)
         if blockers:
             return Response(
                 {'error': 'consent_not_ready', 'blockers': blockers},

@@ -7,76 +7,93 @@ would otherwise make `completeness` and `blockers` import each other.
 Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
 """
-from .. import requirements
+import logging
+
+from django.db import DatabaseError
+
+from .. import card_chips, requirements
+from ..card_blocks import live_card_blocks
 from .blockers import (
-    _offer_blocks, document_red_blockers, document_unreadable_blockers,
-    ic_identity_blockers, income_doc_blockers,
+    document_red_blockers, document_unreadable_blockers, ic_identity_blockers, income_doc_blockers,
 )
-from ..document_snapshot import present_doc_types
+from ..document_snapshot import present_doc_types, snapshot_unless_open
 from .completeness import application_completeness
+
+logger = logging.getLogger('apps.scholarship.services')
+
+#: Request #90 P2c: the system block of our own IC read service (a waiting IC card, never a red chip).
+IC_SERVICE_DOWN = 'ic_service_down'
+#: P2c review r1 finding 4: a system block when OUR card check raised. Consent stays refused (the gate
+#: cannot say the cards are clear) but the page and the upload still work, and every slot stays open.
+CHECKS_UNAVAILABLE = 'checks_unavailable'
+
 
 def consent_blockers(application):
     """Every gate that must pass BEFORE consent can be given, as a list of blocker
-    codes (empty list = ready). Consent is the final step: the profile must be
-    complete, the required documents uploaded (route-aware income docs + a compulsory
-    offer letter), and the uploaded IC must be machine-readable AND match the student's
-    name + NRIC. Each code has a matching i18n label on the frontend, so the student
-    sees ALL outstanding items at once and can fix them in one pass. The ConsentView
-    POST enforces this list; the minor guardian-field checks (typed name/NRIC vs the
+    codes (empty list = ready). Consent is the final step. Each code has a matching i18n label on the
+    frontend, so the student sees ALL outstanding items at once and can fix them in one pass. The
+    ConsentView POST enforces this list; the minor guardian-field checks (typed name/NRIC vs the
     parent's IC) are separate and run on the submitted consent data.
+
+    Request #90 P2c (key document "What blocks consent", halatuju_api/docs/card-points-system.html):
+    the Identity, Academic and Pathway cards block through their BAND, not through per-document codes.
+    A red card (Can't verify or Rule not met) blocks with one code per card (``card_blocks``); a red chip
+    alone does not; a document still being read never does; nothing new blocks after submit. The old
+    per-document codes of those three cards are gone (``ic_missing``, ``ic_unreadable``,
+    ``ic_nric_mismatch``, ``ic_name_mismatch``, ``results_slip_missing``, ``higher_results_missing``,
+    ``results_slip_name_mismatch``, ``higher_results_name_mismatch``, ``results_slip_unreadable``,
+    ``higher_results_unreadable``, ``offer_letter_missing``, ``offer_not_official``,
+    ``offer_letter_mismatch``, ``offer_letter_unreadable``). System blocks stay: the form steps and our
+    own IC read service (``ic_service_down``), and ``checks_unavailable`` when the card check itself
+    raised (review r1 finding 4). Income keeps its document codes until P2f2.
     """
-    c = application_completeness(application)
-    blockers = []
-    if not c['quiz_done']:
-        blockers.append('quiz_incomplete')
-    if not c['details_done']:
-        blockers.append('story_incomplete')
-    if not c['family_done']:                          # structured family roster (Your Story)
-        blockers.append('family_incomplete')
-    if not c['address_done']:
-        blockers.append('address_incomplete')
-    if not c['funding_done']:
-        blockers.append('funding_incomplete')
-    present = present_doc_types(application)   # A2.4: from the open snapshot, else the same query
-    # Layer 0: only chase what this programme actually asks for. A document that is not asked for
-    # must not appear as outstanding — the student would be looking for something nobody wants.
-    # The default catalogue makes all three required, so this reads identically today.
-    required = requirements.required_documents(application)
-    if 'ic' in required and 'ic' not in present:
-        blockers.append('ic_missing')
-    if 'results_slip' in required and 'results_slip' not in present:
-        blockers.append('results_slip_missing')
-    # Third results route S3a (D12): the higher-results upload, when it is the one required.
-    if 'higher_results' in required and 'higher_results' not in present:
-        blockers.append('higher_results_missing')
-    if 'offer_letter' not in required:
-        pass                                          # not asked for — neither missing nor checked
-    elif 'offer_letter' not in present:               # gate v2: compulsory for everyone
-        blockers.append('offer_letter_missing')
-    elif application.profile_completed_at is None and _offer_blocks(application):
-        # Owner 2026-07-08: the offer gate follows the PATHWAY VERDICT the officer sees — we accept
-        # "blue and above" (Probable/Certain) and only block Unsure/Can't-verify. This aligns the
-        # gate with the card (the reporting-date bonus / genuineness ladder can legitimately lift a
-        # cropped-official offer to Certain — #56 — which the old raw offer_official_status gate
-        # wrongly still blocked). GRANDFATHER: only for a NOT-yet-submitted app (profile_completed_at
-        # is None) so an already-submitted student is NEVER reverted.
-        blockers.append('offer_not_official')
-    blockers.extend(income_doc_blockers(application))  # route-aware (replaces parent_ic + income_proof)
-    # Identity check only once the IC is actually uploaded (else 'ic_missing' leads).
-    if 'ic' in present:
-        blockers.extend(ic_identity_blockers(application))
-    # POLICY (owner): do not receive applications with ANY red document check — every
-    # "Doesn't match" the student sees in the Documents tab must clear before consent.
-    blockers.extend(document_red_blockers(application))
-    # …and a COMPULSORY doc that's present but UNREADABLE (a bad photo the student can
-    # re-take) must be re-uploaded too — but never block on OUR OCR-service outages.
-    blockers.extend(document_unreadable_blockers(application))
+    with snapshot_unless_open(application):
+        c = application_completeness(application)
+        blockers = []
+        if not c['quiz_done']:
+            blockers.append('quiz_incomplete')
+        if not c['details_done']:
+            blockers.append('story_incomplete')
+        if not c['family_done']:                          # structured family roster (Your Story)
+            blockers.append('family_incomplete')
+        if not c['address_done']:
+            blockers.append('address_incomplete')
+        if not c['funding_done']:
+            blockers.append('funding_incomplete')
+        # System block: OUR IC read service failed or has not run (TD-080, TD-390). The Identity card
+        # waits on it (no colour, no points), so only this code says "try later".
+        if 'ic' in present_doc_types(application) and IC_SERVICE_DOWN in ic_identity_blockers(application):
+            blockers.append(IC_SERVICE_DOWN)
+        try:
+            blockers.extend(live_card_blocks(application))  # a red Identity / Academic / Pathway card
+        except FAIL_SOFT_ERRORS:  # a fault of ours must not 500 the page; consent stays refused
+            logger.exception('consent gate: card check failed for application %s', application.pk)
+            blockers.append(CHECKS_UNAVAILABLE)
+        blockers.extend(income_doc_blockers(application))  # route-aware (replaces parent_ic + income_proof)
+        # POLICY (owner): no red income-document check may stand at consent; since P2c these two read
+        # the income documents only (the three cards cover the student's own documents).
+        blockers.extend(document_red_blockers(application))
+        # …and a COMPULSORY income doc that's present but UNREADABLE must be re-uploaded too — but never
+        # block on OUR OCR-service outages.
+        blockers.extend(document_unreadable_blockers(application))
     # One line per code: the income gate and the identity gate can both say "try later" (TD-390).
     return list(dict.fromkeys(blockers))
 
 
-#: The student's own IC codes she clears by sending the card again (never 'ic_service_down': ours).
-_OWN_IC_REDO = ('ic_unreadable', 'ic_nric_mismatch', 'ic_name_mismatch')
+#: Request #90 P2c: the document types each card block holds open. A red card is cleared by sending its
+#: document again (or the one that is missing), so its slots stay open; a slot with no live copy counts as
+#: missing. (The old per-document codes, ``_OWN_IC_REDO`` and ``offer_not_official``, are gone.)
+_CARD_BLOCK_DOC_TYPES = {
+    'identity_unverifiable': ('ic',),
+    'academic_unverifiable': ('results_slip', 'higher_results'),
+    'academic_rule_not_met': ('results_slip', 'higher_results'),
+    'pathway_unverifiable': ('offer_letter',),
+    'pathway_rule_not_met': ('offer_letter',),
+    'pathway_offer_not_official_stpm': ('offer_letter',),
+}
+#: The Academic codes read the results documents the card reads (``card_chips.results_documents_read``):
+#: the higher results too on a post-SPM-only gift, even when only the SPM slip is asked for.
+_ACADEMIC_CODES = ('academic_unverifiable', 'academic_rule_not_met')
 
 #: H6 fix round 4: the consent-gate codes that NO document upload clears, so they never open a slot. The
 #: profile steps (she fills a form, not a slot) and our own "still checking / try later" (a read of ours
@@ -91,15 +108,29 @@ OUR_WAIT_CODES = ('ic_service_down',)
 #: so every document slot of the case counts as blocking (still at most `HARD_LIMIT` uploads each).
 EVERY_SLOT = ('*', None)
 
+#: The faults of ours the fail-soft paths of #90 P2c catch (a database, data-shape, import or I/O fault),
+#: instead of a bare ``except Exception``.
+FAIL_SOFT_ERRORS = (DatabaseError, ValueError, KeyError, AttributeError, TypeError, ImportError, OSError)
+
 #: `income_evidence_missing:<member>`: any one way of showing that member's income would do.
 _INCOME_EVIDENCE_TYPES = ('salary_slip', 'epf', 'income_support_doc')
 
 
 def consent_blocking_slots(application):
+    """The slots the gate holds (``_blocking_slots``). A fault of ours never shuts a slot or 500s an upload
+    (P2c review r1 finding 4): it is logged and every slot stays open (``EVERY_SLOT``)."""
+    try:
+        return _blocking_slots(application)
+    except FAIL_SOFT_ERRORS:
+        logger.exception('consent blocking slots failed for application %s', application.pk)
+        return set(), {EVERY_SLOT}
+
+
+def _blocking_slots(application):
     """H6 fix rounds 3 and 4 (owner 2026-11-17): the document slots the consent gate is holding this
     student on, as (slots, missing). `slots` is {(doc_type, household_member, request_code)}: each LIVE copy
-    whose own check puts a code into `consent_blockers` right now (a red, an unreadable copy, a
-    not-an-offer-letter offer, her own IC's identity reds, a stranger's STR, an STR that needs its
+    whose own check puts a code into `consent_blockers` right now (a red or unreadable income copy, the
+    documents of a red Identity / Academic / Pathway card (#90 P2c), a stranger's STR, an STR that needs its
     recipient's IC number, an unsigned income letter, an STR no card could be matched to), plus the slot
     keys those codes name even when empty. `missing` is {(doc_type, member or None)} for each `<type>_missing`
     code (`parent_ic_missing:<member>` names its member), so a slot emptied by Remove counts too.
@@ -143,10 +174,21 @@ def consent_blocking_slots(application):
         for c in codes.intersection(('parent_link_mismatch', 'parent_name_link_mismatch')):
             # Request #78: a broken link may be the certificate's or the letter's fault, not the card's.
             tie(c, live_docs(application, doc_types=('birth_certificate', 'guardianship_letter')))
-        if 'offer_not_official' in codes:
-            tie('offer_not_official', [latest_doc(application, 'offer_letter')])
-        for c in codes.intersection(_OWN_IC_REDO):
-            tie(c, [latest_doc(application, 'ic')])
+        required = requirements.required_documents(application)
+        for c in codes.intersection(_CARD_BLOCK_DOC_TYPES):
+            # A red card: the latest copy of each document the card reads, or its empty slot (review r1
+            # finding 2: the Academic card's own list, so a post-SPM-only gift holds the higher results).
+            if c in _ACADEMIC_CODES:
+                card_types = sorted(card_chips.results_documents_read(application, required))
+            else:
+                card_types = [t for t in _CARD_BLOCK_DOC_TYPES[c] if t in required]
+            card_types = card_types or list(_CARD_BLOCK_DOC_TYPES[c])
+            docs = [latest_doc(application, t) for t in card_types]
+            tie(c, docs, keys=[(t, '', '') for t in card_types],
+                absent=[(t, None) for t, d in zip(card_types, docs) if d is None])
+        if CHECKS_UNAVAILABLE in codes:
+            # Our card check raised: we cannot tell which card is red, so no slot is shut.
+            tie(CHECKS_UNAVAILABLE, absent=[EVERY_SLOT])
         if STR_NOT_HOUSEHOLD in codes:
             tie(STR_NOT_HOUSEHOLD, live_docs(application, 'str'))
         if 'income_document_unreadable' in codes:

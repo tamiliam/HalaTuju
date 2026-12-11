@@ -1,22 +1,22 @@
-"""Card blocks: what blocks consent under key document v1.1 (request #90), section "What blocks consent",
-halatuju_api/docs/card-points-system.html. SHADOW in P2a: nothing live calls this module; the band-shift
-report does. ``services/consent_blockers.py`` is unchanged until P2c.
+"""Card blocks: what blocks consent under the key document (request #90), section "What blocks consent",
+halatuju_api/docs/card-points-system.html. LIVE since P2c: ``services/consent_blockers.py`` reads the
+Identity, Academic and Pathway blocks through ``live_card_blocks``. The band-shift report still calls
+``shadow_consent_blockers`` (its gate lines).
 
 The rules:
 
 - A red CARD blocks (Can't verify or Rule not met). A red chip alone does not: the points decide the card.
 - A document still being read never blocks (it adds no points; the card's ``waiting`` flag is display only).
-- Nothing new blocks after submit: when ``profile_completed_at`` is set, the shadow list IS today's list
-  (nothing added, nothing dropped; review r1 finding 1).
-- System blocks stay exactly as today and are named as system blocks (ruling Q5): the form steps and our
-  own "IC check service down" (``ic_service_down``). The minor's guardian check and the closed round are
-  enforced in ``views/consent.py`` / ``confirmation.py``, not by the gate's code list, and stay there.
-- Income is out of P2a: every income code of today's gate is carried unchanged.
+- Nothing new blocks after submit: when ``profile_completed_at`` is set, no card block is given.
+- System blocks stay and are named as system blocks (ruling Q5): the form steps and our own "IC check
+  service down" (``ic_service_down``). The minor's guardian check and the closed round are enforced in
+  ``views/consent.py`` / ``confirmation.py``, not by the gate's code list, and stay there.
+- Income is out of P2c: the gate keeps its income codes (P2f2 moves Income to the cards).
 
-Every card block carries a reason code. The owner ruled (questions Q2 and Q3) that every red card blocks, so
-two blocks today's gate never sets are NEW BLOCKS, and the report still counts them on their own lines: an
-Academic Rule not met, and a not-official offer of an STPM student (today's gate never blocks an STPM
-student on the offer).
+Every card block carries a reason code. The owner ruled (questions Q2 and Q3) that every red card blocks:
+an Academic Rule not met blocks, and so does a not-official offer of an STPM student (the STPM exemption of
+the old gate is gone). The live gate gives the STPM student the plain ``pathway_unverifiable``; the report
+keeps ``PATHWAY_OFFER_NOT_OFFICIAL_STPM`` to count that case on its own line.
 """
 from __future__ import annotations
 
@@ -41,9 +41,10 @@ _CODE = {('identity', UNVERIFIABLE): IDENTITY_UNVERIFIABLE,
          ('pathway', UNVERIFIABLE): PATHWAY_UNVERIFIABLE,
          ('pathway', RULE_NOT_MET): PATHWAY_RULE_NOT_MET}
 
-#: System blocks (ruling Q5): today's form steps and our own outage, carried exactly as today.
+#: System blocks (ruling Q5): today's form steps and our own outage, carried exactly as today
+#: (``checks_unavailable``: our card check raised, P2c review r1 finding 4).
 SYSTEM_CODES = ('quiz_incomplete', 'story_incomplete', 'family_incomplete', 'address_incomplete',
-                'funding_incomplete', 'ic_service_down')
+                'funding_incomplete', 'ic_service_down', 'checks_unavailable')
 
 #: Today's gate codes that the three cards replace (the band-shift report reads them as "old blocks").
 OLD_CARD_CODES = {
@@ -80,11 +81,6 @@ def card_block_reasons(scores, *, submitted, stpm_offer_type_red=False):
     return out
 
 
-def old_card_blocked(old_codes, card) -> bool:
-    """Whether today's gate holds the student on this card (one of the codes the card replaces)."""
-    return any(c in OLD_CARD_CODES[card] for c in old_codes)
-
-
 def system_blocks(old_codes):
     """Today's system blocks, unchanged (ruling Q5)."""
     return [c for c in old_codes if c in SYSTEM_CODES]
@@ -96,7 +92,7 @@ def carried_blocks(old_codes):
 
 
 def shadow_consent_blockers(application, scores, old_codes, *, stpm_offer_type_red=False):
-    """The gate's code list as P2c would give it. ``old_codes`` is today's ``consent_blockers`` list.
+    """The band-shift report's gate line, as written in P2a (report only since P2c). ``old_codes`` is today's ``consent_blockers`` list.
 
     Submitted (``profile_completed_at`` set): today's list EXACTLY, each once (review r1 finding 1, plan
     "Submitted unaffected"). Today's rule is kept after submit: nothing is added and nothing is dropped
@@ -109,3 +105,35 @@ def shadow_consent_blockers(application, scores, old_codes, *, stpm_offer_type_r
     codes = system_blocks(old_codes) + card_block_reasons(
         scores, submitted=False, stpm_offer_type_red=stpm_offer_type_red) + carried_blocks(old_codes)
     return list(dict.fromkeys(codes))
+
+
+# ── P2c (2026-12-11): the live gate ─────────────────────────────────────────────────────────────────────
+def verdict_of(application):
+    """The application's verdict (``build_verdict``): the one already built for this serialised application
+    (``_cached_verdict``, shared by the officer detail fields) when there is one, else built now. Never
+    stored here: the gate may run again on the same object after an upload."""
+    verdict = getattr(application, '_cached_verdict', None)
+    if verdict is None:
+        from .verdict_engine import build_verdict     # lazy: importing the gate never loads the engine
+        verdict = build_verdict(application)
+    return verdict
+
+
+def verdict_card_scores(verdict) -> dict:
+    """``{card: {'points', 'band', 'waiting'}}`` of the cards the verdict scored by points (a fact that
+    carries ``points``, set by ``verdict_ladder._set_card_band``). A card the points could not score (its
+    document optional) is left out: it gives no card block."""
+    out = {}
+    for f in verdict or ():
+        if isinstance(f, dict) and f.get('fact') in CARDS and 'points' in f:
+            out[f['fact']] = {'points': f['points'], 'band': f.get('band'), 'waiting': bool(f.get('waiting'))}
+    return out
+
+
+def live_card_blocks(application, verdict=None) -> list:
+    """The consent gate's card blocks, in card order: none after submit (nothing new blocks after
+    submit), else one code per red card (Can't verify or Rule not met)."""
+    if getattr(application, 'profile_completed_at', None) is not None:
+        return []
+    scores = verdict_card_scores(verdict if verdict is not None else verdict_of(application))
+    return card_block_reasons(scores, submitted=False)

@@ -126,7 +126,7 @@ class OurOutageIsNotTheStudentsUnreadableDocument(TestCase):
     def test_a_document_with_no_text_is_still_unreadable_and_still_blocks(self):
         """The other side of the line: a document-level failure ('no text') is the student's to
         fix, exactly as before. Without this the fix could pass by never saying 'unreadable'."""
-        from apps.scholarship.services import document_unreadable_blockers
+        from apps.scholarship.services import consent_blockers
         offer = _doc(self.app, 'offer_letter')
         with patch('apps.scholarship.vision._call_gemini_json') as gem:
             vision.run_field_extraction_for_document(
@@ -135,7 +135,9 @@ class OurOutageIsNotTheStudentsUnreadableDocument(TestCase):
         offer.refresh_from_db()
         self.assertEqual(offer.vision_fields['student_verdict'], 'unreadable')
         self.assertIs(offer.vision_fields['service_error'], False)
-        self.assertIn('offer_letter_unreadable', document_unreadable_blockers(self.app))
+        # #90 P2c key doc v1.2: an unreadable offer costs the Pathway card its points; the red card blocks
+        # (was offer_letter_unreadable from document_unreadable_blockers).
+        self.assertIn('pathway_unverifiable', consent_blockers(self.app))
 
     @override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
     def test_the_cockpit_re_run_door_stores_the_same_deferred_read(self):
