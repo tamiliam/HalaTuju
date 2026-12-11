@@ -1,7 +1,14 @@
 """The computed-block getters of the cockpit payload (verdict, award, agreement, household, interview, nudge and the rest)."""
 
+import logging
+
+from django.db import DatabaseError
+
 from .interviews import InterviewSessionSerializer, interview_schedule_payload
 from .names import _admin_name_by_email
+
+
+logger = logging.getLogger('apps.scholarship.services')
 
 
 # Request #90 P2e: the card each REQUIRED document code is listed under (key document v1.2, "The
@@ -18,59 +25,102 @@ _REQUIRED_DOC_CARD = {
 
 
 def _income_slot_rows(application, route):
-    """The CHOSEN income route's compulsory slots, from the gate's own answer (``income_doc_blockers``),
-    so the drawer's "x of y uploaded" can never differ from what blocks consent. Each slot is
-    'missing' when the gate names it, 'uploaded' when its document is on file; a slot the gate does
-    not name and that has no document (income settled another way, e.g. a complete salary cluster on
-    the STR route) is left out. Supporting documents the gate does not require never appear.
-    Rows: ``{'card': 'income', 'doc_type', 'state', 'member'?}``."""
+    """The CHOSEN income route's slots, from the gate's own answer (``income_doc_blockers``), so the
+    drawer's "x of y uploaded" can never differ from what blocks consent.
+
+    Rows are ``{'card': 'income', 'doc_type', 'state', 'member'?, 'reason'?}`` with state
+    'uploaded' | 'missing' | 'checking'. The route's expected slots (STR, earner IC, evidence,
+    relationship document) are 'missing' when the gate names them, 'uploaded' when their document is
+    on file and the gate does not refuse it, and left out when income is settled another way. Then,
+    structurally, EVERY gate code no slot used becomes a row of its own (another member's IC asked by
+    an unmatched STR, the STR recipient's IC number page, an unreadable income document, ...), so a
+    code can never block consent without a row. A code that is OUR side's to finish (still checking)
+    is a neutral 'checking' row, never red and never counted as uploaded. Supporting documents the
+    gate does not require never appear."""
     from ..income_engine import (working_members, relationship_doc_for, _member_ic_doc,
                                  member_income_evidenced)
     from ..services.blockers import income_doc_blockers
     from ..document_snapshot import present_doc_types
     from ..income_declaration import UNAPPROVED
-    codes = income_doc_blockers(application)
+    from ..income_str_ownership import STR_NOT_HOUSEHOLD, STR_PENDING_OUR_READ
+    codes = list(income_doc_blockers(application))
     present = present_doc_types(application)
-    rows, seen_rel = [], set()
+    rows, seen_rel, used = [], set(), set()
 
-    def slot(doc_type, member, code, have):
-        if code in codes or (callable(code) and any(code(c) for c in codes)):
-            state = 'missing'
-        elif have:
-            state = 'uploaded'
-        else:
-            return
-        row = {'card': 'income', 'doc_type': doc_type, 'state': state}
+    def row(doc_type, state, member='', reason=''):
+        r = {'card': 'income', 'doc_type': doc_type, 'state': state}
         if member:
-            row['member'] = member
-        rows.append(row)
+            r['member'] = member
+        if reason:
+            r['reason'] = reason
+        rows.append(r)
+
+    def slot(doc_type, member, match, have, reason=''):
+        hit = [c for c in codes if match(c)]
+        used.update(hit)
+        if hit:
+            row(doc_type, 'missing', member, reason if any(c.startswith(UNAPPROVED) for c in hit) else '')
+        elif have:
+            row(doc_type, 'uploaded', member)
+
+    def exact(code):
+        return lambda c: c == code
 
     def relationship(earner):
         rel = relationship_doc_for(earner)
         if rel and rel not in seen_rel:
             seen_rel.add(rel)
-            slot(rel, '', f'{rel}_missing', rel in present)
+            slot(rel, '', exact(f'{rel}_missing'), rel in present)
+
+    def no_slots_code():
+        if 'income_incomplete' in codes:
+            used.add('income_incomplete')
+            row('income_incomplete', 'missing')
 
     if route == 'str':
         earner = (getattr(application, 'income_earner', '') or '').strip()
         if not earner:
-            if 'income_incomplete' in codes:
-                rows.append({'card': 'income', 'doc_type': 'income_incomplete', 'state': 'missing'})
-            return rows
-        slot('str', '', 'str_missing', 'str' in present)
-        slot('parent_ic', earner, f'parent_ic_missing:{earner}', _member_ic_doc(application, earner) is not None)
-        relationship(earner)
-        return rows
-    members = working_members(application)
-    if not members:
-        if 'income_incomplete' in codes:
-            rows.append({'card': 'income', 'doc_type': 'income_incomplete', 'state': 'missing'})
-        return rows
-    for m in members:
-        slot('parent_ic', m, f'parent_ic_missing:{m}', _member_ic_doc(application, m) is not None)
-        slot('income_evidence', m, lambda c, m=m: c.endswith(':' + m) and c.split(':', 1)[0] in ('income_evidence_missing', UNAPPROVED),
-             member_income_evidenced(application, m))
-        relationship(m)
+            no_slots_code()
+        else:
+            # The STR on file is not 'uploaded' while the gate refuses it: somebody else's -> Missing;
+            # still being checked (ours to finish) -> neutral checking.
+            hit = [c for c in codes if c in ('str_missing', STR_NOT_HOUSEHOLD, STR_PENDING_OUR_READ)]
+            used.update(hit)
+            if 'str_missing' in hit or STR_NOT_HOUSEHOLD in hit:
+                row('str', 'missing')
+            elif STR_PENDING_OUR_READ in hit:
+                row('str', 'checking')
+            elif 'str' in present:
+                row('str', 'uploaded')
+            slot('parent_ic', earner, exact(f'parent_ic_missing:{earner}'), _member_ic_doc(application, earner) is not None)
+            relationship(earner)
+    else:
+        members = working_members(application)
+        if not members:
+            no_slots_code()
+        for m in members:
+            slot('parent_ic', m, exact(f'parent_ic_missing:{m}'), _member_ic_doc(application, m) is not None)
+            slot('income_evidence', m, lambda c, m=m: c.endswith(':' + m) and c.split(':', 1)[0] in ('income_evidence_missing', UNAPPROVED),
+                 member_income_evidenced(application, m), reason='unapproved')
+            relationship(m)
+    # Every other code the gate names becomes a row of its own.
+    for c in codes:
+        if c in used:
+            continue
+        used.add(c)
+        if c == STR_PENDING_OUR_READ:
+            row('income_checking', 'checking')
+        elif c == STR_NOT_HOUSEHOLD:
+            row('str', 'missing')
+        else:
+            base, _, member = c.partition(':')
+            if base.endswith('_missing') and base != 'income_evidence_missing':
+                base = base[:-len('_missing')]
+            elif base == 'income_evidence_missing':
+                base = 'income_evidence'
+            if any(r['doc_type'] == base and r.get('member', '') == member for r in rows):
+                continue
+            row(base, 'missing', member)
     return rows
 
 
@@ -86,7 +136,8 @@ def required_doc_rows(application):
     stand in for a required results slip, nor the other way round. The programme's results route
     decides which of the two is required (``results_route.map_documents``)."""
     from .. import requirements
-    live = {d.doc_type for d in application.documents.all() if d.superseded_at is None}
+    from ..document_snapshot import present_doc_types
+    live = present_doc_types(application)
     required = requirements.required_documents(application)
     rows = []
     for code in sorted(required, key=lambda c: (list(_REQUIRED_DOC_CARD).index(c) if c in _REQUIRED_DOC_CARD else 99, c)):
@@ -392,11 +443,10 @@ class ServesTheDetailBlocks:
         """Request #90 P2e: every required document for the Documents panel (``required_doc_rows``)."""
         try:
             return required_doc_rows(obj)
-        except Exception:  # noqa: BLE001 - advisory rows, never a 500 (as ai_card_notes)
-            import logging
-            logging.getLogger('apps.scholarship.services').exception(
-                'officer detail: required doc rows failed for application %s', obj.pk)
-            return []
+        except (DatabaseError, ValueError, KeyError, AttributeError, TypeError, ImportError):
+            # Advisory rows, never a 500. None (not []) = "not served": the drawer falls back to its own rows.
+            logger.exception('officer detail: required doc rows failed for application %s', obj.pk)
+            return None
 
     def get_nudge(self, obj):
         """The "you haven't submitted yet" reminder state for the cockpit button — applicable /

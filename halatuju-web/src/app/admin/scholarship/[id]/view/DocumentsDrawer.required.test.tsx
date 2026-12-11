@@ -107,4 +107,43 @@ describe('P2e: the Documents panel lists every required document', () => {
     drawer({ income_route: 'str', required_doc_rows: [{ card: 'income', doc_type: 'water_bill', state: 'missing' }] })
     expect(screen.getByTestId('required-missing-water_bill').textContent).toContain('Missing')
   })
+  it('every gate code is drawn: another member IC, the recipient IC page, an unreadable document', () => {
+    drawer({
+      income_route: 'salary', income_working_members: ['father'],
+      required_doc_rows: [...THREE_UP,
+        { card: 'income', doc_type: 'parent_ic', state: 'uploaded', member: 'father' },
+        { card: 'income', doc_type: 'parent_ic', state: 'missing', member: 'mother' },
+        { card: 'income', doc_type: 'str_needs_recipient_ic', state: 'missing', member: 'mother' },
+        { card: 'income', doc_type: 'income_document_unreadable', state: 'missing' }],
+    })
+    expect(screen.getByTestId('required-missing-parent_ic-mother').textContent).toContain("Mother's IC")
+    expect(screen.getByTestId('required-missing-str_needs_recipient_ic-mother').textContent).toContain('STR recipient')
+    expect(screen.getByTestId('required-missing-income_document_unreadable').textContent).toContain('clearer income document')
+    expect(screen.getByTestId('uploaded-count').textContent).toBe('(4 of 7 uploaded)')
+  })
+  it('a still-checking row is neutral, says so, and is never counted as uploaded', () => {
+    drawer({
+      income_route: 'str', income_earner: 'father',
+      required_doc_rows: [...THREE_UP, { card: 'income', doc_type: 'str', state: 'checking' }],
+    })
+    const row = screen.getByTestId('required-checking-str')
+    expect(row.textContent).toContain('Checking')
+    expect(row.textContent).toContain('still checking')
+    expect(row.textContent).not.toContain('Missing')
+    expect(screen.getByTestId('uploaded-count').textContent).toBe('(3 of 4 uploaded)')
+  })
+  it('an unapproved letter says it needs signing, not "not uploaded yet"', () => {
+    drawer({
+      income_route: 'salary', income_working_members: ['father'],
+      required_doc_rows: [{ card: 'income', doc_type: 'income_evidence', state: 'missing', member: 'father', reason: 'unapproved' }],
+    })
+    const row = screen.getByTestId('required-missing-income_evidence-father')
+    expect(row.textContent).toContain('needs signing and stamping')
+    expect(row.textContent).not.toContain('not uploaded yet')
+  })
+  it('rows served as null (the api failed) are treated as not served: the placeholders come back', () => {
+    drawer({ income_route: 'salary', income_working_members: ['father'], required_doc_rows: null })
+    expect(screen.queryByTestId('uploaded-count')).toBeNull()
+    expect(screen.getAllByText('Missing').length).toBeGreaterThan(0)
+  })
 })

@@ -1,10 +1,14 @@
 """Request #90 P2e: ``required_doc_rows``, the Documents panel lists every required document
 (key document v1.2, "The Documents panel"). Synthetic data only."""
+from unittest import mock
+
 from django.test import TestCase
 from django.utils import timezone
 
 from apps.scholarship.serializers_admin.detail_blocks import required_doc_rows
 from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.tests.test_income_evidence_homes import (
+    FATHER_NAME, FATHER_NRIC, IncomeHomesBase, _doc, _str_doc)
 
 
 def _snapshot(**docs):
@@ -117,13 +121,13 @@ class RequiredDocRowsIncomeRouteTests(TestCase):
         self.assertIn(('parent_ic', 'father', 'missing'), income)
         self.assertNotIn('income_proof', [i[0] for i in income])
 
-    def test_str_route_slots_are_uploaded_when_on_file(self):
+    def test_an_unread_str_is_checking_not_uploaded(self):
         app = make_application('shortlisted')
         app.income_route, app.income_earner = 'str', 'father'
         create_document(app, 'str')
         create_document(app, 'parent_ic', household_member='father')
         income = self._income(app)
-        self.assertIn(('str', '', 'uploaded'), income)
+        self.assertIn(('str', '', 'checking'), income)
         self.assertIn(('parent_ic', 'father', 'uploaded'), income)
 
     def test_str_route_with_no_earner_chosen_serves_income_incomplete(self):
@@ -160,3 +164,83 @@ class RequiredDocRowsIncomeRouteTests(TestCase):
         app.income_route, app.income_earner = 'str', 'father'
         app.requirements_snapshot = _snapshot(income_proof='off')
         self.assertEqual(self._income(app), [])
+
+
+GATE = 'apps.scholarship.services.blockers.income_doc_blockers'
+
+
+def income_rows(app):
+    return [(r['doc_type'], r.get('member', ''), r['state']) for r in required_doc_rows(app) if r['card'] == 'income']
+
+
+class EveryGateCodeIsARowTests(IncomeHomesBase):
+    """Review round 3: a code the gate emits that no expected slot names still becomes a row."""
+
+    MOTHER_NAME = 'Kamala A/P Suppiah'
+    MOTHER_NRIC = '000101-14-5002'
+
+    def test_the_owners_example_the_mothers_str_with_only_the_fathers_ic(self):
+        for route, kw in (('salary', {}), ('str', {'members': (), 'earner': 'father'})):
+            with self.subTest(route=route):
+                app = self._app(route=route, **kw)
+                _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
+                _str_doc(app, recipient_name=self.MOTHER_NAME, recipient_nric=self.MOTHER_NRIC)
+                income = income_rows(app)
+                self.assertIn(('parent_ic', 'mother', 'missing'), income)
+                self.assertIn(('parent_ic', 'father', 'uploaded'), income)
+
+    def test_the_familys_own_str_with_the_earners_ic_is_uploaded(self):
+        app = self._app(route='str', members=(), earner='father')
+        _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
+        _str_doc(app, recipient_name=FATHER_NAME, recipient_nric=FATHER_NRIC)
+        income = income_rows(app)
+        self.assertIn(('str', '', 'uploaded'), income)
+        self.assertIn(('parent_ic', 'father', 'uploaded'), income)
+        self.assertEqual([i for i in income if i[2] != 'uploaded'], [])
+
+    def test_str_needs_recipient_ic_is_a_missing_row_with_its_member(self):
+        app = self._app(route='str', members=(), earner='father')
+        with mock.patch(GATE, return_value=['str_needs_recipient_ic:mother']):
+            self.assertIn(('str_needs_recipient_ic', 'mother', 'missing'), income_rows(app))
+
+    def test_income_document_unreadable_is_a_missing_row(self):
+        app = self._app()
+        with mock.patch(GATE, return_value=['income_document_unreadable']):
+            self.assertIn(('income_document_unreadable', '', 'missing'), income_rows(app))
+
+    def test_a_stranger_str_is_missing_not_uploaded(self):
+        app = self._app(route='str', members=(), earner='father')
+        create_document(app, 'str')
+        with mock.patch(GATE, return_value=['str_not_household']):
+            income = income_rows(app)
+        self.assertIn(('str', '', 'missing'), income)
+        self.assertNotIn(('str', '', 'uploaded'), income)
+
+    def test_a_str_still_being_checked_is_checking_not_uploaded(self):
+        app = self._app(route='str', members=(), earner='father')
+        create_document(app, 'str')
+        with mock.patch(GATE, return_value=['ic_service_down']):
+            income = income_rows(app)
+        self.assertIn(('str', '', 'checking'), income)
+        self.assertNotIn(('str', '', 'uploaded'), income)
+
+    def test_our_side_still_checking_on_the_salary_route_is_a_neutral_row(self):
+        app = self._app()
+        with mock.patch(GATE, return_value=['ic_service_down']):
+            income = income_rows(app)
+        self.assertIn(('income_checking', '', 'checking'), income)
+        self.assertNotIn('missing', [i[2] for i in income if i[0] == 'income_checking'])
+
+    def test_an_unapproved_letter_is_a_missing_evidence_row_with_the_reason(self):
+        app = self._app()
+        with mock.patch(GATE, return_value=['income_doc_unapproved:father']):
+            rows = [r for r in required_doc_rows(app) if r['doc_type'] == 'income_evidence']
+        self.assertEqual([(r['state'], r.get('reason')) for r in rows], [('missing', 'unapproved')])
+
+
+class RowsNotServedTests(TestCase):
+    def test_a_failure_serves_none_not_an_empty_list(self):
+        from apps.scholarship.serializers_admin.detail_blocks import ServesTheDetailBlocks
+        app = make_application('shortlisted')
+        with mock.patch('apps.scholarship.serializers_admin.detail_blocks.required_doc_rows', side_effect=ValueError('x')):
+            self.assertIsNone(ServesTheDetailBlocks().get_required_doc_rows(app))

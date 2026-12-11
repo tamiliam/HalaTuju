@@ -5449,6 +5449,8 @@
       "docsDrawer": {
         "routeNotChosen": "Depends on the income route",
         "routeNotChosenNote": "the route is not chosen yet",
+        "stillChecking": "we are still checking this",
+        "needsSigning": "needs signing and stamping",
         "uploadedCount": "{uploaded} of {total} uploaded",
         "noteGreen": "Accepted, with a note: {note}",
         "reason": {
@@ -5644,7 +5646,8 @@
           "check": "Check",
           "unread": "Unread",
           "missing": "Missing",
-          "waiting": "Waiting"
+          "waiting": "Waiting",
+          "checking": "Checking"
         },
         "fact": {
           "date": "Date",
@@ -5705,6 +5708,9 @@
           "income_evidence": "income evidence (payslip, EPF or a signed income letter)",
           "reference_letter": "Reference letter",
           "income_incomplete": "Household income (details not given yet)",
+          "str_needs_recipient_ic": "STR recipient's IC (number page)",
+          "income_document_unreadable": "A clearer income document",
+          "income_checking": "Income document check",
           "school_leaving_cert": "School-leaving certificate",
           "semester_result": "Semester result slip",
           "water_bill": "Water bill",

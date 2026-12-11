@@ -5449,6 +5449,8 @@
       "docsDrawer": {
         "routeNotChosen": "Bergantung pada laluan pendapatan",
         "routeNotChosenNote": "laluan belum dipilih",
+        "stillChecking": "kami masih menyemaknya",
+        "needsSigning": "perlu ditandatangani dan dicop",
         "uploadedCount": "{uploaded} daripada {total} dimuat naik",
         "noteGreen": "Diterima, dengan catatan: {note}",
         "reason": {
@@ -5644,7 +5646,8 @@
           "check": "Semak",
           "unread": "Belum dibaca",
           "missing": "Tiada",
-          "waiting": "Menunggu"
+          "waiting": "Menunggu",
+          "checking": "Sedang disemak"
         },
         "fact": {
           "date": "Tarikh",
@@ -5705,6 +5708,9 @@
           "income_evidence": "bukti pendapatan (slip gaji, KWSP atau surat pengesahan pendapatan)",
           "reference_letter": "Surat rujukan",
           "income_incomplete": "Pendapatan isi rumah (butiran belum diberikan)",
+          "str_needs_recipient_ic": "IC penerima STR (muka surat nombor)",
+          "income_document_unreadable": "Dokumen pendapatan yang lebih jelas",
+          "income_checking": "Semakan dokumen pendapatan",
           "school_leaving_cert": "Sijil berhenti sekolah",
           "semester_result": "Slip keputusan semester",
           "water_bill": "Bil air",

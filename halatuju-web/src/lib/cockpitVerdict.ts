@@ -167,7 +167,7 @@ export function groupDocumentsByFact(
 /** Request #90 P2e: one REQUIRED document as the api serves it (`required_doc_rows`): the card it
  *  is listed under, its code, and whether it is on file ('uploaded'), not on file ('missing'), or
  *  cannot be asked yet ('waiting': the income route is not chosen). */
-export interface RequiredDocRow { card: string; doc_type: string; state: 'uploaded' | 'missing' | 'waiting'; member?: string }
+export interface RequiredDocRow { card: string; doc_type: string; state: 'uploaded' | 'missing' | 'waiting' | 'checking'; member?: string; reason?: string }
 
 /** The served required-document rows filed under the drawer's sections (the card is the section key;
  *  an unknown card is `other`), plus the "x of y uploaded" count (waiting rows are not counted).

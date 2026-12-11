@@ -284,6 +284,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           // Request #90 P2e: a REQUIRED document the programme asks for. Missing = not on file (red);
           // Waiting = cannot be asked yet because the income route is not chosen (neutral).
           const INCOME_SLOT_TYPES = new Set(['str', 'parent_ic', 'income_evidence', 'birth_certificate', 'guardianship_letter'])
+          const ODD_INCOME_TYPES = new Set(['str_needs_recipient_ic', 'income_document_unreadable', 'income_checking'])
           const requiredRow = (r: RequiredDocRow) => (
             <li key={`req-${r.card}-${r.doc_type}-${r.member || ''}`} data-testid={`required-${r.state}-${r.doc_type}${r.member ? `-${r.member}` : ''}`}
               className="flex items-center gap-2 py-2.5 md:rounded-lg md:border md:border-dashed md:border-ground-200 md:p-2.5">
@@ -291,16 +292,19 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
               <div className="flex-1 min-w-0">
                 <span className="text-sm font-medium text-ground-500">
                   {r.doc_type === 'income_proof' ? t('admin.scholarship.docsDrawer.routeNotChosen')
-                    : r.doc_type === 'income_incomplete' ? t('admin.scholarship.docsDrawer.type.income_incomplete')
+                    : r.doc_type === 'income_incomplete' || ODD_INCOME_TYPES.has(r.doc_type) ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
                     : r.card === 'income' && r.member !== undefined && INCOME_SLOT_TYPES.has(r.doc_type) ? slotLabel(r.doc_type, r.member)
                     : TYPE_KEYS.has(r.doc_type) || r.doc_type === 'higher_results' || r.doc_type === 'semester_result'
                       ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`) : r.doc_type}
                 </span>
                 <span className="text-xs md:text-[11px] text-ground-400"> — {r.state === 'waiting'
-                  ? t('admin.scholarship.docsDrawer.routeNotChosenNote') : t('admin.scholarship.docsDrawer.notUploaded')}</span>
+                  ? t('admin.scholarship.docsDrawer.routeNotChosenNote')
+                  : r.state === 'checking' ? t('admin.scholarship.docsDrawer.stillChecking')
+                  : r.reason === 'unapproved' ? t('admin.scholarship.docsDrawer.needsSigning')
+                  : t('admin.scholarship.docsDrawer.notUploaded')}</span>
               </div>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${r.state === 'waiting' ? 'bg-ground-100 text-ground-600' : 'bg-critical-100 text-critical-600'} ${PHONE_PILL_SM}`}>
-                {t(`admin.scholarship.docsDrawer.pill.${r.state === 'waiting' ? 'waiting' : 'missing'}`)}
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${r.state === 'waiting' || r.state === 'checking' ? 'bg-ground-100 text-ground-600' : 'bg-critical-100 text-critical-600'} ${PHONE_PILL_SM}`}>
+                {t(`admin.scholarship.docsDrawer.pill.${r.state === 'waiting' ? 'waiting' : r.state === 'checking' ? 'checking' : 'missing'}`)}
               </span>
             </li>
           )
