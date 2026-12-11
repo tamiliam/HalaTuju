@@ -73,7 +73,7 @@ class AdminScholarThanksReviewView(_ThanksBase):
     nobody which exist), then the decide rule (`may_decide_thanks`), then the body."""
 
     def post(self, request, pk, message_id):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         # org-fence: the message is looked up only inside `app`, which came through _file_for.

@@ -200,7 +200,7 @@ class ThanksOnTheScholarFileTest(TestCase):
         r = self._get(person)
         self.assertEqual(r.status_code, 404, r.content)
         self.assertNotIn('Please write it again.', r.content.decode())
-        self.assertEqual(self._post(person, {'action': 'approve'}).status_code, 403)
+        self.assertEqual(self._post(person, {'action': 'approve'}).status_code, 404)
 
     def test_a_mentor_login_of_another_student_reads_404_and_posts_403(self):
         login = self._mentor_of(self.other_app)

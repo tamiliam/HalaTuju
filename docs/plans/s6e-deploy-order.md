@@ -57,6 +57,7 @@ who also mentors, are unchanged.
 - L4: thank-yous hidden from mentors (see above).
 - L5 and N1: tests for a real phone value and a blank one, the ignored sub-state filter, an admin who mentors (every note, the full history, the `/me` flag true with the admin's file).
 - N2: the unreachable mentor branches in the letters read and the file payload are removed.
+- Review round 2 (fresh Opus, 11 Dec 2026): SHIP. Its one LOW, L-a, is done: the thank-you review POST also answers 404 to a team member who mentors (was 403), the same as the read. Part 2 caution (N-a): the web narrows a scholar's file on the file's `mentor_view`, never on the `/me` flag `mentor_scholars` (that flag is true for an admin who also mentors; it only shows the menu entry).
 - Web, for part 2: the Overview still mounts the thank-you card and the compact activity list for a mentor; both reads now answer 404, so part 2 must not draw them on `mentor_view`.
 
 ## Phone check (with part 2)
