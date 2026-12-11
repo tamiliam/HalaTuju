@@ -271,8 +271,14 @@ def upload_kind(application, request_code: str = '') -> str:
 
 
 def submitted(application) -> bool:
-    """Past the Step-4 Submit — both actions are closed (fixes 1+2)."""
-    return getattr(application, 'profile_completed_at', None) is not None
+    """Past the Step-4 Submit, by S1's ONE test (review round 1, finding 7:
+    `profile_sync_rule.submitted_q`, through the courses door): either stamp, or a status only a
+    submitted case reaches. The student actions ask the lock instead (`views_results`)."""
+    if application is None or getattr(application, 'pk', None) is None:
+        return False
+    from apps.courses import public as courses_public
+    return type(application).objects.filter(
+        pk=application.pk).filter(courses_public.profile_sync_rule.submitted_q()).exists()
 
 
 def _note(application, kind, **fields):
@@ -458,3 +464,23 @@ def clear_to_spm(application, *, by: str = 'student') -> dict:
     logger.info('AUDIT results_cleared_to_spm app=%s profile=%s cleared=%s submitted=%s',
                 application.id, profile.pk, before, application.profile_completed_at is not None)
     return note
+
+
+_SCORED_BEFORE_SUBMIT = ('submitted', 'shortlisted')
+
+
+def note_profile_switch(profile, *, kind, cleared, cgpa):
+    """Data Safety S3 review round 1 (finding 5): the profile-side clears (the warned switch to SPM,
+    `results_switch.apply_spm_switch`, kind 'only_spm'; the one-higher-qualification clear, kind
+    `results_switch.ROUTE_SWITCHED`, which the cockpit draws no line for yet) leave the same reviewer note as "SPM results only" on every application the
+    engine has scored but that is not yet Submitted (status submitted / shortlisted, outside S1's
+    "submitted"): it was scored on results she no longer holds. A Submitted case never gets here
+    (the lock refuses the clear). Returns the applications noted."""
+    from apps.courses import public as courses_public
+    apps = list(profile.scholarship_applications.filter(status__in=_SCORED_BEFORE_SUBMIT)
+                .exclude(courses_public.profile_sync_rule.submitted_q()))
+    for application in apps:
+        _note(application, kind, cleared=cleared, cgpa=cgpa, by='student')
+        logger.info('AUDIT results_switched_on_profile app=%s profile=%s kind=%s cleared=%s',
+                    application.id, profile.pk, kind, cleared)
+    return apps

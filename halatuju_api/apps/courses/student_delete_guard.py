@@ -29,8 +29,17 @@ verdict, the documents and any money all pointed at nobody.
 
 A case that blocks on neither (withdrawn, expired, rejected, or closed without an award) keeps its
 row: the delete only clears its ``profile`` link, as before.
+
+3. EVERY DELETE PATH ASKS IT (review round 1, finding 3): a ``pre_delete`` receiver on
+   `StudentProfile` (`connect`, from `CoursesConfig.ready`) raises `StudentDeleteRefused` for a
+   protected student, so the Django admin's delete page, its bulk action, a queryset delete and a
+   shell all stop, not only the API view (which still answers its 409 body first). The receiver runs
+   inside the delete's own transaction, so the check and the delete are one unit.
 """
-from .profile_sync_rule import submitted_q
+from django.db.models import ProtectedError
+from django.db.models.signals import pre_delete
+
+from .profile_sync_rule import open_submitted_q
 
 CODE = 'student_has_submitted_case'
 MESSAGE = ('This student has a submitted scholarship case. Close or withdraw the case first, '
@@ -40,22 +49,23 @@ AWARDED_CODE = 'student_has_awarded_case'
 AWARDED_MESSAGE = ('This student has a scholarship case that was awarded. The case must keep its '
                    'student, so the student cannot be deleted.')
 
-#: Statuses after which a case no longer blocks the delete (rejected is handled on its own below).
-ENDED_STATUSES = frozenset({'closed', 'withdrawn', 'expired'})
-
 
 def live_submitted_cases(profile):
-    """The student's applications that are submitted (or later) and not ended."""
-    return (profile.scholarship_applications.filter(submitted_q())
-            .exclude(status__in=ENDED_STATUSES)
-            .exclude(status='rejected', decision_reopened_at__isnull=True))
+    """The student's applications that are submitted (or later) and not ended
+    (`profile_sync_rule.open_submitted_q`)."""
+    return profile.scholarship_applications.filter(open_submitted_q())
+
+
+def awarded_q():
+    """Ever awarded, on either sign (see the module note; the filter's home is
+    `closure.award_ever_made_q`). The held-results lock reads it too (`results_switch`)."""
+    from apps.scholarship.public import award_ever_made_q
+    return award_ever_made_q()
 
 
 def awarded_cases(profile):
-    """The student's applications that were ever awarded, on either sign (see the module note;
-    the filter's home is `closure.award_ever_made_q`)."""
-    from apps.scholarship.public import award_ever_made_q
-    return profile.scholarship_applications.filter(award_ever_made_q())
+    """The student's applications that were ever awarded."""
+    return profile.scholarship_applications.filter(awarded_q())
 
 
 def delete_refusal(profile):
@@ -68,3 +78,25 @@ def delete_refusal(profile):
     if live_submitted_cases(profile).exists():
         return {'error': MESSAGE, 'code': CODE}
     return None
+
+
+class StudentDeleteRefused(ProtectedError):
+    """A delete of a protected student (see the module note). A `ProtectedError`, so the Django
+    admin and any caller that already handles a protected row read it the same way."""
+
+    def __init__(self, profile, refusal):
+        super().__init__(refusal['error'], {profile})
+        self.refusal = refusal
+
+
+def _refuse_protected(sender, instance, **kwargs):
+    refusal = delete_refusal(instance)
+    if refusal:
+        raise StudentDeleteRefused(instance, refusal)
+
+
+def connect():
+    """Hook the guard onto every `StudentProfile` delete (idempotent: one ``dispatch_uid``)."""
+    from .models import StudentProfile
+    pre_delete.connect(_refuse_protected, sender=StudentProfile,
+                       dispatch_uid='data_safety_s3_student_delete_guard')

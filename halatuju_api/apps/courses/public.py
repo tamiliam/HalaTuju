@@ -28,6 +28,7 @@ Rules:
 """
 from . import blank_guard  # Data Safety S2: the one blank-save rule, for scholarship's saves
 from . import profile_sync_rule  # Data Safety S3: the one "submitted" test (SUBMITTED_STATUSES)
+from . import results_switch  # Data Safety S3 review round 1: the one held-results lock
 from . import contrast
 from . import exam_questions as _exam_questions
 from .exam_questions import (
@@ -95,7 +96,7 @@ __all__ = [
     'deletable_now', 'staff_target_manageable', 'staff_target_readable', 'intended_role',
     'delete_fields', 'lock_org_admins_of', 'powers_holder_ids', 'sole_org_admin_ids', 'archive_asked', 'in_a_group_refusal',
     'gift_as_id', 'gift_refusal', 'gift_not_found', 'resolve_gifts',
-    'blank_guard', 'contrast', 'profile_sync_rule',
+    'blank_guard', 'contrast', 'profile_sync_rule', 'results_switch',
     # Module doors (F2b stage 2): the object IS the home module, so patches on it keep working.
     'password_change_flag', 'staff_activity_hook', 'staff_archive', 'staff_gift', 'staff_invitee', 'staff_membership',
     'staff_permissions', 'staff_reinvite', 'staff_tables', 'supabase_admin',

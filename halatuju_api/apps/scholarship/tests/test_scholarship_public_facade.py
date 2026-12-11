@@ -38,6 +38,7 @@ SCHOLARSHIP_HOMES = {
     'is_complete_submission': 'apps.scholarship.services.offer_sync',
     # Data Safety S3 (owner ruling 11 Dec 2026): the student delete guard's "ever awarded" answer.
     'award_ever_made_q': 'apps.scholarship.closure',
+    'note_profile_switch': 'apps.scholarship.results_route',
 }
 SCHOLARSHIP_MODULES = (
     'birth_state', 'constants', 'contact_change', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',

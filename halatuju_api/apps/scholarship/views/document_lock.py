@@ -73,11 +73,12 @@ COMPULSORY_AFTER_SUBMIT = frozenset({'ic', 'parent_ic', 'results_slip', 'higher_
 
 
 def submitted_case(app):
-    """The Data Safety S1 test for "submitted": either stamp, or a status only a submitted case
-    reaches (`profile_sync_rule.SUBMITTED_STATUSES`). A send-back case keeps its first stamp."""
+    """The case a compulsory document is kept for (review round 1, finding 8): the held-results
+    lock's own test, through the courses door (`results_switch.case_locked`): a submitted case still
+    open (S1's "submitted"; a send-back case keeps its first stamp), or a closed case that was ever
+    awarded. A withdrawn, expired, or rejected-not-reopened case releases its documents."""
     from apps.courses import public as courses_public
-    return (app.first_submitted_at is not None or app.profile_completed_at is not None
-            or app.status in courses_public.profile_sync_rule.SUBMITTED_STATUSES)
+    return courses_public.results_switch.case_locked(app)
 
 
 def compulsory_remove_refusal(app, doc_type):

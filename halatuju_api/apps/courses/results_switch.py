@@ -19,8 +19,8 @@ grades beside it clears nothing. Leaving midway sends nothing, so nothing change
 with the warning: a draft (an application never submitted) never locks. "Submitted" is S1's test
 (`profile_sync_rule.submitted_q`: ``first_submitted_at``, ``profile_completed_at`` or a status only a
 submitted case reaches). A submitted case locks until it ENDS: withdrawn, expired, or rejected and
-not reopened. A CLOSED one still locks (it may have been awarded on them, review round 1), and so
-does a REOPENED rejected one (still 'rejected', with ``decision_reopened_at`` set, `services/decline`;
+not reopened. A CLOSED one locks only when it was ever awarded (review round 1, the lead's decision,
+the same award test as the student delete; `locking_q`), and a REOPENED rejected one locks (still 'rejected', with ``decision_reopened_at`` set, `services/decline`;
 it is about to be decided again, round 2). The verdict, the officer's case page and the documents
 were all built on the held results, and they must never change silently. Moving UP (SPM to STPM or
 the third route) is not a clear and is never locked.
@@ -51,17 +51,15 @@ bundle keeps the stored results by dropping the write's results completion (a re
 whole sync). Without such a case (a draft only, or every case ended), or with nothing stored to wipe,
 both clears run as before, and so does the warned switch to SPM.
 """
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 
 from .blank_guard import overwrites_with_blank
 
 from .exam_questions import THIRD_ROUTE, is_tertiary
-from .profile_sync_rule import submitted_q
-
-#: Statuses after which a submitted case no longer rests on the profile's results. NOT 'closed':
-#: a closed case may have been awarded (review round 1). A rejected one only while not reopened.
-_ENDED = frozenset({'withdrawn', 'expired'})
+from .profile_sync_rule import open_submitted_q
+from .student_delete_guard import awarded_q
 
 #: What the switch clears — every results field the guard protects a tertiary holder by, the
 #: STPM co-curriculum ask's marker, and the pre-U institution they completed (a fact about
@@ -78,16 +76,35 @@ _HIGHER_FIELDS = ('higher_cgpa', 'higher_koko', 'higher_institution_type')
 
 
 LOCKED_CODE = 'held_results_locked'
+#: The reviewer note kinds an unlocked profile-side clear leaves (review round 1, finding 5;
+#: `scholarship.results_route.note_profile_switch`). 'only_spm' is the spm-only door's own kind.
+SPM_SWITCHED = 'only_spm'
+ROUTE_SWITCHED = 'switched_route'
 LOCKED_MESSAGE = 'Your application uses the results you hold; contact us to change them.'
 
 
+def locking_q():
+    """An application that locks (see the module note): a submitted case still open
+    (`profile_sync_rule.open_submitted_q`), or a CLOSED case that was ever awarded
+    (`student_delete_guard.awarded_q`; review round 1, the lead's decision: a closed case is decided
+    by the award test alone, so one closed without an award never locks)."""
+    return open_submitted_q() | (Q(status='closed') & awarded_q())
+
+
+def case_locked(application):
+    """True when this one application locks (`locking_q`): the compulsory-document guard and the
+    results doors read it (review round 1, findings 2 and 8)."""
+    if application is None or getattr(application, 'pk', None) is None:
+        return False
+    return type(application).objects.filter(pk=application.pk).filter(locking_q()).exists()
+
+
 def held_results_locked(profile):
-    """True when the student has a SUBMITTED case that still rests on their held results (owner
-    ruling 11 Dec 2026, see the module note): a draft never locks; an ended case does not."""
+    """True when the student has a case that still rests on their held results (owner ruling 11 Dec
+    2026, see the module note): a draft never locks; an ended case does not."""
     if profile is None or getattr(profile, 'pk', None) is None:
         return False
-    return (profile.scholarship_applications.filter(submitted_q()).exclude(status__in=_ENDED)
-            .exclude(status='rejected', decision_reopened_at__isnull=True).exists())
+    return profile.scholarship_applications.filter(locking_q()).exists()
 
 
 def apply_spm_switch(instance, attrs):
@@ -105,6 +122,21 @@ def apply_spm_switch(instance, attrs):
                   for k, v in CLEARED.items()})
     attrs['held_results_cleared_at'] = timezone.now()   # the stamp a stale browser is read against
     return True
+
+
+def switch_note(instance, kind):
+    """What the reviewer note records for a profile-side clear, read off the STORED profile before
+    the write: the results held and the overall CGPA (the spm-only door's own fields)."""
+    from .exam_questions import overall_cgpa, results_held
+    return {'kind': kind, 'cleared': results_held(instance), 'cgpa': overall_cgpa(instance)}
+
+
+def route_clear_note(instance, wiped):
+    """The note for the one-higher-qualification clear of ``wiped``, or None when nothing stored
+    was cleared (an unsaved profile, or no ``wiped`` results on file)."""
+    if instance is None or getattr(instance, 'pk', None) is None or not _stored(instance, wiped):
+        return None
+    return switch_note(instance, ROUTE_SWITCHED)
 
 
 def keep_stored_on_blank(instance, attrs, switched):
@@ -173,6 +205,26 @@ def keep_locked_results(instance, attrs, wiped, quiet):
             {'results_exam_type': [serializers.ErrorDetail(LOCKED_MESSAGE, code=LOCKED_CODE)]})
     _drop_tertiary_completion(attrs)
     return True
+
+
+#: The stored results a blank may not wipe while the lock holds (`keep_locked_on_blank`).
+_LOCKED_RESULT_FIELDS = ('stpm_grades', 'stpm_cgpa', 'stpm_koko') + _HIGHER_FIELDS
+
+
+def keep_locked_on_blank(instance, attrs):
+    """Review round 1 (finding 1): while the lock holds (`held_results_locked`), a BLANK sent for a
+    stored STPM or third-route result field is DROPPED and the stored value stands, from every
+    source (S2's "a blank never overwrites"). Without it an empty ``stpm_grades`` with a null
+    ``stpm_cgpa``, or a null ``higher_cgpa``, cleared the results a submitted case rests on, round
+    the refused switch. A non-empty map is a real change (one wrong subject removed) and passes;
+    the deliberate switch to SPM is refused by `apply_spm_switch` before this runs."""
+    if instance is None or getattr(instance, 'pk', None) is None:
+        return
+    blanks = [f for f in _LOCKED_RESULT_FIELDS
+              if f in attrs and overwrites_with_blank(getattr(instance, f, None), attrs[f])]
+    if blanks and held_results_locked(instance):
+        for f in blanks:
+            attrs.pop(f)
 
 
 def ignore_stale_held_resend(instance, attrs):

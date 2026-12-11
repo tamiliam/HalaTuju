@@ -201,24 +201,34 @@ class TestOwnerRuling11Dec(TestCase):
         self.assertEqual(self._switch(student).status_code, 400)
 
     def test_a_closed_case_refuses(self):
-        for stage in ('closed', 'recommended'):     # funded and closed; closed before an award
-            with self.subTest(stage=stage):
-                student = self._case(stage, status='closed')
-                self.assertTrue(self._flag(student))
-                self.assertEqual(self._switch(student).status_code, 400)
+        """Review round 1 (the lead's decision): a closed case locks only when it was ever awarded."""
+        funded = self._case('closed')                       # funded, then closed
+        self.assertTrue(self._flag(funded))
+        self.assertEqual(self._switch(funded).status_code, 400)
+        awarded = self._case('awarded', status='closed')    # closed straight from awarded
+        self.assertTrue(self._flag(awarded))
+        self.assertEqual(self._switch(awarded).status_code, 400)
+        unawarded = self._case('recommended', status='closed')   # closed before an award
+        self.assertFalse(self._flag(unawarded))
+        self.assertEqual(self._switch(unawarded).status_code, 200)
+        self.assertEqual(StudentProfile.objects.get(pk=unawarded.pk).stpm_grades, {})
 
     def test_the_f8_page_save_follows_the_same_rule(self):
         draft = self._case('shortlisted')
         self.assertEqual(self._matric_page_save(draft).status_code, 200)
         self.assertEqual(StudentProfile.objects.get(pk=draft.pk).stpm_grades, {})
-        for case, update in (('open', {}), ('closed', {'status': 'closed'}),
-                             ('reopened', {'status': 'rejected', 'decision_reopened_at': timezone.now()})):
+        for case, stage, update in (
+                ('open', 'profile_complete', {}), ('closed-awarded', 'closed', {}),
+                ('reopened', 'profile_complete', {'status': 'rejected', 'decision_reopened_at': timezone.now()})):
             with self.subTest(case=case):        # a label: xdist cannot send a datetime in a subtest
-                student = self._case('profile_complete', **update)
+                student = self._case(stage, **update)
                 self.assertEqual(self._matric_page_save(student).status_code, 400)
                 self.assertEqual(StudentProfile.objects.get(pk=student.pk).stpm_grades, STPM)
-        ended = self._case('profile_complete', status='expired')
-        self.assertEqual(self._matric_page_save(ended).status_code, 200)
+        for case, stage in (('expired', 'profile_complete'), ('closed-unawarded', 'recommended')):
+            with self.subTest(case=case):
+                status = 'expired' if case == 'expired' else 'closed'
+                ended = self._case(stage, status=status)
+                self.assertEqual(self._matric_page_save(ended).status_code, 200)
 
     def test_moving_up_after_submit_is_still_allowed(self):
         app = make_application('profile_complete', student=make_student(grades=SPM))

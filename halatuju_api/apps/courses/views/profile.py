@@ -22,6 +22,14 @@ def _scholarship_public():
     return scholarship_public
 
 
+def _note_results_switch(profile, serializer):
+    """Data Safety S3 review round 1 (finding 5): an unlocked profile-side clear of held results
+    leaves the reviewer a note on any scored, not-yet-Submitted application (the scholarship door)."""
+    note = getattr(serializer, 'results_switch_note', None)
+    if note:
+        _scholarship_public().note_profile_switch(profile, **note)
+
+
 def _family_list_errors(profile, validated, open_app=None):
     """Family list P1, the application door's rules read against the stored profile
     (`family.family_save_errors`): the moved-out count may not pass the finished count; on a save
@@ -339,6 +347,7 @@ class ProfileView(APIView):
         # Sprint B: a foreign student is never Bumiputera (`bumiputera.foreign_never_bumi`).
         overrides.update(foreign_never_bumi(profile, serializer.validated_data))
         profile = serializer.save(**overrides)
+        _note_results_switch(profile, serializer)
 
         # Reset verification when contact details actually change. Data Safety S3 (F5): compared
         # normalised, so the same address or number sent again keeps "verified".
@@ -462,6 +471,7 @@ class ProfileSyncView(APIView):
             overrides['name'] = _scholarship_public().identity.student_name_to_store(
                 profile, serializer.validated_data['name'])
         profile = serializer.save(**overrides)
+        _note_results_switch(profile, serializer)
 
         # A `?ref=` code the browser resends on EVERY sign-in: the REFERRAL PARTNER column only,
         # first touch, partner rows only — never the bursary's source (two columns, 2026-10-09).

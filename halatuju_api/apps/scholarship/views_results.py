@@ -2,8 +2,9 @@
 S3b, owner ruling D13, 2026-10-26). The rules live in `results_route`; these views only find the
 caller's application and document and refuse what the note never offers.
 
-⚠ BOTH ARE REFUSED ONCE THE APPLICATION IS SUBMITTED (409 `application_submitted`; adversarial
-review fixes 1+2): after the Step-4 Submit they would wipe results a decision or an award rests on,
+⚠ ALL THREE ARE REFUSED WHILE THE HELD-RESULTS LOCK HOLDS (409 `application_submitted`; adversarial
+review fixes 1+2; Data Safety S3 review round 1: the lock is asked of the person, not only of the
+current application's ``profile_completed_at``): after the Step-4 Submit they would wipe results a decision or an award rests on,
 raise a ticket the frozen requirement can never close, or demote a slip the reviewer has read. The
 reviewer's own request route is the way then.
 
@@ -32,7 +33,13 @@ from .models import ApplicantDocument
 
 
 def _refuse_after_submit(app):
-    if results_route.submitted(app):
+    """Review round 1 (finding 2): the held-results lock, asked of the PERSON
+    (`results_switch.held_results_locked`), so a recommended or closed-and-awarded case beside a new
+    draft still refuses. A case with no profile falls back to this application's own test."""
+    from apps.courses import public as courses_public
+    locked = (courses_public.results_switch.held_results_locked(app.profile) if app.profile_id
+              else results_route.submitted(app))
+    if locked:
         return Response({'error': 'application_submitted', 'code': 'application_submitted'},
                         status=status.HTTP_409_CONFLICT)
     return None

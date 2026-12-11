@@ -23,6 +23,7 @@ from . import (
     staff_lifecycle, staff_mentor, staff_work, usage, whatsapp,
 )
 from .closure import award_ever_made_q
+from .results_route import note_profile_switch
 from .criteria import StoredTreeRefused
 from .family_copy import GUARDED_ROSTER_FIELDS, PATHWAY_CLEARABLE, ROSTER_CLEARABLE
 from .family import (
@@ -48,6 +49,7 @@ __all__ = [
     'PROFILE_PATHWAY_FIELDS', 'Programme', 'apply_split_marker', 'birth_state', 'constants',
     'contact_change',
     'copy_family_roster', 'copy_pathway', 'derive_first_in_family', 'emails', 'award_ever_made_q',
+    'note_profile_switch',
     'family_save_errors', 'gemini', 'has_structured_roster', 'identity', 'invitations',
     'is_complete_submission',
     'mentoring', 'revert_if_profile_incomplete', 'ROSTER_CLEARABLE', 'roster_fields_to_copy',

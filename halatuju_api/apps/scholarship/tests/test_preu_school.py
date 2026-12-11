@@ -140,10 +140,13 @@ class TestTheSwitchToSpm(TestCase):
                 self.assertFalse(held_results_locked(app.profile))
 
     def test_a_closed_application_still_locks(self):
-        """Review round 1: a closed case may have been awarded on the held results."""
+        """Review round 1: a closed case that was awarded on the held results locks; one closed
+        without an award does not (Data Safety S3 review round 1, the lead's decision)."""
         from apps.courses.results_switch import held_results_locked
-        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
-        type(app).objects.filter(pk=app.pk).update(status='closed')
+        unawarded = make_application('profile_complete', student=make_student(**STPM_HOLDER))
+        type(unawarded).objects.filter(pk=unawarded.pk).update(status='closed')
+        self.assertFalse(held_results_locked(unawarded.profile))
+        app = make_application('closed', student=make_student(**STPM_HOLDER))
         self.assertTrue(held_results_locked(app.profile))
         s = ProfileUpdateSerializer(app.profile, data={**SPM_SAVE, 'clear_held_results': True}, partial=True)
         self.assertFalse(s.is_valid())

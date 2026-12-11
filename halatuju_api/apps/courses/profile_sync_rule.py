@@ -146,6 +146,19 @@ def submitted_q():
             | Q(status__in=SUBMITTED_STATUSES))
 
 
+#: Statuses after which a submitted case has ENDED (rejected is read on its own: it ends only while
+#: the decision is not reopened). A closed case is decided by the award test alone (review round 1).
+ENDED_STATUSES = ('closed', 'withdrawn', 'expired')
+
+
+def open_submitted_q():
+    """A submitted case that has not ended (owner ruling 11 Dec 2026): `submitted_q`, less closed,
+    withdrawn, expired, and rejected while ``decision_reopened_at`` is unset. The student delete
+    guard and the held-results lock both read it."""
+    return (submitted_q() & ~Q(status__in=ENDED_STATUSES)
+            & ~Q(status='rejected', decision_reopened_at__isnull=True))
+
+
 def applies(profile):
     """True once any of the student's applications has been submitted (see the module note)."""
     if profile is None or getattr(profile, 'pk', None) is None:
