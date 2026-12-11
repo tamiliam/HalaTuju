@@ -12,7 +12,7 @@ from apps.scholarship import activity, mentoring, results_review
 from apps.scholarship.models import Letter, MentoringSession
 from apps.scholarship.models.activity import EVENT_RESULT_REVIEWED
 from apps.scholarship.tests.factories import authed_client, record_result
-from apps.scholarship.tests.test_mentor_scholars import API, _Base, tabs
+from apps.scholarship.tests.test_mentor_scholars import API, _Base, shown, tabs
 
 UPLOAD = 'apps.scholarship.storage.upload_object'
 GONE = 'gone.officer@example.invalid'
@@ -46,10 +46,12 @@ class TestMentorsSeeNamesNotAddresses(_Base):
         return [e for e in PartnerAdmin.objects.values_list('email', flat=True) if e] + [GONE]
 
     def test_no_staff_address_on_any_tab_a_mentor_reads(self):
+        # S6e part 1 (owner Q1, 11 Dec 2026): a mentor reads only the shown() tabs; the rest answer
+        # 404. Every tab is still swept, so an address can leak through neither kind of answer.
         client = self.client_for()
         for url in tabs(self.app.id):
             r = client.get(url)
-            self.assertEqual(r.status_code, 200, url)
+            self.assertEqual(r.status_code, 200 if url in shown(self.app.id) else 404, url)
             body = r.content.decode().lower()
             for address in self.addresses():
                 with self.subTest(url=url, address=address):
@@ -58,8 +60,10 @@ class TestMentorsSeeNamesNotAddresses(_Base):
     def test_their_names_still_show(self):
         client = self.client_for()
         tab = client.get(f'{API}{self.app.id}/mentoring/').json()
-        self.assertEqual(tab['history'][0]['ended_by']['name'], 'Lead Officer')
-        self.assertEqual(tab['meetings'][0]['logged_by'], {'email': '', 'name': 'Lead Officer', 'role': 'org_admin'})
+        # S6e part 1 (narrow read): a mentor's history entries carry no ended_by at all.
+        self.assertNotIn('ended_by', tab['history'][0])
+        # A meeting someone else logged reads as date + how only (mentor_desk.meeting_dict).
+        self.assertNotIn('logged_by', tab['meetings'][0])
         self.assertEqual(tab['current']['email'], '')
         results = client.get(f'{API}{self.app.id}/results/').json()['results']
         self.assertEqual(results[0]['reviewed_by'], 'Lead Officer')
