@@ -47,7 +47,7 @@ def all_columns(obj):
     return [f.attname for f in obj._meta.concrete_fields if f.attname not in _HOUSEKEEPING]
 
 
-def _norm(value):
+def _empty_as_none(value):
     """Empty values (None, blank text, empty list or dict) all count as 'nothing there'."""
     return None if value in (None, '', [], {}) else value
 
@@ -91,7 +91,7 @@ class Trace:
         for prefix, names, before, getter in self._watched:
             now = getter()
             for n in names:
-                if _norm(getattr(now, n, None)) != _norm(before[n]):
+                if _empty_as_none(getattr(now, n, None)) != _empty_as_none(before[n]):
                     out.add(prefix + n)
         return sorted(out)
 
