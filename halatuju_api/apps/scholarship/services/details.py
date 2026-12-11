@@ -66,6 +66,26 @@ def _guard_blanks(application, data, clear):
     return deeper, fn_data, addr, clear
 
 
+def _start_trace(application, deeper, fn_data, addr):
+    """Data Safety S4 (F17): watch what this save will write. Any failure here (a lookup query, a
+    snapshot) is logged by class and gives an inert trace, so the save itself still runs whole."""
+    from .. import family
+    trace = write_trace.Trace(application, write_trace.DOOR_DETAILS, write_trace.SOURCE_PAGE)
+    try:
+        trace.watch(application, list(deeper) + ['first_in_family', 'parents_occupation'])
+        if application.profile:
+            trace.watch(application.profile, list(addr) + list(family.PROFILE_FAMILY_FIELDS),
+                        prefix='profile.')
+        if fn_data is not None:
+            trace.watch(FundingNeed.objects.filter(application=application).first(), list(fn_data),
+                        prefix='funding_need.',
+                        getter=lambda: FundingNeed.objects.filter(application=application).first())
+    except Exception as exc:
+        write_trace.logger.warning('record_written trace setup failed: %s', type(exc).__name__)
+        trace._dead = True
+    return trace
+
+
 def save_application_details(application, data):
     """Persist deeper-info fields, upsert funding-need, and sync address to profile.
 
@@ -81,14 +101,7 @@ def save_application_details(application, data):
     deeper, fn_data, addr, clear = _guard_blanks(
         application, data, frozenset(data.get('clear_fields') or ()))
     # Data Safety S4 (F17): one trace row for this save (field names, never values).
-    trace = write_trace.Trace(application, write_trace.DOOR_DETAILS, write_trace.SOURCE_PAGE)
-    trace.watch(application, list(deeper) + ['first_in_family', 'parents_occupation'])
-    if application.profile:
-        trace.watch(application.profile, list(addr) + list(family.PROFILE_FAMILY_FIELDS), prefix='profile.')
-    if fn_data is not None:
-        trace.watch(FundingNeed.objects.filter(application=application).first(), list(fn_data),
-                    prefix='funding_need.',
-                    getter=lambda: FundingNeed.objects.filter(application=application).first())
+    trace = _start_trace(application, deeper, fn_data, addr)
     if earners_frozen(application):     # family list P2, review round 1: a stamped list never
         deeper.pop('income_working_members', None)     # moves again; the browser's ticks are ignored
     # Normalise the optional member pool to a safe shape before persisting.

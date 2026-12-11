@@ -21978,3 +21978,9 @@ Owner ruling, 28 Nov 2026 ("1"). Case 513 (submitted, at interviewing, its quiz 
 **Rationale:** two 44 px boxes (`max-md:min-h-11 max-md:min-w-11`) in a column of 140 px (360 wide) or 155 px (390 wide) left a big empty space on the row and pushed the call icon onto its own line. Desktop was fine. The house pattern gives the look the owner asked for and keeps the 44 px tap target, the same way as the Toggle, the InfoTip, the verified tick and the header fact icons (TD-963).
 **Trade-offs:** on a phone the two icons are 4 px apart (16 px apart on desktop). So the two 44 px tap boxes cannot both be centred on their icons: each box is pushed away from the other icon, and they meet in the middle of the gap. The pencil's box reaches 26 px left, over the number; the call icon's box reaches 26 px right, into the page margin. Nothing there is a control. A thumb that lands between the icons can open the wrong dialog; both dialogs have Cancel, and neither saves by itself.
 **Revisit if:** the column gets narrower than 140 px, the number format gets longer than 13 characters, a third icon joins the row, or the owner later chooses B (that needs its own entry and the owner's yes for the mobile-check baseline).
+
+## 2026-12-11 - Data Safety S4: the CGPA backfill audit keeps old and new scores (lead ruling, review r1)
+**Decision:** Owner principle 'no history of old values' applies to student edits; the one-off backfill_stpm_cgpa audit keeps old/new scores because there is no restore; one-line change in log_backfill to drop them.
+**Alternatives considered:** names only, as for student edits (loses the only way to undo a wrong backfill by hand).
+**Rationale:** scores are not identifiers, the run is one-off and it uses `.update()`, so no other record of the old figure exists.
+**Revisit if:** the backfill is run again or a restore tool appears (then drop the values in `write_trace.log_backfill`).

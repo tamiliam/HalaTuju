@@ -15,14 +15,16 @@ genuineness under the current MODEL_VERSION. FORCES billable Gemini reads — ru
 
 Data Safety S4 (F13, 11 Dec 2026): PREVIEW BY DEFAULT. It lists the targeted offers and reads
 nothing unless ``--apply`` is passed; ``--dry-run`` is kept as an alias of the default. An offer on a
-DECIDED application (``family.DECIDED_STATUSES``) is skipped: re-scoring it could move a settled case.
+SETTLED application (``review_sla.TERMINAL``: awarded, active, maintenance, closed, rejected, withdrawn,
+expired) is skipped: re-scoring it could move a settled case. ``recommended`` stays TARGETED on purpose:
+that status is still pre-award and the cron job must keep re-reading its offers (lead ruling, review r1).
 The scheduled job (``cron.py``) passes ``--apply`` itself, so its behaviour is unchanged.
 """
 from django.core.management.base import BaseCommand
 
-from apps.scholarship.family import DECIDED_STATUSES
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.reextract import add_preflight_argument, reextract_document, reread_preflight
+from apps.scholarship.review_sla import TERMINAL as SETTLED_STATUSES
 from apps.scholarship.genuineness.bands import GENUINE_MIN
 
 # Bump for a future targeted offer-rescore pass (e.g. after the next MODEL_VERSION change).
@@ -70,7 +72,7 @@ class Command(BaseCommand):
 
         base = ApplicantDocument.objects.filter(
             doc_type='offer_letter', superseded_at__isnull=True,
-        ).exclude(application__status__in=DECIDED_STATUSES).order_by('id')   # S4: decided cases stay
+        ).exclude(application__status__in=SETTLED_STATUSES - {'recommended'}).order_by('id')   # S4: settled stay
         batch = []
         for doc in base.iterator():
             if _below_genuine(doc) and unprocessed(doc):

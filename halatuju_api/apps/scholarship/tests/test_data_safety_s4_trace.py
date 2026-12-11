@@ -2,6 +2,7 @@
 field names and never values; and `align_institution_to_catalogue` previews by default, writes with
 `--apply` and leaves decided cases alone. (F13 is in `test_reextract_offers.py`, F11 in
 `test_backfill_stpm_cgpa.py`.) Every value below is made up."""
+import sys
 from io import StringIO
 from unittest.mock import patch
 
@@ -92,6 +93,57 @@ class TestDetailsDoor(TestCase):
             save_application_details(app, {'aspirations': SECRET})
         app.refresh_from_db()
         self.assertEqual(app.aspirations, SECRET)
+
+
+class TestSetupFailureNeverFailsTheSave(TestCase):
+    """Review r1: a failing trace SETUP (lookup query, snapshot) must not 500 or half-save a write."""
+
+    def test_put_survives_a_failing_lookup(self):
+        student = make_student()
+        make_application('shortlisted', student=student)
+        with patch('apps.scholarship.write_trace.latest_application', side_effect=RuntimeError('q')):
+            response = _call(ProfileView, 'put', {'father_name': SECRET}, student.pk)
+        self.assertEqual(response.status_code, 200)
+        student.refresh_from_db()
+        self.assertEqual(student.father_name, SECRET)
+
+    def test_sync_survives_a_failing_snapshot(self):
+        student = make_student()
+        app = make_application('shortlisted', student=student)
+        with patch('apps.scholarship.write_trace.deepcopy', side_effect=RuntimeError('d')):
+            response = _call(ProfileSyncView, 'post', {'gender': 'female', 'sync_source': 'page'}, student.pk)
+        self.assertEqual(response.status_code, 200)
+        student.refresh_from_db()
+        self.assertEqual(student.gender, 'female')
+        self.assertEqual(_rows(app), [])
+
+    def test_details_survives_a_failing_funding_need_query(self):
+        from apps.scholarship.models import FundingNeed
+        app = make_application('shortlisted', student=make_student())
+        real_filter = FundingNeed.objects.filter
+
+        def fail_for_the_trace_only(*args, **kwargs):
+            if any(sys._getframe(i).f_code.co_name == '_start_trace' for i in range(1, 6)):
+                raise RuntimeError('q')
+            return real_filter(*args, **kwargs)
+
+        with patch.object(FundingNeed.objects, 'filter', side_effect=fail_for_the_trace_only):
+            save_application_details(app, {'aspirations': SECRET, 'funding_need': {'programme_months': 12}})
+        app.refresh_from_db()
+        self.assertEqual(app.aspirations, SECRET)
+        self.assertEqual(FundingNeed.objects.get(application=app).programme_months, 12)
+        self.assertEqual(_rows(app), [])
+
+
+class TestFirstSaveNamesOnlyRealValues(TestCase):
+    def test_no_funding_need_row_yet_names_only_the_keys_that_got_a_value(self):
+        from apps.scholarship.models import FundingNeed
+        app = make_application('shortlisted', student=make_student())
+        FundingNeed.objects.filter(application=app).delete()
+        save_application_details(app, {'funding_need': {'programme_months': 12, 'categories': [],
+                                                        'funding_note': ''}})
+        (row,) = _rows(app)
+        self.assertEqual(row.meta['fields'], ['funding_need.programme_months'])
 
 
 class TestAlignInstitution(TestCase):

@@ -66,22 +66,28 @@ class TestReextractOffersCommand(TestCase):
         self.assertIn(f'doc{low.id}', out)
         self.assertIn('1 would be processed', out)
 
-    def test_previews_by_default_and_skips_decided_cases(self):
-        """Data Safety S4 (F13): no --apply = a listing, no read; a decided case is never targeted."""
+    def test_previews_by_default_skips_settled_but_keeps_recommended(self):
+        """Data Safety S4 (F13): no --apply = a listing, no read; an awarded case is never targeted,
+        a recommended one still is (the cron job keeps re-reading it)."""
         app = _app('pv')
         low = _offer(app, {'status': 'suspect', 'probability': 0.3})
-        decided = _app('dc')
-        decided.status = 'rejected'
-        decided.save(update_fields=['status'])
-        skipped = _offer(decided, {'status': 'suspect', 'probability': 0.3})
+        rec = _app('rc')
+        rec.status = 'recommended'
+        rec.save(update_fields=['status'])
+        rec_offer = _offer(rec, {'status': 'suspect', 'probability': 0.3})
+        settled = _app('dc')
+        settled.status = 'awarded'
+        settled.save(update_fields=['status'])
+        skipped = _offer(settled, {'status': 'suspect', 'probability': 0.3})
         with patch('apps.scholarship.management.commands.reextract_offers.reextract_document') as m:
             out = self._run()
             self.assertIn(f'doc{low.id}', out)
+            self.assertIn(f'doc{rec_offer.id}', out)
             self.assertNotIn(f'doc{skipped.id}', out)
             self.assertIn('use --apply', out)
             m.assert_not_called()
             self._run(apply=True)
-        self.assertEqual([c.args[0].id for c in m.call_args_list], [low.id])
+        self.assertEqual(sorted(c.args[0].id for c in m.call_args_list), sorted([low.id, rec_offer.id]))
 
     def test_processes_targets_marks_pass_and_is_idempotent(self):
         app = _app('p')

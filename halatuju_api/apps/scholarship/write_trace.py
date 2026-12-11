@@ -5,10 +5,10 @@ tied to a save. Now every write that changes something leaves ONE ``record_writt
 student's file (`student_activity`, staff-only), naming the FIELDS that changed, the DOOR that wrote
 them and the SOURCE of the call. NEVER a value: field names only, so the row holds no personal data.
 
-* door: ``profile_put`` (PUT /profile/), ``profile_sync`` (POST /profile/sync/), ``details`` (the
-  story / details save and the application PATCH, one writer) or ``admin``.
-* source: ``page`` (a deliberate save), ``signin`` (the sign-in resend), ``unmarked`` (an old cached
-  web bundle), ``admin`` (a staff edit).
+* door: ``profile_put`` (PUT /profile/), ``profile_sync`` (POST /profile/sync/) or ``details`` (the
+  story / details save and the application PATCH, one writer).
+* source: ``page`` (a deliberate save), ``signin`` (the sign-in resend) or ``unmarked`` (an old cached
+  web bundle).
 * field names: an application column as is; ``profile.<column>``; ``funding_need.<column>``.
 
 Use: take a `Trace`, ``watch`` the objects the save will write BEFORE it writes, then ``flush``
@@ -18,6 +18,9 @@ application: a profile with no application yet has no file to write on, so it ge
 lost that a file could have held).
 
 A failed log write never fails the student's save (it is already stored): it is logged and dropped.
+The SETUP is guarded the same way: if ``for_profile`` or ``watch`` raises (a lookup query, a deepcopy),
+the exception class is logged and the trace goes inert (``_dead``): later calls do nothing and
+``flush`` returns None, so the save before or after it still runs whole.
 """
 import logging
 from copy import deepcopy
@@ -29,9 +32,8 @@ from .models.activity import EVENT_RECORD_WRITTEN
 
 logger = logging.getLogger(__name__)
 
-DOOR_PROFILE_PUT, DOOR_PROFILE_SYNC, DOOR_DETAILS, DOOR_ADMIN = (
-    'profile_put', 'profile_sync', 'details', 'admin')
-SOURCE_PAGE, SOURCE_SIGNIN, SOURCE_UNMARKED, SOURCE_STAFF = 'page', 'signin', 'unmarked', 'admin'
+DOOR_PROFILE_PUT, DOOR_PROFILE_SYNC, DOOR_DETAILS = 'profile_put', 'profile_sync', 'details'
+SOURCE_PAGE, SOURCE_SIGNIN, SOURCE_UNMARKED = 'page', 'signin', 'unmarked'
 
 #: Columns that move on every save or are the row's own key: never a change worth naming.
 _HOUSEKEEPING = frozenset({'id', 'created_at', 'updated_at', 'supabase_user_id'})
@@ -43,6 +45,11 @@ def all_columns(obj):
     """Every stored column of ``obj`` that can carry an answer (a profile write may touch derived
     columns the serializer never named, so the whole row is watched)."""
     return [f.attname for f in obj._meta.concrete_fields if f.attname not in _HOUSEKEEPING]
+
+
+def _norm(value):
+    """Empty values (None, blank text, empty list or dict) all count as 'nothing there'."""
+    return None if value in (None, '', [], {}) else value
 
 
 def latest_application(profile):
@@ -59,14 +66,23 @@ class Trace:
         self.application = application
         self.door, self.source, self.actor_email = door, source, actor_email
         self._watched = []      # (prefix, names, before, getter)
+        self._dead = False      # set when the setup failed: the trace then does nothing
 
     def watch(self, obj, names=None, prefix='', getter=None):
         """Remember ``names`` of ``obj`` (all its columns when None) as they are now. ``obj`` may be
         None (a row that does not exist yet); then ``getter`` fetches it again at ``flush``."""
-        if names is None:
-            names = all_columns(obj)
-        before = {n: deepcopy(getattr(obj, n, None)) for n in names}
-        self._watched.append((prefix, list(names), before, getter or (lambda: obj)))
+        if self._dead:
+            return self
+        try:
+            if names is None:
+                names = all_columns(obj)
+            # A row that does not exist yet is compared against empty values, so a first save names
+            # only the keys that really received a value.
+            before = {n: deepcopy(getattr(obj, n, None)) if obj is not None else None for n in names}
+            self._watched.append((prefix, list(names), before, getter or (lambda: obj)))
+        except Exception as exc:     # a failing snapshot must never fail the save
+            logger.warning('record_written trace setup failed: %s', type(exc).__name__)
+            self._dead = True
         return self
 
     def changed(self):
@@ -75,13 +91,13 @@ class Trace:
         for prefix, names, before, getter in self._watched:
             now = getter()
             for n in names:
-                if getattr(now, n, None) != before[n]:
+                if _norm(getattr(now, n, None)) != _norm(before[n]):
                     out.add(prefix + n)
         return sorted(out)
 
     def flush(self):
         """Write the one row (or none). Returns the row, or None."""
-        if self.application is None:
+        if self.application is None or self._dead:
             return None
         try:
             fields = self.changed()
@@ -100,7 +116,13 @@ class Trace:
 
 def for_profile(profile, door, source, actor_email=''):
     """A `Trace` on the student's latest application with the whole profile already watched."""
-    trace = Trace(latest_application(profile), door, source, actor_email)
+    try:
+        trace = Trace(latest_application(profile), door, source, actor_email)
+    except Exception as exc:     # the lookup query failed: an inert trace, the save goes on
+        logger.warning('record_written trace setup failed: %s', type(exc).__name__)
+        trace = Trace(None, door, source, actor_email)
+        trace._dead = True
+        return trace
     if trace.application is not None:
         trace.watch(profile, prefix='profile.')
     return trace
