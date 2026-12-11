@@ -285,6 +285,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           // Waiting = cannot be asked yet because the income route is not chosen (neutral).
           const INCOME_SLOT_TYPES = new Set(['str', 'parent_ic', 'income_evidence', 'birth_certificate', 'guardianship_letter'])
           const ODD_INCOME_TYPES = new Set(['str_needs_recipient_ic', 'income_document_unreadable', 'income_checking'])
+          // #90 integration (P2e S2): our card check could not run (the gate's checks_unavailable) - a neutral Checking row.
+          const SYSTEM_ROW_TYPES = new Set(['checks_unavailable'])
           // Review round 4 (B2, S1): why a copy on file is still Missing (the gate refuses it); an unknown reason reads 'refused'.
           const REFUSED_REASONS = new Set(['unreadable', 'not_household', 'str_wrong', 'not_approved', 'stale', 'not_this_year',
             'wrong_person', 'link', 'refused'])
@@ -297,7 +299,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                   {r.doc_type === 'income_proof' ? t('admin.scholarship.docsDrawer.routeNotChosen')
                     : r.doc_type === 'str_needs_recipient_ic' && r.member
                       ? t('admin.scholarship.docsDrawer.strRecipientIcOf', { member: t(`scholarship.docs.income.wizard.member.${r.member}`) })
-                    : r.doc_type === 'income_incomplete' || ODD_INCOME_TYPES.has(r.doc_type) ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
+                    : r.doc_type === 'income_incomplete' || ODD_INCOME_TYPES.has(r.doc_type) || SYSTEM_ROW_TYPES.has(r.doc_type)
+                      ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
                     : r.card === 'income' && r.member !== undefined && INCOME_SLOT_TYPES.has(r.doc_type) ? slotLabel(r.doc_type, r.member)
                     : TYPE_KEYS.has(r.doc_type) || r.doc_type === 'higher_results' || r.doc_type === 'semester_result' || r.doc_type === 'income_evidence'
                       ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)

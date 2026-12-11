@@ -66,13 +66,13 @@ export function factBandOf(
   return rawStatus === 'gap' ? 'unverifiable' : 'unsure'
 }
 
-// The confident "outside this gift's criteria" codes: usually the reason a tile is red. PINNED to the
-// backend `award.CONFIDENT_DISQUALIFIERS` by `__tests__/disqualifier-drift.test.ts`. Request #90 P2b2:
-// `offer_not_official` is no longer one (a not-official offer is a red Type chip, so Can't verify).
 // The "genuineness NOT checked yet" note (an evidence code the subtitle promotes on a tile that
 // is not green).
 const HIGHER_RESULTS_NOT_CHECKED = 'higher_results_not_checked'
 
+// The confident "outside this gift's criteria" codes: usually the reason a tile is red. PINNED to the
+// backend `award.CONFIDENT_DISQUALIFIERS` by `__tests__/disqualifier-drift.test.ts`. Request #90 P2b2:
+// `offer_not_official` is no longer one (a not-official offer is a red Type chip, so Can't verify).
 export const CONFIDENT_DISQUALIFIERS = new Set<string>([
   'income_above_b40_line',
   'pathway_funded_or_abroad',

@@ -348,6 +348,26 @@ class RefusedCopiesAreMissingTests(IncomeHomesBase):
         ic = _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
         self.assertRefused(self._rows(app, ic, 'parent_ic_some_new_red'), 'parent_ic', 'father', 'refused')
 
+    def test_an_untagged_legacy_parent_ic_marks_the_earners_slot(self):
+        # #90 integration (P2e should-fix S1): a blank-tagged legacy copy is keyed by the member it can only
+        # belong to (implied_single_member: the STR earner), never by '' as a stray row of its own.
+        app = self._app(route='str', members=(), earner='father')
+        ic = _doc(app, 'parent_ic', '', name=FATHER_NAME, nric=FATHER_NRIC)
+        rows = self._rows(app, ic, 'income_document_unreadable', unreadable=True)
+        self.assertRefused(rows, 'parent_ic', 'father', 'unreadable')
+        self.assertEqual([r for r in rows if r['card'] == 'income' and r['doc_type'] == 'parent_ic' and not r.get('member')], [])
+
+    def test_an_untagged_payslip_on_the_salary_route_stays_unkeyed(self):
+        # The salary route has no single member to imply (implied_single_member is ''), so nothing is guessed.
+        from apps.scholarship.serializers_admin.detail_blocks import _refused_slot
+        app = self._app()
+        slip = _doc(app, 'salary_slip', '')
+        self.assertEqual(_refused_slot(app, slip), ('income_evidence', ''))
+        app = self._app(route='str', members=(), earner='mother')
+        for doc_type, slot in (('salary_slip', 'income_evidence'), ('epf', 'epf'), ('parent_ic', 'parent_ic')):
+            with self.subTest(doc_type=doc_type):
+                self.assertEqual(_refused_slot(app, _doc(app, doc_type, '')), (slot, 'mother'))
+
     def test_a_real_stale_str_end_to_end(self):
         # No mocks: the gate itself refuses an earlier year's STR; the panel follows it.
         app = self._app(route='str', members=(), earner='father')
@@ -356,6 +376,25 @@ class RefusedCopiesAreMissingTests(IncomeHomesBase):
         from apps.scholarship.services import consent_blockers
         self.assertIn('str_stale:2024', consent_blockers(app))
         self.assertRefused(required_doc_rows(app), 'str', '', 'stale')
+
+
+class ChecksUnavailableTests(TestCase):
+    """#90 integration (P2e review should-fix S2): the gate's ``checks_unavailable`` (our card check raised)
+    is a neutral Checking row, counted, never Missing and never uploaded."""
+
+    def test_a_card_check_fault_is_a_checking_row_not_missing(self):
+        app = make_application('shortlisted')
+        from apps.scholarship.services import consent_blockers
+        with mock.patch('apps.scholarship.services.consent_blockers.live_card_blocks', side_effect=ValueError('x')):
+            codes = consent_blockers(app)
+            self.assertIn('checks_unavailable', codes)
+            rows = required_doc_rows(app, codes=codes)
+        mine = [r for r in rows if r['doc_type'] == 'checks_unavailable']
+        self.assertEqual(mine, [{'card': 'identity', 'doc_type': 'checks_unavailable', 'state': 'checking'}])
+
+    def test_no_fault_no_row(self):
+        app = make_application('shortlisted')
+        self.assertNotIn('checks_unavailable', [r['doc_type'] for r in required_doc_rows(app, codes=[])])
 
 
 class OwnIcCheckingTests(TestCase):

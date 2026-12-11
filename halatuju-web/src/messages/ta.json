@@ -5877,6 +5877,7 @@
           "str_needs_recipient_ic": "STR பெறுநரின் அடையாள அட்டை (எண் பக்கம்)",
           "income_document_unreadable": "தெளிவான வருமான ஆவணம்",
           "income_checking": "வருமான ஆவணச் சரிபார்ப்பு",
+          "checks_unavailable": "எங்கள் ஆவணச் சரிபார்ப்பு",
           "school_leaving_cert": "பள்ளி விடுப்புச் சான்றிதழ்",
           "semester_result": "செமஸ்டர் முடிவுச் சீட்டு",
           "water_bill": "தண்ணீர் பில்",

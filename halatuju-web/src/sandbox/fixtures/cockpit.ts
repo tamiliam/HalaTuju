@@ -162,7 +162,7 @@ export const sandboxCockpitApplication: AdminScholarshipDetail = {
       evidence: [{ code: 'pathway_declared', params: { pathway: 'Bachelor of Chemical Engineering — Universiti Malaya' } }],
       unresolved: [{ code: 'offer_letter_missing', params: {} }],
       band: 'unverifiable',
-      points: 6,
+      points: 18,
       waiting: false,
     },
   ],
@@ -307,8 +307,8 @@ export const sandboxCockpitApplication: AdminScholarshipDetail = {
   ai_fact_bands: { identity: 'certain', academic: 'certain', income: 'probable', pathway: 'unverifiable' },
   ai_card_notes: [
     {
-      card: 'pathway', band: 'unverifiable', points: 6, waiting: false, blocks: false, blockCode: null,
-      found: [{ doc: 'offer_letter', track: 'offer', chip: null, state: 'missing', reason: '', points: 6 }],
+      card: 'pathway', band: 'unverifiable', points: 18, waiting: false, blocks: false, blockCode: null,
+      found: [{ doc: 'offer_letter', track: 'offer', chip: null, state: 'missing', reason: '', points: 18 }],
       rules: [], kind: 'toCertain', needed: [{ doc: 'offer_letter', action: 'upload' }],
     },
   ],

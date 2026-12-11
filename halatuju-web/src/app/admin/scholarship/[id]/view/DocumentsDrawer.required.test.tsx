@@ -182,6 +182,17 @@ describe('P2e: the Documents panel lists every required document', () => {
     expect(row.textContent).not.toContain('Missing')
     expect(screen.getByTestId('uploaded-count').textContent).toBe('(0 of 3 uploaded)')
   })
+  it('#90 integration S2: our card check could not run (checks_unavailable) - a neutral Checking row, not Missing', () => {
+    drawer({ documents: [icDoc], required_doc_rows: [{ card: 'identity', doc_type: 'ic', state: 'uploaded' },
+      { card: 'identity', doc_type: 'checks_unavailable', state: 'checking' }] })
+    const row = screen.getByTestId('required-checking-checks_unavailable')
+    expect(row.textContent).toContain('Our document checks')
+    expect(row.textContent).toContain('Checking')
+    expect(row.textContent).toContain('still checking')
+    expect(row.textContent).not.toContain('Missing')
+    expect(row.textContent).not.toContain('Another required document')
+    expect(screen.getByTestId('uploaded-count').textContent).toBe('(1 of 2 uploaded)')
+  })
   it('an unknown code shows a generic label, never the raw code', () => {
     drawer({ required_doc_rows: [{ card: 'other', doc_type: 'some_new_code', state: 'missing' },
       { card: 'income', doc_type: 'some_new_income_code', state: 'missing', member: 'father' }] })

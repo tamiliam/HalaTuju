@@ -5877,6 +5877,7 @@
           "str_needs_recipient_ic": "STR recipient's IC (number page)",
           "income_document_unreadable": "A clearer income document",
           "income_checking": "Income document check",
+          "checks_unavailable": "Our document checks",
           "school_leaving_cert": "School-leaving certificate",
           "semester_result": "Semester result slip",
           "water_bill": "Water bill",

@@ -152,10 +152,20 @@ _REFUSED_REASON = {
 }
 
 
-def _refused_slot(doc):
+#: The member-tagged income documents: a legacy copy with a blank tag belongs to the STR route's earner.
+_MEMBER_TAGGED_TYPES = ('parent_ic', 'salary_slip', 'epf')
+
+
+def _refused_slot(application, doc):
     """The income slot a refused copy fills: ``(doc_type, member)``. A payslip is that member's income
-    evidence; the STR is the household's; a relationship document is un-suffixed, as its slot is."""
-    dt, member = doc.doc_type, (doc.household_member or '')
+    evidence; the STR is the household's; a relationship document is un-suffixed, as its slot is.
+    A blank-tagged (legacy) parent IC, payslip or EPF is keyed by the member it can only belong to
+    (``implied_single_member``: the STR route's earner, the readers' and the upload guard's own rule), so
+    it marks that member's slot, not a stray '' row (#90 integration, P2e review should-fix S1)."""
+    dt, member = doc.doc_type, (doc.household_member or '').strip()
+    if not member and dt in _MEMBER_TAGGED_TYPES:
+        from ..income_engine.identity_checks import implied_single_member
+        member = implied_single_member(application)
     if dt == 'salary_slip':
         return 'income_evidence', member
     if dt in ('str', 'birth_certificate', 'guardianship_letter'):
@@ -194,7 +204,7 @@ def _fold_refused_copies(application, codes, rows):
         if doc is None:
             _mark_refused(rows, 'income_document_unreadable', '', reason)
             continue
-        doc_type, member = _refused_slot(doc)
+        doc_type, member = _refused_slot(application, doc)
         _mark_refused(rows, doc_type, member, reason)
         if reason == 'link':
             # Request #78: a broken link may be the certificate's or the letter's fault, not the card's.
@@ -225,6 +235,17 @@ def _own_ic_checking(application, codes, live):
         return False
     from ..services.blockers import ic_identity_blockers
     return 'ic_service_down' in ic_identity_blockers(application)
+
+
+def _checks_unavailable_row(codes, rows):
+    """#90 integration (P2e review should-fix S2): our card check raised, so the gate holds consent on the
+    system block ``checks_unavailable`` (consent_blockers) and cannot say which card is red. That hold gets a
+    neutral 'checking' row (ours to finish: counted, never 'uploaded', never a red Missing), under the
+    Identity section, the first of the three cards it covers; so "x of y uploaded" never reads N of N while
+    the gate holds, and nothing tells the officer the student owes a document."""
+    from ..services.consent_blockers import CHECKS_UNAVAILABLE
+    if CHECKS_UNAVAILABLE in codes:
+        rows.append({'card': 'identity', 'doc_type': CHECKS_UNAVAILABLE, 'state': 'checking'})
 
 
 def required_doc_rows(application, codes=None):
@@ -268,6 +289,7 @@ def required_doc_rows(application, codes=None):
         if 'ic' not in required and _own_ic_checking(application, codes, live):
             rows.append({'card': 'identity', 'doc_type': 'ic', 'state': 'checking'})   # the gate waits on it anyway
         _card_held_rows(application, codes, required, live, rows)
+        _checks_unavailable_row(codes, rows)
         route = (getattr(application, 'income_route', '') or '').strip()
         if requirements.asks_for(application, 'document', 'income_proof'):
             if not route:

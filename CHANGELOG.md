@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### chore: Request #90 Sprint 1+2 integration - P2c, P2d1, P2d2, P2e and P2f2 joined on main (2026-12-12, branch land/req90-s12, not live)
+
+- Merged in order on origin/main: P2c (card rules, card notes, consent card blocks, `FAIL_SOFT_ERRORS`, `_consent_gate`), P2d1 (cockpit tiles band only), P2d2 (Blockers box, student consent page), P2e (Documents panel required rows) and P2f2 (Income card points shadow, report-only adapter, idA Identity weight fix; `VERDICT_ENGINE_VERSION` 2026-12-11.3 kept). Where P2c and P2f2 met in `card_blocks.py`, the Income block code (shadow) is kept and the dead `old_card_blocked` stays removed (P2c); the shadow scan lists `card_points_income` as shadow and `card_blocks` as live.
+- P2e review S1: a refused legacy parent IC, payslip or EPF copy with a blank member tag marks the slot of the member it can only belong to (`implied_single_member`, the STR earner), not a stray untagged row (`_refused_slot`).
+- P2e review S2: when our card check raised (the gate's `checks_unavailable`), the Documents panel shows one neutral Checking row ("Our document checks", en with ms/ta drafts), counted and never Missing or uploaded.
+- `oneLocalePerVisitor.test.ts`: test-only helpers in `src/test/` (e.g. `tEn.ts`) are exempt like test files, and a new claim proves no production module imports from that folder.
+- Nits: `cockpitVerdict.ts` comments follow the code order; the sandbox cockpit fixture's missing offer letter is 18 points (key document weights); the P2d1 entry lists its review fixes last.
+
 ### fix: blank space below the case page on a computer (2026-12-11, branch land/docs-list-blank-space, owner freeze exception)
 
 - The Documents card's list (`data-docs-list`, `DocumentsDrawer.tsx`) is a scroll box from md up but was not positioned. Each chip's sr-only words (the field name of a plain chip, the state word of a coloured chip) are `position:absolute`, so they escaped the scroll box and stretched the page, leaving a large blank space below the cockpit on every case with the Documents card (owner phone check, cases 196, 282, 306, 312, 345, 356). Fix: `relative` on the list, the same fix the activity log already has. Phones were not affected (no scroll box there).
@@ -16,10 +24,10 @@ All notable changes to this project will be documented in this file.
 
 ### feat: Request #90 P2d1 - the AI Prediction tiles show the band only, and one row per card says why (2026-12-11, branch feat/req90-p2d1, not live)
 
-- Review r1 fixes: a card is band-only only when a note is served for it; a card with no note (not scored by points, empty or absent `ai_card_notes`) keeps today's subtitle and list, with the #804 start-year reason and the declined line (B1). The Income subtitle skips the interview signals in the server order (S2). "The IC photo cannot be read" only when every IC chip is unreadable (N1). New `cardNotesDrift.test.ts` pins INTERVIEW_SIGNALS to SOFT_EVIDENCE and READ_CHIPS to card_points.WEIGHTS (N2). The row's text column wraps long names (N3). The three "clearer copy" row texts drop the "You can also upload" sentence (S1).
 - Officer cockpit (`VerificationVerdict.tsx`): the Identity, Academic and Pathway tiles show their band only (mock v2, owner "mock ok"). A card still being read is a grey Waiting tile, unless its band is red (a red card blocks). Income keeps today's tile and list until Sprint 3.
 - Under the tiles, "Why the cards are not Certain": one row per Identity, Academic or Pathway card that is not Certain, from the served `ai_card_notes` (Found with points, then Needed, or To make it Certain for a card that does not block). A broken rule leads its row; the Pathway row names the declared course when the offer letter is missing. Soft signals show as one "For the interview" line.
 - `cockpitVerdict.ts`: `cardNoteLines`, `isWaitingTile`, `declaredCourse`, `interviewSignals`; the subtitle no longer promotes "higher results not checked" (only the Income tile has a subtitle now). Types: `CardNote` (new `lib/api/cardNotes.ts`), `ai_card_notes` and band/points/waiting on the verdict fact. New en keys under `admin.scholarship.verdict.notes` with ms/ta drafts. Tests: new `VerificationVerdict.test.tsx` (mock v2 words), updated disqualifier-drift, verdictTileHigherResults, unreadablePhotoScanLine, view.slipExtra.
+- Review r1 fixes: a card is band-only only when a note is served for it; a card with no note (not scored by points, empty or absent `ai_card_notes`) keeps today's subtitle and list, with the #804 start-year reason and the declined line (B1). The Income subtitle skips the interview signals in the server order (S2). "The IC photo cannot be read" only when every IC chip is unreadable (N1). New `cardNotesDrift.test.ts` pins INTERVIEW_SIGNALS to SOFT_EVIDENCE and READ_CHIPS to card_points.WEIGHTS (N2). The row's text column wraps long names (N3). The three "clearer copy" row texts drop the "You can also upload" sentence (S1).
 
 ### feat: Request #90 P2e - the Documents panel lists every required document (2026-12-11, branch feat/req90-p2e, not live)
 
