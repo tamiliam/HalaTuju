@@ -150,7 +150,7 @@ class MyPending(TestCase):
         self.assertEqual(cards['requests'], {'count': 1})
         # TD-503 (S3 / M4b): the approver gets the card too; the credit waits for the armed check first.
         self.assertEqual(cards['wallet_credits'], {'count': 0})
-        self.assertFalse({'my_open', 'qc_awaiting', 'mentees'} & set(cards))
+        self.assertFalse({'my_open', 'qc_awaiting', 'first_meeting'} & set(cards))
 
     def test_finance_gets_the_money_cards_and_no_application_keys(self):
         cards = self.cards(self.finance)
@@ -184,15 +184,21 @@ class MyPending(TestCase):
         self.assertEqual(qc_separation.barred_ids(self.super, apps), set())
 
     def test_a_mentor_counts_current_own_org_mentees_only(self):
-        self.assertEqual(self.cards(self.mentor), {'mentees': {'count': 3}, 'not_met': {'count': 2},
-                                                   'asked_help': {'count': 1}})
+        # S6e part 1a-C: the mentor's to-do cards only, each with the Scholars filter it opens. The one met
+        # scholar was last seen on 1 Oct 2026, more than the 60-day rhythm ago.
+        mid = self.mentor.mentor_id
+        self.assertEqual(self.cards(self.mentor), {
+            'meeting_due': {'count': 1, 'filter': {'rhythm': 'meeting_due', 'mentor': mid}},
+            'first_meeting': {'count': 2, 'filter': {'rhythm': 'first_meeting', 'mentor': mid}},
+            'asked_help': {'count': 1, 'filter': {'mentoring': 'asked_for_help', 'mentor': mid}}})
 
     def test_a_two_role_person_gets_both_sets(self):
         cards = self.cards(self.both)
         self.assertEqual(cards['my_open'], {'count': 1})
-        self.assertEqual(cards['mentees'], {'count': 1})
-        self.assertEqual(cards['not_met'], {'count': 1})
-        self.assertEqual(cards['asked_help'], {'count': 0})
+        self.assertEqual(cards['first_meeting']['count'], 1)
+        self.assertEqual(cards['meeting_due']['count'], 0)
+        self.assertEqual(cards['asked_help']['count'], 0)
+        self.assertFalse({'mentees', 'not_met'} & set(cards))
 
     def test_a_super_reads_the_pooled_platform(self):
         cards = self.cards(self.super)

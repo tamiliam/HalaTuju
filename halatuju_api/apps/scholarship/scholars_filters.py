@@ -93,6 +93,12 @@ def rhythms():
         default_rhythm()}
 
 
+def rhythms_of(apps):
+    """`rhythms()` for these files only, from their LOADED cohorts (`select_related`; no read)."""
+    days = (getattr(getattr(a, 'cohort', None), 'mentor_meet_every_days', None) for a in apps)
+    return {default_rhythm() if d is None else d for d in days} | {default_rhythm()}
+
+
 def rhythm_q(kind, every=None, today=None):
     """The rows of one rhythm kind (module docstring), on a queryset ANNOTATED by `scholars.annotate` and
     `with_anchor` (`rhythm_filter` does both). `every` = `rhythms()` (read here when not given)."""

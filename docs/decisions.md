@@ -1,5 +1,12 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-12 — A mentor's Overview cards are the to-do cards: Meeting due, First meeting, Asked for help (plan 3a, owner 11 Dec; S6e part 1a-C)
+
+- **What a mentor sees (plan 3a "mentoring details", owner 11 Dec 2026).** A mentor's pending cards on the Overview are now `meeting_due`, `first_meeting` and `asked_help` only; `mentees` and `not_met` go. Each card carries `filter`, the Scholars list query it opens (`rhythm=meeting_due`, `rhythm=first_meeting`, `mentoring=asked_for_help`, plus `mentor=<their mentor id>` so an admin who also mentors opens their own scholars; a mentor-only reader's `?mentor=` is ignored by the list). A mentor whose assignments have all ended gets no card.
+- **Counted by the list's own rules (`my_pending._mentor_cards`).** Their CURRENT scholars only (`mentor_desk.current_assignments`), their OWN meetings only (`scholars.annotate` with their mentor id, `scholars_filters.last_met`), the cohort rhythm from the loaded cohorts (`scholars_filters.rhythms_of`), one aggregate; so a card's count equals the filtered list's. "Asked for help" keeps today's meaning (`scholars.ASKED_FOR_HELP_Q`, the twin of `mentoring_read.help_asked`).
+- **First meeting reads "no meeting of THEIRS with this scholar"**, the list's rule, not "no meeting since the current assignment began": a mentor re-assigned to a scholar they met before sees Meeting due, not First meeting. Same answer on the card and the list.
+- **"Results overdue" is NOT a card yet.** It needs `scholars.custom_lines()`, one more read: 8 queries against the `pending-mentor` budget of 7 (measured 12 Dec 2026). The budget was not raised; a lead question.
+
 ## 2026-12-12 — A mentor sees the published sponsor profile, via pool.profile_published (owner widening 11 Dec; sponsor side unchanged by owner ruling 12 Dec; S6e part 1a-B)
 
 - **The ruling.** A mentor sees the published sponsor profile, via `pool.profile_published`; owner widening 11 Dec 2026 (plan `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` section 3a, "About this scholar" on Profile); sponsor side unchanged by owner ruling 12 Dec 2026 ("Why should the sponsor not see the scholar he sponsored?").
