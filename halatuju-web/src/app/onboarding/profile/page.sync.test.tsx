@@ -322,10 +322,16 @@ describe('Data Safety S2 (owner D2 a): a subject removed on purpose', () => {
   it('names its map in clear_fields once, and forgets it after the sync', async () => {
     localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
     localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
-    markResultsCleared('grades')
+    markResultsCleared('grades', 'phy')
     const sent = await finish()
-    expect(sent.clear_fields).toEqual(['grades'])
+    expect(sent.clear_fields).toEqual(['grades:phy'])
     await waitFor(() => expect(resultsClearFields(localStorage)).toEqual([]))
+  })
+
+  it('a blank state is never sent over a saved one', async () => {
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    const sent = await finish()
+    expect(sent).not.toHaveProperty('preferred_state')
   })
 
   it('no removal sends no clear', async () => {

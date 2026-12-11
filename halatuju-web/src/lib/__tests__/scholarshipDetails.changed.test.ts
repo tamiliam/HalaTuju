@@ -26,11 +26,13 @@ it('a changed answer is sent alone, with no clear', () => {
   expect(diff({ aspirations: 'To heal' })).toEqual({ aspirations: 'To heal' })
 })
 
-it('the family roster travels whole when one of its fields changed', () => {
-  const out = diff({ motherName: 'SAMPLE MOTHER B' })
-  expect(out).toMatchObject({ father_name: 'SAMPLE FATHER', mother_name: 'SAMPLE MOTHER B', siblings_in_school: 0 })
-  expect(out).not.toHaveProperty('aspirations')
-  expect(out).not.toHaveProperty('clear_fields')
+it('inside the roster only the changed key travels, so an old tab cannot resend the rest', () => {
+  expect(diff({ motherName: 'SAMPLE MOTHER B' })).toEqual({ mother_name: 'SAMPLE MOTHER B' })
+})
+
+it('the sibling split travels as a pair (the server reads them together)', () => {
+  expect(diff({ siblingsFinishedTertiary: 2, siblingsFinishedAway: 0 }))
+    .toEqual({ siblings_finished_tertiary: 2, siblings_finished_away: 0 })
 })
 
 it('an emptied funding note is named by its own key', () => {

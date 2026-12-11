@@ -5,12 +5,17 @@ import { forgetResultsClears, markResultsCleared, resultsClearFields } from './r
 
 beforeEach(() => localStorage.clear())
 
-test('each removed map is named once, and forgotten after the sync', () => {
-  markResultsCleared('spm_prereq_grades')
-  markResultsCleared('spm_prereq_grades')
-  markResultsCleared('grades')
-  expect(resultsClearFields(localStorage)).toEqual(['spm_prereq_grades', 'grades'])
+test('each removed subject is named once with its map, and forgotten after the sync', () => {
+  markResultsCleared('spm_prereq_grades', 'addmath')
+  markResultsCleared('spm_prereq_grades', 'addmath')
+  markResultsCleared('grades', 'phy')
+  expect(resultsClearFields(localStorage)).toEqual(['spm_prereq_grades:addmath', 'grades:phy'])
   forgetResultsClears(localStorage)
+  expect(resultsClearFields(localStorage)).toEqual([])
+})
+
+test('an old whole-map marker names nothing (it could wipe every elective)', () => {
+  localStorage.setItem(KEY_RESULTS_CLEARS, JSON.stringify(['grades']))
   expect(resultsClearFields(localStorage)).toEqual([])
 })
 

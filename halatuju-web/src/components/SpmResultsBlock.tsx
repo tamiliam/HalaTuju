@@ -163,7 +163,7 @@ export function useSpmResultsBlock() {
     const id = spmElektifSlots[index]
     if (id) {
       setSpmGrades(prev => { const next = { ...prev }; delete next[id]; return next })
-      markResultsCleared('spm_prereq_grades')     // Data Safety S2 (D2 a): removed on purpose
+      markResultsCleared('spm_prereq_grades', id)     // Data Safety S2 (D2 a): removed on purpose
     }
     setSpmElektifSlots(prev => prev.filter((_, i) => i !== index))
   }

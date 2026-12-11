@@ -5,9 +5,8 @@
  * old values over newer ones, and a field the student emptied on purpose is named in `clear_fields`
  * (the server clears it only if it is optional; a required answer is never cleared).
  *
- * The family list and the pathway travel as whole groups when any of their fields changed: the
- * server's copy to an open application, its family-list rules and the programme guard read them
- * together, exactly as before.
+ * Only the changed keys travel, inside the family list and the pathway too (review round 1); the
+ * server falls back to the stored values for the rest. The sibling split travels as a pair.
  */
 import { isMalaysian } from '@/lib/bumiputera'
 import { changedPayload as changedKeys, isBlank } from '@/lib/changedPayload'
@@ -79,22 +78,18 @@ export function buildProfilePayload(
   }
 }
 
-const FAMILY_KEYS = [
-  'father_name', 'father_occupation', 'father_occupation_other', 'mother_name', 'mother_occupation',
-  'mother_occupation_other', 'other_family_members', 'siblings_in_school', 'siblings_in_tertiary',
-  'siblings_finished_tertiary', 'siblings_finished_away',
-]
-const PATHWAY_KEYS = [
-  'pathway_certainty', 'chosen_pathway', 'pre_u_track', 'pre_u_institution', 'chosen_programme',
-  'pathways_considered', 'uncertainty_reasons', 'uncertainty_note',
-]
+/** Review round 1: only the changed keys travel, inside the family and pathway too, so an old tab
+ *  never resends a filled-in answer over a newer one. The ONE exception is the sibling split pair:
+ *  the server reads them together (`family.apply_split_marker` sets "moved out" to 0 when "finished"
+ *  comes alone), so they always travel as a pair. */
+const SPLIT_KEYS = ['siblings_finished_tertiary', 'siblings_finished_away']
 
 export { isBlank }
 
-/** Only the keys this edit changed (the family and pathway groups whole), plus `clear_fields`
- * naming every sent key the student took from an answer to blank (`lib/changedPayload.ts`). */
+/** Only the keys this edit changed (the sibling split as a pair), plus `clear_fields` naming every
+ * sent key the student took from an answer to blank (`lib/changedPayload.ts`). */
 export function changedPayload(
   full: Record<string, unknown>, base: Record<string, unknown>,
 ): Record<string, unknown> {
-  return changedKeys(full, base, [FAMILY_KEYS, PATHWAY_KEYS])
+  return changedKeys(full, base, [SPLIT_KEYS])
 }

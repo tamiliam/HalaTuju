@@ -173,13 +173,9 @@ export function buildDetailsPayload(f: DetailsFormState): Record<string, unknown
   }
 }
 
-/** The roster travels whole when any of it changed: the server derives first_in_family and
- *  parents_occupation from it and runs the family-list rules on it together. */
-const ROSTER_KEYS = [
-  'father_name', 'father_occupation', 'father_occupation_other', 'mother_name', 'mother_occupation',
-  'mother_occupation_other', 'other_family_members', 'income_nonearning', 'siblings_in_school',
-  'siblings_in_tertiary', 'siblings_finished_tertiary', 'siblings_finished_away',
-]
+/** Review round 1: only the changed keys travel, roster included; the server falls back to the
+ *  stored values. The sibling split is the one pair (`family.apply_split_marker` reads them together). */
+const SPLIT_KEYS = ['siblings_finished_tertiary', 'siblings_finished_away']
 
 /** Data Safety S2 (owner D2): the story Save sends only what the student changed since the last
  *  saved copy (`base`, built from the application the page holds), so a tab left open never resends
@@ -188,7 +184,7 @@ const ROSTER_KEYS = [
 export function changedDetailsPayload(
   full: Record<string, unknown>, base: Record<string, unknown>,
 ): Record<string, unknown> {
-  const out = changedPayload(full, base, [ROSTER_KEYS])
+  const out = changedPayload(full, base, [SPLIT_KEYS])
   const note = (v: unknown) => (v as { funding_note?: unknown } | undefined)?.funding_note
   if ('funding_need' in out && isBlank(note(full.funding_need)) && !isBlank(note(base.funding_need))) {
     out.clear_fields = [...((out.clear_fields as string[] | undefined) ?? []), 'funding_note']

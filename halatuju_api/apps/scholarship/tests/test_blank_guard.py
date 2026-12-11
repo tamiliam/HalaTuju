@@ -202,16 +202,25 @@ class TestTheOwnerCases(TestCase):
         return StudentProfile.objects.get(pk=prof.pk)
 
     def test_removing_the_last_elective_reaches_the_server(self):
+        prof = make_student(exam_type='spm', grades={**CORE, 'addmath': 'C'})
+        self.assertEqual(self._put(prof, {'grades': dict(CORE)}).grades, {**CORE, 'addmath': 'C'})   # S1
+        self.assertEqual(self._put(prof, {'grades': dict(CORE), 'clear_fields': ['grades:addmath']}).grades,
+                         CORE)
+
+    def test_a_named_subject_drops_alone_and_a_whole_map_name_drops_nothing(self):
+        # Review round 1: a marker that outlives its page never wipes the other electives.
         prof = make_student(exam_type='spm', grades=dict(EIGHT))
-        self.assertEqual(self._put(prof, {'grades': dict(CORE)}).grades, EIGHT)   # S1: kept
-        self.assertEqual(self._put(prof, {'grades': dict(CORE), 'clear_fields': ['grades']}).grades, CORE)
+        no_addmath = {k: v for k, v in EIGHT.items() if k != 'addmath'}
+        self.assertEqual(self._put(prof, {'grades': dict(CORE), 'clear_fields': ['grades:addmath']}).grades,
+                         no_addmath)
+        self.assertEqual(self._put(prof, {'grades': dict(CORE), 'clear_fields': ['grades']}).grades,
+                         no_addmath)
 
     def test_the_page_sync_honours_the_clear_and_the_signin_resend_does_not(self):
-        prof = make_student(exam_type='spm', grades=dict(EIGHT))
-        self.assertEqual(_sync(prof, {'grades': dict(CORE), 'clear_fields': ['grades']}, 'signin').grades,
-                         EIGHT)
-        self.assertEqual(_sync(prof, {'grades': dict(CORE), 'clear_fields': ['grades']}, 'page').grades,
-                         CORE)
+        prof = make_student(exam_type='spm', grades={**CORE, 'addmath': 'C'})
+        body = {'grades': dict(CORE), 'clear_fields': ['grades:addmath']}
+        self.assertEqual(_sync(prof, body, 'signin').grades, {**CORE, 'addmath': 'C'})
+        self.assertEqual(_sync(prof, body, 'page').grades, CORE)
 
     def test_a_page_or_unmarked_sync_never_blanks_a_saved_answer(self):
         prof = make_student(preferred_state='Selangor', gender='male')

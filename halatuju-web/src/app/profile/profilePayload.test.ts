@@ -26,16 +26,18 @@ test('a field emptied on purpose is sent and named in clear_fields', () => {
   expect(diff({ contactEmail: '' })).toEqual({ contact_email: '', clear_fields: ['contact_email'] })
 })
 
-test('the family list travels whole when one of its fields changed', () => {
-  const out = diff({ family: { ...BASE.family, motherName: 'SAMPLE B' } })
-  expect(out).toMatchObject({ mother_name: 'SAMPLE B', father_name: 'SAMPLE A', father_occupation: 'factory' })
-  expect(out).not.toHaveProperty('city')
-  expect(out).not.toHaveProperty('clear_fields')
+test('inside the family list only the changed key travels (review round 1)', () => {
+  expect(diff({ family: { ...BASE.family, motherName: 'SAMPLE B' } })).toEqual({ mother_name: 'SAMPLE B' })
 })
 
-test('the pathway travels whole, and an emptied note is named', () => {
-  const out = diff({ pathwayForm: { ...BASE.pathwayForm, uncertaintyNote: '' } })
-  expect(out).toMatchObject({ uncertainty_note: '', pathway_certainty: '', clear_fields: ['uncertainty_note'] })
+test('the sibling split travels as a pair (the server reads them together)', () => {
+  expect(diff({ family: { ...BASE.family, siblingsFinishedTertiary: 2 } }))
+    .toEqual({ siblings_finished_tertiary: 2, siblings_finished_away: 0 })
+})
+
+test('inside the pathway only the emptied note travels, and it is named', () => {
+  expect(diff({ pathwayForm: { ...BASE.pathwayForm, uncertaintyNote: '' } }))
+    .toEqual({ uncertainty_note: '', clear_fields: ['uncertainty_note'] })
 })
 
 test('isBlank matches the server: 0 and false are answers', () => {

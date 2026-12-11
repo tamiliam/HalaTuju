@@ -67,7 +67,7 @@ async function saveFamily(profile: Record<string, unknown>) {
   await waitFor(() => expect(screen.getAllByText('profile.edit').length).toBeGreaterThan(0))
   fireEvent.click(screen.getAllByText('profile.edit')[3])
   fireEvent.change(screen.getByDisplayValue('5'), { target: { value: '6' } })
-  // Data Safety S2: the family list is sent (whole) only when one of its fields changed.
+  // Data Safety S2: only the family keys that changed are sent.
   fireEvent.click(screen.getByTestId('roster'))
   await act(async () => { fireEvent.click(screen.getByText('profile.save')) })
   await waitFor(() => expect(updateMock).toHaveBeenCalled())
@@ -75,25 +75,22 @@ async function saveFamily(profile: Record<string, unknown>) {
 }
 beforeEach(() => { jest.clearAllMocks(); localStorage.clear(); window.history.replaceState({}, '', '/profile') })
 
+// Review round 1: only the changed keys travel, inside the family list too. The split's own
+// normalising (null until answered, moved-out capped) is pinned in familyListContract.test.tsx.
+const UNTOUCHED = ['siblings_finished_tertiary', 'siblings_finished_away', 'other_family_members',
+  'mother_name', 'siblings_in_tertiary']
+
 describe('profile save: family list contract', () => {
-  it('an old row with no members named: finished and moved-out go as null, never 0; every member carries a name key', async () => {
+  it('an old row with no members named: the stored list and split are never resent as null or 0', async () => {
     const p = await saveFamily({ siblings_in_tertiary: 1, other_family_members: [{ role: 'brother', occupation: 'gov' }] })
-    expect(p).toHaveProperty('siblings_finished_tertiary', null)
-    expect(p).toHaveProperty('siblings_finished_away', null)
-    expect(p.other_family_members).toEqual([{ role: 'brother', occupation: 'gov', name: '' }])
+    expect(p).toMatchObject({ father_name: 'SAMPLE FATHER B', household_size: 6 })
+    for (const k of UNTOUCHED) expect(p).not.toHaveProperty(k)
   })
 
-  it('a stored number goes back as it is, with the stored moved-out count', async () => {
+  it('a stored number and member names stay on the server, untouched', async () => {
     const p = await saveFamily({ siblings_in_tertiary: 1, siblings_finished_tertiary: 3, siblings_finished_away: 2,
       other_family_members: [{ role: 'sister', occupation: 'gov', name: 'Sample Name A' }] })
-    expect(p.siblings_finished_tertiary).toBe(3)
-    expect(p.siblings_finished_away).toBe(2)
-    expect(p.other_family_members).toEqual([{ role: 'sister', occupation: 'gov', name: 'Sample Name A' }])
-  })
-
-  it('a stored finished of 0 clears moved-out to 0, and a moved-out above finished is capped', async () => {
-    const p = await saveFamily({ siblings_finished_tertiary: 0, siblings_finished_away: 4 })
-    expect(p.siblings_finished_tertiary).toBe(0)
-    expect(p.siblings_finished_away).toBe(0)
+    for (const k of UNTOUCHED) expect(p).not.toHaveProperty(k)
+    expect(p).not.toHaveProperty('clear_fields')
   })
 })

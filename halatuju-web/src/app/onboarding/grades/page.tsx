@@ -201,7 +201,7 @@ export default function GradesInputPage() {
     setElektifSlots((prev) => prev.filter((_, i) => i !== index))
     if (subjectId) {
       handleGradeClear(subjectId)
-      markResultsCleared('grades')     // Data Safety S2 (D2 a): removed on purpose, sent as a clear
+      markResultsCleared('grades', subjectId)     // Data Safety S2 (D2 a): removed on purpose, sent as a clear
     }
   }
 

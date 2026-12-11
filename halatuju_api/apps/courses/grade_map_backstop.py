@@ -68,18 +68,24 @@ def _carried(value):
     return value not in (None, '')
 
 
+def _removed_subjects(field, clear):
+    """The subjects of ``field`` the save named as removed (``'<map>:<subject>'`` entries)."""
+    prefix = field + ':'
+    return frozenset(name[len(prefix):] for name in clear if name.startswith(prefix))
+
+
 def keep_stored_groups(instance, attrs, source=None, clear=frozenset()):
     """Merge back a stored protected group the incoming map left out (see the module note).
     ``source`` is the sync marker (`profile_sync_rule.source_of`; None for PUT). ``clear`` is the
-    save's explicit clear flag (Data Safety S2, owner D2): a map named in it is a deliberate subject
-    removal (the last elective included) and is written as typed, never on the sign-in resend.
-    Changes ``attrs`` in place; returns the names of the maps it merged into (for tests)."""
+    save's explicit clear flag (Data Safety S2, owner D2): an entry ``'<map>:<subject>'`` is a
+    deliberate removal of that one subject (the last elective included), so it is not merged back;
+    the map's other stored subjects still are (review round 1: never a whole map). Never on the
+    sign-in resend. Changes ``attrs`` in place; returns the names of the maps it merged into."""
     if instance is None or getattr(instance, 'pk', None) is None:
         return []
     merged = []
     for field, (protected, companions, stream) in _MAPS.items():
-        if field in clear and source != SIGNIN:
-            continue                                  # removed on purpose: as typed
+        removed = _removed_subjects(field, clear) if source != SIGNIN else frozenset()
         incoming = attrs.get(field)
         stored = getattr(instance, field, None)
         if not isinstance(incoming, dict) or not incoming or not isinstance(stored, dict) \
@@ -89,7 +95,7 @@ def keep_stored_groups(instance, attrs, source=None, clear=frozenset()):
         if any(protected(k) and _carried(v) for k, v in incoming.items()) \
                 or _stream_changed(instance, attrs, stream):
             continue                                  # the group was sent, or a new stream: as typed
-        kept = {k: v for k, v in stored.items() if protected(k) and _carried(v)}
+        kept = {k: v for k, v in stored.items() if protected(k) and _carried(v) and k not in removed}
         if not kept:
             continue
         attrs[field] = {**incoming, **kept}           # no protected grade was sent to lose

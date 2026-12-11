@@ -140,7 +140,7 @@ export default function ProfileInputPage() {
         gender,
         nationality,
         bumiputera: savedBumiputera,
-        preferred_state: state,
+        ...(state ? { preferred_state: state } : {}),   // Data Safety S2: a blank never sent, as for school
         colorblind,
         disability,
       }
@@ -240,6 +240,7 @@ export default function ProfileInputPage() {
         }
         await refreshProfile()
       } catch (err) {
+        forgetResultsClears(localStorage)   // Data Safety S2 review round 1: a marker never lingers
         // The results never reached the server: moving on would show the old ones (the apply page
         // reads the server's). Only when a retry can work (a network failure: fetch throws a
         // TypeError; a 5xx; a 408 or 429) stay, keep what was typed, and say so. Anything else (a
