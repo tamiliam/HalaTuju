@@ -7,6 +7,8 @@ and only when the save names it in ``clear_fields``. The two owner cases (removi
 switching back to SPM) are pinned at the bottom. Plan: `docs/plans/data-safety-s2-plan.md`. All values
 are made up.
 """
+from unittest.mock import patch
+
 from django.http import QueryDict
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
@@ -149,8 +151,12 @@ class TestTheDoors(TestCase):
 
     # F10: the PUT copy now runs the honest-funnel guard, as the details door does ------------------
     def test_put_copy_reverts_an_incomplete_profile_complete_application(self):
+        # Review round 2: only a case that was complete BEFORE this save (the completeness read is
+        # stubbed: complete before the copy, incomplete after; `test_blank_guard_round2` has the rest).
         app = make_application('profile_complete', cohort=self.cohort, status='profile_complete')
-        self._put(app.profile, {'uncertainty_note': 'A note'})     # a pathway field: the copy runs
+        with patch('apps.scholarship.services.offer_sync.application_completeness',
+                   side_effect=[{'complete': True}, {'complete': False}]):
+            self._put(app.profile, {'uncertainty_note': 'A note'})     # a pathway field: the copy runs
         app.refresh_from_db()
         self.assertEqual((app.uncertainty_note, app.status), ('A note', 'shortlisted'))
 
@@ -171,9 +177,12 @@ class TestTheDoors(TestCase):
                             pre_u_institution='SMK CONTOH')
         self._put(prof, {'pre_u_track': '', 'pre_u_institution': ''})            # stale blanks: kept
         self.assertEqual((prof.pre_u_track, prof.pre_u_institution), ('science', 'SMK CONTOH'))
-        self._put(prof, {'chosen_pathway': 'matric', 'pre_u_track': '', 'pre_u_institution': ''})
+        # Review round 2: the new web names the dependants it emptied; only then do they clear.
+        self._put(prof, {'chosen_pathway': 'matric', 'pre_u_track': '', 'pre_u_institution': '',
+                         'clear_fields': ['pre_u_track', 'pre_u_institution']})
         self.assertEqual((prof.chosen_pathway, prof.pre_u_track, prof.pre_u_institution), ('matric', '', ''))
-        self._put(prof, {'pathway_certainty': 'uncertain', 'chosen_pathway': ''})
+        self._put(prof, {'pathway_certainty': 'uncertain', 'chosen_pathway': '',
+                         'clear_fields': ['chosen_pathway']})
         self.assertEqual((prof.pathway_certainty, prof.chosen_pathway), ('uncertain', ''))
 
     def test_put_copy_never_reverts_for_a_hole_it_did_not_touch(self):

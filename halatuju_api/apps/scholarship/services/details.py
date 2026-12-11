@@ -48,7 +48,8 @@ _CLEARABLE_FUNDING = frozenset({'funding_note'})
 def _guard_blanks(application, data, clear):
     """Data Safety S2 (F2, F4): the deeper answers, the funding need and the address with every
     blank that would overwrite a saved answer dropped (`blank_guard.drop_blank_overwrites`), unless
-    the field is optional and named in ``clear``. Returns (deeper, funding need or None, address)."""
+    the field is optional and named in ``clear``. Returns (deeper, funding need or None, address,
+    the clear set with the derived "other job" clears, which the profile copy must honour too)."""
     from apps.courses import public as courses_public
     blank_guard = courses_public.blank_guard
     deeper = {k: data[k] for k in _DEEPER_FIELDS if k in data}
@@ -61,7 +62,7 @@ def _guard_blanks(application, data, clear):
                                           fn_data, _GUARDED_FUNDING, _CLEARABLE_FUNDING, clear)
     addr = {k: data[k] for k in _PROFILE_ADDRESS_FIELDS if k in data}
     blank_guard.drop_blank_overwrites(application.profile, addr, _PROFILE_ADDRESS_FIELDS)
-    return deeper, fn_data, addr
+    return deeper, fn_data, addr, clear
 
 
 def save_application_details(application, data):
@@ -74,8 +75,10 @@ def save_application_details(application, data):
     from .. import family
     from ..family_earners import earners_frozen
     from ..family_old_words import stored_parents_summary
-    clear = frozenset(data.get('clear_fields') or ())       # Data Safety S2 (D2)
-    deeper, fn_data, addr = _guard_blanks(application, data, clear)
+    # Data Safety S2 (D2). Review round 2: the copy to the profile takes the same clear set as the
+    # application, the derived "other job" clears included, so the two homes never diverge.
+    deeper, fn_data, addr, clear = _guard_blanks(
+        application, data, frozenset(data.get('clear_fields') or ()))
     if earners_frozen(application):     # family list P2, review round 1: a stamped list never
         deeper.pop('income_working_members', None)     # moves again; the browser's ticks are ignored
     # Normalise the optional member pool to a safe shape before persisting.

@@ -12,18 +12,19 @@ in its explicit clear flag (``clear_fields``, a list of field names; never a col
 field cannot be cleared by a blank at all: the student changes it to another real value instead. A
 clear flag naming a required field is ignored. Each door lists its own optional fields.
 
-Derived clears need no flag: an ``*_occupation_other`` text stops applying when the same write
+A derived clear needs no flag: an ``*_occupation_other`` text stops applying when the same write
 (or the saved row) gives that parent an occupation other than ``'other'``
-(`occupation_other_clears`); a new pathway, or turning uncertain, lets the answers that hung on the
-old choice go (`pathway_clears`). Readers only show the text beside ``'other'``
-(`family.occupation_label`).
+(`occupation_other_clears`); readers only show the text beside ``'other'``
+(`family.occupation_label`). A new pathway, or turning uncertain, only makes the answers that hung
+on the old choice CLEARABLE (`pathway_clears`): they clear when the save also names them, as the new
+web does (review round 2: a stale whole-form tab on the old bundle never names them).
 
 Used by: `PUT /profile/` (`views/profile.py`), the story/details PATCH (`scholarship.services.details`),
 the two-way family roster and pathway copies (`scholarship.family_copy`), the school guard
 (`results_switch.keep_stored_on_blank`) and, for the grade maps, the backstop's clear
 (`grade_map_backstop.keep_stored_groups`).
 """
-from .profile_sync_rule import is_empty
+from .profile_sync_rule import is_empty as _s1_is_empty
 
 #: The explicit clear flag's payload key (write-only, never a column).
 CLEAR_KEY = 'clear_fields'
@@ -31,6 +32,14 @@ CLEAR_KEY = 'clear_fields'
 #: The parent occupation codes whose free-text "other" box depends on them.
 _OCCUPATION_OTHER = {'father_occupation_other': 'father_occupation',
                      'mother_occupation_other': 'mother_occupation'}
+
+
+def is_empty(value):
+    """S1's blank (`profile_sync_rule.is_empty`), plus a map whose every value is blank (review
+    round 2: ``{'course_name': ''}`` names nothing, so it is a blank too). 0 and False still answer."""
+    if isinstance(value, dict) and value:
+        return all(is_empty(v) for v in value.values())
+    return _s1_is_empty(value)
 
 
 def overwrites_with_blank(saved, incoming):
@@ -78,10 +87,12 @@ _CERTAIN_DEPENDANTS = ('chosen_pathway', 'chosen_programme')
 
 
 def pathway_clears(stored, data):
-    """The pathway fields whose blank may pass because the student changed what they hang on, in the
-    same write: a NEW non-blank ``chosen_pathway`` lets its track, place and programme go; a
-    ``pathway_certainty`` turning to ``'uncertain'`` lets the chosen pathway and programme go. A real
-    change always goes through (owner rule); a stale blank alone still never does."""
+    """The pathway fields a blank MAY clear because the student changed what they hang on, in the
+    same write: a NEW non-blank ``chosen_pathway`` makes its track, place and programme clearable; a
+    ``pathway_certainty`` turning to ``'uncertain'`` makes the chosen pathway and programme clearable.
+    Clearable only (review round 2): each still clears only when the save names it in
+    ``clear_fields``, as the new web's changed-keys payload does, so a stale tab's whole form (the
+    old bundle names nothing) never wipes a saved pathway."""
     out = set()
     new_pathway = data.get('chosen_pathway')
     if not is_empty(new_pathway) and new_pathway != getattr(stored, 'chosen_pathway', None):

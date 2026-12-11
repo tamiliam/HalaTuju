@@ -266,13 +266,20 @@ def new_member_name_error(raw, stored_members=None):
     return MEMBER_NAME_MISSING if _nameless_members(raw) > _nameless_members(stored_members) else ''
 
 
+#: Data Safety S2 review round 2: the write-only marker the new web sends on EVERY save that carries
+#: a family field (``true``). Its changed-keys payloads (S2) no longer always carry the "finished"
+#: count, so that key alone cannot prove a new client any more. Declared write-only on both
+#: serializers that read it (profile PUT, application details PATCH); never a column, never stored.
+NEW_CLIENT_KEY = 'family_split_client'
+
+
 def is_new_family_client(data):
-    """THE test, on every door, of a save from the web that knows the split (P1): ONLY the
-    ``siblings_finished_tertiary`` key (null too), which the web live before P1 never sends.
-    CONTRACT: the new web sends it on EVERY save that carries any family field (the stored value,
-    null until answered). A member ``name`` key proves nothing: the old profile page sends the
-    member list back as it was served, names and all (review round 2)."""
-    return 'siblings_finished_tertiary' in data
+    """THE test, on every door, of a save from the web that knows the split (P1): the
+    ``siblings_finished_tertiary`` key (null too), which the web live before P1 never sends, or the
+    S2 marker ``NEW_CLIENT_KEY`` (true), which the changed-keys web sends on every save that carries
+    a family field. A member ``name`` key proves nothing: the old profile page sends the member list
+    back as it was served, names and all (review round 2)."""
+    return 'siblings_finished_tertiary' in data or data.get(NEW_CLIENT_KEY) is True
 
 
 #: The split counts and the marker (version 1 reads them otherwise), and with the members, what a

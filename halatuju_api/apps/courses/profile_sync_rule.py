@@ -101,6 +101,8 @@ _OWN_GUARD_FIELDS = (
     # Data Safety S2 (D2): the explicit clear flag; only a page save's grade-map clear is honoured
     # (`grade_map_backstop.keep_stored_groups`), never the sign-in resend's.
     'clear_fields',
+    # Review round 2: the new web's family marker (write-only; the family rule reads it).
+    'family_split_client',
 )
 
 #: ONE entry per field the sync can write. The guard test holds it to `ProfileUpdateSerializer`.

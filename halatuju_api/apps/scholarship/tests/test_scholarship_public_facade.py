@@ -34,6 +34,8 @@ SCHOLARSHIP_HOMES = {
     'ROSTER_CLEARABLE': 'apps.scholarship.family_copy',
     'PATHWAY_CLEARABLE': 'apps.scholarship.family_copy',
     'revert_if_profile_incomplete': 'apps.scholarship.services.offer_sync',
+    # Review round 2: the PUT reads it before its copy, so it never un-submits an old gap.
+    'is_complete_submission': 'apps.scholarship.services.offer_sync',
 }
 SCHOLARSHIP_MODULES = (
     'birth_state', 'constants', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',

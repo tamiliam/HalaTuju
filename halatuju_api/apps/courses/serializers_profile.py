@@ -47,6 +47,9 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     # a page save remove the last subject of a grade map past the backstop (`grade_map_backstop`).
     clear_fields = serializers.ListField(child=serializers.CharField(max_length=60), required=False,
                                          write_only=True, max_length=40)
+    # Data Safety S2 review round 2: the new web's family marker (`scholarship.family.NEW_CLIENT_KEY`),
+    # read by the family rule in the view; dropped in `update`, never a column.
+    family_split_client = serializers.BooleanField(required=False, write_only=True)
     results_completed_at = serializers.DateTimeField(required=False, allow_null=True, write_only=True)
     angka_giliran = serializers.CharField(required=False, allow_blank=True)
     # Family list P1: the sibling split, capped like the application door's counts.
@@ -54,6 +57,12 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
                                                           min_value=0, max_value=20)
     siblings_finished_away = serializers.IntegerField(required=False, allow_null=True,
                                                       min_value=0, max_value=20)
+
+    def update(self, instance, validated_data):
+        """The family marker is a signal for the view's family rule, not an answer: never stored.
+        (`save` hands this a copy, so the view's ``validated_data`` still carries it.)"""
+        validated_data.pop('family_split_client', None)
+        return super().update(instance, validated_data)
 
     def validate_student_signals(self, value):   # #81: an empty quiz never wipes a saved one
         return quiz_signals.keep_saved(getattr(self.instance, 'student_signals', None), value)
@@ -321,6 +330,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             'pathway_certainty', 'chosen_pathway', 'pre_u_track', 'pre_u_institution',
             'chosen_programme', 'pathways_considered', 'uncertainty_reasons', 'uncertainty_note',
             'pre_u_studied_at', 'clear_held_results', 'results_completed_at', 'clear_fields',   # pre-U: NOT pathway
+            'family_split_client',      # Data Safety S2 review round 2: write-only, never stored
         ]
         # NRIC only changes via the validated claim endpoint (/profile/claim-nric/),
         # never an unchecked PUT or sync — closes the soft-NRIC write gap.

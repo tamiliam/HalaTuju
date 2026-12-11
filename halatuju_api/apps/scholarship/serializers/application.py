@@ -155,6 +155,9 @@ class ApplicationDetailsUpdateSerializer(serializers.Serializer):
     # `services.details`, which honours it for the optional answers only.
     clear_fields = serializers.ListField(child=serializers.CharField(max_length=60), required=False,
                                          max_length=40)
+    # Review round 2: the new web's family marker (`family.NEW_CLIENT_KEY`), read by
+    # `family.family_save_errors`; `services.details` saves only its own fields, so never stored.
+    family_split_client = serializers.BooleanField(required=False, write_only=True)
     # "Your story" guided narrative fields (S2 redesign)
     first_in_family = serializers.BooleanField(required=False)
     parents_occupation = serializers.CharField(required=False, allow_blank=True, max_length=STORY_TEXT_MAX)

@@ -96,7 +96,9 @@ def sync_profile_fields(profile, data):
     Write the form's financial + About Me/My Family fields back to the canonical
     profile (commit-on-submit, S9). Only keys that are present and non-None
     overwrite (the form may legitimately omit a field that is already on the
-    profile). Parent/guardian details land in the ``guardians`` JSON list. The
+    profile), and a blank never overwrites a saved answer (Data Safety S2 review round 2,
+    `blank_guard.overwrites_with_blank`: a half-loaded form's empty phone, state, name or call
+    language keeps the stored one; a real new value still wins). Parent/guardian details land in the ``guardians`` JSON list. The
     "Who referred you?" answer is NOT written to the profile at all (sources Sprint D,
     2026-10-19 — neither the chip nor the retired ``source`` column, and never
     ``referred_by_org``): it is the application's own. NRIC is never written here — claim path only.
@@ -114,6 +116,8 @@ def sync_profile_fields(profile, data):
             value = data[field]
             if field in ('school', 'pre_u_studied_at') and not str(value).strip():
                 continue    # a blank school never overwrites a stored one (nor sets a blank)
+            if courses_public.blank_guard.overwrites_with_blank(getattr(profile, field, None), value):
+                continue    # Data Safety S2 review round 2: the same rule as every other door
             if field == 'name':
                 if not identity.name_change_allowed(profile, value):
                     continue
