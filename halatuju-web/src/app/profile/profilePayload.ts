@@ -10,6 +10,7 @@
  * together, exactly as before.
  */
 import { isMalaysian } from '@/lib/bumiputera'
+import { changedPayload as changedKeys, isBlank } from '@/lib/changedPayload'
 import { chosenProgrammeToApi } from '@/lib/scholarship'
 import { siblingSplitPayload, withMemberNames } from '@/lib/familyRosterSave'
 import type { FamilyRosterForm } from '@/components/FamilyRosterFields'
@@ -88,30 +89,12 @@ const PATHWAY_KEYS = [
   'pathways_considered', 'uncertainty_reasons', 'uncertainty_note',
 ]
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-
-/** The server's `is_empty`: null, a blank string, an empty list or an empty object (0 and false are answers). */
-export function isBlank(v: unknown): boolean {
-  if (v == null) return true
-  if (typeof v === 'string') return v.trim() === ''
-  if (Array.isArray(v)) return v.length === 0
-  return typeof v === 'object' && Object.keys(v as object).length === 0
-}
+export { isBlank }
 
 /** Only the keys this edit changed (the family and pathway groups whole), plus `clear_fields`
- * naming every sent key the student took from an answer to blank. */
+ * naming every sent key the student took from an answer to blank (`lib/changedPayload.ts`). */
 export function changedPayload(
   full: Record<string, unknown>, base: Record<string, unknown>,
 ): Record<string, unknown> {
-  const differs = (k: string) => (k in full || k in base) && !same(full[k], base[k])
-  const out: Record<string, unknown> = {}
-  const clear: string[] = []
-  for (const [k, value] of Object.entries(full)) {
-    const group = FAMILY_KEYS.includes(k) ? FAMILY_KEYS : PATHWAY_KEYS.includes(k) ? PATHWAY_KEYS : null
-    if (!(group ? group.some(differs) : differs(k))) continue
-    out[k] = value
-    if (isBlank(value) && !isBlank(base[k])) clear.push(k)
-  }
-  if (clear.length) out.clear_fields = clear
-  return out
+  return changedKeys(full, base, [FAMILY_KEYS, PATHWAY_KEYS])
 }

@@ -123,6 +123,7 @@ export function useProfileEditor(f: ProfileForm) {
         // lost, then re-load the profile so the name shows as held to the IC.
         if ((err as { bodyCode?: string } | null)?.bodyCode !== 'name_locked' || !('name' in payload)) throw err
         const rest = Object.fromEntries(Object.entries(payload).filter(([k]) => k !== 'name'))
+        if (!Object.keys(rest).length) { await loadData(); throw err }   // the name was the only change: nothing saved
         await updateProfile(rest, { token })
         await loadData()
         showToast(t('profile.nameLockedOthersSaved'), 'error')

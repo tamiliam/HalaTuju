@@ -105,6 +105,14 @@ class TestTheDoors(TestCase):
         self._patch(app, {'aspirations': 'To heal', 'justification': '', 'clear_fields': ['justification']})
         self.assertEqual((app.aspirations, app.justification), ('To heal', ''))
 
+    def test_story_page_diff_clears_the_emptied_field_and_leaves_the_rest(self):
+        # The story page's own body (`changedDetailsPayload`): only the emptied field, named.
+        app = self._open_app(app_family_context='We live with our grandmother', app_aspirations='To teach')
+        self._patch(app, {'family_context': ''})            # an old tab's stale blank: kept
+        self.assertEqual(app.family_context, 'We live with our grandmother')
+        self._patch(app, {'family_context': '', 'clear_fields': ['family_context']})
+        self.assertEqual((app.family_context, app.aspirations), ('', 'To teach'))
+
     def test_funding_note_clears_only_when_named(self):
         app = self._open_app()
         self._patch(app, {'funding_need': {'categories': ['fees'], 'funding_note': 'A note'}})

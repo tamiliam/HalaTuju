@@ -248,17 +248,30 @@ describe('identity section', () => {
     await mount()
     editSection(0)
     fireEvent.change(screen.getByLabelText('profile.name'), { target: { value: 'A NEW NAME' } })
+    fireEvent.click(screen.getByText('onboarding.male'))
     profileMock.mockResolvedValue({ ...BASE, name_locked: true })       // what the re-load finds
     await save()
     await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(2))
     expect(updateMock.mock.calls[0][0]).toHaveProperty('name', 'A NEW NAME')
-    const retry = updateMock.mock.calls[1][0]
-    expect(retry).not.toHaveProperty('name')
-    expect(retry).toEqual({})   // Data Safety S2: only changes are sent, and the name was the only one
+    expect(updateMock.mock.calls[1][0]).toEqual({ gender: 'male' })   // Data Safety S2: only the changes, no name
     await waitFor(() => expect(mockToast.showToast).toHaveBeenCalledWith('profile.nameLockedOthersSaved', 'error'))
     editSection(0)
     expect((screen.getByLabelText('profile.name') as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByLabelText('profile.name') as HTMLInputElement).value).toBe('TEST STUDENT')
+  })
+
+  // Data Safety S2, doubt 1: when the name was the only change there is nothing else to save, so no
+  // empty retry and no "other changes saved": the student is told the name is held, and it re-loads.
+  it('a refused name that was the only change is not retried and never reads as saved', async () => {
+    updateMock.mockRejectedValueOnce(Object.assign(new Error('403'), { bodyCode: 'name_locked' }))
+    await mount()
+    editSection(0)
+    fireEvent.change(screen.getByLabelText('profile.name'), { target: { value: 'A NEW NAME' } })
+    profileMock.mockResolvedValue({ ...BASE, name_locked: true })
+    await save()
+    await waitFor(() => expect(mockToast.showToast).toHaveBeenCalledWith('profile.nameLockedContact', 'error'))
+    expect(updateMock).toHaveBeenCalledTimes(1)
+    expect(mockToast.showToast).not.toHaveBeenCalledWith('profile.nameLockedOthersSaved', 'error')
   })
 
   it('a refusal with no name sent is said, and not retried', async () => {
