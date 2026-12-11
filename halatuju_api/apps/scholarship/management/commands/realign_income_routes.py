@@ -14,6 +14,9 @@ Modes (counts and application ids only: no names, NRIC, emails, amounts or docum
     python manage.py realign_income_routes              # COUNT ONLY (read-only)
     python manage.py realign_income_routes --dry-run    # + one line per case, old -> new route
     python manage.py realign_income_routes --apply      # switch them, one locked transaction each
+    ... --application <id> [--application <id> ...]     # any mode, limited to these ids (at most 20)
+With ``--application`` the same selection and guards apply; each named id that is not selected prints
+why (not found, not on str, finished or decided, has an STR, no earner).
 Count and dry-run only SELECT: they never call the switch or anything that re-syncs asks or sends
 mail, and they run in one transaction marked READ ONLY on PostgreSQL (transaction-scoped, never
 session-level: safe through the Supabase pooler), rolled back.
@@ -32,7 +35,7 @@ consented cases are listed on their own line for the owner to check before --app
 """
 import logging
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
 from apps.scholarship import income_route_follow as follow
@@ -56,19 +59,40 @@ def salary_members(application):
     return follow._salary_members(application, earners, []) if earners else []
 
 
-def survey():
-    """Read-only: [(application, members)] for every selected case. Writes nothing."""
-    return [(app, salary_members(app)) for app in stuck_cases()]
+MAX_IDS = 20
 
 
-def _read_only_survey():
+def survey(ids=None):
+    """Read-only: [(application, members)] for every selected case (only ``ids`` when given)."""
+    scope = ScholarshipApplication.objects.filter(pk__in=ids) if ids else None
+    return [(app, salary_members(app)) for app in stuck_cases(scope)]
+
+
+def why_not(application_id):
+    """Why a named id is not selected (read-only), or None when it is."""
+    row = ScholarshipApplication.objects.filter(pk=application_id).first()
+    if row is None:
+        return 'not found'
+    if (row.income_route or '').strip() != 'str':
+        return 'not on str'
+    if follow._skips(row):
+        return 'finished or decided'
+    if row.documents.filter(doc_type='str').exists():
+        return 'has an STR'
+    return None
+
+
+def _read_only_survey(ids=None):
+    """(rows, {id: reason}) for the named ids not selected; one rolled-back READ ONLY transaction."""
     with transaction.atomic():
         if connection.vendor == 'postgresql':
             with connection.cursor() as cur:
                 cur.execute('SET TRANSACTION READ ONLY')
-        rows = survey()
+        rows = survey(ids)
+        found = {app.id: members for app, members in rows}
+        reasons = {i: (why_not(i) or 'no earner') for i in (ids or []) if not found.get(i)}
         transaction.set_rollback(True)
-    return rows
+    return rows, reasons
 
 
 def _may_email(application):
@@ -107,9 +131,14 @@ class Command(BaseCommand):
                           help='One line per selected case, old -> new route (read-only).')
         mode.add_argument('--apply', action='store_true',
                           help='Switch them, one locked transaction per case.')
+        parser.add_argument('--application', action='append', type=int, metavar='ID',
+                            help=f'Limit any mode to this application id (repeatable, at most {MAX_IDS}).')
 
     def handle(self, *args, **opts):
-        rows = _read_only_survey()
+        ids = sorted(set(opts.get('application') or []))
+        if len(ids) > MAX_IDS:
+            raise CommandError(f'--application: at most {MAX_IDS} ids (got {len(ids)}).')
+        rows, reasons = _read_only_survey(ids)
         moving = [app for app, members in rows if members]
         no_earner = [app.id for app, members in rows if not members]
         mode = 'APPLY' if opts['apply'] else ('DRY-RUN' if opts['dry_run'] else 'COUNT ONLY')
@@ -123,6 +152,8 @@ class Command(BaseCommand):
         emails = [app.id for app in moving if _may_email(app)]
         say(f'  ask emails on --apply, upper bound (at most one each, hourly query email): '
             f'{len(emails)} {emails}')
+        for app_id, reason in reasons.items():
+            say(f'  application {app_id}: not selected ({reason})')
         if opts['dry_run']:
             for app in moving:
                 say(f'  application {app.id}: str -> salary')

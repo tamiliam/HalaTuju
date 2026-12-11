@@ -34,7 +34,8 @@ def _on_str(stage, **kw):
     return app
 
 
-class TestRealignIncomeRoutes(TestCase):
+class _Cases(TestCase):
+    """The shared cases (no tests of its own)."""
 
     def setUp(self):
         self.stuck = _on_str('profile_complete')                  # consented, no STR at all
@@ -53,6 +54,9 @@ class TestRealignIncomeRoutes(TestCase):
     def _untouched(self):
         return [_route(a) for a in (self.stuck, self.early, self.live_str, self.staged_str,
                                     self.closed, self.decided, self.salary)]
+
+
+class TestRealignIncomeRoutes(_Cases):
 
     def test_count_selects_only_and_sends_nothing(self):
         before = self._untouched()
@@ -124,3 +128,55 @@ class TestRealignIncomeRoutes(TestCase):
         create_document(application=self.stuck, doc_type='str', storage_path='fake/str/late')
         self.assertFalse(cmd.switch_one(self.stuck.id))
         self.assertEqual(_route(self.stuck), 'str')
+
+
+class TestRealignOneCaseAtATime(_Cases):
+    """``--application <id>`` limits every mode to the named ids, with the same selection and guards."""
+
+    def test_count_limited_to_one_id(self):
+        with mock.patch(SWITCH) as switch:
+            out = _run('--application', str(self.stuck.id))
+        switch.assert_not_called()
+        self.assertIn('COUNT ONLY; selected=1 would-switch=1 no-earner=0', out)
+        self.assertIn(f'would switch str -> salary: [{self.stuck.id}]\n', out)
+        self.assertNotIn('not selected', out)
+
+    def test_dry_run_limited_to_one_id(self):
+        out = _run('--dry-run', '--application', str(self.early.id))
+        self.assertIn(f'  application {self.early.id}: str -> salary\n', out)
+        self.assertNotIn(f'application {self.stuck.id}:', out)
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(_route(self.early), 'str')
+
+    def test_apply_limited_to_one_id(self):
+        out = _run('--apply', '--application', str(self.early.id))
+        self.assertIn(f'switched=1 [{self.early.id}]', out)
+        self.assertEqual((_route(self.early), _route(self.stuck)), ('salary', 'str'))
+
+    def test_a_named_id_not_selected_prints_why(self):
+        missing = ScholarshipApplication.objects.order_by('-id').first().id + 1000
+        args = []
+        for app_id in (self.live_str.id, self.staged_str.id, self.closed.id, self.decided.id,
+                       self.salary.id, missing):
+            args += ['--application', str(app_id)]
+        out = _run('--apply', *args)
+        self.assertIn('selected=0 would-switch=0', out)
+        for app_id, reason in ((self.live_str.id, 'has an STR'), (self.staged_str.id, 'has an STR'),
+                               (self.closed.id, 'finished or decided'),
+                               (self.decided.id, 'finished or decided'),
+                               (self.salary.id, 'not on str'), (missing, 'not found')):
+            self.assertIn(f'  application {app_id}: not selected ({reason})\n', out)
+        self.assertEqual((_route(self.live_str), _route(self.staged_str)), ('str', 'str'))
+
+    def test_a_named_id_with_no_earner_prints_why(self):
+        with mock.patch('apps.scholarship.income_route_follow._earners_if_salary', return_value=[]):
+            out = _run('--application', str(self.stuck.id))
+        self.assertIn(f'  application {self.stuck.id}: not selected (no earner)\n', out)
+
+    def test_at_most_twenty_ids(self):
+        from django.core.management.base import CommandError
+        args = []
+        for app_id in range(1, 22):
+            args += ['--application', str(app_id)]
+        with self.assertRaises(CommandError):
+            _run(*args)
