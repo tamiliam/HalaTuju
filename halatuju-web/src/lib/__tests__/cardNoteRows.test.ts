@@ -8,8 +8,8 @@
 import * as fs from 'fs'
 import * as path from 'path'
 
-import { cardNoteRowWords } from '@/lib/cardNoteRows'
-import { cardNoteLines } from '@/lib/cockpitVerdict'
+import { cardNoteRowWords, READ_CHIPS } from '@/lib/cardNoteRows'
+import { cardNoteLines, READ_CHIPS as COCKPIT_READ_CHIPS } from '@/lib/cockpitVerdict'
 import type { CardNote } from '@/lib/api/cardNotes'
 
 const ADMIN = 'admin.scholarship.verdict.notes'
@@ -54,7 +54,17 @@ const NOTES: CardNote[] = [
   { ...base, card: 'identity', band: 'probable', blockCode: null, blocks: false, kind: 'toCertain',
     found: [{ doc: 'ic', track: 'ic', chip: 'type', state: 'amber', reason: '', points: 10 }],
     needed: [{ doc: 'ic', action: 'clearer' }] },
+  { ...base, card: 'identity', band: 'unverifiable', blockCode: 'identity_unverifiable',
+    found: [
+      { doc: 'ic', track: 'ic', chip: 'name', state: 'red', reason: 'unreadable', points: 30 },
+      { doc: 'ic', track: 'ic', chip: 'ic_no', state: 'red', reason: 'not_readable', points: 30 },
+    ],
+    needed: [{ doc: 'ic', action: 'clearer' }] },
 ] as unknown as CardNote[]
+
+it('READ_CHIPS is the same table as the cockpit\'s', () => {
+  expect(READ_CHIPS).toEqual(COCKPIT_READ_CHIPS)
+})
 
 describe('cardNoteRowWords matches the cockpit row (cardNoteLines)', () => {
   const echo = (key: string, p?: Record<string, string>) => (p ? `${key}${JSON.stringify(p)}` : key)

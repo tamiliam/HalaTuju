@@ -15,11 +15,8 @@ const SCAN: Record<string, string> = {
 }
 const KEYS: Record<string, Record<string, string>> = {
   'scholarship.consent.blocker.income_document_unreadable': SCAN,
-  // Request #90 P2d2: the student's own offer / results lines are now the card-note words (the
-  // old *_unreadable blocker lines went with their codes).
-  'scholarship.consent.notes.need.offer_letter.clearer': FULL,
-  'scholarship.consent.notes.need.results_slip.clearer': FULL,
-  'scholarship.consent.notes.need.higher_results.clearer': FULL,
+  // Request #90 P2d2: the student's offer / results *_unreadable blocker lines went with their
+  // codes; a red card's row now says it (the cockpit's 'clearer copy' words, P2d1 review S1).
   'scholarship.actionCentre.item.offer_unreadable.desc': FULL,
   'scholarship.actionCentre.item.results_slip_unreadable.desc': FULL,
   'scholarship.actionCentre.item.higher_results_unreadable.desc': FULL,
@@ -33,8 +30,8 @@ const get = (msgs: any, key: string): string => key.split('.').reduce((o, k) => 
 describe('unreadable texts offer a photo or scan of the printed document', () => {
   it('pins the English text for one key of each version', () => {
     const en = load('en')
-    expect(get(en, 'scholarship.consent.notes.need.offer_letter.clearer')).toBe(
-      'A clearer copy of the same offer letter: flat, in good light, all four corners showing. ' +
+    expect(get(en, 'scholarship.actionCentre.item.offer_unreadable.desc')).toBe(
+      'The scan was unclear. Please upload a clearer copy. ' +
         'You can also upload a clear photo or scan of the printed document.',
     )
     expect(get(en, 'scholarship.consent.blocker.income_document_unreadable')).toBe(
@@ -44,7 +41,7 @@ describe('unreadable texts offer a photo or scan of the printed document', () =>
   })
 
   for (const loc of ['en', 'ms', 'ta']) {
-    it(`${loc}: each of the 8 texts ends with its sentence, once`, () => {
+    it(`${loc}: each of the 5 texts ends with its sentence, once`, () => {
       const msgs = load(loc)
       for (const [key, version] of Object.entries(KEYS)) {
         const text = get(msgs, key)

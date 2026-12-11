@@ -1964,17 +1964,17 @@
           },
           "results_slip": {
             "upload": "The SPM results slip, in the student's name.",
-            "clearer": "A clearer copy of the same SPM results slip: flat, in good light, all four corners showing. You can also upload a clear photo or scan of the printed document.",
+            "clearer": "A clearer copy of the same SPM results slip: flat, in good light, all four corners showing.",
             "check": "The SPM results slip in the student's name, or the entries corrected to match it."
           },
           "higher_results": {
             "upload": "The final results slip, in the student's name.",
-            "clearer": "A clearer copy of the same results slip: flat, in good light, all four corners showing. You can also upload a clear photo or scan of the printed document.",
+            "clearer": "A clearer copy of the same results slip: flat, in good light, all four corners showing.",
             "check": "The final results slip in the student's name, or the entries corrected to match it."
           },
           "offer_letter": {
             "upload": "The offer letter, in the student's name.",
-            "clearer": "A clearer copy of the same offer letter: flat, in good light, all four corners showing. You can also upload a clear photo or scan of the printed document.",
+            "clearer": "A clearer copy of the same offer letter: flat, in good light, all four corners showing.",
             "check": "The offer letter in the student's name, or the entries corrected to match it."
           },
           "any": {

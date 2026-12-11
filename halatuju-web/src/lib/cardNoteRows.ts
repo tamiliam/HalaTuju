@@ -30,6 +30,16 @@ export interface NoteRowWords {
 }
 
 const UNREADABLE_REASONS = new Set(['not_readable', 'unreadable'])
+/** The value chips of each track: a copy of `cockpitVerdict.READ_CHIPS` (that file holds `admin.*`
+ *  words, so a student route may not import it). Pinned equal by `__tests__/cardNoteRows.test.ts`.
+ *  When every one of them is unreadable, the whole document "cannot be read". */
+export const READ_CHIPS: Record<string, readonly string[]> = {
+  ic: ['name', 'ic_no'],
+  spm_slip: ['results', 'subjects', 'name', 'ic'],
+  stpm: ['kind', 'cgpa', 'results', 'name', 'ic'],
+  higher: ['kind', 'cgpa', 'name', 'ic'],
+  offer: ['pathway', 'name', 'ic_no'],
+}
 /** The chip that IS the broken rule: its sentence is the rule's, so the chip is not repeated. */
 const RULE_CHIP: Record<string, string> = { pathway: 'pathway', academic: 'results' }
 /** The documents a broken rule is about: the rule's own "needed" line replaces theirs. */
@@ -85,7 +95,12 @@ export function cardNoteRowWords(
     const chips = items.filter((x) => x.chip !== null)
     const unread = chips.filter((x) => UNREADABLE_REASONS.has(x.reason))
     if (unread.length) {
-      found.push({ text: tOr(t, `${ns}.cannotRead.${track}`, t(`${ns}.cannotRead.any`, { doc })) })
+      // "The IC photo cannot be read" only when NONE of the document's values could be read (P2d1
+      // review N1); one unreadable chip names just that chip.
+      const values = READ_CHIPS[track]
+      if (values && values.every((c) => unread.some((x) => x.chip === c))) {
+        found.push({ text: tOr(t, `${ns}.cannotRead.${track}`, t(`${ns}.cannotRead.any`, { doc })) })
+      }
       found.push(seg(t(`${ns}.unreadable_${plural(unread)}`, { chips: names(unread) }), pts(sum(unread))))
     }
     for (const state of ['red', 'amber'] as const) {
