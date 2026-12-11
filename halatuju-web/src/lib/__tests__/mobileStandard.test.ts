@@ -952,6 +952,9 @@ describe('the cockpit on a phone', () => {
     const list = (src.match(/<div className="([^"]*)" data-docs-list>/) ?? [])[1] ?? ''
     expect(list.split(' ')).toEqual(expect.arrayContaining(['md:max-h-[28rem]', 'md:overflow-y-auto']))
     expect(list.split(' ').filter((c) => /^(max-h-|overflow-y-)/.test(c))).toEqual([])
+    // A chip's sr-only field name / state word is position:absolute; without `relative` here it escapes the
+    // scroll box and grows the PAGE on desktop (blank space under the cockpit; owner, case 196, 11 Dec 2026).
+    expect(list.split(' ')).toContain('relative')
   })
   test('the activity log scrolls in the page on a phone (its own scroll box is md: only; owner 2026-11-09)', () => {
     const src = readWeb('src/components/admin/ScholarActivity.tsx', 'the activity box')

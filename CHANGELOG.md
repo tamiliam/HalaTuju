@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: blank space below the case page on a computer (2026-12-11, branch land/docs-list-blank-space, owner freeze exception)
+
+- The Documents card's list (`data-docs-list`, `DocumentsDrawer.tsx`) is a scroll box from md up but was not positioned. Each chip's sr-only words (the field name of a plain chip, the state word of a coloured chip) are `position:absolute`, so they escaped the scroll box and stretched the page, leaving a large blank space below the cockpit on every case with the Documents card (owner phone check, cases 196, 282, 306, 312, 345, 356). Fix: `relative` on the list, the same fix the activity log already has. Phones were not affected (no scroll box there).
+- Test: `mobileStandard.test.ts` pins `relative` on the documents list.
+
 ### fix: Request #88 - a one-off command moves the legacy no-STR cases off the STR route (2026-12-11, branch req88-fix484, not live)
 
 - Before request #88 Part 1, one tap on "I have an STR" put a case on the STR route with no STR on file; Part 1's guard now refuses that before consent. A case on STR with no STR and an incomplete salary set is reached by no document read, so it stayed on STR for ever. Owner (11 Dec 2026, "keep the code simple"): the route rule (`income_route_follow`) is NOT changed; an invalid or expired STR keeps today's behaviour (STR route, "upload this year's STR" ask).
