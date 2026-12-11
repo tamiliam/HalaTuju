@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Allow more uploads - reviewers on their assigned cases, and the row only where a grant is possible (2026-12-12, branch side/laptop, owner freeze exception, TD-NEW-grant-button-closed-case)
+
+- Owner (12 Dec 2026): "Add reviewer, park it under the permission"; "no use showing them only to deny later". One rule, one home (`manage_gates`): `may_call_grant_uploads` (the door's 403) = `may_reopen` OR (holder of the `review` switch AND the case assigned to them AND their own organisation AND the case stage OPEN); `may_grant_uploads` (the served `can_grant_uploads`) = that AND NOT `review_writes_closed`. QC gets nothing from `qc`; reassignment drops the old reviewer at once; mentors gain nothing; no referral field is read; no new permission switch; the case-detail budget (38 queries) is unchanged.
+- The allow-more GET serves per slot `grant_open` (case not closed and the type's documents open, `doc_type_open`) and `can_grant` (`grant_open` and room left under the shared cap of 8). The POST keeps every refusal in the same order (`case_closed`, `documents_locked`, `grant_cap_reached`); a super or manager on a closed case still gets 409 `case_closed`, a reviewer 403.
+- Web (`AllowMoreRow`): nothing drawn where `grant_open` is false (rejected, closed, Awaiting QC and later, a locked type). At the limit the line reads "Upload limit reached." with an inline "Allow more uploads" link (a button styled as a link, 44 px tap height on phones) that opens the dialog; the separate button is gone. All 8 used: "Upload limit reached. No extra uploads left for this document." with no link. The "given so far" line and the trail stay.
+- Words: `allowMore.limitReached` replaced by `limitReachedShort`; `admin.perm.review.desc` now "Interview and decide on the students assigned to them, and allow them more uploads." ms/ta drafted, owed a Sol review tag on the station. Guide: new reviewer section "Allow more uploads" (`reviewer-allow-more`); FAQ: one new reviewer Q&A.
+- Tests: `test_upload_grants_reviewer.py` (new), `test_upload_grants.py`, `AllowMoreDialog.test.tsx`, `td921Parity.test.ts`, `PermissionEditor.test.tsx`, `teamTablesMatrix.test.ts` (one Guide section added). No migration.
+
 ### feat: #88 v2a - a scanned salary voucher is read past page 1, and the newest qualifying month is served (2026-12-12, branch side/laptop, landed on land/req88-1212)
 
 - A scanned multi-page salary slip PDF is now read up to 3 pages with Cloud Vision (at most 2 extra calls per document). The page texts are joined in order and kept; the read's own text stays page 1. A page that fails to read is skipped, and a page 1 failure is today's failure. The read stores `pages_read` / `pages_failed`. A single page, a photo, a PDF with a text layer and every other document type make no extra call. Word boxes stay page 1's.

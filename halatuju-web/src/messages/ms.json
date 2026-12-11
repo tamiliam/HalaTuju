@@ -5441,7 +5441,7 @@
         "button": "Benarkan lebih banyak muat naik",
         "confirm": "Benarkan {n} lagi",
         "confirmOne": "Benarkan 1 lagi",
-        "limitReached": "Had muat naik dicapai. Pelajar tidak boleh menghantar dokumen ini lagi.",
+        "limitReachedShort": "Had muat naik dicapai.",
         "openAgain": "Dibuka semula. Pelajar ada {n} muat naik lagi.",
         "openAgainOne": "Dibuka semula. Pelajar ada 1 muat naik lagi.",
         "noneLeft": "Tiada muat naik tambahan lagi untuk dokumen ini.",
@@ -9068,7 +9068,7 @@
     "perm": {
       "review": {
         "name": "Nilai pelajar yang ditugaskan",
-        "desc": "Temu duga dan buat keputusan bagi pelajar yang ditugaskan kepadanya."
+        "desc": "Temu duga dan buat keputusan bagi pelajar yang ditugaskan kepadanya, dan benarkan mereka lebih banyak muat naik."
       },
       "see_all": {
         "name": "Permohonan",

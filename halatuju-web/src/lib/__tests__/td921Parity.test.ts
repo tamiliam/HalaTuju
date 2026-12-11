@@ -86,7 +86,7 @@ describe('Close follows the served can_close_pre_award at BOTH stages', () => {
 describe('[H] Allow more uploads: the control follows the served can_grant_uploads, and the route is the API\'s', () => {
   const api = adminApi as jest.Mocked<typeof adminApi>
   const slots = { grant_max_each: 4, grant_max_total: 8, slots: [{ doc_type: 'salary_slip', household_member: 'father',
-    request_code: '', uploads: 4, granted: 0, allowed_left: 0, grants: [] }] }
+    request_code: '', uploads: 4, granted: 0, allowed_left: 0, grants: [], grant_open: true, can_grant: true }] }
   const doc = () => buildDocument('salary_slip', { id: 91, household_member: 'father', download_url: null })
   const grantBtn = () => screen.queryByRole('button', { name: 'admin.scholarship.allowMore.button' })
 

@@ -3,6 +3,9 @@
  *
  * TD-921 [H]: "Allow more uploads" on the cockpit document row.
  *  * hidden without the served `can_grant_uploads` (and the route is never called);
+ *  * TD-NEW-grant-button-closed-case: nothing drawn where the slot's served `grant_open` is false;
+ *    at the limit the line carries an inline "Allow more uploads" link (no separate button);
+ *    every extra used: the limit line says none are left, with no link;
  *  * shown at the limit; the number picker offers exactly 1..min(each, total - granted), both SERVED;
  *  * a reason under 10 characters blocks the submit; each refusal code shows its own plain message;
  *  * a grant refreshes the slot (the open-again line replaces the button).
@@ -26,7 +29,7 @@ const L = (key: string, params?: Record<string, string>) => t(`admin.scholarship
 const doc = { id: 11, doc_type: 'salary_slip', household_member: 'father', original_filename: 'Sample Name A.pdf',
   content_type: 'application/pdf', download_url: null, verification_status: 'pending', vision_fields: null }
 const slot = (over: Record<string, unknown> = {}) => ({ doc_type: 'salary_slip', household_member: 'father', request_code: '',
-  uploads: 4, granted: 0, allowed_left: 0, grants: [], ...over })
+  uploads: 4, granted: 0, allowed_left: 0, grants: [], grant_open: true, can_grant: true, ...over })
 const served = (s: Record<string, unknown>, limits = { grant_max_each: 4, grant_max_total: 8 }): AllowMoreSlots =>
   ({ ...limits, slots: [slot(s)] } as unknown as AllowMoreSlots)
 
@@ -52,15 +55,40 @@ describe('the button follows the served can_grant_uploads', () => {
     await Promise.resolve()
     expect(api.getAllowMoreSlots).not.toHaveBeenCalled()
     expect(screen.queryByText(L('button'))).toBeNull()
-    expect(screen.queryByText(L('limitReached'))).toBeNull()
+    expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
   })
 
-  it('flag true, slot at its limit: the limit line, the button and the cap line show', async () => {
+  it('flag true, slot at its limit: the limit line carries the inline link, and the cap line shows', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ granted: 0, allowed_left: 0 }))
     drawer(true)
-    expect(await screen.findByRole('button', { name: L('button') })).toBeTruthy()
-    expect(screen.getByText(L('limitReached'))).toBeTruthy()
+    const link = await screen.findByRole('button', { name: L('button') })
+    expect(link.getAttribute('data-testid')).toBe('allow-more-link-salary_slip')
+    const line = screen.getByText(L('limitReachedShort')).parentElement as HTMLElement
+    expect(line.contains(link)).toBe(true)              // the link sits in the limit line itself
+    expect(screen.getAllByRole('button', { name: L('button') })).toHaveLength(1)   // no separate old button
+    expect(screen.queryByText(/cannot send this document again/)).toBeNull()
     expect(screen.getByText(L('given', { granted: '0', total: '8' }))).toBeTruthy()
+  })
+
+  it('the link opens the dialog', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({}))
+    drawer(true)
+    fireEvent.click(await screen.findByTestId('allow-more-link-salary_slip'))
+    expect(screen.getByTestId('allow-more-dialog')).toBeTruthy()
+  })
+
+  it.each([
+    ['at the limit', { granted: 0, allowed_left: 0 }],
+    ['after a grant', { granted: 2, allowed_left: 2, grants: [{ when: '2026-12-07T10:14:00+08:00', by_name: 'Sample Name B', extra: 2 }] }],
+  ])('grant_open false (closed case, awaiting QC, locked type), %s: nothing is drawn', async (_label, over) => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ ...over, grant_open: false, can_grant: false }))
+    drawer(true)
+    await waitFor(() => expect(api.getAllowMoreSlots).toHaveBeenCalled())
+    await Promise.resolve()
+    expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
+    expect(screen.queryByRole('button', { name: L('button') })).toBeNull()
+    expect(screen.queryByText(L('noneLeft'))).toBeNull()
+    expect(screen.queryByText(/Sample Name B/)).toBeNull()
   })
 
   it('a slot below its limit with nothing granted shows nothing', async () => {
@@ -68,14 +96,16 @@ describe('the button follows the served can_grant_uploads', () => {
     drawer(true)
     await waitFor(() => expect(api.getAllowMoreSlots).toHaveBeenCalled())
     expect(screen.queryByText(L('button'))).toBeNull()
-    expect(screen.queryByText(L('limitReached'))).toBeNull()
+    expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
   })
 
-  it('every extra used and at the limit again: no button, the "none left" line', async () => {
-    api.getAllowMoreSlots.mockResolvedValue(served({ granted: 8, allowed_left: 0 }))
+  it('every extra used and at the limit again: the limit line says none are left, with no link', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ granted: 8, allowed_left: 0, can_grant: false }))
     drawer(true)
-    expect(await screen.findByText(L('noneLeft'))).toBeTruthy()
+    const none = await screen.findByText(L('noneLeft'))
+    expect(none.parentElement?.textContent).toBe(`${L('limitReachedShort')}${L('noneLeft')}`)
     expect(screen.queryByRole('button', { name: L('button') })).toBeNull()
+    expect(screen.queryByTestId('allow-more-link-salary_slip')).toBeNull()
   })
 
   it('after a grant the open-again line shows, with the trail line', async () => {

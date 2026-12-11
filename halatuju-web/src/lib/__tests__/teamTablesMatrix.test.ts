@@ -258,6 +258,8 @@ const OCR15B_SECTIONS: Array<[chapter: string, after: string, added: string]> = 
  *  student", after "Notes with your org admin". Same rule as #55: only a shape that sees the reviewer chapter sees it. */
 const R74_SECTIONS: Array<[chapter: string, after: string, added: string]> = [
   ['role-reviewer', 'reviewer-notes-from-admin', 'reviewer-new-document'],
+  // TD-NEW-grant-button-closed-case (2026-12-12): "Allow more uploads", after "New documents". Same rule.
+  ['role-reviewer', 'reviewer-new-document', 'reviewer-allow-more'],
 ]
 function r55GuideMoves(cells: Record<string, unknown>, shape: string): Record<string, unknown> {
   // S6c part 4b: the Payments sections show only to a shape holding the Approve switch (a display rule)
