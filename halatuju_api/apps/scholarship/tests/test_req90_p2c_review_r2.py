@@ -208,37 +208,37 @@ class CardCheckFaultTests(TestCase):
         self.client = authed_client(self.student.supabase_user_id)
 
     def test_the_gate_gives_the_system_block_and_logs(self):
-        with mock.patch(_BOOM, side_effect=RuntimeError('boom')), \
+        with mock.patch(_BOOM, side_effect=ValueError('boom')), \
                 self.assertLogs('apps.scholarship.services', 'ERROR'):
             codes = consent_blockers(self.app)
         self.assertIn(CHECKS_UNAVAILABLE, codes)
         self.assertIn(CHECKS_UNAVAILABLE, B.SYSTEM_CODES)
 
     def test_every_slot_stays_open(self):
-        with mock.patch(_BOOM, side_effect=RuntimeError('boom')):
+        with mock.patch(_BOOM, side_effect=ValueError('boom')):
             _slots, missing = consent_blocking_slots(self.app)
         self.assertIn(EVERY_SLOT, missing)
         with mock.patch('apps.scholarship.services.consent_blockers._blocking_slots',
-                        side_effect=RuntimeError('boom')):
+                        side_effect=ValueError('boom')):
             self.assertEqual(consent_blocking_slots(self.app), (set(), {EVERY_SLOT}))
 
     def test_consent_get_serves_the_system_block(self):
-        with mock.patch('apps.scholarship.views.consent.verdict_of', side_effect=RuntimeError('boom')), \
-                mock.patch(_BOOM, side_effect=RuntimeError('boom')):
+        with mock.patch('apps.scholarship.views.consent.verdict_of', side_effect=ValueError('boom')), \
+                mock.patch(_BOOM, side_effect=ValueError('boom')):
             resp = self.client.get(CONSENT)
         self.assertEqual(resp.status_code, 200, resp.content[:300])
         self.assertIn(CHECKS_UNAVAILABLE, resp.json()['blockers'])
         self.assertEqual(resp.json()['card_notes'], [])
 
     def test_consent_get_survives_a_fault_outside_the_cards(self):
-        with mock.patch('apps.scholarship.views.consent.consent_blockers', side_effect=RuntimeError('boom')):
+        with mock.patch('apps.scholarship.views.consent.consent_blockers', side_effect=ValueError('boom')):
             resp = self.client.get(CONSENT)
         self.assertEqual((resp.status_code, resp.json()['blockers']), (200, [CHECKS_UNAVAILABLE]))
 
     def test_consent_post_still_refuses(self):
         body = {'granted_by': 'self'}
         for target in (_BOOM, 'apps.scholarship.views.consent.consent_blockers'):
-            with self.subTest(target=target), mock.patch(target, side_effect=RuntimeError('boom')):
+            with self.subTest(target=target), mock.patch(target, side_effect=ValueError('boom')):
                 resp = self.client.post(CONSENT, body, format='json')
                 self.assertEqual(resp.status_code, 400, resp.content[:300])
                 self.assertEqual(resp.json()['error'], 'consent_not_ready')
@@ -248,7 +248,7 @@ class CardCheckFaultTests(TestCase):
     @mock.patch('apps.scholarship.upload_read.needs_read', return_value=True)
     def test_documents_get_and_upload_survive(self, *_):
         with mock.patch('apps.scholarship.services.consent_blockers._blocking_slots',
-                        side_effect=RuntimeError('boom')):
+                        side_effect=ValueError('boom')):
             self.assertEqual(self.client.get(DOCS).status_code, 200)
             resp = self.client.post(DOCS, {'doc_type': 'ic', 'storage_path': _key(self.app, 'ic', 'x'),
                                            'original_filename': 'a.jpg', 'size': 1000, 'household_member': '',
@@ -267,12 +267,12 @@ class CardCheckFaultTests(TestCase):
             c = Consent.objects.create(application=a, version='t', granted_by='guardian', guardian_name='P',
                                        is_active=True)
             Consent.objects.filter(pk=c.pk).update(granted_at=timezone.now() - timedelta(days=3))
-        with mock.patch(_BOOM, side_effect=RuntimeError('boom')):          # the gate: a system block, no crash
+        with mock.patch(_BOOM, side_effect=ValueError('boom')):          # the gate: a system block, no crash
             self.assertEqual(nudge.send_application_nudges(), {'nudged': 0})
 
         def has_blockers(a):
             if a.pk == self.app.pk:
-                raise RuntimeError('boom')
+                raise ValueError('boom')
             return False
         with mock.patch.object(nudge, '_has_blockers', side_effect=has_blockers), \
                 self.assertLogs('apps.scholarship.nudge', 'ERROR'):
@@ -287,11 +287,11 @@ class CardCheckFaultTests(TestCase):
 
         def gate(a):
             if a.pk == self.app.pk:
-                raise RuntimeError('a name 030303-14-0001')
+                raise ValueError('a name 030303-14-0001')
             return []
         with mock.patch('apps.scholarship.management.commands.stuck_report.consent_blockers', side_effect=gate):
             call_command('stuck_report', stdout=out)
         text = out.getvalue()
-        self.assertIn(f'{self.app.id}\tERROR:RuntimeError', text)
+        self.assertIn(f'{self.app.id}\tERROR:ValueError', text)
         self.assertIn(f'{other.id}\tREADY', text)
         self.assertNotIn('030303', text)                                   # the class only, never the message

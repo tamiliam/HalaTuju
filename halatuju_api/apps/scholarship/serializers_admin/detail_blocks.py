@@ -279,10 +279,11 @@ class ServesTheDetailBlocks:
         """Request #90 P2c: the rows under the Identity, Academic and Pathway cards (``card_notes``):
         Found / Needed / "To make it Certain", as codes. Certain cards have no row."""
         from ..card_notes import card_notes
+        from ..services.consent_blockers import FAIL_SOFT_ERRORS
         verdict = self._verdict(obj)
         try:
             return card_notes(obj, verdict)
-        except Exception:  # noqa: BLE001 - P2c review r1 finding 4: the notes are advisory, never a 500
+        except FAIL_SOFT_ERRORS:  # P2c review r1 finding 4: the notes are advisory, never a 500
             import logging
             logging.getLogger('apps.scholarship.services').exception(
                 'officer detail: card notes failed for application %s', obj.pk)

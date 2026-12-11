@@ -14,6 +14,7 @@ from django.core.management.base import BaseCommand
 
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.services import consent_blockers
+from apps.scholarship.services.consent_blockers import FAIL_SOFT_ERRORS
 
 
 class Command(BaseCommand):
@@ -33,7 +34,7 @@ class Command(BaseCommand):
         for a in qs.select_related('profile').order_by('id'):
             try:
                 blockers = consent_blockers(a)
-            except Exception as exc:  # noqa: BLE001 - P2c review r1 finding 4: one case never ends the run
+            except FAIL_SOFT_ERRORS as exc:  # P2c review r1 finding 4: one case never ends the run
                 self.stdout.write(f"{a.id}\tERROR:{type(exc).__name__}")    # the class only: no PII
                 continue
             if not blockers:

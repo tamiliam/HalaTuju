@@ -9,6 +9,8 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 import logging
 
+from django.db import DatabaseError
+
 from .. import card_chips, requirements
 from ..card_blocks import live_card_blocks
 from .blockers import (
@@ -64,7 +66,7 @@ def consent_blockers(application):
             blockers.append(IC_SERVICE_DOWN)
         try:
             blockers.extend(live_card_blocks(application))  # a red Identity / Academic / Pathway card
-        except Exception:  # noqa: BLE001 - a fault of ours must not 500 the page; consent stays refused
+        except FAIL_SOFT_ERRORS:  # a fault of ours must not 500 the page; consent stays refused
             logger.exception('consent gate: card check failed for application %s', application.pk)
             blockers.append(CHECKS_UNAVAILABLE)
         blockers.extend(income_doc_blockers(application))  # route-aware (replaces parent_ic + income_proof)
@@ -106,6 +108,10 @@ OUR_WAIT_CODES = ('ic_service_down',)
 #: so every document slot of the case counts as blocking (still at most `HARD_LIMIT` uploads each).
 EVERY_SLOT = ('*', None)
 
+#: The faults of ours the fail-soft paths of #90 P2c catch (a database, data-shape, import or I/O fault),
+#: instead of a bare ``except Exception``.
+FAIL_SOFT_ERRORS = (DatabaseError, ValueError, KeyError, AttributeError, TypeError, ImportError, OSError)
+
 #: `income_evidence_missing:<member>`: any one way of showing that member's income would do.
 _INCOME_EVIDENCE_TYPES = ('salary_slip', 'epf', 'income_support_doc')
 
@@ -115,7 +121,7 @@ def consent_blocking_slots(application):
     (P2c review r1 finding 4): it is logged and every slot stays open (``EVERY_SLOT``)."""
     try:
         return _blocking_slots(application)
-    except Exception:  # noqa: BLE001
+    except FAIL_SOFT_ERRORS:
         logger.exception('consent blocking slots failed for application %s', application.pk)
         return set(), {EVERY_SLOT}
 

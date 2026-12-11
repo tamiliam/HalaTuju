@@ -151,6 +151,7 @@ def send_application_nudges(now=None):
     never been nudged gets exactly one email. Idempotent + burst-proof: ``nudge_sent_at`` is
     stamped on send, so the same student is never swept twice. Returns ``{'nudged': n}``."""
     from .models import ScholarshipApplication
+    from .services.consent_blockers import FAIL_SOFT_ERRORS
     now = now or timezone.now()
     qs = (ScholarshipApplication.objects
           .filter(_nudge_due_window(now),
@@ -162,6 +163,6 @@ def send_application_nudges(now=None):
         try:
             if send_nudge(app, manual=False, now=now):
                 nudged += 1
-        except Exception:  # noqa: BLE001 - P2c review r1 finding 4: one case's fault never ends the sweep
+        except FAIL_SOFT_ERRORS:  # P2c review r1 finding 4: one case's fault never ends the sweep
             logger.exception('nudge sweep: application %s failed', app.pk)
     return {'nudged': nudged}
