@@ -202,6 +202,27 @@ Tabs (was 9: Overview, Results, Money, Contract, Letters, Mentoring, Surveys, Gr
 
 Mentor sees: header (no status, no View application) + Profile (About, Studies, Results, Asked for help) + Mentoring.
 
+### 3a mentoring details (owner, 11 Dec 2026; canvas row "Mentoring details", boards M1 to M6)
+The owner agreed every recommendation:
+- **Rhythm:** a mentor meets each scholar at least every 60 days. It is a per-programme setting (a new
+  `ScholarshipCohort` field, default 60). It drives the "Meeting due" to-do card, the Overview tile "Not met in 60 days"
+  and the strip at the top of the Mentoring tab (last met, next due, agreed next step).
+- **Handover:** a new mentor reads an earlier mentor's meetings as date and how only, plus a short handover note
+  written when the mentor changes (a new field on the assignment; written by whoever makes the change).
+- **Super mentor (S6f):** reads every note, in full, for every scholar with a mentor in the organisation, like QC.
+- **Growth task:** a mentor may mark their own scholar's Growth task as reviewed, with a comment the scholar sees.
+  This is a new mentor write door; admins keep theirs.
+
+Also in the pictures:
+- The "I am worried" tick becomes a "Raise a concern" toggle with a kind (Study, Welfare (money), Family, Other).
+  Welfare adds an amount and what it is for. This is S6f; S6e keeps today's tick.
+- Mentor to-do cards on the Overview (Meeting due, First meeting, Asked for help, Results overdue) copy the
+  reviewer's to-do cards. A mentor sees only these cards, never the programme sections.
+- Meetings are never edited or deleted. The scholar's own Mentoring tab does not change.
+
+Consequence for S6e: it now has **one migration** (the cohort rhythm field and the assignment handover note, both
+additive and nullable or defaulted), not "no DB change".
+
 ### 3a conditions from Wipe Guard (11 Dec 2026)
 - Record both widenings in `docs/decisions.md` as owner rulings dated 11 Dec, in the commit that makes them.
 - Change `access_manifest` in the same commit as the code that serves the new fields. Tests pin exactly what a mentor gets:
