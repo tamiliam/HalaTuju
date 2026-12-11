@@ -59,11 +59,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
 }) {
   const slots = useAllowMoreSlots(app.id, token, canGrantUploads === true)
   const [allowing, setAllowing] = useState<{ slot: UploadSlot; label: string } | null>(null)
-  // The chosen route's compulsory slots count in "x of y uploaded" (mock v2); while the route is not chosen the
-  // Waiting row stays out of the count and so do the slots.
-  const routeSub = (app.income_route || '').trim() ? incomeSubSections(app, groupDocumentsByFact(app.documents).income) : null
-  const required = groupRequiredRows((app as ArchivedDetail).required_doc_rows,
-    routeSub ? [...(routeSub.str || []), ...routeSub.salary] : [])
+  const required = groupRequiredRows((app as ArchivedDetail).required_doc_rows)
+  const rowsServed = Array.isArray((app as ArchivedDetail).required_doc_rows)
   return (<>
 
       {/* ── Documents drawer — grouped by fact ────────────────────────────────── */}
@@ -83,7 +80,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           const TYPE_KEYS = new Set(['ic', 'parent_ic', 'results_slip', 'offer_letter', 'str',
             'salary_slip', 'epf', 'income_support_doc', 'school_leaving_cert', 'semester_result',
             'water_bill', 'electricity_bill', 'birth_certificate', 'guardianship_letter',
-            'statement_of_intent', 'photo', 'bank_statement', 'other'])
+            'statement_of_intent', 'photo', 'bank_statement', 'reference_letter', 'other'])
           // Income-earner docs are person-qualified from their slot ("Mother's STR proof",
           // "Father's salary slip"); the IC keeps its own possessive ("Mother's IC").
           // `income_support_doc` is here because it is that earner's INCOME EVIDENCE (2026-07-25's
@@ -286,13 +283,16 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           )
           // Request #90 P2e: a REQUIRED document the programme asks for. Missing = not on file (red);
           // Waiting = cannot be asked yet because the income route is not chosen (neutral).
+          const INCOME_SLOT_TYPES = new Set(['str', 'parent_ic', 'income_evidence', 'birth_certificate', 'guardianship_letter'])
           const requiredRow = (r: RequiredDocRow) => (
-            <li key={`req-${r.card}-${r.doc_type}`} data-testid={`required-${r.state}-${r.doc_type}`}
+            <li key={`req-${r.card}-${r.doc_type}-${r.member || ''}`} data-testid={`required-${r.state}-${r.doc_type}${r.member ? `-${r.member}` : ''}`}
               className="flex items-center gap-2 py-2.5 md:rounded-lg md:border md:border-dashed md:border-ground-200 md:p-2.5">
               <span className="shrink-0 text-ground-300 text-base" aria-hidden>{r.doc_type === 'ic' ? '🪪' : '📄'}</span>
               <div className="flex-1 min-w-0">
                 <span className="text-sm font-medium text-ground-500">
                   {r.doc_type === 'income_proof' ? t('admin.scholarship.docsDrawer.routeNotChosen')
+                    : r.doc_type === 'income_incomplete' ? t('admin.scholarship.docsDrawer.type.income_incomplete')
+                    : r.card === 'income' && r.member !== undefined && INCOME_SLOT_TYPES.has(r.doc_type) ? slotLabel(r.doc_type, r.member)
                     : TYPE_KEYS.has(r.doc_type) || r.doc_type === 'higher_results' || r.doc_type === 'semester_result'
                       ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`) : r.doc_type}
                 </span>
@@ -318,7 +318,10 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                   // they have content). A missing compulsory slot renders a "Missing" placeholder.
                   const sub = incomeSubSections(app, docs)
                   const subHead = 'text-xs md:text-[9px] font-semibold uppercase tracking-wider text-ground-300 mb-1 mt-2'
-                  const subSection = (headKey: string, slots: IncomeSlot[]) => (
+                  const subSection = (headKey: string, all: IncomeSlot[]) => {
+                    // With the rows served, a Missing slot is drawn from them (the gate's own list), not from here.
+                    const slots = rowsServed ? all.filter((s) => s.doc) : all
+                    return (
                     slots.length === 0 ? null : (
                       <div key={headKey}>
                         <p className={subHead}>{t(`admin.scholarship.docsDrawer.group.${headKey}`)}</p>
@@ -327,9 +330,10 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                         </ul>
                       </div>
                     )
-                  )
+                    )
+                  }
                   // Waiting (route not chosen) and a REQUIRED bill not on file (Missing) are drawn as required rows.
-                  const waiting = required.by.income.filter((r) => r.state === 'waiting' || r.state === 'missing')
+                  const waiting = required.by.income.filter((r) => r.state !== 'uploaded')
                   if (docs.length === 0 && !sub.str && sub.salary.length === 0 && sub.utility.length === 0 && waiting.length === 0) return null
                   return (
                     <div key={key}>

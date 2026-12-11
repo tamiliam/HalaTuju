@@ -1365,7 +1365,7 @@ const PILL_SITES: Record<string, number> = {
   'src/components/admin/ScholarActivity.tsx': 1,   // sprint P1: the Activity tab's All · Notes · System filter
   'src/app/admin/scholarship/[id]/view/FactsInDoubt.tsx': 2,   // LL2b: the "AI said" / "Reviewer said" pills; + the QC Pass/Fail choice
   // Editor fixes (27 Nov): every text pill on the case page (casePagePills.test.ts sweeps for new ones).
-  'src/app/admin/scholarship/[id]/view/RateAndEstimate.tsx': 4, 'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx': 4,
+  'src/app/admin/scholarship/[id]/view/RateAndEstimate.tsx': 4, 'src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx': 5,
   'src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx': 1, 'src/app/admin/scholarship/[id]/view/PostAwardPanels.tsx': 6,
   'src/app/admin/scholarship/[id]/view/WithdrawAwardCard.tsx': 1, 'src/components/source/shared.tsx': 1,
   // Case header rebuild (P2, mounted in P3 in place of the old header): the status and rejection chips;

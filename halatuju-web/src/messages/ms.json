@@ -5703,6 +5703,8 @@
           "epf": "Penyata KWSP",
           "income_support_doc": "Surat pengesahan pendapatan",
           "income_evidence": "bukti pendapatan (slip gaji, KWSP atau surat pengesahan pendapatan)",
+          "reference_letter": "Surat rujukan",
+          "income_incomplete": "Pendapatan isi rumah (butiran belum diberikan)",
           "school_leaving_cert": "Sijil berhenti sekolah",
           "semester_result": "Slip keputusan semester",
           "water_bill": "Bil air",

@@ -5703,6 +5703,8 @@
           "epf": "EPF statement",
           "income_support_doc": "Income letter",
           "income_evidence": "income evidence (payslip, EPF or a signed income letter)",
+          "reference_letter": "Reference letter",
+          "income_incomplete": "Household income (details not given yet)",
           "school_leaving_cert": "School-leaving certificate",
           "semester_result": "Semester result slip",
           "water_bill": "Water bill",

@@ -17,6 +17,63 @@ _REQUIRED_DOC_CARD = {
 }
 
 
+def _income_slot_rows(application, route):
+    """The CHOSEN income route's compulsory slots, from the gate's own answer (``income_doc_blockers``),
+    so the drawer's "x of y uploaded" can never differ from what blocks consent. Each slot is
+    'missing' when the gate names it, 'uploaded' when its document is on file; a slot the gate does
+    not name and that has no document (income settled another way, e.g. a complete salary cluster on
+    the STR route) is left out. Supporting documents the gate does not require never appear.
+    Rows: ``{'card': 'income', 'doc_type', 'state', 'member'?}``."""
+    from ..income_engine import (working_members, relationship_doc_for, _member_ic_doc,
+                                 member_income_evidenced)
+    from ..services.blockers import income_doc_blockers
+    from ..document_snapshot import present_doc_types
+    from ..income_declaration import UNAPPROVED
+    codes = income_doc_blockers(application)
+    present = present_doc_types(application)
+    rows, seen_rel = [], set()
+
+    def slot(doc_type, member, code, have):
+        if code in codes or (callable(code) and any(code(c) for c in codes)):
+            state = 'missing'
+        elif have:
+            state = 'uploaded'
+        else:
+            return
+        row = {'card': 'income', 'doc_type': doc_type, 'state': state}
+        if member:
+            row['member'] = member
+        rows.append(row)
+
+    def relationship(earner):
+        rel = relationship_doc_for(earner)
+        if rel and rel not in seen_rel:
+            seen_rel.add(rel)
+            slot(rel, '', f'{rel}_missing', rel in present)
+
+    if route == 'str':
+        earner = (getattr(application, 'income_earner', '') or '').strip()
+        if not earner:
+            if 'income_incomplete' in codes:
+                rows.append({'card': 'income', 'doc_type': 'income_incomplete', 'state': 'missing'})
+            return rows
+        slot('str', '', 'str_missing', 'str' in present)
+        slot('parent_ic', earner, f'parent_ic_missing:{earner}', _member_ic_doc(application, earner) is not None)
+        relationship(earner)
+        return rows
+    members = working_members(application)
+    if not members:
+        if 'income_incomplete' in codes:
+            rows.append({'card': 'income', 'doc_type': 'income_incomplete', 'state': 'missing'})
+        return rows
+    for m in members:
+        slot('parent_ic', m, f'parent_ic_missing:{m}', _member_ic_doc(application, m) is not None)
+        slot('income_evidence', m, lambda c, m=m: c.endswith(':' + m) and c.split(':', 1)[0] in ('income_evidence_missing', UNAPPROVED),
+             member_income_evidenced(application, m))
+        relationship(m)
+    return rows
+
+
 def required_doc_rows(application):
     """Request #90 P2e: one row per REQUIRED document, uploaded or not, as
     ``{'card', 'doc_type', 'state'}`` with state 'uploaded' | 'missing' | 'waiting'.
@@ -24,7 +81,7 @@ def required_doc_rows(application):
     The codes come from ``requirements.required_documents`` (the programme's own set, frozen after
     submit), so a document the programme does not ask for never shows as Missing. The income proof
     is one aggregate row, 'waiting' while the income route is not chosen; once it is chosen the
-    drawer draws the route's own slots, so no row is served for them. Each code is judged on its
+    route's compulsory slots are served instead (``_income_slot_rows``). Each code is judged on its
     own, as the gate does (``required_types.issubset(present)``): a higher-results upload does not
     stand in for a required results slip, nor the other way round. The programme's results route
     decides which of the two is required (``results_route.map_documents``)."""
@@ -38,8 +95,12 @@ def required_doc_rows(application):
             continue
         have = code in live
         rows.append({'card': card, 'doc_type': code, 'state': 'uploaded' if have else 'missing'})
-    if 'income_proof' in required and not (getattr(application, 'income_route', '') or '').strip():
-        rows.append({'card': 'income', 'doc_type': 'income_proof', 'state': 'waiting'})
+    route = (getattr(application, 'income_route', '') or '').strip()
+    if requirements.asks_for(application, 'document', 'income_proof'):
+        if not route:
+            rows.append({'card': 'income', 'doc_type': 'income_proof', 'state': 'waiting'})
+        else:
+            rows.extend(_income_slot_rows(application, route))
     return rows
 
 

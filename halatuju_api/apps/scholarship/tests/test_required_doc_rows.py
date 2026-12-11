@@ -101,3 +101,62 @@ class RequiredDocRowsProgrammeConfigTests(TestCase):
         self.assertEqual(by_type(required_doc_rows(app))['water_bill'], ('income', 'missing'))
         create_document(app, 'water_bill')
         self.assertEqual(by_type(required_doc_rows(app))['water_bill'], ('income', 'uploaded'))
+
+
+class RequiredDocRowsIncomeRouteTests(TestCase):
+    """Once the route is chosen the gate's own compulsory income slots are served (review round 2)."""
+
+    def _income(self, app):
+        return [(r['doc_type'], r.get('member', ''), r['state']) for r in required_doc_rows(app) if r['card'] == 'income']
+
+    def test_str_route_with_nothing_uploaded_serves_missing_str_and_earner_ic(self):
+        app = make_application('shortlisted')
+        app.income_route, app.income_earner = 'str', 'father'
+        income = self._income(app)
+        self.assertIn(('str', '', 'missing'), income)
+        self.assertIn(('parent_ic', 'father', 'missing'), income)
+        self.assertNotIn('income_proof', [i[0] for i in income])
+
+    def test_str_route_slots_are_uploaded_when_on_file(self):
+        app = make_application('shortlisted')
+        app.income_route, app.income_earner = 'str', 'father'
+        create_document(app, 'str')
+        create_document(app, 'parent_ic', household_member='father')
+        income = self._income(app)
+        self.assertIn(('str', '', 'uploaded'), income)
+        self.assertIn(('parent_ic', 'father', 'uploaded'), income)
+
+    def test_str_route_with_no_earner_chosen_serves_income_incomplete(self):
+        app = make_application('shortlisted')
+        app.income_route, app.income_earner = 'str', ''
+        self.assertEqual(self._income(app), [('income_incomplete', '', 'missing')])
+
+    def test_salary_route_with_no_member_serves_income_incomplete(self):
+        app = make_application('shortlisted')
+        app.income_route, app.income_working_members = 'salary', []
+        self.assertEqual(self._income(app), [('income_incomplete', '', 'missing')])
+
+    def test_salary_route_serves_each_members_ic_and_evidence(self):
+        app = make_application('shortlisted')
+        app.income_route, app.income_working_members = 'salary', ['father']
+        income = self._income(app)
+        self.assertIn(('parent_ic', 'father', 'missing'), income)
+        self.assertIn(('income_evidence', 'father', 'missing'), income)
+
+    def test_a_supporting_document_is_never_a_row(self):
+        app = make_application('shortlisted')
+        app.income_route, app.income_earner = 'str', 'father'
+        create_document(app, 'salary_slip', household_member='father')
+        self.assertNotIn('salary_slip', [i[0] for i in self._income(app)])
+
+    def test_income_proof_optional_still_shows_waiting_when_route_not_chosen(self):
+        app = make_application('shortlisted')
+        app.income_route = ''
+        app.requirements_snapshot = _snapshot(income_proof='optional')
+        self.assertEqual(by_type(required_doc_rows(app))['income_proof'], ('income', 'waiting'))
+
+    def test_income_proof_off_serves_no_income_rows(self):
+        app = make_application('shortlisted')
+        app.income_route, app.income_earner = 'str', 'father'
+        app.requirements_snapshot = _snapshot(income_proof='off')
+        self.assertEqual(self._income(app), [])
