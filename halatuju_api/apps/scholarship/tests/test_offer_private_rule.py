@@ -1,6 +1,8 @@
 """IPTS offers (owner 2026-11-18, `offer_private`): an offer from a private college / university or a
 public university's private wing turns Pathway red with `pathway_offer_private`, a confident
-disqualifier. Flag only (no submit block, the amount unchanged); reviewers only (no student ticket).
+disqualifier. The flag itself adds no block code and leaves the amount unchanged; reviewers only (no student
+ticket). Since #90 P2c the red Pathway card it produces does block submit, as pathway_rule_not_met
+(key doc v1.2), not through any code of its own.
 A public place is never flagged for a gap in our lists, and a letter we cannot classify is unchanged.
 Every letter here is invented.
 """
@@ -364,6 +366,7 @@ class FlagOnlyReviewersOnly(_Base):
         self.assertEqual(award.proposed_award_amount(app), award.proposed_award_amount(twin))
 
     def test_consent_blockers_are_unchanged(self):
+        # The signal adds no code of its own; the red Pathway card blocks via pathway_rule_not_met (P2c).
         app = self._app('consent')
         self._offer(app, institution='Kolej Poly-Tech MARA', reason=COLLEGE_REASON, status='suspect')
         self.assertIsNotNone(self._item(app))

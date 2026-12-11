@@ -44,6 +44,15 @@ CHECKS = {
 #: (doc_type, the key set to 'mismatch' or a named extra) -> (action_centre_red, gate_red, why).
 #: ⚠ May only SHRINK. Each row is an open question for the owner, recorded in TD-110's closure.
 KNOWN_DIFFERENCES = {
+    # #90 P2c key doc v1.2: the gate no longer reads the student's own results slip or offer letter here
+    # (a red chip alone does not block; the Academic / Pathway CARD does, through card_blocks), so the
+    # person-red keys of these two documents are now Action-Centre-only differences.
+    ('results_slip', 'name'): (True, False,
+        'P2c: the slip name red costs the Academic card points; the gate blocks through the card.'),
+    ('offer_letter', 'name'): (True, False,
+        'P2c: the offer name red costs the Pathway card points; the gate blocks through the card.'),
+    ('offer_letter', 'ic'): (True, False,
+        'P2c: the offer IC red costs the Pathway card points; the gate blocks through the card.'),
     ('results_slip', 'results'): (True, False,
         'A GRADE mismatch: the gate stopped blocking on it (owner 2026-07-08 — the slip is the '
         'record, reconciled at review); the Action Centre still holds a slip task open on it.'),
@@ -154,10 +163,11 @@ class TestTheUnreadableHalfDiffersOnTheSlipTable(SimpleTestCase):
                                   side_effect=lambda a, t: doc if t == 'results_slip' else None):
             self.assertEqual(resolution.doc_match_verdict(doc), 'unreadable')
             self.assertNotIn('results_slip_unreadable', blockers.document_unreadable_blockers(app))
-            # …and the name half agrees on both sides (the positive control).
+            # …and the name half: the Action Centre still holds it. #90 P2c key doc v1.2: the gate no
+            # longer names a slip (an unreadable slip costs the Academic card points; the card blocks).
             check['name'] = 'unreadable'
             self.assertEqual(resolution.doc_match_verdict(doc), 'unreadable')
-            self.assertIn('results_slip_unreadable', blockers.document_unreadable_blockers(app))
+            self.assertNotIn('results_slip_unreadable', blockers.document_unreadable_blockers(app))
 
 
 class TestTheSharedKeys(SimpleTestCase):

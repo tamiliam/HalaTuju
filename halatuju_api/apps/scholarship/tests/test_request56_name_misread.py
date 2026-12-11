@@ -157,19 +157,19 @@ class TestTheHigherResults(TestCase):
     def test_a_two_letter_difference_still_blocks(self):
         app, doc = self._upload('RQHQNA A/P GOPAL')
         self.assertEqual(_slip_name_status(doc), 'mismatch')
-        self.assertIn('higher_results_name_mismatch', document_red_blockers(app))
+        self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
         self.assertFalse(application_completeness(app)['documents_done'])
         self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})
 
     def test_one_letter_in_each_of_two_parts_still_blocks(self):
         app, doc = self._upload('RQHANA A/P GQPAL')
-        self.assertIn('higher_results_name_mismatch', document_red_blockers(app))
+        self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
         self.assertFalse(application_completeness(app)['documents_done'])
 
     def test_a_short_part_still_blocks(self):
         app = _app(STPM_HELD, DEGREE, name='TAN AH KOK')
         _doc(app, 'higher_results', {**STPM_READ, 'candidate_name': 'TAN AH KOW'}, verdict='name_mismatch')
-        self.assertIn('higher_results_name_mismatch', document_red_blockers(app))
+        self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
         self.assertFalse(application_completeness(app)['documents_done'])
 
     def test_a_near_miss_of_a_parents_name_is_not_the_students_document(self):
@@ -209,7 +209,7 @@ class TestTheSpmSlip(TestCase):
     def test_another_name_still_blocks(self):
         app, doc = self._upload('RQHQNA A/P GOPAL')
         self.assertEqual(_slip_name_status(doc), 'mismatch')
-        self.assertIn('results_slip_name_mismatch', document_red_blockers(app))
+        self.assertIn('results_slip_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
         self.assertFalse(application_completeness(app)['documents_done'])
         self.assertEqual(verdict_for_document(doc), 'slip_name_mismatch')
         self.assertEqual(_academic_red_chips(app), 1)
@@ -222,7 +222,7 @@ class TestTheSpmSlip(TestCase):
     def test_a_sibling_one_letter_off_still_blocks(self):
         app, doc = self._upload('ROHANI A/P GOPAL')          # vowel for vowel: another name
         self.assertEqual(_slip_name_status(doc), 'mismatch')
-        self.assertIn('results_slip_name_mismatch', document_red_blockers(app))
+        self.assertIn('results_slip_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
         self.assertEqual(_academic_red_chips(app), 1)
 
 
@@ -243,7 +243,7 @@ class TestTheGenuinenessGate(TestCase):
     def test_an_unchecked_slip_gets_no_tolerance(self):
         app, doc = self._slip('unchecked')
         self.assertEqual(_slip_name_status(doc), 'mismatch')
-        self.assertIn('results_slip_name_mismatch', document_red_blockers(app))
+        self.assertIn('results_slip_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
 
     def test_an_unchecked_higher_result_gets_no_tolerance(self):
         # 'unchecked' = a not-final page (semester slip, portal page): digital text, so no tolerance.
@@ -252,7 +252,7 @@ class TestTheGenuinenessGate(TestCase):
                    verdict='name_mismatch', genuineness='unchecked')
         self.assertEqual(_slip_name_status(doc), 'mismatch')
         self.assertEqual(student_higher_check(doc)['name'], 'mismatch')
-        self.assertIn('higher_results_name_mismatch', document_red_blockers(app))
+        self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
 
     def test_a_digit_misread_passes_through_the_document_path(self):
         app = _app(SPM_HELD, MATRIC_PATHWAY)
@@ -274,7 +274,7 @@ class TestTheGenuinenessGate(TestCase):
         for status in ('suspect', 'low_confidence', 'not_results_slip'):
             app, doc = self._slip(status)
             self.assertEqual(_slip_name_status(doc), 'mismatch', status)
-            self.assertIn('results_slip_name_mismatch', document_red_blockers(app))
+            self.assertIn('results_slip_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
             self.assertEqual(_academic_red_chips(app), 1)
             codes = {i['code'] for i in _academic(app)['unresolved']}
             self.assertIn('results_slip_name_mismatch', codes)
@@ -286,7 +286,7 @@ class TestTheGenuinenessGate(TestCase):
                    verdict='name_mismatch', genuineness='suspect')
         self.assertEqual(_slip_name_status(doc), 'mismatch')
         self.assertEqual(student_higher_check(doc)['name'], 'mismatch')
-        self.assertIn('higher_results_name_mismatch', document_red_blockers(app))
+        self.assertIn('higher_results_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})   # #90 key doc v1.2: the red chip stays; the gate reads the Academic card, not this code
 
 
 class TestTheVersion(SimpleTestCase):

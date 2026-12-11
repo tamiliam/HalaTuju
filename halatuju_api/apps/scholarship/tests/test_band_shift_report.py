@@ -401,11 +401,14 @@ class CommandTests(TestCase):
         self.assertIn('submitted_lost_blocks=1', out.getvalue())
 
     def test_a_submitted_student_with_no_slip_keeps_her_block_end_to_end(self):
-        """Review r1 finding 1 (a): no slip on file after submit -> today's results_slip_missing, and the
-        shadow list keeps it (nothing dropped, nothing added)."""
+        """Review r1 finding 1 (a): no slip on file after submit -> nothing dropped, nothing added.
+        TD-NEW band-shift-report-old-gate-column (#90 P2c): the report's "old gate" column now runs the
+        NEW gate (the live consent_blockers), which gives a submitted case no card code, so the old
+        results_slip_missing is gone from it and the two lists stay equal."""
         done = make_application('profile_complete')
         row_ = R.compare_case(done)
-        self.assertIn('results_slip_missing', row_['old_codes'])
+        self.assertNotIn('results_slip_missing', row_['old_codes'])
+        self.assertFalse({'academic_unverifiable', 'identity_unverifiable', 'pathway_unverifiable'} & set(row_['old_codes']))
         self.assertEqual(row_['new_codes'], row_['old_codes'])
         text = self._run('--ids', str(done.id))
         self.assertIn('submitted_lost_blocks=0', text)

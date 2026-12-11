@@ -117,8 +117,9 @@ class WhollyUnreadableOfferTests(TestCase):
         return entry, C.shadow_scores(self.app, [])['pathway']
 
     def _today_blocks_unreadable(self):
-        from apps.scholarship.services.blockers import document_unreadable_blockers
-        return 'offer_letter_unreadable' in document_unreadable_blockers(self.app)
+        # #90 P2c key doc v1.2: the gate now reads the Pathway CARD (was offer_letter_unreadable).
+        from apps.scholarship.services import consent_blockers
+        return 'pathway_unverifiable' in consent_blockers(self.app)
 
     def test_a_read_that_failed_counts_as_missing(self):
         create_document(self.app, 'offer_letter', storage_path='test/offer.pdf',
@@ -128,7 +129,7 @@ class WhollyUnreadableOfferTests(TestCase):
         self.assertTrue(entry['missing'])
         self.assertEqual(score['band'], UNVERIFIABLE)
         self.assertFalse(score['type_red'])
-        self.assertTrue(self._today_blocks_unreadable())          # the two agree: today blocks it too
+        self.assertTrue(self._today_blocks_unreadable())          # the two agree: the live gate blocks it too
 
     def test_name_and_ic_unreadable_and_nothing_else_read_counts_as_missing(self):
         read_offer(self.app, {}, verdict='wrong_doc')
@@ -199,8 +200,9 @@ class NameOnlyUnreadableOfferPinTests(SimpleTestCase):
 
 
 class NameOnlyUnreadableOfferEndToEndTests(TestCase):
-    """The same two cases on stored reads (synthetic), against today's gate: both block today
-    (``offer_letter_unreadable``); under v1.1 (a) no longer blocks, (b) still does."""
+    """The same two cases on stored reads (synthetic). #90 P2c key doc v1.2: the live gate now reads the
+    Pathway card, so (a) (Probable) does not block and (b) (Can't verify) blocks as pathway_unverifiable.
+    TD-NEW band-shift-report-old-gate-column (#90 P2c): the report's "old gate" column runs the new gate."""
 
     def _gate(self, app):
         from apps.scholarship.card_blocks import shadow_consent_blockers
@@ -218,7 +220,8 @@ class NameOnlyUnreadableOfferEndToEndTests(TestCase):
         rows = {r[0]: r[1:3] for r in C.card_inputs(app)['pathway']['routes'][0][0]['rows']}
         self.assertEqual((rows['name'], rows['ic_no'][0]), (('not', 'unreadable'), 'verified'))
         old, score, new = self._gate(app)
-        self.assertIn('offer_letter_unreadable', old)                       # blocks today
+        self.assertNotIn('offer_letter_unreadable', old)                    # the code is gone (#90 P2c)
+        self.assertNotIn(PATHWAY_UNVERIFIABLE, old)                         # live gate: Probable does not block
         self.assertEqual(score['band'], PROBABLE)
         self.assertNotIn(PATHWAY_UNVERIFIABLE, new)                         # v1.1: no block
 
@@ -228,7 +231,7 @@ class NameOnlyUnreadableOfferEndToEndTests(TestCase):
         rows = {r[0]: r[1:3] for r in C.card_inputs(app)['pathway']['routes'][0][0]['rows']}
         self.assertEqual((rows['name'], rows['ic_no'][0]), (('not', 'unreadable'), 'unknown'))
         old, score, new = self._gate(app)
-        self.assertIn('offer_letter_unreadable', old)                       # blocks today
+        self.assertIn(PATHWAY_UNVERIFIABLE, old)                            # live gate blocks (#90 P2c)
         self.assertEqual(score['band'], UNVERIFIABLE)
         self.assertIn(PATHWAY_UNVERIFIABLE, new)                            # the block stays
 
@@ -242,8 +245,11 @@ class NameOnlyUnreadableOfferEndToEndTests(TestCase):
         rows = [R.compare_case(a), R.compare_case(b)]
         self.assertEqual([r[R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN] for r in rows], [True, False])
         t = R.band_shift_tally(rows)
-        self.assertEqual(t['expected_lose'][R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN], [a.id])
-        self.assertEqual(t['lose_reason']['offer_letter_unreadable'], 0)    # b keeps its block: no loss
+        # TD-NEW band-shift-report-old-gate-column (#90 P2c): the report's "old gate" column runs the NEW
+        # gate, which never holds offer_letter_unreadable, so the expected-loss tally is empty; the case
+        # flag above still tells a from b.
+        self.assertEqual(t['expected_lose'][R.OFFER_NAME_ONLY_UNREADABLE_IC_GREEN], [])
+        self.assertEqual(t['lose_reason']['offer_letter_unreadable'], 0)
 
 
 def card_points_missing():
