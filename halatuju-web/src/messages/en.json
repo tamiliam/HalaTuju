@@ -5534,7 +5534,7 @@
           "icWrongCard": "May be another family member's card, or the number was misread."
         },
         "title": "Documents",
-        "subtitle": "Grouped by verification fact",
+        "subtitle": "Every required document, uploaded or not. Grouped by fact.",
         "group": {
           "identity": "IDENTITY",
           "academic": "ACADEMIC",

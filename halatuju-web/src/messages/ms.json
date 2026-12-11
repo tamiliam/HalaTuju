@@ -5534,7 +5534,7 @@
           "icWrongCard": "Mungkin kad ahli keluarga lain, atau nombor tersalah baca."
         },
         "title": "Dokumen",
-        "subtitle": "Dikumpulkan mengikut fakta pengesahan",
+        "subtitle": "Setiap dokumen yang diperlukan, sama ada telah dimuat naik atau belum. Dikumpulkan mengikut fakta.",
         "group": {
           "identity": "IDENTITI",
           "academic": "AKADEMIK",

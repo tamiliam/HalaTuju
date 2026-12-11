@@ -12,6 +12,8 @@ _REQUIRED_DOC_CARD = {
     'semester_result': 'academic', 'offer_letter': 'pathway',
     'school_leaving_cert': 'additional', 'statement_of_intent': 'additional', 'photo': 'additional',
     'bank_statement': 'other', 'reference_letter': 'other', 'other': 'other',
+    # An org admin can set a utility bill to required (the gate then blocks on it): listed under income.
+    'water_bill': 'income', 'electricity_bill': 'income',
 }
 
 
@@ -22,8 +24,10 @@ def required_doc_rows(application):
     The codes come from ``requirements.required_documents`` (the programme's own set, frozen after
     submit), so a document the programme does not ask for never shows as Missing. The income proof
     is one aggregate row, 'waiting' while the income route is not chosen; once it is chosen the
-    drawer draws the route's own slots, so no row is served for them. A results slip is satisfied by
-    a live higher-results upload and the other way round (the third results route)."""
+    drawer draws the route's own slots, so no row is served for them. Each code is judged on its
+    own, as the gate does (``required_types.issubset(present)``): a higher-results upload does not
+    stand in for a required results slip, nor the other way round. The programme's results route
+    decides which of the two is required (``results_route.map_documents``)."""
     from .. import requirements
     live = {d.doc_type for d in application.documents.all() if d.superseded_at is None}
     required = requirements.required_documents(application)
@@ -32,7 +36,7 @@ def required_doc_rows(application):
         card = _REQUIRED_DOC_CARD.get(code)
         if card is None:
             continue
-        have = code in live or (code in ('results_slip', 'higher_results') and bool(live & {'results_slip', 'higher_results'}))
+        have = code in live
         rows.append({'card': card, 'doc_type': code, 'state': 'uploaded' if have else 'missing'})
     if 'income_proof' in required and not (getattr(application, 'income_route', '') or '').strip():
         rows.append({'card': 'income', 'doc_type': 'income_proof', 'state': 'waiting'})

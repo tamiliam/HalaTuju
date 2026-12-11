@@ -59,7 +59,11 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
 }) {
   const slots = useAllowMoreSlots(app.id, token, canGrantUploads === true)
   const [allowing, setAllowing] = useState<{ slot: UploadSlot; label: string } | null>(null)
-  const required = groupRequiredRows((app as ArchivedDetail).required_doc_rows)
+  // The chosen route's compulsory slots count in "x of y uploaded" (mock v2); while the route is not chosen the
+  // Waiting row stays out of the count and so do the slots.
+  const routeSub = (app.income_route || '').trim() ? incomeSubSections(app, groupDocumentsByFact(app.documents).income) : null
+  const required = groupRequiredRows((app as ArchivedDetail).required_doc_rows,
+    routeSub ? [...(routeSub.str || []), ...routeSub.salary] : [])
   return (<>
 
       {/* ── Documents drawer — grouped by fact ────────────────────────────────── */}
@@ -324,7 +328,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                       </div>
                     )
                   )
-                  const waiting = required.by.income.filter((r) => r.state === 'waiting')
+                  // Waiting (route not chosen) and a REQUIRED bill not on file (Missing) are drawn as required rows.
+                  const waiting = required.by.income.filter((r) => r.state === 'waiting' || r.state === 'missing')
                   if (docs.length === 0 && !sub.str && sub.salary.length === 0 && sub.utility.length === 0 && waiting.length === 0) return null
                   return (
                     <div key={key}>

@@ -171,8 +171,10 @@ export interface RequiredDocRow { card: string; doc_type: string; state: 'upload
 
 /** The served required-document rows filed under the drawer's sections (the card is the section key;
  *  an unknown card is `other`), plus the "x of y uploaded" count (waiting rows are not counted).
- *  Absent rows (an older api) = nothing extra to draw. */
-export function groupRequiredRows(rows: RequiredDocRow[] | null | undefined) {
+ *  `incomeSlots` = the chosen income route's compulsory slots (filled or Missing), counted too (mock v2:
+ *  "5 of 5 uploaded"); the caller passes none while the route is not chosen. A slot holding an unusable
+ *  document is not uploaded. Absent rows (an older api) = nothing extra to draw and no count. */
+export function groupRequiredRows(rows: RequiredDocRow[] | null | undefined, incomeSlots: { doc: unknown; unusable?: string }[] = []) {
   const keys = ['identity', 'academic', 'pathway', 'income', 'additional', 'other']
   const by: Record<string, RequiredDocRow[]> = Object.fromEntries(keys.map((k) => [k, []]))
   let uploaded = 0
@@ -182,6 +184,12 @@ export function groupRequiredRows(rows: RequiredDocRow[] | null | undefined) {
     if (r.state === 'waiting') continue
     total += 1
     if (r.state === 'uploaded') uploaded += 1
+  }
+  if (rows) {
+    for (const sl of incomeSlots) {
+      total += 1
+      if (sl.doc && !sl.unusable) uploaded += 1
+    }
   }
   return { by, uploaded, total }
 }

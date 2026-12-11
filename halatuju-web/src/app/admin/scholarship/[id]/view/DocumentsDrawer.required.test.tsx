@@ -59,4 +59,25 @@ describe('P2e: the Documents panel lists every required document', () => {
     expect(g.by.income).toHaveLength(1)
     expect(groupRequiredRows(null).total).toBe(0)
   })
+  it('groupRequiredRows adds the chosen route slots to the count; an unusable one is not uploaded', () => {
+    const rows = [{ ...ROWS[0], state: 'uploaded' } as never, ROWS[1] as never]
+    const g = groupRequiredRows(rows, [{ doc: { id: 1 } }, { doc: null }, { doc: { id: 2 }, unusable: 'x' }])
+    expect([g.uploaded, g.total]).toEqual([2, 5])
+    // an older api (no rows) keeps no count whatever the slots
+    expect(groupRequiredRows(null, [{ doc: null }]).total).toBe(0)
+  })
+  it('with the route chosen, the route compulsory slots are in the count (mock v2: STR and the father IC)', () => {
+    const strDoc = { id: 7, doc_type: 'str', original_filename: 'str.pdf', content_type: 'application/pdf',
+      download_url: null, verification_status: 'pending', vision_fields: null, household_member: 'father' }
+    drawer({
+      income_route: 'str', income_earner: 'father', documents: [icDoc, strDoc],
+      required_doc_rows: [{ ...ROWS[0], state: 'uploaded' }, { ...ROWS[1], state: 'uploaded' }, { ...ROWS[2], state: 'uploaded' }],
+    })
+    // 3 required rows + STR (filled) + father IC (Missing)
+    expect(screen.getByTestId('uploaded-count').textContent).toBe('(4 of 5 uploaded)')
+  })
+  it('a required utility bill not on file is a Missing income row', () => {
+    drawer({ income_route: 'str', required_doc_rows: [{ card: 'income', doc_type: 'water_bill', state: 'missing' }] })
+    expect(screen.getByTestId('required-missing-water_bill').textContent).toContain('Missing')
+  })
 })
