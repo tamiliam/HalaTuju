@@ -4916,6 +4916,100 @@
           "unverifiable": "Tidak dapat disahkan",
           "ruleNotMet": "Syarat tidak dipenuhi"
         },
+        "waiting": "Menunggu",
+        "notes": {
+          "title": "Mengapa kad belum Pasti",
+          "found": "Didapati:",
+          "needed": "Diperlukan:",
+          "toCertain": "Untuk menjadikannya Pasti:",
+          "forInterview": "Untuk temu duga:",
+          "and": " dan ",
+          "points_one": "1 mata",
+          "points_other": "{n} mata",
+          "declared": "Kursus yang dinyatakan: {course}",
+          "stillBeingRead": "Satu dokumen masih sedang dibaca",
+          "unreadable_one": "{chips} tidak dapat dibaca",
+          "unreadable_other": "{chips} tidak dapat dibaca",
+          "red_one": "Pada {doc}, {chips} tidak sepadan",
+          "red_other": "Pada {doc}, {chips} tidak sepadan",
+          "amber_one": "Pada {doc}, {chips} hanya sepadan sebahagiannya",
+          "amber_other": "Pada {doc}, {chips} hanya sepadan sebahagiannya",
+          "doc": {
+            "ic": "IC",
+            "spm_slip": "slip keputusan SPM",
+            "stpm": "slip keputusan STPM",
+            "higher": "slip keputusan",
+            "offer": "surat tawaran"
+          },
+          "chipName": {
+            "type": "Jenis",
+            "name": "Nama",
+            "ic_no": "No. IC",
+            "ic": "No. IC",
+            "results": "Gred",
+            "subjects": "Mata pelajaran",
+            "kind": "Kelayakan",
+            "cgpa": "PNGK",
+            "pathway": "Kursus",
+            "reportingDate": "Tarikh lapor diri"
+          },
+          "missing": {
+            "ic": "Tiada IC dalam fail",
+            "spm_slip": "Tiada slip keputusan SPM dalam fail",
+            "stpm": "Tiada keputusan STPM dalam fail",
+            "higher": "Tiada keputusan STPM / Matrikulasi / Asasi / Diploma dalam fail",
+            "offer": "Tiada surat tawaran dalam fail",
+            "any": "Tiada {doc} dalam fail"
+          },
+          "cannotRead": {
+            "ic": "Foto IC tidak dapat dibaca",
+            "spm_slip": "Slip keputusan SPM tidak dapat dibaca",
+            "stpm": "Slip keputusan STPM tidak dapat dibaca",
+            "higher": "Slip keputusan tidak dapat dibaca",
+            "offer": "Surat tawaran tidak dapat dibaca",
+            "any": "{doc} tidak dapat dibaca"
+          },
+          "rule": {
+            "pathway_offer_private": "Surat tawaran itu daripada institusi swasta. Hanya kursus universiti awam layak",
+            "pathway_funded_or_abroad": "Kursus itu dibiayai sepenuhnya atau di luar negara. Kedua-duanya tidak disokong oleh pemberian ini",
+            "pathway_start_year_outside": "Kursus itu bermula di luar tahun yang diterima oleh pemberian ini",
+            "academic_rule_not_met": "Keputusan dalam fail tidak memenuhi syarat keputusan pemberian ini"
+          },
+          "ruleNeed": {
+            "pathway_offer_private": "Surat tawaran daripada universiti awam, jika pelajar mempunyainya.",
+            "pathway_funded_or_abroad": "Surat tawaran bagi kursus di Malaysia yang belum dibiayai sepenuhnya, jika pelajar mempunyainya.",
+            "pathway_start_year_outside": "Surat tawaran bagi kursus yang bermula pada tahun yang diterima, jika pelajar mempunyainya.",
+            "academic_rule_not_met": "Slip keputusan akhir yang terkini, jika keputusannya memenuhi syarat."
+          },
+          "need": {
+            "ic": {
+              "upload": "Foto yang jelas bagi IC pelajar sendiri (depan).",
+              "clearer": "Foto yang lebih jelas bagi IC yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
+              "check": "IC pelajar sendiri, atau butiran yang dibetulkan supaya sepadan dengannya."
+            },
+            "results_slip": {
+              "upload": "Slip keputusan SPM atas nama pelajar.",
+              "clearer": "Salinan yang lebih jelas bagi slip keputusan SPM yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
+              "check": "Slip keputusan SPM atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
+            },
+            "higher_results": {
+              "upload": "Slip keputusan akhir atas nama pelajar.",
+              "clearer": "Salinan yang lebih jelas bagi slip keputusan yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
+              "check": "Slip keputusan akhir atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
+            },
+            "offer_letter": {
+              "upload": "Surat tawaran atas nama pelajar.",
+              "uploadForCourse": "Surat tawaran bagi kursus itu, atas nama pelajar.",
+              "clearer": "Salinan yang lebih jelas bagi surat tawaran yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
+              "check": "Surat tawaran atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
+            },
+            "any": {
+              "upload": "Dokumen yang tiada itu, atas nama pelajar.",
+              "clearer": "Salinan yang lebih jelas bagi dokumen yang sama.",
+              "check": "Dokumen yang betul, atau butiran yang dibetulkan supaya sepadan dengannya."
+            }
+          }
+        },
         "bandHint": {
           "certain": "Dokumen menyokongnya.",
           "probable": "Mungkin tiada masalah, wajar disemak.",

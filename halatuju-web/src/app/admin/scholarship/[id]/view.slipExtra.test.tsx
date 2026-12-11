@@ -46,11 +46,23 @@ describe('an entered subject the slip does not show', () => {
     expect(screen.getByText(SUBJECTS_CHIP).className).toContain('text-positive-700')
   })
 
-  it('the Academic card names the new item', async () => {
+  // Request #90 P2d1 (mock v2): the Academic tile shows its band only; the reason is the Academic
+  // row under the tiles, from the served card note (the red Subjects chip, with its points).
+  it('the Academic row names the red Subjects chip', async () => {
     const verdict = buildVerdict({ academic: 'review' }).map((f) => f.fact === 'academic'
       ? { ...f, unresolved: [{ code: 'academic_extra_subjects', params: { subjects: 'Fizik' } }] } : f)
-    await mount(check({ subjects: 'mismatch', extra: ['Fizik'] }), 'red', verdict)
-    expect(screen.getAllByText('admin.scholarship.verdict.item.academic_extra_subjects').length)
-      .toBeGreaterThan(0)
+    const notes = [{
+      card: 'academic' as const, band: 'unsure', points: 3, waiting: false, blocks: false, blockCode: null,
+      found: [{ doc: 'results_slip', track: 'spm_slip', chip: 'subjects', state: 'red' as const, reason: 'mismatch', points: 3 }],
+      rules: [], kind: 'toCertain' as const, needed: [{ doc: 'results_slip', action: 'check' as const }],
+    }]
+    renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: {
+      documents: [buildServedDocument('results_slip', [fakeServedChip('subjects', 'red', 'mismatch')],
+        { id: 320, academic_check: check({ subjects: 'mismatch', extra: ['Fizik'] }) })],
+      verdict, ai_card_notes: notes } })
+    await loaded()
+    const row = screen.getByTestId('verdict-row-academic')
+    expect(row.textContent).toContain('admin.scholarship.verdict.notes.red_one')
+    expect(row.textContent).toContain('admin.scholarship.verdict.notes.need.results_slip.check')
   })
 })

@@ -147,15 +147,24 @@ export const sandboxCockpitApplication: AdminScholarshipDetail = {
     { code: 'motivation', kind: 'motivation', params: {} },
   ],
   verdict: [
-    { fact: 'identity', status: 'verified', evidence: [{ code: 'ic_name_match', params: {} }], unresolved: [] },
-    { fact: 'academic', status: 'verified', evidence: [{ code: 'slip_read', params: { aCount: 7 } }], unresolved: [] },
+    // #90 P2d1: Identity, Academic and Pathway carry their card band, points and waiting flag.
+    { fact: 'identity', status: 'verified', evidence: [{ code: 'ic_name_match', params: {} }], unresolved: [], band: 'certain', points: 0, waiting: false },
+    { fact: 'academic', status: 'verified', evidence: [{ code: 'slip_read', params: { aCount: 7 } }], unresolved: [], band: 'certain', points: 0, waiting: false },
     {
       fact: 'income',
       status: 'review',
       evidence: [{ code: 'str_approved', params: {} }],
       unresolved: [{ code: 'payslip_stale', params: { months: 5 } }],
     },
-    { fact: 'pathway', status: 'gap', evidence: [], unresolved: [{ code: 'offer_letter_missing', params: {} }] },
+    {
+      fact: 'pathway',
+      status: 'gap',
+      evidence: [{ code: 'pathway_declared', params: { pathway: 'Bachelor of Chemical Engineering — Universiti Malaya' } }],
+      unresolved: [{ code: 'offer_letter_missing', params: {} }],
+      band: 'unverifiable',
+      points: 6,
+      waiting: false,
+    },
   ],
   submission_review: {
     ledger: [
@@ -293,6 +302,16 @@ export const sandboxCockpitApplication: AdminScholarshipDetail = {
     complete: false,
   },
   consent_blockers: [],
+  // #90 P2d1: the served bands and the one row under the tiles (the Pathway card, no offer letter).
+  // The case is submitted, so nothing new blocks: the row says what would make it Certain.
+  ai_fact_bands: { identity: 'certain', academic: 'certain', income: 'probable', pathway: 'unverifiable' },
+  ai_card_notes: [
+    {
+      card: 'pathway', band: 'unverifiable', points: 6, waiting: false, blocks: false, blockCode: null,
+      found: [{ doc: 'offer_letter', track: 'offer', chip: null, state: 'missing', reason: '', points: 6 }],
+      rules: [], kind: 'toCertain', needed: [{ doc: 'offer_letter', action: 'upload' }],
+    },
+  ],
   nudge: { applicable: false, sent_at: null, available: false, available_at: null },
   interview_session: null,     // set by `sandboxCockpitInterview` through the endpoint
   assigned_to_id: 7,
