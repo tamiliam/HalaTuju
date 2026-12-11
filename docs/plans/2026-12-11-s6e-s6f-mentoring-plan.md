@@ -202,6 +202,20 @@ Tabs (was 9: Overview, Results, Money, Contract, Letters, Mentoring, Surveys, Gr
 
 Mentor sees: header (no status, no View application) + Profile (About, Studies, Results, Asked for help) + Mentoring.
 
+### 3a conditions from Wipe Guard (11 Dec 2026)
+- Record both widenings in `docs/decisions.md` as owner rulings dated 11 Dec, in the commit that makes them.
+- Change `access_manifest` in the same commit as the code that serves the new fields. Tests pin exactly what a mentor gets:
+  - the profile text (`anon_markdown`) and nothing else from the sponsor side (no name, id, email, amount or link);
+  - `next_due`;
+  - `last_met` from the mentor's own meetings only, with no leak through sorting by last met.
+- "Anonymised" is a server guarantee: `anon_markdown` is written by the server (`profile_engine`, redaction prompt),
+  and an admin reviews it before it is published. No sponsor or scholar types it.
+- Landing: keep building on the S6e branch as it is (no rebase, no force). At landing, make `land/<name>` on the
+  lead's base sha, merge the head in as a merge commit, then re-run the Overview tests there (#90 adds Overview code).
+- Serve the profile to a mentor only when it is published, through the one home of the rule sponsors are served by (never a copy). A draft or unreviewed profile shows the mentor nothing; a test pins that.
+- Opus build, Opus adversarial review aimed at what mentors can see, and a phone check with a mentor account.
+- Never raise a query budget: if `last_met` presses one, ask Wipe Guard.
+
 ## 4. S6f: Super mentor powers and escalations
 
 **Money-adjacent.** Order: owner questions first (Q4 to Q7), then the picture, then the build (Opus), then an
