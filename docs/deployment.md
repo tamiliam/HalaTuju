@@ -395,6 +395,35 @@ commands is ids, counts and roles only.
    the case is never caught up again. A second run selects nobody and sends nothing. Run before the day-7
    line, it selects nobody and writes nothing.
 
+### Request #88: realign_income_routes (one-off, after the request #88 fix is live)
+
+Moves the legacy cases on the STR route with NO STR document at all to the salary route
+(`assignment.switch_income_route`, which re-syncs the asks). Like `family_quiet_sync` above, it reads
+`CHECK2_STUDENT_QUERIES_ENABLED`, and the `release-decisions` job does not carry the service's value: with
+OFF, a new ask on an already-emailed student does not clear the notify stamp, so that student is never
+told. So EVERY execution (count, dry run, apply) adds
+`--update-env-vars=CHECK2_STUDENT_QUERIES_ENABLED=<service value>`: **the lead copies the value from the
+live service (`gcloud run services describe halatuju-api`, env section) at run time; do not guess it** and
+do not copy the placeholder.
+
+1. **Count:** `--args=manage.py,realign_income_routes`. The first line is `Student query switch
+   CHECK2_STUDENT_QUERIES_ENABLED reads <ON|OFF> in this process.`: it must read what the service reads.
+   A `STOP` line (OFF) means stop and check the override. Then counts and ids only: would switch, left on
+   STR (no earner), consented (a deliberate switch to STR is possible), in a reviewer's hands
+   (interviewing, or reopened: listed, not left out) and the ask-email upper bound.
+2. **Dry run:** `--args=manage.py,realign_income_routes,--dry-run` (read-only, rolled back) adds one line
+   per case. The owner reads the consented and reviewer's-hands lines. **The owner's yes is needed
+   before step 3.**
+3. **Apply** (a live write: **its own owner yes**, same override):
+   `--args=manage.py,realign_income_routes,--apply`. It prints the same switch line, then `switched=`,
+   `not switched on the locked re-check:` and `errored=[...]` (the log line names only the application id
+   and the error's type). With the switch OFF the apply is REFUSED before it writes anything
+   (`REFUSED: --apply does not run with the switch OFF`): fix the override and run it again. ONLY if the
+   service itself reads OFF, add `,--switch-off-ok`; the run then ends with a `WARNING` line, expected in
+   that one case. To limit any step to named cases, repeat `--application <id>` (at most 20):
+   `--args=manage.py,realign_income_routes,--apply,--application,<id>,--application,<id>`. Idempotent: a
+   second apply selects nobody.
+
 ### Environment variables (Cloud Run `halatuju-api`)
 
 Defaults live in `halatuju/settings/base.py` and `production.py`; each has a comment saying why.
