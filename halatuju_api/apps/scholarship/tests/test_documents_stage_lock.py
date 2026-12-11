@@ -44,8 +44,9 @@ class TestDocumentsStageLock(TestCase):
         self.assertEqual(client.post(SIGN, {'doc_type': 'ic'}, format='json').status_code, 200)
 
     def test_delete_allowed_while_interviewing(self):
+        # An OPTIONAL class: a compulsory one (the IC) is kept after Submit (Data Safety S3, F7).
         app, client = self._case('interviewing')
-        doc = ApplicantDocument.objects.create(application=app, doc_type='ic', storage_path='x')
+        doc = ApplicantDocument.objects.create(application=app, doc_type='photo', storage_path='x')
         self.assertEqual(client.delete(f'{DOCS}{doc.id}/').status_code, 200)
         self.assertFalse(ApplicantDocument.objects.filter(id=doc.id).exists())
 
@@ -73,7 +74,7 @@ class TestDocumentsStageLock(TestCase):
     def test_reopened_decision_unlocks(self):
         app, client = self._case('awaiting_qc', outcome='recommend')
         ScholarshipApplication.objects.filter(pk=app.pk).update(decision_reopened_at=timezone.now())
-        doc = ApplicantDocument.objects.create(application=app, doc_type='ic', storage_path='x')
+        doc = ApplicantDocument.objects.create(application=app, doc_type='photo', storage_path='x')   # S3: optional
         self.assertEqual(client.delete(f'{DOCS}{doc.id}/').status_code, 200)
 
     # ── what stays open after the lock ──────────────────────────────

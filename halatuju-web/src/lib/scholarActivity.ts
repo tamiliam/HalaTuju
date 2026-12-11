@@ -73,6 +73,10 @@ export function activityText(
     // is kept in meta, as a mentor change keeps names).
     case 'name_aligned_to_ic':
       return t('admin.scholars.event.name_aligned_to_ic', { was: str(m.old) || '—' })
+    // Data Safety S4 (F17): a save's trace. The body is built by the server from field NAMES and the
+    // door only (never a value), so it is shown as written.
+    case 'record_written':
+      return a.body || t('admin.scholars.event.other')
     default:
       return t('admin.scholars.event.other')
   }

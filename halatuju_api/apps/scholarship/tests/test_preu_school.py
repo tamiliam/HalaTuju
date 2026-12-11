@@ -120,7 +120,9 @@ class TestTheSwitchToSpm(TestCase):
                 self.assertEqual(p.stpm_grades, STPM)
 
     def test_an_application_in_play_refuses_the_switch(self):
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        """Owner ruling 11 Dec 2026: only a SUBMITTED case locks (a draft may switch); the four
+        lock tests below use a submitted case (`profile_complete`), not a draft."""
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         p = app.profile
         s = ProfileUpdateSerializer(p, data={**SPM_SAVE, 'clear_held_results': True}, partial=True)
         self.assertFalse(s.is_valid())
@@ -130,7 +132,7 @@ class TestTheSwitchToSpm(TestCase):
 
     def test_an_ended_application_does_not_lock(self):
         from apps.courses.results_switch import held_results_locked
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         self.assertTrue(held_results_locked(app.profile))
         for status in ('withdrawn', 'expired', 'rejected'):   # rejected and not reopened
             with self.subTest(status=status):
@@ -138,17 +140,20 @@ class TestTheSwitchToSpm(TestCase):
                 self.assertFalse(held_results_locked(app.profile))
 
     def test_a_closed_application_still_locks(self):
-        """Review round 1: a closed case may have been awarded on the held results."""
+        """Review round 1: a closed case that was awarded on the held results locks; one closed
+        without an award does not (Data Safety S3 review round 1, the lead's decision)."""
         from apps.courses.results_switch import held_results_locked
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
-        type(app).objects.filter(pk=app.pk).update(status='closed')
+        unawarded = make_application('profile_complete', student=make_student(**STPM_HOLDER))
+        type(unawarded).objects.filter(pk=unawarded.pk).update(status='closed')
+        self.assertFalse(held_results_locked(unawarded.profile))
+        app = make_application('closed', student=make_student(**STPM_HOLDER))
         self.assertTrue(held_results_locked(app.profile))
         s = ProfileUpdateSerializer(app.profile, data={**SPM_SAVE, 'clear_held_results': True}, partial=True)
         self.assertFalse(s.is_valid())
         self.assertEqual(s.errors['clear_held_results'][0].code, 'held_results_locked')
 
     def test_a_rejected_application_may_switch(self):
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         type(app).objects.filter(pk=app.pk).update(status='rejected')
         p = _save(app.profile, {**SPM_SAVE, 'clear_held_results': True})
         self.assertEqual(eq.results_held(p), 'spm')
@@ -158,7 +163,7 @@ class TestTheSwitchToSpm(TestCase):
         """Review round 2: a reopened rejection stays 'rejected' with decision_reopened_at set."""
         from django.utils import timezone
         from apps.courses.results_switch import held_results_locked
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         type(app).objects.filter(pk=app.pk).update(status='rejected', decision_reopened_at=timezone.now())
         self.assertTrue(held_results_locked(app.profile))
         s = ProfileUpdateSerializer(app.profile, data={**SPM_SAVE, 'clear_held_results': True}, partial=True)
@@ -265,9 +270,10 @@ class TestTheClearedResultsStayCleared(TestCase):
     def test_a_never_switched_student_needs_no_completion_time(self):
         p = make_student(**STPM_HOLDER)
         self.assertIsNone(p.held_results_cleared_at)
+        # Carries a non-PA subject: a PA-only map now keeps the stored subjects (S1 v2 backstop).
         p = _save(p, {'results_exam_type': 'stpm', 'completed_qualifications': ['spm', 'stpm'],
-                      'stpm_grades': {'PA': 'B'}, 'stpm_cgpa': 3.0})
-        self.assertEqual((p.stpm_grades, p.stpm_cgpa), ({'PA': 'B'}, 3.0))
+                      'stpm_grades': {'PA': 'B', 'MATH_T': 'B'}, 'stpm_cgpa': 3.0})
+        self.assertEqual((p.stpm_grades, p.stpm_cgpa), ({'PA': 'B', 'MATH_T': 'B'}, 3.0))
         self.assertIsNone(p.held_results_cleared_at)
 
     def test_an_spm_student_with_no_history_moves_to_stpm_as_before(self):

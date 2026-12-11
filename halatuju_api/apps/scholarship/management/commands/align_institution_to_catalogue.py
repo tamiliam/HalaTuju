@@ -5,6 +5,11 @@ offer-letter OCR variants like "…(POLITEKNIK PREMIER)", address tails, casing)
 only touches the institution sub-key; leaves a row alone when the catalogue is ambiguous or
 the course_id is unknown (e.g. a private course not in the catalogue). Going forward,
 autofill_pathway_from_offer keeps it aligned on every offer extraction.
+
+Data Safety S4 (F12, 11 Dec 2026): PREVIEW BY DEFAULT. It writes nothing unless ``--apply`` is passed;
+``--dry-run`` is kept as an alias of the default (it used to be the only way to preview). A DECIDED
+application (``family.DECIDED_STATUSES``: recommended, awarded, active, maintenance, closed, rejected,
+withdrawn, expired) is skipped and counted: its chosen institution is part of a settled case.
 """
 from django.core.management.base import BaseCommand
 
@@ -12,6 +17,7 @@ from apps.scholarship.document_snapshot import SNAPSHOT_ORDER
 from apps.scholarship.models import ScholarshipApplication, ApplicantDocument
 from apps.scholarship import card_display
 from apps.scholarship import offer_pathway as op
+from apps.scholarship.family import DECIDED_STATUSES
 
 
 def _offer_institution(app):
@@ -31,12 +37,17 @@ class Command(BaseCommand):
     help = "Align chosen_programme.institution to the recommender catalogue (course_id → Institution)."
 
     def add_arguments(self, parser):
-        parser.add_argument('--dry-run', action='store_true', help='Report only; no writes.')
+        parser.add_argument('--apply', action='store_true', help='Write the changes (default: preview only).')
+        parser.add_argument('--dry-run', action='store_true',
+                            help='Alias of the default: report only. Wins over --apply if both are given.')
 
     def handle(self, *args, **opts):
-        dry = opts['dry_run']
-        updated = skipped = ambiguous = 0
+        dry = opts['dry_run'] or not opts['apply']
+        updated = skipped = ambiguous = decided = 0
         for app in ScholarshipApplication.objects.select_related('profile').all():
+            if app.status in DECIDED_STATUSES:
+                decided += 1
+                continue
             cp = app.chosen_programme if isinstance(app.chosen_programme, dict) else {}
             cur = (cp.get('institution') or '').strip()
             pw = (app.chosen_pathway or '').strip().lower()
@@ -74,5 +85,6 @@ class Command(BaseCommand):
                 app.save(update_fields=['chosen_programme'])
             updated += 1
         self.stdout.write(self.style.SUCCESS(
-            f'{"[dry-run] " if dry else ""}institution align: {updated} updated, '
-            f'{skipped} unchanged, {ambiguous} ambiguous/unknown (left as-is).'))
+            f'{"[preview, nothing written; use --apply] " if dry else ""}institution align: {updated} '
+            f'{"to update" if dry else "updated"}, {skipped} unchanged, {decided} decided (skipped), '
+            f'{ambiguous} ambiguous/unknown (left as-is).'))

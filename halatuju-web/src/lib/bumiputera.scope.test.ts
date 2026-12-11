@@ -23,6 +23,8 @@ const COURSE_GUIDE_READERS: Record<string, string> = {
   // A3.9 split /profile/page.tsx: the two hooks are where her answer is read and saved.
   'src/app/profile/useProfileEditor.ts': "the student's own /profile: saves her answer",
   'src/app/profile/useProfileForm.ts': "the student's own /profile: loads and holds her answer",
+  // Data Safety S2 moved the /profile save payload out of useProfileEditor into its own file.
+  'src/app/profile/profilePayload.ts': "the student's own /profile: builds the save payload with her answer",
   'src/components/profile/BumiputeraField.tsx': "/profile's Yes/No pair and read-only row (its i18n keys, onboarding.bumiputera, match too)",
   'src/components/AuthGateModal.tsx': 'sign-in sync: sends the answer given before sign-in',
   'src/lib/auth-context.tsx': 'hydrates this browser from the server profile',

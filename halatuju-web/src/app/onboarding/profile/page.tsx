@@ -12,6 +12,7 @@ import { PHONE_GUTTER } from '@/lib/phoneSection'   // rule 15 (Mobile M4c)
 import SchoolSelect from '@/components/SchoolSelect'
 import { KEY_PROFILE, KEY_GRADES, KEY_ALIRAN, KEY_ELEKTIF, KEY_STPM_GRADES, KEY_STPM_CGPA, KEY_KOKO_SCORE, KEY_STPM_KOKO_CONFIRMED, KEY_MUET_BAND, KEY_EXAM_TYPE, KEY_SPM_PREREQ, KEY_SPM_ELEKTIF, KEY_SPM_STREAM } from '@/lib/storage'
 import { resultsSyncFields, syncProfileSafely } from '@/lib/resultsSync'
+import { forgetResultsClears, resultsClearFields } from '@/lib/resultsClears'
 import { resultsEditPath } from '@/lib/qualification'
 import { hasApplyReturn, clearApplyReturn, popOnboardingReturn, peekOnboardingReturn } from '@/lib/scholarship'
 import { peekApplyDraft } from '@/lib/applyDraftPeek'   // the apply form's draft, during the edit-results detour
@@ -134,10 +135,12 @@ export default function ProfileInputPage() {
     if (token && !isAnonymous) {
       // Build sync payload including grades from localStorage
       const syncPayload: SyncProfileData = {
+        // Data Safety S1 v2: the student's own save — the server writes it as typed (locks still apply).
+        sync_source: 'page',
         gender,
         nationality,
         bumiputera: savedBumiputera,
-        preferred_state: state,
+        ...(state ? { preferred_state: state } : {}),   // Data Safety S2: a blank never sent, as for school
         colorblind,
         disability,
       }
@@ -217,15 +220,20 @@ export default function ProfileInputPage() {
       // Pre-U sprint: the ONE door that may send the explicit clear — they confirmed the switch to SPM
       // and saved their SPM grades (`lib/resultsSwitch`). It also drops this browser's STPM fields.
       const sentClear = applyHeldClear(syncPayload, sessionStorage, localStorage)
+      const resultsClears = resultsClearFields(localStorage)   // Data Safety S2 (D2 a): removals
+      if (resultsClears.length) syncPayload.clear_fields = resultsClears
 
       let synced = false
+      const sentRoute = !!syncPayload.results_exam_type
       try {
         await syncProfileSafely(syncPayload, { token })
         synced = true
         localStorage.removeItem(KEY_STPM_KOKO_CONFIRMED)
+        forgetResultsClears(localStorage)
         const refused = sentClear && !syncPayload.clear_held_results
         settleHeldClear(sessionStorage, localStorage, sentClear && !refused)
-        if (refused) {
+        // Data Safety S3 review round 1: a results save refused as locked (F8) is told the same way.
+        if (refused || (sentRoute && !syncPayload.results_exam_type)) {
           // Review round 1: the server kept the held results (an application rests on them).
           // This browser goes back to them too, and the student is told in the dialog's words.
           restoreAfterRefusedClear(localStorage, profile?.results_held)
@@ -243,6 +251,9 @@ export default function ProfileInputPage() {
         const retryable = err instanceof TypeError
           || (typeof status === 'number' && (status >= 500 || status === 408 || status === 429))
         if (!synced && retryable) { setSaveFailed(true); return }
+        // Data Safety S2: a marker never lingers past a failure a retry cannot mend. Review round 2:
+        // kept for a retryable one, so the retry still names the removed subjects (none merge back).
+        forgetResultsClears(localStorage)
       }
     }
 

@@ -29,7 +29,8 @@ from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated, auth_sub
 from halatuju.pagination import FlexiblePageNumberPagination
 
 from . import (csv_safe, password_change_flag, referral_links, staff_activity_hook,
-               staff_membership, staff_permissions, staff_reinvite, staff_tables, supabase_admin)
+               staff_membership, staff_permissions, staff_reinvite, staff_tables, student_delete_guard,
+               supabase_admin)
 from .recovery_session import is_fresh_recovery_for
 from .search import apply_people_search, people_search_term
 from .staff_fence import (   # moved there (M1a, moves only); re-exported for every old import
@@ -476,6 +477,9 @@ class PartnerStudentDetailView(PartnerAdminMixin, APIView):
         except StudentProfile.DoesNotExist:
             return Response({'error': 'Student not found'}, status=404)
 
+        refusal = student_delete_guard.delete_refusal(student)   # Data Safety S3 (F6, D3)
+        if refusal:
+            return Response(refusal, status=409)
         student.delete()
         return Response({'message': 'Student deleted'}, status=200)
 

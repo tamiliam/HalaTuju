@@ -186,4 +186,34 @@ describe('D13: the one-line read and the one note', () => {
     expect(localStorage.getItem(KEY_RESULTS_EXAM_TYPE)).toBe('spm')
     expect(localStorage.getItem('halatuju_grades')).toBe('{"bm":"A"}')
   })
+
+  // Data Safety S3 review round 2 (finding 3): a door that refuses because the case locked between
+  // the load and the tap says so, rather than blaming the connection.
+  const locked = () => Object.assign(new Error('API error: 409'), { status: 409, bodyCode: 'application_submitted' })
+
+  it('(D) a refused move names the case lock, not the connection', async () => {
+    mockApi.refileToSpm.mockRejectedValue(locked())
+    mockApi.listDocuments.mockResolvedValue({ documents: [higherDoc({
+      kind_status: 'spm', kind_detected: 'spm', note: 'spm_slip', note_kind: 'stpm' })] })
+    await mount(appWith(DEGREE_STPM))
+    fireEvent.click(await screen.findByText('documentsTab.higher.moveToSpm'))
+    expect(await screen.findByText('onboarding.switchSpmLocked')).toBeTruthy()
+    expect(screen.queryByText('verifyEmail.networkError')).toBeNull()
+  })
+
+  it('(D) a refused SPM-only closes the confirm box and names the lock; any other failure stays generic', async () => {
+    mockApi.continueWithSpmOnly.mockRejectedValueOnce(locked()).mockRejectedValueOnce(new Error('offline'))
+    mockApi.listDocuments.mockResolvedValue({ documents: [higherDoc({
+      kind_status: 'spm', kind_detected: 'spm', note: 'spm_slip', note_kind: 'stpm' })] })
+    await mount(appWith(DEGREE_STPM))
+    fireEvent.click(await screen.findByText('documentsTab.higher.noHigher'))
+    fireEvent.click(screen.getByText('documentsTab.higher.confirm.go'))
+    expect(await screen.findByText('onboarding.switchSpmLocked')).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(push).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('documentsTab.higher.noHigher'))
+    fireEvent.click(screen.getByText('documentsTab.higher.confirm.go'))
+    expect(await screen.findByText('verifyEmail.networkError')).toBeTruthy()
+    expect(screen.queryByText('onboarding.switchSpmLocked')).toBeNull()
+  })
 })

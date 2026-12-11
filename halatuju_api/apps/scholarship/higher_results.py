@@ -304,6 +304,11 @@ def _stpm_exam_year(fields) -> str:
     return m.group(1) if m else ''
 
 
+def _actions_open(app) -> bool:
+    from .wrong_slip import actions_locked      # the doors' own lock (review round 2, finding 3)
+    return app is not None and not actions_locked(app)
+
+
 def student_higher_check(doc) -> dict:
     """The facts of ONE higher-results document against the student's own profile — the single
     source the Documents card, the gates and the Academic card read, so none can disagree.
@@ -386,9 +391,9 @@ def student_higher_check(doc) -> dict:
         'mismatched': mismatched, 'unrecognised': unrecognised, 'uncertain': uncertain, 'extra': extra,
         'unchecked': unchecked, 'readable': readable, 'note': note, 'note_kind': note_kind,
         'note_path': RESULTS_PAGE.get(note_kind, ''),
-        # The note's two ACTIONS (move it / SPM only) are open only before the Step-4 Submit
-        # (review fix 1+2); after it the reviewer's own request route is the way.
-        'actions_open': getattr(getattr(doc, 'application', None), 'profile_completed_at', 1) is None,
+        # The note's two ACTIONS (move it / SPM only) are open only while the door would take them
+        # (Data Safety S3 review round 2: the person-level lock, `wrong_slip.actions_locked`).
+        'actions_open': _actions_open(getattr(doc, 'application', None)),
     }
 
 

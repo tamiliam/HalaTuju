@@ -27,6 +27,7 @@ import { useT } from '@/lib/i18n'
 import { MUET_BANDS } from '@/lib/subjects'
 import { calculateHigherCgpa } from '@/lib/api'
 import { THIRD_ROUTE, isThirdRoute, type ThirdRouteKind } from '@/lib/qualification'
+import { useSavedResultsReady } from '@/lib/authContextCore'
 import { keepOneHigherLocally } from '@/lib/resultsLocal'
 import { forgetSpmSwitch } from '@/lib/resultsSwitch'
 import { markTertiaryCompleted } from '@/lib/heldResultsLocal'
@@ -72,16 +73,27 @@ export default function HigherGradesPage() {
   const [muetBand, setMuetBand] = useState<number | null>(null)
   const [figures, setFigures] = useState<{ cgpa: number; merit: number } | null>(null)
 
+  // Data Safety S1 v2: read ONCE, the SPM results page's way, but only once this browser's cache
+  // holds the server's copy (`useSavedResultsReady`); until then a loading line, so the read never
+  // overwrites what the student types. Opened from a link or a refresh, it used to stay empty.
+  const savedReady = useSavedResultsReady()
+  const [loaded, setLoaded] = useState(false)
+
   useEffect(() => {
+    if (!savedReady || loaded) return
     const saved = localStorage.getItem(KEY_EXAM_TYPE)
+    const completed = localStorage.getItem(KEY_RESULTS_EXAM_TYPE)
+    // The selected exam, else the recorded completion (both copied in from the server).
     if (isThirdRoute(saved)) setKind(saved)
+    else if (isThirdRoute(completed)) setKind(completed)
     const inst = localStorage.getItem(KEY_HIGHER_INSTITUTION)
     if (inst === 'public' || inst === 'private') setInstitution(inst)
     setCgpaText(localStorage.getItem(KEY_HIGHER_CGPA) ?? '')
     setKokoText(localStorage.getItem(KEY_HIGHER_KOKO) ?? '')
     const muet = parseInt(localStorage.getItem(KEY_MUET_BAND) || '')
     if (MUET_BANDS.includes(muet)) setMuetBand(muet)
-  }, [])
+    setLoaded(true)
+  }, [savedReady, loaded])
 
   const diploma = kind === 'diploma'
   const cgpa = inRange(cgpaText, 0, 4, true)
@@ -130,6 +142,16 @@ export default function HigherGradesPage() {
   }
 
   const inputCls = 'min-h-11 md:min-h-0 w-32 px-3 py-2 border border-ground-300 rounded-lg text-sm bg-ground-0 focus:border-brand-shape focus:ring-1 focus:ring-brand-shape outline-none'
+
+  // S1 v2: nothing to type into until the saved results are on the page.
+  if (!loaded || !spm.loaded) {
+    return (
+      <main className="min-h-dvh bg-gradient-to-b from-primary-50 to-ground-0">
+        <FlowHeader step={2} />
+        <p role="status" className="py-12 text-center text-sm text-ground-500">{t('common.loading')}</p>
+      </main>
+    )
+  }
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-primary-50 to-ground-0">

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from rest_framework import serializers
 
-from . import angka_giliran as ag_index, quiz_signals, results_switch
+from . import angka_giliran as ag_index, grade_map_backstop, profile_sync_rule, quiz_signals, results_switch
 from .exam_questions import QUALIFICATIONS, THIRD_ROUTE, is_tertiary, results_held
 from .models import StudentProfile
 
@@ -43,6 +43,13 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     # Pre-U sprint: the switch's signal and the tertiary form's completion time (`results_switch`);
     # no model max_length on the index, so a spaced STPM index is normalised in validate_angka_giliran.
     clear_held_results = serializers.BooleanField(required=False, write_only=True)
+    # Data Safety S2 (D2): the explicit clear flag (field names; never a column). Here it only lets
+    # a page save remove the last subject of a grade map past the backstop (`grade_map_backstop`).
+    clear_fields = serializers.ListField(child=serializers.CharField(max_length=60), required=False,
+                                         write_only=True, max_length=40)
+    # Data Safety S2 review round 2: the new web's family marker (`scholarship.family.NEW_CLIENT_KEY`),
+    # read by the family rule in the view; dropped in `update`, never a column.
+    family_split_client = serializers.BooleanField(required=False, write_only=True)
     results_completed_at = serializers.DateTimeField(required=False, allow_null=True, write_only=True)
     angka_giliran = serializers.CharField(required=False, allow_blank=True)
     # Family list P1: the sibling split, capped like the application door's counts.
@@ -50,6 +57,12 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
                                                           min_value=0, max_value=20)
     siblings_finished_away = serializers.IntegerField(required=False, allow_null=True,
                                                       min_value=0, max_value=20)
+
+    def update(self, instance, validated_data):
+        """The family marker is a signal for the view's family rule, not an answer: never stored.
+        (`save` hands this a copy, so the view's ``validated_data`` still carries it.)"""
+        validated_data.pop('family_split_client', None)
+        return super().update(instance, validated_data)
 
     def validate_student_signals(self, value):   # #81: an empty quiz never wipes a saved one
         return quiz_signals.keep_saved(getattr(self.instance, 'student_signals', None), value)
@@ -77,7 +90,15 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         student's whole profile sync over it would trade a display fault for a data-loss one.
         """
         inst = self.instance
+        # S1 v2: FIRST, so the clears below win.
+        source, clear = self.context.get('sync_source'), frozenset(attrs.pop('clear_fields', None) or ())
+        grade_map_backstop.keep_stored_groups(inst, attrs, source, clear)
+        note = (results_switch.switch_note(inst, results_switch.SPM_SWITCHED)
+                if attrs.get('clear_held_results') and inst is not None and inst.pk else None)
         switched = results_switch.apply_spm_switch(inst, attrs)   # before every rule below
+        #: Review round 1 (finding 5): read by the view after the save, for the reviewer's note.
+        self.results_switch_note = note if switched else None
+        results_switch.keep_locked_on_blank(inst, attrs, source, clear)   # a blank never wipes locked results
         results_switch.ignore_stale_held_resend(inst, attrs)      # cleared results stay cleared
         self._refuse_third_route_while_closed(attrs)
 
@@ -162,8 +183,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         if pngk is not None:
             attrs['stpm_cgpa'] = pngk
 
-    @staticmethod
-    def _one_higher_qualification(attrs):
+    def _one_higher_qualification(self, attrs):
         """⚠ ONE HIGHER QUALIFICATION AT A TIME (third results route S3a, owner ruling D11/D13).
         A write that COMPLETES the third-route form — its marker kept above AND its CGPA in this
         payload — clears any earlier STPM entries; one that completes the STPM form — marker kept
@@ -171,12 +191,19 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         over a stale browser copy riding in the same sync (the web resends its stored STPM CGPA on
         every finish), and BEFORE the bookkeeping below, so `completed_qualifications` is pruned to
         match and the no-demote guard reads the switch as the deliberate move it is (the old
-        results are no longer on file). A marker sent with no results behind it clears nothing."""
+        results are no longer on file). A marker sent with no results behind it clears nothing.
+        Data Safety S3 (F8): never over STORED results an application rests on
+        (`results_switch.keep_locked_results`: a page save or PUT is refused, a resend keeps them)."""
         kept = (attrs.get('results_exam_type') or '').strip().lower()
+        quiet = self.context.get('sync_source') in (profile_sync_rule.SIGNIN, profile_sync_rule.UNMARKED)
         if kept in THIRD_ROUTE and attrs.get('higher_cgpa') is not None:
-            attrs['stpm_grades'], attrs['stpm_cgpa'], attrs['stpm_koko'] = {}, None, None
+            if not results_switch.keep_locked_results(self.instance, attrs, 'stpm', quiet):
+                self.results_switch_note = results_switch.route_clear_note(self.instance, 'stpm')
+                attrs['stpm_grades'], attrs['stpm_cgpa'], attrs['stpm_koko'] = {}, None, None
         elif kept == 'stpm' and (attrs.get('stpm_grades') or attrs.get('stpm_cgpa') is not None):
-            attrs['higher_cgpa'], attrs['higher_koko'], attrs['higher_institution_type'] = None, None, ''
+            if not results_switch.keep_locked_results(self.instance, attrs, 'third', quiet):
+                self.results_switch_note = results_switch.route_clear_note(self.instance, 'third')
+                attrs['higher_cgpa'], attrs['higher_koko'], attrs['higher_institution_type'] = None, None, ''
 
     def _never_demote_held_results(self, attrs, _merged, _backed):
         """⚠ S2b review (HIGH): a sync may NOT move a profile DOWN from tertiary results it still
@@ -313,7 +340,8 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             # Pathway / "Your Plans" (profile-level home; two-way synced with an open app).
             'pathway_certainty', 'chosen_pathway', 'pre_u_track', 'pre_u_institution',
             'chosen_programme', 'pathways_considered', 'uncertainty_reasons', 'uncertainty_note',
-            'pre_u_studied_at', 'clear_held_results', 'results_completed_at',   # pre-U: NOT pathway
+            'pre_u_studied_at', 'clear_held_results', 'results_completed_at', 'clear_fields',   # pre-U: NOT pathway
+            'family_split_client',      # Data Safety S2 review round 2: write-only, never stored
         ]
         # NRIC only changes via the validated claim endpoint (/profile/claim-nric/),
         # never an unchecked PUT or sync — closes the soft-NRIC write gap.
