@@ -8,8 +8,15 @@
  * ⚠ Lifted out of `view.tsx` whole at code health H14. Every line below is the line it was.
  * F2 (fix plan): the band of each tile is the SERVED one (`app.ai_fact_bands`, computed once in
  * `apps/scholarship/fact_bands.py`); this file only draws it.
+ * Request #90 P2d1 (mock v2, owner "mock ok"): the Identity, Academic and Pathway tiles show the band
+ * only (a grey "Waiting" tile while a card is still being read), and their reasons are one row each
+ * under "Why the cards are not Certain", from the served `ai_card_notes`. Income keeps today's tile
+ * and list until Sprint 3.
  */
-import { BAND_ORDER, BAND_TONE, factBandOf, factDetailItems, factSubtitleItem, verdictItemKey } from '@/lib/officerCockpit'
+import {
+  BAND_ORDER, BAND_TONE, INTERVIEW_SIGNALS, NOTE_CARDS, cardNoteLines, declaredCourse, factBandOf, factDetailItems,
+  factSubtitleItem, interviewSignals, isWaitingTile, verdictItemKey,
+} from '@/lib/officerCockpit'
 import type { FactBand } from '@/lib/officerCockpit'
 import { localiseParams } from '@/lib/actionCentre'
 import { declineList } from '@/lib/declineList'
@@ -17,8 +24,14 @@ import type { AdminScholarshipDetail, AdminVerdictFact, AdminVerdictItem, Verdic
 
 import type { T } from './shared'
 
-const hasDetail = (f: AdminVerdictFact, band: FactBand) => {
+// Income only (I/A/P rows come from the card notes). The soft signals move to "For the interview".
+const incomeDetail = (f: AdminVerdictFact, band: FactBand) => {
   const d = factDetailItems(f, band)
+  return { unresolved: d.unresolved, evidence: d.evidence.filter((e) => !INTERVIEW_SIGNALS.has(e.code)) }
+}
+const hasDetail = (f: AdminVerdictFact, band: FactBand) => {
+  if (NOTE_CARDS.includes(f.fact)) return false
+  const d = incomeDetail(f, band)
   return d.unresolved.length + d.evidence.length > 0
 }
 
@@ -38,6 +51,11 @@ export function VerificationVerdict({ app, t, caseSummary }: {
     const note = typeof d.params.declined_note === 'string' && d.params.declined_note ? `, ${d.params.declined_note}` : ''
     return `${t('admin.scholarship.caveats.declined')}: ${t(`admin.scholarship.caveats.declinedReasons.${declineList(d)}.${String(d.params.declined_reason)}`)}${note}`
   }
+  const resolve = (it: AdminVerdictItem) =>
+    t(`admin.scholarship.verdict.item.${verdictItemKey(it)}`, localiseParams(it.params, t))
+  const course = declaredCourse(app.verdict, t)
+  const notes = (app.ai_card_notes || []).filter((n) => NOTE_CARDS.includes(n.card))
+  const soft = interviewSignals(app.verdict)
   return (<>
 
       {/* ── Verification verdict — four horizontal tiles ───────────────────────── */}
@@ -52,36 +70,39 @@ export function VerificationVerdict({ app, t, caseSummary }: {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(app.verdict || []).map((f) => {
             const band = bandOf(f)
-            const tone = BAND_TONE[band]
+            // A card still being read waits (grey), unless its band is red: a red card blocks.
+            const waiting = isWaitingTile(f, band)
+            const tone = waiting ? 'grey' : BAND_TONE[band]
             const tileColour = {
               green: 'border-positive-200 bg-positive-50',
               amber: 'border-caution-200 bg-caution-50',
               blue: 'border-primary-200 bg-primary-50',
               red: 'border-critical-200 bg-critical-50',
+              grey: 'border-ground-200 bg-ground-50',
             }[tone]
             const dotColour = {
               green: 'bg-positive-500',
               amber: 'bg-caution-500',
               blue: 'bg-brand-shape',
               red: 'bg-critical-500',
+              grey: 'bg-ground-400',
             }[tone]
             const labelColour = {
               green: 'text-positive-700',
               amber: 'text-caution-700',
               blue: 'text-primary-700',
               red: 'text-critical-700',
+              grey: 'text-ground-600',
             }[tone]
-            // Subtitle: first evidence item text, or first unresolved item text.
-            const resolve = (it: AdminVerdictItem) =>
-              t(`admin.scholarship.verdict.item.${verdictItemKey(it)}`,
-                localiseParams(it.params, t))
+            // Income keeps today's subtitle (first problem or evidence line) until Sprint 3. The
+            // other tiles show the band only: their reasons are the rows below, so nothing is cut off.
             const subItem = factSubtitleItem(f, band)
             const subtitle = subItem ? resolve(subItem) : t(`admin.scholarship.verdict.status.${f.status}`)
-            // A green (verified) fact is done — the tick says it all, so we drop the
-            // description (and its detail block below). Amber/red keep the lead line.
+            const showSubtitle = tone !== 'green' && !NOTE_CARDS.includes(f.fact)
             const isGreen = tone === 'green'
             return (
-              <div key={f.fact} className={`min-w-0 rounded-lg border p-3 flex flex-col gap-1.5 ${tileColour}`}>
+              <div key={f.fact} data-testid={`verdict-tile-${f.fact}`}
+                className={`min-w-0 rounded-lg border p-3 flex flex-col gap-1.5 ${tileColour}`}>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className={`h-2 w-2 rounded-full shrink-0 ${dotColour}`} aria-hidden />
                   <span className={`truncate text-xs font-semibold uppercase tracking-wide ${labelColour}`}>
@@ -94,9 +115,9 @@ export function VerificationVerdict({ app, t, caseSummary }: {
                 </div>
                 {/* The estimative-probability band (Kent scale) the colour stands for. */}
                 <p className={`text-xs md:text-[10px] font-semibold uppercase tracking-wide max-md:break-words ${labelColour}`}>
-                  {t(`admin.scholarship.verdict.band.${band}`)}
+                  {waiting ? t('admin.scholarship.verdict.waiting') : t(`admin.scholarship.verdict.band.${band}`)}
                 </p>
-                {!isGreen && (
+                {showSubtitle && (
                   <p className="text-xs md:text-[11px] text-ground-700 leading-tight line-clamp-2 break-words">{subtitle}</p>
                 )}
               </div>
@@ -157,17 +178,45 @@ export function VerificationVerdict({ app, t, caseSummary }: {
             {caseSummary.summary}
           </div>
         )}
-        {/* Expanded evidence / unresolved — shown ONLY for facts that still need attention.
-            A green fact is hidden here (its tile tick is the whole story). */}
-        {(app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f))) && (
-          <div className="mt-3 space-y-2 border-t border-ground-100 pt-3">
+        {/* "Why the cards are not Certain" (#90 P2d1, mock v2): one row per Identity, Academic or
+            Pathway card that is not Certain, from the served card notes (Found / Needed, or "To
+            make it Certain" for a card that does not block). A Certain card gets no row. Income
+            keeps today's list (below the rows) until Sprint 3. */}
+        {(notes.length > 0 || (app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f))) || soft.length > 0) && (
+          <div className="mt-3 space-y-2 border-t border-ground-100 pt-3" data-testid="verdict-why">
+            {(notes.length > 0 || (app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f)))) && (
+              <h3 className="text-xs font-semibold text-ground-700">{t('admin.scholarship.verdict.notes.title')}</h3>
+            )}
+            {(app.verdict || []).filter((f) => NOTE_CARDS.includes(f.fact)).map((f) => {
+              const note = notes.find((n) => n.card === f.fact)
+              if (!note) return null
+              const lines = cardNoteLines(note, t, { declaredCourse: course })
+              return (
+                <div key={`note-${f.fact}`} data-testid={`verdict-row-${f.fact}`}
+                  className="grid gap-1 text-xs text-ground-700 sm:grid-cols-[6.5rem_1fr]">
+                  <span className="font-semibold text-ground-900">{t(`admin.scholarship.verdict.fact.${f.fact}`)}</span>
+                  <div className="space-y-0.5">
+                    {lines.found.length > 0 && (
+                      <p>
+                        <b>{t('admin.scholarship.verdict.notes.found')}</b>
+                        {lines.found.map((s, i) => (
+                          <span key={i}>{' '}{s.text}{s.points && <span className="text-ground-500"> ({s.points})</span>}.</span>
+                        ))}
+                      </p>
+                    )}
+                    {lines.needLabel && (
+                      <p className="text-ground-600">
+                        <b>{t(lines.needLabel)}</b> {lines.needed.join(' ')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
             {(app.verdict || []).map((f) => {
-              const resolve = (it: AdminVerdictItem) =>
-                t(`admin.scholarship.verdict.item.${verdictItemKey(it)}`,
-                  localiseParams(it.params, t))
               const band = bandOf(f)
               if (band === 'certain' || !hasDetail(f, band)) return null
-              const detail = factDetailItems(f, band)
+              const detail = incomeDetail(f, band)
               return (
                 <div key={`detail-${f.fact}`} className="text-xs text-ground-600">
                   <span className="font-medium text-ground-500 uppercase text-xs md:text-[10px] tracking-wide">
@@ -196,6 +245,12 @@ export function VerificationVerdict({ app, t, caseSummary }: {
                 </div>
               )
             })}
+            {/* Soft signals cost no points: one line, for the interview (key doc v1.2). */}
+            {soft.length > 0 && (
+              <p className="text-xs text-ground-600" data-testid="verdict-interview">
+                <b>{t('admin.scholarship.verdict.notes.forInterview')}</b> {soft.map(resolve).join(' ')}
+              </p>
+            )}
           </div>
         )}
       </div>

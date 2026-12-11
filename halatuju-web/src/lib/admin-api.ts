@@ -166,7 +166,7 @@ export type {
   RecordVerdictPayload, RecordVerdictResult,
   PredictionCounts, DoubtRow, ReviewerRow, OverrideSummary,
   AiScore, AiOutcome, MonthScore, FactScore, ScoreBlock, ScoreReason, VersionScore,
-  SecondLook, SecondLookFact, QcDecisionPayload,
+  SecondLook, SecondLookFact, QcDecisionPayload, AiCardNote,
 } from './admin-api/verdict'
 
 // The irreversible ones: reject, decline, hold, accept, reporting date, nudge.

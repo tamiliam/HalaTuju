@@ -35,7 +35,12 @@ import { buildApplicationDetail, type BuildOptions, type Stage } from '@/test/ad
 import { servedPageKeys, servedPermissions } from '@/test/staffPresets'
 
 jest.mock('@/lib/admin-api')
-jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en' }) }))
+// `tOr` reads the key as present (the echo `t` would otherwise send every `tOr` to its fallback),
+// so cockpit assertions keep reading i18n KEYS (#90 P2d1: the card rows word server codes with it).
+jest.mock('@/lib/i18n', () => ({
+  useT: () => ({ t: (k: string) => k, locale: 'en' }),
+  tOr: (t: (k: string) => string, k: string) => t(k),
+}))
 jest.mock('@/lib/admin-auth-context', () => ({
   useAdminAuth: () => (jest.requireMock('@/lib/admin-auth-context') as {
     __cockpitAuth: { token: string | null; role: Record<string, unknown> | null }

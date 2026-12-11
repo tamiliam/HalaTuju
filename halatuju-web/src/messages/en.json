@@ -4916,6 +4916,100 @@
           "unverifiable": "Can't verify",
           "ruleNotMet": "Rule not met"
         },
+        "waiting": "Waiting",
+        "notes": {
+          "title": "Why the cards are not Certain",
+          "found": "Found:",
+          "needed": "Needed:",
+          "toCertain": "To make it Certain:",
+          "forInterview": "For the interview:",
+          "and": " and ",
+          "points_one": "1 point",
+          "points_other": "{n} points",
+          "declared": "Declared course: {course}",
+          "stillBeingRead": "A document is still being read",
+          "unreadable_one": "{chips} is unreadable",
+          "unreadable_other": "{chips} are unreadable",
+          "red_one": "On the {doc}, {chips} does not match",
+          "red_other": "On the {doc}, {chips} do not match",
+          "amber_one": "On the {doc}, {chips} only partly matches",
+          "amber_other": "On the {doc}, {chips} only partly match",
+          "doc": {
+            "ic": "IC",
+            "spm_slip": "SPM results slip",
+            "stpm": "STPM results slip",
+            "higher": "results slip",
+            "offer": "offer letter"
+          },
+          "chipName": {
+            "type": "Type",
+            "name": "Name",
+            "ic_no": "IC No",
+            "ic": "IC No",
+            "results": "Grades",
+            "subjects": "Subjects",
+            "kind": "Qualification",
+            "cgpa": "CGPA",
+            "pathway": "Course",
+            "reportingDate": "Reporting date"
+          },
+          "missing": {
+            "ic": "No IC on file",
+            "spm_slip": "No SPM results slip on file",
+            "stpm": "No STPM results on file",
+            "higher": "No STPM / Matriculation / Asasi / Diploma results on file",
+            "offer": "No offer letter on file",
+            "any": "No {doc} on file"
+          },
+          "cannotRead": {
+            "ic": "The IC photo cannot be read",
+            "spm_slip": "The SPM results slip cannot be read",
+            "stpm": "The STPM results slip cannot be read",
+            "higher": "The results slip cannot be read",
+            "offer": "The offer letter cannot be read",
+            "any": "The {doc} cannot be read"
+          },
+          "rule": {
+            "pathway_offer_private": "The offer letter is from a private institution. Only public-university courses qualify",
+            "pathway_funded_or_abroad": "The course is fully funded or is overseas. Neither is supported by this gift",
+            "pathway_start_year_outside": "The course started outside the years this gift accepts",
+            "academic_rule_not_met": "The results on file do not meet this gift's results rule"
+          },
+          "ruleNeed": {
+            "pathway_offer_private": "An offer letter from a public university, if the student has one.",
+            "pathway_funded_or_abroad": "An offer letter for a course in Malaysia that is not already fully funded, if the student has one.",
+            "pathway_start_year_outside": "An offer letter for a course that started in an accepted year, if the student has one.",
+            "academic_rule_not_met": "The latest, final results slip, if it shows results that meet the rule."
+          },
+          "need": {
+            "ic": {
+              "upload": "A clear photo of the student's own IC (front).",
+              "clearer": "A clearer photo of the same IC: flat, in good light, all four corners showing.",
+              "check": "The student's own IC, or the entries corrected to match it."
+            },
+            "results_slip": {
+              "upload": "The SPM results slip, in the student's name.",
+              "clearer": "A clearer copy of the same SPM results slip: flat, in good light, all four corners showing. You can also upload a clear photo or scan of the printed document.",
+              "check": "The SPM results slip in the student's name, or the entries corrected to match it."
+            },
+            "higher_results": {
+              "upload": "The final results slip, in the student's name.",
+              "clearer": "A clearer copy of the same results slip: flat, in good light, all four corners showing. You can also upload a clear photo or scan of the printed document.",
+              "check": "The final results slip in the student's name, or the entries corrected to match it."
+            },
+            "offer_letter": {
+              "upload": "The offer letter, in the student's name.",
+              "uploadForCourse": "The offer letter for that course, in the student's name.",
+              "clearer": "A clearer copy of the same offer letter: flat, in good light, all four corners showing. You can also upload a clear photo or scan of the printed document.",
+              "check": "The offer letter in the student's name, or the entries corrected to match it."
+            },
+            "any": {
+              "upload": "The missing document, in the student's name.",
+              "clearer": "A clearer copy of the same document.",
+              "check": "The right document, or the entries corrected to match it."
+            }
+          }
+        },
         "bandHint": {
           "certain": "The documents back it up.",
           "probable": "Likely fine, worth a glance.",

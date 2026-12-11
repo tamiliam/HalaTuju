@@ -2,11 +2,13 @@
  * #804 (owner 2026-11-18): a red Pathway tile read "No pathway chosen yet" while the reason it was
  * red was the course start year. A confident disqualifier now leads the tile's subtitle, and the
  * FE list is pinned to the backend `award.CONFIDENT_DISQUALIFIERS` in both directions. (Since F2 the
- * band itself is served; the FE set stays for the subtitle only.)
+ * band itself is served; the FE set stays for the Income subtitle only. #90 P2d1: the Pathway reason
+ * is the row under the tiles.)
  */
-import { CONFIDENT_DISQUALIFIERS, factDetailItems, factSubtitleItem } from '@/lib/officerCockpit'
-import type { AdminVerdictFact } from '@/lib/admin-api'
+import { CONFIDENT_DISQUALIFIERS, cardNoteLines, factDetailItems, factSubtitleItem } from '@/lib/officerCockpit'
+import type { AdminVerdictFact, AiCardNote } from '@/lib/admin-api'
 import { pySeq, readApi } from '@/test/apiSource'
+import { tEn } from '@/test/tEn'
 
 const AWARD = 'apps/scholarship/award.py'
 
@@ -15,8 +17,8 @@ function backendDisqualifiers(): string[] {
 }
 
 const items = (codes: string[]) => codes.map((code) => ({ code, params: {} }))
-function pathway(status: AdminVerdictFact['status'], evidence: string[], unresolved: string[]): AdminVerdictFact {
-  return { fact: 'pathway', status, evidence: items(evidence), unresolved: items(unresolved) }
+function income(status: AdminVerdictFact['status'], evidence: string[], unresolved: string[]): AdminVerdictFact {
+  return { fact: 'income', status, evidence: items(evidence), unresolved: items(unresolved) }
 }
 
 describe('CONFIDENT_DISQUALIFIERS mirror', () => {
@@ -37,24 +39,41 @@ describe('CONFIDENT_DISQUALIFIERS mirror', () => {
   })
 })
 
-describe('tile subtitle - a confident disqualifier leads', () => {
-  test('#804: the start year leads an earlier undeclared line', () => {
-    const f = pathway('gap', ['offer_programme'], ['pathway_undeclared', 'pathway_start_year_outside'])
-    expect(factSubtitleItem(f, 'ruleNotMet')?.code).toBe('pathway_start_year_outside')
+// Request #90 P2d1 (mock v2): the Pathway tile shows its band only; its reason is the row under the
+// tiles, and a broken rule's sentence leads that row. Only the Income tile keeps a subtitle (until
+// Sprint 3), and there the confident disqualifier still leads.
+describe('Pathway row - the broken rule leads', () => {
+  const note = (rules: string[]): AiCardNote => ({
+    card: 'pathway', band: 'ruleNotMet', points: 6, waiting: false, blocks: true, blockCode: 'pathway_rule_not_met',
+    found: [{ doc: 'offer_letter', track: 'offer', chip: 'pathway', state: 'red', reason: 'private', points: 6 }],
+    rules, kind: 'needed', needed: [{ doc: 'offer_letter', action: 'check' }],
+  })
+  test('#804: the start-year rule is the first thing the row says', () => {
+    const l = cardNoteLines(note(['pathway_start_year_outside']), tEn)
+    expect(l.found[0].text).toBe('The course started outside the years this gift accepts')
+  })
+  test('IPTS offers: the private-offer rule leads, its own Course chip is not repeated', () => {
+    const l = cardNoteLines(note(['pathway_offer_private']), tEn)
+    expect(l.found.map((s) => s.text)).toEqual(['The offer letter is from a private institution. Only public-university courses qualify'])
+    expect(l.needed).toEqual(['An offer letter from a public university, if the student has one.'])
+  })
+  test('every rule code the row can name is a backend confident disqualifier', () => {
+    for (const code of ['pathway_funded_or_abroad', 'pathway_start_year_outside', 'pathway_offer_private']) {
+      expect(CONFIDENT_DISQUALIFIERS.has(code)).toBe(true)
+    }
+  })
+})
+
+describe('Income tile subtitle - a confident disqualifier leads', () => {
+  test('the B40-line disqualifier leads an earlier unresolved line', () => {
+    const f = income('gap', ['str_found'], ['str_not_current', 'income_above_b40_line'])
+    expect(factSubtitleItem(f, 'ruleNotMet')?.code).toBe('income_above_b40_line')
     const d = factDetailItems(f, 'ruleNotMet')
-    expect(d.unresolved.map((i) => i.code)).toEqual(['pathway_undeclared'])
-    expect(d.evidence.map((i) => i.code)).toEqual(['offer_programme'])
-  })
-  test('the first disqualifier leads when there are two', () => {
-    const f = pathway('gap', [], ['pathway_undeclared', 'pathway_funded_or_abroad', 'pathway_start_year_outside'])
-    expect(factSubtitleItem(f, 'ruleNotMet')?.code).toBe('pathway_funded_or_abroad')
-  })
-  test('IPTS offers: the IPTS line leads an earlier undeclared line', () => {
-    const f = pathway('gap', ['offer_programme'], ['pathway_undeclared', 'pathway_offer_private'])
-    expect(factSubtitleItem(f, 'ruleNotMet')?.code).toBe('pathway_offer_private')
+    expect(d.unresolved.map((i) => i.code)).toEqual(['str_not_current'])
+    expect(d.evidence.map((i) => i.code)).toEqual(['str_found'])
   })
   test('no disqualifier: the first unresolved line leads as before', () => {
-    const f = pathway('review', ['offer_programme'], ['pathway_undeclared', 'offer_issuer_not_checked'])
-    expect(factSubtitleItem(f, 'probable')?.code).toBe('pathway_undeclared')
+    const f = income('review', ['str_found'], ['str_not_current', 'x_other'])
+    expect(factSubtitleItem(f, 'probable')?.code).toBe('str_not_current')
   })
 })
