@@ -1,0 +1,265 @@
+"""S6e part 1a-E (12 Dec 2026, docs/decisions.md): the scholar file's Sponsorship tab, server side.
+
+No new route. The tab is built from the doors that already exist, each on its own gate:
+  * Award tiles, last releases and Spending: the Money door (`scholars/<pk>/money/`): the scholar file's
+    read (View scholars), and Spending only with the `spending` key (the key is absent otherwise);
+  * Sponsors: the sponsorships list (`admin/sponsorships/`), now with `?application=<id>`, a NARROWING of
+    the same rows on the same door (`sponsors.view`, the Sponsors surface's gate) inside the same org fence;
+  * Thank-yous: the scholar file's thank-you door (`scholars/<pk>/graduation-messages/`), unchanged.
+
+Pinned: (a) a seat holding every key gets each block; (b) without `spending` no spending field anywhere,
+and without View scholars no money field anywhere; (c) without `sponsors.view` no sponsor identity;
+(d) mentors (current, another, ended) get 404 on Money and the thank-yous and never a sponsorship row;
+(e) another organisation's admin gets 404 / an empty list; (f) the mentor's file and list rows are the
+same bytes after the tab's data is added; (g) Money, Contract, Letters and Activity stay 404 for a mentor.
+Placeholders only: no real person's details.
+"""
+from datetime import timedelta
+from decimal import Decimal
+from unittest import mock
+
+from django.core import mail
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from apps.scholarship import mentoring
+from apps.scholarship.models import (
+    BursarySpendTxn, Disbursement, GraduationMessage, Sponsor, Sponsorship,
+)
+from apps.scholarship.tests.factories import (
+    TEST_JWT_SECRET, authed_client, make_admin, make_student, unique_suffix,
+)
+from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
+
+API = '/api/v1/admin/scholarship/scholars/'
+SPONSORSHIPS = '/api/v1/admin/sponsorships/'
+LOCMEM = override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+SPONSOR_NAME = 'PLACEHOLDER SPONSOR'
+SPONSOR_EMAIL = 'sponsor.placeholder@example.invalid'
+
+#: Any of these keys, at any depth, is a money fact (amount, disbursement, reference, wallet, spending).
+MONEY_KEYS = {'award_amount', 'paid_to_date', 'remaining', 'releases', 'amount', 'reference', 'spending',
+              'spent', 'categories', 'total', 'wallet', 'wallet_id', 'vircle_id', 'payment_credit',
+              'disbursements'}
+#: Any of these keys, at any depth, is a sponsor's identity.
+SPONSOR_KEYS = {'sponsor', 'sponsor_id', 'sponsors', 'sponsorships'}
+
+
+def keys_of(value):
+    """Every dict key at any depth of a decoded JSON body."""
+    out = set()
+    if isinstance(value, dict):
+        for k, v in value.items():
+            out.add(k)
+            out |= keys_of(v)
+    elif isinstance(value, list):
+        for v in value:
+            out |= keys_of(v)
+    return out
+
+
+def body(response):
+    try:
+        return response.json()
+    except ValueError:
+        return None
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+@LOCMEM
+class _Base(TestCase):
+    def setUp(self):
+        self.app = _scholar(student=make_student(name='SCHOLAR ONE'))
+        self.org = self.app.owning_organisation
+        self.lead = make_admin('org_admin', owning_org=self.org)
+        self.mine = make_mentor(self.org, 'Mentor A', email='mentor.a@example.invalid')
+        self.other = make_mentor(self.org, 'Mentor B', email='mentor.b@example.invalid')
+        self.login = mentoring._login(self.mine)
+        self.other_login = mentoring._login(self.other)
+        mentoring.assign(self.lead, self.app, self.mine, email_student=False)
+        self.theirs = _scholar(cohort=self.app.cohort)
+        mentoring.assign(self.lead, self.theirs, self.other, email_student=False)
+        mail.outbox.clear()
+
+    def add_tab_data(self, app=None):
+        """Everything the Sponsorship tab shows: a sponsor funding her, two tranches (one released, with a
+        reference), spending this term and a thank-you."""
+        app = app or self.app
+        sponsor = Sponsor.objects.create(
+            supabase_user_id=unique_suffix('s6e-sponsor'), name=SPONSOR_NAME, email=SPONSOR_EMAIL,
+            phone='0100000000', source='friend', consent_at=timezone.now(), status='approved')
+        sponsorship = Sponsorship.objects.create(sponsor=sponsor, application=app, amount=Decimal('2000'),
+                                                 status='active', decided_at=timezone.now())
+        Disbursement.objects.create(application=app, sponsorship=sponsorship, amount=Decimal('500'),
+                                    status='released', sequence=1, reference='RUN-PLACEHOLDER',
+                                    released_at=timezone.now() - timedelta(days=5))
+        Disbursement.objects.create(application=app, sponsorship=sponsorship, amount=Decimal('500'),
+                                    status='scheduled', sequence=2)
+        BursarySpendTxn.objects.create(
+            application=app, txn_id=unique_suffix('TX'), txn_date=timezone.localdate(),
+            wallet_id=app.vircle_id or 'W1', merchant='PLACEHOLDER MERCHANT', amount=Decimal('12.50'),
+            duitnow_type='', entry_type='CREDIT', tx_type='SPEND', status='00', category='food',
+            decided_by='', source_file='fixture.xlsx')
+        GraduationMessage.objects.create(application=app, raw_text='Thank you.', status='pending')
+        return sponsorship
+
+    def tab(self, client, pk=None):
+        pk = pk or self.app.id
+        return {'money': client.get(f'{API}{pk}/money/'),
+                'sponsors': client.get(SPONSORSHIPS, {'application': pk}),
+                'thanks': client.get(f'{API}{pk}/graduation-messages/')}
+
+
+class TestEveryBlock(_Base):
+    """(a) a seat holding View scholars, `spending` and `sponsors.view` (the organisation admin)."""
+
+    def test_each_block(self):
+        sponsorship = self.add_tab_data()
+        self.add_tab_data(self.theirs)                     # another scholar's sponsor never shows here
+        got = self.tab(authed_client(self.lead))
+        for name, r in got.items():
+            self.assertEqual(r.status_code, 200, name)
+        money = got['money'].json()
+        self.assertEqual((money['award_amount'] is None, money['paid_to_date'], money['remaining'] is not None),
+                         (self.app.award_amount is None, '500.00', True))
+        self.assertEqual([(d['amount'], d['reference']) for d in money['releases']],
+                         [('500.00', 'RUN-PLACEHOLDER')])
+        self.assertEqual(money['spending']['spent'], '12.50')
+        rows = got['sponsors'].json()['sponsorships']
+        self.assertEqual([(r['id'], r['amount'], r['sponsor']['name'], r['application']['id']) for r in rows],
+                         [(sponsorship.id, '2000.00', SPONSOR_NAME, self.app.id)])
+        self.assertIsNotNone(rows[0]['decided_at'])           # "since"
+        self.assertEqual([m['raw_text'] for m in got['thanks'].json()['messages']], ['Thank you.'])
+
+    def test_the_narrowing_only_narrows(self):
+        """`?application=` returns exactly the unfiltered list's rows for that scholar."""
+        self.add_tab_data()
+        self.add_tab_data(self.theirs)
+        client = authed_client(self.lead)
+        every = client.get(SPONSORSHIPS).json()['sponsorships']
+        one = client.get(SPONSORSHIPS, {'application': self.app.id}).json()['sponsorships']
+        self.assertEqual(one, [r for r in every if r['application']['id'] == self.app.id])
+
+    def test_bad_application_is_400(self):
+        client = authed_client(self.lead)
+        for bad in ('x', '-1', '1.5', '²', '1' * 12, ''):
+            with self.subTest(value=bad):
+                r = client.get(SPONSORSHIPS, {'application': bad})
+                self.assertEqual((r.status_code, r.json()['code']), (400, 'bad_application'))
+
+    def test_nobody_funds_her_is_an_empty_list(self):
+        r = authed_client(self.lead).get(SPONSORSHIPS, {'application': self.app.id})
+        self.assertEqual((r.status_code, r.json()), (200, {'sponsorships': []}))
+
+
+class TestWithoutTheMoneyKeys(_Base):
+    """(b) No spending field without `spending`; no money field at all without View scholars."""
+
+    def test_without_spending(self):
+        self.add_tab_data()
+        seat = make_admin('reviewer', owning_org=self.org, permissions=['scholars'])
+        self.assertFalse(seat.has_perm('spending'))
+        r = authed_client(seat).get(f'{API}{self.app.id}/money/')
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(keys_of(r.json()) & {'spending', 'spent', 'categories', 'total'})
+
+    def test_without_view_scholars(self):
+        """The scholar file's doors (Money, thank-yous) refuse and carry no money field. The Sponsors block is
+        not asserted here: it is the sponsorships list's own door (`sponsors.view`), which serves a
+        sponsorship's amount today to any holder of that key, with or without View scholars (unchanged)."""
+        self.add_tab_data()
+        seat = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all'])
+        got = self.tab(authed_client(seat))
+        for name in ('money', 'thanks'):
+            r = got[name]
+            with self.subTest(block=name):
+                self.assertEqual(r.status_code, 403)
+                self.assertFalse(keys_of(body(r)) & MONEY_KEYS)
+                self.assertNotIn(b'500', r.content)
+
+
+class TestWithoutTheSponsorKey(_Base):
+    """(c) Without `sponsors.view`, no sponsor identity anywhere on the tab."""
+
+    def test_no_sponsor_identity(self):
+        """No live seat shape holds View scholars without `sponsors.view` (an admin key at the Admins table
+        reaches the organisation read pages, owner ruling 3 Nov 2026), so the Sponsors door's own predicate
+        is shut here to pin what the tab shows when it is closed."""
+        self.add_tab_data()
+        seat = make_admin('reviewer', owning_org=self.org, permissions=['scholars', 'spending'])
+        with mock.patch('apps.scholarship.surface_gates.may_read_sponsors', return_value=False):
+            got = self.tab(authed_client(seat))
+        self.assertEqual({k: r.status_code for k, r in got.items()},
+                         {'money': 200, 'sponsors': 403, 'thanks': 200})
+        for name, r in got.items():
+            with self.subTest(block=name):
+                self.assertFalse(keys_of(body(r)) & SPONSOR_KEYS)
+                self.assertNotIn(SPONSOR_NAME.encode(), r.content)
+                self.assertNotIn(SPONSOR_EMAIL.encode(), r.content)
+
+
+class TestMentors(_Base):
+    """(d) A mentor never reads the tab: 404 on the file's doors; the sponsorships list refuses a mentor login
+    (its existing answer, 403) and never serves a row."""
+
+    def assert_shut(self, login, pk):
+        got = self.tab(authed_client(login), pk)
+        self.assertEqual(got['money'].status_code, 404)
+        self.assertEqual(got['thanks'].status_code, 404)
+        self.assertIn(got['sponsors'].status_code, (403, 404))
+        for name, r in got.items():
+            with self.subTest(block=name):
+                self.assertFalse(keys_of(body(r)) & (MONEY_KEYS | SPONSOR_KEYS))
+
+    def test_own_current_scholar(self):
+        self.add_tab_data()
+        self.assert_shut(self.login, self.app.id)
+
+    def test_another_mentor(self):
+        self.add_tab_data()
+        self.assert_shut(self.other_login, self.app.id)
+
+    def test_ended_mentor(self):
+        self.add_tab_data()
+        mentoring.end(self.lead, self.app)
+        self.assert_shut(self.login, self.app.id)
+
+
+class TestOtherOrganisation(_Base):
+    """(e) Another organisation's admin: the file's doors 404, the narrowed list is empty (never a row)."""
+
+    def test_other_org_admin(self):
+        self.add_tab_data()
+        outsider_app = _scholar()
+        outsider = make_admin('org_admin', owning_org=outsider_app.owning_organisation)
+        self.assertNotEqual(outsider_app.owning_organisation_id, self.org.id)
+        got = self.tab(authed_client(outsider))
+        self.assertEqual(got['money'].status_code, 404)
+        self.assertEqual(got['thanks'].status_code, 404)
+        self.assertEqual((got['sponsors'].status_code, got['sponsors'].json()), (200, {'sponsorships': []}))
+
+
+class TestMentorFileUnchanged(_Base):
+    """(f) The mentor's file and list rows are byte-for-byte the same once the tab's data exists."""
+
+    def test_same_bytes(self):
+        client = authed_client(self.login)
+        before = (client.get(f'{API}{self.app.id}/').content, client.get(API).content,
+                  client.get(API, {'sort': '-due'}).content)
+        self.add_tab_data()
+        after = (client.get(f'{API}{self.app.id}/').content, client.get(API).content,
+                 client.get(API, {'sort': '-due'}).content)
+        self.assertEqual(before, after)
+        for content in after:
+            self.assertNotIn(SPONSOR_NAME.encode(), content)
+            self.assertNotIn(b'RUN-PLACEHOLDER', content)
+
+
+class TestHiddenTabsStayHidden(_Base):
+    """(g) Money, Contract, Letters and Activity are still 404 for the scholar's own mentor."""
+
+    def test_hidden(self):
+        client = authed_client(self.login)
+        for tab in ('money', 'contract', 'letters', 'activity'):
+            with self.subTest(tab=tab):
+                self.assertEqual(client.get(f'{API}{self.app.id}/{tab}/').status_code, 404)
