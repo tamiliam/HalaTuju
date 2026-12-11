@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: blank space below the case page on a computer (2026-12-11, branch land/docs-list-blank-space, owner freeze exception)
+
+- The Documents card's list (`data-docs-list`, `DocumentsDrawer.tsx`) is a scroll box from md up but was not positioned. Each chip's sr-only words (the field name of a plain chip, the state word of a coloured chip) are `position:absolute`, so they escaped the scroll box and stretched the page, leaving a large blank space below the cockpit on every case with the Documents card (owner phone check, cases 196, 282, 306, 312, 345, 356). Fix: `relative` on the list, the same fix the activity log already has. Phones were not affected (no scroll box there).
+- Test: `mobileStandard.test.ts` pins `relative` on the documents list.
+
 ### feat: Request #90 P2b2 - the card points set the Identity, Academic and Pathway bands (2026-12-10, branch req90-rest, not live)
 
 - `build_verdict` takes the Identity, Academic and Pathway bands from the card points of the v1.1 chips (key document `halatuju_api/docs/card-points-system.html` v1.2), read through the one adapter `card_chips` (lazy import in `verdict_ladder`). The genuineness ladder, the TD-114 floor and "Probable needs a green" no longer set these three bands. Each card fact carries `band`, `points` and `waiting`; `status` is mapped from the band; `fact_bands` reads `band` first. Income is unchanged.
