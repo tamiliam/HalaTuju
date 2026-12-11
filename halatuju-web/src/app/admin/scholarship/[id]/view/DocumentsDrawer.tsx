@@ -274,8 +274,9 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
             // Fixed-height, scrollable FROM md: a long document list (11+) no longer pushes the
             // rest of the cockpit down — the header stays put and the groups scroll. ⚠ NOT on a phone
             // (Mobile M6b): a scroll box inside a scrolling page traps the thumb, so there the list runs
-            // in the page.
-            <div className="space-y-4 md:max-h-[28rem] md:overflow-y-auto md:pr-1" data-docs-list>
+            // in the page. `relative`: the chips' sr-only words are position:absolute; without a positioned
+            // box here they escape the scroll box and grow the PAGE on desktop (owner, case 196, 11 Dec).
+            <div className="relative space-y-4 md:max-h-[28rem] md:overflow-y-auto md:pr-1" data-docs-list>
               {sectionKeys.map((key) => {
                 const docs = groups[key]
                 if (key === 'income') {
