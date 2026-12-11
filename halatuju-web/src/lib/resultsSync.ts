@@ -112,25 +112,37 @@ async function syncThirdRouteSafely(data: SyncProfileData, options: { token: str
   }
 }
 
-/** Pre-U sprint: the server refused the explicit clear (their application uses those results). */
-function isHeldClearRefused(err: unknown): boolean {
+/** Pre-U sprint: the server refused `field` as locked (their application uses those results):
+ *  `clear_held_results` (the switch to SPM) or `results_exam_type` (Data Safety S3 F8: a results
+ *  save that would clear the other route's held results). */
+function isHeldRefused(err: unknown, field: string): boolean {
   const e = err as { status?: number; fieldErrors?: unknown } | null
-  return !!e && e.status === 400 && JSON.stringify(e.fieldErrors ?? '').includes('clear_held_results')
+  return !!e && e.status === 400 && JSON.stringify(e.fieldErrors ?? '').includes(field)
 }
+
+/** What a refused F8 save loses: its completion and both higher routes' results (the held stand). */
+const HELD_ROUTE_FIELDS = [
+  'results_exam_type', 'stpm_grades', 'stpm_cgpa', 'stpm_koko', 'results_completed_at', ...THIRD_ROUTE_SYNC_FIELDS,
+] as const
 
 /**
  * The profile sync both doors use. Pre-U sprint: when the server refuses `clear_held_results` as
  * locked (an application arrived after the dialog was shown), the clear is DELETED FROM `data` —
  * so the caller can see it was not taken, tell the student and put the browser back on the held
  * results (`onboarding/profile`, review round 1) — and the rest is sent again, under the
- * never-demote guard as before. Then the third-route retry above, as before.
+ * never-demote guard as before. Data Safety S3 review round 1: a results save refused the same way
+ * on `results_exam_type` loses `HELD_ROUTE_FIELDS` FROM `data` (the caller sees the marker gone)
+ * and the rest is sent again. Then the third-route retry above, as before.
  */
 export async function syncProfileSafely(data: SyncProfileData, options: { token: string }) {
   try {
     return await syncThirdRouteSafely(data, options)
   } catch (err) {
-    if (!data.clear_held_results || !isHeldClearRefused(err)) throw err
-    delete data.clear_held_results
+    if (data.clear_held_results && isHeldRefused(err, 'clear_held_results')) delete data.clear_held_results
+    else if (data.results_exam_type && isHeldRefused(err, 'results_exam_type')) {
+      for (const f of HELD_ROUTE_FIELDS) delete data[f]
+      if (isTertiary(data.exam_type)) delete data.exam_type
+    } else throw err
     return syncThirdRouteSafely(data, options)
   }
 }

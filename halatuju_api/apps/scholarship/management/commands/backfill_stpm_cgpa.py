@@ -65,6 +65,7 @@ from django.db.models import Q
 from apps.courses import public as courses_public
 from apps.courses.models import StudentProfile
 from apps.scholarship.models import ScholarshipApplication
+from apps.scholarship import write_trace
 from apps.scholarship.shortlisting import _academic_ok
 
 #: Two CGPAs closer than this are the same figure (both are two-decimal values).
@@ -230,8 +231,18 @@ class Command(BaseCommand):
         with transaction.atomic():       # read + write under one lock: no write in between is lost
             todo, unclean = profiles_to_write(koko_only=opts['koko_only'])
             if opts['apply']:
+                audited = unfiled = 0
                 for pk, columns in todo:
+                    old = StudentProfile.objects.filter(pk=pk).values(*columns).first() or {}
                     StudentProfile.objects.filter(pk=pk).update(**columns)
+                    # Data Safety S4 (F11): one audit row per changed profile, on its latest application
+                    # (column names and old/new scores only). A profile with no application has no file.
+                    app = ScholarshipApplication.objects.filter(profile_id=pk).order_by('-id').first()
+                    if write_trace.log_backfill(app, 'backfill_stpm_cgpa',
+                                                {c: (old.get(c), v) for c, v in columns.items()}):
+                        audited += 1
+                    else:
+                        unfiled += 1
         derived = sum('stpm_koko' in c for _, c in todo)
         rewritten = sum('stpm_cgpa' in c for _, c in todo)
         w('')
@@ -246,3 +257,4 @@ class Command(BaseCommand):
             w('PREVIEW — nothing written. Re-run with --apply to write.')
             return
         w(self.style.SUCCESS(f'Applied: {len(todo)} profile(s) updated.'))
+        w(f'{audited} audit row(s) written; {unfiled} profile(s) without an application (no file to write on).')

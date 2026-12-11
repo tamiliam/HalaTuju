@@ -227,8 +227,10 @@ class TestTheAwardEmailWaitsForTheCall(TestCase):
 class TestRetentionFollowsTheAgreement(TestCase):
 
     def test_the_trail_survives_the_students_account_deletion(self):
+        # Data Safety S3: a case ever awarded (or open after Submit) now blocks the delete
+        # (student_delete_guard), so the deletion is shown on a rejected case.
         profile = _shared_student()
-        app = make_application('awarded', student=profile)
+        app = make_application('rejected', student=profile)
         parent_call.record_call(profile, application=app, outcome='shared_confirmed', consent=True,
                                 number=SHARED)
         profile.delete()

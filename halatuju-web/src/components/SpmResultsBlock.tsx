@@ -17,7 +17,7 @@
  * The state lives in `useSpmResultsBlock`, so a page keeps owning its Continue: it reads `complete`
  * and calls `save()` when it stores its own results.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '@/lib/i18n'
 import {
   SPM_PREREQ_COMPULSORY,
@@ -28,10 +28,65 @@ import {
   getSubjectName,
 } from '@/lib/subjects'
 import { KEY_GRADES, KEY_SPM_PREREQ, KEY_SPM_STREAM, KEY_SPM_ALIRAN, KEY_SPM_ELEKTIF } from '@/lib/storage'
+import { useSavedResultsReady } from '@/lib/authContextCore'
+import { markResultsCleared } from '@/lib/resultsClears'
 
 /** D4: the block is complete when the four compulsory SPM subjects carry a grade. */
 export function spmBlockComplete(grades: Record<string, string>): boolean {
   return SPM_PREREQ_COMPULSORY.every((s) => !!grades[s.id])
+}
+
+const CORE_IDS = SPM_PREREQ_COMPULSORY.map(s => s.id)
+
+/**
+ * Data Safety S1 v2: the stream (aliran) slots, rebuilt so EVERY saved SPM grade sits in a slot.
+ * This browser's own picks (`saved`, in its order) come first; then every graded subject that is
+ * neither compulsory nor an elective — the server keeps the grades, never the aliran picks (TD-069).
+ * Before this, a stale aliran key (even `[]`) hid saved stream grades behind blank slots, and Save
+ * then sent the four compulsory grades alone, replacing the eight on file.
+ */
+export function spmAliranFromSaved(
+  prereq: Record<string, string>, electives: string[], saved: string[] | null,
+): string[] {
+  const out: string[] = []
+  const add = (id: string) => {
+    if (id && !CORE_IDS.includes(id) && !electives.includes(id) && !out.includes(id)) out.push(id)
+  }
+  for (const id of saved ?? []) add(id)
+  for (const id of Object.keys(prereq)) if (prereq[id]) add(id)
+  return out
+}
+
+/** The SPM stream whose pool holds most of these stream subjects ('science' when none does) —
+ *  only when this browser has no saved stream pill (the server's `spm_stream` is copied in first). */
+export function spmStreamFor(aliran: string[]): string {
+  let best = 'science'
+  let bestCount = 0
+  for (const [stream, pool] of Object.entries(SPM_PREREQ_STREAM_POOLS)) {
+    const n = aliran.filter(id => pool.some(s => s.id === id)).length
+    if (n > bestCount) { best = stream; bestCount = n }
+  }
+  return best
+}
+
+/**
+ * Data Safety S1 v2 — a save never drops a stored grade the block did not show. `shown` is every
+ * subject the block loaded; a stored grade outside it (written after the block loaded — a later
+ * profile refresh, another tab) is kept. A subject the student saw and removed is NOT kept: that
+ * is their edit.
+ */
+export function keepUnshownGrades(
+  stored: Record<string, string>, current: Record<string, string>, shown: ReadonlySet<string>,
+): Record<string, string> {
+  const out = { ...current }
+  for (const [id, grade] of Object.entries(stored)) {
+    if (grade && !(id in out) && !shown.has(id)) out[id] = grade
+  }
+  return out
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) ?? fallback) : fallback } catch { return fallback }
 }
 
 export function useSpmResultsBlock() {
@@ -39,8 +94,15 @@ export function useSpmResultsBlock() {
   const [spmStream, setSpmStream] = useState<string>('science')
   const [spmAliranSubjects, setSpmAliranSubjects] = useState<string[]>(['', '', '', ''])
   const [spmElektifSlots, setSpmElektifSlots] = useState<string[]>([])
+  // Data Safety S1 v2: read the saved block ONCE, as the SPM results page does — but only once this
+  // browser's cache holds the server's copy (`useSavedResultsReady`). Until then `loaded` is false
+  // and the page shows a loading line, so nothing the student types can be overwritten by the read.
+  const savedReady = useSavedResultsReady()
+  const [loaded, setLoaded] = useState(false)
+  const shown = useRef<Set<string>>(new Set())
 
   useEffect(() => {
+    if (!savedReady || loaded) return
     const savedSpm = localStorage.getItem(KEY_SPM_PREREQ)
     const prereq: Record<string, string> = savedSpm ? JSON.parse(savedSpm) : {}
     // S2b review (D4 prefill): a compulsory grade the block lacks is taken from the SPM `grades`
@@ -53,21 +115,23 @@ export function useSpmResultsBlock() {
     const filled = { ...prereq }
     for (const { id } of SPM_PREREQ_COMPULSORY) if (!filled[id] && spmOnFile[id]) filled[id] = spmOnFile[id]
     if (savedSpm || Object.keys(filled).length > 0) setSpmGrades(filled)
-    const savedSpmStream = localStorage.getItem(KEY_SPM_STREAM)
-    if (savedSpmStream) setSpmStream(savedSpmStream)
+    shown.current = new Set(Object.keys(filled))
     const savedElektif = localStorage.getItem(KEY_SPM_ELEKTIF)
-    const elektif: string[] = savedElektif ? JSON.parse(savedElektif) : []
+    const elektif: string[] = readJson<string[]>(KEY_SPM_ELEKTIF, []).filter(Boolean)
     if (savedElektif) setSpmElektifSlots(elektif)
     // TD-069: the server keeps the grades and the elective picks, not the aliran picks — after a
     // login (no saved key) they are exactly what is left: grades minus the core minus electives.
-    const savedAliran = localStorage.getItem(KEY_SPM_ALIRAN)
-    const core = SPM_PREREQ_COMPULSORY.map(s => s.id)
-    const aliran: string[] = savedAliran
-      ? JSON.parse(savedAliran)
-      : Object.keys(prereq).filter(k => !core.includes(k) && !elektif.includes(k))
-    // Pad to 4 slots
-    if (aliran.length > 0) setSpmAliranSubjects([...aliran, '', '', '', ''].slice(0, 4))
-  }, [])
+    // S1 v2: and a saved aliran key never hides a graded subject (`spmAliranFromSaved`).
+    const savedAliran = localStorage.getItem(KEY_SPM_ALIRAN) ? readJson<string[]>(KEY_SPM_ALIRAN, []) : null
+    const aliran = spmAliranFromSaved(prereq, elektif, savedAliran)
+    // Pad to 4 slots (more only if more were saved: every saved subject shows)
+    if (aliran.length > 0) setSpmAliranSubjects([...aliran, '', '', '', ''].slice(0, Math.max(4, aliran.length)))
+    // No saved pill: the stream whose pool holds the saved subjects, so none shows as blank.
+    const savedSpmStream = localStorage.getItem(KEY_SPM_STREAM)
+    if (savedSpmStream) setSpmStream(savedSpmStream)
+    else if (aliran.length > 0) setSpmStream(spmStreamFor(aliran))
+    setLoaded(true)
+  }, [savedReady, loaded])
 
   const handleSpmGradeChange = (subjectId: string, grade: string) => {
     setSpmGrades(prev => ({ ...prev, [subjectId]: grade }))
@@ -99,6 +163,7 @@ export function useSpmResultsBlock() {
     const id = spmElektifSlots[index]
     if (id) {
       setSpmGrades(prev => { const next = { ...prev }; delete next[id]; return next })
+      markResultsCleared('spm_prereq_grades', id)     // Data Safety S2 (D2 a): removed on purpose
     }
     setSpmElektifSlots(prev => prev.filter((_, i) => i !== index))
   }
@@ -137,7 +202,9 @@ export function useSpmResultsBlock() {
 
   /** Store the block under the shared keys (the profile sync reads them). */
   const save = () => {
-    localStorage.setItem(KEY_SPM_PREREQ, JSON.stringify(spmGrades))
+    // S1 v2: never drops a stored grade the block did not show (see `keepUnshownGrades`).
+    const stored = readJson<Record<string, string>>(KEY_SPM_PREREQ, {})
+    localStorage.setItem(KEY_SPM_PREREQ, JSON.stringify(keepUnshownGrades(stored, spmGrades, shown.current)))
     localStorage.setItem(KEY_SPM_STREAM, spmStream)
     localStorage.setItem(KEY_SPM_ALIRAN, JSON.stringify(spmAliranSubjects.filter(Boolean)))
     localStorage.setItem(KEY_SPM_ELEKTIF, JSON.stringify(spmElektifSlots.filter(Boolean)))
@@ -148,6 +215,8 @@ export function useSpmResultsBlock() {
     spmElektifPool, handleSpmGradeChange, handleSpmStreamChange, handleSpmAliranChange,
     addSpmElektifSlot, removeSpmElektifSlot, updateSpmElektifSubject, save,
     complete: spmBlockComplete(spmGrades),
+    /** S1 v2: the saved block has been read; the page shows its form only after this. */
+    loaded,
   }
 }
 
@@ -234,6 +303,11 @@ export default function SpmResultsBlock({ block, step }: { block: SpmResultsBloc
                   className="min-h-11 flex-1 min-w-0 px-3 py-2 border border-ground-300 rounded-lg text-sm bg-ground-0 focus:border-brand-shape focus:ring-1 focus:ring-brand-shape outline-none"
                 >
                   <option value="">{t('onboarding.selectSubject')}</option>
+                  {/* S1 v2: a saved pick outside this stream's pool is still offered, so it never
+                      shows as a blank slot (the slot's value must be one of its options). */}
+                  {subjectId && !spmStreamPool.some(s => s.id === subjectId) && (
+                    <option value={subjectId}>{getSubjectName(subjectId, 'ms')}</option>
+                  )}
                   {spmStreamPool
                     .filter(s => !spmAllSelectedPrereq.includes(s.id) || s.id === subjectId)
                     .map(s => (

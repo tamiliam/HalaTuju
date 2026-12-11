@@ -46,3 +46,9 @@ it('#67 scope 3: the IC read aligned the name — the old name as "was", never r
   expect(activityText(row('name_aligned_to_ic', {}), t))
     .toBe('admin.scholars.event.name_aligned_to_ic|{"was":"—"}')
 })
+
+it('reads a save trace as its server-built line of field names (Data Safety S4)', () => {
+  const r = { ...row('record_written', { fields: ['profile.gender'], door: 'profile_put', source: 'page' }),
+    body: 'Saved via profile_put (page): profile.gender' }
+  expect(activityText(r, t)).toBe('Saved via profile_put (page): profile.gender')
+})

@@ -71,6 +71,18 @@ def ever_awarded_q():
     return Q(status__in=POST_AWARD_STATUSES) | Q(status='closed', active_at__isnull=False)
 
 
+def award_ever_made_q():
+    """Was an award EVER made on this case, even one that fell through? NOT a count (counts read
+    `ever_awarded_q`). Data Safety S3, owner ruling 11 Dec 2026: the student delete guard
+    (`apps.courses.student_delete_guard`) keeps a student whose case was ever awarded, and it fails
+    closed, so it reads `ever_awarded_q` OR the award's own stamps: ``awarded_at`` (set once when a
+    funder commits, never cleared, so it outlives a fallen-through award) and ``active_at`` (funded
+    once, never cleared). The two signs disagree on purpose; a record that someone was awarded must
+    keep its student either way."""
+    from django.db.models import Q
+    return ever_awarded_q() | Q(awarded_at__isnull=False) | Q(active_at__isnull=False)
+
+
 #: Statuses that carry a live sponsorship BY NATURE: the agreement has bound and the student is
 #: funded. The pre-existing funded close (S6) has always closed these with the sponsorship left as
 #: it is, and still does — the sponsorship refusal below does not apply to them.
