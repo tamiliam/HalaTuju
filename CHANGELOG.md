@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Data Safety sprint S4 (trimmed) - every profile or details write leaves a trace; three commands made safe (2026-12-11, branch s4-trace, not live)
+
+- F17: one `record_written` row on `student_activity` (staff-only) per profile or details write that changed something. It names the field names, the door (`profile_put`, `profile_sync`, `details`) and the source (`page`, `signin`, `unmarked`). Never a value. No row when nothing changed. Reuses the existing table (the `event` column has no choices), so no model and no migration. New module `apps/scholarship/write_trace.py`; wired in `courses/views/profile.py` (PUT and sync) and `services/details.py` (the story and application PATCH, one writer). The staff timeline shows the row's own line (`scholarActivity.ts`).
+- F12 `align_institution_to_catalogue` and F13 `reextract_offers` now preview by default; `--apply` writes. `--dry-run` stays as an alias of the default. Both skip decided cases (`family.DECIDED_STATUSES`). The `reextract-offers` cron entry passes `--apply`, so the scheduled job behaves as before (decided offers aside).
+- F11 `backfill_stpm_cgpa --apply` writes one audit row per changed profile (column names and old/new scores).
+- No Submit copy, daily check, restore, migration or Scheduler job (owner ruling 11 Dec). Plan: `docs/plans/data-safety-s4-plan.md`.
+
 ### feat: Data Safety sprint S3 - submitted cases are protected from deletes and silent resets (2026-12-11, branch s3-delete-guard, not live)
 
 Plan `docs/plans/data-safety-s3-plan.md`. No migration. Services: api.

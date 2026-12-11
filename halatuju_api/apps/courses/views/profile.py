@@ -346,6 +346,9 @@ class ProfileView(APIView):
             overrides['name'] = identity.student_name_to_store(
                 profile, serializer.validated_data['name'])
 
+        # Data Safety S4 (F17): one trace row for this save (field names, never values).
+        trace = _scholarship_public().write_trace.for_profile(profile, 'profile_put', 'page')
+
         # Capture old contact values before save
         old_contact_email = profile.contact_email
         old_contact_phone = profile.contact_phone
@@ -384,6 +387,8 @@ class ProfileView(APIView):
         pathway_changed = any(f in vd for f in PROFILE_PATHWAY_FIELDS)
         if family_changed or pathway_changed:
             if open_app is not None:
+                trace.watch(open_app, list(PROFILE_FAMILY_FIELDS + PROFILE_PATHWAY_FIELDS) + ['first_in_family'],
+                            prefix='application.')
                 fields = []
                 if family_changed:
                     # A stale old page on a version 2 application leaves its split and members;
@@ -405,6 +410,7 @@ class ProfileView(APIView):
                 if was_complete:
                     scholarship_public.revert_if_profile_incomplete(open_app)
 
+        trace.flush()
         return Response({'message': 'Profile updated'})
 
     @staticmethod
@@ -471,6 +477,7 @@ class ProfileSyncView(APIView):
         # Data Safety S2 review round 1: every source, as on PUT (a page or unmarked save too).
         _drop_blank_overwrites(profile, serializer.validated_data, request.data)
 
+        trace = _scholarship_public().write_trace.for_profile(profile, 'profile_sync', source)   # S4 (F17)
         overrides = foreign_never_bumi(profile, serializer.validated_data)    # Sprint B
         if 'name' in serializer.validated_data:      # scope 3b (E6): the card's words, tidied
             overrides['name'] = _scholarship_public().identity.student_name_to_store(
@@ -481,6 +488,7 @@ class ProfileSyncView(APIView):
         # first touch, partner rows only — never the bursary's source (two columns, 2026-10-09).
         from .. import referral_links
         referral_links.apply_ref_code(profile, request.data.get('referral_source'))
+        trace.flush()
 
         return Response({
             'message': 'Profile synced',

@@ -5,6 +5,7 @@ Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026
 Data Safety S2 (11 Dec 2026): a blank never overwrites a saved answer (`_guard_blanks`).
 """
 from ..family_copy import GUARDED_ROSTER_FIELDS, ROSTER_CLEARABLE
+from .. import write_trace
 from ..models import FundingNeed
 
 
@@ -79,6 +80,15 @@ def save_application_details(application, data):
     # application, the derived "other job" clears included, so the two homes never diverge.
     deeper, fn_data, addr, clear = _guard_blanks(
         application, data, frozenset(data.get('clear_fields') or ()))
+    # Data Safety S4 (F17): one trace row for this save (field names, never values).
+    trace = write_trace.Trace(application, write_trace.DOOR_DETAILS, write_trace.SOURCE_PAGE)
+    trace.watch(application, list(deeper) + ['first_in_family', 'parents_occupation'])
+    if application.profile:
+        trace.watch(application.profile, list(addr) + list(family.PROFILE_FAMILY_FIELDS), prefix='profile.')
+    if fn_data is not None:
+        trace.watch(FundingNeed.objects.filter(application=application).first(), list(fn_data),
+                    prefix='funding_need.',
+                    getter=lambda: FundingNeed.objects.filter(application=application).first())
     if earners_frozen(application):     # family list P2, review round 1: a stamped list never
         deeper.pop('income_working_members', None)     # moves again; the browser's ticks are ignored
     # Normalise the optional member pool to a safe shape before persisting.
@@ -121,4 +131,5 @@ def save_application_details(application, data):
         for k, v in addr.items():
             setattr(application.profile, k, v)
         application.profile.save(update_fields=list(addr.keys()))
+    trace.flush()
     return application

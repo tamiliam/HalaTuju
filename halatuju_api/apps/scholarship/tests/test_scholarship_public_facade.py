@@ -42,7 +42,7 @@ SCHOLARSHIP_HOMES = {
 }
 SCHOLARSHIP_MODULES = (
     'birth_state', 'constants', 'contact_change', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',
-    'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'usage', 'whatsapp',
+    'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'usage', 'whatsapp', 'write_trace',
 )
 
 

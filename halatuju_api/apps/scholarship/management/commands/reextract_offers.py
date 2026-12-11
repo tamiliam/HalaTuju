@@ -12,9 +12,15 @@ observed batch by batch. Reuses `reextract_document` — the SAME core as the co
 and the bulk `reextract_documents` command — so the per-doc and batch reads can't drift. A re-extract
 re-reads the fields (may recover an OCR-missed candidate IC → clears a red chip) AND re-scores
 genuineness under the current MODEL_VERSION. FORCES billable Gemini reads — run deliberately.
+
+Data Safety S4 (F13, 11 Dec 2026): PREVIEW BY DEFAULT. It lists the targeted offers and reads
+nothing unless ``--apply`` is passed; ``--dry-run`` is kept as an alias of the default. An offer on a
+DECIDED application (``family.DECIDED_STATUSES``) is skipped: re-scoring it could move a settled case.
+The scheduled job (``cron.py``) passes ``--apply`` itself, so its behaviour is unchanged.
 """
 from django.core.management.base import BaseCommand
 
+from apps.scholarship.family import DECIDED_STATUSES
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.reextract import add_preflight_argument, reextract_document, reread_preflight
 from apps.scholarship.genuineness.bands import GENUINE_MIN
@@ -45,14 +51,16 @@ class Command(BaseCommand):
         parser.add_argument('--limit', type=int, default=20, help='Docs to process this run.')
         parser.add_argument('--retry-errors', action='store_true',
                             help="Also re-attempt docs whose last pass run FAILED (marked 'error').")
+        parser.add_argument('--apply', action='store_true',
+                            help='Run the (billable) reads. Without it the command only lists the targets.')
         parser.add_argument('--dry-run', action='store_true',
-                            help='List the targeted docs without running any (billable) read.')
+                            help='Alias of the default: list the targets, read nothing. Wins over --apply.')
         add_preflight_argument(parser)
 
     def handle(self, *args, **opts):
         limit = max(1, opts['limit'])
         retry_errors = opts['retry_errors']
-        dry_run = opts['dry_run']
+        dry_run = opts['dry_run'] or not opts['apply']
         if not dry_run:
             reread_preflight(self, opts)                 # TD-407: a dry run reads nothing
 
@@ -61,7 +69,8 @@ class Command(BaseCommand):
             return not mark or (retry_errors and mark == 'error')
 
         base = ApplicantDocument.objects.filter(
-            doc_type='offer_letter', superseded_at__isnull=True).order_by('id')
+            doc_type='offer_letter', superseded_at__isnull=True,
+        ).exclude(application__status__in=DECIDED_STATUSES).order_by('id')   # S4: decided cases stay
         batch = []
         for doc in base.iterator():
             if _below_genuine(doc) and unprocessed(doc):
@@ -75,7 +84,7 @@ class Command(BaseCommand):
         if dry_run:
             for doc in batch:
                 self.stdout.write(f'DRY app#{doc.application_id} doc{doc.id}')
-            self.stdout.write(f'reextract_offers: {len(batch)} would be processed (dry-run, no reads).')
+            self.stdout.write(f'reextract_offers: {len(batch)} would be processed (preview, no reads; use --apply).')
             return
 
         done = errors = 0

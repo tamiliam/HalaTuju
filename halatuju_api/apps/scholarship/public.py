@@ -20,7 +20,7 @@ Rules:
 """
 from . import (
     birth_state, constants, contact_change, emails, gemini, identity, invitations, mentoring, staff_footprint,
-    staff_lifecycle, staff_mentor, staff_work, usage, whatsapp,
+    staff_lifecycle, staff_mentor, staff_work, usage, whatsapp, write_trace,
 )
 from .closure import award_ever_made_q
 from .results_route import note_profile_switch
@@ -54,5 +54,5 @@ __all__ = [
     'is_complete_submission',
     'mentoring', 'revert_if_profile_incomplete', 'ROSTER_CLEARABLE', 'roster_fields_to_copy',
     'StoredTreeRefused', 'reviewer_profile_complete',
-    'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'tidy_member_names', 'usage', 'whatsapp',
+    'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'tidy_member_names', 'usage', 'whatsapp', 'write_trace',
 ]
