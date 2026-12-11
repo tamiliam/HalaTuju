@@ -1,0 +1,221 @@
+# S6e, S6f and the mentoring pages: plan (DRAFT)
+
+**Status: DRAFT, 11 Dec 2026. Docs only: nothing here is built.** Written on the laptop for the lead, from the
+owner's own words of 10 Dec 2026 and the S6d hand-over notes (`docs/plans/s6d-deploy-order.md`). Every person
+is "they". No names, ICs, emails or phones.
+
+## 1. The owner's rules (apply to every part below)
+
+- "Mentoring process similar to reviewing process; consistency is key." Where mentoring differs from
+  reviewing, the difference is listed for the owner, one line each, with the reason.
+- "Mentor is a role, like reviewer, like admin." One category of mentors, as there is one category of
+  reviewers. Some reviewers hold QC; some mentors will hold Super mentor. "Do not complicate."
+- No "staff" on screen. Team members hold the roles admin, reviewer and mentor. Where "staff" meant admins it
+  becomes "admin". Where it meant every team member, the string is listed for the owner, never guessed.
+- Merge, do not add: "merge Scholars and mentors together into one, just like Applications and Reviewing is
+  one. Mentoring is part of Scholar management."
+- A mentor who opens Scholars sees only the scholars assigned to them (as a reviewer sees only their own
+  applicants), and only mentoring matters.
+- Super mentor: "similar to QC". Sees all mentees and handles what mentors escalate (example from the owner:
+  a mentor finds a scholar needs about RM200 of welfare help; the super mentor reviews it and recommends
+  further action). The switch exists since S6d part 3c: OFF, "Not active yet", no power anywhere.
+
+## 2. Where things stand today (main d9f1193e2)
+
+| Page | Who | What it does |
+|---|---|---|
+| My students (`/admin/my-students`, list + file) | a current mentor | Simple cards: contact, latest result, help asked. Own meeting notes in full, other mentors' meetings as date + how. Log a meeting, Call, "I am worried about this student". |
+| Scholars (`/admin/scholars`, list + file) | admins; a mentor sees own scholars only, read-only | Table with 6 tiles and 11 filters. Full file. Mentoring tab, Mentor column and 3 mentoring filters only for holders of the Mentoring key. Assign / change / end a mentor, log a meeting, mark a worry handled. |
+| My Bursary, Mentoring tab | the scholar | Mentor's name, area, languages, About, Email, Call if shared; start date; meetings as date + how only. Never notes. |
+
+Known gaps carried from S6d:
+- **Privacy:** a mentor on the Scholars file sees every meeting note in full, other mentors' too, while My
+  students shows others' as date + how only. On live a mentor can also open Money, Contract and Letters
+  (read-only, own current scholars; allowed by S1-h "every tab, read-only"). Owner ruling 10 Dec: narrow it in
+  S6e.
+- **Menu:** the /me `mentoring` flag follows `mentors_now`, not the switch, so a switched-off mentor still
+  sees "My students" (every door there refuses). It lives in `AdminRoleView`, which this lane may not touch
+  (s6d-deploy-order.md, part 4 deviations).
+- **Worries have no owner.** A mentor ticks "worried"; it shows as "Mentor concerned"; anyone with Mentoring
+  edit may mark it handled. There is no place to say "needs RM200" and no one whose job it is.
+- The old "staff mentor" link (`staff_mentor.py`, sprint 7d, 1 Nov) gives no extra power today and is
+  worded around "staff".
+
+## 3. S6e: one Scholars page for mentors (My students merged in)
+
+One sprint in three parts. About 30 files, about 400 new lines, about 800 lines removed. **No database
+change.** It is privacy work, so an Opus adversarial review and the owner's phone check come before it goes
+live.
+
+### Step 0: the picture (before any UI code)
+
+A canvas/Stitch board of the Scholars list and file **as a mentor sees them**, next to the same pages as a
+reviewer sees Applications, so the owner can check "identical". It shows: the filtered list, the mentor row
+buttons, the file with mentoring-only tabs, the Log a meeting sheet with the worry tick, and the menu
+without "My students". Owner says "picture ok" before part 2 starts. (Current pages board for reference:
+https://claude.ai/artifact/Nf6WeRJJ6A1RSjrTzAzyqg)
+
+### Part 1: server (Opus builds: privacy)
+
+- **Mentoring matters only.** On the Scholars file, a mentor (no admin key for Scholars) reaches the parts
+  the owner approves in question Q1 and nothing else. Money, Contract and Letters answer 404 to them, as an
+  unassigned scholar does. Admins are unchanged.
+- **Narrow read** (TD-NEW-s6e-mentor-scholars-read-narrow): the file's mentoring payload gives a mentor full
+  notes only for their own meetings; other mentors' meetings come as date + how only, as on My students
+  today. Admins with the Mentoring key are unchanged.
+- **Write from Scholars:** log a meeting (with the worry tick) and add an activity note from the Scholars
+  file, using the same rules as the My students doors (`mentor_desk.mentor_of` decides; the
+  `mentor.assigned` switch off means every door refuses 403, as in S6d).
+- **List row data** for the mentor buttons (Log a meeting, Call when the scholar shared a phone) in the
+  Scholars list payload, mentor view only.
+- **Menu flag:** "My students" leaves the menu; the mentor's Scholars entry shows when `mentor_of` says so,
+  so the switch-off case is fixed by the removal. See lead question L1 on `AdminRoleView`.
+- Tests: the access matrix rows for a mentor on every Scholars door (own scholar, other mentor's scholar,
+  switched off, ended assignment); the date + how filter on mixed meetings; 404 on Money / Contract /
+  Letters for a mentor.
+
+### Part 2: screens (Sonnet builds, after "picture ok")
+
+- Scholars list, mentor view: their scholars only, with Log a meeting and Call on each row, as on the My
+  students cards. Tiles and filters a mentor cannot use are hidden.
+- Scholars file, mentor view: only the approved tabs; Mentoring tab gains the worry tick and Log a meeting.
+- Links: the Programmes page and the Overview pending cards point to Scholars, not My students.
+- Wording: mentoring strings that say "staff" become "admin" where they mean admins; the rest are listed
+  for the owner (en / ms / ta; ms and ta go to Sol, never to the owner).
+
+### Part 3: removal (Sonnet builds)
+
+- Delete the My students pages and their server code: `admin/my-students` (list + file),
+  `components/mentor/MyStudents.tsx`, `MyStudentFile.tsx`, the My students parts of `mentorBits.tsx`,
+  `admin-api/mentorDesk.ts`, `views_admin/mentor_students.py`, their URLs, tests and access-checklist
+  entries. `LogMeetingSheet.tsx` moves to the Scholars file. `/admin/my-students` per question Q2.
+- `mentor_desk.mentor_of` stays: it is the gate every door asks.
+
+### Files likely touched (S6e)
+
+Server: `views_admin/scholars.py`, `views_admin/mentor_students.py` (removed), `views_admin/note_rights.py`,
+`views_admin/base.py`, `views_admin/my_programmes.py`, `mentoring.py`, `mentoring_read.py`, `mentor_desk.py`,
+`my_pending.py`, `urls.py`, tests (`test_mentor_desk.py`, `test_mentoring.py`, `test_s6d3b_mentor_assigned.py`,
+`access_world.py`, `test_team_tables_matrix.py`, a new `test_s6e_mentor_scholars.py`).
+Web: `admin/scholars/page.tsx` + `[id]/page.tsx` and tests, `admin/my-students/*` (removed),
+`components/mentor/*`, `components/admin/ProgrammesLanding.tsx`, `PendingCards.tsx`, `lib/navigation.ts`,
+`navigationTypes.ts`, `lib/admin-api/mentorDesk.ts`, `messages/{en,ms,ta}.json`, the navigation and i18n
+tests. About 30 files changed, plus deletions.
+
+### S6e risks
+
+- **Privacy leak through a side door.** The file has many sub-doors (tabs, documents, activity). Each one
+  needs a mentor row in the access matrix; the Opus review hunts for one that still answers.
+- **Admin who is also a mentor.** Their admin keys keep working when their mentor switch is off, as for an
+  admin who is also a reviewer. Tests pin both ways round.
+- **Lost bookmarks and links** to `/admin/my-students` (emails, pending cards). Q2 decides.
+- **Removal breaks a hidden caller.** `mentor_desk` is imported by about 12 server files; part 3 keeps the
+  gate and removes only the My students views. Full suite before hand-back.
+
+## 4. S6f: Super mentor powers and escalations
+
+**Money-adjacent.** Order: owner questions first (Q4 to Q7), then the picture, then the build (Opus), then an
+Opus adversarial review, then the owner's phone check before it goes live. One sprint in three parts. About
+25 files. **Probably one database change** (an escalation record: who raised it, which scholar, what kind,
+an amount if any, the super mentor's recommendation, status, times). The number is taken at build time from
+the scholarship leaf on main.
+
+### What it does (draft, pending Q4 to Q7)
+
+- **Raise:** a mentor's "I am worried" on a meeting becomes an escalation with a kind (welfare, study, family,
+  other) and, for welfare, an amount asked. The mentor sees its status on the scholar's Mentoring tab.
+- **See:** a super mentor sees the Scholars list filtered to every scholar with a mentor in the
+  organisation, mentoring matters only (the S6e view, not narrowed to their own), plus an Escalations filter.
+  Like QC on Applications.
+- **Handle:** the super mentor reviews an escalation and records a recommendation (for example "welfare
+  help, RM200") or closes it with a reason. They never move money: a recommended payment goes to the people
+  who already approve payments (Q4).
+- **Show:** open escalations appear on the Overview pending cards for super mentors; recommended ones for the
+  admins who act on them.
+- **The switch:** `mentor.super` stops reading "Not active yet". Switching it off is never blocked (S6d 3c);
+  open escalations simply wait for another super mentor. The access matrices gain its rows.
+- Today's "Mark as handled" moves into the escalation (an escalation closed = the worry handled), so there is
+  one way to clear a worry, not two.
+
+### Parts
+
+1. Server (Opus): the escalation record and doors, the super mentor scope, the switch made live, tests.
+2. Screens (Sonnet, after "picture ok"): the escalation box on the Mentoring tab, the super mentor's list
+   and filter, the pending cards.
+3. Review and phone check: Opus adversarial review (scope, money wording, who can see the amount), then the
+   owner on their phone.
+
+### Files likely touched (S6f)
+
+`staff_permissions.py` (`MENTOR_INACTIVE` emptied), `models/mentors.py` + one migration, `mentoring.py`,
+`mentor_desk.py` (the super mentor scope), `views_admin/scholars.py`, a new `views_admin/escalations.py`,
+`my_pending.py`, `urls.py`, tests; web: the Scholars file Mentoring tab, the Scholars list filter,
+`PendingCards.tsx`, the Mentors switches tab (drop the tag), `messages/{en,ms,ta}.json`. About 25 files.
+
+### S6f risks
+
+- **Money creep.** An escalation must never become a payment by itself. Tests pin that no escalation door
+  writes to payments or spending.
+- **Seeing too much.** "All mentees" must stay inside the organisation and inside mentoring matters only.
+- **The amount is sensitive.** Who sees it (mentor, super mentor, admins who pay) is part of the review.
+- **A super mentor with no mentor switch.** Q6 decides; tests pin the answer.
+
+## 5. The mentoring pages redesign (everything the owner asked)
+
+This is S6e parts 0 to 2 plus S6f part 2; it is not a separate sprint. In one place:
+- One Scholars page for admins and mentors, as Applications is one page for admins and reviewers.
+- A mentor's list is filtered to their scholars; their file shows mentoring matters only.
+- The mentor's buttons (Log a meeting, Call, I am worried) live on the Scholars rows and file.
+- The Mentor permissions tab looks identical to the reviewer's (done in S6d part 4, now live).
+- The Super mentor sits under Mentor assigned students, as QC sits with Review assigned students.
+- No "staff" on screen.
+- The scholar's own My Bursary Mentoring tab does not change.
+
+## 6. Deviations from reviewing (to list for the owner as they arise)
+
+Carried from S6d (s6d-deploy-order.md, parts 3c and 4): seven one-line deviations, including the menu flag,
+which S6e fixes. New ones expected in S6e and S6f, to be written up the same way:
+- A reviewer reads every part of an applicant's file; a mentor reads mentoring matters only (owner ruling).
+- QC reviews other reviewers' decisions; a super mentor handles mentors' escalations (owner's description).
+
+## 7. Order and size
+
+| Sprint | Parts | Size | Model | Gate before live |
+|---|---|---|---|---|
+| S6e | 0 picture, 1 server, 2 screens, 3 removal | ~30 files, no DB change | Opus (part 1), Sonnet (2, 3) | Opus adversarial review, owner phone check |
+| S6f | questions, picture, 1 server, 2 screens, 3 review | ~25 files, one DB change | Opus (part 1), Sonnet (2) | Opus adversarial review, owner phone check |
+
+S6e goes first: S6f builds on its mentor view of Scholars. Laptop work rides the release train through
+side/laptop (release-train.md, Station and laptop); TD numbers come from the lead.
+
+## 8. Open questions for the owner (recommendation first)
+
+- **Q1. What parts of a scholar's file does a mentor see?**
+  A (recommended): Overview (contact, latest result, help asked), Mentoring, Growth and Surveys. Money,
+  Contract, Letters and Activity hidden.
+  B: Mentoring tab only.
+- **Q2. What happens to the old My students address?**
+  A (recommended): it sends the mentor on to Scholars, so old links still work.
+  B: it is removed and shows "not found".
+- **Q3. The old "staff mentor" link (sprint 7d).**
+  A (recommended): leave it as it is now; retire it in a later clean-up sprint.
+  B: retire it in S6e part 3.
+- **Q4. What may a super mentor do with an RM200-type request?** (S6f)
+  A (recommended): review and recommend only; the payment goes through the existing payment approvals.
+  B: approve a small amount themselves, up to a limit the owner sets.
+- **Q5. Who may raise an escalation?** (S6f)
+  A (recommended): the scholar's mentor, from a meeting.
+  B: the mentor and any admin.
+- **Q6. Must a super mentor also be a working mentor?** (S6f)
+  A (recommended): they must hold the mentor role, but need not have scholars of their own.
+  B: they must also have Mentor assigned students switched on.
+- **Q7. Who is told when a super mentor recommends payment?** (S6f)
+  A (recommended): admins who approve payments see it in their Overview pending cards.
+  B: the same, plus an email.
+
+## 9. Questions for the lead (not the owner)
+
+- **L1.** The menu flag sits in `AdminRoleView`, off-limits to this lane. Removing My students in S6e may make
+  the flag unused, but the Scholars entry for a mentor still reads /me. May S6e change `AdminRoleView`
+  (one field), or should the lead's own lane make that one change?
+- **L2.** S6f's database change: confirm the migration number at build time from main's scholarship leaf.
