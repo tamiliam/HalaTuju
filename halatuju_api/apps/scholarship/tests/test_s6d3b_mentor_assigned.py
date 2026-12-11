@@ -70,7 +70,10 @@ class TestEveryDoorRefusesWhenOff(_Base):
             if name in ('module file',):
                 continue                                         # no module is seeded: a 404 after the gate
             with self.subTest(door=name):
-                self.assertEqual(client.get(url).status_code, 200, url)
+                # S6e part 1 (owner Q1, a DECLARED flip): Activity and Letters are hidden from a mentor —
+                # 404 when on, still 403 when off (the switch gate is first).
+                expected = 404 if name in ('activity', 'letters') else 200
+                self.assertEqual(client.get(url).status_code, expected, url)
         for name, (url, body) in self.writes(self.app.id).items():
             with self.subTest(door=name):
                 self.assertEqual(client.post(url, body, format='json').status_code, 201, url)

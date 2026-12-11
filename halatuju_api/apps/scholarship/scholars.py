@@ -367,6 +367,31 @@ def file_payload(app, *, with_internal=True):
     }
 
 
+#: S6e part 1 (owner Q1, 11 Dec 2026): the ONLY header and Overview keys a MENTOR-ONLY caller is served (the
+#: mentor scope, `views_admin.scopes.scholars_scope`) — who the scholar is, the latest result and standing, the
+#: mentor card and what they asked help with; the view adds the contact (`mentor_desk.contact_of`). NEVER the
+#: money, the contract, letters, the last activity, the status, sub-state or hold, closure, award or Vircle
+#: dates, the next due date or the thresholds. An allowlist: a key added to `file_payload` tomorrow stays out.
+MENTOR_FILE_KEYS = ('id', 'name', 'gift', 'course', 'institution', 'in_maintenance', 'has_file',
+                    'latest_result', 'standing', 'mentor', 'asked_for_help')
+
+
+def mentor_file_payload(app):
+    """`file_payload` for a MENTOR-ONLY caller, cut to `MENTOR_FILE_KEYS` and built without the money,
+    contract, letters or activity reads (nothing outside the allowlist is ever computed)."""
+    latest = latest_accepted(app)
+    body = {
+        **_scholar_identity(app),
+        'in_maintenance': maintenance_scope.is_in_maintenance(app),
+        'has_file': maintenance_scope.has_file(app),
+        'latest_result': _result(latest.cgpa, latest.semester, latest.created_at) if latest else None,
+        'standing': standing.standing_of(app),
+        'mentor': _mentor_summary(app),
+        'asked_for_help': _help(app),
+    }
+    return {k: v for k, v in body.items() if k in MENTOR_FILE_KEYS}
+
+
 def controls(app, *, can_write, can_hold, can_review_results=None, can_write_activity=False,
              can_mark_staff_only=False, can_close=False):
     """What the file's header may OFFER this officer (maintenance S3 — the sub-state and Close moved

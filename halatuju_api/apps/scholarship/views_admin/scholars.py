@@ -51,6 +51,14 @@ def _int(value, default, lo, hi):
     return max(lo, min(hi, n))
 
 
+#: S6e part 1 (owner Q1, 11 Dec 2026): the list keys a MENTOR-ONLY caller is not served — the facts their
+#: file does not show them (`scholars.MENTOR_FILE_KEYS`): a hold is a payment fact, the sub-state carries it,
+#: the last activity is the Activity tab's. The tiles that count those go too.
+MENTOR_ROW_DROP = ('status', 'maintenance_substate', 'is_on_hold', 'pending_review', 'next_due',
+                   'last_activity_at')
+MENTOR_SUMMARY_DROP = ('on_hold', 'probation', 'ready_to_close')
+
+
 class _ScholarsBase(_AdminBase):
     """The fence for every Scholars endpoint. ⚠ A MENTOR LOGIN reaches a view only on the methods it
     lists in `mentor_methods` (`get_admin`): the READ views list `('get',)` (S1-h), the writes nothing."""
@@ -78,16 +86,21 @@ class _ScholarsBase(_AdminBase):
         every tab of their own current student's file."""
         return scholars_scope(admin) == 'mentor'
 
-    def _file_for(self, request, pk, *, mentor_may_write=False):
+    def _file_for(self, request, pk, *, mentor_may_write=False, mentor_hidden=False):
         """`(app, admin, error)`: the application IFF it has a file AND this admin may read it.
         Cross-org, unknown and no-file are all 404 — the same answer, so none confirms a record.
         ``mentor_may_write`` (S5): ONLY the activity POST passes it — a caller in the mentor scope then
         passes on to `note_rights` instead of the 403; the 404 for a non-student is untouched. The
-        assignment found is kept for `_note_rights`, so the file asks the mentoring once."""
+        assignment found is kept for `_note_rights`, so the file asks the mentoring once.
+        ``mentor_hidden`` (S6e part 1, owner Q1 11 Dec): a door a mentor never reaches (Money, Contract,
+        Letters, Activity; the owner kept Results open, 11 Dec) — the mentor scope gets the SAME 404 as a scholar
+        who is not theirs, before any lookup. Admins (the `scholars` key, mentoring or not) are unchanged."""
         self._mentor_assignment = LOOK_UP
         admin, scope, err = self._scholars_admin(request)
         if err:
             return None, None, err
+        if scope == 'mentor' and mentor_hidden:
+            return None, None, Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
         if scope == 'mentor':
             # S1-h: another mentor's student, an ended assignment, another organisation's file, their
             # own application and an unknown id are ONE 404; then every write on their student is 403
@@ -144,8 +157,10 @@ class AdminScholarListView(_ScholarsBase):
         sees_mentors = scope == 'mentor' or mentoring.may_read_mentoring(admin)
         staff = scope != 'mentor'                   # a mentor's "last activity" skips Staff-only rows
         qs = scholars.filter_rows(scholars.annotate(scoped(closed), with_internal=staff),
-                                  substate=q.get('substate', ''),
-                                  on_hold=q.get('on_hold') == '1',
+                                  # S6e part 1: a mentor is never served the sub-state or a hold, so
+                                  # they cannot filter by them either (`MENTOR_ROW_DROP`).
+                                  substate=q.get('substate', '') if staff else '',
+                                  on_hold=staff and q.get('on_hold') == '1',
                                   search=courses_public.people_search_term(request, 'search'),  # TD-421
                                   below=below if wanted == 'below_minimum' else None,
                                   overdue=overdue if wanted == 'results_overdue' else None,
@@ -161,6 +176,15 @@ class AdminScholarListView(_ScholarsBase):
         if not sees_mentors:
             summary = {k: v for k, v in summary.items() if k not in scholars.MENTORING_KEYS}
             results = [{k: v for k, v in r.items() if k not in scholars.MENTORING_ROW_KEYS} for r in results]
+        if not staff:
+            # S6e part 1 (owner Q1): the mentor's rows lose what their file does not show (hold, sub-state,
+            # status, a result awaiting review, the next due date, the last activity) and gain the scholar's
+            # phone for the row's Call button, exactly as My students serves it (`mentor_desk.contact_of`).
+            # Every row here is their current scholar (`_fenced`), so the row's Log a meeting needs no flag.
+            phones = {a.pk: mentor_desk.contact_of(a)['phone'] for a in page_rows}
+            summary = {k: v for k, v in summary.items() if k not in MENTOR_SUMMARY_DROP}
+            results = [{**{k: v for k, v in r.items() if k not in MENTOR_ROW_DROP}, 'phone': phones[r['id']]}
+                       for r in results]
         return Response({'summary': summary, 'count': count, 'page': page, 'page_size': size,
                          'results': results})
 
@@ -176,7 +200,12 @@ class AdminScholarFileView(_ScholarsBase):
         if err:
             return err
         as_mentor = self._as_mentor(admin)
-        body = scholars.file_payload(app, with_internal=not as_mentor)
+        if as_mentor:
+            # S6e part 1 (owner Q1): an allowlist — Overview's contact, latest result and help asked, the
+            # mentor card; never money, contract, letters or the activity (`scholars.MENTOR_FILE_KEYS`).
+            body = {**scholars.mentor_file_payload(app), **mentor_desk.contact_of(app)}
+        else:
+            body = scholars.file_payload(app)
         if not (as_mentor or mentoring.may_read_mentoring(admin)):  # S7b: the Mentoring tab's readers' only
             body = {k: v for k, v in body.items() if k not in ('mentor', 'asked_for_help')}
         writes = not as_mentor
@@ -214,7 +243,7 @@ class AdminScholarMoneyView(_ScholarsBase):
     mentor_methods = ('get',)
 
     def get(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         from .. import scholar_money
@@ -229,7 +258,7 @@ class AdminScholarContractView(_ScholarsBase):
     mentor_methods = ('get',)
 
     def get(self, request, pk):
-        app, _admin, err = self._file_for(request, pk)
+        app, _admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         from .. import scholar_money
@@ -293,7 +322,7 @@ class AdminScholarActivityView(_ScholarsBase):
     mentor_methods = ('get', 'post')
 
     def get(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         qs = StudentActivity.objects.filter(application=app).order_by('-created_at', '-id')

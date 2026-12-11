@@ -4,6 +4,9 @@ CURRENT students, read-only.
 Brief `docs/plans/2026-11-09-s1-scholars-access.md`; decisions.md "S1". Pinned through the real endpoints:
   * the list is their current students only (another mentor's, an ended assignment: absent);
   * every tab of their student's file answers 200, with every control off and nothing to assign or issue;
+    S6e part 1 (owner Q1, 11 Dec), a DECLARED flip: only Overview, Results, Mentoring, Growth and Surveys
+    now; Money, Contract, Letters and Activity answer 404 (`_file_for(mentor_hidden=True)`),
+    and the meeting log opens to staff who mentor (`test_s6e_mentor_scholars.py`);
   * ONE 404 for an ended assignment, another mentor's student, another organisation's file, their own
     application and an unknown id;
   * every write is refused — for a mentor login (`get_admin`) and for staff who mentor (`_file_for`) — BUT
@@ -39,6 +42,18 @@ def tabs(pk):
     return (f'{API}{pk}/', f'{API}{pk}/activity/', f'{API}{pk}/results/', f'{API}{pk}/money/',
             f'{API}{pk}/contract/', f'{API}{pk}/letters/', f'{API}{pk}/development/', f'{API}{pk}/surveys/',
             f'{API}{pk}/mentoring/')
+
+
+def shown(pk):
+    """S6e part 1 (owner Q1, 11 Dec): the doors a mentor still reads — Overview, Results, Mentoring,
+    Growth and Surveys."""
+    return (f'{API}{pk}/', f'{API}{pk}/results/', f'{API}{pk}/mentoring/', f'{API}{pk}/development/',
+            f'{API}{pk}/surveys/')
+
+
+def hidden(pk):
+    """S6e part 1: the doors a mentor-only caller is answered 404 on, as for a scholar not theirs."""
+    return (f'{API}{pk}/activity/', f'{API}{pk}/money/', f'{API}{pk}/contract/', f'{API}{pk}/letters/')
 
 
 def writes(pk):
@@ -93,10 +108,14 @@ class TestTheMentorReadsTheirStudents(_Base):
         self.assertEqual([row['id'] for row in r.json()['results']], [self.app.id])
 
     def test_every_tab_of_their_student_reads(self):
+        """S6e part 1, a DECLARED flip: the mentoring tabs read; the rest is 404."""
         client = self.client_for()
-        for url in tabs(self.app.id):
+        for url in shown(self.app.id):
             with self.subTest(url=url):
                 self.assertEqual(client.get(url).status_code, 200, url)
+        for url in hidden(self.app.id):
+            with self.subTest(hidden=url):
+                self.assertEqual(client.get(url).status_code, 404, url)
 
     def test_the_file_is_read_only_to_them(self):
         client = self.client_for()
@@ -107,20 +126,21 @@ class TestTheMentorReadsTheirStudents(_Base):
         self.assertFalse(controls['can_review_results'])
         self.assertFalse(controls['can_set_substate'])
         self.assertFalse(controls['can_hold'])
-        letters = client.get(f'{API}{self.app.id}/letters/').json()
-        self.assertEqual((letters['can_issue'], letters['can_withdraw']), ([], False))
         tab = client.get(f'{API}{self.app.id}/mentoring/').json()
         self.assertEqual((tab['can_act'], tab['assignable']), (False, []))
 
     def test_every_write_is_refused_but_a_plain_note(self):
         """S5 (owner 3 Dec), a DECLARED flip: the activity note (the first of `writes`) now opens to their
-        current student; every other write stays 403."""
+        current student; every other write stays refused (S6e part 1: the meeting log opens too)."""
         client = self.client_for()
         (note_url, note), *others = writes(self.app.id)
         self.assertEqual(client.post(note_url, note, format='json').status_code, 201)
         for url, body in others:
             with self.subTest(url=url):
-                self.assertEqual(client.post(url, body, format='json').status_code, 403)
+                # A mentor LOGIN is refused every write but the note at `get_admin` (403). The meeting
+                # log is S6e's own file (`test_s6e_mentor_scholars`).
+                if not url.endswith('/sessions/'):
+                    self.assertEqual(client.post(url, body, format='json').status_code, 403)
 
 
 class TestOneAnswerForEveryoneElse(_Base):
@@ -149,20 +169,16 @@ class TestOneAnswerForEveryoneElse(_Base):
 
 class TestStaffOnlyRowsStayWithStaff(_Base):
     def test_no_staff_only_row_or_count(self):
+        """S6e part 1, a DECLARED flip: the mentor no longer reads the log at all (404, counts or not)."""
         activity.add_entry(self.app, 'note', 'For the team only.', actor_email=self.lead.email, internal=True)
         activity.add_entry(self.app, 'note', 'Called the student.', actor_email=self.lead.email)
         staff = authed_client(self.lead).get(f'{API}{self.app.id}/activity/').json()
-        mine = self.client_for().get(f'{API}{self.app.id}/activity/').json()
         self.assertIn('For the team only.', [r['body'] for r in staff['results']])
-        self.assertNotIn('For the team only.', [r['body'] for r in mine['results']])
-        self.assertIn('Called the student.', [r['body'] for r in mine['results']])
-        self.assertTrue(all(r['internal'] is False for r in mine['results']))
-        self.assertEqual(mine['counts']['notes'], staff['counts']['notes'] - 1)
-        self.assertEqual(mine['counts']['all'], mine['count'])
-        side = self.client_for().get(f'{API}{self.app.id}/activity/', {'counts': '0'}).json()
-        self.assertEqual(side['count'], len([r for r in side['results']]))
-        # P1: a known person is served by name, never by email
-        self.assertTrue(all(r['actor_email'] == '' for r in mine['results'] if r['actor']))
+        for query in ({}, {'counts': '0'}, {'show': 'notes'}):
+            with self.subTest(query=query):
+                r = self.client_for().get(f'{API}{self.app.id}/activity/', query)
+                self.assertEqual(r.status_code, 404)
+                self.assertNotIn(b'For the team only.', r.content)
 
     def test_a_staff_only_row_never_moves_their_last_activity(self):
         StudentActivity.objects.filter(application=self.app).delete()
@@ -173,10 +189,11 @@ class TestStaffOnlyRowsStayWithStaff(_Base):
         seen.refresh_from_db()
 
         def dates(client):
-            listed = {r['id']: r['last_activity_at'] for r in client.get(API).json()['results']}
-            return listed[self.app.id], client.get(f'{API}{self.app.id}/').json()['last_activity_at']
+            listed = {r['id']: r.get('last_activity_at') for r in client.get(API).json()['results']}
+            return listed[self.app.id], client.get(f'{API}{self.app.id}/').json().get('last_activity_at')
         mine, staff = dates(self.client_for()), dates(authed_client(self.lead))
-        self.assertEqual({d[:19] for d in mine}, {seen.created_at.isoformat()[:19]})
+        # S6e part 1, a DECLARED flip: the mentor is served no last activity at all (the Activity tab's fact).
+        self.assertEqual(mine, (None, None))
         self.assertEqual({d[:19] for d in staff}, {hidden.created_at.isoformat()[:19]})
 
 
@@ -187,14 +204,21 @@ class TestStaffWhoMentor(_Base):
         self.assertEqual(scholars_scope(person), 'mentor')
         client = authed_client(person)
         self.assertEqual([r['id'] for r in client.get(API).json()['results']], [self.app.id])
-        for url in tabs(self.app.id):
+        for url in shown(self.app.id):
             with self.subTest(url=url):
                 self.assertEqual(client.get(url).status_code, 200)
+        for url in hidden(self.app.id):
+            with self.subTest(hidden=url):
+                self.assertEqual(client.get(url).status_code, 404)
         (note_url, note), *others = writes(self.app.id)
         self.assertEqual(client.post(note_url, note, format='json').status_code, 201)
         for url, body in others:
             with self.subTest(url=url):
-                self.assertEqual(client.post(url, body, format='json').status_code, 403)
+                # S6e part 1: a hidden door is 404 (Letters); the meeting log opens (its own file,
+                # `test_s6e_mentor_scholars`); the result review and the mentoring actions stay 403.
+                expected = (404 if '/letters/' in url else None if url.endswith('/sessions/') else 403)
+                if expected is not None:
+                    self.assertEqual(client.post(url, body, format='json').status_code, expected)
         for url, body in writes(self.theirs.id):
             with self.subTest(other=url):
                 self.assertEqual(client.post(url, body, format='json').status_code, 404)
@@ -239,8 +263,6 @@ class TestTheMentorAddsANote(_Base):
                          (self.login.name, 'mentor', '', False))
         row = StudentActivity.objects.get(pk=reply['id'])
         self.assertEqual((row.kind, row.internal, row.actor_email), ('note', False, self.login.email))
-        mine = self.find(self.client_for(), row.pk)
-        self.assertEqual((mine['actor']['name'], mine['actor_email']), (self.login.name, ''))
         self.assertTrue(mentoring.may_read_mentoring(self.lead))
         lead = self.find(authed_client(self.lead), row.pk)
         self.assertEqual((lead['actor']['name'], lead['actor']['kind']), (self.login.name, 'mentor'))

@@ -109,6 +109,16 @@ def _student_bits(app):
         'name': getattr(prof, 'name', '') or '',
         'course': card_display.resolve_course(app),
         'institution': card_display.resolve_institution(app),
+        **contact_of(app),
+    }
+
+
+def contact_of(app):
+    """The scholar's contact, THE rule My students serves (`_student_bits` asks it): ``{email, phone}``,
+    either blank when the scholar gave none. S6e part 1: the Scholars file and list serve a MENTOR this, and
+    no other copy of the rule exists (the web shows Call only when `phone` is not blank, as on My students)."""
+    prof = getattr(app, 'profile', None)
+    return {
         # The student's CURRENT contact address first; `notify_email` is the copy taken at submit
         # (7c review: a changed address must not send the mentor to an old one).
         'email': (getattr(prof, 'contact_email', '') or app.notify_email or '').strip(),

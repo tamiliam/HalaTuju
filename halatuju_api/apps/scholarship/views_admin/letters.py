@@ -59,7 +59,7 @@ class AdminScholarLettersView(_LettersBase):
     mentor_methods = ('get',)
 
     def get(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         rows = svc.for_file(app)
@@ -82,7 +82,7 @@ class AdminScholarLettersView(_LettersBase):
         })
 
     def post(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         if not self._kinds_for(admin, app):
@@ -106,7 +106,7 @@ class AdminScholarLetterPreviewView(_LettersBase):
     """POST admin/scholarship/scholars/<pk>/letters/preview/ — the dialog's draft. Writes nothing."""
 
     def post(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         if not self._kinds_for(admin, app):
@@ -126,7 +126,7 @@ class AdminScholarLetterActionView(_LettersBase):
     .../resend/ (the issuing rights for that kind)."""
 
     def post(self, request, pk, lid, action):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         letter = self._letter(app, lid)
@@ -154,7 +154,7 @@ class AdminScholarLetterPdfView(_LettersBase):
     mentor_methods = ('get',)
 
     def get(self, request, pk, lid):
-        app, _admin, err = self._file_for(request, pk)
+        app, _admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         letter = self._letter(app, lid)

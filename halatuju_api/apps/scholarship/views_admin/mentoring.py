@@ -13,14 +13,15 @@ another organisation's file, an unknown one or one with no file is 404, never 40
 key is refused) AND the tab's own readers (`mentoring.may_read_mentoring`, writes `mentoring.may_act`:
 the Mentors roster's people). A `scholars` holder without the tab's key is refused this tab (403). A
 MENTOR (S1-h) reads the tab of their own current student, read-only (`can_act` false, nothing
-assignable) and writes nothing here: they log meetings on My students. A closed file reads, and refuses
+assignable) and writes ONE thing here, a meeting (S6e part 1, the sessions POST: My students' own rule,
+`mentor_desk.log_own_session`); never assign, end or mark handled. A closed file reads, and refuses
 every write (409 `file_closed`). One class per url shape (lessons, Billing 2026-10-29).
 """
 from rest_framework import status
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
-from .. import mentoring, mentoring_read
+from .. import mentor_desk, mentoring, mentoring_read
 from ..models import Mentor
 from .scholars import _ScholarsBase
 
@@ -45,18 +46,29 @@ def _data(request):
 
 
 class _MentoringBase(_ScholarsBase):
-    def _mentoring_file(self, request, pk):
+    def _mentoring_file(self, request, pk, *, mentor_may_write=False):
         """`(app, admin, error)`: the file's fence, then the Mentoring roles."""
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_may_write=mentor_may_write)
         if err:
             return None, None, err
         # TD-498 (A1.10a): the tab's GET asks `mentoring.view`; every action `mentoring.edit`. A mentor's
-        # GET (S1-h) passes; `_file_for` has already refused them every write.
-        if request.method in SAFE_METHODS and self._as_mentor(admin):
+        # GET (S1-h) passes; `_file_for` has already refused them every write but the meeting log
+        # (S6e part 1: `mentor_may_write`, the sessions POST alone), which `mentor_desk` then judges.
+        if self._as_mentor(admin):
             return app, admin, None
         if not (mentoring.may_read_mentoring if request.method in SAFE_METHODS else mentoring.may_act)(admin):
             return None, None, self._deny_role()
         return app, admin, None
+
+    def _mentor_body(self, admin, app):
+        """The tab for a MENTOR-ONLY caller (S6e part 1): names only, other meetings as date + how
+        (`mentoring_read.file_payload(mentor_id=...)`), nothing to assign, end or mark handled, and
+        `can_log_meeting` — their own meeting door (`AdminScholarMentoringSessionsView`), open while the
+        file is in maintenance."""
+        body = mentoring_read.file_payload(admin, app, names_only=True,
+                                           mentor_id=self._mentor_assignment.mentor_id)
+        body.update(can_act=False, assignable=[], can_log_meeting=not body['file_closed'])
+        return body
 
 
 class AdminScholarMentoringView(_MentoringBase):
@@ -68,11 +80,9 @@ class AdminScholarMentoringView(_MentoringBase):
         app, admin, err = self._mentoring_file(request, pk)
         if err:
             return err
-        as_mentor = self._as_mentor(admin)
-        body = mentoring_read.file_payload(admin, app, names_only=as_mentor)
-        if as_mentor:
-            body.update(can_act=False, assignable=[])
-        return Response(body)
+        if self._as_mentor(admin):
+            return Response(self._mentor_body(admin, app))
+        return Response(mentoring_read.file_payload(admin, app))
 
 
 class AdminScholarMentoringActionView(_MentoringBase):
@@ -116,13 +126,31 @@ class AdminScholarMentoringActionView(_MentoringBase):
 class AdminScholarMentoringSessionsView(_MentoringBase):
     """POST .../mentoring/sessions/ — log a meeting with the CURRENT mentor. 201 with the tab's
     payload. Refusals: 403; 404; 409 file_closed / no_mentor; 400 bad_date / future_date / bad_mode /
-    bad_minutes / notes_required / too_long / before_assignment."""
+    bad_minutes / notes_required / too_long / before_assignment.
+
+    S6e part 1 (My students merged into Scholars): a MENTOR-ONLY caller logs here with My students' own
+    write (`mentor_desk.log_own_session`: their CURRENT scholar, re-checked under the lock; `concern: true`
+    is "I am worried about this student"), and gets their own tab back (`_mentor_body`). The switch off
+    ("Mentor assigned students") is 403 before any lookup; another mentor's scholar or an ended
+    assignment is 404. Admins with `mentoring.edit` are unchanged (`mentoring.log_session`).
+    ⚠ NOT YET opted in for a MENTOR LOGIN (`mentor_methods`): the closed list of mentor doors
+    (`test_mentor_desk.TestTheMentorMethodsAreTheListedOnes`) must declare it first, a lead's call. Until
+    then a team member who mentors logs here, and a mentor login is refused by `get_admin` (403)."""
 
     def post(self, request, pk):
-        app, admin, err = self._mentoring_file(request, pk)
+        app, admin, err = self._mentoring_file(request, pk, mentor_may_write=True)
         if err:
             return err
         data = _data(request)
+        if self._as_mentor(admin):
+            try:
+                mentor_desk.log_own_session(
+                    admin, pk, met_on=data.get('met_on'), mode=data.get('mode'), minutes=data.get('minutes'),
+                    notes=data.get('notes', ''), next_step=data.get('next_step', ''),
+                    concern=data.get('concern') is True)
+            except mentoring.MentoringError as e:
+                return _mentoring_refusal(e.code)
+            return Response(self._mentor_body(admin, app), status=status.HTTP_201_CREATED)
         try:
             mentoring.log_session(admin, app, met_on=data.get('met_on'), mode=data.get('mode'),
                                   minutes=data.get('minutes'), notes=data.get('notes', ''),

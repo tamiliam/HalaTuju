@@ -42,11 +42,16 @@ def help_asked(application):
             'flagged': bool(application.mentoring_candidate)}
 
 
-def file_payload(caller, application, *, names_only=False):
+def file_payload(caller, application, *, names_only=False, mentor_id=None):
     """The staff Mentoring tab for ONE application the view has fenced: the current mentor (staff see a
     mentor login's phone; a STAFF mentor's only under the team rule — `staff_contact.staff_screen_phone`), the history (ended, with reasons), every meeting with its notes, what the
     scholar asked for, the mentors the picker may offer, `can_act` and the email switch.
-    ``names_only`` (S1 ruling A): a MENTOR reads it — every email (staff and mentors) is blank."""
+    ``names_only`` (S1 ruling A): a MENTOR reads it — every email (staff and mentors) is blank.
+    ``mentor_id`` (S6e part 1, TD-NEW-s6e-mentor-scholars-read-narrow): a MENTOR-ONLY reader, that mentor's
+    id. Each meeting is then My students' own shape (`mentor_desk.meeting_dict`, the one filter): in full
+    only when they logged it, date + how otherwise (never notes, next step, minutes, who or a concern); the
+    open-concern banner counts only their own; an ended mentoring keeps who, when and how many, never the
+    reason or who ended it. Admins (no ``mentor_id``) are served exactly as before."""
     rows = list(MentorAssignment.objects.filter(application_id=application.pk)
                 .select_related('mentor').order_by('-started_at', '-id'))
     sessions = list(MentoringSession.objects.filter(application_id=application.pk)
@@ -70,7 +75,7 @@ def file_payload(caller, application, *, names_only=False):
 
     current = next((r for r in rows if r.ended_at is None), None)
     can_act = may_assign(caller, application)
-    return {
+    body = {
         'current': ({**mentor_bits(current.mentor_id), 'id': current.pk, 'since': current.started_at,
                      'assigned_by': _who(people, current.started_by_email, names_only=names_only),
                      'meetings': counts.get(current.pk, 0), 'last_meeting': last.get(current.pk),
@@ -102,6 +107,15 @@ def file_payload(caller, application, *, names_only=False):
         'file_closed': not is_in_maintenance(application),
         'email_switch_on': email_switch_on(application),
     }
+    if mentor_id is not None:
+        from .mentor_desk import meeting_dict   # in the function: mentor_desk imports this module
+        own = [s for s in sessions if s.logged_by_mentor and s.mentor_id == mentor_id]
+        body['meetings'] = [meeting_dict(s, mentor_id) for s in sessions]
+        body['concern'] = _open_concern(own)
+        for h in body['history']:
+            h.pop('end_reason')
+            h.pop('ended_by')
+    return body
 
 
 def _open_concern(sessions):

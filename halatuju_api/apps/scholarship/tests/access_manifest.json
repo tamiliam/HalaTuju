@@ -3596,15 +3596,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a",
-    "mentor_a"
+    "admin_a"
    ],
    "hide": [
-    "org_admin_b"
+    "org_admin_b",
+    "mentor_a"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a, mentor_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object app_a: reached by super, org_admin_a, admin_a; mentor_a 404 (S6e part 1, owner Q1: a mentor never reaches Money, Contract, Letters or Activity); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/activity/",
@@ -3628,15 +3628,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a",
-    "mentor_a"
+    "admin_a"
    ],
    "hide": [
-    "org_admin_b"
+    "org_admin_b",
+    "mentor_a"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a, mentor_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object app_a: reached by super, org_admin_a, admin_a; mentor_a 404 (S6e part 1, owner Q1: a mentor never reaches Money, Contract, Letters or Activity); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/development/",
@@ -3677,15 +3677,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a",
-    "mentor_a"
+    "admin_a"
    ],
    "hide": [
-    "org_admin_b"
+    "org_admin_b",
+    "mentor_a"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a, mentor_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object app_a: reached by super, org_admin_a, admin_a; mentor_a 404 (S6e part 1, owner Q1: a mentor never reaches Money, Contract, Letters or Activity); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/letters/",
@@ -3723,15 +3723,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a",
-    "mentor_a"
+    "admin_a"
    ],
    "hide": [
-    "org_admin_b"
+    "org_admin_b",
+    "mentor_a"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a, mentor_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object app_a: reached by super, org_admin_a, admin_a; mentor_a 404 (S6e part 1, owner Q1: a mentor never reaches Money, Contract, Letters or Activity); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/letters/preview/",
@@ -3800,15 +3800,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a",
-    "mentor_a"
+    "admin_a"
    ],
    "hide": [
-    "org_admin_b"
+    "org_admin_b",
+    "mentor_a"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a, mentor_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object app_a: reached by super, org_admin_a, admin_a; mentor_a 404 (S6e part 1, owner Q1: a mentor never reaches Money, Contract, Letters or Activity); refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/scholars/<int:pk>/results/",

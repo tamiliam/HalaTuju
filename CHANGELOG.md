@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: S6e sprint part 1 (laptop, s6e-mentor-scholars) - a mentor on the Scholars page, server only (2026-12-11, not live)
+
+Owner Q1 (11 Dec 2026) and the Results answer the same day. Plan `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` section 3; deploy order and deviations `docs/plans/s6e-deploy-order.md`. Server only; the screens are part 2, and part 1 must go live WITH part 2. No migration.
+
+- **Doors.** A mentor-only caller (the mentor scope: no `scholars` key, mentoring now, `mentor.assigned` on) reads Overview, Results, Mentoring, Growth and Surveys of their current scholar. Money, Contract, Letters (list, preview, send, resend, PDF) and Activity (read) answer 404, the same answer as a scholar who is not theirs (`_ScholarsBase._file_for(mentor_hidden=True)`, before any lookup). Admins, an admin who also mentors included, are unchanged.
+- **Payload strip.** The file is an allowlist for a mentor (`scholars.MENTOR_FILE_KEYS` + `mentor_desk.contact_of`: id, name, gift, course, institution, in_maintenance, has_file, latest_result, standing, mentor, asked_for_help, email, phone). The list drops status, sub-state, hold, pending review, next due and last activity (`MENTOR_ROW_DROP`), the tiles on hold / probation / ready to close (`MENTOR_SUMMARY_DROP`), ignores the sub-state and hold filters, and adds each row's phone for the Call button (as My students serves it).
+- **Narrow read (TD-NEW-s6e-mentor-scholars-read-narrow).** The Mentoring tab for a mentor: their own meetings in full, every other meeting as date + how (My students' `mentor_desk.meeting_dict`), the concern banner counts their own only, an ended mentoring shows no reason or who ended it, nothing to assign, end or mark handled, plus `can_log_meeting`.
+- **Writes.** A meeting with the concern tick from the Scholars Mentoring tab goes through My students' own `mentor_desk.log_own_session` (open to a team member who mentors; a mentor LOGIN waits for the lead to add the door to `test_mentor_desk`'s closed list). The activity note keeps S5's path. Assign, change mentor, end and mark handled stay refused (403). `mentor.assigned` off: 403 everywhere.
+- **`/admin/role/`** (`apps/courses/views_admin.py`, `AdminRoleView`): one additive key, `mentor_scholars` (mentors now with the switch on; the same two tests as `mentor_desk.mentor_of`). Nothing else in that file changed.
+- **Pins moved on purpose.** `test_mentor_scholars` (hidden doors 404, writes), `test_s6d3b_mentor_assigned` (Activity and Letters 404 when on), access manifest (`mentor_a` from allow to hide on activity, contract, letters, letter PDF and money GET).
+- **Tests.** New `apps/scholarship/tests/test_s6e_mentor_scholars.py` (door rows for six callers, payload strip, mixed meetings, the four controls refused, writes allowed and refused, the `/me` flag).
+
 ### feat: request #88 Part 2 R3 - the income route follows the documents (2026-12-10, branch req88-r3, not live)
 
 - New `apps/scholarship/income_route_follow.py`, the one home of the route rule: a valid STR moves the route to STR (both hold: STR); else complete salary papers for the earners in Your story move it to salary; neither: no change. With no route yet: STR, else salary, else it stays empty.
