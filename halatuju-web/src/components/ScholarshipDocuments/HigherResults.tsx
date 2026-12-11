@@ -80,6 +80,11 @@ export function KindLine({ kind, spmOnly = false }: { kind: string; spmOnly?: bo
   )
 }
 
+/** Data Safety S3 review round 2 (finding 3): the doors' 409 `application_submitted` is the case
+ *  lock (`wrong_slip.actions_locked`), not a lost connection. The card hides the actions whenever the
+ *  lock holds, so this is only reached when the case locks between the load and the tap. */
+const lockedByCase = (e: unknown) => (e as { bodyCode?: string } | null)?.bodyCode === 'application_submitted'
+
 export function HigherNote({ doc, chk, token, onChanged }: {
   doc: ApplicantDocument; chk: HigherCheck; token: string | null; onChanged?: () => void
 }) {
@@ -88,23 +93,25 @@ export function HigherNote({ doc, chk, token, onChanged }: {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState('')
   if (!chk.note) return null
   const held = label(chk.kind_held)
+  const refused = (e: unknown) => setFailed(lockedByCase(e)
+    ? t('onboarding.switchSpmLocked', { route: held }) : t('verifyEmail.networkError'))
 
   const refile = async () => {
     if (!token) return
-    setBusy(true); setFailed(false)
-    try { await refileToSpm(doc.id, { token }); onChanged?.() } catch { setFailed(true) } finally { setBusy(false) }
+    setBusy(true); setFailed('')
+    try { await refileToSpm(doc.id, { token }); onChanged?.() } catch (e) { refused(e) } finally { setBusy(false) }
   }
   const spmOnly = async () => {
     if (!token) return
-    setBusy(true); setFailed(false)
+    setBusy(true); setFailed('')
     try {
       await continueWithSpmOnly(doc.id, { token })
       try { clearHigherResultsLocally(localStorage) } catch { /* storage blocked — the server is the record */ }
       router.push('/profile#pathway')
-    } catch { setFailed(true); setBusy(false) }
+    } catch (e) { refused(e); if (lockedByCase(e)) setConfirming(false); setBusy(false) }   // the refusal shows on the card
   }
 
   const body = chk.note === 'spm_slip'
@@ -137,7 +144,7 @@ export function HigherNote({ doc, chk, token, onChanged }: {
           <span aria-hidden>→</span>
         </button>
       )}
-      {failed && <p className="mt-1 text-xs text-critical-600">{t('verifyEmail.networkError')}</p>}
+      {failed && <p className="mt-1 text-xs text-critical-600">{failed}</p>}
       {/* Removes the student's higher results: answered only by its own two buttons (Mobile M1b). */}
       {confirming && (
         <Sheet open role="alertdialog" dismissible={false} busy={busy}

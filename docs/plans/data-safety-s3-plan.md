@@ -268,8 +268,77 @@ on the verdict path (the engine reads only `refiled_higher` notes).
 8. **The cockpit draws no line for a `switched_route` note** (`resultsChangeKey` returns null). It needs a
    line and ms/ta words.
 
+**Follow-up 6 closed (live check, read-only counts, 11 Dec 2026).** All 65 awarded rows carry their stamps;
+live has no closed or withdrawn rows; one rejected row carries a stamp (a fallen-through award, which blocks the
+delete as ruled). So no unstamped old award exists, and nothing slips past the guard or the lock.
+
+## Review round 2 (11 Dec 2026)
+
+Fixes for the second adversarial review. Paths under `halatuju_api/apps` unless named. No migration.
+Services: both (the card names the lock when a door refuses).
+
+**Lead's decision: the lock is PERSON level.** The refiles, the spm-only door and the switch all ask
+`results_switch.held_results_locked(profile)`, so a new draft beside a closed-and-awarded case is locked too:
+the person's results are the evidence that award rests on. Recorded in `docs/decisions.md`.
+
+1. **HIGH: a blank SPM or MUET resend wiped a locked case's results.** Verified (the new tests failed before the
+   fix). Round 1 guarded only the STPM and third-route fields. Fix: `courses/results_switch.py`
+   `_LOCKED_RESULT_FIELDS` (L217) now names every result the engine reads: `grades`, `spm_prereq_grades`,
+   `muet_band`, `coq_score`, `results_exam_type`, `completed_qualifications`, the STPM fields and the third
+   route's. `exam_type` is left out: a blank there is refused as "not a valid choice" before this runs. The
+   subject lists (`stream_subjects`, `elective_subjects`, `spm_elective_subjects`, `spm_stream`) are left out on
+   purpose: a stream change on the grades page empties them deliberately, and the S1 backstop keeps them beside
+   a merged-back group.
+2. **MEDIUM: one blank subject slipped past the lock through the backstop merge.** Verified. Fix:
+   `results_switch._blank_subjects` (L224) and `keep_locked_on_blank` (L242): while the lock holds, a subject
+   sent blank in `grades`, `spm_prereq_grades` or `stpm_grades` keeps its stored grade. S2 rule 4 stands: a
+   subject the save names in `clear_fields` (`<map>:<subject>`, never on the sign-in resend) still goes, and a
+   new grade still wins. The marker test has one home, `grade_map_backstop.removed_subjects` (L71, now public),
+   read by the backstop and the lock. `serializers_profile.py` `validate` (L95, L101) passes the source and the
+   markers to both. The query runs only when such a blank is sent.
+3. **MEDIUM: the cards and the doors could disagree.** Verified (a shortlisted draft beside a closed-and-awarded
+   case showed the actions the door then refused). Fix: one answer, `scholarship/wrong_slip.py`
+   `actions_locked` (L116), the person-level lock (a case with no profile falls back to
+   `results_route.submitted`). The doors (`views_results._refuse_after_submit`, L35), the higher-results card's
+   `actions_open` (`higher_results._actions_open`, L307, L396), the SPM card's `actions_open` (`wrong_slip`
+   L162) and `move_offered` (L133, no longer reading `profile_completed_at`) all ask it. Web:
+   `halatuju-web/src/components/ScholarshipDocuments/HigherResults.tsx` (`lockedByCase`, L86): when the
+   move-to-SPM or the SPM-only door still refuses (409 `application_submitted`, a case locked between the load
+   and the tap), the card shows the existing `onboarding.switchSpmLocked` with the held kind, and the SPM-only
+   confirm box closes so the message is seen. Any other failure stays the generic line. The move-to-higher door
+   (`SlipHigherNote`) keeps the generic line: no existing words fit, see follow-up 9. The card is lazy
+   (`LazyHigherResults`), so the `/scholarship/application` first load does not grow.
+4. **Item 5 (outer transactions).** `courses/student_delete_guard.py` `connect` (L98) now says: callers ask
+   `delete_refusal` first. The receiver raises inside `Collector.delete`'s `atomic(savepoint=False)`, so inside a
+   wider transaction the raise marks the outer block for rollback. `views_admin.PartnerStudentDetailView.delete`
+   already asks first.
+5. **Item 6 (the note and the save are one unit).** `courses/views/profile.py` `_save_and_note` (L26; PUT L355,
+   sync L478) saves and writes the reviewer note in one `transaction.atomic()`; `note_profile_switch`
+   (`scholarship/results_route.py` L472) reads the cases `select_for_update()` (L483). A failed note now rolls the
+   save back (500) rather than leaving a switch with no note. The query has no join (checked), so Postgres
+   accepts the row lock; SQLite (the tests) ignores it.
+6. **Item 7 (the list after the web's resend).** Not a problem. `halatuju-web/src/lib/resultsSync.ts`
+   `HELD_ROUTE_FIELDS` includes `THIRD_ROUTE_SYNC_FIELDS`, which carry `completed_qualifications`, so the resend
+   after a refused route sends no list and the server keeps the stored one. Pinned by a test.
+
+Tests: `courses/tests/test_data_safety_s3_review2.py` (12 tests, 19 subtests; 13 fail on the round 1 code):
+every locked field on PUT, page and unmarked sync for an SPM case and an STPM case; one blank subject in each
+map, a named removal, a new grade; the cards and doors on a closed-awarded case with a draft beside it, and on
+a pure draft; a failed note keeping the results; the resend after a refused route. Web:
+`src/components/ScholarshipDocuments.higherResults.test.tsx` (2 new; both fail on the round 1 card).
+`results_route.py` and `higher_results.py` are verdict-engine files: the round 1 `also_ok` digest under
+2026-12-10.1 (this branch has not shipped) is replaced in place by the new one, with the note extended. Neither
+change is on the verdict path (`actions_open` is a screen flag; the ladder reads only `kind_held`).
+
+### Follow-ups added in review round 2
+
+9. **Words for the move-to-higher refusal.** `SlipHigherNote` still shows the generic line on a 409: a new key
+   (en, then ms and ta through Sol) such as "Your application is in, so this document cannot be moved here.
+   Please contact us." is needed.
+10. **The subject lists stay unguarded by the lock** (see finding 1). If a reviewer finds a locked case's stream
+    or elective list emptied while its grades stayed, guard them with the stream rule in mind.
+
 ### Pending before landing
 
-- The read-only live check in follow-up 6.
 - The owner's phone check (see the last commit's trailer).
 
