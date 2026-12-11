@@ -49,6 +49,7 @@ from apps.scholarship.tests.source_walk import read_source
 from apps.scholarship.tests.team_matrix_s1 import s1_moved_cells, s1_web_shown   # sprint S1 (SHAPES: post-0095)
 from apps.scholarship.tests.team_matrix_thanks import THANKS_OLD_POST, thanks_cells   # THANKS(-SCHOLARS)
 from apps.scholarship.tests.team_matrix_td851 import TD851_SHUT, td851_moved_cells, td851_shut   # TD-851
+from apps.scholarship.tests.team_matrix_s6e import s6e_added_cells   # S6e part 1a-D: the mentor Growth review door
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_before.json'
 MIXED_FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_mixed_before.json'
@@ -653,6 +654,7 @@ def _expected_row(shape):
     row.update(m1a_added_cells(row))
     row.update(crit_added_cells(row))
     row.update(td921_p3_added_cells(row))
+    row.update(s6e_added_cells(row))
     return row
 
 

@@ -338,6 +338,9 @@ class TestFenceCoverageCompleteness(TestCase):
         'AdminModuleLessonFileSignView': 'module-org-fenced',
         'AdminScholarGrowthView': 'scholars-org-fenced',   # `_file_for` + `development.may_make`
         'AdminScholarGrowthFileView': 'scholars-org-fenced',   # S1: the same, for one module's task file
+        # S6e part 1a-D (owner, 11 Dec 2026): the mentor's Growth review POST. `_file_for` (the file's
+        # door, organisation-fenced), then `mentor_desk.review_own_task` — her CURRENT mentor only; else 404.
+        'AdminScholarGrowthReviewView': 'scholars-org-fenced',
         '_MentoringBase': 'scholars-org-fenced',
         'AdminScholarMentoringView': 'scholars-org-fenced',
         'AdminScholarMentoringActionView': 'scholars-org-fenced',

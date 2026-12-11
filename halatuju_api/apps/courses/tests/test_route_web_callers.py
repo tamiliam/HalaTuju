@@ -49,6 +49,9 @@ NOT_CALLED_FROM_WEB = {
         'TD-387: the super-only path exists, the screen needs a Stitch prototype first.',
     'api/v1/admin/referral-partners/<int:org_id>/':
         'TD-387: as the list above.',
+    'api/v1/admin/scholarship/scholars/<int:pk>/development/<int:mid>/review/':
+        "TEMPORARY: removed when S6e part 1b's web caller lands (owner ruling 11 Dec 2026). The "
+        "mentor's Growth review door is server-only in part 1a; its screen is part 1b.",
     'api/v1/admin/sponsorships/':
         'decisions.md (staff-permissions table): the same rows reach the console through the '
         'sponsor detail; the list route is read by no screen.',
