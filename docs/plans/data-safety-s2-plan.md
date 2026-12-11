@@ -33,6 +33,7 @@ app reaches it through `apps.courses.public` (the cross-app import ceiling holds
 | F3 | `copy_family_roster` / `copy_pathway` copied blanks both ways | `apps/scholarship/family_copy.py` L42 and L132: guarded fields keep the saved value (L51-52, L156); optional ones (`ROSTER_CLEARABLE` L23, `PATHWAY_CLEARABLE` L32) clear only when named (L153) |
 | school guard | `results_switch.keep_stored_on_blank` had its own copy of the rule | now calls `overwrites_with_blank` (`apps/courses/results_switch.py` L99); no change in behaviour |
 | F16 (web) | `/profile` resent every field of a section, so an old tab's stale or blank values went over newer saves | `halatuju-web/src/app/profile/profilePayload.ts`: `buildProfilePayload` (L26) and `changedPayload` (L103): only changed keys go; the family roster (L81) and the pathway (L86) travel whole when any of their keys changed; a field emptied by the student is named in `clear_fields`. Wired in `useProfileEditor.ts` L116 |
+| D2 (story page) | the story Save (`ScholarshipNextSteps.tsx`) resent every answer, and an optional answer the student emptied was kept by the new guard | `lib/scholarshipDetails.ts` `changedDetailsPayload`: only the changed keys against the saved copy (the roster whole), an emptied answer named in `clear_fields` (the funding note by its own key). The diff rule lives once in `lib/changedPayload.ts`, shared with `/profile` |
 | D2 (a) | removing the last elective sends an empty elective set, which the S1 backstop then merged back | the backstop honours a named clear of a results map (`apps/courses/grade_map_backstop.py` L71, L81), never on the sign-in resend; `clear_fields` on the profile serializer (`serializers_profile.py` L48, L86) and in the sync rule's own-guard list (`profile_sync_rule.py` L103). Web: `lib/resultsClears.ts` remembers the removal (`onboarding/grades/page.tsx` L204, `components/SpmResultsBlock.tsx` L166), the next sync sends it once and forgets it (`onboarding/profile/page.tsx` L223, L231) |
 | D2 (b) | switch back to SPM must still delete STPM results | unchanged code; a regression test pins it (results deleted, `held_results_cleared_at` stamped) |
 
@@ -41,11 +42,15 @@ the a37 field-order pin was updated for it.
 
 ## Tests
 
-- API: new `apps/scholarship/tests/test_blank_guard.py` (16 tests: the helper; each door, PUT required and
+- API: new `apps/scholarship/tests/test_blank_guard.py` (17 tests: the helper; each door, PUT required and
   optional, school, story, `funding_note`, the copy in both directions, an optional clear in the copy, the F10
   revert; the owner cases: last elective through PUT, page vs sign-in sync, switch to SPM). Updated:
   `test_family_not_emptied.py`, `test_details.py` (plus a categories test), `test_scholarship_public_facade.py`
   (4 new homes), `a37_pins.json`.
+- Story page: `lib/__tests__/scholarshipDetails.changed.test.ts` (untouched sends nothing; an emptied field is
+  named; the roster travels whole; the funding note) and the API test
+  `test_story_page_diff_clears_the_emptied_field_and_leaves_the_rest`; the name-only `name_locked` case in
+  `page.sections.test.tsx`.
 - Web: new `profilePayload.test.ts`, `resultsClears.test.ts`, two D2 (a) tests in `page.sync.test.tsx`; the
   `/profile` section tests now expect the changed-keys payload (the roster and school mocks are interactive).
   `bumiputera.scope.test.ts` names `profilePayload.ts` (the payload code moved there from `useProfileEditor.ts`).
@@ -54,15 +59,15 @@ the a37 field-order pin was updated for it.
 
 - API: full `pytest -n auto` 33182 passed; the only failure left is the known Mac-only `test_replay_exam_store`
   one (fails on main too). `manage.py check` clean; `makemigrations --check` no changes. No migration.
-- Web: `npm run gates`: typecheck, lint (old warnings only), i18n pass; jest 10158 of 10159, the one failure
-  (Bumiputera scope list) fixed and re-run green. `npm run bundle-budget -- --gate` ok (median 155.416 kB, 0.6 kB
+- Web: `npm run gates` passes in full after the story-page change (typecheck, lint with old warnings only,
+  i18n, jest 653 suites, 10165 tests). The first run's one failure (the Bumiputera scope list) was fixed first. `npm run bundle-budget -- --gate` ok (median 155.418 kB, 0.6 kB
   under). `mobile-check` not run: no layout or visual change.
 
 ## Doubts for the owner (D2)
 
-1. After a `name_locked` refusal on `/profile`, the retry now sends `{}` when the name was the only change (the
-   other keys were unchanged, so nothing else needs saving). Harmless, but the save then reports success with
-   nothing written.
+1. RESOLVED (coordinator, 11 Dec): after a `name_locked` refusal on `/profile`, when the name was the only
+   change there is no empty retry and no "other changes saved": the page re-loads and says the name is held to
+   the IC (`profile.nameLockedContact`), and the save does not report success (`useProfileEditor.ts`).
 2. The STPM results page needs no clear wiring: it requires PA plus 3 or more subjects, so the backstop never
    fires for `stpm_grades` from it. The higher-results block is covered through `SpmResultsBlock`.
 
@@ -71,6 +76,4 @@ the a37 field-order pin was updated for it.
 - F9: a server-stored STPM stream needs a new column (a migration), so it was not built; S1's web derivation
   still covers the page.
 - The `income_*` fields and the SPM split keys on the application are not blank-guarded yet.
-- The story page (application PATCH) on the web does not send `clear_fields` yet; the server supports it, so an
-  optional story field emptied there is kept until the web is wired.
 - Local runs need the Python 3.11 venv; the repo's 3.12 `.venv` is refused.

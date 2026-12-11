@@ -12,8 +12,10 @@ Plan `docs/plans/data-safety-s2-plan.md`. No migration. Services: both.
 - `PUT /profile/` drops blank overwrites (F5, F16); its copy to an open application is guarded and now runs `revert_if_profile_incomplete` (F10). The application PATCH guards the story, funding and address fields (F2, F4). The family roster and pathway copies keep the saved value on a blank, both ways (F3). The school guard uses the same helper.
 - D2 (a): removing the last elective is sent as a named clear and the S1 backstop honours it (never on the sign-in resend). D2 (b): the switch back to SPM still deletes STPM results (regression test).
 - Web: `/profile` sends only the keys that changed since the section opened (`profilePayload.ts`), naming emptied fields in `clear_fields`; the results pages remember an elective removal (`lib/resultsClears.ts`) and send it once with the next sync.
-- Tests: `test_blank_guard.py` (16), `profilePayload.test.ts`, `resultsClears.test.ts`, two sync tests; older blank-overwrite tests moved to the new rule.
-- Not built: F9 (needs a column), the `income_*` and SPM split keys, the story page's web `clear_fields`.
+- The story page's Save (`ScholarshipNextSteps`) sends only what changed since the saved copy and names an emptied answer in `clear_fields` (`changedDetailsPayload`); the diff rule has one home, `lib/changedPayload.ts`, shared with `/profile`.
+- `/profile`: when a refused name (403 `name_locked`) was the only change, there is no empty retry and no "saved"; the page re-loads and says the name is held to the IC.
+- Tests: `test_blank_guard.py` (17), `profilePayload.test.ts`, `resultsClears.test.ts`, `scholarshipDetails.changed.test.ts`, two sync tests, the name-only refusal; older blank-overwrite tests moved to the new rule.
+- Not built: F9 (needs a column), the `income_*` and SPM split keys.
 
 ### feat: Data Safety sprint S1 - after Submit, the sign-in sync fills empty fields and never replaces a saved one (2026-12-10, branch s1-sync-guard, not live)
 
