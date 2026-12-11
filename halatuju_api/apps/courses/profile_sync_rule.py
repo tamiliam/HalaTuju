@@ -139,13 +139,18 @@ def is_empty(value):
     return False
 
 
+def submitted_q():
+    """The ONE "submitted" filter on applications (see the module note). `applies`, the student
+    delete guard and the held-results lock (`results_switch.held_results_locked`) all read it."""
+    return (Q(first_submitted_at__isnull=False) | Q(profile_completed_at__isnull=False)
+            | Q(status__in=SUBMITTED_STATUSES))
+
+
 def applies(profile):
     """True once any of the student's applications has been submitted (see the module note)."""
     if profile is None or getattr(profile, 'pk', None) is None:
         return False
-    return profile.scholarship_applications.filter(
-        Q(first_submitted_at__isnull=False) | Q(profile_completed_at__isnull=False)
-        | Q(status__in=SUBMITTED_STATUSES)).exists()
+    return profile.scholarship_applications.filter(submitted_q()).exists()
 
 
 def _results_ask_open(profile):

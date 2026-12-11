@@ -6,7 +6,13 @@
 page save or `PUT /profile/` is refused (400 ``held_results_locked``), and the sign-in resend or an
 unmarked old bundle keeps the stored results by dropping the write's results completion. Without an
 application, both clears run as before; and so does the deliberate, warned switch to SPM.
+
+Owner ruling 11 Dec 2026 (`TestOwnerRuling11Dec`): the lock is a SUBMITTED case that has not ended.
+A draft never locks, so a student may switch down, with the warning, until Submit. Withdrawn, expired
+and rejected-not-reopened cases never lock; a reopened rejection and a closed case do. One rule
+(`held_results_locked`) serves the switch to SPM, the F8 clear and the GET /profile/ flag.
 """
+from django.utils import timezone
 from django.test import TestCase, override_settings
 
 from apps.courses import public as eq
@@ -47,7 +53,8 @@ class TestTheOneHigherClearIsLocked(TestCase):
         return StudentProfile.objects.get(pk=student.pk)
 
     def _locked(self, **holder):
-        return make_application('submitted', student=make_student(**holder)).profile
+        # A SUBMITTED case: a draft never locks (owner ruling 11 Dec 2026, `TestOwnerRuling11Dec`).
+        return make_application('profile_complete', student=make_student(**holder)).profile
 
     # ── An application rests on the stored results ────────────────────────────────────────
     def test_a_locked_matric_page_save_is_refused_and_keeps_the_stpm_results(self):
@@ -110,7 +117,7 @@ class TestTheOneHigherClearIsLocked(TestCase):
         self.assertEqual((p.higher_cgpa, p.higher_koko, p.higher_institution_type), (None, None, ''))
 
     def test_an_ended_application_unlocks_the_clear(self):
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         type(app).objects.filter(pk=app.pk).update(status='withdrawn')
         self.assertEqual(self._sync(app.profile, MATRIC_SAVE, 'page').status_code, 200)
         self.assertEqual(self._reload(app.profile).stpm_grades, {})
@@ -128,3 +135,94 @@ class TestTheOneHigherClearIsLocked(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertIn('clear_held_results', r.json())
         self.assertEqual(self._reload(student).stpm_grades, STPM)
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET,
+                   THIRD_ROUTE_OPEN=True)
+class TestOwnerRuling11Dec(TestCase):
+    """The switch down is open until Submit; after it, only an ended case opens it again."""
+
+    def _switch(self, student):
+        return authed_client(student).post('/api/v1/profile/sync/', dict(SPM_SWITCH, sync_source='page'),
+                                           format='json')
+
+    def _matric_page_save(self, student):
+        return authed_client(student).post('/api/v1/profile/sync/', dict(MATRIC_SAVE, sync_source='page'),
+                                           format='json')
+
+    def _flag(self, student):
+        return authed_client(student).get('/api/v1/profile/').json()['held_results_locked']
+
+    @staticmethod
+    def _case(stage, **update):
+        app = make_application(stage, student=make_student(**STPM_HOLDER))
+        if update:
+            type(app).objects.filter(pk=app.pk).update(**update)
+        return app.profile
+
+    def test_a_draft_switches_down_clears_and_stamps(self):
+        for stage in ('submitted', 'shortlisted'):                   # applied, never submitted
+            with self.subTest(stage=stage):
+                student = self._case(stage)
+                self.assertFalse(self._flag(student))
+                self.assertEqual(self._switch(student).status_code, 200)
+                p = StudentProfile.objects.get(pk=student.pk)
+                self.assertEqual((p.stpm_grades, p.stpm_cgpa, eq.results_held(p)), ({}, None, 'spm'))
+                self.assertIsNotNone(p.held_results_cleared_at)
+
+    def test_a_submitted_open_case_refuses(self):
+        for stage in ('profile_complete', 'interviewing', 'recommended'):
+            with self.subTest(stage=stage):
+                student = self._case(stage)
+                self.assertTrue(self._flag(student))
+                r = self._switch(student)
+                self.assertEqual(r.status_code, 400)
+                self.assertEqual(r.json()['clear_held_results'][0],
+                                 'Your application uses the results you hold; contact us to change them.')
+                self.assertEqual(StudentProfile.objects.get(pk=student.pk).stpm_grades, STPM)
+
+    def test_a_sent_back_case_still_refuses(self):
+        """A send-back case is back at 'shortlisted' but keeps its first submit stamp."""
+        student = self._case('shortlisted', first_submitted_at=timezone.now())
+        self.assertTrue(self._flag(student))
+        self.assertEqual(self._switch(student).status_code, 400)
+
+    def test_withdrawn_expired_and_rejected_cases_allow_it(self):
+        for status in ('withdrawn', 'expired', 'rejected'):
+            with self.subTest(status=status):
+                student = self._case('profile_complete', status=status)
+                self.assertFalse(self._flag(student))
+                self.assertEqual(self._switch(student).status_code, 200)
+                self.assertEqual(StudentProfile.objects.get(pk=student.pk).stpm_grades, {})
+
+    def test_a_reopened_rejection_refuses(self):
+        student = self._case('profile_complete', status='rejected', decision_reopened_at=timezone.now())
+        self.assertTrue(self._flag(student))
+        self.assertEqual(self._switch(student).status_code, 400)
+
+    def test_a_closed_case_refuses(self):
+        for stage in ('closed', 'recommended'):     # funded and closed; closed before an award
+            with self.subTest(stage=stage):
+                student = self._case(stage, status='closed')
+                self.assertTrue(self._flag(student))
+                self.assertEqual(self._switch(student).status_code, 400)
+
+    def test_the_f8_page_save_follows_the_same_rule(self):
+        draft = self._case('shortlisted')
+        self.assertEqual(self._matric_page_save(draft).status_code, 200)
+        self.assertEqual(StudentProfile.objects.get(pk=draft.pk).stpm_grades, {})
+        for update in ({}, {'status': 'closed'},
+                       {'status': 'rejected', 'decision_reopened_at': timezone.now()}):
+            with self.subTest(update=update):
+                student = self._case('profile_complete', **update)
+                self.assertEqual(self._matric_page_save(student).status_code, 400)
+                self.assertEqual(StudentProfile.objects.get(pk=student.pk).stpm_grades, STPM)
+        ended = self._case('profile_complete', status='expired')
+        self.assertEqual(self._matric_page_save(ended).status_code, 200)
+
+    def test_moving_up_after_submit_is_still_allowed(self):
+        app = make_application('profile_complete', student=make_student(grades=SPM))
+        r = authed_client(app.profile).post('/api/v1/profile/sync/', dict(STPM_SAVE, sync_source='page'),
+                                            format='json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(eq.results_held(StudentProfile.objects.get(pk=app.profile.pk)), 'stpm')

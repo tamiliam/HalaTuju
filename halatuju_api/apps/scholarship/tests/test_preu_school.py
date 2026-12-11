@@ -120,7 +120,9 @@ class TestTheSwitchToSpm(TestCase):
                 self.assertEqual(p.stpm_grades, STPM)
 
     def test_an_application_in_play_refuses_the_switch(self):
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        """Owner ruling 11 Dec 2026: only a SUBMITTED case locks (a draft may switch); the four
+        lock tests below use a submitted case (`profile_complete`), not a draft."""
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         p = app.profile
         s = ProfileUpdateSerializer(p, data={**SPM_SAVE, 'clear_held_results': True}, partial=True)
         self.assertFalse(s.is_valid())
@@ -130,7 +132,7 @@ class TestTheSwitchToSpm(TestCase):
 
     def test_an_ended_application_does_not_lock(self):
         from apps.courses.results_switch import held_results_locked
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         self.assertTrue(held_results_locked(app.profile))
         for status in ('withdrawn', 'expired', 'rejected'):   # rejected and not reopened
             with self.subTest(status=status):
@@ -140,7 +142,7 @@ class TestTheSwitchToSpm(TestCase):
     def test_a_closed_application_still_locks(self):
         """Review round 1: a closed case may have been awarded on the held results."""
         from apps.courses.results_switch import held_results_locked
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         type(app).objects.filter(pk=app.pk).update(status='closed')
         self.assertTrue(held_results_locked(app.profile))
         s = ProfileUpdateSerializer(app.profile, data={**SPM_SAVE, 'clear_held_results': True}, partial=True)
@@ -148,7 +150,7 @@ class TestTheSwitchToSpm(TestCase):
         self.assertEqual(s.errors['clear_held_results'][0].code, 'held_results_locked')
 
     def test_a_rejected_application_may_switch(self):
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         type(app).objects.filter(pk=app.pk).update(status='rejected')
         p = _save(app.profile, {**SPM_SAVE, 'clear_held_results': True})
         self.assertEqual(eq.results_held(p), 'spm')
@@ -158,7 +160,7 @@ class TestTheSwitchToSpm(TestCase):
         """Review round 2: a reopened rejection stays 'rejected' with decision_reopened_at set."""
         from django.utils import timezone
         from apps.courses.results_switch import held_results_locked
-        app = make_application('submitted', student=make_student(**STPM_HOLDER))
+        app = make_application('profile_complete', student=make_student(**STPM_HOLDER))
         type(app).objects.filter(pk=app.pk).update(status='rejected', decision_reopened_at=timezone.now())
         self.assertTrue(held_results_locked(app.profile))
         s = ProfileUpdateSerializer(app.profile, data={**SPM_SAVE, 'clear_held_results': True}, partial=True)

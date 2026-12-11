@@ -14,14 +14,18 @@ over a stale browser copy riding in the same sync), before the serializer's book
 guard reads the switch as a profile that no longer holds tertiary results. A flag with no SPM
 grades beside it clears nothing. Leaving midway sends nothing, so nothing changes.
 
-⚠ A STUDENT WITH AN APPLICATION THAT RESTS ON THE HELD RESULTS IS REFUSED (400
-``held_results_locked``): every application except a withdrawn, expired or rejected one — a CLOSED
-one may have been awarded on them (review round 1), and a REOPENED rejected one (still 'rejected',
-with ``decision_reopened_at`` set, `services/decline`) is about to be decided again (round 2). The
-verdict, the officer's case page and the documents were all built on the held results, and they
-must never change silently.
+⚠ A STUDENT WITH A SUBMITTED CASE THAT RESTS ON THE HELD RESULTS IS REFUSED (400
+``held_results_locked``; owner ruling 11 Dec 2026, Data Safety S3). Until Submit she may switch,
+with the warning: a draft (an application never submitted) never locks. "Submitted" is S1's test
+(`profile_sync_rule.submitted_q`: ``first_submitted_at``, ``profile_completed_at`` or a status only a
+submitted case reaches). A submitted case locks until it ENDS: withdrawn, expired, or rejected and
+not reopened. A CLOSED one still locks (it may have been awarded on them, review round 1), and so
+does a REOPENED rejected one (still 'rejected', with ``decision_reopened_at`` set, `services/decline`;
+it is about to be decided again, round 2). The verdict, the officer's case page and the documents
+were all built on the held results, and they must never change silently. Moving UP (SPM to STPM or
+the third route) is not a clear and is never locked.
 `held_results_locked` is served on GET /profile/ so the dialog says so instead of offering the
-switch; this module is the rule, the web only reads it.
+switch, and the F8 clear below reads the same rule; this module is the rule, the web only reads it.
 
 ⚠ THE CLEARED RESULTS STAY CLEARED (review round 1, `ignore_stale_held_resend`). After the switch
 the profile holds SPM only, but another device — or this one, when the sync's answer was lost —
@@ -41,11 +45,11 @@ Completing the Matriculation / Asasi / Diploma form clears the STPM results, and
 form clears the third route's (`ProfileUpdateSerializer._one_higher_qualification`, owner rulings D11/D13). Neither
 is the deliberate, warned switch above; both used to run with no lock, so a Matric save could wipe the
 STPM results an application rests on. Now, when the clear would take STORED results off a profile
-whose application rests on them (`held_results_locked`): a deliberate save (a page save, `PUT /profile/`)
+whose submitted case rests on them (`held_results_locked`, the same rule): a deliberate save (a page save, `PUT /profile/`)
 is refused like the switch (400 ``held_results_locked``), and the sign-in resend or an unmarked old
 bundle keeps the stored results by dropping the write's results completion (a resend never 400s the
-whole sync). Without such an application, or with nothing stored to wipe, both clears run as before,
-and so does the warned switch to SPM.
+whole sync). Without such a case (a draft only, or every case ended), or with nothing stored to wipe,
+both clears run as before, and so does the warned switch to SPM.
 """
 from django.utils import timezone
 from rest_framework import serializers
@@ -53,8 +57,9 @@ from rest_framework import serializers
 from .blank_guard import overwrites_with_blank
 
 from .exam_questions import THIRD_ROUTE, is_tertiary
+from .profile_sync_rule import submitted_q
 
-#: Statuses after which an application no longer rests on the profile's results. NOT 'closed':
+#: Statuses after which a submitted case no longer rests on the profile's results. NOT 'closed':
 #: a closed case may have been awarded (review round 1). A rejected one only while not reopened.
 _ENDED = frozenset({'withdrawn', 'expired'})
 
@@ -77,10 +82,11 @@ LOCKED_MESSAGE = 'Your application uses the results you hold; contact us to chan
 
 
 def held_results_locked(profile):
-    """True when the student has an application that still rests on their held results."""
+    """True when the student has a SUBMITTED case that still rests on their held results (owner
+    ruling 11 Dec 2026, see the module note): a draft never locks; an ended case does not."""
     if profile is None or getattr(profile, 'pk', None) is None:
         return False
-    return (profile.scholarship_applications.exclude(status__in=_ENDED)
+    return (profile.scholarship_applications.filter(submitted_q()).exclude(status__in=_ENDED)
             .exclude(status='rejected', decision_reopened_at__isnull=True).exists())
 
 
