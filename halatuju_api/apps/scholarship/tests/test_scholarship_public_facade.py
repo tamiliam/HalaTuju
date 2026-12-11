@@ -38,7 +38,7 @@ SCHOLARSHIP_HOMES = {
     'is_complete_submission': 'apps.scholarship.services.offer_sync',
 }
 SCHOLARSHIP_MODULES = (
-    'birth_state', 'constants', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',
+    'birth_state', 'constants', 'contact_change', 'emails', 'gemini', 'identity', 'invitations', 'mentoring',
     'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'usage', 'whatsapp',
 )
 

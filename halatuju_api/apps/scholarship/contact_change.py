@@ -16,19 +16,19 @@ from .text import digits_only
 from .whatsapp import normalise_msisdn
 
 
-def _email(value):
+def _email_key(value):
     return (value or '').strip().lower()
 
 
-def _phone(value):
+def _phone_key(value):
     return normalise_msisdn(value) or digits_only(value or '')
 
 
 def email_changed(old, new):
     """True when ``new`` is a different email address from ``old`` (not merely spelt differently)."""
-    return _email(old) != _email(new)
+    return _email_key(old) != _email_key(new)
 
 
 def phone_changed(old, new):
     """True when ``new`` is a different phone number from ``old`` (not merely formatted differently)."""
-    return _phone(old) != _phone(new)
+    return _phone_key(old) != _phone_key(new)

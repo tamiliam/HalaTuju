@@ -75,9 +75,9 @@ COMPULSORY_AFTER_SUBMIT = frozenset({'ic', 'parent_ic', 'results_slip', 'higher_
 def submitted_case(app):
     """The Data Safety S1 test for "submitted": either stamp, or a status only a submitted case
     reaches (`profile_sync_rule.SUBMITTED_STATUSES`). A send-back case keeps its first stamp."""
-    from apps.courses.profile_sync_rule import SUBMITTED_STATUSES
+    from apps.courses import public as courses_public
     return (app.first_submitted_at is not None or app.profile_completed_at is not None
-            or app.status in SUBMITTED_STATUSES)
+            or app.status in courses_public.profile_sync_rule.SUBMITTED_STATUSES)
 
 
 def compulsory_remove_refusal(app, doc_type):
