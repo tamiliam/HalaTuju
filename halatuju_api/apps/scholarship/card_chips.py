@@ -18,7 +18,7 @@ every chip red (``missing``).
 from __future__ import annotations
 
 from . import academic_document_rule, card_points, requirements
-from .card_points import CARDS        # not card_blocks: that is the consent gate's (P2c), still shadow
+from .card_points import CARDS        # not card_blocks: that is the consent gate's (live since P2c)
 from .doc_chips_academic import SLIP_IC_NOT_CAPTURED, read_check, v11_higher_rows, v11_slip_rows
 from .doc_chips_identity import v11_ic_rows
 from .doc_chips_offer import is_empty, is_unread, v11_offer_rows, v11_wholly_unreadable

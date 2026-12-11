@@ -205,7 +205,8 @@ export default function ScholarshipConsent({
   const blockers = status?.blockers ?? []
   const notReady = blockers.length > 0
   // SUP1: the "Partial match" note is about an IC, so it shows only when an IC item is listed.
-  const hasIcBlocker = blockers.some((b) => /^(parent_)?ic_/.test(b.split(':')[0]))
+  // #90 P2c: a red Identity card blocks as identity_unverifiable, which is an IC item too.
+  const hasIcBlocker = blockers.some((b) => /^((parent_)?ic_|identity_unverifiable$)/.test(b.split(':')[0]))
 
   const adultIncomplete = !checked
   const minorIncomplete =

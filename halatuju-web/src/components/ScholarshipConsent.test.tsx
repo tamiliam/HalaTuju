@@ -96,6 +96,23 @@ describe('Fix 4a: each blocker names the document, the person and the action', (
     expect(screen.getByText(/Partial match/)).toBeTruthy()
   })
 
+  it('#90 P2c: a red Identity card (identity_unverifiable) shows its line and the Partial match note', async () => {
+    await renderWith(['identity_unverifiable'])
+    expect(screen.getByText(/We can't confirm your identity from your IC yet/)).toBeTruthy()
+    expect(screen.getByText(/Partial match/)).toBeTruthy()
+  })
+
+  it.each([
+    ['academic_unverifiable', /We can't confirm your results yet/],
+    ['academic_rule_not_met', /do not meet this scholarship's results rule/],
+    ['pathway_unverifiable', /We can't confirm your place of study yet/],
+    ['pathway_rule_not_met', /a course this scholarship cannot fund/],
+  ])('#90 P2c: %s has its own line and no Partial match note', async (code, text) => {
+    await renderWith([code])
+    expect(screen.getByText(text)).toBeTruthy()
+    expect(screen.queryByText(/Partial match/)).toBeNull()
+  })
+
   it('no IC item listed: no Partial match note', async () => {
     await renderWith(['results_slip_missing', 'str_needs_recipient_ic'])
     expect(screen.getByText(/Before you can give consent/)).toBeTruthy()

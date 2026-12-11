@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 P2c-core - the consent gate reads the cards, and the card notes are served (2026-12-11, branch feat/req90-p2c, not live)
+
+- The consent gate (`services/consent_blockers.py`) now blocks on a red card: `identity_unverifiable`, `academic_unverifiable`, `academic_rule_not_met`, `pathway_unverifiable`, `pathway_rule_not_met` (`card_blocks.live_card_blocks`). They replace the 14 old document codes for the IC, results slips and offer letter (`ic_missing`, `ic_unreadable`, `ic_nric_mismatch`, `ic_name_mismatch`, `results_slip_*`, `higher_results_*`, `offer_letter_*`, `offer_not_official`). The STPM offer-not-official exception is dropped: it blocks as plain `pathway_unverifiable`. A red chip in a Probable card, and a Waiting card, never block. A submitted case (profile_completed_at set) gets no card block. `ic_service_down` stays a system block. Income keeps `income_doc_blockers` and its own red / unreadable lines, unchanged. Form-step codes unchanged. No migration.
+- `consent_blocking_slots` ties each card code to the latest IC / results slip / higher results / offer letter it reads, or to the empty slot when the document is missing.
+- New `card_notes.py`: per card that is not Certain, the Found / Needed / "To make it Certain" rows (band, points, waiting, blocks, blockCode, found chips biggest first, rules, needed actions). Served as `ai_card_notes` on the officer application detail and as `card_notes` on the student consent GET (empty after submit). The gate and the notes read one verdict per request.
+- Web: clear English labels for the 5 codes on the student consent list and the officer blockers list, with Malay and Tamil drafts (to be tagged in Sol: sol_tag --new once merged). The "Partial match" note also shows for `identity_unverifiable`.
+- Tests: new `test_consent_card_blocks.py`, `test_card_notes.py`; ScholarshipConsent.test.tsx cases for the 5 codes. Old tests that expect the removed codes are updated in P2c-tests.
+
 ### fix: Request #88 - a one-off command moves the legacy no-STR cases off the STR route (2026-12-11, branch req88-fix484, not live)
 
 - Before request #88 Part 1, one tap on "I have an STR" put a case on the STR route with no STR on file; Part 1's guard now refuses that before consent. A case on STR with no STR and an incomplete salary set is reached by no document read, so it stayed on STR for ever. Owner (11 Dec 2026, "keep the code simple"): the route rule (`income_route_follow`) is NOT changed; an invalid or expired STR keeps today's behaviour (STR route, "upload this year's STR" ask).

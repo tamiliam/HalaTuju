@@ -5,6 +5,9 @@ from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from .. import request_ip
+from ..card_blocks import verdict_of
+from ..card_notes import card_notes
+from ..document_snapshot import snapshot_unless_open
 from ..models import Consent
 from ..read_errors import ic_second_opinion_deferred
 from ..serializers import ConsentCreateSerializer, ConsentSerializer
@@ -41,6 +44,14 @@ class ConsentView(APIView):
             )
         if parent_ic is not None and ic_second_opinion_deferred(parent_ic):
             parent_ic = None    # TD-400: half a read gives no live "doesn't match"; the POST says try later
+        blockers, notes = ['no_application'], []
+        if app:
+            with snapshot_unless_open(app):
+                # #90 P2c: the gate and the card notes read ONE verdict, built once for this request.
+                if app.profile_completed_at is None:
+                    app._cached_verdict = verdict_of(app)
+                    notes = card_notes(app)
+                blockers = consent_blockers(app)
         return Response({
             'is_minor': is_minor(profile) if profile else False,
             'consent_version': CONSENT_VERSION,
@@ -57,7 +68,10 @@ class ConsentView(APIView):
             # Every unmet precondition for giving consent (empty = ready). The FE
             # renders these as a checklist and keeps the consent button disabled
             # until it's empty; the POST enforces the same list (defence-in-depth).
-            'blockers': consent_blockers(app) if app else ['no_application'],
+            'blockers': blockers,
+            # #90 P2c: the rows under the Identity / Academic / Pathway cards (codes; the FE words them).
+            # Before submit only (after submit nothing new blocks).
+            'card_notes': notes,
         })
 
     def post(self, request):

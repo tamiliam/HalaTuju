@@ -267,11 +267,19 @@ class ServesTheDetailBlocks:
 
     def get_consent_blockers(self, obj):
         """The exact gate that must clear before a shortlisted student can submit — the SAME
-        list the consent POST enforces (missing/mismatched docs, offer-not-official, an
-        incomplete section, an IC identity issue). Lets the cockpit answer "why can't this
-        student submit yet?" instead of the owner guessing. Empty = ready to submit."""
+        list the consent POST enforces (an incomplete section, a red Identity / Academic / Pathway card
+        (#90 P2c), an income document, our IC service down). Lets the cockpit answer "why can't this
+        student submit yet?" instead of the owner guessing. Empty = ready to submit. The gate reads the
+        verdict this serializer already built (``_verdict``), so no second engine run."""
         from ..services import consent_blockers
+        self._verdict(obj)
         return consent_blockers(obj)
+
+    def get_ai_card_notes(self, obj):
+        """Request #90 P2c: the rows under the Identity, Academic and Pathway cards (``card_notes``):
+        Found / Needed / "To make it Certain", as codes. Certain cards have no row."""
+        from ..card_notes import card_notes
+        return card_notes(obj, self._verdict(obj))
 
     def get_nudge(self, obj):
         """The "you haven't submitted yet" reminder state for the cockpit button — applicable /
