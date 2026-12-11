@@ -31,6 +31,9 @@ on `sections_for(admin)` being empty — entitlement is a different question fro
 fixed section appended last. It is still gated by its keys (`SECTION_KEYS`, see_all or qc); the
 layout may only switch it off or move it. Lists stored before it joined lack it: `upgraded()`
 adds it, ON and last, on the read and on the PUT — in memory, never by writing on a read.
+
+`ADDED_LATER` is a tuple (S6e): `upgraded()` adds whichever of its keys a stored list lacks, ON, at
+the end, in that order — still in memory only, never a migration and never a write on a read.
 """
 from __future__ import annotations
 
@@ -38,8 +41,9 @@ from __future__ import annotations
 #: `programme_overview.FULL` — `test_overview_layout` pins the two together, and it is a literal
 #: here (not an import) so this module has no dependency on the page module that reads it.
 CUSTOMISABLE = ('funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction')
-#: The widget that joined after layouts were first stored (e11). See `upgraded()`.
-ADDED_LATER = 'ai_prediction'
+#: The widgets that joined after layouts were first stored (e11), in the order `upgraded()` appends
+#: them. See `upgraded()`.
+ADDED_LATER = ('ai_prediction',)
 
 
 class OverviewLayoutError(ValueError):
@@ -90,19 +94,23 @@ def normalised(value):
 
 
 def upgraded(value):
-    """BACK-COMPAT (e11): a list saved before `ai_prediction` joined, with that switch added ON, last.
+    """BACK-COMPAT (e11, S6e): a list saved before a widget in `ADDED_LATER` joined, with each such
+    switch it lacks added ON, at the end, in `ADDED_LATER` order.
 
-    ⚠ ONLY when `ai_prediction` is the ONE thing missing — the other five keys, once each. Any
-    other list comes back untouched, so `validate_sections` refuses it exactly as before (another
-    key missing, an unknown key, a duplicate, a bad flag). Pure: it never writes. The model's
-    `save()` does NOT call it, so the shell still cannot store a list with a widget missing.
+    ⚠ ONLY when the missing keys are ALL in `ADDED_LATER` and every other key is there exactly once.
+    Any other list comes back untouched (the same object), so `validate_sections` refuses it exactly
+    as before (another key missing, an unknown key, a duplicate, a bad flag); a complete list comes
+    back untouched too, so a stored `scholars` switched OFF stays off. Pure: it never writes. The
+    model's `save()` does NOT call it, so the shell still cannot store a list with a widget missing.
     """
     if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
         return value
-    older = sorted(k for k in CUSTOMISABLE if k != ADDED_LATER)
-    if sorted((item.get('key') for item in value), key=str) != older:
+    keys = [item.get('key') for item in value]
+    missing = [k for k in CUSTOMISABLE if k not in keys]
+    if (not missing or any(k not in ADDED_LATER for k in missing)
+            or sorted(keys, key=str) != sorted(k for k in CUSTOMISABLE if k not in missing)):
         return value
-    return [*value, {'key': ADDED_LATER, 'on': True}]
+    return [*value, *({'key': k, 'on': True} for k in ADDED_LATER if k in missing)]
 
 
 def for_org(org):
@@ -121,7 +129,7 @@ def _stored(model, **lookup):
     if not stored:
         return None
     try:
-        return normalised(upgraded(stored))   # a pre-e11 list gains `ai_prediction`, in memory only
+        return normalised(upgraded(stored))   # an older list gains `ADDED_LATER`, in memory only
     except OverviewLayoutError:
         return None
 

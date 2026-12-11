@@ -114,9 +114,9 @@ class AdminOverviewLayoutView(_AdminBase):
 
     Who may write: `org_admin` and super — the layout changes what every colleague sees.
 
-    PUT is ALL-OR-NOTHING: the body must be the FULL ordered list of the six widgets with a
-    boolean each (`overview_layout.validate_sections`; a list missing ONLY `ai_prediction` gains
-    it ON, last — `overview_layout.upgraded`), refused with `{error, code, key}`; one
+    PUT is ALL-OR-NOTHING: the body must be the FULL ordered list of the widgets with a
+    boolean each (`overview_layout.validate_sections`; a list missing ONLY `ADDED_LATER` keys gains
+    them ON, last — `overview_layout.upgraded`), refused with `{error, code, key}`; one
     `AUDIT overview_layout_set` line per save in the compact `funnel+,money-,…` form.
 
     tenancy: org-fenced on the derived organisation. Classified in test_org_fence.py.
@@ -215,7 +215,7 @@ class AdminOverviewLayoutView(_AdminBase):
         if err:
             return err
         try:
-            # e11: an older page's 5-key list gains `ai_prediction` ON, last; all else stays strict.
+            # e11/S6e: an older page's list gains the `ADDED_LATER` keys ON, last; all else stays strict.
             sections = overview_layout.normalised(overview_layout.upgraded(request.data.get('sections')))
         except overview_layout.OverviewLayoutError as exc:
             return Response({'error': exc.code, 'code': exc.code, 'key': exc.key},
