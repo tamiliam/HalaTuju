@@ -115,6 +115,84 @@ tests. About 30 files changed, plus deletions.
 - **Removal breaks a hidden caller.** `mentor_desk` is imported by about 12 server files; part 3 keeps the
   gate and removes only the My students views. Full suite before hand-back.
 
+## 3a. Scholar pages redesign (owner, 11 Dec 2026): replaces part 2's picture
+
+Picture: https://claude.ai/artifact/BSknxUjvUvVLGMRVLW6TPU. The owner agreed all six recommendations:
+(1) the Overview tiles open the Scholars list already filtered; (2) Results fold into the file's Profile tab;
+(3) Growth and Surveys fold into Mentoring; (4) a mentor does NOT see status (hold, probation);
+(5) a mentor does NOT see the spending chart; (6) "Last activity" leaves the list.
+Next with the owner: the mentoring details. Part 1 changes this needs are listed for Wipe Guard before any build.
+
+Goal: a modern, clean Scholars area built on the Applications framework, so mentoring fits in.
+One list for admins and mentors, no actions in the list, a strong header on the file, few tabs.
+
+#### 1. Programme Overview gets a "Scholars" section (tiles leave the Scholars page)
+
+- New customisable section key `scholars` (Shown/Hidden + order in "Customise", like funnel/money).
+  Served only to holders of the Scholars key (mentors do not see the Overview today).
+- Row 1 "Scholars": In programme 65 · On track · Probation · On hold · Ready to close · Underperforming · Results overdue.
+- Row 2 "Mentoring" (only with the mentoring read door): No mentor · Asked for help · Mentor concerned · Not met in 60 days (NEW, optional).
+- Each tile opens the Scholars list already filtered (the pending cards on /admin already do this; today's
+  Overview tiles do not link: a small deviation to approve).
+
+#### 2. Scholars list: one table, Applications-style filters
+
+- Header: title "{gift} Scholars" (like "{gift} Applicants"), subtitle = count ("65 scholars").
+- Filters are dropdowns, as in Applications, with removable chips for anything set from a link:
+  - Status: All statuses / On track / Probation / On hold / Ready to close / Closed (admin only)
+  - Results: All results / Performing / Underperforming / Failing / Awaiting review / No result yet / Overdue
+  - Mentoring: Anyone / No mentor / Asked for help / Mentor concerned (admin; a mentor gets "Asked for help" only)
+  - Mentor: Any mentor / (names) (admin only)
+  - Intake: All intakes / 2025 / 2026 (helps once there are several cohorts)
+- Search, same box as Applications: admin "Search by name, NRIC, phone or email…";
+  mentor "Search by name or application no." (the server never matches the IC for a mentor).
+- Columns (7, was 8):
+  1. Scholar (sortable): name, #id under it; chips "Asked for help", "Mentor concerned"
+  2. Course & institution: course, institution under it
+  3. Year (sortable): "Year 2 · since 03-2025" (funded since; semester if known)
+  4. Status (sortable, admin only): On track / Probation / On hold / Ready to close / Closed pill
+  5. Latest result (sortable by CGPA): "3.42" + standing word coloured (Performing / Underperforming / Failing / Awaiting review / No result yet)
+  6. Results due (sortable): date; red "Overdue 12 days"
+  7. Mentor (sortable by last met, admin only): mentor name, "Last met 02-12-2026" under it; "No mentor" in amber
+  - Dropped: "Last activity" (moves to the file's Activity tab); separate "Standing" column (merged into Latest result).
+  - Mentor sees columns 1, 2, 3, 5, 6 plus "Last met" in place of Mentor.
+- Rows: the whole row opens the file. No assign, no call, no buttons. Mobile: hairline rows like Applications, Filters + Sort sheet.
+- Prev/next carried into the file (as Applications).
+
+#### 3. Scholar file: strong header + 5 tabs
+
+Header card (everyone):
+- "‹ Back to scholars" · Previous · "4 of 65" · Next
+- Name (h1) + #id, pills: Status (admin only), Standing, "Asked for help", "Mentor concerned"
+- Facts row (icon facts): Gift · intake | Course | Institution | Year 2 of 4 · since 03-2025 | Latest CGPA 3.42 | Mentor: name / No mentor | Results due 31-01-2027
+- Contact strip: phone (Call), email (Email) — calling lives HERE now (owner point 4)
+- Right-hand buttons: admin "View application", "Change status" (opens the old maintenance controls in a sheet);
+  mentor "Log a meeting" (primary)
+
+Tabs (was 9: Overview, Results, Money, Contract, Letters, Mentoring, Surveys, Growth, Activity):
+1. **Profile** (everyone; boxes hidden per role like the application page)
+   - About this scholar: the SAME profile sponsors read (note: "This is what sponsors see"), reference S-XXXXXX
+   - Studies: course, institution, intake, study length, expected end
+   - Results: term-by-term CGPA list with slips + small CGPA trend; "Review" for admins (Results tab folds in here)
+   - Asked for help with (from the application)
+   - Contract (admin only): status, signed date, View PDF
+   - Letters (admin only): sent letters, resend
+2. **Sponsorship** (admin only; money)
+   - Award: Award · Paid to date · Remaining (tiles)
+   - Disbursements table: Date · Payment run · Amount · Status · Reference
+   - Spending: the same SpendingCard sponsors see (released vs promised bar, category donut)
+   - Sponsors: who funds this scholar, since, amount
+   - Sponsor interactions timeline: updates and statements sent, thank-you messages (approve/reject here), sponsor notes
+3. **Mentoring** (admins with mentoring read; the scholar's mentor)
+   - Mentor card: name, since; admin Assign / Change / End
+   - Meetings timeline; "Log a meeting" (with "I am worried" tick); others' meetings date + how only for a mentor
+   - Concerns (Mark as handled: admin)
+   - Growth plan (was Growth tab), Surveys (was Surveys tab)
+   - Later: escalations (S6f), welfare requests (S6g)
+4. **Activity** (admin only): the log + notes (a mentor may still add a note from Mentoring)
+
+Mentor sees: header (no status, no View application) + Profile (About, Studies, Results, Asked for help) + Mentoring.
+
 ## 4. S6f: Super mentor powers and escalations
 
 **Money-adjacent.** Order: owner questions first (Q4 to Q7), then the picture, then the build (Opus), then an
