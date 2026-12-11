@@ -200,7 +200,6 @@ class TestEachSlotSaysWhetherAGrantIsPossible(_Base):
         self.assertIs(got['bank_statement']['can_grant'], True)
         self.assertIs(got['salary_slip']['can_grant'], False)
 
-
     def test_show_it_where_it_works_higher_results_at_awaiting_qc_stays_grantable(self):
         # Owner ruling (12 Dec 2026, review round 1 finding 1): "show it where it works". At Awaiting QC (status
         # `interviewed`) the higher-results asks stay open (`higher_owed.LATE_ASK_STATUSES`), so that slot serves

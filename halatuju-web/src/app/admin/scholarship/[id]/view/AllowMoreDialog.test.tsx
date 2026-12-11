@@ -70,8 +70,7 @@ describe('the button follows the served can_grant_uploads', () => {
     expect(line.contains(link)).toBe(true)              // the link sits in the limit line itself
     expect(screen.getAllByRole('button', { name: ALLOW })).toHaveLength(1)   // no separate old button
     // its accessible name names the document, so a screen reader tells one row's link from another's
-    expect(link.getAttribute('aria-label')).toBe(L('linkFor', { doc: link.getAttribute('aria-label')!.slice(`${L('button')}: `.length) }))
-    expect(link.getAttribute('aria-label')).toContain(t('admin.scholarship.docsDrawer.type.salary_slip'))
+    expect(link.getAttribute('aria-label')).toBe(L('linkFor', { doc: "Father's Salary slip" }))   // the row's own document label
     expect(link.textContent).toBe(L('button'))
     expect(screen.queryByText(/cannot send this document again/)).toBeNull()
     expect(screen.getByText(L('given', { granted: '0', total: '8' }))).toBeTruthy()

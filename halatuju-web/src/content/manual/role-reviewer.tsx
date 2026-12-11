@@ -192,9 +192,9 @@ export const roleReviewer: ManualChapter = {
         reached.</em> followed by an <strong>Allow more uploads</strong> link. Choose how many more (up to 4 at a
         time, and 8 in all for that document, shared with anyone else who allows more), give a short reason and
         confirm. The row then says how many uploads are open again and lists who allowed them and when. The link
-        shows only where a grant would work: never on a case that is rejected, closed or withdrawn, and from
-        <strong> Awaiting QC</strong> on only for a document the case still asks for (for example, higher results
-        while the interview is being checked). When all 8 are used, the row says no extra uploads are left. If the
+        shows only where a grant would work: never on a case that is rejected, closed, withdrawn or expired (unless
+        its decision has been reopened), and from <strong> Awaiting QC</strong> on only for a document the student
+        can still send at that stage (for example, higher results while the interview is being checked). When all 8 are used, the row says no extra uploads are left. If the
         case is moved to another reviewer, the link moves with it.</>
       ),
     },
