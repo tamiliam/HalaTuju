@@ -15,7 +15,8 @@ G, A, R, N = 'verified', 'partial', 'not', 'unknown'
 def rows(base, **chips):
     out = dict(base)
     out.update(chips)
-    return [(k, s) for k, s in out.items()]
+    # A (status, reason) value carries its reason (owner decision idA: 'not_printed' moves the IC weight).
+    return [(k, *s) if isinstance(s, tuple) else (k, s) for k, s in out.items()]
 
 
 SPM = {'name': G, 'ic': G, 'subjects': G, 'results': G}
@@ -79,8 +80,12 @@ class AcademicExampleTests(SimpleTestCase):
         self.assertEqual(score['band'], RULE_NOT_MET)
 
     def test_no_ic_printed_gives_name_weight_two(self):
-        score = P.card_score([[{'track': 'higher', 'rows': rows(DIPLOMA, ic=N, name=R)}]])
+        # Owner decision idA: the weight moves only when the grey IC No says no number is printed.
+        printed_none = [r if r[0] != 'ic' else ('ic', N, 'not_printed') for r in rows(DIPLOMA, name=R)]
+        score = P.card_score([[{'track': 'higher', 'rows': printed_none}]])
         self.assertEqual((score['points'], score['band']), (6, UNVERIFIABLE))
+        not_checked = P.card_score([[{'track': 'higher', 'rows': rows(DIPLOMA, ic=N, name=R)}]])
+        self.assertEqual((not_checked['points'], not_checked['band']), (3, PROBABLE))
 
     def test_both_documents_add_up(self):
         score = P.card_score([[{'track': 'spm_slip', 'rows': rows(SPM, name=A)},
@@ -98,7 +103,7 @@ class PathwayExampleTests(SimpleTestCase):
         ('Reporting date amber costs nothing', {'reportingDate': A}, 0, CERTAIN),
         ('Course amber', {'pathway': A}, 2, PROBABLE),
         ('Name red, IC No green', {'name': R}, 3, PROBABLE),
-        ('Name red, no IC printed', {'name': R, 'ic_no': N}, 6, UNVERIFIABLE),
+        ('Name red, no IC printed', {'name': R, 'ic_no': (N, 'not_printed')}, 6, UNVERIFIABLE),
         ('Type amber + Course amber', {'type': A, 'pathway': A}, 4, UNSURE),
         ('Name red + Course amber', {'name': R, 'pathway': A}, 5, UNSURE),
         ('Name red + IC No red', {'name': R, 'ic_no': R}, 6, UNVERIFIABLE),

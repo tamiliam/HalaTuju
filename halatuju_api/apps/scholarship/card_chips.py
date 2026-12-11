@@ -284,7 +284,9 @@ def offer_entry(doc, s, course_breaks_rule=False, course_to_confirm=False):
     # Built ONCE (review r1 finding 4): the course flags change only the Course row, never the Type row.
     rows = v11_offer_rows(p, c, course_breaks_rule=course_breaks_rule, course_to_confirm=course_to_confirm)
     type_red = any(r[0] == 'type' and r[1] == 'not' for r in rows)
-    return _entry('offer', [] if waiting else rows, waiting), type_red
+    # idA: 'not_printed' is said only for an ISSUER_PRINTS_NO_IC issuer (OCR-13); its row shows no reason.
+    entry = dict(_entry('offer', [] if waiting else rows, waiting), issuer_prints_no_ic=c.get('ic') == 'not_printed')
+    return entry, type_red
 
 
 def offer_flags(rule_codes) -> dict:

@@ -544,7 +544,9 @@ def _rows(track, **not_green):
     """A document's chip rows on ``track``: every weighted chip green except those named
     (``name='not'``, ``ic_no='unknown'``...)."""
     from apps.scholarship.card_points import WEIGHTS
-    return [(k, not_green.get(k, 'verified')) for k in WEIGHTS[track]]
+    vals = {k: not_green.get(k, 'verified') for k in WEIGHTS[track]}
+    # A (status, reason) value carries its reason (owner decision idA: 'not_printed' moves the IC weight).
+    return [(k, *v) if isinstance(v, tuple) else (k, v) for k, v in vals.items()]
 
 
 def _entry(track, missing=False, **not_green):
@@ -573,7 +575,7 @@ KEY_DOCUMENT_EXAMPLES = (
     ('STPM CGPA + results red', [[_entry('stpm', cgpa='not', results='not')]], False, 6, 'unverifiable'),
     ('Qualification red', [[_entry('stpm', kind='not')]], False, 3, 'probable'),
     ('Higher results missing', [[_entry('higher', missing=True)]], False, 21, 'unverifiable'),
-    ('Diploma, no IC printed, name red', [[_entry('higher', ic='unknown', name='not')]], False, 6,
+    ('Diploma, no IC printed, name red', [[_entry('higher', ic=('unknown', 'not_printed'), name='not')]], False, 6,
      'unverifiable'),
     # Academic: ruling Q3 (Both adds up; Either takes the fewer points)
     ('Both: SPM name amber + STPM CGPA amber', [[_entry('spm_slip', name='partial'),
@@ -587,7 +589,7 @@ KEY_DOCUMENT_EXAMPLES = (
     ('Offer reporting date not shown', [[_entry('offer', reportingDate='unknown')]], False, 0, 'certain'),
     ('Offer course amber', [[_entry('offer', pathway='partial')]], False, 2, 'probable'),
     ('Offer name red, IC green', [[_entry('offer', name='not')]], False, 3, 'probable'),
-    ("Offer name red, no IC (someone else's)", [[_entry('offer', name='not', ic_no='unknown')]], False, 6,
+    ("Offer name red, no IC (someone else's)", [[_entry('offer', name='not', ic_no=('unknown', 'not_printed'))]], False, 6,
      'unverifiable'),
     ('Offer type + course amber', [[_entry('offer', type='partial', pathway='partial')]], False, 4, 'unsure'),
     ('Offer name red + course amber', [[_entry('offer', name='not', pathway='partial')]], False, 5, 'unsure'),

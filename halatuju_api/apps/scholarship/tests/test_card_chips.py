@@ -174,7 +174,9 @@ def _pathway_card(payload):
     c = payload['pathway_check']
     assert not doc_chips_offer.v11_wholly_unreadable(payload, c)
     rows = doc_chips_offer.v11_offer_rows(payload, c)
-    score = card_points.card_score([[{'track': 'offer', 'rows': rows, 'missing': False, 'waiting': False}]])
+    # idA: offer_entry flags an issuer that prints no IC ('not_printed'; its grey row shows no reason).
+    score = card_points.card_score([[{'track': 'offer', 'rows': rows, 'missing': False, 'waiting': False,
+                                      'issuer_prints_no_ic': c.get('ic') == 'not_printed'}]])
     return {r[0]: r[1:3] for r in rows}, score, card_block('pathway', score)
 
 
