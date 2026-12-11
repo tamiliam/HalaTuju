@@ -89,6 +89,45 @@ Round 1 gates (11 Dec): API targeted runs (blank guard, backstop, sync and profi
 scholarship doors 2714; family and pathway 719), `manage.py check` clean, `makemigrations --check` no changes.
 Web `npm run gates` passes (654 suites, 10169 tests); `bundle-budget --gate` ok (median 155.421 kB). No migration.
 
+## Review round 2 fixes (11 Dec 2026)
+
+1. HIGH. A version 2 family row read a changed-keys save as an old page's echo (the "finished" count no
+   longer always travels) and dropped added members and counts. The web now sends a write-only marker,
+   `family_split_client: true`: `/profile` on every save that carries a family field
+   (`app/profile/profilePayload.ts:95-108`), the story page on every save (`lib/scholarshipDetails.ts:196`;
+   a family-key test there put `/scholarship/application` over its 210 kB first-load line, and the server
+   ignores the marker on a save with no family field). The server accepts it
+   on both doors and never stores it (`apps/scholarship/family.py:273-282`,
+   `apps/courses/serializers_profile.py:52,61-65`, `apps/scholarship/serializers/application.py:160`).
+   The split pair is not echoed on every save.
+2. MEDIUM. `pathway_clears` now only makes the old pathway's dependants CLEARABLE; a field clears only
+   when the save also names it in `clear_fields` (`apps/courses/views/profile.py:62-66`). An old bundle's
+   stale blank payload changes nothing; the new web names the dependants it empties, so a real pathway
+   change still clears them.
+3. MEDIUM. The PUT copy reverts only a case that was a complete submission before the save and is not
+   after (`views/profile.py:315,387`; `services/offer_sync.py:561` `is_complete_submission`, exported
+   through `scholarship/public.py`). An unrelated edit on a case that already had gaps no longer
+   un-submits it.
+4. MEDIUM. The apply-submit copy (`sync_profile_fields`) skips a blank over a saved profile value
+   (`services/profile_sync.py:119`).
+5. LOW. Onboarding forgets the results marker only on success or on a failure a retry cannot fix
+   (`app/onboarding/profile/page.tsx:231,254`), so the retry still names the removed subject.
+6. LOW. The derived "other job" clear now reaches the profile copy as well as the application
+   (`services/details.py:48-56,80`).
+7. LOW. `blank_guard.is_empty` treats a map whose every value is blank as empty (`blank_guard.py:37`);
+   the web `isBlank` matches (`lib/changedPayload.ts:12`).
+
+Tests: `test_blank_guard_round2.py` (14), two reworked tests in `test_blank_guard.py`, the marker and
+`isBlank` cases in `profilePayload.test.ts` and `scholarshipDetails.changed.test.ts`, and two onboarding
+retry tests in `page.sync.test.tsx` (the retryable one fails without the change).
+
+Round 2 gates (11 Dec, laptop): API full `pytest -n auto` 33205 passed, 3 skipped; failures: the known
+Mac-only `test_replay_exam_store` one, and the facade subtest `test_courses_public_facade` (name
+`blank_guard`), which has failed since the first S2 commit put `blank_guard` on the courses facade; it is
+now listed as a module door and the file passes (19). `manage.py check` clean; `makemigrations --check`
+no changes. Web `npm run gates` passes (typecheck, lint, i18n, jest 654 suites, 10175 tests); `bundle-budget --gate` ok (median 155.421 kB;
+`/scholarship/application` 209.982 kB, 0.018 kB under its line). No migration.
+
 ## Doubts for the owner (D2)
 
 1. RESOLVED (coordinator, 11 Dec): after a `name_locked` refusal on `/profile`, when the name was the only
