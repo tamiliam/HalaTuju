@@ -9,6 +9,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 import logging
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import DatabaseError
 
 from .. import requirements
@@ -108,9 +109,13 @@ OUR_WAIT_CODES = ('ic_service_down',)
 #: so every document slot of the case counts as blocking (still at most `HARD_LIMIT` uploads each).
 EVERY_SLOT = ('*', None)
 
-#: The faults of ours the fail-soft paths of #90 P2c catch (a database, data-shape, import or I/O fault),
-#: instead of a bare ``except Exception``.
-FAIL_SOFT_ERRORS = (DatabaseError, ValueError, KeyError, AttributeError, TypeError, ImportError, OSError)
+#: The faults of ours the fail-soft paths of #90 P2c catch (a database, missing-row, data-shape, lookup or
+#: index, arithmetic, import or I/O fault), instead of a bare ``except Exception``. #90 integration review:
+#: the consent page and the upload slot check now build the verdict (``verdict_of``), so the set matches
+#: ``_ROW_FAULTS`` (serializers_admin/detail_blocks.py): LookupError (KeyError, IndexError), ArithmeticError
+#: (ZeroDivisionError, decimal.InvalidOperation) and ObjectDoesNotExist (Model.DoesNotExist).
+FAIL_SOFT_ERRORS = (DatabaseError, ObjectDoesNotExist, ValueError, LookupError, ArithmeticError, AttributeError,
+                    TypeError, ImportError, OSError)
 
 #: `income_evidence_missing:<member>`: any one way of showing that member's income would do.
 _INCOME_EVIDENCE_TYPES = ('salary_slip', 'epf', 'income_support_doc')

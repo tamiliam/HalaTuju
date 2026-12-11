@@ -170,3 +170,11 @@ class ConsentGetCardNotesTests(TestCase):
         body = self.get()
         self.assertEqual(body['card_notes'], [])
         self.assertFalse(CARD_CODES & set(body['blockers']), body['blockers'])
+
+    def test_an_index_error_building_the_verdict_is_checks_unavailable_not_a_500(self):
+        """#90 integration review finding 1: the consent page now builds the verdict, so a lookup fault there
+        (IndexError, outside the old KeyError-only set) must still give the system block, never a 500."""
+        with mock.patch('apps.scholarship.verdict_engine.build_verdict', side_effect=IndexError('x')):
+            body = self.get()
+        self.assertIn('checks_unavailable', body['blockers'])
+        self.assertFalse(CARD_CODES & set(body['blockers']), body['blockers'])
