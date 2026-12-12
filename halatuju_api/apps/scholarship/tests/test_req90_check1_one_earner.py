@@ -364,3 +364,39 @@ class TheMomentOfSubmitTests(OneEarnerBase):
         self.assertCard(app, UNVERIFIABLE)
         note = next(n for n in card_notes(app, with_income=True) if n['card'] == 'income')
         self.assertIn('mother', {x.get('member') for x in note['found']})
+
+
+class TheTapDoesNotScoreTests(OneEarnerBase):
+    """Owner's standing rule: the uploaded documents decide the income route, a tap never does. The mother's
+    certificate row is read against the paper being scored (key document, Relationship table, mother with a
+    birth certificate: "Mother name and IC No vs the mother's IC"), not the tapped route's document."""
+
+    def mothers_card(self, route, submitted, papers):
+        """The mother is the one earner; her slot holds another woman's IC, beside ``papers`` of hers."""
+        app = self.household(submitted=submitted, earner='mother', route=route, mother='')
+        self.ic(app, 'mother', 'KAMALA A/P RAJAN', '710710-10-7778')
+        name, nric = WHO['mother']
+        if 'slip' in papers:
+            self.slip(app, 'mother', name, nric, gross='RM1,000')
+        if 'letter' in papers:
+            self.doc(app, 'income_support_doc', 'mother', {'name': name, 'nric': nric, 'amount': 'RM900',
+                                                           **APPROVED_INFORMAL_FIELDS})
+        if 'str' in papers:
+            self.str_(app, 'mother', name, nric, status='Lulus')
+        app = type(app).objects.get(pk=app.pk)
+        score = income_card_score(income_card_input(app))
+        return score['band'], score['points'], self.income_codes(app)
+
+    def test_both_taps_give_the_mother_one_band_one_score_and_one_gate(self):
+        for submitted in (False, True):
+            for papers in (('slip',), ('letter',), ('str',), ('slip', 'str'), ('letter', 'str'), ('slip', 'letter')):
+                with self.subTest(papers=papers, submitted=submitted):
+                    self.assertEqual(self.mothers_card('salary', submitted, papers),
+                                     self.mothers_card('str', submitted, papers))
+
+    def test_her_own_payslip_and_the_certificate_are_probable_on_both_taps(self):
+        """The lead's example: it was Probable on the salary tap and Can't verify on the STR tap."""
+        for route in ('salary', 'str'):
+            with self.subTest(route=route):
+                band, points, _codes = self.mothers_card(route, True, ('slip',))
+                self.assertEqual((band, points), (PROBABLE, 2))

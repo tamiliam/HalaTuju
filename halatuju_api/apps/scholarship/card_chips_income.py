@@ -136,9 +136,13 @@ def _name_link_rows(application, member, ic_payload, serializer) -> list:
     scores the link once, on its own entry (``_tagged_relationship``), never on the ``parent_ic`` entry."""
     if member not in ('father', 'brother', 'sister') or member not in _relationship_earners(application):
         return []
-    bc = _income_payload(latest_doc(application, 'birth_certificate'), serializer) if member == 'father' else None
+    bc, proof = None, None
+    if member == 'father':
+        bc_doc = latest_doc(application, 'birth_certificate')
+        bc = _income_payload(bc_doc, serializer)
+        proof = _scored_paper(bc_doc, member, serializer) if bc_doc is not None else None
     entry = _relationship_entry(member, _with_marker_place(application, member, ic_payload),
-                                _with_father_side(application, bc), None)
+                                _with_parent_side(application, bc, member, proof), None)
     if entry['missing'] or entry['track'] not in ('name_link', 'sibling_link'):
         return []
     return [r for r in entry['rows'] if r[0] == 'relationship']
@@ -152,10 +156,7 @@ def _scored_ic_rows(doc, serializer):
     worked out once per response (kept on the serializer, which lives for one)."""
     from .income_engine import _member_ic_doc
     app = doc.application
-    kept = getattr(serializer, '_scored_income_route', None)
-    if kept is None or kept[0] is not app:
-        kept = serializer._scored_income_route = (app, _shown_entries(income_card_input(app)))
-    entries = [e for e in kept[1] if e.get('doc') == 'parent_ic' and not e['missing']]
+    entries = [e for e in _shown_income_entries(app, serializer) if e.get('doc') == 'parent_ic' and not e['missing']]
     with snapshot_unless_open(app):
         mine = {m for m in {e['member'] for e in entries}
                 if getattr(_member_ic_doc(app, m), 'pk', None) == doc.pk}
@@ -165,6 +166,14 @@ def _scored_ic_rows(doc, serializer):
     link = [r for e in entries if e['member'] == card['member'] and e['track'] in ('name_link', 'sibling_link')
             for r in e['rows'] if r[0] == 'relationship']
     return list(card['rows']) + link
+
+
+def _shown_income_entries(app, serializer) -> list:
+    """``_shown_entries`` of the application, once per serializer."""
+    kept = getattr(serializer, '_scored_income_route', None)
+    if kept is None or kept[0] is not app:
+        kept = serializer._scored_income_route = (app, _shown_entries(income_card_input(app)))
+    return kept[1]
 
 
 def _shown_entries(routes) -> list:
@@ -214,7 +223,9 @@ def served_income_chips(doc, serializer) -> dict | None:
         if not isinstance(c, dict):
             return None
         earners = [m for m in _relationship_earners(app) if m in ('mother', 'father')]
-        c = _with_father_side(app, p)['bc_check']
+        for m in ('mother', 'father'):
+            p = _with_parent_side(app, p, m, _scored_paper(doc, m, serializer))
+        c = p['bc_check']
         rows = [r for r in doc_chips_relationship.v11_bc_rows(p, c) if r[0] != 'relationship']
         rows += [(r[0], r[1], r[2], m) for m in earners
                  for r in doc_chips_relationship.v11_bc_rows(p, c, m) if r[0] == 'relationship']
@@ -251,21 +262,48 @@ def _income_payload(doc, s):
     return None if doc is None else income_doc_payload(doc, s)
 
 
-def _with_father_side(application, bc, proof=None):
-    """The birth certificate's payload with ``father_ic_status`` laid on its check (a copy; never served): the
-    father it prints against the FATHER'S IC, name and IC No (key document, Relationship table: "Father name and
-    IC No vs the father's IC"), as the mother's row is (``link_display.bc_parent_word``). The served
-    ``father_status`` only knows the father's name inside the student's name, so a stranger's IC in the father's
-    slot passed on the real father's certificate. ``proof``: the income document this IC is scored against."""
+def _with_parent_side(application, bc, member, proof):
+    """The birth certificate's payload with ONE parent's side read against that parent's IC, name and IC No (key
+    document, Relationship table: "Mother name and IC No vs the mother's IC", "Father name and IC No vs the
+    father's IC"). A copy, never served; for any other earner the payload as it is. The mother's word replaces
+    ``display_mother_status``; the father's is ``father_ic_status`` (the served ``father_status`` only knows the
+    father's name inside the student's name).
+
+    ``proof``: the income document this earner is SCORED on (None: none on file). The IC-number chain
+    (``chain_verified_earner``) is asked about it, never about the tapped route's document: the documents decide
+    the route, a tap never does (owner). A mother's support letter names nobody the chain can use, as before."""
     c = (bc or {}).get('bc_check')
-    if not isinstance(c, dict) or not (c.get('father_name') or '').strip():
+    if member not in ('mother', 'father') or not isinstance(c, dict):
         return bc
     from .income_engine import _doc_fields
     from .income_engine.identity_checks import proof_identity
     from .link_display import bc_parent_word
+    chains = proof is not None and (member == 'father' or proof.doc_type != 'income_support_doc')
+    anchor = proof_identity(proof) if chains else ('', '', '')
+    if member == 'mother':
+        word = bc_parent_word(application, member, c.get('mother_name'), c.get('mother_nric'), proof=anchor)
+        return dict(bc, bc_check=dict(c, display_mother_status=word))
+    if not (c.get('father_name') or '').strip():
+        return bc
     nric = (_doc_fields(latest_doc(application, 'birth_certificate')).get('bc_father_nric') or '').strip()
-    word = bc_parent_word(application, 'father', c['father_name'], nric, proof=proof and proof_identity(proof))
+    word = bc_parent_word(application, member, c['father_name'], nric, proof=anchor)
     return dict(bc, bc_check=dict(c, father_ic_status=word, father_nric=nric))
+
+
+def _scored_paper(doc, member, serializer):
+    """The income document the card scores ``member`` on, for a chip that shows his or her side of the birth
+    certificate; when the chosen route does not score this earner, the one it would be: the STR of its holder,
+    else the payslip, the EPF statement, the support letter."""
+    from .card_points_income import INCOME_PAPERS
+    from .income_engine import _cluster_docs
+    app = doc.application
+    str_doc = latest_doc(app, 'str')
+    kind = next((e['doc'] for e in _shown_income_entries(app, serializer)
+                 if e['track'] in INCOME_PAPERS and e.get('member') == member and not e['missing']), None)
+    if kind == 'str' or (kind is None and str_doc is not None and _str_holder(app, str_doc) == member):
+        return str_doc
+    kinds = (kind,) if kind else ('salary_slip', 'epf', 'income_support_doc')
+    return next((d for d in (_cluster_docs(app, member, k).first() for k in kinds) if d is not None), None)
 
 
 def _relationship_entry(member, ic_payload, bc, gl):
@@ -354,8 +392,7 @@ def _str_route(application, str_doc, s, bc, gl):
         dict(_entry('str', doc_chips_income.v11_str_rows(_income_payload(str_doc, s))), doc='str', member=member,
              **_str_year(str_doc)),
         dict(ic, doc='parent_ic', member=member),
-        _tagged_relationship(member, ic_p, _with_father_side(application, bc, str_doc) if member == 'father' else bc,
-                             gl)]}
+        _tagged_relationship(member, ic_p, _with_parent_side(application, bc, member, str_doc), gl)]}
 
 
 def _tagged_relationship(member, ic_payload, bc, gl):
@@ -405,7 +442,7 @@ def _earner_entries(application, member, s, bc, gl):
 
     def entries(informal, proof_entry, doc=None):
         ic, ic_p = _parent_ic_entry(application, member, s, informal=informal, proof=doc)
-        paper = _with_father_side(application, bc, doc) if member == 'father' else bc
+        paper = _with_parent_side(application, bc, member, doc)
         return [dict(proof_entry, member=member), dict(ic, doc='parent_ic', member=member),
                 _tagged_relationship(member, ic_p, paper, gl)]
 

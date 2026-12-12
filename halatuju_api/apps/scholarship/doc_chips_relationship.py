@@ -193,7 +193,7 @@ def _v12_bc_relationship(c, earner, doc=None):
     483-536. Side 1: Child (name and IC No vs the student's IC). Side 2: the Mother (name and IC No vs the
     mother's IC; Name weight 2 when the certificate prints no mother's IC number), or the Father (name and
     IC No vs the father's IC): ``father_ic_status``, which the Income card's adapter lays on
-    (``card_chips_income._with_father_side``). Without it the served ``father_status`` stands, NAME ONLY (weight
+    (``card_chips_income._with_parent_side``). Without it the served ``father_status`` stands, NAME ONLY (weight
     2): that word compares him with the father's name inside the STUDENT's name, not with his IC. A certificate
     that cannot be read: red 'unreadable'. A father the certificate does not name: red 'no_father' (this
     paper does not prove him). Not a dict: None.
