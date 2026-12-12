@@ -172,13 +172,21 @@ def _red(score) -> bool:
     return score['rule_not_met'] or score['points'] >= 6
 
 
+_SIBLINGS = ('brother', 'sister')
+
+
 def _best_earner(scores):
     """The earner the card follows before submit (owner ruling 2026-12-12: "it's either or"). In order: a read
     route that passes; one that only waits for a document being read; an earner with an income paper and a fault
     that can be fixed; one with an income paper over the line; an earner with only an IC or a guardianship letter
     (lead ruling 2026-12-12), the same two steps; then those who sent nothing (over the line on a typed amount
-    first: that is what is known). Among equals: Certain, the fewest points, the order handed in. Those who sent
+    first: that is what is known). A brother or sister never rescues a father, mother or guardian who is over the
+    line: only another of those three can (ruling n2 speaks of the other parent; a sibling's link is never
+    checked, weight 0). Among equals: Certain, the fewest points, the order handed in. Those who sent
     nothing are not told apart by points."""
+    if any(s['rule_not_met'] and s['earner'] not in _SIBLINGS for s in scores):
+        scores = [s for s in scores if s['earner'] not in _SIBLINGS]
+
     def key(s):
         if not _red(s):
             rank = 1 if s['waiting'] else 0

@@ -197,11 +197,24 @@ class BestEarnerTests(OneEarnerBase):
 
 class MoreEarnersTests(OneEarnerBase):
     def test_three_earners(self):
-        for good in ('father', 'mother', 'brother'):
+        for good in ('father', 'mother'):
             states = {'father': 'unread', 'mother': 9000, 'brother': ''}
             with self.subTest(good=good):
                 self.assertFollows(self.household(**dict(states, **{good: 1000})), good, CERTAIN)
         self.assertFollows(self.household(father='unread', mother=9000, brother=''), 'father', UNVERIFIABLE, [UNVERIFIED])
+
+    def test_a_sibling_does_not_rescue_a_parent_over_the_limit(self):
+        """Nothing checks that a "brother" is one (his link scores 0), so his payslip cannot lift a parent's
+        over-the-limit card. Another parent's can (ruling n2). He still counts when no parent is over."""
+        for parent in ('father', 'mother', 'guardian'):
+            with self.subTest(parent=parent):
+                self.assertFollows(self.household(**{parent: 9000, 'brother': 1000}), parent, RULE_NOT_MET,
+                                   ['income_rule_not_met'])
+        self.assertFollows(self.household(father='unread', mother=9000, brother=1000), 'father', UNVERIFIABLE,
+                           [UNVERIFIED])
+        self.assertFollows(self.household(father=9000, mother=1000, brother=1000), 'mother', CERTAIN)
+        self.assertFollows(self.household(father='unread', brother=1000), 'brother', CERTAIN)
+        self.assertFollows(self.household(brother=1000), 'brother', CERTAIN)
 
     def test_the_earners_taken_from_the_family_section(self):
         """The same rule when the earners are not stored but come from the occupations the student gave."""

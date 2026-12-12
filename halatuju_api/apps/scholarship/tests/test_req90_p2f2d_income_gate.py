@@ -317,15 +317,15 @@ class ReasonsTests(GateBase):
     """Lead ruling b, 2026-12-12: the data the student's words need, and nothing officer-only."""
 
     def test_an_amount_that_cannot_be_read_names_its_earner(self):
-        """The father is over the line, so the card follows the brother, whose fault can be fixed."""
-        app = self.base(members=('father', 'brother'), occupation='')
+        """The father is over the line, so the card follows the mother, whose fault can be fixed."""
+        app = self.base(members=('father', 'mother'), occupation='')
         self.ic(app)
         self.slip(app, gross='RM9,000')
-        self.ic(app, 'brother', BROTHER, BROTHER_NRIC)
-        self.slip(app, 'brother', BROTHER, BROTHER_NRIC, gross='')
+        self.ic(app, 'mother', 'KAVITHA A/P RAMAN', '030303-10-4444')
+        self.slip(app, 'mother', 'KAVITHA A/P RAMAN', '030303-10-4444', gross='')
         self.assertEqual(self.income_codes(app), [UNVERIFIED])
         self.assertEqual(income_gate(app)['reasons'],
-                         [{'code': 'income_amount_unreadable', 'member': 'brother', 'doc_type': 'salary_slip'}])
+                         [{'code': 'income_amount_unreadable', 'member': 'mother', 'doc_type': 'salary_slip'}])
 
     def test_over_the_limit(self):
         self.assertEqual(income_gate(self.over_the_line())['reasons'], [{'code': 'income_over_limit'}])
