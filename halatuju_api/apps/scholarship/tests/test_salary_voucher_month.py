@@ -195,6 +195,9 @@ MAKES_SENSE = (('Gaji Mac 2000.00', None), ('Gaji Mac 2085.50', None), ('Gaji Ju
                ('Gaji Julai 1950 /-', None), ('Gaji 10 2050.00', None), ('Gaji Mac 2026.00', None),
                ('Gaji Mac 2025/-', None), ('Gaji Mac 2025 /-', None), ('Gaji 10 2025.00', None),
                ('Gaji Mac 2025.00/-', None), ('Gaji Mac RM2026.00', None), ('Gaji Mac 2000', None),
+               ('Gaji Mac 2025 .00', None), ('Gaji Mac 2025. 00', None), ('Gaji Mac 2025 . 00', None),    # v5b: spaced
+               ('Gaji Mac 2025,00', None), ('Gaji Mac 2025-00', None), ('Gaji 10 2025 .00', None),
+               ('Gaji Mac 2025 .00 April 2026', (2026, 4)),
                ('Gaji Mac 1900.00 April 2026', (2026, 4)), ('Gaji Mac 2025.00 April 2026', (2026, 4)),
                ('Gaji Mac 2026 2025.00', (2026, 3)), ('Gaji April 2026 Mac 2090', (2026, 4)),
                ('Gaji bulan Mac 2026, kontrak gaji hingga Disember 2027', (2026, 3)),
@@ -204,7 +207,8 @@ MAKES_SENSE = (('Gaji Mac 2000.00', None), ('Gaji Mac 2085.50', None), ('Gaji Ju
 REAL_DATES = (('Gaji Mac 2026.', (2026, 3)), ('Gaji 03/2026', (2026, 3)), ('Gaji 03/2026.', (2026, 3)),
               ('Gaji Mac 2026/April 2026', (2026, 4)), ('Gaji Mac 2026 - April 2026', (2026, 4)),
               ('Gaji Mac 2026. RM2,000.00', (2026, 3)), ('Gaji Mac 2026.05/04/2026', (2026, 3)),
-              ('Gaji Mac 2026 RM 1950/-', (2026, 3)))
+              ('Gaji Mac 2026 RM 1950/-', (2026, 3)), ('Gaji Mac 2026, 001234', (2026, 3)),
+              ('Gaji Mac 2026 - 05/04/2026', (2026, 3)), ('Gaji Mac 2026, 00:30', (2026, 3)))
 
 
 class ThePayMonthMustMakeSense(SimpleTestCase):
@@ -238,3 +242,27 @@ class ThePayMonthMustMakeSense(SimpleTestCase):
         for desc in ('Gaji Mac 2000.00', 'Gaji Julai 1950/-', 'Gaji Januari 2027'):
             with self.subTest(desc=desc):
                 self.assertEqual(voucher_period(_voucher(desc), today=TODAY), '')
+
+
+#: v5b: (wage lines of pages 2, 3, ..., the page that decides on TODAY, the month served). A too-old month ranks its
+#: page as the oldest and is never served; a page with only a future month, or an amount as the year, stays undated.
+PAGE_SETS = ((('Gaji Mac 2019', 'Gaji Mac 2026'), 3, 'March 2026'),              # the old page first
+             (('Gaji Mac 2026', 'Gaji Mac 2019'), 2, 'March 2026'),              # the old page last
+             (('Gaji Oktober 2021', 'Gaji Mac 2026'), 3, 'March 2026'),          # just past the 5 years
+             (('Gaji Mac 2018', 'Gaji Mac 2019'), 3, ''),                        # all too old: the newest, none served
+             (('Gaji Mac 2019', 'Gaji Mac 2018'), 2, ''),
+             (('Gaji Mac 2019', 'Gaji bulan Mac', 'Gaji Mac 2026'), 2, ''),      # an undated page: the earliest
+             (('Gaji Januari 2027', 'Gaji Mac 2026'), 2, ''),                    # only a future month: undated
+             (('Gaji Mac 2019.00', 'Gaji Mac 2026'), 2, ''),                     # an amount: undated
+             (('Gaji Mac 2019 .00', 'Gaji Mac 2026'), 2, ''))
+
+
+class ATooOldPageRanksOldestNotUndated(SimpleTestCase):
+    def test_the_page_that_decides_and_the_month_served(self):
+        for descs, page, period in PAGE_SETS:
+            with self.subTest(descs=descs):
+                pages = [_voucher(d) for d in descs]
+                text = _join(OFFICE, *pages)
+                self.assertEqual(salary_genuineness(text, today=TODAY)['markers']['page'], page)
+                self.assertEqual(deciding_page(text, today=TODAY), pages[page - 2])
+                self.assertEqual(voucher_period(text, today=TODAY), period)

@@ -300,6 +300,7 @@ def voucher_markers(tn) -> bool:
 #:   * v5a: a month must make sense: not after the current month, nor more than 5 years before it
 #:     (`_sane_pay_month`), and an amount is never its year (`_YEAR_LIKE_AMOUNT_RE`: "Gaji Mac 2000.00", "1950/-").
 #:     A month that fails is dropped BEFORE any choice above, so a sane month on the line or page still counts.
+#:     v5b: a page whose only month is TOO OLD ranks as the oldest page, not as undated; that month is never served.
 _MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
               'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
 _PAY_RE = re.compile(_PAY)
@@ -315,14 +316,18 @@ _MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 
 #: v5a: a number shaped like a year but written as an amount on the RAW line: with cents ("2000.00") or "/-" ("1950/-",
-#: "1950 /-"). A day and month after the dot ("Mac 2026.05/04/2026") are a date, not cents.
-_YEAR_LIKE_AMOUNT_RE = re.compile(r'(?<!\d)' + _YEAR + r'(?:\.\d{2}(?!\d|[./-]\d{1,2}\b)|(?=\s*/-))')
+#: "1950 /-"). A day and month after the dot ("Mac 2026.05/04/2026") are a date, not cents. v5b: "00" is never a day, so
+#: it is cents after a dot, comma or dash with any spaces ("2025 .00", "2025,00"), unless a clock time ("00:30").
+_YEAR_LIKE_AMOUNT_RE = re.compile(
+    r'(?<!\d)' + _YEAR + r'(?:\.\d{2}(?!\d|[./-]\d{1,2}\b)|\s*[.,-]\s*00(?![\d:])|(?=\s*/-))')
 _PAY_MONTH_MAX_AGE = 60       # months: 5 years
 
 
-def _sane_pay_month(ym, today):
-    """v5a (owner, 12 Dec 2026): does ``(year, month)`` make sense as a pay month on ``today``? Pure."""
-    return 0 <= (today.year - ym[0]) * 12 + today.month - ym[1] <= _PAY_MONTH_MAX_AGE
+def _sane_pay_month(ym, today, too_old=False):
+    """v5a (owner, 12 Dec 2026): does ``(year, month)`` make sense as a pay month on ``today``? ``too_old``: is it past
+    the 5 years instead? Pure."""
+    age = (today.year - ym[0]) * 12 + today.month - ym[1]
+    return age > _PAY_MONTH_MAX_AGE if too_old else 0 <= age <= _PAY_MONTH_MAX_AGE
 
 
 def _ym(match):
@@ -363,9 +368,10 @@ def _period_month(months, joined):
     return months[-1] if 0 <= (y1 - y0) * 12 + (m1 - m0) <= _RANGE_MAX_SPAN else months[0]
 
 
-def wage_line_month(page_text, today=None):
+def wage_line_month(page_text, today=None, too_old=False):
     """The pay month ``(year, month)`` a page's wage line names (the rule above), or None. ``today`` (default: the
-    Malaysian date at the call) is the date the month must make sense on."""
+    Malaysian date at the call) is the date the month must make sense on. ``too_old`` reads only months past the 5
+    years: for ranking pages (`_decide_pages`), never to serve."""
     today, found = today or timezone.localdate(), []
     for raw in (page_text or '').splitlines():
         raw = _YEAR_LIKE_AMOUNT_RE.sub(lambda m: re.sub(r'\d', '0', m.group()), raw)     # v5a: never read as a year
@@ -376,7 +382,7 @@ def wage_line_month(page_text, today=None):
             seg = seg[:stop.start()] if stop else seg
             numeric = _NUMERIC_YM_RE.match(seg)
             hits = ([numeric] if numeric else []) + list(_NAMED_YM_RE.finditer(seg))
-            hits = [m for m in hits if _sane_pay_month(_ym(m), today)]
+            hits = [m for m in hits if _sane_pay_month(_ym(m), today, too_old)]
             joined = len(hits) > 1 and _range_joined(raw, line, pay.end(), hits[0], hits[-1])
             month = _period_month([_ym(m) for m in hits], joined)
             if month:
@@ -395,7 +401,8 @@ def _decide_pages(ocr_text, today=None):
     """``(result, deciding page index, pages)``. Page 1 decides as 1.4.0; only a not_salary page 1 lets a later page
     decide, and only one that reads, on its own, as an informal payment voucher. Several: the latest wage-line month (a
     tie keeps the earlier page). v3a: when any such page names no month, no page wins on its date: the EARLIEST such
-    page decides, so an undated page is never silently ranked below an older one. ``today``: see `wage_line_month`."""
+    page decides, so an undated page is never silently ranked below an older one. v5b: a page whose only month is too
+    old is dated, and older than any page with a sane month. ``today``: see `wage_line_month`."""
     pages = (ocr_text or '').split(PAGE_BREAK)
     first = _page_read(pages[0])
     if len(pages) == 1 or first.get('status') != 'not_salary':
@@ -404,7 +411,7 @@ def _decide_pages(ocr_text, today=None):
     for i, page in enumerate(pages[1:], 1):
         r = _page_read(page)
         if r.get('family') == 'informal' and (r.get('markers') or {}).get('voucher'):
-            found.append((i, r, wage_line_month(page, today)))
+            found.append((i, r, wage_line_month(page, today) or wage_line_month(page, today, too_old=True)))
     if not found:
         return first, 0, pages
     at, best, _ym_ = found[0] if any(ym is None for _i, _r, ym in found) else \
