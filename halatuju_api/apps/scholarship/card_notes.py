@@ -66,7 +66,9 @@ def _entry_found(entry, points=card_points) -> list:
         cost = card_points.chip_cost(r[1], weights.get(r[0], 0))
         if cost:
             out.append({'doc': doc, 'track': track, 'chip': r[0], 'state': _STATE.get(r[1], r[1]),
-                        'reason': r[2] if len(r) > 2 and isinstance(r[2], str) else '', 'points': cost, **who})
+                        'reason': r[2] if len(r) > 2 and isinstance(r[2], str) else '', 'points': cost, **who,
+                        **({'year': entry['year']} if track == 'str' and r[0] == 'current' and entry.get('year')
+                           else {})})
     return out
 
 

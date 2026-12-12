@@ -19,6 +19,8 @@ export interface CardNoteFound {
   points: number
   /** Income only: whose document it is (father, mother, guardian, brother, sister). */
   member?: string
+  /** Income, the STR's Year chip only: the four-digit year read off the page (absent when none was read). */
+  year?: string
 }
 
 /** What fixes the card: `upload` (not on file), `clearer` (on file, cannot be read), `check` (on file, a

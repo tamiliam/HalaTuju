@@ -4901,6 +4901,7 @@
               "str": {
                 "current": {
                   "red": "The STR is for an old year, not this year",
+                  "redYear": "The STR is for {year}, not this year",
                   "amber": "The STR does not clearly show this year",
                   "unreadable": "The year on the STR cannot be read"
                 },

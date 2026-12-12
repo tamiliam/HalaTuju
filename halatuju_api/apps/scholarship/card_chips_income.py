@@ -279,6 +279,14 @@ def _str_holder(application, str_doc) -> str:
             or ((student_str_check(str_doc) or {}).get('member') or ''))
 
 
+def _str_year(str_doc) -> dict:
+    """``{'year': '2025'}`` when a four-digit year was read off the STR page, else ``{}`` (the note names the
+    year of an out-of-date STR; never a guessed one). Request #90 P2f2e follow-up."""
+    from .income_engine import _STR_YEAR_RE, student_str_check
+    m = _STR_YEAR_RE.search(str((student_str_check(str_doc) or {}).get('year') or ''))
+    return {'year': m.group(1)} if m else {}
+
+
 def _str_route(application, str_doc, s, bc, gl):
     """The STR, its holder's IC against it, and the holder's Relationship. The holder: the STR's member tag,
     else the declared earner, else the person on file whose card the STR names (``str_check``)."""
@@ -287,7 +295,8 @@ def _str_route(application, str_doc, s, bc, gl):
     ic, ic_p = (_parent_ic_entry(application, member, s, proof=str_doc) if member
                 else (_missing('parent_ic'), None))
     return {'kind': 'str', 'entries': [
-        dict(_entry('str', doc_chips_income.v11_str_rows(_income_payload(str_doc, s))), doc='str', member=member),
+        dict(_entry('str', doc_chips_income.v11_str_rows(_income_payload(str_doc, s))), doc='str', member=member,
+             **_str_year(str_doc)),
         dict(ic, doc='parent_ic', member=member), _tagged_relationship(member, ic_p, bc, gl)]}
 
 

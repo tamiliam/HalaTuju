@@ -234,3 +234,36 @@ class ServedIncomeChipTests(TestCase):
         limit = card_chips_income.income_card_input(self.app)[0]['entries'][-1]
         self.assertEqual(limit['track'], 'within_limit')
         self.assertIn(limit['rows'][0][1:3], {('unknown', 'pending')})
+
+
+class StrYearNoteTests(SimpleTestCase):
+    """Mock v2: the note names the year read off an out-of-date STR; never an invented one."""
+
+    def _found(self, **extra):
+        route = str_route(current=(R, 'stale'))
+        route['entries'][0].update(extra)
+        return note(route)['found']
+
+    def test_year_present_rides_on_the_year_chip_only(self):
+        found = self._found(year='2025')
+        self.assertEqual(found, [{'doc': 'str', 'track': 'str', 'chip': 'current', 'state': 'red',
+                                  'reason': 'stale', 'points': 3, 'member': 'father', 'year': '2025'}])
+
+    def test_year_absent_or_old_payload_sends_none_and_changes_no_points(self):
+        self.assertNotIn('year', self._found()[0])
+        self.assertEqual(self._found(year='2025')[0]['points'], self._found()[0]['points'])
+
+    def test_other_chips_never_carry_the_year(self):
+        route = str_route(current=(R, 'stale'), type=(A, 'suspect'))
+        route['entries'][0]['year'] = '2025'
+        found = {i['chip']: i for i in note(route)['found']}
+        self.assertNotIn('year', found['type'])
+        self.assertEqual(found['current']['year'], '2025')
+
+    def test_the_year_is_read_from_the_str_check_and_never_invented(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        for read, want in (({'year': '2025'}, {'year': '2025'}), ({'year': 'Tahun 2024 Fasa 1'}, {'year': '2024'}),
+                           ({'year': ''}, {}), ({'year': 'last year'}, {}), ({}, {}), (None, {})):
+            with mock.patch('apps.scholarship.income_engine.student_str_check', return_value=read):
+                self.assertEqual(card_chips_income._str_year(SimpleNamespace()), want, read)

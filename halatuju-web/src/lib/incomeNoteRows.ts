@@ -62,7 +62,10 @@ export function incomeNoteWords(ns: string, note: CardNote, t: TFn, withPoints =
     const rest: CardNoteFound[] = []
     for (const i of items) {
       const state = UNREADABLE_REASONS.has(i.reason) ? 'unreadable' : i.state
-      const own = tOr(t, `${I}.chip.${track}.${i.chip}.${state}`, '', vars)
+      const base = `${I}.chip.${track}.${i.chip}.${state}`
+      // An out-of-date STR names the year that was read ("for 2025"); none read (or an older api) keeps the plain words.
+      const named = i.year && /^20\d{2}$/.test(i.year) ? tOr(t, `${base}Year`, '', { ...vars, year: i.year }) : ''
+      const own = named || tOr(t, base, '', vars)
       if (own) found.push(seg(own, points([i], true)))
       else rest.push(i)
     }
