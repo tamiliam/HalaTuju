@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import copy
 
-from .verdict_engine import (_fact, _income_open_item, _item, _latest_doc_for_member,
+from .verdict_engine import (_fact, _income_open_item, _item, _latest_doc, _latest_doc_for_member,
                              _usable_relationship_fields, _utility_context)
 
 
@@ -461,6 +461,29 @@ def _over_limit_item(application):
     return _item('income_above_b40_line', amount=amount, ceiling=ceiling)
 
 
+def _add_genuineness_line(application, fact, score):
+    """The ``document_not_genuine`` reason line of the Income fact (lead ruling 2026-12-12: kept, as the
+    other three cards keep theirs). Words only: the Type chip's points set the band. Asked of the papers the
+    scored STR route stands on: the STR, and the birth certificate when the mother holds it. A payslip or an
+    EPF is never asked, as before. Quiet when a line of the fact already explains the paper: a genuine paper
+    of the wrong kind in the STR slot (str-proof-spec.md section 4), or a certificate to send again (#27)."""
+    codes = {i['code'] for i in fact['unresolved']}
+    str_doc = _latest_doc(application, 'str')
+    if score['route'] != 'str' or str_doc is None or 'document_not_genuine' in codes:
+        return
+    from .income_engine import student_str_check
+    from .verdict_engine import _suspect_genuineness
+    from .verdict_ladder import doc_caveat
+    docs = [] if (student_str_check(str_doc) or {}).get('current_status') == 'wrong_type' else ['str']
+    holder = ((getattr(str_doc, 'household_member', '') or '').strip()
+              or (getattr(application, 'income_earner', '') or '').strip())
+    if holder == 'mother' and not codes & {'birth_cert_not_genuine', 'birth_cert_unreadable'}:
+        docs.append('birth_certificate')
+    st = _suspect_genuineness(application, docs)
+    if st:
+        fact['unresolved'].append(doc_caveat(application, docs, st))
+
+
 def place_income_card(application, facts):
     """The Income fact takes the card points' band, like the other three cards (``verdict_ladder``). The
     two route builders still write the evidence and the open items (the reasons). With no route to score the
@@ -483,4 +506,5 @@ def place_income_card(application, facts):
         if score['band'] == RULE_NOT_MET:
             items = [_over_limit_item(application)] + items
         fact['unresolved'] = items
+        _add_genuineness_line(application, fact, score)
     return facts
