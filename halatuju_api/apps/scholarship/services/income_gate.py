@@ -1,6 +1,7 @@
-"""The Income half of the submit gate (request #90 P2f2d1a), read by BOTH gates: ``consent_blockers`` (may she
-consent?) and ``application_completeness`` (``documents_done``: may she submit?). One function, one answer, so
-a student who could consent is never refused at submit over her income.
+"""The Income half of the SIGN step (request #90 P2f2d1a), read by ``consent_blockers`` only (may she consent?).
+The submit step (``application_completeness``, ``documents_done``) does not read it: that file is locked and
+still asks the old per-document rule, ``services/blockers.income_doc_blockers``. The Identity, Academic and
+Pathway cards block at the sign step only, in the same way.
 
 Key document (halatuju_api/docs/card-points-system.html, "What blocks consent"): a red Income card (Can't
 verify or Rule not met) blocks; a red chip alone does not; a document still being read never does; nothing new
@@ -46,25 +47,6 @@ def _earner_cards(application, routes) -> dict:
     members = {e.get('member') for r in routes for entry in r['entries']
                for c in (entry.get('any_of') or (entry,)) for e in choice_entries(c)} - {None, ''}
     return {m: _member_ic_doc(application, m) for m in members}
-
-
-def _uncompared(entries, read) -> list:
-    """The entries with no card marked down against a proof still being read. The adapter writes a read IC
-    red (``unreadable``) when the paper beside it has no name or number yet; principle 10: a document still
-    being read gives no colour and never blocks. Only a card we read in full (``read``) is spared."""
-    from ..card_points_income import INCOME_PAPERS, WAITING, choice_entries
-    proofs = [e for e in entries if e.get('track') in INCOME_PAPERS]
-    open_for = {e.get('member') for e in proofs if any(row[2:3] == (WAITING,) for row in e['rows'])} & read
-    out = []
-    for e in entries:
-        if e.get('any_of'):
-            choices = [_uncompared(choice_entries(c), read) for c in e['any_of']]
-            e = dict(e, any_of=[dict(c, **{'with': rest}) for c, *rest in choices])
-        elif e.get('doc') == 'parent_ic' and e.get('member') in open_for:
-            e = dict(e, rows=[(row[0], 'unknown', WAITING, *row[3:]) if row[2:3] == ('unreadable',) else row
-                              for row in e['rows']])
-        out.append(e)
-    return out
 
 
 def _set_aside(entry, members):
@@ -121,9 +103,7 @@ def income_gate(application) -> dict:
         routes = income_card_input(application)
         cards = {m: ic for m, ic in _earner_cards(application, routes).items() if ic is not None}
         waiting = {m for m, ic in cards.items() if _our_read_unfinished(ic)}
-        read = {m for m, ic in cards.items() if m not in waiting and ic.vision_name and ic.vision_nric}
-        routes = [dict(r, entries=[_set_aside(e, waiting) for e in _uncompared(r['entries'], read)])
-                  for r in routes]
+        routes = [dict(r, entries=[_set_aside(e, waiting) for e in r['entries']]) for r in routes]
         score, route = income_card_score(routes), income_route(routes)
         # No route at all (nothing declared, no paper) is a red card too (``verdict_income_salary``).
         code = INCOME_UNVERIFIABLE if score is None else income_card_block(score, submitted=submitted)
@@ -143,8 +123,8 @@ def _another_route_stands(routes) -> bool:
 
 
 def income_card_blockers(application) -> list:
-    """The income codes of the submit gate, for both gates. A fault of ours is ``checks_unavailable``, logged:
-    both gates stay shut together and no page 500s."""
+    """The income codes of the sign step. A fault of ours is ``checks_unavailable``, logged: consent stays
+    refused and no page 500s."""
     from .consent_blockers import CHECKS_UNAVAILABLE, FAIL_SOFT_ERRORS
     try:
         return income_gate(application)['codes']

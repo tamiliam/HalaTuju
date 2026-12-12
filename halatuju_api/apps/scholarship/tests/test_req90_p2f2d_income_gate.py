@@ -1,4 +1,4 @@
-"""Request #90 P2f2d1a: a red Income card holds BOTH submit gates (``services/income_gate.py``).
+"""Request #90 P2f2d1a: a red Income card holds the SIGN step (``services/income_gate.py``).
 
 Key document halatuju_api/docs/card-points-system.html, "What blocks consent": a red card blocks, a red chip
 alone does not, a document being read never does, nothing new blocks after submit. Synthetic people only.
@@ -13,8 +13,10 @@ from apps.scholarship import requirements
 from apps.scholarship.card_points_income import income_card_score
 from apps.scholarship.card_chips_income import income_card_input
 from apps.scholarship.fact_bands import PROBABLE, RULE_NOT_MET, UNVERIFIABLE
+from apps.scholarship.income_route_follow import align_route_to_documents
 from apps.scholarship.models import Consent
 from apps.scholarship.services import income_gate as gate_module
+from apps.scholarship.services.blockers import income_doc_blockers
 from apps.scholarship.services.completeness import application_completeness
 from apps.scholarship.services.consent_blockers import (
     CHECKS_UNAVAILABLE, EVERY_SLOT, IC_SERVICE_DOWN, consent_blockers, consent_blocking_slots,
@@ -31,7 +33,7 @@ NEW_CODES = {UNVERIFIED, NOT_MET, OPEN_QUESTION}
 
 class GateBase(IncomeSwitchBase):
     def base(self, **kw):
-        """An open case with every other compulsory document on file, so only income moves ``documents_done``."""
+        """An open case with every other compulsory document on file, so only income can hold it."""
         app = self.app(**kw)
         for doc_type in ('ic', 'results_slip', 'offer_letter'):
             self.doc(app, doc_type, '')
@@ -41,10 +43,9 @@ class GateBase(IncomeSwitchBase):
         return self.base(route='', earner='', members=(), occupation='')
 
     def income_codes(self, app):
-        """What the consent gate says on income, after proving that the submit gate agrees."""
+        """What the card says on income, after proving that the consent gate says it too."""
         codes = income_card_blockers(app)
         self.assertLessEqual(set(codes), set(consent_blockers(app)))
-        self.assertEqual(application_completeness(app)['documents_done'], not codes, codes)
         return codes
 
     def over_the_line(self, **kw):
@@ -86,7 +87,7 @@ class RedCardBlocksTests(GateBase):
         self.assertEqual(self.income_codes(app), [])
 
     def test_a_red_chip_alone_does_not_block(self):
-        """An approved informal letter is Probable at best (owner) and may submit, amber card and all."""
+        """An approved informal letter is Probable at best (owner) and may consent, amber card and all."""
         app = self.base()
         self.ic(app)
         self.letter(app)
@@ -106,10 +107,28 @@ class RedCardBlocksTests(GateBase):
                                   'income_doc_unapproved', 'str_missing', 'str_not_household'}, heads)
 
 
-class BothGatesAgreeTests(GateBase):
-    def test_the_two_gates_never_disagree_on_income(self):
-        """Every mix of IC, STR and payslip, answered or not: consent refuses on income exactly when
-        ``documents_done`` is false, and exactly when the card is red (no IC read of ours is open here)."""
+class SignGateAndOldSubmitRuleTests(GateBase):
+    """The sign step reads the card. The submit step (``services/completeness.py``, locked) still reads the old
+    per-document rule ``income_doc_blockers``, so the two can differ; these tests pin where."""
+
+    def aligned(self, app):
+        """The route after the papers decided it, as at every income document read and at consent."""
+        align_route_to_documents(app, by='test')
+        return type(app).objects.get(pk=app.pk)
+
+    def papers(self, app, ic=FATHER, status=None, gross=None):
+        if ic:
+            self.ic(app, name=ic, nric=FATHER_NRIC if ic == FATHER else STRANGER_NRIC)
+        if status:
+            self.str_(app, status=status)
+        if gross is not None:
+            self.slip(app, gross=gross)
+        return app
+
+    def test_consent_refuses_exactly_when_the_card_is_red_and_the_old_rule_never_alone(self):
+        """Every mix of IC, STR and payslip, answered or not. (a) Consent refuses on income exactly when the
+        card is red. (b) One way, for THESE papers only (all read, STR or payslip): once the route is aligned,
+        the old rule never refuses a student whom the card passes. Other papers break (b): see below."""
         seen = set()
         for route in ('', 'str', 'salary'):
             for ic in (None, FATHER, STRANGER):
@@ -117,25 +136,64 @@ class BothGatesAgreeTests(GateBase):
                     for gross in (None, 'RM2,000', 'RM9,000', ''):
                         with self.subTest(route=route, ic=ic, status=status, gross=gross):
                             app = self.base(route=route) if route else self.unanswered()
-                            if ic:
-                                self.ic(app, name=ic, nric=FATHER_NRIC if ic == FATHER else STRANGER_NRIC)
-                            if status:
-                                self.str_(app, status=status)
-                            if gross is not None:
-                                self.slip(app, gross=gross)
+                            self.papers(app, ic, status, gross)
                             codes = self.income_codes(app)
                             band = self.fact(app)['band']
                             self.assertEqual(bool(codes), band in (UNVERIFIABLE, RULE_NOT_MET), (codes, band))
                             self.assertEqual(NOT_MET in codes, band == RULE_NOT_MET)
                             seen.update(codes or ['clear'])
+                            app = self.aligned(app)
+                            if not income_card_blockers(app):
+                                self.assertEqual(income_doc_blockers(app), [])
         self.assertEqual(seen, NEW_CODES | {'clear'})
 
-    def test_a_fault_of_ours_shuts_both_gates(self):
-        app = self.base()
+    def test_known_gap_no_answer_with_good_papers_before_the_route_is_aligned(self):
+        app = self.papers(self.unanswered(), status='Lulus')
+        self.assertEqual(self.income_codes(app), [])
+        self.assertEqual(income_doc_blockers(app), [OPEN_QUESTION])
+        self.assertEqual(income_doc_blockers(self.aligned(app)), [])
+
+    def test_known_gap_the_old_rule_refuses_some_papers_the_card_passes(self):
+        """OPEN, for the lead and the owner: these students may consent, and the submit step then refuses them,
+        also after alignment. Pinned as it is today, not as it should be."""
+        reading = {'student_verdict': '', 'error': 'service_unavailable', 'fields': {}}
+        cases = {
+            'approved letter, no STR': ('str', self.letter, None, ['str_missing']),
+            'approved letter, salary route': ('salary', self.letter, None, ['income_evidence_missing:father']),
+            'approved letter beside a stranger STR': (
+                'str', self.letter, lambda a: self.str_(a, name=STRANGER, nric=STRANGER_NRIC),
+                ['str_not_household']),
+            'STR still being read': ('str', None, lambda a: self.str_(a, more=reading), [IC_SERVICE_DOWN]),
+            'EPF still being read': ('salary', lambda a: self.doc(a, 'epf', 'father', {}, more=reading), None,
+                                     ['income_evidence_missing:father']),
+        }
+        for label, (route, paper, str_, old) in cases.items():
+            with self.subTest(label):
+                app = self.base(route=route, occupation='')
+                self.ic(app)
+                for add in (paper, str_):
+                    if add:
+                        add(app)
+                app = self.aligned(app)
+                self.assertEqual(self.income_codes(app), [])
+                self.assertEqual(income_doc_blockers(app), old)
+                self.assertFalse(application_completeness(app)['documents_done'])
+
+    def test_a_red_card_waiting_on_another_paper_still_blocks(self):
+        """A read STR with no name or number on it makes the card red, whatever else is still being read."""
+        app = self.base(route='str', occupation='')
+        self.ic(app)
+        self.doc(app, 'income_support_doc', 'father', vision_run_at=None)
+        self.str_(app, name='', nric='')
+        self.assertCard(app, UNVERIFIABLE)
+        self.assertEqual(self.income_codes(app), [UNVERIFIED])
+
+    def test_a_fault_of_ours_shuts_the_sign_step_only(self):
+        app = self.papers(self.base(), gross='RM2,000')
         with mock.patch.object(gate_module, 'income_gate', side_effect=KeyError('x')), \
                 self.assertLogs('apps.scholarship.services', level='ERROR'):
             self.assertIn(CHECKS_UNAVAILABLE, consent_blockers(app))
-            self.assertFalse(application_completeness(app)['documents_done'])
+            self.assertTrue(application_completeness(app)['documents_done'])
 
 
 class NotAskedOrSubmittedTests(GateBase):
@@ -233,7 +291,7 @@ class OurReadUnfinishedTests(GateBase):
 class UnansweredQuestionTests(GateBase):
     """Lead ruling c, 2026-12-12: the documents decide the route."""
 
-    def test_no_answer_but_good_papers_may_submit(self):
+    def test_no_answer_but_good_papers_may_consent(self):
         app = self.unanswered()
         self.ic(app)
         self.str_(app)

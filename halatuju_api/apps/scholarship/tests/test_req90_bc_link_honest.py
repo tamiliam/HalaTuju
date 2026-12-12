@@ -97,7 +97,7 @@ class _Base(TestCase):
 class TestStrVerifiedBcEyeCheck(_Base):
     """Item 2: the honest reason when the STR is verified and only the certificate link is open."""
 
-    def test_blue_link_is_probable_with_the_new_reason(self):
+    def test_blue_link_is_certain_with_the_new_reason(self):
         # The child row: a far name beside the student's exact IC number (BLUE); the mother row exact.
         app, bc = self._case(child=FAR_NAME)
         self.assertEqual(student_bc_check(bc)['link'], 'amber')       # the chip: not G+G
@@ -137,7 +137,7 @@ class TestStrVerifiedBcEyeCheck(_Base):
         self.assertIn('relationship_confirmed', evidence)
         self.assertNotIn(NEW_CODE, unresolved)
 
-    def test_amber_link_is_unsure_with_the_new_reason(self):
+    def test_amber_link_is_probable_with_the_new_reason(self):
         # The exact child name beside a far child number: AMBER (a name is not unique).
         app, bc = self._case(child_nric=FAR_IC)
         self.assertEqual(student_bc_check(bc)['link'], 'amber')
@@ -147,7 +147,7 @@ class TestStrVerifiedBcEyeCheck(_Base):
         self.assertIn('str_verified', evidence)
         self.assertEqual(unresolved, [NEW_CODE])
 
-    def test_two_blue_rows_are_amber_not_blue(self):
+    def test_two_blue_rows_are_certain_with_the_new_reason(self):
         # B+B is AMBER in the link table; only G+B with an exact number is blue.
         app, _ = self._case(child=FAR_NAME, mother=FAR_NAME)
         status, _, unresolved = self._income(app)

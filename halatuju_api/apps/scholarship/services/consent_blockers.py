@@ -73,7 +73,7 @@ def consent_blockers(application):
         except FAIL_SOFT_ERRORS:  # a fault of ours must not 500 the page; consent stays refused
             logger.exception('consent gate: card check failed for application %s', application.pk)
             blockers.append(CHECKS_UNAVAILABLE)
-        blockers.extend(income_card_blockers(application))  # a red Income card; the same answer as documents_done
+        blockers.extend(income_card_blockers(application))  # a red Income card (documents_done still asks the old rule)
     # One line per code: the income gate and the identity gate can both say "try later" (TD-390).
     return list(dict.fromkeys(blockers))
 

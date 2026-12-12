@@ -265,10 +265,32 @@ class TestReviewFixGatesAsToday(_ReviewFixtures, TestCase):
             today = self._income(self._fill(self._scenario_1('1bt', _FATHER_CARD)))
             now = self._income(self._fill(self._scenario_1('1bn', _BROTHER_CARD)))
         self.assertEqual(today['status'], 'verified')
-        self.assertEqual(now['status'], 'recommend')          # an existing band rule: a human places it
+        # Key document line 86 ("amber there is a gap, or the system is not sure of its read"): the card WAS read,
+        # so its Relationship chip is amber = 2 points = Probable (was Waiting; lead ruling 2026-12-12).
+        self.assertEqual(now['status'], 'review')
         self.assertEqual([i['code'] for i in now['unresolved']],
                          ['income_unverified_needs_interview', 'father_marker_out_of_place'])
         self.assertNotIn('relationship_confirmed', [i['code'] for i in now['evidence']])
+
+    def test_a_card_out_of_place_costs_two_points_and_an_unread_one_waits(self):
+        from apps.scholarship.card_chips_income import income_card_input
+        from apps.scholarship.card_points_income import income_card_score
+        for n, (label, change, link, waiting) in enumerate((
+                ('read', {}, ('partial', 'uncertain'), False),
+                ('our service failed', {'vision_error': '503 Service Unavailable'}, ('unknown', 'pending'), True),
+                ('never read', {'vision_run_at': None}, ('unknown', 'pending'), True))):
+            with self.subTest(label):
+                app = self._fill(self._scenario_1(f'1w{n}', _BROTHER_CARD))
+                ApplicantDocument.objects.filter(application=app, doc_type='parent_ic').update(
+                    **{'vision_run_at': timezone.now(), **change})
+                app = type(app).objects.get(pk=app.pk)
+                routes = income_card_input(app)
+                rows = [r for route in routes for e in route['entries'] if e.get('rows')
+                        for r in e['rows'] if r[0] == 'relationship']
+                self.assertEqual([r[1:3] for r in rows], [link])
+                score = income_card_score(routes)
+                self.assertEqual(bool(score['waiting']), waiting, score)
+                self.assertEqual(score['points'], 0 if waiting else 2, score)
 
     def test_scenario_2_two_members_gates_as_today(self):
         today, now = self._scenario_2('2t', _FATHER_CARD), self._scenario_2('2n', _BROTHER_CARD)

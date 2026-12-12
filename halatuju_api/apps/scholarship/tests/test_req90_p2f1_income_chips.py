@@ -506,6 +506,21 @@ class EarnerIcTests(SimpleTestCase):
                 doc, c = parent(member, name_status=ns)
                 self.assertEqual(I.v11_parent_ic_rows(doc, c, officer=True)[-1], want)
 
+    def test_a_read_card_with_its_marker_out_of_place_is_amber_never_waiting(self):
+        """Key document line 86: amber = a gap, or not sure of the read. A card we have not read stays grey."""
+        amber, grey = ('relationship', 'partial', 'uncertain', False), ('relationship', 'unknown', 'pending', False)
+        for label, served, check, want in (
+                ('read', {'vision_run_at': '2026-12-12T00:00:00Z'}, {}, amber),
+                ('a bad photo, read', {'vision_run_at': None, 'vision_error': 'Bad image data'}, {}, amber),
+                ('never read', {'vision_run_at': None}, {}, grey),
+                ('our service failed', {'vision_error': '503 Service Unavailable'}, {}, grey),
+                ('waits for its second opinion', {}, {'deferred': True}, grey),
+                ('no finding', {}, {'marker_out_of_place': False}, grey)):
+            for member in ('father', 'brother'):
+                with self.subTest(label, member=member):
+                    doc, c = parent(member, **{'name_status': 'pending', 'marker_out_of_place': True, **check})
+                    self.assertEqual(I.v11_parent_ic_rows(dict(doc, **served), c, officer=True)[-1], want)
+
     def test_live_unreadable_stays_amber(self):
         doc, c = parent(readable=False)
         self.assertEqual(I.parent_ic_rows(doc, c)[0], ('name', 'partial', 'not_readable', False))

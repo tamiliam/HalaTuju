@@ -117,6 +117,18 @@ def _relationship_earners(application) -> list:
     return [m for m in dict.fromkeys(out or [(getattr(application, 'income_earner', '') or '').strip()]) if m]
 
 
+def _with_marker_place(application, member, ic_payload):
+    """The IC payload with ``marker_out_of_place`` laid on its check (a copy; never served). The served word is
+    only 'pending', the same as a card not read yet, and the two must not look alike: the first is a finding
+    ("please check"), the second is Waiting (``doc_chips_identity._v12_link_row``)."""
+    from .income_engine import marker_out_of_place, student_name_for_link
+    c = (ic_payload or {}).get('income_ic_check')
+    if not isinstance(c, dict) or not marker_out_of_place(member, student_name_for_link(application),
+                                                          (c.get('name') or '').strip()):
+        return ic_payload
+    return dict(ic_payload, income_ic_check=dict(c, marker_out_of_place=True))
+
+
 def _name_link_rows(application, member, ic_payload, serializer) -> list:
     """The Relationship row an earner's own IC shows: only when the card scores that earner's Relationship on
     the name link (a father linked by name only, a brother or sister; key document, "Relationship: one derived
@@ -125,7 +137,7 @@ def _name_link_rows(application, member, ic_payload, serializer) -> list:
     if member not in ('father', 'brother', 'sister') or member not in _relationship_earners(application):
         return []
     bc = _income_payload(latest_doc(application, 'birth_certificate'), serializer) if member == 'father' else None
-    entry = _relationship_entry(member, ic_payload, bc, None)
+    entry = _relationship_entry(member, _with_marker_place(application, member, ic_payload), bc, None)
     if entry['missing'] or entry['track'] not in ('name_link', 'sibling_link'):
         return []
     return [r for r in entry['rows'] if r[0] == 'relationship']
@@ -284,7 +296,8 @@ def _parent_ic_entry(application, member, s, informal=False, proof=None):
     if not informal:
         c = _ic_check_against(doc, c, proof)
         p = dict(p, income_ic_check=c)
-    return _entry('parent_ic', _earner_ic_rows(doc, p, c, informal, s, proof)), p
+    return (_entry('parent_ic', _earner_ic_rows(doc, p, c, informal, s, proof)),
+            _with_marker_place(application, member, p))
 
 
 def _str_holder(application, str_doc) -> str:

@@ -120,6 +120,7 @@ _V12_UNREADABLE = 'unreadable'     # the income document is there, its value was
 _V12_WAITING = 'pending'           # principle 10 (lines 95, 675): still being read, no colour (grey)
 _V12_NAME_LINK = 'match'           # the father / brother / sister name link holds
 _V12_NO_NAME_LINK = 'mismatch'
+_V12_CHECK_LINK = 'uncertain'      # the card was read, its name marker is out of place: "please check" (amber)
 _V12_READ_WORDS = frozenset({'match', 'mismatch'})
 _SIBLING = frozenset({'brother', 'sister'})
 
@@ -137,17 +138,22 @@ def _v12_proof_word(c, display, raw):
     return shown
 
 
-def _v12_link_row(c):
+def _v12_link_row(doc, c):
     """Relationship row of a father / brother / sister's card, from the patronymic name link
     (``name_status``). Father with no birth certificate: the link is his relationship proof, worth 2, so no
     link is RED ('mismatch'). Brother / sister: worth 0, no link is AMBER "please check", never red.
-    Not worked out yet (unknown / pending / anything else): grey."""
+    The card WAS read and carries the family name in the wrong place (``marker_out_of_place``, laid on the
+    check by ``card_chips_income``): AMBER, never Waiting for ever (key document line 86, "there is a gap, or
+    the system is not sure of its read"; lead ruling 2026-12-12). A card still being read, or one our read
+    service failed on, stays Waiting. Not worked out yet (unknown / pending / anything else): grey."""
     member = _word(_get(c, 'member'))
     ns = _word(_get(c, 'name_status'))
     if ns == 'match':
         return ('relationship', 'verified', _V12_NAME_LINK, False)
     if ns == 'mismatch':
         return ('relationship', 'partial' if member in _SIBLING else 'not', _V12_NO_NAME_LINK, False)
+    if ns == 'pending' and _truthy(_get(c, 'marker_out_of_place')) and not _v12_still_reading(doc, c):
+        return ('relationship', 'partial', _V12_CHECK_LINK, False)
     return ('relationship', 'unknown', ns or '', False)
 
 
@@ -228,5 +234,5 @@ def v11_parent_ic_rows(doc, c, officer=False, informal=False):
             w = _v12_proof_word(c, display, raw)
             rows.append((key, _PROOF.get(w, 'unknown'), w or '', False))
     if officer and gf is None and not wrong and _word(_get(c, 'member')) in _PATRONYMIC_MEMBER:
-        rows.append(_v12_link_row(c))
+        rows.append(_v12_link_row(doc, c))
     return rows
