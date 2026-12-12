@@ -345,7 +345,8 @@ def _read_labelled_doc(doc, ocr, image_fn):
     # TD-718: an STR application details page is not a proof, whichever reader (rules / Gemini) read it.
     from ..str_application_page import guard_str_source
     ex = guard_str_source(doc.doc_type, ex, r['text'])
-    return _read_approval(doc, ex, r['text'], image_fn)   # #374: informal income docs — one image call
+    page = {'page': r['approval_page']} if r.get('approval_page') else {}   # #88 v3a: a later page decided
+    return _read_approval(doc, ex, r['text'], image_fn, **page)   # #374: informal income docs — one image call
 
 
 def _read_semester_result(doc, ocr, image_fn):
@@ -494,13 +495,19 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
 def _salary_deciding_page(doc, ocr):
     """#88 v2a review round 1: a salary slip read on several pages (``ocr['pages_text']``) whose decision came from a
     LATER voucher page (`salary_doc.deciding_page`) is read on THAT page's text (labels, the one Gemini call, the
-    approval rule), so the amount and the served month come from one page. Otherwise ``ocr`` as handed in (page 1)."""
+    approval rule), so the amount and the served month come from one page. Otherwise ``ocr`` as handed in (page 1).
+    v3a: ``approval_page`` is that page's PDF page number (``ocr['pages_at']``: a page that failed to read is not in
+    ``pages_text``), so the approval image is that page alone."""
     pages_text = ocr.get('pages_text') if isinstance(ocr, dict) and doc.doc_type == 'salary_slip' else None
     if not pages_text:
         return ocr
-    from ..genuineness.salary_doc import deciding_page
+    from ..genuineness.salary_doc import deciding_page, salary_genuineness
     page = deciding_page(pages_text)
-    return ocr if page is None else {**ocr, 'text': page}
+    if page is None:
+        return ocr
+    at = salary_genuineness(pages_text)['markers']['page']          # 1-based, among the pages read
+    pages_at = ocr.get('pages_at') if isinstance(ocr.get('pages_at'), list) else []
+    return {**ocr, 'text': page, 'approval_page': pages_at[at - 1] if len(pages_at) >= at else at}
 
 
 #: The verdicts of a read that found nothing usable: no deterministic period is served on them.

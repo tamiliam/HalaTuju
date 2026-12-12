@@ -193,7 +193,7 @@ _KNOWN_GAPS = {
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
         f'{_VISION}:_is_pdf via {_APPROVAL_PIN}': _TRANSPORT,
         f'{_VISION}:extract_document_fields via {_HIGHER_PIN}': _FIELD_READER,
-        f'apps/scholarship/pdf_pages.py:pdf_pages_png via {_APPROVAL_PIN}': _TRANSPORT,
+        **{f'apps/scholarship/pdf_pages.py:{n} via {_APPROVAL_PIN}': _TRANSPORT for n in ('pdf_pages_png', 'pdf_page_pngs')},
         **{f'{_G}/declaration_doc.py:{n} via {_APPROVAL_PIN}': _OTHER_MODELS_FILE for n in (
             'DECLARATION', 'income_doc_genuineness')},
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,

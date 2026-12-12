@@ -270,18 +270,29 @@ def voucher_markers(tn) -> bool:
 
 
 #: #88 v2a review round 1: the pay month is read only IN a wage line: on one line of the page, after a wage word
-#: (`_PAY`), up to a date / reference word (`_WAGE_LINE_STOP`). A month name with its year anywhere there counts
-#: (Malay, English, abbreviated); a numeric MM YYYY only right after the wage word (and its link word). Several:
-#: the latest, by year then month. A day-dated month ("paid on 5 April 2026") is a payment date, never the pay month
-#: (review round 2).
+#: (`_PAY`), up to the first stop word (`_WAGE_LINE_STOP`). v3a: ONE rule, the month tied to the wage word.
+#:   * The stop list is a date / reference word, a PAYMENT word (DIBAYAR / BAYAR / PAID / CREDITED, a payment date,
+#:     "PAYMENT ON") or a CONTRACT word (KONTRAK / CONTRACT, an expiry), so "Gaji Mac 2026 dibayar April 2026" and
+#:     "Gaji Mac 2026, kontrak hingga Disember 2027" are March. A payment word followed by FOR / BAGI / UNTUK names
+#:     the wage itself ("Wages paid for March 2026") and does not stop. BAYARAN is not BAYAR ("Bayaran gaji").
+#:   * Inside that span a month name with its own year counts (Malay, English, abbreviated); a numeric MM YYYY only
+#:     right after the wage word (and its link word). A day number, an ordinal, "hb", a day range or an amount is not a
+#:     month and never blocks one ("Gaji 1hb hingga 31hb Mac 2026", "Gaji RM1,200.00 April 2026").
+#:   * Two or more months in the span are a pay period: the house rule for a period written across months (TD-807,
+#:     `income_engine.utilities._RANGE_MAX_SPAN`) reads the END month when it is at most that many months after the
+#:     first ("21 March - 20 April 2026" is April 2026), and the FIRST month when the span is wider or runs backwards
+#:     (so a far contract end never becomes the pay month). Several wage words: the latest of their months.
+#:   * No month with its 4-digit year in the span: no month, and the AI's period stays.
 _MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
               'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
 _PAY_RE = re.compile(_PAY)
-_WAGE_LINE_STOP = re.compile(r'\b(?:TARIKH|DATE|DATED|NO|NOMBOR|REF|REFERENCE|RUJUKAN|PV|VOUCHER|BAUCAR|BAUCER)\b')
-_NOT_A_DAY = (r'(?<!\b\d )(?<!\b\d\d )'          # a day before the month: a payment date (a year may stand there)
-              r'(?<!\b\d(?:ST|ND|RD|TH|HB) )(?<!\b\d\d(?:ST|ND|RD|TH|HB) )(?<!HARIBULAN )')   # 5TH, 5HB, 5 HARIBULAN
-_NAMED_YM_RE = re.compile(_NOT_A_DAY + r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
-_NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?' + _NOT_A_DAY + r'(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
+_WAGE_LINE_STOP = re.compile(
+    r'\b(?:TARIKH|DATE|DATED|NO|NOMBOR|REF|REFERENCE|RUJUKAN|PV|VOUCHER|BAUCAR|BAUCER'
+    r'|(?:DIBAYAR|BAYAR|PAID|CREDITED|DIKREDITKAN)\b(?! (?:FOR|BAGI|UNTUK)\b)'
+    r'|(?:PAYMENT|PEMBAYARAN) (?:DATE|ON|MADE|PADA|\d)|PAY ?DATE'
+    r'|KONTRAK|CONTRACT|PERJANJIAN|AGREEMENT|TAMAT|EXPIRES?|EXPIRY|VALID|SAH (?:SE)?HINGGA|BERKUAT KUASA)\b')
+_NAMED_YM_RE = re.compile(r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
+_NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
 _MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
                 'November', 'December')
 
@@ -292,6 +303,15 @@ def _ym(match):
     return year, month
 
 
+def _period_month(months):
+    """The pay month of the months written in one wage span, in order (the rule above), or None. Pure."""
+    if len(months) < 2:
+        return months[0] if months else None
+    from ..income_engine.utilities import _RANGE_MAX_SPAN     # TD-807: the house rule's cap, one home
+    (y0, m0), (y1, m1) = months[0], months[-1]
+    return months[-1] if 0 <= (y1 - y0) * 12 + (m1 - m0) <= _RANGE_MAX_SPAN else months[0]
+
+
 def wage_line_month(page_text):
     """The pay month ``(year, month)`` a page's wage line names (the rule above), or None. Pure."""
     found = []
@@ -300,10 +320,10 @@ def wage_line_month(page_text):
             seg = line[pay.end():]
             stop = _WAGE_LINE_STOP.search(seg)
             seg = seg[:stop.start()] if stop else seg
-            found += [_ym(m) for m in _NAMED_YM_RE.finditer(seg)]
             numeric = _NUMERIC_YM_RE.match(seg)
-            if numeric:
-                found.append(_ym(numeric))
+            month = _period_month(([_ym(numeric)] if numeric else []) + [_ym(m) for m in _NAMED_YM_RE.finditer(seg)])
+            if month:
+                found.append(month)
     return max(found, default=None)
 
 
@@ -316,22 +336,23 @@ def _page_read(text) -> dict:
 
 def _decide_pages(ocr_text):
     """``(result, deciding page index, pages)``. Page 1 decides as 1.4.0; only a not_salary page 1 lets a later page
-    decide, and only one that reads, on its own, as an informal payment voucher. Several: the latest wage-line month
-    (a page naming none ranks last; a tie keeps the earlier page). Pure."""
+    decide, and only one that reads, on its own, as an informal payment voucher. Several: the latest wage-line month (a
+    tie keeps the earlier page). v3a: when any such page names no month, no page wins on its date: the EARLIEST such
+    page decides, so an undated page is never silently ranked below an older one. Pure."""
     pages = (ocr_text or '').split(PAGE_BREAK)
     first = _page_read(pages[0])
     if len(pages) == 1 or first.get('status') != 'not_salary':
         return first, 0, pages
-    best, at, best_ym = first, 0, None
+    found = []
     for i, page in enumerate(pages[1:], 1):
         r = _page_read(page)
-        if r.get('family') != 'informal' or not (r.get('markers') or {}).get('voucher'):
-            continue
-        ym = wage_line_month(page)
-        if at == 0 or (ym or (0, 0)) > (best_ym or (0, 0)):
-            best, at, best_ym = r, i, ym
-    if at:
-        best['markers']['page'] = at + 1
+        if r.get('family') == 'informal' and (r.get('markers') or {}).get('voucher'):
+            found.append((i, r, wage_line_month(page)))
+    if not found:
+        return first, 0, pages
+    at, best, _ym_ = found[0] if any(ym is None for _i, _r, ym in found) else \
+        max(found, key=lambda f: (f[2], -f[0]))
+    best['markers']['page'] = at + 1
     return best, at, pages
 
 

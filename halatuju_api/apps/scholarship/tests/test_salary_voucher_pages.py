@@ -59,6 +59,12 @@ class MultiPageScannedSalarySlip(_Scanned, SimpleTestCase):
         self.assertEqual(out['words'], _WORDS)          # page 1's boxes only, never a mixed multi-page list
         self.assertIsNone(out['error'])
 
+    def test_the_pdf_page_of_each_text_read_is_served(self):
+        out, _s, _c, _r = self._scan(page_reads=[_read(P1), _read(P2), _read(P3)])
+        self.assertEqual(out['pages_at'], [1, 2, 3])
+        out, _s, _c, _r = self._scan(page_reads=[_read(P1), _read(error='Vision down'), _read(P3)])
+        self.assertEqual(out['pages_at'], [1, 3])          # a failed page 2: P3 is still PDF page 3
+
     def test_a_five_page_file_makes_at_most_three_calls(self):
         out, seam, _c, render = self._scan(page_reads=[_read(P1), _read(P2), _read(P3)], pages=5)
         self.assertEqual(seam.call_count, 3)
@@ -101,6 +107,19 @@ class MultiPageScannedSalarySlip(_Scanned, SimpleTestCase):
 
 class NoExtraCallAnywhereElse(_Scanned, SimpleTestCase):
     """The same Vision calls as before #88 v2a: exactly one, or none for a text layer."""
+
+    def test_a_page_1_that_is_not_not_salary_makes_one_call(self):
+        """v3a: only a not_salary page 1 lets a later page decide, so only then are pages 2 and 3 read."""
+        payslip = 'SLIP GAJI\nGaji Pokok 2,000.00\nKWSP 220.00\nPERKESO 9.75\nGaji Bersih 1,770.25\nBulan: Mac 2026'
+        for page1 in (payslip, P3):                      # a private payslip; a single-page voucher (informal)
+            for reader in ('full', 'text'):
+                with self.subTest(page1=page1[:12], reader=reader):
+                    out, seam, count, render = self._scan(page_reads=[_read(page1)], reader=reader)
+                    self.assertEqual(seam.call_count, 1)
+                    count.assert_not_called()
+                    render.assert_not_called()
+                    self.assertEqual(out['text'], page1)
+                    self.assertNotIn('pages_text', out)
 
     def test_a_single_page_scan_makes_one_call(self):
         out, seam, _c, render = self._scan(page_reads=[_read(P3)], pages=1)
@@ -148,20 +167,22 @@ class TheReadServesTheLatestVoucherMonth(TestCase):
     """The whole read: page 1 for every other reader; a later voucher page that decided is the page Gemini and the
     approval rule read, so the amount and the served month come from one page."""
 
-    def _read(self, pages, ai_period='January 2026', pages_failed=0, ai_fields=None):
+    def _read(self, pages, ai_period='January 2026', pages_failed=0, ai_fields=None, pages_at=None):
         doc = create_document(application=make_application('submitted'), doc_type='salary_slip',
                               household_member='father', storage_path='x/v2a', content_type='application/pdf')
         ai = {'fields': ai_fields if ai_fields is not None else
               {'name': 'Test Payee', 'period': ai_period, 'gross_income': '1000'}, 'warnings': [], 'error': None}
         ocr = {'text': pages[0], 'words': None, 'image': b'x', 'error': None}
         if len(pages) > 1:
-            ocr.update(pages_text=PAGE_BREAK.join(pages), pages_read=len(pages), pages_failed=pages_failed)
+            ocr.update(pages_text=PAGE_BREAK.join(pages), pages_read=len(pages), pages_failed=pages_failed,
+                       pages_at=pages_at or list(range(1, len(pages) + 1)))
         with patch('apps.scholarship.vision.extract_document_fields', return_value=ai) as gemini, \
              patch('apps.scholarship.vision.field_extraction._read_approval',
-                   side_effect=lambda d, ex, t, f: ex) as approval:
+                   side_effect=lambda d, ex, t, f, **kw: ex) as approval:
             r = _compute_field_read(doc, names=['Test Payee'], ocr=ocr)
         self.gemini_text = gemini.call_args.args[0] if gemini.call_args else None
         self.approval_text = approval.call_args.args[2] if approval.call_args else None
+        self.approval_page = approval.call_args.kwargs.get('page') if approval.call_args else None
         return r
 
     def test_a_three_page_voucher_reads_informal_with_the_newest_month_from_the_deciding_page(self):
@@ -170,7 +191,25 @@ class TheReadServesTheLatestVoucherMonth(TestCase):
         self.assertEqual(r['fields']['period'], 'March 2026')
         self.assertEqual(self.gemini_text, P3)            # one Gemini call, on the page that decided
         self.assertEqual(self.approval_text, P3)
+        self.assertEqual(self.approval_page, 3)           # v3a: the approval image is the deciding page
         self.assertEqual((r['pages_read'], r['pages_failed']), (3, 0))
+
+    def test_the_approval_page_is_the_pdf_page_when_an_earlier_page_failed(self):
+        self._read([P1, P3], pages_failed=1, pages_at=[1, 3])
+        self.assertEqual((self.approval_text, self.approval_page), (P3, 3))
+
+    def test_page_1_deciding_sends_no_page(self):
+        self._read([P3, P1])
+        self.assertIsNone(self.approval_page)
+
+    def test_a_payment_month_never_overwrites_a_single_page_voucher(self):
+        """v3a fix 1 through the serve: the AI's pick is overwritten with the WAGE month, never the payment month."""
+        for desc in ('Gaji bulan Mac 2026 dibayar April 2026', 'Salary for March 2026 paid in April 2026',
+                     'Gaji bulan Mac 2026, kontrak hingga Disember 2027', 'Gaji bulan 1hb hingga 31hb Mac 2026'):
+            with self.subTest(desc=desc):
+                page = f'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran {desc}\nAmount RM1,000.00'
+                r = self._read([page], ai_period='April 2026')
+                self.assertEqual(r['fields']['period'], 'March 2026')
 
     def test_a_missing_page_is_visible(self):
         r = self._read([P1, P3], pages_failed=1)
@@ -241,3 +280,46 @@ class TheEpfKeptTextReparseReadsPage1Only(TestCase):
              patch(cmd + 'read_fields_offline', return_value={'error': 'stop'}) as read:
             Command._plan(doc)
         self.assertEqual(read.call_args.kwargs['text'], slip)
+
+
+class TheApprovalSeesTheDecidingPage(SimpleTestCase):
+    """#88 v3a: when a later voucher page decided, the ONE approval call sees that PDF page alone, so a stamp on
+    another page never approves it; page 1 deciding keeps the stacked pages as before. Gemini and the render are
+    mocked."""
+
+    def _approve(self, page=None, pngs=(b'PNG1', b'PNG2', b'PNG3')):
+        from apps.scholarship.income_declaration import read_approval
+        doc = SimpleNamespace(doc_type='salary_slip', content_type='application/pdf', vision_fields={})
+        ex = {'fields': {'gross_income': '1000'}, 'warnings': [], 'error': ''}
+        answer = {'issuer_header': 'KEDAI CONTOH', 'approver_name': '', 'approver_title': '',
+                  'has_stamp_or_signature': 'stamp', 'has_signature': 'no', 'has_stamp': 'yes'}
+        kw = {} if page is None else {'page': page}
+        with patch('apps.scholarship.pdf_pages.pdf_page_pngs', return_value=list(pngs)) as one, \
+             patch('apps.scholarship.pdf_pages.pdf_pages_png', return_value=b'STACKED') as stacked, \
+             patch('apps.scholarship.income_declaration.approval_page_white', return_value=False), \
+             patch('apps.scholarship.vision._call_gemini_json', return_value=answer) as gemini:
+            out = read_approval(doc, ex, P3, lambda: _PDF, **kw)
+        return out, one, stacked, gemini
+
+    def test_a_later_deciding_page_is_shown_alone_in_one_call(self):
+        for page in (2, 3):
+            with self.subTest(page=page):
+                out, one, stacked, gemini = self._approve(page)
+                self.assertEqual(gemini.call_count, 1)
+                self.assertEqual(gemini.call_args.kwargs['image'], f'PNG{page}'.encode())
+                one.assert_called_once_with(_PDF, page)
+                stacked.assert_not_called()
+                self.assertEqual(out['fields']['has_stamp'], 'yes')
+
+    def test_page_1_deciding_keeps_the_stacked_pages(self):
+        for page in (None, 1):
+            with self.subTest(page=page):
+                _out, one, stacked, gemini = self._approve(page)
+                self.assertEqual(gemini.call_args.kwargs['image'], b'STACKED')
+                one.assert_not_called()
+
+    def test_a_deciding_page_that_does_not_render_is_our_failure_with_no_call(self):
+        from apps.scholarship.income_declaration import APPROVAL_ERROR
+        out, _one, _stacked, gemini = self._approve(3, pngs=(b'PNG1', b'PNG2'))
+        gemini.assert_not_called()
+        self.assertEqual(out[APPROVAL_ERROR], 'no image')

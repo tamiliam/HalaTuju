@@ -57,7 +57,8 @@ MODELS = {
         'constant': (f'{_G}/salary_doc.py', 'MODEL_VERSION'),
         'files': [f'{_G}/salary_doc.py', f'{_G}/declaration_doc.py'],
         'pins': [(f'{_G}/results_doc.py', '_any_token'),
-                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum')],
+                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum'),
+                 (f'{_APP}/income_engine/utilities.py', '_RANGE_MAX_SPAN')],   # #88 v3a: a wage-line range (TD-807)
     },
     'electricity_doc': {
         'constant': (f'{_G}/electricity_doc.py', 'MODEL_VERSION'),

@@ -260,25 +260,30 @@ SALARY_MAX_PAGES = 3
 
 
 def _with_later_pages(doc, image: bytes, page1_text, read) -> dict:
-    """The later pages of a scanned salary slip PDF: ``{pages_text, pages_read, pages_failed}``, or ``{}`` (any other
-    type, a page 1 that read nothing, a one-page file: no further call). ``pages_text`` is page 1's text joined
+    """The later pages of a scanned salary slip PDF: ``{pages_text, pages_read, pages_failed, pages_at}``, or ``{}`` (any
+    other type, a page 1 that read nothing, a one-page file, or (v3a) a page 1 the salary model does not read as
+    not_salary, since only then may a later page decide: no further call). ``pages_text`` is page 1's text joined
     (`salary_doc.PAGE_BREAK`, page order) with pages 2 to `SALARY_MAX_PAGES`, each read by ``read(png)`` (one Vision
     call). A later page that fails to render, errs or reads nothing is left out and counted in ``pages_failed`` (a
-    failed render ends the pages there: `pdf_page_pngs`). Small ints and the text only; ``text`` itself is not touched."""
+    failed render ends the pages there: `pdf_page_pngs`). ``pages_at`` (v3a) is the PDF page number of each text
+    read, so the approval rule shows the page that decided. Small ints and the text only; ``text`` is not touched."""
     if getattr(doc, 'doc_type', None) != 'salary_slip' or not (page1_text or '').strip():
         return {}
     from .. import pdf_pages
-    from ..genuineness.salary_doc import PAGE_BREAK
+    from ..genuineness.salary_doc import PAGE_BREAK, salary_genuineness
+    if salary_genuineness(page1_text).get('status') != 'not_salary':
+        return {}
     count = pdf_pages.pdf_page_count(image)
     if count <= 1:
         return {}
-    texts = [page1_text]
-    for png in pdf_pages.pdf_page_pngs(image, SALARY_MAX_PAGES)[1:]:
+    texts, at = [page1_text], [1]
+    for n, png in enumerate(pdf_pages.pdf_page_pngs(image, SALARY_MAX_PAGES)[1:], 2):
         r = read(png) or {}
         if not r.get('error') and (r.get('text') or '').strip():
             texts.append(r['text'])
+            at.append(n)
     return {'pages_text': PAGE_BREAK.join(texts), 'pages_read': len(texts),
-            'pages_failed': min(count, SALARY_MAX_PAGES) - len(texts)}
+            'pages_failed': min(count, SALARY_MAX_PAGES) - len(texts), 'pages_at': at}
 
 
 def ocr_document_full(doc) -> dict:
