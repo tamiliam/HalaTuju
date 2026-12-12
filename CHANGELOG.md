@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: S6e sprint part 1b-list - the Scholars list, the Overview Scholars section and the mentor cards (2026-12-12, web only, not live)
+
+- **Scholars list** (`/admin/scholars`): header "{gift} Scholars" with a count, five dropdowns (Status, Results with Overdue, Mentoring, Mentor, Intake), removable chips for what has no dropdown (`standing=below_minimum`, `rhythm=`), seven columns for an admin (a mentor sees Scholar, Year, Course, Results, Next due and Last met), the whole row opens the file, hairline rows plus a Filters and Sort sheet on a phone. Everything the viewer may use is drawn from served data (the rows' keys, scope, the Mentoring door), never a role name. The old summary tiles and the Last activity column are gone. Prev/next from the file carries `offset` and `listTotal` (`SCHOLARS_LIST_NAV`).
+- **Overview**: new customisable section `scholars` (Scholars tiles; Mentoring tiles only when served); each tile links to the list with its served `filter`.
+- **Mentor cards**: `meeting_due`, `first_meeting`, `results_overdue`, `asked_help` open the list from the served `filter`; `mentees` and `not_met` retired.
+- Strings: new en keys `admin.scholars.list.*`, `admin.programmeOverview.scholars.*`, `admin.programmeOverview.sections.scholars`, `admin.overview.meetingDue`, `firstMeeting`, `resultsOverdue`; ms/ta drafts flagged for Sol. Removed unused keys: `admin.scholars.{summary,filtersLabel,searchPlaceholder,askedForHelpNote,tile.*,filter.all,filter.overdue,col.lastActivity}`, `admin.overview.{mentees,notMet}`.
+
 ### feat: S6e sprint part 1 (laptop, s6e-mentor-scholars) - a mentor on the Scholars page, server only (2026-12-11, not live)
 
 Owner Q1 (11 Dec 2026) and the Results answer the same day. Plan `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` section 3; deploy order and deviations `docs/plans/s6e-deploy-order.md`. Server only; the screens are part 2, and part 1 must go live WITH part 2. No migration.

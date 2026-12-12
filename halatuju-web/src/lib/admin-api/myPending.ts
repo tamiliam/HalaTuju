@@ -14,13 +14,15 @@ export type PendingKey =
   | 'wallet_credits' | 'qc_awaiting'
   | 'award_withdrawals'   // A1.13b: withdrawal requests waiting for THIS checker's decision
   | 'my_open' | 'my_due_soon' | 'my_overdue'
-  | 'mentees' | 'not_met' | 'asked_help'
+  | 'meeting_due' | 'first_meeting' | 'results_overdue' | 'asked_help'   // S6e: a mentor's four cards
 
 export interface PendingCard {
   key: PendingKey
   count: number
   due_soon?: number
   oldest_days?: number
+  /** S6e: a mentor card's Scholars-list query (`rhythm` / `mentoring` / `standing`, and `mentor`): the link is built from it. */
+  filter?: Record<string, string | number>
 }
 
 export async function getMyPending(options?: ApiOptions) {

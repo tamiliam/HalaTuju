@@ -36,6 +36,7 @@ export interface LayoutRow {
  */
 export const SECTION_KEYS = [
   'funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction',
+  'scholars',
 ] as const
 
 /** Set one row's flag, leaving the order alone. Returns a NEW list — never mutates. */

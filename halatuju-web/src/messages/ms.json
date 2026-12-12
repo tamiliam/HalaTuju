@@ -3487,8 +3487,9 @@
       "myOpen": "Kes terbuka anda",
       "myDueSoon": "Hampir tamat tempoh",
       "myOverdue": "Lewat",
-      "mentees": "Mentee anda",
-      "notMet": "Belum ditemui",
+      "meetingDue": "Pertemuan perlu diadakan",
+      "firstMeeting": "Pertemuan pertama perlu diadakan",
+      "resultsOverdue": "Keputusan tertunggak",
       "askedHelp": "Meminta bantuan",
       "awardWithdrawals": "Tarik balik untuk diputuskan"
     },
@@ -7133,25 +7134,12 @@
       "title": "Penerima biasiswa",
       "subtitle": "Pelajar yang dibiayai, dari penerimaan anugerah hingga penutupan.",
       "search": "Cari",
-      "searchPlaceholder": "Nama, IC atau no. permohonan",
-      "summary": "Ringkasan",
-      "filtersLabel": "Tunjukkan",
       "loadFailed": "Tidak dapat memuatkan senarai penerima.",
       "empty": "Belum ada penerima di sini.",
       "emptySearch": "Tiada penerima sepadan dengan carian itu.",
       "closed": "Ditutup",
-      "tile": {
-        "inProgramme": "Dalam program",
-        "onHold": "Ditangguhkan",
-        "probation": "Percubaan",
-        "readyToClose": "Sedia ditutup",
-        "belowMinimum": "Prestasi rendah",
-        "resultsOverdue": "Keputusan lewat"
-      },
       "filter": {
-        "all": "Semua",
         "underperforming": "Prestasi rendah",
-        "overdue": "Keputusan lewat",
         "closed": "Ditutup",
         "noMentor": "Tiada mentor",
         "askedForHelp": "Minta bantuan",
@@ -7164,7 +7152,6 @@
         "cgpa": "PNGK terkini",
         "standing": "Kedudukan",
         "mentor": "Mentor",
-        "lastActivity": "Aktiviti terakhir",
         "nextDue": "Tarikh akhir seterusnya"
       },
       "standing": {
@@ -7576,7 +7563,44 @@
         }
       },
       "askedForHelp": "Minta bantuan",
-      "askedForHelpNote": "\"Minta bantuan\" bermaksud pelajar menjawab ya atau tidak pasti untuk bantuan permohonan universiti atau biasiswa semasa memohon, atau staf menandakan mereka untuk bimbingan mentor. Mentor dan pertemuan tidak pernah dikongsi dengan penaja atau rakan kongsi.",
+        "list": {
+          "title": "Pelajar {programmeName}",
+          "countSubtitle": "{count} pelajar",
+          "searchAdmin": "Cari mengikut nama, kursus atau institusi",
+          "searchMentor": "Cari pelajar anda mengikut nama",
+          "back": "Pelajar",
+          "any": "Mana-mana",
+          "filters": "Tapis",
+          "sortLabel": "Isih",
+          "sort": {
+            "name": "Nama",
+            "year": "Tahun",
+            "cgpa": "Keputusan",
+            "due": "Tarikh akan datang",
+            "met": "Terakhir bertemu"
+          },
+          "filterStatus": "Status",
+          "filterResults": "Keputusan",
+          "filterMentoring": "Mentoring",
+          "filterMentor": "Mentor",
+          "filterIntake": "Pengambilan",
+          "overdue": "Tertunggak",
+          "overdueDays": "Tertunggak {count} hari",
+          "yearN": "Tahun {n}",
+          "since": "sejak {month}",
+          "removeFilter": "Buang tapisan: {label}",
+          "rhythm": {
+            "meeting_due": "Pertemuan perlu diadakan",
+            "first_meeting": "Pertemuan pertama perlu diadakan",
+            "not_met": "Tidak bertemu mengikut masa"
+          },
+          "col": {
+            "scholar": "Pelajar",
+            "year": "Tahun",
+            "results": "Keputusan",
+            "lastMet": "Terakhir bertemu"
+          }
+        },
       "mentorConcerned": "Mentor bimbang",
       "surveys": {
         "card": "Jawapan penerima biasiswa ini kepada tinjauan anda ada di tab Tinjauan.",
@@ -7783,13 +7807,33 @@
         "error": "Susun atur tidak dapat disimpan.",
         "refused": "Susun atur ditolak: {name}."
       },
+        "scholars": {
+          "scholarsRow": "Pelajar",
+          "mentoringRow": "Mentoring",
+          "meetEvery": "Bertemu setiap {days} hari",
+          "tiles": {
+            "in_programme": "Dalam program",
+            "on_track": "Di landasan",
+            "probation": "Percubaan",
+            "on_hold": "Ditahan",
+            "ready_to_close": "Sedia ditutup",
+            "below_minimum": "Prestasi rendah",
+            "results_overdue": "Keputusan tertunggak",
+            "no_mentor": "Tiada mentor",
+            "asked_for_help": "Minta bantuan",
+            "mentor_concerned": "Mentor bimbang",
+            "not_met": "Tidak bertemu mengikut masa",
+            "not_met_days": "Tidak bertemu dalam {days} hari"
+          }
+        },
       "sections": {
         "funnel": "Permohonan",
         "money": "Wang",
         "attention": "Perlu perhatian",
         "applications_series": "Permohonan dan tajaan mengikut masa",
         "money_series": "Wang mengikut masa",
-        "ai_prediction": "Ramalan AI"
+        "ai_prediction": "Ramalan AI",
+        "scholars": "Pelajar"
       },
       "allHidden": "Setiap panel pada Gambaran keseluruhan ini telah dimatikan untuk organisasi anda. Pentadbir organisasi boleh menghidupkannya semula melalui Sesuaikan.",
       "funnel": {
