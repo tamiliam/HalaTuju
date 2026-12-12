@@ -498,8 +498,13 @@ def _relationship_entry(member, ic_payload, bc, gl):
         elif source == 'gl' and gl is not None and isinstance(gl.get('guardianship_check'), dict):
             lists.append((track, doc_chips_relationship.v11_guardianship_rows(gl, gl['guardianship_check'])))
         elif source == 'link' and ic_payload is not None and isinstance(ic_payload.get('income_ic_check'), dict):
-            lists.append((track, doc_chips_identity.v11_parent_ic_rows(
-                ic_payload, ic_payload['income_ic_check'], officer=True)))
+            rows = doc_chips_identity.v11_parent_ic_rows(ic_payload, ic_payload['income_ic_check'], officer=True)
+            if member == 'father':
+                # His name link is his proof, so a link nobody can judge is no link (red, the same 6 points),
+                # never a free grey. A card still being read keeps its Waiting row.
+                rows = [('relationship', 'not', doc_chips_identity._V12_NO_NAME_LINK, False)
+                        if r == ('relationship', 'unknown', 'unknown', False) else r for r in rows]
+            lists.append((track, rows))
     best = doc_chips_relationship.v11_best_relationship([rows for _t, rows in lists])
     for track, rows in lists:
         if any(r is best for r in rows):
@@ -558,6 +563,25 @@ def _str_route(application, str_doc, s, bc, gl):
                                        ic, _relationship_entry(member, ic_p, bc, gl)]}
 
 
+def _income_proof_rows(doc, p):
+    """The payslip's or EPF's rows, with the Type row the serializer keeps back (a suspect slip is not shown
+    as a chip). Same facts as the live rules: an informal slip with no stamp, signature or issuing body is
+    red like a support letter (key document, Route 3 Type; ruling 2A), one not checked for them yet is grey
+    like a letter's, and a slip flagged as possibly fake (``proof_flagged``, TD-410) is amber. An approved
+    informal slip keeps counting, with no Type row."""
+    from .doc_chips_income import _V12_NOT_SERVED, _V12_UNAPPROVED, v11_income_proof_rows
+    from .income_declaration import approval_missing, approval_unchecked
+    from .income_shown import proof_flagged
+    rows = v11_income_proof_rows(p)
+    if any(r[0] == 'type' for r in rows):
+        return rows
+    if approval_unchecked(doc):
+        return [('type', 'unknown', _V12_NOT_SERVED, False), *rows]
+    if approval_missing(doc):
+        return [('type', 'not', _V12_UNAPPROVED, False), *rows]
+    return [('type', 'partial', 'suspect', False), *rows] if proof_flagged(doc, doc.doc_type) else rows
+
+
 def _earner_entries(application, member, s, bc, gl):
     """One earner's entries: the income document, their IC against it, their Relationship. The DOCUMENTS on
     file decide formal or informal (principle 7: with proof for two routes, the one with fewer points): the
@@ -578,7 +602,7 @@ def _earner_entries(application, member, s, bc, gl):
             continue
         informal, p = doc_type == 'income_support_doc', _income_payload(doc, s)
         proof = (_entry('support_doc', doc_chips_income.v11_support_doc_rows(p)) if informal else
-                 _entry('income_proof', doc_chips_income.v11_income_proof_rows(p)))
+                 _entry('income_proof', _income_proof_rows(doc, p)))
         choices.append(entries(informal, proof, doc))
     if not choices:
         informal = member_is_informal(application, member)

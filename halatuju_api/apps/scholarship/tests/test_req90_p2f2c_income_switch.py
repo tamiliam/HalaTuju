@@ -191,6 +191,52 @@ class AdapterFaultTests(IncomeSwitchBase):
         self.assertCard(app, CERTAIN, 0)
 
 
+class FalseCertainTests(IncomeSwitchBase):
+    """Sets that scored 0 although a proof in them proves nothing."""
+
+    def one_name_student(self):
+        app = self.app()
+        app.profile.name = 'AH HOCK'
+        app.profile.save()
+        self.slip(app, name='TAN AH KOW')
+        self.ic(app, name='TAN AH KOW')
+        return app
+
+    def test_a_father_whose_name_link_cannot_be_judged_needs_a_paper(self):
+        """Key document, Relationship: with no birth certificate the father's name must sit inside the
+        student's. A name that carries no father's name proves nothing: no link, red, 3 x 2."""
+        self.assertCard(self.one_name_student(), UNVERIFIABLE, 6)
+
+    def test_a_brothers_unjudged_link_still_costs_nothing(self):
+        app = self.app(earner='brother', members=('brother',), occupation='')
+        self.ic(app, 'brother', 'AH SENG', BROTHER_NRIC)
+        self.slip(app, 'brother', 'AH SENG', BROTHER_NRIC)
+        self.assertCard(app, CERTAIN, 0)
+
+    def informal(self, app, seen, **fields):
+        self.ic(app)
+        slip = self.slip(app, more={'authenticity': {'status': 'suspect', 'probability': 0.5, 'doc_seen': seen}})
+        slip.vision_fields['fields'].update(fields)
+        slip.save()
+        return app
+
+    def test_an_informal_payslip_with_no_approver_is_red(self):
+        """Key document, Route 3 Type: no stamp or signature = red, 3 x 2."""
+        for seen in ('informal', 'declaration'):
+            app = self.informal(self.app(), seen, issuer_header='', approver_name='', approver_title='',
+                                has_stamp_or_signature='no')
+            self.assertCard(app, UNVERIFIABLE, 6)
+
+    def test_an_informal_payslip_not_checked_for_an_approver_is_never_certain(self):
+        self.assertCard(self.informal(self.app(), 'declaration'), PROBABLE)
+
+    def test_an_approved_informal_payslip_still_counts_in_full(self):
+        self.assertCard(self.informal(self.app(), 'informal', **APPROVED_INFORMAL_FIELDS), CERTAIN, 0)
+
+    def test_a_payslip_flagged_as_possibly_fake_costs_its_type(self):
+        self.assertCard(self.informal(self.app(), 'private'), PROBABLE, 2)
+
+
 class GenuinenessLineTests(IncomeSwitchBase):
     """The ``document_not_genuine`` reason line stays on the Income fact (lead ruling 2026-12-12)."""
     SUSPECT = {'authenticity': {'status': 'suspect'}}
