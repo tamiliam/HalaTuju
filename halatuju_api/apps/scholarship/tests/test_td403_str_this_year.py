@@ -189,7 +189,8 @@ class ThisYearsStrPasses(TestCase):
                 app, _ = _family(route, year='')
                 self.assertEqual(_income_gate(app), [])
                 if route == 'str':
-                    self.assertEqual(_fact_band(_income_fact(app)), 'Probable')
+                    # Key document v1.3, line 546: a year that did not read is amber, 1 point = Certain.
+                    self.assertEqual(_fact_band(_income_fact(app)), 'Certain')
 
 
 class ALaterYearsPageDoesNotCountAndBlamesNobody(TestCase):
@@ -222,7 +223,8 @@ class ALaterYearsPageDoesNotCountAndBlamesNobody(TestCase):
         self.assertEqual(verdict_for_document(str_doc), 'str_not_current')   # the neutral "show it's approved" coach
         self.assertEqual(doc_match_verdict(str_doc), 'insufficient')         # never closes an ask, never "mismatch"
         fact = _income_fact(app)
-        self.assertEqual(_fact_band(fact), 'Unsure')                         # was Certain off a 2027 'Lulus'
+        # Key document v1.3, line 540: a year that is not this year is red, 3 points = Probable (was Unsure).
+        self.assertEqual(_fact_band(fact), 'Probable')                       # was Certain off a 2027 'Lulus'
         statuses = [i['params'].get('status') for i in fact['unresolved'] if i['code'] == 'str_not_current']
         self.assertEqual(statuses, ['future'])
 

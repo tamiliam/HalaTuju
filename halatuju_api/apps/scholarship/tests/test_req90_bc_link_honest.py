@@ -139,7 +139,8 @@ class TestStrVerifiedBcEyeCheck(_Base):
         app, bc = self._case(child_nric=FAR_IC)
         self.assertEqual(student_bc_check(bc)['link'], 'amber')
         status, evidence, unresolved = self._income(app)
-        self.assertEqual(status, 'recommend')
+        # Key document v1.3, line 545: STR all green and Relationship amber (a side scores 4-5) = 2 points = Probable (was Unsure).
+        self.assertEqual(status, 'review')
         self.assertIn('str_verified', evidence)
         self.assertEqual(unresolved, [NEW_CODE])
 
@@ -147,7 +148,8 @@ class TestStrVerifiedBcEyeCheck(_Base):
         # B+B is AMBER in the link table; only G+B with an exact number is blue.
         app, _ = self._case(child=FAR_NAME, mother=FAR_NAME)
         status, _, unresolved = self._income(app)
-        self.assertEqual(status, 'recommend')
+        # Key document v1.3, line 545: STR all green and Relationship amber (a side scores 4-5) = 2 points = Probable (was Unsure).
+        self.assertEqual(status, 'review')
         self.assertEqual(unresolved, [NEW_CODE])
 
     def test_red_link_is_unchanged(self):
@@ -181,14 +183,16 @@ class TestFatherThroughTheChain(_Base):
         app = self._father_case(child='DIVYAA A/P RAMAN', child_nric='030303-14-0809')
         status, evidence, unresolved = self._income(app)
         self.assertIn('str_verified', evidence)
-        self.assertEqual(status, 'recommend')
+        # Key document v1.3, line 545: STR all green and Relationship amber (a side scores 4-5) = 2 points = Probable (was Unsure).
+        self.assertEqual(status, 'review')
         self.assertEqual(unresolved, [NEW_CODE])
 
     def test_amber_child_row_gives_the_new_reason(self):
         app = self._father_case(child_nric=FAR_IC)
         status, evidence, unresolved = self._income(app)
         self.assertIn('str_verified', evidence)
-        self.assertEqual(status, 'recommend')
+        # Key document v1.3, line 545: STR all green and Relationship amber (a side scores 4-5) = 2 points = Probable (was Unsure).
+        self.assertEqual(status, 'review')
         self.assertEqual(unresolved, [NEW_CODE])
 
     def test_red_child_row_is_unchanged(self):

@@ -358,21 +358,24 @@ class TestReviewFix2StrPrecedenceStillSettles(_ReviewFixtures, TestCase):
 
     def test_convert_child_current_str_is_amber_with_the_controls_tickets(self):
         today, now = self._pair('cv', _CONVERT_STUDENT, _CONVERT_CARD, _CONVERT_CONTROL)
-        ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+        # Key document v1.3, lines 156 + 661: the father's name link is not confirmed (marker out of place), so the Relationship chip scores 2 = Probable (was Unsure).
+        ti, ni = self._assert_settles_like_the_control(today, now, 'review')
         self.assertEqual((ti['status'], ti['unresolved']), ('verified', []))
         self.assertEqual([i['code'] for i in ni['unresolved']],
                          ['income_not_means_tested', 'father_marker_out_of_place'])
 
     def test_brother_card_current_str_is_amber_with_the_controls_tickets(self):
         today, now = self._pair('bc', 'DEVAN A/L ARUMUGAM', _BROTHER_CARD, _FATHER_CARD)
-        ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+        # Key document v1.3, lines 156 + 661: the father's name link is not confirmed (marker out of place), so the Relationship chip scores 2 = Probable (was Unsure).
+        ti, ni = self._assert_settles_like_the_control(today, now, 'review')
         self.assertEqual((ti['status'], ti['unresolved']), ('verified', []))
 
     def test_means_tested_gift_names_the_interview_item(self):
         from unittest import mock
         with mock.patch('apps.scholarship.income_engine.income_test_configured', return_value=True):
             today, now = self._pair('mt', _CONVERT_STUDENT, _CONVERT_CARD, _CONVERT_CONTROL)
-            ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+            # Key document v1.3, lines 156 + 661: the father's name link is not confirmed (marker out of place), so the Relationship chip scores 2 = Probable (was Unsure).
+            ti, ni = self._assert_settles_like_the_control(today, now, 'review')
         self.assertEqual(ti['status'], 'verified')
         self.assertEqual([i['code'] for i in ni['unresolved']],
                          ['income_unverified_needs_interview', 'father_marker_out_of_place'])
