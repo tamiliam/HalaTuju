@@ -8222,6 +8222,9 @@
       },
       "resent": "Jemputan dihantar semula.",
       "resendFailed": "Kami tidak dapat menghantarnya. Baris di bawah menunjukkan apa yang berlaku.",
+      "adminInviteOrgAdminOnly": "Hanya pentadbir organisasi boleh menjemput Pentadbir.",
+      "adminInviteNeedsKeys": "Anda tidak boleh menjemput Pentadbir kerana anda tidak memegang setiap kebenaran yang diberikan kepada Pentadbir baharu.",
+      "reviewerInviteNeedsKeys": "Anda tidak boleh menjemput Penyemak kerana anda tidak memegang setiap kebenaran yang diberikan kepada Penyemak baharu.",
       "cancel": "Batalkan jemputan",
       "cancelConfirm": "Batalkan jemputan kepada {email}? Pautannya tidak akan berfungsi lagi. Jika mereka dijemput ke dalam kumpulan, mereka dikeluarkan daripadanya, dan anda boleh menjemput alamat yang sama sekali lagi kemudian.",
       "cancelled": "Jemputan dibatalkan.",
@@ -9194,7 +9197,7 @@
         "desc": "Dibuka dengan mana-mana suis pada tab ini."
       },
       "invitations": {
-        "desc": "Lihat jemputan yang dihantar untuk menyertai pasukan. Ubah juga menyunting kata-kata e-mel jemputan organisasi anda."
+        "desc": "Lihat jemputan untuk menyertai pasukan. Ubah menghantar, menghantar semula dan membatalkannya, termasuk jemputan Penyemak (hanya oleh sesiapa yang memegang setiap kebenaran yang diberikan kepada Penyemak baharu, atau oleh pentadbir organisasi) dan jemputan Pentadbir hanya oleh pentadbir organisasi, serta menyunting kata-kata e-mel jemputan organisasi anda sendiri."
       },
       "team": {
         "desc": "Lihat jadual pasukan dan senarai Mentor."
@@ -9244,7 +9247,7 @@
         "name": "Kuasa pentadbir organisasi",
         "desc": "Ditetapkan oleh HalaTuju untuk pentadbir organisasi. Hanya HalaTuju boleh mengubahnya.",
         "power": {
-          "manage_team": "Mengurus pasukan: menjemput orang, mengubah apa yang mereka boleh buat, mengeluarkan mereka",
+          "manage_team": "Mengurus pasukan: mengubah apa yang orang boleh buat, mengeluarkan mereka",
           "pay_bill": "Membayar bil HalaTuju",
           "approve_requests": "Meluluskan permintaan kepada pasukan HalaTuju",
           "payment_runs": "Melihat larian pembayaran dan membina larian baharu",

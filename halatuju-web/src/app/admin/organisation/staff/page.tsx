@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { useT } from '@/lib/i18n'
 import { holdsDoor, mayOpen } from '@/lib/pageGuard'
-import { hasPerm } from '@/lib/staffPermissions'
 import { refusalOf } from '@/lib/staffRefusals'
 import { teamTabHref } from '@/lib/teamPaths'
 import {
@@ -99,12 +98,11 @@ const asStaffRow = (row: InvitationRow) =>
 export default function OrganisationInvitationsPage() {
   const { token, role } = useAdminAuth()
   const { t } = useT()
-  // M3c list W: the keys the server reads. Sending or cancelling an invitation (sponsor, source,
-  // mentor) is the door `invitations` (`invitations.edit`); inviting or resending STAFF is
-  // `manage_team` (`AdminInviteView`, `AdminResendView`).
+  // M3c list W: the key the server reads. P2 (TD-964, owner 12 Dec 2026): EVERY action here, staff
+  // included, is the door `invitations` (`invitations.edit`); which staff roles this person may
+  // invite is the served `invitable_roles` (the server's ceiling), never worked out here.
   const mayInvite = holdsDoor(role, 'invitations')
-  const mayStaff = hasPerm(role, 'manage_team')
-  const canManage = mayInvite || mayStaff
+  const canManage = mayInvite
   const mayView = mayOpen('/admin/organisation/staff', role)   // T1: with the served tables
 
   const { message, setMessage, busy, busyId, invite, resend } = useStaffAdmin(token)
@@ -306,7 +304,7 @@ export default function OrganisationInvitationsPage() {
   // TD-501 (A1.3 review): the server's own list for the organisation the invite binds to, so a
   // super is never offered a gift that the invite would then refuse.
   const reviewerGiftChoices = data?.reviewer_programmes ?? []
-  const canInviteHere = kind === 'sponsors' ? mayInvite : mayStaff && invitable.length > 0
+  const canInviteHere = kind === 'sponsors' ? mayInvite : mayInvite && invitable.length > 0
 
   return (
     <div>
@@ -434,6 +432,19 @@ export default function OrganisationInvitationsPage() {
                   : subRole === 'reviewer' ? t('admin.invitations.reviewerGiftHelp')
                   : undefined} />
             </form>
+          ) : kind === 'admins' && mayInvite && data?.kind === 'admins' ? (
+            // P2 review round 1 (LOW-5), round 3 (LOW-B): the served ceiling offers no Admin; say the SERVED
+            // reason ('keys': an organisation admin missing a key an Admin starts with; else not an org admin).
+            data.refused_roles?.admin === 'keys' ? (
+              <p className="mt-4 text-sm text-ground-600" data-testid="admin-invite-needs-keys">
+                {t('admin.invitations.adminInviteNeedsKeys')}</p>
+            ) : (
+              <p className="mt-4 text-sm text-ground-600" data-testid="admin-invite-org-admin-only">
+                {t('admin.invitations.adminInviteOrgAdminOnly')}</p>
+            )
+          ) : kind === 'reviewers' && mayInvite && data?.kind === 'reviewers' && data.refused_roles?.reviewer ? (
+            <p className="mt-4 text-sm text-ground-600" data-testid="reviewer-invite-needs-keys">
+              {t('admin.invitations.reviewerInviteNeedsKeys')}</p>
           ) : null}
         </div>
 

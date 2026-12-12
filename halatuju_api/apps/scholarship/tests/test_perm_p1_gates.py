@@ -152,6 +152,41 @@ class TestTheWitnessCardAsksApplicationsChange(_TwoOrganisations):
                 self.assertEqual(r.json(), {'sources': [
                     {'id': self.src_a.pk, 'code': 'p1-own', 'name': 'P1-OWN'}]})
 
+    def test_a_switched_off_or_hidden_source_is_refused_as_the_card_never_offers_it(self):
+        for code in ('p1-off', 'p1-hidden'):
+            with self.subTest(code=code):
+                r = self.patch(self.students_edit, code)
+                self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_organisation'))
+        self.app.refresh_from_db()
+        self.assertIsNone(self.app.witness_org_id)
+
+    def test_the_witness_already_set_may_be_saved_again_after_it_is_switched_off(self):
+        self.app.witness_org = self.src_a_off
+        self.app.save(update_fields=['witness_org'])
+        self.assertEqual(self.patch(self.students_edit, 'p1-off').status_code, 200)
+
+    def test_another_organisations_source_by_number_is_refused(self):
+        r = self.patch(self.students_edit, str(self.src_b.pk))
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_organisation'))
+        self.assertEqual(self.patch(self.students_edit, str(self.src_a.pk)).status_code, 200)
+
+    def test_past_the_award_the_scholar_file_key_decides_as_for_every_case_write(self):
+        """An awarded case is past the award, where every case write asks Manage scholar files
+        (`scholars.approve`) and a read of the case (`may_write_case`): Applications Change alone is
+        refused there, and with the scholar-file key added it passes."""
+        awarded = make_application('awarded', cohort=self.app.cohort)
+        alone = exact(self.org_a, ['see_all', 'students.edit'])
+        both = exact(self.org_a, ['see_all', 'students.edit', 'scholars.approve'])
+        files_only = exact(self.org_a, ['see_all', 'scholars.approve'])
+        self.assertEqual(self.get(alone, awarded).status_code, 403)
+        self.assertEqual(self.patch(alone, 'p1-own', awarded).status_code, 403)
+        self.assertEqual(self.patch(files_only, 'p1-own', awarded).status_code, 403)
+        self.assertEqual(self.get(both, awarded).status_code, 200)
+        r = self.patch(both, 'p1-own', awarded)
+        self.assertEqual(r.status_code, 200, r.content)
+        awarded.refresh_from_db()
+        self.assertEqual(awarded.witness_org_id, self.src_a.pk)
+
     def test_the_choices_ask_the_same_door(self):
         for who, expected in ((self.sources_edit, 403), (self.no_key, 403), (self.students_edit_b, 404)):
             with self.subTest(keys=who.permissions, org=who.owning_organisation_id):
