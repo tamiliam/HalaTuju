@@ -10888,6 +10888,25 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-12 (Opus review of S6e 1c; not fixed, owner freeze).** `reads_application` and `_scoped_application` in `halatuju_api/apps/scholarship/views_admin/base.py` state the same rule, and the second does not call the first. The Scholars file (S6e 1c, not live yet) uses `reads_application` to decide who gets the scholar's contact details. A later tightening made only in `_scoped_application` would leave those details served to seats that the case detail refuses. Today both give the same answer. Fix idea: make `_scoped_application` decide with `reads_application(admin, app)`, after the audit, and keep the S6e equivalence test green. *(Team Work lane, S6e)*
 
+### [TD-976] "Allow more uploads" showed on closed cases, and a reviewer could not use it ✅ RESOLVED (2026-12-12)
+
+**Closed by the grant-button change, live 2026-12-12 (21:00 train, b5bf4179a; owner freeze exception).** The link now shows only where the student can still send that document. A reviewer can use it on the cases assigned to them, under the `review` permission. Code comments and tests name this entry by its old alias, `TD-NEW-grant-button-closed-case`.
+
+### [TD-977] A salary voucher's pay month can read one month too new when the wage line gives no year - low
+
+**Raised 2026-12-12 (#88 review; known bug, accepted by the owner: "put it as a known bug to be fixed later").** When a wage line gives its month with no year and a full pay date follows, the pay date's month is served: "Gaji bulan Mac pada 5 April 2026" gives April. The same happens with a day range before a pay date: "Gaji 1-31 Mac 2026 - 5 April 2026" gives April. No test states this result as correct. Alias: `TD-NEW-voucher-wage-month-no-year`. Fix idea: a wage month with no year takes its year from the pay date, and the pay date's own month is never the pay month. *(#88)*
+
+### [TD-978] The salary voucher rule refuses a description that puts the date before the wage word - medium
+
+**Raised 2026-12-12 (#88, after the release; not fixed, owner freeze and two deploys already used).** The stored voucher that started #88 still reads not_salary. Its description cell reads like "30 Sep 2026 SALARY". `voucher_markers` in `genuineness/salary_doc.py` wants the wage word close after the description heading, or a month and year after the wage word, so this order fails. Title, payee, month and amount all pass. This comes from the owner's picture and synthetic text through the live code; the stored OCR text was not read, so a misread word could be a second cause.
+
+Three parts, to be built together:
+1. Accept an optional day, a month name and a 4-digit year directly before the wage word. Refuse it when the next word shows that it is not a wage (report, processing, fee, account, survey, increment, deduction, certificate). The same check must cover "for salary report", which passes today.
+2. `wage_line_month` must read a month directly before the wage word too. Today it looks only after it, so the AI's month (the oldest page) would stay.
+3. `_decide_pages` lets a later page count only when page 1 is not_salary. With part 1 alone, the oldest page becomes a voucher and decides. The newest voucher page must win. **This changes the "page 1 decides" rule, so the owner decides it first.**
+
+Also: `voucher_marker_check` prints only the deciding page, or page 1. It should print every page. *(#88)*
+
 ### [TD-923] The student's copy of a document still carries raw read keys the student page does not use - low
 
 **Raised 2026-12-07 (TD-848 review round 1, outside its diff; not fixed, owner freeze).** TD-848 removed the free-text `warnings` from the student's copy of `vision_fields`. The review found that the same copy still carries other raw keys of the stored read: `authenticity.reason`, `error`, `ic_second_opinion_error`, `approval_read_error`, `capture`, `ic_second_opinion`, `_slip_ocr_diag`, `offer_reader_inputs` and `semester_reader_inputs`. Some hold free text or reader working data. The student sees only data about their own document, so this is not urgent. For the semester document's three fields, see TD-906. **Fix:** serve the student an allow-list of the keys the student pages read (`ApplicantDocumentSerializer.to_representation`, next to `_without_warnings` and `_without_institution`), with a test per student door, as `test_student_warnings_td848.py` does. Check each key against the student web code first: a key the page reads must stay. *(Bug Fix lane, TD-848)*
