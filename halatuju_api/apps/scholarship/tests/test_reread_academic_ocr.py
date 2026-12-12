@@ -179,10 +179,9 @@ class RereadAcademicOcr(TestCase):
 
     # ── review round 2: whole-verdict proofs ──
     def _verdict_state(self):
-        from apps.scholarship import services
+        from apps.scholarship.services.document_gate import document_codes
         from apps.scholarship.verdict_engine import build_verdict
-        return _canon([build_verdict(self.app), services.document_red_blockers(self.app, per_doc=True),
-                       services.document_unreadable_blockers(self.app, per_doc=True)])
+        return _canon([build_verdict(self.app), document_codes(self.app)])
 
     def test_a_slip_backfill_leaves_the_whole_verdict_byte_identical(self):
         profile = self.app.profile

@@ -17,7 +17,6 @@ from apps.scholarship.fact_bands import PROBABLE, RULE_NOT_MET, UNVERIFIABLE
 from apps.scholarship.income_route_follow import align_route_to_documents
 from apps.scholarship.models import Consent
 from apps.scholarship.services import income_gate as gate_module
-from apps.scholarship.services.blockers import income_doc_blockers
 from apps.scholarship.services.completeness import application_completeness
 from apps.scholarship.services.consent_blockers import (
     CHECKS_UNAVAILABLE, EVERY_SLOT, IC_SERVICE_DOWN, consent_blockers, consent_blocking_slots,
@@ -155,22 +154,21 @@ class SignAndSubmitAgreeTests(GateBase):
     def test_no_answer_with_good_papers_may_submit_before_the_route_is_aligned(self):
         app = self.papers(self.unanswered(), status='Lulus')
         self.assertEqual(self.assertAgree(app), [])
-        self.assertEqual(income_doc_blockers(app), [OPEN_QUESTION])           # the old rule, no longer asked
 
     def test_papers_the_old_rule_refused_and_the_card_passes_may_submit(self):
-        """Were pinned as known gaps: these students could sign, and the submit step then refused them."""
+        """Were known gaps: these students could sign, and the old submit rule then refused them. Both steps now
+        read the same card."""
         reading = {'student_verdict': '', 'error': 'service_unavailable', 'fields': {}}
         stranger = {'name': STRANGER, 'nric': STRANGER_NRIC}
         cases = {
-            'approved letter, no STR': ('str', self.letter, None, ['str_missing']),
-            'approved letter, salary route': ('salary', self.letter, None, ['income_evidence_missing:father']),
+            'approved letter, no STR': ('str', self.letter, None),
+            'approved letter, salary route': ('salary', self.letter, None),
             'approved letter beside a stranger STR': (
-                'str', self.letter, lambda a: self.str_(a, **stranger), ['str_not_household']),
-            'STR still being read': ('str', None, lambda a: self.str_(a, more=reading), [IC_SERVICE_DOWN]),
-            'EPF still being read': ('salary', lambda a: self.doc(a, 'epf', 'father', {}, more=reading), None,
-                                     ['income_evidence_missing:father']),
+                'str', self.letter, lambda a: self.str_(a, **stranger)),
+            'STR still being read': ('str', None, lambda a: self.str_(a, more=reading)),
+            'EPF still being read': ('salary', lambda a: self.doc(a, 'epf', 'father', {}, more=reading), None),
         }
-        for label, (route, paper, str_, old) in cases.items():
+        for label, (route, paper, str_) in cases.items():
             with self.subTest(label):
                 app = self.base(route=route, occupation='')
                 self.ic(app)
@@ -178,7 +176,6 @@ class SignAndSubmitAgreeTests(GateBase):
                     if add:
                         add(app)
                 app = self.aligned(app)
-                self.assertEqual(income_doc_blockers(app), old)
                 self.assertEqual(self.assertAgree(app), [])
 
     def test_a_red_card_waiting_on_another_paper_still_blocks(self):

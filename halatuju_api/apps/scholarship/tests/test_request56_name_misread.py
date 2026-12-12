@@ -16,9 +16,9 @@ from apps.scholarship.higher_results import match_verdict, student_higher_check
 from apps.scholarship.models import ApplicantDocument, Consent, FundingNeed, ScholarshipApplication
 from apps.scholarship.name_misread import LOOK_ALIKE_PAIRS, MIN_PART_LETTERS, one_letter_misread
 from apps.scholarship.resolution import doc_match_verdict
-from apps.scholarship.services.blockers import document_red_blockers
 from apps.scholarship.services.completeness import application_completeness
 from apps.scholarship.services.consent_blockers import consent_blockers
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.tests.factories import (
     clean_card_documents, make_application, make_student, matched_str_pair,
 )
@@ -153,7 +153,7 @@ class TestTheHigherResults(TestCase):
         self.assertEqual(student_higher_check(doc)['name'], 'partial')
         self.assertEqual(match_verdict(doc), 'ok')
         self.assertEqual(doc_match_verdict(doc), 'ok')
-        self.assertNotIn('higher_results_name_mismatch', document_red_blockers(app))
+        self.assertNotIn('academic_unverifiable', document_codes(app))     # the Academic card does not block
         self.assertTrue(application_completeness(app)['documents_done'])
         self.assertEqual(_academic_red_chips(app), 0)
         f = _academic(app)
@@ -190,7 +190,7 @@ class TestTheHigherResults(TestCase):
     def test_an_exact_match_is_unchanged(self):
         app, doc = self._upload(OWN, verdict='ok')
         self.assertEqual(_slip_name_status(doc), 'match')
-        self.assertNotIn('higher_results_name_mismatch', document_red_blockers(app))
+        self.assertNotIn('academic_unverifiable', document_codes(app))     # the Academic card does not block
         f = _academic(app)
         self.assertIn('higher_results_name_ok', {i['code'] for i in f['evidence']})
         self.assertNotIn('higher_results_name_near', {i['code'] for i in f['unresolved']})
@@ -207,7 +207,7 @@ class TestTheSpmSlip(TestCase):
     def test_a_one_letter_misread_passes_with_a_reviewer_note(self):
         app, doc = self._upload(MISREAD)
         self.assertEqual(_slip_name_status(doc), 'partial')
-        self.assertNotIn('results_slip_name_mismatch', document_red_blockers(app))
+        self.assertNotIn('academic_unverifiable', document_codes(app))     # the Academic card does not block
         self.assertTrue(application_completeness(app)['documents_done'])
         self.assertNotEqual(doc_match_verdict(doc), 'mismatch')
         self.assertNotEqual(verdict_for_document(doc), 'slip_name_mismatch')
@@ -274,7 +274,7 @@ class TestTheGenuinenessGate(TestCase):
         doc = _doc(app, 'results_slip', {'candidate_name': 'R0HANA A/P GOPAL', 'results': []},
                    verdict='name_mismatch')
         self.assertEqual(_slip_name_status(doc), 'partial')
-        self.assertNotIn('results_slip_name_mismatch', document_red_blockers(app))
+        self.assertNotIn('results_slip_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})
         unchecked = _doc(app, 'results_slip', {'candidate_name': 'R0HANA A/P GOPAL', 'results': []},
                          verdict='name_mismatch', genuineness='unchecked')
         self.assertEqual(_slip_name_status(unchecked), 'mismatch')
@@ -282,7 +282,7 @@ class TestTheGenuinenessGate(TestCase):
     def test_a_genuine_slip_passes(self):
         app, doc = self._slip('genuine')
         self.assertEqual(_slip_name_status(doc), 'partial')
-        self.assertNotIn('results_slip_name_mismatch', document_red_blockers(app))
+        self.assertNotIn('results_slip_name_mismatch', {i['code'] for i in _academic(app)['unresolved']})
         self.assertEqual(_academic_red_chips(app), 0)
 
     def test_a_suspect_slip_keeps_the_red_mismatch(self):

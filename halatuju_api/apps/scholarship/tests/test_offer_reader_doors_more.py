@@ -3,7 +3,7 @@
 * MONEY — `pathway_engine.course_start_year` / `started_before_cohort` (read by
   `award.proposed_award_amount`, `award.course_start_unknown`, `epf_evidence`): EXACTLY main's behaviour.
   The not_offer_letter ruling was taken out of S4 and deferred to a money sprint (owner, 2026-11-02).
-* `blockers.document_unreadable_blockers`, the reporting bonus (`offer_reporting_bonus`, read by
+* the document gate (`document_gate.document_codes`), the reporting bonus (`offer_reporting_bonus`, read by
   `verdict_ladder` and `promotion._offer_quality`), the IC the student is shown (`serializers` →
   `checklistsPathway.tsx`), the cockpit intake-year chip.
 * `offer_pathway_switch` across reader versions (an old hostel line vs a new name + campus), and
@@ -21,8 +21,8 @@ from apps.scholarship.offer_reader import clean_offer_fields
 from apps.scholarship.pathway_engine import (
     course_start_year, offer_pathway_switch, offer_reporting_bonus, student_offer_check)
 from apps.scholarship.promotion import is_pathway_switch
-from apps.scholarship.services.blockers import document_unreadable_blockers
-from apps.scholarship.tests.factories import make_application
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.tests.factories import clean_card_documents, make_application
 from apps.scholarship.tests.factories import create_document
 
 
@@ -63,13 +63,18 @@ class CourseStartYearIsMainsTest(TestCase):
 
 
 class OtherDoorsTest(TestCase):
-    def test_a_blank_name_still_reads_unreadable_but_no_longer_has_its_own_blocker(self):
-        # #90 P2c key doc v1.2: an unreadable offer costs the Pathway card its points and the red card
-        # blocks (card_blocks); document_unreadable_blockers no longer names offer_letter_unreadable.
-        app = make_application('submitted')
+    def test_a_blank_name_still_reads_unreadable_but_one_red_chip_does_not_hold_her(self):
+        # CHANGED (#90 S3): was "no offer_letter_unreadable from document_unreadable_blockers". Key doc, Pathway: the
+        # offer letter's Name chip is red (weight 1, 3x = 3 points) = Probable, and a red chip alone does not block.
+        from apps.scholarship.verdict_engine import build_verdict
+        app = make_application('shortlisted')
+        clean_card_documents(app, only=('ic', 'results_slip'))
         doc = _offer(app, candidate_name='')
         self.assertEqual(student_offer_check(doc)['name'], 'unreadable')
-        self.assertNotIn('offer_letter_unreadable', document_unreadable_blockers(app))
+        card = next(f for f in build_verdict(app) if f['fact'] == 'pathway')
+        self.assertEqual((card['band'], card['points']), ('probable', 3))
+        self.assertEqual([i['code'] for i in card['unresolved']], ['offer_unreadable'])
+        self.assertNotIn('pathway_unverifiable', document_codes(app))
 
     def test_no_reporting_date_means_no_reporting_bonus(self):
         app = make_application('submitted')

@@ -124,14 +124,15 @@ class TestPendingReachesNoStudent(TestCase):
 
     def test_pending_gives_no_ticket_and_no_reason(self):
         from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
-        from apps.scholarship.services.blockers import document_red_blockers
+        from apps.scholarship.services.income_gate import income_card_blockers
         from apps.scholarship.verdict_engine import build_verdict
         green_app, green_ic = self._app('g', 'ARUMUGAM A/L MUTHUKANNU')
         app, ic = self._app('p', 'LEVAN A/L ARUMUGAM')
 
         self.assertEqual(income_engine.student_income_ic_check(green_ic)['name_status'], 'match')
         self.assertEqual(income_engine.student_income_ic_check(ic)['name_status'], 'pending')
-        self.assertEqual(document_red_blockers(app), document_red_blockers(green_app))
+        # The Income card holds both alike (same codes, here none) and a brother's card in the slot changes no chip.
+        self.assertEqual(income_card_blockers(app), income_card_blockers(green_app))
         self.assertNotEqual(income_engine.income_cluster_advice(app, 'father'),
                             'income_relationship_mismatch')
         # Review fix: the student-side gate reads the cluster exactly as before part B (a match).
@@ -197,20 +198,19 @@ class _ReviewFixtures:
         return self._household(suffix, card, 'salary', members=('father', 'mother'))
 
     def _student_side(self, app):
-        """Every student-side answer the review named: the gate, the clusters, the red blockers,
+        """Every student-side answer the review named: the gate, the clusters,
         the tickets the verdict would raise. (The route switch is compared apart: it writes.) An item that
         only explains the officer's card (``CARD_ONLY``) is no ticket: ``sync_resolution_items`` never asks it."""
         from apps.scholarship.income_open_reason import CARD_ONLY
         from apps.scholarship.resolution import _ticketable_unresolved
-        from apps.scholarship.services.blockers import document_red_blockers, income_doc_blockers
+        from apps.scholarship.services.income_gate import income_card_blockers
         return {
-            'gate': income_doc_blockers(app),
+            'gate': income_card_blockers(app),
             'salary_satisfied': income_engine.salary_income_satisfied(app),
             'salary_satisfied_str_must_match': income_engine.salary_income_satisfied(
                 app, str_must_match=True),
             'established': income_engine.income_established(app),
             'father_cluster': income_engine.member_cluster_complete(app, 'father'),
-            'red': document_red_blockers(app),
             'tickets': sorted(c for c, i in _ticketable_unresolved(app).items() if not i.get(CARD_ONLY)),
             'advice': [income_engine.income_cluster_advice(app, m) for m in ('father', 'mother')],
         }
@@ -354,7 +354,7 @@ class TestPendingReachesNoStudentTwoMembersAndStr(_ReviewFixtures, TestCase):
                 self.assertEqual(income_engine.student_income_ic_check(ic)['name_status'], 'pending')
                 side = self._student_side(app)
                 self.assertEqual(side, self._student_side(green_app))
-                self.assertEqual(side['red'], [])
+                self.assertEqual(side['gate'], [])      # the Income card holds neither household
                 self.assertNotIn('father_patronymic_mismatch', side['tickets'])
                 self.assertNotIn('income_relationship_mismatch', side['advice'])
 
@@ -440,7 +440,6 @@ class TestReviewFix2StrPrecedenceStillSettles(_ReviewFixtures, TestCase):
         ic = ApplicantDocument.objects.get(application=now, doc_type='parent_ic')
         self.assertEqual(income_engine.student_income_ic_check(ic)['name_status'], 'pending')
         self.assertEqual(self._student_side(now)['gate'], [])
-        self.assertEqual(self._student_side(now)['red'], [])
 
 
 class TestReviewFix2OverTheLineRedIsKept(_ReviewFixtures, TestCase):

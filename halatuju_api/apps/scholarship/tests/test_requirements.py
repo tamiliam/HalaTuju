@@ -118,9 +118,10 @@ class TestSeamMatchesTodaysBehaviour(TestCase):
             organisation=self.org, code='seam-programme', name_en='Seam Programme')
 
     def test_required_documents_match_the_submission_gate(self):
-        # `services.application_completeness`, not-yet-submitted branch:
-        #     {'ic', 'results_slip', 'offer_letter'}.issubset(present)
-        #     and not income_doc_blockers(application)
+        # `services.application_completeness`, not-yet-submitted branch (#90 Sprint 3): the document gate
+        # (`document_gate.documents_ready`) reads the four cards, and a document no card reads is needed only when
+        # the programme made it compulsory:
+        #     {'ic', 'results_slip', 'offer_letter'} and the income proof
         # The income route is one catalogue item, so the seam's set is those three plus it.
         app = _stub(self.programme)
         self.assertEqual(

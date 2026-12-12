@@ -20,8 +20,8 @@ from apps.scholarship import verdict_income_str
 from apps.scholarship.income_engine import income_cluster_advice, student_bc_check
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.read_errors import IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL
-from apps.scholarship.services.blockers import document_red_blockers, document_unreadable_blockers
-from apps.scholarship.tests.factories import make_application, make_cohort, make_student
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.tests.factories import clean_card_documents, make_application, make_cohort, make_student
 from apps.scholarship.tests.test_income_evidence_homes import _doc
 
 STUDENT = 'DIVYA A/P RAMAN'
@@ -44,8 +44,9 @@ class _Base(TestCase):
         cls.cohort = make_cohort(year=2026)
 
     def _case(self, *, child=STUDENT, child_nric=STUDENT_IC, mother=MOTHER, mother_nric=MOTHER_IC,
-              str_name=MOTHER, str_nric=MOTHER_IC, bc_fields=None, authenticity=None, read=True):
-        app = make_application('submitted', cohort=self.cohort,
+              str_name=MOTHER, str_nric=MOTHER_IC, bc_fields=None, authenticity=None, read=True,
+              stage='submitted'):
+        app = make_application(stage, cohort=self.cohort,
                                student=make_student(name=STUDENT, nric=STUDENT_IC),
                                income_route='str', income_earner='mother')
         _doc(app, 'parent_ic', 'mother', name=MOTHER, nric=MOTHER_IC)
@@ -59,6 +60,8 @@ class _Base(TestCase):
         _doc(app, 'str', fields={'recipient_name': str_name, 'recipient_nric': str_nric,
                                  'status': 'Lulus', 'year': str(timezone.localdate().year),
                                  'source_type': 'semakan_status'})
+        if stage != 'submitted':                     # an open application: her IC, slip and offer are clean
+            clean_card_documents(app)
         return app, bc
 
     def _father_case(self, *, child=STUDENT, child_nric=STUDENT_IC, deferred=False):
@@ -156,7 +159,7 @@ class TestStrVerifiedBcEyeCheck(_Base):
         self.assertEqual(status, 'verified')
         self.assertEqual(unresolved, [NEW_CODE])
 
-    def test_red_link_is_unchanged(self):
+    def test_red_link_still_holds_her_through_the_red_card(self):
         app, bc = self._case(child='SITI NUR AISYAH BINTI AHMAD', child_nric=FAR_IC)
         self.assertEqual(student_bc_check(bc)['link'], 'red')
         _, _, unresolved = self._income(app)
@@ -265,24 +268,38 @@ class TestEyeCheckReadsTheDecisionsOwnRows(SimpleTestCase):
 class TestBlueAndAmberDoNotBlockSubmit(_Base):
     """Item 3: only a certificate that told us nothing asks for a clearer copy at the gate."""
 
+    # CHANGED (#90 S3): these ran on a submitted application and read ``income_document_unreadable``. Before submit the
+    # student is held by the Income CARD alone (key doc: Can't verify 6+ blocks, a red chip alone does not), so each
+    # case is an open application and asks ``document_codes``.
+    def _case(self, **kw):
+        return super()._case(stage='shortlisted', **kw)
+
     def _blocks(self, app):
-        return 'income_document_unreadable' in document_unreadable_blockers(app)
+        return 'income_unverifiable' in document_codes(app)
+
+    def _card(self, app):
+        from apps.scholarship.verdict_engine import build_verdict
+        card = next(f for f in build_verdict(app) if f['fact'] == 'income')
+        return card['band'], card['points']
 
     def test_blue_link_does_not_block(self):
         app, _ = self._case(child=FAR_NAME)
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertFalse(self._blocks(app))
+        self.assertEqual(self._card(app), ('certain', 0))
 
     def test_amber_link_does_not_block(self):
         app, _ = self._case(child_nric=FAR_IC)
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertFalse(self._blocks(app))
+        self.assertEqual(self._card(app), ('probable', 2))      # a side scores 4-5: Relationship amber, weight 2
 
     def test_a_certificate_that_read_nothing_still_blocks(self):
         app, _ = self._case(bc_fields={'bc_child_name': '', 'bc_child_nric': '',
                                        'bc_mother_name': '', 'bc_mother_nric': ''})
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertTrue(self._blocks(app))
+        self.assertEqual(self._card(app), ('unverifiable', 6))  # unreadable must-have: Type 2 + Relationship 2, all red
 
     def test_f5_a_grey_mother_link_still_blocks_though_the_father_rows_read(self):
         # Review F5: the rows that make the mother's link read nothing (child + mother blank), but
@@ -294,21 +311,25 @@ class TestBlueAndAmberDoNotBlockSubmit(_Base):
         self.assertEqual(student_bc_check(bc)['link'], 'grey')
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertTrue(self._blocks(app))
+        self.assertEqual(self._card(app), ('unverifiable', 6))
 
-    def test_r2_a_grey_child_row_beside_a_green_mother_row_still_blocks(self):
+    def test_r2_a_grey_child_row_beside_a_green_mother_row_no_longer_blocks(self):
         # Review r2: the child row read nothing, the mother's name + number are exact. The link is
-        # AMBER (a grey row with its reference in), but the certificate is partly unread: it blocked
-        # before #90 and still does.
+        # AMBER (a grey row with its reference in) and the certificate is partly unread.
+        # CHANGED (#90 S3): it blocked as income_document_unreadable. Key doc, Income: the mother row is green, so the
+        # Relationship chip is not red and the card is Probable 0 (never a false Certain, a question stays open).
         app, bc = self._case(child='', child_nric='')
         self.assertEqual(student_bc_check(bc)['link'], 'amber')
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
-        self.assertTrue(self._blocks(app))
+        self.assertFalse(self._blocks(app))
+        self.assertEqual(self._card(app), ('probable', 0))
 
     def test_r2_a_grey_mother_row_beside_a_green_child_row_still_blocks(self):
         app, bc = self._case(mother='', mother_nric='')
         self.assertEqual(student_bc_check(bc)['link'], 'amber')
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertTrue(self._blocks(app))
+        self.assertEqual(self._card(app), ('unverifiable', 6))   # the mother row is the one the link needs
 
     def test_r2_blue_beside_green_still_does_not_block(self):
         # Unchanged #90 behaviour: no grey row, so the blue row is the reviewer's eye-check.
@@ -320,6 +341,7 @@ class TestBlueAndAmberDoNotBlockSubmit(_Base):
         self.assertEqual({rows['child']['band'], rows['parent']['band']}, {'blue', 'green'})
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertFalse(self._blocks(app))
+        self.assertEqual(self._card(app), ('certain', 0))
 
     def test_a_wrong_type_document_still_blocks_as_today(self):
         # A 'pending' link on a document the genuineness check calls not a birth certificate kept
@@ -327,6 +349,7 @@ class TestBlueAndAmberDoNotBlockSubmit(_Base):
         app, _ = self._case(child=FAR_NAME, authenticity='not_birth_certificate')
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertTrue(self._blocks(app))
+        self.assertEqual(self._card(app), ('unverifiable', 12))  # a wrong-type paper: all its chips red, 3x
 
     def test_a_read_our_outage_deferred_does_not_block_as_today(self):
         app, _ = self._case(bc_fields={}, read=True)
@@ -334,9 +357,12 @@ class TestBlueAndAmberDoNotBlockSubmit(_Base):
             vision_fields={'student_verdict': 'review_manually'})
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
         self.assertFalse(self._blocks(app))
+        self.assertEqual(self._card(app), ('certain', 0))        # our outage is a waiting paper: no points
 
-    def test_red_link_is_unchanged(self):
+    def test_red_link_still_holds_her_through_the_red_card(self):
         app, _ = self._case(child='SITI NUR AISYAH BINTI AHMAD', child_nric=FAR_IC)
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_relationship_mismatch')
-        self.assertFalse(self._blocks(app))
-        self.assertTrue(document_red_blockers(app))
+        # CHANGED (#90 S3): the red link used to hold her through document_red_blockers. Key doc, Income: the
+        # Relationship chip is red (weight 2, 3x = 6) = Can't verify, and the red card holds her.
+        self.assertTrue(self._blocks(app))
+        self.assertEqual(self._card(app), ('unverifiable', 6))

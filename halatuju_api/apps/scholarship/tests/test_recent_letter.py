@@ -370,14 +370,14 @@ class TestCheck2(_Base):
     def test_the_ask_never_blocks(self):
         """No submission blocker, no verdict change, no status change: the ask is a request only."""
         from apps.scholarship.services import blockers
+        from apps.scholarship.services.document_gate import document_codes
         from apps.scholarship.verdict_engine import build_verdict
         app = self._app('soft')
         self._letter(app, self._old())
 
         def snapshot():
             app.refresh_from_db()
-            return (build_verdict(app), blockers._offer_blocks(app), blockers.document_red_blockers(app),
-                    blockers.document_unreadable_blockers(app), app.status)
+            return (build_verdict(app), blockers._offer_blocks(app), document_codes(app), app.status)
 
         before = snapshot()
         sync_check2_queries(app)
