@@ -165,13 +165,14 @@ def for_student(shown):
     return {**shown, 'display_name_status': for_decisions(shown.get('display_name_status'))}
 
 
-def income_ic_display(doc, chk):
+def income_ic_display(doc, chk, proof=None):
     """Ruling 3 on the parent IC card. ``display_wrong_card``: only when the chain holds and the
     card's own number is far from the chained number, or its own row (clean values) is RED against
     the birth certificate's parent row. ``display_proof_name_status`` /
     ``display_proof_nric_status``: green when the card matches the proof; red ONLY on the field
     that makes it a wrong card (so the student still sees it); else neutral 'no_ref' (a
-    disagreement with the proof shows on the PROOF, never here)."""
+    disagreement with the proof shows on the PROOF, never here). ``proof``: the document ``chk`` was
+    compared with, when it is not the tapped route's (``student_income_ic_check``)."""
     app = doc.application
     member = chk.get('member') or ''
     card_name = clean_person_name(chk.get('name'))
@@ -179,7 +180,7 @@ def income_ic_display(doc, chk):
     name_st = 'match' if chk.get('proof_name_status') == 'match' else 'no_ref'
     nric_st = 'match' if chk.get('proof_nric_status') == 'match' else 'no_ref'
     if name_st != 'match' and card_name and chk.get('proof_kind'):
-        _, p_name, _ = _cluster_proof_identity(app, member)
+        _, p_name, _ = proof or _cluster_proof_identity(app, member)
         p_name = clean_person_name(p_name)
         if p_name and _name_bucket(card_name, p_name) == 'match':
             name_st = 'match'

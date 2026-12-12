@@ -472,7 +472,7 @@ def income_chip_rows(payload) -> dict:
     return {'old': old, 'new': [(r[0], doc_chips.STATES[r[1]]) for r in rows]}
 
 
-# ── request #90 P2f2b: the Income card's routes, REPORT ONLY (SHADOW) ────────────────────────────────────
+# ── request #90 P2f2b: the Income card's routes, LIVE since P2f2c ───────────────────────────────────
 #: The paper(s) that can prove each earner's Relationship (key document v1.2, "Relationship: one derived
 #: chip per earner"), as (source, track): 'bc' = the birth certificate, 'gl' = the guardianship letter,
 #: 'link' = the name link on the earner's own IC.
@@ -507,9 +507,26 @@ def _relationship_entry(member, ic_payload, bc, gl):
     return _missing('sibling_link' if member in ('brother', 'sister') else 'relationship')
 
 
-def _parent_ic_entry(application, member, s, informal=False):
-    """``(entry, payload)`` of the earner's IC. Route 3 (``informal``): the served check with the support
-    letter's ``proof_*`` words laid over it (``support_letter_proof``) when there is one to compare."""
+def _ic_check_against(doc, c, proof):
+    """The earner's IC check against ONE income document (key document v1.2: the STR on route 1, the
+    payslip or EPF on route 2). The served check ``c`` compares the card with the TAPPED route's document,
+    so it stands only when that is this document's kind (then it is this document: both take the latest).
+    Else the same engine check, asked about ``proof``. A card the served check calls a wrong card stays one."""
+    if proof is None or c.get('proof_kind') == proof.doc_type:
+        return c
+    from .income_engine.identity_checks import proof_identity, student_income_ic_check
+    from .link_display import income_ic_display
+    identity = proof_identity(proof)
+    out = dict(c, **student_income_ic_check(doc, proof=identity))
+    out.update(income_ic_display(doc, out, proof=identity))
+    out['display_wrong_card'] = bool(out['display_wrong_card'] or c.get('display_wrong_card'))
+    return out
+
+
+def _parent_ic_entry(application, member, s, informal=False, proof=None):
+    """``(entry, payload)`` of the earner's IC, read against ``proof`` (``_ic_check_against``). Route 3
+    (``informal``): the served check with the support letter's ``proof_*`` words laid over it
+    (``support_letter_proof``) when there is one to compare."""
     from . import doc_chips_identity
     from .income_engine import _member_ic_doc
     from .income_engine.identity_checks import support_letter_proof
@@ -519,46 +536,65 @@ def _parent_ic_entry(application, member, s, informal=False):
     if not isinstance(c, dict):
         return _missing('parent_ic'), None
     if informal:
-        proof = support_letter_proof(doc, c)
-        c = c if proof is None else dict(c, **proof)
+        letter = support_letter_proof(doc, c)
+        c = c if letter is None else dict(c, **letter)
+    else:
+        c = _ic_check_against(doc, c, proof)
+        p = dict(p, income_ic_check=c)
     return _entry('parent_ic', doc_chips_identity.v11_parent_ic_rows(p, c, informal=informal)), p
 
 
 def _str_route(application, str_doc, s, bc, gl):
+    """The STR, its holder's IC against it, and the holder's Relationship. The holder: the STR's member tag,
+    else the declared earner, else the person on file whose card the STR names (``str_check``)."""
     from . import doc_chips_income
+    p = _income_payload(str_doc, s)
     member = ((getattr(str_doc, 'household_member', '') or '').strip()
-              or (getattr(application, 'income_earner', '') or '').strip())
-    ic, ic_p = _parent_ic_entry(application, member, s) if member else (_missing('parent_ic'), None)
-    return {'kind': 'str', 'entries': [_entry('str', doc_chips_income.v11_str_rows(_income_payload(str_doc, s))),
+              or (getattr(application, 'income_earner', '') or '').strip()
+              or ((p.get('str_check') or {}).get('member') or ''))
+    ic, ic_p = (_parent_ic_entry(application, member, s, proof=str_doc) if member
+                else (_missing('parent_ic'), None))
+    return {'kind': 'str', 'entries': [_entry('str', doc_chips_income.v11_str_rows(p)),
                                        ic, _relationship_entry(member, ic_p, bc, gl)]}
 
 
-def _earner_proof_entry(application, member, s, informal):
-    """Route 2: the payslip OR the EPF statement (``any_of``: the card points take the one with fewer
-    points). Route 3: the support letter. None there: a missing document."""
+def _earner_entries(application, member, s, bc, gl):
+    """One earner's entries: the income document, their IC against it, their Relationship. The DOCUMENTS on
+    file decide formal or informal (principle 7: with proof for two routes, the one with fewer points): the
+    payslip, the EPF statement and the support letter are each a choice, each with its own IC comparison
+    (``with``), and the card points take the cheapest (``any_of``). Nothing on file: the missing paper is
+    the one the occupation asks for."""
     from . import doc_chips_income
-    from .income_engine import _cluster_docs
-    if informal:
-        doc = _cluster_docs(application, member, 'income_support_doc').first()
-        return (_missing('support_doc') if doc is None else
-                _entry('support_doc', doc_chips_income.v11_support_doc_rows(_income_payload(doc, s))))
-    found = [d for d in (_cluster_docs(application, member, dt).first() for dt in ('salary_slip', 'epf')) if d]
-    if not found:
-        return _missing('income_proof')
-    return {'any_of': [_entry('income_proof', doc_chips_income.v11_income_proof_rows(_income_payload(d, s)))
-                       for d in found]}
+    from .income_engine import _cluster_docs, member_is_informal
+
+    def entries(informal, proof_entry, doc=None):
+        ic, ic_p = _parent_ic_entry(application, member, s, informal=informal, proof=doc)
+        return [proof_entry, ic, _relationship_entry(member, ic_p, bc, gl)]
+
+    choices = []
+    for doc_type in ('salary_slip', 'epf', 'income_support_doc'):
+        doc = _cluster_docs(application, member, doc_type).first()
+        if doc is None:
+            continue
+        informal, p = doc_type == 'income_support_doc', _income_payload(doc, s)
+        proof = (_entry('support_doc', doc_chips_income.v11_support_doc_rows(p)) if informal else
+                 _entry('income_proof', doc_chips_income.v11_income_proof_rows(p)))
+        choices.append(entries(informal, proof, doc))
+    if not choices:
+        informal = member_is_informal(application, member)
+        return entries(informal, _missing('support_doc' if informal else 'income_proof'))
+    if len(choices) == 1:
+        return choices[0]
+    return [{'any_of': [dict(proof, **{'with': rest}) for proof, *rest in choices]}]
 
 
 def _salary_route(application, members, s, bc, gl):
     from . import doc_chips_income
-    from .income_engine import earner_monthly_income, member_is_informal
+    from .income_engine import earner_monthly_income
     from .income_engine.amounts import household_income_line
     entries, items = [], []
     for member in members:
-        informal = member_is_informal(application, member)
-        entries.append(_earner_proof_entry(application, member, s, informal))
-        ic, ic_p = _parent_ic_entry(application, member, s, informal=informal)
-        entries += [ic, _relationship_entry(member, ic_p, bc, gl)]
+        entries += _earner_entries(application, member, s, bc, gl)
         amount, _source = earner_monthly_income(application, member)
         items.append({'amount': amount, 'state': 'unreadable' if amount is None else 'read'})
     limit = doc_chips_income.v11_within_limit(items, household_income_line(application))
@@ -567,14 +603,14 @@ def _salary_route(application, members, s, bc, gl):
 
 
 def income_card_input(application) -> list:
-    """SHADOW, report only (request #90 P2f2b; key document v1.2, "Income"): the Income card's routes for
-    ``card_points_income.income_card_score``. Nothing live calls it (tests/test_req90_p2f1_income_report_only).
+    """The Income card's routes (request #90 P2f2b; key document v1.2, "Income") for
+    ``card_points_income.income_card_score``; live through ``verdict_income_salary.income_points_score``.
 
     - STR route, only when an STR document is there: the STR, the STR holder's IC (the STR's member tag, else
       the declared earner) and that earner's Relationship.
     - Salary route, when the household has working members (``effective_working_members``, ``any_route``:
-      extra proof can only help, principle 7): per earner the payslip or EPF (``any_of``), or for an informal
-      earner the support letter; the earner's IC (route 3: against the letter); the Relationship. Then ONE
+      extra proof can only help, principle 7): per earner the payslip, EPF or support letter on file
+      (``_earner_entries``), the earner's IC against it, the Relationship. Then ONE
       household Within limit entry (``v11_within_limit`` on ``earner_monthly_income``, against the live line
       ``household_income_line``); its ``over_limit`` makes the route Rule not met.
     Missing documents are ``_missing``; Waiting is carried by the rows ('pending'), display only."""

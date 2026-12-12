@@ -1,7 +1,7 @@
 """Income card points: the Income weights and the route choice of key document v1.2 (request #90 P2f2),
-halatuju_api/docs/card-points-system.html, section "Income". NOT LIVE YET: nothing in the verdict or the
-consent gate calls this module. P2f2 wires it into the Income band (``verdict_income_str`` /
-``verdict_income_salary``) once the chip adapter builds the entries.
+halatuju_api/docs/card-points-system.html, section "Income". LIVE since P2f2c: the Income band
+(``verdict_income_salary.place_income_card``), on the entries ``card_chips.income_card_input`` builds. The
+consent gate does not call this module.
 
 Pure, like ``card_points``: it reads chip rows (``(key, status, reason, capped)``, the chip modules' row
 shape) handed in, and numbers. No database, no storage, no AI call, no chip-module import.
@@ -94,14 +94,32 @@ def entry_waiting(entry: dict) -> bool:
         r[1] == 'unknown' and len(r) > 2 and r[2] == WAITING for r in _weighted_rows(entry))
 
 
+def choice_entries(choice: dict) -> list:
+    """One paper and the entries read against that very paper (``with``: the earner's IC and Relationship)."""
+    return [choice] + list(choice.get('with') or ())
+
+
 def chosen_entry(entry: dict) -> dict:
     """An entry, or for ``{'any_of': [entry, ...]}`` (one is enough: the payslip OR the EPF statement of
     one earner, key document "Route 2 · optional: the other one ... used only when it scores better") the
-    choice with fewer points, the first on a tie. The adapter hands both in, so the choice is scored here."""
+    choice with fewer points. The adapter hands them all in, so the choice is scored here. A choice is
+    scored WITH the entries read against it (``choice_entries``): a fresh EPF statement in another person's
+    name never borrows the IC that matches the old payslip. On a tie, a paper fully compared and read goes
+    before one that is not; then the first."""
     choices = [e for e in (entry.get('any_of') or ()) if e]
     if not choices:
         return entry
-    return min(choices, key=entry_points)
+
+    def key(choice):
+        entries = choice_entries(choice)
+        return (sum(entry_points(e) for e in entries),
+                any(entry_not_compared(e) or entry_waiting(e) for e in entries))
+    return min(choices, key=key)
+
+
+def scored_entries(route: dict) -> list:
+    """The entries the route is scored on: every ``any_of`` settled, its ``with`` entries laid out."""
+    return [e for entry in (route.get('entries') or ()) for e in choice_entries(chosen_entry(entry))]
 
 
 def route_score(route: dict) -> dict:
@@ -109,7 +127,7 @@ def route_score(route: dict) -> dict:
     on its own, and its flags. ``over_limit`` (salary routes: the household sum read over the B40 line,
     ``doc_chips_income.v11_within_limit``) makes the route Rule not met whatever its points. An entry may
     be ``{'any_of': [...]}`` (``chosen_entry``)."""
-    entries = [chosen_entry(e) for e in (route.get('entries') or ())]
+    entries = scored_entries(route)
     points = sum(entry_points(e) for e in entries)
     rule = bool(route.get('over_limit'))
     not_compared = any(entry_not_compared(e) for e in entries)

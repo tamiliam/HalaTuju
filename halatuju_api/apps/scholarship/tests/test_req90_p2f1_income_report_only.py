@@ -37,7 +37,7 @@ ALL_HELPERS = frozenset().union(*HELPERS.values())
 #: The P2f2b-2 Income card adapter in card_chips (report only): it may name the helpers; nothing else may
 #: name it.
 ADAPTER = frozenset({'income_card_input', '_income_payload', '_relationship_entry', '_parent_ic_entry',
-                     '_str_route', '_earner_proof_entry', '_salary_route'})
+                     '_ic_check_against', '_str_route', '_earner_entries', '_salary_route'})
 GUARDED = PASS_THROUGH | ALL_HELPERS | ADAPTER
 _DOTTED = re.compile(r'^[\w.]+$')
 

@@ -20,6 +20,13 @@ from .relationships import (marker_out_of_place, member_relationship_status,
 from .salary_figures import _doc_fields
 
 
+def proof_identity(doc):
+    """``(kind, name, nric)`` of the person ONE income document names (the STR's recipient, else the
+    payslip's or the EPF's own name and number)."""
+    f, pre = _doc_fields(doc), 'recipient_' if doc.doc_type == 'str' else ''
+    return doc.doc_type, (f.get(pre + 'name', '') or '').strip(), (f.get(pre + 'nric', '') or '').strip()
+
+
 def _cluster_proof_identity(application, member):
     """The income proof's recipient identity ``(kind, name, nric)`` that the earner IC must
     match — the whole point of uploading the IC. STR route → the STR (recipient_name/nric);
@@ -28,15 +35,11 @@ def _cluster_proof_identity(application, member):
     route = (getattr(application, 'income_route', '') or '').strip()
     if route == 'str':
         p = latest_doc(application, 'str')
-        if p:
-            f = _doc_fields(p)
-            return 'str', (f.get('recipient_name', '') or '').strip(), (f.get('recipient_nric', '') or '').strip()
-        return '', '', ''
+        return proof_identity(p) if p else ('', '', '')
     for dt in ('salary_slip', 'epf'):
         p = _cluster_docs(application, member, dt).first()
         if p:
-            f = _doc_fields(p)
-            return dt, (f.get('name', '') or '').strip(), (f.get('nric', '') or '').strip()
+            return proof_identity(p)
     return '', '', ''
 
 
@@ -83,16 +86,17 @@ def _bc_parent_identity(application, member):
     return (f.get(pre + '_name', '') or '').strip(), (f.get(pre + '_nric', '') or '').strip()
 
 
-def chain_verified_earner(application, member) -> bool:
+def chain_verified_earner(application, member, proof=None) -> bool:
     """True when the IC-NUMBER chain confirms this earner independent of the physical parent_ic card:
     a Layer-1 birth certificate (child = student) carries this parent's IC NUMBER, and that number
     matches the income proof's recipient NRIC (STR recipient / salary slip / EPF). A one-digit number
     drift (OCR over the JPN guilloche) still chains WHEN the parent NAME corroborates. Mother/father
-    only — a normal father chains via the patronymic, which needs no number."""
+    only — a normal father chains via the patronymic, which needs no number. ``proof`` (a
+    ``proof_identity``): chain against THAT document instead of the tapped route's."""
     bc_name, bc_nric = _bc_parent_identity(application, member)
     if not bc_nric:
         return False
-    _, p_name, p_nric = _cluster_proof_identity(application, member)
+    _, p_name, p_nric = proof or _cluster_proof_identity(application, member)
     if not p_nric:
         return False
     from ..vision import nric_match
@@ -127,7 +131,7 @@ def chain_link_rows(application) -> dict:
     return chained_rows(child)
 
 
-def student_income_ic_check(doc):
+def student_income_ic_check(doc, proof=None):
     """For an income earner's IC (``parent_ic``): the OCR'd IC No / Name / Address, the
     RELATIONSHIP verdict (``name_status`` — does this earner link to the student's family,
     via patronymic / birth cert / letter), AND — the student-facing point — whether this IC
@@ -138,7 +142,11 @@ def student_income_ic_check(doc):
     ``name_status`` (relationship): 'match' | 'mismatch' | 'unknown' | 'pending'.
     ``proof_name_status`` / ``proof_nric_status`` (vs the income proof): 'match' | 'mismatch'
     | 'no_ref' (no proof uploaded yet, or the field wasn't read). ``proof_kind``: 'str' |
-    'salary_slip' | 'epf' | '' — drives the "Matches the STR document" student label."""
+    'salary_slip' | 'epf' | '' — drives the "Matches the STR document" student label.
+
+    ``proof`` (a ``proof_identity``): compare with THAT income document. None (every served payload):
+    the tapped route's document. The Income card's points pass it (request #90 P2f2c): each route is
+    scored on its own document, whatever route was tapped."""
     if getattr(doc, 'doc_type', '') != 'parent_ic':
         return None
     app = doc.application
@@ -172,9 +180,10 @@ def student_income_ic_check(doc):
     # when the card is a different person on BOTH name and number; one field matching the STR and the
     # other differing ("one number, two names") stays the red mismatch it always was.
     earner = (getattr(app, 'income_earner', '') or '').strip()
-    non_earner_on_str = ((getattr(app, 'income_route', '') or '').strip() == 'str'
+    non_earner_on_str = (proof is None and (getattr(app, 'income_route', '') or '').strip() == 'str'
                          and bool(earner) and member != earner)
-    proof_kind, p_name, p_nric = _cluster_proof_identity(app, member) if member else ('', '', '')
+    proof_kind, p_name, p_nric = ((proof or _cluster_proof_identity(app, member)) if member
+                                  else ('', '', ''))
     proof_name_status = _name_bucket(name, p_name)
     proof_nric_status = _nric_bucket(nric, p_nric)
     if non_earner_on_str and proof_name_status == proof_nric_status == 'mismatch':
@@ -185,7 +194,7 @@ def student_income_ic_check(doc):
     # uploaded in her slot is a DIFFERENT family member's. When the chain holds the relationship is
     # confirmed; a card whose own name/number then disagree with the proof is a soft WRONG-CARD note
     # (the earner is verified another way), never a red block (doc_match_verdict skips it).
-    chain_verified = bool(member) and chain_verified_earner(app, member)
+    chain_verified = bool(member) and chain_verified_earner(app, member, proof)
     wrong_card = False
     if chain_verified:
         wrong_card = 'mismatch' in (name_status, proof_name_status, proof_nric_status)
