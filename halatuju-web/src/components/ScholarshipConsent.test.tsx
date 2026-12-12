@@ -62,9 +62,9 @@ it('any other refusal keeps the generic line', async () => {
   expect(await screen.findByText(/Could not record your consent/)).toBeTruthy()
 })
 
-async function renderWith(blockers: string[], cardNotes: api.CardNote[] = []) {
+async function renderWith(blockers: string[], cardNotes: api.CardNote[] = [], incomeReasons?: unknown[]) {
   mockApi.getConsentStatus.mockResolvedValue(
-    { ...STATUS, is_minor: false, blockers, card_notes: cardNotes } as never)
+    { ...STATUS, is_minor: false, blockers, card_notes: cardNotes, income_reasons: incomeReasons } as never)
   mockApi.listDocuments.mockResolvedValue({ documents: [] } as never)
   render(<ScholarshipConsent token="tok" locale="en" />)
   await screen.findByRole('switch')
@@ -284,5 +284,74 @@ describe('#90 bundle trim: only the list waits for the words of the language on 
     await show({ is_minor: false, blockers: ['ic_service_down'] })
     await act(async () => { arrive.ms() })
     expect(screen.getByText(/document-check service is temporarily unavailable/)).toBeTruthy()
+  })
+})
+
+describe('#90 P2f2d1c: the words of a red Income card at the sign step', () => {
+  const lines = () => screen.getAllByTestId('consent-income-line').map((e) => e.textContent || '')
+  const RULE = /The income on the documents is above this programme's limit for a household of this size\. If a document or the household size is wrong, please correct it\./
+
+  it('income_unverifiable with an unreadable amount names the earner and the document', async () => {
+    await renderWith(['income_unverifiable'], [], [{ code: 'income_amount_unreadable', member: 'father', doc_type: 'salary_slip' }])
+    expect(lines()).toEqual([
+      "We could not read the income amount on Father's document. Please upload a clear copy that shows the amount."])
+  })
+
+  it('two earners give one line each', async () => {
+    await renderWith(['income_unverifiable'], [], [
+      { code: 'income_amount_unreadable', member: 'father', doc_type: 'salary_slip' },
+      { code: 'income_amount_unreadable', member: 'mother', doc_type: 'epf' }])
+    expect(lines().map((l) => l.match(/on (\w+)'s document/)?.[1])).toEqual(['Father', 'Mother'])
+  })
+
+  it('income_rule_not_met says the household is over the programme limit', async () => {
+    await renderWith(['income_rule_not_met'], [], [{ code: 'income_over_limit' }])
+    expect(lines()).toHaveLength(1)
+    expect(lines()[0]).toMatch(RULE)
+  })
+
+  it('income_rule_not_met with no reasons (an older API) still gives its own sentence', async () => {
+    await renderWith(['income_rule_not_met'])
+    expect(lines()[0]).toMatch(RULE)
+  })
+
+  it('income_unverifiable with no reasons gives the general income sentence', async () => {
+    await renderWith(['income_unverifiable'], [], [])
+    expect(lines()[0]).toMatch(/We cannot confirm your household income from your documents yet/)
+  })
+
+  it('income_incomplete points to the Household income section', async () => {
+    await renderWith(['income_incomplete'])
+    expect(screen.getByText('Complete the Household income section in the Documents step.')).toBeTruthy()
+  })
+
+  it.each([
+    ['ic_service_down', /document-check service is temporarily unavailable/],
+    ['checks_unavailable', /This is on our side/],
+  ])('%s keeps its own sentence', async (code, text) => {
+    await renderWith([code])
+    expect(screen.getByText(text)).toBeTruthy()
+  })
+
+  it('an unknown reason falls back to the general income sentence, never a raw key or an empty line', async () => {
+    await renderWith(['income_unverifiable'], [], [{ code: 'brand_new_reason' }, { code: 'income_amount_unreadable', member: 'cousin' }, null])
+    const got = lines()
+    expect(got.every((l) => l.trim().length > 0)).toBe(true)
+    expect(got.join(' ')).not.toMatch(/documentsTab|consentBlocker|reason_|brand_new/)
+    expect(got[0]).toMatch(/One of your income documents needs your attention/)
+  })
+
+  it('an unknown member falls back to "your family member"', async () => {
+    await renderWith(['income_unverifiable'], [], [{ code: 'income_amount_unreadable', member: 'cousin' }])
+    expect(lines()[0]).toMatch(/on your family member's document/)
+  })
+
+  it('shows no points, no money figure and no limit figure, whatever the API carries', async () => {
+    await renderWith(['income_unverifiable', 'income_rule_not_met'], [], [
+      { code: 'income_amount_unreadable', member: 'father', doc_type: 'salary_slip', points: 5, amount: 'RM 4,200', limit: 'RM 5,000' },
+      { code: 'income_over_limit', points: 6, amount: 4200, limit: 5000 }])
+    const text = lines().join(' ')
+    expect(text).not.toMatch(/\d/)
+    expect(text).not.toMatch(/RM|points?\b/i)
   })
 })

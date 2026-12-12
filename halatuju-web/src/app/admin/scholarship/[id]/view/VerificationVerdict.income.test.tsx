@@ -114,3 +114,29 @@ describe('the Blockers box', () => {
     expect(box(['str_missing'], [note({})])).not.toContain('Income.')
   })
 })
+
+test('#90 P2f2d1c: the father\'s name marker out of place (Relationship, amber, 2 points) has its own sentence', () => {
+  const { lines } = draw([note({ route: 'salary', found: [item('parent_ic', 'name_link', 'relationship', 'amber', 2, 'uncertain')],
+    needed: [{ doc: 'parent_ic', action: 'check', member: 'father' }] })])
+  expect(lines[0]).toBe("Found: The father's name may not be part of the student's name: the family-name marker is out of place. Please check (Relationship, 2 points).")
+})
+
+describe('#90 P2f2d1c: the Blockers box labels every code the gate can send', () => {
+  const box = (codes: string[]) => render(
+    <BlockersPanel app={{ status: 'shortlisted', consent_blockers: codes, completeness: {} } as unknown as AdminScholarshipDetail}
+      t={tEn} busy="" isSuper={false} role={null as unknown as AdminRole} nudgeMsg="" doNudge={() => {}} />).container.textContent || ''
+  test('income_unverifiable and income_rule_not_met are counted as the Income card, in their band', () => {
+    expect(box(['income_unverifiable'])).toContain("1 card is in Can't verify state: Income.")
+    expect(box(['income_rule_not_met'])).toContain('1 card is in Rule not met state: Income.')
+  })
+  test('income_incomplete, ic_service_down and checks_unavailable have their own line', () => {
+    const item = en.admin.scholarship.blockers.item
+    const text = box(['income_incomplete', 'ic_service_down', 'checks_unavailable'])
+    for (const line of [item.income_incomplete, item.ic_service_down, item.checks_unavailable]) expect(text).toContain(line)
+  })
+  test('a code with no label reads the general line, never a raw key', () => {
+    const text = box(['brand_new_code'])
+    expect(text).toContain(en.admin.scholarship.blockers.item.generic)
+    expect(text).not.toContain('admin.scholarship')
+  })
+})

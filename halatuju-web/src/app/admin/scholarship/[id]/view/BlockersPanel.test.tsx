@@ -126,9 +126,9 @@ describe('BlockersPanel: form steps, red cards, documents (request #90 P2d2)', (
   })
 
   it('member-qualified and service codes keep their own lines', () => {
-    draw(mk('shortlisted', ['parent_ic_missing:mother', 'ic_service_down'], true), tKey)
-    expect(screen.getByText(`${KEY}.item.parent_ic_missing_member`)).toBeTruthy()
-    expect(screen.getByText(`${KEY}.item.ic_service_down`)).toBeTruthy()
+    draw(mk('shortlisted', ['parent_ic_missing:mother', 'ic_service_down'], true), tReal)
+    expect(screen.getByText("Mother's IC")).toBeTruthy()
+    expect(screen.getByText(lookup(en, `${KEY}.item.ic_service_down`))).toBeTruthy()
   })
 
   it.each(['en', 'ms', 'ta'])('%s has every new Blockers word', (code) => {

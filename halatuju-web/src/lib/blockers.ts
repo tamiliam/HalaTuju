@@ -10,6 +10,7 @@
  * Pure functions only (no React), so they unit-test in a plain node env.
  */
 // TD-403: a year-qualified code (`str_stale:2025`) — its home is the shared leaf, re-exported here.
+import { tOr } from './i18n'
 import { isYearQualified } from './blockerCodes'
 import { incomeRouteNotChosen } from './incomeNoteRows'
 import type { CardNote } from './api/cardNotes'
@@ -122,6 +123,15 @@ export function blockerLabelKey(raw: string): string {
   const { code, member } = parseBlocker(raw)
   const suffix = member ? (isYearQualified(code) ? '_year' : '_member') : ''
   return `admin.scholarship.blockers.item.${code}${suffix}`
+}
+
+/** The officer's words for one blocker line; a code with no label of its own reads the general line, never a raw key. */
+export function blockerLine(
+  raw: string,
+  vars: Record<string, string> | undefined,
+  t: (key: string, params?: Record<string, string>) => string,
+): string {
+  return tOr(t, blockerLabelKey(raw), t('admin.scholarship.blockers.item.generic'), vars)
 }
 
 /** The interpolation values for one blocker line: `{year}` or `{member}` (already translated). */

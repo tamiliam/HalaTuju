@@ -15,7 +15,7 @@ import {
   showsBlockerBox,
   groupBlockers,
   formStepLabelKey,
-  blockerLabelKey,
+  blockerLine,
   blockerVars,
   nudgeButton,
 } from '@/lib/blockers'
@@ -86,7 +86,7 @@ export function BlockersPanel({ app, t, busy, role, nudgeMsg, doNudge }: {
                       const vars = blockerVars(raw, t)
                       return (
                         <li key={raw}>
-                          {vars ? t(blockerLabelKey(raw), vars) : t(blockerLabelKey(raw))}
+                          {blockerLine(raw, vars, t)}
                         </li>
                       )
                     })}

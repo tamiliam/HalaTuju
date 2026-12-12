@@ -6,7 +6,7 @@
 import {
   BLOCKER_BOX_STATUSES, showsBlockerBox, parseBlocker, stepOf, blockerLabelKey,
   blockerVars, isYearQualified, nudgeButton, NudgeState, groupBlockers, isCardBlock, formStepLabelKey,
-  CARD_BLOCK_CODES,
+  CARD_BLOCK_CODES, blockerLine,
 } from '@/lib/blockers'
 
 describe('showsBlockerBox', () => {
@@ -157,5 +157,38 @@ describe('nudgeButton', () => {
   test('available again: enabled, "again", sent note', () => {
     const v = nudgeButton({ ...base, sent_at: '2026-07-23T10:00:00Z', available: true }, true)
     expect(v).toEqual({ show: true, enabled: true, label: 'again', note: 'sent' })
+  })
+})
+
+describe('blockerLine (request #90 P2f2d1c)', () => {
+  const t = (key: string, vars?: Record<string, string>) =>
+    key === 'admin.scholarship.blockers.item.income_incomplete' ? 'INCOMPLETE'
+      : key === 'admin.scholarship.blockers.item.generic' ? 'GENERAL'
+        : key === 'admin.scholarship.blockers.item.parent_ic_missing_member' ? `IC of ${vars?.member}` : key
+  test('a labelled code reads its own line', () => {
+    expect(blockerLine('income_incomplete', undefined, t)).toBe('INCOMPLETE')
+    expect(blockerLine('parent_ic_missing:mother', { member: 'Mother' }, t)).toBe('IC of Mother')
+  })
+  test('an unlabelled code reads the general line', () => {
+    expect(blockerLine('brand_new_code', undefined, t)).toBe('GENERAL')
+    expect(blockerLine('brand_new_code:father', { member: 'Father' }, t)).toBe('GENERAL')
+  })
+  test('every code the sign step can send for Income is a card code or has a line in en, ms and ta', () => {
+    for (const lang of ['en', 'ms', 'ta']) {
+      const item = require(`@/messages/${lang}.json`).admin.scholarship.blockers.item
+      for (const c of ['income_incomplete', 'ic_service_down', 'checks_unavailable', 'generic']) {
+        expect(typeof item[c]).toBe('string')
+      }
+    }
+    expect(isCardBlock('income_unverifiable')).toBe(true)
+    expect(isCardBlock('income_rule_not_met')).toBe(true)
+  })
+  test('the old submit rule keeps its labels (services/blockers.income_doc_blockers is still live)', () => {
+    for (const lang of ['en', 'ms', 'ta']) {
+      const item = require(`@/messages/${lang}.json`).admin.scholarship.blockers.item
+      for (const c of ['parent_ic_missing', 'salary_slip_missing_member', 'income_evidence_missing_member', 'str_missing']) {
+        expect(typeof item[c]).toBe('string')
+      }
+    }
   })
 })
