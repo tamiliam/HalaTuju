@@ -79,6 +79,12 @@ def _wording_org(view, request, admin):
     if err:
         return None, err
     if view.has_role(admin, 'super'):
+        # Only a TENANT organisation keeps its own wording (the rule org-scoped staff live under);
+        # a referral partner named in `?org=` is the same 404 as an unknown code.
+        from apps.courses.models import PartnerOrganisation
+        if org is not None and not PartnerOrganisation.objects.tenants().filter(pk=org.pk).exists():
+            return None, Response({'error': 'not_found', 'code': 'not_found'},
+                                  status=status.HTTP_404_NOT_FOUND)
         return (org.pk if org else None), None
     own = getattr(admin, 'owning_organisation_id', None)
     if not own:
@@ -235,21 +241,35 @@ class AdminPartnerEmailDetailView(_SourcesBase):
                                  'placeholders': list(in_subject)},
                                 status=status.HTTP_400_BAD_REQUEST)
 
-        fields = []
-        if 'enabled' in request.data:
-            tpl.enabled = bool(request.data.get('enabled'))
-            fields.append('enabled')
-        if subject != tpl.subject:
-            tpl.subject = subject
-            fields.append('subject')
-        if body != tpl.body:
-            tpl.body = body
-            fields.append('body')
-        if fields:
-            tpl.updated_by_email = (getattr(admin, 'email', '') or '')[:254]
-            fields += ['updated_by_email', 'updated_at']
-            tpl.save(update_fields=None if tpl.pk is None else fields)   # a new copy is inserted whole
+        enabled = bool(request.data.get('enabled')) if 'enabled' in request.data else tpl.enabled
+        tpl = _save_wording(tpl, kind, org_id, enabled, subject, body,
+                            (getattr(admin, 'email', '') or '')[:254])
         return Response(_partner_email_dict(tpl, platform=org_id is None))
+
+
+def _save_wording(tpl, kind, org_id, enabled, subject, body, editor):
+    """Write only what changed, and make an organisation's copy only when something did (TD-966). Two
+    first saves at the same moment: the second loses the insert race, re-reads the copy the first made
+    and applies its edit there, instead of a 500."""
+    from django.db import IntegrityError, transaction
+    from .. import partner_templates
+    changed = [f for f, v in (('enabled', enabled), ('subject', subject), ('body', body))
+               if getattr(tpl, f) != v]
+    if not changed:
+        return tpl
+    tpl.enabled, tpl.subject, tpl.body, tpl.updated_by_email = enabled, subject, body, editor
+    if tpl.pk is not None:
+        tpl.save(update_fields=changed + ['updated_by_email', 'updated_at'])
+        return tpl
+    try:
+        with transaction.atomic():
+            tpl.save()   # a new copy is inserted whole
+        return tpl
+    except IntegrityError:
+        tpl = partner_templates.row_to_edit(kind, org_id)
+        if tpl is None or tpl.pk is None:   # not the race: no copy appeared, so do not loop
+            raise
+        return _save_wording(tpl, kind, org_id, enabled, subject, body, editor)
 
 
 def _sponsor_email_dict(tpl, last=None, staff=True):

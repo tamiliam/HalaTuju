@@ -3725,7 +3725,6 @@
         "subject": "Subject",
         "body": "Body",
         "placeholderHint": "Click to drop a detail into the text:",
-        "sharedNote": "Used for every qualifying organisation.",
         "wordingOwn": "Your organisation's own wording.",
         "wordingDefault": "The platform default wording. Saving makes your organisation's own copy; the default stays as it is.",
         "wordingPlatform": "The platform default: every organisation without its own copy sends this.",

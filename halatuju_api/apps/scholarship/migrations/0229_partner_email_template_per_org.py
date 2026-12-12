@@ -7,6 +7,10 @@ becomes the PLATFORM DEFAULT. The column-level unique on `kind` is replaced by t
 constraints that keep the same promise for the defaults (one per kind among NULL rows) and add one
 copy per (organisation, kind). The old image reads by kind alone; it stays right until the first
 organisation copy is saved, and only the new image can save one.
+
+REVERSE: rolling back fails while any organisation copy exists (two rows of one kind cannot share the
+restored column-level unique). Delete the copies first (`DELETE FROM partner_email_templates WHERE
+organisation_id IS NOT NULL`), which returns every organisation to the platform default.
 """
 
 import django.db.models.deletion

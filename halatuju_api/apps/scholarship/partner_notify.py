@@ -165,15 +165,15 @@ def send_partner_digests(dry_run=False, out=None):
 
     for kind in partner_comms.WEEKLY_KINDS:
         sent = skipped = 0
-        rows = _sendable(kind, partners)
-        if not rows:
+        tpl_by_org = _sendable(kind, partners)
+        if not tpl_by_org:
             summary[kind] = {'sent': 0, 'skipped': 0, 'off': True}
             if out is not None:
                 out.write(f'{kind}: off (platform flag or template switch)\n')
             continue
 
         for org in partners:
-            template = rows.get(org.organisation_id)
+            template = tpl_by_org.get(org.organisation_id)
             if template is None:   # this source's organisation has the kind switched off
                 skipped += 1
                 continue
@@ -248,8 +248,8 @@ def send_partner_milestones(dry_run=False, out=None):
 
     for kind in ('awaiting_review', 'awarded'):
         sent = stamped = 0
-        rows = _sendable(kind, by_source.values())
-        if not rows:
+        tpl_by_org = _sendable(kind, by_source.values())
+        if not tpl_by_org:
             summary[kind] = {'sent': 0, 'students': 0, 'off': True}
             if out is not None:
                 out.write(f'{kind}: off (platform flag or template switch)\n')
@@ -266,7 +266,7 @@ def send_partner_milestones(dry_run=False, out=None):
         for key, apps in sorted(pending.items(),
                                 key=lambda kv: (by_source[kv[0]].code, by_source[kv[0]].organisation_id)):
             org = by_source[key]
-            template = rows.get(org.organisation_id)
+            template = tpl_by_org.get(org.organisation_id)
             if template is None:   # switched off for this organisation: nothing sent, nothing stamped
                 continue
             if org.id not in qualifying:

@@ -50,6 +50,12 @@ describe('whose wording it is', () => {
     expect(screen.queryByText(`${P}.wordingOwn`)).toBeNull()
     expect(screen.queryByText(`${P}.wordingDefault`)).toBeNull()
   })
+
+  it.each(['own', 'default', 'platform', undefined] as const)(
+    'never claims one wording is used for every organisation (%s)', (wording) => {
+      show(wording)
+      expect(screen.queryByText(`${P}.sharedNote`)).toBeNull()
+    })
 })
 
 describe('going back to the platform default', () => {

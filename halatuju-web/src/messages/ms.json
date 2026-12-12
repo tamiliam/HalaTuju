@@ -3725,7 +3725,6 @@
         "subject": "Subjek",
         "body": "Isi",
         "placeholderHint": "Klik untuk memasukkan butiran ke dalam teks:",
-        "sharedNote": "Digunakan untuk setiap organisasi yang memenuhi syarat.",
         "wordingOwn": "Kata-kata organisasi anda sendiri.",
         "wordingDefault": "Kata-kata lalai platform. Menyimpan akan membuat salinan organisasi anda sendiri; kata-kata lalai kekal seperti sedia ada.",
         "wordingPlatform": "Kata-kata lalai platform: setiap organisasi yang tiada salinan sendiri menghantar kata-kata ini.",

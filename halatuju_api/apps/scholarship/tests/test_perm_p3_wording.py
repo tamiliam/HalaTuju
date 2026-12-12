@@ -20,7 +20,9 @@ from apps.courses.models import PartnerAdmin
 from apps.scholarship import partner_notify, partner_templates
 from apps.scholarship.emails import invitation_mail, reviewer_mail
 from apps.scholarship.models import PartnerEmailTemplate as T
-from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin, make_org, make_source
+from apps.scholarship.tests.factories import (
+    TEST_JWT_SECRET, authed_client, make_admin, make_cohort, make_org, make_source,
+)
 
 LIST = '/api/v1/admin/scholarship/partner-emails/'
 
@@ -53,6 +55,8 @@ class _TwoOrganisations(TestCase):
     def setUpTestData(cls):
         call_command('seed_partner_email_templates', stdout=io.StringIO())
         cls.org_a, cls.org_b = make_org(), make_org()
+        for org in (cls.org_a, cls.org_b):      # each owns a programme, so each is a TENANT (a super's ?org=)
+            make_cohort(owning_organisation=org)
         cls.inv_view_a = exact(cls.org_a, ['invitations.view'])
         cls.inv_edit_a = exact(cls.org_a, ['invitations.edit'])
         cls.src_a = exact(cls.org_a, ['sources.view', 'sources.edit'])
@@ -197,6 +201,7 @@ class TestTheInvitationWordingGates(_TwoOrganisations):
 
     def test_the_partner_and_reviewer_wording_keep_the_sources_keys(self):
         # Invitations Change opens no partner or reviewer wording (those stay with TD-965).
+        T.objects.filter(kind__in=('weekly_summary', 'reviewer_assigned'), organisation=None).update(enabled=True)
         for kind in ('weekly_summary', 'reviewer_assigned'):
             with self.subTest(kind=kind):
                 self.assertEqual(self.patch(self.inv_edit_a, kind, {'enabled': False}).status_code, 403)

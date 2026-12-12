@@ -9,9 +9,9 @@ import TemplateEditor from '@/components/emails/TemplateEditor'
 // became the second family). All that is family-specific is the endpoint, the error mapper and
 // the i18n prefix — the editor itself now lives in components/emails/TemplateEditor.
 //
-// TD-966 (owner, 12 Dec 2026): each organisation has its OWN copy of this wording. The line above
-// the editor says plainly whose wording it is (the server's `wording`), and an organisation's own
-// copy can go back to the platform default.
+// TD-966 (owner, 12 Dec 2026): each organisation has its OWN copy of this wording. The line beside
+// Save says plainly whose wording it is (the server's `wording`), in place of the old "used for every
+// organisation" note, which is no longer true; an organisation's own copy can go back to the default.
 
 const WORDING_KEY = { own: 'wordingOwn', default: 'wordingDefault', platform: 'wordingPlatform' } as const
 
@@ -42,15 +42,12 @@ export default function PartnerTemplateEditor({
 
   return (
     <>
-      {template.wording && (
-        <div className="flex flex-wrap items-center gap-3 px-4 lg:px-5 pt-3 text-xs text-ground-500">
-          <span className="mr-auto">{t(`${prefix}.${WORDING_KEY[template.wording]}`)}</span>
-          {template.wording === 'own' && (
-            <button type="button" onClick={useDefault} disabled={busy}
-              className="text-info-600 hover:text-info-700 disabled:opacity-50">
-              {t(`${prefix}.useDefault`)}
-            </button>
-          )}
+      {template.wording === 'own' && (
+        <div className="flex flex-wrap items-center justify-end gap-3 px-4 lg:px-5 pt-3 text-xs">
+          <button type="button" onClick={useDefault} disabled={busy}
+            className="text-info-600 hover:text-info-700 disabled:opacity-50">
+            {t(`${prefix}.useDefault`)}
+          </button>
         </div>
       )}
       {failed && (
@@ -64,6 +61,7 @@ export default function PartnerTemplateEditor({
         onSaved={onSaved}
         onCancel={onCancel}
         t={t}
+        footNote={template.wording ? t(`${prefix}.${WORDING_KEY[template.wording]}`) : null}
       />
     </>
   )
