@@ -29,9 +29,11 @@ _MESSAGE = ('Your interview stage has started, so documents can no longer be add
 _LATE_DOC_TYPES = frozenset(spec['doc_type'] for spec in ASK_SPECS.values())
 
 
-def doc_type_open(app, doc_type):
-    """True if the student may add / remove `doc_type` documents on `app` right now."""
-    if not querying_locked(app):
+def doc_type_open(app, doc_type, locked=None):
+    """True if the student may add / remove `doc_type` documents on `app` right now. `locked` is
+    `querying_locked(app)` when a caller asking for many types has already worked it out (it may run a
+    query); left out, it is asked here."""
+    if not (querying_locked(app) if locked is None else locked):
         return True
     if doc_type == 'bank_statement' and app.status in BANK_CAPTURE_STATES:
         return True

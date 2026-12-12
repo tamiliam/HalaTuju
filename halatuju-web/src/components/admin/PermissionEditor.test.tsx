@@ -169,6 +169,17 @@ it('says the withdrawal approve seat needs every case, in all three languages', 
     '{name} can approve award withdrawals only if they can also see all cases. Give them that too, or they cannot decide.')
 })
 
+it('TD-NEW-grant-button-closed-case: the Review switch says it also allows more uploads, in every locale', async () => {
+  await open()
+  expect(screen.getByText('admin.perm.review.desc')).toBeTruthy()
+  expect(en.admin.perm.review.desc).toBe('Interview and decide on the students assigned to them, and allow them more uploads.')
+  for (const messages of [ms, ta]) {
+    const said = (messages as { admin: { perm: { review: { desc: string } } } }).admin.perm.review.desc
+    expect(said).not.toBe(en.admin.perm.review.desc)
+    expect(said.length).toBeGreaterThan(en.admin.perm.review.desc.length / 2)
+  }
+})
+
 it('shows the server\'s refusal as it is and will not save', async () => {
   const err = Object.assign(new Error('Rohini has 2 open case(s) assigned.'), { code: 'has_open_cases' })
   mockApi.saveStaffPermissions.mockRejectedValue(err)

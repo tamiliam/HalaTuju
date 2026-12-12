@@ -1,7 +1,10 @@
 """TD-921 [H] (closes TD-780): "Allow more uploads" on a document slot, logged and capped (Q1=A: 4 a grant,
 8 a slot). The route `admin/scholarship/applications/<pk>/documents/allow-more/` (GET the slots, POST a grant),
-who may (`manage_gates.may_grant_uploads`, the rule of `may_reopen`), the gate order, the per-status answer,
-the SlotBook arithmetic after a grant, the log, and the cap under a stale read. Migration 0227 is pinned too.
+who may (`manage_gates.may_call_grant_uploads`: the rule of `may_reopen`, or the assigned reviewer of an open
+case), the gate order, the per-status answer, the SlotBook arithmetic after a grant, the log, and the cap under a
+stale read. Migration 0227 is pinned too. The assigned-reviewer case, the served `can_grant_uploads`
+(`may_grant_uploads`) and the per-slot `grant_open` / `can_grant` (TD-NEW-grant-button-closed-case) are covered
+in `test_upload_grants_reviewer`.
 """
 import json
 from datetime import timedelta
@@ -30,8 +33,9 @@ APPS = '/api/v1/admin/scholarship/applications/'
 REASON = 'The payslip is cut off at the bottom.'
 SLIP = {'doc_type': 'salary_slip', 'household_member': 'father', 'request_code': ''}
 REFUSED = (401, 403, 404)
-#: Who may grant: the callers who may reopen (`test_td921_no_widening.REOPEN`).
-GRANTERS = {'super', 'org_admin', 'org_admin_null', 'approve_qc'}
+#: Who may grant: the callers who may reopen (`test_td921_no_widening.REOPEN`), and since
+#: TD-NEW-grant-button-closed-case the reviewer the open case is assigned to (`test_upload_grants_reviewer`).
+GRANTERS = {'super', 'org_admin', 'org_admin_null', 'approve_qc', 'reviewer'}
 
 
 def _url(app):
@@ -92,11 +96,12 @@ class TestWhoMayGrant(_Base):
         wrong = {n: c for n, c in got.items() if (c != 200 if n in GRANTERS else c not in REFUSED)}
         self.assertEqual(wrong, {}, got)
 
-    def test_the_post_opens_to_the_reopen_callers_only(self):
+    def test_the_post_opens_to_the_reopen_callers_and_the_assigned_reviewer(self):
         got = self.codes(lambda c, app: c.post(_url(app), {**SLIP, 'extra': 1, 'reason': REASON}, format='json'))
         self.assert_passes(got)
-        # the assigned reviewer and QC (no key) are 403, the other organisation's lead 404
-        self.assertEqual((got['reviewer'], got['qc'], got['outsider']), (403, 403, 404))
+        # the assigned reviewer now passes (TD-NEW-grant-button-closed-case); QC (no key) is 403, the other
+        # organisation's lead 404
+        self.assertEqual((got['reviewer'], got['qc'], got['outsider']), (200, 403, 404))
 
     def test_the_get_opens_to_the_same_callers(self):
         self.assert_passes(self.codes(lambda c, app: c.get(_url(app))))
@@ -107,7 +112,7 @@ class TestWhoMayGrant(_Base):
 
     def test_the_case_detail_serves_the_flag_from_the_same_rule(self):
         app = self.case()
-        for name, expect in (('super', True), ('org_admin', True), ('qc', False), ('reviewer', False)):
+        for name, expect in (('super', True), ('org_admin', True), ('qc', False), ('reviewer', True)):
             resp = authed_client(self.who[name]).get(f'{APPS}{app.id}/')
             self.assertEqual(resp.status_code, 200, (name, resp.content[:200]))
             self.assertIs(resp.json()['can_grant_uploads'], expect, name)
@@ -288,7 +293,8 @@ class TestTheCapAndTheLog(_Base):
         (slot,) = body['slots']
         grants = slot.pop('grants')
         self.assertEqual(slot, {'doc_type': 'salary_slip', 'household_member': 'father', 'request_code': '',
-                                'uploads': 4, 'granted': 2, 'allowed_left': 2})
+                                'uploads': 4, 'granted': 2, 'allowed_left': 2, 'grant_open': True,
+                                'can_grant': True})
         self.assertEqual([(g['by_name'], g['extra']) for g in grants], [(self.lead.name, 2)])
         self.assertIn('when', grants[0])
         self.assertNotIn('@', json.dumps(body))

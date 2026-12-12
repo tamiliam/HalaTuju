@@ -166,7 +166,7 @@ def served_write_flags(admin, app):
     write flag but the stage the write rule reads (`open` / `past_award` / `pre_award_end`), so the
     phone's decision bar hides where the verdict door answers `case_closed`. TD-921: `can_reopen_decision`
     (the reopen and cancel-reopen doors' own rule, `manage_gates.may_reopen`) and `can_grant_uploads`
-    (the allow-more-uploads door's rule, `manage_gates.may_grant_uploads`)."""
+    (the allow-more-uploads door's caller rule and its `case_closed` refusal, `manage_gates.may_grant_uploads`)."""
     from .. import surface_gates
     from .manage_gates import may_grant_uploads, may_reopen   # here, not at the top: manage_gates imports this module
     can_write = may_write_case(admin, app)
