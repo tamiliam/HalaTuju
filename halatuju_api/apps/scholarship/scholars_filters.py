@@ -7,7 +7,10 @@ The view (`views_admin/scholars.py`) decides who may use which filter or sort; t
 LAST MET (Wipe Guard's condition, 11 Dec): ``last_met(mentor_id)``.
   * a MENTOR-ONLY reader (``mentor_id`` given): the latest ``met_on`` of THEIR OWN meetings with the scholar
     (``MentoringSession.mentor`` = them) — never a meeting with another mentor, the scholar's previous mentor
-    included. Sorting by it, and the rhythm filters built on it, therefore cannot reveal anyone else's dates;
+    included. Sorting by it, and the rhythm filters built on it, therefore cannot reveal anyone else's dates.
+    S6e part 1c: and only those under the CURRENT (open) assignment, the admin's own rule, so a mentor's to-do
+    cards (`my_pending`), their list and an admin's list narrowed to them count the same meetings (a stint of
+    theirs that ended before this one is not "last met");
   * an ADMIN (``mentor_id`` None): the latest meeting under the scholar's CURRENT (open) assignment.
 
 RHYTHM (``rhythm_q``): the cohort's ``mentor_meet_every_days`` (default 60). A scholar's next meeting is due
@@ -51,10 +54,9 @@ def default_rhythm():
 def last_met(mentor_id=None):
     """The latest meeting day, as a subquery on the list (module docstring: whose meetings count)."""
     rows = MentoringSession.objects.filter(application=OuterRef('pk'))
+    rows = rows.filter(assignment_id__isnull=False, assignment__ended_at__isnull=True)
     if mentor_id is not None:
         rows = rows.filter(mentor_id=mentor_id)
-    else:
-        rows = rows.filter(assignment_id__isnull=False, assignment__ended_at__isnull=True)
     return Subquery(rows.order_by('-met_on', '-id').values('met_on')[:1], output_field=DateField())
 
 
@@ -158,6 +160,14 @@ def standing_q(qs, kind, custom, overdue):
     return qs.annotate(standing_now=standing_case(custom, overdue)).filter(standing_now=kind)
 
 
+def status_rank():
+    """The Status pill's order as a number (S6e part 1c): on track, probation, on hold, ready to close, closed."""
+    return Case(When(~maintenance_scope.in_maintenance_q(), then=Value(4)),
+                *(When(maintenance_substate=word, then=Value(n))
+                  for n, word in enumerate(('probation', 'on_hold', 'ready_to_close'), start=1)),
+                default=Value(0), output_field=IntegerField())
+
+
 def mentor_q(mentor_id):
     """The scholars whose CURRENT mentor is `mentor_id` (an ADMIN's filter; the view never runs it for a
     mentor-only reader)."""
@@ -186,7 +196,25 @@ def next_meeting_due(app):
     return anchor + timedelta(days=app.meet_every)
 
 
+def file_rhythm(app, *, mentor_id=None, mentoring=True):
+    """S6e part 1c (g): ``intake`` for ONE file, and — for a reader of its mentoring (``mentoring``) —
+    ``next_meeting_due`` and ``mentor_concerned`` by the LIST's own rules, in one read. ``mentor_id``: a mentor
+    reading as one (either scope) — only their own meetings and their own open concern count (`last_met`)."""
+    from .models import ScholarshipApplication
+    from .scholars import _open_assignment, _open_concern
+    if not mentoring:
+        return {'intake': app.cohort.year if app.cohort_id else None}
+    row = (ScholarshipApplication.objects.filter(pk=app.pk)
+           .annotate(**annotations(mentor_id), has_mentor=Exists(_open_assignment(OuterRef('pk'))),
+                     has_open_concern=Exists(_open_concern(OuterRef('pk'), mentor_id))).get())
+    live = maintenance_scope.is_in_maintenance(app)
+    return {'intake': row.intake_year, 'next_meeting_due': next_meeting_due(row) if live else None,
+            'mentor_concerned': live and bool(row.has_open_concern)}
+
+
 def file_last_met(app, mentor_id):
-    """`last_met` for ONE file a mentor-only reader opens: their own meetings with this scholar only."""
-    return (MentoringSession.objects.filter(application=app, mentor_id=mentor_id)
+    """`last_met` for ONE file a mentor-only reader opens: their own meetings with this scholar, under the
+    current assignment only (`last_met`)."""
+    return (MentoringSession.objects.filter(application=app, mentor_id=mentor_id, assignment_id__isnull=False,
+                                            assignment__ended_at__isnull=True)
             .order_by('-met_on', '-id').values_list('met_on', flat=True).first())
