@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Permissions P1 - the Witness card asks Applications Change; Sources-page Remove asks Sources Change (2026-12-12, branch perm-p1-gates, not live, TD-967, TD-964 ii)
+
+- Owner (12 Dec 2026), pre-audit slice "Core + wording". The Witness card's PATCH `admin/scholarship/applications/<pk>/witness/` now asks `students.edit` (was `sources.edit`) with the same-organisation fence; `witness_org` stays limited to the application's own organisation's sources.
+- New GET on the same route serves the card's source list (own organisation, active, shown in apply; id, code, name). The card no longer calls the Sources list, so it needs no `sources.view`. A super's card now lists only the case's own organisation's sources (before, it listed every organisation's, which the PATCH then refused).
+- Remove of a source's person on the Sources page asks `sources.edit` plus the same-organisation fence (`source_invite.manageable_on_sources`); Invite and Resend stay on the Invitations page with `invitations.edit`. The Sources page's Remove button shows by Sources Change.
+- Who changes: an Admin-preset seat (Sources Change, no Applications Change) loses the Witness card and gains Remove on the Sources page for its own organisation; an Applications Change holder without Sources gains the Witness card.
+- Permission editor copy (admin only, en/ms/ta drafted): the Sources and Applications Change rows say who sets the witness and who removes a source's person.
+- Tests: `test_perm_p1_gates.py` (new), `team_matrix_p1.py` (new), `view.witnessDoor.test.tsx` (new), `access_manifest.json`, `test_team_tables_matrix.py`, `test_team_tables_t5c_doors.py`, `test_source_invite.py`, `m2bDoorMirrors.test.ts`, `sources/page.test.tsx`, `sources-api.test.ts`. No migration.
+
 ### feat: #88 v2a - a scanned salary voucher is read past page 1, and the newest qualifying month is served (2026-12-12, branch side/laptop-v88, not live)
 
 - A scanned multi-page salary slip PDF is now read up to 3 pages with Cloud Vision (at most 2 extra calls per document). The page texts are joined in order and kept; the read's own text stays page 1. A page that fails to read is skipped, and a page 1 failure is today's failure. The read stores `pages_read` / `pages_failed`. A single page, a photo, a PDF with a text layer and every other document type make no extra call. Word boxes stay page 1's.
