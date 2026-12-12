@@ -422,3 +422,52 @@ def _failed_str_headroom_fact(application, earner, evidence, review):
     # 'unknown' — the STR failed AND there are no usable salary docs to assess → Unsure (amber):
     # we simply can't confirm B40, a human looks. NOT a blue review off incidental earner greens.
     return _fact('income', 'recommend', evidence, review)
+
+
+# ── Request #90 P2f2c: the CARD POINTS set the Income band (key document v1.2, "Income") ──
+
+def income_points_score(application):
+    """The Income card's ``income_card_score`` over every route that has proof (STR and salary: the
+    documents decide, never the tapped route), or None when no route has any. The band-shift report
+    patches this ONE name to read the old band."""
+    from .card_chips import income_card_input          # lazy: card_chips loads the chip modules (fence)
+    from .card_points_income import income_card_score
+    return income_card_score(income_card_input(application))
+
+
+def _over_limit_item(application):
+    """The Rule not met line: the per-person income read against the per-person share of the line. An
+    amount still unread leaves the sum of the read ones, which is already over."""
+    from .income_engine import earner_monthly_income, effective_working_members, income_headroom
+    from .income_engine.amounts import household_income_line
+    members = effective_working_members(application, any_route=True)
+    _band, ctx = income_headroom(application, members)
+    amount, ceiling = ctx.get('per_capita'), ctx.get('per_capita_ceiling')
+    if amount is None or ceiling is None:
+        size = application.profile.household_size      # over the limit needs a line, and a line a size
+        read = [earner_monthly_income(application, m)[0] for m in members]
+        amount = round(sum(a for a in read if a is not None) / size, 2)
+        ceiling = round(household_income_line(application) / size, 2)
+    return _item('income_above_b40_line', amount=amount, ceiling=ceiling)
+
+
+def place_income_card(application, facts):
+    """The Income fact takes the card points' band, like the other three cards (``verdict_ladder``). The
+    two route builders still write the evidence and the open items (the reasons). With no route to score
+    (nothing declared, nothing on file) their band stands. ``income_above_b40_line`` is an award
+    disqualifier read by its code, so it is on the fact exactly when the band is Rule not met: it leads
+    the items then, and is dropped when a better route wins (principle 7, owner ruling q2a)."""
+    for fact in facts:
+        if fact['fact'] != 'income':
+            continue
+        score = income_points_score(application)
+        if score is None:
+            continue
+        from .fact_bands import RULE_NOT_MET
+        from .verdict_ladder import _set_card_band
+        _set_card_band(fact, score)
+        items = [i for i in fact['unresolved'] if i['code'] != 'income_above_b40_line']
+        if score['band'] == RULE_NOT_MET:
+            items = [_over_limit_item(application)] + items
+        fact['unresolved'] = items
+    return facts

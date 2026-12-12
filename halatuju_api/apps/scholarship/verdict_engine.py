@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-11.4'   # Request #90 Sprint 1+2 (idA: IC No weight moves only when no IC is printed) on Data Safety's .3.
+VERDICT_ENGINE_VERSION = '2026-12-12.1'   # Request #90 Sprint 3 (P2f2c): the Income band comes from the card points.
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.
@@ -476,11 +476,6 @@ def _verdict_pathway(application):
 
 # ── Aggregator ───────────────────────────────────────────────────────────────
 
-# The INCOME fact's flat genuineness cap (which route-required documents may lower it, and the
-# wrong-type STR exception) lives in ``verdict_caps`` (audit sprint A3.4). `_suspect_genuineness`
-# stays here: ``verdict_ladder`` imports it from this module at load time.
-
-
 def _suspect_genuineness(application, doc_types):
     """The CANONICAL genuineness status among the latest of the given doc types (the higher results:
     `higher_results.anchor_doc`, M4b SF4) if it warrants a soft cap ('suspect' / 'not_<type>'), else ''.
@@ -493,14 +488,6 @@ def _suspect_genuineness(application, doc_types):
         if st and st != 'genuine':
             return st
     return ''
-
-
-def _apply_genuineness_caps(application, facts):
-    """The income fact's flat genuineness cap — its home is ``verdict_caps`` (moved there whole with
-    the route-required document list and the wrong-type STR exception, audit sprint A3.4, because
-    this file is on the oversize ledger). This name is kept for ``build_verdict`` and its tests."""
-    from .verdict_caps import _apply_genuineness_caps as apply_caps   # lazy: it imports our helpers
-    return apply_caps(application, facts)
 
 
 def _apply_genuineness_ladder(application, facts):
@@ -516,7 +503,8 @@ def build_verdict(application) -> list[dict]:
     GET. Each fact: ``{fact, status, evidence[], unresolved[]}`` where evidence
     and unresolved items are ``{code, params}`` dicts resolved on the frontend.
 
-    Genuineness is applied last: the LADDER (identity/academic/pathway) + the flat cap (income).
+    The bands are placed last, from the card points: ``verdict_ladder`` (identity, academic, pathway)
+    and ``verdict_income_salary.place_income_card`` (income, request #90 P2f2c).
 
     **A fact whose evidence this programme does not ask for is OMITTED (Layer 0).** Not green and
     not red — both would be lies. Green asserts we verified something; red asserts a gap, when
@@ -548,4 +536,5 @@ def build_verdict(application) -> list[dict]:
         if requirements.asks_for(application, 'document', EVIDENCE_FOR.get(f.get('fact'), ''))
         or f.get('fact') not in EVIDENCE_FOR   # an unmapped fact is never silently dropped
     ]
-    return _apply_genuineness_ladder(application, _apply_genuineness_caps(application, facts))
+    from .verdict_income_salary import place_income_card   # lazy: it imports our helpers
+    return _apply_genuineness_ladder(application, place_income_card(application, facts))

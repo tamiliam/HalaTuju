@@ -36,7 +36,6 @@ from .verdict_engine import _item, _latest_doc, _suspect_genuineness
 # Worked (owner-verified): #12 offer p=0.30 → fake(2) + Name+IC+Pathway(3) = 5 → Fail; #31 pemakluman
 # p=0.40 → suspect(1) + Pathway(1), Name+IC green = 2 → Unsure. A lone academic name mismatch on a
 # genuine slip → 0+1 = Probable (softens the old hard-Fail — owner accepted, rare / OCR misread).
-# Income keeps its own model (STR-precedence + headroom / flat cap).
 _BAND_LADDER = ('verified', 'review', 'recommend', 'gap')
 
 # The document whose genuineness fingerprint scores each card's step.
@@ -239,7 +238,7 @@ def _held_label(application):
 # keeps today's band. The caveat lines (ic_low_confidence, document_not_genuine, offer_not_official) are
 # still written: they say WHY, and none of them is a disqualifier any more (offer_not_official left
 # ``award.CONFIDENT_DISQUALIFIERS`` in P2b2: a not-official offer is a red Type, so Can't verify).
-# Income keeps its own model (P2f2 moves it).
+# Income takes its points in `verdict_income_salary.place_income_card` (P2f2c).
 
 #: The verdict status of each card-points band. Status stays the old four words so every reader of
 #: ``status`` (narrative, audit, cockpit) keeps working; ``fact['band']`` carries the exact band
@@ -274,7 +273,7 @@ def _set_card_band(fact, score):
 def _apply_genuineness_ladder(application, facts):
     """P2b2: the Identity / Academic / Pathway band is the card points' band (``card_point_scores``), with
     the genuineness caveat lines added as before. A card the points cannot score keeps the old ladder
-    (``_ladder_band``). Income is untouched here."""
+    (``_ladder_band``). Income is placed before this (``verdict_income_salary.place_income_card``)."""
     scores = card_point_scores(application, facts) if any(f['fact'] in _LADDER_DOCS for f in facts) else {}
     for fact in facts:
         docs = _LADDER_DOCS.get(fact['fact'])
