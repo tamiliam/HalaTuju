@@ -495,6 +495,30 @@ def _relationship_earners(application) -> list:
     return [m for m in dict.fromkeys(out or [(getattr(application, 'income_earner', '') or '').strip()]) if m]
 
 
+def _name_link_rows(application, member, ic_payload, serializer) -> list:
+    """The Relationship row an earner's own IC shows: only when the card scores that earner's Relationship on
+    the name link (a father linked by name only, a brother or sister; key document, "Relationship: one derived
+    chip per earner"). With a better birth certificate the chip sits there, not here. Display only: the card
+    scores the link once, on its own entry (``_tagged_relationship``), never on the ``parent_ic`` entry."""
+    if member not in ('father', 'brother', 'sister') or member not in _relationship_earners(application):
+        return []
+    bc = _income_payload(latest_doc(application, 'birth_certificate'), serializer) if member == 'father' else None
+    entry = _relationship_entry(member, ic_payload, bc, None)
+    if entry['missing'] or entry['track'] not in ('name_link', 'sibling_link'):
+        return []
+    return [r for r in entry['rows'] if r[0] == 'relationship']
+
+
+def _genuine_type_rows(payload, rows) -> list:
+    """The green Type chip (key document: Type is considered and shown on every income document). The row
+    functions leave it out when the document is genuine, because it costs 0. Added only when the served
+    genuineness verdict says so; no verdict at all adds nothing."""
+    status = (payload.get('authenticity') or {}).get('status')
+    if status not in ('genuine', 'likely_genuine') or any(r[0] == 'type' for r in rows):
+        return []
+    return [('type', 'verified', status, False)]
+
+
 def _served_income_chips(doc, serializer) -> dict | None:
     """The v1.2 chips (key document, "Income") of ONE income document, in ``served_card_chips``'s shape, from
     the same row functions ``income_card_input`` reads (request #90 P2f2e). A birth certificate carries one
@@ -516,7 +540,7 @@ def _served_income_chips(doc, serializer) -> dict | None:
             return None
         member = (getattr(doc, 'household_member', '') or '').strip()
         informal = bool(member) and not c.get('proof_kind') and member_is_informal(app, member)
-        rows = _earner_ic_rows(app, member, doc, p, c, informal)
+        rows = _earner_ic_rows(app, member, doc, p, c, informal) + _name_link_rows(app, member, p, serializer)
     elif dt == 'birth_certificate':
         track, c = 'relationship', p.get('bc_check')
         if not isinstance(c, dict):
@@ -530,10 +554,12 @@ def _served_income_chips(doc, serializer) -> dict | None:
         if not isinstance(c, dict):
             return None
         rows = doc_chips_relationship.v11_guardianship_rows(p, c)
+    rows = list(rows) + _genuine_type_rows(p, rows)
     out = []
     for r in rows:
         reason = r[2] if len(r) > 2 and isinstance(r[2], str) else ''
-        row = {'key': r[0], 'status': r[1], 'reason': reason, 'note': r[1] == 'verified' and reason == 'close'}
+        row = {'key': r[0], 'status': r[1], 'reason': reason,
+               'note': r[1] == 'verified' and reason in ('close', 'likely_genuine')}
         if len(r) > 3 and isinstance(r[3], str) and r[3]:
             row['earner'] = r[3]
         out.append(row)

@@ -327,4 +327,6 @@ Key document `docs/card-points-system.html` (v1.2), section "Income".
 - **Two more fields per income row.** `note` is true on a green chip that is not a clean match (Probable shows green with a note). `earner` ('mother' / 'father') is on a birth certificate's Relationship row.
 - **Unreadable must-have values are red**; a document not read yet is grey, reason `pending` (Waiting).
 - **Within limit** is one household line for officers only. It sits on the Income note (`ai_card_notes`, track `within_limit`), never on a document and never on the student's consent page. While the only unread amounts belong to documents still being read, the line waits (grey).
-- The drawer still draws the older `chips`; the screen change is the web half of this part.
+- **Relationship on the earner's IC (P2f2e-3).** A father linked by name only, a brother or a sister shows the Relationship chip on their own IC, when the card scores the link there. Display only: the link is scored once, on its own card entry.
+- **Type is shown when genuine (P2f2e-3).** Green, reason `genuine`, or `likely_genuine` with `note`. No genuineness verdict: no Type chip. `pill` (on `card_chips`, income only) follows `pill_for` and ignores that green Type.
+- **The officer drawer and its Checks panel draw `card_chips` for these seven types (P2f2e-3)**, plus the plain copied figures (amount, contribution, statement date) from `chips`. The older `chips` stay served: the profile ticks, the chip dry run, the band-shift report and the student rules still read them or their helpers.

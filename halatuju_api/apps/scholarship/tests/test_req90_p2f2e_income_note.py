@@ -115,8 +115,58 @@ class ServedIncomeChipTests(TestCase):
                        vision_nric='000101-14-1111')
         route = card_chips.income_card_input(self.app)[0]
         scored = next(e for e in route['entries'] if e['track'] == 'parent_ic')
-        self.assertEqual([(r['key'], r['status'], r['reason']) for r in self._chips(ic)['rows']],
-                         [tuple(r[:3]) for r in scored['rows']])
+        self.assertEqual([(r['key'], r['status'], r['reason']) for r in self._chips(ic)['rows']
+                          if r['key'] != 'relationship'], [tuple(r[:3]) for r in scored['rows']])
+
+    def _ic(self, name='RAMAN A/L SIVA', **kw):
+        return self._doc('parent_ic', vision_run_at=timezone.now(), vision_name=name,
+                         vision_nric='000101-14-1111', **kw)
+
+    def _relationship(self, doc):
+        return [(r['status'], r['reason']) for r in self._chips(doc)['rows'] if r['key'] == 'relationship']
+
+    def test_a_father_linked_by_name_only_shows_relationship_on_his_ic_scored_once(self):
+        """Key document line 484: for a father linked by name only, the chip shows on his IC."""
+        ic = self._ic()
+        self.assertEqual(self._relationship(ic), [('verified', 'match')])
+        entries = card_chips.income_card_input(self.app)[0]['entries']
+        self.assertNotIn('relationship', [r[0] for e in entries if e['track'] == 'parent_ic' for r in e['rows']])
+        self.assertEqual([e['doc'] for e in entries if e['track'] in ('name_link', 'relationship')], ['parent_ic'])
+
+    def test_a_father_with_no_name_link_is_red_on_his_ic(self):
+        self.assertEqual(self._relationship(self._ic(name='KUMAR A/L SIVA')), [('not', 'mismatch')])
+
+    def test_the_chip_sits_on_the_paper_the_card_scores(self):
+        ic = self._ic()
+        bc = self._doc('birth_certificate', vision_run_at=timezone.now(), vision_fields={
+            'fields': {'child_name': 'ANIS A/P RAMAN', 'father_name': 'RAMAN A/L SIVA'}, 'error': ''})
+        tracks = [e['track'] for e in card_chips.income_card_input(self.app)[0]['entries']]
+        self.assertEqual(bool(self._relationship(ic)), 'name_link' in tracks)
+        self.assertEqual(len(self._relationship(bc)), 1)
+
+    def test_a_father_who_is_not_the_earner_has_no_relationship_chip(self):
+        self.app.income_earner = 'mother'
+        self.app.income_working_members = ['mother']
+        self.app.save()
+        self.assertEqual(self._relationship(self._ic()), [])
+
+    def test_a_genuine_document_shows_a_green_type(self):
+        from unittest import mock
+        ic = self._doc('parent_ic', vision_run_at=timezone.now(), vision_name='', vision_nric='')
+        for status, note in (('genuine', False), ('likely_genuine', True), ('', None)):
+            with mock.patch.object(type(card_chips._officer_serializer()), 'get_authenticity',
+                                   return_value={'status': status}):
+                out = self._chips(ic)
+            found = [(r['status'], r['note']) for r in out['rows'] if r['key'] == 'type']
+            self.assertEqual(found, [] if note is None else [('verified', note)])
+
+    def test_the_pill_follows_the_card_chips_and_ignores_a_genuine_type(self):
+        from apps.scholarship.serializers.documents import _card_pill
+        row = lambda key, status, reason='': {'key': key, 'status': status, 'reason': reason}  # noqa: E731
+        self.assertEqual(_card_pill([row('type', G, 'genuine'), row('name', 'unknown', 'no_ref')]), 'unread')
+        self.assertEqual(_card_pill([row('type', G, 'genuine'), row('name', G, 'match')]), 'verified')
+        self.assertEqual(_card_pill([row('name', 'partial', 'close'), row('ic_no', G, 'match')]), 'check')
+        self.assertEqual(_card_pill([row('current', R, 'stale'), row('status', G, 'read')]), 'problem')
 
     def test_a_birth_certificate_serves_the_earners_relationship(self):
         doc = self._doc('birth_certificate', vision_run_at=timezone.now(), vision_fields={
