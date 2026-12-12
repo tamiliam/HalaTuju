@@ -22028,3 +22028,14 @@ Q7 (10 Dec). Services: API + web (one constant). Migration: none. Verdict engine
 - The card, not the chip, blocks: a red chip alone does not.
 - The Income row under the cards is for officers only for now (the Within limit line is officer only, owner 9 Dec). It shows once the verdict's Income fact carries points (P2f2c1).
 - The #78 scoring in `match_bands` stays for the older `chips` and the older gates until their own parts retire them.
+
+## 2026-12-12 - The card points set the Income band (request #90 Sprint 3; verdict engine 2026-12-12.1)
+
+Key document: `halatuju_api/docs/card-points-system.html` v1.2, "Income". Not live until it is pushed and released.
+
+- **What changed.** The Income fact takes its band from the points (`verdict_income_salary.place_income_card`), as Identity, Academic and Pathway do since P2b2. The two route builders still write the evidence and the reasons. Every route with proof is scored and the one with fewer points is taken (principle 7, line 92). Over the B40 line is Rule not met, read from the documents (line 93).
+- **No special rules.** Line 661: the points replace every special rule. So an STR that names one parent and prints the other parent's IC number (request #45) costs its IC No chip: 3 points, Probable.
+- **The papers decide (owner ruling, documents decide the income route).** With no route chosen and an income paper on file, the paper sets the band and the fact does not carry `income_earner_undeclared`. With no income paper the card is Can't verify with that reason (lead ruling 2026-12-12, approved mock v2). An earner's IC alone is not an income paper.
+- **Each earner's IC is read against the paper that is scored**, not the tapped route's paper. A father's name link that cannot be judged is red (no proof), on the chip and in the score.
+- **An amount still being read** leaves Within limit grey (Waiting), never red.
+- **OPEN, the owner has not answered.** The key document says nothing about the earlier owner ruling on informal income (request #374, 2026-10-27: a declared amount is never Certain). Until they answer, that ruling is KEPT: a card whose chosen route rests on an informal amount is Probable at best, with the reason `income_declared_probable`. It sits in one module, `income_informal_cap.py`, which says how to remove it. A route that does not need the informal amount, such as a clean STR (line 604), stays Certain. For this, a Certain route is taken before a held one with fewer points.

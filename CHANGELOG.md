@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 Sprint 3 - the Income band comes from the card points (2026-12-12, branch feat/req90-p2f2c, not live)
+
+- P2f2c (the switch) and P2f2e (the v1.2 Income chips, note and drawer) joined. `card_chips.py` split: its Income half is `card_chips_income.py`. The papers on file decide when no route is chosen; informal income is Probable at best (`income_informal_cap.py`, kept until the owner answers). Verdict engine 2026-12-12.1. See `docs/decisions.md`.
+
 ### chore: Request #90 Sprint 1+2 integration - P2c, P2d1, P2d2, P2e and P2f2 joined on main (2026-12-12, branch land/req90-s12, not live)
 
 - Merged in order on origin/main: P2c (card rules, card notes, consent card blocks, `FAIL_SOFT_ERRORS`, `_consent_gate`), P2d1 (cockpit tiles band only), P2d2 (Blockers box, student consent page), P2e (Documents panel required rows) and P2f2 (Income card points shadow, report-only adapter, idA Identity weight fix; `VERDICT_ENGINE_VERSION` 2026-12-11.3 kept). Where P2c and P2f2 met in `card_blocks.py`, the Income block code (shadow) is kept and the dead `old_card_blocked` stays removed (P2c); the shadow scan lists `card_points_income` as shadow and `card_blocks` as live.

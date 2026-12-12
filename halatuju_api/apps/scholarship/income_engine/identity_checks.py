@@ -227,8 +227,8 @@ def student_income_ic_check(doc, proof=None):
 
 
 def support_letter_proof(doc, chk):
-    """SHADOW (request #90 P2f2b; only card_chips' report-only income adapter calls it, no verdict,
-    serializer or gate does). Route 3: an informal earner is proved by a support letter, which
+    """Request #90 P2f2b, live since Sprint 3 (``card_chips_income``: the Income band and the officer's
+    chips; no gate calls it). Route 3: an informal earner is proved by a support letter, which
     ``_cluster_proof_identity`` never reads, so the card's ``proof_*`` stay 'no_ref'. This compares
     the earner's card (``chk``, the served ``income_ic_check``) with that member's latest live
     ``income_support_doc``, in the shape ``student_income_ic_check`` / ``income_ic_display`` serve:

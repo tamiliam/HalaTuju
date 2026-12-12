@@ -1,6 +1,6 @@
-"""Request #90 P2f2b-2 (shadow): ``card_chips_income.income_card_input``, the Income card's routes for
+"""Request #90 P2f2b-2: ``card_chips_income.income_card_input``, the Income card's routes for
 ``card_points_income.income_card_score`` (key document v1.2, halatuju_api/docs/card-points-system.html,
-"Income"). Report only: nothing live calls it (tests/test_req90_p2f1_income_report_only.py).
+"Income"). Live since Sprint 3 (tests/test_req90_p2f2c_income_switch.py reads it through the verdict).
 
 Proofs, synthetic data only: the route shapes (STR, formal, informal, missing papers, the Relationship
 track per earner), real route-3 colours on the earner's IC (green or red against the support letter, never

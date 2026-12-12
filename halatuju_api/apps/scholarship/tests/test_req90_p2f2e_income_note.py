@@ -172,6 +172,16 @@ class ServedIncomeChipTests(TestCase):
             found = [(r['status'], r['note']) for r in out['rows'] if r['key'] == 'type']
             self.assertEqual(found, [] if note is None else [('verified', note)])
 
+    def test_a_payslip_the_score_marks_down_never_shows_a_green_type(self):
+        from unittest import mock
+        slip = self._doc('salary_slip', vision_run_at=timezone.now(), vision_fields={
+            'fields': {'name': 'RAMAN A/L SIVA', 'issuer_header': '', 'approver_name': '', 'approver_title': '',
+                       'has_stamp_or_signature': 'no'},
+            'authenticity': {'status': 'genuine', 'doc_seen': 'declaration'}, 'error': ''})
+        with mock.patch.object(type(card_chips_income._officer_serializer()), 'get_authenticity',
+                               return_value={'status': 'genuine'}):
+            self.assertNotIn(('type', 'verified'), [(r['key'], r['status']) for r in self._chips(slip)['rows']])
+
     def test_the_pill_follows_the_card_chips_and_ignores_a_genuine_type(self):
         from apps.scholarship.serializers.documents import _card_pill
         row = lambda key, status, reason='': {'key': key, 'status': status, 'reason': reason}  # noqa: E731

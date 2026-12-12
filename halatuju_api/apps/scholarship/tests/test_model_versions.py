@@ -147,11 +147,8 @@ _TICKS_CUT_OFF = (
     'The rule that reads it (family_earners.kept_as_live) is in a listed file. Pinning it would move this '
     'digest on the deploy commit itself.')
 
-_P2F1_REPORT_ONLY = ('Report only (request #90 P2f1, shadow): card_chips.income_doc_payload / income_chip_rows '
-                     'are called by band_shift_report alone, never by the verdict; they join the files at P2f2.')
-_P2F2B_REPORT_ONLY = ('Report only (request #90 P2f2b, shadow): income_engine.support_letter_proof and '
-                      'card_chips.income_card_input are called by tests alone today, never by the verdict, a '
-                      'serializer or a gate; they join the files at the Income switch.')
+_INCOME_ROWS_REPORT_ONLY = ('Report only: card_chips_income.income_chip_rows (the OLD chips beside the new ones) is called '
+                            'by band_shift_report alone, never by the verdict.')
 
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
@@ -178,26 +175,12 @@ _KNOWN_GAPS = {
         # serializer itself changes a band with no bump - the reviewer was told.
         'apps/scholarship/serializers/documents.py:ApplicantDocumentSerializer via apps/scholarship/card_chips.py':
             'Glue only: the adapter calls the serializer chip methods; their chip logic is in the files.',
-        # Request #90 P2f1 joined with P2b2 (16:00 stack, 2026-12-11): P2f1 added a SHADOW income
-        # pass-through to the end of card_chips.py (income_doc_payload, income_chip_rows). Only the
-        # band-shift report's income-chip section calls it; no verdict path does, so these imports cannot
-        # change an answer today. Scoped to card_chips.py only. When P2f2 lets the income chips reach a
-        # band, these files join MODELS['verdict_engine']['files'] and the version bumps.
-        **{f'apps/scholarship/{dep} via apps/scholarship/card_chips.py': _P2F1_REPORT_ONLY for dep in (
-            'doc_chips.py:STATES', 'doc_chips.py:fact_chips',
-            'doc_chips_income.py:v11_income_proof_rows', 'doc_chips_income.py:v11_str_rows',
-            'doc_chips_income.py:v11_support_doc_rows',
-            'doc_chips_relationship.py:v11_bc_rows', 'doc_chips_relationship.py:v11_guardianship_rows',
-            'sgd_conversion.py:AdminApplicantDocumentSerializer')},
-        # Request #90 P2f2b-1 (shadow): support_letter_proof cleans the two names before comparing, as
-        # link_display.income_ic_display does. Only the report-only income adapter calls it; no verdict
-        # path does. Scoped to identity_checks.py only; joins the files when the income chips reach a band.
-        'apps/scholarship/name_guard.py:clean_person_name via apps/scholarship/income_engine/identity_checks.py':
-            _P2F2B_REPORT_ONLY,
-        # Request #90 P2f2b-2 (shadow): income_card_input builds the Income card routes from the v11 row
-        # helpers. Only tests call it; no verdict path does. Scoped to card_chips.py only.
-        **{f'apps/scholarship/{dep} via apps/scholarship/card_chips.py': _P2F2B_REPORT_ONLY for dep in (
-            'doc_chips_income.py:v11_within_limit', 'doc_chips_relationship.py:v11_best_relationship')},
+        # Request #90 Sprint 3: the same glue for the Income card. The officer's serializer class is asked for
+        # its read words (income_ic_check, str_check, bc_check, authenticity); the chip rules are in the files.
+        'apps/scholarship/sgd_conversion.py:AdminApplicantDocumentSerializer via apps/scholarship/card_chips_income.py':
+            'Glue only: the adapter calls the serializer read methods; their chip logic is in the files.',
+        **{f'apps/scholarship/doc_chips.py:{n} via apps/scholarship/card_chips_income.py': _INCOME_ROWS_REPORT_ONLY
+           for n in ('STATES', 'fact_chips')},
     },
     'results_doc': {
         'apps/courses/public.py:*': _COURSES,

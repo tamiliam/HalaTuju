@@ -32,7 +32,8 @@ MODELS = {
             'card_chips', 'card_points', 'academic_document_rule', 'doc_chips_academic', 'doc_chips_identity',
             'doc_chips_offer',
             # Request #90 P2f2c: the Income band's points and the chip rules they read
-            'card_points_income', 'card_chips_income', 'income_informal_cap', 'doc_chips_income', 'doc_chips_relationship')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
+            'card_points_income', 'card_chips_income', 'income_informal_cap', 'doc_chips_income',
+            'doc_chips_relationship')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
         'pins': [(f'{_G}/{mod}.py', n) for mod, names in (  # read by offer_private (IPTS) and pathway_engine
             ('offer_reading', ('_PRIVATE_BODIES', '_PRIVATE_SIGNS', '_TAG', '_TIE_UP', '_public_names')),
             ('offer_signatures', ('_IIUM_EN', '_UA_NAMES')), ('offer_confirmations', ('_NO_PRIVATE_WING',
@@ -41,7 +42,10 @@ MODELS = {
         # Request #90 P2b2: what the card files import from elsewhere (pins follow their imports) - the
         # shared chip helpers and the five band names (the serializer glue: a known gap in test_model_versions)
         + [(f'{_APP}/doc_chips.py', n) for n in ('_check_obj', '_chip', '_coalesce', '_genuineness_chip', '_get',
-                                                 '_trim', '_truthy', '_word', 'fact_status')]
+                                                 '_trim', '_truthy', '_word', 'fact_status',
+                                                 'SLIP_FUTURE_MONTHS', '_income_point', '_slip_today', '_upload_month')]
+        # Request #90 Sprint 3: the earner's IC against the income paper (its display words, its name cleaning)
+        + [(f'{_APP}/link_display.py', 'income_ic_display'), (f'{_APP}/name_guard.py', 'clean_person_name')]
         + [(f'{_APP}/fact_bands.py', n) for n in ('CERTAIN', 'PROBABLE', 'UNSURE', 'UNVERIFIABLE', 'RULE_NOT_MET')]
         + [(f'{_APP}/fact_bands.py', 'HIGHER_RESULTS_UNREADABLE'), (f'{_APP}/offer_exact.py', 'ISSUER_PRINTS_NO_IC')] + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'PAYSLIP_ONLY_TOPICS', 'valid_topics')] + [(f'{_APP}/doc_parse_epf.py', n) for n in ('epf_shown_date', 'epf_shown_balance')],  # case 1048 topic codes; EPF old-value display
     },
