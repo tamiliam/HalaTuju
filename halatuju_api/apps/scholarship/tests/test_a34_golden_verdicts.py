@@ -478,43 +478,6 @@ class TestGoldenFacts(_GoldenBase):
             out[case] = _norm(verdict_engine._verdict_identity(app))
         return out
 
-    def _caps_cases(self):
-        out = {}
-
-        def fact(status='verified', unresolved=()):
-            return {'fact': 'income', 'status': status, 'evidence': [],
-                    'unresolved': [{'code': c, 'params': {}} for c in unresolved]}
-        for case, route, earner, docs, f, sc in (
-                ('c01_str_suspect', 'str', 'father', {'str': 'suspect'}, fact(), None),
-                ('c02_str_wrong_type_not_doubled', 'str', 'father', {'str': 'suspect'}, fact(),
-                 _sc('wrong_type')),
-                ('c03_mother_bc_suspect', 'str', 'mother', {'str': 'genuine', 'birth_certificate': 'suspect'},
-                 fact('recommend'), None),
-                ('c04_mother_bc_already_ticketed', 'str', 'mother',
-                 {'str': 'genuine', 'birth_certificate': 'suspect'},
-                 fact('review', ['birth_cert_not_genuine']), None),
-                ('c05_salary_route_never_capped', 'salary', 'father', {'str': 'suspect'}, fact(), None),
-                ('c06_already_not_genuine', 'str', 'father', {'str': 'suspect'},
-                 fact('review', ['document_not_genuine']), None),
-                ('c07_str_genuine', 'str', 'father', {'str': 'genuine'}, fact(), None),
-                ('c08_str_not_an_str', 'str', 'father', {'str': 'not_str'}, fact('gap'), None),
-                # Added after the split's mutation testing: an UNREADABLE birth certificate's own
-                # ticket already explains it, so a suspect BC adds no generic caveat on top.
-                ('c09_mother_bc_unreadable_not_doubled', 'str', 'mother',
-                 {'str': 'genuine', 'birth_certificate': 'suspect'},
-                 fact('gap', ['birth_cert_unreadable']), None)):
-            app = self.app(route=route, earner=earner)
-            for dt, st in docs.items():
-                vf = _str_fields() if dt == 'str' else {'fields': {}}
-                vf['authenticity'] = {'status': st}
-                _mkdoc(app, dt, vf=vf)
-            with ExitStack() as stack:
-                if sc is not None:
-                    stack.enter_context(mock.patch(f'{IE}.student_str_check', lambda d, sc=sc: dict(sc)))
-                capped = verdict_engine._apply_genuineness_caps(app, [f])
-            out[case] = _norm(capped)
-        return out
-
     def _whole_verdict_cases(self):
         out = {}
         app = self.app(chosen_pathway='Matriculation')
@@ -531,6 +494,8 @@ class TestGoldenFacts(_GoldenBase):
         results.update(self._identity_cases())
         for case, (chk, attrs, knobs) in PATHWAY_CASES.items():
             results[case] = self._pathway_case(chk, attrs, knobs)
-        results.update(self._caps_cases())
+        # The flat Income genuineness cap cases (c01 to c09) are gone with the cap (request #90 P2f2c,
+        # key document v1.3 line 661: the points replace it); the Income points are pinned in
+        # test_req90_p2f2c_income_switch.py.
         results.update(self._whole_verdict_cases())
         self.check(results)

@@ -169,8 +169,9 @@ class TestStaticReadGuard(TestCase):
         'verdict_engine.py', 'income_engine', 'anomaly_engine.py', 'pathway_engine.py',
         'pathway_match.py',     # offer exact-read S6: the matcher moved out of pathway_engine.py
         'verdict_academic.py',  # request #62: the Academic fact moved out of verdict_engine.py
-        # audit sprint A3.4: the identity, pathway, STR-route income and flat-cap code moved out
-        'verdict_identity.py', 'verdict_pathway.py', 'verdict_income_str.py', 'verdict_caps.py',
+        # audit sprint A3.4: the identity, pathway and STR-route income code moved out (the flat-cap
+        # module, verdict_caps.py, was deleted by request #90 P2f2c: the card points replace the cap)
+        'verdict_identity.py', 'verdict_pathway.py', 'verdict_income_str.py',
         'profile_engine.py', 'submission_review.py', 'check2_queries.py',
         'check2_confirms.py',   # H3b: the pathway + household-size confirms moved out of check2_queries.py
         'recent_letter.py',     # H3b: the recent-letter ask (one documented all-versions read)

@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.courses.models import StudentProfile
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication, ScholarshipCohort
 from apps.scholarship import vision
-from apps.scholarship.verdict_engine import _apply_genuineness_caps, _apply_genuineness_ladder
+from apps.scholarship.verdict_engine import _apply_genuineness_ladder
 from apps.scholarship.anomaly_engine import detect_anomalies
 
 GENUINE_SLIP = (
@@ -59,7 +59,7 @@ class TestSuspectRidesSoftCapAndFlag(_Base):
 
     def test_suspect_never_upgrades_a_gap(self):
         self._slip({'status': 'suspect'})
-        facts = _apply_genuineness_caps(self.app, [{'fact': 'academic', 'status': 'gap',
+        facts = _apply_genuineness_ladder(self.app, [{'fact': 'academic', 'status': 'gap',
                                                     'evidence': [], 'unresolved': []}])
         self.assertEqual(facts[0]['status'], 'gap')      # soft: never fails on genuineness alone
 
@@ -69,7 +69,7 @@ class TestSuspectRidesSoftCapAndFlag(_Base):
 
     def test_likely_genuine_no_cap_no_flag(self):
         self._slip({'status': 'likely_genuine', 'probability': 0.80})
-        facts = _apply_genuineness_caps(self.app, [{'fact': 'academic', 'status': 'verified',
+        facts = _apply_genuineness_ladder(self.app, [{'fact': 'academic', 'status': 'verified',
                                                     'evidence': [], 'unresolved': []}])
         self.assertEqual(facts[0]['status'], 'verified')
         self.assertNotIn('document_not_genuine', [a['code'] for a in detect_anomalies(self.app)])
