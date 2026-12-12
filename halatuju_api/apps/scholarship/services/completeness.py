@@ -7,13 +7,16 @@ It was MOVED here byte-identically at H15 and not touched — until the third re
 brief's instruction: strictly additive on the submitted arm (an OR), and on the strict arm only
 for an application whose live requirement names `higher_results`. Nothing it judged before moves.
 
+Request #90 P2f2d1a (12 Dec 2026): the income part of the STRICT arm is the Income card, read through
+`income_gate.income_card_blockers`, the one function the consent gate reads too. The submitted arm did not move.
+
 Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from .. import family, requirements
 from ..document_snapshot import SNAPSHOT_ORDER, present_doc_types
 from ..models import FundingNeed
-from .blockers import income_doc_blockers
+from .income_gate import income_card_blockers
 
 
 def application_completeness(application):
@@ -27,7 +30,7 @@ def application_completeness(application):
     programme_months set.
     documents_done (gate v2, 2026-06-05): route-aware + STRICT for a not-yet-
     submitted app — ic + results_slip + offer_letter + the route's compulsory
-    income docs (income_doc_blockers). An ALREADY-submitted app keeps the old
+    income proof (a red Income card blocks: income_gate). An ALREADY-submitted app keeps the old
     looser bar (grandfathered; see the inline note).
     consent_done (S5): an active Consent row exists.
     address_done (S14): profile has street + postal_code + city (state already
@@ -73,8 +76,7 @@ def application_completeness(application):
     present = present_doc_types(application)   # A2.4: from the open snapshot, else the same query
     # Gate v2 (2026-06-05): the documents bar is route-aware and STRICT for a not-yet-
     # submitted application — ic + results_slip + offer_letter (now compulsory for all)
-    # + the route's compulsory income docs (income_doc_blockers, sourced from the wizard
-    # requirement engine). GRANDFATHER: an already-submitted app (profile_completed_at
+    # + an Income card that is not red (income_gate, request #90 P2f2d1a). GRANDFATHER: an already-submitted app (profile_completed_at
     # set) keeps the OLD, looser bar (any one of str/salary/epf, OR income shown the
     # 25-July-2026 way; no offer letter) so a later edit never trips
     # revert_if_profile_incomplete on the new rules — those 6 are resolved at Check 2 /
@@ -97,7 +99,7 @@ def application_completeness(application):
         # the same set this line used to spell out — ic + results_slip + offer_letter, plus the
         # income route — because the catalogue defaults reproduce it by construction. Nothing
         # about the route ENGINE moves: `income_proof` is one switch over the whole of
-        # `income_doc_blockers`, never a way to take it apart.
+        # `income_card_blockers`, never a way to take it apart.
         required = requirements.required_documents(application)
         required_types = required - requirements.DOCUMENT_AGGREGATES
         # Third results route S3a: the higher-results upload is the same bar in another slot — a
@@ -110,7 +112,7 @@ def application_completeness(application):
             # A results slip in a different name only matters if we asked for one.
             and (slip_name_ok or 'results_slip' not in required)
             and higher_name_ok
-            and not income_doc_blockers(application)
+            and not income_card_blockers(application)
         )
     else:
         # ⚠ THE SECOND INCOME ARM IS AN OR, AND IT MUST STAY ONE — DO NOT "TIDY" IT INTO ONE CALL.

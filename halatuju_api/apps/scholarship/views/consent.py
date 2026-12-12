@@ -14,6 +14,7 @@ from ..models import Consent
 from ..read_errors import ic_second_opinion_deferred
 from ..serializers import ConsentCreateSerializer, ConsentSerializer
 from ..services.consent_blockers import CHECKS_UNAVAILABLE, FAIL_SOFT_ERRORS
+from ..services.income_gate import income_gate
 from ..services import (
     consent_blockers,
     CONSENT_VERSION,
@@ -34,6 +35,16 @@ def _consent_gate(app):
     except FAIL_SOFT_ERRORS:
         logger.exception('consent gate failed for application %s', app.pk)
         return [CHECKS_UNAVAILABLE]
+
+
+def _income_reasons(app):
+    """What the student's words need beside the income code (``income_gate``): codes, the earner, the document
+    type. Never points, never an officer-only reason. Empty on a fault: the gate's own list says why."""
+    try:
+        return income_gate(app)['reasons']
+    except FAIL_SOFT_ERRORS:
+        logger.exception('consent page: income reasons failed for application %s', app.pk)
+        return []
 
 
 class ConsentView(APIView):
@@ -59,7 +70,7 @@ class ConsentView(APIView):
             )
         if parent_ic is not None and ic_second_opinion_deferred(parent_ic):
             parent_ic = None    # TD-400: half a read gives no live "doesn't match"; the POST says try later
-        blockers, notes = ['no_application'], []
+        blockers, notes, income_reasons = ['no_application'], [], []
         if app:
             with snapshot_unless_open(app):
                 # #90 P2c: the gate and the card notes read ONE verdict, built once for this request.
@@ -71,6 +82,7 @@ class ConsentView(APIView):
                         logger.exception('consent page: card notes failed for application %s', app.pk)
                         notes = []
                 blockers = _consent_gate(app)
+                income_reasons = _income_reasons(app)
         return Response({
             'is_minor': is_minor(profile) if profile else False,
             'consent_version': CONSENT_VERSION,
@@ -91,6 +103,8 @@ class ConsentView(APIView):
             # #90 P2c: the rows under the Identity / Academic / Pathway cards (codes; the FE words them).
             # Before submit only (after submit nothing new blocks).
             'card_notes': notes,
+            # #90 P2f2d1a: why the Income card is red, as codes (an amount that cannot be read, the limit).
+            'income_reasons': income_reasons,
         })
 
     def post(self, request):
