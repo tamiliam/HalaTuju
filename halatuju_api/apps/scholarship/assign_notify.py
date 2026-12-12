@@ -105,6 +105,7 @@ def send_assignment_emails(event):
                     programme=getattr(application.cohort, 'name', '') if application.cohort else '',
                     review_by=review_by.strftime('%d %b %Y'),
                     reply_to=_assigner_reply_to(event, reviewer),
+                    org=application.owning_organisation_id,
                 )
             # Only an explicit False is a failed send: None is "switched off, nothing to send".
             if result is False:

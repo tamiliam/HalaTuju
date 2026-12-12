@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Permissions P3 - each organisation's own email wording; invitation wording asks Invitations View and Change (2026-12-12, branch perm-p3-wording, not live, TD-966)
+
+- Owner (8 Dec, option c; 12 Dec, build now, only a super edits the platform default). `PartnerEmailTemplate` gains a nullable `organisation`: no organisation = the platform default; an organisation's first save makes its own copy and leaves the default as it was; a reset (`{"reset": true}`) goes back to the default. Migration `scholarship/0229_partner_email_template_per_org` (additive: no copy exists until the new code saves one).
+- One lookup, `partner_templates.py`: the invitation's, application's or source's organisation (never the request user), one query, `enabled` from the row chosen. Every sender moved onto it: invitations (staff, sponsor, source, mentor), reviewer emails (assigned, QC returned / rejected, verdict due / overdue), the partner digests and milestones, `assigned` and `student_assigned`.
+- Gates: invitation wording reads on `invitations.view` (new door `invitations_read`) and writes on `invitations.edit`, with the same-organisation fence; Sources keys alone no longer open it. Partner and reviewer wording keep `sources.view` / `sources.edit` (Team keys wait for TD-965). A super edits the default with no `?org=`, an organisation's copy with `?org=<code>`.
+- Web: the email editor says whose wording it is (your organisation's own / the platform default / the platform default for everyone) and offers "Go back to the platform default" on an own copy. Admin strings only (en, with ms and ta drafted).
+- Fixed on the way: three builders reused the name `org` for the organisation's display name, which would have hidden the per-organisation copy; they now keep both.
+- Tests: `test_perm_p3_wording.py` (new, 22), `PartnerTemplateEditor.test.tsx` (new, 7); updated `test_partner_comms.py`, `test_td842_step3_log_leaks.py`, `test_permission_catalogue_v2.py` (door table pin).
+
 ### feat: Permissions P1 - the Witness card asks Applications Change; Sources-page Remove asks Sources Change (2026-12-12, branch perm-p1-gates, not live, TD-967, TD-964 ii)
 
 - Owner (12 Dec 2026), pre-audit slice "Core + wording". The Witness card's PATCH `admin/scholarship/applications/<pk>/witness/` now asks `students.edit` (was `sources.edit`) with the same-organisation fence; `witness_org` stays limited to the application's own organisation's sources.

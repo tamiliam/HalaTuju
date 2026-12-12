@@ -221,7 +221,8 @@ def send(inv, account, source, temp_password, google, actor=None):
     from .emails import send_source_invitation_email
     ok, error = send_source_invitation_email(
         account.email, name=account.name, source_name=source.name,
-        temp_password=temp_password, google=google, ref=f'invitation {inv.pk}')
+        temp_password=temp_password, google=google, ref=f'invitation {inv.pk}',
+        org=source.organisation_id)   # TD-966: the SOURCE's organisation's wording
     invitations.record_send(inv, ok, error, actor=actor)
     return ok
 

@@ -17,7 +17,7 @@ Four rules hold everywhere in here, each of which is a way this could otherwise 
    `no_recipient` row 24 times a day per organisation, and the useful signal would drown.
 3. **A milestone is stamped only on a SUCCESSFUL send.** An unreachable organisation's students
    stay unstamped, so they are told once an address exists rather than silently skipped forever.
-4. **Both switches are checked** (`partner_comms.is_enabled` = the platform flag AND the template's
+4. **Both switches are checked** (`partner_comms.may_send` = the platform flag AND the template's
    own), and nothing here raises into a caller: a partner email must never break a payment run, an
    assignment, or a cron.
 """
@@ -29,7 +29,8 @@ from django.utils import timezone
 from . import partner_comms
 from . import usage
 from .emails import send_partner_email
-from .models import PartnerEmailLog, PartnerEmailTemplate
+from .models import PartnerEmailLog
+from . import partner_templates
 
 logger = logging.getLogger(__name__)
 
@@ -48,8 +49,17 @@ def _max_per_run():
     return int(getattr(settings, 'PARTNER_NOTIFY_MAX_PER_RUN', 100) or 100)
 
 
-def _template(kind):
-    return PartnerEmailTemplate.objects.filter(kind=kind).first()
+def _template(kind, org_id):
+    """The row the ORGANISATION `org_id` sends for `kind` (its own copy, else the platform default;
+    TD-966). The organisation is the one the email is about, never a request user."""
+    return partner_templates.template_for(kind, org_id)
+
+
+def _sendable(kind, partners):
+    """`{organisation id: row}` for the sweep — each source's organisation's row, only where that
+    row may send (platform flag + the row's own switch). One query per kind (TD-966)."""
+    rows = partner_templates.templates_by_org(kind, {p.organisation_id for p in partners})
+    return {oid: r for oid, r in rows.items() if partner_comms.may_send(kind, r)}
 
 
 def _already_noted(org, kind, note):
@@ -155,14 +165,18 @@ def send_partner_digests(dry_run=False, out=None):
 
     for kind in partner_comms.WEEKLY_KINDS:
         sent = skipped = 0
-        template = _template(kind)
-        if not partner_comms.is_enabled(kind) or template is None:
+        rows = _sendable(kind, partners)
+        if not rows:
             summary[kind] = {'sent': 0, 'skipped': 0, 'off': True}
             if out is not None:
                 out.write(f'{kind}: off (platform flag or template switch)\n')
             continue
 
         for org in partners:
+            template = rows.get(org.organisation_id)
+            if template is None:   # this source's organisation has the kind switched off
+                skipped += 1
+                continue
             if kind == 'weekly_summary':
                 counts = partner_comms.stage_counts(org)
                 if not counts.get('total'):
@@ -234,8 +248,8 @@ def send_partner_milestones(dry_run=False, out=None):
 
     for kind in ('awaiting_review', 'awarded'):
         sent = stamped = 0
-        template = _template(kind)
-        if not partner_comms.is_enabled(kind) or template is None:
+        rows = _sendable(kind, by_source.values())
+        if not rows:
             summary[kind] = {'sent': 0, 'students': 0, 'off': True}
             if out is not None:
                 out.write(f'{kind}: off (platform flag or template switch)\n')
@@ -252,6 +266,9 @@ def send_partner_milestones(dry_run=False, out=None):
         for key, apps in sorted(pending.items(),
                                 key=lambda kv: (by_source[kv[0]].code, by_source[kv[0]].organisation_id)):
             org = by_source[key]
+            template = rows.get(org.organisation_id)
+            if template is None:   # switched off for this organisation: nothing sent, nothing stamped
+                continue
             if org.id not in qualifying:
                 _skip(org, kind, 'no_recipient')
                 continue
@@ -289,10 +306,8 @@ def notify_partner_assigned(application, org):
     if org is None or application is None:
         return False
     try:
-        if not partner_comms.is_enabled('assigned'):
-            return False
-        template = _template('assigned')
-        if template is None:
+        template = _template('assigned', _owning_org_id(org, application))
+        if not partner_comms.may_send('assigned', template):
             return False
         if org.id not in {o.id for o in partner_comms.qualifying_partners()}:
             return _skip(org, 'assigned', 'no_recipient')
@@ -322,10 +337,8 @@ def notify_student_assigned(application, org):
     if org is None or application is None:
         return False
     try:
-        if not partner_comms.is_enabled('student_assigned'):
-            return False
-        template = _template('student_assigned')
-        if template is None:
+        template = _template('student_assigned', _owning_org_id(org, application))
+        if not partner_comms.may_send('student_assigned', template):
             return False
         profile = getattr(application, 'profile', None)
         to_email = (getattr(application, 'notify_email', '')

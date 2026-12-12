@@ -169,7 +169,7 @@ def send_reviewer_interview_cancelled_email(to_email, *, reviewer_name, applican
 
 
 def send_reviewer_verdict_due_email(to_email, *, reviewer_name, applicant_name, ref='',
-                                    due_by='', overdue=False):
+                                    due_by='', overdue=False, org=None):
     """TD-131: nudge the assigned reviewer that a verdict is due soon / now overdue. Plain EN,
     consistent reviewer style (Dear / dashboard CTA / {ref} subject / BrightPath Bursary Team)."""
     # ⚠ ONE SENDER, TWO KINDS. The stored bodies have no conditionals, and the overdue branch
@@ -178,7 +178,7 @@ def send_reviewer_verdict_due_email(to_email, *, reviewer_name, applicant_name, 
     outcome = _reviewer_render('verdict_overdue' if overdue else 'verdict_due_soon', to_email, {
         'reviewer_name': reviewer_name, 'ref': ref, 'applicant_name': applicant_name,
         'due_by': due_by,
-    })
+    }, org=org)
     if outcome is not _REVIEWER_LEGACY:
         return outcome is _REVIEWER_SENT
     applicant = applicant_name or 'an applicant'
