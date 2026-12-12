@@ -89,7 +89,9 @@ class TestMentorAboutThisScholar(_Base):
             'id', 'name', 'gift', 'course', 'institution', 'in_maintenance', 'has_file', 'latest_result',
             'standing', 'mentor', 'asked_for_help', 'next_due', 'last_met', 'anon_profile',
             # S6e part 1c (g, the lead's brief 12 Dec): the intake and the meeting rhythm, their own concerns.
-            'intake', 'next_meeting_due', 'mentor_concerned'))
+            'intake', 'next_meeting_due', 'mentor_concerned',
+            # S6e 1c round 2 (M1): the served "this seat is the current mentor" flag.
+            'is_your_mentee'))
         body = self.file().json()
         self.assertEqual(set(body), set(scholars.MENTOR_FILE_KEYS) | {'email', 'phone', 'mentor_view', 'controls'})
 

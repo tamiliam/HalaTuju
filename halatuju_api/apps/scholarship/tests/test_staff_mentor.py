@@ -36,6 +36,7 @@ from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_org, make_student,
 )
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
+from apps.scholarship.views_admin.base import reads_application
 
 MENTORS = '/api/v1/admin/mentors/'
 STAFF = '/api/v1/admin/mentors/staff/'
@@ -215,6 +216,33 @@ class TestTheDesk(_Base):
             client = authed_client(who)
             self.assertTrue(desk_shut(who), who.role)
             self.assertFalse(client.get('/api/v1/admin/role/').json()['mentoring'])
+
+    def test_staff_without_a_mentor_record_get_no_mentor_path_over_http(self):
+        """S6e 1c review round 2 (L1): the refusal through the real doors, seat by seat. A seat with the `scholars`
+        key lists no mentee and does not act as a mentor, and its file is not its mentee's; the phone and email
+        come only with the Applications read of the case (`reads_application`). Without the key: 403 on both."""
+        self.assign(self.kavitha)                       # the scholar HAS a mentor, just not any of these seats
+        scholars_only = make_admin('admin', owning_org=self.org, permissions=['scholars'], pre_m2b=True,
+                                   joined=False, first_seen_at=timezone.now())
+        #: `{seat: (list and file status, the contact on the file)}`.
+        expected = {'lead': (200, True), 'officer': (200, True), 'reviewer': (403, False), 'qc': (403, False),
+                    'finance': (403, False), 'scholars_only': (200, False)}
+        seats = {'lead': self.lead, 'officer': self.officer, 'reviewer': self.reviewer, 'qc': self.qc,
+                 'finance': self.finance, 'scholars_only': scholars_only}
+        for name, who in seats.items():
+            with self.subTest(seat=name):
+                code, contact = expected[name]
+                client = authed_client(who)
+                listed, opened = client.get(SCHOLARS), client.get(f'{SCHOLARS}{self.app.pk}/')
+                self.assertEqual((listed.status_code, opened.status_code), (code, code))
+                if code != 200:
+                    continue
+                self.assertEqual((listed.json()['mentee_ids'], listed.json()['acts_as_mentor']), ([], False))
+                self.assertIn(self.app.pk, [r['id'] for r in listed.json()['results']])     # listed, not theirs
+                body = opened.json()
+                self.assertIs(body['is_your_mentee'], False)
+                self.assertEqual(('phone' in body, 'email' in body), (contact, contact))
+                self.assertEqual(contact, reads_application(who, self.app))
 
     def test_a_staff_mentor_never_mentors_themself(self):
         self.officer.email = 'aisyah@example.test'
