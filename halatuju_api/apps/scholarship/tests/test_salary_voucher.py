@@ -49,8 +49,8 @@ class VoucherIsInformal(SimpleTestCase):
     def test_mm_dash_yyyy_voucher_is_informal(self):
         self.assertTrue(self.assertFamily(_DASH_MONTH, 'suspect', 'informal')['markers']['voucher'])
 
-    def test_version_is_1_4_0(self):
-        self.assertEqual(MODEL_VERSION, '1.4.0')
+    def test_version_is_1_5_0(self):
+        self.assertEqual(MODEL_VERSION, '1.5.0')     # #88 v2a: multi-page vouchers, the latest month
 
     def test_a_voucher_lacking_any_part_stays_not_salary(self):
         """Payee, month, amount and a wage word are each required."""
