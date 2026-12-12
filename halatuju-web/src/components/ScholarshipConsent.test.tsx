@@ -179,53 +179,110 @@ describe('#90 P2d2: a red card reads its served note row, in the officer words w
   })
 })
 
-describe('#90 bundle trim: the list waits for the words of the language on screen', () => {
-  const note = {
-    card: 'identity', band: 'unverifiable', points: 0, waiting: false, blocks: true, blockCode: 'identity_unverifiable',
-    rules: [], kind: 'needed', found: [{ doc: 'ic', track: 'ic', chip: null, state: 'missing', reason: '', points: 60 }],
-    needed: [{ doc: 'ic', action: 'upload' }],
-  } as unknown as api.CardNote
+describe('#90 bundle trim: only the list waits for the words of the language on screen', () => {
   const ready = wordsReady as jest.MockedFunction<typeof wordsReady>
-  const serve = (cardNotes: api.CardNote[]) => {
-    mockApi.getConsentStatus.mockResolvedValue(
-      { ...STATUS, is_minor: false, blockers: ['identity_unverifiable'], card_notes: cardNotes } as never)
-    mockApi.listDocuments.mockResolvedValue({ documents: [] } as never)
+  const LIST = /Before you can give consent/
+  const note = (blocks: boolean) => ({
+    card: 'identity', band: blocks ? 'unverifiable' : 'review', points: 0, waiting: false, blocks,
+    blockCode: blocks ? 'identity_unverifiable' : '', rules: [], kind: 'needed',
+    found: [{ doc: 'ic', track: 'ic', chip: null, state: 'missing', reason: '', points: 60 }],
+    needed: [{ doc: 'ic', action: 'upload' }],
+  } as unknown as api.CardNote)
+  const BLOCKED = { is_minor: false, blockers: ['identity_unverifiable'], card_notes: [note(true)] }
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  let arrive: Record<string, () => void>
+
+  const show = async (over: object, docs: object[] = []) => {
+    mockApi.getConsentStatus.mockResolvedValue({ ...STATUS, ...over } as never)
+    mockApi.listDocuments.mockResolvedValue({ documents: docs } as never)
+    const onChange = jest.fn()
+    const view = render(<ScholarshipConsent token="tok" locale="ms" onChange={onChange} />)
+    await settle()
+    return { ...view, onChange }
   }
+  const button = () => screen.getByRole('button', { name: /Give consent|Saving/ }) as HTMLButtonElement
 
-  it('draws no list until the words are in, then the row', async () => {
-    let arrive = () => {}
-    ready.mockImplementationOnce(() => new Promise<void>((r) => { arrive = r }))
-    serve([note])
-    render(<ScholarshipConsent token="tok" locale="ms" />)
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  // Every language's words stay in the air until the test lands them.
+  beforeEach(() => {
+    arrive = {}
+    ready.mockImplementation((l) => new Promise<void>((r) => { arrive[String(l)] = r }))
+  })
+  afterEach(() => { ready.mockImplementation(() => Promise.resolve()) })
+
+  it('(a) words pending: the status is already in force, only the list is missing', async () => {
+    await show(BLOCKED)
     expect(ready).toHaveBeenCalledWith('ms')
-    expect(screen.queryByText(/Before you can give consent/)).toBeNull()
-    await act(async () => { arrive() })
-    expect(await screen.findByTestId('consent-note-identity')).toBeTruthy()
+    expect(screen.queryByText(LIST)).toBeNull()
+    expect(screen.getByText(/PELAJAR CONTOH/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch'))
+    expect(button().disabled).toBe(true)
+    fireEvent.click(button())
+    await settle()
+    expect(mockApi.recordConsent).not.toHaveBeenCalled()
   })
 
-  it('a plain blocker line (no card row) waits for its words too', async () => {
-    let arrive = () => {}
-    ready.mockImplementationOnce(() => new Promise<void>((r) => { arrive = r }))
-    serve([])
-    render(<ScholarshipConsent token="tok" locale="ms" />)
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    expect(screen.queryByText(/Before you can give consent/)).toBeNull()
-    await act(async () => { arrive() })
-    expect(await screen.findByText(/We can't confirm your identity from your IC yet/)).toBeTruthy()
+  it('(b) the words arrive: the list is drawn, the card row with it', async () => {
+    await show(BLOCKED)
+    await act(async () => { arrive.ms() })
+    expect(screen.getByText(LIST)).toBeTruthy()
+    expect(screen.getByTestId('consent-note-identity')).toBeTruthy()
+    expect(button().disabled).toBe(true)
   })
 
-  it('with nothing to list there is nothing to wait for', async () => {
-    mockApi.getConsentStatus.mockResolvedValue(
-      { ...STATUS, is_minor: false, blockers: [], card_notes: [] } as never)
-    mockApi.listDocuments.mockResolvedValue({ documents: [] } as never)
-    render(<ScholarshipConsent token="tok" locale="ms" />)
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  it('(b) a plain blocker line (no card row) waits too', async () => {
+    await show({ ...BLOCKED, card_notes: [] })
+    expect(screen.queryByText(LIST)).toBeNull()
+    await act(async () => { arrive.ms() })
+    expect(screen.getByText(/We can't confirm your identity from your IC yet/)).toBeTruthy()
+  })
+
+  it('(c) an amber-only note is never drawn, so nothing is waited for', async () => {
+    await show({ is_minor: false, blockers: [], card_notes: [note(false)] })
     expect(ready).not.toHaveBeenCalled()
+    expect(screen.getByText(/PELAJAR CONTOH/)).toBeTruthy()
+    expect(screen.queryByText(LIST)).toBeNull()
+  })
+
+  it('(d) a minor sees the guardian form while the words are pending', async () => {
+    await show({ ...BLOCKED, is_minor: true })
+    expect(screen.queryByText(LIST)).toBeNull()
+    expect(screen.getAllByRole('textbox')).toHaveLength(2)
+    expect(screen.getByRole('combobox')).toBeTruthy()
+  })
+
+  it('(e) a language switch while pending: the list follows the new language, not the old answer', async () => {
+    const { rerender } = await show(BLOCKED)
+    rerender(<ScholarshipConsent token="tok" locale="ta" />)
+    await settle()
+    expect(ready).toHaveBeenLastCalledWith('ta')
+    await act(async () => { arrive.ms() })
+    expect(screen.queryByText(LIST)).toBeNull()
+    await act(async () => { arrive.ta() })
+    expect(screen.getByText(LIST)).toBeTruthy()
+    // A later switch waits again for its own words.
+    rerender(<ScholarshipConsent token="tok" locale="ms" />)
+    expect(screen.queryByText(LIST)).toBeNull()
+    await act(async () => { arrive.ms() })
+    expect(screen.getByText(LIST)).toBeTruthy()
+    expect(mockApi.getConsentStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('(f) a POST answered with words pending: Saving ends and the parent is told', async () => {
+    const { onChange } = await show({ is_minor: false, blockers: [] })
+    mockApi.recordConsent.mockResolvedValueOnce({} as never)
+    mockApi.getConsentStatus.mockResolvedValue({ ...STATUS, ...BLOCKED } as never)
+    fireEvent.click(screen.getByRole('switch'))
+    fireEvent.click(button())
+    await settle()
+    expect(mockApi.recordConsent).toHaveBeenCalledTimes(1)
+    expect(ready).toHaveBeenCalledWith('ms')
+    expect(screen.queryByText(/Saving/)).toBeNull()
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 
   it('a service-outage item keeps its own sentence (its key stays with the award page)', async () => {
-    await renderWith(['ic_service_down'])
+    await show({ is_minor: false, blockers: ['ic_service_down'] })
+    await act(async () => { arrive.ms() })
     expect(screen.getByText(/document-check service is temporarily unavailable/)).toBeTruthy()
   })
 })

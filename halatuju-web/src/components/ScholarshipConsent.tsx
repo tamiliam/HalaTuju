@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useT } from '@/lib/i18n'
 import { isYearQualified } from '@/lib/blockerCodes'
 import { cardNoteRowWords } from '@/lib/cardNoteRows'
@@ -33,14 +33,6 @@ const NOTES = 'documentsTab.consentNotes'
 const BLOCKER = 'documentsTab.consentBlocker'
 // Stays in the scholarship slice: the award page (no documents slice) says the same sentence.
 const IC_SERVICE_DOWN = 'scholarship.consent.blocker.ic_service_down'
-
-/** The consent status, handed over only when the words of its list are in: a Malay or Tamil
- *  reader never sees them in English first. With nothing to list there is nothing to wait for. */
-async function loadStatus(token: string, locale: string): Promise<ConsentStatus> {
-  const s = await getConsentStatus({ token })
-  if (s?.card_notes?.length || s?.blockers?.length) await wordsReady(locale)
-  return s
-}
 
 /** S19 — the 7 structured codes that match Consent.GUARDIAN_RELATIONSHIPS on
  *  the backend. (The guardianship letter is now optional for all of them.) */
@@ -94,18 +86,33 @@ export default function ScholarshipConsent({
   const [relationship, setRelationship] = useState<GuardianRelationship | ''>('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Read without re-fetching on a language switch (the switch itself waits for every required slice).
-  const localeRef = useRef(locale)
-  localeRef.current = locale
+  // The language whose words for the blocker list are in memory (the list alone waits for them).
+  const [wordsFor, setWordsFor] = useState<string | null>(null)
 
   useEffect(() => {
     if (!token) return
-    loadStatus(token, localeRef.current).then(setStatus).catch(() => { /* ignore */ })
+    getConsentStatus({ token }).then(setStatus).catch(() => { /* ignore */ })
     listDocuments({ token }).then((d) => setDocuments(d.documents || [])).catch(() => { /* ignore */ })
   }, [token])
 
   const isMinor = !!status?.is_minor
   const hasActive = !!status?.consents?.some((c) => c.is_active)
+  // Consent is the FINAL step: the backend returns every unmet precondition
+  // (profile incomplete, missing documents, IC unreadable / name-NRIC mismatch)
+  // as `blockers`. We list them all so the student can fix them in one pass, and
+  // keep the consent toggle + button disabled until the list is empty.
+  const blockers = status?.blockers ?? []
+  const notReady = blockers.length > 0
+  // Only the LIST waits for its words (a Malay or Tamil reader never sees them in English first);
+  // the status, the form and the disabled button never do. Keyed by language, so a switch waits
+  // again; a failed load resolves too, and the list then falls back to English.
+  useEffect(() => {
+    if (!notReady) return
+    let live = true
+    void wordsReady(locale).then(() => { if (live) setWordsFor(locale) })
+    return () => { live = false }
+  }, [locale, notReady])
+  const wordsIn = wordsFor === locale
   const hasParentIc = documents.some((d) => d.doc_type === 'parent_ic')
   // A guardianship letter is OPTIONAL (a non-parent guardian may upload one but
   // it is not required) — so it no longer gates consent.
@@ -171,7 +178,7 @@ export default function ScholarshipConsent({
         guardian_relationship: isMinor ? (relationship || '') : '',
         guardian_nric: isMinor ? guardianNric : '',
       }, { token })
-      setStatus(await loadStatus(token, localeRef.current))
+      setStatus(await getConsentStatus({ token }))
       onChange?.()   // refresh the parent's status/completeness (consent_done flips)
     } catch (err) {
       // TD-400: the parent's IC was only half read during our outage — "try later", not "check both".
@@ -179,7 +186,7 @@ export default function ScholarshipConsent({
       setError(t(pending ? IC_SERVICE_DOWN : 'scholarship.consent.error'))
       // Re-fetch so a backend "not ready" rejection refreshes the blocker checklist
       // (e.g. if the readiness state changed since the tab was opened).
-      loadStatus(token, localeRef.current).then(setStatus).catch(() => { /* ignore */ })
+      getConsentStatus({ token }).then(setStatus).catch(() => { /* ignore */ })
     } finally {
       setSaving(false)
     }
@@ -220,12 +227,6 @@ export default function ScholarshipConsent({
     )
   }
 
-  // Consent is the FINAL step: the backend returns every unmet precondition
-  // (profile incomplete, missing documents, IC unreadable / name-NRIC mismatch)
-  // as `blockers`. We list them all so the student can fix them in one pass, and
-  // keep the consent toggle + button disabled until the list is empty.
-  const blockers = status?.blockers ?? []
-  const notReady = blockers.length > 0
   // SUP1: the "Partial match" note is about an IC, so it shows only when an IC item is listed.
   // #90 P2c: a red Identity card blocks as identity_unverifiable, which is an IC item too.
   const hasIcBlocker = blockers.some((b) => /^((parent_)?ic_|identity_unverifiable$)/.test(b.split(':')[0]))
@@ -348,7 +349,7 @@ export default function ScholarshipConsent({
       {/* Outstanding-items checklist — placed BELOW the action button so the
           consent text + Give-consent button stay the focus; the button is disabled
           while this list is non-empty. */}
-      {notReady && (
+      {notReady && wordsIn && (
         <InfoBox kind="warning">
           <p className="font-medium">{t('documentsTab.consentBlockersHeading')}</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
