@@ -196,7 +196,8 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   const verdict = useVerdict(ctx, genLang)
   const interview = useInterview(ctx)
   const requests = useRequests(ctx)
-  const postAward = usePostAward(ctx, canSetWitness)
+  // The witness door also asks the case's own write scope (P1 fix round 1): the served `can_write`, never derived.
+  const postAward = usePostAward(ctx, canSetWitness && canWrite)
   const { officerVerdict, loadVerdictState } = verdict
   // A reply that may change the assessment (a reject before interview, a Cancel decline, an IC
   // re-check): put it on the page AND reload the ONE assessment box from it (owner 23 Nov). The

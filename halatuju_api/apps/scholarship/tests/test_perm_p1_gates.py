@@ -10,6 +10,10 @@
 
 Every door both ways: the right key in the same organisation passes; the old key alone is refused; another
 organisation is refused (404, the fence); no key is refused. Each seat holds EXACTLY the keys it names.
+
+P1 fix round 1: the witness door also asks the Applications page's own case-write scope (`_require_app_write`,
+as the sibling `students.edit` writes do), so `students.edit` passes only on a case the seat may write: on an
+open case, assigned to it (or a `qc` holder, or a super).
 """
 from django.test import TestCase, override_settings
 
@@ -20,9 +24,10 @@ from apps.scholarship.tests.factories import (
 )
 
 
-def exact(org, keys):
-    """An `admin`-label member of `org` holding exactly `keys` (the label's preset taken away)."""
-    person = make_admin('admin', owning_org=org)
+def exact(org, keys, label='admin'):
+    """A `label` member of `org` (None: organisation-less) holding exactly `keys` (the label's preset taken
+    away)."""
+    person = make_admin(label, owning_org=org) if org is not None else make_admin(label)
     PartnerAdmin.objects.filter(pk=person.pk).update(permissions=list(keys))
     person.refresh_from_db()
     return person
@@ -49,7 +54,11 @@ class _TwoOrganisations(TestCase):
         cls.src_a_hidden = make_source(organisation=cls.org_a, code='p1-hidden', show_in_apply=False)
         cls.src_a_off = make_source(organisation=cls.org_a, code='p1-off', is_active=False)
         cls.src_b = make_source(organisation=cls.org_b, code='p1-far')
-        cls.students_edit = exact(cls.org_a, ['students.edit'])
+        # Reads every case of its organisation (`see_all`), writes the ones assigned to it (`may_write_case`).
+        cls.students_edit = exact(cls.org_a, ['see_all', 'students.edit'])
+        cls.reviewer_edit = exact(cls.org_a, ['review', 'students.edit'], label='reviewer')
+        cls.reviewer_sources = exact(cls.org_a, ['review', 'sources.edit'], label='reviewer')
+        cls.orgless = exact(None, ['see_all', 'students.edit'])
         cls.sources_edit = exact(cls.org_a, ['sources.edit'])
         cls.invitations_edit = exact(cls.org_a, ['invitations.edit'])
         cls.no_key = exact(cls.org_a, [])
@@ -61,13 +70,31 @@ class _TwoOrganisations(TestCase):
 
 class TestTheWitnessCardAsksApplicationsChange(_TwoOrganisations):
     def setUp(self):
-        self.app = make_application('profile_complete', cohort=make_cohort(programme=make_programme(self.org_a)))
+        self.app = self.case(self.org_a, assignee=self.students_edit)
 
-    def patch(self, who, value):
-        return authed_client(who).patch(witness_url(self.app), {'witness_org': value}, format='json')
+    @staticmethod
+    def case(org, assignee=None):
+        cohort = make_cohort(programme=make_programme(org)) if org is not None else make_cohort(programme=None)
+        app = make_application('profile_complete', cohort=cohort)
+        if assignee is not None:
+            app.assigned_to = assignee
+            app.save(update_fields=['assigned_to'])
+        return app
+
+    def patch(self, who, value, app=None):
+        return authed_client(who).patch(witness_url(app or self.app), {'witness_org': value}, format='json')
+
+    def get(self, who, app=None):
+        return authed_client(who).get(witness_url(app or self.app))
 
     def test_applications_change_in_the_same_organisation_sets_the_witness(self):
         r = self.patch(self.students_edit, 'p1-own')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.witness_org_id, self.src_a.pk)
+
+    def test_a_super_sets_the_witness(self):
+        r = self.patch(self.super, 'p1-own')
         self.assertEqual(r.status_code, 200, r.content)
         self.app.refresh_from_db()
         self.assertEqual(self.app.witness_org_id, self.src_a.pk)
@@ -78,6 +105,11 @@ class TestTheWitnessCardAsksApplicationsChange(_TwoOrganisations):
 
     def test_sources_change_alone_no_longer_sets_it(self):
         self.assertEqual(self.patch(self.sources_edit, 'p1-own').status_code, 403)
+        # Even on a case assigned to it: the write scope is there, the page's key is not.
+        theirs = self.case(self.org_a, assignee=self.reviewer_sources)
+        for call in (lambda: self.patch(self.reviewer_sources, 'p1-own', theirs),
+                     lambda: self.get(self.reviewer_sources, theirs)):
+            self.assertEqual(call().status_code, 403)
 
     def test_no_key_is_refused(self):
         self.assertEqual(self.patch(self.no_key, 'p1-own').status_code, 403)
@@ -86,10 +118,36 @@ class TestTheWitnessCardAsksApplicationsChange(_TwoOrganisations):
     def test_another_organisations_holder_meets_the_fence(self):
         self.assertEqual(self.patch(self.students_edit_b, 'p1-own').status_code, 404)
 
+    def test_the_case_write_scope_decides_as_for_the_sibling_writes(self):
+        """A reviewer-label seat with `students.edit` sets the witness on ITS case and is refused (403) on a
+        same-organisation case not assigned to it; so is a `see_all` seat on a case it only reads."""
+        mine = self.case(self.org_a, assignee=self.reviewer_edit)
+        self.assertEqual(self.get(self.reviewer_edit, mine).status_code, 200)
+        r = self.patch(self.reviewer_edit, 'p1-own', mine)
+        self.assertEqual(r.status_code, 200, r.content)
+        not_mine = self.case(self.org_a)
+        for who in (self.reviewer_edit, self.students_edit):
+            with self.subTest(label=who.role):
+                self.assertEqual(self.get(who, not_mine).status_code, 403)
+                self.assertEqual(self.patch(who, 'p1-own', not_mine).status_code, 403)
+        not_mine.refresh_from_db()
+        self.assertIsNone(not_mine.witness_org_id)
+
+    def test_an_organisation_less_admin(self):
+        """Refused (404, the fence) on an organisation's case. On an organisation-less case assigned to it the
+        choices are empty (`owned_by(None)` narrows to none) and any source is refused."""
+        self.assertEqual(self.get(self.orgless).status_code, 404)
+        self.assertEqual(self.patch(self.orgless, 'p1-own').status_code, 404)
+        homeless = self.case(None, assignee=self.orgless)
+        r = self.get(self.orgless, homeless)
+        self.assertEqual((r.status_code, r.json()), (200, {'sources': []}))
+        r = self.patch(self.orgless, 'p1-own', homeless)
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_organisation'))
+
     def test_the_choices_are_the_applications_own_switched_on_sources(self):
         for who in (self.students_edit, self.super):
             with self.subTest(who=who.role):
-                r = authed_client(who).get(witness_url(self.app))
+                r = self.get(who)
                 self.assertEqual(r.status_code, 200, r.content)
                 self.assertEqual(r.json(), {'sources': [
                     {'id': self.src_a.pk, 'code': 'p1-own', 'name': 'P1-OWN'}]})
@@ -97,7 +155,7 @@ class TestTheWitnessCardAsksApplicationsChange(_TwoOrganisations):
     def test_the_choices_ask_the_same_door(self):
         for who, expected in ((self.sources_edit, 403), (self.no_key, 403), (self.students_edit_b, 404)):
             with self.subTest(keys=who.permissions, org=who.owning_organisation_id):
-                self.assertEqual(authed_client(who).get(witness_url(self.app)).status_code, expected)
+                self.assertEqual(self.get(who).status_code, expected)
 
 
 class TestTheSourcesPageRemoveAsksSourcesChange(_TwoOrganisations):

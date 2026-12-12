@@ -37,6 +37,13 @@ describe('the Witness card asks Applications Change (P1, TD-967)', () => {
     expect(api.getWitnessChoices).not.toHaveBeenCalled()
   })
 
+  it('Applications Change on a case the viewer may not write (served can_write false) shows no card', async () => {
+    const { api } = renderCockpit({ role: 'org_admin', writes: { can_write: false }, stage: 'closed', build: SOURCELESS })
+    await loaded()
+    expect(screen.queryByText(WITNESS)).toBeNull()
+    expect(api.getWitnessChoices).not.toHaveBeenCalled()
+  })
+
   it('a member granted Applications Change sees it without any Sources key', async () => {
     const keys = (servedPageKeys('admin') ?? []).filter((k) => !k.startsWith('sources.'))
     renderCockpit({ role: 'admin', writes: true, stage: 'closed', build: SOURCELESS,

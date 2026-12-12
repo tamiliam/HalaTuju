@@ -45,17 +45,15 @@ class AdminApplicationWitnessView(_AdminBase):
     own organisation's switched-on sources, the set the card offered, and only id, code and name)."""
 
     def _witness_case(self, request, pk):
-        """`(app, admin, error)`: the page's key (403), then another organisation's case is a 404 (Sources
-        Sprint B), like every app surface."""
-        admin = self.get_admin(request)
-        if not admin:
-            return None, None, self._deny()
+        """`(app, admin, error)`: the Applications page's own case-write gate first, exactly as its
+        sibling `students.edit` writes (the guardian card, `_guardian_gate`): `_require_app_write`
+        (another organisation's case 404, a same-organisation case outside the caller's write scope 403,
+        `may_write_case`), then the page's key (403). P1 fix round 1."""
+        app, admin, err = self._require_app_write(request, pk)
+        if err:
+            return None, None, err
         if not surface_gates.may_work_students(admin):   # students.edit (TD-967)
             return None, None, self._deny_role()
-        app = self._get_application(pk)
-        if app is None or not self._org_allows(admin, app):
-            return None, None, Response({'error': 'not_found', 'code': 'not_found'},
-                                        status=status.HTTP_404_NOT_FOUND)
         return app, admin, None
 
     def get(self, request, pk):

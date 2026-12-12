@@ -7,6 +7,10 @@
 - TD-964 (ii): the Sources page's Remove (`POST source-users/<pk>/revoke/`) asks Sources Change, no longer
   Invitations Change. A shape refused at the door before (403) that holds `sources.edit` now passes it and
   meets the lookup (the probe's id names no source user): 404.
+- P1 fix round 1: the witness door now asks the Applications page's own case-write gate FIRST
+  (`_require_app_write`, as the sibling `students.edit` writes do), then the key. A shape outside the probe
+  case's organisation fence that the key refused before (403) now meets the fence first: 404
+  (`P1_FENCE_FIRST`). Same-organisation shapes out of write scope are refused 403, as before.
 - The card's choices are a NEW read on the witness route (`GET`), the same door as the PATCH: 200 where the
   PATCH answers 400 (passed the door, empty body), else the PATCH's refusal.
 
@@ -20,10 +24,15 @@ P1_WITNESS_GET = 'GET api/v1/admin/scholarship/applications/<int:pk>/witness/'
 P1_REVOKE = 'POST api/v1/admin/source-users/<int:pk>/revoke/'
 #: The matrix shapes that hold `sources.edit` and not `students.edit`.
 P1_MOVED = ('admin', 'admin_mentor', 'admin_see_all_spending')
+#: The matrix shapes outside the probe case's organisation fence (`_org_allows` false) and without
+#: `students.edit`: refused by the key before (403), now by the case-write gate's fence (404).
+P1_FENCE_FIRST = ('partner', 'reviewer_admin_keys_other_org')
 
 
 def p1_moved_cells(shape, before):
     """`{probe: status}` P1 moves for `shape`, from its BEFORE row (`before`)."""
+    if shape in P1_FENCE_FIRST and before[P1_WITNESS] == 403:
+        return {P1_WITNESS: 404}
     if shape not in P1_MOVED:
         return {}
     cells = {}

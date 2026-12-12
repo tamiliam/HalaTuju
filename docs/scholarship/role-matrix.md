@@ -623,8 +623,9 @@ phone, address, income), so it is a platform decision. No screen yet (TD-387).
 **The bursary witness (`AdminBursaryWitnessView`) — `super` ONLY** since sources Sprint C; the witness
 is the override, else the APPLICATION's own source, never the referral partner. Choosing the override
 (the cockpit's Witness card, `GET` / `PATCH admin/scholarship/applications/<id>/witness/`) asks the
-Applications page's own Change, `students.edit`, plus the organisation fence, since P1 (owner, 12 Dec
-2026, TD-967; it asked Sources Change before). The `GET` serves the card's choices: the application's own
+Applications page's own Change, `students.edit`, inside that page's case-write scope (`_require_app_write`:
+the organisation fence, then `may_write_case`), since P1 (owner, 12 Dec 2026, TD-967; it asked Sources
+Change before). The `GET` serves the card's choices: the application's own
 organisation's active, switched-on sources. The cockpit serves the application's source as `source` (the old
 `referred_by_org` key left in Sprint D).
 

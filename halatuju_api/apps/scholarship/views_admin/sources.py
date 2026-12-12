@@ -210,14 +210,15 @@ def _source_application_counts():
 
 
 class _SourcesBase(_AdminBase):
-    """Gate for the Sources, partner-email and witness-assignment endpoints: super, admin, or
+    """Gate for the Sources and partner-email endpoints: super, admin, or
     org_admin (owner 2026-07-19 — the Admin role manages sources too). qc/reviewer/partner → 403.
 
     Team tables T5c (P2): the door asks the v2 key `sources.edit` (`may_open`). One gate reads AND
     writes here (list + PATCH share it), so it asks `.edit`, which implies `.view` (P1's convention,
     TD-498 splits it). Same holders as T1's `may_do_admin_work`: super, org_admin, the `admin` label;
     finance and Admins-by-key refused (parity test `test_team_tables_t5c_doors`). Every subclass rides
-    this one door: Sources, Partner emails (`org_emails.py`) and the witness override (`lifecycle.py`).
+    this one door: Sources and Partner emails (`org_emails.py`). The witness override (`lifecycle.py`) left
+it on 12 Dec 2026 (P1, TD-967): it asks the Applications page's own case-write gate and `students.edit`.
 
     A1.10a (TD-498): a READ (GET / HEAD / OPTIONS) asks `sources.view` (`may_read`); every write still
     asks `sources.edit` (`may_open`). Today both keys have the same holders, so nobody moves; once T5g
