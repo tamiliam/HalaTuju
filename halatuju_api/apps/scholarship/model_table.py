@@ -44,8 +44,9 @@ MODELS = {
         + [(f'{_APP}/doc_chips.py', n) for n in ('_check_obj', '_chip', '_coalesce', '_genuineness_chip', '_get',
                                                  '_trim', '_truthy', '_word', 'fact_status',
                                                  'SLIP_FUTURE_MONTHS', '_income_point', '_slip_today', '_upload_month')]
-        # Request #90 Sprint 3: the earner's IC against the income paper (its display words, its name cleaning)
-        + [(f'{_APP}/link_display.py', 'income_ic_display'), (f'{_APP}/name_guard.py', 'clean_person_name')]
+        # Request #90 Sprint 3: the earner's IC against the income paper (its display words, its name cleaning),
+        # and the father on the birth certificate against his IC
+        + [(f'{_APP}/link_display.py', n) for n in ('income_ic_display', 'bc_parent_word')] + [(f'{_APP}/name_guard.py', 'clean_person_name')]
         + [(f'{_APP}/fact_bands.py', n) for n in ('CERTAIN', 'PROBABLE', 'UNSURE', 'UNVERIFIABLE', 'RULE_NOT_MET')]
         + [(f'{_APP}/fact_bands.py', 'HIGHER_RESULTS_UNREADABLE'), (f'{_APP}/offer_exact.py', 'ISSUER_PRINTS_NO_IC')] + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'PAYSLIP_ONLY_TOPICS', 'valid_topics')] + [(f'{_APP}/doc_parse_epf.py', n) for n in ('epf_shown_date', 'epf_shown_balance')],  # case 1048 topic codes; EPF old-value display
     },

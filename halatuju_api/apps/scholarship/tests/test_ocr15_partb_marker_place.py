@@ -198,7 +198,9 @@ class _ReviewFixtures:
 
     def _student_side(self, app):
         """Every student-side answer the review named: the gate, the clusters, the red blockers,
-        the tickets the verdict would raise. (The route switch is compared apart: it writes.)"""
+        the tickets the verdict would raise. (The route switch is compared apart: it writes.) An item that
+        only explains the officer's card (``CARD_ONLY``) is no ticket: ``sync_resolution_items`` never asks it."""
+        from apps.scholarship.income_open_reason import CARD_ONLY
         from apps.scholarship.resolution import _ticketable_unresolved
         from apps.scholarship.services.blockers import document_red_blockers, income_doc_blockers
         return {
@@ -209,7 +211,7 @@ class _ReviewFixtures:
             'established': income_engine.income_established(app),
             'father_cluster': income_engine.member_cluster_complete(app, 'father'),
             'red': document_red_blockers(app),
-            'tickets': sorted(_ticketable_unresolved(app)),
+            'tickets': sorted(c for c, i in _ticketable_unresolved(app).items() if not i.get(CARD_ONLY)),
             'advice': [income_engine.income_cluster_advice(app, m) for m in ('father', 'mother')],
         }
 
@@ -301,9 +303,21 @@ class TestReviewFixGatesAsToday(_ReviewFixtures, TestCase):
         self.assertEqual(self._route_switch(now)[:2], ('salary', 'salary'))
 
     def test_scenario_2_band_as_today_and_the_note_is_last(self):
-        today = self._income(self._scenario_2('2bt', _FATHER_CARD))
-        now = self._income(self._scenario_2('2bn', _BROTHER_CARD))
-        self._assert_reviewer_side(today, now, 'gap')
+        # After submit the mother's missing papers are counted too: red.
+        today, now = self._scenario_2('2bt', _FATHER_CARD), self._scenario_2('2bn', _BROTHER_CARD)
+        for app in (today, now):
+            app.profile_completed_at = timezone.now()
+            app.save()
+        self._assert_reviewer_side(self._income(today), self._income(now), 'gap')
+
+    def test_scenario_2_before_submit_the_mothers_missing_papers_do_not_count(self):
+        """Owner ruling 2026-12-12: the card follows the father alone, so it stands where his papers put it."""
+        today = self._income(self._fill(self._scenario_2('2ot', _FATHER_CARD)))
+        now = self._income(self._fill(self._scenario_2('2on', _BROTHER_CARD)))
+        self.assertEqual((today['status'], now['status']), ('review', 'review'))
+        self.assertEqual([i['code'] for i in now['unresolved']], ['father_marker_out_of_place'])
+        for fact in (today, now):
+            self.assertNotIn('mother', str(fact['unresolved']))
 
     def test_the_note_is_never_a_student_ticket(self):
         from apps.scholarship.resolution import CODE_TO_TICKET

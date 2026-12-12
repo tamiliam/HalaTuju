@@ -191,8 +191,10 @@ _V12_BC_WAITING = 'pending'        # principle 10 (lines 95, 675): not read yet,
 def _v12_bc_relationship(c, earner, doc=None):
     """The birth certificate's Relationship for one earner ('mother' or 'father'), key document lines
     483-536. Side 1: Child (name and IC No vs the student's IC). Side 2: the Mother (name and IC No vs the
-    mother's IC; Name weight 2 when the certificate prints no mother's IC number), or the Father, NAME ONLY
-    (weight 2): the served ``father_status`` carries no IC No level (needs a served field). A certificate
+    mother's IC; Name weight 2 when the certificate prints no mother's IC number), or the Father (name and
+    IC No vs the father's IC): ``father_ic_status``, which the Income card's adapter lays on
+    (``card_chips_income._with_father_side``). Without it the served ``father_status`` stands, NAME ONLY (weight
+    2): that word compares him with the father's name inside the STUDENT's name, not with his IC. A certificate
     that cannot be read: red 'unreadable'. A father the certificate does not name: red 'no_father' (this
     paper does not prove him). Not a dict: None.
 
@@ -215,7 +217,9 @@ def _v12_bc_relationship(c, earner, doc=None):
         fs = _get(c, 'father_status')
         if not _trim(_get(c, 'father_name')) and not (_truthy(fs) and fs != 'no_ref'):
             return {'row': ('relationship', 'not', NO_FATHER_REASON, False), 'points': 6, 'note': ''}
-        sides.append(('father', fs, False))
+        on_ic = _get(c, 'father_ic_status')
+        sides.append(('father', fs, False) if on_ic is None else
+                     ('father', on_ic, bool(_trim(_get(c, 'father_nric')))))
     return _v12_paper(sides)
 
 

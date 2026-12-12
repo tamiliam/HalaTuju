@@ -499,7 +499,8 @@ _LINE_PAPER = {'birth_cert_': 'birth_certificate', 'guardianship_letter_': 'guar
 def _chosen_earner_items(application, items):
     """Before submit the card follows ONE earner (owner ruling 2026-12-12), while the route builders read every
     working member. So, when there are several, only the lines about the chosen earner stay: another member's
-    name, another member's relationship paper and the lines about the household as a whole go. A card left with
+    name, another member's relationship paper and the lines about the household as a whole go (those stay under an
+    STR: it is a household route, and its own open line is one of them). A card left with
     no line takes its reason off the scored chips (``income_open_reason``). After submit nothing changes."""
     from .card_chips_income import before_submit, income_card_input
     from .card_points_income import income_route
@@ -514,7 +515,7 @@ def _chosen_earner_items(application, items):
     out = []
     for item in items:
         paper = next((doc for head, doc in _LINE_PAPER.items() if item['code'].startswith(head)), None)
-        if item['code'] in _HOUSEHOLD_LINES or (paper and paper not in papers):
+        if (route.get('earner') and item['code'] in _HOUSEHOLD_LINES) or (paper and paper not in papers):
             continue
         named = (item.get('params') or {}).get('members')
         if named:

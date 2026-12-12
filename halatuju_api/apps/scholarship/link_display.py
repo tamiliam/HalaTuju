@@ -234,25 +234,30 @@ def bc_display(doc, chk):
     half-read card that does not agree (TD-390) give no say: never amber, never red. The best row
     shows. The certificate's OWN name blank or junk reads 'not_read' (red only when its number is
     far from every reference)."""
-    app = doc.application
-    mother_name = clean_person_name(chk.get('mother_name'))
-    mother_nric = (chk.get('mother_nric') or '').strip()
-    if not (mother_name or mother_nric):
-        return {'display_mother_status': NOT_READ}     # ruling 2: the certificate's own row was not read
-    anchor = (mother_name, mother_nric) if chain_verified_earner(app, 'mother') else None
-    ic_name, ic_nric, deferred = _card(_member_ic_doc(app, 'mother'))
+    return {'display_mother_status': bc_parent_word(doc.application, 'mother', chk.get('mother_name'),
+                                                    chk.get('mother_nric'))}
+
+
+def bc_parent_word(app, member, printed_name, printed_nric, proof=None) -> str:
+    """The word of ``bc_display`` for one parent the certificate prints. ``proof`` (a ``proof_identity``): the
+    income document the chain is asked about, instead of the tapped route's."""
+    name, nric = clean_person_name(printed_name), (printed_nric or '').strip()
+    if not (name or nric):
+        return NOT_READ                                # ruling 2: the certificate's own row was not read
+    anchor = (name, nric) if chain_verified_earner(app, member, proof=proof) else None
+    ic_name, ic_nric, deferred = _card(_member_ic_doc(app, member))
     refs = []
     if ic_name and not _off_chain(ic_nric, anchor):
         refs.append((ic_name, ic_nric, deferred))
     if anchor:
-        _, p_name, p_nric = _cluster_proof_identity(app, 'mother')
+        _, p_name, p_nric = proof or _cluster_proof_identity(app, member)
         if clean_person_name(p_name):
             refs.append((clean_person_name(p_name), p_nric, False))
-    rows = [r for r, half in ((score_row(mother_name, mother_nric, (n,), k), h) for n, k, h in refs)
+    rows = [r for r, half in ((score_row(name, nric, (n,), k), h) for n, k, h in refs)
             if not (half and r['band'] != GREEN)]
     if not rows:
-        return {'display_mother_status': 'no_ref'}
+        return 'no_ref'
     best = min(rows, key=lambda r: _BEST[r['band']])
-    if not mother_name:
-        return {'display_mother_status': 'mismatch' if best['band'] == RED else NOT_READ}
-    return {'display_mother_status': chip_status(best)}
+    if not name:
+        return 'mismatch' if best['band'] == RED else NOT_READ
+    return chip_status(best)

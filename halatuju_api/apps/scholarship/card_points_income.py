@@ -174,17 +174,18 @@ def _red(score) -> bool:
 
 def _best_earner(scores):
     """The earner the card follows before submit (owner ruling 2026-12-12: "it's either or"). In order: a read
-    route that passes; one that only waits for a document being read; an earner with papers and a fault that can
-    be fixed; an earner with papers over the line; then those who sent nothing (over the line on a typed amount
+    route that passes; one that only waits for a document being read; an earner with an income paper and a fault
+    that can be fixed; one with an income paper over the line; an earner with only an IC or a guardianship letter
+    (lead ruling 2026-12-12), the same two steps; then those who sent nothing (over the line on a typed amount
     first: that is what is known). Among equals: Certain, the fewest points, the order handed in. Those who sent
     nothing are not told apart by points."""
     def key(s):
         if not _red(s):
             rank = 1 if s['waiting'] else 0
         elif s['own_papers']:
-            rank = 3 if s['rule_not_met'] else 2
+            rank = (2 if s['has_proof'] else 4) + bool(s['rule_not_met'])
         else:
-            return (4 if s['rule_not_met'] else 5, False, 0)
+            return (6 if s['rule_not_met'] else 7, False, 0)
         return (rank, s['band'] != CERTAIN, s['points'])
     return min(scores, key=key)
 
@@ -195,10 +196,13 @@ def choose_route(scores):
     before one held at Probable, whose points can be fewer. When every such
     route is red (Can't verify) and a salary route shows the household over the line, the card is Rule
     not met (what the documents show). Otherwise the fewest points. Routes of one earner each are settled
-    first (``_best_earner``)."""
+    first (``_best_earner``); when that earner passes with every paper read, an STR route that still waits is not a
+    complete STR and does not take over (lead ruling 2026-12-12)."""
     earners = [s for s in scores if s.get('earner')]
     if earners:
-        scores = [s for s in scores if not s.get('earner')] + [_best_earner(earners)]
+        best = _best_earner(earners)
+        settled = not _red(best) and not best['waiting']
+        scores = [s for s in scores if not s.get('earner') and not (settled and s['waiting'])] + [best]
 
     def key(s):
         return (s['band'] != CERTAIN, s['points'], 0 if s['kind'] == 'str' else 1)

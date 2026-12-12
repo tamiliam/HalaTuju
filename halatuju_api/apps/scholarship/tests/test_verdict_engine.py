@@ -674,11 +674,16 @@ class TestIncomeSalary(_Base):
     def test_multi_member_missing_ic_aggregates_into_one_item(self):
         # Two members both missing an IC → ONE earner_ic_missing item listing both
         # (the resolution layer keys tickets by code — duplicates would collide).
+        # After submit, where every earner counts. Before it the card follows one earner (owner, 2026-12-12).
         self._wizard(['father', 'brother'])
-        f = _facts(self.app)['income']
-        ic_items = [i for i in f['unresolved'] if i['code'] == 'earner_ic_missing']
-        self.assertEqual(len(ic_items), 1)
-        self.assertEqual(set(ic_items[0]['params']['members']), {'father', 'brother'})
+        for submitted_at, named in ((timezone.now(), {'father', 'brother'}), (None, {'father'})):
+            with self.subTest(submitted=bool(submitted_at)):
+                self.app.profile_completed_at = submitted_at
+                self.app.save()
+                f = _facts(self.app)['income']
+                ic_items = [i for i in f['unresolved'] if i['code'] == 'earner_ic_missing']
+                self.assertEqual(len(ic_items), 1)
+                self.assertEqual(set(ic_items[0]['params']['members']), named)
 
     def test_unknown_patronymic_with_payslip_is_recommend_not_verified(self):
         # A Chinese-style name has no patronymic → relationship 'unknown' → can't assert
@@ -2140,12 +2145,18 @@ class TestCodeHealthS4IncomeConsistency(TestCase):
         app = self._app(size=4, working=('father', 'brother'), declared={'father': 1500})
         _parent_ic(app, 'KUMARAN A/L KANNIAH', member='father', nric=IC_NO)
         _parent_ic(app, 'RAJU A/L SAMY', member='brother')
-        f = _facts(app)['income']
-        self.assertIn('father_patronymic_mismatch', _codes(f['unresolved']))  # the review item
-        # Key document v1.3, lines 89-90 + 455-470: the father's declared wage has no support document, so
-        # his informal route is all red = Can't verify (was amber). The finding is still listed.
-        self.assertEqual(f['status'], 'gap')
-        self.assertIn('income_declared_needs_evidence', _codes(f['unresolved']))
+        # After submit both earners count, so both lines show. Before it the card follows the father only (owner,
+        # 2026-12-12), so the brother's line is off.
+        for submitted_at in (timezone.now(), None):
+            with self.subTest(submitted=bool(submitted_at)):
+                app.profile_completed_at = submitted_at
+                app.save()
+                f = _facts(app)['income']
+                self.assertEqual('father_patronymic_mismatch' in _codes(f['unresolved']), bool(submitted_at))
+                # Key document v1.3, lines 89-90 + 455-470: the father's declared wage has no support document, so
+                # his informal route is all red = Can't verify (was amber). The finding is still listed.
+                self.assertEqual(f['status'], 'gap')
+                self.assertIn('income_declared_needs_evidence', _codes(f['unresolved']))
 
 
 class TestGenuinenessLadder(_Base):

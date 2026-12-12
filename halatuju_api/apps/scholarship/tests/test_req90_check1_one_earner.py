@@ -42,8 +42,8 @@ class OneEarnerBase(GateBase):
 
     def send(self, app, member, state):
         """'' nothing; 'ic' the IC only; a number = the IC and a payslip of that amount; 'unread' a payslip whose
-        amount cannot be read; 'wrong' another person's IC and payslip (used on the mother, whose certificate
-        then does not fit); 'reading' a payslip still being read; 'ic ours' our own
+        amount cannot be read; 'wrong' another person's IC and payslip (the certificate then does not
+        fit); 'reading' a payslip still being read; 'ic ours' our own
         failed read of the IC; 'letter' an approved letter."""
         name, nric = OTHER if state == 'wrong' else WHO[member]
         if not state:
@@ -88,8 +88,6 @@ class BestEarnerTests(OneEarnerBase):
     def test_1_a_good_earner_wins_whatever_the_other_looks_like(self):
         for other in ('', 'ic', 'unread', 'wrong', 'reading', 'ic ours', 6500, 9000):
             for good, bad in (('mother', 'father'), ('father', 'mother')):
-                if (bad, other) == ('father', 'wrong'):
-                    continue
                 with self.subTest(good=good, other=other):
                     app = self.household(**{bad: other, good: 1000})
                     fact = self.assertFollows(app, good, CERTAIN)
@@ -140,11 +138,24 @@ class BestEarnerTests(OneEarnerBase):
         self.assertFollows(app, 'mother', UNVERIFIABLE, [UNVERIFIED])
 
     def test_3_a_fault_that_can_be_fixed_comes_before_over_the_line(self):
-        for fixable in ('ic', 'unread', 'wrong'):
+        for fixable in ('unread', 'wrong'):
             with self.subTest(fixable=fixable):
                 app = self.household(father=9000, mother=fixable)
                 fact = self.assertFollows(app, 'mother', UNVERIFIABLE, [UNVERIFIED])
                 self.assertNotIn('income_above_b40_line', self.codes(fact))
+
+    def test_3_an_income_paper_comes_before_an_ic_or_a_guardianship_letter_alone(self):
+        """Lead ruling 2026-12-12: nobody passes, so the card follows an earner who sent an income paper."""
+        for proof in ('unread', 'wrong'):
+            for with_proof, ic_only in (('mother', 'father'), ('father', 'mother')):
+                with self.subTest(proof=proof, with_proof=with_proof):
+                    self.assertFollows(self.household(**{ic_only: 'ic', with_proof: proof}), with_proof,
+                                       UNVERIFIABLE, [UNVERIFIED])
+        for state in ('', 'ic'):                      # '' = the guardianship letter only (``household`` sends it)
+            with self.subTest(guardian=state):
+                app = self.household(guardian=state, mother='unread', earner='guardian')
+                self.assertFollows(app, 'mother', UNVERIFIABLE, [UNVERIFIED])
+        self.assertFollows(self.household(father=9000, mother='ic'), 'father', RULE_NOT_MET, [NOT_MET])
 
     def test_3_the_only_earner_with_papers_over_the_line_is_rule_not_met(self):
         for order in (('father', 'mother'), ('mother', 'father')):
@@ -231,11 +242,68 @@ class StrAndEarnersTests(OneEarnerBase):
                 self.assertEqual(income_route(income_card_input(app))['kind'], 'str')
                 self.assertEqual(self.income_codes(app), [])
 
+    def reading_str(self, **states):
+        app = self.household(**states)
+        self.doc(app, 'str', 'father', vision_run_at=None)
+        return type(app).objects.get(pk=app.pk)
+
+    def test_a_str_still_being_read_does_not_take_over_a_settled_earner(self):
+        """Lead ruling 2026-12-12: an unread STR is not a complete STR. Also when she passes at Probable only."""
+        for mother, band in ((1000, CERTAIN), ('letter', PROBABLE)):
+            with self.subTest(mother=mother):
+                fact = self.assertFollows(self.reading_str(father='ic', mother=mother), 'mother', band)
+                self.assertFalse(fact['waiting'])
+
+    def test_a_str_still_being_read_waits_when_no_earner_passes(self):
+        for mother in ('', 'unread', 'reading', 9000):
+            with self.subTest(mother=mother):
+                app = self.reading_str(father='ic', mother=mother)
+                self.assertTrue(self.fact(app)['waiting'])
+                self.assertEqual(self.income_codes(app), [])
+
     def test_a_red_str_gives_way_to_one_good_earner(self):
         self.assertFollows(self.with_str('Ditolak', father=9000, mother=1000), 'mother', CERTAIN)
 
     def test_a_red_str_and_the_only_earner_over_the_line_is_rule_not_met(self):
         self.assertFollows(self.with_str('Ditolak', father=9000, mother=''), 'father', RULE_NOT_MET, [NOT_MET])
+
+
+class AStrangersPapersTests(OneEarnerBase):
+    """Key document, Relationship table, father with a birth certificate: "Father name and IC No vs the father's
+    IC". The certificate's father was compared only with the father's name inside the student's name, so a
+    stranger's IC with the stranger's own payslip was Certain in the father's slot."""
+
+    def relationship(self, app):
+        return [r[1] for route in income_card_input(app) for e in route['entries'] if e.get('doc') == 'birth_certificate'
+                for r in e['rows'] if r[0] == 'relationship']
+
+    def test_a_strangers_ic_and_payslip_never_pass_in_either_slot_or_role(self):
+        for submitted in (False, True):
+            for member in ('father', 'mother'):
+                with self.subTest(member=member, submitted=submitted):
+                    app = self.household(submitted=submitted, earner=member, **{member: 'wrong'})
+                    self.assertCard(app, UNVERIFIABLE)
+
+    def test_the_real_father_is_still_certain(self):
+        for submitted in (False, True):
+            with self.subTest(submitted=submitted):
+                app = self.household(submitted=submitted, father=1000)
+                self.assertCard(app, CERTAIN, 0)
+
+    def test_a_father_whose_name_is_not_in_the_students_name_is_proved_by_the_certificate(self):
+        """The certificate and his IC agree, so it is green; it used to be "not compared", Probable at best."""
+        app = self.household(father='')
+        app.profile.name = 'TAN MEI LING'
+        app.profile.save()
+        app.documents.filter(doc_type='birth_certificate').update(vision_fields={
+            'fields': {'bc_child_name': 'TAN MEI LING', 'bc_child_nric': '060303-14-0211',
+                       'bc_father_name': 'TAN AH KOW', 'bc_father_nric': '700101-14-1111'},
+            'student_verdict': 'ok', 'warnings': [], 'error': ''})
+        self.ic(app, 'father', 'TAN AH KOW', '700101-14-1111')
+        self.slip(app, 'father', 'TAN AH KOW', '700101-14-1111', gross='RM1,000')
+        app = type(app).objects.get(pk=app.pk)
+        self.assertEqual(self.relationship(app), ['verified'])
+        self.assertCard(app, CERTAIN, 0)
 
 
 class OnlyTheChosenEarnerIsNamedTests(OneEarnerBase):

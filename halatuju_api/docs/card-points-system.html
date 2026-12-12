@@ -419,14 +419,14 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
       <tr><td><b>The job</b></td><td>A gate: has the student sent the minimum papers?</td><td>A forecast: what will the reviewer decide, on all the evidence?</td></tr>
       <tr><td><b>Salary papers</b></td><td>One earner is enough. It is either the father or the mother (or another earner), never both added up. The card follows the earner with the best papers.</td><td>Every working earner counts. All their points are added up.</td></tr>
       <tr><td><b>Within limit</b></td><td>The amount of that one earner.</td><td>All the earners' amounts added together.</td></tr>
-      <tr><td><b>STR</b></td><td colspan="2">A complete STR takes over, in both roles.</td></tr>
+      <tr><td><b>STR</b></td><td colspan="2">A complete STR takes over, in both roles. Before submit, an STR still being read is not complete: an earner who passes goes first.</td></tr>
     </tbody>
   </table></div>
   <p><b>Which earner does the card follow before submit?</b></p>
   <ol>
     <li>An earner whose papers are good enough to pass. If several pass, the one with the fewest points. It does not matter what the other earners sent: extra documents never count against the student.</li>
     <li>If nobody passes, but one earner's document is still being read: the card says Waiting, not red.</li>
-    <li>If nobody passes and nothing is being read: an earner whose papers can be put right comes before an earner who is over the limit. An earner who sent nothing is never chosen over one who sent papers. So if the only earner with papers is over the limit, the card is <span class="p r">Rule not met</span>.</li>
+    <li>If nobody passes and nothing is being read: an earner whose papers can be put right comes before an earner who is over the limit. An earner with an income document comes before an earner who sent only an IC or a guardianship letter. An earner who sent nothing is never chosen over one who sent papers. So if the only earner with papers is over the limit, the card is <span class="p r">Rule not met</span>.</li>
     <li>If nobody sent any papers: the card is red and asks for the papers.</li>
     <li>An amount that was only typed in the form counts for that earner alone.</li>
   </ol>

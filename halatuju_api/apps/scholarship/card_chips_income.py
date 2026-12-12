@@ -137,7 +137,8 @@ def _name_link_rows(application, member, ic_payload, serializer) -> list:
     if member not in ('father', 'brother', 'sister') or member not in _relationship_earners(application):
         return []
     bc = _income_payload(latest_doc(application, 'birth_certificate'), serializer) if member == 'father' else None
-    entry = _relationship_entry(member, _with_marker_place(application, member, ic_payload), bc, None)
+    entry = _relationship_entry(member, _with_marker_place(application, member, ic_payload),
+                                _with_father_side(application, bc), None)
     if entry['missing'] or entry['track'] not in ('name_link', 'sibling_link'):
         return []
     return [r for r in entry['rows'] if r[0] == 'relationship']
@@ -213,6 +214,7 @@ def served_income_chips(doc, serializer) -> dict | None:
         if not isinstance(c, dict):
             return None
         earners = [m for m in _relationship_earners(app) if m in ('mother', 'father')]
+        c = _with_father_side(app, p)['bc_check']
         rows = [r for r in doc_chips_relationship.v11_bc_rows(p, c) if r[0] != 'relationship']
         rows += [(r[0], r[1], r[2], m) for m in earners
                  for r in doc_chips_relationship.v11_bc_rows(p, c, m) if r[0] == 'relationship']
@@ -247,6 +249,23 @@ _RELATIONSHIP_PAPERS = {'mother': (('bc', 'relationship'),),
 
 def _income_payload(doc, s):
     return None if doc is None else income_doc_payload(doc, s)
+
+
+def _with_father_side(application, bc, proof=None):
+    """The birth certificate's payload with ``father_ic_status`` laid on its check (a copy; never served): the
+    father it prints against the FATHER'S IC, name and IC No (key document, Relationship table: "Father name and
+    IC No vs the father's IC"), as the mother's row is (``link_display.bc_parent_word``). The served
+    ``father_status`` only knows the father's name inside the student's name, so a stranger's IC in the father's
+    slot passed on the real father's certificate. ``proof``: the income document this IC is scored against."""
+    c = (bc or {}).get('bc_check')
+    if not isinstance(c, dict) or not (c.get('father_name') or '').strip():
+        return bc
+    from .income_engine import _doc_fields
+    from .income_engine.identity_checks import proof_identity
+    from .link_display import bc_parent_word
+    nric = (_doc_fields(latest_doc(application, 'birth_certificate')).get('bc_father_nric') or '').strip()
+    word = bc_parent_word(application, 'father', c['father_name'], nric, proof=proof and proof_identity(proof))
+    return dict(bc, bc_check=dict(c, father_ic_status=word, father_nric=nric))
 
 
 def _relationship_entry(member, ic_payload, bc, gl):
@@ -334,7 +353,9 @@ def _str_route(application, str_doc, s, bc, gl):
     return {'kind': 'str', 'entries': [
         dict(_entry('str', doc_chips_income.v11_str_rows(_income_payload(str_doc, s))), doc='str', member=member,
              **_str_year(str_doc)),
-        dict(ic, doc='parent_ic', member=member), _tagged_relationship(member, ic_p, bc, gl)]}
+        dict(ic, doc='parent_ic', member=member),
+        _tagged_relationship(member, ic_p, _with_father_side(application, bc, str_doc) if member == 'father' else bc,
+                             gl)]}
 
 
 def _tagged_relationship(member, ic_payload, bc, gl):
@@ -384,8 +405,9 @@ def _earner_entries(application, member, s, bc, gl):
 
     def entries(informal, proof_entry, doc=None):
         ic, ic_p = _parent_ic_entry(application, member, s, informal=informal, proof=doc)
+        paper = _with_father_side(application, bc, doc) if member == 'father' else bc
         return [dict(proof_entry, member=member), dict(ic, doc='parent_ic', member=member),
-                _tagged_relationship(member, ic_p, bc, gl)]
+                _tagged_relationship(member, ic_p, paper, gl)]
 
     choices = []
     for doc_type in ('salary_slip', 'epf', 'income_support_doc'):
