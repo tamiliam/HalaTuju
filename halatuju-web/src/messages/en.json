@@ -3487,8 +3487,9 @@
       "myOpen": "Your open cases",
       "myDueSoon": "Due soon",
       "myOverdue": "Overdue",
-      "mentees": "Your mentees",
-      "notMet": "Not yet met",
+      "meetingDue": "Meeting due",
+      "firstMeeting": "First meeting due",
+      "resultsOverdue": "Results overdue",
       "askedHelp": "Asked for help",
       "awardWithdrawals": "Withdrawals to decide"
     },
@@ -3549,12 +3550,10 @@
         "platform": "Platform",
         "organisation": "Organisation",
         "programme": "Programme",
-        "utility": "Account",
-        "mentoring": "Mentoring"
+        "utility": "Account"
       },
       "invitations": "Invitations",
       "orgSettings": "Settings",
-      "myStudents": "My students",
       "programmes": "Programmes"
     },
     "reviewers": {
@@ -3725,7 +3724,11 @@
         "subject": "Subject",
         "body": "Body",
         "placeholderHint": "Click to drop a detail into the text:",
-        "sharedNote": "Used for every qualifying organisation.",
+        "wordingOwn": "Your organisation's own wording.",
+        "wordingDefault": "The platform default wording. Changing it makes your organisation's own copy; the default stays as it is.",
+        "wordingPlatform": "The platform default: every organisation without its own copy sends this.",
+        "useDefault": "Go back to the platform default",
+        "useDefaultFailed": "Could not go back to the platform default. Please try again.",
         "flagOffTitle": "Partner emails are switched off for the whole programme.",
         "flagOffBody": "Your switches below are saved and stay under your control, but nothing is sent until the programme switch — which lives outside this screen — is thrown.",
         "nobodyTitle": "No partner organisation has an email address yet, so nothing can be sent.",
@@ -5856,7 +5859,7 @@
         "source_partner": "Follow the students who named you when they applied, and witness their agreements.",
         "profileOnly": "Keep your own profile up to date.",
         "mentor": "Keep your profile up to date. Staff assign students to you and record your meetings.",
-        "staffMentor": "Mentor the scholars assigned to you: see them on My students and log your meetings."
+        "staffMentor": "Mentor the scholars assigned to you: see them on Scholars and log your meetings on their files."
       },
       "qualifications": "Qualifications and languages",
       "noOrganisation": "No organisation is linked to your account.",
@@ -7136,25 +7139,12 @@
       "title": "Scholars",
       "subtitle": "Funded students, from award acceptance to closure.",
       "search": "Search",
-      "searchPlaceholder": "Name, IC or application no.",
-      "summary": "Summary",
-      "filtersLabel": "Show",
       "loadFailed": "Could not load the scholars.",
       "empty": "No scholars here yet.",
       "emptySearch": "No scholar matches that search.",
       "closed": "Closed",
-      "tile": {
-        "inProgramme": "In programme",
-        "onHold": "On hold",
-        "probation": "Probation",
-        "readyToClose": "Ready to close",
-        "belowMinimum": "Underperforming",
-        "resultsOverdue": "Results overdue"
-      },
       "filter": {
-        "all": "All",
         "underperforming": "Underperforming",
-        "overdue": "Results overdue",
         "closed": "Closed",
         "noMentor": "No mentor",
         "askedForHelp": "Asked for help",
@@ -7167,7 +7157,6 @@
         "cgpa": "Latest CGPA",
         "standing": "Standing",
         "mentor": "Mentor",
-        "lastActivity": "Last activity",
         "nextDue": "Next due"
       },
       "standing": {
@@ -7187,7 +7176,9 @@
         "mentoring": "Mentoring",
         "surveys": "Surveys",
         "growth": "Growth",
-        "activity": "Activity"
+        "activity": "Activity",
+        "profile": "Profile",
+        "sponsorship": "Sponsorship"
       },
       "card": {
         "results": "Latest results",
@@ -7209,7 +7200,27 @@
         "openFile": "Open scholar file",
         "thresholds": "Minimum CGPA {min} · failing below {failing} (organisation settings)",
         "openResults": "Open results",
-        "nextDue": "Next result due {date}"
+        "nextDue": "Next result due {date}",
+        "backToScholars": "Back to scholars",
+        "listNav": "Scholars list",
+        "position": "{n} of {m}",
+        "latestCgpa": "Latest CGPA {cgpa}",
+        "mentorIs": "Mentor: {name}",
+        "noMentor": "No mentor",
+        "resultsDue": "Results due {date}",
+        "lastMet": "Last met {date}",
+        "notMetYet": "Not met yet",
+        "mentorConcerned": "Mentor concerned",
+        "call": "Call {phone}",
+        "email": "Email {email}",
+        "changeStatus": "Change status",
+        "logMeeting": "Log a meeting",
+        "about": { "title": "About this scholar", "note": "This is what sponsors see" },
+        "studies": { "title": "Studies", "course": "Course", "institution": "Institution", "gift": "Scholarship", "fundedSince": "Funded since", "resultsDue": "Next results due" },
+        "help": { "title": "Asked for help with", "none": "Nothing asked." },
+        "sponsors": { "title": "Sponsors", "none": "No sponsor yet.", "row": "{amount} · {status} · {date}", "status": {"offered": "Offered", "active": "Active", "lapsed": "Lapsed", "cancelled": "Cancelled"} },
+        "intake": "Intake {year}",
+        "nextMeetingDue": "Next meeting due {date}"
       },
       "money": {
         "award_amount": "Award",
@@ -7374,7 +7385,10 @@
           "transfer": "Sent to a person",
           "unsorted": "Not categorised",
           "other": "Other"
-        }
+        },
+        "disbursements": "Disbursements",
+        "col": { "date": "Date", "run": "Payment run", "amount": "Amount", "status": "Status", "reference": "Reference" },
+        "status": { "scheduled": "Scheduled", "due": "Due", "released": "Released", "withheld": "Withheld", "returned": "Returned" }
       },
       "contractTab": {
         "loadFailed": "Could not load the contract.",
@@ -7576,10 +7590,50 @@
           "open": "The mentor is worried about this scholar. Not yet handled: {count} (latest {date}).",
           "handle": "Mark as handled",
           "handled": "Concern handled by {name} on {date}"
-        }
+        },
+        "handover": { "label": "Handover note for the next mentor", "placeholder": "What the next mentor should know", "title": "Handover note from the previous mentor" },
+        "rhythm": { "lastMet": "Last met: {date}", "never": "not yet", "nextDue": "Next meeting due: {date}", "nextStep": "Agreed next step: {step}" }
       },
       "askedForHelp": "Asked for help",
-      "askedForHelpNote": "\"Asked for help\" means the student said yes or not sure to help with university or scholarship applications when applying, or staff flagged them for mentoring. Mentors and meetings never reach sponsors or partners.",
+        "list": {
+          "title": "{programmeName} Scholars",
+          "countSubtitle": "{count} scholars",
+          "searchAdmin": "Search by name, course or institution",
+          "searchMentor": "Search your scholars by name",
+          "back": "Scholars",
+          "any": "Any",
+          "filters": "Filters",
+          "sortLabel": "Sort",
+          "sort": {
+            "name": "Name",
+            "year": "Year",
+            "cgpa": "Results",
+            "due": "Next due",
+            "met": "Last met",
+            "status": "Status"
+          },
+          "filterStatus": "Status",
+          "filterResults": "Results",
+          "filterMentoring": "Mentoring",
+          "filterMentor": "Mentor",
+          "filterIntake": "Intake",
+          "overdue": "Overdue",
+          "overdueDays": "Overdue {count} days",
+          "yearN": "Year {n}",
+          "since": "since {month}",
+          "removeFilter": "Remove filter: {label}",
+          "rhythm": {
+            "meeting_due": "Meeting due",
+            "first_meeting": "First meeting due",
+            "not_met": "Not met on time"
+          },
+          "col": {
+            "scholar": "Scholar",
+            "year": "Year",
+            "results": "Results",
+            "lastMet": "Last met"
+          }
+        },
       "mentorConcerned": "Mentor concerned",
       "surveys": {
         "card": "This scholar’s answers to your surveys are on the Surveys tab.",
@@ -7607,7 +7661,25 @@
         "openFile": "Open the file",
         "comment": "Comment: {comment}",
         "progress": "Progress",
-        "mentorNote": "Read-only. The organisation’s staff review the work."
+        "review": { "label": "Your comment on \"{title}\" (the scholar sees it)", "mark": "Mark reviewed", "done": "Reviewed. The scholar can see your comment.", "failed": "Could not save the review. Please try again." }
+      },
+      "logMeeting": {
+        "title": "Log a meeting",
+        "notYours": "This student is not one of your current students.",
+        "form": {
+          "date": "Date (DD-MM-YYYY)",
+          "how": "How",
+          "minutes": "Minutes (optional)",
+          "notes": "Notes (the {org} team can read these; the student cannot)",
+          "theTeam": "the organisation",
+          "nextStep": "Next step (optional)",
+          "worried": "Tell the team I am worried about this student (they get a flag on the file)",
+          "noEdit": "A saved meeting cannot be edited."
+        }
+      },
+      "mentorNote": {
+        "title": "Add a note",
+        "help": "Your note is added to this scholar's activity log for the organisation's team."
       }
     },
     "contracts": {
@@ -7786,13 +7858,33 @@
         "error": "The layout could not be saved.",
         "refused": "The layout was refused: {name}."
       },
+        "scholars": {
+          "scholarsRow": "Scholars",
+          "mentoringRow": "Mentoring",
+          "meetEvery": "Meet every {days} days",
+          "tiles": {
+            "in_programme": "In programme",
+            "on_track": "On track",
+            "probation": "Probation",
+            "on_hold": "On hold",
+            "ready_to_close": "Ready to close",
+            "below_minimum": "Underperforming",
+            "results_overdue": "Results overdue",
+            "no_mentor": "No mentor",
+            "asked_for_help": "Asked for help",
+            "mentor_concerned": "Mentor concerned",
+            "not_met": "Not met on time",
+            "not_met_days": "Not met in {days} days"
+          }
+        },
       "sections": {
         "funnel": "Applications",
         "money": "Money",
         "attention": "Needs attention",
         "applications_series": "Applications and awards over time",
         "money_series": "Money over time",
-        "ai_prediction": "AI prediction"
+        "ai_prediction": "AI prediction",
+        "scholars": "Scholars"
       },
       "allHidden": "Every panel on this Overview has been switched off for your organisation. An organisation admin can switch them back on with Customise.",
       "funnel": {
@@ -9743,7 +9835,7 @@
       "emptyNoneRead": "No mentors yet.",
       "staffSheet": {
         "title": "Add a staff member as mentor",
-        "intro": "They keep their role and everything they can do now. They gain \"My students\" and a Mentoring card on their profile. No email is sent — tell them yourself.",
+        "intro": "They keep their role and everything they can do now. Their own scholars show on Scholars, and they gain a Mentoring card on their profile. No email is sent — tell them yourself.",
         "search": "Find a staff member",
         "shown": "Shown: organisation admins, admins and reviewers of this organisation who are not mentors now, including anyone removed from Mentors (\"Mentored before\"). Super admins cannot mentor.",
         "none": "No staff member to add.",
@@ -9790,50 +9882,6 @@
       "gifts": {
         "label": "Gifts",
         "outside": "This mentor has {count} current scholar(s) outside those gifts. End or change that mentoring first. Nothing was changed."
-      }
-    },
-    "myStudents": {
-      "title": "My students",
-      "subtitle": "The students {org} has asked you to mentor. Log each meeting so the team can follow how they are doing.",
-      "theOrganisation": "the organisation",
-      "mentorsOnly": "This page is for mentors.",
-      "loadFailed": "Your students could not be loaded. Reload the page to try again.",
-      "emptyTitle": "No students yet",
-      "emptyBody": "{org} will email the student when you are assigned. Please keep your profile up to date — students see your area, languages and About.",
-      "footnote": "You see your current students only. When mentoring ends, the student leaves this list; your meetings stay on their file for the team.",
-      "since": "Your student since {date}",
-      "meetings": "{count} meetings",
-      "noMeetings": "No meetings yet",
-      "noMeetingsYet": "No meetings yet.",
-      "last": "last {date}",
-      "cgpa": "CGPA {cgpa}",
-      "log": "Log a meeting",
-      "open": "Open",
-      "call": "Call",
-      "email": "Email",
-      "back": "← My students",
-      "notYours": "This student is not one of your current students.",
-      "latest": "Latest result",
-      "term": "{term} · accepted by {org}",
-      "askedTitle": "When applying, asked for help with",
-      "askedNothing": "Nothing in particular.",
-      "notShown": "Not shown to you: money, documents, family details, letters.",
-      "meetingsTitle": "Meetings",
-      "byYou": "Logged by you",
-      "byTeam": "Logged by the {org} team · their notes are not shown to you",
-      "meetingsNote": "You see your own notes in full. A meeting the team logged shows its date and how only. Saved meetings cannot be edited — log a new one to correct something.",
-      "toldTeam": "You told the team you are worried",
-      "saved": "Meeting saved.",
-      "savedConcern": "Meeting saved. The team has been told you are worried.",
-      "form": {
-        "date": "Date (DD-MM-YYYY)",
-        "how": "How",
-        "minutes": "Minutes (optional)",
-        "notes": "Notes (the {org} team can read these; the student cannot)",
-        "theTeam": "the organisation",
-        "nextStep": "Next step (optional)",
-        "worried": "Tell the team I am worried about this student (they get a flag on the file)",
-        "noEdit": "A saved meeting cannot be edited."
       }
     },
     "stopsMentoring": "Their mentoring ends: their scholars are left without a mentor.",
@@ -10310,7 +10358,7 @@
         "reviewFailed": "That could not be saved. Please try again.",
         "empty": "Nobody here.",
         "loadError": "The progress could not be loaded.",
-        "footnote": "The same work shows on each scholar’s file (Growth tab) and, for their own students, on the mentor’s My students page. Staff and the mentor only; never sponsors or partners. “Late” appears after the due date for those not done.",
+        "footnote": "The same work shows on each scholar’s file (Growth tab), which their mentor also opens from Scholars. The organisation’s team and the mentor only; never sponsors or partners. “Late” appears after the due date for those not done.",
         "commentRead": "Comment for the scholar"
       }
     },
@@ -10370,7 +10418,7 @@
       "opensAdminPages": "They become an Admin and will open the admin work pages (Announcements, Surveys, Development, Sources, Mentors), which they may not open now.",
       "financeCheckOff": "They were the last person set up as Finance: wallet credits will skip the finance check.",
       "inviteAdminNote": "An invited Admin starts with Applications and Scholars. Tick more admin permissions on Team after they join.",
-      "becomesMentor": "{name} will be left only in Mentors: they keep their sign-in and their scholars, and from now on see only My students, the files of their own students on Scholars (read-only) and their Profile.",
+      "becomesMentor": "{name} will be left only in Mentors: they keep their sign-in and their scholars, and from now on see only their own scholars on Scholars and their Profile.",
       "emails": {
         "aria": "Team emails",
         "adminTitle": "Admin emails",
