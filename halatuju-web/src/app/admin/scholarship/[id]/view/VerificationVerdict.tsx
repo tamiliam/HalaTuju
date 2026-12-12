@@ -8,10 +8,10 @@
  * ⚠ Lifted out of `view.tsx` whole at code health H14. Every line below is the line it was.
  * F2 (fix plan): the band of each tile is the SERVED one (`app.ai_fact_bands`, computed once in
  * `apps/scholarship/fact_bands.py`); this file only draws it.
- * Request #90 P2d1 (mock v2, owner "mock ok"): the Identity, Academic and Pathway tiles show the band
+ * Request #90 P2d1 (mock v2, owner "mock ok"): the four tiles show the band
  * only (a grey "Waiting" tile while a card is still being read), and their reasons are one row each
- * under "Why the cards are not Certain", from the served `ai_card_notes`. Income keeps today's tile
- * and list until Sprint 3.
+ * under "Why the cards are not Certain", from the served `ai_card_notes` (Income since P2f2e). A card
+ * with no served note (an older api) keeps today's tile and list.
  */
 import {
   BAND_ORDER, BAND_TONE, INTERVIEW_SIGNALS, NOTE_CARDS, cardNoteLines, declaredCourse, factBandOf, factDetailItems,
@@ -24,8 +24,7 @@ import type { AdminScholarshipDetail, AdminVerdictFact, AdminVerdictItem, Verdic
 
 import type { T } from './shared'
 
-// Today's detail list, for every card WITHOUT a served note: Income (until Sprint 3), and an
-// Identity, Academic or Pathway card the server sent no note for (a card it could not score by
+// Today's detail list, for every card WITHOUT a served note (a card it could not score by
 // points, an older API, the serializer's fallback), so its reason (#804) is never lost. The soft
 // signals move to "For the interview".
 const legacyDetail = (f: AdminVerdictFact, band: FactBand) => {
@@ -60,7 +59,7 @@ export function VerificationVerdict({ app, t, caseSummary }: {
   const notes = (app.ai_card_notes || []).filter((n) => NOTE_CARDS.includes(n.card))
   // A card is note-driven only when a note is served FOR it; any other card keeps today's look.
   const noted: ReadonlySet<string> = new Set(notes.map((n) => n.card))
-  const soft = interviewSignals(app.verdict)
+  const soft = interviewSignals(app.verdict, noted.has('income'))
   return (<>
 
       {/* ── Verification verdict — four horizontal tiles ───────────────────────── */}
@@ -100,7 +99,7 @@ export function VerificationVerdict({ app, t, caseSummary }: {
               grey: 'text-ground-600',
             }[tone]
             // A card with a served note shows the band only: its reasons are its row below, so nothing
-            // is cut off. Any other card (Income until Sprint 3, or a card with no note) keeps today's
+            // is cut off. A card with no note keeps today's
             // subtitle (#804: the confident disqualifier leads). A Certain card shows none, even while waiting.
             const subItem = factSubtitleItem(f, band)
             const subtitle = subItem ? resolve(subItem) : t(`admin.scholarship.verdict.status.${f.status}`)
@@ -184,10 +183,10 @@ export function VerificationVerdict({ app, t, caseSummary }: {
             {caseSummary.summary}
           </div>
         )}
-        {/* "Why the cards are not Certain" (#90 P2d1, mock v2): one row per Identity, Academic or
-            Pathway card that is not Certain, from the served card notes (Found / Needed, or "To
-            make it Certain" for a card that does not block). A Certain card gets no row. Income
-            keeps today's list (below the rows) until Sprint 3. */}
+        {/* "Why the cards are not Certain" (#90 P2d1, mock v2): one row per card
+            that is not Certain, from the served card notes (Found / Needed, or "To
+            make it Certain" for a card that does not block). A Certain card gets no row. A
+            card with no served note keeps today's list, below the rows. */}
         {(notes.length > 0 || (app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f), noted)) || soft.length > 0) && (
           <div className="mt-3 space-y-2 border-t border-ground-100 pt-3" data-testid="verdict-why">
             {(notes.length > 0 || (app.verdict || []).some((f) => bandOf(f) !== 'certain' && hasDetail(f, bandOf(f), noted))) && (
@@ -215,6 +214,10 @@ export function VerificationVerdict({ app, t, caseSummary }: {
                         <b>{t(lines.needLabel)}</b> {lines.needed.join(' ')}
                       </p>
                     )}
+                    {/* Income S1b: the student's "I don't have this" answer, kept from the old list. */}
+                    {f.fact === 'income' && f.unresolved.map((it) => declinedLine(it.code)).filter(Boolean).map((why, i) => (
+                      <p key={`d${i}`} className="text-primary-700">{why}</p>
+                    ))}
                   </div>
                 </div>
               )

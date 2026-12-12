@@ -79,10 +79,43 @@ class IncomeNoteTests(SimpleTestCase):
         self.assertEqual(n['needed'], [{'doc': 'salary_slip', 'action': 'clearer', 'member': 'father'}])
         self.assertEqual((n['found'][0]['chip'], n['found'][0]['points'], n['rules']), ('withinLimit', 6, []))
 
+    def test_a_payslip_that_is_too_old_is_named_with_its_earner(self):
+        """No verdict code says it, so the web reads it off the chip: the Date item, its earner, the need."""
+        proof = entry('income_proof', 'salary_slip', type=G, date=(R, 'stale'))
+        n = note(salary(proof, G))
+        self.assertEqual([(i['doc'], i['chip'], i['state'], i['member']) for i in n['found']],
+                         [('salary_slip', 'date', 'red', 'father')])
+        self.assertEqual(n['needed'], [{'doc': 'salary_slip', 'action': 'check', 'member': 'father'}])
+
+    def _no_route(self, *answer):
+        score = {'points': 5, 'band': 'unverifiable', 'waiting': False}
+        return card_notes.income_note(score, [], submitted=False, answer=answer)
+
+    def test_the_income_question_not_answered_has_no_route_and_no_item(self):
+        for answer in (('', ''), ('salary', ''), ('str', '')):
+            n = self._no_route(*answer)
+            self.assertEqual((n['route'], n['found'], n['needed'], n['blocks']), ('', [], [], True))
+
+    def test_an_str_household_with_no_str_owes_the_str_not_the_question(self):
+        n = self._no_route('str', 'mother')
+        self.assertEqual((n['route'], n['found'][0]['state']), ('str', 'missing'))
+        self.assertEqual(n['needed'], [{'doc': 'str', 'action': 'upload', 'member': 'mother'}])
+
     def test_no_row_until_the_verdict_scores_income_by_points(self):
         self.assertIsNone(card_notes.income_score_of([{'fact': 'income', 'band': 'probable'}]))
         self.assertEqual(card_notes.income_score_of([{'fact': 'income', 'band': 'probable', 'points': 3}]),
                          {'points': 3, 'band': 'probable', 'waiting': False})
+
+
+class ServedNoteTests(TestCase):
+    def test_the_officer_detail_serves_the_income_row_and_the_consent_notes_do_not(self):
+        from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
+        app = make_application('shortlisted', student=make_student(name='ANIS A/P RAMAN'),
+                               income_route='', income_earner='')
+        rows = {n['card']: n for n in AdminApplicationDetailSerializer().get_ai_card_notes(app)}
+        self.assertEqual((rows['income']['route'], rows['income']['band'], rows['income']['needed']),
+                         ('', 'unverifiable', []))
+        self.assertNotIn('income', [n['card'] for n in card_notes.card_notes(app)])
 
 
 class ServedIncomeChipTests(TestCase):

@@ -8,6 +8,7 @@
 
 import { docTypeToFact } from '@/lib/docCategory'
 import { tOr } from '@/lib/i18n'
+import { incomeNoteWords } from '@/lib/incomeNoteRows'
 import type { AdminVerdictFact, AdminVerdictItem, AdminApplicantDocument, AiCardNote, OverrideSummary } from '@/lib/admin-api'
 import type { CardNoteFound } from '@/lib/api'
 
@@ -81,8 +82,8 @@ export const CONFIDENT_DISQUALIFIERS = new Set<string>([
 ])
 
 /**
- * The tile's one-line subtitle item, for a tile WITHOUT a served card note: the Income tile (until
- * Sprint 3), and an Identity, Academic or Pathway card the server sent no note for (a card it could
+ * The tile's one-line subtitle item, for a tile WITHOUT a served card note: a card the server
+ * sent no note for (a card it could
  * not score by points, an older API, the serializer's fallback). Request #90 P2d1: a card WITH a
  * note shows its band only; its reasons are the row under the tiles (`cardNoteLines`).
  * A confident disqualifier leads, so the tile names the reason it is red (#804). Next, the first
@@ -116,8 +117,8 @@ export function factDetailItems(
 // ── Card rows: "Why the cards are not Certain" (request #90 P2d1) ─────────────
 
 /** The cards whose tiles show the band only and whose reasons come from the served card notes.
- *  Income keeps today's tile and list until Sprint 3. */
-export const NOTE_CARDS: readonly string[] = ['identity', 'academic', 'pathway']
+ *  A card with no served note (an older api) keeps today's tile and list. */
+export const NOTE_CARDS: readonly string[] = ['identity', 'academic', 'pathway', 'income']
 
 /** A tile that WAITS: a card still being read, drawn grey "Waiting" instead of its band. A red
  *  band still shows red (it blocks consent whether or not a document is still being read). Waiting
@@ -130,12 +131,17 @@ export function isWaitingTile(fact: AdminVerdictFact, band: FactBand): boolean {
  *  lines the key doc names (water and electricity bills, unpaid arrears). A SUBSET of the backend
  *  `fact_bands.SOFT_EVIDENCE`, pinned by `__tests__/cardNotesDrift.test.ts`: every other soft
  *  code is listed there with where it shows instead (`pathway_declared` on the Pathway row; the
- *  EPF and household-size lines stay in the Income list until Sprint 3), so a new backend soft code
+ *  `INCOME_NOTED_SIGNALS` below), so a new backend soft code
  *  fails the test until someone decides where it goes. */
 export const INTERVIEW_SIGNALS = new Set<string>(['utility_percapita_b40', 'utility_percapita_high', 'utility_hardship'])
 
-export function interviewSignals(verdict: AdminVerdictFact[] | null | undefined): AdminVerdictItem[] {
-  return (verdict || []).flatMap((f) => f.evidence.filter((e) => INTERVIEW_SIGNALS.has(e.code)))
+/** The Income soft signals that today's Income list shows. Once the Income row replaces that list they
+ *  join the "For the interview" line, so nothing an officer reads today is lost. */
+export const INCOME_NOTED_SIGNALS = new Set<string>(['unemployment_epf_corroborated', 'household_size_confirm'])
+
+export function interviewSignals(verdict: AdminVerdictFact[] | null | undefined, incomeNoted = false): AdminVerdictItem[] {
+  return (verdict || []).flatMap((f) => f.evidence.filter((e) => INTERVIEW_SIGNALS.has(e.code)
+    || (incomeNoted && INCOME_NOTED_SIGNALS.has(e.code))))
 }
 
 /** The course the student declared (the Pathway fact's `pathway_declared` line), or null. A
@@ -190,6 +196,7 @@ export function cardNoteLines(
   note: AiCardNote, t: (key: string, params?: Record<string, string>) => string,
   opts: { declaredCourse?: string | null } = {},
 ): NoteRowLines {
+  if (note.card === 'income') return incomeNoteWords(NOTE, note, t)
   const found: NoteSegment[] = []
   const rules = note.rules || []
   const ruleChip = rules.length ? RULE_CHIP[note.card] : undefined

@@ -8,8 +8,8 @@
  *
  * Request #90 P2d2 (key doc v1.2 "The Blockers box", mock v2): under "Still needed before consent"
  * the box lists the unfinished form steps by name ("All done." when none), then the documents:
- * one sentence per red band naming the red cards ("See the cards"), then today's income lines
- * (Income stays as it is until Sprint 3). No "stuck at" line.
+ * one sentence per red band naming the red cards ("See the cards"), then the gate's own income lines
+ * (until the gate sends the Income card's codes; see `lib/blockers.ts`). No "stuck at" line.
  */
 import {
   showsBlockerBox,
@@ -44,7 +44,7 @@ export function BlockersPanel({ app, t, busy, role, nudgeMsg, doNudge }: {
             (BLOCKER_BOX_STATUSES — drop `profile_complete` there to retire it). ── */}
       {showsBlockerBox(app.status) && (() => {
         const codes = app.consent_blockers || []
-        const { formSteps, cardBands, documents } = groupBlockers(codes)
+        const { formSteps, cardBands, documents } = groupBlockers(codes, app.ai_card_notes)
         const B = 'admin.scholarship.blockers'
         return (
           <div className="border-b border-ground-100 py-4 md:rounded-2xl md:border md:border-ground-200 md:bg-ground-0 md:p-5 md:shadow-sm space-y-3">

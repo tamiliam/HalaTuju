@@ -1,6 +1,6 @@
 /**
  * Request #90 P2c/P2d1: the served card notes (`apps/scholarship/card_notes.py`), the rows under the
- * Identity, Academic and Pathway cards. Their own module so `documents.ts` stays under the size limit.
+ * Identity, Academic, Pathway and (P2f2e, officers only) Income cards. Their own module so `documents.ts` stays under the size limit.
  */
 
 /** Request #90 P2c (key document card-points-system.html v1.2, "The note under the cards"): ONE item of
@@ -17,15 +17,17 @@ export interface CardNoteFound {
   /** The chip's reason code ('' when none); 'unreadable' / 'not_readable' = it could not be read. */
   reason: string
   points: number
+  /** Income only: whose document it is (father, mother, guardian, brother, sister). */
+  member?: string
 }
 
 /** What fixes the card: `upload` (not on file), `clearer` (on file, cannot be read), `check` (on file, a
  *  value does not match: the right document, or the entry corrected). */
-export interface CardNoteNeed { doc: string; action: 'upload' | 'clearer' | 'check' }
+export interface CardNoteNeed { doc: string; action: 'upload' | 'clearer' | 'check'; member?: string }
 
 /** One card's note row (`apps/scholarship/card_notes.py`). A Certain card has no row. */
 export interface CardNote {
-  card: 'identity' | 'academic' | 'pathway'
+  card: 'identity' | 'academic' | 'pathway' | 'income'
   /** The card's band (a `FactBand` key). */
   band: string
   points: number | null
@@ -40,4 +42,8 @@ export interface CardNote {
   /** 'needed' when the card blocks consent, else 'toCertain'. */
   kind: 'needed' | 'toCertain'
   needed: CardNoteNeed[]
+  /** Income only: the route the card scored on; '' = the income question is not answered yet. */
+  route?: string
+  /** Income only: why a card with nothing left to fix is still not Certain (a declared amount). */
+  held?: { code: string; params: Record<string, unknown> }[]
 }

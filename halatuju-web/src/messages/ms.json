@@ -4865,6 +4865,121 @@
           "found": "Didapati:",
           "needed": "Diperlukan:",
           "toCertain": "Untuk menjadikannya Pasti:",
+          "income": {
+            "routeNotChosen": "Laluan pendapatan belum dipilih: STR atau gaji, dan pendapatan siapa",
+            "routeNeed": "Jawapan kepada soalan pendapatan di bahagian atas langkah Dokumen: STR atau gaji, dan pendapatan siapa. Dokumen pendapatan bergantung pada jawapan itu.",
+            "who": {
+              "father": "bapa",
+              "mother": "ibu",
+              "guardian": "penjaga",
+              "brother": "abang/adik lelaki",
+              "sister": "kakak/adik perempuan",
+              "earner": "pencari nafkah"
+            },
+            "doc": {
+              "str": "STR",
+              "salary_slip": "slip gaji {who}",
+              "epf": "penyata KWSP {who}",
+              "income_support_doc": "dokumen sokongan pendapatan {who}",
+              "parent_ic": "IC {who}",
+              "birth_certificate": "sijil kelahiran",
+              "guardianship_letter": "surat penjagaan",
+              "any": "dokumen pendapatan"
+            },
+            "chipName": {
+              "current": "Tahun",
+              "status": "Status",
+              "date": "Tarikh",
+              "relationship": "Hubungan",
+              "withinLimit": "Dalam had"
+            },
+            "missing": "Tiada {doc} dalam fail",
+            "cannotRead": "{doc} tidak dapat dibaca",
+            "unreadable_one": "Pada {doc}, {chips} tidak dapat dibaca",
+            "unreadable_other": "Pada {doc}, {chips} tidak dapat dibaca",
+            "chip": {
+              "str": {
+                "current": {
+                  "red": "STR ini untuk tahun lama, bukan tahun ini",
+                  "amber": "STR ini tidak menunjukkan tahun ini dengan jelas",
+                  "unreadable": "Tahun pada STR tidak dapat dibaca"
+                },
+                "status": {
+                  "red": "STR ini tidak menunjukkan kelulusan"
+                }
+              },
+              "income_proof": {
+                "date": {
+                  "red": "Tarikh {doc} lebih daripada 12 bulan lalu",
+                  "amber": "Tarikh {doc} tidak terkini atau tidak jelas"
+                }
+              },
+              "relationship": {
+                "relationship": {
+                  "red": "Tiada bukti pada {doc} bahawa {who} ialah ibu bapa atau penjaga pelajar"
+                }
+              },
+              "name_link": {
+                "relationship": {
+                  "red": "Nama {who} tiada dalam nama pelajar"
+                }
+              },
+              "within_limit": {
+                "withinLimit": {
+                  "red": "Pendapatan isi rumah tidak dapat dijumlahkan",
+                  "amber": "Satu amaun tidak pasti, tetapi pendapatan isi rumah masih dalam had",
+                  "unreadable": "Pendapatan isi rumah tidak dapat dijumlahkan kerana satu amaun tidak dapat dibaca"
+                }
+              }
+            },
+            "rule": {
+              "income_over_limit": "Pendapatan isi rumah melebihi had bursari ini"
+            },
+            "ruleNeed": {
+              "income_over_limit": "Bukti bahawa pendapatan isi rumah dalam had, jika ada amaun yang tersalah baca. Amaun diambil daripada: {docs}."
+            },
+            "held": {
+              "income_declared_probable": "Pendapatan ({members}) ialah amaun yang diisytiharkan, jadi kad ini paling tinggi Berkemungkinan. Sahkan semasa temu duga"
+            },
+            "need": {
+              "str": {
+                "upload": "STR tahun ini.",
+                "clearer": "Salinan STR yang sama dengan lebih jelas, semua halaman.",
+                "recent": "STR tahun ini.",
+                "check": "STR tahun ini yang telah diluluskan."
+              },
+              "salary_slip": {
+                "upload": "Slip gaji terkini {who}.",
+                "recent": "Slip gaji terkini {who}, tidak lebih daripada 3 bulan."
+              },
+              "epf": {
+                "recent": "Penyata KWSP terkini {who}, tidak lebih daripada 3 bulan."
+              },
+              "income_support_doc": {
+                "upload": "Surat bertandatangan dan bercap yang mengesahkan pendapatan {who}, atau penyata bank.",
+                "check": "Surat bertandatangan dan bercap yang mengesahkan pendapatan {who}, atau penyata bank."
+              },
+              "parent_ic": {
+                "upload": "Gambar IC {who} yang jelas (bahagian hadapan).",
+                "clearer": "Gambar IC {who} yang lebih jelas: rata, cahaya yang baik, keempat-empat penjuru kelihatan.",
+                "check": "IC {who}, dengan nama dan nombor IC yang sama seperti dokumen pendapatan."
+              },
+              "birth_certificate": {
+                "upload": "Sijil kelahiran pelajar yang menamakan {who}.",
+                "check": "Sijil kelahiran pelajar yang menamakan {who}."
+              },
+              "guardianship_letter": {
+                "upload": "Surat penjagaan yang menamakan {who} dan pelajar.",
+                "check": "Surat penjagaan yang menamakan {who} dan pelajar."
+              },
+              "any": {
+                "upload": "Dokumen ini: {doc}.",
+                "clearer": "Salinan {doc} yang lebih jelas.",
+                "check": "Dokumen yang betul ({doc}), atau maklumat yang dibetulkan supaya sepadan.",
+                "recent": "Dokumen terkini: {doc}."
+              }
+            }
+          },
           "forInterview": "Untuk temu duga:",
           "and": " dan ",
           "points_one": "1 mata",

@@ -87,10 +87,10 @@ describe('stepOf', () => {
 })
 
 describe('isCardBlock (request #90 P2d2)', () => {
-  test('the five card codes the consent gate serves', () => {
+  test('the card codes: the five the consent gate serves, and the Income card\'s two', () => {
     expect(Object.keys(CARD_BLOCK_CODES).sort()).toEqual([
       'academic_rule_not_met', 'academic_unverifiable', 'identity_unverifiable',
-      'pathway_rule_not_met', 'pathway_unverifiable',
+      'income_rule_not_met', 'income_unverifiable', 'pathway_rule_not_met', 'pathway_unverifiable',
     ])
     for (const c of Object.keys(CARD_BLOCK_CODES)) expect(isCardBlock(c)).toBe(true)
   })

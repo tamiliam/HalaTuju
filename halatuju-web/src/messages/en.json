@@ -4865,6 +4865,121 @@
           "found": "Found:",
           "needed": "Needed:",
           "toCertain": "To make it Certain:",
+          "income": {
+            "routeNotChosen": "The income route is not chosen yet: STR or salary, and whose income",
+            "routeNeed": "An answer to the income question at the top of the Documents step: STR or salary, and whose income. The income documents follow from that answer.",
+            "who": {
+              "father": "father",
+              "mother": "mother",
+              "guardian": "guardian",
+              "brother": "brother",
+              "sister": "sister",
+              "earner": "earner"
+            },
+            "doc": {
+              "str": "STR",
+              "salary_slip": "{who}'s payslip",
+              "epf": "{who}'s EPF statement",
+              "income_support_doc": "{who}'s income support document",
+              "parent_ic": "{who}'s IC",
+              "birth_certificate": "birth certificate",
+              "guardianship_letter": "guardianship letter",
+              "any": "income document"
+            },
+            "chipName": {
+              "current": "Year",
+              "status": "Status",
+              "date": "Date",
+              "relationship": "Relationship",
+              "withinLimit": "Within limit"
+            },
+            "missing": "No {doc} on file",
+            "cannotRead": "The {doc} cannot be read",
+            "unreadable_one": "On the {doc}, {chips} is unreadable",
+            "unreadable_other": "On the {doc}, {chips} are unreadable",
+            "chip": {
+              "str": {
+                "current": {
+                  "red": "The STR is for an old year, not this year",
+                  "amber": "The STR does not clearly show this year",
+                  "unreadable": "The year on the STR cannot be read"
+                },
+                "status": {
+                  "red": "The STR does not show an approval"
+                }
+              },
+              "income_proof": {
+                "date": {
+                  "red": "The {doc} is more than 12 months old",
+                  "amber": "The {doc} is not recent, or its date is not clear"
+                }
+              },
+              "relationship": {
+                "relationship": {
+                  "red": "The {doc} does not show that the {who} is the student's parent or guardian"
+                }
+              },
+              "name_link": {
+                "relationship": {
+                  "red": "The {who}'s name is not part of the student's name"
+                }
+              },
+              "within_limit": {
+                "withinLimit": {
+                  "red": "The household income cannot be added up",
+                  "amber": "One amount is not sure, but the household income stays within the limit",
+                  "unreadable": "The household income cannot be added up, because an amount cannot be read"
+                }
+              }
+            },
+            "rule": {
+              "income_over_limit": "The household income is above this bursary's limit"
+            },
+            "ruleNeed": {
+              "income_over_limit": "Proof that the household income is within the limit, if an amount was read wrongly. The amounts come from: {docs}."
+            },
+            "held": {
+              "income_declared_probable": "The income ({members}) is a declared amount, so this card is Probable at best. Confirm it at the interview"
+            },
+            "need": {
+              "str": {
+                "upload": "This year's STR.",
+                "clearer": "A clearer copy of the same STR, with every page.",
+                "recent": "This year's STR.",
+                "check": "This year's approved STR."
+              },
+              "salary_slip": {
+                "upload": "The {who}'s recent payslip.",
+                "recent": "The {who}'s recent payslip, not more than 3 months old."
+              },
+              "epf": {
+                "recent": "The {who}'s recent EPF statement, not more than 3 months old."
+              },
+              "income_support_doc": {
+                "upload": "A signed and stamped letter that confirms the {who}'s income, or a bank statement.",
+                "check": "A signed and stamped letter that confirms the {who}'s income, or a bank statement."
+              },
+              "parent_ic": {
+                "upload": "A clear photo of the {who}'s IC (front).",
+                "clearer": "A clearer photo of the {who}'s IC: flat, in good light, all four corners showing.",
+                "check": "The {who}'s IC, with the same name and IC number as the income document."
+              },
+              "birth_certificate": {
+                "upload": "The student's birth certificate, which names the {who}.",
+                "check": "The student's birth certificate, which names the {who}."
+              },
+              "guardianship_letter": {
+                "upload": "The guardianship letter, which names the {who} and the student.",
+                "check": "The guardianship letter, which names the {who} and the student."
+              },
+              "any": {
+                "upload": "The {doc}.",
+                "clearer": "A clearer copy of the {doc}.",
+                "check": "The right {doc}, or the entries corrected to match it.",
+                "recent": "A recent {doc}."
+              }
+            }
+          },
           "forInterview": "For the interview:",
           "and": " and ",
           "points_one": "1 point",

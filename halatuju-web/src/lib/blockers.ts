@@ -11,6 +11,8 @@
  */
 // TD-403: a year-qualified code (`str_stale:2025`) — its home is the shared leaf, re-exported here.
 import { isYearQualified } from './blockerCodes'
+import { incomeRouteNotChosen } from './incomeNoteRows'
+import type { CardNote } from './api/cardNotes'
 
 export { isYearQualified }
 
@@ -57,14 +59,16 @@ export function stepOf(code: string): BlockerStep {
 // The consent gate blocks on a red Identity, Academic or Pathway card with one code per card
 // (`card_blocks.py`, served since P2c). The box does not list them: it says how many cards are
 // in each red band, names them and sends the officer to the cards ("See the cards"), where the
-// rows under the tiles say what was found and what is needed. Income keeps its document lines
-// until Sprint 3 (P2f2d1 adds the Income card's codes here).
+// rows under the tiles say what was found and what is needed. Income: the gate still sends its
+// document codes (the Income card's own codes come with the gate part), so those lines stay: the box must
+// name what the gate really asks for. One case is already the card's own: the income question not answered.
+// The gate's `income_incomplete` and the Income row then say the same, so Income is counted with the cards.
 
 /** The two red bands, in the order the box names them. Keys of `admin.scholarship.verdict.band`. */
 export type RedBand = 'unverifiable' | 'ruleNotMet'
 const RED_BAND_ORDER: readonly RedBand[] = ['unverifiable', 'ruleNotMet']
 /** The cards in tile order. Keys of `admin.scholarship.verdict.fact`. */
-const CARD_ORDER: readonly string[] = ['identity', 'academic', 'pathway']
+const CARD_ORDER: readonly string[] = ['identity', 'academic', 'pathway', 'income']
 
 /** Each card code the gate can send: its card and its red band (`card_blocks.py`). */
 export const CARD_BLOCK_CODES: Readonly<Record<string, { card: string; band: RedBand }>> = {
@@ -73,6 +77,8 @@ export const CARD_BLOCK_CODES: Readonly<Record<string, { card: string; band: Red
   academic_rule_not_met: { card: 'academic', band: 'ruleNotMet' },
   pathway_unverifiable: { card: 'pathway', band: 'unverifiable' },
   pathway_rule_not_met: { card: 'pathway', band: 'ruleNotMet' },
+  income_unverifiable: { card: 'income', band: 'unverifiable' },
+  income_rule_not_met: { card: 'income', band: 'ruleNotMet' },
 }
 
 export function isCardBlock(raw: string): boolean {
@@ -87,8 +93,9 @@ export interface BlockerGroups {
   documents: string[]
 }
 
-export function groupBlockers(codes: string[] | null | undefined): BlockerGroups {
-  const list = codes || []
+export function groupBlockers(codes: string[] | null | undefined, notes?: CardNote[] | null): BlockerGroups {
+  const asked = notes?.some((n) => incomeRouteNotChosen(n) && n.blocks && n.band === 'unverifiable')
+  const list = (codes || []).map((c) => (asked && c === 'income_incomplete' ? 'income_unverifiable' : c))
   const formSteps = list.filter((c) => stepOf(parseBlocker(c).code) !== 'documents')
   const cardBands = RED_BAND_ORDER.map((band) => ({
     band,

@@ -16,9 +16,9 @@ function academic(status: AdminVerdictFact['status'], evidence: string[], unreso
 }
 
 describe('Academic tile - band only (#90 P2d1)', () => {
-  test('the Academic card is one of the band-only cards (Income is not, until Sprint 3)', () => {
+  test('the Academic card is one of the band-only cards, and so is Income (#90 P2f2e)', () => {
     expect(NOTE_CARDS).toContain('academic')
-    expect(NOTE_CARDS).not.toContain('income')
+    expect(NOTE_CARDS).toContain('income')
   })
   test('no served note: a non-Certain tile still promotes the not-checked note (#745/#257)', () => {
     expect(factSubtitleItem(academic('review', ['name_ok', 'higher_results_not_checked']), 'unsure')?.code)

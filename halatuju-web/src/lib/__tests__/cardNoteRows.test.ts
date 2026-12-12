@@ -15,7 +15,7 @@ import type { CardNote } from '@/lib/api/cardNotes'
 const ADMIN = 'admin.scholarship.verdict.notes'
 const STUDENT = 'documentsTab.consentNotes'
 /** Officer-only words: the student page shows no points, no title and no declared course. */
-const OFFICER_ONLY = ['title', 'forInterview', 'points_one', 'points_other', 'toCertain', 'declared']
+const OFFICER_ONLY = ['title', 'forInterview', 'points_one', 'points_other', 'toCertain', 'declared', 'income']
 
 type Msgs = Record<string, unknown>
 const load = (loc: string): Msgs =>

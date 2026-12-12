@@ -15,6 +15,7 @@
  * Pure (no React): every sentence is an i18n key under `ns`.
  */
 import { tOr } from '@/lib/i18n'
+import { incomeNoteWords } from '@/lib/incomeNoteRows'
 import type { CardNote, CardNoteFound } from '@/lib/api/cardNotes'
 
 type TFn = (key: string, params?: Record<string, string>) => string
@@ -58,6 +59,7 @@ export function cardNoteRowWords(
   ns: string, note: CardNote, t: TFn,
   opts: { declaredCourse?: string | null; points?: boolean } = {},
 ): NoteRowWords {
+  if (note.card === 'income') return incomeNoteWords(ns, note, t, opts.points !== false)
   const found: NoteRowSegment[] = []
   const rules = note.rules || []
   const ruleChip = rules.length ? RULE_CHIP[note.card] : undefined

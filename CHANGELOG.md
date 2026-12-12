@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - P2f2c (the switch) and P2f2e (the v1.2 Income chips, note and drawer) joined. `card_chips.py` split: its Income half is `card_chips_income.py`. The papers on file decide when no route is chosen; informal income is Probable at best (`income_informal_cap.py`; owner 2026-12-12, request #374, key document v1.3). Verdict engine 2026-12-12.1. See `docs/decisions.md`.
 - P2f2c1-c: `band_shift_report --income-switch` (live Income band against the card points, ids and codes only; the old rule is the report-only copy `eval/income_band_before.py`, deleted when the sprint is live). A card that is not Certain always says why (`income_open_reason.py`, existing codes); the earner's IC chip shows the comparison the card scored; one STR holder rule.
+- P2f2e-2: the Income card on the web (mock v2). The Income tile shows its band only and its reasons are a row under the cards, per document and earner (`lib/incomeNoteRows.ts`, words `verdict.notes.income.*`, ms and ta are drafts). The Blockers box counts Income with the cards when the income question is not answered; the gate's other income lines stay until the gate sends the Income card's codes. An older api (no Income note) keeps today's Income view. `card_notes`: an STR household with no STR on file owes the STR, not the income question.
 
 ### chore: Request #90 Sprint 1+2 integration - P2c, P2d1, P2d2, P2e and P2f2 joined on main (2026-12-12, branch land/req90-s12, not live)
 

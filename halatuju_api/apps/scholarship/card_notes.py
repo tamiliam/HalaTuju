@@ -127,12 +127,22 @@ def income_score_of(verdict) -> dict | None:
     return {'points': fact['points'], 'band': fact.get('band'), 'waiting': bool(fact.get('waiting'))}
 
 
-def income_note(score, routes, *, submitted) -> dict | None:
+def _unscored_route(answer) -> dict:
+    """No paper and no earner to score. ``answer`` = the tapped ``(route, earner)``: an STR household whose
+    earner is named owes its STR; anything less is "the income route is not chosen yet" (kind '', no item)."""
+    route, earner = answer
+    if route != 'str' or not earner:
+        return {'kind': '', 'entries': []}
+    return {'kind': 'str', 'entries': [{'track': 'str', 'doc': 'str', 'member': earner, 'missing': True}]}
+
+
+def income_note(score, routes, *, submitted, answer=('', '')) -> dict | None:
     """The Income card's note row (officer only), or None for a Certain card. Same shape as ``card_note``;
-    an item and a needed line also name the earner (``member``)."""
+    an item and a needed line also name the earner (``member``). ``route`` '' = the income question is not
+    answered yet (mock v2, Case 1)."""
     if not score or score.get('band') == CERTAIN:
         return None
-    route = income_route(routes) or {'kind': '', 'entries': []}
+    route = income_route(routes) or _unscored_route(answer)
     ruled = score.get('band') == RULE_NOT_MET
     found, needed = [], []
 
@@ -195,5 +205,6 @@ def card_notes(application, verdict=None, *, with_income=False) -> list:
         if row is not None:
             out.append(row)
     if income_routes is not None:
-        out.append(income_note(income, income_routes, submitted=submitted))
+        answer = tuple((getattr(application, f, '') or '').strip() for f in ('income_route', 'income_earner'))
+        out.append(income_note(income, income_routes, submitted=submitted, answer=answer))
     return out

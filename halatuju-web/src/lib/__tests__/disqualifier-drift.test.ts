@@ -2,7 +2,7 @@
  * #804 (owner 2026-11-18): a red Pathway tile read "No pathway chosen yet" while the reason it was
  * red was the course start year. A confident disqualifier now leads the tile's subtitle, and the
  * FE list is pinned to the backend `award.CONFIDENT_DISQUALIFIERS` in both directions. (Since F2 the
- * band itself is served; the FE set stays for the Income subtitle only. #90 P2d1: the Pathway reason
+ * band itself is served; the FE set stays only for a tile with no served note, an older api. #90 P2d1: the Pathway reason
  * is the row under the tiles.)
  */
 import { CONFIDENT_DISQUALIFIERS, cardNoteLines, factDetailItems, factSubtitleItem } from '@/lib/officerCockpit'
@@ -40,8 +40,8 @@ describe('CONFIDENT_DISQUALIFIERS mirror', () => {
 })
 
 // Request #90 P2d1 (mock v2): the Pathway tile shows its band only; its reason is the row under the
-// tiles, and a broken rule's sentence leads that row. Only the Income tile keeps a subtitle (until
-// Sprint 3), and there the confident disqualifier still leads.
+// tiles, and a broken rule's sentence leads that row. Only a tile with no served note
+// (an older api) keeps a subtitle, and there the confident disqualifier still leads.
 describe('Pathway row - the broken rule leads', () => {
   const note = (rules: string[]): AiCardNote => ({
     card: 'pathway', band: 'ruleNotMet', points: 6, waiting: false, blocks: true, blockCode: 'pathway_rule_not_met',
@@ -64,7 +64,7 @@ describe('Pathway row - the broken rule leads', () => {
   })
 })
 
-describe('Income tile subtitle - a confident disqualifier leads', () => {
+describe('Income tile subtitle with no served note (an older api) - a confident disqualifier leads', () => {
   test('the B40-line disqualifier leads an earlier unresolved line', () => {
     const f = income('gap', ['str_found'], ['str_not_current', 'income_above_b40_line'])
     expect(factSubtitleItem(f, 'ruleNotMet')?.code).toBe('income_above_b40_line')
