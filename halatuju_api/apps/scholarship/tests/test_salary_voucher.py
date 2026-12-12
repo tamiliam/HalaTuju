@@ -49,8 +49,8 @@ class VoucherIsInformal(SimpleTestCase):
     def test_mm_dash_yyyy_voucher_is_informal(self):
         self.assertTrue(self.assertFamily(_DASH_MONTH, 'suspect', 'informal')['markers']['voucher'])
 
-    def test_version_is_1_5_0(self):
-        self.assertEqual(MODEL_VERSION, '1.5.0')     # #88 v2a: multi-page vouchers, the latest month
+    def test_version_is_1_6_0(self):
+        self.assertEqual(MODEL_VERSION, '1.6.0')     # #88 n88a: the date before the wage word, the newest page
 
     def test_a_voucher_lacking_any_part_stays_not_salary(self):
         """Payee, month, amount and a wage word are each required."""
@@ -279,12 +279,12 @@ class NonMonthlyWagePaymentsAreNotVouchers(SimpleTestCase):
 
     def test_each_case_is_a_voucher_but_for_its_exclusion_word(self):
         """Guard on the samples themselves: under the round-1 NOT list each one read as a voucher."""
-        from apps.scholarship.genuineness import salary_doc as sd
+        from apps.scholarship.genuineness import salary_voucher as sv
         from apps.scholarship.genuineness.results_doc import _norm_fold_upper_alnum
-        with mock.patch.object(sd, '_VOUCHER_NOT_RE', sd._words_re(sd._VOUCHER_NOT)):
+        with mock.patch.object(sv, '_VOUCHER_NOT_RE', sv._words_re(sv._VOUCHER_NOT)):
             for name, text in self._CASES.items():
                 with self.subTest(name):
-                    self.assertTrue(sd.voucher_markers(_norm_fold_upper_alnum(text)))
+                    self.assertTrue(sv.voucher_markers(_norm_fold_upper_alnum(text)))
 
     def test_the_positive_vouchers_are_unchanged(self):
         for text in (_EN, _MS, _NUMERIC, _RECEIVED, _DASH_MONTH):

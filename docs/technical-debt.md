@@ -10896,7 +10896,7 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-12 (#88 review; known bug, accepted by the owner: "put it as a known bug to be fixed later").** When a wage line gives its month with no year and a full pay date follows, the pay date's month is served: "Gaji bulan Mac pada 5 April 2026" gives April. The same happens with a day range before a pay date: "Gaji 1-31 Mac 2026 - 5 April 2026" gives April. No test states this result as correct. Alias: `TD-NEW-voucher-wage-month-no-year`. Fix idea: a wage month with no year takes its year from the pay date, and the pay date's own month is never the pay month. *(#88)*
 
-### [TD-978] The salary voucher rule refuses a description that puts the date before the wage word - medium
+### [TD-978] The salary voucher rule refuses a description that puts the date before the wage word - medium ✅ RESOLVED (2026-12-13)
 
 **Raised 2026-12-12 (#88, after the release; not fixed, owner freeze and two deploys already used).** The stored voucher that started #88 still reads not_salary. Its description cell reads like "30 Sep 2026 SALARY". `voucher_markers` in `genuineness/salary_doc.py` wants the wage word close after the description heading, or a month and year after the wage word, so this order fails. Title, payee, month and amount all pass. This comes from the owner's picture and synthetic text through the live code; the stored OCR text was not read, so a misread word could be a second cause.
 
@@ -10906,6 +10906,8 @@ Three parts, to be built together:
 3. `_decide_pages` lets a later page count only when page 1 is not_salary. With part 1 alone, the oldest page becomes a voucher and decides. The newest voucher page must win. **This changes the "page 1 decides" rule, so the owner decides it first.**
 
 Also: `voucher_marker_check` prints only the deciding page, or page 1. It should print every page. *(#88)*
+
+**Closed by `salary_doc` 1.6.0 (owner n88a, 13 Dec 2026; branch feat/req88-newest-voucher).** All three parts and the check command are built. A free read of the stored text on 13 Dec proved that the date order was the only failed test on page 1. Known limits, not built: a full numeric date before the wage word ("31/07/2026 SALARY") is refused; the wage word alone in its cell, with its date elsewhere on the page, is refused; a date right before the wage word with no label and no DATE heading above it ("5 Aug 2026 | SALARY") is read as the pay month August; a name or a job right after the wage word on the date-first path ("31 July 2026 SALARY TEST PAYEE", "31 July 2026 salary service crew") is refused; "Payment for salary report July 2026" is still accepted, as in 1.5.0 (part 1 asked to refuse it; the lead kept the date-after path unchanged, because the same words refused real pay). Page choice: a newer page with another wage label, such as an Allowance line, does not compete, and on page 1 it decides alone; a newer voucher for another payee decides, because the page choice does not compare payees.
 
 ### [TD-923] The student's copy of a document still carries raw read keys the student page does not use - low
 

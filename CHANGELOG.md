@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: a salary voucher is accepted when the date stands before the word Gaji or Salary, and its newest page decides (2026-12-13, branch feat/req88-newest-voucher, not live, TD-978)
+
+- Owner (13 Dec 2026, "Gaji or salary", "n88a"). The voucher that started #88 was still refused after the 12 Dec release: its description is "31 July 2026 SALARY", and the rule wanted the date after the wage word. A free check of the stored text showed that this was the only test page 1 failed.
+- `salary_doc` 1.6.0 has two paths. The date AFTER the wage word is 1.5.0's rule, not changed: what it accepted is accepted, and a month it read after the wage word is read the same (423 fixed samples checked against the 1.5.0 code, and a generated comparison), also beside words such as "account", "service" or "report". The date BEFORE the wage word is new and narrow: the wage word must end its line or be followed by an amount, a month or a short staff or link word. "31 July 2026 salary report", "salary audit", "gaji caruman" and a voucher title are not a wage paid there. Vouchers for aid, loans, advances, claims and bonuses stay refused.
+- The date before the wage word is served as the pay month only when no wage word on the page has a readable month after it. If the wage's own month is there without its year ("5 Ogos 2026 Gaji bulan Julai"), or another month is labelled, no month is taken and the AI's month stays. A received, issued, payment or document date, a reference and a DATE column are never the pay month.
+- Adversarial review round 1 (FAIL) is fixed in this entry. One long line is now read in linear time (50,000 characters: 64 to 149 s before, about 0.2 s now). The voucher rule moved to its own file, `genuineness/salary_voucher.py`.
+- When page 1 is itself a voucher, the newest voucher page decides (it was: page 1 decides), so a file of several vouchers can serve another month than 1.5.0 did. The later pages are therefore read for such a file too: at most 2 more Cloud Vision calls, as before. A payslip on page 1 still decides alone and makes one call.
+- `voucher_marker_check` prints every stored page, the wage month of each, and which page decided. It prints no document text.
+- No stored document is re-read by this change. Tests: `test_salary_voucher_date_first.py` and `test_salary_voucher_two_paths.py` (new), `test_salary_voucher_pages.py`, `test_salary_voucher_month.py`, `test_salary_voucher.py`, `test_voucher_marker_check.py`. Invented names, no migration.
+
 ### fix: the final CGPA is read when it is printed after page 1 of a higher-results PDF (2026-12-12, branch feat/higher-later-pages, not live)
 
 - A Matriculation / Asasi / Diploma transcript (or an STPM the exact reader hands on) that runs over two pages prints its last cumulative CGPA on a later page. The AI read saw page 1 only, so it gave no CGPA or an older running one. After the page 1 read, a PDF of two pages or more now gets ONE more call with pages 1 to 4, or page 1 and the last three pages of a longer file (`vision/higher_pages.py`, new registered model `higher_pages` 1.2.0; `results_doc` 1.40.0 because `_read_higher_results` is pinned there).

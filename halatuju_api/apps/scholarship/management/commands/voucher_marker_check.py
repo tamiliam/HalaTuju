@@ -6,6 +6,8 @@ voucher falls short. The command makes no AI call, reads no Storage, re-reads no
 in ONE transaction marked READ ONLY on PostgreSQL (transaction-scoped, safe through the Supabase pooler) and rolled
 back.
 
+A multi-page read prints one line per page, each page checked on its own, and the page that decided (#88 n88a).
+
 Output is the document id, the checks as true/false and, when an excluding word fires, WHICH word from the rule's
 own fixed list (a keyword, never document text). It never prints, logs or saves the text, a name, an IC number, a
 date or an amount.
@@ -16,33 +18,33 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
 from apps.scholarship import ocr_keep
-from apps.scholarship.genuineness import salary_doc as sd
+from apps.scholarship.genuineness import salary_doc as sd, salary_voucher as sv
+from apps.scholarship.genuineness.results_doc import _norm_fold_upper_alnum
 from apps.scholarship.models import ApplicantDocument
 
 MAX_DOCS = 10
 #: Every word the excluding check can fire on: only one of these is ever printed.
-_NOT_WORDS = frozenset(sd._norm_fold_upper_alnum(w)
-                       for w in set(sd._VOUCHER_NOT + sd._VOUCHER_AID + sd._VOUCHER_NOT_WAGE))
+_NOT_WORDS = frozenset(_norm_fold_upper_alnum(w)
+                       for w in set(sv._VOUCHER_NOT + sv._VOUCHER_AID + sv._VOUCHER_NOT_WAGE))
 
 
 def checks(text) -> dict:
-    """{check name: bool} for the voucher rule on ``text``, plus the excluding keyword (or ''). #88 v2a: on a multi-page
-    read the checks run on the page that decided (a later voucher page, else page 1); the outcome on every page."""
+    """{check name: bool} for the voucher rule on ONE page's ``text``, plus the excluding keyword (or '')."""
     verdict = sd.salary_genuineness(text)
-    text = sd.deciding_page(text) or sd.first_page(text)
-    tn = sd._norm_fold_upper_alnum(text)
-    not_hit = sd._VOUCHER_NOT_RE.search(tn)
-    word = sd._norm_fold_upper_alnum(not_hit.group(0)) if not_hit else ''
+    tn = _norm_fold_upper_alnum(text)
+    not_hit = sv._VOUCHER_NOT_RE.search(tn)
+    word = _norm_fold_upper_alnum(not_hit.group(0)) if not_hit else ''
     m = sd.score_family(text)
     return {
-        'title': bool(sd._VOUCHER_TITLE_RE.search(tn)),
-        'payee': bool(sd._VOUCHER_PAYEE_RE.search(tn)),
-        'wage_desc': bool(sd._VOUCHER_DESC.search(tn)),
-        'month_year': bool(sd._VOUCHER_MONTH.search(tn)),
-        'amount': bool(sd._VOUCHER_AMOUNT.search(tn)),
+        'title': bool(sv._VOUCHER_TITLE_RE.search(tn)),
+        'payee': bool(sv._VOUCHER_PAYEE_RE.search(tn)),
+        'wage_desc': sv._wage_described(text),
+        'month_year': bool(sv._VOUCHER_MONTH.search(tn)),
+        'amount': bool(sv._VOUCHER_AMOUNT.search(tn)),
         'excluding_word': bool(not_hit),
-        'voucher_rule': sd.voucher_markers(tn),
-        'wage_heading': sd.voucher_wage_heading(text),
+        'voucher_rule': sv.voucher_markers(text),
+        'wage_month': sv.wage_line_month(text) is not None,
+        'wage_heading': sv.voucher_wage_heading(text),
         # Review round 2: what decides whether the voucher branch is reached at all (counts and labels only).
         'declaration': sd.is_declaration_text(text),
         'mykad': m['mykad'],
@@ -80,9 +82,16 @@ class Command(BaseCommand):
                 elif not (texts.get(i) or '').strip():
                     self.stdout.write(f'doc {i}: no stored text')
                 else:
-                    c = checks(texts[i])
-                    word = c.pop('word')
-                    line = ' '.join(f'{k}={c[k]}' for k in c)
-                    self.stdout.write(f'doc {i}: {line}' + (f' excluding_word_is={word}' if word else ''))
+                    pages = texts[i].split(sd.PAGE_BREAK)
+                    for n, page in enumerate(pages, 1):
+                        c = checks(page)
+                        word = c.pop('word')
+                        line = ' '.join(f'{k}={c[k]}' for k in c)
+                        at = f' page {n}' if len(pages) > 1 else ''
+                        self.stdout.write(f'doc {i}{at}: {line}' + (f' excluding_word_is={word}' if word else ''))
+                    if len(pages) > 1:
+                        r = sd.salary_genuineness(texts[i])
+                        self.stdout.write(f'doc {i}: pages={len(pages)} decided_by_page={r["markers"].get("page", 1)} '
+                                          f'status={r["status"]} family={r["family"]}')
             texts = None
             transaction.set_rollback(True)

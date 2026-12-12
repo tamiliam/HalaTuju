@@ -117,10 +117,11 @@ class TheNewestDatedPageNeverBeatsAnUndatedOne(SimpleTestCase):
         self.assertEqual(salary_genuineness(text)['markers']['page'], 2)   # the earliest decides, on order alone
         self.assertEqual(voucher_period(text), 'January 2026')
 
-    def test_page_1_still_decides_by_design(self):
-        """Left as it is (the lead logs it): a January voucher on page 1 with March on page 2 serves January."""
+    def test_a_newer_page_beats_a_voucher_on_page_1(self):
+        """n88a (owner, 13 Dec 2026): a January voucher on page 1 with March on page 2 serves March."""
         text = _join(_voucher('gaji bulan Januari 2026'), _voucher('gaji bulan Mac 2026'))
-        self.assertEqual(voucher_period(text), 'January 2026')
+        self.assertEqual(voucher_period(text), 'March 2026')
+        self.assertEqual(salary_genuineness(text)['markers']['page'], 2)
 
 
 #: v4a (H1): a month on the wage line, then a payment date or a received / issued / settled month with no range word
