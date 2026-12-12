@@ -278,7 +278,8 @@ _MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI':
               'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
 _PAY_RE = re.compile(_PAY)
 _WAGE_LINE_STOP = re.compile(r'\b(?:TARIKH|DATE|DATED|NO|NOMBOR|REF|REFERENCE|RUJUKAN|PV|VOUCHER|BAUCAR|BAUCER)\b')
-_NOT_A_DAY = r'(?<!\b\d )(?<!\b\d\d )'          # a day number before the month: a payment date (a year may stand there)
+_NOT_A_DAY = (r'(?<!\b\d )(?<!\b\d\d )'          # a day before the month: a payment date (a year may stand there)
+              r'(?<!\b\d(?:ST|ND|RD|TH|HB) )(?<!\b\d\d(?:ST|ND|RD|TH|HB) )(?<!HARIBULAN )')   # 5TH, 5HB, 5 HARIBULAN
 _NAMED_YM_RE = re.compile(_NOT_A_DAY + r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
 _NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?' + _NOT_A_DAY + r'(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
 _MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',

@@ -131,11 +131,17 @@ class TheMonthIsTheWageLines(SimpleTestCase):
 
     def test_a_day_dated_month_in_the_wage_line_is_a_payment_date_never_the_pay_month(self):
         for desc in ('Being payment of salary for March 2026 paid on 5 April 2026',
-                     'Salary for March 2026 credited 30 April 2026'):
+                     'Salary for March 2026 credited 30 April 2026',
+                     'Being payment of salary for March 2026 paid on 5th April 2026',
+                     'Bayaran gaji bulan Mac 2026 dibayar pada 5hb April 2026',
+                     'Bayaran gaji bulan Mac 2026 dibayar 5 haribulan April 2026'):
             with self.subTest(desc=desc):
                 self.assertEqual(wage_line_month(desc), (2026, 3))
                 self.assertEqual(voucher_period(_join(OFFICE, _voucher(desc))), 'March 2026')
-        self.assertIsNone(wage_line_month('salary paid 5 April 2026'))      # its only month is day-dated: no override
+        for only_a_date in ('salary paid 5 April 2026', 'gaji dibayar 5hb April 2026', 'salary paid 21st April 2026',
+                            'gaji dibayar 5 haribulan April 2026'):
+            with self.subTest(only_a_date=only_a_date):
+                self.assertIsNone(wage_line_month(only_a_date))      # its only month is day-dated: no override
 
     def test_two_months_in_one_wage_line_take_the_latest(self):
         self.assertEqual(wage_line_month('Gaji bulan Mac 2026 dan April 2026'), (2026, 4))
