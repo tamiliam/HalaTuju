@@ -375,7 +375,9 @@ class TestReviewerAssignment(TestCase):
             to_email='rev@example.com', reviewer_name='Reviewer',
             ref=pool_ref(self.app.id), programme='B40', review_by=ANY,
             # The owner changed the rule on 29 Nov 2026: a reply goes to the admin who assigned.
-            reply_to=['super@example.com'])
+            reply_to=['super@example.com'],
+            # P3 (TD-966): the wording is the case's own organisation's copy, else the platform default.
+            org=self.app.owning_organisation_id)
 
     def test_unassign_sends_no_email(self):
         self.app.assigned_to = self.reviewer
