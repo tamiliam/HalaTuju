@@ -143,15 +143,20 @@ def _v12_waiting(doc):
     are Waiting (grey 'pending'), never red: a stored read error that is OUR service failing
     (``read_errors.is_ai_service_error``); a served read our AI deferred or that never ran
     (``read_errors.read_deferred``: verdict '' or 'review_manually' with no fields); or a served
-    ``vision_run_at`` that is empty with no error. A payload that serves none of these is not waiting
+    ``vision_run_at`` that is empty with no error, unless the row holds read fields (``read_errors``: "a row
+    carrying read fields is judged"; a read from before the stamp existed is never read again, so it would
+    wait for ever). A payload that serves none of these is not waiting
     (it says nothing about the read). A read error that is the document's is a FAILED read, not waiting."""
     from .read_errors import is_ai_service_error, read_deferred
     err = _trim(_get(doc, 'vision_error'))
     if err:
         return is_ai_service_error(err)
     vf = _get(doc, 'vision_fields')
-    if isinstance(vf, dict) and read_deferred(vf):
-        return True
+    if isinstance(vf, dict):
+        if read_deferred(vf):
+            return True
+        if vf.get('fields'):
+            return False
     return isinstance(doc, dict) and 'vision_run_at' in doc and not doc['vision_run_at']
 
 

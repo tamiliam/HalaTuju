@@ -312,6 +312,12 @@ class TestPatronymicFromIc(_Base):
         # confirmed (was: 'recommend' + income_unverified_needs_interview).
         from apps.scholarship.verdict_engine import build_verdict
         app = self._app88('e')
+        # Request #90 P2f2c2: the card points count the IC No tie and an STR document (key document
+        # v1.3, lines 89-90 and 660), so the fixture carries the father's IC number and his STR.
+        app.documents.filter(doc_type='parent_ic').update(vision_nric='000101-01-1111')
+        self._doc(app, 'str', '', vision_fields={'fields': {
+            'recipient_name': 'THANGARAJAN A/L CHANDARIAH', 'recipient_nric': '000101-01-1111',
+            'status': 'Lulus', 'year': '2026'}, 'student_verdict': 'ok', 'error': ''})
         with patch_engine(income_engine, 'household_str_status',
                         return_value=('current', 'father')):
             income = next(f for f in build_verdict(app) if f['fact'] == 'income')

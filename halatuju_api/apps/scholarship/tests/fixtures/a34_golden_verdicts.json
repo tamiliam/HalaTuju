@@ -124,8 +124,10 @@
     "waiting": false
    },
    {
+    "band": "unverifiable",
     "evidence": [],
     "fact": "income",
+    "points": 33,
     "status": "gap",
     "unresolved": [
      {
@@ -140,7 +142,8 @@
       "code": "income_proof_missing",
       "params": {}
      }
-    ]
+    ],
+    "waiting": false
    }
   ],
   "b02_identity_and_settled_str": [
@@ -202,6 +205,7 @@
     "waiting": false
    },
    {
+    "band": "certain",
     "evidence": [
      {
       "code": "earner_ic_present",
@@ -222,116 +226,10 @@
      }
     ],
     "fact": "income",
+    "points": 0,
     "status": "verified",
-    "unresolved": []
-   }
-  ],
-  "c01_str_suspect": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "review",
-    "unresolved": [
-     {
-      "code": "document_not_genuine",
-      "params": {
-       "status": "suspect"
-      }
-     }
-    ]
-   }
-  ],
-  "c02_str_wrong_type_not_doubled": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "verified",
-    "unresolved": []
-   }
-  ],
-  "c03_mother_bc_suspect": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "recommend",
-    "unresolved": [
-     {
-      "code": "document_not_genuine",
-      "params": {
-       "status": "suspect"
-      }
-     }
-    ]
-   }
-  ],
-  "c04_mother_bc_already_ticketed": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "review",
-    "unresolved": [
-     {
-      "code": "birth_cert_not_genuine",
-      "params": {}
-     }
-    ]
-   }
-  ],
-  "c05_salary_route_never_capped": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "verified",
-    "unresolved": []
-   }
-  ],
-  "c06_already_not_genuine": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "review",
-    "unresolved": [
-     {
-      "code": "document_not_genuine",
-      "params": {}
-     }
-    ]
-   }
-  ],
-  "c07_str_genuine": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "verified",
-    "unresolved": []
-   }
-  ],
-  "c08_str_not_an_str": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "gap",
-    "unresolved": [
-     {
-      "code": "document_not_genuine",
-      "params": {
-       "status": "not_str"
-      }
-     }
-    ]
-   }
-  ],
-  "c09_mother_bc_unreadable_not_doubled": [
-   {
-    "evidence": [],
-    "fact": "income",
-    "status": "gap",
-    "unresolved": [
-     {
-      "code": "birth_cert_unreadable",
-      "params": {}
-     }
-    ]
+    "unresolved": [],
+    "waiting": false
    }
   ],
   "id01_no_ic": {

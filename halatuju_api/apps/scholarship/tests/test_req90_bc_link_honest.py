@@ -102,7 +102,10 @@ class TestStrVerifiedBcEyeCheck(_Base):
         app, bc = self._case(child=FAR_NAME)
         self.assertEqual(student_bc_check(bc)['link'], 'amber')       # the chip: not G+G
         status, evidence, unresolved = self._income(app)
-        self.assertEqual(status, 'review')
+        # Key document v1.3, line 544: "STR all green, birth certificate child name red, child IC No green (the
+        # #90 student; Relationship chip green with a note)" = 0 = Certain (was Probable: the certificate,
+        # read before the read stamp existed, counted as still being read). The note stays.
+        self.assertEqual(status, 'verified')
         self.assertIn('str_verified', evidence)
         self.assertEqual(unresolved, [NEW_CODE])
 
@@ -139,7 +142,8 @@ class TestStrVerifiedBcEyeCheck(_Base):
         app, bc = self._case(child_nric=FAR_IC)
         self.assertEqual(student_bc_check(bc)['link'], 'amber')
         status, evidence, unresolved = self._income(app)
-        self.assertEqual(status, 'recommend')
+        # Key document v1.3, line 545: STR all green and Relationship amber (a side scores 4-5) = 2 points = Probable (was Unsure).
+        self.assertEqual(status, 'review')
         self.assertIn('str_verified', evidence)
         self.assertEqual(unresolved, [NEW_CODE])
 
@@ -147,7 +151,9 @@ class TestStrVerifiedBcEyeCheck(_Base):
         # B+B is AMBER in the link table; only G+B with an exact number is blue.
         app, _ = self._case(child=FAR_NAME, mother=FAR_NAME)
         status, _, unresolved = self._income(app)
-        self.assertEqual(status, 'recommend')
+        # Key document v1.3, line 535: "both sides have a far name and an exact IC No ...: each side 3, chip
+        # green with a note" = 0 points = Certain (was Probable, see the test above). The note stays.
+        self.assertEqual(status, 'verified')
         self.assertEqual(unresolved, [NEW_CODE])
 
     def test_red_link_is_unchanged(self):
@@ -181,13 +187,16 @@ class TestFatherThroughTheChain(_Base):
         app = self._father_case(child='DIVYAA A/P RAMAN', child_nric='030303-14-0809')
         status, evidence, unresolved = self._income(app)
         self.assertIn('str_verified', evidence)
-        self.assertEqual(status, 'recommend')
+        # Key document v1.3, line 545: STR all green and Relationship amber (a side scores 4-5) = 2 points = Probable (was Unsure).
+        self.assertEqual(status, 'review')
         self.assertEqual(unresolved, [NEW_CODE])
 
     def test_amber_child_row_gives_the_new_reason(self):
         app = self._father_case(child_nric=FAR_IC)
         status, evidence, unresolved = self._income(app)
         self.assertIn('str_verified', evidence)
+        # Key document v1.3, line 88 (amber costs its weight) and lines 119-124: the other man's card in the slot
+        # is amber on Name and IC No (1 + 1) and Relationship is amber (2) = 4 = Unsure.
         self.assertEqual(status, 'recommend')
         self.assertEqual(unresolved, [NEW_CODE])
 

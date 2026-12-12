@@ -69,9 +69,8 @@ def ic_service_down(doc) -> bool:
     again): the same decode-vs-service split the gate's ``ic_service_down`` uses (TD-080). Key document
     "A document still being read gives no colour" and "What blocks consent" (our own IC check service being
     down is a system block, no card shows it): the card waits, never a red chip (lead ruling 1, 10 Dec)."""
-    from .read_errors import is_ic_decode_error
-    err = getattr(doc, 'vision_error', '') or ''
-    return bool(err) and not is_ic_decode_error(err)
+    from .read_errors import is_ic_service_error
+    return is_ic_service_error(getattr(doc, 'vision_error', '') or '')
 
 
 def ic_entry(doc, s):

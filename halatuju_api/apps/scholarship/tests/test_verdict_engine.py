@@ -271,6 +271,23 @@ def _parent_ic(app, name, member='', nric=''):
         household_member=member, vision_name=name, vision_nric=nric, vision_run_at=timezone.now())
 
 
+# Request #90 P2f2c2: the Income card is scored from the card points (docs/card-points-system.html v1.3),
+# so a fixture that means "the whole cluster is clean" must hold every tie the key document counts: the
+# parent IC's IC No (Name 1 + IC No 1; none printed = Name 2, line 660) and a dated, named payslip or EPF
+# statement (Date weight 1, lines 437-454). These carry them, whatever day the suite runs.
+IC_NO = '000101-01-1111'
+IC_NO_MOTHER = '000101-43-5610'
+
+
+def _recent_period():
+    """The pay period of last month, written as the payslip prints it (a green Date, <= 3 months old)."""
+    import calendar
+    import datetime
+    t = datetime.date.today()
+    y, m = (t.year, t.month - 1) if t.month > 1 else (t.year - 1, 12)
+    return f'{calendar.month_name[m]} {y}'
+
+
 class TestIncome(_Base):
     def _wizard(self, route='', earner='', members=None):
         # Father derivable from the student-IC patronymic 'THENMOZHI A/P KUMARAN' → KUMARAN.
@@ -298,9 +315,9 @@ class TestIncome(_Base):
     def test_str_father_complete_is_verified(self):
         # Whole cluster adds up: current STR whose recipient = the father IC + patronymic.
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', nric=IC_NO)
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'Lulus', 'year': '2026'})
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'recipient_nric': IC_NO, 'status': 'Lulus', 'year': '2026'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('str_verified', _codes(f['evidence']))
@@ -312,11 +329,14 @@ class TestIncome(_Base):
         # ('Lulus'/'Diluluskan') and no payment. Approval can't be confirmed → unreadable → the
         # band matrix puts it at Unsure (recommend/amber), NOT verified and NOT a blue review.
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', nric=IC_NO)
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'year': '2026'})   # no status
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'recipient_nric': IC_NO,
+                         'year': '2026'})   # no status
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, line 548: an STR that is not approved (here no status printed) = Status red,
+        # 6 points = Can't verify (was Unsure under the old ladder).
+        self.assertEqual(f['status'], 'gap')
         self.assertIn('str_not_current', _codes(f['unresolved']))
         self.assertNotIn('str_verified', _codes(f['evidence']))
 
@@ -324,11 +344,14 @@ class TestIncome(_Base):
         # Lulus but a PRIOR-year date (stale): Status green, Current amber → Unsure (recommend),
         # not a blue review off the verified earner IC (str-proof-spec.md band matrix).
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', nric=IC_NO)
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'Lulus', 'year': '2023'})
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'recipient_nric': IC_NO,
+                         'status': 'Lulus', 'year': '2023'})
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, line 546: STR Year red (an old year) costs 3 = Probable, and it must not block
+        # (was Unsure under the old ladder).
+        self.assertEqual(f['status'], 'review')
         self.assertIn('str_not_current', _codes(f['unresolved']))
 
     def test_misread_status_no_longer_rescued_by_amount(self):
@@ -337,12 +360,15 @@ class TestIncome(_Base):
         # (a genuine STR shows it), so a misread status reads 'unreadable' → Unsure (amber), which
         # the student/officer settles with a clean re-read, never off a number.
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', nric=IC_NO)
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'STR',
+                 fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'recipient_nric': IC_NO,
+                         'status': 'STR',
                          'source_type': 'semakan_status', 'amount': 'RM850'})
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')                 # amber / Unsure
+        # Key document v1.3, line 548 + 660: a must-have value that cannot be read (the STR Status) is red,
+        # 6 points = Can't verify (was amber / Unsure).
+        self.assertEqual(f['status'], 'gap')
         self.assertIn('str_not_current', _codes(f['unresolved']))  # unreadable — needs a clean re-read
 
     def test_str_wrong_type_no_salary_is_unsure_not_double_flagged_genuine(self):
@@ -350,14 +376,17 @@ class TestIncome(_Base):
         # NO salary docs to assess, the failed STR → Unsure (recommend/amber). The income fact raises
         # str_not_current(wrong_type) but NOT document_not_genuine — wrong KIND, not a forgery (#13/SARA).
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', nric=IC_NO)
         d = _add_doc(self.app, 'str', student_verdict='ok',
-                     fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'approved',
+                     fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'recipient_nric': IC_NO,
+                             'status': 'approved',
                              'source_type': 'unknown'})
         d.vision_fields['authenticity'] = {'status': 'suspect', 'reason': 'no STR signatures'}
         d.save(update_fields=['vision_fields'])
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, lines 437-454 + 660: the STR slot holds a wrong-type document (Type red) and
+        # there is no payslip or EPF (a required document missing = all red): Can't verify.
+        self.assertEqual(f['status'], 'gap')
         codes = _codes(f['unresolved'])
         self.assertIn('str_not_current', codes)
         self.assertNotIn('document_not_genuine', codes)
@@ -366,7 +395,7 @@ class TestIncome(_Base):
         # STR route, father earner (IC present + patronymic match via _wizard's name), cohort gross
         # ceiling set, household size given — the setup the salary fall-through reads.
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', nric=IC_NO)
         self.cohort.income_ceiling = 5860
         self.cohort.save()
         self.profile.household_size = size
@@ -380,12 +409,15 @@ class TestIncome(_Base):
         _add_doc(self.app, 'str', student_verdict='ok',
                  fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'approved', 'source_type': 'unknown'})
         _add_doc(self.app, 'salary_slip', member='father',
-                 fields={'gross_income': 'RM3,800', 'gross_income_ytd': 'RM84,774.59'})
+                 fields={'name': 'KUMARAN A/L KANNIAH', 'nric': IC_NO, 'period': _recent_period(),
+                         'gross_income': 'RM3,800', 'gross_income_ytd': 'RM84,774.59'})
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')                 # amber / Unsure
+        # Key document v1.3, line 477: Within limit is green or red only; the 'near the line' steps are gone.
+        # The payslip (named, dated, matching the parent IC) is the cheaper route (principle 7) and the sum
+        # keeps the household under the line: 0 = Certain (was Unsure).
+        self.assertEqual(f['status'], 'verified')
         codes = _codes(f['unresolved'])
         self.assertIn('str_not_current', codes)
-        self.assertIn('income_salary_unsure', codes)
 
     def test_wrong_type_str_falls_through_to_salary_probable(self):
         # SARA-like: a pension RM687.50 in the STR slot (wrong_type) → assess salary. Far under the
@@ -393,10 +425,12 @@ class TestIncome(_Base):
         self._str_route_with_ceiling(6)
         _add_doc(self.app, 'str', student_verdict='ok',
                  fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'approved', 'source_type': 'unknown'})
-        _add_doc(self.app, 'salary_slip', member='father', fields={'gross_income': 'RM687.50'})
+        _add_doc(self.app, 'salary_slip', member='father', fields={'name': 'KUMARAN A/L KANNIAH', 'nric': IC_NO,
+                         'period': _recent_period(), 'gross_income': 'RM687.50'})
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'review')
-        self.assertIn('income_salary_probable', _codes(f['evidence']))
+        # Key document v1.3, line 477: no 'far under the line' step any more; a clean payslip route with the
+        # sum under the line is 0 points = Certain (was Probable).
+        self.assertEqual(f['status'], 'verified')
 
     def test_wrong_type_str_salary_over_b40_fails(self):
         # STR fails → salary route → the salary clearly exceeds the B40 line → income fact FAILS
@@ -416,11 +450,13 @@ class TestIncome(_Base):
         # blue 'review' read off the verified earner-IC green (the STR provably belongs to
         # someone else, so nothing about THIS household's income is probable).
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', nric=IC_NO)
         _add_doc(self.app, 'str', student_verdict='ok',
                  fields={'recipient_name': 'SOMEONE ELSE BIN OTHER', 'status': 'Lulus', 'year': '2026'})
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, line 553: the parent IC against someone else's STR (Name red + IC No grey so
+        # Name takes 2: 6 points) = Can't verify, unless route 2 or 3 does better (was Unsure).
+        self.assertEqual(f['status'], 'gap')
         self.assertIn('str_recipient_mismatch', _codes(f['unresolved']))
 
     def test_earner_ic_missing_is_gap(self):
@@ -432,14 +468,17 @@ class TestIncome(_Base):
 
     def test_father_relationship_mismatch_is_review(self):
         self._wizard(route='str', earner='father')
-        _parent_ic(self.app, 'RAJU A/L SAMY')                   # not the student's father
+        _parent_ic(self.app, 'RAJU A/L SAMY', nric=IC_NO)                   # not the student's father
         # A clean CURRENT STR whose recipient IS the earner, so the STR itself doesn't drive the
         # band — the only concern is the father patronymic mismatch → review.
         _add_doc(self.app, 'str', student_verdict='ok', name_match='found',
-                 fields={'recipient_name': 'RAJU A/L SAMY', 'status': 'Lulus',
+                 fields={'recipient_name': 'RAJU A/L SAMY', 'recipient_nric': IC_NO, 'status': 'Lulus',
                          'year': '2026', 'source_type': 'letter'})
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'review')
+        # Key document v1.3, lines 483-536: the father's name link is a weight-2 Relationship chip (he can
+        # upload a birth certificate instead); a name that does not sit in the student's name is red = 6 =
+        # Can't verify (was a blue review).
+        self.assertEqual(f['status'], 'gap')
         self.assertIn('father_patronymic_mismatch', _codes(f['unresolved']))
 
     def test_mother_route_bc_missing_is_gap(self):
@@ -452,11 +491,11 @@ class TestIncome(_Base):
 
     def test_mother_route_bc_match_is_verified(self):
         self._wizard(route='str', earner='mother')
-        _parent_ic(self.app, 'KAMALA A/P RAMAN')
+        _parent_ic(self.app, 'KAMALA A/P RAMAN', nric=IC_NO_MOTHER)
         _add_doc(self.app, 'birth_certificate', student_verdict='ok',
                  fields={'bc_child_name': 'THENMOZHI A/P KUMARAN', 'bc_mother_name': 'KAMALA A/P RAMAN'})
         _add_doc(self.app, 'str', student_verdict='ok',
-                 fields={'recipient_name': 'KAMALA A/P RAMAN', 'status': 'Lulus', 'year': '2026'})
+                 fields={'recipient_name': 'KAMALA A/P RAMAN', 'recipient_nric': IC_NO_MOTHER, 'status': 'Lulus', 'year': '2026'})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('relationship_confirmed', _codes(f['evidence']))
@@ -571,9 +610,10 @@ class TestIncomeSalary(_Base):
         # IC present + patronymic match + payslip whose per-capita clears the B40 line
         # (RM2,000 / household 4 = RM500 < RM1,584) → verified.
         self._wizard(['father'])
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father', nric=IC_NO)
         _add_doc(self.app, 'salary_slip', student_verdict='ok', member='father',
-                 fields={'name': 'KUMARAN A/L KANNIAH', 'gross_income': 'RM2,000'})
+                 fields={'name': 'KUMARAN A/L KANNIAH', 'nric': IC_NO, 'gross_income': 'RM2,000',
+                         'period': _recent_period()})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('relationship_confirmed', _codes(f['evidence']))
@@ -585,27 +625,35 @@ class TestIncomeSalary(_Base):
         # name, so a lone working sibling is still machine-verifiable. EPF contribution
         # RM480 ≈ 24% of ~RM2,000 → per-capita RM500 < RM1,584 → verified.
         self._wizard(['brother'])
-        _parent_ic(self.app, 'RAJESH A/L KUMARAN', member='brother')
+        _parent_ic(self.app, 'RAJESH A/L KUMARAN', member='brother', nric=IC_NO)
         _add_doc(self.app, 'epf', student_verdict='ok', member='brother',
-                 fields={'name': 'RAJESH A/L KUMARAN', 'monthly_contribution': 'RM480'})
+                 fields={'name': 'RAJESH A/L KUMARAN', 'nric': IC_NO, 'monthly_contribution': 'RM480',
+                         'statement_date': _recent_period()})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('relationship_confirmed', _codes(f['evidence']))
 
     def test_sibling_patronymic_mismatch_is_review(self):
         self._wizard(['sister'])
-        _parent_ic(self.app, 'PRIYA A/P STRANGER', member='sister')
-        _add_doc(self.app, 'salary_slip', student_verdict='ok', member='sister')
+        _parent_ic(self.app, 'PRIYA A/P STRANGER', member='sister', nric=IC_NO)
+        _add_doc(self.app, 'salary_slip', student_verdict='ok', member='sister',
+                 fields={'name': 'PRIYA A/P STRANGER', 'nric': IC_NO, 'gross_income': 'RM2,000',
+                         'period': _recent_period()})
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'review')
+        # Key document v1.3, lines 483-536: a brother's or sister's name link shows but scores 0, so the
+        # mismatch costs nothing and the clean payslip route is 0 = Certain (was a blue review). The finding
+        # itself still shows.
+        self.assertEqual(f['status'], 'verified')
         self.assertIn('father_patronymic_mismatch', _codes(f['unresolved']))
 
     def test_ic_present_no_financial_is_recommend_interview(self):
         # Never blocks: IC present, relationship fine, but no payslip/EPF (informal).
         self._wizard(['father'])
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father', nric=IC_NO)
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, lines 89-90 + 455-470: a required document missing (no payslip, EPF or support
+        # document) counts as all its chips red = Can't verify (was Unsure).
+        self.assertEqual(f['status'], 'gap')
         self.assertIn('income_unverified_needs_interview', _codes(f['unresolved']))
 
     def test_missing_ic_is_gap(self):
@@ -640,10 +688,15 @@ class TestIncomeSalary(_Base):
         self.app.income_route = 'salary'
         self.app.income_working_members = ['father']
         self.app.save()
-        _parent_ic(self.app, 'TAN AH KOW', member='father')
-        _add_doc(self.app, 'salary_slip', student_verdict='ok', member='father')
+        _parent_ic(self.app, 'TAN AH KOW', member='father', nric=IC_NO)
+        _add_doc(self.app, 'salary_slip', student_verdict='ok', member='father',
+                 fields={'name': 'TAN AH KOW', 'nric': IC_NO, 'gross_income': 'RM2,000',
+                         'period': _recent_period()})
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, lines 483-536: a father with no birth certificate is proved by the name link (one
+        # tie, weight 2). A name with no patronymic proves nothing: the Relationship chip is red = 6 = Can't
+        # verify, because he can upload a birth certificate instead (was Unsure).
+        self.assertEqual(f['status'], 'gap')
 
 
 # ── Pathway ──────────────────────────────────────────────────────────────────
@@ -1261,13 +1314,15 @@ class TestIncomePerCapita(TestCase):
             income_route='salary', income_working_members=['father'])
 
     def _father(self, gross=None, epf_contrib=None):
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father', nric=IC_NO)
         if gross is not None:
             _add_doc(self.app, 'salary_slip', student_verdict='ok', member='father',
-                     fields={'name': 'KUMARAN A/L KANNIAH', 'gross_income': gross, 'period': 'May 2026'})
+                     fields={'name': 'KUMARAN A/L KANNIAH', 'nric': IC_NO, 'gross_income': gross,
+                             'period': _recent_period()})
         if epf_contrib is not None:
             _add_doc(self.app, 'epf', student_verdict='ok', member='father',
-                     fields={'name': 'KUMARAN A/L KANNIAH', 'monthly_contribution': epf_contrib})
+                     fields={'name': 'KUMARAN A/L KANNIAH', 'nric': IC_NO, 'monthly_contribution': epf_contrib,
+                             'statement_date': _recent_period()})
 
     def test_below_ceiling_is_verified(self):
         self._father(gross='RM2,000')      # 2000 / 4 = 500 < 1584
@@ -1295,7 +1350,9 @@ class TestIncomePerCapita(TestCase):
     def test_unreadable_amount_falls_to_interview(self):
         self._father(gross='see attached')   # no parseable figure
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, line 477: Within limit is red when an amount the sum needs cannot be read =
+        # 6 = Can't verify (was Unsure).
+        self.assertEqual(f['status'], 'gap')
         self.assertIn('income_unverified_needs_interview', _codes(f['unresolved']))
 
 
@@ -1318,28 +1375,33 @@ class TestIncomeDeclared(TestCase):
             income_route='salary', income_working_members=['father'],
             income_declared={'father': 1500})
         # A confirmed father earner (IC + patronymic) so the cluster otherwise adds up.
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father', nric=IC_NO)
 
     def _str(self):   # a valid (approved, dateless → unconfirmed) STR document
-        _add_doc(self.app, 'str', fields={'status': 'Lulus', 'source_type': ''})
+        _add_doc(self.app, 'str', fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'recipient_nric': IC_NO,
+                                          'status': 'Lulus', 'source_type': ''})
 
     def test_unproven_declared_is_recommend_with_evidence_ask(self):
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, lines 89-90 + 455-470 (Route 3): the informal route needs a support document;
+        # with none, its chips count as all red = 6 or more = Can't verify (was Unsure).
+        self.assertEqual(f['status'], 'gap')
         self.assertIn('income_declared_needs_evidence', _codes(f['unresolved']))
 
     def test_valid_str_accepts_declared_into_per_capita(self):
         self._str()                              # 1500 / 4 = 375 < 1584
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'review')  # #374: a declared amount is never Certain (was verified)
-        self.assertIn('income_declared_probable', _codes(f['unresolved']))
-        self.assertIn('income_declared_accepted_str', _codes(f['evidence']))
-        self.assertIn('income_per_capita_ok', _codes(f['evidence']))
+        # Owner ruling i1 (#374, 12 Dec; key document v1.3, line 470): "A route that does not need it (for
+        # example a clean STR) can still be Certain." The STR settles the card, so no line speaks of the
+        # declared amount (was Probable with income_declared_probable).
+        self.assertEqual(f['status'], 'verified')
+        self.assertNotIn('income_declared_probable', _codes(f['unresolved']) + _codes(f['evidence']))
 
     def test_support_doc_accepts_declared_when_no_str(self):
         # V1 (#2): a support doc backs the declared income only when it READ (student_verdict='ok').
         _add_doc(self.app, 'income_support_doc', member='father',      # an approved letter (2A, #374)
-                 student_verdict='ok', fields={'name': 'ABU', 'amount': 'RM1,200', **APPROVED_INFORMAL_FIELDS})
+                 student_verdict='ok', fields={'name': 'KUMARAN A/L KANNIAH', 'nric': IC_NO, 'amount': 'RM1,200',
+                         **APPROVED_INFORMAL_FIELDS})
         f = _facts(self.app)['income']
         self.assertEqual(f['status'], 'review')  # #374: a declared amount is never Certain (was verified)
         self.assertIn('income_declared_accepted_evidenced', _codes(f['evidence']))
@@ -1352,17 +1414,35 @@ class TestIncomeDeclared(TestCase):
         f = _facts(self.app)['income']
         self.assertNotIn('income_declared_accepted_evidenced', _codes(f['evidence']))
 
-    def test_declared_over_line_is_gap_red(self):
-        # A declared figure accepted by STR but over the line → gap/RED (V5 #10: over = red on
-        # both routes; advisory — the tile is red but nothing auto-rejects).
+    def _declare_over_the_line(self):
         self.profile.household_size = 1
         self.profile.save()
         self.app.income_declared = {'father': 5000}   # 5000 / 1 = 5000 >= 1584
         self.app.save()
+
+    def test_an_approved_str_wins_over_a_declared_wage_over_the_line(self):
+        # Owner ruling q2a (key document v1.3, line 434): "An approved STR for this year is the government's
+        # own means test, so Status and Year answer the limit question." Was gap with income_above_b40_line.
+        self._declare_over_the_line()
         self._str()
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'gap')
-        self.assertIn('income_above_b40_line', _codes(f['unresolved']))
+        self.assertEqual(f['status'], 'verified')
+        self.assertNotIn('income_above_b40_line', _codes(f['unresolved']))
+
+    def test_declared_over_line_with_no_str_is_red(self):
+        # No STR: the typed wage alone is over the line (key document v1.3, line 93: the rule is checked on
+        # what the document shows, "not only on what the student typed"). The line names the typed figure.
+        self._declare_over_the_line()
+        f = _facts(self.app)['income']
+        self.assertEqual((f['status'], f['band']), ('gap', 'ruleNotMet'))
+        over = [i for i in f['unresolved'] if i['code'] == 'income_above_b40_line']
+        self.assertEqual([i['params'] for i in over], [{'amount': 5000, 'ceiling': 1584}])
+
+    def test_a_declared_wage_under_the_line_never_helps_with_no_paper(self):
+        # The other half: with no support document the typed RM1,500 stays unread, so Within limit is red.
+        f = _facts(self.app)['income']
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
+        self.assertNotIn('income_above_b40_line', _codes(f['unresolved']))
 
 
 class TestSalaryRouteStrSettle(TestCase):
@@ -1388,13 +1468,15 @@ class TestSalaryRouteStrSettle(TestCase):
         # the salary headroom can't compute → pre-P3 this fell to 'unsure'. Now Certain (green).
         app = self._app(name='DEEPIKA A/P MAHENDRAN', income_route='salary', income_earner='mother',
                         income_working_members=['father', 'mother'])
-        _parent_ic(app, 'MAHENDRAN A/L RAMASAMY', member='father')   # patronymic → father confirmed
-        _parent_ic(app, 'SAROJA A/P KANDIAH', member='mother')
+        _parent_ic(app, 'MAHENDRAN A/L RAMASAMY', member='father',   # patronymic → father confirmed
+                   nric=IC_NO)
+        _parent_ic(app, 'SAROJA A/P KANDIAH', member='mother', nric=IC_NO_MOTHER)
         _add_doc(app, 'birth_certificate', student_verdict='ok',
                  fields={'bc_child_name': 'DEEPIKA A/P MAHENDRAN',
                          'bc_mother_name': 'SAROJA A/P KANDIAH'})
         _add_doc(app, 'str', student_verdict='ok', member='father',
-                 fields={'recipient_name': 'MAHENDRAN A/L RAMASAMY', 'status': 'Lulus', 'year': '2026'})
+                 fields={'recipient_name': 'MAHENDRAN A/L RAMASAMY', 'recipient_nric': IC_NO,
+                         'status': 'Lulus', 'year': '2026'})
         f = _facts(app)['income']
         self.assertEqual(f['status'], 'verified')
         self.assertIn('str_verified', _codes(f['evidence']))
@@ -1404,13 +1486,15 @@ class TestSalaryRouteStrSettle(TestCase):
         # Probable (blue), not a false 'unsure'.
         app = self._app(name='KEERTHANA A/P MURALI', income_route='salary',
                         income_working_members=['mother'])
-        _parent_ic(app, 'SUSEELA A/P ARUMUGAM', member='mother')
+        _parent_ic(app, 'SUSEELA A/P ARUMUGAM', member='mother', nric=IC_NO_MOTHER)
         _add_doc(app, 'birth_certificate', student_verdict='ok',
                  fields={'bc_child_name': 'KEERTHANA A/P MURALI', 'bc_mother_name': 'SUSEELA A/P ARUMUGAM'})
         _add_doc(app, 'str', student_verdict='ok', member='mother',
-                 fields={'recipient_name': 'SUSEELA A/P ARUMUGAM', 'status': 'Lulus'})   # no year → unconfirmed
+                 fields={'recipient_name': 'SUSEELA A/P ARUMUGAM', 'recipient_nric': IC_NO_MOTHER, 'status': 'Lulus'})   # no year → unconfirmed
         f = _facts(app)['income']
-        self.assertEqual(f['status'], 'review')
+        # Key document v1.3, line 540 (STR Year amber, no year printed, 1 point) = Certain; the old test
+        # called it Probable. The year still shows as open below.
+        self.assertEqual(f['status'], 'verified')
         self.assertIn('str_verified', _codes(f['evidence']))
         self.assertIn('str_not_current', _codes(f['unresolved']))
 
@@ -1465,7 +1549,10 @@ class TestSalaryRouteStrSettle(TestCase):
                          'recipient_nric': '000101-43-5234',             # ← the MOTHER's IC number
                          'status': 'Lulus', 'year': '2026'})
         f = _facts(app)['income']
-        self.assertEqual(f['status'], 'verified')
+        # Key document v1.3, line 661 (the tie to the STR is scored once, on the parent IC; a red Name costs 3)
+        # = 3 points = Probable. The owner's 2026-07-07 ruling (settles green) gives way to the points; the
+        # lead's 12 Dec instruction is to follow the key document. Was Certain.
+        self.assertEqual(f['status'], 'review')
         self.assertIn('str_verified', _codes(f['evidence']))
 
     def test_str_nric_match_alone_settles(self):
@@ -1477,7 +1564,9 @@ class TestSalaryRouteStrSettle(TestCase):
                  fields={'recipient_name': 'UNREADABLE GARBLE XYZ', 'recipient_nric': '030303-10-5289',
                          'status': 'Lulus', 'year': '2026'})
         f = _facts(app)['income']
-        self.assertEqual(f['status'], 'verified')
+        # Key document v1.3, line 661: the STR's name is a garble, the IC No matches: the parent IC's Name is
+        # red (3) and its IC No green (0) = 3 = Probable (was Certain).
+        self.assertEqual(f['status'], 'review')
         self.assertIn('str_verified', _codes(f['evidence']))
 
 
@@ -1516,9 +1605,10 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
             'shortlisted', cohort=self.cohort, student=profile, **kw)
 
     def _documented_father(self, app, gross='1,450.00'):
-        _parent_ic(app, 'KUMARAN A/L KARUPPAIYAH', member='father')
+        _parent_ic(app, 'KUMARAN A/L KARUPPAIYAH', member='father', nric=IC_NO)
         return _add_doc(app, 'salary_slip', student_verdict='ok', member='father',
-                        fields={'gross_income': gross})
+                        fields={'name': 'KUMARAN A/L KARUPPAIYAH', 'nric': IC_NO, 'gross_income': gross,
+                                'period': _recent_period()})
 
     # ── The defect ────────────────────────────────────────────────────────────
     def test_106_documented_earner_but_no_str_is_no_longer_red(self):
@@ -1600,7 +1690,9 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
             fields=dict(slip.vision_fields['fields'], **APPROVED_INFORMAL_FIELDS))
         slip.save(update_fields=['vision_fields'])
         f = _facts(app)['income']
-        self.assertEqual(f['status'], 'verified')
+        # Key document v1.3, Route 3 note (line 470, owner 12 Dec, #374): an informal payslip is a declared
+        # amount, Probable at best, never Certain (was Certain). It is still not capped for genuineness.
+        self.assertEqual(f['status'], 'review')
         self.assertNotIn('document_not_genuine', _codes(f['unresolved']))
 
     def test_an_informal_payslip_with_no_approver_carries_nothing(self):
@@ -1649,19 +1741,32 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
 
     def test_a_suspect_str_still_caps_when_the_str_is_what_settled_it(self):
         # The other half of the same rule, so the test above cannot be read as "genuineness never
-        # applies to income": where the STR IS the required proof, a suspect STR still demotes the
-        # green to blue. Untouched by this sprint.
+        # applies to income": where the STR IS the only proof, a suspect STR still demotes the
+        # green to blue. Request #90 P2f2c2: the demotion is now the STR's Type chip (amber, 2 points,
+        # key document v1.3 lines 92-93 and 661) = Probable; the payslip is left out so the STR settles it.
         app = self._app()
-        self._documented_father(app)
+        _parent_ic(app, 'KUMARAN A/L KARUPPAIYAH', member='father', nric=IC_NO)
         str_doc = _add_doc(app, 'str', student_verdict='ok', member='father',
-                           fields={'recipient_name': 'KUMARAN A/L KARUPPAIYAH',
+                           fields={'recipient_name': 'KUMARAN A/L KARUPPAIYAH', 'recipient_nric': IC_NO,
                                    'status': 'Lulus', 'year': '2026'})
         str_doc.vision_fields = dict(str_doc.vision_fields,
                                      authenticity={'status': 'suspect', 'probability': 0.5})
         str_doc.save(update_fields=['vision_fields'])
         f = _facts(app)['income']
         self.assertEqual(f['status'], 'review')
-        self.assertIn('document_not_genuine', _codes(f['unresolved']))
+
+    def test_a_clean_payslip_route_beats_a_suspect_str(self):
+        # Key document v1.3, lines 92-93 ("extra proof can only help: the card takes the route with fewer
+        # points"): the clean payslip route (0 points) wins over the suspect STR (2), so the card is Certain.
+        app = self._app()
+        self._documented_father(app)
+        str_doc = _add_doc(app, 'str', student_verdict='ok', member='father',
+                           fields={'recipient_name': 'KUMARAN A/L KARUPPAIYAH', 'recipient_nric': IC_NO,
+                                   'status': 'Lulus', 'year': '2026'})
+        str_doc.vision_fields = dict(str_doc.vision_fields,
+                                     authenticity={'status': 'suspect', 'probability': 0.5})
+        str_doc.save(update_fields=['vision_fields'])
+        self.assertEqual(_facts(app)['income']['status'], 'verified')
 
     # ── No regression on the paths that already worked ───────────────────────
     def test_a_present_str_still_drives_the_str_logic(self):
@@ -1680,8 +1785,11 @@ class TestStrRouteNoStrFallsThroughToSalary(TestCase):
         app = self._app(income_route='', income_earner='')
         self._documented_father(app)
         f = _facts(app)['income']
-        self.assertEqual(f['status'], 'gap')
-        self.assertIn('income_earner_undeclared', _codes(f['unresolved']))
+        # Owner ruling (documents decide the route): once a known earner's income paper is on file the
+        # wizard answer is not needed, so there is no income_earner_undeclared. The full clean payslip route
+        # is 0 points = Certain (key document v1.3, Route 2). Was red 'nothing declared'.
+        self.assertEqual(f['status'], 'verified')
+        self.assertNotIn('income_earner_undeclared', _codes(f['unresolved']))
 
 
 class TestUnemploymentEvidence(TestCase):
@@ -1978,9 +2086,10 @@ class TestCodeHealthS4IncomeConsistency(TestCase):
             income_declared=declared or {})
 
     def _father(self, app, gross):
-        _parent_ic(app, 'KUMARAN A/L KANNIAH', member='father')
+        _parent_ic(app, 'KUMARAN A/L KANNIAH', member='father', nric=IC_NO)
         _add_doc(app, 'salary_slip', student_verdict='ok', member='father',
-                 fields={'name': 'KUMARAN A/L KANNIAH', 'gross_income': gross, 'period': 'May 2026'})
+                 fields={'name': 'KUMARAN A/L KANNIAH', 'nric': IC_NO, 'gross_income': gross,
+                         'period': _recent_period()})
 
     def test_gross_ceiling_rescues_high_per_capita_small_household(self):
         # #14: household of 3, gross RM5,400 → per-capita RM1,800 (> 1,584) but gross
@@ -2029,11 +2138,13 @@ class TestCodeHealthS4IncomeConsistency(TestCase):
         # sibling needs no rel doc). The old ordering returned blue 'review' and hid
         # income_declared_needs_evidence behind it.
         app = self._app(size=4, working=('father', 'brother'), declared={'father': 1500})
-        _parent_ic(app, 'KUMARAN A/L KANNIAH', member='father')
+        _parent_ic(app, 'KUMARAN A/L KANNIAH', member='father', nric=IC_NO)
         _parent_ic(app, 'RAJU A/L SAMY', member='brother')
         f = _facts(app)['income']
         self.assertIn('father_patronymic_mismatch', _codes(f['unresolved']))  # the review item
-        self.assertEqual(f['status'], 'recommend')
+        # Key document v1.3, lines 89-90 + 455-470: the father's declared wage has no support document, so
+        # his informal route is all red = Can't verify (was amber). The finding is still listed.
+        self.assertEqual(f['status'], 'gap')
         self.assertIn('income_declared_needs_evidence', _codes(f['unresolved']))
 
 
@@ -2250,10 +2361,12 @@ class TestGiftWithNoIncomeTest(_Base):
         # Plan §5: this sprint changes the SENTENCE, never the tile. Amber either way —
         # a human places income, and nothing is blocked. A band moving here is a bug.
         self._wizard(['father'])
-        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father')
-        self.assertEqual(_facts(self.app)['income']['status'], 'recommend')
+        _parent_ic(self.app, 'KUMARAN A/L KANNIAH', member='father', nric=IC_NO)
+        # Key document v1.3, lines 89-90: no payslip, EPF or support document = all its chips red = Can't
+        # verify, with or without an income limit (was amber, Unsure). The band still does not move.
+        self.assertEqual(_facts(self.app)['income']['status'], 'gap')
         self._no_income_test()
-        self.assertEqual(_facts(self.app)['income']['status'], 'recommend')
+        self.assertEqual(_facts(self.app)['income']['status'], 'gap')
 
     def test_not_an_interview_talking_point(self):
         # "This gift does not test income" is the OPPOSITE of something to confirm at

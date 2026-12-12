@@ -174,6 +174,20 @@ class _ReviewFixtures:
                 storage_path=f'x/{dt}/{suffix}', vision_run_at=timezone.now(), vision_name=card_name)
         return app
 
+    def _fill(self, app, gross='RM1,500'):
+        """The same household with the papers fully read (the card points score every chip: key document
+        v1.3, lines 424-447): an IC number on the father's card, and a payslip with his name, his number,
+        this month and an amount."""
+        today = timezone.localdate()
+        ApplicantDocument.objects.filter(application=app, doc_type='parent_ic').update(
+            vision_nric='700101-14-5003')
+        for slip in ApplicantDocument.objects.filter(application=app, doc_type='salary_slip'):
+            slip.vision_fields = {'fields': {'name': slip.vision_name, 'nric': '700101-14-5003',
+                                             'period': today.strftime('%m/%Y'), 'gross_income': gross},
+                                  'student_verdict': 'ok', 'warnings': [], 'error': ''}
+            slip.save(update_fields=['vision_fields'])
+        return app
+
     def _scenario_1(self, suffix, card):
         # STR route, no STR letter, the father's card + a matching payslip.
         return self._household(suffix, card, 'str', earner='father')
@@ -233,18 +247,23 @@ class TestReviewFixGatesAsToday(_ReviewFixtures, TestCase):
         self.assertEqual(self._route_switch(now), ('salary', 'salary', ['father']))
 
     def test_scenario_1_band_where_the_gift_tests_no_income(self):
-        today = self._income(self._scenario_1('1ct', _FATHER_CARD))
-        now = self._income(self._scenario_1('1cn', _BROTHER_CARD))
-        self._assert_reviewer_side(today, now, 'recommend')
+        today = self._income(self._fill(self._scenario_1('1ct', _FATHER_CARD)))
+        now = self._income(self._fill(self._scenario_1('1cn', _BROTHER_CARD)))
+        # The papers are complete and cost 0 points. This gift has no income line, so Within limit is not
+        # compared, which holds the card at Probable (card_points_income, "Never a false Certain", lead ruling
+        # P2f2; key document v1.3, lines 119-124: 4-5 points = Unsure, and there are none). Was Unsure.
+        self._assert_reviewer_side(today, now, 'review')
 
     def test_scenario_1_today_green_becomes_amber_never_green(self):
         from unittest import mock
         # A means-tested gift with the household under the line: today's card is green.
         with mock.patch('apps.scholarship.income_engine.income_test_configured', return_value=True), \
                 mock.patch('apps.scholarship.income_engine.income_headroom',
-                           return_value=('probable', {'per_capita': 300, 'per_capita_ceiling': 1000})):
-            today = self._income(self._scenario_1('1bt', _FATHER_CARD))
-            now = self._income(self._scenario_1('1bn', _BROTHER_CARD))
+                           return_value=('probable', {'per_capita': 300, 'per_capita_ceiling': 1000})), \
+                mock.patch('apps.scholarship.criteria_read.income_ceilings',
+                           return_value=(None, 1000, 'any')):
+            today = self._income(self._fill(self._scenario_1('1bt', _FATHER_CARD)))
+            now = self._income(self._fill(self._scenario_1('1bn', _BROTHER_CARD)))
         self.assertEqual(today['status'], 'verified')
         self.assertEqual(now['status'], 'recommend')          # an existing band rule: a human places it
         self.assertEqual([i['code'] for i in now['unresolved']],
@@ -358,21 +377,24 @@ class TestReviewFix2StrPrecedenceStillSettles(_ReviewFixtures, TestCase):
 
     def test_convert_child_current_str_is_amber_with_the_controls_tickets(self):
         today, now = self._pair('cv', _CONVERT_STUDENT, _CONVERT_CARD, _CONVERT_CONTROL)
-        ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+        # Key document v1.3, lines 156 + 661: the father's name link is not confirmed (marker out of place), so the Relationship chip scores 2 = Probable (was Unsure).
+        ti, ni = self._assert_settles_like_the_control(today, now, 'review')
         self.assertEqual((ti['status'], ti['unresolved']), ('verified', []))
         self.assertEqual([i['code'] for i in ni['unresolved']],
                          ['income_not_means_tested', 'father_marker_out_of_place'])
 
     def test_brother_card_current_str_is_amber_with_the_controls_tickets(self):
         today, now = self._pair('bc', 'DEVAN A/L ARUMUGAM', _BROTHER_CARD, _FATHER_CARD)
-        ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+        # Key document v1.3, lines 156 + 661: the father's name link is not confirmed (marker out of place), so the Relationship chip scores 2 = Probable (was Unsure).
+        ti, ni = self._assert_settles_like_the_control(today, now, 'review')
         self.assertEqual((ti['status'], ti['unresolved']), ('verified', []))
 
     def test_means_tested_gift_names_the_interview_item(self):
         from unittest import mock
         with mock.patch('apps.scholarship.income_engine.income_test_configured', return_value=True):
             today, now = self._pair('mt', _CONVERT_STUDENT, _CONVERT_CARD, _CONVERT_CONTROL)
-            ti, ni = self._assert_settles_like_the_control(today, now, 'recommend')
+            # Key document v1.3, lines 156 + 661: the father's name link is not confirmed (marker out of place), so the Relationship chip scores 2 = Probable (was Unsure).
+            ti, ni = self._assert_settles_like_the_control(today, now, 'review')
         self.assertEqual(ti['status'], 'verified')
         self.assertEqual([i['code'] for i in ni['unresolved']],
                          ['income_unverified_needs_interview', 'father_marker_out_of_place'])
@@ -395,13 +417,15 @@ class TestReviewFix2OverTheLineRedIsKept(_ReviewFixtures, TestCase):
         from apps.scholarship.verdict_engine import build_verdict
         with mock.patch('apps.scholarship.income_engine.income_test_configured', return_value=True), \
                 mock.patch('apps.scholarship.income_engine.income_headroom',
-                           return_value=('over', {'per_capita': 2500, 'per_capita_ceiling': 1000})):
+                           return_value=('over', {'per_capita': 2500, 'per_capita_ceiling': 1000})), \
+                mock.patch('apps.scholarship.criteria_read.income_ceilings',
+                           return_value=(None, 1000, 'any')):
             income = next(f for f in build_verdict(app) if f['fact'] == 'income')
             return income, _income_above_line(app), self._student_side(app)
 
     def test_red_and_profile_emphasis_kept(self):
-        today = self._over(self._household('ot', _FATHER_CARD, 'salary', members=('father',)))
-        now = self._over(self._household('on', _BROTHER_CARD, 'salary', members=('father',)))
+        today, now = (self._over(self._fill(self._household(tag, card, 'salary', members=('father',)), 'RM12,500'))
+                      for tag, card in (('ot', _FATHER_CARD), ('on', _BROTHER_CARD)))
         self.assertEqual((today[0]['status'], now[0]['status']), ('gap', 'gap'))
         self.assertEqual([i['code'] for i in today[0]['unresolved']], ['income_above_b40_line'])
         self.assertEqual([i['code'] for i in now[0]['unresolved']],

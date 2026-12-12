@@ -85,6 +85,14 @@ def is_ic_decode_error(err: str) -> bool:
     return any(m in e for m in _IC_DECODE_ERROR_MARKERS)
 
 
+def is_ic_service_error(err) -> bool:
+    """True when an IC's stored error is OUR read failing, not a file to send again: the IC gate's
+    decode-vs-service split (TD-080). The one rule for every IC, the student's own and an earner's
+    (``card_chips.ic_service_down``, ``doc_chips_identity._v12_still_reading``). A PDF our own safety guard
+    refuses stores 'Bad image data.', so it counts as the file's problem here (logged for the audit)."""
+    return bool(err) and not is_ic_decode_error(err)
+
+
 def is_ocr_service_error(err) -> bool:
     """True when a Google Vision OCR error is the SERVICE failing (quota, billing, network, a
     missing SDK), by the same decode-vs-service split the IC gate has used since TD-080. Vision's

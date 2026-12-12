@@ -211,7 +211,11 @@ def test_a_one_fact_exam(tmp_path):
 # ── the closed code list and the unknown-code rule ────────────────────────────────────────────────────
 def test_the_closed_list_is_every_code_the_engine_writes():
     literals, dynamic = _scan()
-    assert len(dynamic) == 2                       # the two variable call sites; their codes are listed here
+    from apps.scholarship import income_open_reason
+    # The three variable call sites. Two have their codes in DYNAMIC_CODES; the third (income_open_reason, request
+    # #90) raises only codes the route builders write too.
+    assert len(dynamic) == 3
+    assert income_open_reason.CODES <= literals
     assert G.DOUBT_CODES == literals | DYNAMIC_CODES
     assert G.OTHER_DOUBT_CODE not in G.DOUBT_CODES
 

@@ -203,8 +203,13 @@ class TestTheDryRunForOldB(TestCase):
         with contextlib.ExitStack() as stack:
             stack.enter_context(mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', _CUT))
             if linked:
-                stack.enter_context(patch_engine(income_engine, 'student_income_ic_check',
-                                                 return_value={'readable': True, 'name_status': 'match'}))
+                # The real check always returns the earner's ``member`` (the card code reads it), so the
+                # stand-in does too: the document's own household_member.
+                stack.enter_context(patch_engine(
+                    income_engine, 'student_income_ic_check',
+                    side_effect=lambda doc, proof=None: {
+                        'member': (getattr(doc, 'household_member', '') or '').strip(),
+                        'readable': True, 'name_status': 'match'}))
                 stack.enter_context(patch_engine(income_engine, 'student_income_proof_check',
                                                  return_value={'name_status': 'match',
                                                                'nric_status': 'match'}))
