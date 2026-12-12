@@ -29,7 +29,7 @@ CONSENT = '/api/v1/scholarship/consent/'
 CGPA_ONLY = {'all': [{'section': 'results', 'all': [
     {'route': 'post_spm', 'all': [{'test': 'min_pngk', 'value': 3.0}]}]}]}
 _UNREADABLE = {'fields': {}, 'warnings': [], 'student_verdict': 'unreadable', 'service_error': False, 'error': ''}
-_BOOM = 'apps.scholarship.services.consent_blockers.live_card_blocks'
+_BOOM = 'apps.scholarship.services.document_gate.live_card_blocks'
 
 
 def read_ic(app, name=None, nric=None):

@@ -32,7 +32,7 @@ from django.utils import timezone
 
 from apps.scholarship import closure, disbursement, pool, services, sponsorship
 from apps.scholarship.models import (
-    ApplicantDocument, Consent, Donation, FundingNeed, InterviewSession,
+    Consent, Donation, FundingNeed, InterviewSession,
     ScholarshipApplication, Sponsor, SponsorProfile,
 )
 from apps.scholarship.tests import factories
@@ -141,14 +141,16 @@ class TestTheFactoryMatchesTheProduct(TestCase):
         completable application since Phase C."""
         FundingNeed.objects.create(
             application=application, categories=['living'], programme_months=36)
-        for doc_type in ('ic', 'results_slip', 'offer_letter'):
-            ApplicantDocument.objects.create(
-                application=application, doc_type=doc_type, storage_path=f'test/{doc_type}')
+        # Request #90 Sprint 3 (owner permission, 12 Dec 2026): the cards decide at submit, so her own papers
+        # are read and clean, and her name points to the father on the STR.
+        application.profile.name = 'PRIYA A/P AROON'
+        application.profile.save(update_fields=['name'])
+        factories.clean_card_documents(application)
         factories.matched_str_pair(application)     # the earner's IC + his own STR, both read
         Consent.objects.create(application=application, version='t', is_active=True)
         ScholarshipApplication.objects.filter(pk=application.pk).update(
             income_route='str', income_earner='father',
-            father_name='AROON', father_occupation='driver',
+            father_name='AROON A/L SAMY', father_occupation='driver',
             mother_name='KOMATHI', mother_occupation='homemaker',
             siblings_in_school=1, siblings_in_tertiary=0,
             # The four "your story" answers — the narrative half of the completeness gate.

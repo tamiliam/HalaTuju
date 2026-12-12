@@ -19,7 +19,9 @@ from apps.scholarship.resolution import doc_match_verdict
 from apps.scholarship.services.blockers import document_red_blockers
 from apps.scholarship.services.completeness import application_completeness
 from apps.scholarship.services.consent_blockers import consent_blockers
-from apps.scholarship.tests.factories import make_application, make_student, matched_str_pair
+from apps.scholarship.tests.factories import (
+    clean_card_documents, make_application, make_student, matched_str_pair,
+)
 from apps.scholarship.tests.test_third_route_s3 import (
     DEGREE, MATRIC_PATHWAY, SPM_HELD, STPM_HELD, STPM_READ, _degree_course,
 )
@@ -112,12 +114,13 @@ def _app(held, plan, name=OWN):
                            receives_str=True, **held)
     app = make_application('shortlisted', student=student, **plan)
     FundingNeed.objects.create(application=app, categories=['living'], programme_months=36)
-    for dt in ('ic', 'offer_letter'):
-        _doc(app, dt)
-    matched_str_pair(app)
+    # Request #90 sprint 3, owner permission 12 dec 2026: the cards decide at submit,
+    # so her other papers are read and clean, and her name points to the father on the STR.
+    clean_card_documents(app, only=('ic', 'offer_letter'))
+    matched_str_pair(app, name='GOPAL A/L SAMY')
     Consent.objects.create(application=app, version='t', is_active=True)
     ScholarshipApplication.objects.filter(pk=app.id).update(
-        income_route='str', income_earner='father', father_name='AROON', father_occupation='driver',
+        income_route='str', income_earner='father', father_name='GOPAL A/L SAMY', father_occupation='driver',
         mother_name='KOMATHI', mother_occupation='homemaker', siblings_in_school=1,
         siblings_in_tertiary=0)
     return ScholarshipApplication.objects.get(pk=app.pk)

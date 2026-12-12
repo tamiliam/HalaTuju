@@ -1,7 +1,5 @@
-"""The Income half of the SIGN step (request #90 P2f2d1a), read by ``consent_blockers`` only (may she consent?).
-The submit step (``application_completeness``, ``documents_done``) does not read it: that file is locked and
-still asks the old per-document rule, ``services/blockers.income_doc_blockers``. The Identity, Academic and
-Pathway cards block at the sign step only, in the same way.
+"""The Income half of the document check before submit (request #90 P2f2d1a), read through ``document_gate``
+by the sign step and, since Sprint 3 (owner, 12 Dec 2026), by the submit step (``documents_done``) too.
 
 Key document (halatuju_api/docs/card-points-system.html, "What blocks consent"): a red Income card (Can't
 verify or Rule not met) blocks; a red chip alone does not; a document still being read never does; nothing new
@@ -112,7 +110,7 @@ def income_gate(application) -> dict:
     submitted = getattr(application, 'profile_completed_at', None) is not None
     if submitted or not requirements.asks_for(application, 'document', 'income_proof'):
         return dict(_NO_BLOCK)
-    from .consent_blockers import IC_SERVICE_DOWN
+    from .document_gate import IC_SERVICE_DOWN
     with snapshot_unless_open(application):
         routes, score, route = scored_card(application)
         # No route at all (nothing declared, no paper) is a red card too (``verdict_income_salary``).
@@ -133,9 +131,9 @@ def _another_route_stands(routes) -> bool:
 
 
 def income_card_blockers(application) -> list:
-    """The income codes of the sign step. A fault of ours is ``checks_unavailable``, logged: consent stays
-    refused and no page 500s."""
-    from .consent_blockers import CHECKS_UNAVAILABLE, FAIL_SOFT_ERRORS
+    """The income codes of the sign and submit steps. A fault of ours is ``checks_unavailable``, logged: both
+    stay refused and no page 500s."""
+    from .document_gate import CHECKS_UNAVAILABLE, FAIL_SOFT_ERRORS
     try:
         return income_gate(application)['codes']
     except FAIL_SOFT_ERRORS:

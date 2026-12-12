@@ -282,15 +282,16 @@ def _gate_codes():
     from apps.scholarship import income_declaration, income_str_ownership
     blockers = importlib.import_module('apps.scholarship.services.blockers')    # the package re-exports the
     cb_module = importlib.import_module('apps.scholarship.services.consent_blockers')   # functions' names
+    doc_gate = importlib.import_module('apps.scholarship.services.document_gate')   # the document half (#90 Sprint 3)
     consts = {}
-    for mod in (income_str_ownership, income_declaration, blockers, cb_module):
+    for mod in (income_str_ownership, income_declaration, blockers, cb_module, doc_gate):
         consts.update({k: v for k, v in vars(mod).items() if k.isupper() and isinstance(v, str)})
     funcs = {}
-    for mod in (blockers, cb_module):
+    for mod in (blockers, cb_module, doc_gate):
         for node in ast.parse(inspect.getsource(mod)).body:
             if isinstance(node, ast.FunctionDef):
                 funcs[node.name] = node
-    seen, todo, heads = set(), ['consent_blockers'], set()
+    seen, todo, heads = set(), ['consent_blockers', 'document_codes'], set()
 
     def collect(expr):
         for n in ast.walk(expr):

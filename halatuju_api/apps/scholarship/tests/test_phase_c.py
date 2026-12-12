@@ -13,8 +13,8 @@ from apps.scholarship.models import (
     ScholarshipApplication,
 )
 from apps.scholarship.tests.factories import (
-    TEST_JWT_SECRET, answered_findings, auth_token as _token, make_application, make_cohort,
-    make_student, matched_str_pair,
+    TEST_JWT_SECRET, answered_findings, auth_token as _token, clean_card_documents, make_application,
+    make_cohort, make_student, matched_str_pair,
 )
 
 SUPER = 'super-uid'
@@ -87,14 +87,17 @@ class PhaseCBase(TestCase):
         """Satisfy all 7 completeness parts for ``app`` (gate v2: STR route + father
         earner, with a compulsory offer letter + the route's income docs)."""
         FundingNeed.objects.create(application=app, categories=['living'], programme_months=36)
-        for dt in ('ic', 'results_slip', 'offer_letter'):
-            ApplicantDocument.objects.create(application=app, doc_type=dt, storage_path=f'x/{dt}')
+        # Request #90 Sprint 3 (owner permission, 12 Dec 2026): the cards decide at submit, so her own papers
+        # are read and clean, and her name points to the father on the STR.
+        app.profile.name = 'PRIYA A/P AROON'
+        app.profile.save(update_fields=['name'])
+        clean_card_documents(app)
         matched_str_pair(app)     # the earner's IC + his own STR, both read (ruling 2026-10-25)
         Consent.objects.create(application=app, version='t', is_active=True)
         ScholarshipApplication.objects.filter(pk=app.id).update(
             income_route='str', income_earner='father',
             # 2026-06 redesign: the structured family roster is compulsory.
-            father_name='AROON', father_occupation='driver',
+            father_name='AROON A/L SAMY', father_occupation='driver',
             mother_name='KOMATHI', mother_occupation='homemaker',
             siblings_in_school=1, siblings_in_tertiary=0)
         app.refresh_from_db()

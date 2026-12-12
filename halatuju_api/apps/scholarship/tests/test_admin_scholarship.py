@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.courses.models import PartnerAdmin, StudentProfile
 from apps.scholarship.tests.factories import (
-    answered_findings, make_application, make_cohort, make_student, matched_str_pair,
+    answered_findings, clean_card_documents, make_application, make_cohort, make_student, matched_str_pair,
 )
 from apps.scholarship.models import (
     ApplicantDocument, Referee, ScholarshipApplication, ScholarshipCohort, SponsorProfile,
@@ -616,13 +616,17 @@ class TestAdminScholarship(TestCase):
             plans='Study hard', daily_life='Help at home', fears='Worried about fees',
             income_route='str', income_earner='father',   # gate v2: STR route, father earner
             # 2026-06 redesign: the structured family roster is compulsory.
-            father_name='AROON', father_occupation='driver',
+            father_name='AROON A/L SAMY', father_occupation='driver',
             mother_name='KOMATHI', mother_occupation='homemaker',
             siblings_in_school=1, siblings_in_tertiary=0,
             verdict_decided_at=timezone.now())
         FundingNeed.objects.create(application=self.app, categories=['living'], programme_months=36)
-        for dt in ('ic', 'results_slip', 'offer_letter'):
-            ApplicantDocument.objects.create(application=self.app, doc_type=dt, storage_path=f'x/{dt}')
+        # Request #90 Sprint 3 (owner permission, 12 Dec 2026): the cards decide at submit, so her own papers
+        # are read and clean, and her name points to the father on the STR.
+        self.profile.name = 'PRIYA A/P AROON'
+        self.profile.save(update_fields=['name'])
+        self.app.refresh_from_db()
+        clean_card_documents(self.app)
         matched_str_pair(self.app)   # the earner's IC + his own STR, both read (ruling 2026-10-25)
         Consent.objects.create(application=self.app, version='t', is_active=True)
 
