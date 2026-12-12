@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 - An STR still being read does not take over from an earner who passes; with nobody passing, an earner with an income paper goes before one with only an IC or a guardianship letter (lead rulings, before submit only).
 - Fix, before and after submit: the father on the birth certificate is compared with his IC, name and number, as the key document says. A stranger's IC and payslip in the father's slot were Certain; they are now red.
 - Fix: with the STR route chosen before submit, the household's "confirm at interview" reason is kept.
+- Fix, before and after submit: the mother's row on the birth certificate is compared with the paper being scored, not the tapped route's document, so a tap no longer moves her band.
+- The officer's Documents panel takes its Income rows from the Income card (`income_gate.scored_card`), not from the old per-document rule, so the two cannot disagree. `family_earners_dry_run` reports the card's codes. Tests: `test_required_doc_rows.py`, `test_req90_p2f2d_income_gate.py` (a student over the limit is told the limit, never a missing paper).
 - Key document `card-points-system.html` v1.3: a section on the two roles; each line on two earners says which role it applies to. Verdict engine: same entry 2026-12-12.1 (not shipped). Tests: `test_req90_check1_one_earner.py`.
 
 ### fix: Request #90 - the Documents panel shows a results chip in the colour the Academic card scored (2026-12-12, branch feat/req90-panel-chips, not live)

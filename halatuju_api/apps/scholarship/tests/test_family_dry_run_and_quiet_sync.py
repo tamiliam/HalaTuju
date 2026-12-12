@@ -187,7 +187,7 @@ class TestTheDryRunForOldB(TestCase):
         cls.new = case(new, father_occupation='retired_pension')
         # Neither G nor N: a plain retired father on a new case is not an earner.
         cls.new_plain = case(new)
-        # O, P: a draft with no complete earner gains the father's blockers.
+        # O, P: a draft with no complete earner; the card holds it before and after.
         cls.draft = case(None, stage='shortlisted', mother_papers=False,
                          father_occupation='retired_pension')
         # Not O: the same draft with a plain retired father lists the mother only, as before.
@@ -275,13 +275,15 @@ class TestTheDryRunForOldB(TestCase):
     def test_the_drafts_submit_blockers_before_and_after(self):
         text = self._text(linked=True)
         self.assertIn(f'O n=2 ids=[{self._ids(self.draft, self.draft_ok)}]', text)
-        self.assertIn(f'P n=1 ids=[{self.draft.id}]', text)
+        # The codes are the Income card's (request #90 Sprint 3): one good earner is enough before submit, so
+        # an extra earner on the list never adds a code (P stays empty) and no code names a member.
+        self.assertIn('P n=0 ids=[]', text)
         line = _line(text, f'O id={self.draft.id} ')
         before = line.split('blockers_before=[')[1].split(']')[0].split(',')
         after = line.split('blockers_after=[')[1].split(']')[0].split(',')
         self.assertIn('earners_before=[mother] earners_after=[father,mother]', line)
-        self.assertFalse([c for c in before if c.endswith(':father')])
-        self.assertTrue({'parent_ic_missing:father', 'income_evidence_missing:father'} & set(after))
+        self.assertEqual(before, ['income_unverifiable'])
+        self.assertEqual(after, before)
 
     def test_a_covered_gate_gains_no_blocker(self):
         line = _line(self._text(linked=True), f'O id={self.draft_ok.id} ')

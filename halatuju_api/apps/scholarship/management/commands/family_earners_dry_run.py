@@ -26,7 +26,7 @@ Bucket N counts the ``profile_complete``, ``interviewing`` and ``interviewed`` c
 a NEW student ticket that is not a family ask; an ``N id=.. new_tickets=[..]`` line names its codes. Bucket O counts the drafts
 (no ``profile_completed_at``, status in ``str_route._PRE_SUBMIT_STATUSES``) whose earner list
 (``effective_working_members``) changes against the derivation switched off; an ``O id=..`` line
-gives the earners and the submit blocker codes (``services.blockers.income_doc_blockers``) before
+gives the earners and the sign step's Income codes (``services.income_gate``, from the card) before
 and after, and bucket P counts the drafts that gain at least one new blocker code.
 
 It writes nothing. Every reader it calls is meant to be pure, and on top of that the whole run sits
@@ -103,18 +103,18 @@ def _draft_change(app):
     from apps.scholarship.income_engine.relationships import effective_working_members
     from apps.scholarship.income_engine.str_route import _PRE_SUBMIT_STATUSES
     from apps.scholarship.models import ScholarshipApplication
-    from apps.scholarship.services.blockers import income_doc_blockers
+    from apps.scholarship.services.income_gate import income_gate
     if app.profile_completed_at is not None or app.status not in _PRE_SUBMIT_STATUSES:
         return None
     with derivation_off(), before_job_split():
         row = ScholarshipApplication.objects.get(pk=app.pk)
         earners_before = effective_working_members(row)
-        blockers_before = income_doc_blockers(row)
+        blockers_before = income_gate(row)['codes']
     row = ScholarshipApplication.objects.get(pk=app.pk)
     earners_after = effective_working_members(row)
     if set(earners_before) == set(earners_after):
         return None
-    return earners_before, earners_after, blockers_before, income_doc_blockers(row)
+    return earners_before, earners_after, blockers_before, income_gate(row)['codes']
 
 
 def _benefit_earner(app, derived=()):

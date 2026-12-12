@@ -1,14 +1,16 @@
 """Request #90 P2e: ``required_doc_rows``, the Documents panel lists every required document
 (key document v1.2, "The Documents panel"). Synthetic data only."""
+import itertools
 from unittest import mock
 
 from django.test import TestCase
 from django.utils import timezone
 
 from apps.scholarship.serializers_admin.detail_blocks import required_doc_rows
+from apps.scholarship.services.income_gate import income_card_blockers
 from apps.scholarship.tests.factories import create_document, make_application
-from apps.scholarship.tests.test_income_evidence_homes import (
-    FATHER_NAME, FATHER_NRIC, IncomeHomesBase, _doc, _str_doc)
+from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase
+from apps.scholarship.tests.test_req90_p2f2c_income_switch import STRANGER, STRANGER_NRIC
 
 
 def _snapshot(**docs):
@@ -114,7 +116,7 @@ class RequiredDocRowsProgrammeConfigTests(TestCase):
 
 
 class RequiredDocRowsIncomeRouteTests(TestCase):
-    """Once the route is chosen the gate's own compulsory income slots are served (review round 2)."""
+    """Once the question is answered the Income card's own documents are served (#90 Sprint 3 d1b)."""
 
     def _income(self, app):
         return [(r['doc_type'], r.get('member', ''), r['state']) for r in required_doc_rows(app) if r['card'] == 'income']
@@ -126,15 +128,6 @@ class RequiredDocRowsIncomeRouteTests(TestCase):
         self.assertIn(('str', '', 'missing'), income)
         self.assertIn(('parent_ic', 'father', 'missing'), income)
         self.assertNotIn('income_proof', [i[0] for i in income])
-
-    def test_an_unread_str_is_checking_not_uploaded(self):
-        app = make_application('shortlisted')
-        app.income_route, app.income_earner = 'str', 'father'
-        create_document(app, 'str')
-        create_document(app, 'parent_ic', household_member='father')
-        income = self._income(app)
-        self.assertIn(('str', '', 'checking'), income)
-        self.assertIn(('parent_ic', 'father', 'uploaded'), income)
 
     def test_str_route_with_no_earner_chosen_serves_income_incomplete(self):
         app = make_application('shortlisted')
@@ -172,86 +165,136 @@ class RequiredDocRowsIncomeRouteTests(TestCase):
         self.assertEqual(self._income(app), [])
 
 
-GATE = 'apps.scholarship.services.blockers.income_doc_blockers'
+class IncomeRowsFollowTheCardTests(GateBase):
+    """#90 Sprint 3 d1b: the Income rows are read off the Income card (``income_gate.scored_card``), never off
+    the old per-document rule: what the card calls missing, waits for or refuses is that in the panel too."""
 
+    def rows(self, app):
+        return {(r['doc_type'], r.get('member', '')): (r['state'], r.get('reason', ''))
+                for r in required_doc_rows(app) if r['card'] == 'income'}
 
-def income_rows(app):
-    return [(r['doc_type'], r.get('member', ''), r['state']) for r in required_doc_rows(app) if r['card'] == 'income']
+    def gate(self, app):
+        return income_card_blockers(app)
 
+    def test_a_clean_set_is_uploaded_on_both_routes(self):
+        app = self.app(route='str')
+        self.ic(app)
+        self.str_(app)
+        self.assertEqual(self.rows(app), {('str', ''): ('uploaded', ''), ('parent_ic', 'father'): ('uploaded', '')})
+        app = self.app()
+        self.ic(app)
+        self.slip(app)
+        self.assertEqual(self.rows(app), {('income_evidence', 'father'): ('uploaded', ''),
+                                          ('parent_ic', 'father'): ('uploaded', '')})
 
-class EveryGateCodeIsARowTests(IncomeHomesBase):
-    """Review round 3: a code the gate emits that no expected slot names still becomes a row."""
+    def test_good_payslips_on_an_str_tap_owe_no_str(self):
+        # The documents decide the route: the card stands on the payslip, so the panel does not ask for the STR.
+        app = self.app(route='str')
+        self.ic(app)
+        self.slip(app)
+        self.assertEqual(self.rows(app), {('income_evidence', 'father'): ('uploaded', ''),
+                                          ('parent_ic', 'father'): ('uploaded', '')})
 
-    MOTHER_NAME = 'Kamala A/P Suppiah'
-    MOTHER_NRIC = '000101-14-5002'
+    def test_no_answer_but_good_papers_lists_the_papers(self):
+        app = self.app(route='', earner='')
+        self.ic(app)
+        self.slip(app)
+        self.assertNotIn(('income_proof', ''), self.rows(app))
+        self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('uploaded', ''))
 
-    def test_the_owners_example_the_mothers_str_with_only_the_fathers_ic(self):
-        for route, kw in (('salary', {}), ('str', {'members': (), 'earner': 'father'})):
-            with self.subTest(route=route):
-                app = self._app(route=route, **kw)
-                _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
-                _str_doc(app, recipient_name=self.MOTHER_NAME, recipient_nric=self.MOTHER_NRIC)
-                income = income_rows(app)
-                self.assertIn(('parent_ic', 'mother', 'missing'), income)
-                self.assertIn(('parent_ic', 'father', 'uploaded'), income)
+    def test_a_document_the_card_calls_missing_is_missing(self):
+        app = self.app()
+        self.slip(app)
+        self.assertEqual(self.rows(app)[('parent_ic', 'father')], ('missing', ''))
+        app = self.app()
+        self.ic(app)
+        self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('missing', ''))
 
-    def test_the_familys_own_str_with_the_earners_ic_is_uploaded(self):
-        app = self._app(route='str', members=(), earner='father')
-        _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
-        _str_doc(app, recipient_name=FATHER_NAME, recipient_nric=FATHER_NRIC)
-        income = income_rows(app)
-        self.assertIn(('str', '', 'uploaded'), income)
-        self.assertIn(('parent_ic', 'father', 'uploaded'), income)
-        self.assertEqual([i for i in income if i[2] != 'uploaded'], [])
+    def test_a_document_still_being_read_is_checking(self):
+        app = self.app(route='str')
+        self.ic(app)
+        self.doc(app, 'str', vision_run_at=None)
+        self.assertEqual(self.rows(app)[('str', '')], ('checking', ''))
+        app = self.app()
+        self.doc(app, 'parent_ic', vision_error='vision_client_unavailable')
+        self.slip(app)
+        self.assertEqual(self.rows(app)[('parent_ic', 'father')], ('checking', ''))
+        self.assertEqual(self.rows(self.submitted(app))[('parent_ic', 'father')], ('checking', ''))
 
-    def test_str_needs_recipient_ic_is_a_missing_row_with_its_member(self):
-        app = self._app(route='str', members=(), earner='father')
-        with mock.patch(GATE, return_value=['str_needs_recipient_ic:mother']):
-            self.assertIn(('str_needs_recipient_ic', 'mother', 'missing'), income_rows(app))
+    def test_each_refused_str(self):
+        year = timezone.localdate().year
+        for kw, reason in (({'status': 'Permohonan Diterima'}, 'not_approved'), ({'year': year - 1}, 'stale'),
+                           ({'year': year + 1}, 'not_this_year')):
+            with self.subTest(reason=reason):
+                app = self.app(route='str')
+                self.doc(app, 'str', 'father', {'recipient_name': STRANGER, 'recipient_nric': STRANGER_NRIC,
+                                                'status': kw.get('status', 'Lulus'), 'year': str(kw.get('year', year))})
+                self.assertTrue(self.gate(app))
+                self.assertEqual(self.rows(app)[('str', '')], ('missing', reason))
 
-    def test_income_document_unreadable_is_a_missing_row(self):
-        app = self._app()
-        with mock.patch(GATE, return_value=['income_document_unreadable']):
-            self.assertIn(('income_document_unreadable', '', 'missing'), income_rows(app))
+    def test_another_persons_card_is_refused(self):
+        app = self.app()
+        self.ic(app, name=STRANGER, nric=STRANGER_NRIC)
+        self.slip(app)
+        self.assertTrue(self.gate(app))
+        self.assertEqual(self.rows(app)[('parent_ic', 'father')][0], 'missing')
+        self.assertIn(self.rows(app)[('parent_ic', 'father')][1], ('wrong_person', 'link'))
 
-    def test_a_stranger_str_is_missing_not_uploaded(self):
-        app = self._app(route='str', members=(), earner='father')
-        create_document(app, 'str')
-        with mock.patch(GATE, return_value=['str_not_household']):
-            income = income_rows(app)
-        self.assertIn(('str', '', 'missing'), income)
-        self.assertNotIn(('str', '', 'uploaded'), income)
+    def test_a_red_chip_on_a_card_that_is_not_red_is_accepted(self):
+        app = self.app()
+        self.ic(app)
+        self.slip(app, years_ago=3)
+        self.assertEqual(self.gate(app), [])
+        self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('uploaded', ''))
 
-    def test_s1_a_stranger_str_row_says_why_on_both_routes(self):
-        # Review round 4 S1: never "not uploaded yet" while that STR's own row sits below it.
-        for route, kw in (('str', {'members': (), 'earner': 'father'}), ('salary', {})):
-            with self.subTest(route=route):
-                app = self._app(route=route, **kw)
-                create_document(app, 'str')
-                with mock.patch(GATE, return_value=['str_not_household']):
-                    rows = [r for r in required_doc_rows(app, codes=['str_not_household']) if r['doc_type'] == 'str']
-                self.assertEqual([(r['state'], r.get('reason')) for r in rows], [('missing', 'not_household')])
+    def test_an_unread_amount_is_an_unreadable_income_paper(self):
+        app = self.app()
+        self.ic(app)
+        self.slip(app, gross='')
+        self.assertTrue(self.gate(app))
+        self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('missing', 'unreadable'))
 
-    def test_a_str_still_being_checked_is_checking_not_uploaded(self):
-        app = self._app(route='str', members=(), earner='father')
-        create_document(app, 'str')
-        with mock.patch(GATE, return_value=['ic_service_down']):
-            income = income_rows(app)
-        self.assertIn(('str', '', 'checking'), income)
-        self.assertNotIn(('str', '', 'uploaded'), income)
+    def test_over_the_limit_refuses_no_document(self):
+        app = self.app()
+        self.ic(app)
+        self.slip(app, gross='RM9,000')
+        self.assertEqual(self.gate(app), ['income_rule_not_met'])
+        self.assertEqual({s for s, _r in self.rows(app).values()}, {'uploaded'})
 
-    def test_our_side_still_checking_on_the_salary_route_is_a_neutral_row(self):
-        app = self._app()
-        with mock.patch(GATE, return_value=['ic_service_down']):
-            income = income_rows(app)
-        self.assertIn(('income_checking', '', 'checking'), income)
-        self.assertNotIn('missing', [i[2] for i in income if i[0] == 'income_checking'])
+    def test_the_panel_never_reads_all_uploaded_while_the_card_is_unverifiable(self):
+        builds = {
+            'nothing': lambda a: None, 'ic': lambda a: self.ic(a), 'slip': lambda a: self.slip(a),
+            'xic+slip': lambda a: (self.ic(a, name=STRANGER, nric=STRANGER_NRIC), self.slip(a)),
+            'ic+xslip': lambda a: (self.ic(a), self.slip(a, name=STRANGER, nric=STRANGER_NRIC)),
+            'ic+slip': lambda a: (self.ic(a), self.slip(a)), 'ic+letter': lambda a: (self.ic(a), self.letter(a)),
+            'ic+str': lambda a: (self.ic(a), self.str_(a)), 'ic+bad str': lambda a: (self.ic(a), self.str_(a, status='Ditolak')),
+            'str': lambda a: self.str_(a),
+        }
+        for (name, build), route, sent in itertools.product(builds.items(), ('salary', 'str'), (False, True)):
+            with self.subTest(papers=name, route=route, submitted=sent):
+                app = self.app(route=route)
+                build(app)
+                if sent:
+                    self.submitted(app)
+                band, rows = self.fact(app)['band'], self.rows(app)
+                held = [k for k, (state, _r) in rows.items() if state != 'uploaded']
+                if band == 'unverifiable':
+                    self.assertTrue(held, rows)
+                if band == 'certain':
+                    self.assertEqual(held, [])
 
-    def test_an_unapproved_letter_is_a_missing_evidence_row_with_the_reason(self):
-        app = self._app()
-        with mock.patch(GATE, return_value=['income_doc_unapproved:father']):
-            rows = [r for r in required_doc_rows(app) if r['doc_type'] == 'income_evidence']
-        self.assertEqual([(r['state'], r.get('reason')) for r in rows], [('missing', 'unapproved')])
+    def test_the_old_rule_is_not_asked(self):
+        app = self.app()
+        self.slip(app)
+        with mock.patch('apps.scholarship.services.blockers.income_doc_blockers', side_effect=AssertionError('old rule')):
+            from apps.scholarship.serializers_admin.required_docs import _income_rows
+            self.assertTrue(_income_rows(app, 'salary'))
+
+    def test_a_fault_of_ours_is_a_checking_row_and_keeps_the_panel(self):
+        app = self.submitted(self.app())
+        with mock.patch('apps.scholarship.card_chips_income.income_card_input', side_effect=ValueError('x')), \
+                self.assertLogs('apps.scholarship.services', 'ERROR'):
+            self.assertEqual(self.rows(app), {('income_checking', ''): ('checking', '')})
 
 
 class RowsNotServedTests(TestCase):
@@ -260,122 +303,6 @@ class RowsNotServedTests(TestCase):
         app = make_application('shortlisted')
         with mock.patch('apps.scholarship.serializers_admin.detail_blocks.required_doc_rows', side_effect=ValueError('x')):
             self.assertIsNone(ServesTheDetailBlocks().get_required_doc_rows(app))
-
-
-RED = 'apps.scholarship.services.blockers.document_red_blockers'
-UNREAD = 'apps.scholarship.services.blockers.document_unreadable_blockers'
-
-
-class RefusedCopiesAreMissingTests(IncomeHomesBase):
-    """Review round 4 B2: a copy the gate refuses through ``document_red_blockers`` /
-    ``document_unreadable_blockers`` is never 'uploaded': its slot is Missing with a reason."""
-
-    def _rows(self, app, doc, code, *, unreadable=False, gate=None):
-        target, other = (UNREAD, RED) if unreadable else (RED, UNREAD)
-        with mock.patch(target, return_value=[(doc, code)]), mock.patch(other, return_value=[]), \
-                mock.patch(GATE, return_value=list(gate or [])):
-            return required_doc_rows(app, codes=[code, *(gate or [])])
-
-    def assertRefused(self, rows, doc_type, member, reason):
-        mine = [r for r in rows if r['card'] == 'income' and r['doc_type'] == doc_type and r.get('member', '') == member]
-        self.assertEqual([(r['state'], r.get('reason')) for r in mine], [('missing', reason)])
-        income = [r for r in rows if r['card'] == 'income']
-        self.assertLess(sum(r['state'] == 'uploaded' for r in income), len(income))   # never "N of N uploaded"
-
-    def test_an_unreadable_earner_ic(self):
-        for route, kw in (('salary', {}), ('str', {'members': (), 'earner': 'father'})):
-            with self.subTest(route=route):
-                app = self._app(route=route, **kw)
-                ic = _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
-                self.assertRefused(self._rows(app, ic, 'income_document_unreadable', unreadable=True),
-                                   'parent_ic', 'father', 'unreadable')
-
-    def test_an_unreadable_relationship_document(self):
-        app = self._app(route='str', members=(), earner='mother')
-        bc = _doc(app, 'birth_certificate')
-        self.assertRefused(self._rows(app, bc, 'income_document_unreadable', unreadable=True),
-                           'birth_certificate', '', 'unreadable')
-
-    def test_each_refused_str_code(self):
-        for code, reason in (('str_not_approved', 'not_approved'), ('str_stale:2024', 'stale'), ('str_stale', 'stale'),
-                             ('str_not_this_year', 'not_this_year'), ('str_person_mismatch', 'str_wrong')):
-            with self.subTest(code=code):
-                app = self._app(route='str', members=(), earner='father')
-                _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
-                str_doc = _str_doc(app, recipient_name=FATHER_NAME, recipient_nric=FATHER_NRIC)
-                rows = self._rows(app, str_doc, code)
-                self.assertRefused(rows, 'str', '', reason)
-                self.assertNotIn(('str', 'uploaded'), [(r['doc_type'], r['state']) for r in rows])
-
-    def test_a_refused_str_on_the_salary_route_gets_a_row_of_its_own(self):
-        app = self._app()
-        str_doc = _str_doc(app, status='Lulus', year='2024')
-        self.assertRefused(self._rows(app, str_doc, 'str_stale:2024'), 'str', '', 'stale')
-
-    def test_wrong_person_copies(self):
-        cases = (('parent_ic', 'father', 'parent_ic_person_mismatch', ('parent_ic', 'father')),
-                 ('salary_slip', 'father', 'salary_slip_person_mismatch', ('income_evidence', 'father')),
-                 ('birth_certificate', '', 'birth_cert_person_mismatch', ('birth_certificate', '')),
-                 ('guardianship_letter', '', 'guardianship_person_mismatch', ('guardianship_letter', '')))
-        for doc_type, member, code, (slot, slot_member) in cases:
-            with self.subTest(code=code):
-                app = self._app()
-                doc = _doc(app, doc_type, member)
-                self.assertRefused(self._rows(app, doc, code), slot, slot_member, 'wrong_person')
-
-    def test_a_broken_parent_link(self):
-        # The father links by his name in the student's; the mother by her birth certificate (its row too).
-        app = self._app()
-        ic = _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
-        self.assertRefused(self._rows(app, ic, 'parent_name_link_mismatch'), 'parent_ic', 'father', 'link')
-        app = self._app(route='str', members=(), earner='mother')
-        ic = _doc(app, 'parent_ic', 'mother', name='Kamala A/P Suppiah', nric='000101-14-5002')
-        _doc(app, 'birth_certificate')
-        rows = self._rows(app, ic, 'parent_link_mismatch')
-        self.assertRefused(rows, 'parent_ic', 'mother', 'link')
-        self.assertRefused(rows, 'birth_certificate', '', 'link')
-
-    def test_a_code_the_gate_does_not_give_changes_nothing(self):
-        app = self._app(route='str', members=(), earner='father')
-        ic = _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
-        with mock.patch(RED, return_value=[(ic, 'parent_ic_person_mismatch')]), mock.patch(UNREAD, return_value=[]), \
-                mock.patch(GATE, return_value=['str_missing']):
-            rows = required_doc_rows(app, codes=['str_missing'])
-        self.assertIn(('parent_ic', 'father', 'uploaded'), [(r['doc_type'], r.get('member', ''), r['state']) for r in rows])
-
-    def test_an_unknown_refusal_still_turns_the_slot_missing(self):
-        app = self._app()
-        ic = _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
-        self.assertRefused(self._rows(app, ic, 'parent_ic_some_new_red'), 'parent_ic', 'father', 'refused')
-
-    def test_an_untagged_legacy_parent_ic_marks_the_earners_slot(self):
-        # #90 integration (P2e should-fix S1): a blank-tagged legacy copy is keyed by the member it can only
-        # belong to (implied_single_member: the STR earner), never by '' as a stray row of its own.
-        app = self._app(route='str', members=(), earner='father')
-        ic = _doc(app, 'parent_ic', '', name=FATHER_NAME, nric=FATHER_NRIC)
-        rows = self._rows(app, ic, 'income_document_unreadable', unreadable=True)
-        self.assertRefused(rows, 'parent_ic', 'father', 'unreadable')
-        self.assertEqual([r for r in rows if r['card'] == 'income' and r['doc_type'] == 'parent_ic' and not r.get('member')], [])
-
-    def test_an_untagged_payslip_on_the_salary_route_stays_unkeyed(self):
-        # The salary route has no single member to imply (implied_single_member is ''), so nothing is guessed.
-        from apps.scholarship.serializers_admin.required_docs import _refused_slot
-        app = self._app()
-        slip = _doc(app, 'salary_slip', '')
-        self.assertEqual(_refused_slot(app, slip), ('income_evidence', ''))
-        app = self._app(route='str', members=(), earner='mother')
-        for doc_type, slot in (('salary_slip', 'income_evidence'), ('epf', 'epf'), ('parent_ic', 'parent_ic')):
-            with self.subTest(doc_type=doc_type):
-                self.assertEqual(_refused_slot(app, _doc(app, doc_type, '')), (slot, 'mother'))
-
-    def test_a_real_stale_str_end_to_end(self):
-        # No mocks: the gate itself refuses an earlier year's STR; the panel follows it.
-        app = self._app(route='str', members=(), earner='father')
-        _doc(app, 'parent_ic', 'father', name=FATHER_NAME, nric=FATHER_NRIC)
-        _str_doc(app, status='Lulus', year='2024', recipient_name=FATHER_NAME, recipient_nric=FATHER_NRIC)
-        from apps.scholarship.services import consent_blockers
-        self.assertIn('str_stale:2024', consent_blockers(app))
-        self.assertRefused(required_doc_rows(app), 'str', '', 'stale')
 
 
 class ChecksUnavailableTests(TestCase):

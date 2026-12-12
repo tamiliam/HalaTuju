@@ -393,6 +393,23 @@ class ConsentPayloadTests(GateBase):
         self.assertFalse({'points', 'card_only'} & {k for r in body['income_reasons'] for k in r})
         self.assertNotIn('card_only', json.dumps(body))
 
+    def test_red_only_because_of_the_limit_names_the_limit_and_no_document(self):
+        """#90 Sprint 3 d1b: no STR, good papers, the amount over the line. The student reads the limit; no
+        word says a paper is missing or cannot be read, and no Within limit points or wording reach her."""
+        for route in ('salary', 'str'):
+            with self.subTest(route=route):
+                app = self.over_the_line(route=route)
+                self.assertEqual(self.income_codes(app), [NOT_MET])
+                body = self.client_for(app).get(self.URL).json()
+                income = [c for c in body['blockers'] if 'income' in c or 'str' in c.split('_')]
+                self.assertEqual(income, [NOT_MET])
+                self.assertEqual(body['income_reasons'], [{'code': 'income_over_limit'}])
+                text = json.dumps([income, body['income_reasons']])
+                for word in ('unreadable', 'unverifiable', 'missing', 'incomplete'):
+                    self.assertNotIn(word, text)
+                for word in ('withinLimit', 'within_limit', 'B40', 'income_points'):
+                    self.assertNotIn(word, json.dumps(body))
+
     def test_the_server_refuses_her_consent_on_the_same_code(self):
         app = self.over_the_line()
         resp = self.client_for(app).post(self.URL, {'granted_by': 'guardian', 'consent_text_version': 'v1',

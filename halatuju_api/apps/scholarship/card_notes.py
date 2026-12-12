@@ -47,7 +47,7 @@ ACADEMIC_RULE = 'academic_rule_not_met'
 INCOME_RULE = 'income_over_limit'      # the household sum read is over the B40 line
 
 
-def _entry_found(entry, points=card_points) -> list:
+def entry_found(entry, points=card_points) -> list:
     """The items of ONE document entry that cost points, each ``{doc, track, chip, state, reason,
     points}``. A missing document is one item (``chip`` None, state ``missing``); one on file that cannot
     be read at all costs the same but is state ``unreadable`` (a clearer copy, P2c review r1 finding 3); a
@@ -99,7 +99,7 @@ def card_note(card, score, inp, rule_codes, *, submitted) -> dict | None:
     if not score or score.get('band') == CERTAIN:
         return None
     route = _best_route((inp or {}).get('routes'))
-    per_doc = [(e, _entry_found(e)) for e in route]
+    per_doc = [(e, entry_found(e)) for e in route]
     found = sorted((i for _e, items in per_doc for i in items), key=lambda i: -i['points'])
     code = None if submitted else card_block(card, score)
     rules = _rules(card, score, rule_codes)
@@ -153,7 +153,7 @@ def income_note(score, routes, *, submitted, answer=('', '')) -> dict | None:
             needed.append(dict({'doc': doc, 'action': action}, **({'member': member} if member else {})))
 
     for entry in route['entries']:
-        items = _entry_found(entry, card_points_income)
+        items = entry_found(entry, card_points_income)
         found += items
         if not items:
             continue

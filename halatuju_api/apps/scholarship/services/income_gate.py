@@ -67,7 +67,7 @@ def _waits_on_us(route) -> bool:
     return any(e.get('our_read') for e in route['entries'])
 
 
-def _answered(application) -> bool:
+def answered(application) -> bool:
     """Has the student answered the income question (STR or salary, and whose income)?"""
     route = (getattr(application, 'income_route', '') or '').strip()
     if route == 'str':
@@ -90,6 +90,21 @@ def _reasons(code, route) -> list:
             for u in e.get('unread') or () if u['member'] in read]
 
 
+def scored_card(application):
+    """``(routes, score, route)`` of the Income card, a family IC our own service has not read yet set aside
+    (``_set_aside``). The sign step and the officer's Documents panel (``serializers_admin.required_docs``)
+    both read this one answer, so they cannot disagree; before submit and after."""
+    # Lazy: the adapter loads the chip modules (tests/test_doc_chips_import_fence.py).
+    from ..card_chips_income import income_card_input
+    from ..card_points_income import income_card_score, income_route
+    with snapshot_unless_open(application):
+        routes = income_card_input(application)
+        cards = {m: ic for m, ic in _earner_cards(application, routes).items() if ic is not None}
+        waiting = {m for m, ic in cards.items() if _our_read_unfinished(ic)}
+        routes = [dict(r, entries=[_set_aside(e, waiting) for e in r['entries']]) for r in routes]
+        return routes, income_card_score(routes), income_route(routes)
+
+
 def income_gate(application) -> dict:
     """``{'codes', 'reasons', 'route'}``: the income codes that hold the gate, the student-safe reasons, and
     the route the card scored (its entries name the documents the codes hold). Empty when the student has
@@ -97,19 +112,12 @@ def income_gate(application) -> dict:
     submitted = getattr(application, 'profile_completed_at', None) is not None
     if submitted or not requirements.asks_for(application, 'document', 'income_proof'):
         return dict(_NO_BLOCK)
-    # Lazy: the adapter loads the chip modules (tests/test_doc_chips_import_fence.py).
-    from ..card_chips_income import income_card_input
-    from ..card_points_income import income_card_score, income_route
     from .consent_blockers import IC_SERVICE_DOWN
     with snapshot_unless_open(application):
-        routes = income_card_input(application)
-        cards = {m: ic for m, ic in _earner_cards(application, routes).items() if ic is not None}
-        waiting = {m for m, ic in cards.items() if _our_read_unfinished(ic)}
-        routes = [dict(r, entries=[_set_aside(e, waiting) for e in r['entries']]) for r in routes]
-        score, route = income_card_score(routes), income_route(routes)
+        routes, score, route = scored_card(application)
         # No route at all (nothing declared, no paper) is a red card too (``verdict_income_salary``).
         code = INCOME_UNVERIFIABLE if score is None else income_card_block(score, submitted=submitted)
-        if code == INCOME_UNVERIFIABLE and not (score or {}).get('has_proof') and not _answered(application):
+        if code == INCOME_UNVERIFIABLE and not (score or {}).get('has_proof') and not answered(application):
             code = INCOME_INCOMPLETE
         codes = [code] if code else []
         if route is not None and _waits_on_us(route) and (code or not _another_route_stands(routes)):
