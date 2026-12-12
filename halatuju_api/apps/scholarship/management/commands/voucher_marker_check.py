@@ -18,7 +18,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
 from apps.scholarship import ocr_keep
-from apps.scholarship.genuineness import salary_doc as sd, salary_voucher as sv
+from apps.scholarship.genuineness import salary_doc as sd, salary_voucher as sv, salary_voucher_dates as svd
 from apps.scholarship.genuineness.results_doc import _norm_fold_upper_alnum
 from apps.scholarship.models import ApplicantDocument
 
@@ -39,11 +39,11 @@ def checks(text) -> dict:
         'title': bool(sv._VOUCHER_TITLE_RE.search(tn)),
         'payee': bool(sv._VOUCHER_PAYEE_RE.search(tn)),
         'wage_desc': sv._wage_described(text),
-        'month_year': bool(sv._VOUCHER_MONTH.search(tn)) or any(True for _d in sv._date_first(sv._voucher_lines(text))),
+        'month_year': bool(sv._VOUCHER_MONTH.search(tn)) or any(True for _d in svd._date_first(svd._voucher_lines(text))),
         'amount': bool(sv._VOUCHER_AMOUNT.search(tn)),
         'excluding_word': bool(not_hit),
         'voucher_rule': sv.voucher_markers(text),
-        'wage_month': sv.wage_line_month(text) is not None,
+        'wage_month': svd.wage_line_month(text) is not None,
         'wage_heading': sv.voucher_wage_heading(text),
         # Review round 2: what decides whether the voucher branch is reached at all (counts and labels only).
         'declaration': sd.is_declaration_text(text),

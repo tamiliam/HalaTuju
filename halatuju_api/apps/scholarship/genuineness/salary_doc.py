@@ -26,8 +26,9 @@ import re
 
 from .declaration_doc import declaration_genuineness, is_declaration_text
 from .results_doc import _any_token, _norm_fold_upper_alnum
-from .salary_voucher import (_MONTH_NAMES, _VOUCHER_DEDUCTION_RE, _VOUCHER_TITLE_RE, _VOUCHER_TRUE_AID_RE,
-                             voucher_markers, voucher_wage_heading, wage_line_month)
+from .salary_voucher import (_VOUCHER_DEDUCTION_RE, _VOUCHER_TITLE_RE, _VOUCHER_TRUE_AID_RE, voucher_markers,
+                             voucher_wage_heading)
+from .salary_voucher_dates import _MONTH_NAMES, wage_line_month
 
 # Version of the salary signature model. History:
 #   1.0.0 (2026-07-09) — initial statutory-grammar cascade; six families.
@@ -68,7 +69,8 @@ from .salary_voucher import (_MONTH_NAMES, _VOUCHER_DEDUCTION_RE, _VOUCHER_TITLE
 #                        period is the month named IN the deciding page's wage line (`voucher_period`), never a date or
 #                        a reference number, never the AI's pick. A single page reads exactly as in 1.4.0.
 #                        v5a (same unreleased version): the month must make sense as a pay month (`_sane_pay_month`).
-#   1.6.0 (2026-12-13) — request #88 n88a (owner): the voucher rule moved to `salary_voucher.py` and gained one narrow
+#   1.6.0 (2026-12-13) — request #88 n88a (owner): the voucher rule moved to `salary_voucher.py` (its months to
+#                        `salary_voucher_dates.py`) and gained one narrow
 #                        path: the date may stand BEFORE the wage word ("31 July 2026 SALARY"), or right below it when it
 #                        is alone in its cell. Every description 1.5.0 accepted is accepted, and every month it read after
 #                        the wage word is read the same; the words that refuse ("report", "audit" ...) act on the new path
@@ -196,7 +198,8 @@ def _decide_pages(ocr_text, today=None):
     for i, page in enumerate(pages):
         r = _page_read(page) if i else first
         if _is_voucher(r):
-            found.append((i, r, wage_line_month(page, today) or wage_line_month(page, today, too_old=True)))
+            found.append((i, r, wage_line_month(page, today, ranking=True)
+                          or wage_line_month(page, today, too_old=True, ranking=True)))
     if not found:
         return first, 0, pages
     at, best, _ym_ = found[0] if any(ym is None for _i, _r, ym in found) else \
