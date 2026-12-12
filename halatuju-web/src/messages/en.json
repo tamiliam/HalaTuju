@@ -7171,7 +7171,9 @@
         "mentoring": "Mentoring",
         "surveys": "Surveys",
         "growth": "Growth",
-        "activity": "Activity"
+        "activity": "Activity",
+        "profile": "Profile",
+        "sponsorship": "Sponsorship"
       },
       "card": {
         "results": "Latest results",
@@ -7193,7 +7195,25 @@
         "openFile": "Open scholar file",
         "thresholds": "Minimum CGPA {min} · failing below {failing} (organisation settings)",
         "openResults": "Open results",
-        "nextDue": "Next result due {date}"
+        "nextDue": "Next result due {date}",
+        "backToScholars": "Back to scholars",
+        "listNav": "Scholars list",
+        "position": "{n} of {m}",
+        "latestCgpa": "Latest CGPA {cgpa}",
+        "mentorIs": "Mentor: {name}",
+        "noMentor": "No mentor",
+        "resultsDue": "Results due {date}",
+        "lastMet": "Last met {date}",
+        "notMetYet": "Not met yet",
+        "mentorConcerned": "Mentor concerned",
+        "call": "Call {phone}",
+        "email": "Email {email}",
+        "changeStatus": "Change status",
+        "logMeeting": "Log a meeting",
+        "about": { "title": "About this scholar", "note": "This is what sponsors see" },
+        "studies": { "title": "Studies", "course": "Course", "institution": "Institution", "gift": "Scholarship", "fundedSince": "Funded since", "resultsDue": "Next results due" },
+        "help": { "title": "Asked for help with", "none": "Nothing asked." },
+        "sponsors": { "title": "Sponsors", "none": "No sponsor yet.", "row": "{amount} · {status} · {date}", "status": {"offered": "Offered", "active": "Active", "lapsed": "Lapsed", "cancelled": "Cancelled"} }
       },
       "money": {
         "award_amount": "Award",
@@ -7358,7 +7378,10 @@
           "transfer": "Sent to a person",
           "unsorted": "Not categorised",
           "other": "Other"
-        }
+        },
+        "disbursements": "Disbursements",
+        "col": { "date": "Date", "run": "Payment run", "amount": "Amount", "status": "Status", "reference": "Reference" },
+        "status": { "scheduled": "Scheduled", "due": "Due", "released": "Released", "withheld": "Withheld", "returned": "Returned" }
       },
       "contractTab": {
         "loadFailed": "Could not load the contract.",
@@ -7560,7 +7583,9 @@
           "open": "The mentor is worried about this scholar. Not yet handled: {count} (latest {date}).",
           "handle": "Mark as handled",
           "handled": "Concern handled by {name} on {date}"
-        }
+        },
+        "handover": { "label": "Handover note for the next mentor", "placeholder": "What the next mentor should know", "title": "Handover note from the previous mentor" },
+        "rhythm": { "lastMet": "Last met: {date}", "never": "not yet", "nextDue": "Next meeting due: {date}", "nextStep": "Agreed next step: {step}" }
       },
       "askedForHelp": "Asked for help",
         "list": {
@@ -7628,7 +7653,8 @@
         "openFile": "Open the file",
         "comment": "Comment: {comment}",
         "progress": "Progress",
-        "mentorNote": "Read-only. The organisation’s staff review the work."
+        "mentorNote": "Read-only. The organisation’s staff review the work.",
+        "review": { "label": "Your comment on \"{title}\" (the scholar sees it)", "mark": "Mark reviewed", "done": "Reviewed. The scholar can see your comment.", "failed": "Could not save the review. Please try again." }
       }
     },
     "contracts": {

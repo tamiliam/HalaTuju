@@ -76,7 +76,7 @@ it('changes the mentor: picker, reason, and the email Toggle on by default', asy
   fireEvent.change(within(form).getByPlaceholderText(`${K}.form.reasonPlaceholder`), { target: { value: 'Changed course' } })
   fireEvent.click(within(form).getByText(`${K}.form.assign`))
   await waitFor(() => expect(mockApi.assignMentor).toHaveBeenCalledWith(
-    104, { mentor_id: 2, reason: 'Changed course', email_student: true }, { token: 'tok' }))
+    104, { mentor_id: 2, reason: 'Changed course', email_student: true, handover_note: '' }, { token: 'tok' }))
   expect(await screen.findByRole('status')).toBeTruthy()
 })
 

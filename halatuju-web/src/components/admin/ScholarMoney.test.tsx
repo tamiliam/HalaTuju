@@ -31,7 +31,7 @@ it('shows the server figures and her last releases, with no spending block when 
   render(<ScholarMoney id={7} token="tok" links={[]} />)
   expect((await screen.findByTestId('money-paid_to_date')).textContent).toBe('RM550.50')
   expect(screen.getByTestId('money-remaining').textContent).toBe('RM1,449.50')
-  expect(screen.getByTestId('money-releases').textContent).toContain('October')
+  expect(screen.getByTestId('money-disbursements').textContent).toContain('admin.scholars.moneyTab.status.released')
   expect(screen.queryByTestId('money-spending')).toBeNull()
   expect(screen.queryByRole('link')).toBeNull()
 })

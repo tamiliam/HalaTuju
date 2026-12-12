@@ -7171,7 +7171,9 @@
         "mentoring": "Bimbingan",
         "surveys": "Tinjauan",
         "growth": "Perkembangan",
-        "activity": "Aktiviti"
+        "activity": "Aktiviti",
+        "profile": "Profil",
+        "sponsorship": "Penajaan"
       },
       "card": {
         "results": "Keputusan terkini",
@@ -7193,7 +7195,25 @@
         "openFile": "Buka fail penerima",
         "thresholds": "PNGK minimum {min} · gagal di bawah {failing} (tetapan organisasi)",
         "openResults": "Buka keputusan",
-        "nextDue": "Keputusan seterusnya perlu dihantar {date}"
+        "nextDue": "Keputusan seterusnya perlu dihantar {date}",
+        "backToScholars": "Kembali ke penerima biasiswa",
+        "listNav": "Senarai penerima biasiswa",
+        "position": "{n} daripada {m}",
+        "latestCgpa": "PNGK terkini {cgpa}",
+        "mentorIs": "Mentor: {name}",
+        "noMentor": "Tiada mentor",
+        "resultsDue": "Keputusan perlu dihantar {date}",
+        "lastMet": "Kali terakhir bertemu {date}",
+        "notMetYet": "Belum bertemu",
+        "mentorConcerned": "Mentor bimbang",
+        "call": "Telefon {phone}",
+        "email": "E-mel {email}",
+        "changeStatus": "Tukar status",
+        "logMeeting": "Rekod pertemuan",
+        "about": { "title": "Tentang penerima ini", "note": "Inilah yang dilihat oleh penaja" },
+        "studies": { "title": "Pengajian", "course": "Kursus", "institution": "Institusi", "gift": "Biasiswa", "fundedSince": "Dibiayai sejak", "resultsDue": "Keputusan seterusnya" },
+        "help": { "title": "Meminta bantuan tentang", "none": "Tiada permintaan." },
+        "sponsors": { "title": "Penaja", "none": "Belum ada penaja.", "row": "{amount} · {status} · {date}", "status": {"offered": "Ditawarkan", "active": "Aktif", "lapsed": "Luput", "cancelled": "Dibatalkan"} }
       },
       "money": {
         "award_amount": "Anugerah",
@@ -7358,7 +7378,10 @@
           "transfer": "Dihantar kepada seseorang",
           "unsorted": "Belum dikategorikan",
           "other": "Lain-lain"
-        }
+        },
+        "disbursements": "Pembayaran",
+        "col": { "date": "Tarikh", "run": "Kelompok pembayaran", "amount": "Jumlah", "status": "Status", "reference": "Rujukan" },
+        "status": { "scheduled": "Dijadualkan", "due": "Perlu dibayar", "released": "Dibayar", "withheld": "Ditahan", "returned": "Dipulangkan" }
       },
       "contractTab": {
         "loadFailed": "Tidak dapat memuatkan kontrak.",
@@ -7560,7 +7583,9 @@
           "open": "Mentor bimbang tentang penerima biasiswa ini. Belum ditangani: {count} (terkini {date}).",
           "handle": "Tandakan sudah ditangani",
           "handled": "Kebimbangan ditangani oleh {name} pada {date}"
-        }
+        },
+        "handover": { "label": "Nota serahan untuk mentor seterusnya", "placeholder": "Perkara yang perlu diketahui oleh mentor seterusnya", "title": "Nota serahan daripada mentor sebelum ini" },
+        "rhythm": { "lastMet": "Kali terakhir bertemu: {date}", "never": "belum", "nextDue": "Pertemuan seterusnya: {date}", "nextStep": "Langkah seterusnya yang dipersetujui: {step}" }
       },
       "askedForHelp": "Minta bantuan",
         "list": {
@@ -7628,7 +7653,8 @@
         "openFile": "Buka fail",
         "comment": "Komen: {comment}",
         "progress": "Kemajuan",
-        "mentorNote": "Baca sahaja. Kakitangan organisasi menyemak kerja ini."
+        "mentorNote": "Baca sahaja. Kakitangan organisasi menyemak kerja ini.",
+        "review": { "label": "Ulasan anda tentang \"{title}\" (dilihat oleh penerima)", "mark": "Tanda sudah disemak", "done": "Sudah disemak. Penerima boleh melihat ulasan anda.", "failed": "Semakan tidak dapat disimpan. Sila cuba lagi." }
       }
     },
     "contracts": {

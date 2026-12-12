@@ -117,13 +117,21 @@ export interface ScholarFile extends Omit<ScholarRow, 'mentor' | 'asked_for_help
   awarded_at: string | null
   vircle_activated_at: string | null
   closed_at: string | null
-  money: {
+  /** ABSENT for a mentor (`MENTOR_FILE_KEYS`): no Sponsorship tab. */
+  money?: {
     award_amount: string | null
     paid_to_date: string
     remaining: string | null
     last_payment: { amount: string; at: string } | null
   }
-  contract: { exists: boolean; status: string | null }
+  contract?: { exists: boolean; status: string | null }
+  /** S6e 1a-B: "About this scholar", the sponsors' anonymised text, ONLY while published (else ''); absent for most. */
+  anon_profile?: string
+  /** S6e 1a-A: the mentor's own last meeting. */
+  last_met?: string | null
+  /** A mentor's contact strip (`mentor_desk.contact_of`). */
+  phone?: string
+  email?: string
   /** S4a: the organisation's thresholds the standing was judged by. */
   thresholds?: { minimum: string; failing: string }
   /** S4b: when her next result is due (null: no open term). */
@@ -133,13 +141,13 @@ export interface ScholarFile extends Omit<ScholarRow, 'mentor' | 'asked_for_help
   /** S7b: what the scholar asked for (absent for a role without the Mentoring tab). */
   asked_for_help?: { university: boolean; scholarship: boolean; flagged: boolean }
   /** S6b: the Overview's letters card — counts and the newest three. */
-  letters: {
+  letters?: {
     count: number
     awaiting: number
     overdue: number
     latest: { kind: string; subject: string; issued_at: string; state: string }[]
   }
-  last_activity_at: string | null
+  last_activity_at?: string | null
   /** Maintenance S3: what the header may OFFER this officer (the server judges every request again). */
   controls?: ScholarControls
   /** Sprint S1 (S1-h): this reader reads the file as its MENTOR — every tab, read-only (the server's
@@ -266,7 +274,10 @@ export interface ScholarMoney {
   award_amount: string | null
   paid_to_date: string
   remaining: string
-  releases: { amount: string; released_on: string | null; label: string; reference: string }[]
+  /** S6e part 1a-E: `reference` only for a reader holding the payment runs read (owner ruling 1, 12 Dec 2026). */
+  releases: { amount: string; released_on: string | null; label: string; reference?: string }[]
+  /** S6e part 1a-E: EVERY tranche. `payment_run` and `reference` are ABSENT without the payment runs read. */
+  disbursements?: ScholarTranche[]
   spending?: {
     /** Her current result term's start (`term`), else the day she was funded (`funded`). */
     since: string | null
@@ -276,6 +287,28 @@ export interface ScholarMoney {
     /** EVERY category (unfolded, as the Spending page lists them), by CODE — translate it. */
     categories: { code: string; total: string }[]
   }
+}
+
+export interface ScholarTranche {
+  date: string | null
+  amount: string
+  status: string
+  payment_run?: { id: number; name: string } | null
+  reference?: string
+}
+
+/** S6e part 1a-E: one sponsor row of `GET admin/sponsorships/?application=<id>` (the Sponsorship tab). */
+export interface ScholarSponsorRow {
+  id: number
+  status: string
+  amount: string
+  offered_at: string | null
+  decided_at: string | null
+  sponsor: { id: number; name: string; email: string }
+}
+
+export async function getScholarSponsors(id: number, options?: ApiOptions) {
+  return adminFetch<{ sponsorships: ScholarSponsorRow[] }>(`/api/v1/admin/sponsorships/?application=${id}`, options)
 }
 
 export interface ScholarContractParty {

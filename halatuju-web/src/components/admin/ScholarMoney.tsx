@@ -7,6 +7,8 @@ import { useT } from '@/lib/i18n'
 import { formatDate } from '@/lib/formatDate'
 import { rm } from '@/lib/programmeOverview'
 import { getScholarMoney, type ScholarMoney as MoneyPayload } from '@/lib/admin-api'
+import type { ScholarTranche } from '@/lib/admin-api/scholars'
+import TableFrame from './TableFrame'
 
 const CARD = PHONE_CARD_XL   // Mobile M7a (rule 15): a section on a phone, this card from md
 const money = (v: string | null | undefined) => (v == null ? '—' : `RM${rm(v)}`)
@@ -22,6 +24,43 @@ const money = (v: string | null | undefined) => (v == null ? '—' : `RM${rm(v)}
  * ⚠ THE SPENDING BLOCK IS THE SERVER'S DECISION: it is absent from the payload unless the viewer
  * holds the `spending` permission, and this component draws it only when it is there.
  */
+/** S6e part 1b-file (owner ruling 1, 12 Dec 2026): Date · Payment run · Amount · Status · Reference. The Payment
+ *  run and Reference COLUMNS appear only when the server served them (the payment runs read); an older payload
+ *  without `disbursements` falls back to the released list. */
+function Disbursements({ data }: { data: MoneyPayload }) {
+  const { t } = useT()
+  const rows: ScholarTranche[] = data.disbursements ?? data.releases.map((r) => ({
+    date: r.released_on, amount: r.amount, status: 'released', ...(r.reference !== undefined ? { reference: r.reference } : {}) }))
+  if (rows.length === 0) return <p className="mt-1 text-sm text-ground-500">{t('admin.scholars.money.noPayment')}</p>
+  const runs = rows.some((r) => 'payment_run' in r)
+  const refs = rows.some((r) => 'reference' in r)
+  const th = 'py-2 pr-3 text-left text-xs font-medium text-ground-500'
+  return (
+    <TableFrame bare phoneRows minWidth={480} className="mt-1" label={t('admin.scholars.moneyTab.disbursements')}>
+      <table className="w-full text-sm" data-testid="money-disbursements">
+        <thead><tr>
+          <th className={th}>{t('admin.scholars.moneyTab.col.date')}</th>
+          {runs && <th className={th} data-testid="col-run">{t('admin.scholars.moneyTab.col.run')}</th>}
+          <th className={`${th} text-right`}>{t('admin.scholars.moneyTab.col.amount')}</th>
+          <th className={th}>{t('admin.scholars.moneyTab.col.status')}</th>
+          {refs && <th className={th} data-testid="col-reference">{t('admin.scholars.moneyTab.col.reference')}</th>}
+        </tr></thead>
+        <tbody className="divide-y divide-ground-100">
+          {rows.map((r, i) => (
+            <tr key={i}>
+              <td className="py-2 pr-3 text-ground-700" data-label={t('admin.scholars.moneyTab.col.date')}>{r.date ? formatDate(r.date) : '—'}</td>
+              {runs && <td className="py-2 pr-3 text-ground-700" data-label={t('admin.scholars.moneyTab.col.run')}>{r.payment_run?.name || '—'}</td>}
+              <td className="py-2 pr-3 text-right tabular-nums font-medium text-ground-900" data-label={t('admin.scholars.moneyTab.col.amount')}>{money(r.amount)}</td>
+              <td className="py-2 pr-3 text-ground-700" data-label={t('admin.scholars.moneyTab.col.status')}>{t(`admin.scholars.moneyTab.status.${r.status}`)}</td>
+              {refs && <td className="py-2 pr-3 text-ground-700" data-label={t('admin.scholars.moneyTab.col.reference')}>{r.reference || '—'}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableFrame>
+  )
+}
+
 export default function ScholarMoney({ id, token, links }: {
   id: number
   token: string | null
@@ -54,22 +93,8 @@ export default function ScholarMoney({ id, token, links }: {
             </div>
           ))}
         </div>
-        <h3 className="mt-5 text-sm font-semibold text-ground-900">{t('admin.scholars.moneyTab.releases')}</h3>
-        {data.releases.length === 0 ? (
-          <p className="mt-1 text-sm text-ground-500">{t('admin.scholars.money.noPayment')}</p>
-        ) : (
-          <ul className="mt-1 divide-y divide-ground-100 text-sm" data-testid="money-releases">
-            {data.releases.map((r, i) => (
-              <li key={i} className="flex items-center justify-between py-2">
-                <span className="text-ground-700">
-                  {r.released_on ? formatDate(r.released_on) : '—'}
-                  {(r.label || r.reference) && <span className="ml-2 text-xs text-ground-500">{r.label || r.reference}</span>}
-                </span>
-                <span className="tabular-nums font-medium text-ground-900">{money(r.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <h3 className="mt-5 text-sm font-semibold text-ground-900">{t('admin.scholars.moneyTab.disbursements')}</h3>
+        <Disbursements data={data} />
         {links.length > 0 && (
           <p className="mt-4 flex gap-4 text-sm">
             {links.map((l) => (
