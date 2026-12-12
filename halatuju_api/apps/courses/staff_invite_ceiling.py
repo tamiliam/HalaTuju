@@ -8,8 +8,15 @@ are), keeping the same-organisation fence (`staff_fence`, asked with ``as_invite
 THE CEILING. A holder may not invite somebody into keys they do not hold themselves: the keys an invitation
 starts its invitee with (`staff_tables.join_permissions`, what the first sign-in writes) are weighed by the
 permission editor's own rule, `staff_permissions_admin.not_held` (reused, never restated). A super holds every
-key. A Reviewer starts with `review` alone, which no holder is refused. An Admin invitation also needs
-Organisation admin powers (`POWERS_ROLES`), so only an organisation admin or a super invites an Admin.
+key. An Admin invitation also needs Organisation admin powers (`POWERS_ROLES`), so only an organisation admin or
+a super invites an Admin. A Reviewer invitation (`KEY_ROLES`, owner-approved plan: "an Invitations holder can
+invite a Reviewer only with keys they hold") is judged on EVERY key it starts with, `review` included, which
+`not_held` does not count: a holder without Organisation admin powers needs `review` themselves (a Reviewer, or
+a seat given it). An organisation admin (who holds the powers) keeps the Reviewer invite as before.
+
+ROLES ARE READ BY THEIR LABEL (P2 review round 1): an old open invitation carrying a retired label (`finance`,
+`qc`) joins under its successor (`staff_permissions.label_of`), so the role rules above weigh `label_of(invited)`:
+an open `finance` invitation needs Organisation admin powers exactly as an Admin one does.
 
 Re-send and cancel are judged by the SAME ceiling, on the invitation's role (re-send: the account's open
 invitation, `staff_fence.intended_role`): a holder may re-send or cancel exactly the same-organisation staff
@@ -27,6 +34,10 @@ from . import staff_permissions, staff_tables
 #: `invitations.edit` on top of every key an Admin starts with would pass it.
 POWERS_ROLES = frozenset({'admin'})
 
+#: The invited roles (by label) whose EVERY starting key the inviter must hold, not only the keys `not_held`
+#: counts, unless the inviter holds Organisation admin powers or is a super (P2 review round 1, the owner's plan).
+KEY_ROLES = frozenset({'reviewer'})
+
 
 def may_invite_staff(caller):
     """Whether ``caller`` may act on the Invitations page at all: a super, or a holder of `invitations.edit`."""
@@ -35,14 +46,23 @@ def may_invite_staff(caller):
 
 def keys_over(caller, invited):
     """The keys an invitation into the role ``invited`` would start its invitee with that ``caller`` does not
-    hold (`not_held`, in the order asked), then `ORG_ADMIN_KEY` for a `POWERS_ROLES` role without Organisation
-    admin powers; [] = within the ceiling. A super: always []."""
+    hold (`not_held`, in the order asked; for a `KEY_ROLES` role and a caller without Organisation admin powers,
+    every starting key, `review` included), then `ORG_ADMIN_KEY` for a `POWERS_ROLES` role without those powers;
+    [] = within the ceiling. The role rules read ``invited`` by its label (`label_of`: a retired `finance` is an
+    Admin, `qc` a Reviewer). A super: always []."""
     if caller is not None and caller.is_super:
         return []
     from .views_admin import _scholarship_staff_modules   # the ONE courses -> scholarship door for staff rules
     starts = staff_tables.join_permissions(invited) or ()
     over = _scholarship_staff_modules()[6].not_held(starts, caller)
-    if invited in POWERS_ROLES and not (caller is not None and staff_permissions.holds_org_admin_powers(caller)):
+    successor = staff_permissions.label_of(invited)
+    powers = caller is not None and staff_permissions.holds_org_admin_powers(caller)
+    if successor in KEY_ROLES and not powers:
+        # A Reviewer starts with old keys only (`review`; a retired `qc`: `see_all`, `qc`), read by `resolve`;
+        # `test_perm_p2_staff_invites` pins that, so a v2 start key must come with its own reading here.
+        held = set(staff_permissions.resolve(caller))
+        over += [k for k in starts if k not in over and k not in held]
+    if successor in POWERS_ROLES and not powers:
         over.append(staff_permissions.ORG_ADMIN_KEY)
     return over
 

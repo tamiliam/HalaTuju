@@ -8130,6 +8130,7 @@
       },
       "resent": "Jemputan dihantar semula.",
       "resendFailed": "Kami tidak dapat menghantarnya. Baris di bawah menunjukkan apa yang berlaku.",
+      "adminInviteOrgAdminOnly": "Hanya pentadbir organisasi boleh menjemput Pentadbir.",
       "cancel": "Batalkan jemputan",
       "cancelConfirm": "Batalkan jemputan kepada {email}? Pautannya tidak akan berfungsi lagi. Jika mereka dijemput ke dalam kumpulan, mereka dikeluarkan daripadanya, dan anda boleh menjemput alamat yang sama sekali lagi kemudian.",
       "cancelled": "Jemputan dibatalkan.",
@@ -9102,7 +9103,7 @@
         "desc": "Dibuka dengan mana-mana suis pada tab ini."
       },
       "invitations": {
-        "desc": "Lihat jemputan untuk menyertai pasukan. Ubah menghantar, menghantar semula dan membatalkannya, termasuk jemputan Pentadbir dan Penyemak (tidak sekali-kali ke dalam peranan yang mempunyai lebih daripada apa yang dipegang oleh orang ini), dan menyunting kata-kata e-mel jemputan organisasi anda sendiri."
+        "desc": "Lihat jemputan untuk menyertai pasukan. Ubah menghantar, menghantar semula dan membatalkannya, termasuk jemputan Penyemak (hanya dengan kebenaran yang diterima oleh Penyemak) dan jemputan Pentadbir hanya oleh pentadbir organisasi, serta menyunting kata-kata e-mel jemputan organisasi anda sendiri."
       },
       "team": {
         "desc": "Lihat jadual pasukan dan senarai Mentor."

@@ -204,8 +204,8 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
 
 class AdminInviteView(PartnerAdminMixin, APIView):
     """POST /api/v1/admin/invite/ — invite staff. A platform super may add any staff role
-    (incl. a new organisation admin = add-tenant); an org_admin may add programme staff
-    (reviewer/admin) to their OWN organisation only. S6c: a retired label (`finance` / `qc`) is 400
+    (incl. a new organisation admin = add-tenant); an invitations.edit holder may add programme staff
+    (reviewer/admin) to their OWN org within their ceiling (P2, staff_invite_ceiling). S6c: a retired label (`finance` / `qc`) is 400
     `role_not_invitable` for a super."""
 
     def post(self, request):

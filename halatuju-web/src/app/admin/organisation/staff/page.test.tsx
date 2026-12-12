@@ -1001,6 +1001,17 @@ describe('P2: staff invites answer to Invitations Change', () => {
     expect(screen.queryByText('admin.sendInvite')).toBeNull()
     // Still a holder: the served row actions stay.
     expect(screen.getByText('admin.resend')).toBeTruthy()
+    // Review round 1 (LOW-5): it says why instead of showing nothing.
+    expect(screen.getByTestId('admin-invite-org-admin-only').textContent)
+      .toBe('admin.invitations.adminInviteOrgAdminOnly')
+  })
+
+  it('shows an organisation admin the Admin form and not the org-admin-only line', async () => {
+    viewerRole = HOLDER
+    mockApi.getInvitations.mockImplementation(serving(['admin'], ['reviewer']))
+    render(<OrganisationInvitationsPage />)
+    await waitFor(() => expect(screen.getByText('admin.sendInvite')).toBeTruthy())
+    expect(screen.queryByTestId('admin-invite-org-admin-only')).toBeNull()
   })
 
   it('⚠ Team alone (manage_team, no invitations.edit) no longer invites, resends or cancels', async () => {

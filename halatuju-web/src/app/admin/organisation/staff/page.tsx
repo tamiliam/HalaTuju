@@ -432,6 +432,10 @@ export default function OrganisationInvitationsPage() {
                   : subRole === 'reviewer' ? t('admin.invitations.reviewerGiftHelp')
                   : undefined} />
             </form>
+          ) : kind === 'admins' && mayInvite && data?.kind === 'admins' ? (
+            // P2 review round 1 (LOW-5): the served ceiling offers no Admin (no Organisation admin powers); say why.
+            <p className="mt-4 text-sm text-ground-600" data-testid="admin-invite-org-admin-only">
+              {t('admin.invitations.adminInviteOrgAdminOnly')}</p>
           ) : null}
         </div>
 

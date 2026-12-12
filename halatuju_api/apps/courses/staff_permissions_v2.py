@@ -232,7 +232,9 @@ LEAD_BY_ROLE_V2 = NEVER_GRANTABLE
 #: (owner Q-C, 23 Nov: each also opens to the Payments Approve switch).
 #: (A3's money carry-over by role, `LEAD_MONEY_UNTIL_M4`, is gone: TD-620.)
 ORG_ADMIN_POWERS = (
-    ('manage_team', ('courses/staff_permissions.py::on_record',)),   # the door is `resolve` (S6b A2)
+    # P2 (TD-964): inviting an Admin (and a Reviewer without `review`) asks the powers in the inviter's ceiling.
+    ('manage_team', ('courses/staff_permissions.py::on_record',   # the door is `resolve` (S6b A2)
+                     'courses/staff_invite_ceiling.py::keys_over')),
     ('pay_bill', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),   # door: `effective_v2`
     ('approve_requests', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),
     ('payment_runs', ('scholarship/payments_chain.py::may_read', 'scholarship/payments_chain.py::may_prepare')),

@@ -154,9 +154,10 @@ class TestRefusedRows(_Rights):
     def editor(self):
         """Owner rulings 8 and 12 Dec 2026 (TD-964, P2): a team member holding Invitations View and Change, but NOT
         the hidden manage_team key (org admin). P2 moved the staff invite, re-send and cancel onto Invitations
-        Change, within the inviter's ceiling: a Reviewer is theirs, an Admin is not (`test_perm_p2_staff_invites`)."""
-        editor = make_admin('admin', owning_org=self.org, permissions=['invitations.view', 'invitations.edit'],
-                            first_seen_at=timezone.now())
+        Change, within the inviter's ceiling: a Reviewer is theirs, an Admin is not (`test_perm_p2_staff_invites`).
+        P2 review round 1: they hold `review`, every key a Reviewer starts with, as the ceiling asks."""
+        editor = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now(),
+                            permissions=['review', 'invitations.view', 'invitations.edit'])
         self.assertFalse(editor.has_perm('manage_team'))
         return editor
 
