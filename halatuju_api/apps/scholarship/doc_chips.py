@@ -453,6 +453,21 @@ def chips_for(payload):
     return chips + [yc] if yc else chips
 
 
+#: The results documents whose panel chips take the Academic card's colours (``in_card_colours``).
+CARD_COLOURED_DOC_TYPES = ('results_slip', 'higher_results')
+
+
+def in_card_colours(chips, card_rows):
+    """Request #90: the officer's results-document chips in the colours the Academic card scored.
+    ``card_rows`` are the rows the card's own adapter serves for the SAME document (``{'key', 'status'}``,
+    'ic' = our 'ic_no'): the ONE source, no colour rule is repeated here. Only the colour moves. The reason
+    stays our word (the web has a line for it), and no chip is added: the card's IC No row has none here.
+    With no rows (not read yet, or the adapter failed) the chips are returned as they are."""
+    status = {'ic_no' if r['key'] == 'ic' else r['key']: r['status'] for r in card_rows or ()}
+    return [dict(c, status=status[c['key']], state=STATES[status[c['key']]])
+            if c['kind'] == 'fact' and c['key'] in status else c for c in chips]
+
+
 def pill_for(chips):
     """The pill: ignore year chips and grey chips; none left -> 'unread'; any red FACT chip ->
     'problem'; all green -> 'verified'; else 'check'."""

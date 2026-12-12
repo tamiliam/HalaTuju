@@ -188,7 +188,9 @@ def higher_rows(doc, c):
     return type_rows(doc) + _cap(rows, gf, cap, HIGHER_CAPPED)
 
 
-# ── key document v1.1 (request #90), SHADOW (P2a: nothing live calls these) ─────────────────
+# ── key document v1.1 (request #90): the rows the Academic card scores (``card_chips``) ─────
+# The officer's Documents panel takes its COLOURS from them too (``doc_chips.in_card_colours``); the
+# student's chips, the officer's reason words and the document pill stay on the rows above.
 # halatuju_api/docs/card-points-system.html, "Grade and CGPA chips: colour by consequence". On top of
 # ``slip_rows`` / ``higher_rows``:
 # - Results / CGPA that cannot be read are RED (reason 'unreadable': a must-have value cannot be read).

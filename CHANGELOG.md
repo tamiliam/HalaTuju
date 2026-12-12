@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Request #90 - the Documents panel shows a results chip in the colour the Academic card scored (2026-12-12, branch feat/req90-panel-chips, not live)
+
+- Officer panel, results slip and higher results: Results / CGPA that cannot be read is red (was amber); a typed value that differs is amber while the document meets the rule (was red); red when the document breaks the gift's rule; an STPM CGPA we could not work out from the typed grades is amber (was grey). Key document `card-points-system.html`, "Grade and CGPA chips: colour by consequence".
+- One source: the panel takes its colours from the card adapter's served rows (`doc_chips.in_card_colours`); `card_chips.scored_rule_broken` gives those rows the rule flag the verdict scored. Bands, the consent gate, the student's chips, the reason words and the document pill do not change. `verdict_engine.json`: an `also_ok` digest of 2026-12-12.1 (no answer moves). Tests: `test_req90_panel_card_colours.py`.
+
 ### feat: Request #90 Sprint 3 - the Income band comes from the card points (2026-12-12, branch feat/req90-p2f2c, not live)
 
 - P2f2c (the switch) and P2f2e (the v1.2 Income chips, note and drawer) joined. `card_chips.py` split: its Income half is `card_chips_income.py`. The papers on file decide when no route is chosen; informal income is Probable at best (`income_informal_cap.py`; owner 2026-12-12, request #374, key document v1.3). Verdict engine 2026-12-12.1. See `docs/decisions.md`.
