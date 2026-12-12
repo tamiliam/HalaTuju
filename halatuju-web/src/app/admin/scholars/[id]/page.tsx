@@ -108,7 +108,7 @@ function StaffScholarFile() {
   // drift-test: halatuju-web/src/lib/__tests__/m2bDoorMirrors.test.ts
   const mentorDoor = holdsDoor(role, 'mentoring_read')
   // S6e 1c round 2 (M1): the mentor path, in either scope, is what the server SERVES (`is_your_mentee`: this seat
-  // is the scholar's CURRENT mentor) — never guessed from the served rhythm and this screen's door mirror.
+  // is the scholar's CURRENT mentor) — never guessed on this screen.
   const mentors = file.is_your_mentee === true
   const seesMentors = mentors || mentorDoor
   const seesSurveys = asMentor || holdsDoor(role, 'surveys_read')
