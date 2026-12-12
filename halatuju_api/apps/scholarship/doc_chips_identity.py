@@ -153,11 +153,14 @@ def _v12_link_row(c):
 
 def _v12_still_reading(doc, c):
     """True while the card is still being read (review r1 S3, as P2a's ``card_chips.ic_entry``): the read is
-    deferred for a second opinion (``deferred``), or the served ``vision_run_at`` is empty with no read error."""
-    if _truthy(_get(c, 'deferred')):
+    deferred for a second opinion (``deferred``), our read service failed on it
+    (``read_errors.is_ic_service_error``, the Identity card's own rule), or the served ``vision_run_at`` is
+    empty with no read error."""
+    from .read_errors import is_ic_service_error
+    err = _trim(_get(doc, 'vision_error'))
+    if _truthy(_get(c, 'deferred')) or is_ic_service_error(err):
         return True
-    return (isinstance(doc, dict) and 'vision_run_at' in doc and not doc['vision_run_at']
-            and not _trim(_get(doc, 'vision_error')))
+    return isinstance(doc, dict) and 'vision_run_at' in doc and not doc['vision_run_at'] and not err
 
 
 def _v12_unread_proof_row(c, key):
@@ -165,9 +168,13 @@ def _v12_unread_proof_row(c, key):
     (that field was not read off it). Review r1 M2: Name RED 'unreadable' (a must-have value that cannot be
     read, line 660). IC No GREY 'not_printed' only when the document WAS read (its name was compared) and
     simply prints no number; else RED 'unreadable' too. On a chain-verified earner the engine itself turns a
-    mismatch into 'no_ref' (``identity_checks``), so there the row stays GREY 'no_ref' (nothing to tell)."""
+    mismatch into 'no_ref' (``identity_checks``), so there the row stays GREY 'no_ref' (nothing to tell). An
+    income document still being read (``proof_waiting``, set by ``card_chips_income``) gives this card no
+    colour either: GREY 'pending' (principle 10, line 95)."""
     if _truthy(_get(c, 'chain_verified')):
         return (key, 'unknown', 'no_ref', False)
+    if _truthy(_get(c, 'proof_waiting')):
+        return (key, 'unknown', _V12_WAITING, False)
     if key == 'ic_no' and _word(_get(c, 'proof_name_status')) in _V12_READ_WORDS:
         return (key, 'unknown', _V12_NOT_PRINTED, False)
     return (key, 'not', _V12_UNREADABLE, False)

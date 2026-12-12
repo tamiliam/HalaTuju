@@ -447,18 +447,19 @@ def _no_route_score():
 
 def _over_limit_item(application):
     """The Rule not met line: the per-person income read against the per-person share of the line. An
-    amount still unread leaves the sum of the read ones, which is already over. The amounts are the ones the
-    card counted (``card_income``), so the line and the card agree."""
+    amount still unread leaves the sum of the counted ones, which is already over. The amounts are the ones the
+    card counted (``counted`` on its Within limit entry), so the line and the card agree."""
+    from .card_chips_income import income_card_input
     from .income_engine import effective_working_members, income_headroom
     from .income_engine.amounts import household_income_line
-    from .income_informal_cap import card_income
     members = effective_working_members(application, any_route=True)
     _band, ctx = income_headroom(application, members)
     amount, ceiling = ctx.get('per_capita'), ctx.get('per_capita_ceiling')
     if amount is None or ceiling is None:
         size = application.profile.household_size      # over the limit needs a line, and a line a size
-        read = [card_income(application, m, members)[0] for m in members]
-        amount = round(sum(a for a in read if a is not None) / size, 2)
+        counted = [a for r in income_card_input(application) if r.get('over_limit')
+                   for e in r['entries'] for a in e.get('counted') or ()]
+        amount = round(sum(counted) / size, 2)
         ceiling = round(household_income_line(application) / size, 2)
     return _item('income_above_b40_line', amount=amount, ceiling=ceiling)
 
@@ -505,6 +506,14 @@ def place_income_card(application, facts):
     return facts
 
 
+#: The builders' lines that say the income is only probable, or not settled. They speak for the tapped
+#: route, so they are off a card the points call Certain (lead ruling 2026-12-12): a reason never argues
+#: with the band. ``income_declared_probable`` is placed by the points themselves. A Waiting card keeps them:
+#: it is held below Certain (``_set_card_band``).
+NOT_ON_CERTAIN = frozenset({'income_salary_unsure', 'income_salary_probable', 'income_declared_probable',
+                            'income_unverified_needs_interview'})
+
+
 def _place_income_fact(application, fact):
     from . import income_informal_cap
     from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
@@ -518,6 +527,9 @@ def _place_income_fact(application, fact):
     elif score['has_proof']:
         settled.add('income_earner_undeclared')
     _set_card_band(fact, score)
+    if score['band'] == CERTAIN and not score['waiting']:
+        settled |= NOT_ON_CERTAIN
+        fact['evidence'] = [i for i in fact['evidence'] if i['code'] not in NOT_ON_CERTAIN]
     items = [i for i in fact['unresolved'] if i['code'] not in settled]
     if score['band'] == RULE_NOT_MET:
         items = [_over_limit_item(application)] + items

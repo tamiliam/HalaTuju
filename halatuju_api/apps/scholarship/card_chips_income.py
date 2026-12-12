@@ -80,14 +80,30 @@ def income_chip_rows(payload) -> dict:
     return {'old': old, 'new': [(r[0], doc_chips.STATES[r[1]]) for r in rows]}
 
 
-def _earner_ic_rows(doc, p, c, informal):
+def _proof_still_reading(doc, c, s, proof=None) -> bool:
+    """True when the income document this card is compared with (``proof``, else the one the served check
+    names in ``proof_kind``) is still being read, or our read service failed on it (the income document's
+    own Waiting rule). Principle 10: it then gives the IC no colour."""
+    from .doc_chips_income import _v12_waiting
+    from .income_engine import _cluster_docs
+    kind = c.get('proof_kind')
+    if proof is None and kind:
+        proof = (latest_doc(doc.application, 'str') if kind == 'str'
+                 else _cluster_docs(doc.application, c.get('member') or '', kind).first())
+    return proof is not None and _v12_waiting(_income_payload(proof, s))
+
+
+def _earner_ic_rows(doc, p, c, informal, s=None, proof=None):
     """The earner's IC rows. Route 3 (``informal``): the served check with the support letter's ``proof_*``
-    words laid over it (``support_letter_proof``) when there is one to compare."""
+    words laid over it (``support_letter_proof``) when there is one to compare. Else the income document's
+    own Waiting state goes with the check (``_proof_still_reading``)."""
     from . import doc_chips_identity
     if informal:
         from .income_engine.identity_checks import support_letter_proof
         proof = support_letter_proof(doc, c)
         c = c if proof is None else dict(c, **proof)
+    elif _proof_still_reading(doc, c, s, proof):
+        c = dict(c, proof_waiting=True)
     return doc_chips_identity.v11_parent_ic_rows(p, c, informal=informal)
 
 
@@ -171,7 +187,7 @@ def served_income_chips(doc, serializer) -> dict | None:
         informal = bool(member) and not c.get('proof_kind') and member_is_informal(app, member)
         rows = _scored_ic_rows(doc, serializer)
         if rows is None:
-            rows = _earner_ic_rows(doc, p, c, informal) + _name_link_rows(app, member, p, serializer)
+            rows = _earner_ic_rows(doc, p, c, informal, serializer) + _name_link_rows(app, member, p, serializer)
     elif dt == 'birth_certificate':
         track, c = 'relationship', p.get('bc_check')
         if not isinstance(c, dict):
@@ -268,7 +284,7 @@ def _parent_ic_entry(application, member, s, informal=False, proof=None):
     if not informal:
         c = _ic_check_against(doc, c, proof)
         p = dict(p, income_ic_check=c)
-    return _entry('parent_ic', _earner_ic_rows(doc, p, c, informal)), p
+    return _entry('parent_ic', _earner_ic_rows(doc, p, c, informal, s, proof)), p
 
 
 def _str_holder(application, str_doc) -> str:
@@ -309,15 +325,17 @@ def _income_proof_rows(doc, p):
     """The payslip's or EPF's rows, with the Type row the serializer keeps back (a suspect slip is not shown
     as a chip). Same facts as the live rules: an informal slip with no stamp, signature or issuing body is
     red like a support letter (key document, Route 3 Type; ruling 2A), one not checked for them yet is grey
-    like a letter's, and a slip flagged as possibly fake (``proof_flagged``, TD-410) is amber. An approved
-    informal slip keeps counting, with no Type row."""
+    like a letter's (also when our own approval read gave up after its retry window, ``approval_expired``: our
+    fault is never a red, and the card does not change because a clock ran out), and a slip flagged as
+    possibly fake (``proof_flagged``, TD-410) is amber. An approved informal slip keeps counting, with no Type
+    row."""
     from .doc_chips_income import _V12_NOT_SERVED, _V12_UNAPPROVED, v11_income_proof_rows
-    from .income_declaration import approval_missing, approval_unchecked
+    from .income_declaration import approval_expired, approval_missing, approval_unchecked
     from .income_shown import proof_flagged
     rows = v11_income_proof_rows(p)
     if any(r[0] == 'type' for r in rows):
         return rows
-    if approval_unchecked(doc):
+    if approval_unchecked(doc) or approval_expired(doc):
         return [('type', 'unknown', _V12_NOT_SERVED, False), *rows]
     if approval_missing(doc):
         return [('type', 'not', _V12_UNAPPROVED, False), *rows]
@@ -360,8 +378,10 @@ def _earner_entries(application, member, s, bc, gl):
 
 def _salary_route(application, members, s, bc, gl):
     from . import doc_chips_income, income_informal_cap
+    from .income_engine import declared_amount
     from .income_engine.amounts import household_income_line
     entries, items, unread, still_reading, informal = [], [], [], [], []
+    claimed = []        # the items again, an unproven typed amount counted: for the rule only, never for the proof
     for member in members:
         earner = _earner_entries(application, member, s, bc, gl)
         proof = earner[0]
@@ -374,13 +394,22 @@ def _salary_route(application, members, s, bc, gl):
             unread.append({'doc': first['doc'], 'member': member})
             still_reading.append(_proof_waiting(proof))
         items.append({'amount': amount, 'state': 'unreadable' if amount is None else 'read'})
-    limit = doc_chips_income.v11_within_limit(items, household_income_line(application))
+        typed = declared_amount(application, member) if amount is None and not _proof_waiting(proof) else None
+        claimed.append(items[-1] if typed is None else {'amount': float(typed), 'state': 'read'})
+    line = household_income_line(application)
+    limit = doc_chips_income.v11_within_limit(items, line)
+    if not limit['over_limit']:
+        # The rule is checked on the papers, and not only there (key document, principle 8): a typed amount with
+        # no paper never helps (it stays unread), but one that is over the line by itself is over the line.
+        typed_limit = doc_chips_income.v11_within_limit(claimed, line)
+        limit, items = (typed_limit, claimed) if typed_limit['over_limit'] else (limit, items)
     row = limit['row']
     if unread and all(still_reading) and not limit['over_limit']:
         # Principle 10: a document still being read gives no colour, so the sum waits too (never red).
         row = (row[0], 'unknown', 'pending', False)
     entries.append(income_informal_cap.flag(
-        dict(_entry('within_limit', [row]), doc='within_limit', unread=unread), informal))
+        dict(_entry('within_limit', [row]), doc='within_limit', unread=unread,
+             counted=[i['amount'] for i in items if i['amount'] is not None]), informal))
     return {'kind': 'salary', 'entries': entries, 'over_limit': limit['over_limit']}
 
 

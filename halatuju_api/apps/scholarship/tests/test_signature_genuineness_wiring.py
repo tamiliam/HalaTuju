@@ -57,11 +57,21 @@ class TestSuspectRidesSoftCapAndFlag(_Base):
         self.assertEqual(facts[0]['status'], 'review')
         self.assertIn('document_not_genuine', [i['code'] for i in facts[0]['unresolved']])
 
-    def test_suspect_never_upgrades_a_gap(self):
-        self._slip({'status': 'suspect'})
-        facts = _apply_genuineness_ladder(self.app, [{'fact': 'academic', 'status': 'gap',
-                                                    'evidence': [], 'unresolved': []}])
-        self.assertEqual(facts[0]['status'], 'gap')      # soft: never fails on genuineness alone
+    def test_suspect_never_upgrades_a_cant_verify_card(self):
+        # Request #90: the points set the band, so the case is a real one: a slip nothing could be read off is
+        # Can't verify (key document v1.3, line 90), and a suspect flag on it never lifts that.
+        from apps.scholarship.verdict_engine import build_verdict
+
+        def academic():
+            return next(f for f in build_verdict(self.app) if f['fact'] == 'academic')
+        slip = self._slip({'status': 'likely_genuine', 'probability': 0.80})
+        slip.vision_run_at = timezone.now()
+        slip.vision_fields = dict(slip.vision_fields, fields={}, student_verdict='unreadable', error='')
+        slip.save()
+        self.assertEqual((academic()['status'], academic()['band']), ('gap', 'unverifiable'))
+        slip.vision_fields = dict(slip.vision_fields, authenticity={'status': 'suspect', 'probability': 0.04})
+        slip.save()
+        self.assertEqual((academic()['status'], academic()['band']), ('gap', 'unverifiable'))
 
     def test_suspect_fires_officer_flag(self):
         self._slip({'status': 'suspect', 'doc_seen': 'results_slip'})

@@ -1391,10 +1391,11 @@ class TestIncomeDeclared(TestCase):
     def test_valid_str_accepts_declared_into_per_capita(self):
         self._str()                              # 1500 / 4 = 375 < 1584
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'review')  # #374: a declared amount is never Certain (was verified)
-        self.assertIn('income_declared_probable', _codes(f['unresolved']))
-        self.assertIn('income_declared_accepted_str', _codes(f['evidence']))
-        self.assertIn('income_per_capita_ok', _codes(f['evidence']))
+        # Owner ruling i1 (#374, 12 Dec; key document v1.3, line 470): "A route that does not need it (for
+        # example a clean STR) can still be Certain." The STR settles the card, so no line speaks of the
+        # declared amount (was Probable with income_declared_probable).
+        self.assertEqual(f['status'], 'verified')
+        self.assertNotIn('income_declared_probable', _codes(f['unresolved']) + _codes(f['evidence']))
 
     def test_support_doc_accepts_declared_when_no_str(self):
         # V1 (#2): a support doc backs the declared income only when it READ (student_verdict='ok').
@@ -1413,17 +1414,35 @@ class TestIncomeDeclared(TestCase):
         f = _facts(self.app)['income']
         self.assertNotIn('income_declared_accepted_evidenced', _codes(f['evidence']))
 
-    def test_declared_over_line_is_gap_red(self):
-        # A declared figure accepted by STR but over the line → gap/RED (V5 #10: over = red on
-        # both routes; advisory — the tile is red but nothing auto-rejects).
+    def _declare_over_the_line(self):
         self.profile.household_size = 1
         self.profile.save()
         self.app.income_declared = {'father': 5000}   # 5000 / 1 = 5000 >= 1584
         self.app.save()
+
+    def test_an_approved_str_wins_over_a_declared_wage_over_the_line(self):
+        # Owner ruling q2a (key document v1.3, line 434): "An approved STR for this year is the government's
+        # own means test, so Status and Year answer the limit question." Was gap with income_above_b40_line.
+        self._declare_over_the_line()
         self._str()
         f = _facts(self.app)['income']
-        self.assertEqual(f['status'], 'gap')
-        self.assertIn('income_above_b40_line', _codes(f['unresolved']))
+        self.assertEqual(f['status'], 'verified')
+        self.assertNotIn('income_above_b40_line', _codes(f['unresolved']))
+
+    def test_declared_over_line_with_no_str_is_red(self):
+        # No STR: the typed wage alone is over the line (key document v1.3, line 93: the rule is checked on
+        # what the document shows, "not only on what the student typed"). The line names the typed figure.
+        self._declare_over_the_line()
+        f = _facts(self.app)['income']
+        self.assertEqual((f['status'], f['band']), ('gap', 'ruleNotMet'))
+        over = [i for i in f['unresolved'] if i['code'] == 'income_above_b40_line']
+        self.assertEqual([i['params'] for i in over], [{'amount': 5000, 'ceiling': 1584}])
+
+    def test_a_declared_wage_under_the_line_never_helps_with_no_paper(self):
+        # The other half: with no support document the typed RM1,500 stays unread, so Within limit is red.
+        f = _facts(self.app)['income']
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
+        self.assertNotIn('income_above_b40_line', _codes(f['unresolved']))
 
 
 class TestSalaryRouteStrSettle(TestCase):

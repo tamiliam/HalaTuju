@@ -143,10 +143,15 @@ class SlipReviewR2Tests(SimpleTestCase):
         base = slip(name_status='mismatch', nric='', nric_status='no_ref')
         for extra in ({'vision_fields': {'student_verdict': 'review_manually'}},       # deferred
                       {'vision_fields': {}},                                         # never ran
-                      {'vision_fields': READ, 'vision_run_at': None},                # not run yet
+                      {'vision_fields': {'student_verdict': 'ok'}, 'vision_run_at': None},     # not run yet
                       {'vision_fields': READ, 'vision_error': 'All AI models failed: invented'}):  # ours
             with self.subTest(extra=extra), _today():
                 self.assertEqual(V.v11_income_proof_rows(dict(base, **extra)), pending)
+        # Read fields are judged even with no read stamp: a read from before the stamp existed is never read
+        # again, so it would wait for ever (request #90 P2f2c3, ruling 4; read_errors).
+        with _today():
+            rows = V.v11_income_proof_rows(dict(base, vision_fields=READ, vision_run_at=None))
+        self.assertEqual(rows[0], ('name', 'not', 'mismatch', False))
 
     def test_ic_no_when_no_number_was_read_r2_s_f(self):
         base = slip(nric='', nric_status='no_ref')
@@ -337,7 +342,7 @@ class SupportDocReviewR1Tests(SimpleTestCase):
                    ('ic_no', 'unknown', 'pending', False)]
         no_verdict = dict(support(read_status='unread'), vision_fields={})
         self.assertEqual(V.v11_support_doc_rows(no_verdict), pending)
-        not_run = dict(support(read_status='unread'), vision_run_at=None)
+        not_run = dict(support(read_status='unread'), vision_run_at=None, vision_fields={})
         self.assertEqual(V.v11_support_doc_rows(not_run), pending)
         # a read that FAILED (an error is served) is red, not waiting
         failed = dict(support(read_status='unread'), vision_fields={}, vision_error='InventedError')
@@ -534,8 +539,10 @@ class EarnerIcTests(SimpleTestCase):
         self.assertEqual(I.v11_parent_ic_rows(doc, c), pending)
         doc, c = parent(readable=False, nric='')
         self.assertEqual(I.v11_parent_ic_rows(dict(doc, vision_run_at=None), c), pending)
-        # a read that failed is not waiting: red as before
-        self.assertEqual(I.v11_parent_ic_rows(dict(doc, vision_run_at=None, vision_error='InventedError'), c),
+        # our read service failed on it: Waiting too, as the Identity card (read_errors.is_ic_service_error)
+        self.assertEqual(I.v11_parent_ic_rows(dict(doc, vision_error='503 service unavailable'), c), pending)
+        # a file that cannot be opened is not waiting: red as before
+        self.assertEqual(I.v11_parent_ic_rows(dict(doc, vision_run_at=None, vision_error='Bad image data.'), c),
                          [('name', 'not', 'not_readable', False), ('ic_no', 'not', 'not_readable', False)])
 
     def test_raw_mismatch_rule_r2_s_d(self):
