@@ -220,3 +220,24 @@ class TheIncomeSlotMoveReadsPage1Only(TestCase):
         self.assertEqual(seen, [slip])
         doc.refresh_from_db()
         self.assertEqual(doc.doc_type, 'salary_slip')
+
+
+class TheEpfKeptTextReparseReadsPage1Only(TestCase):
+    """`reparse_epf_kept_text` re-reads page 1 of a kept multi-page salary read (the text the reader saw), so an
+    EPF table on page 2 is never reparsed."""
+
+    def test_an_epf_page_2_is_never_reparsed(self):
+        from django.utils import timezone
+
+        from apps.scholarship.management.commands.reparse_epf_kept_text import Command
+        from apps.scholarship.models import ApplicantDocumentOcrText
+        doc = create_document(application=make_application('submitted'), doc_type='epf',
+                              household_member='father', storage_path='x/v2a-kept', content_type='application/pdf')
+        slip, epf = 'PAYMENT VOUCHER\nPay to: Test Payee', 'KWSP PENYATA AHLI\nCaruman Ahli 2026'
+        ApplicantDocumentOcrText.objects.create(document=doc, text=PAGE_BREAK.join([slip, epf]),
+                                                source='vision_ocr', stored_at=timezone.now())
+        cmd = 'apps.scholarship.management.commands.reparse_epf_kept_text.'
+        with patch(cmd + 'supporting_read_context', return_value={}), \
+             patch(cmd + 'read_fields_offline', return_value={'error': 'stop'}) as read:
+            Command._plan(doc)
+        self.assertEqual(read.call_args.kwargs['text'], slip)

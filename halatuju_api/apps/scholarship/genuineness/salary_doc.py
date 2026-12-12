@@ -272,13 +272,15 @@ def voucher_markers(tn) -> bool:
 #: #88 v2a review round 1: the pay month is read only IN a wage line: on one line of the page, after a wage word
 #: (`_PAY`), up to a date / reference word (`_WAGE_LINE_STOP`). A month name with its year anywhere there counts
 #: (Malay, English, abbreviated); a numeric MM YYYY only right after the wage word (and its link word). Several:
-#: the latest, by year then month.
+#: the latest, by year then month. A day-dated month ("paid on 5 April 2026") is a payment date, never the pay month
+#: (review round 2).
 _MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
               'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
 _PAY_RE = re.compile(_PAY)
 _WAGE_LINE_STOP = re.compile(r'\b(?:TARIKH|DATE|DATED|NO|NOMBOR|REF|REFERENCE|RUJUKAN|PV|VOUCHER|BAUCAR|BAUCER)\b')
-_NAMED_YM_RE = re.compile(r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
-_NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
+_NOT_A_DAY = r'(?<!\b\d )(?<!\b\d\d )'          # a day number before the month: a payment date (a year may stand there)
+_NAMED_YM_RE = re.compile(_NOT_A_DAY + r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
+_NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?' + _NOT_A_DAY + r'(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
 _MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
                 'November', 'December')
 

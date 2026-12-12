@@ -129,6 +129,14 @@ class TheMonthIsTheWageLines(SimpleTestCase):
         same_line = 'BAUCAR BAYARAN\nBayar kepada: Test Payee\nGaji bulan Mac Tarikh 5 April 2026\nRM 950.00'
         self.assertEqual(voucher_period(same_line), '')
 
+    def test_a_day_dated_month_in_the_wage_line_is_a_payment_date_never_the_pay_month(self):
+        for desc in ('Being payment of salary for March 2026 paid on 5 April 2026',
+                     'Salary for March 2026 credited 30 April 2026'):
+            with self.subTest(desc=desc):
+                self.assertEqual(wage_line_month(desc), (2026, 3))
+                self.assertEqual(voucher_period(_join(OFFICE, _voucher(desc))), 'March 2026')
+        self.assertIsNone(wage_line_month('salary paid 5 April 2026'))      # its only month is day-dated: no override
+
     def test_two_months_in_one_wage_line_take_the_latest(self):
         self.assertEqual(wage_line_month('Gaji bulan Mac 2026 dan April 2026'), (2026, 4))
         self.assertEqual(wage_line_month('Bayaran gaji Dis 2025 - Jan 2026'), (2026, 1))
@@ -137,6 +145,12 @@ class TheMonthIsTheWageLines(SimpleTestCase):
         text = _join(OFFICE, _voucher('Gaji bulan Jan 2026'), _voucher('Gaji bulan Dis 2025'))
         self.assertEqual(voucher_period(text), 'January 2026')
         self.assertEqual(deciding_page(text), _voucher('Gaji bulan Jan 2026'))
+
+    def test_a_tie_keeps_the_earlier_page(self):
+        first, second = _voucher('Gaji bulan Mac 2026'), _voucher('Being payment of salary for March 2026')
+        text = _join(OFFICE, first, second)
+        self.assertEqual(salary_genuineness(text)['markers']['page'], 2)
+        self.assertEqual(deciding_page(text), first)
 
     def test_the_latest_qualifying_page_wins_whatever_the_order(self):
         text = _join(OFFICE, _voucher('Being payment of salary for April 2026'), _voucher('Gaji bulan Feb 2026'))
