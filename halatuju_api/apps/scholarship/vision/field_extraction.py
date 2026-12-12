@@ -14,7 +14,7 @@ from ..income_declaration import read_approval as _read_approval
 from ..read_errors import EMPTY_ANSWER, OCR_SERVICE_FAILED, is_ai_service_error, is_ocr_service_error, read_deferred
 from .authenticity import add_read_authenticity
 from .higher_pages import STAMP_KEY as _HIGHER_PAGES_KEY
-from .higher_pages import add_later_pages
+from .higher_pages import add_later_pages, keep_later_cgpa
 from .judge import _any_field_filled, doc_student_verdict
 from .ocr import _doc_usage_ctx
 from .warning_topics import KEY as _WARNING_TOPICS_KEY
@@ -413,6 +413,7 @@ def _store_field_read(doc, result):
                        doc.id, result['error'])
         return {**result, 'stale_kept': True}
     keep_stored_authenticity(doc, prior, result)          # TD-407: never a score replaced by silence
+    keep_later_cgpa(doc, prior, result)                   # nor a later page's CGPA by a failed later-pages call
     doc.vision_fields = result
     doc.vision_fields_run_at = timezone.now()
     doc.save(update_fields=['vision_fields', 'vision_fields_run_at'])

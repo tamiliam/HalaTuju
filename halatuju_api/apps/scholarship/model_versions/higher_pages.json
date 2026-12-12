@@ -3,5 +3,10 @@
     "digest": "4a79600bc9c2ae8d64a133ae0c9e39600517ecc350993c52974daa438dc5515b",
     "note": "First version (2026-12-12): after an AI read of page 1 of a higher-results PDF of two pages or more, one more call shows pages 1 to 4 at high detail and the latest printed cumulative CGPA (never the highest, never a semester average) replaces page 1's. Only cgpa and cgpa_label can change. A page of another student, another document or another enrolment is refused; a page that prints no student continues page 1. Any failure keeps page 1's read.",
     "also_ok": []
+  },
+  "1.1.0": {
+    "digest": "560446e17ff0d281d482014f83e5a13b89b1ca386485ea2b98ad614132e9e421",
+    "note": "Adversarial review round 1 (2026-12-12; 1.0.0 was never live). A figure the pages do not settle never fills a CGPA page 1 did not give. A file over 4 pages is shown as page 1 and its last three. A nameless page is refused when its college or programme differs, or when it follows hidden pages and nothing links it to page 1. The stored name alone decides whose page it is. Minimum, pass-mark, target and predicted figures are never used; dotted labels are. An unused figure under an unclear label, semesters that run backwards, a page repeated later and two readings of page 1 that differ are flagged. Two tries at most (25 s, then 20 s on the next model). A failed call keeps the later page's CGPA already stored.",
+    "also_ok": []
   }
 }

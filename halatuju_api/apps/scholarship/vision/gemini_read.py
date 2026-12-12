@@ -101,7 +101,7 @@ def doc_read_cascade(doc_type: str) -> list:
 
 def _call_gemini_json(prompt: str, schema: dict, *, image: Optional[bytes] = None,
                       mime_type: str = 'image/jpeg', images=None, media_resolution=None,
-                      with_model: bool = False, models=None) -> dict:
+                      with_model: bool = False, models=None, timeout_ms: Optional[int] = None) -> dict:
     """Structured-output Gemini call → parsed JSON dict, or {'_error': msg}. This is
     the single seam tests @patch. Reuses profile_engine's model cascade + key guard.
     Pass ``image`` (raw bytes) for a multimodal read — Gemini sees the picture, not
@@ -110,7 +110,8 @@ def _call_gemini_json(prompt: str, schema: dict, *, image: Optional[bytes] = Non
     the image detail (the offer reader, S4 — the default sends every image as 258 tokens);
     ``with_model`` adds ``_model`` (the cascade model that answered) to the answer. ``models``
     replaces the cascade (Gemini Phase 2 Option A: the jobs kept on 2.5 Flash pass
-    ``profile_engine.FLASH_25_CASCADE``); left out, it is ``profile_engine.MODEL_CASCADE``."""
+    ``profile_engine.FLASH_25_CASCADE``); left out, it is ``profile_engine.MODEL_CASCADE``.
+    ``timeout_ms`` limits each model's call (`higher_pages`); left out, the client sets no limit."""
     api_key = getattr(settings, 'GEMINI_API_KEY', '') or ''
     if not api_key:
         return {'_error': 'AI service not configured (missing API key)'}
@@ -120,7 +121,8 @@ def _call_gemini_json(prompt: str, schema: dict, *, image: Optional[bytes] = Non
     except ImportError:
         return {'_error': 'AI module not installed'}
     from ..profile_engine import MODEL_CASCADE
-    client = genai.Client(api_key=api_key)
+    limit = {'http_options': types.HttpOptions(timeout=timeout_ms)} if timeout_ms else {}
+    client = genai.Client(api_key=api_key, **limit)
     parts = list(images or []) + ([(image, mime_type)] if image is not None else [])
     contents = [types.Part.from_bytes(data=d, mime_type=m) for d, m in parts] + [prompt] if parts else prompt
     extra = {'media_resolution': media_resolution} if media_resolution else {}

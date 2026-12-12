@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-11.4'   # Request #90 Sprint 1+2 (idA: IC No weight moves only when no IC is printed) on Data Safety's .3.
+VERDICT_ENGINE_VERSION = '2026-12-12.1'   # One list of cumulative CGPA labels (cgpa_labels): HPNM, CPA, OVERALL, KESELURUHAN, TERKUMPUL, dotted.
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.

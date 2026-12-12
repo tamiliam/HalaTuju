@@ -238,7 +238,8 @@ _KNOWN_GAPS = {
     'higher_pages': {   # the same shared call and page preparation as semester_reader
         f'{_VISION}:_call_gemini_json': _TRANSPORT,
         f'{_VISION}:_is_pdf': _TRANSPORT,
-        **{f'apps/scholarship/pdf_pages.py:{n}': _TRANSPORT for n in ('pdf_page_count', 'pdf_page_pngs')},
+        **{f'apps/scholarship/pdf_pages.py:{n}': _TRANSPORT for n in (
+            'pdf_page_count', 'pdf_page_pngs', '_checked', '_render')},
         f'{_VISION}:extract_document_fields via {_HIGHER_PIN}': _FIELD_READER,
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
     },

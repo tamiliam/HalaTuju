@@ -30,7 +30,7 @@ MODELS = {
             'criteria_read', 'shortlisting', 'birth_state', 'results_route', 'family_earners', 'family_old_words',
             # Request #90 P2b2: the card points set the I/A/P bands, from the v1.1 chips of the ONE adapter
             'card_chips', 'card_points', 'academic_document_rule', 'doc_chips_academic', 'doc_chips_identity',
-            'doc_chips_offer')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
+            'doc_chips_offer', 'cgpa_labels')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
         'pins': [(f'{_G}/{mod}.py', n) for mod, names in (  # read by offer_private (IPTS) and pathway_engine
             ('offer_reading', ('_PRIVATE_BODIES', '_PRIVATE_SIGNS', '_TAG', '_TIE_UP', '_public_names')),
             ('offer_signatures', ('_IIUM_EN', '_UA_NAMES')), ('offer_confirmations', ('_NO_PRIVATE_WING',
@@ -146,11 +146,11 @@ MODELS = {
     },
     'higher_pages': {   # the later pages of a higher-results PDF: the latest cumulative CGPA
         'constant': (f'{_APP}/vision/higher_pages.py', 'HIGHER_PAGES_VERSION'),
-        'files': [f'{_APP}/vision/higher_pages.py', f'{_APP}/results_kind.py'],
+        'files': [f'{_APP}/vision/higher_pages.py', f'{_APP}/results_kind.py', f'{_APP}/cgpa_labels.py'],
         'pins': [(f'{_APP}/profile_engine.py', 'MODEL_CASCADE'), (f'{_APP}/name_order.py', 'patronymic_reversed'),
-                 (f'{_APP}/read_errors.py', 'EMPTY_ANSWER')]
+                 (f'{_APP}/read_errors.py', 'EMPTY_ANSWER'), (f'{_APP}/read_errors.py', 'is_ai_service_error')]
         + [(f'{_APP}/vision/{f}.py', n) for f, n in (
-            ('gemini_read', 'semester_ask'), ('gemini_read', '_WARNING_VOICE'), ('judge', '_any_field_filled'),
+            ('gemini_read', '_WARNING_VOICE'), ('judge', '_any_field_filled'),
             ('names', 'name_match'), ('names', '_split_glued_markers'), ('names', 'canonical_name_tokens'),
             ('schemas', '_STR'), ('schemas', '_enum'), ('semester_read', 'MAX_PAGES'),
             ('semester_read', 'MEDIA_RESOLUTION'), ('semester_read', 'cgpa_text'),

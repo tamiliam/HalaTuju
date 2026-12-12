@@ -95,6 +95,7 @@ _CALL_SITES = {
     'scholarship/genuineness/sample_stamp.py': {'_SCHEMA'},
     'scholarship/genuineness/supporting_doc.py': {'schema'},  # (both pairs are in `_all_schemas`)
     'scholarship/vision/gemini_read.py': {'_IC_GEMINI_SCHEMA', 'schema'},
+    'scholarship/vision/higher_pages.py': {'SCHEMA'},  # the later pages of a higher-results PDF, its own limits
 }
 
 
