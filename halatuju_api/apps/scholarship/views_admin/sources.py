@@ -34,9 +34,9 @@ def _people_dicts(admin, source_ids):
 
 def _person_dict(admin, person, phone=None):
     """The source's ACTIVE person for the Sources row (one person per source, Invitations I2,
-    2026-11-08), or None. `manageable` is `source_invite.manageable` — the same check the Remove
-    endpoint (`admin/source-users/<id>/revoke/`) enforces, so the row never offers a link the
-    server refuses. `joined_at` is their first sign-in; None while they are still waiting.
+    2026-11-08), or None. `manageable` is `source_invite.manageable_on_sources` (`sources.edit` + the
+    same-organisation fence; TD-964 (ii), 12 Dec 2026) — the same check the Remove endpoint
+    (`admin/source-users/<id>/revoke/`) enforces, so the row never offers a link the server refuses. `joined_at` is their first sign-in; None while they are still waiting.
     `phone` is the person's OWN (their Profile), which the inviting organisation sees (owner,
     2026-10-31) — it moved here with them from the Invitations "Signed in" table."""
     if person is None:
@@ -47,7 +47,7 @@ def _person_dict(admin, person, phone=None):
         'name': person.name,
         'email': person.email,
         'joined_at': person.first_seen_at.isoformat() if person.first_seen_at else None,
-        'manageable': source_invite.manageable(admin, person),
+        'manageable': source_invite.manageable_on_sources(admin, person),
         'phone': phone,
     }
 

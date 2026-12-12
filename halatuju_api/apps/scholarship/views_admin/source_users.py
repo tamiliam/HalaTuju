@@ -14,8 +14,10 @@ Roadmap: `docs/plans/2026-10-30-source-sign-in-roadmap.md`. The rules are in
   a second check inside them would be a second place for the staff rules to drift. Cancel of a
   WAITING invitation is the existing `admin/invitations/<id>/cancel/`, which takes a source one.
 
-⚠ WHO: a super (any organisation's source) or an organisation admin (its OWN organisation's
-sources). Admin, finance, reviewer, QC: 403. Another organisation's source or source user: 404.
+⚠ WHO: a super (any organisation's source), or a holder of the PAGE's key for its OWN organisation's
+sources: Invite and Resend (Invitations page) ask `invitations.edit`; Remove (Sources page) asks
+`sources.edit` (owner pick, 12 Dec 2026, TD-964 (ii)). Without the key: 403. Another organisation's
+source or source user: 404.
 """
 import logging
 
@@ -226,19 +228,32 @@ def source_kind_extras(admin, org_id):
 
 
 class _SourceUserBase(_AdminBase):
-    """The gate both source-user endpoints share: super or org_admin (else 403), and a source user
-    this caller may manage (else 404 — another organisation's id must confirm nothing)."""
+    """The gate both source-user endpoints share: the PAGE's key (else 403), and a source user this
+    caller may manage (else 404 — another organisation's id must confirm nothing).
+
+    Which page a door belongs to is fixed HERE, per endpoint, on the server — never by a client flag
+    (owner pick, 12 Dec 2026, TD-964 (ii)). Resend sits on the Invitations page, so it asks Invitations
+    Change (`source_invite.may_invite` / `manageable`); Remove sits on the Sources page, so it asks
+    Sources Change (`_SourcesBase.may_open` / `source_invite.manageable_on_sources`). Each subclass sets
+    `on_sources_page`."""
+
+    #: True: the Sources page's door (`sources.edit`). False: the Invitations page's (`invitations.edit`).
+    on_sources_page = False
 
     def _target(self, request, pk):
         from .. import source_invite
         admin = self.get_admin(request)
         if not admin:
             return None, None, self._deny()
-        if not source_invite.may_invite(admin):
+        if self.on_sources_page:
+            may_act, may_manage = _SourcesBase.may_open, source_invite.manageable_on_sources
+        else:
+            may_act, may_manage = source_invite.may_invite, source_invite.manageable
+        if not may_act(admin):
             return None, None, self._deny_role()
         target = (PartnerAdmin.objects.select_related('source', 'source__organisation')
                   .filter(pk=pk, role=PartnerAdmin.SOURCE_ROLE).first())
-        if not source_invite.manageable(admin, target):
+        if not may_manage(admin, target):
             return None, None, _error('not_found', status.HTTP_404_NOT_FOUND)
         return admin, target, None
 
@@ -275,7 +290,12 @@ class AdminSourceUserResendView(_SourceUserBase):
 class AdminSourceUserRevokeView(_SourceUserBase):
     """POST admin/source-users/<id>/revoke/ — switch a source user off (an invitation still waiting
     is withdrawn with it). 200 `{id, is_active: false, message}`; 400 `not_active`; 404. The way
-    back is to invite the same address again for the same source (`source_invite.invite`)."""
+    back is to invite the same address again for the same source (`source_invite.invite`).
+
+    The Sources page's Remove (the only page that calls it): Sources Change + the same-organisation
+    fence (owner pick, 12 Dec 2026, TD-964 (ii); it asked Invitations Change before)."""
+
+    on_sources_page = True
 
     def post(self, request, pk):
         from .. import source_invite

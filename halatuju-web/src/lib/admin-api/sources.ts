@@ -28,7 +28,8 @@ export async function getOrgs(options?: ApiOptions) {
 
 /** The source's ACTIVE person on its Sources row (Invitations I2, 2026-11-08: one person per
  *  source). `joined_at` is their first sign-in, null while still waiting. `manageable` is the
- *  server's `source_invite.manageable` — the same check `revokeSourceUser` enforces. */
+ *  server's `source_invite.manageable_on_sources` (Sources Change + the same organisation; P1, 12 Dec
+ *  2026) — the same check `revokeSourceUser` enforces. */
 export interface SourcePerson {
   id: number
   name: string
@@ -96,6 +97,23 @@ export async function updateSource(
   options?: ApiOptions,
 ) {
   return adminMutate<SourceItem>(`/api/v1/admin/scholarship/sources/${id}/`, 'PATCH', data, options)
+}
+
+/** A witness choice on the application's Witness card: one of its OWN organisation's switched-on sources. */
+export interface WitnessChoice {
+  id: number
+  code: string
+  name: string
+}
+
+/**
+ * The Witness card's choices (P1, TD-967, 12 Dec 2026): served by the witness route itself, behind the
+ * same door as `assignWitness` (Applications Change + the organisation fence), so the card needs no
+ * Sources read. Only the application's own organisation's active, switched-on sources.
+ */
+export async function getWitnessChoices(applicationId: number, options?: ApiOptions) {
+  return adminFetch<{ sources: WitnessChoice[] }>(
+    `/api/v1/admin/scholarship/applications/${applicationId}/witness/`, options)
 }
 
 /** Assign (code/id) or clear (null) the witness-organisation override for an application. */

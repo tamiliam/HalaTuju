@@ -24,8 +24,9 @@ import { SignInBadge, Toggle } from '@/components/sources/shared'
 // details are then its own (its console's Profile) and a change is refused 409 `managed_by_source`.
 // The Active toggle stays the organisation's.
 // ⚠ THE SOURCE'S PERSON IS SHOWN — AND REMOVED — HERE (owner ruling 2026-11-08, Invitations I2): one
-// person per source, named beside the sign-in badge, with a red Remove for super / org_admin where
-// the server says `manageable`. Same confirm and same endpoint (`revokeSourceUser`) the Invitations
+// person per source, named beside the sign-in badge, with a red Remove for a holder of Sources Change
+// (`sources.edit`; owner, 12 Dec 2026, P1 / TD-964 (ii) — it was Invitations Change) where the server
+// says `manageable`. Same confirm and same endpoint (`revokeSourceUser`) the Invitations
 // "Signed in" table used; that table is gone, so Invitations lists the waiting only on every tab.
 // Reuses PartnerOrganisation.phone /
 // contact_person / contact_email (NOT a separate contact_phone column). The active-in-apply
@@ -72,6 +73,9 @@ export default function SourcesPage() {
   // Inviting (and so adding) a source: the server's `invitations` door (`source_invite.may_invite`,
   // `invitations.edit`) since T5c. TD-623: the served keys only, no role list.
   const canInvite = holdsDoor(role, 'invitations')
+  // Removing the source's person HERE: this page's own Change, the server's `sources` door (`sources.edit`;
+  // owner, 12 Dec 2026, P1 / TD-964 (ii)). Invite and Resend stay on Invitations with `invitations.edit`.
+  const canRemovePerson = holdsDoor(role, 'sources')
 
   const [sources, setSources] = useState<SourceItem[]>([])
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -163,7 +167,7 @@ export default function SourcesPage() {
   }
 
   /** Who signs in for the source (or is invited and waiting), beside its badge; Remove where the
-   *  viewer may invite AND the server says this row is theirs to manage. `where` keeps the phone
+   *  viewer holds Sources Change AND the server says this row is theirs to manage. `where` keeps the phone
    *  card's and the table row's test ids apart (both are rendered; CSS picks one). */
   const personBlock = (s: SourceItem, where: 'card' | 'row') => s.person ? (
     <span className="mt-1 block text-xs text-ground-600" data-testid={`source-person-${where}-${s.code}`}>
@@ -171,7 +175,7 @@ export default function SourcesPage() {
       <span className="block break-all text-ground-500">{s.person.email}</span>
       {s.person.phone && <span className="block text-ground-500">
         <span className="sr-only">{t('admin.sources.phone')}: </span>{s.person.phone}</span>}
-      {canInvite && s.person.manageable && (
+      {canRemovePerson && s.person.manageable && (
         <button type="button" disabled={busy === s.id} onClick={() => removePerson(s)}
           className="mt-0.5 text-xs font-medium text-critical-600 hover:text-critical-800 disabled:opacity-50">
           {t('admin.sources.person.remove')}

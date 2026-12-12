@@ -1,0 +1,171 @@
+"""Permission slice P1 (owner rulings, 12 Dec 2026): a page's writes answer to that page's OWN Change key.
+
+- TD-967: the Witness card on an application (`GET` + `PATCH admin/scholarship/applications/<pk>/witness/`)
+  answers to the Applications page's `students.edit`, no longer Sources Change. The same-organisation fence
+  stays, and the witness is chosen only from the application's own organisation's sources. The card's
+  choices come from the witness route's own `GET`, so a holder of `students.edit` needs no `sources.view`.
+- TD-964 (ii): the Sources page's Remove of a source user (`POST admin/source-users/<pk>/revoke/`) answers
+  to Sources Change (`sources.edit`) plus the same-organisation fence. Resend stays on the Invitations page
+  and keeps Invitations Change (`invitations.edit`).
+
+Every door both ways: the right key in the same organisation passes; the old key alone is refused; another
+organisation is refused (404, the fence); no key is refused. Each seat holds EXACTLY the keys it names.
+"""
+from django.test import TestCase, override_settings
+
+from apps.courses.models import PartnerAdmin
+from apps.scholarship.tests.factories import (
+    TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org, make_programme,
+    make_source,
+)
+
+
+def exact(org, keys):
+    """An `admin`-label member of `org` holding exactly `keys` (the label's preset taken away)."""
+    person = make_admin('admin', owning_org=org)
+    PartnerAdmin.objects.filter(pk=person.pk).update(permissions=list(keys))
+    person.refresh_from_db()
+    return person
+
+
+def witness_url(app):
+    return f'/api/v1/admin/scholarship/applications/{app.pk}/witness/'
+
+
+def revoke_url(person):
+    return f'/api/v1/admin/source-users/{person.pk}/revoke/'
+
+
+def resend_url(person):
+    return f'/api/v1/admin/source-users/{person.pk}/resend/'
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET, PARTNER_COMMS_ENABLED=False)
+class _TwoOrganisations(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.org_a, cls.org_b = make_org(), make_org()
+        cls.src_a = make_source(organisation=cls.org_a, code='p1-own')
+        cls.src_a_hidden = make_source(organisation=cls.org_a, code='p1-hidden', show_in_apply=False)
+        cls.src_a_off = make_source(organisation=cls.org_a, code='p1-off', is_active=False)
+        cls.src_b = make_source(organisation=cls.org_b, code='p1-far')
+        cls.students_edit = exact(cls.org_a, ['students.edit'])
+        cls.sources_edit = exact(cls.org_a, ['sources.edit'])
+        cls.invitations_edit = exact(cls.org_a, ['invitations.edit'])
+        cls.no_key = exact(cls.org_a, [])
+        cls.students_edit_b = exact(cls.org_b, ['students.edit'])
+        cls.sources_edit_b = exact(cls.org_b, ['sources.edit'])
+        cls.invitations_edit_b = exact(cls.org_b, ['invitations.edit'])
+        cls.super = make_admin(super_admin=True)
+
+
+class TestTheWitnessCardAsksApplicationsChange(_TwoOrganisations):
+    def setUp(self):
+        self.app = make_application('profile_complete', cohort=make_cohort(programme=make_programme(self.org_a)))
+
+    def patch(self, who, value):
+        return authed_client(who).patch(witness_url(self.app), {'witness_org': value}, format='json')
+
+    def test_applications_change_in_the_same_organisation_sets_the_witness(self):
+        r = self.patch(self.students_edit, 'p1-own')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.witness_org_id, self.src_a.pk)
+
+    def test_the_witness_is_still_one_of_the_applications_own_organisations_sources(self):
+        r = self.patch(self.students_edit, 'p1-far')
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'unknown_organisation'))
+
+    def test_sources_change_alone_no_longer_sets_it(self):
+        self.assertEqual(self.patch(self.sources_edit, 'p1-own').status_code, 403)
+
+    def test_no_key_is_refused(self):
+        self.assertEqual(self.patch(self.no_key, 'p1-own').status_code, 403)
+        self.assertEqual(self.patch(self.invitations_edit, 'p1-own').status_code, 403)
+
+    def test_another_organisations_holder_meets_the_fence(self):
+        self.assertEqual(self.patch(self.students_edit_b, 'p1-own').status_code, 404)
+
+    def test_the_choices_are_the_applications_own_switched_on_sources(self):
+        for who in (self.students_edit, self.super):
+            with self.subTest(who=who.role):
+                r = authed_client(who).get(witness_url(self.app))
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(r.json(), {'sources': [
+                    {'id': self.src_a.pk, 'code': 'p1-own', 'name': 'P1-OWN'}]})
+
+    def test_the_choices_ask_the_same_door(self):
+        for who, expected in ((self.sources_edit, 403), (self.no_key, 403), (self.students_edit_b, 404)):
+            with self.subTest(keys=who.permissions, org=who.owning_organisation_id):
+                self.assertEqual(authed_client(who).get(witness_url(self.app)).status_code, expected)
+
+
+class TestTheSourcesPageRemoveAsksSourcesChange(_TwoOrganisations):
+    def setUp(self):
+        self.person = make_admin(PartnerAdmin.SOURCE_ROLE, owning_org=self.org_a, source=self.src_a)
+
+    def revoke(self, who):
+        return authed_client(who).post(revoke_url(self.person), {}, format='json')
+
+    def test_sources_change_in_the_same_organisation_removes(self):
+        r = self.revoke(self.sources_edit)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.person.refresh_from_db()
+        self.assertFalse(self.person.is_active)
+
+    def test_invitations_change_alone_no_longer_removes(self):
+        self.assertEqual(self.revoke(self.invitations_edit).status_code, 403)
+        self.person.refresh_from_db()
+        self.assertTrue(self.person.is_active)
+
+    def test_no_key_is_refused(self):
+        self.assertEqual(self.revoke(self.no_key).status_code, 403)
+
+    def test_another_organisations_holder_meets_the_fence(self):
+        self.assertEqual(self.revoke(self.sources_edit_b).status_code, 404)
+        self.person.refresh_from_db()
+        self.assertTrue(self.person.is_active)
+
+    def test_the_sources_row_offers_remove_by_sources_change(self):
+        from apps.scholarship import source_invite
+        self.assertTrue(source_invite.manageable_on_sources(self.sources_edit, self.person))
+        self.assertTrue(source_invite.manageable_on_sources(self.super, self.person))
+        for who in (self.invitations_edit, self.no_key, self.students_edit, self.sources_edit_b):
+            with self.subTest(keys=who.permissions, org=who.owning_organisation_id):
+                self.assertFalse(source_invite.manageable_on_sources(who, self.person))
+        # A staff member is never a source user to remove.
+        self.assertFalse(source_invite.manageable_on_sources(self.sources_edit, self.no_key))
+
+
+class TestResendStaysOnTheInvitationsPage(_TwoOrganisations):
+    """Resend lives on the Invitations page only, so it keeps that page's Change key (ruling: the same
+    actions on the Invitations page keep `invitations.edit`)."""
+
+    def setUp(self):
+        # Signed in already, so a caller past the door meets `already_joined` (400): nothing is sent.
+        self.person = make_admin(PartnerAdmin.SOURCE_ROLE, owning_org=self.org_a, source=self.src_a)
+
+    def resend(self, who):
+        return authed_client(who).post(resend_url(self.person), {}, format='json')
+
+    def test_invitations_change_passes_the_door(self):
+        r = self.resend(self.invitations_edit)
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'already_joined'))
+
+    def test_sources_change_alone_does_not(self):
+        self.assertEqual(self.resend(self.sources_edit).status_code, 403)
+        self.assertEqual(self.resend(self.no_key).status_code, 403)
+
+    def test_another_organisations_holder_meets_the_fence(self):
+        self.assertEqual(self.resend(self.invitations_edit_b).status_code, 404)
+
+
+class TestMatrixDeclarationIsDerived(_TwoOrganisations):
+    """`team_matrix_p1.P1_MOVED` (the matrix shapes the two moves land on) is what the doors say: among the
+    stock labels, only the `admin` preset holds Sources Change without Applications Change."""
+
+    def test_the_admin_preset_is_the_one_moved(self):
+        from apps.scholarship.tests.team_matrix_p1 import p1_moved_shapes
+        people = {label: make_admin(label, owning_org=self.org_a)
+                  for label in ('admin', 'org_admin', 'reviewer', 'partner', 'member')}
+        self.assertEqual(p1_moved_shapes(people), {'admin'})

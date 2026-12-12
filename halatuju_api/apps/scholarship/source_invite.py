@@ -70,6 +70,21 @@ def manageable(caller, target):
             and target.owning_organisation_id == caller.owning_organisation_id)
 
 
+def manageable_on_sources(caller, target):
+    """The SOURCES page's twin of `manageable` (owner pick, 12 Dec 2026, TD-964 (ii)): a source-user button
+    that sits on the Sources page — Remove (`admin/source-users/<id>/revoke/`) — answers to that page's own
+    `sources.edit` (door `sources`), not to Invitations Change. The fence is `manageable`'s: a super manages
+    any; else only a source user of the caller's OWN organisation (404 otherwise, never 403). `manageable`
+    keeps its meaning for the Invitations page (Invite, Resend, Cancel stay on `invitations.edit`)."""
+    from apps.courses import staff_tables
+    if caller is None or target is None or not target.is_source_user:
+        return False
+    if caller.is_super:
+        return True
+    return (staff_tables.opens_door(caller, 'sources') and caller.owning_organisation_id is not None
+            and target.owning_organisation_id == caller.owning_organisation_id)
+
+
 # ── what the Sources page reads ──────────────────────────────────────────────────
 def sign_in_states(source_ids):
     """`{source id: (state, active people)}` in ONE query; a source absent here is `('none', 0)`.

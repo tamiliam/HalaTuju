@@ -133,7 +133,7 @@ export function primeCockpitApi(app: AdminScholarshipDetail): void {
       gifts: [] },
   ] })
   api.getVerdictCaseSummary.mockResolvedValue({ enabled: false })
-  api.getSources.mockResolvedValue({ sources: [] })
+  api.getWitnessChoices.mockResolvedValue({ sources: [] })   // P1 (TD-967): the Witness card's own choices
   // Request #55: the notes card's own fetch. No notes, nothing to add — the card stays quiet.
   api.getReviewerNotes.mockResolvedValue({ notes: [], viewer: 'reader', window_open: false, reason: 'finished', can_add: false, max_length: 2000 })
 }
