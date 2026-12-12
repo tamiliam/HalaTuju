@@ -8,7 +8,7 @@ asserts what the code *should* do — every expected value was read off the code
 2026-09-19 and is pinned so a later unification cannot move it without saying so.
 
 ⚠ THIS IS AN ELIGIBILITY PATH. "Income evidenced?" decides whether a student may submit
-(``services.income_doc_blockers``), whether an already-submitted student stays submitted
+(the card gate, ``document_codes``), whether an already-submitted student stays submitted
 (``services.application_completeness`` → ``revert_if_profile_incomplete``), what the officer is
 asked to chase (``income_engine.household_status_gaps``), and what the verdict paints
 (``verdict_engine._verdict_income``). No expected value in this file may be EDITED to make a
@@ -20,7 +20,7 @@ THE HOMES CHARACTERISED HERE (see the sprint report for the full map with file:l
   H-A  ``income_engine.member_income_evidenced``     — the SERVED answer (owner 2026-07-25:
        income is shown ANY ONE way — a usable payslip, a readable EPF, a declared amount + a
        supporting letter, or a non-breached household STR).
-  H-B  ``services.income_doc_blockers``              — may a NOT-YET-SUBMITTED student submit?
+  H-B  the card gate ``document_codes``                 — may a NOT-YET-SUBMITTED student submit?
        Reads H-A. (Also short-circuits on ``household_str_status`` / ``salary_income_satisfied``.)
   H-C  ``services.application_completeness``         — does an ALREADY-SUBMITTED student still
        read complete? The FROZEN GATE: a 5-June-2026 set of three DOCUMENT TYPES, OR-ed with
@@ -48,6 +48,7 @@ from django.utils import timezone
 
 from apps.scholarship import family_asks, income_engine, services, verdict_engine
 from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.verdict_income_salary import verdict_income_salary
 from apps.scholarship.tests.factories import (APPROVED_INFORMAL_FIELDS, make_application, make_cohort,
                                               make_student)
@@ -72,13 +73,24 @@ def _doc(app, doc_type, member='', *, fields=None, authenticity=None, superseded
     vf = {}
     if fields is not None:
         vf['fields'] = dict(fields)
+        # Read and clean, as the extractor stores a paper the student may keep (#90 card gate).
+        vf.update(warnings=[], student_verdict='ok', error='')
+        if doc_type == 'epf' and fields.get('employee_contribution_total'):
+            vf['fields'].setdefault('name', FATHER_NAME)
+            vf['fields'].setdefault('nric', FATHER_NRIC)
+        if doc_type == 'salary_slip':   # the card reads the name, the NRIC and the pay period of the slip
+            today = timezone.localdate()
+            vf['fields'].setdefault('name', FATHER_NAME)
+            vf['fields'].setdefault('nric', FATHER_NRIC)
+            vf['fields'].setdefault('gross_income', vf['fields'].get('gross', 'RM 1,800.00'))
+            vf['fields']['period'] = today.replace(day=1).strftime('%B %Y')
     if authenticity is not None:
         vf['authenticity'] = {'status': authenticity}
     d = create_document(
         application=app, doc_type=doc_type, household_member=member,
         storage_path=f'fake/{doc_type}/{member or "household"}/{app.id}',
         vision_fields=vf, vision_name=name, vision_nric=nric,
-        vision_run_at=timezone.now() if name or nric else None)
+        vision_run_at=timezone.now() if (name or nric or fields is not None) else None)
     if superseded:
         ApplicantDocument.objects.filter(id=d.id).update(superseded_at=timezone.now())
         d.refresh_from_db()
@@ -99,6 +111,14 @@ STUDENT_NAME = 'Anbu A/L Devaraj'
 FATHER_NAME = 'Devaraj A/L Munusamy'
 FATHER_NRIC = '030303-14-5001'
 
+
+
+def income_gate_codes(app):
+    """The income codes the card gate would hold this household on before submit (#90 sprint 3).
+
+    The gate is silent on a submitted row, so read it on an in-memory copy with the stamp cleared."""
+    app.profile_completed_at = None
+    return sorted(c for c in document_codes(app) if c.startswith(('income', 'ic_service')))
 
 class IncomeHomesBase(TestCase):
     """Builds a household at a named income state and asks EVERY home about it."""
@@ -149,7 +169,7 @@ class IncomeHomesBase(TestCase):
 
     def live_gate(self, app, member='father'):
         """H-B — does the LIVE submission gate still want this earner's income evidence?"""
-        return f'income_evidence_missing:{member}' in services.income_doc_blockers(app)
+        return 'income_unverifiable' in income_gate_codes(app)
 
     def frozen_gate(self, app):
         """H-C — the already-submitted student's ``documents_done``, with every NON-income
@@ -214,7 +234,8 @@ class TestEachWayAlone(IncomeHomesBase):
         _doc(app, 'income_support_doc', 'father', fields={'employer': 'Kedai Runcit Aman'})
         # The letter must have READ — `has_income_support_doc` requires student_verdict == 'ok'.
         d = app.documents.get(doc_type='income_support_doc')
-        d.vision_fields = {'fields': {'employer': 'Kedai Runcit Aman', **APPROVED_INFORMAL_FIELDS}, 'student_verdict': 'ok'}
+        d.vision_fields = {'fields': {'employer': 'Kedai Runcit Aman', 'name': FATHER_NAME, 'nric': FATHER_NRIC,
+                                      'amount': 'RM1200', **APPROVED_INFORMAL_FIELDS}, 'student_verdict': 'ok'}
         d.save(update_fields=['vision_fields'])
         self.assertIs(self.served(app), True)
         self.assertIs(self.live_gate(app), False)
@@ -472,15 +493,15 @@ class TestHouseholdShapes(IncomeHomesBase):
         # ...but the LIVE gate is per-member until one cluster is COMPLETE. The father's
         # cluster is complete here (IC reads, name links, income shown), so the gate clears
         # and the mother's gap becomes a soft Check-2 follow-up (owner 2026-07-08).
-        self.assertEqual(services.income_doc_blockers(app), [])
+        self.assertEqual(income_gate_codes(app), [])
 
     def test_two_earners_neither_evidenced_names_both(self):
         app = self._app(members=('father', 'mother'), mother_occupation='odd_jobs')
         self._ic(app)
         _doc(app, 'parent_ic', 'mother', name='Kamala A/P Suppiah', nric='000101-14-5002')
-        blockers = services.income_doc_blockers(app)
-        self.assertIn('income_evidence_missing:father', blockers)
-        self.assertIn('income_evidence_missing:mother', blockers)
+        blockers = income_gate_codes(app)
+        # Key doc: the card takes the BEST single earner, so two earners with nothing shown is one red card.
+        self.assertEqual(blockers, ['income_unverifiable'])
 
     def test_guardian_route_adds_the_guardianship_letter(self):
         app = self._app(members=('guardian',),
@@ -490,8 +511,8 @@ class TestHouseholdShapes(IncomeHomesBase):
         self.assertIs(self.served(app, 'guardian'), True)
         self.assertEqual(self.drawn(app, 'guardian'),
                          (['parent_ic', 'guardianship_letter'], ['salary_slip', 'epf']))
-        # Income is shown, but the household relationship doc is still wanted.
-        self.assertIn('guardianship_letter_missing', services.income_doc_blockers(app))
+        # Income is shown, but the guardian's relationship paper is still missing: the card stays red.
+        self.assertEqual(income_gate_codes(app), ['income_unverifiable'])
 
     def test_str_route_draws_the_str_triplet_and_never_the_letter(self):
         app = self._app(route='str', members=(), earner='father')
@@ -512,7 +533,7 @@ class TestHouseholdShapes(IncomeHomesBase):
         reqs = income_engine.income_requirements(app)
         self.assertEqual(reqs, {'route': '', 'members': [],
                                 'compulsory': ['parent_ic'], 'optional': []})
-        self.assertEqual(services.income_doc_blockers(app), ['income_incomplete'])
+        self.assertEqual(income_gate_codes(app), ['income_incomplete'])
 
     def test_unemployed_member_is_satisfied_without_any_income_document(self):
         app = self._app(members=('father',), father_occupation='unemployed')
@@ -914,7 +935,7 @@ class TestWhoseStrIsIt(IncomeHomesBase):
 
     def blockers(self, app):
         """H-B in full — every code the LIVE submission gate emits, sorted."""
-        return sorted(services.income_doc_blockers(app))
+        return income_gate_codes(app)
 
     def _mother_ic(self, app):
         return _doc(app, 'parent_ic', 'mother', name=self.MOTHER_NAME, nric=self.MOTHER_NRIC)
@@ -950,7 +971,7 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         """⚠ THIS ROW EXISTS BECAUSE A BITE CAME BACK SILENT, and the silence was informative.
 
         Demanding BOTH fields match (``and`` instead of ``or`` in ``str_recipient_is_stranger``)
-        broke nothing on the SALARY route: `income_doc_blockers` clears that route on
+        broke nothing on the SALARY route: the card gate clears that route on
         ``household_str_status`` first, which is itself ``or``-based, so the household was rescued
         one line above the ownership test. The STR route has no such early return, so it is the
         only place where an over-strict reading of "the family's own STR" actually shows."""
@@ -973,6 +994,9 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         self._mother_ic(app)
         _str_doc(app, recipient_name=self.MOTHER_NAME, recipient_nric=self.MOTHER_NRIC)
         self.assertEqual(income_engine.household_str_status(app), ('current', 'mother'))
+        # Key doc: a mother links to the student through the birth certificate, so it is on file.
+        _doc(app, 'birth_certificate',
+             fields={'bc_child_name': STUDENT_NAME, 'bc_mother_name': 'Kamala A/P Suppiah'})
         self.assertEqual(self.blockers(app), [])
 
     def test_a_guardians_str_counts_on_the_str_route(self):
@@ -996,7 +1020,7 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         _str_doc(app, recipient_name=self.STRANGER_NAME, recipient_nric=self.STRANGER_NRIC)
         self.assertEqual(income_engine.household_str_status(app), (None, None))
         # Owner ruling 2026-10-25: nor is it the working father's income proof — he is asked too.
-        self.assertEqual(self.blockers(app), ['income_evidence_missing:father', 'str_not_household'])
+        self.assertEqual(self.blockers(app), ['income_unverifiable'])   # nothing of the family's own is shown
 
     def test_a_strangers_str_no_longer_clears_the_gate_on_the_str_route(self):
         # Used to read `[]`: the STR branch asked only whether a document of type `str` was
@@ -1005,7 +1029,7 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         self._ic(app)
         self._mother_ic(app)
         _str_doc(app, recipient_name=self.STRANGER_NAME, recipient_nric=self.STRANGER_NRIC)
-        self.assertEqual(self.blockers(app), ['str_not_household'])
+        self.assertEqual(self.blockers(app), ['income_unverifiable'])
 
     def test_an_str_we_cannot_judge_no_longer_blocks(self):
         """⚠ OWNER'S F1 RULING, 2026-09-29: *"we cannot judge" is NOT "stranger"* — the STR COUNTS.
@@ -1017,8 +1041,8 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         SUPERSEDED FOR THE GATE ON BOTH ROUTES (owner ruling 2026-10-25, option A): an STR is income
         proof only when a card MATCHED its recipient, so the gate asks for the IC that could settle
         it — the mother's, offered on the Documents page (TD-309). `str_not_household` never fires."""
-        for route, kw, want in (('salary', {}, ['parent_ic_missing:mother']),
-                                ('str', {'members': (), 'earner': 'father'}, ['parent_ic_missing:mother'])):
+        for route, kw, want in (('salary', {}, ['income_unverifiable']),
+                                ('str', {'members': (), 'earner': 'father'}, ['income_unverifiable'])):
             with self.subTest(route=route):
                 app = self._app(route=route, **kw)
                 self._ic(app)
@@ -1033,8 +1057,8 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         proof at the gate, which asks for HER IC (the Documents page offers it, TD-309); it landing
         and matching clears it."""
         from apps.scholarship.income_str_ownership import str_owner_ic_asks
-        for route, kw, want in (('salary', {}, ['parent_ic_missing:mother']),
-                                ('str', {'members': (), 'earner': 'father'}, ['parent_ic_missing:mother'])):
+        for route, kw, want in (('salary', {}, ['income_unverifiable']),
+                                ('str', {'members': (), 'earner': 'father'}, ['income_unverifiable'])):
             with self.subTest(route=route):
                 app = self._app(route=route, **kw)
                 self._ic(app)
@@ -1042,8 +1066,30 @@ class TestWhoseStrIsIt(IncomeHomesBase):
                 self.assertEqual(self.blockers(app), want)
                 self.assertEqual(str_owner_ic_asks(app), {'missing': ['mother'], 'unreadable': []})
                 self._mother_ic(app)
+                # Key doc: her IC matches, but a mother links through the student's birth certificate.
+                self.assertEqual(self.blockers(app), ['income_unverifiable'])
+                _doc(app, 'birth_certificate',
+                     fields={'bc_child_name': STUDENT_NAME, 'bc_mother_name': 'Kamala A/P Suppiah'})
+                # The documents decide whose STR it is (card_chips_income._str_holder): her card matches it, so
+                # her complete STR takes over on both routes, though the declared earner is the father.
                 self.assertEqual(self.blockers(app), [])
                 self.assertEqual(str_owner_ic_asks(app), {'missing': [], 'unreadable': []})
+
+    def test_the_matching_card_names_the_str_holder_before_a_tag_or_a_tap(self):
+        """Request #90 Sprint 3: a tag or a tap naming a person whose card does not match the STR gives way to
+        the family member whose card does. No card matches it: the tag, then the declared earner."""
+        from apps.scholarship.card_chips_income import _str_holder
+        app = self._app(route='str', members=(), earner='father')
+        self._ic(app)
+        doc = _str_doc(app, recipient_name=self.MOTHER_NAME, recipient_nric=self.MOTHER_NRIC)
+        for tag, want in (('', 'father'), ('mother', 'mother')):           # only his card: the fallback
+            doc.household_member = tag
+            self.assertEqual(_str_holder(app, doc), want)
+        self._mother_ic(app)
+        doc = app.documents.get(pk=doc.pk)
+        for tag in ('', 'father', 'mother'):
+            doc.household_member = tag
+            self.assertEqual(_str_holder(app, doc), 'mother')
 
     def test_an_nric_only_strangers_str_does_not_clear_the_gate(self):
         """TD-285 adversarial review F3: the NAME did not read, the NRIC read and is somebody
@@ -1057,8 +1103,7 @@ class TestWhoseStrIsIt(IncomeHomesBase):
                 _str_doc(app, recipient_name='', recipient_nric=self.STRANGER_NRIC)
                 sc = income_engine.student_str_check(app.documents.get(doc_type='str'))
                 self.assertEqual((sc['name_status'], sc['nric_status']), ('no_ref', 'mismatch'))
-                self.assertEqual(self.blockers(app), (['income_evidence_missing:father'] if route == 'salary'
-                                                      else []) + ['str_not_household'])
+                self.assertEqual(self.blockers(app), ['income_unverifiable'])   # a stranger's STR proves nothing
 
     # ── the two things that must NEVER be read as a stranger's STR ──────────────────────────
     def test_an_unreadable_str_is_not_a_strangers_str(self):
@@ -1069,10 +1114,9 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         _str_doc(app, recipient_name='', recipient_nric='')
         sc = income_engine.student_str_check(app.documents.get(doc_type='str'))
         self.assertEqual((sc['name_status'], sc['nric_status']), ('no_ref', 'no_ref'))
-        self.assertNotIn('str_not_household', self.blockers(app))
-        # …but (owner ruling 2026-10-25) an STR no card matched is not the working father's income
+        # …and (owner ruling 2026-10-25) an STR no card matched is not the working father's income
         # proof on the salary route either: he is asked for his income, not told it is a stranger's.
-        self.assertEqual(self.blockers(app), ['income_evidence_missing:father'])
+        self.assertEqual(self.blockers(app), ['income_unverifiable'])
 
     def test_a_str_uploaded_before_any_household_ic_is_not_a_strangers_str(self):
         # Nothing has been compared yet — the ICs simply are not in. The gate asks for the IC
@@ -1081,7 +1125,7 @@ class TestWhoseStrIsIt(IncomeHomesBase):
         _str_doc(app, recipient_name=self.STRANGER_NAME, recipient_nric=self.STRANGER_NRIC)
         sc = income_engine.student_str_check(app.documents.get(doc_type='str'))
         self.assertEqual((sc['name_status'], sc['nric_status']), ('no_ref', 'no_ref'))
-        self.assertEqual(self.blockers(app), ['parent_ic_missing:father'])
+        self.assertEqual(self.blockers(app), ['income_unverifiable'])   # no household IC to match it against
 
     # ── the other evidence, and the submitted student ───────────────────────────────────────
     def test_a_strangers_str_beside_a_good_salary_cluster_still_clears(self):
@@ -1356,9 +1400,9 @@ class TestTheFallThroughGateStandsWithoutTheStr(IncomeHomesBase):
         an STR no card matched is income proof on neither route, so the gate asks for the one IC that
         could settle it — the mother's, which the Documents page offers (TD-309). Still not F8's
         `str_not_household`; the verdict is still untouched."""
-        self.assertEqual(services.income_doc_blockers(self._mismatch_arm()), ['parent_ic_missing:mother'])
-        self.assertEqual(services.income_doc_blockers(self._gap_arm()),
-                         ['parent_ic_missing:mother', 'birth_certificate_missing'])
+        # Key doc: an STR no card matched is no proof, so both arms are one red Income card.
+        self.assertEqual(income_gate_codes(self._mismatch_arm()), ['income_unverifiable'])
+        self.assertEqual(income_gate_codes(self._gap_arm()), ['income_unverifiable'])
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════

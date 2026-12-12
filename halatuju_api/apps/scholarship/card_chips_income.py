@@ -108,8 +108,8 @@ def _earner_ic_rows(doc, p, c, informal, s=None, proof=None):
 
 
 def _relationship_earners(application) -> list:
-    """The earners whose Relationship the card can ask for: the STR holder (its member tag, else the
-    declared earner) and every working member, each once."""
+    """The earners whose Relationship the card can ask for: the STR holder (``_str_holder``) and every
+    working member, each once."""
     from .income_engine import effective_working_members
     str_doc = latest_doc(application, 'str')
     out = [_str_holder(application, str_doc)] if str_doc is not None else []
@@ -366,11 +366,20 @@ def _parent_ic_entry(application, member, s, informal=False, proof=None):
 
 
 def _str_holder(application, str_doc) -> str:
-    """The STR's member tag, else the declared earner, else the person on file whose card the STR names."""
-    from .income_engine import student_str_check
-    return ((getattr(str_doc, 'household_member', '') or '').strip()
-            or (getattr(application, 'income_earner', '') or '').strip()
-            or ((student_str_check(str_doc) or {}).get('member') or ''))
+    """The STR's member tag, else the declared earner; but the DOCUMENTS decide: when that person's own card
+    matches neither the name nor the IC number printed on the STR and another family member's card does, the
+    holder is that member (a tag or a tap naming the other parent never turns a good STR red)."""
+    from .income_engine import _member_ic_doc, _name_bucket, _nric_bucket, student_str_check
+    named = ((getattr(str_doc, 'household_member', '') or '').strip()
+             or (getattr(application, 'income_earner', '') or '').strip())
+    sc = student_str_check(str_doc) or {}
+    matched = sc.get('member') or ''
+    if not named or matched == named or 'match' not in (sc.get('name_status'), sc.get('nric_status')):
+        return named or matched
+    card = _member_ic_doc(application, named)
+    own = card is not None and 'match' in (_name_bucket(sc.get('name'), card.vision_name),
+                                           _nric_bucket(sc.get('nric'), card.vision_nric))
+    return named if own else matched or named
 
 
 def _str_year(str_doc) -> dict:
@@ -382,8 +391,7 @@ def _str_year(str_doc) -> dict:
 
 
 def _str_route(application, str_doc, s, bc, gl):
-    """The STR, its holder's IC against it, and the holder's Relationship. The holder: the STR's member tag,
-    else the declared earner, else the person on file whose card the STR names (``str_check``)."""
+    """The STR, its holder's IC against it, and the holder's Relationship (the holder: ``_str_holder``)."""
     from . import doc_chips_income
     member = _str_holder(application, str_doc)
     ic, ic_p = (_parent_ic_entry(application, member, s, proof=str_doc) if member

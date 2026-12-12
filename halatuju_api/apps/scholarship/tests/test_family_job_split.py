@@ -34,6 +34,7 @@ from apps.scholarship.serializers.application import ApplicationDetailsUpdateSer
 from apps.scholarship.tests.factories import create_document, make_application, make_student
 
 TODAY = datetime.date(2026, 12, 15)
+TODAY_AT_NOON = datetime.datetime(2026, 12, 15, 4, 0, 0, tzinfo=datetime.timezone.utc)
 CUT = datetime.datetime(2026, 12, 8, 4, 0, 0, tzinfo=datetime.timezone.utc)   # patched cut-off
 OLD = CUT - datetime.timedelta(days=3)          # submitted before it: an old case ("old b")
 NEW = CUT + datetime.timedelta(hours=2)         # submitted after it: a new case
@@ -202,11 +203,33 @@ class TestStaleSlipAsk(TestCase):
             self, _today):
         # Review round 2 (S1, R3): a slip older than 12 months counts for nothing, not even as the
         # source of the "send a current slip" ask; the paper is asked for as missing instead.
-        from apps.scholarship.services.blockers import income_doc_blockers
         app = _case(father='unemployed_recent')
         _slip(app, 'father', '11/2025')
         self.assertFalse(stale_income_proof(app))
-        self.assertIn('income_evidence_missing:father', income_doc_blockers(app))
+
+    def test_a_13_month_slip_with_clean_papers_does_not_stop_the_submission(self, _today):
+        """Key doc, payslip Date: older than 12 months is red, 3 points, Probable; it "does not block on its
+        own". Same for the recently unemployed and for a working father."""
+        from apps.scholarship.services.document_gate import document_codes
+        from apps.scholarship.services.income_gate import scored_card
+        for father in ('unemployed_recent', 'factory'):
+            for period, points in (('11/2025', 3), ('10/2026', 0)):
+                with self.subTest(father=father, period=period):
+                    app = make_application(
+                        'interviewing', student=make_student(name='Test Student A/L Test Father'),
+                        income_route='salary', income_working_members=[], income_declared={},
+                        father_name='Test Father', father_occupation=father, mother_name='Test Mother One',
+                        mother_occupation='homemaker', other_family_members=[], siblings_in_school=0,
+                        siblings_in_tertiary=0)
+                    create_document(application=app, doc_type='parent_ic', household_member='father',
+                                    storage_path=f'fake/ic/{app.id}', vision_name='Test Father',
+                                    vision_nric='700101-14-5555', vision_run_at=TODAY_AT_NOON)
+                    slip = _slip(app, 'father', period)
+                    slip.vision_fields['fields'].update(name='Test Father', nric='700101-14-5555')
+                    slip.save()
+                    app.profile_completed_at = None           # the gate is silent on a row that has submitted
+                    self.assertEqual(scored_card(app)[1]['points'], points)
+                    self.assertEqual([c for c in document_codes(app) if c.startswith('income')], [])
 
     def test_a_working_members_old_slip_still_raises_it(self, _today):
         app = _case(father='factory')

@@ -16,6 +16,9 @@ from apps.scholarship.tests.package_patch import patch_engine
 from apps.scholarship.models import (
     ApplicantDocument, ScholarshipApplication, ScholarshipCohort,
 )
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.tests.test_req90_p2f2c_income_switch import BROTHER, BROTHER_NRIC, STRANGER, STRANGER_NRIC
+from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase
 from apps.scholarship.vision import _name_looks_garbled, _extract_name
 
 
@@ -114,147 +117,87 @@ class TestEitherRouteSatisfies(_Base):
             self.assertTrue(income_engine.salary_income_satisfied(app))
             self.assertTrue(income_engine.income_established(app))
 
-    def test_str_triplet_not_demanded_when_salary_is_complete(self):
-        # No STR on file at all: the STR branch falls through instead of asking for str_missing.
-        app = self._shape_116('e116b')
-        ic, proof = self._clean_checks()
-        with ic, proof:
-            self.assertEqual(services.income_doc_blockers(app), [])
 
-    def test_failed_str_does_not_block_when_salary_is_complete(self):
-        # The #116 regression: the wrong_type STR must not hard-block submission.
-        app = self._shape_116('e116c')
-        self._failed_str(app)
-        ic, proof = self._clean_checks()
-        with ic, proof:
-            self.assertNotIn('str_person_mismatch', services.document_red_blockers(app))
-            self.assertEqual(services.income_doc_blockers(app), [])
-
-    def test_failed_str_still_blocks_when_there_is_no_salary_cluster(self):
-        # The guard-rail: without a complete cluster the failed STR must STILL block, else the
-        # relaxation would wave through a student with no income evidence at all.
-        app = self._app('e116d', income_route='str', income_earner='mother',
-                        income_working_members=[])
-        self._failed_str(app)
-        self.assertFalse(income_engine.income_established(app))
-        self.assertIn('str_person_mismatch', services.document_red_blockers(app))
+MOTHER, MOTHER_NRIC = 'KAMALA A/P SUPPIAH', '700202-14-2222'
 
 
-class TestGateSuppression(_Base):
-    """With one clean cluster, a SECOND member's missing/mismatched docs stop blocking."""
+class TestOneCleanClusterOnTheCards(GateBase):
+    """The gate half of the rule above, asked of the four cards (``document_codes``) since request #90 Sprint 3.
+    Key doc: extra proof can only help; before submit the Income card takes the BEST single earner, and a
+    complete STR takes over. The old per-document tests (``test_str_triplet_not_demanded_when_salary_is_complete``,
+    ``test_failed_str_*``, ``test_income_doc_blockers_clear_when_one_cluster_complete``, the extraneous-IC
+    suppression and the BrightPath #23 parentage pair) are replaced by these."""
 
-    # TD-402 (2026-10-25): for the GATE a clean cluster also needs its income MATCHED — shown on its
-    # own, or carried by an STR a card matched (`cluster_income_matched`). These stubs stand in for
-    # a cluster that is clean in every way, so they stub that half too.
-    def test_income_doc_blockers_clear_when_one_cluster_complete(self):
-        app = self._app('e')  # mother + father selected; only mother will "qualify"
-        with patch_engine(income_engine, 'member_cluster_complete',
-                          side_effect=lambda a, m: m == 'mother'), \
-                patch_engine(income_engine, 'cluster_income_matched', return_value=True):
-            self.assertEqual(services.income_doc_blockers(app), [])
+    def clean_father(self, **kw):
+        app = self.base(**kw)
+        self.ic(app)
+        self.slip(app)
+        return app
 
-    def test_extraneous_parent_ic_mismatch_suppressed_when_cluster_complete(self):
-        app = self._app('f')
-        # A misread father IC that fails the person check (the NATHIYAA case).
-        self._doc(app, 'parent_ic', 'father', vision_name='RAJAANMALAYS')
-        # #78: red on the LINK alone (a father's card) owes the father's-name line, not the income one.
-        mismatch = {'name_status': 'mismatch', 'proof_name_status': 'no_ref',
-                    'proof_nric_status': 'no_ref', 'member': 'father'}
-        with patch_engine(income_engine, 'student_income_ic_check',
-                        return_value=mismatch):
-            # No clean cluster → the mismatch BLOCKS.
-            with patch_engine(income_engine, 'member_cluster_complete',
-                            return_value=False):
-                self.assertIn('parent_name_link_mismatch', services.document_red_blockers(app))
-            # One clean cluster → the same mismatch is a soft Check-2 item, NOT a blocker.
-            with patch_engine(income_engine, 'member_cluster_complete',
-                              side_effect=lambda a, m: m == 'mother'), \
-                    patch_engine(income_engine, 'cluster_income_matched', return_value=True):
-                self.assertNotIn('parent_name_link_mismatch', services.document_red_blockers(app))
+    def income(self, app):
+        return [c for c in document_codes(app) if c.startswith('income')]
 
-    def test_str_route_dispositive_str_suppresses_extraneous_ic_mismatch(self):
-        # #28: a valid father's STR + an extraneous MOTHER IC, whose cross-check against the
-        # single-recipient STR 'mismatches' meaninglessly. A dispositive STR makes it soft.
-        app = self._app('g', income_route='str', income_earner='father')
-        self._doc(app, 'parent_ic', 'mother', vision_name='JEYASUTHA A/P JAGANATHAN')
-        proof_mismatch = {'name_status': 'match', 'proof_name_status': 'mismatch',
-                          'proof_nric_status': 'mismatch'}
-        with patch_engine(income_engine, 'student_income_ic_check',
-                        return_value=proof_mismatch):
-            # No dispositive STR → the extraneous IC mismatch BLOCKS.
-            with patch_engine(income_engine, 'household_str_status',
-                            return_value=(None, None)):
-                self.assertIn('parent_ic_person_mismatch', services.document_red_blockers(app))
-            # Dispositive STR (matched to the father) → the mismatch is soft, NOT a blocker.
-            with patch_engine(income_engine, 'household_str_status',
-                            return_value=('current', 'father')):
-                self.assertNotIn('parent_ic_person_mismatch', services.document_red_blockers(app))
+    def test_a_complete_salary_cluster_needs_no_str(self):
+        self.assertEqual(document_codes(self.clean_father(route='str')), [])
 
+    def test_a_failed_str_does_not_hold_a_complete_salary_cluster(self):
+        # The #116 regression: a red STR must not hard-block a family whose salary papers stand alone.
+        app = self.clean_father(route='str')
+        self.str_(app, name=STRANGER, nric=STRANGER_NRIC)
+        self.assertEqual(self.income(app), [])
 
-class TestProvingIncomeDoesNotSettleParentage(_Base):
-    """BrightPath #23, owner 2026-09-08 — proving the household's income must NOT switch off the
-    question "is this really her mother?".
+    def test_a_failed_str_still_holds_her_with_no_salary_cluster(self):
+        # The guard-rail: without a complete cluster the failed STR still holds her.
+        app = self.base(route='str')
+        self.ic(app)
+        self.str_(app, name=STRANGER, nric=STRANGER_NRIC)
+        self.assertEqual(self.income(app), ['income_unverifiable'])
 
-    `birth_certificate` and `guardianship_letter` sat in `_INCOME_CLUSTER_DOC_TYPES` until today, so
-    a dispositive STR made the relationship check disappear entirely. That is how application 144
-    submitted behind a certificate nobody had checked. "One clean cluster is enough" is a rule about
-    income EVIDENCE — an extraneous or misread income proof must not trap a family whose income is
-    already established (#19, #28). It was never a rule about who somebody's parent is.
+    def test_a_second_member_with_nothing_on_file_does_not_hold_a_clean_earner(self):
+        app = self.clean_father(members=('father', 'mother'))
+        self.assertEqual(self.income(app), [])
 
-    ⚠ THE TWO HALVES ARE TESTED TOGETHER ON PURPOSE. Whoever narrows this list must show that the
-    income softening still works; whoever widens it back must fail the first test here.
-    """
+    def test_a_misread_second_ic_is_suppressed_by_one_clean_cluster_and_holds_alone(self):
+        # NATHIYAA case: the father IC fails the person check. Alone it holds her; beside a clean earner it does not.
+        alone = self.base()
+        self.ic(alone, name='RAJAANMALAYS', nric=STRANGER_NRIC)
+        self.slip(alone)
+        self.assertEqual(self.income(alone), ['income_unverifiable'])
+        beside = self.base(members=('father', 'brother'), occupation='')
+        self.ic(beside, name='RAJAANMALAYS', nric=STRANGER_NRIC)
+        self.ic(beside, 'brother', BROTHER, BROTHER_NRIC)
+        self.slip(beside, 'brother', BROTHER, BROTHER_NRIC)
+        self.assertEqual(self.income(beside), [])
 
-    def _established(self):
-        """Income established the STR way — the shape application 16 is actually in."""
-        return patch_engine(income_engine, 'household_str_status',
-                          return_value=('current', 'mother'))
+    def test_a_dispositive_str_suppresses_an_extraneous_ic(self):
+        # #28: a valid father STR plus another member's IC that matches nothing.
+        app = self.base(route='str')
+        self.ic(app)
+        self.str_(app)
+        self.ic(app, 'mother', 'JEYASUTHA A/P JAGANATHAN', STRANGER_NRIC)
+        self.assertEqual(document_codes(app), [])
 
-    def test_a_red_birth_certificate_blocks_even_when_income_is_proved(self):
-        app = self._app('rel-a', income_route='str', income_earner='mother')
-        self._doc(app, 'birth_certificate')
-        with self._established(), \
-             patch_engine(income_engine, 'student_bc_check',
-                        return_value={'child_status': 'mismatch', 'mother_status': 'match',
-                                      'father_status': 'match'}):
-            self.assertTrue(income_engine.income_established(app))
-            self.assertIn('birth_cert_person_mismatch', services.document_red_blockers(app))
+    def mother_case(self, child_name):
+        """A mother earner on the STR route: her IC and STR are clean; the certificate is what links her."""
+        app = self.base(route='str', earner='mother', members=('mother',), occupation='')
+        self.ic(app, 'mother', MOTHER, MOTHER_NRIC)
+        self.str_(app, 'mother', MOTHER, MOTHER_NRIC)
+        self.doc(app, 'birth_certificate', '', {
+            'bc_child_name': child_name, 'bc_child_nric': '060303-14-0211',
+            'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC}, vision_fields_run_at=timezone.now())
+        return app
 
-    def test_a_red_guardianship_letter_blocks_even_when_income_is_proved(self):
-        app = self._app('rel-b', income_route='str', income_earner='guardian')
-        self._doc(app, 'guardianship_letter')
-        with self._established(), \
-             patch_engine(income_engine, 'student_guardianship_check',
-                        return_value={'guardian_status': 'match', 'ward_status': 'mismatch'}):
-            self.assertIn('guardianship_person_mismatch', services.document_red_blockers(app))
+    def test_a_certificate_of_the_student_links_her_mother(self):
+        self.assertEqual(self.income(self.mother_case('ANIS A/P RAMAN')), [])
 
-    def test_a_clean_certificate_still_blocks_nothing(self):
-        app = self._app('rel-c', income_route='str', income_earner='mother')
-        self._doc(app, 'birth_certificate')
-        with self._established(), \
-             patch_engine(income_engine, 'student_bc_check',
-                        return_value={'child_status': 'match', 'mother_status': 'check_one',
-                                      'father_status': 'mismatch'}):
-            # Amber never blocks, and the FATHER row never blocks — even when it is red.
-            self.assertEqual(services.document_red_blockers(app), [])
-
-    def test_the_income_softening_it_sits_beside_is_UNCHANGED(self):
-        # The other half: an extraneous, misread income proof on a household whose income is
-        # already established stays SOFT (#19 / #28). Narrowing the list must not have taken
-        # this with it.
-        app = self._app('rel-d', income_route='str', income_earner='mother')
-        self._doc(app, 'parent_ic', 'father', vision_name='RAJAANMALAYS')
-        # #78: red on the LINK alone (a father's card) owes the father's-name line, not the income one.
-        mismatch = {'name_status': 'mismatch', 'proof_name_status': 'no_ref',
-                    'proof_nric_status': 'no_ref', 'member': 'father'}
-        with patch_engine(income_engine, 'student_income_ic_check',
-                        return_value=mismatch):
-            with self._established():
-                self.assertNotIn('parent_name_link_mismatch',
-                                 services.document_red_blockers(app))
-            with patch_engine(income_engine, 'household_str_status',
-                            return_value=(None, None)):
-                self.assertIn('parent_name_link_mismatch', services.document_red_blockers(app))
+    def test_a_certificate_of_another_child_is_not_proof_of_her_mother(self):
+        # BrightPath #23 (owner 2026-09-08): proving the income must not settle who somebody's parent is.
+        app = self.mother_case('LATHA A/P GOPAL')
+        ApplicantDocument.objects.filter(application=app, doc_type='birth_certificate').update(
+            vision_fields={'fields': {'bc_child_name': 'LATHA A/P GOPAL', 'bc_child_nric': '990101-08-9999',
+                                      'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC},
+                           'warnings': [], 'student_verdict': 'ok', 'error': ''})
+        self.assertEqual(self.income(app), ['income_unverifiable'])
 
 
 class TestOcrNameGuard(TestCase):

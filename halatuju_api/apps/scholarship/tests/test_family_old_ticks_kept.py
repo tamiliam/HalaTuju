@@ -42,6 +42,8 @@ from apps.scholarship.income_engine.household import household_income_reconcilia
 from apps.scholarship.income_engine.relationships import effective_working_members
 from apps.scholarship.models import Consent, FundingNeed, ScholarshipApplication
 from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_unresolved
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.services.income_gate import answered as income_answered
 from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.tests.factories import (
     APPROVED_INFORMAL_FIELDS, TEST_JWT_SECRET, authed_client, create_document, make_application,
@@ -123,7 +125,7 @@ def _read(app):
         'verdict': (fact['status'], sorted(i['code'] for i in fact['unresolved'])),
         'household': household_income_reconciliation(app),
         'per_capita': income_per_capita(app, working_members(app)),
-        'blockers': services.income_doc_blockers(app),
+        'document_codes': document_codes(app),
     }
 
 
@@ -206,8 +208,9 @@ class TestOldTicksThatNameHimKeepHim(_CutOff):
         def check(row):
             self.assertEqual(working_members(row), ['father'])
             self.assertEqual(earner_monthly_income(row, 'father')[1], 'declared_evidenced')
-            self.assertFalse([c for c in services.income_doc_blockers(row)
-                              if c.startswith(('income_incomplete', 'income_evidence_missing'))])
+            # Sprint 3: the question the card gate holds her on (``income_incomplete``) is answered. A row
+            # that has submitted is never held, so the answer itself is asserted, not the code.
+            self.assertTrue(income_answered(row))
         app = _case(OLD, ticks=['father'], stage='awaiting_qc', declared={'father': 900})
         _paper(app, 'income_support_doc', 'father')
         app = _fresh(app)
@@ -449,14 +452,10 @@ def _readers(app):
     (blockers.py, both places), the income shown, the STR roster and the per-capita figure."""
     from apps.scholarship.income_shown import student_income_members
     from apps.scholarship.income_str_ownership import str_roster
-    from apps.scholarship.services.blockers import (
-        document_red_blockers, document_unreadable_blockers, income_doc_blockers)
     row = _fresh(app)
     return {
         'working_members': working_members(row),
-        'income_doc_blockers': income_doc_blockers(row),
-        'document_red_blockers': document_red_blockers(row),
-        'document_unreadable_blockers': document_unreadable_blockers(row),
+        'document_codes': document_codes(row),
         'student_income_members': student_income_members(row),
         'str_roster': str_roster(row),
         'per_capita': income_per_capita(row, working_members(row)),

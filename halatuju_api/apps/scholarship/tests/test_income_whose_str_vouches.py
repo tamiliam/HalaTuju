@@ -20,8 +20,8 @@ UNTOUCHED tree first and then held byte-identical across the change, row by row:
   (d) the income fact itself — band, asks and evidence codes, which is where
       `income_declared_accepted_str` vs `_evidenced` is rendered.
 
-plus the live submission gate (`income_doc_blockers`) and, in its own class, the frozen gate
-(`application_completeness`), neither of which may move.
+plus, in its own class, the frozen gate
+(`application_completeness`), which may not move.
 
 **How a moved row is written.** `BEFORE` is what every row read on the untouched tree
 (`cef458a7`), and it is never edited. `MOVED` names the rows the ruling moves and, for each, only
@@ -40,6 +40,7 @@ from django.test import TestCase, override_settings
 
 from apps.scholarship import income_engine, profile_engine, services, verdict_engine
 from apps.scholarship.income_declared_gaps import declared_income_gaps
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.tests.factories import (APPROVED_INFORMAL_FIELDS, make_application, make_cohort,
                                               make_student)
 from apps.scholarship.tests.test_income_evidence_homes import (
@@ -242,359 +243,363 @@ class WhoseStrBase(TestCase):
              tuple(sorted(i['code'] for i in fact['evidence'] if i['code'] in _INCOME_CODES))),
             (recon['documented_total'], recon['all_known'], recon['matches']),
             profile_engine._income_evidence(app),
-            tuple(sorted(services.income_doc_blockers(app))),
         )
+
+
+def income_codes(app):
+    """The income codes that hold a student who has not submitted (the other cards are not this file's subject)."""
+    return [c for c in document_codes(app) if c.startswith(('income', 'ic_service'))]
 
 
 #: The order of a reading. (a) is `declared_income_gaps`; (b) is `earner_monthly_income`,
 #: `income_per_capita`, `income_headroom`, `reconciliation` and `profile_income`; (c) is `on_str`;
-#: (d) is `verdict` = (band, unresolved codes, the income evidence codes); `blockers` is the live
-#: submission gate, which may not move.
+#: (d) is `verdict` = (band, unresolved codes, the income evidence codes). The old submit gate (`blockers`) left the pinned readings when request #90
+#: Sprint 3 moved the gate to the four cards (`document_codes`); its three households are asserted in the
+#: tests below.
 FIELDS = ('has_valid_str', 'earner_monthly_income', 'income_per_capita', 'income_headroom',
-          'declared_income_gaps', 'on_str', 'verdict', 'reconciliation', 'profile_income',
-          'blockers')
+          'declared_income_gaps', 'on_str', 'verdict', 'reconciliation', 'profile_income')
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════
 # THE UNTOUCHED TREE (cef458a7, 2026-09-29). Read off the code before the change; never edited.
 # ════════════════════════════════════════════════════════════════════════════════════════════
 BEFORE = {
-    'salary/own_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file', ()),
-    'salary/own_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file', ()),
-    'salary/own_nric/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_nric/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_nric/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_nric/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_nric/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file', ()),
-    'salary/own_nric/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_nric/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_nric/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file', ()),
-    'salary/own_both/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_both/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_both/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_both/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_both/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file', ()),
-    'salary/own_both/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_both/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_both/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file', ()),
-    'salary/own_unread/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_unread/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_unread/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_unread/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_unread/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ()),
-    'salary/own_unread/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_unread/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_unread/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ()),
-    'salary/stranger/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/stranger/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/stranger/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_dashboard/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/stranger_dashboard/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger_dashboard/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger_dashboard/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/stranger_dashboard/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_dashboard/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger_dashboard/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger_dashboard/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_name_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/stranger_name_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger_name_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger_name_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/stranger_name_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_name_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger_name_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger_name_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_nric_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/stranger_nric_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger_nric_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger_nric_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/stranger_nric_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_nric_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger_nric_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger_nric_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/mothers_str_only_fathers_ic/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/mothers_str_only_fathers_ic/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/mothers_str_only_fathers_ic/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/mothers_str_only_fathers_ic/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/mothers_str_only_fathers_ic/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/mothers_str_only_fathers_ic/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/mothers_str_only_fathers_ic/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/mothers_str_only_fathers_ic/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/mothers_name_str_her_ic_read_nric/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/mothers_name_str_her_ic_read_nric/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/mothers_name_str_her_ic_read_nric/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/mothers_name_str_her_ic_read_nric/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/mothers_name_str_her_ic_read_nric/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/mothers_name_str_her_ic_read_nric/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/mothers_name_str_her_ic_read_nric/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/mothers_name_str_her_ic_read_nric/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/mothers_nric_str_her_ic_read_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/mothers_nric_str_her_ic_read_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/mothers_nric_str_her_ic_read_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/mothers_nric_str_her_ic_read_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/mothers_nric_str_her_ic_read_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/mothers_nric_str_her_ic_read_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/mothers_nric_str_her_ic_read_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/mothers_nric_str_her_ic_read_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger_complete_on_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/true_stranger_complete_on_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger_complete_on_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger_complete_on_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/true_stranger_complete_on_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger_complete_on_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger_complete_on_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger_complete_on_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/true_stranger/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/true_stranger/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger_dashboard/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/true_stranger_dashboard/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger_dashboard/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger_dashboard/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/true_stranger_dashboard/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger_dashboard/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger_dashboard/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger_dashboard/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger_name_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/true_stranger_name_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger_name_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger_name_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/true_stranger_name_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger_name_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger_name_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger_name_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger_nric_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'salary/true_stranger_nric_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger_nric_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger_nric_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/true_stranger_nric_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/true_stranger_nric_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/true_stranger_nric_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/true_stranger_nric_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_no_ic/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1500.0, True, False), "father's document shows about RM1500/month", ('parent_ic_missing:father',)),
-    'salary/stranger_no_ic/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ('parent_ic_missing:father',)),
-    'salary/stranger_no_ic/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ('parent_ic_missing:father',)),
-    'salary/stranger_no_ic/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1500.0, True, False), "father's document shows about RM1500/month", ('parent_ic_missing:father',)),
-    'salary/stranger_no_ic/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('gap', ('earner_ic_missing',), ()), (None, False, False), 'none on file', ('parent_ic_missing:father',)),
-    'salary/stranger_no_ic/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ('parent_ic_missing:father',)),
-    'salary/stranger_no_ic/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ('parent_ic_missing:father',)),
-    'salary/stranger_no_ic/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('gap', ('earner_ic_missing',), ()), (None, False, False), 'none on file', ('parent_ic_missing:father',)),
-    'salary/stranger_stale/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', ('father',), False, ('recommend', ('income_declared_needs_evidence',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_stale/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger_stale/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger_stale/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/stranger_stale/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/stranger_stale/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/stranger_stale/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/stranger_stale/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('str_not_household',)),
-    'salary/own_stale/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', ('father',), False, ('recommend', ('income_declared_needs_evidence',), ()), (None, False, False), 'none on file', ()),
-    'salary/own_stale/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_stale/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_stale/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_stale/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ()),
-    'salary/own_stale/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_stale/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_stale/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ()),
-    'salary/own_unreadable/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', ('father',), False, ('recommend', ('income_declared_needs_evidence',), ()), (None, False, False), 'none on file', ()),
-    'salary/own_unreadable/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_unreadable/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_unreadable/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/own_unreadable/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ()),
-    'salary/own_unreadable/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/own_unreadable/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/own_unreadable/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ()),
-    'salary/none/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', ('father',), False, ('recommend', ('income_declared_needs_evidence',), ()), (None, False, False), 'none on file', ('income_evidence_missing:father',)),
-    'salary/none/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/none/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/none/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month", ()),
-    'salary/none/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('income_evidence_missing:father',)),
-    'salary/none/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'salary/none/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'salary/none/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file', ('income_evidence_missing:father',)),
-    'str/own_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file', ()),
-    'str/own_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file', ()),
-    'str/own_nric/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_nric/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_nric/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_nric/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_nric/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file', ()),
-    'str/own_nric/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_nric/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_nric/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file', ()),
-    'str/own_both/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_both/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_both/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_both/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_both/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file', ()),
-    'str/own_both/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_both/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_both/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file', ()),
-    'str/own_unread/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_unread/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_unread/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_unread/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_unread/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_present_unverified',), ()), (None, True, False), 'none on file', ()),
-    'str/own_unread/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_unread/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_unread/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_present_unverified',), ()), (None, True, False), 'none on file', ()),
-    'str/stranger/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/stranger/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/stranger/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_dashboard/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/stranger_dashboard/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger_dashboard/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger_dashboard/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/stranger_dashboard/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_not_current',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_dashboard/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger_dashboard/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger_dashboard/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_not_current',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_name_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/stranger_name_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger_name_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger_name_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/stranger_name_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_name_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger_name_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger_name_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_nric_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/stranger_nric_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger_nric_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger_nric_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/stranger_nric_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_nric_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger_nric_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger_nric_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/mothers_str_only_fathers_ic/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/mothers_str_only_fathers_ic/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/mothers_str_only_fathers_ic/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/mothers_str_only_fathers_ic/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/mothers_str_only_fathers_ic/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/mothers_str_only_fathers_ic/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/mothers_str_only_fathers_ic/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/mothers_str_only_fathers_ic/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/mothers_name_str_her_ic_read_nric/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/mothers_name_str_her_ic_read_nric/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/mothers_name_str_her_ic_read_nric/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/mothers_name_str_her_ic_read_nric/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/mothers_name_str_her_ic_read_nric/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/mothers_name_str_her_ic_read_nric/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/mothers_name_str_her_ic_read_nric/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/mothers_name_str_her_ic_read_nric/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/mothers_nric_str_her_ic_read_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/mothers_nric_str_her_ic_read_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/mothers_nric_str_her_ic_read_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/mothers_nric_str_her_ic_read_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/mothers_nric_str_her_ic_read_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/mothers_nric_str_her_ic_read_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/mothers_nric_str_her_ic_read_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/mothers_nric_str_her_ic_read_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger_complete_on_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/true_stranger_complete_on_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger_complete_on_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger_complete_on_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/true_stranger_complete_on_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger_complete_on_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger_complete_on_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger_complete_on_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/true_stranger/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/true_stranger/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger_dashboard/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/true_stranger_dashboard/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger_dashboard/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger_dashboard/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/true_stranger_dashboard/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_not_current',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger_dashboard/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger_dashboard/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger_dashboard/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_not_current',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger_name_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/true_stranger_name_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger_name_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger_name_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/true_stranger_name_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger_name_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger_name_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger_name_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger_nric_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ('str_not_household',)),
-    'str/true_stranger_nric_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger_nric_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger_nric_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/true_stranger_nric_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/true_stranger_nric_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/true_stranger_nric_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/true_stranger_nric_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_no_ic/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (None, True, False), "father's document shows about RM1500/month", ('parent_ic_missing:father',)),
-    'str/stranger_no_ic/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ('parent_ic_missing:father',)),
-    'str/stranger_no_ic/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ('parent_ic_missing:father',)),
-    'str/stranger_no_ic/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (None, True, False), "father's document shows about RM1500/month", ('parent_ic_missing:father',)),
-    'str/stranger_no_ic/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (None, True, False), 'none on file', ('parent_ic_missing:father',)),
-    'str/stranger_no_ic/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month", ('parent_ic_missing:father',)),
-    'str/stranger_no_ic/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ('parent_ic_missing:father',)),
-    'str/stranger_no_ic/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (None, True, False), 'none on file', ('parent_ic_missing:father',)),
-    'str/stranger_stale/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_stale/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger_stale/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger_stale/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/stranger_stale/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/stranger_stale/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/stranger_stale/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/stranger_stale/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ('str_not_household',)),
-    'str/own_stale/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ()),
-    'str/own_stale/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_stale/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_stale/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_stale/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ()),
-    'str/own_stale/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_stale/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_stale/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ()),
-    'str/own_unreadable/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ()),
-    'str/own_unreadable/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_unreadable/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_unreadable/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/own_unreadable/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ()),
-    'str/own_unreadable/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/own_unreadable/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/own_unreadable/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file', ()),
-    'str/none/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', (), False, ('gap', ('income_proof_missing',), ()), (None, True, False), 'none on file', ('str_missing',)),
-    'str/none/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/none/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/none/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month", ()),
-    'str/none/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('gap', ('income_proof_missing',), ()), (None, True, False), 'none on file', ('str_missing',)),
-    'str/none/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month", ()),
-    'str/none/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month", ()),
-    'str/none/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('gap', ('income_proof_missing',), ()), (None, True, False), 'none on file', ('str_missing',)),
+    'salary/own_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file'),
+    'salary/own_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file'),
+    'salary/own_nric/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_nric/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_nric/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_nric/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_nric/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file'),
+    'salary/own_nric/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_nric/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_nric/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file'),
+    'salary/own_both/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_both/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_both/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_both/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_both/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file'),
+    'salary/own_both/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_both/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_both/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, False, False), 'none on file'),
+    'salary/own_unread/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_unread/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_unread/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_unread/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_unread/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/own_unread/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_unread/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_unread/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_dashboard/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_dashboard/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_dashboard/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_dashboard/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_dashboard/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_dashboard/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_dashboard/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_dashboard/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_name_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_name_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_name_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_name_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_name_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_name_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_name_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_name_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_nric_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_nric_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_nric_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_nric_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_nric_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_nric_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_nric_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_nric_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/mothers_str_only_fathers_ic/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/mothers_str_only_fathers_ic/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/mothers_str_only_fathers_ic/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/mothers_str_only_fathers_ic/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/mothers_str_only_fathers_ic/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/mothers_str_only_fathers_ic/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/mothers_str_only_fathers_ic/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/mothers_str_only_fathers_ic/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/mothers_name_str_her_ic_read_nric/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/mothers_name_str_her_ic_read_nric/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/mothers_name_str_her_ic_read_nric/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/mothers_name_str_her_ic_read_nric/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/mothers_name_str_her_ic_read_nric/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/mothers_name_str_her_ic_read_nric/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/mothers_name_str_her_ic_read_nric/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/mothers_name_str_her_ic_read_nric/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/mothers_nric_str_her_ic_read_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/mothers_nric_str_her_ic_read_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/mothers_nric_str_her_ic_read_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/mothers_nric_str_her_ic_read_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/mothers_nric_str_her_ic_read_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/mothers_nric_str_her_ic_read_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/mothers_nric_str_her_ic_read_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/mothers_nric_str_her_ic_read_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger_complete_on_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger_complete_on_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger_complete_on_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger_complete_on_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger_complete_on_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger_complete_on_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger_complete_on_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger_complete_on_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger_dashboard/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger_dashboard/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger_dashboard/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger_dashboard/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger_dashboard/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger_dashboard/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger_dashboard/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger_dashboard/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger_name_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger_name_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger_name_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger_name_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger_name_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger_name_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger_name_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger_name_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger_nric_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger_nric_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger_nric_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger_nric_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/true_stranger_nric_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/true_stranger_nric_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/true_stranger_nric_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/true_stranger_nric_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_no_ic/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_no_ic/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_no_ic/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_no_ic/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_no_ic/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('gap', ('earner_ic_missing',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_no_ic/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_no_ic/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing',), ('income_proof_present',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_no_ic/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('gap', ('earner_ic_missing',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_stale/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', ('father',), False, ('recommend', ('income_declared_needs_evidence',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_stale/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_stale/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_stale/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/stranger_stale/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/stranger_stale/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/stranger_stale/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/stranger_stale/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/own_stale/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', ('father',), False, ('recommend', ('income_declared_needs_evidence',), ()), (None, False, False), 'none on file'),
+    'salary/own_stale/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_stale/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_stale/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_stale/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/own_stale/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_stale/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_stale/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/own_unreadable/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', ('father',), False, ('recommend', ('income_declared_needs_evidence',), ()), (None, False, False), 'none on file'),
+    'salary/own_unreadable/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_unreadable/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_unreadable/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/own_unreadable/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/own_unreadable/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/own_unreadable/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/own_unreadable/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/none/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', ('father',), False, ('recommend', ('income_declared_needs_evidence',), ()), (None, False, False), 'none on file'),
+    'salary/none/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/none/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/none/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (1500.0, True, False), "father's document shows about RM1500/month"),
+    'salary/none/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'salary/none/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'salary/none/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'salary/none/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('income_unverified_needs_interview',), ()), (None, False, False), 'none on file'),
+    'str/own_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file'),
+    'str/own_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file'),
+    'str/own_nric/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_nric/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_nric/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_nric/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_nric/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file'),
+    'str/own_nric/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_nric/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_nric/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file'),
+    'str/own_both/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_both/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_both/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_both/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_both/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file'),
+    'str/own_both/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_both/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', (), ('str_verified',)), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_both/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('verified', (), ('str_verified',)), (None, True, False), 'none on file'),
+    'str/own_unread/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_unread/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_unread/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_unread/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_unread/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_present_unverified',), ()), (None, True, False), 'none on file'),
+    'str/own_unread/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_unread/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_present_unverified',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_unread/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_present_unverified',), ()), (None, True, False), 'none on file'),
+    'str/stranger/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/stranger/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/stranger_dashboard/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_dashboard/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_dashboard/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_dashboard/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_dashboard/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/stranger_dashboard/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_dashboard/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_dashboard/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/stranger_name_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_name_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_name_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_name_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_name_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/stranger_name_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_name_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_name_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/stranger_nric_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_nric_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_nric_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_nric_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_nric_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/stranger_nric_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_nric_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_nric_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/mothers_str_only_fathers_ic/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/mothers_str_only_fathers_ic/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/mothers_str_only_fathers_ic/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/mothers_str_only_fathers_ic/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_declared_accepted_str', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month"),
+    'str/mothers_str_only_fathers_ic/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/mothers_str_only_fathers_ic/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/mothers_str_only_fathers_ic/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('verified', ('str_recipient_mismatch',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/mothers_str_only_fathers_ic/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/mothers_name_str_her_ic_read_nric/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/mothers_name_str_her_ic_read_nric/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/mothers_name_str_her_ic_read_nric/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/mothers_name_str_her_ic_read_nric/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/mothers_name_str_her_ic_read_nric/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/mothers_name_str_her_ic_read_nric/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/mothers_name_str_her_ic_read_nric/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/mothers_name_str_her_ic_read_nric/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/mothers_nric_str_her_ic_read_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/mothers_nric_str_her_ic_read_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/mothers_nric_str_her_ic_read_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/mothers_nric_str_her_ic_read_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/mothers_nric_str_her_ic_read_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/mothers_nric_str_her_ic_read_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/mothers_nric_str_her_ic_read_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/mothers_nric_str_her_ic_read_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger_complete_on_name/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger_complete_on_name/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger_complete_on_name/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger_complete_on_name/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger_complete_on_name/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger_complete_on_name/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger_complete_on_name/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger_complete_on_name/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger_dashboard/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger_dashboard/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger_dashboard/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger_dashboard/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger_dashboard/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger_dashboard/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger_dashboard/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('review', ('str_not_current',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger_dashboard/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('review', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger_name_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger_name_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger_name_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger_name_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger_name_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger_name_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger_name_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger_name_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger_nric_only/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger_nric_only/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger_nric_only/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger_nric_only/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/true_stranger_nric_only/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/true_stranger_nric_only/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/true_stranger_nric_only/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('recommend', ('str_recipient_mismatch',), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/true_stranger_nric_only/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('recommend', ('str_recipient_mismatch',), ()), (None, True, False), 'none on file'),
+    'str/stranger_no_ic/declared/none': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_no_ic/declared/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_no_ic/declared/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_no_ic/declared/letter': (True, (1500.0, 'declared_str'), (300.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_no_ic/no-amount/none': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (None, True, False), 'none on file'),
+    'str/stranger_no_ic/no-amount/payslip': (True, (1800.0, 'salary'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_no_ic/no-amount/epf': (True, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_no_ic/no-amount/letter': (True, (None, 'unknown'), (None, False), 'unknown', (), True, ('gap', ('earner_ic_missing', 'str_present_unverified'), ()), (None, True, False), 'none on file'),
+    'str/stranger_stale/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/stranger_stale/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_stale/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_stale/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month"),
+    'str/stranger_stale/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/stranger_stale/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/stranger_stale/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/stranger_stale/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/own_stale/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/own_stale/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_stale/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_stale/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_stale/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/own_stale/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_stale/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_stale/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/own_unreadable/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/own_unreadable/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_unreadable/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_unreadable/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month"),
+    'str/own_unreadable/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/own_unreadable/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/own_unreadable/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', ('str_not_current',), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/own_unreadable/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('recommend', ('str_not_current',), ()), (None, True, False), 'none on file'),
+    'str/none/declared/none': (False, (None, 'declared_unproven'), (None, False), 'unknown', (), False, ('gap', ('income_proof_missing',), ()), (None, True, False), 'none on file'),
+    'str/none/declared/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/none/declared/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/none/declared/letter': (False, (1500.0, 'declared_evidenced'), (300.0, True), 'probable', (), False, ('verified', (), ('income_declared_accepted_evidenced', 'income_per_capita_ok', 'income_proof_present')), (None, True, False), "father's document shows about RM1500/month"),
+    'str/none/no-amount/none': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('gap', ('income_proof_missing',), ()), (None, True, False), 'none on file'),
+    'str/none/no-amount/payslip': (False, (1800.0, 'salary'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's salary slip shows about RM1800/month"),
+    'str/none/no-amount/epf': (False, (1800.0, 'epf_estimate'), (360.0, True), 'probable', (), False, ('verified', (), ('income_per_capita_ok', 'income_proof_present')), (1800.0, True, False), "father's EPF statement shows about RM1800/month"),
+    'str/none/no-amount/letter': (False, (None, 'unknown'), (None, False), 'unknown', (), False, ('gap', ('income_proof_missing',), ()), (None, True, False), 'none on file'),
 }
 
 #: The FROZEN gate (`application_completeness`, the already-submitted student's branch) on a
@@ -682,21 +687,9 @@ def _true_stranger_move(route, state, declared, evidence):
     return _ASKED_WHOSE
 
 
-#: CANNOT JUDGE, AT THE GATE (the lead's reading of the owner's F1 ruling, review F-B/F-D): the STR
-#: counts, so it no longer blocks — `str_not_household` simply leaves. The mother's IC is asked
-#: AFTER submission, where the Action Centre can take it. Nothing else in these rows moves.
-def _gate_frees(key):
-    before = BEFORE.get(key, (None,) * len(FIELDS))[FIELDS.index('blockers')] or ()
-    if 'str_not_household' not in before:           # (a missing row fails the completeness test)
-        return {}
-    return {'blockers': (before, tuple(c for c in before if c != 'str_not_household'))}
-
-
 MOVED = {
     **{row_key(r, s, d, e): _true_stranger_move(r, s, d, e)
        for r in ROUTES for s in TRUE_STRANGER for d in (True, False) for e in EVIDENCE},
-    **{k: m for k in all_keys() if k.split('/')[1] in UNJUDGED
-       for m in (_gate_frees(k),) if m},
 }
 
 # ════════════════════════════════════════════════════════════════════════════════════════════
@@ -754,53 +747,6 @@ def _state_of(key):
     return key.split('/')[1]
 
 
-#: OWNER RULING 2026-10-25 (option A), applied on top of the TD-285 record above, which stays as
-#: TD-285 froze it (the way `_since_td306` sits on the Check-2 tables): ONE rule on BOTH routes — an
-#: STR is income proof AT THE GATE only when a card MATCHED its recipient. F1's "an STR we cannot
-#: judge counts" no longer frees the gate, and neither does an STR whose recipient never read. The
-#: father's IC is on file in every one of these states; where his own papers show no income (nothing,
-#: or a letter with no amount), the gate now asks: for the MOTHER's IC where hers is the card that
-#: could settle it (the Documents page offers it, TD-309); else, on the salary route, for his income,
-#: and on the STR route for a clearer document (a true stranger there is already `str_not_household`).
-#: Nothing but the gate moves — the verdict keeps its lenient reading.
-STR_UNMATCHED = TRUE_STRANGER | UNJUDGED | {'own_unread'}
-_UNSHOWN = {('declared', 'none'), ('no-amount', 'none'), ('no-amount', 'letter')}
-
-
-def _since_str_ruling(key, row):
-    route, state, amount, evidence = key.split('/')
-    if state not in STR_UNMATCHED or (amount, evidence) not in _UNSHOWN:
-        return row
-    if UNJUDGED_ASK.get(state, '').endswith('_missing'):
-        add = 'parent_ic_missing:mother'
-    elif route == 'salary':
-        add = 'income_evidence_missing:father'
-    elif state in TRUE_STRANGER:
-        return row
-    else:
-        add = 'income_document_unreadable'
-    i = FIELDS.index('blockers')
-    return row[:i] + (tuple(sorted(row[i] + (add,))),) + row[i + 1:]
-
-
-#: TD-403 (owner ruling 2026-10-26), a third layer on the two above: an STR counts as income proof only
-#: if it is from THIS year. The two `*_stale` states hold a 2024 STR, which no longer carries the
-#: father's cluster (`str_not_breached` treats stale as breached), so on the SALARY route, where his
-#: own papers show no income, the gate asks for HIS income — and no longer for the mother's IC, which
-#: could only have settled WHOSE a stale STR is. Nothing but the salary-route gate moves here: the
-#: STR route's `income_doc_blockers` is unchanged (its stale block is `document_red_blockers`'s
-#: `str_person_mismatch`, pinned in `test_td403_str_this_year`), and no reading but the gate moves.
-TD403_STALE = frozenset({'own_stale', 'stranger_stale'})
-
-
-def _since_td403(key, row):
-    route, state, amount, evidence = key.split('/')
-    if route != 'salary' or state not in TD403_STALE or (amount, evidence) not in _UNSHOWN:
-        return row
-    i = FIELDS.index('blockers')
-    return row[:i] + (('income_evidence_missing:father',),) + row[i + 1:]
-
-
 #: #374 (owner ruling 2026-10-27), a fourth layer: "a declared amount is never Certain". A household the
 #: verdict greened on an ACCEPTED declared wage (`income_declared_accepted_str` / `_evidenced`) now reads
 #: Probable, with `income_declared_probable` as its one open item. Nothing but the verdict band moves.
@@ -818,7 +764,7 @@ def _since_374(key, row):
 
 def _today(key):
     """Every layer, in the order the rulings landed."""
-    return _since_374(key, _since_td403(key, _since_str_ruling(key, expected(key))))
+    return _since_374(key, expected(key))
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════
@@ -880,64 +826,10 @@ class TestTheMovedSetIsExactlyTheRuling(TestCase):
                     self.assertEqual(MOVED[key]['has_valid_str'], (True, False))
                     self.assertEqual(MOVED[key]['on_str'], (True, False))
 
-    def test_an_unjudged_str_moves_nothing_but_the_gate_freeing_it(self):
-        """OWNER'S F1 RULING, AS THE LEAD READS IT (review F-B/F-D): we cannot judge is not
-        "stranger" — the STR counts, so it does not block. Every reading of these rows is the
-        untouched tree's, save the gate, from which `str_not_household` leaves and NOTHING takes
-        its place (the Documents page cannot take a non-working mother's IC before submission).
-        This is TD-285's record and stays as it was; the owner's ruling of 2026-10-25 moves the gate
-        again, on top of it (`_since_str_ruling`, pinned in its own test)."""
-        for key in all_keys():
-            if _state_of(key) in UNJUDGED and key in MOVED:
-                with self.subTest(row=key):
-                    self.assertEqual(sorted(MOVED[key]), ['blockers'])
-                    before, after = MOVED[key]['blockers']
-                    self.assertIn('str_not_household', before)
-                    self.assertEqual(set(before) - set(after), {'str_not_household'})
-                    self.assertEqual(set(after) - set(before), set())
-
-    def test_the_gate_never_blocks_a_row_it_did_not_block(self):
-        """NOBODY IS NEWLY BLOCKED, row by row: a blocker that is on a row now was on it on the
-        untouched tree. (The gate may only lose codes — the ruling allows widening.)"""
-        for key in all_keys():
-            with self.subTest(row=key):
-                self.assertLessEqual(set(expected(key)[FIELDS.index('blockers')]),
-                                     set(BEFORE[key][FIELDS.index('blockers')]))
-
-    def test_the_2026_10_25_ruling_adds_one_ask_per_row_and_moves_nothing_else(self):
-        """The layer above, pinned: it touches the GATE alone, adds exactly ONE ask per moved row —
-        never removes a code — and on the STR route never touches a true stranger's row."""
-        moved = [k for k in all_keys() if _since_str_ruling(k, BEFORE[k]) != BEFORE[k]]
-        self.assertEqual(len(moved), 3 * (2 * len(STR_UNMATCHED) - len(TRUE_STRANGER)))
-        i = FIELDS.index('blockers')
-        for key in moved:
-            with self.subTest(row=key):
-                after = _since_str_ruling(key, BEFORE[key])
-                self.assertEqual(after[:i] + after[i + 1:], BEFORE[key][:i] + BEFORE[key][i + 1:])
-                added = set(after[i]) - set(BEFORE[key][i])
-                self.assertEqual(len(added), 1)
-                self.assertLessEqual(added, {'parent_ic_missing:mother', 'income_evidence_missing:father',
-                                             'income_document_unreadable'})
-
-    def test_the_td403_layer_moves_six_salary_gate_rows_and_nothing_else(self):
-        """TD-403 (2026-10-26): a stale STR no longer carries the father's cluster — the salary-route
-        gate asks for his income on the six rows where nothing else shows it, and only there."""
-        i = FIELDS.index('blockers')
-        moved = [k for k in all_keys()
-                 if _since_td403(k, _since_str_ruling(k, BEFORE[k])) != _since_str_ruling(k, BEFORE[k])]
-        self.assertEqual(len(moved), 6)
-        for key in moved:
-            with self.subTest(row=key):
-                self.assertTrue(key.startswith('salary/'))
-                self.assertIn(_state_of(key), TD403_STALE)
-                before, after = _since_str_ruling(key, BEFORE[key]), _since_td403(key, _since_str_ruling(key, BEFORE[key]))
-                self.assertEqual(after[:i] + after[i + 1:], before[:i] + before[i + 1:])
-                self.assertEqual(after[i], ('income_evidence_missing:father',))
-
     def test_the_374_layer_moves_only_the_band_of_rows_greened_on_a_declared_amount(self):
         """#374: verified → review, one added item, evidence and every other reading untouched."""
         i = FIELDS.index('verdict')
-        prior = {k: _since_td403(k, _since_str_ruling(k, expected(k))) for k in all_keys()}
+        prior = {k: expected(k) for k in all_keys()}
         moved = [k for k in all_keys() if _today(k) != prior[k]]
         self.assertTrue(moved)
         for key in moved:
@@ -947,11 +839,6 @@ class TestTheMovedSetIsExactlyTheRuling(TestCase):
                 self.assertEqual((before[i][0], after[i][0], after[i][2]), ('verified', 'review', before[i][2]))
                 self.assertEqual(set(after[i][1]) - set(before[i][1]), {'income_declared_probable'})
                 self.assertTrue(_DECLARED_ACCEPTED & set(before[i][2]))
-
-    def test_a_true_strangers_gate_rows_are_unchanged(self):
-        """A true stranger is still blocked EXACTLY as before — `str_not_household`."""
-        self.assertEqual([k for k, c in MOVED.items()
-                          if 'blockers' in c and _state_of(k) in TRUE_STRANGER], [])
 
     def test_only_the_salary_route_gains_a_chase_or_a_band(self):
         """(a) and the band half of (d) move on the SALARY route only: the cash door is never
@@ -1078,7 +965,7 @@ class TestTheRulingInWords(WhoseStrBase):
                 self.assertEqual(str_owner_ic_asks(app), {'missing': ['mother'], 'unreadable': []})
                 # Owner ruling 2026-10-25 (both routes): an STR no card matched is no income proof
                 # at the gate, which asks for HER IC — the card the Documents page offers (TD-309).
-                self.assertEqual(services.income_doc_blockers(app), ['parent_ic_missing:mother'])
+                self.assertEqual(income_codes(app), ['income_unverifiable'])      # was parent_ic_missing:mother
                 submitted = self.build(route, 'mothers_str_only_fathers_ic', True, 'none',
                                        submitted=True)
                 self.assertIn(_ASK_MOTHER_IC, _gap_sets(submitted)[1])
@@ -1095,7 +982,7 @@ class TestTheRulingInWords(WhoseStrBase):
                     self.assertIs(income_engine.has_valid_str(app), True)
                     self.assertEqual(str_owner_ic_asks(app),
                                      {'missing': [], 'unreadable': ['mother']})
-                    self.assertNotIn('str_not_household', services.income_doc_blockers(app))
+                    self.assertEqual(income_codes(app), ['income_unverifiable'])  # was: no str_not_household; held either way
 
     def test_a_true_stranger_is_compared_on_both_fields_and_refused(self):
         """…and the other side of F-A: every roster IC read BOTH fields, the STR offers both, and
@@ -1107,8 +994,7 @@ class TestTheRulingInWords(WhoseStrBase):
         self.assertIs(income_engine.has_valid_str(app), False)
         self.assertEqual(str_owner_ic_asks(app), {'missing': [], 'unreadable': []})
         # (2026-10-25: and on the salary route the working father is asked for his income too.)
-        self.assertEqual(sorted(services.income_doc_blockers(app)),
-                         ['income_evidence_missing:father', 'str_not_household'])
+        self.assertEqual(income_codes(app), ['income_unverifiable'])      # was str_not_household + income_evidence_missing
 
     def test_the_roster_is_the_parents_the_guardian_the_earner_and_the_working_members(self):
         """The comparison set a positive mismatch must be judged against (owner's F1 ruling):
