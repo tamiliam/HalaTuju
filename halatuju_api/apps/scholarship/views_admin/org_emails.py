@@ -241,23 +241,32 @@ class AdminPartnerEmailDetailView(_SourcesBase):
                                  'placeholders': list(in_subject)},
                                 status=status.HTTP_400_BAD_REQUEST)
 
-        enabled = bool(request.data.get('enabled')) if 'enabled' in request.data else tpl.enabled
-        tpl = _save_wording(tpl, kind, org_id, enabled, subject, body,
-                            (getattr(admin, 'email', '') or '')[:254])
+        # Only what the request SENT is applied; the rest stays whatever the row holds (never a stale
+        # unsaved default, which a retried first save would otherwise write over the rival's copy).
+        sent = {}
+        if 'enabled' in request.data:
+            sent['enabled'] = bool(request.data.get('enabled'))
+        if 'subject' in request.data:
+            sent['subject'] = subject
+        if 'body' in request.data:
+            sent['body'] = body
+        tpl = _save_wording(tpl, kind, org_id, sent, (getattr(admin, 'email', '') or '')[:254])
         return Response(_partner_email_dict(tpl, platform=org_id is None))
 
 
-def _save_wording(tpl, kind, org_id, enabled, subject, body, editor):
-    """Write only what changed, and make an organisation's copy only when something did (TD-966). Two
-    first saves at the same moment: the second loses the insert race, re-reads the copy the first made
-    and applies its edit there, instead of a 500."""
+def _save_wording(tpl, kind, org_id, sent, editor):
+    """Write only the fields the request sent and that differ, and make an organisation's copy only when
+    something did (TD-966). Two first saves at the same moment: the second loses the insert race,
+    re-reads the copy the first made and applies only ITS fields there, instead of a 500. A save that
+    changes nothing replies with the row that governs (the default, when no copy exists)."""
     from django.db import IntegrityError, transaction
     from .. import partner_templates
-    changed = [f for f, v in (('enabled', enabled), ('subject', subject), ('body', body))
-               if getattr(tpl, f) != v]
+    changed = [f for f, v in sent.items() if getattr(tpl, f) != v]
     if not changed:
-        return tpl
-    tpl.enabled, tpl.subject, tpl.body, tpl.updated_by_email = enabled, subject, body, editor
+        return tpl if tpl.pk is not None else (partner_templates.template_for(kind, org_id) or tpl)
+    for f in changed:
+        setattr(tpl, f, sent[f])
+    tpl.updated_by_email = editor
     if tpl.pk is not None:
         tpl.save(update_fields=changed + ['updated_by_email', 'updated_at'])
         return tpl
@@ -269,7 +278,7 @@ def _save_wording(tpl, kind, org_id, enabled, subject, body, editor):
         tpl = partner_templates.row_to_edit(kind, org_id)
         if tpl is None or tpl.pk is None:   # not the race: no copy appeared, so do not loop
             raise
-        return _save_wording(tpl, kind, org_id, enabled, subject, body, editor)
+        return _save_wording(tpl, kind, org_id, sent, editor)
 
 
 def _sponsor_email_dict(tpl, last=None, staff=True):

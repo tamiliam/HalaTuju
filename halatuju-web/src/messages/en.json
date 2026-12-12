@@ -3726,7 +3726,7 @@
         "body": "Body",
         "placeholderHint": "Click to drop a detail into the text:",
         "wordingOwn": "Your organisation's own wording.",
-        "wordingDefault": "The platform default wording. Saving makes your organisation's own copy; the default stays as it is.",
+        "wordingDefault": "The platform default wording. Changing it makes your organisation's own copy; the default stays as it is.",
         "wordingPlatform": "The platform default: every organisation without its own copy sends this.",
         "useDefault": "Go back to the platform default",
         "useDefaultFailed": "Could not go back to the platform default. Please try again.",

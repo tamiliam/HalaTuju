@@ -169,9 +169,38 @@ class TestSavingACopy(TestCase):
         self.assertEqual(copies.count(), 1)
         self.assertEqual(copies.get().subject, 'MY SUBJECT')
 
+    def test_the_retry_applies_only_the_fields_this_save_sent(self):
+        """A sends only the switch flipped; the rival's first save already wrote a new body. B's body stays."""
+        real = partner_templates.row_to_edit
+        calls = {'n': 0}
+        flip = not T.objects.get(kind='weekly_summary', organisation=None).enabled
+
+        def racing(kind, org):
+            row = real(kind, org)
+            calls['n'] += 1
+            if calls['n'] == 1:
+                T.objects.create(kind=kind, organisation_id=org, enabled=row.enabled,
+                                 subject=row.subject, body='RIVAL BODY')
+            return row
+
+        with mock.patch.object(partner_templates, 'row_to_edit', side_effect=racing):
+            r = self.patch(self.editor, 'weekly_summary', {'enabled': flip})
+        self.assertEqual(r.status_code, 200)
+        copy = T.objects.get(kind='weekly_summary', organisation=self.tenant)
+        self.assertEqual(copy.body, 'RIVAL BODY')
+        self.assertEqual(copy.enabled, flip)
+        self.assertEqual(r.json()['body'], 'RIVAL BODY')
+
+    def test_a_no_change_save_replies_from_the_default_with_its_updated_at(self):
+        default = T.objects.get(kind='weekly_summary', organisation=None)
+        r = self.patch(self.editor, 'weekly_summary', {'enabled': default.enabled})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['updated_at'], default.updated_at.isoformat())
+        self.assertFalse(T.objects.filter(organisation=self.tenant).exists())
+
     def test_an_insert_failure_that_is_not_the_race_is_not_swallowed(self):
         from apps.scholarship.views_admin import org_emails
         row = partner_templates.row_to_edit('weekly_summary', self.tenant.pk)
         with mock.patch.object(T, 'save', side_effect=IntegrityError('other')), \
                 self.assertRaises(IntegrityError):
-            org_emails._save_wording(row, 'weekly_summary', self.tenant.pk, row.enabled, 'New', row.body, '')
+            org_emails._save_wording(row, 'weekly_summary', self.tenant.pk, {'subject': 'New'}, '')
