@@ -284,7 +284,7 @@ export type {
   OverviewFunnel, OverviewMoney, OverviewAttention, OverviewWeekCount, OverviewMonthCount,
   OverviewMoneyMonth, OverviewStudentWeek, OverviewStudentOverall, OverviewCategory,
   OverviewBand, OverviewMyCase, OverviewQcCase, OverviewPace, OverviewIntake, OverviewLayoutRow,
-  OverviewLayout, OverviewLayoutScope, OverviewLayoutSource, ProgrammeOverview,
+  OverviewLayout, OverviewLayoutScope, OverviewLayoutSource, OverviewScholarTile, ProgrammeOverview,
 } from './admin-api/overview'
 
 // The officer's sponsor-spending screen.
@@ -301,7 +301,7 @@ export {
   getScholarResults, reviewScholarResult, getScholarMoney, getScholarContract,
 } from './admin-api/scholars'
 export type {
-  ScholarStanding, ScholarResult, ScholarGift, ScholarRow, ScholarSummary,
+  ScholarStanding, ScholarResult, ScholarGift, ScholarRow, ScholarListRow, ScholarSummary,
   ScholarList, ScholarListQuery, ScholarFile, ActivityKind, ScholarActivity, ScholarActivityPage,
   ActivityActor, ActivityShow,
   ScholarControls, ScholarResultRow, ScholarMoney, ScholarContract, ScholarContractParty,

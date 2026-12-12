@@ -3487,8 +3487,9 @@
       "myOpen": "Your open cases",
       "myDueSoon": "Due soon",
       "myOverdue": "Overdue",
-      "mentees": "Your mentees",
-      "notMet": "Not yet met",
+      "meetingDue": "Meeting due",
+      "firstMeeting": "First meeting due",
+      "resultsOverdue": "Results overdue",
       "askedHelp": "Asked for help",
       "awardWithdrawals": "Withdrawals to decide"
     },
@@ -7133,25 +7134,12 @@
       "title": "Scholars",
       "subtitle": "Funded students, from award acceptance to closure.",
       "search": "Search",
-      "searchPlaceholder": "Name, IC or application no.",
-      "summary": "Summary",
-      "filtersLabel": "Show",
       "loadFailed": "Could not load the scholars.",
       "empty": "No scholars here yet.",
       "emptySearch": "No scholar matches that search.",
       "closed": "Closed",
-      "tile": {
-        "inProgramme": "In programme",
-        "onHold": "On hold",
-        "probation": "Probation",
-        "readyToClose": "Ready to close",
-        "belowMinimum": "Underperforming",
-        "resultsOverdue": "Results overdue"
-      },
       "filter": {
-        "all": "All",
         "underperforming": "Underperforming",
-        "overdue": "Results overdue",
         "closed": "Closed",
         "noMentor": "No mentor",
         "askedForHelp": "Asked for help",
@@ -7164,7 +7152,6 @@
         "cgpa": "Latest CGPA",
         "standing": "Standing",
         "mentor": "Mentor",
-        "lastActivity": "Last activity",
         "nextDue": "Next due"
       },
       "standing": {
@@ -7576,7 +7563,44 @@
         }
       },
       "askedForHelp": "Asked for help",
-      "askedForHelpNote": "\"Asked for help\" means the student said yes or not sure to help with university or scholarship applications when applying, or staff flagged them for mentoring. Mentors and meetings never reach sponsors or partners.",
+        "list": {
+          "title": "{programmeName} Scholars",
+          "countSubtitle": "{count} scholars",
+          "searchAdmin": "Search by name, course or institution",
+          "searchMentor": "Search your scholars by name",
+          "back": "Scholars",
+          "any": "Any",
+          "filters": "Filters",
+          "sortLabel": "Sort",
+          "sort": {
+            "name": "Name",
+            "year": "Year",
+            "cgpa": "Results",
+            "due": "Next due",
+            "met": "Last met"
+          },
+          "filterStatus": "Status",
+          "filterResults": "Results",
+          "filterMentoring": "Mentoring",
+          "filterMentor": "Mentor",
+          "filterIntake": "Intake",
+          "overdue": "Overdue",
+          "overdueDays": "Overdue {count} days",
+          "yearN": "Year {n}",
+          "since": "since {month}",
+          "removeFilter": "Remove filter: {label}",
+          "rhythm": {
+            "meeting_due": "Meeting due",
+            "first_meeting": "First meeting due",
+            "not_met": "Not met on time"
+          },
+          "col": {
+            "scholar": "Scholar",
+            "year": "Year",
+            "results": "Results",
+            "lastMet": "Last met"
+          }
+        },
       "mentorConcerned": "Mentor concerned",
       "surveys": {
         "card": "This scholar’s answers to your surveys are on the Surveys tab.",
@@ -7783,13 +7807,33 @@
         "error": "The layout could not be saved.",
         "refused": "The layout was refused: {name}."
       },
+        "scholars": {
+          "scholarsRow": "Scholars",
+          "mentoringRow": "Mentoring",
+          "meetEvery": "Meet every {days} days",
+          "tiles": {
+            "in_programme": "In programme",
+            "on_track": "On track",
+            "probation": "Probation",
+            "on_hold": "On hold",
+            "ready_to_close": "Ready to close",
+            "below_minimum": "Underperforming",
+            "results_overdue": "Results overdue",
+            "no_mentor": "No mentor",
+            "asked_for_help": "Asked for help",
+            "mentor_concerned": "Mentor concerned",
+            "not_met": "Not met on time",
+            "not_met_days": "Not met in {days} days"
+          }
+        },
       "sections": {
         "funnel": "Applications",
         "money": "Money",
         "attention": "Needs attention",
         "applications_series": "Applications and awards over time",
         "money_series": "Money over time",
-        "ai_prediction": "AI prediction"
+        "ai_prediction": "AI prediction",
+        "scholars": "Scholars"
       },
       "allHidden": "Every panel on this Overview has been switched off for your organisation. An organisation admin can switch them back on with Customise.",
       "funnel": {

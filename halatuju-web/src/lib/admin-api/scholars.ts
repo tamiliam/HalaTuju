@@ -59,12 +59,33 @@ export interface ScholarSummary {
   mentor_concerned?: number
 }
 
+/**
+ * S6e 1a-A: a row of the Scholars LIST — a ScholarRow plus the facts the redesigned list draws. A mentor's row
+ * carries no status, sub-state, hold or last activity (the server drops them), so those are optional here.
+ */
+export interface ScholarListRow extends Omit<ScholarRow, 'status' | 'maintenance_substate' | 'is_on_hold' | 'last_activity_at'> {
+  status?: string
+  maintenance_substate?: MaintenanceSubstate
+  is_on_hold?: boolean
+  last_activity_at?: string | null
+  /** The round's year (the Intake filter). */
+  intake?: number | null
+  /** Year of funding and the month it began (`YYYY-MM`); null when never funded. */
+  year?: { number: number; since: string } | null
+  /** The latest meeting day. An admin: under the current mentoring; a mentor: THEIR OWN meetings. */
+  last_met?: string | null
+  /** The day the next meeting is due (the mentor's rhythm). */
+  next_meeting_due?: string | null
+  /** A mentor's row also carries the scholar's phone. */
+  phone?: string
+}
+
 export interface ScholarList {
   summary: ScholarSummary
   count: number
   page: number
   page_size: number
-  results: ScholarRow[]
+  results: ScholarListRow[]
 }
 
 export interface ScholarListQuery {
@@ -73,10 +94,18 @@ export interface ScholarListQuery {
   substate?: MaintenanceSubstate | ''
   search?: string
   sort?: string
-  /** S4a: 'below_minimum' narrows to the Underperforming filter. */
-  standing?: 'below_minimum' | 'results_overdue' | ''
-  /** S7b: the two Mentoring pills (ignored by the server for a role without the tab). */
+  /** S4a: 'below_minimum' narrows to the Underperforming filter; S6e 1a-A: or one standing word. */
+  standing?: string
+  /** S7b: the Mentoring filter (a mentor's is 'asked_for_help' only; the server ignores the rest). */
   mentoring?: 'no_mentor' | 'asked_for_help' | 'mentor_concerned' | ''
+  /** S6e 1a-A: a hold (the Overview's "On hold" tile: `?on_hold=1`). */
+  on_hold?: boolean
+  /** S6e 1a-A: the round's year. */
+  intake?: string
+  /** S6e 1a-A: the current mentor's id (an admin who reads Mentoring; ignored for a mentor). */
+  mentor?: string
+  /** S6e 1a-A: meeting_due | first_meeting | not_met (the to-do cards and the "Not met" tile). */
+  rhythm?: string
   page?: number
   page_size?: number
 }
@@ -179,6 +208,10 @@ export function scholarsQuery(q: ScholarListQuery): string {
   if (q.sort) p.set('sort', q.sort)
   if (q.standing) p.set('standing', q.standing)
   if (q.mentoring) p.set('mentoring', q.mentoring)
+  if (q.on_hold) p.set('on_hold', '1')
+  if (q.intake) p.set('intake', q.intake)
+  if (q.mentor) p.set('mentor', q.mentor)
+  if (q.rhythm) p.set('rhythm', q.rhythm)
   if (q.page) p.set('page', String(q.page))
   if (q.page_size) p.set('page_size', String(q.page_size))
   const s = p.toString()

@@ -1,19 +1,20 @@
 /**
  * @jest-environment jsdom
  *
- * The officer's Scholars list (student maintenance Sprint 2). Pinned from the harm:
- *  * the list asks the SERVER for each filter, search, sort and page — a client-side filter over a
- *    page of 25 would quietly miss the rest of the list;
- *  * Underperforming (S4a) and Results overdue (S4b) are live and ask the SERVER
- *    (`standing=below_minimum` / `results_overdue`) — the browser never judges a date or a CGPA;
- *  * S7b: the Mentor column, "No mentor" / "Asked for help" (with the server's counts, asking the
- *    server `mentoring=`) and the row's "Asked for help" chip — for super / org_admin / admin only;
- *  * the row's standing is the server's word (`standing.py`), drawn as given;
- *  * finance cannot open the page (the server refuses too) — names beside case data.
+ * The Scholars list (S6e part 1b-list). Pinned from the harm:
+ *  * every filter, search, sort and page is the SERVER's (a page of 25 filtered in the browser misses the rest);
+ *  * what each viewer sees is drawn from SERVED data (the row's keys, the Mentoring door), never a role name:
+ *    admin = 7 columns + five dropdowns; a mentor = Scholar, Year, Course, Results, Next due + Last met, no Status
+ *    and no Mentor filter, and Mentoring offers "Asked for help" alone;
+ *  * a link from an Overview tile or a mentor's card (`?standing=below_minimum`, `?rhythm=…`) opens the list
+ *    already filtered, shows a removable chip, and removing it asks the server again;
+ *  * the whole row opens the file, and the prev/next record is written for it;
+ *  * finance cannot open the page (the server refuses too).
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import ScholarsPage from './page'
 import * as api from '@/lib/admin-api'
+import { SCHOLARS_LIST_NAV, readListNav } from '@/lib/listNav'
 import { ProgrammeScopeProvider } from '@/lib/programmeScope'
 
 jest.mock('@/lib/i18n', () => ({
@@ -23,117 +24,169 @@ let mockRole: Record<string, unknown> = { role: 'org_admin', owning_org_id: 11 }
 jest.mock('@/lib/admin-auth-context', () => ({
   useAdminAuth: () => ({ token: 'tok', role: jest.requireActual('@/test/staffPresets').withServedKeys(mockRole) }),
 }))
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }))
+const mockPush = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn() }) }))
 jest.mock('@/lib/admin-api')
 const mockApi = api as jest.Mocked<typeof api>
 
-const ROW: api.ScholarRow = {
+const ROW: api.ScholarListRow = {
   id: 104, name: 'NUR AISYAH', gift: { code: 'flag', name: 'Flagship' },
   course: 'Diploma in Accounting', institution: 'Politeknik Ungku Omar', status: 'awarded',
   maintenance_substate: 'probation', is_on_hold: false,
   latest_result: { cgpa: '2.85', semester: 'Sem 2', at: '2026-07-12T00:00:00Z' },
   standing: 'underperforming', next_due: '2026-12-15', mentor: 'Kavitha Raman', asked_for_help: true,
-  last_activity_at: '2026-10-27T00:00:00Z',
+  intake: 2025, year: { number: 2, since: '2025-03' }, last_met: '2026-11-02',
 }
 const LIST: api.ScholarList = {
   summary: { in_programme: 65, on_hold: 1, probation: 5, ready_to_close: 0, closed: 2, below_minimum: 3, results_overdue: 4,
     no_mentor: 58, asked_for_help: 22 },
   count: 1, page: 1, page_size: 25, results: [ROW],
 }
+/** A mentor's row: the server leaves status / substate / hold / pending off it (and adds a phone). */
+const MENTOR_ROW: api.ScholarListRow = (() => {
+  const { status: _s, maintenance_substate: _m, is_on_hold: _h, ...rest } = ROW
+  return { ...rest, phone: '+60000000000' }
+})()
+const lastQuery = () => mockApi.getScholars.mock.calls[mockApi.getScholars.mock.calls.length - 1][0]
 
 beforeEach(() => {
   jest.clearAllMocks()
+  window.history.replaceState(null, '', '/admin/scholars')
+  window.sessionStorage.clear()
   mockRole = { role: 'org_admin', owning_org_id: 11 }
   mockApi.getScholars.mockResolvedValue(LIST)
+  mockApi.getMentors.mockResolvedValue({ mentors: [{ id: 7, name: 'Kavitha Raman' }] } as never)
 })
 
-it('draws the tiles, the row and its link to the file', async () => {
+it('admin: seven columns, five dropdowns, the row and its link to the file', async () => {
   render(<ScholarsPage />)
-  // ⚠ Every row is drawn twice — a phone card and a desktop row — because jsdom applies no
-  // breakpoints; `getAll*` is the honest query.
   const links = await screen.findAllByRole('link', { name: /NUR AISYAH/ })
   expect(links.map((l) => l.getAttribute('href'))).toEqual(['/admin/scholars/104', '/admin/scholars/104'])
-  expect(screen.getAllByText('65').length).toBeGreaterThan(0)      // a tile and the All tab's count
-  expect(screen.getByText('Diploma in Accounting')).toBeTruthy()
-  expect(screen.getByText('2.85')).toBeTruthy()
-  expect(screen.getByText('admin.maintenance.substate.probation', { selector: 'td span' })).toBeTruthy()
-  expect(screen.getAllByText('admin.scholars.standing.underperforming')).toHaveLength(2)
+  const heads = Array.from(document.querySelectorAll('thead th')).map((th) => (th.textContent ?? '').replace(/[▲▼]/g, ''))
+  expect(heads).toEqual(['admin.scholars.list.col.scholar', 'admin.scholars.list.col.year', 'admin.scholars.col.course',
+    'admin.scholars.col.status', 'admin.scholars.list.col.results', 'admin.scholars.col.nextDue', 'admin.scholars.col.mentor'])
+  for (const id of ['status', 'results', 'mentoring', 'mentor', 'intake']) expect(screen.getAllByTestId(`filter-${id}`).length).toBeGreaterThan(0)
+  expect(screen.getByTestId('year-cell').textContent).toContain('admin.scholars.list.since|{"month":"03-2025"}')
+  expect(screen.getByTestId('next-due').textContent).toBe('15-12-2026')
+  expect(screen.getByTestId('mentor-cell').textContent).toBe('Kavitha Raman')
+  expect(screen.getByTestId('scholars-count').textContent).toContain('"count":"1"')
+  expect(screen.queryByText('admin.scholars.tile.inProgramme')).toBeNull()      // the old summary tiles are gone
+  expect(screen.getAllByPlaceholderText('admin.scholars.list.searchAdmin')).toHaveLength(1)
 })
 
-it('S7b: the Mentor column, the two Mentoring pills with their counts, and the Asked-for-help chip', async () => {
+it('a mentor (rows without status): no Status, no Mentor filter or column, Last met instead, Asked for help only', async () => {
+  mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
+  mockApi.getScholars.mockResolvedValue({ ...LIST, results: [MENTOR_ROW] })
+  render(<ScholarsPage />)
+  await screen.findAllByText('NUR AISYAH')
+  const heads = Array.from(document.querySelectorAll('thead th')).map((th) => (th.textContent ?? '').replace(/[▲▼]/g, ''))
+  expect(heads).toEqual(['admin.scholars.list.col.scholar', 'admin.scholars.list.col.year', 'admin.scholars.col.course',
+    'admin.scholars.list.col.results', 'admin.scholars.col.nextDue', 'admin.scholars.list.col.lastMet'])
+  expect(screen.getByTestId('last-met').textContent).toBe('02-11-2026')
+  expect(screen.queryByTestId('filter-status')).toBeNull()
+  expect(screen.queryByTestId('filter-mentor')).toBeNull()
+  const options = Array.from(screen.getAllByTestId('filter-mentoring')[0].querySelectorAll('option')).map((o) => o.getAttribute('value'))
+  expect(options).toEqual(['', 'asked_for_help'])
+  expect(screen.getAllByPlaceholderText('admin.scholars.list.searchMentor')).toHaveLength(1)
+  expect(mockApi.getMentors).not.toHaveBeenCalled()
+})
+
+it('a mentor link that names a filter the server ignores does not ask for it (no Status, no Mentor)', async () => {
+  window.history.replaceState(null, '', '/admin/scholars?substate=probation&mentoring=no_mentor&mentor=7&rhythm=meeting_due')
+  mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
+  mockApi.getScholars.mockResolvedValue({ ...LIST, results: [MENTOR_ROW] })
+  render(<ScholarsPage />)
+  await screen.findAllByText('NUR AISYAH')
+  expect(lastQuery()).toEqual(expect.objectContaining({ substate: '', mentoring: '', mentor: '', rhythm: 'meeting_due' }))
+})
+
+it('filters from the URL: asked for and shown as a removable chip, and removing it asks the server again', async () => {
+  window.history.replaceState(null, '', '/admin/scholars?standing=below_minimum&rhythm=not_met&mentor=7&intake=2025&on_hold=1')
+  render(<ScholarsPage />)
+  await screen.findAllByText('NUR AISYAH')
+  expect(lastQuery()).toEqual(expect.objectContaining({
+    standing: 'below_minimum', rhythm: 'not_met', mentor: '7', intake: '2025', on_hold: true, closed: false, substate: '' }))
+  expect((screen.getByTestId('filter-status') as HTMLSelectElement).value).toBe('on_hold')
+  expect((screen.getByTestId('filter-mentor') as HTMLSelectElement).value).toBe('7')
+  expect(screen.getByTestId('chip-standing')).toBeTruthy()
+  expect(screen.getByTestId('chip-rhythm')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /removeFilter.*underperforming/ }))
+  await waitFor(() => expect(lastQuery().standing).toBe(''))
+  expect(screen.queryByTestId('chip-standing')).toBeNull()
+  expect(window.location.search).not.toContain('standing')
+  expect(window.location.search).toContain('rhythm=not_met')
+})
+
+it('the dropdowns ask the server (status, results incl. Overdue, mentoring, mentor, intake) and the bar follows', async () => {
+  render(<ScholarsPage />)
+  await screen.findAllByText('NUR AISYAH')
+  fireEvent.change(screen.getByTestId('filter-status'), { target: { value: 'closed' } })
+  await waitFor(() => expect(lastQuery()).toEqual(expect.objectContaining({ closed: true, substate: '', page: 1 })))
+  fireEvent.change(screen.getByTestId('filter-status'), { target: { value: 'ready_to_close' } })
+  await waitFor(() => expect(lastQuery()).toEqual(expect.objectContaining({ closed: false, substate: 'ready_to_close' })))
+  fireEvent.change(screen.getByTestId('filter-results'), { target: { value: 'results_overdue' } })
+  await waitFor(() => expect(lastQuery().standing).toBe('results_overdue'))
+  fireEvent.change(screen.getByTestId('filter-mentoring'), { target: { value: 'mentor_concerned' } })
+  await waitFor(() => expect(lastQuery().mentoring).toBe('mentor_concerned'))
+  await screen.findByRole('option', { name: 'Kavitha Raman' })
+  fireEvent.change(screen.getByTestId('filter-mentor'), { target: { value: '7' } })
+  await waitFor(() => expect(lastQuery().mentor).toBe('7'))
+  fireEvent.change(screen.getByTestId('filter-intake'), { target: { value: '2025' } })
+  await waitFor(() => expect(lastQuery().intake).toBe('2025'))
+  expect(window.location.search).toContain('substate=ready_to_close')
+  expect(window.location.search).toContain('intake=2025')
+})
+
+it('sorts by the SERVER keys (year, results, next due); there is no status sort', async () => {
+  render(<ScholarsPage />)
+  await screen.findAllByText('NUR AISYAH')
+  fireEvent.click(screen.getByRole('button', { name: /admin\.scholars\.list\.col\.results/ }))
+  await waitFor(() => expect(lastQuery().sort).toBe('-cgpa'))
+  fireEvent.click(screen.getByRole('button', { name: /admin\.scholars\.list\.col\.year/ }))
+  await waitFor(() => expect(lastQuery().sort).toBe('year'))
+  expect(screen.queryByRole('button', { name: /admin\.scholars\.col\.status/ })).toBeNull()
+  fireEvent.change(screen.getAllByPlaceholderText('admin.scholars.list.searchAdmin')[0], { target: { value: 'aisyah' } })
+  await waitFor(() => expect(lastQuery().search).toBe('aisyah'))
+})
+
+it('the whole row opens the file, and the prev/next record carries the ids, the offset and the way back', async () => {
+  window.history.replaceState(null, '', '/admin/scholars?intake=2025')
+  mockApi.getScholars.mockResolvedValue({ ...LIST, count: 40, page: 2, results: [ROW, { ...ROW, id: 105 }] })
+  render(<ScholarsPage />)
+  const row = (await screen.findAllByTestId('scholar-row'))[0]
+  fireEvent.click(row)
+  expect(mockPush).toHaveBeenCalledWith('/admin/scholars/104')
+  const rec = readListNav(SCHOLARS_LIST_NAV)
+  expect(rec).toEqual(expect.objectContaining({
+    ids: [104, 105], backHref: '/admin/scholars?intake=2025', labelKey: 'admin.scholars.list.back', offset: 25, listTotal: 40 }))
+})
+
+it('Overdue is drawn in red with its days, from the server\'s not_submitted standing', async () => {
+  mockApi.getScholars.mockResolvedValue({ ...LIST, results: [{ ...ROW, standing: 'not_submitted', next_due: '2020-01-01' }] })
+  render(<ScholarsPage />)
+  await screen.findAllByText('NUR AISYAH')
+  expect(screen.getAllByTestId('overdue-pill')[0].textContent).toContain('admin.scholars.list.overdueDays')
+})
+
+it('S7b/S7c: the row chips for Asked for help and Mentor concerned', async () => {
+  mockApi.getScholars.mockResolvedValue({ ...LIST, results: [{ ...ROW, mentor_concerned: true }] })
   render(<ScholarsPage />)
   await screen.findAllByText(/NUR AISYAH/)
-  expect(screen.getByTestId('mentor-cell').textContent).toBe('Kavitha Raman')
-  expect(screen.getAllByTestId('asked-for-help')).toHaveLength(2)          // phone card + desktop row
-  expect(screen.getByText('admin.scholars.askedForHelpNote')).toBeTruthy()
-  const none = screen.getByRole('tab', { name: /admin\.scholars\.filter\.noMentor/ })
-  expect(none.textContent).toContain('58')
-  fireEvent.click(none)
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ mentoring: 'no_mentor', standing: '' }), { token: 'tok' }))
-  const asked = screen.getByRole('tab', { name: /admin\.scholars\.filter\.askedForHelp/ })
-  expect(asked.textContent).toContain('22')
-  fireEvent.click(asked)
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ mentoring: 'asked_for_help' }), { token: 'tok' }))
+  expect(screen.getAllByTestId('asked-for-help')).toHaveLength(2)          // phone row + desktop row
+  expect(screen.getAllByTestId('mentor-concerned')).toHaveLength(2)
 })
 
-it('S7b: a role that does not see mentors gets no Mentor column and no Mentoring pills', async () => {
+it('a role that does not see mentors (served keys absent) gets no Mentor column, filter or Mentoring dropdown', async () => {
   mockRole = { role: 'qc', owning_org_id: 11, permissions: ['qc', 'scholars'] }   // S1: Scholars asks its own key
   const { mentor: _m, asked_for_help: _a, ...bare } = ROW
   mockApi.getScholars.mockResolvedValue({ ...LIST, results: [bare] })
   render(<ScholarsPage />)
   await screen.findAllByText('NUR AISYAH')
   expect(screen.queryByTestId('mentor-cell')).toBeNull()
-  expect(screen.queryByText('admin.scholars.col.mentor')).toBeNull()
-  expect(screen.queryByRole('tab', { name: /noMentor/ })).toBeNull()
-  expect(screen.queryByRole('tab', { name: /askedForHelp/ })).toBeNull()
+  expect(screen.queryByTestId('filter-mentor')).toBeNull()
+  expect(screen.queryByTestId('filter-mentoring')).toBeNull()
   expect(screen.queryByTestId('asked-for-help')).toBeNull()
-})
-
-it('Underperforming is live: it carries its count and asks the server, never the browser', async () => {
-  render(<ScholarsPage />)
-  await screen.findAllByText(/NUR AISYAH/)
-  const tab = screen.getByRole('tab', { name: /admin\.scholars\.filter\.underperforming/ })
-  expect(tab.hasAttribute('disabled')).toBe(false)
-  expect(tab.textContent).toContain('3')
-  fireEvent.click(tab)
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ standing: 'below_minimum', closed: false, substate: '' }), { token: 'tok' }))
-})
-
-it('Results overdue is live: its count, its tile, the next-due column, and it asks the server', async () => {
-  render(<ScholarsPage />)
-  await screen.findAllByText('NUR AISYAH')
-  expect(screen.getByText('admin.scholars.tile.resultsOverdue')).toBeTruthy()
-  expect(screen.getByTestId('next-due').textContent).not.toBe('—')
-  const tab = screen.getByRole('tab', { name: /admin\.scholars\.filter\.overdue/ })
-  expect(tab.hasAttribute('disabled')).toBe(false)
-  expect(tab.textContent).toContain('4')
-  fireEvent.click(tab)
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ standing: 'results_overdue', closed: false, substate: '' }), { token: 'tok' }))
-  fireEvent.click(screen.getByRole('button', { name: /admin\.scholars\.col\.nextDue/ }))
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ sort: 'due' }), { token: 'tok' }))
-})
-
-it('asks the server for the filter, the search and the sort', async () => {
-  render(<ScholarsPage />)
-  await screen.findAllByText('NUR AISYAH')
-  fireEvent.click(screen.getByRole('tab', { name: /admin\.scholars\.filter\.closed/ }))
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ closed: true, substate: '', page: 1 }), { token: 'tok' }))
-  fireEvent.click(screen.getByRole('tab', { name: /admin\.maintenance\.substate\.on_hold/ }))
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ closed: false, substate: 'on_hold' }), { token: 'tok' }))
-  fireEvent.click(screen.getByRole('button', { name: /admin\.scholars\.col\.cgpa/ }))
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ sort: '-cgpa' }), { token: 'tok' }))
-  fireEvent.change(screen.getByPlaceholderText('admin.scholars.searchPlaceholder'),
-    { target: { value: 'aisyah' } })
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ search: 'aisyah' }), { token: 'tok' }))
+  expect(mockApi.getMentors).not.toHaveBeenCalled()
 })
 
 it('says so when nothing matches', async () => {
@@ -147,27 +200,6 @@ it('finance cannot open the page', () => {
   render(<ScholarsPage />)
   expect(screen.getByText('apiErrors.superAdminRequired')).toBeTruthy()
   expect(mockApi.getScholars).not.toHaveBeenCalled()
-})
-
-it('S7c: "Mentor concerned" — the row chip, and the pill with the server\'s count asking `mentoring=mentor_concerned`', async () => {
-  mockApi.getScholars.mockResolvedValue({
-    ...LIST, summary: { ...LIST.summary, mentor_concerned: 1 }, results: [{ ...ROW, mentor_concerned: true }],
-  })
-  render(<ScholarsPage />)
-  await screen.findAllByText(/NUR AISYAH/)
-  expect(screen.getAllByTestId('mentor-concerned')).toHaveLength(2)          // phone card + desktop row
-  const pill = screen.getByRole('tab', { name: /admin\.scholars\.filter\.mentorConcerned/ })
-  expect(pill.textContent).toContain('1')
-  fireEvent.click(pill)
-  await waitFor(() => expect(mockApi.getScholars).toHaveBeenLastCalledWith(
-    expect.objectContaining({ mentoring: 'mentor_concerned' }), { token: 'tok' }))
-})
-
-it('S7c: a role that does not see mentors gets no Mentor concerned pill', async () => {
-  mockRole = { role: 'qc', owning_org_id: 11, permissions: ['see_all', 'scholars'] }   // S1: Scholars asks its own key
-  render(<ScholarsPage />)
-  await screen.findAllByText(/NUR AISYAH/)
-  expect(screen.queryByRole('tab', { name: /admin\.scholars\.filter\.mentorConcerned/ })).toBeNull()
 })
 
 it('sprint S1 (S1-h): a mentor login and staff who mentor open the list (the server lists their students)', async () => {

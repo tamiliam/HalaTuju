@@ -73,12 +73,26 @@ describe('per-role views', () => {
     expect(href('my_overdue')).toBe('/admin/scholarship?assigned=me&band=overdue')
   })
 
-  it('mentor: cards open My students, and there is no "not met" card unless served', async () => {
-    serve([{ key: 'mentees', count: 5 }, { key: 'asked_help', count: 1 }])
+  it('mentor: each card opens the Scholars list filtered by the served filter', async () => {
+    serve([
+      { key: 'meeting_due', count: 3, filter: { rhythm: 'meeting_due', mentor: 7 } },
+      { key: 'first_meeting', count: 1, filter: { rhythm: 'first_meeting', mentor: 7 } },
+      { key: 'results_overdue', count: 2, filter: { standing: 'results_overdue', mentor: 7 } },
+      { key: 'asked_help', count: 1, filter: { mentoring: 'asked_for_help', mentor: 7 } },
+    ])
     render(<PendingCards token="t" />)
-    await screen.findByTestId('pending-mentees')
-    expect(href('mentees')).toBe('/admin/my-students')
-    expect(href('asked_help')).toBe('/admin/my-students')
+    await screen.findByTestId('pending-meeting_due')
+    expect(href('meeting_due')).toBe('/admin/scholars?rhythm=meeting_due&mentor=7')
+    expect(href('first_meeting')).toBe('/admin/scholars?rhythm=first_meeting&mentor=7')
+    expect(href('results_overdue')).toBe('/admin/scholars?standing=results_overdue&mentor=7')
+    expect(href('asked_help')).toBe('/admin/scholars?mentoring=asked_for_help&mentor=7')
+  })
+
+  it('the retired mentor keys (mentees, not_met) are no longer drawn', async () => {
+    serve([{ key: 'mentees' as never, count: 5 }, { key: 'not_met' as never, count: 2 }, { key: 'asked_help', count: 1 }])
+    render(<PendingCards token="t" />)
+    await screen.findByTestId('pending-asked_help')
+    expect(screen.queryByTestId('pending-mentees')).toBeNull()
     expect(screen.queryByTestId('pending-not_met')).toBeNull()
   })
 })

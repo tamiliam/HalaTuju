@@ -72,6 +72,27 @@ describe('positionIn', () => {
   })
 })
 
+describe('S6e: a paged list keeps its place in the WHOLE list (offset + listTotal)', () => {
+  const paged = { ids: [5, 6], backHref: '/admin/scholars?intake=2025', labelKey: 'admin.scholars.list.back', offset: 25, listTotal: 40 }
+
+  it('round-trips offset and listTotal, and positionIn adds the overall place', () => {
+    const store = fakeStore()
+    writeListNav('scholars', paged, store)
+    expect(readListNav('scholars', store)).toEqual(paged)
+    expect(positionIn(paged, 6)).toMatchObject({ index: 1, total: 2, overallPosition: 27, listTotal: 40 })
+  })
+
+  it('a record without them is unchanged, and unsafe values are dropped', () => {
+    expect(positionIn(record, 7)).not.toHaveProperty('overallPosition')
+    const store = fakeStore()
+    store.setItem('halatuju_list_nav:scholars', JSON.stringify({ ...paged, offset: 'x', listTotal: 1.5 }))
+    const back = readListNav('scholars', store)
+    expect(back).not.toBeNull()
+    expect(back).not.toHaveProperty('offset')
+    expect(back).not.toHaveProperty('listTotal')
+  })
+})
+
 describe('arrowKeysIgnored', () => {
   const key = (init: KeyboardEventInit = {}) =>
     new KeyboardEvent('keydown', { key: 'ArrowRight', ...init })
