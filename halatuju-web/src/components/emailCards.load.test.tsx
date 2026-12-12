@@ -38,7 +38,7 @@ const CARDS: {
     render: (t) => <InvitationEmailsCard token="tok" t={t} /> },
   { name: 'ReviewerEmailsCard', load: () => mockApi.getReviewerEmails as unknown as jest.Mock,
     errorKey: 'admin.reviewers.emails.loadError',
-    render: (t) => <ReviewerEmailsCard token="tok" t={t} /> },
+    render: (t) => <ReviewerEmailsCard token="tok" t={t} mayEdit /> },
   { name: 'SponsorEmailsCard', load: () => mockApi.getSponsorEmails as unknown as jest.Mock,
     errorKey: 'admin.sponsors.emails.loadError',
     render: (t) => <SponsorEmailsCard token="tok" t={t} /> },

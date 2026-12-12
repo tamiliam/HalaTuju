@@ -36,13 +36,16 @@ export interface MerchantFlagDialogProps {
   merchant: string
   /** The gift the table on screen belongs to — the same one a category correction names. */
   programme: string | undefined
+  /** TD-965 B1: Spending Change (`spending_write`). Without it the log is read-only: no note box, no
+   *  Flag / Save / Clear (the server's flag write asks `spending.edit`; the log read `spending.view`). */
+  mayChange: boolean
   onClose: () => void
   /** A flag was opened, noted or cleared: the page re-reads its list. */
   onChanged: () => void
 }
 
 export default function MerchantFlagDialog({
-  merchant, programme, onClose, onChanged,
+  merchant, programme, mayChange, onClose, onChanged,
 }: MerchantFlagDialogProps) {
   const { token } = useAdminAuth()
   const { t } = useT()
@@ -82,14 +85,14 @@ export default function MerchantFlagDialog({
   const button = 'rounded-md px-3 py-1.5 text-xs font-medium disabled:opacity-50'
   const primary = `${button} bg-brand-fill text-brand-fill-ink`
   return (
-    <Sheet open onClose={onClose} size="lg" title={merchant} initialFocus={noteRef} busy={busy}
-      label={`${t('admin.spending.flag.col')} — ${merchant}`}
+    <Sheet open onClose={onClose} size="lg" title={merchant} initialFocus={mayChange ? noteRef : undefined}
+      busy={busy} label={`${t('admin.spending.flag.col')} — ${merchant}`}
       footer={<>
         <button type="button" onClick={onClose}
           className={`${button} border border-ground-300 text-ground-700`}>
-          {t('common.cancel')}
+          {t(mayChange ? 'common.cancel' : 'common.close')}
         </button>
-        {log?.flagged ? (
+        {!mayChange ? null : log?.flagged ? (
           <>
             <button type="button" onClick={() => act('close')} disabled={!ready}
               className={`${button} border border-ground-300 text-ground-700`}>
@@ -120,11 +123,13 @@ export default function MerchantFlagDialog({
             ))}
           </ol>
         )}
-        <textarea
-          ref={noteRef} aria-label={t('common.note')} placeholder={t('common.note')}
-          value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3}
-          className="w-full rounded-md border border-ground-300 px-2 py-1.5 text-sm"
-        />
+        {mayChange && (
+          <textarea
+            ref={noteRef} aria-label={t('common.note')} placeholder={t('common.note')}
+            value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3}
+            className="w-full rounded-md border border-ground-300 px-2 py-1.5 text-sm"
+          />
+        )}
         {error && <p role="alert" className="text-xs text-critical-600">{t(error)}</p>}
       </div>
     </Sheet>

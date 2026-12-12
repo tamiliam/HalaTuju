@@ -21,7 +21,7 @@ jest.mock('@/lib/i18n', () => ({
   useT: () => ({ t: (k: string, vars?: Record<string, string>) =>
     vars ? `${k}|${Object.values(vars).join(',')}` : k }),
 }))
-let viewerRole: { role: string; is_super_admin?: boolean } = { role: 'org_admin' }
+let viewerRole: { role: string; is_super_admin?: boolean; permissions?: string[]; page_keys?: string[] } = { role: 'org_admin' }
 jest.mock('@/lib/admin-auth-context', () => ({
   useAdminAuth: () => ({ token: 'tok', role: jest.requireActual('@/test/staffPresets').withServedKeys(viewerRole) }),   // NAVKEYS: the keys the server serves
 }))
@@ -338,5 +338,48 @@ describe('what we ask for, in the order a student meets it', () => {
     // "Who referred you?" sits between them since 2026-10-08 (the owner-approved mock-up puts it
     // UNDER Questions); questions still lead and documents still close.
     expect(headings).toEqual(['section-questions', 'section-sources', 'section-documents'])
+  })
+})
+
+// TD-965 B1 (owner 12 Dec 2026: every page is No access / View / View and change). The page opens on
+// Programme Settings View (`programme_settings_read`, `programmes.view`); every write on Change
+// (`programme_settings`, `programmes.edit`). Harm: a View holder offered a live control presses into a 403.
+describe('TD-965 B1: Programme Settings View reads, Change edits', () => {
+  const VIEW = { role: 'admin', permissions: [], page_keys: ['programmes.view'] }
+  const CHANGE = { role: 'admin', permissions: [], page_keys: ['programmes.view', 'programmes.edit'] }
+
+  it('View alone: the page opens and What we ask for is read-only', async () => {
+    viewerRole = VIEW
+    await loaded()
+    expect(control('document:water_bill', 'off').matches(':disabled')).toBe(true)
+    expect(screen.getByTestId('programme-fieldset').matches(':disabled')).toBe(true)
+  })
+
+  it('View alone: the advertised copy reads in every language, its fields read-only', async () => {
+    viewerRole = VIEW
+    render(<AdminProgrammeConfigPage />)
+    fireEvent.click(screen.getByTestId('tab-copy'))
+    const ms = await screen.findByTestId('lang-ms')
+    expect(ms.matches(':disabled')).toBe(false)
+    expect(screen.getByTestId('copy-title').matches(':disabled')).toBe(true)
+  })
+
+  it('Change: the controls are live', async () => {
+    viewerRole = CHANGE
+    await loaded()
+    expect(control('document:water_bill', 'off').matches(':disabled')).toBe(false)
+    fireEvent.click(screen.getByTestId('tab-copy'))
+    expect((await screen.findByTestId('copy-title')).matches(':disabled')).toBe(false)
+  })
+
+  it('an organisation admin keeps every control it has today', async () => {
+    await loaded()
+    expect(control('document:water_bill', 'off').matches(':disabled')).toBe(false)
+  })
+
+  it('neither key: no page', () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['settings.view'] }
+    const { container } = render(<AdminProgrammeConfigPage />)
+    expect(container.innerHTML).toBe('')
   })
 })

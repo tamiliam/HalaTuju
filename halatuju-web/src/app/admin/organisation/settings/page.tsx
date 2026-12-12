@@ -40,6 +40,14 @@ export default function AdminOrganisationSettingsPage() {
   // `settings.edit` without it is not offered a tab whose read would 403. Its edit controls ask
   // `billing_write` inside the tab.
   const tabs = TABS.filter((key) => key !== 'billing' || holdsDoor(role, 'billing_read'))
+  // TD-965 B1 (owner 12 Dec 2026: every page is No access / View / View and change). The page opens on
+  // Settings View (`settings_read`); Colours, Configuration and Student emails WRITE on Settings Change (the
+  // door `settings`, `settings.edit` — the server's `settings_door` for a non-GET). A View holder sees the
+  // three read-only: one native `<fieldset disabled>` stills every control inside. Billing keeps its own doors.
+  const mayEdit = holdsDoor(role, 'settings')
+  const asSettings = (panel: React.ReactNode) => (
+    <fieldset disabled={!mayEdit} className="m-0 min-w-0 border-0 p-0" data-testid="settings-fieldset">{panel}</fieldset>
+  )
 
   if (!mayView) return null
 
@@ -67,17 +75,17 @@ export default function AdminOrganisationSettingsPage() {
           saved on one visit is never shown stale on the next. */}
       {tab === 'colours' && (
         <div role="tabpanel" id="panel-colours" aria-labelledby="tab-colours">
-          <OrganisationColoursTab />
+          {asSettings(<OrganisationColoursTab />)}
         </div>
       )}
       {tab === 'configuration' && (
         <div role="tabpanel" id="panel-configuration" aria-labelledby="tab-configuration">
-          <OrganisationConfigurationTab />
+          {asSettings(<OrganisationConfigurationTab />)}
         </div>
       )}
       {tab === 'studentComms' && (
         <div role="tabpanel" id="panel-studentComms" aria-labelledby="tab-studentComms">
-          <StudentCommsTab />
+          {asSettings(<StudentCommsTab />)}
         </div>
       )}
       {tab === 'billing' && tabs.includes('billing') && (

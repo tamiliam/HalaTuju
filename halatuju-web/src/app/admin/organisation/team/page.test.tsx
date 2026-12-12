@@ -327,6 +327,28 @@ describe('the Emails tab', () => {
     await loaded()
     expect(screen.getByText('admin.reviewers.tabEmails')).toBeTruthy()
   })
+
+  // TD-965 B1: the tab READS on Team View; the reviewer switches and Edit WRITE on Team Change (`team_edit`,
+  // the server's `_FAMILY_DOORS`). Harm: a View holder pressing a live switch into a 403.
+  it('Team View alone: reads the five, the switch shown but not pressable, no Edit', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'team.view'] }
+    await loaded()
+    fireEvent.click(screen.getByText('admin.reviewers.tabEmails'))
+    const sw = await screen.findByRole('switch', { name: 'admin.reviewers.emails.kind.reviewer_assigned' })
+    expect((sw as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByText('admin.reviewers.emails.edit')).toBeNull()
+    fireEvent.click(sw)
+    expect(mockApi.updatePartnerEmail).not.toHaveBeenCalled()
+  })
+
+  it('Team Change: the switch presses and Edit is offered', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'team.view', 'team.edit'] }
+    await loaded()
+    fireEvent.click(screen.getByText('admin.reviewers.tabEmails'))
+    const sw = await screen.findByRole('switch', { name: 'admin.reviewers.emails.kind.reviewer_assigned' })
+    expect((sw as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.getByText('admin.reviewers.emails.edit')).toBeTruthy()
+  })
 })
 
 describe('the Terms tab (T4)', () => {
@@ -895,8 +917,9 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     expect(await screen.findByTestId('team-mentors-screen')).toBeTruthy()
   })
 
-  // M3c list W: Add Mentor is on the server's door `invitations` (`mentor_invite.may_invite`), read off page_keys.
-  const MENTOR_KEYS = ['invitations.view', 'invitations.edit', 'team.view', 'mentoring.view']
+  // TD-965 B1: Add Mentor (with Add Admin / Add Reviewer) is on the Team page's Change, the door `team_edit`
+  // (`mentor_invite.may_manage` since A2; was `invitations`, M3c list W), read off page_keys.
+  const MENTOR_KEYS = ['invitations.view', 'team.view', 'team.edit', 'mentoring.view']   // the page: `team_read`
   it('Add Mentor sits on the tab row too, and opens the Mentors screen\'s sheet (owner 2026-11-08)', async () => {
     viewerRole = { ...ORG_ADMIN_VIEWER, page_keys: MENTOR_KEYS }
     await loaded()
@@ -912,14 +935,33 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     expect(screen.getByTestId('team-mentors-screen').getAttribute('data-adding')).toBe('no')
   })
 
-  it('M3c: offers Add Mentor to an admin granted Invitations "View and change", without Add Reviewer', async () => {
+  it('TD-965 B1: an admin given Team "View and change" gets Add Mentor and Add Reviewer', async () => {
     viewerRole = { role: 'admin', permissions: [], page_keys: MENTOR_KEYS }
     await loaded()
     fireEvent.click(screen.getByText('admin.team.tabMentors'))
     await screen.findByTestId('team-mentors-screen')
     expect(screen.getByTestId('team-add-mentors-open')).toBeTruthy()
     fireEvent.click(screen.getByText('admin.reviewers.tabReviewers'))
+    expect(screen.getByTestId('team-add-reviewers-open')).toBeTruthy()
+  })
+
+  it('TD-965 B1: Invitations "View and change" is another page — no Add on Team', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'invitations.edit', 'team.view', 'mentoring.view'] }
+    await loaded()
+    fireEvent.click(screen.getByText('admin.team.tabMentors'))
+    await screen.findByTestId('team-mentors-screen')
+    expect(screen.queryByTestId('team-add-mentors-open')).toBeNull()
+    fireEvent.click(screen.getByText('admin.reviewers.tabReviewers'))
     expect(screen.queryByTestId('team-add-reviewers-open')).toBeNull()
+  })
+
+  it('TD-965 B1: Team View alone reads the tables with no Add', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'team.view', 'mentoring.view'] }
+    await loaded()
+    fireEvent.click(screen.getByText('admin.reviewers.tabReviewers'))
+    expect(screen.queryByTestId('team-add-reviewers-open')).toBeNull()
+    fireEvent.click(screen.getByText('admin.people.tabAdmins'))
+    expect(screen.queryByTestId('team-add-admins-open')).toBeNull()
   })
 
   it('⚠ no Add Mentor for a viewer who may not manage (admin)', async () => {

@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: TD-965 sprint Phase B1 - the web's Spending, Team and Settings gates follow the split doors; Overview money on Spending View (2026-12-13, not live)
+
+- **Spending:** the menu row opens on `spending_read`; the page guard reads the served `page_keys`. Correcting a category and the shop flag's note / Clear / Save show only for `spending_write`; a View holder sees categories as text and the flag log read-only (Close).
+- **Team:** Add, mentor management (`MentorsAdmin`) and the person page's manage actions answer to `team_edit` (Team Change), not the Invitations keys or the old `manage_team` check. The Emails tab reads on `team_view`; its switches are disabled and Edit is hidden without `team_edit`.
+- **Organisation Settings / Programme Settings:** menu rows on `settings_read` / `programme_settings_read`; a View-only holder sees each tab read-only (a disabled fieldset); editing needs `settings.edit` / `programmes.edit`. The apply copy's language tabs stay pressable.
+- **Programme Overview money (server):** the money section also opens on Spending View (`surface_gates.may_read_spending`); same-organisation fence unchanged (owner, 13 Dec 2026).
+- **Docs:** decisions entry of 13 Dec 2026 (no Overview keys; money on Spending View; non-givable = payment fallback + inviting an Admin); plan Phase A3 Overview keys dropped, Phase B1 recorded.
+- Tests: new `src/app/admin/spending/page.views.test.tsx`, `apps/scholarship/tests/test_td965_b1_overview_money.py`; Team, Emails, Org Settings, Programme Settings, NAVKEYS pin, T5c door and drift tests updated.
+
 ### feat: TD-965 sprint Phase A3 - Spending View / Change, Settings reads on View, mentor switches capped (2026-12-12, API only, not live)
 
 - **Spending split:** every Spending GET (the page, the flag log, the scholar page's Spending link) asks the new door `spending_read` (`spending.view`); every write (correct a category, flag / note / clear a shop) asks `spending_write` (`spending.edit`), split by method in `surface_gates.spending_door`. The old key `spending` still stands for both (it sits in the admin preset, the lead tier and the Admins seat), so everyone who holds it keeps reading and flagging: no data step, no migration. The Permissions editor stores Spending View alone like Payments View (`VIEW_ALONE`), and Spending Change stores the old key (`EDIT_ALIAS_OLD`); organisation admins are set to Spending View only.

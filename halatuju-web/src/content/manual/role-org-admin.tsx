@@ -148,7 +148,7 @@ export const roleOrgAdmin: ManualChapter = {
           the payment instruction to Vircle, questions and quotes on your requests, a badly overdue verdict,
           agreements waiting for countersignature and fully signed, invoices and receipts &mdash; with when each is
           sent and who receives it; their wording cannot be edited yet. <strong>Reviewer emails</strong> are the
-          five you can edit and switch off, with the six we maintain. <strong>Mentor emails</strong> is the
+          five you can edit and switch off (with Team <em>View and change</em>), with the six we maintain. <strong>Mentor emails</strong> is the
           mentor&rsquo;s invitation, the same letter Invitations &rarr; Emails edits. <strong>Team &rarr;
           Terms</strong> has the same three sections, each marked Soon: nobody signs terms on Team yet.</span>
           <span className="mt-2 block">On Team you can <strong>Revoke</strong> (and later restore) access &mdash; it asks
@@ -386,7 +386,8 @@ export const roleOrgAdmin: ManualChapter = {
         applying to every gift you run), your <strong>configuration</strong>, and your <strong>billing</strong>
         &mdash; the name printed on your invoices, the address under it, and the inboxes each invoice is sent
         to. Billing applies to your <em>next</em> invoice; one already sent keeps what it was sent with. What
-        you are charged for, and at what rate, stays with us.
+        you are charged for, and at what rate, stays with us. A team member given Settings (or Programme
+        Settings) <em>View</em> only sees those pages read-only; <em>View and change</em> lets them edit.
         <br /><br />
         Your programme&rsquo;s own group — <strong>Overview</strong>, <strong>Applications</strong>,
         <strong> Programme Settings</strong> (everything you set about one gift — its rules, what it asks applicants

@@ -1,5 +1,11 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-13 — No Overview keys; Overview money opens on Spending View; the final non-givable list (owner, TD-965)
+
+- **No Overview keys (owner, 13 Dec 2026).** The organisation Overview stays open to every staff login: no permission row, no key, no migration. The programme Overview keeps its per-section gates (`programme_overview.SECTION_KEYS`). The designed `overview.*` and `programme_overview.*` keys are dropped from the TD-965 plan; neither had been added to the catalogue.
+- **The programme Overview's money section opens on Spending View (owner, 13 Dec 2026).** It opened on `MONEY_KEYS` or the payment runs read; it now also opens on Spending View (`surface_gates.may_read_spending`: `spending.view`, which `spending.edit` and the old `spending` key imply). A seat with neither key sees no money section, and the same-organisation fence is unchanged (another organisation's holder never sees our totals). Built in B1, pinned by `tests/test_td965_b1_overview_money.py`.
+- **Non-givable powers, the owner's final list (13 Dec 2026).** Only the payment fallback (`payment_fallback`, last-resort approve) and inviting an Admin stay with the organisation admin. Every other organisation-admin power is givable (`POWER_GIVEN_AS`, pinned by `test_td965_givable_powers`).
+
 ## 2026-12-12 — The organisation admin's powers become givable; each page row is No access / View / View and change (owner, TD-965)
 
 - **Owner rulings, 12 Dec 2026.** (1) Every page row on the Permissions tab is "No access / View / View and change"; the separate View sub-switches become the row's View level; Change covers the general changes on a page; anything that approves something or needs a second person gets its own extra switch under the row. (2) The organisation admin's embedded powers become givable. The organisation admin keeps them by default and giving one never takes it from them. A very few stay with the organisation admin: `payment_fallback` (last-resort approve) and inviting an Admin. (3) Usage & Billing: Change is general changes (none exist today); paying the HalaTuju bill is its own extra switch, `billing.approve`.

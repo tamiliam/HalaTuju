@@ -88,7 +88,8 @@ export const roleAdminGeneral: ManualChapter = {
         organisation&rsquo;s own working note and never changes any money or total. Like the rest of your
         remit it is about the students&rsquo; spending, not their applications: it opens no application file.
         On the Students tab, the <strong>DuitNow</strong> column shows the money a student received from other
-        people by DuitNow transfer. Bursary top-ups are not counted in it.</>
+        people by DuitNow transfer. Bursary top-ups are not counted in it. Someone given Spending
+        <em> View</em> only sees the same page, categories and flags, but cannot change a category or a flag.</>
       ),
     },
     {

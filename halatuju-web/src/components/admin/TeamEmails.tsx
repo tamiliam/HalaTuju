@@ -17,7 +17,8 @@ type T = (key: string, params?: Record<string, string>) => string
 //     maintain under them). Not rewritten.
 //   * Mentor emails is a one-line pointer (M2d E6): invitation emails, the mentor's included, are edited
 //     in ONE place, Invitations -> Emails. No card here, so no second door to the same template.
-// The tab is offered exactly as before (`mayEditEmails` on the Team page); every endpoint is the fence.
+// The tab is offered on Team View (`team_view`); the reviewer switches and Edit on Team Change (`mayEdit`, the
+// door `team_edit`, TD-965 B1). Every endpoint is the fence.
 
 function Section({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
   return (
@@ -61,14 +62,14 @@ function AdminEmails({ token, t }: { token: string | null; t: T }) {
   )
 }
 
-export default function TeamEmails({ token, t }: { token: string | null; t: T }) {
+export default function TeamEmails({ token, t, mayEdit }: { token: string | null; t: T; mayEdit: boolean }) {
   return (
     <div className="space-y-8">
       <Section title={t('admin.team.emails.adminTitle')} testId="team-emails-admin">
         <AdminEmails token={token} t={t} />
       </Section>
       <Section title={t('admin.team.emails.reviewerTitle')} testId="team-emails-reviewer">
-        <ReviewerEmailsCard token={token} t={t} />
+        <ReviewerEmailsCard token={token} t={t} mayEdit={mayEdit} />
       </Section>
       <Section title={t('admin.team.emails.mentorTitle')} testId="team-emails-mentor">
         <p className="rounded-xl border bg-ground-0 px-4 py-4 text-sm text-ground-600 shadow-sm sm:px-5"

@@ -379,7 +379,8 @@ export const FAQ: Record<Audience, QA[]> = {
       q: <>Which emails does my team receive?</>,
       a: <>Open <strong>Team &rarr; Emails</strong>. <strong>Admin emails</strong> lists what your admins are sent
         today, when, and to whom (by role, never an address); the wording cannot be edited yet.
-        <strong> Reviewer emails</strong> are the five you can edit and switch off. <strong>Mentor emails</strong>
+        <strong> Reviewer emails</strong> are the five you can edit and switch off (with Team <em>View and
+        change</em>; Team <em>View</em> only reads them). <strong>Mentor emails</strong>
         is the mentor&rsquo;s invitation &mdash; mentors receive no other email from HalaTuju (a password reset
         they ask for when signing in comes from the sign-in service).</>,
     },

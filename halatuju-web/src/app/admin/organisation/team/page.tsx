@@ -34,7 +34,7 @@ import { MessageBanner, StaffTable, useStaffAdmin } from '@/components/admin/Sta
 import { AlsoIn, RemoveControl, TeamAddSheet, TeamRemoveSheet } from '@/components/admin/TeamTables'
 import type { TeamTableName } from '@/lib/admin-api'
 import StaffAvatar from '@/components/admin/StaffAvatar'
-import { TEAM_ROLES, hasPerm } from '@/lib/staffPermissions'
+import { TEAM_ROLES } from '@/lib/staffPermissions'
 
 // Organisation → **People**: the directory of everybody who is already in.
 //
@@ -122,12 +122,14 @@ export default function AdminReviewersList() {
   const mayEditEmails = holdsDoor(role, 'team_view')
   // T3: the Mentors tab — exactly who read the old Mentors page (the server's `mentor_invite.may_read`).
   const mayMentors = mayReadMentors(role)
-  // ⚠ THE SAME GATE REVOKE HAD ON INVITATIONS, moved with the control and not widened. M3c list W: the
-  // key the server reads (`manage_team`: a super, or an organisation admin by role). `admin` and
-  // `finance` still READ the tab — the endpoint is the authority, and `soleOrgAdmin` keeps the last
-  // org_admin's Revoke off the screen because the backend refuses it anyway.
-  const canManage = hasPerm(role, 'manage_team')
-  const mayAddMentor = mayMentors && holdsDoor(role, 'invitations')   // `mentor_invite.may_invite`
+  // TD-965 B1 (owner 12 Dec 2026: a page's actions answer to that page's own permission): every Team action
+  // asks the Team page's Change, the door `team_edit` (`team.edit`) — the server's `may_manage_team`
+  // (Organisation admin powers, which serve `team.edit`, or `team.edit` given alone) and, for the Mentors
+  // tab, `mentor_invite.may_manage` (A2: was `invitations.edit`). Was `manage_team` / `invitations`; nobody
+  // who acted loses it (a super and an organisation admin both hold `team.edit`). Readers still READ the
+  // tabs — the endpoint is the authority, and `soleOrgAdmin` keeps the last org_admin's Revoke off the screen.
+  const canManage = holdsDoor(role, 'team_edit')
+  const mayAddMentor = mayMentors && canManage   // `mentor_invite.may_manage`
   const { admins, message: staffMessage, setMessage: setStaffMessage, busyId: staffBusyId,
           resend, soleOrgAdmin, reload: reloadStaff } = useStaffAdmin(token)
   const viewerSuper = effectiveRole(role) === 'super'
@@ -219,7 +221,7 @@ export default function AdminReviewersList() {
         ]} />
       </div>
       {/* T2: Add Admin / Add Reviewer / Add Mentor — an EXISTING member only; new people are invited on
-          Invitations. Admins / Reviewers on `manage_team`, Mentors on the door `invitations` (M3c); the
+          Invitations. All three on Team Change, the door `team_edit` (TD-965 B1); the
           endpoint re-checks. */}
       {(panel === 'mentors' ? mayAddMentor : canManage && (panel === 'admins' || panel === 'reviewers')) && (
         <button type="button" data-testid={`team-add-${panel}-open`}
@@ -233,7 +235,7 @@ export default function AdminReviewersList() {
       {/* Mounted only while its tab is selected, so each reveal re-reads the templates and an
           emails hiccup can never take the reviewers table down with it. T4: three sections — Admin
           (read-only list), Reviewer (the five, moved whole), Mentor (the invitation, Invitations' card). */}
-      {panel === 'emails' && mayEditEmails && <TeamEmails token={token} t={t} />}
+      {panel === 'emails' && mayEditEmails && <TeamEmails token={token} t={t} mayEdit={canManage} />}
       {panel === 'terms' && <TeamTerms t={t} />}
 
       <TeamAddSheet open={adding !== null} table={adding ?? 'admins'} token={token}

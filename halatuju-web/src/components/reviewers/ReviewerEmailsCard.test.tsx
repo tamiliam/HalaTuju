@@ -60,7 +60,7 @@ beforeEach(() => {
 })
 
 const loaded = async () => {
-  render(<ReviewerEmailsCard token="tok" t={t} />)
+  render(<ReviewerEmailsCard token="tok" t={t} mayEdit />)
   await waitFor(() =>
     expect(screen.getByText('admin.reviewers.emails.system.title')).toBeTruthy())
 }
@@ -109,7 +109,7 @@ describe('the ones we maintain', () => {
   it('keeps the five usable when the seven cannot be loaded', async () => {
     // A reference list must never take down the controls somebody came here to operate.
     mockApi.getReviewerSystemEmails.mockRejectedValue(new Error('nope'))
-    render(<ReviewerEmailsCard token="tok" t={t} />)
+    render(<ReviewerEmailsCard token="tok" t={t} mayEdit />)
     await waitFor(() =>
       expect(screen.getByText('admin.reviewers.emails.kind.reviewer_assigned')).toBeTruthy())
     expect(screen.queryByText('admin.reviewers.emails.system.title')).toBeNull()

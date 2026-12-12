@@ -50,7 +50,7 @@ import { useEffect, useState } from 'react'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { PHONE_TAB, PHONE_TAB_BAR, PHONE_TAB_OFF, PHONE_TAB_ON } from '@/lib/phoneConsole'
 import { useT } from '@/lib/i18n'
-import { mayOpen } from '@/lib/pageGuard'
+import { holdsDoor, mayOpen } from '@/lib/pageGuard'
 import { useProgrammeScope } from '@/lib/programmeScope'
 import { useGiftInUrl } from '@/lib/useGiftInUrl'
 import ProgrammeRulesTab from '@/components/admin/ProgrammeRulesTab'
@@ -69,6 +69,12 @@ export default function AdminProgrammePage() {
   const { role } = useAdminAuth()
   const { t } = useT()
   const mayView = mayOpen('/admin/programme', role)   // NAVKEYS: the served door, as the menu row and the server
+  // TD-965 B1 (owner 12 Dec 2026: every page is No access / View / View and change). The page opens on
+  // Programme Settings View (`programme_settings_read`); every write asks Change (the door
+  // `programme_settings`, `programmes.edit` — the server's `programmes_door` for a non-GET). A View holder
+  // sees each tab read-only: a native `<fieldset disabled>` stills its controls (Apply copy keeps its
+  // language tabs pressable, so every language can still be read).
+  const mayEdit = holdsDoor(role, 'programme_settings')
   const [tab, setTab] = useState<Tab>('year')
   const { programme } = useProgrammeScope()
   // `?programme=` opens Configuration in that gift, e.g. from a gift card (TD-296). The tabs keep
@@ -123,10 +129,13 @@ export default function AdminProgrammePage() {
           "a year exists" — so it never went away, and on a gift running its second intake it read
           as unfinished work. A pointer is for a DEAD END, not for a step somebody has passed. */}
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'year' ? <IntakeYearTab />
-          : tab === 'rules' ? <ProgrammeRulesTab goToYear={() => setTab('year')} />
-            : tab === 'config' ? <ProgrammeConfigTab />
-              : <ApplyCopyTab />}
+        {tab === 'copy' ? <ApplyCopyTab readOnly={!mayEdit} /> : (
+          <fieldset disabled={!mayEdit} className="m-0 min-w-0 border-0 p-0" data-testid="programme-fieldset">
+            {tab === 'year' ? <IntakeYearTab />
+              : tab === 'rules' ? <ProgrammeRulesTab goToYear={() => setTab('year')} />
+                : <ProgrammeConfigTab />}
+          </fieldset>
+        )}
       </div>
     </div>
   )

@@ -8,7 +8,6 @@ import { getMentorDetail, type MentorDetail } from '@/lib/admin-api/mentors'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { effectiveRole } from '@/lib/navigation'
 import { holdsDoor, mayOpen, mayReadMentors } from '@/lib/pageGuard'
-import { hasPerm } from '@/lib/staffPermissions'
 import { TEAM_PATH, wrongGroupTarget, type TeamGroup } from '@/lib/teamPaths'
 
 /**
@@ -98,10 +97,11 @@ export function usePersonPage(group: TeamGroup, id: number): PersonPage {
   const { token, role } = useAdminAuth()
   const router = useRouter()
   const viewerRole = effectiveRole(role)
-  // M3c list W: the keys the server reads, not the role. A team person's actions need `manage_team` (the
-  // permissions GET, pause, gifts); a mentor's need the door `invitations` (`mentor_invite.manageable`).
-  const mayTeamManage = hasPerm(role, 'manage_team')
-  const mayManage = group === 'mentors' ? holdsDoor(role, 'invitations') : mayTeamManage
+  // M3c list W: the keys the server reads, not the role. TD-965 B1: a team person's actions (the permissions
+  // GET, pause, gifts) and a mentor's both ask the Team page's Change, the door `team_edit` (the server's
+  // `may_manage_team` / `mentor_invite.team_manageable` since A2; was `manage_team` / `invitations`).
+  const mayTeamManage = holdsDoor(role, 'team_edit')
+  const mayManage = mayTeamManage
   const mayTeam = mayOpen(TEAM_PATH, role)
   const may = { admins: mayTeam && mayTeamManage, reviewers: mayTeam, mentors: mayReadMentors(role) }
   const refusal = !role ? null

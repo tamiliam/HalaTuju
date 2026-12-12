@@ -245,7 +245,9 @@ function LangTabs({ active, onPick, t }: {
 
 // ── The tab ──────────────────────────────────────────────────────────────────────────────────
 
-export default function ApplyCopyTab() {
+/** `readOnly` (TD-965 B1): a Programme Settings View holder (no `programmes.edit`) reads every language —
+ *  the language tabs stay pressable — while every control that writes sits in a disabled `<fieldset>`. */
+export default function ApplyCopyTab({ readOnly = false }: { readOnly?: boolean } = {}) {
   const { token } = useAdminAuth()
   const { t } = useT()
   const { programme, programmes, loading, mustChoose, select } = useSelectedProgramme()
@@ -361,6 +363,7 @@ export default function ApplyCopyTab() {
 
   return (
     <div data-testid="apply-copy-tab">
+      <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
       {/* ⚠⚠ EVERY STANDING INSTRUCTION SITS HERE, ONCE (owner, 2026-09-10). They were scattered —
           one under the tab strip, one per language tab, one under the criteria, one beside the
           translate button — so a reader met the same guidance three times and read it none. Do not
@@ -402,7 +405,11 @@ export default function ApplyCopyTab() {
         </div>
       )}
 
+      </fieldset>
+
       <LangTabs active={lang} onPick={setLang} t={t} />
+
+      <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0" data-testid="apply-copy-fields">
 
       {/* ⚠ THE ONLY THING THAT MAY SIT BESIDE A CONTROL IS THE REASON IT IS ASLEEP — that is
           particular to this moment, not standing guidance, so it belongs nowhere else. */}
@@ -472,6 +479,7 @@ export default function ApplyCopyTab() {
           {t('common.save')}
         </button>
       </SaveBar>
+      </fieldset>
 
       {ask && (
         <ConfirmDialog

@@ -37,6 +37,8 @@ import { s1Moves, s1Served } from '@/test/s1Moves'
 import { m2aMoves } from '@/test/m2aMoves'
 import { s6eMoves } from '@/test/s6eMoves'
 
+// TD-965 B1: the payloads now carry `settings.view` / `programmes.view` beside each `settings.edit` /
+// `programmes.edit` — the views the server serves with them today (`with_implied_views`, A3).
 const PAYLOADS = path.join(__dirname, 'fixtures', 't5cServedPayloads.json')
 const BEFORE = path.join(__dirname, 'fixtures', 't5cDoorsMenusBefore.json')
 const WRITE = !!process.env.T5C_WRITE_MATRIX
@@ -193,16 +195,20 @@ describe('Team tables T5c P4: the doors are really read', () => {
   it('exactly the P1/P2 rows ride a door; everything else keeps its own rule', () => {
     expect(NAV_ITEMS.filter((i) => i.door).map((i) => [i.id, i.door])).toEqual([
       // NAVKEYS review: Programmes (the landing) keeps its role list AND admits a holder of its page's door.
-      ['programmes', 'programme_settings'],
+      // TD-965 B1: on the Programme Settings View door, as its menu row.
+      ['programmes', 'programme_settings_read'],
       ['staff', 'team_read'], ['reviewers', 'team_read'],
       ['sources', 'sources'], ['sponsors', 'sponsors_read'],
       // M3c (list W): the organisation admin's pages read their M3b doors.
-      ['billing', 'billing_read'], ['requests', 'requests_read'], ['orgSettings', 'settings'],
+      // TD-965 B1: Organisation Settings on its View door (`settings.view`).
+      ['billing', 'billing_read'], ['requests', 'requests_read'], ['orgSettings', 'settings_read'],
       // TD-631: the engagement rows read their READ doors (`.view`); the writes stay on the `.edit` door.
       ['announcements', 'announcements_read'], ['surveys', 'surveys_read'], ['development', 'development_read'],
       // S2 / M4a: Payments reads its door (`payments.view`); the role no longer opens it.
       ['payments', 'payments_read'],
-      ['contracts', 'contracts_read'], ['programmeConfig', 'programme_settings'],
+      // TD-965 B1: Spending and Programme Settings on their View doors (`spending.view`, `programmes.view`).
+      ['spending', 'spending_read'],
+      ['contracts', 'contracts_read'], ['programmeConfig', 'programme_settings_read'],
     ])
   })
 })

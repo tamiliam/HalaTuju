@@ -70,8 +70,8 @@ PAGES = ('qc', 'mine')
 #: ⚠⚠ **THE SERVER DECIDES WHAT A PERSON RECEIVES, FROM THEIR KEYS** (TD-621, sprint LABELS: the role is
 #: only a label). A section absent from the answer is never built, so it is not in the payload at all —
 #: absent, never zeroed ("committed RM0" is still an answer about money). Each section opens on ANY of
-#: its keys. The money opens on the keys of the two screens it reconciles with (Spending, Payments; S2:
-#: and whoever opens Payments, `payments.may_read`): aggregate money, never a person (module docstring).
+#: its keys. The money opens on the keys of the two screens it reconciles with, and whoever opens either (S2:
+#: `payments.may_read`; TD-965 B1: Spending View, `may_read_spending`): aggregate money, never a person (module docstring).
 #: The applicant widgets open on `see_all` worn as an Admins hat (`_admins_see_all`): QC's implied
 #: `see_all` opens the QC page, never the funnel, whatever seats QC at Admins. Without those keys, reviewer
 #: and QC get no money and no programme-wide funnel: an Overview handing over what the menu withholds is decorative.
@@ -98,7 +98,8 @@ def _opens(admin, section):
         return overview_scholars.opens(admin)
     if SECTION_KEYS[section] == ('see_all',):
         return _admins_see_all(admin)
-    return any(admin.has_perm(k) for k in SECTION_KEYS[section]) or (SECTION_KEYS[section] is MONEY_KEYS and payments.may_read(admin))
+    money = SECTION_KEYS[section] is MONEY_KEYS and (payments.may_read(admin) or surface_gates.may_read_spending(admin))
+    return any(admin.has_perm(k) for k in SECTION_KEYS[section]) or money   # TD-965 B1: + Spending View (13 Dec)
 
 
 def sections_for(admin):

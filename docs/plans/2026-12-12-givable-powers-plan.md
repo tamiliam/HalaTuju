@@ -8,13 +8,13 @@ below exactly.
 
 | Page | View | Change | Extra switches |
 |------|------|--------|----------------|
-| Organisation Overview | `overview.view` (A3) | `overview.edit` (A3) | |
+| Organisation Overview | none: open to every staff login (owner, 13 Dec 2026) | layout: `settings.edit` | |
 | Team | `team.view` | `team.edit` (new, A1; doors A2) | |
 | Usage & Billing | `billing.view` | `billing.edit` (general; no door today) | `billing.approve` (new: pay the bill) |
 | Requests | `requests.view` | `requests.edit` | `requests.approve` (now givable) |
 | Sponsors | `sponsors.view` | `sponsors.edit` | `sponsors.approve`, `sponsors.check`, `sponsors.platform_approve` (new) |
 | Organisation Settings | `settings.view` (new) | `settings.edit` | |
-| Programme Overview | `programme_overview.view` (A3) | `programme_overview.edit` (A3) | |
+| Programme Overview | none: per-section gates (owner, 13 Dec 2026) | | |
 | Applications | `see_all` | `students.edit` | `students.approve`, `students.manage` |
 | Scholars | `scholars` | `scholars.approve` | `award_withdraw_request`, `award_withdraw_approve` |
 | Payments | `payments.view` | `payments_prepare` | `payments_check`, `payments_approve` |
@@ -25,6 +25,8 @@ Powers -> switches (`staff_permissions_v2.POWER_GIVEN_AS`): `manage_team` -> `te
 `billing.approve`; `approve_requests` -> `requests.approve`; `payment_runs` -> `payments.view` + `payments_prepare`
 (givable already: `payments_chain.may_read` / `may_prepare`); `platform_sponsors` -> `sponsors.platform_approve`;
 `credit_approve`, `vircle_id` -> `payments_approve`; `payment_fallback` -> stays. Inviting an Admin stays.
+Owner's final list (13 Dec 2026): the payment fallback and inviting an Admin are the ONLY org-admin powers that
+are not givable; every other power is givable (`POWER_GIVEN_AS`, pinned by `test_td965_givable_powers`).
 
 ## Phase A1 — done (branch perm-powers)
 
@@ -85,26 +87,26 @@ when no `spending` is held (like `payments.view`, `VIEW_ALONE`), and asking `spe
 `not_held`); the switches box serves `locked` and `may_change` is false when every switch is locked
 (`mentor_switches_admin.switches_not_held`).
 
-**Overview keys (design only, no migration).**
-- `overview.view` would gate the organisation Overview page (today `always` for every staff login);
-  `overview.edit` would gate customising its layout (today `settings.edit`, `programme_overview.may_customise`).
-- `programme_overview.view` would gate the programme Overview page; its sections keep their own keys
-  (`SECTION_KEYS`: funnel on `see_all`, money on `MONEY_KEYS`, scholars, qc, mine). `programme_overview.edit`
-  has nothing to gate today (no programme-level layout).
-- Presets: every role preset would need `overview.view` and `programme_overview.view` (reviewers included) or they
-  lose the page. Storing them on rows flips `is_custom` unless the presets grow the keys too.
-- Data step (if built): one additive, idempotent migration adding both views to every active staff row's stored
-  v2 keys (row ids only, dry-run counts, working reverse). Counts touched: every active staff row (to be counted
-  read-only before the build).
+**Overview keys: dropped (owner, 13 Dec 2026, `docs/decisions.md`).** No Overview keys. The organisation
+Overview stays open to every staff login (no row, no migration). The programme Overview keeps its per-section gates
+(`SECTION_KEYS`: funnel on `see_all`, money on `MONEY_KEYS`, scholars, qc, mine). `overview.*` and
+`programme_overview.*` are dropped from this plan; neither was ever added to the catalogue. Owner question 5 (money
+on Spending View) was answered yes and built in B1.
 
-**Owner questions (A3).**
-1. Should every staff login keep the org Overview (keep `always`, no key), or should it become a givable page?
-2. If it becomes a key: do reviewers get `overview.view` / `programme_overview.view` by preset (extend the presets,
-   so `is_custom` does not flip)?
-3. A second data migration in this phase, against the "one migration" rule: yes or no?
-4. `programme_overview.edit`: drop it (nothing to change), or give it the layout customising?
-5. The Overview money section opens on the old `spending` key (`MONEY_KEYS`): should a Spending View holder see
-   the aggregate money too?
+## Phase B1 — the web gates follow the split doors (done, branch perm-powers, 13 Dec 2026)
+
+- Spending: menu row on `spending_read`; the page guard passes `page_keys`; category correction and the shop
+  flag's note / Clear / Save only for `spending_write` (View sees categories as text and the flag log read-only).
+- Team: Add, mentor management and the person page's manage actions on `team_edit`; the Emails tab reads on
+  `team_view` and its switches / Edit need `team_edit`.
+- Organisation Settings / Programme Settings: menu rows on `settings_read` / `programme_settings_read`; a View-only
+  holder sees the tabs read-only (a disabled fieldset); edit needs `settings` / `programme_settings`. The apply
+  copy's language tabs stay pressable.
+- Programme Overview money section (server, `programme_overview._opens`): also opens on Spending View
+  (`surface_gates.may_read_spending`; `spending.edit` and the old `spending` key imply it). Same-organisation fence
+  unchanged. Tests `test_td965_b1_overview_money.py`.
+- Left on purpose: `profileCards.ts` money / named perms keep the old `spending` key (they mean the money power,
+  i.e. Change); `staffPermissions.ts` mirrors the server catalogue, which keeps the old key.
 
 ## Phase A4 — docs and the guide
 
@@ -117,4 +119,4 @@ rows (Phase B).
    change" (`billing.edit`) instead?
 2. `sponsors.platform_approve` lets a team member vet any sponsor ACCOUNT platform-wide (a sponsor belongs to no
    organisation, D6), as an organisation admin can. It still needs `sponsors.approve` beside it.
-3. The Overview keys need a second data migration (A3), against the "one migration" rule of this phase (A3 owner questions above).
+3. (Closed 13 Dec 2026: no Overview keys, so no second migration.)

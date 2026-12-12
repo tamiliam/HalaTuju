@@ -86,11 +86,14 @@ const FlagGlyph = ({ on }: { on: boolean }) => (
 )
 
 export default function SpendingShops({
-  rows, categories, onCorrect, saving, loading, emptyKey, labelKey, testId, flagGift, onFlagChanged,
+  rows, categories, onCorrect, mayChange, saving, loading, emptyKey, labelKey, testId, flagGift, onFlagChanged,
 }: {
   rows: SpendingMerchantRow[]
   categories: { code: string; label: string }[]
   onCorrect: (merchant: string, category: string) => void
+  /** TD-965 B1: Spending Change (`spending_write`). Without it the category is text, not a box, and the
+   *  flag opens its log read-only: a View holder corrects, flags, notes and clears nothing. */
+  mayChange: boolean
   /** The merchant currently being saved, or ''. Its control is disabled while it saves. */
   saving: string
   loading: boolean
@@ -127,6 +130,14 @@ export default function SpendingShops({
   const categoryBox = (m: SpendingMerchantRow, className: string) => {
     const unsorted = (m.category || 'unsorted') === 'unsorted'
     const checked = unsorted && m.decided_by === 'owner'
+    // TD-965 B1: Spending View only — the same words the box would show, as text.
+    if (!mayChange) {
+      return (
+        <span className="text-sm text-ground-700" data-testid={`${testId}-category`}>
+          {checked ? t('admin.spending.checked') : labels[m.category || 'unsorted'] ?? m.category}
+        </span>
+      )
+    }
     return (
       <select
         aria-label={`${t('admin.spending.col.countedAs')} — ${m.merchant}`}
@@ -329,7 +340,7 @@ export default function SpendingShops({
       {/* ⚠ ONCE, OUTSIDE THE FRAME — `TableFrame` clips; a modal drawn here cannot be. */}
       {flagFor && (
         <LazyMerchantFlagDialog
-          merchant={flagFor} programme={flagGift}
+          merchant={flagFor} programme={flagGift} mayChange={mayChange}
           onClose={() => setFlagFor('')} onChanged={onFlagChanged}
         />
       )}
