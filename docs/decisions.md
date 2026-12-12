@@ -22047,3 +22047,19 @@ Key document: `halatuju_api/docs/card-points-system.html` v1.3, "Income". Not li
 - **A typed wage over the line counts for the rule only (lead ruling).** With no STR and no paper, a typed wage over the B40 line is Rule not met. Under the line it helps nothing: the sum stays unread. An approved STR answers the limit by itself (line 434).
 - **A Certain card has no unsure or probable reason** (`verdict_income_salary.NOT_ON_CERTAIN`). A card held at Waiting keeps its reasons.
 - **A clock moves no points.** When the retry window for an informal slip's approval read shuts, the slip's Type stays grey (not compared, so Probable at best). Before, it turned red although our own read had failed.
+
+## Request #90 P2f2d1a: a red Income card blocks consent and submit (12 Dec 2026)
+
+Key document `halatuju_api/docs/card-points-system.html`, "What blocks consent". Not live.
+
+- **One function, two gates.** `services/income_gate.py` gives the income codes. `consent_blockers` and the strict arm of `application_completeness` (`documents_done`, which `confirm_profile` refuses on) both call it, so a student who consents is never refused at submit over income. Spec: "A red card blocks consent"; "A red chip alone does not block".
+- **Codes.** `income_unverifiable`, `income_rule_not_met`, and `income_incomplete` (kept) when the income question is open and no paper shows whose income it is. The old per-document income codes are no longer given by the gate; `income_doc_blockers` and the red and unreadable functions stay in `blockers.py` until part d1b moves their last readers.
+- **Nothing on income blocks after submit** ("Nothing new blocks after the student has submitted"), and the old income codes stop there too. The submitted arm of `application_completeness` did not move.
+- **No `income_proof` asked, no income block.** `requirements.asks_for` is the test, as before.
+- **Lead ruling a (12 Dec 2026).** An earner's IC that OUR service has not finished reading gives `ic_service_down`, not a red card: the gate scores the card without it. It holds only when the route needs that IC ("extra proof can only help"). A support letter not yet checked is a document being read: Waiting, never a block.
+- **A document being read never blocks (principle 10).** The Income card marks a fully read earner IC red (`unreadable`) while the STR or payslip beside it is still being read. The gate does not count that. The card itself still shows it red: an engine follow-up, because changing it changes the verdict engine version.
+- **Lead ruling b (12 Dec 2026).** The consent page gets `income_reasons`: `income_amount_unreadable` with the earner and the document type, or `income_over_limit`. No points and no officer-only reason. The student's words are parts d1b and d1c.
+- **Lead ruling c (12 Dec 2026).** The papers decide the route. No answer with good papers may submit; no answer with no papers is blocked and points to the income step.
+- **Slots.** An income code holds the documents of the route the card scored; an earner with no income paper has the payslip, EPF and support letter slots open; a household that answered STR with none on file has the STR slot open.
+- **OWNER'S YES NEEDED before this lands.** `services/completeness.py` is pinned byte for byte (H8 ruling; `test_handoff_recheck.TestCompletenessUntouched`): any change needs the owner, never a re-pin by a builder. This part changes its one income call, on the lead's brief; no owner approval of that edit is on record. The pin is left red and the work is on its own branch.
+- **Versions.** No file of the verdict engine's source digest changed, and no band moves, so no version is raised.

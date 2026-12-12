@@ -13,12 +13,11 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db import DatabaseError
 
 from .. import requirements
-from ..card_blocks import live_card_blocks
-from .blockers import (
-    document_red_blockers, document_unreadable_blockers, ic_identity_blockers, income_doc_blockers,
-)
+from ..card_blocks import INCOME_RULE_NOT_MET, INCOME_UNVERIFIABLE, live_card_blocks
+from .blockers import ic_identity_blockers
 from ..document_snapshot import present_doc_types, snapshot_unless_open
 from .completeness import application_completeness
+from .income_gate import income_card_blockers, income_slots
 
 logger = logging.getLogger('apps.scholarship.services')
 
@@ -46,7 +45,11 @@ def consent_blockers(application):
     ``higher_results_unreadable``, ``offer_letter_missing``, ``offer_not_official``,
     ``offer_letter_mismatch``, ``offer_letter_unreadable``). System blocks stay: the form steps and our
     own IC read service (``ic_service_down``), and ``checks_unavailable`` when the card check itself
-    raised (review r1 finding 4). Income keeps its document codes until P2f2.
+    raised (review r1 finding 4).
+
+    Request #90 P2f2d1a: the Income card blocks the same way (``income_gate``): ``income_unverifiable`` or
+    ``income_rule_not_met``, or ``income_incomplete`` when the income question is open and no paper answers
+    it. The per-document income codes, red and unreadable ones included, are no longer given here.
     """
     with snapshot_unless_open(application):
         c = application_completeness(application)
@@ -70,13 +73,7 @@ def consent_blockers(application):
         except FAIL_SOFT_ERRORS:  # a fault of ours must not 500 the page; consent stays refused
             logger.exception('consent gate: card check failed for application %s', application.pk)
             blockers.append(CHECKS_UNAVAILABLE)
-        blockers.extend(income_doc_blockers(application))  # route-aware (replaces parent_ic + income_proof)
-        # POLICY (owner): no red income-document check may stand at consent; since P2c these two read
-        # the income documents only (the three cards cover the student's own documents).
-        blockers.extend(document_red_blockers(application))
-        # …and a COMPULSORY income doc that's present but UNREADABLE must be re-uploaded too — but never
-        # block on OUR OCR-service outages.
-        blockers.extend(document_unreadable_blockers(application))
+        blockers.extend(income_card_blockers(application))  # a red Income card; the same answer as documents_done
     # One line per code: the income gate and the identity gate can both say "try later" (TD-390).
     return list(dict.fromkeys(blockers))
 
@@ -98,7 +95,7 @@ _ACADEMIC_CODES = ('academic_unverifiable', 'academic_rule_not_met')
 
 #: H6 fix round 4: the consent-gate codes that NO document upload clears, so they never open a slot. The
 #: profile steps (she fills a form, not a slot) and our own "still checking / try later" (a read of ours
-#: finishes it; `STR_PENDING_OUR_READ` is this same code). EVERY other code the gate can give is a document
+#: finishes it). EVERY other code the gate can give is a document
 #: code: it is mapped to its slots below, or, unmapped, it opens every slot (`EVERY_SLOT`). A new gate code
 #: therefore opens slots by default; `test_document_replace_blocker` walks the gate's source to prove it.
 NOT_DOCUMENT_CODES = ('quiz_incomplete', 'story_incomplete', 'family_incomplete', 'address_incomplete',
@@ -117,8 +114,8 @@ EVERY_SLOT = ('*', None)
 FAIL_SOFT_ERRORS = (DatabaseError, ObjectDoesNotExist, ValueError, LookupError, ArithmeticError, AttributeError,
                     TypeError, ImportError, OSError)
 
-#: `income_evidence_missing:<member>`: any one way of showing that member's income would do.
-_INCOME_EVIDENCE_TYPES = ('salary_slip', 'epf', 'income_support_doc')
+#: Request #90 P2f2d1a: the Income card's codes; they hold the documents of the route the card scored.
+_INCOME_CARD_CODES = (INCOME_UNVERIFIABLE, INCOME_RULE_NOT_MET)
 
 
 def card_block_doc_types(application, code, required):
@@ -147,23 +144,17 @@ def consent_blocking_slots(application):
 
 def _blocking_slots(application):
     """H6 fix rounds 3 and 4 (owner 2026-11-17): the document slots the consent gate is holding this
-    student on, as (slots, missing). `slots` is {(doc_type, household_member, request_code)}: each LIVE copy
-    whose own check puts a code into `consent_blockers` right now (a red or unreadable income copy, the
-    documents of a red Identity / Academic / Pathway card (#90 P2c), a stranger's STR, an STR that needs its
-    recipient's IC number, an unsigned income letter, an STR no card could be matched to), plus the slot
-    keys those codes name even when empty. `missing` is {(doc_type, member or None)} for each `<type>_missing`
-    code (`parent_ic_missing:<member>` names its member), so a slot emptied by Remove counts too.
+    student on, as (slots, missing). `slots` is {(doc_type, household_member, request_code)}: the live copy of
+    each document a red card reads (#90 P2c; Income: the documents of the route the card scored, P2f2d1a),
+    plus those slot keys even when empty. `missing` is {(doc_type, member or None)} for each of them with no
+    live copy, so a slot emptied by Remove counts too.
 
     BY CONSTRUCTION, not by list: any code that is not in `NOT_DOCUMENT_CODES` / `OUR_WAIT_CODES` and that
     this map did not tie to at least one slot adds `EVERY_SLOT` to `missing`, so no document code can leave
     a pre-consent student with a shut slot and nobody able to ask. Read only before consent; empty sets
     when nothing blocks. The documents' reads are shared through one snapshot."""
     from ..document_replace import slot_members
-    from ..document_snapshot import latest_doc, live_docs, snapshot_unless_open
-    from ..income_declaration import UNAPPROVED
-    from ..income_str_ownership import STR_NEEDS_RECIPIENT_IC, STR_NOT_HOUSEHOLD
-    from ..models import ApplicantDocument
-    types = {t for t, _label in ApplicantDocument.DOC_TYPES}
+    from ..document_snapshot import latest_doc, snapshot_unless_open
     slots, missing, tied = set(), set(), set()
     str_slot = slot_members(application, 'str', '', '')
 
@@ -184,15 +175,6 @@ def _blocking_slots(application):
         codes = set(consent_blockers(application))
         if not codes:
             return set(), set()
-        for d, c in document_red_blockers(application, per_doc=True):
-            if c in codes:
-                tie(c, [d])
-        for d, c in document_unreadable_blockers(application, per_doc=True):
-            if c in codes:
-                tie(c, [d])
-        for c in codes.intersection(('parent_link_mismatch', 'parent_name_link_mismatch')):
-            # Request #78: a broken link may be the certificate's or the letter's fault, not the card's.
-            tie(c, live_docs(application, doc_types=('birth_certificate', 'guardianship_letter')))
         required = requirements.required_documents(application)
         for c in codes.intersection(_CARD_BLOCK_DOC_TYPES):
             # A red card: the latest copy of each document the card reads, or its empty slot.
@@ -203,26 +185,9 @@ def _blocking_slots(application):
         if CHECKS_UNAVAILABLE in codes:
             # Our card check raised: we cannot tell which card is red, so no slot is shut.
             tie(CHECKS_UNAVAILABLE, absent=[EVERY_SLOT])
-        if STR_NOT_HOUSEHOLD in codes:
-            tie(STR_NOT_HOUSEHOLD, live_docs(application, 'str'))
-        if 'income_document_unreadable' in codes:
-            # `_unmatched_str_asks`: every card is on file and none matched the STR's recipient: a clearer
-            # STR or a clearer card. (`document_unreadable_blockers` ties its own copies above.)
-            tie('income_document_unreadable', live_docs(application, doc_types=('str', 'parent_ic')))
-        for code in codes:
-            head, _sep, member = code.partition(':')
-            if head == STR_NEEDS_RECIPIENT_IC and member:
-                # The STR read fine but shows no IC number: the STR page that carries it, or the card.
-                tie(code, live_docs(application, 'str'), keys=[('parent_ic', member, '')])
-            elif head == UNAPPROVED and member:
-                # An informal income letter (or a salary-route slip) with no issuer / approver: send it signed.
-                tie(code, live_docs(application, doc_types=('income_support_doc', 'salary_slip'),
-                                    members=[member, '']),
-                    keys=[('income_support_doc', member, ''), ('salary_slip', member, '')])
-            elif head == 'income_evidence_missing' and member:
-                tie(code, absent=[(t, member) for t in _INCOME_EVIDENCE_TYPES])
-            elif head.endswith('_missing') and head[:-len('_missing')] in types:
-                tie(code, absent=[(head[:-len('_missing')], member or None)])
+        for c in codes.intersection(_INCOME_CARD_CODES):
+            docs, keys, absent = income_slots(application)
+            tie(c, docs, keys=keys, absent=absent)
     exempt = NOT_DOCUMENT_CODES + OUR_WAIT_CODES
     if any(c.partition(':')[0] not in exempt for c in codes - tied):
         missing.add(EVERY_SLOT)
