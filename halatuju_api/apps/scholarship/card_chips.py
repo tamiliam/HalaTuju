@@ -369,16 +369,41 @@ def shadow_scores(application, verdict) -> dict:
     return card_scores(application, verdict_rule_codes(verdict), with_report=True)
 
 
-def application_rule_codes(application) -> set:
-    """``verdict_rule_codes`` of the application's live verdict, built ONCE per serialised application: it
-    reuses (and leaves) the ``_cached_verdict`` the officer detail serializer shares between its fields
+def application_verdict(application):
+    """The application's live verdict, built ONCE per serialised application: it reuses (and leaves) the
+    ``_cached_verdict`` the officer detail serializer shares between its fields
     (``serializers_admin.detail_blocks._verdict``), so serving the chips adds no second engine run."""
     verdict = getattr(application, '_cached_verdict', None)
     if verdict is None:
         from .verdict_engine import build_verdict      # lazy: the engine is never loaded by importing this
         verdict = build_verdict(application)
         application._cached_verdict = verdict
-    return verdict_rule_codes(verdict)
+    return verdict
+
+
+def application_rule_codes(application) -> set:
+    """``verdict_rule_codes`` of the application's live verdict (``application_verdict``)."""
+    return verdict_rule_codes(application_verdict(application))
+
+
+def scored_rule_broken(doc, serializer) -> bool:
+    """True when the live Academic card is Rule not met AND this results document is one the card scored:
+    its Results / CGPA chip is then red (key document, "Grade and CGPA chips: colour by consequence"). The
+    rule is never judged here: the verdict's own band says it, ``academic_card_input`` says which documents
+    count. An older copy, or a slip the gift's rule does not read, is never red for the rule."""
+    application = doc.application
+    verdict = application_verdict(application)
+    if not any(f.get('fact') == 'academic' and f.get('band') == card_points.RULE_NOT_MET for f in verdict):
+        return False
+    with snapshot_unless_open(application):
+        latest = latest_doc(application, doc.doc_type)
+        if latest is None or latest.pk != doc.pk:
+            return False
+        inp = academic_card_input(application, requirements.required_documents(application), serializer,
+                                  verdict_rule_codes(verdict))
+    slip = doc.doc_type == 'results_slip'
+    return bool(inp and inp['rule_not_met']) and any(
+        (e['track'] == 'spm_slip') is slip and not e['missing'] for route in inp['routes'] for e in route)
 
 
 #: The document types the card points read, and the entry builder of each (the serializer's v1.1 chips).
@@ -389,15 +414,18 @@ def served_card_chips(doc, serializer) -> dict | None:
     """The v1.1 chips (key document) of ONE stored document, as the document serializer serves them
     (request #90 P2b2, ruling Q7 a: the same adapter the verdict reads, so the screen and the band never
     disagree on a colour). ``{'track', 'rows': [{'key', 'status', 'reason'}], 'missing', 'waiting'}``, or
-    None for a document type the card points do not read. Per document: a results rule the slip fails is
-    the verdict's, not shown here. The offer letter takes the SAME rule flags ``card_inputs`` passes (review
-    r1 finding 4: a course to confirm is amber, a course that breaks a rule red), read off the application's
-    verdict. No storage URL is built."""
+    None for a document type the card points do not read. A results document takes the rule flag the card
+    scored it with (``scored_rule_broken``): the Documents panel draws its colours from these rows
+    (``doc_chips.in_card_colours``), so the panel and the Academic card cannot disagree. The offer letter
+    takes the SAME rule flags ``card_inputs`` passes (review r1 finding 4: a course to confirm is amber, a
+    course that breaks a rule red), read off the application's verdict. No storage URL is built."""
     from . import card_chips_income         # lazy: it imports this module's helpers
     if doc.doc_type == 'offer_letter':
         entry, _type_red = offer_entry(doc, serializer, **offer_flags(application_rule_codes(doc.application)))
     elif doc.doc_type in _SERVED_ENTRY:
         entry = _SERVED_ENTRY[doc.doc_type](doc, serializer)
+        if doc.doc_type != 'ic' and not entry['waiting'] and scored_rule_broken(doc, serializer):
+            entry = _SERVED_ENTRY[doc.doc_type](doc, serializer, rule_broken=True)
     elif doc.doc_type in card_chips_income.INCOME_DOC_TYPES:
         return card_chips_income.served_income_chips(doc, serializer)
     else:

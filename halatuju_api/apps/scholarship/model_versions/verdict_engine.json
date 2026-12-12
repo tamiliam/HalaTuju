@@ -224,6 +224,8 @@
   "2026-12-12.1": {
     "digest": "36fea471c674c75307ee7f86f30f7206c164dbda5eb046713cf9e025f1799efa",
     "note": "Request #90 Sprint 3 (P2f2c + P2f2e). The Income band comes from the card points (key document v1.2, halatuju_api/docs/card-points-system.html, 'Income'): verdict_income_salary.place_income_card scores every route with proof (card_chips_income, split out of card_chips with no behaviour change) and takes the one with fewer points; over the B40 line is Rule not met, read off the documents; no route to score is Can't verify. The points replace the special rules (line 661), so the #45 household is 3 points, Probable. No route chosen and an income paper on file: the paper decides and income_earner_undeclared leaves the fact. Each earner's IC is read against the scored paper; a father's name link nobody can judge is red; an amount still being read is Waiting. A declared or informal amount is Probable at best (owner #374, confirmed 2026-12-12; key document v1.3, Route 3; income_informal_cap). Income bands move: see docs/decisions.md 2026-12-12 and band_shift_report.",
-    "also_ok": []
+    "also_ok": [
+      {"digest": "624a3ac34502587dba2da2e4a34a2df1ab0d3233a45b04b68130c310e146c406", "note": "Panel colours (2026-12-12, branch feat/req90-panel-chips): the answers are unchanged. card_chips.py: application_rule_codes is split (application_verdict) and served_card_chips passes the rule flag the verdict already scored to a served results document (scored_rule_broken), which only the officer's Documents panel reads. doc_chips_academic.py: a comment only. No band, fact, block or note reads either change (tests/test_req90_panel_card_colours.py)."}
+    ]
   }
 }

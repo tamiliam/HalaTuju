@@ -232,7 +232,10 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
                 data['vision_fields'] = served
         data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)
         if self.chip_audience == 'officer':
-            data['card_chips'] = _served_card_chips(instance, self)
+            data['card_chips'] = card = _served_card_chips(instance, self)
+            if card and instance.doc_type in doc_chips.CARD_COLOURED_DOC_TYPES:
+                # Request #90: the colours the Academic card scored. The pill above keeps its old input.
+                data['chips'] = doc_chips.in_card_colours(data['chips'], card['rows'])
         data['read_at'] = _read_at(instance)
         return data
 
