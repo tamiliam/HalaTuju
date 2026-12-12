@@ -253,6 +253,8 @@ additive and nullable or defaulted), not "no DB change".
   5. It lands in the same branch push as 1c's removal of My students, so no build has the removal without the fix. It goes into 1c's adversarial review by name.
 - **(b) Card and list disagree for an admin who mentors.** `my_pending._mentor_cards` counts last met across every stint, while the list uses the current open assignment; and without the Mentoring read the list ignores `?mentor=` and `?rhythm=`, so the card opens the unfiltered list. Fixed together with (a) (condition 3).
 - **(c) Noted, not fixed.** A mentor can partly infer "ready to close" or a pending review from a past `next_due` with a standing other than `not_submitted` (own scholars only). Accepted by Wipe Guard as low sensitivity (own scholars only); recorded, no fix.
+- **(d) The list page decides "mentor view" partly by role name.** `halatuju-web/src/app/admin/scholars/page.tsx` (`asMentor = !readsAllScholars(role) && (effectiveRole(role) === 'mentor' || role?.mentoring === true)`) was there before 1b and 1b-list kept it. The server already trims the rows, so the web only picks columns, but it breaks "judge by key, never by role". With (a), the list serves its `scope` (`'all'` or `'mentor'`, plus whether the seat acts as a mentor for any row), and the web reads that instead.
+- **(e) Small server gaps found by 1b-list.** The list serves no `intakes` (the Intake dropdown offers the years seen so far), and there is no Status sort (the plan's column 4 says sortable). Both are additive; add them with (d), or log them as TD-NEW if 1c runs long.
 
 ## 4. S6f: Super mentor powers and escalations
 
