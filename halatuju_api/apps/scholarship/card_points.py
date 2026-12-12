@@ -62,6 +62,10 @@ _NO_IC_REASONS = {'higher': IC_NOT_PRINTED_REASONS | {'not_read'}}
 NO_IC_FLAGS = ('issuer_prints_no_ic', 'ic_no_deferred')
 
 
+#: The fewest points of the Can't verify band (``points_band``).
+CANT_VERIFY_FROM = 6
+
+
 def points_band(points: int) -> str:
     """The band of a points total: 0-1 Certain, 2-3 Probable, 4-5 Unsure, 6+ Can't verify."""
     if points <= 1:

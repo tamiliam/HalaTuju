@@ -435,6 +435,16 @@ def income_points_score(application):
     return income_card_score(income_card_input(application))
 
 
+def _no_route_score():
+    """No income route to score: nothing declared, no STR and no earner's paper on file. Lead ruling
+    2026-12-12 (approved mock v2, Case 1): the card is Can't verify. No chip is there to count, so the
+    points are the fewest that band starts at."""
+    from .card_points import CANT_VERIFY_FROM
+    from .fact_bands import UNVERIFIABLE
+    return {'points': CANT_VERIFY_FROM, 'band': UNVERIFIABLE, 'waiting': False, 'route': None,
+            'not_compared': False}
+
+
 def _over_limit_item(application):
     """The Rule not met line: the per-person income read against the per-person share of the line. An
     amount still unread leaves the sum of the read ones, which is already over."""
@@ -453,8 +463,9 @@ def _over_limit_item(application):
 
 def place_income_card(application, facts):
     """The Income fact takes the card points' band, like the other three cards (``verdict_ladder``). The
-    two route builders still write the evidence and the open items (the reasons). With no route to score
-    (nothing declared, nothing on file) their band stands. ``income_above_b40_line`` is an award
+    two route builders still write the evidence and the open items (the reasons). With no route to score the
+    card is Can't verify (``_no_route_score``) and always says why: the builders' own items, or
+    ``income_earner_undeclared`` when they left none. ``income_above_b40_line`` is an award
     disqualifier read by its code, so it is on the fact exactly when the band is Rule not met: it leads
     the items then, and is dropped when a better route wins (principle 7, owner ruling q2a)."""
     for fact in facts:
@@ -462,7 +473,9 @@ def place_income_card(application, facts):
             continue
         score = income_points_score(application)
         if score is None:
-            continue
+            score = _no_route_score()
+            if not fact['unresolved']:
+                fact['unresolved'] = [_item('income_earner_undeclared')]
         from .fact_bands import RULE_NOT_MET
         from .verdict_ladder import _set_card_band
         _set_card_band(fact, score)
