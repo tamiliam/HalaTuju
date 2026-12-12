@@ -491,20 +491,25 @@ def place_income_card(application, facts):
     ``income_earner_undeclared`` when they left none. ``income_above_b40_line`` is an award
     disqualifier read by its code, so it is on the fact exactly when the band is Rule not met: it leads
     the items then, and is dropped when a better route wins (principle 7, owner ruling q2a)."""
+    from .document_snapshot import snapshot_unless_open
     for fact in facts:
-        if fact['fact'] != 'income':
-            continue
-        score = income_points_score(application)
-        if score is None:
-            score = _no_route_score()
-            if not fact['unresolved']:
-                fact['unresolved'] = [_item('income_earner_undeclared')]
-        from .fact_bands import RULE_NOT_MET
-        from .verdict_ladder import _set_card_band
-        _set_card_band(fact, score)
-        items = [i for i in fact['unresolved'] if i['code'] != 'income_above_b40_line']
-        if score['band'] == RULE_NOT_MET:
-            items = [_over_limit_item(application)] + items
-        fact['unresolved'] = items
-        _add_genuineness_line(application, fact, score)
+        if fact['fact'] == 'income':
+            with snapshot_unless_open(application):     # one read of the documents for the score and the line
+                _place_income_fact(application, fact)
     return facts
+
+
+def _place_income_fact(application, fact):
+    from .fact_bands import RULE_NOT_MET
+    from .verdict_ladder import _set_card_band
+    score = income_points_score(application)
+    if score is None:
+        score = _no_route_score()
+        if not fact['unresolved']:
+            fact['unresolved'] = [_item('income_earner_undeclared')]
+    _set_card_band(fact, score)
+    items = [i for i in fact['unresolved'] if i['code'] != 'income_above_b40_line']
+    if score['band'] == RULE_NOT_MET:
+        items = [_over_limit_item(application)] + items
+    fact['unresolved'] = items
+    _add_genuineness_line(application, fact, score)
