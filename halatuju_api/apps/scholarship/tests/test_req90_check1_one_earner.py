@@ -1,0 +1,298 @@
+"""Request #90 Sprint 3 (owner ruling 2026-12-12): the two roles of the Income card.
+
+Before submit (Check 1) the card is a gate on the minimum papers: the STR, or ONE earner's papers. "It's either
+or": two earners are never added up. After submit (Check 2) it is a forecast on all the evidence: one household
+route, every working earner, all amounts added. The numbers in the test names are the rules of the brief.
+Synthetic people only. The income line of these households is RM6,336 a month."""
+from django.utils import timezone
+
+from apps.scholarship.card_chips_income import income_card_input, served_income_chips
+from apps.scholarship.card_notes import card_notes
+from apps.scholarship.card_points_income import income_card_score, income_route
+from apps.scholarship.fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET, UNVERIFIABLE
+from apps.scholarship.services.income_gate import income_gate, income_slots
+from apps.scholarship.tests.factories import APPROVED_INFORMAL_FIELDS
+from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase, NOT_MET, UNVERIFIED
+
+WHO = {'father': ('RAMAN A/L SIVA', '700101-14-1111'), 'mother': ('LETCHUMI A/P MANIAM', '720202-14-2222'),
+       'guardian': ('GOPAL A/L MUTHU', '650505-08-5555'), 'brother': ('KUMAR A/L RAMAN', '990909-14-3333')}
+OTHER = ('SELVAM A/L KANNAN', '600606-10-7777')
+
+
+class OneEarnerBase(GateBase):
+    def household(self, submitted=False, certificate=True, typed=None, earner='father', route='salary', **states):
+        """One application; ``states`` = member -> what that earner sent (see ``send``)."""
+        app = self.base(members=tuple(states), earner=earner, route=route, occupation='')
+        app.income_declared = typed or {}
+        if submitted:
+            app.profile_completed_at = timezone.now()
+        app.save()
+        if certificate:
+            self.doc(app, 'birth_certificate', '', {
+                'bc_child_name': 'ANIS A/P RAMAN', 'bc_child_nric': '060303-14-0211',
+                'bc_mother_name': WHO['mother'][0], 'bc_mother_nric': WHO['mother'][1],
+                'bc_father_name': WHO['father'][0], 'bc_father_nric': WHO['father'][1]})
+        if 'guardian' in states:
+            self.doc(app, 'guardianship_letter', '', {'guardian_name': WHO['guardian'][0],
+                                                      'guardian_nric': WHO['guardian'][1],
+                                                      'ward_name': 'ANIS A/P RAMAN'})
+        for member, state in states.items():
+            self.send(app, member, state)
+        return type(app).objects.get(pk=app.pk)
+
+    def send(self, app, member, state):
+        """'' nothing; 'ic' the IC only; a number = the IC and a payslip of that amount; 'unread' a payslip whose
+        amount cannot be read; 'wrong' another person's IC and payslip (used on the mother, whose certificate
+        then does not fit); 'reading' a payslip still being read; 'ic ours' our own
+        failed read of the IC; 'letter' an approved letter."""
+        name, nric = OTHER if state == 'wrong' else WHO[member]
+        if not state:
+            return
+        if state == 'ic ours':
+            self.doc(app, 'parent_ic', member, vision_error='503 Service Unavailable')
+        else:
+            self.ic(app, member, name, nric)
+        if state == 'reading':
+            self.doc(app, 'salary_slip', member, vision_run_at=None)
+        elif state == 'letter':
+            self.doc(app, 'income_support_doc', member, {'name': name, 'nric': nric, 'amount': 'RM900',
+                                                         **APPROVED_INFORMAL_FIELDS})
+        elif state != 'ic':
+            gross = f'RM{state:,}' if isinstance(state, int) else '' if state == 'unread' else 'RM1,000'
+            self.slip(app, member, name, nric, gross=gross)
+
+    def chosen(self, app):
+        return income_route(income_card_input(app)).get('earner')
+
+    def assertFollows(self, app, earner, band, codes=()):
+        """The card follows this earner, with this band, and the sign step says the same."""
+        self.assertEqual(self.chosen(app), earner)
+        fact = self.assertCard(app, band)
+        self.assertEqual(self.income_codes(app), list(codes))
+        return fact
+
+    def told(self, app):
+        """Every earner the card, the note, the sign step and its slots name."""
+        fact, gate = self.fact(app), income_gate(app)
+        named = {m for i in fact['unresolved'] for m in i['params'].get('members') or ()}
+        for note in card_notes(app, with_income=True):
+            if note['card'] == 'income':
+                named |= {x.get('member') for x in note['found'] + note['needed']}
+        named |= {r.get('member') for r in gate['reasons']}
+        _docs, keys, absent = income_slots(app)
+        named |= {k[1] for k in keys} | {a[1] for a in absent}
+        return named - {None, ''}
+
+
+class BestEarnerTests(OneEarnerBase):
+    def test_1_a_good_earner_wins_whatever_the_other_looks_like(self):
+        for other in ('', 'ic', 'unread', 'wrong', 'reading', 'ic ours', 6500, 9000):
+            for good, bad in (('mother', 'father'), ('father', 'mother')):
+                if (bad, other) == ('father', 'wrong'):
+                    continue
+                with self.subTest(good=good, other=other):
+                    app = self.household(**{bad: other, good: 1000})
+                    fact = self.assertFollows(app, good, CERTAIN)
+                    self.assertEqual((fact['status'], fact['waiting'], fact['unresolved']), ('verified', False, []))
+
+    def test_n2_one_parent_over_the_line_does_not_turn_a_good_mother_red(self):
+        fact = self.assertFollows(self.household(father=6500, mother=1000), 'mother', CERTAIN)
+        self.assertNotIn('income_above_b40_line', self.codes(fact))
+
+    def test_two_good_earners_are_not_added_up(self):
+        app = self.household(father=4000, mother=4000)
+        self.assertEqual([e['counted'] for r in income_card_input(app) for e in r['entries']
+                          if e['track'] == 'within_limit'], [[4000.0], [4000.0]])
+        self.assertFollows(app, 'father', CERTAIN)
+
+    def test_extra_papers_of_another_earner_never_penalise(self):
+        """Adding any second earner to a passing first one never makes the card worse or holds the sign step."""
+        for first in (1000, 'letter'):
+            before = income_card_score(income_card_input(self.household(father=first)))
+            for second in ('', 'ic', 'unread', 'wrong', 'reading', 'letter', 6500, 1000):
+                with self.subTest(first=first, second=second):
+                    app = self.household(father=first, mother=second)
+                    after = income_card_score(income_card_input(app))
+                    self.assertFalse(after['waiting'])
+                    self.assertTrue(after['band'] == CERTAIN or after['band'] == before['band'], after)
+                    self.assertEqual(self.income_codes(app), [])
+
+    def test_a_certain_earner_goes_before_an_informal_one(self):
+        """Ruling i1 stays: an informal amount is Probable at best."""
+        self.assertFollows(self.household(father='letter', mother=1000), 'mother', CERTAIN)
+        self.assertFollows(self.household(father='letter', mother=6500), 'father', PROBABLE)
+
+    def test_2_nobody_passes_and_one_waits(self):
+        for other in ('', 'ic', 'unread', 'wrong', 9000):
+            for waits in ('reading', 'ic ours'):
+                with self.subTest(other=other, waits=waits):
+                    app = self.household(father=waits, mother=other)
+                    self.assertEqual(self.chosen(app), 'father')
+                    fact = self.fact(app)
+                    self.assertTrue(fact['waiting'])
+                    self.assertEqual(fact['status'], 'review')
+                    self.assertNotIn(fact['band'], (UNVERIFIABLE, RULE_NOT_MET))
+                    self.assertFalse({UNVERIFIED, NOT_MET} & set(self.income_codes(app)))
+
+    def test_2_an_earner_still_read_with_a_fault_of_her_own_is_not_waiting(self):
+        """The mother's payslip is still being read and her birth certificate is missing: red whatever it says."""
+        app = self.household(father=9000, mother='reading', certificate=False)
+        self.assertFollows(app, 'mother', UNVERIFIABLE, [UNVERIFIED])
+
+    def test_3_a_fault_that_can_be_fixed_comes_before_over_the_line(self):
+        for fixable in ('ic', 'unread', 'wrong'):
+            with self.subTest(fixable=fixable):
+                app = self.household(father=9000, mother=fixable)
+                fact = self.assertFollows(app, 'mother', UNVERIFIABLE, [UNVERIFIED])
+                self.assertNotIn('income_above_b40_line', self.codes(fact))
+
+    def test_3_the_only_earner_with_papers_over_the_line_is_rule_not_met(self):
+        for order in (('father', 'mother'), ('mother', 'father')):
+            with self.subTest(over=order[0]):
+                app = self.household(**{order[0]: 9000, order[1]: ''})
+                fact = self.assertFollows(app, order[0], RULE_NOT_MET, [NOT_MET])
+                self.assertEqual(fact['unresolved'][0]['params']['amount'], 2250.0)
+
+    def test_3_the_line_names_one_earners_amount_never_the_sum(self):
+        app = self.household(father=9000, mother=7000)
+        fact = self.assertFollows(app, self.chosen(app), RULE_NOT_MET, [NOT_MET])
+        self.assertIn(fact['unresolved'][0]['params']['amount'], (2250.0, 1750.0))
+
+    def test_3_an_earner_with_no_papers_is_never_chosen_over_one_with_papers(self):
+        """Also when the empty earner would cost fewer points; the birth certificate is the student's paper."""
+        for state in ('ic', 'unread', 'wrong', 9000):
+            for empty, sent in (('mother', 'father'), ('father', 'mother')):
+                with self.subTest(sent=sent, state=state):
+                    self.assertEqual(self.chosen(self.household(**{empty: '', sent: state})), sent)
+
+    def test_4_nobody_sent_anything_is_red_as_before(self):
+        app = self.household(father='', mother='', certificate=False)
+        fact = self.assertFollows(app, 'father', UNVERIFIABLE, [UNVERIFIED])
+        self.assertEqual(fact['unresolved'], [{'code': 'earner_ic_missing', 'params': {'members': ['father']}}])
+        after = self.fact(self.household(father='', mother='', certificate=False, submitted=True))
+        self.assertEqual(self.codes(after), ['earner_ic_missing', 'birth_cert_missing'])     # the household form
+        # the earner the student named is the one asked for
+        self.assertEqual(self.chosen(self.household(father='', mother='', earner='mother')), 'mother')
+
+    def test_5_a_typed_amount_over_the_line_counts_for_its_own_earner_only(self):
+        typed = {'father': 9000}
+        self.assertFollows(self.household(father='', mother=1000, typed=typed), 'mother', CERTAIN)
+        self.assertFollows(self.household(father='', mother='unread', typed=typed), 'mother', UNVERIFIABLE, [UNVERIFIED])
+        self.assertFollows(self.household(father='', mother='', typed=typed), 'father', RULE_NOT_MET, [NOT_MET])
+        # two typed amounts, each under the line, are not added up
+        self.assertFollows(self.household(father='', mother='', typed={'father': 4000, 'mother': 4000}),
+                           'father', UNVERIFIABLE, [UNVERIFIED])
+
+
+class MoreEarnersTests(OneEarnerBase):
+    def test_three_earners(self):
+        for good in ('father', 'mother', 'brother'):
+            states = {'father': 'unread', 'mother': 9000, 'brother': ''}
+            with self.subTest(good=good):
+                self.assertFollows(self.household(**dict(states, **{good: 1000})), good, CERTAIN)
+        self.assertFollows(self.household(father='unread', mother=9000, brother=''), 'father', UNVERIFIABLE, [UNVERIFIED])
+
+    def test_the_earners_taken_from_the_family_section(self):
+        """The same rule when the earners are not stored but come from the occupations the student gave."""
+        app = self.household(father=6500, mother=1000)
+        app.father_occupation = app.mother_occupation = 'factory_worker'
+        app.income_working_members = []
+        app.save()
+        app = type(app).objects.get(pk=app.pk)
+        self.assertEqual({r['earner'] for r in income_card_input(app)}, {'father', 'mother'})
+        self.assertFollows(app, 'mother', CERTAIN)
+
+    def test_one_wrong_card_beside_good_papers_stays_amber(self):
+        """Earlier ruling stays: a read card with the marker out of place is amber 2, so she still passes."""
+        app = self.household(father=9000, mother=1000)
+        app.documents.filter(doc_type='parent_ic', household_member='mother').update(
+            vision_name=OTHER[0], vision_nric=OTHER[1])
+        self.assertFollows(type(app).objects.get(pk=app.pk), 'mother', PROBABLE)
+
+    def test_a_guardian_earner(self):
+        app = self.household(father=9000, guardian=1000)
+        self.assertEqual(self.chosen(app), 'guardian')
+        self.assertNotIn(self.fact(app)['band'], (UNVERIFIABLE, RULE_NOT_MET))
+        self.assertEqual(self.income_codes(app), [])
+
+
+class StrAndEarnersTests(OneEarnerBase):
+    def with_str(self, status, **states):
+        app = self.household(**states)
+        self.str_(app, 'father', *WHO['father'], status=status)
+        return type(app).objects.get(pk=app.pk)
+
+    def test_a_complete_str_takes_over(self):
+        """Ruling q2a stays: whatever the earners' payslips say."""
+        for mother in ('', 'unread', 'reading', 9000, 1000):
+            with self.subTest(mother=mother):
+                app = self.with_str('Lulus', father=9000, mother=mother)
+                self.assertCard(app, CERTAIN)
+                self.assertEqual(income_route(income_card_input(app))['kind'], 'str')
+                self.assertEqual(self.income_codes(app), [])
+
+    def test_a_red_str_gives_way_to_one_good_earner(self):
+        self.assertFollows(self.with_str('Ditolak', father=9000, mother=1000), 'mother', CERTAIN)
+
+    def test_a_red_str_and_the_only_earner_over_the_line_is_rule_not_met(self):
+        self.assertFollows(self.with_str('Ditolak', father=9000, mother=''), 'father', RULE_NOT_MET, [NOT_MET])
+
+
+class OnlyTheChosenEarnerIsNamedTests(OneEarnerBase):
+    def test_reasons_notes_codes_and_slots(self):
+        states = ('', 'ic', 'unread', 'wrong', 'reading', 'letter', 9000)
+        for route in ('salary', 'str'):
+            for father in states:
+                for mother in states:
+                    with self.subTest(route=route, father=father, mother=mother):
+                        app = self.household(father=father, mother=mother, route=route)
+                        chosen = self.chosen(app)
+                        told = self.told(app)
+                        if route == 'str':
+                            told -= {'father'} if chosen == 'mother' and self.owes_the_str(app) else set()
+                        self.assertLessEqual(told, {chosen})
+
+    def owes_the_str(self, app):
+        """Her own STR answer is a gap of its own, not another earner's (``income_slots``)."""
+        return ('str', None) in income_slots(app)[2]
+
+    def test_the_mothers_certificate_is_not_asked_when_the_card_follows_the_father(self):
+        for father in ('unread', 'wrong'):
+            for route in ('salary', 'str'):
+                with self.subTest(father=father, route=route):
+                    app = self.household(father=father, mother='', certificate=False, route=route)
+                    self.assertEqual(self.chosen(app), 'father')
+                    self.assertNotIn('birth_cert_missing', self.codes(self.fact(app)))
+
+    def test_the_other_earners_ic_chips_stay_on_the_document(self):
+        """The chips on a document say what that document shows; the card just does not count them."""
+        from apps.scholarship.card_chips_income import _officer_serializer
+        app = self.household(father='letter', mother=1000)
+        ic = app.documents.get(doc_type='parent_ic', household_member='father')
+        done = self.household(father='letter', mother=1000, submitted=True)
+        same = done.documents.get(doc_type='parent_ic', household_member='father')
+        self.assertEqual(served_income_chips(ic, _officer_serializer()), served_income_chips(same, _officer_serializer()))
+
+
+class TheMomentOfSubmitTests(OneEarnerBase):
+    def test_submit_flips_one_form_to_the_other(self):
+        for father, mother in ((6500, 1000), (4000, 4000)):
+            with self.subTest(father=father, mother=mother):
+                app = self.household(father=father, mother=mother)
+                self.assertCard(app, CERTAIN)
+                self.assertEqual([r.get('earner') for r in income_card_input(app)], ['father', 'mother'])
+                app.profile_completed_at = timezone.now()
+                app.save()
+                app = type(app).objects.get(pk=app.pk)
+                routes = income_card_input(app)
+                self.assertEqual([r.get('earner') for r in routes], [None])
+                self.assertEqual(routes[0]['entries'][-1]['counted'], [float(father), float(mother)])
+                fact = self.assertCard(app, RULE_NOT_MET)
+                self.assertEqual(fact['unresolved'][0]['params']['amount'], (father + mother) / 4)
+                self.assertEqual(self.income_codes(app), [])              # nothing new blocks after submit
+
+    def test_after_submit_every_earner_is_still_asked_about(self):
+        app = self.household(father=1000, mother='', submitted=True)
+        self.assertCard(app, UNVERIFIABLE)
+        note = next(n for n in card_notes(app, with_income=True) if n['card'] == 'income')
+        self.assertIn('mother', {x.get('member') for x in note['found']})

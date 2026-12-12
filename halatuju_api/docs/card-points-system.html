@@ -143,15 +143,15 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
       <tr><td></td><td></td><td>Parent IC of the STR holder</td><td>Type 2 · Name 1 · IC No 1 (vs the STR; owner 9 Dec)</td><td class="n">4</td></tr>
       <tr><td></td><td></td><td>Link document (below)</td><td>Its chips</td><td class="n">2–4</td></tr>
       <tr><td></td><td>Route 1: STR · optional</td><td>The STR holder's payslip or pension statement</td><td>No chips on the card. It fills the salary picture only.</td><td class="n">0</td></tr>
-      <tr><td></td><td>Route 2: formal salary · <b>required</b>, each earner</td><td>Payslip or EPF statement (one is enough; a pension statement counts as a payslip)</td><td>Type 2 · Date 1 (Name and IC No show, score 0)</td><td class="n">3</td></tr>
+      <tr><td></td><td>Route 2: formal salary · <b>required</b>: before submit, one earner; after submit, each earner</td><td>Payslip or EPF statement (one is enough; a pension statement counts as a payslip)</td><td>Type 2 · Date 1 (Name and IC No show, score 0)</td><td class="n">3</td></tr>
       <tr><td></td><td></td><td>Parent IC</td><td>Type 2 · Name 1 · IC No 1 (vs the income document; owner 9 Dec)</td><td class="n">4</td></tr>
       <tr><td></td><td></td><td>Link document (below)</td><td>Its chips</td><td class="n">2–4</td></tr>
       <tr><td></td><td>Route 2 · optional</td><td>The other one of payslip and EPF</td><td>Used only when it scores better</td><td class="n">0</td></tr>
-      <tr><td></td><td>Route 3: informal salary · <b>required</b>, each earner</td><td>Amount typed in the form, plus a support document, signed and stamped (letter from the employer or ketua kampung, or a bank statement)</td><td>Type 2 (Name and IC No show, score 0)</td><td class="n">2</td></tr>
+      <tr><td></td><td>Route 3: informal salary · <b>required</b>: before submit, one earner; after submit, each earner</td><td>Amount typed in the form, plus a support document, signed and stamped (letter from the employer or ketua kampung, or a bank statement)</td><td>Type 2 (Name and IC No show, score 0)</td><td class="n">2</td></tr>
       <tr><td></td><td></td><td>Parent IC</td><td>Type 2 · Name 1 · IC No 1 (no IC printed on the support document: Name 2)</td><td class="n">4</td></tr>
       <tr><td></td><td></td><td>Link document (below)</td><td>Its chips</td><td class="n">2–4</td></tr>
       <tr><td></td><td>Route 3 · optional</td><td>A second support document</td><td>Used only when it scores better</td><td class="n">0</td></tr>
-      <tr><td></td><td>Routes 2 and 3 · <b>required</b>, household, once</td><td>All earners' amounts together</td><td>Within limit 2 (officer-only line on the Income card)</td><td class="n">2</td></tr>
+      <tr><td></td><td>Routes 2 and 3 · <b>required</b>, once</td><td>Before submit: the amount of the one earner the card follows. After submit: all earners' amounts together</td><td>Within limit 2 (officer-only line on the Income card)</td><td class="n">2</td></tr>
       <tr><td><b>Relationship</b> (Income, all routes; one derived chip per earner; weights to review)</td><td>Earner is the mother</td><td>Birth certificate</td><td>Type 2 · Relationship 2 (derived from the child side and the mother side, each Name 1 · IC No 1; the worse side sets the colour)</td><td class="n">4</td></tr>
       <tr><td></td><td>Earner is the father</td><td>Birth certificate, or his name inside the student's name</td><td>Type 2 · Relationship 2 (child side + father side, as above); or Relationship 2 from the name link alone</td><td class="n">4 or 2</td></tr>
       <tr><td></td><td>Earner is a guardian</td><td>Guardianship letter</td><td>Child · Guardian · Relationship 2 · Type 2 (new). Child and Guardian are the two sides, same as the birth certificate (owner 9 Dec)</td><td class="n">4</td></tr>
@@ -410,7 +410,27 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
 
 <section id="income">
   <h2>Income</h2>
-  <p>There are three routes (owner 9 Dec). STR is a household route. Formal and informal salary are chosen <b>per earner</b>, so one household can mix them: the father on a payslip, the mother on a letter. The card adds up every chip on the <b>required</b> documents. When more than one route has proof, the card takes the route with fewer points (principle 7).</p>
+  <p>There are three routes (owner 9 Dec). STR is a household route. Formal and informal salary are chosen <b>per earner</b>, so one household can mix them: the father on a payslip, the mother on a letter. The card adds up every chip on the <b>required</b> documents. Before submit these are the documents of <b>one</b> earner; after submit, of <b>every</b> earner (see the two roles below). When more than one route has proof, the card takes the route with fewer points (principle 7).</p>
+  <h3>The two roles of the Income card (owner 12 Dec, v1.3)</h3>
+  <p>The same card does two different jobs. The moment the student submits, it changes from the first to the second.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Before submit (Check 1)</th><th>After submit (Check 2)</th></tr></thead>
+    <tbody>
+      <tr><td><b>The job</b></td><td>A gate: has the student sent the minimum papers?</td><td>A forecast: what will the reviewer decide, on all the evidence?</td></tr>
+      <tr><td><b>Salary papers</b></td><td>One earner is enough. It is either the father or the mother (or another earner), never both added up. The card follows the earner with the best papers.</td><td>Every working earner counts. All their points are added up.</td></tr>
+      <tr><td><b>Within limit</b></td><td>The amount of that one earner.</td><td>All the earners' amounts added together.</td></tr>
+      <tr><td><b>STR</b></td><td colspan="2">A complete STR takes over, in both roles.</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Which earner does the card follow before submit?</b></p>
+  <ol>
+    <li>An earner whose papers are good enough to pass. If several pass, the one with the fewest points. It does not matter what the other earners sent: extra documents never count against the student.</li>
+    <li>If nobody passes, but one earner's document is still being read: the card says Waiting, not red.</li>
+    <li>If nobody passes and nothing is being read: an earner whose papers can be put right comes before an earner who is over the limit. An earner who sent nothing is never chosen over one who sent papers. So if the only earner with papers is over the limit, the card is <span class="p r">Rule not met</span>.</li>
+    <li>If nobody sent any papers: the card is red and asks for the papers.</li>
+    <li>An amount that was only typed in the form counts for that earner alone.</li>
+  </ol>
+  <p class="muted">Example: the limit is RM5,860. The father earns RM6,500 and the mother RM1,000, and her papers are good. Before submit the card follows the mother and can be green. After submit the card adds both amounts, RM7,500, and says Rule not met.</p>
   <p class="muted">Optional documents (proposed 9 Dec): extra proof can only help. An optional document never adds points. It replaces a required one only when it scores better.</p>
   <div class="grid2">
     <div>
@@ -434,7 +454,7 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
       <p class="muted">No Within limit chip here. An approved STR for this year is the government's own means test, so Status and Year answer the limit question.</p>
     </div>
     <div>
-      <h3>Route 2: formal salary (each earner)</h3>
+      <h3>Route 2: formal salary (for one earner; after submit, for each earner)</h3>
       <div class="tbl"><table>
         <thead><tr><th>Document · chip</th><th>Weight</th></tr></thead>
         <tbody>
@@ -452,7 +472,7 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
       </table></div>
     </div>
     <div>
-      <h3>Route 3: informal salary (each earner)</h3>
+      <h3>Route 3: informal salary (for one earner; after submit, for each earner)</h3>
       <div class="tbl"><table>
         <thead><tr><th>Document · chip</th><th>Weight</th></tr></thead>
         <tbody>
@@ -469,12 +489,12 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
       </table></div>
     </div>
     <div>
-      <h3>Routes 2 and 3: the household, once</h3>
+      <h3>Routes 2 and 3: Within limit, once</h3>
       <div class="tbl"><table>
         <thead><tr><th>Chip</th><th>Weight</th></tr></thead>
         <tbody>
           <tr><td colspan="2"><b>Required</b></td></tr>
-          <tr><td><b>Within limit</b> (owner 9 Dec; <b>one chip for the whole household</b>, proposed 9 Dec): the claim is "we are under the limit" (per head or in total), not an exact amount. It adds the amounts read from every earner's documents, formal and informal. Green: the sum keeps the household under the limit. Amber: a read is not sure, but even the worst reading stays under. Red: an amount the sum needs cannot be read. Over the limit: <span class="p r">Rule not met</span></td><td class="n">2</td></tr>
+          <tr><td><b>Within limit</b> (owner 9 Dec; <b>one chip for the card</b>, proposed 9 Dec): the claim is "we are under the limit" (per head or in total), not an exact amount. <b>Before submit</b> it reads the amount of the one earner the card follows (owner 12 Dec, v1.3). <b>After submit</b> it adds the amounts read from every earner's documents, formal and informal; the colours below are written for that sum. Green: the sum keeps the household under the limit. Amber: a read is not sure, but even the worst reading stays under. Red: an amount the sum needs cannot be read. Over the limit: <span class="p r">Rule not met</span></td><td class="n">2</td></tr>
         </tbody>
       </table></div>
       <p class="muted">Where it shows (owner 9 Dec, "2a"): one line on the Income card, for officers only, with its points. The student does not see it.</p>
@@ -551,11 +571,14 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
       <tr><td>Mother is the earner, no birth certificate</td><td class="n">≥6</td><td><span class="p r">Can't verify</span></td></tr>
       <tr><td>Salary route, one earner, payslip 4 to 12 months old (Date <span class="p a">amber</span>)</td><td class="n">1</td><td><span class="p g">Certain</span></td></tr>
       <tr><td>Salary route, one earner, payslip older than 12 months (Date <span class="p r">red</span>)</td><td class="n">3</td><td><span class="p b">Probable</span></td></tr>
-      <tr><td>Two earners, each parent IC Name <span class="p a">amber</span> against the payslip</td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>After submit: two earners, each parent IC Name <span class="p a">amber</span> against the payslip</td><td class="n">2</td><td><span class="p b">Probable</span></td></tr>
+      <tr><td>Before submit: the same two earners (the card follows one of them)</td><td class="n">1</td><td><span class="p g">Certain</span></td></tr>
       <tr><td>Parent IC Name <span class="p r">red</span> + IC No <span class="p r">red</span> against the payslip (someone else's payslip; both documents show red)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
       <tr><td>Brother earns; no name link (Relationship <span class="p a">amber</span>, weight 0)</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
-      <tr><td>Two earners; father's payslip clear, mother's amount cannot be read (Within limit <span class="p r">red</span>)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
-      <tr><td>Two earners; the sum read is over the limit</td><td class="n">–</td><td><span class="p r">Rule not met</span></td></tr>
+      <tr><td>After submit: two earners; father's payslip clear, mother's amount cannot be read (Within limit <span class="p r">red</span>)</td><td class="n">6</td><td><span class="p r">Can't verify</span></td></tr>
+      <tr><td>Before submit: the same two earners (the card follows the father)</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>Before submit: one parent over the limit, the other parent's papers good and under it</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
+      <tr><td>After submit: two earners; the sum read is over the limit</td><td class="n">–</td><td><span class="p r">Rule not met</span></td></tr>
       <tr><td>Support document, no IC printed, Name green</td><td class="n">0</td><td><span class="p g">Certain</span></td></tr>
       <tr><td>Support document cannot be read</td><td class="n">≥6</td><td><span class="p r">Can't verify</span></td></tr>
     </tbody>
@@ -702,7 +725,7 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
       <tr><td class="n">1.0</td><td>9 Dec 2026</td><td>First key version. Joins the #90 Phase 2 drafts (page versions 1 to 29) agreed with the owner on 8–9 Dec: the principles, the points scale, every card's weights, the STR and salary route tables (owner 9 Dec), the sibling rule ("1a"), the household line ("2a") and the note under the cards ("a").</td></tr>
       <tr><td class="n">1.1</td><td>9 Dec 2026</td><td>Owner 9 Dec (cockpit points 1–5, then 1–6, "mock ok"). New section "What blocks consent": a red card blocks, a red chip does not; Rule not met blocks before submit; nothing new blocks after submit; the Blockers box and Documents panel rules. The note: tiles show the band only; one Found / Needed (or To make it Certain) row per card that is not Certain, in neutral words. No chip colour, weight or band changed.</td></tr>
       <tr><td class="n">1.2</td><td>9 Dec 2026</td><td>Owner 9 Dec (Q1–Q3 "a"): every red card blocks before submit, with no exceptions; income over the B40 line, Academic Rule not met and an unofficial STPM offer now block; the STPM exception is dropped. Owner 9 Dec ("a"): before any #90 Phase 2 part that changes bands goes live, replay the 50 frozen exam cases (pass = agreement does not drop and wrong greens do not rise). Lead 9 Dec: the Academic Rule not met boundary; ic_service_down is a system block, not a card; SPM/STPM slip IC not yet captured = grey and Name weight 2 until the reads capture it. Lead rulings confirming the stated rules (no change): Name takes weight 2 when no IC is printed; an unreadable slip Name, offer IC No or Subjects stays amber; the Academic card checks the one document the results decision rests on and takes the route with fewer points, never a sum.</td></tr>
-      <tr><td class="n">1.3</td><td>12 Dec 2026</td><td>Owner, 12 Dec 2026: a declared informal amount is never Certain (Probable at best).</td></tr>
+      <tr><td class="n">1.3</td><td>12 Dec 2026</td><td>Owner, 12 Dec 2026: a declared informal amount is never Certain (Probable at best). The Income card has two roles: before submit it follows one earner, the one with the best papers; after submit it adds up every earner.</td></tr>
     </tbody>
   </table></div>
 </section>

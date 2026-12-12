@@ -428,7 +428,8 @@ def _failed_str_headroom_fact(application, earner, evidence, review):
 
 def income_points_score(application):
     """The Income card's ``income_card_score`` over every route that has proof (STR and salary: the
-    documents decide, never the tapped route), or None when no route has any. The band-shift report
+    documents decide, never the tapped route), or None when no route has any. Before submit the salary routes
+    are one per earner, after submit one for the household (``card_chips_income.income_card_input``). The band-shift report
     patches this ONE name to read the old band."""
     from .card_chips_income import income_card_input          # lazy: card_chips loads the chip modules (fence)
     from .card_points_income import income_card_score
@@ -448,17 +449,19 @@ def _no_route_score():
 def _over_limit_item(application):
     """The Rule not met line: the per-person income read against the per-person share of the line. An
     amount still unread leaves the sum of the counted ones, which is already over. The amounts are the ones the
-    card counted (``counted`` on its Within limit entry), so the line and the card agree."""
+    card counted (``counted`` on its Within limit entry), so the line and the card agree. Before submit that is
+    the chosen earner's own amount."""
     from .card_chips_income import income_card_input
+    from .card_points_income import income_route
     from .income_engine import effective_working_members, income_headroom
     from .income_engine.amounts import household_income_line
-    members = effective_working_members(application, any_route=True)
+    route = income_route(income_card_input(application))
+    members = [route['earner']] if route.get('earner') else effective_working_members(application, any_route=True)
     _band, ctx = income_headroom(application, members)
     amount, ceiling = ctx.get('per_capita'), ctx.get('per_capita_ceiling')
     if amount is None or ceiling is None:
         size = application.profile.household_size      # over the limit needs a line, and a line a size
-        counted = [a for r in income_card_input(application) if r.get('over_limit')
-                   for e in r['entries'] for a in e.get('counted') or ()]
+        counted = [a for e in route['entries'] for a in e.get('counted') or ()]
         amount = round(sum(counted) / size, 2)
         ceiling = round(household_income_line(application) / size, 2)
     return _item('income_above_b40_line', amount=amount, ceiling=ceiling)
@@ -484,6 +487,43 @@ def _add_genuineness_line(application, fact, score):
     st = _suspect_genuineness(application, docs)
     if st:
         fact['unresolved'].append(doc_caveat(application, docs, st))
+
+
+#: The builders' lines about the household's income as a whole (the sum, or "cannot be verified").
+_HOUSEHOLD_LINES = frozenset({'income_salary_unsure', 'income_salary_probable', 'income_unverified_needs_interview'})
+#: The relationship paper each family of lines is about. The builders write a birth certificate line about the
+#: mother only (a father's link is his name), also when the father's own route reads the certificate.
+_LINE_PAPER = {'birth_cert_': 'birth_certificate', 'guardianship_letter_': 'guardianship_letter'}
+
+
+def _chosen_earner_items(application, items):
+    """Before submit the card follows ONE earner (owner ruling 2026-12-12), while the route builders read every
+    working member. So, when there are several, only the lines about the chosen earner stay: another member's
+    name, another member's relationship paper and the lines about the household as a whole go. A card left with
+    no line takes its reason off the scored chips (``income_open_reason``). After submit nothing changes."""
+    from .card_chips_income import before_submit, income_card_input
+    from .card_points_income import income_route
+    from .income_engine import effective_working_members, relationship_doc_for
+    if not before_submit(application) or len(effective_working_members(application, any_route=True)) < 2:
+        return items
+    route = income_route(income_card_input(application))
+    chosen = {e['member'] for e in (route or {}).get('entries') or () if e.get('member')}
+    if not chosen:
+        return items
+    papers = {relationship_doc_for(m) for m in chosen}
+    out = []
+    for item in items:
+        paper = next((doc for head, doc in _LINE_PAPER.items() if item['code'].startswith(head)), None)
+        if item['code'] in _HOUSEHOLD_LINES or (paper and paper not in papers):
+            continue
+        named = (item.get('params') or {}).get('members')
+        if named:
+            kept = [m for m in named if m in chosen]
+            if not kept:
+                continue
+            item = dict(item, params=dict(item['params'], members=kept))
+        out.append(item)
+    return out
 
 
 def place_income_card(application, facts):
@@ -530,7 +570,7 @@ def _place_income_fact(application, fact):
     if score['band'] == CERTAIN and not score['waiting']:
         settled |= NOT_ON_CERTAIN
         fact['evidence'] = [i for i in fact['evidence'] if i['code'] not in NOT_ON_CERTAIN]
-    items = [i for i in fact['unresolved'] if i['code'] not in settled]
+    items = _chosen_earner_items(application, [i for i in fact['unresolved'] if i['code'] not in settled])
     if score['band'] == RULE_NOT_MET:
         items = [_over_limit_item(application)] + items
     if score['band'] == PROBABLE and score['informal']:

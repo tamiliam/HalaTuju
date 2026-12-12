@@ -318,9 +318,10 @@ class ReasonsTests(GateBase):
     """Lead ruling b, 2026-12-12: the data the student's words need, and nothing officer-only."""
 
     def test_an_amount_that_cannot_be_read_names_its_earner(self):
+        """The father is over the line, so the card follows the brother, whose fault can be fixed."""
         app = self.base(members=('father', 'brother'), occupation='')
         self.ic(app)
-        self.slip(app)
+        self.slip(app, gross='RM9,000')
         self.ic(app, 'brother', BROTHER, BROTHER_NRIC)
         self.slip(app, 'brother', BROTHER, BROTHER_NRIC, gross='')
         self.assertEqual(self.income_codes(app), [UNVERIFIED])

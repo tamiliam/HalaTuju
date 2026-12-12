@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 Sprint 3 - before submit the Income card follows one earner (2026-12-12, branch feat/req90-s3, not live)
+
+- Owner ruling 2026-12-12, the two roles of the card. Before submit (Check 1) it is a gate on the minimum papers: the STR, or ONE earner's papers, "either or", never two earners added up. After submit (Check 2) nothing changes: one household route, every working earner, all amounts added.
+- `card_chips_income.income_card_input` gives one salary route per earner while `profile_completed_at` is empty; `card_points_income.choose_route` takes one: a settled pass with the fewest points, then Waiting, then a fault that can be fixed, then over the limit, then no papers. The reasons, the notes, the consent block and its slots name the chosen earner's gaps only.
+- Key document `card-points-system.html` v1.3: a section on the two roles; each line on two earners says which role it applies to. Verdict engine: same entry 2026-12-12.1 (not shipped). Tests: `test_req90_check1_one_earner.py`.
+
 ### fix: Request #90 - the Documents panel shows a results chip in the colour the Academic card scored (2026-12-12, branch feat/req90-panel-chips, not live)
 
 - Officer panel, results slip and higher results: Results / CGPA that cannot be read is red (was amber); a typed value that differs is amber while the document meets the rule (was red); red when the document breaks the gift's rule; an STPM CGPA we could not work out from the typed grades is amber (was grey). Key document `card-points-system.html`, "Grade and CGPA chips: colour by consequence".

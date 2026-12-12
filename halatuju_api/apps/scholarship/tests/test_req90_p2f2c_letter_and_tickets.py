@@ -98,6 +98,8 @@ class LetterAmountTests(LetterBase):
         self.slip(app)
         self.ic(app, 'brother', BROTHER, BROTHER_NRIC)
         self.letter_of(app, 'brother', BROTHER, BROTHER_NRIC, amount=amount)
+        app.profile_completed_at = timezone.now()              # after submit every earner is added up
+        app.save()
         return app
 
     def test_two_earners_one_with_only_a_letter(self):

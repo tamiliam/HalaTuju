@@ -22,6 +22,9 @@ The rules (key document v1.2):
 - Never a false Certain (lead ruling, P2f2): a weighted chip that is grey because it was NOT COMPARED yet
   (``not_compared`` / ``no_ref``, e.g. the parent IC against a support letter, a tie the engine does not
   serve yet) holds the card at Probable at best. "Waiting" (``pending``) is the display flag only.
+- Before submit (Check 1, owner ruling 2026-12-12) the adapter hands in one salary route PER earner
+  (``earner`` on the route): one earner's minimum papers are enough, and nobody is added up. ``_best_earner``
+  takes one of them first; then the rules above apply, unchanged. After submit there is one household route.
 - A route that rests on an informal amount is Probable at best (``income_informal_cap``, owner ruling #374).
 """
 from __future__ import annotations
@@ -50,6 +53,7 @@ NOT_PRINTED = 'not_printed'
 #: read as a clean 0 (the card is held at Probable at best).
 NOT_COMPARED = frozenset({'not_compared', 'no_ref'})
 WAITING = 'pending'
+_NOT_THE_EARNERS = frozenset({'birth_certificate', 'within_limit'})
 
 
 def effective_weights(rows, track: str) -> dict:
@@ -149,7 +153,8 @@ def route_score(route: dict) -> dict:
     """One route ``{'kind': 'str' | 'salary', 'entries': [...], 'over_limit': bool}``: its points, its band
     on its own, and its flags. ``over_limit`` (salary routes: the household sum read over the B40 line,
     ``doc_chips_income.v11_within_limit``) makes the route Rule not met whatever its points. An entry may
-    be ``{'any_of': [...]}`` (``chosen_entry``)."""
+    be ``{'any_of': [...]}`` (``chosen_entry``). ``earner``: whose own route it is (before submit), else ''.
+    ``own_papers``: a paper of the earner is on file; the student's birth certificate is nobody's own."""
     entries = scored_entries(route)
     points = sum(entry_points(e) for e in entries)
     rule = bool(route.get('over_limit'))
@@ -158,11 +163,30 @@ def route_score(route: dict) -> dict:
             'not_compared': any(entry_not_compared(e) for e in entries),
             'waiting': any(entry_waiting(e) for e in entries), 'informal': informal_members(entries),
             'has_proof': any(e['track'] in INCOME_PAPERS and e.get('member') and not e.get('missing')
-                             for e in entries)}
+                             for e in entries),
+            'earner': route.get('earner') or '',
+            'own_papers': any(not e.get('missing') and e.get('doc') not in _NOT_THE_EARNERS for e in entries)}
 
 
 def _red(score) -> bool:
     return score['rule_not_met'] or score['points'] >= 6
+
+
+def _best_earner(scores):
+    """The earner the card follows before submit (owner ruling 2026-12-12: "it's either or"). In order: a read
+    route that passes; one that only waits for a document being read; an earner with papers and a fault that can
+    be fixed; an earner with papers over the line; then those who sent nothing (over the line on a typed amount
+    first: that is what is known). Among equals: Certain, the fewest points, the order handed in. Those who sent
+    nothing are not told apart by points."""
+    def key(s):
+        if not _red(s):
+            rank = 1 if s['waiting'] else 0
+        elif s['own_papers']:
+            rank = 3 if s['rule_not_met'] else 2
+        else:
+            return (4 if s['rule_not_met'] else 5, False, 0)
+        return (rank, s['band'] != CERTAIN, s['points'])
+    return min(scores, key=key)
 
 
 def choose_route(scores):
@@ -170,7 +194,12 @@ def choose_route(scores):
     met, the one with fewer points (an STR route wins a tie: it is the special route); a Certain route goes
     before one held at Probable, whose points can be fewer. When every such
     route is red (Can't verify) and a salary route shows the household over the line, the card is Rule
-    not met (what the documents show). Otherwise the fewest points."""
+    not met (what the documents show). Otherwise the fewest points. Routes of one earner each are settled
+    first (``_best_earner``)."""
+    earners = [s for s in scores if s.get('earner')]
+    if earners:
+        scores = [s for s in scores if not s.get('earner')] + [_best_earner(earners)]
+
     def key(s):
         return (s['band'] != CERTAIN, s['points'], 0 if s['kind'] == 'str' else 1)
     clean = [s for s in scores if not s['rule_not_met']]
@@ -197,11 +226,13 @@ def income_route(routes) -> dict | None:
 def income_card_score(routes):
     """``{'points', 'band', 'waiting', 'route', 'not_compared', 'informal', 'has_proof'}`` of the
     Income card, or None when there is no route at all (the card is not asked for). ``routes``: see
-    ``route_score``. ``waiting`` is the display flag (ruling Q4), never a band."""
+    ``route_score``. ``waiting`` is the display flag (ruling Q4), never a band. ``has_proof`` of an earner's
+    own route is True when any earner's income paper is on file: the question whose income is answered."""
     scores = [route_score(r) for r in (routes or ()) if r and r.get('entries')]
     if not scores:
         return None
     chosen = choose_route(scores)
+    has_proof = chosen['has_proof'] or bool(chosen['earner']) and any(s['has_proof'] for s in scores if s['earner'])
     return {'points': chosen['points'], 'band': chosen['band'], 'waiting': chosen['waiting'],
             'route': chosen['kind'], 'not_compared': chosen['not_compared'],
-            'informal': chosen['informal'], 'has_proof': chosen['has_proof']}
+            'informal': chosen['informal'], 'has_proof': has_proof}

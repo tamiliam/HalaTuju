@@ -146,15 +146,15 @@ def _name_link_rows(application, member, ic_payload, serializer) -> list:
 def _scored_ic_rows(doc, serializer):
     """The rows of an earner's IC as the Income card SCORED them (request #90 P2f2c, gap 2): the IC against the
     paper of the chosen route, which may be a route nobody tapped, plus the Relationship when the score reads
-    it off this card. None when the chosen route does not score this IC: the served check stands then. The
-    route is worked out once per response (kept on the serializer, which lives for one)."""
-    from .card_points_income import income_route
+    it off this card. Before submit the card follows one earner; another earner's IC keeps the rows of that
+    earner's own route. None when no such route scores this IC: the served check stands then. The entries are
+    worked out once per response (kept on the serializer, which lives for one)."""
     from .income_engine import _member_ic_doc
     app = doc.application
     kept = getattr(serializer, '_scored_income_route', None)
     if kept is None or kept[0] is not app:
-        kept = serializer._scored_income_route = (app, income_route(income_card_input(app)))
-    entries = [e for e in (kept[1] or {}).get('entries', ()) if e.get('doc') == 'parent_ic' and not e['missing']]
+        kept = serializer._scored_income_route = (app, _shown_entries(income_card_input(app)))
+    entries = [e for e in kept[1] if e.get('doc') == 'parent_ic' and not e['missing']]
     with snapshot_unless_open(app):
         mine = {m for m in {e['member'] for e in entries}
                 if getattr(_member_ic_doc(app, m), 'pk', None) == doc.pk}
@@ -164,6 +164,14 @@ def _scored_ic_rows(doc, serializer):
     link = [r for e in entries if e['member'] == card['member'] and e['track'] in ('name_link', 'sibling_link')
             for r in e['rows'] if r[0] == 'relationship']
     return list(card['rows']) + link
+
+
+def _shown_entries(routes) -> list:
+    """The entries of the chosen route, then (before submit, when it is one earner's own) the other earners'."""
+    from .card_points_income import income_route, scored_entries
+    chosen = income_route(routes) or {'entries': []}
+    others = [r for r in routes if r.get('earner') and r['earner'] != chosen['earner']] if chosen.get('earner') else []
+    return list(chosen['entries']) + [e for r in others for e in scored_entries(r)]
 
 
 def _genuine_type_rows(payload, rows) -> list:
@@ -398,7 +406,10 @@ def _earner_entries(application, member, s, bc, gl):
     return [{'any_of': [dict(proof, **{'with': rest}) for proof, *rest in choices]}]
 
 
-def _salary_route(application, members, s, bc, gl):
+def _salary_route(application, members, s, bc, gl, household=None):
+    """One salary route of ``members``: their entries, then ONE Within limit entry on their amounts added up.
+    After submit ``members`` is every working member; before submit it is one earner. ``household`` = every
+    working member, for whose paper an untagged letter is."""
     from . import doc_chips_income, income_informal_cap
     from .income_engine import declared_amount
     from .income_engine.amounts import household_income_line
@@ -408,7 +419,7 @@ def _salary_route(application, members, s, bc, gl):
         earner = _earner_entries(application, member, s, bc, gl)
         proof = earner[0]
         entries += earner
-        amount, rests_on_informal = income_informal_cap.card_income(application, member, members)
+        amount, rests_on_informal = income_informal_cap.card_income(application, member, household or members)
         if rests_on_informal:
             informal.append(member)
         if amount is None:
@@ -435,6 +446,20 @@ def _salary_route(application, members, s, bc, gl):
     return {'kind': 'salary', 'entries': entries, 'over_limit': limit['over_limit']}
 
 
+def before_submit(application) -> bool:
+    """The Income card's role (owner ruling 2026-12-12): before submit it is the Check 1 card, after submit the
+    Check 2 card. The same test as the block and the note (``card_notes``, ``services/income_gate``)."""
+    return getattr(application, 'profile_completed_at', None) is None
+
+
+def _earner_routes(application, members, s, bc, gl) -> list:
+    """Before submit: one salary route per earner, on that earner's own papers and own amount, marked
+    ``earner``. The earner the student named comes first (it settles a tie only)."""
+    named = (getattr(application, 'income_earner', '') or '').strip()
+    return [dict(_salary_route(application, [m], s, bc, gl, household=members), earner=m)
+            for m in sorted(members, key=lambda m: m != named)]
+
+
 def income_card_input(application) -> list:
     """The Income card's routes (request #90 P2f2b; key document v1.2, "Income") for
     ``card_points_income.income_card_score`` (live through ``verdict_income_salary.income_points_score``)
@@ -448,6 +473,9 @@ def income_card_input(application) -> list:
       household Within limit entry (``v11_within_limit`` on ``income_informal_cap.card_income``: the earner's
       monthly income, or the amount on his approved letter; against the live line ``household_income_line``);
       its ``over_limit`` makes the route Rule not met.
+    - The card has two roles (owner ruling 2026-12-12). The household route above is the Check 2 card, after
+      submit: a forecast on all the evidence. Before submit (``before_submit``) the card is a gate on the minimum
+      papers: one salary route per earner, never added up (``_earner_routes``); the card points take one.
     Missing documents are ``_missing``; Waiting is carried by the rows ('pending'), display only."""
     from .income_engine import effective_working_members
     s = _officer_serializer()
@@ -459,6 +487,8 @@ def income_card_input(application) -> list:
         if str_doc is not None:
             routes.append(_str_route(application, str_doc, s, bc, gl))
         members = effective_working_members(application, any_route=True)
-        if members:
+        if members and before_submit(application):
+            routes += _earner_routes(application, members, s, bc, gl)
+        elif members:
             routes.append(_salary_route(application, members, s, bc, gl))
     return routes

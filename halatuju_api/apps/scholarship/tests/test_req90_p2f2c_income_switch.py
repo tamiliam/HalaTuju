@@ -32,6 +32,11 @@ class IncomeSwitchBase(TestCase):
         return make_application('shortlisted', student=student, income_route=route, income_earner=earner,
                                 father_occupation=occupation, income_working_members=list(members))
 
+    def submitted(self, app):
+        app.profile_completed_at = timezone.now()
+        app.save()
+        return app
+
     def doc(self, app, doc_type, member='father', fields=None, **kw):
         kw.setdefault('vision_run_at', timezone.now())
         if fields is not None:
@@ -105,8 +110,9 @@ class RouteRuleTests(IncomeSwitchBase):
         self.assertEqual(fact['unresolved'][0]['params'], {'amount': 2250.0, 'ceiling': LINE / 4})
 
     def test_over_the_line_with_one_amount_unread_is_rule_not_met(self):
-        """What was read is over the line already; the unread amount can only add to it."""
-        app = self.app(members=('father', 'brother'), occupation='')
+        """What was read is over the line already; the unread amount can only add to it. After submit: before it, the
+        card follows one earner (test_req90_check1_one_earner)."""
+        app = self.submitted(self.app(members=('father', 'brother'), occupation=''))
         self.ic(app)
         self.slip(app, gross='RM9,000')
         self.ic(app, 'brother', BROTHER, BROTHER_NRIC)
@@ -114,7 +120,7 @@ class RouteRuleTests(IncomeSwitchBase):
         self.assertEqual(self.codes(self.assertCard(app, RULE_NOT_MET))[0], 'income_above_b40_line')
 
     def test_under_the_line_with_one_amount_unread_is_not_rule_not_met(self):
-        app = self.app(members=('father', 'brother'), occupation='')
+        app = self.submitted(self.app(members=('father', 'brother'), occupation=''))
         self.ic(app)
         self.slip(app)
         self.ic(app, 'brother', BROTHER, BROTHER_NRIC)

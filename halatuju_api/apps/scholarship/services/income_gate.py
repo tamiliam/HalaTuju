@@ -8,7 +8,8 @@ verify or Rule not met) blocks; a red chip alone does not; a document still bein
 blocks after submit; our own IC check service being down blocks as ``ic_service_down``, our fault.
 
 The papers decide the route (owner), so the gate scores the same routes as the card
-(``card_chips_income.income_card_input``), never the tapped one.
+(``card_chips_income.income_card_input``), never the tapped one. Before submit those are the STR and one salary
+route per earner, so the codes, the reasons and the slots are the chosen earner's only (owner, 2026-12-12).
 """
 import logging
 
@@ -51,9 +52,10 @@ def _earner_cards(application, routes) -> dict:
 
 def _set_aside(entry, members):
     """The entry with nothing counted off a card we have not read: our outage is never her points. Covers the
-    card and the name link it carries, also inside ``any_of`` / ``with``."""
+    card and the name link it carries, also inside ``any_of`` / ``with``. It waits: an earner whose papers are all
+    read goes before this one (``card_points_income._best_earner``)."""
     if entry.get('doc') == 'parent_ic' and entry.get('member') in members:
-        return dict(entry, rows=(), missing=False, our_read=True)
+        return dict(entry, rows=(), missing=False, our_read=True, waiting=True)
     out = dict(entry)
     for key in ('any_of', 'with'):
         if entry.get(key):

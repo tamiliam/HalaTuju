@@ -91,7 +91,8 @@ class RouteShapeTests(TestCase):
         self.assertEqual([e['track'] for e in proof['any_of']], ['income_proof', 'income_proof'])
 
     def test_a_brother_takes_the_sibling_link(self):
-        app = _app(members=('brother',), other_family_members=[{'role': 'brother', 'occupation': 'hawker'}])
+        app = _app(members=('brother',), other_family_members=[{'role': 'brother', 'occupation': 'hawker'}],
+                   profile_completed_at=timezone.now())            # after submit: one household route
         _parent_ic(app, member='brother', name='KUMAR A/L RAMAN', nric='000101-14-3333')
         route = card_chips_income.income_card_input(app)[0]        # the roster adds the father: two earners
         self.assertEqual(_tracks(route), ['support_doc', 'parent_ic', 'relationship',
