@@ -9102,7 +9102,7 @@
         "desc": "Dibuka dengan mana-mana suis pada tab ini."
       },
       "invitations": {
-        "desc": "Lihat jemputan yang dihantar untuk menyertai pasukan."
+        "desc": "Lihat jemputan untuk menyertai pasukan. Ubah menghantar, menghantar semula dan membatalkannya, termasuk jemputan Pentadbir dan Penyemak (tidak sekali-kali ke dalam peranan yang mempunyai lebih daripada apa yang dipegang oleh orang ini), dan menyunting kata-kata e-mel jemputan organisasi anda sendiri."
       },
       "team": {
         "desc": "Lihat jadual pasukan dan senarai Mentor."
@@ -9152,7 +9152,7 @@
         "name": "Kuasa pentadbir organisasi",
         "desc": "Ditetapkan oleh HalaTuju untuk pentadbir organisasi. Hanya HalaTuju boleh mengubahnya.",
         "power": {
-          "manage_team": "Mengurus pasukan: menjemput orang, mengubah apa yang mereka boleh buat, mengeluarkan mereka",
+          "manage_team": "Mengurus pasukan: mengubah apa yang orang boleh buat, mengeluarkan mereka",
           "pay_bill": "Membayar bil HalaTuju",
           "approve_requests": "Meluluskan permintaan kepada pasukan HalaTuju",
           "payment_runs": "Melihat larian pembayaran dan membina larian baharu",

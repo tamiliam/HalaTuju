@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Permissions P2 - Admin and Reviewer invitations answer to Invitations Change, within the inviter's ceiling (2026-12-12, branch perm-p2-staff-invites, not live, TD-964)
+
+- Owner (12 Dec 2026), pre-audit slice "Core + wording", Part P2. Inviting, re-sending and cancelling an Admin or Reviewer invitation ask `invitations.edit` (was `manage_team`) with the same-organisation fence: `AdminInviteView.post`, `AdminResendView.post` (`staff_invitee.resend_refusal`), the Invitations cancel (`invitations.may_cancel`), and the re-invite of an archived address (`staff_reinvite.may_reuse` / `staff_archive.may_restore`, through the invite door).
+- The inviter's ceiling, one rule in `courses/staff_invite_ceiling.py` (reuses `staff_permissions_admin.not_held`): never invite into a role whose starting keys you do not hold; an Admin only by a holder of the organisation-admin powers or a super. A Reviewer is never over the ceiling. Re-send and cancel are judged by the same ceiling on the invitation's role (over it: no button, 404).
+- The Invitations page serves `invitable_roles` within the ceiling; the page offers the staff forms and row actions by the Invitations door only (no longer `manage_team`). No layout change.
+- Who changes: a holder of Invitations Change without the organisation-admin powers may now invite, re-send and cancel Reviewer invitations in their own organisation (never an Admin); a person holding `manage_team` but not `invitations.edit` no longer can. Organisation admins and supers are unchanged.
+- Permission editor copy (admin only, en/ms/ta drafted, provisional until the owner approves): the Invitations row and the "Manage the team" power.
+- Unchanged (TD-965): Team-page actions and mentor management.
+- Tests: `test_perm_p2_staff_invites.py` (new, 14), `test_s6b_invitation_row_rights.py`, `test_access_matrix.py`, `test_permission_catalogue_v2.py` (the new door module registered), `staff/page.test.tsx` (+3). No migration.
+
 ### feat: Permissions P1 - the Witness card asks Applications Change; Sources-page Remove asks Sources Change (2026-12-12, branch perm-p1-gates, not live, TD-967, TD-964 ii)
 
 - Owner (12 Dec 2026), pre-audit slice "Core + wording". The Witness card's PATCH `admin/scholarship/applications/<pk>/witness/` now asks `students.edit` (was `sources.edit`) with the same-organisation fence; `witness_org` stays limited to the application's own organisation's sources.

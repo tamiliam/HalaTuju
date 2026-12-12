@@ -18,8 +18,8 @@ import taMessages from '@/messages/ta.json'
 jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k }) }))
 type Viewer = { role: string; is_super_admin?: boolean; permissions?: string[]; page_keys?: string[] }
 // M3c list W: the page reads the served keys, so each viewer carries what `/admin/role/` serves.
-// `manage_team` (staff invite / resend) and `invitations.edit` (every other invite, cancel) are the
-// lead tier's; `admin` and `finance` hold `invitations.view` + `team.view` (the page's door).
+// `invitations.edit` is every action here, staff invites included (P2, TD-964, 12 Dec 2026); it is
+// the lead tier's; `admin` and `finance` hold `invitations.view` + `team.view` (the page's door).
 const READ_KEYS = ['invitations.view', 'team.view', 'sponsors.view']
 const ORG_ADMIN: Viewer = { role: 'org_admin', permissions: ['manage_team'], page_keys: [...READ_KEYS, 'invitations.edit'] }
 const SUPER: Viewer = { role: 'super', is_super_admin: true, permissions: ['manage_team'],
@@ -966,5 +966,51 @@ describe('I1: one form and one waiting table on every tab', () => {
     expect(window.confirm).toHaveBeenCalledWith('admin.mentors.confirm.revoke')
     await waitFor(() => expect(mockApi.mentorAction).toHaveBeenCalledWith(7, 'revoke', { token: 'tok' }))
     expect(mockApi.cancelInvitation).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * P2 (TD-964, owner 12 Dec 2026): inviting, resending and cancelling Admin and Reviewer
+ * invitations answer to `invitations.edit`, no longer `manage_team`. WHICH roles a person may invite
+ * is the served `invitable_roles` (the server's ceiling); the page never works it out.
+ */
+describe('P2: staff invites answer to Invitations Change', () => {
+  const HOLDER: Viewer = { role: 'admin', permissions: [], page_keys: [...READ_KEYS, 'invitations.edit'] }
+  const TEAM_ONLY: Viewer = { role: 'org_admin', permissions: ['manage_team'], page_keys: READ_KEYS }
+  const serving = (admins: string[], reviewers: string[]) => async (kind: api.InvitationKind) => {
+    const p = payloadFor(kind)
+    if (kind === 'admins') return { ...p, invitable_roles: admins }
+    if (kind === 'reviewers') return { ...p, invitable_roles: reviewers }
+    return p
+  }
+
+  it('offers an Invitations holder the Reviewer form when the server serves the role', async () => {
+    viewerRole = HOLDER
+    mockApi.getInvitations.mockImplementation(serving([], ['reviewer']))
+    await loaded()
+    await pick('reviewers')
+    await waitFor(() => expect(screen.getByText('admin.sendInvite')).toBeTruthy())
+    expect(screen.queryByText('admin.administration.viewOnlyNote')).toBeNull()
+  })
+
+  it('⚠ offers no Admin form when the server serves no role for it (Admin needs the powers)', async () => {
+    viewerRole = HOLDER
+    mockApi.getInvitations.mockImplementation(serving([], ['reviewer']))
+    render(<OrganisationInvitationsPage />)
+    await waitFor(() => expect(screen.getByText('Yeoh Liew Se')).toBeTruthy())
+    expect(screen.queryByText('admin.sendInvite')).toBeNull()
+    // Still a holder: the served row actions stay.
+    expect(screen.getByText('admin.resend')).toBeTruthy()
+  })
+
+  it('⚠ Team alone (manage_team, no invitations.edit) no longer invites, resends or cancels', async () => {
+    viewerRole = TEAM_ONLY
+    mockApi.getInvitations.mockImplementation(serving(['admin'], ['reviewer']))
+    render(<OrganisationInvitationsPage />)
+    await waitFor(() => expect(screen.getByText('Yeoh Liew Se')).toBeTruthy())
+    expect(screen.queryByText('admin.sendInvite')).toBeNull()
+    expect(screen.queryByText('admin.resend')).toBeNull()
+    expect(screen.queryByText('admin.invitations.cancel')).toBeNull()
+    expect(screen.getByText('admin.administration.viewOnlyNote')).toBeTruthy()
   })
 })

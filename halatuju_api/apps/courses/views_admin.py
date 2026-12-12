@@ -585,7 +585,8 @@ def _scholarship_staff_modules():
     """The ONE courses → scholarship import for the staff rules (code standards count the statement)."""
     from apps.scholarship import public as scholarship_public
     return (scholarship_public.staff_footprint, scholarship_public.staff_lifecycle, scholarship_public.mentoring,
-            scholarship_public.staff_mentor, scholarship_public.invitations, scholarship_public.staff_work)   # M1a: + the last two
+            scholarship_public.staff_mentor, scholarship_public.invitations, scholarship_public.staff_work,
+            scholarship_public.staff_permissions_admin)   # M1a: + invitations, staff_work; P2: + the ceiling rule
 
 
 def scholarship_staff():

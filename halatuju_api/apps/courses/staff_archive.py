@@ -190,14 +190,14 @@ def before_delete(caller, admin_id, data):
                      'archived': True, 'login': login})
 
 
-def may_restore(caller, existing):
+def may_restore(caller, existing, *, as_inviter=False):
     """Whether a staff re-invite of ``existing``'s address brings this ARCHIVED row back (`restore`): the
     caller would manage them once back (`manageable_if_restored`: own organisation, a manageable role,
     never a mentor or source login) and they are not a super. Their records are why they were archived,
     so the footprint does not refuse here (it does for `bring_back`)."""
     from .staff_fence import manageable_if_restored
     return (existing is not None and existing.is_archived and not existing.is_super
-            and manageable_if_restored(caller, existing))
+            and manageable_if_restored(caller, existing, as_inviter=as_inviter))   # P2: the invite's own key
 
 
 def _never_mentored(row):

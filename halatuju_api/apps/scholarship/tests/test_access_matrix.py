@@ -278,11 +278,12 @@ def test_access(world, route, method, role):
 #: terms, the M3c fence). The payment seats (E1, by role until M4) never differed at the route: the
 #: `admin` preset holds `payments_prepare`; who signs what is `test_m4a_maker_checker`'s.
 GRANTED, GRANTED_LIKE = 'admin_granted_a', 'org_admin_a'
+#: P2 (TD-964, owner 12 Dec 2026): the staff INVITE and RE-SEND left this list. They answer to `invitations.edit`
+#: (an `ORG_ADMIN_SET` key the granted member holds) within the inviter's ceiling, so the granted member opens
+#: them exactly as org admin A does. The Team-page actions below stay on `manage_team` (TD-965).
 GRANTED_DIFFERS = {
-    ('api/v1/admin/invite/', 'post'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/', 'delete'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/revoke/', 'patch'): 'manage_team: team changes stay with the organisation admin (D4)',
-    ('api/v1/admin/admins/<int:admin_id>/resend/', 'post'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/role/', 'patch'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/permissions/', 'get'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/permissions/', 'patch'): 'manage_team: team changes stay with the organisation admin (D4)',

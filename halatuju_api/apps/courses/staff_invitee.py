@@ -31,6 +31,7 @@ from django.db import DatabaseError, transaction
 from . import staff_reinvite
 from .staff_archive import Archived
 from .staff_fence import intended_role, manageable_as_invited
+from .staff_invite_ceiling import may_invite_staff
 
 logger = logging.getLogger('apps.courses.views_admin')
 
@@ -95,15 +96,17 @@ def resend_refusal(caller, target, invitations=None):
     """THE STAFF RESEND'S FENCE, ONE HOME (S6b: the Invitations list serves it per row as `may_resend`, so the
     page offers Resend exactly where `views_staff.AdminResendView` would act). None when ``caller`` may re-send
     ``target``'s invitation, else the first refusal the Resend answers, in its order: 'forbidden' (403, no
-    `manage_team`), 'not_found' (404, `manageable_as_invited`), 'not_active' (400), 'already_joined' (400),
+    `invitations.edit`: P2 / TD-964, owner 12 Dec 2026, was `manage_team`), 'not_found' (404,
+    `manageable_as_invited` as the inviter: same organisation, and the intended role within the caller's
+    ceiling, `staff_invite_ceiling`), 'not_active' (400), 'already_joined' (400),
     'no_intended_role' (409, no OPEN staff invitation). ``invitations``: the target's staff `Invitation` rows,
     newest first (`staff_fence.intended_role`); a list preloads them for all its rows, and with none given they
     are read here ONCE for a never-signed-in row (none for any other), never once per question."""
-    if caller is None or not caller.has_perm('manage_team'):
+    if not may_invite_staff(caller):
         return 'forbidden'
     if invitations is None and target is not None and target.first_seen_at is None:
         invitations = list(target.invitations.filter(audience='staff').order_by('-created_at', '-pk'))
-    if target is None or not manageable_as_invited(caller, target, invitations):
+    if target is None or not manageable_as_invited(caller, target, invitations, as_inviter=True):
         return 'not_found'
     if not target.is_active:
         return 'not_active'

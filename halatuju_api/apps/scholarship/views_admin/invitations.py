@@ -160,9 +160,9 @@ class AdminInvitationsView(_ReviewersBase):
             # Every invitation ever sent, per kind. The page needs it to tell an empty table
             # apart: nobody asked yet, or everybody asked has arrived. See `kind_totals`.
             'totals': totals,
-            # What this caller may actually grant here. The FE renders the sub-selection from it
-            # rather than keeping its own copy, so the two cannot drift.
-            'invitable_roles': list(inv_service.KIND_INVITABLE_ROLES.get(kind, ())),
+            # What this caller may actually grant here (P2: within their ceiling). The FE renders the
+            # sub-selection from it rather than keeping its own copy, so the two cannot drift.
+            'invitable_roles': inv_service.invitable_roles(admin, kind),
             # The gift choices for the sponsor invite form. ACTIVE only, matching exactly what
             # the POST accepts — an invitation is a prompt to register TODAY, so offering a gift
             # that is not open yet would invite somebody into a door that does not open. (The

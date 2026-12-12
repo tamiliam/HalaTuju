@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAdminAuth } from '@/lib/admin-auth-context'
 import { useT } from '@/lib/i18n'
 import { holdsDoor, mayOpen } from '@/lib/pageGuard'
-import { hasPerm } from '@/lib/staffPermissions'
 import { refusalOf } from '@/lib/staffRefusals'
 import { teamTabHref } from '@/lib/teamPaths'
 import {
@@ -99,12 +98,11 @@ const asStaffRow = (row: InvitationRow) =>
 export default function OrganisationInvitationsPage() {
   const { token, role } = useAdminAuth()
   const { t } = useT()
-  // M3c list W: the keys the server reads. Sending or cancelling an invitation (sponsor, source,
-  // mentor) is the door `invitations` (`invitations.edit`); inviting or resending STAFF is
-  // `manage_team` (`AdminInviteView`, `AdminResendView`).
+  // M3c list W: the key the server reads. P2 (TD-964, owner 12 Dec 2026): EVERY action here, staff
+  // included, is the door `invitations` (`invitations.edit`); which staff roles this person may
+  // invite is the served `invitable_roles` (the server's ceiling), never worked out here.
   const mayInvite = holdsDoor(role, 'invitations')
-  const mayStaff = hasPerm(role, 'manage_team')
-  const canManage = mayInvite || mayStaff
+  const canManage = mayInvite
   const mayView = mayOpen('/admin/organisation/staff', role)   // T1: with the served tables
 
   const { message, setMessage, busy, busyId, invite, resend } = useStaffAdmin(token)
@@ -306,7 +304,7 @@ export default function OrganisationInvitationsPage() {
   // TD-501 (A1.3 review): the server's own list for the organisation the invite binds to, so a
   // super is never offered a gift that the invite would then refuse.
   const reviewerGiftChoices = data?.reviewer_programmes ?? []
-  const canInviteHere = kind === 'sponsors' ? mayInvite : mayStaff && invitable.length > 0
+  const canInviteHere = kind === 'sponsors' ? mayInvite : mayInvite && invitable.length > 0
 
   return (
     <div>

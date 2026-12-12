@@ -9102,7 +9102,7 @@
         "desc": "Opens with any switch on this tab."
       },
       "invitations": {
-        "desc": "See invitations sent to join the team."
+        "desc": "See invitations to join the team. Change sends, resends and cancels them, Admin and Reviewer invitations included (never into a role that has more than this person holds), and edits your organisation's own invitation email wording."
       },
       "team": {
         "desc": "See the team tables and the Mentors list."
@@ -9152,7 +9152,7 @@
         "name": "Organisation admin powers",
         "desc": "Set by HalaTuju for the organisation's admins. Only HalaTuju can change it.",
         "power": {
-          "manage_team": "Manage the team: invite people, change what they can do, remove them",
+          "manage_team": "Manage the team: change what people can do, remove them",
           "pay_bill": "Pay the HalaTuju bill",
           "approve_requests": "Approve requests to the HalaTuju team",
           "payment_runs": "See payment runs and build new ones",
