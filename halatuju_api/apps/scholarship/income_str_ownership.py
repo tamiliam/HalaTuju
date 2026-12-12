@@ -1,4 +1,9 @@
-"""TD-262 F8 — *only the family's own STR counts* at the SUBMISSION gate.
+"""TD-262 F8 — *only the family's own STR counts*.
+
+**Since request #90 Sprint 3 (Dec 2026) the Income CARD applies this rule before submit**
+(``services.income_gate``); the two gate helpers that lived here are deleted. What stays is the reading
+of WHOSE the STR is (roster, stranger, near miss), which Check 2, the Documents page and the hold use.
+The history below says why the rule exists.
 
 **The ruling** (owner, 2026-09-19, ``docs/decisions.md``): *"only the family's own STR count."*
 An STR document clears the income requirement only when its recipient is a parent or guardian of
@@ -16,7 +21,7 @@ function apart (code health H8, finding F8).
 move a verdict BAND as well as the gate. F8 is a ruling about the GATE, and the officer cockpit's
 ``strNotBreached`` mirror (``halatuju-web/src/lib/officerCockpit.ts``) reproduces the un-tightened
 predicate, so leaving it alone keeps that mirror honest too. The ownership test is therefore
-applied where the gate asks its question: ``services.income_doc_blockers``.
+applied where the question is asked, not in that predicate.
 
 **⚠ TWO RULES BOUND THIS MODULE.**
 
@@ -28,11 +33,6 @@ applied where the gate asks its question: ``services.income_doc_blockers``.
    independently, against EVERY parent/guardian whose IC is on file — that work is already done
    inside ``income_engine._str_recipient_household_match``, and this module only reads its verdict
    so a second, different matching rule can never appear.
-
-And one more, which is why ``stranger_str_blocks_submission`` is not simply the negation of (1):
-a useless STR beside a REAL income proof is beside the point. The block fires only when nothing
-else in the household shows what it earns (``income_shown`` — the per-earner answer, which has no
-STR arm), so the tightening can never newly block a family that documented an earner properly.
 """
 
 #: The blocker code the gate emits. Rendered to the student as
@@ -252,49 +252,3 @@ def student_str_payload(doc):
     out = {k: v for k, v in sc.items() if k != 'ic_read_members'}
     out['ic_slots'] = str_ic_slots(sc, doc.application)
     return out
-
-
-def stranger_str_blocks_submission(application) -> bool:
-    """True when a TRUE stranger's STR is the ONLY thing standing in for this household's income —
-    the exact case F8 stops at the submission gate.
-
-    ⚠ A STR WE CANNOT JUDGE DOES NOT BLOCK (the lead's reading of the owner's F1 ruling, review
-    F-B/F-D, 2026-09-29). It counts; its missing IC is asked after submission, through Check 2,
-    because before submission the Documents page offers a mother's IC slot only when she is a
-    working member or the earner — asking there would be a dead end (TD-309). So this fires on
-    a SUBSET of the households the pre-ruling gate blocked: nobody is newly blocked.
-    (SUPERSEDED AT THE GATE by the owner's ruling of 2026-10-25: TD-309 now offers that card, and
-    the gate asks for it — `services.blockers._unmatched_str_asks`. This predicate is unchanged.)
-
-    False the moment any working member's income is SHOWN on its own (a usable payslip, a
-    readable EPF, or a declared amount backed by a letter that read): the household has answered
-    the income question, and a useless extra document must not newly block it. Earners are
-    resolved ``any_route=True`` for the usual reason — a student who declared the STR route never
-    ticks a salary checkbox, yet may well have tagged her father's payslip."""
-    from . import income_engine as ie
-    from .income_shown import income_shown
-    if not str_recipient_is_stranger(application):
-        return False
-    return not any(income_shown(application, m).shown
-                   for m in ie.effective_working_members(application, any_route=True))
-
-
-#: The consent-gate code a STR pending OUR read answers with — the existing "our document-check
-#: service is temporarily unavailable, please try again later" (en/ms/ta, student and officer copy).
-STR_PENDING_OUR_READ = 'ic_service_down'
-
-
-def str_pending_blocks_submission(application) -> bool:
-    """TD-390, owner ruling 2026-10-25 (scenario B, option A). True when the live STR's recipient
-    could not be judged ONLY because the earner's own IC is half-read (its required Gemini second
-    opinion skipped by our outage, inside the 72-hour window) and no cleanly-read card decides it —
-    and that STR is, as in ``stranger_str_blocks_submission``, the only thing standing in for the
-    household's income. The gate then WAITS ("still checking, try later"): it never passes on a
-    recipient nobody could compare, and it never blames the student with ``str_not_household``.
-    After the window the card's read is complete again and the stranger rule decides as before."""
-    from . import income_engine as ie
-    from .income_shown import income_shown
-    if not (_latest_str_check(application) or {}).get('pending_our_read'):
-        return False
-    return not any(income_shown(application, m).shown
-                   for m in ie.effective_working_members(application, any_route=True))

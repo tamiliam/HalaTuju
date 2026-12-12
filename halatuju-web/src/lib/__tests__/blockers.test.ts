@@ -183,7 +183,7 @@ describe('blockerLine (request #90 P2f2d1c)', () => {
     expect(isCardBlock('income_unverifiable')).toBe(true)
     expect(isCardBlock('income_rule_not_met')).toBe(true)
   })
-  test('the old submit rule keeps its labels (services/blockers.income_doc_blockers is still live)', () => {
+  test('the older per-person income codes keep their labels', () => {
     for (const lang of ['en', 'ms', 'ta']) {
       const item = require(`@/messages/${lang}.json`).admin.scholarship.blockers.item
       for (const c of ['parent_ic_missing', 'salary_slip_missing_member', 'income_evidence_missing_member', 'str_missing']) {

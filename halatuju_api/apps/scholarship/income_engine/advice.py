@@ -109,8 +109,7 @@ def income_cluster_advice(application, member):
         # Request #90 (decisions.md #78: only RED blocks; BLUE and AMBER go to the reviewer).
         # 'pending' is ALSO what a READ document gives when its link is blue / amber — a name
         # spelt differently beside an exact IC number, say. That is the reviewer's eye-check, not
-        # a bad scan, so it must not ask for a clearer copy (or block submission through
-        # `blockers.document_unreadable_blockers`). Only a document that told us nothing
+        # a bad scan, so it must not ask for a clearer copy. Only a document that told us nothing
         # (`relationship_doc_unreadable`), or one that is not that kind of document at all (its
         # fields are blanked, so it reads as nothing — unchanged), still returns this code.
         # A PARTLY read document whose link is GREY — the rows that make the link read nothing,
@@ -209,7 +208,7 @@ def salary_member_blocks(members) -> list:
         # Compulsory: the member's IC → the relationship doc (mother/guardian only). Income
         # itself is shown ANY ONE way (owner 2026-07-25: payslip / EPF / declared+letter / STR —
         # see member_income_evidenced), so the salary slip is OPTIONAL, not a lonely red-* box a
-        # cash/informal earner can never fill. The gate enforces the "any one" via income_doc_blockers.
+        # cash/informal earner can never fill. Before submit the Income CARD judges the proof (income_gate).
         compulsory = [('parent_ic', m)]
         rel = relationship_doc_for(m)
         if rel:

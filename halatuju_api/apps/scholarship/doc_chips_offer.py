@@ -201,9 +201,9 @@ def v11_wholly_unreadable(doc, c) -> bool:
     (every chip red, Can't verify). True when the stored read says so (student verdict 'unreadable'), or when
     Name AND IC No are both 'unreadable' and nothing else was read off the letter.
 
-    Built on the SAME word today's gate reads for ``offer_letter_unreadable`` (``services/blockers.py``,
-    ``document_unreadable_blockers``: ``student_offer_check(offer)['name'] == 'unreadable'``, which is this
-    check's ``name``), narrowed: every letter this returns True for, today's gate also holds. A letter where
+    Built on the SAME word the old gate read for ``offer_letter_unreadable``
+    (``student_offer_check(offer)['name'] == 'unreadable'``, which is this check's ``name``), narrowed: every
+    letter this returns True for, that gate (removed by #90; the Pathway card blocks now) also held. A letter where
     only the Name cannot be read is NOT wholly unreadable: it keeps ruling Q2 (Name red, IC No amber / grey)."""
     vf = _get(doc, 'vision_fields')
     if _word(_get(vf, 'student_verdict')) == 'unreadable':

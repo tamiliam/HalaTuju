@@ -38,7 +38,7 @@ from .models import ApplicationItem, ProgrammeApplicationItem
 # ── The one exception to "a document code names a real DOC_TYPE" ─────────────
 #
 # `income_proof` is a SWITCH OVER AN ENGINE, not a document type. Household income is proved by
-# a route — STR or salary — with per-member evidence, resolved by `services.income_doc_blockers`,
+# a route — STR or salary — with per-member evidence, judged by the Income card (`services.income_gate`),
 # and the documents it may involve are several (`str`, `salary_slip`, `epf`, `income_support_doc`,
 # per-member `ic`). Modelling those individually would let an organisation take the route engine
 # apart one document at a time, which breaks "engine logic stays programme-agnostic" and is

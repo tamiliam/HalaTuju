@@ -198,9 +198,8 @@ def member_income_evidenced(application, member) -> bool:
     tick, the officer's per-member slot — must NOT read this predicate as "this member's income
     is shown". The web's student-side cue deliberately carries only the first three arms.
 
-    The SINGLE source for the salary-route "income proof" requirement — read by both
-    ``member_cluster_complete`` and ``services.income_doc_blockers`` so the gate and the wizard
-    can never disagree. A declared amount ALONE (no letter) does NOT count: it stays 'unproven'
+    The SINGLE source for the salary-route "income proof" requirement, read by
+    ``member_cluster_complete``. (The submit gate read it too until #90 Sprint 3; the Income card decides there now.) A declared amount ALONE (no letter) does NOT count: it stays 'unproven'
     (Unsure) until the letter lands (owner decision, mirroring ``earner_monthly_income``'s
     ``declared_unproven``) — the assessment never inflates income on an unbacked self-report.
 
@@ -324,8 +323,8 @@ def salary_income_satisfied(application, *, str_must_match=False):
     absent STR as a hard gap and painted the same household RED. The verdict now calls this
     predicate too (str-proof-spec.md §6 rule 2, the ABSENT-STR case), so **widening it MOVES A
     BAND** — measure the blast radius on production before you touch it. Callers today:
-    `services.income_doc_blockers` / `document_red_blockers` (the gate) and
-    `verdict_engine._verdict_income` (the band).
+    only `income_established`. The old gate and the old band were the others; #90 Sprint 3 moved both to the
+    Income card (`income_gate`, `card_chips_income`).
 
     ``str_must_match`` (TD-402, 2026-10-25; owner rule with TD-394 — a money gate never passes on a
     document nobody has matched) is the SUBMISSION GATE's form of this question, and only the gate

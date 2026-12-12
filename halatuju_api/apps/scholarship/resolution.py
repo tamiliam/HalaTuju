@@ -330,9 +330,8 @@ def doc_match_verdict(doc):
     ``'pending'`` (not scanned yet — hold the task), or ``'ok'`` (accept — resolve
     the task).
 
-    Reads the same person-red keys as the consent gate (``services.document_red_blockers``) from
-    ``doc_red_keys.PERSON_RED_KEYS`` (TD-110); where the two deliberately differ — the slip's grade
-    row, the IC-number chain, EPF, a non-official offer — ``test_doc_red_keys_drift`` pins it.
+    Reads the person-red keys from ``doc_red_keys.PERSON_RED_KEYS`` (TD-110) and adds its own rules — the
+    slip's grade row, the IC-number chain, a non-official offer; ``test_doc_red_keys_drift`` pins them.
 
     **Race fix (2026-06-12):** a document that has NOT yet been read — the scan was
     deferred or skipped under the hourly doc-assist cap, so its fields are still

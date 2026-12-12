@@ -435,14 +435,15 @@ describe('W-D memberIncomeShown — the student side', () => {
 // W-E — THE GATE'S F8 REASON REACHES THE STUDENT, IN HER OWN LANGUAGE
 // ════════════════════════════════════════════════════════════════════════════════════════════
 /**
- * TD-262 F8 (owner 2026-09-19): only the family's own STR counts at the SUBMISSION gate. The api
- * now emits `str_not_household` (api twin: `test_income_evidence_homes.TestWhoseStrIsIt.
- * test_a_strangers_str_no_longer_clears_the_gate`). A blocker the student cannot READ is a wall
+ * TD-262 F8 (owner 2026-09-19): only the family's own STR counts at the SUBMISSION gate. Until #90
+ * Sprint 3 the api emitted `str_not_household` (the Income card holds her now; the copy stays).
+ * Api twin: `test_income_evidence_homes.TestWhoseStrIsIt.
+ * test_a_strangers_str_no_longer_clears_the_gate`. A blocker the student cannot READ is a wall
  * with no sign on it, so this section is the cross-language half of the ruling: the code the api
  * emits must be a code both catalogues have copy for, in all three languages.
  *
  * ⚠ THERE IS NO WEB MIRROR OF THIS RULE AND THERE MUST NOT BE ONE. The blocker LIST is SERVED
- * (`services.income_doc_blockers` → `consent_blockers` on the payload); the web only maps codes to
+ * (`services.document_gate` → `consent_blockers` on the payload); the web only maps codes to
  * copy. The ownership test itself stays in the api, next to the matching rule it reads.
  */
 // ⚠ `readApi` with a repo-relative literal, not a hand-rolled `join` (TD-276, code health H16):
