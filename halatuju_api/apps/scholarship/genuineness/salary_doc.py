@@ -58,16 +58,23 @@ from .results_doc import _any_token, _norm_fold_upper_alnum
 #                        not_salary under any title, and no voucher-titled aid / deduction document reaches the
 #                        govt / private branches.
 #   1.5.0 (2026-12-12) — request #88 v2a (owner's choice): a scanned multi-page salary PDF is read on up to 3 pages,
-#                        joined with `PAGE_BREAK`. On such a text the voucher rule is read PER PAGE (`_voucher_read`):
-#                        it counts when one page shows the title, payee, wage description, month and amount, and no
-#                        page carries a not-a-voucher marker. `voucher_period` is the LATEST qualifying page's pay
-#                        month, served as the slip's period. A single page reads exactly as in 1.4.0.
+#                        joined with `PAGE_BREAK` (kept text only). Page 1 decides exactly as 1.4.0 did on page 1 alone.
+#                        Only when page 1 reads not_salary may a later page decide, and only when that page ON ITS OWN
+#                        reads an informal payment voucher (`markers.voucher`); nothing on another page refuses, raises or
+#                        lowers it. Several such pages: the latest wage-line month wins (`_decide_pages`). The served
+#                        period is the month named IN the deciding page's wage line (`voucher_period`), never a date or
+#                        a reference number, never the AI's pick. A single page reads exactly as in 1.4.0.
 MODEL_VERSION = '1.5.0'
 
-#: #88 v2a: what joins the pages of a multi-page scanned read (`vision.ocr`), in page order. A form feed on a line of
-#: its own: `_norm_fold_upper_alnum` folds it to one space (so every whole-text rule reads the joined text as it would
-#: read the pages joined by a newline), `splitlines` breaks a line there, and no single-page read contains it.
+#: #88 v2a: what joins the pages of a multi-page scanned read (`vision.ocr`, the kept text), in page order. A form feed
+#: on a line of its own; no single-page read and no text layer contains it. Only this model reads the pages; every other
+#: reader of a kept text takes `first_page`.
 PAGE_BREAK = '\n\f\n'
+
+
+def first_page(text) -> str:
+    """Page 1 of a read's text: the text itself unless it holds `PAGE_BREAK` (#88 v2a review round 1). Pure."""
+    return (text or '').split(PAGE_BREAK, 1)[0]
 
 # ── Marker groups (normalised substring probes; matched via _norm_fold_upper_alnum) ──────────
 # Statutory scaffold — the private-payslip discriminator. Each GROUP counts once.
@@ -262,24 +269,16 @@ def voucher_markers(tn) -> bool:
                 and _VOUCHER_MONTH.search(tn) and _VOUCHER_AMOUNT.search(tn) and not _VOUCHER_NOT_RE.search(tn))
 
 
-def _voucher_read(ocr_text, tn) -> bool:
-    """The voucher rule on a read (1.5.0). One page (no `PAGE_BREAK`): `voucher_markers` on the whole text, as in
-    1.4.0. Several pages: some ONE page must pass `voucher_markers` on its own (its parts never borrowed from another
-    page), and no page may carry a not-a-voucher marker. Pure."""
-    pages = (ocr_text or '').split(PAGE_BREAK)
-    if len(pages) == 1:
-        return voucher_markers(tn)
-    return (not _VOUCHER_NOT_RE.search(tn)
-            and any(voucher_markers(_norm_fold_upper_alnum(p)) for p in pages))
-
-
-#: A month with its year, not after a day number ("5 APRIL 2026", "15 01 2026" are dates, not pay months).
+#: #88 v2a review round 1: the pay month is read only IN a wage line: on one line of the page, after a wage word
+#: (`_PAY`), up to a date / reference word (`_WAGE_LINE_STOP`). A month name with its year anywhere there counts
+#: (Malay, English, abbreviated); a numeric MM YYYY only right after the wage word (and its link word). Several:
+#: the latest, by year then month.
 _MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
               'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
-_YM = r'(?<!\d )\b(' + _alt(_MONTH_WORDS) + r'|1[0-2]|0?[1-9]) (' + _YEAR + r')\b'
-_YM_RE = re.compile(_YM)
-#: The month the wage word itself names ("GAJI BULAN MAC 2026", "SALARY FOR MARCH 2026", "WAGES 03 2026").
-_PAY_YM_RE = re.compile(_PAY + r'(?: ' + _alt(_MONTH_LINK) + r')? ' + _YM)
+_PAY_RE = re.compile(_PAY)
+_WAGE_LINE_STOP = re.compile(r'\b(?:TARIKH|DATE|DATED|NO|NOMBOR|REF|REFERENCE|RUJUKAN|PV|VOUCHER|BAUCAR|BAUCER)\b')
+_NAMED_YM_RE = re.compile(r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
+_NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
 _MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
                 'November', 'December')
 
@@ -290,28 +289,61 @@ def _ym(match):
     return year, month
 
 
-def _page_pay_month(tn):
-    """A qualifying voucher page's pay month ``(year, month)``: the month its wage word names, else the latest month
-    with its year on the page; None when the page shows no month with a year. Pure."""
-    named = [_ym(m) for m in _PAY_YM_RE.finditer(tn)]
-    return max(named or [_ym(m) for m in _YM_RE.finditer(tn)], default=None)
+def wage_line_month(page_text):
+    """The pay month ``(year, month)`` a page's wage line names (the rule above), or None. Pure."""
+    found = []
+    for line in (_norm_fold_upper_alnum(raw) for raw in (page_text or '').splitlines()):
+        for pay in _PAY_RE.finditer(line):
+            seg = line[pay.end():]
+            stop = _WAGE_LINE_STOP.search(seg)
+            seg = seg[:stop.start()] if stop else seg
+            found += [_ym(m) for m in _NAMED_YM_RE.finditer(seg)]
+            numeric = _NUMERIC_YM_RE.match(seg)
+            if numeric:
+                found.append(_ym(numeric))
+    return max(found, default=None)
 
 
-def voucher_pay_month(ocr_text):
-    """#88 v2a: the LATEST pay month ``(year, month)`` among the pages that pass the voucher rule on their own
-    (`voucher_markers`), or None. A page without a wage word in its description never gives its month. Pure."""
-    months = [_page_pay_month(tn) for tn in (_norm_fold_upper_alnum(p) for p in (ocr_text or '').split(PAGE_BREAK))
-              if voucher_markers(tn)]
-    return max((m for m in months if m), default=None)
+def _page_read(text) -> dict:
+    """1.4.0's read of ONE page: the declaration check, then the cascade over that page's markers. Pure."""
+    if is_declaration_text(text):     # 1.2.0 (#374): a declaration form is never a payslip family
+        return declaration_genuineness(MODEL_VERSION)
+    return decide(score_family(text))
+
+
+def _decide_pages(ocr_text):
+    """``(result, deciding page index, pages)``. Page 1 decides as 1.4.0; only a not_salary page 1 lets a later page
+    decide, and only one that reads, on its own, as an informal payment voucher. Several: the latest wage-line month
+    (a page naming none ranks last; a tie keeps the earlier page). Pure."""
+    pages = (ocr_text or '').split(PAGE_BREAK)
+    first = _page_read(pages[0])
+    if len(pages) == 1 or first.get('status') != 'not_salary':
+        return first, 0, pages
+    best, at, best_ym = first, 0, None
+    for i, page in enumerate(pages[1:], 1):
+        r = _page_read(page)
+        if r.get('family') != 'informal' or not (r.get('markers') or {}).get('voucher'):
+            continue
+        ym = wage_line_month(page)
+        if at == 0 or (ym or (0, 0)) > (best_ym or (0, 0)):
+            best, at, best_ym = r, i, ym
+    if at:
+        best['markers']['page'] = at + 1
+    return best, at, pages
+
+
+def deciding_page(ocr_text):
+    """The text of the LATER page that decided a multi-page read (a voucher page), or None when page 1 decided. Pure."""
+    _r, at, pages = _decide_pages(ocr_text)
+    return pages[at] if at else None
 
 
 def voucher_period(ocr_text) -> str:
-    """#88 v2a: the pay period to serve for a salary slip the model reads as a PAYMENT VOUCHER ("March 2026": the
-    latest qualifying month, `voucher_pay_month`); '' for any other read, or when no qualifying month is shown.
-    Deterministic: it replaces the AI's pick of the month on a voucher read. Pure."""
-    if not (salary_genuineness(ocr_text).get('markers') or {}).get('voucher'):
-        return ''
-    ym = voucher_pay_month(ocr_text)
+    """#88 v2a: the pay period to serve for a salary slip read as a PAYMENT VOUCHER ("March 2026"): the month named in
+    the deciding page's wage line (`wage_line_month`); '' for any other read, or when that line names no month with
+    its year (then the AI's period stays). Deterministic. Pure."""
+    r, at, pages = _decide_pages(ocr_text)
+    ym = wage_line_month(pages[at]) if (r.get('markers') or {}).get('voucher') else None
     return f'{_MONTH_NAMES[ym[1] - 1]} {ym[0]}' if ym else ''
 
 
@@ -362,7 +394,7 @@ def score_family(ocr_text: str) -> dict:
         'singapore': _any_token(_SINGAPORE, tn),
         'gig': _any_token(_GIG, tn),
         'mykad': _any_token(_MYKAD, tn),
-        'voucher': _voucher_read(ocr_text, tn),                    # 1.5.0: per page on a multi-page read
+        'voucher': voucher_markers(tn),
         'voucher_title': bool(_VOUCHER_TITLE_RE.search(tn)),        # review round 2: stored on every read
         'voucher_aid': bool(_VOUCHER_TRUE_AID_RE.search(tn)),           # round 3 follow-up: TRUE aid words only
         'voucher_deduction': bool(_VOUCHER_DEDUCTION_RE.search(tn)),    # round 3 follow-up: loan / advance / claim
@@ -374,10 +406,9 @@ def salary_genuineness(ocr_text: str) -> dict:
     """Soft genuineness signal for a salary slip → ``{status, family, probability, reason,
     model_version}``. ``status`` ∈ {'genuine', 'suspect', 'not_salary'} (the canonical cap
     vocabulary); ``family`` names the recognised kind for the verdict/officer layer
-    (private/govt/singapore/gig/informal/not_salary). Pure + deterministic; never raises."""
-    if is_declaration_text(ocr_text):     # 1.2.0 (#374): a declaration form is never a payslip family
-        return declaration_genuineness(MODEL_VERSION)
-    return decide(score_family(ocr_text))
+    (private/govt/singapore/gig/informal/not_salary). Pure + deterministic; never raises.
+    1.5.0: a multi-page read (`PAGE_BREAK`) is decided page by page (`_decide_pages`); one page reads as 1.4.0."""
+    return _decide_pages(ocr_text)[0]
 
 
 def decide(m: dict) -> dict:

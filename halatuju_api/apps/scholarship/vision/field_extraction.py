@@ -461,6 +461,7 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
     # A full-pipeline ocr dict (ocr_document_full) may carry the fetched bytes + the word
     # boxes from its single Vision call — reuse them instead of re-downloading / re-billing.
     _o = ocr if isinstance(ocr, dict) else {}
+    read_ocr = _salary_deciding_page(doc, ocr)     # #88 v2a: the voucher page that decided, else ``ocr`` itself
 
     def _image():
         if offline is not None:
@@ -480,23 +481,46 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
     elif doc.doc_type == 'semester_result':
         ex = _read_semester_result(doc, ocr, _image)
     else:
-        ex = _read_labelled_doc(doc, ocr, _image)
+        ex = _read_labelled_doc(doc, read_ocr, _image)
 
     result = _build_read_result(doc, ex, names=names, postcode=postcode, city=city, street=street,
                                 check_address=check_address)
     if doc.doc_type == 'salary_slip':
-        _serve_voucher_period(result, _o.get('text'))
+        _serve_voucher_period(result, _o)
     add_read_authenticity(doc, result, ocr=ocr, image=image, image_fn=_image)
     return result
 
 
-def _serve_voucher_period(result, text):
-    """#88 v2a: on a salary slip read as a PAYMENT VOUCHER, the served pay period is the latest qualifying voucher
-    month on the read's text (`salary_doc.voucher_period`), never the AI's pick. Left as read when the read failed,
-    the text is not to hand, or the text is no voucher with a month."""
+def _salary_deciding_page(doc, ocr):
+    """#88 v2a review round 1: a salary slip read on several pages (``ocr['pages_text']``) whose decision came from a
+    LATER voucher page (`salary_doc.deciding_page`) is read on THAT page's text (labels, the one Gemini call, the
+    approval rule), so the amount and the served month come from one page. Otherwise ``ocr`` as handed in (page 1)."""
+    pages_text = ocr.get('pages_text') if isinstance(ocr, dict) and doc.doc_type == 'salary_slip' else None
+    if not pages_text:
+        return ocr
+    from ..genuineness.salary_doc import deciding_page
+    page = deciding_page(pages_text)
+    return ocr if page is None else {**ocr, 'text': page}
+
+
+#: The verdicts of a read that found nothing usable: no deterministic period is served on them.
+_NO_PERIOD_VERDICTS = frozenset({'wrong_doc', 'unreadable', 'review_manually'})
+
+
+def _serve_voucher_period(result, ocr):
+    """#88 v2a: the pages counts of a multi-page read (``pages_read`` / ``pages_failed``, small ints, no text), and on a
+    salary slip read as a PAYMENT VOUCHER the served pay period: the month the deciding page's wage line names
+    (`salary_doc.voucher_period`), never the AI's pick. Left as read when the read failed, was blank or the wrong
+    document, the text is not to hand, or the wage line names no month with its year."""
     from ..genuineness.salary_doc import voucher_period
-    fields = result.get('fields')
-    period = voucher_period(text) if text and isinstance(fields, dict) and not result.get('error') else ''
+    for key in ('pages_read', 'pages_failed'):
+        if isinstance(ocr.get(key), int):
+            result[key] = ocr[key]
+    fields, text = result.get('fields'), ocr.get('pages_text') or ocr.get('text')
+    if not text or not isinstance(fields, dict) or result.get('error') \
+            or result.get('student_verdict') in _NO_PERIOD_VERDICTS:
+        return
+    period = voucher_period(text)
     if period:
         fields['period'] = period
 

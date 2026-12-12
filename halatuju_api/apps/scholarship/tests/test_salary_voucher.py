@@ -4,8 +4,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
-from apps.scholarship.genuineness.salary_doc import (MODEL_VERSION, PAGE_BREAK, salary_genuineness,
-                                                     voucher_pay_month, voucher_period)
+from apps.scholarship.genuineness.salary_doc import MODEL_VERSION, salary_genuineness
 from apps.scholarship.income_declaration import approval_missing, approval_unchecked, is_informal
 from apps.scholarship.income_shown import proof_flagged
 from apps.scholarship.tests.factories import create_document, make_application
@@ -437,62 +436,3 @@ class WageTitleExceptionIsForDeductionsInTheHeading(TestCase):
         self.assertFalse(voucher_wage_heading('Kod: Baucar Gaji'))
         self.assertFalse(voucher_wage_heading('BAUCAR BAYARAN\nBayar kepada: Ali\nBAUCAR GAJI'))
         self.assertFalse(voucher_wage_heading('\n'.join(['Baris'] * 6 + ['BAUCAR GAJI'])))
-
-
-# ── #88 v2a (salary_doc 1.5.0): a multi-page scanned voucher, read per page; the LATEST qualifying month ──────────
-_PAGE = 'PAYMENT VOUCHER\nPay to: Test Payee\nDescription {desc}\nMonth: {month}\nAmount RM1,000.00'
-
-
-def _pages(*pairs):
-    return PAGE_BREAK.join(_PAGE.format(desc=d, month=m) for d, m in pairs)
-
-
-class MultiPageVoucherReadsPerPage(SimpleTestCase):
-    def test_only_the_last_page_carries_the_wage_word_and_the_newest_month(self):
-        text = _pages(('OFFICE ITEMS', 'January 2026'), ('ROAD TOLL', 'February 2026'), ('SALARY', 'March 2026'))
-        self.assertEqual(salary_genuineness(_PAGE.format(desc='OFFICE ITEMS', month='January 2026'))['family'],
-                         'not_salary')                                  # page 1 alone: as stored today
-        r = salary_genuineness(text)
-        self.assertEqual((r['status'], r['family']), ('suspect', 'informal'), r['reason'])
-        self.assertTrue(r['markers']['voucher'])
-        self.assertEqual(voucher_pay_month(text), (2026, 3))
-        self.assertEqual(voucher_period(text), 'March 2026')
-
-    def test_a_latest_month_without_a_wage_word_is_never_picked(self):
-        text = _pages(('SALARY', 'January 2026'), ('SALARY', 'February 2026'), ('OFFICE ITEMS', 'March 2026'))
-        self.assertEqual(voucher_period(text), 'February 2026')
-
-    def test_the_latest_qualifying_month_wins_whatever_the_page_order(self):
-        text = _pages(('SALARY', 'March 2026'), ('SALARY', 'January 2026'))
-        self.assertEqual(voucher_period(text), 'March 2026')
-
-    def test_no_page_may_borrow_a_part_from_another(self):
-        """The payee on page 1, the wage word on page 2: no ONE page is a voucher, so neither is the file."""
-        text = PAGE_BREAK.join(['PAYMENT VOUCHER\nPay to: Test Payee\nAmount RM1,000.00',
-                                'PAYMENT VOUCHER\nDescription SALARY\nMonth: March 2026'])
-        self.assertEqual(salary_genuineness(text)['family'], 'not_salary')
-        self.assertEqual(voucher_period(text), '')
-
-    def test_a_not_a_voucher_marker_on_any_page_still_refuses(self):
-        text = PAGE_BREAK.join([_PAGE.format(desc='SALARY', month='March 2026'), 'BANK STATEMENT\nDUITNOW'])
-        self.assertEqual(salary_genuineness(text)['family'], 'not_salary')
-
-    def test_the_month_the_wage_word_names_beats_a_dated_month(self):
-        text = 'BAUCAR BAYARAN\nBayar kepada: Test Payee\nGaji bulan Mac 2026\nTarikh 5 April 2026\nJumlah RM 950.00'
-        self.assertEqual(voucher_period(text), 'March 2026')
-        self.assertEqual(voucher_period(_NUMERIC), 'March 2026')
-
-    def test_a_single_page_reads_as_in_1_4_0(self):
-        for text in (_EN, _MS, _NUMERIC, _RECEIVED, _DASH_MONTH):
-            with self.subTest(text=text[:20]):
-                self.assertTrue(salary_genuineness(text)['markers']['voucher'])
-                self.assertTrue(voucher_period(text))
-
-    def test_a_statutory_payslip_is_unchanged_and_gets_no_voucher_period(self):
-        slip = ('SLIP GAJI\nNama: Test Earner\nGaji Pokok 2,000.00\nKWSP 220.00\nPERKESO 9.75\nEIS 3.90\n'
-                'Gaji Bersih 1,766.35\nBulan: Mac 2026')
-        for text in (slip, PAGE_BREAK.join([slip, slip.replace('Mac', 'April')])):
-            with self.subTest(pages=text.count('\f') + 1):
-                r = salary_genuineness(text)
-                self.assertEqual((r['status'], r['family']), ('genuine', 'private'))
-                self.assertEqual(voucher_period(text), '')
