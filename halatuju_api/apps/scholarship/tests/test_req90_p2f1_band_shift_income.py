@@ -11,7 +11,7 @@ from unittest import mock
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
-from apps.scholarship import card_chips
+from apps.scholarship import card_chips, card_chips_income
 from apps.scholarship.management.commands import band_shift_report as R
 from apps.scholarship.tests.factories import create_document, make_application
 
@@ -39,39 +39,39 @@ class IncomeChipRowsTests(SimpleTestCase):
     """The pass-through itself (coordinator note): direct unit tests, not only through the report."""
 
     def test_str_current_old_and_new(self):
-        rows = card_chips.income_chip_rows(str_payload('current'))
+        rows = card_chips_income.income_chip_rows(str_payload('current'))
         self.assertEqual(dict(rows['new']),
                          {'recipient': 'green', 'ic_no': 'green', 'status': 'green', 'current': 'green'})
         self.assertEqual(dict(rows['old']).get('current'), 'green')
 
     def test_str_old_year_turns_red_under_v12(self):
-        rows = card_chips.income_chip_rows(str_payload('stale'))
+        rows = card_chips_income.income_chip_rows(str_payload('stale'))
         self.assertEqual(dict(rows['old']).get('current'), 'amber')      # today: never red
         self.assertEqual(dict(rows['new'])['current'], 'red')            # v1.2: an old Year is red
 
     def test_str_no_ic_printed_is_a_grey_ic_no(self):
-        rows = card_chips.income_chip_rows(str_payload('current', nric=''))
+        rows = card_chips_income.income_chip_rows(str_payload('current', nric=''))
         self.assertEqual(dict(rows['new'])['ic_no'], 'grey')
 
     def test_old_side_is_the_live_fact_chips(self):
         from apps.scholarship import doc_chips
         p = str_payload('stale')
         live = [(c['key'], c['state']) for c in doc_chips.fact_chips(p) if c['kind'] == 'fact']
-        self.assertEqual(card_chips.income_chip_rows(p)['old'], live)
+        self.assertEqual(card_chips_income.income_chip_rows(p)['old'], live)
 
     def test_salary_slip_date_ages(self):
         with mock.patch('apps.scholarship.doc_chips._slip_today', return_value=TODAY):
             for period, colour in (('Mar 2026', 'green'), ('Feb 2026', 'amber'), ('Jun 2025', 'amber'),
                                    ('May 2025', 'red')):
                 with self.subTest(period=period):
-                    new = dict(card_chips.income_chip_rows(slip_payload(period))['new'])
+                    new = dict(card_chips_income.income_chip_rows(slip_payload(period))['new'])
                     self.assertEqual(new['date'], colour)
                     self.assertEqual((new['name'], new['ic_no']), ('green', 'green'))
 
     def test_birth_certificate_adds_one_relationship_row_per_earner(self):
         bc = {'child_name': 'INVENTED CHILD', 'child_status': 'match', 'mother_name': 'INVENTED MOTHER',
               'mother_status': 'match', 'father_name': 'INVENTED FATHER', 'father_status': 'match'}
-        new = dict(card_chips.income_chip_rows({'doc_type': 'birth_certificate', 'bc_check': bc,
+        new = dict(card_chips_income.income_chip_rows({'doc_type': 'birth_certificate', 'bc_check': bc,
                                                 'authenticity': None})['new'])
         self.assertEqual((new['relationship_mother'], new['relationship_father']), ('green', 'green'))
         self.assertLessEqual(set(new.values()), COLOURS)
@@ -79,7 +79,7 @@ class IncomeChipRowsTests(SimpleTestCase):
     def test_birth_certificate_with_no_father_named(self):
         bc = {'child_name': 'INVENTED CHILD', 'child_status': 'match', 'mother_name': 'INVENTED MOTHER',
               'mother_status': 'match', 'mother_nric': INVENTED_NRIC, 'father_name': '', 'father_status': ''}
-        new = dict(card_chips.income_chip_rows({'doc_type': 'birth_certificate', 'bc_check': bc,
+        new = dict(card_chips_income.income_chip_rows({'doc_type': 'birth_certificate', 'bc_check': bc,
                                                 'authenticity': None})['new'])
         self.assertEqual((new['relationship_mother'], new['relationship_father']), ('green', 'red'))
 
@@ -88,24 +88,24 @@ class IncomeChipRowsTests(SimpleTestCase):
               'father_status': 'match'}
         p = {'doc_type': 'birth_certificate', 'bc_check': bc,
              'authenticity': {'status': 'not_bc', 'reason': ''}}
-        new = dict(card_chips.income_chip_rows(p)['new'])
+        new = dict(card_chips_income.income_chip_rows(p)['new'])
         self.assertEqual((new['relationship_mother'], new['relationship_father']), ('red', 'red'))
 
     def test_no_check_served_gives_no_new_rows(self):
         for dt in ('parent_ic', 'birth_certificate', 'guardianship_letter'):
             with self.subTest(dt=dt):
-                self.assertEqual(card_chips.income_chip_rows({'doc_type': dt})['new'], [])
+                self.assertEqual(card_chips_income.income_chip_rows({'doc_type': dt})['new'], [])
 
     def test_a_non_income_document_gives_no_new_rows(self):
-        self.assertEqual(card_chips.income_chip_rows({'doc_type': 'invented_kind'}), {'old': [], 'new': []})
+        self.assertEqual(card_chips_income.income_chip_rows({'doc_type': 'invented_kind'}), {'old': [], 'new': []})
 
     def test_colours_only(self):
         for p in (str_payload('current'), str_payload('stale'), str_payload('unreadable')):
-            rows = card_chips.income_chip_rows(p)
+            rows = card_chips_income.income_chip_rows(p)
             self.assertLessEqual({c for _, c in rows['old'] + rows['new']}, COLOURS)
 
     def test_income_doc_types(self):
-        self.assertEqual(card_chips.INCOME_DOC_TYPES,
+        self.assertEqual(card_chips_income.INCOME_DOC_TYPES,
                          ('str', 'salary_slip', 'epf', 'income_support_doc', 'parent_ic', 'birth_certificate',
                           'guardianship_letter'))
 
@@ -114,7 +114,7 @@ class IncomeDocPayloadTests(SimpleTestCase):
     def test_serializer_words_and_no_download_url(self):
         s = mock.MagicMock()
         doc = SimpleNamespace(doc_type='str', vision_fields={}, uploaded_at=TODAY)
-        p = card_chips.income_doc_payload(doc, s)
+        p = card_chips_income.income_doc_payload(doc, s)
         for key in ('doc_type', 'vision_fields', 'authenticity', 'uploaded_at', 'income_proof_check', 'str_check',
                     'support_doc_check', 'income_ic_check', 'bc_check', 'guardianship_check'):
             with self.subTest(key=key):
@@ -125,19 +125,19 @@ class IncomeDocPayloadTests(SimpleTestCase):
 
     def test_the_default_is_the_officer_serializer_r1_s4(self):
         from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
-        s = card_chips._officer_serializer()
+        s = card_chips_income._officer_serializer()
         self.assertIsInstance(s, AdminApplicantDocumentSerializer)
         self.assertEqual(s.chip_audience, 'officer')
         fake = mock.MagicMock()
-        with mock.patch.object(card_chips, '_officer_serializer', return_value=fake) as made:
-            p = card_chips.income_doc_payload(SimpleNamespace(doc_type='str', vision_fields={}))
+        with mock.patch.object(card_chips_income, '_officer_serializer', return_value=fake) as made:
+            p = card_chips_income.income_doc_payload(SimpleNamespace(doc_type='str', vision_fields={}))
         made.assert_called_once_with()
         fake.get_str_check.assert_called_once()
         self.assertIn('figure_refused', p)
         self.assertEqual((p['vision_run_at'], p['vision_error']), (None, None))
 
     def test_junk_vision_fields_read_as_empty(self):
-        p = card_chips.income_doc_payload(SimpleNamespace(doc_type='epf', vision_fields=None), mock.MagicMock())
+        p = card_chips_income.income_doc_payload(SimpleNamespace(doc_type='epf', vision_fields=None), mock.MagicMock())
         self.assertEqual(p['vision_fields'], {})
         self.assertIsNone(p['uploaded_at'])
 
@@ -238,7 +238,7 @@ class IncomeCommandTests(TestCase):
     def test_the_report_reads_the_officer_payload_r1_s4(self):
         open_app = make_application('shortlisted')
         create_document(open_app, 'str', storage_path='test/str.jpg')
-        with mock.patch.object(card_chips, '_officer_serializer', wraps=card_chips._officer_serializer) as made:
+        with mock.patch.object(card_chips_income, '_officer_serializer', wraps=card_chips_income._officer_serializer) as made:
             text = self._run('--ids', str(open_app.id))
-        made.assert_called_once_with()                        # once per case, before its documents
+        made.assert_called_with()                             # the report's, and the verdict's Income card (live since P2f2c)
         self.assertIn('income_chip_failed=0 ids=', text)

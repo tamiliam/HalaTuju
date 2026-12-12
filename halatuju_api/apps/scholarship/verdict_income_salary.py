@@ -430,7 +430,7 @@ def income_points_score(application):
     """The Income card's ``income_card_score`` over every route that has proof (STR and salary: the
     documents decide, never the tapped route), or None when no route has any. The band-shift report
     patches this ONE name to read the old band."""
-    from .card_chips import income_card_input          # lazy: card_chips loads the chip modules (fence)
+    from .card_chips_income import income_card_input          # lazy: card_chips loads the chip modules (fence)
     from .card_points_income import income_card_score
     return income_card_score(income_card_input(application))
 

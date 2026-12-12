@@ -8,7 +8,7 @@ the served ``income_ic_check`` keeps ``proof_kind`` '' on route 3. Proofs, synth
 
 1. The function itself: match, mismatch, no number printed, letter not read / missing / another member's,
    a deferred card, and its words run through the existing ``v11_parent_ic_rows`` as real colours.
-2. Static: under ``halatuju_api/`` (tests aside) nothing names it but ``card_chips.income_card_input``.
+2. Static: under ``halatuju_api/`` (tests aside) nothing names it but ``card_chips_income.income_card_input``.
 3. Run-time: the live doors (the verdict facts and bands, ``consent_blockers``, the four
    ``services.blockers`` gates) and the served ``income_ic_check`` of every parent IC are the same with the
    function POISONED (it raises if called) as without, on route 3 cases.
@@ -29,7 +29,7 @@ API_DIR = Path(__file__).resolve().parents[3]                    # halatuju_api
 _SKIP_DIRS = frozenset({'tests', 'migrations', '__pycache__', 'node_modules', '.venv', 'venv', '.pytest_cache'})
 GUARDED = 'support_letter_proof'
 #: Where the name may appear (file -> the top-level functions whose bodies may name it).
-ALLOWED = {'apps/scholarship/card_chips.py': frozenset({'_earner_ic_rows'})}
+ALLOWED = {'apps/scholarship/card_chips_income.py': frozenset({'_earner_ic_rows'})}
 TARGET = 'apps.scholarship.income_engine.identity_checks.support_letter_proof'
 FAKE_URL = 'https://storage.invalid/signed'
 _DOTTED = re.compile(r'^[\w.]+$')
@@ -184,7 +184,7 @@ class SupportLetterProofIsReportOnlyTests(SimpleTestCase):
                '# support_letter_proof in a comment\n')
         self.assertEqual(len(_refs(ast.parse(src))), 3)
         self.assertEqual(_refs(ast.parse('def _earner_ic_rows(a):\n    return support_letter_proof(a, {})\n'),
-                               ALLOWED['apps/scholarship/card_chips.py']), [])
+                               ALLOWED['apps/scholarship/card_chips_income.py']), [])
 
 
 class NothingLiveMovesTests(TestCase):

@@ -1,4 +1,4 @@
-"""Request #90 P2f2b-2 (shadow): ``card_chips.income_card_input``, the Income card's routes for
+"""Request #90 P2f2b-2 (shadow): ``card_chips_income.income_card_input``, the Income card's routes for
 ``card_points_income.income_card_score`` (key document v1.2, halatuju_api/docs/card-points-system.html,
 "Income"). Report only: nothing live calls it (tests/test_req90_p2f1_income_report_only.py).
 
@@ -12,7 +12,7 @@ from unittest import mock
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-from apps.scholarship import card_chips, card_points_income as P
+from apps.scholarship import card_chips, card_chips_income, card_points_income as P
 from apps.scholarship.fact_bands import CERTAIN, RULE_NOT_MET, UNVERIFIABLE
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
@@ -59,7 +59,7 @@ class RouteShapeTests(TestCase):
         app = _app()
         _parent_ic(app)
         _letter(app)
-        routes = card_chips.income_card_input(app)
+        routes = card_chips_income.income_card_input(app)
         self.assertEqual([r['kind'] for r in routes], ['salary'])
         self.assertEqual(_tracks(routes[0]), ['support_doc', 'parent_ic', 'name_link', 'within_limit'])
         self.assertIn('over_limit', routes[0])
@@ -68,17 +68,17 @@ class RouteShapeTests(TestCase):
         app = _app(route='str')
         _parent_ic(app)
         _doc(app, 'str', vision_fields={'fields': {'recipient_name': FATHER, 'recipient_nric': FATHER_NRIC}})
-        routes = card_chips.income_card_input(app)
+        routes = card_chips_income.income_card_input(app)
         self.assertEqual(routes[0]['kind'], 'str')
         self.assertEqual(_tracks(routes[0]), ['str', 'parent_ic', 'name_link'])
 
     def test_no_str_document_no_str_route(self):
         app = _app()
-        self.assertNotIn('str', [r['kind'] for r in card_chips.income_card_input(app)])
+        self.assertNotIn('str', [r['kind'] for r in card_chips_income.income_card_input(app)])
 
     def test_nothing_uploaded_is_missing_and_never_certain(self):
         app = _app(occupation='clerk')
-        route = card_chips.income_card_input(app)[0]
+        route = card_chips_income.income_card_input(app)[0]
         self.assertEqual([e.get('missing') for e in route['entries'][:3]], [True, True, True])
         self.assertEqual([e['track'] for e in route['entries'][:3]], ['income_proof', 'parent_ic', 'relationship'])
         self.assertEqual(P.income_card_score([route])['band'], UNVERIFIABLE)
@@ -87,13 +87,13 @@ class RouteShapeTests(TestCase):
         app = _app(occupation='clerk')
         _doc(app, 'salary_slip')
         _doc(app, 'epf')
-        proof = card_chips.income_card_input(app)[0]['entries'][0]
+        proof = card_chips_income.income_card_input(app)[0]['entries'][0]
         self.assertEqual([e['track'] for e in proof['any_of']], ['income_proof', 'income_proof'])
 
     def test_a_brother_takes_the_sibling_link(self):
         app = _app(members=('brother',), other_family_members=[{'role': 'brother', 'occupation': 'hawker'}])
         _parent_ic(app, member='brother', name='KUMAR A/L RAMAN', nric='000101-14-3333')
-        route = card_chips.income_card_input(app)[0]        # the roster adds the father: two earners
+        route = card_chips_income.income_card_input(app)[0]        # the roster adds the father: two earners
         self.assertEqual(_tracks(route), ['support_doc', 'parent_ic', 'relationship',
                                           'support_doc', 'parent_ic', 'sibling_link', 'within_limit'])
         self.assertEqual(_rows(route['entries'][5])['relationship'], (G, 'match'))
@@ -114,7 +114,7 @@ class Route3ColoursTests(TestCase):
         app = _app()
         _parent_ic(app)
         _letter(app, **letter)
-        return _rows(card_chips.income_card_input(app)[0]['entries'][1])
+        return _rows(card_chips_income.income_card_input(app)[0]['entries'][1])
 
     def test_a_matching_letter_is_green(self):
         rows = self._ic_rows()
@@ -128,7 +128,7 @@ class Route3ColoursTests(TestCase):
     def test_no_letter_stays_not_compared(self):
         app = _app()
         _parent_ic(app)
-        route = card_chips.income_card_input(app)[0]
+        route = card_chips_income.income_card_input(app)[0]
         self.assertTrue(route['entries'][0]['missing'])
         self.assertEqual(_rows(route['entries'][1])['name'], (N, 'not_compared'))
 
@@ -140,7 +140,7 @@ class WithinLimitTests(TestCase):
         _letter(app)
         with mock.patch('apps.scholarship.income_engine.earner_monthly_income', return_value=(9000.0, 'salary')), \
                 mock.patch('apps.scholarship.income_engine.amounts.household_income_line', return_value=5860):
-            routes = card_chips.income_card_input(app)
+            routes = card_chips_income.income_card_input(app)
         self.assertTrue(routes[0]['over_limit'])
         self.assertEqual(routes[0]['entries'][-1]['rows'][0][:3], ('withinLimit', R, 'over_limit'))
         self.assertEqual(P.income_card_score(routes)['band'], RULE_NOT_MET)
@@ -149,7 +149,7 @@ class WithinLimitTests(TestCase):
         app = _app()
         with mock.patch('apps.scholarship.income_engine.earner_monthly_income', return_value=(900.0, 'salary')), \
                 mock.patch('apps.scholarship.income_engine.amounts.household_income_line', return_value=5860):
-            route = card_chips.income_card_input(app)[0]
+            route = card_chips_income.income_card_input(app)[0]
         self.assertFalse(route['over_limit'])
         self.assertEqual(route['entries'][-1]['rows'][0][:3], ('withinLimit', G, 'ok'))
 
@@ -157,7 +157,7 @@ class WithinLimitTests(TestCase):
         app = _app()
         with mock.patch('apps.scholarship.income_engine.earner_monthly_income', return_value=(None, 'unknown')), \
                 mock.patch('apps.scholarship.income_engine.amounts.household_income_line', return_value=5860):
-            route = card_chips.income_card_input(app)[0]
+            route = card_chips_income.income_card_input(app)[0]
         self.assertEqual(route['entries'][-1]['rows'][0][:3], ('withinLimit', R, 'unreadable'))
 
     def test_the_line_is_the_salary_verdicts_line(self):

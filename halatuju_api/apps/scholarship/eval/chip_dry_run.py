@@ -83,7 +83,7 @@ def public_chip_functions(module):
 #: so ``build_verdict`` reaches the chip rows ON PURPOSE, through this module only. A chip function
 #: whose nearest caller outside the chip modules is this adapter runs for real; every other caller
 #: (the serializer, the verdict reaching a chip function itself) is still refused.
-CARD_CHIPS_ADAPTER = 'apps.scholarship.card_chips'
+CARD_CHIPS_ADAPTER = ('apps.scholarship.card_chips', 'apps.scholarship.card_chips_income')   # two files, one adapter
 _CHIP_MODULES = ('apps.scholarship.doc_chips', 'apps.scholarship.doc_chips_student',
                  'apps.scholarship.doc_chips_offer', 'apps.scholarship.doc_chips_academic',
                  'apps.scholarship.doc_chips_income', __name__)   # P2f1: + the v1.2 income rows
@@ -94,7 +94,7 @@ def _called_by_card_chips(frame) -> bool:
     while frame is not None:
         module = frame.f_globals.get('__name__', '')
         if module not in _CHIP_MODULES:
-            return module == CARD_CHIPS_ADAPTER
+            return module in CARD_CHIPS_ADAPTER
         frame = frame.f_back
     return False
 

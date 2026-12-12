@@ -32,7 +32,7 @@ MODELS = {
             'card_chips', 'card_points', 'academic_document_rule', 'doc_chips_academic', 'doc_chips_identity',
             'doc_chips_offer',
             # Request #90 P2f2c: the Income band's points and the chip rules they read
-            'card_points_income', 'doc_chips_income', 'doc_chips_relationship')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
+            'card_points_income', 'card_chips_income', 'doc_chips_income', 'doc_chips_relationship')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
         'pins': [(f'{_G}/{mod}.py', n) for mod, names in (  # read by offer_private (IPTS) and pathway_engine
             ('offer_reading', ('_PRIVATE_BODIES', '_PRIVATE_SIGNS', '_TAG', '_TIE_UP', '_public_names')),
             ('offer_signatures', ('_IIUM_EN', '_UA_NAMES')), ('offer_confirmations', ('_NO_PRIVATE_WING',

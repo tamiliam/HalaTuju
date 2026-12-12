@@ -59,7 +59,8 @@ def _served_card_chips(instance, serializer):
     the officer sees come from one source. Display only, so it can never break the read: any raise serves
     None, counted and logged like ``_served_chips`` (the exception TYPE name only, never a value)."""
     try:
-        from ..card_chips import INCOME_DOC_TYPES, served_card_chips
+        from ..card_chips import served_card_chips
+        from ..card_chips_income import INCOME_DOC_TYPES
         served = served_card_chips(instance, serializer)
         if served is not None and instance.doc_type in INCOME_DOC_TYPES:
             served['pill'] = _card_pill(served['rows'])

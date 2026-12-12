@@ -297,8 +297,8 @@ def income_case(app) -> dict:
     today), via the ``card_chips`` pass-through, inside the caller's read-only transaction. Returns
     ``{'id', 'submitted', 'cells': Counter((doc_type, key, old, new))}``; '-' = no chip.
     Report only: it changes no chip, no band and no block."""
-    from apps.scholarship.card_chips import (INCOME_DOC_TYPES, _officer_serializer, income_chip_rows,
-                                             income_doc_payload)
+    from apps.scholarship.card_chips_income import (INCOME_DOC_TYPES, _officer_serializer, income_chip_rows,
+                                                    income_doc_payload)
     from apps.scholarship.document_snapshot import live_docs, snapshot_unless_open
     cells = Counter()
     s = _officer_serializer()
@@ -330,7 +330,7 @@ def render_income(t) -> list:
     Review r2 S-B: the payload serves no declared earner, so a birth certificate is counted for BOTH parents;
     its ``relationship_mother`` / ``relationship_father`` keys are labelled "(if this parent is the earner)"
     so the counts are not read as two real Relationship chips (needs a served field: the declared earner)."""
-    from apps.scholarship.card_chips import INCOME_DOC_TYPES
+    from apps.scholarship.card_chips_income import INCOME_DOC_TYPES
     lines = ['income_chips key document v1.2 (request #90 P2f1): old chip colour (rows) x v1.2 chip colour '
              '(columns): ' + ' '.join(_COLOURS)]
     order = {dt: i for i, dt in enumerate(INCOME_DOC_TYPES)}

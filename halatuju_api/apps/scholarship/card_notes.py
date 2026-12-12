@@ -21,7 +21,7 @@ carries ``points`` (the Income band switch): until then the band is not the poin
 """
 from __future__ import annotations
 
-from . import card_chips, card_points, card_points_income
+from . import card_chips, card_chips_income, card_points, card_points_income
 from .card_blocks import card_block, income_card_block, verdict_card_scores, verdict_of
 from .card_points import CARDS
 from .document_snapshot import snapshot_unless_open
@@ -182,7 +182,7 @@ def card_notes(application, verdict=None, *, with_income=False) -> list:
         verdict = verdict if verdict is not None else verdict_of(application)
         scores = {c: s for c, s in verdict_card_scores(verdict).items() if s.get('band') != CERTAIN}
         income = income_score_of(verdict) if with_income else None
-        income_routes = (card_chips.income_card_input(application)
+        income_routes = (card_chips_income.income_card_input(application)
                          if income and income['band'] != CERTAIN else None)
         if not scores and income_routes is None:
             return []

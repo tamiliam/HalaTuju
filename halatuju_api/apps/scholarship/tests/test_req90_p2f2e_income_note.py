@@ -3,7 +3,7 @@
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-from apps.scholarship import card_chips, card_notes
+from apps.scholarship import card_chips, card_chips_income, card_notes
 from apps.scholarship.card_points_income import income_card_score
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student
@@ -95,7 +95,7 @@ class ServedIncomeChipTests(TestCase):
                                                 storage_path=f'{self.app.id}/{doc_type}/x', **kw)
 
     def _chips(self, doc):
-        return card_chips.served_card_chips(doc, card_chips._officer_serializer())
+        return card_chips.served_card_chips(doc, card_chips_income._officer_serializer())
 
     def test_an_unreadable_support_letter_is_red(self):
         doc = self._doc('income_support_doc', vision_run_at=timezone.now(), vision_fields={
@@ -113,7 +113,7 @@ class ServedIncomeChipTests(TestCase):
     def test_the_same_rows_the_card_scores(self):
         ic = self._doc('parent_ic', vision_run_at=timezone.now(), vision_name='RAMAN A/L SIVA',
                        vision_nric='000101-14-1111')
-        route = card_chips.income_card_input(self.app)[0]
+        route = card_chips_income.income_card_input(self.app)[0]
         scored = next(e for e in route['entries'] if e['track'] == 'parent_ic')
         self.assertEqual([(r['key'], r['status'], r['reason']) for r in self._chips(ic)['rows']
                           if r['key'] != 'relationship'], [tuple(r[:3]) for r in scored['rows']])
@@ -129,7 +129,7 @@ class ServedIncomeChipTests(TestCase):
         """Key document line 484: for a father linked by name only, the chip shows on his IC."""
         ic = self._ic()
         self.assertEqual(self._relationship(ic), [('verified', 'match')])
-        entries = card_chips.income_card_input(self.app)[0]['entries']
+        entries = card_chips_income.income_card_input(self.app)[0]['entries']
         self.assertNotIn('relationship', [r[0] for e in entries if e['track'] == 'parent_ic' for r in e['rows']])
         self.assertEqual([e['doc'] for e in entries if e['track'] in ('name_link', 'relationship')], ['parent_ic'])
 
@@ -140,7 +140,7 @@ class ServedIncomeChipTests(TestCase):
         ic = self._ic()
         bc = self._doc('birth_certificate', vision_run_at=timezone.now(), vision_fields={
             'fields': {'child_name': 'ANIS A/P RAMAN', 'father_name': 'RAMAN A/L SIVA'}, 'error': ''})
-        tracks = [e['track'] for e in card_chips.income_card_input(self.app)[0]['entries']]
+        tracks = [e['track'] for e in card_chips_income.income_card_input(self.app)[0]['entries']]
         self.assertEqual(bool(self._relationship(ic)), 'name_link' in tracks)
         self.assertEqual(len(self._relationship(bc)), 1)
 
@@ -154,7 +154,7 @@ class ServedIncomeChipTests(TestCase):
         from unittest import mock
         ic = self._doc('parent_ic', vision_run_at=timezone.now(), vision_name='', vision_nric='')
         for status, note in (('genuine', False), ('likely_genuine', True), ('', None)):
-            with mock.patch.object(type(card_chips._officer_serializer()), 'get_authenticity',
+            with mock.patch.object(type(card_chips_income._officer_serializer()), 'get_authenticity',
                                    return_value={'status': status}):
                 out = self._chips(ic)
             found = [(r['status'], r['note']) for r in out['rows'] if r['key'] == 'type']
@@ -176,6 +176,6 @@ class ServedIncomeChipTests(TestCase):
 
     def test_the_sum_waits_while_the_only_unread_proof_is_being_read(self):
         self._doc('salary_slip')
-        limit = card_chips.income_card_input(self.app)[0]['entries'][-1]
+        limit = card_chips_income.income_card_input(self.app)[0]['entries'][-1]
         self.assertEqual(limit['track'], 'within_limit')
         self.assertIn(limit['rows'][0][1:3], {('unknown', 'pending')})

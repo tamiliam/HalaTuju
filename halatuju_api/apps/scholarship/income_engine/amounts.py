@@ -259,7 +259,7 @@ def household_income_line(application):
     """The household's monthly income line (RM) the salary verdict tests against
     (``_binding_line`` of the gift's own ceilings and the household size), or None when the gift
     sets no line or there is no household size. Read only by the report-only Income card adapter
-    (request #90 P2f2b, ``card_chips.income_card_input``), so it reuses the live line."""
+    (request #90 P2f2b, ``card_chips_income.income_card_input``), so it reuses the live line."""
     from apps.scholarship.criteria_read import income_ceilings
     gross_ceiling, pc_ceiling, mode = income_ceilings(getattr(application, 'cohort', None))
     size = getattr(getattr(application, 'profile', None), 'household_size', None)

@@ -57,7 +57,7 @@ ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholars
                      'apps/scholarship/eval/chip_words_catalog.py',   # Sprint 9 Phase A: eval-only, builds the catalog
                      # Request #90 P2a (ruling Q7, one source of truth): the ONE adapter the card points read
                      # chips through. Not an engine name; it calls the serializer's read words, never storage.
-                     'apps/scholarship/card_chips.py',
+                     'apps/scholarship/card_chips.py', 'apps/scholarship/card_chips_income.py',
                      # Request #90 P2b2: the model table NAMES the chip files (strings, never an import) so
                      # the verdict engine's digest moves when a chip rule that sets a card band moves.
                      'apps/scholarship/model_table.py'}
@@ -65,9 +65,11 @@ ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholars
 # Identity, Academic and Pathway bands from the v1.1 chips, read through the adapter ``card_chips`` and
 # nothing else. Each engine file allowed to import it, with why; the import must be LAZY (inside a
 # function), so that importing the engine never loads a chip module (lock 3).
-ADAPTER = 'card_chips'
+# Two files, one adapter: the Income half is ``card_chips_income`` (request #90 Sprint 3, line limit).
+ADAPTER = frozenset({'card_chips', 'card_chips_income'})
 ADAPTER_IMPORTERS = {
     'apps/scholarship/verdict_ladder.py': 'P2b2: the verdict reads the I/A/P bands from the card points.',
+    'apps/scholarship/verdict_income_salary.py': 'P2f2c: the verdict reads the Income band from the card points.',
 }
 _CHIP_MODULES = {'doc_chips', 'doc_chips_student', 'doc_chips_academic', 'doc_chips_relationship',
                  'doc_chips_offer', 'doc_chips_identity',   # Sprint 5: + academic; S6: + relationship; S7: + offer; Doc 7: + identity
@@ -392,10 +394,10 @@ def _adapter_imports(tree):
             func = in_func or isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
             if isinstance(child, ast.ImportFrom):
                 parts = (child.module or '').split('.') + [a.name for a in child.names]
-                if ADAPTER in parts:
+                if ADAPTER & set(parts):
                     out.append((in_func, child))
             elif isinstance(child, ast.Import):
-                if any(ADAPTER in a.name.split('.') for a in child.names):
+                if any(ADAPTER & set(a.name.split('.')) for a in child.names):
                     out.append((in_func, child))
             walk(child, func)
     walk(tree, False)
@@ -424,8 +426,9 @@ class AdapterRoadTests(SimpleTestCase):
     def test_the_adapter_never_builds_a_storage_url(self):
         # The replay's netguard stops every outside call: the adapter calls the serializer's read words
         # only, never get_download_url (a signed storage URL) nor the storage module.
-        src = (API_ROOT / 'apps/scholarship/card_chips.py').read_text(encoding='utf-8')
-        tree = ast.parse(src)
-        names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-        self.assertNotIn('get_download_url', names)
-        self.assertNotIn('storage', set(_imports(tree)))
+        for name in sorted(ADAPTER):
+            with self.subTest(name):
+                tree = ast.parse((API_ROOT / f'apps/scholarship/{name}.py').read_text(encoding='utf-8'))
+                names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+                self.assertNotIn('get_download_url', names)
+                self.assertNotIn('storage', set(_imports(tree)))

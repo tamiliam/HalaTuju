@@ -40,16 +40,18 @@ from apps.scholarship.tests.factories import make_application, make_cohort, make
 
 #: Still shadow after P2c: the band-shift report only. (#90 P2c: card_blocks, the consent gate's rules, went
 #: live; it moved from SHADOW to LIVE_CARD, with the new card_notes.) Request #90 P2f2a: the Income card
-#: points (``card_points_income``) are shadow too until the Income switch.
+#: points (``card_points_income``) were shadow too until the Income switch (Sprint 3).
 SHADOW = ('apps.scholarship.management.commands.band_shift_report',)    # P2f2e: card_points_income is live
 #: LIVE since P2b2: the card points set the Identity, Academic and Pathway bands. LIVE since P2c (2026-12-11):
 #: card_blocks (the consent gate reads the cards) and card_notes (the Found / Needed / Certain rows).
 LIVE_CARD = ('apps.scholarship.card_points', 'apps.scholarship.card_points_income', 'apps.scholarship.card_chips',
+             'apps.scholarship.card_chips_income',
              'apps.scholarship.academic_document_rule', 'apps.scholarship.card_blocks',
              'apps.scholarship.card_notes')
 #: The only live modules (beyond the card modules themselves) that may reach a live card module, with why.
 LIVE_CARD_IMPORTERS = {
     'apps/scholarship/verdict_ladder.py': 'the verdict reads the I/A/P bands from the card points (lazy import)',
+    'apps/scholarship/verdict_income_salary.py': 'the verdict reads the Income band from the card points (lazy import)',
     'apps/scholarship/serializers/documents.py': 'serves the v1.1 chips (card_chips) to the officer (ruling Q7 a)',
     'apps/scholarship/model_table.py': 'names the card files as strings so the verdict digest moves',
     # #90 P2c: the consent gate and the card notes read the card bands.

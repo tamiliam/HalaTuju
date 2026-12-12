@@ -1,6 +1,6 @@
 """Income card points: the Income weights and the route choice of key document v1.2 (request #90 P2f2),
 halatuju_api/docs/card-points-system.html, section "Income". LIVE since P2f2c: the Income band
-(``verdict_income_salary.place_income_card``), on the entries ``card_chips.income_card_input`` builds. The
+(``verdict_income_salary.place_income_card``), on the entries ``card_chips_income.income_card_input`` builds. The
 consent gate does not call this module.
 
 Pure, like ``card_points``: it reads chip rows (``(key, status, reason, capped)``, the chip modules' row
