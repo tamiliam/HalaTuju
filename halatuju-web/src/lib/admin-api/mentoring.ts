@@ -91,6 +91,8 @@ export interface ScholarMentoring {
   concern?: { count: number; raised_at: string } | null
   /** Only on an assign's answer: whether "You have a mentor" went. */
   emailed?: boolean | null
+  /** S6e: the note the previous mentor's change / end left for the CURRENT one ('' or absent: none). */
+  handover_note?: string
 }
 
 const base = (id: number) => `/api/v1/admin/scholarship/scholars/${id}/mentoring/`
@@ -102,7 +104,8 @@ export async function getScholarMentoring(id: number, options?: ApiOptions) {
 /** Assign or change. Refusals arrive as `code`: mentor_not_found, mentor_inactive, own_application,
  *  already_assigned, file_closed, conflict, too_long. */
 export async function assignMentor(
-  id: number, body: { mentor_id: number; reason: string; email_student: boolean }, options?: ApiOptions,
+  id: number, body: { mentor_id: number; reason: string; email_student: boolean; handover_note?: string },
+  options?: ApiOptions,
 ) {
   return adminMutate<ScholarMentoring>(`${base(id)}assign/`, 'POST', body, options)
 }
@@ -112,7 +115,7 @@ export async function handleMentorConcern(id: number, options?: ApiOptions) {
   return adminMutate<ScholarMentoring>(`${base(id)}handle-concern/`, 'POST', {}, options)
 }
 
-export async function endMentoring(id: number, body: { reason: string }, options?: ApiOptions) {
+export async function endMentoring(id: number, body: { reason: string; handover_note?: string }, options?: ApiOptions) {
   return adminMutate<ScholarMentoring>(`${base(id)}end/`, 'POST', body, options)
 }
 

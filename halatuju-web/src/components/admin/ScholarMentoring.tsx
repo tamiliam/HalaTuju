@@ -52,8 +52,10 @@ export function helpLine(t: T, h: Payload['asked_for_help'] | undefined): string
 
 function AssignForm({ t, data, changing, busy, onSubmit, onCancel }: {
   t: T; data: Payload; changing: boolean; busy: boolean
-  onSubmit: (b: { mentor_id: number; reason: string; email_student: boolean }) => void; onCancel: () => void
+  onSubmit: (b: { mentor_id: number; reason: string; email_student: boolean; handover_note?: string }) => void
+  onCancel: () => void
 }) {
+  const [handover, setHandover] = useState('')
   const choices = data.assignable.filter((m) => m.id !== data.current?.mentor_id)
   const [mentorId, setMentorId] = useState<number | null>(choices[0]?.id ?? null)
   const [reason, setReason] = useState('')
@@ -93,10 +95,11 @@ function AssignForm({ t, data, changing, busy, onSubmit, onCancel }: {
           ? t(`${K}.form.changeNote`, { name: data.current.name })
           : t(`${K}.form.assignNote`)}
       </p>
+      {changing && <HandoverField t={t} value={handover} onChange={setHandover} />}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={PRIMARY} disabled={busy || mentorId === null}
           onClick={() => mentorId !== null && onSubmit({ mentor_id: mentorId, reason: reason.trim(),
-            email_student: data.email_switch_on && email })}>
+            email_student: data.email_switch_on && email, ...(changing ? { handover_note: handover.trim() } : {}) })}>
           {t(`${K}.form.assign`)}
         </button>
         <button type="button" className={SECONDARY} onClick={onCancel}>{t(`${K}.cancel`)}</button>
@@ -105,10 +108,22 @@ function AssignForm({ t, data, changing, busy, onSubmit, onCancel }: {
   )
 }
 
+/** S6e: the handover note for the next mentor, written on Change / End (the server's `handover_note`). */
+function HandoverField({ t, value, onChange }: { t: T; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm font-medium text-ground-700" data-testid="mentoring-handover-field">
+      {t(`${K}.handover.label`)}
+      <textarea className={FIELD} rows={3} value={value} maxLength={1000} onChange={(e) => onChange(e.target.value)}
+        placeholder={t(`${K}.handover.placeholder`)} />
+    </label>
+  )
+}
+
 function EndForm({ t, name, busy, onSubmit, onCancel }: {
-  t: T; name: string; busy: boolean; onSubmit: (reason: string) => void; onCancel: () => void
+  t: T; name: string; busy: boolean; onSubmit: (reason: string, handover: string) => void; onCancel: () => void
 }) {
   const [reason, setReason] = useState('')
+  const [handover, setHandover] = useState('')
   return (
     <section aria-label={t(`${K}.end.title`)} className={`${CARD} flex max-w-3xl flex-col gap-3`}
       data-testid="mentoring-end-form">
@@ -117,9 +132,10 @@ function EndForm({ t, name, busy, onSubmit, onCancel }: {
         {t(`${K}.form.reason`)}
         <input className={FIELD} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </label>
+      <HandoverField t={t} value={handover} onChange={setHandover} />
       <p className="text-xs text-ground-600">{t(`${K}.end.note`, { name })}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={PRIMARY} disabled={busy} onClick={() => onSubmit(reason.trim())}>
+        <button type="button" className={PRIMARY} disabled={busy} onClick={() => onSubmit(reason.trim(), handover.trim())}>
           {t(`${K}.end.confirm`)}
         </button>
         <button type="button" className={SECONDARY} onClick={onCancel}>{t(`${K}.cancel`)}</button>
@@ -194,6 +210,22 @@ function MeetingForm({ t, busy, onSubmit, onCancel }: {
  * S7c: a meeting the MENTOR logged reads "logged by <name> (mentor)"; a concern they raised shows a
  * "Mentor concerned" chip on that meeting and at the top, where "Mark as handled" clears every open one.
  */
+/** S6e (plan 3a, M1): the strip at the top of the tab — last met, next due, the agreed next step. Last met and the
+ *  step come from the newest SERVED meeting; "next due" only when the server serves `next_meeting_due`. */
+function RhythmStrip({ t, data }: { t: T; data: Payload }) {
+  const newest = [...data.meetings].sort((a, b) => (a.met_on < b.met_on ? 1 : -1))[0]
+  const due = (data as { next_meeting_due?: string | null }).next_meeting_due
+  const items = [
+    t(`${K}.rhythm.lastMet`, { date: newest ? formatDate(newest.met_on) : t(`${K}.rhythm.never`) }),
+    due ? t(`${K}.rhythm.nextDue`, { date: formatDate(due) }) : '',
+    newest?.next_step ? t(`${K}.rhythm.nextStep`, { step: newest.next_step }) : '',
+  ].filter(Boolean)
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-ground-50 px-3 py-2 text-sm text-ground-700"
+      data-testid="mentoring-rhythm">{items.map((x) => <span key={x}>{x}</span>)}</p>
+  )
+}
+
 export default function ScholarMentoring({ id, token }: { id: number; token: string | null }) {
   const { t } = useT()
   const [data, setData] = useState<Payload | null>(null)
@@ -234,6 +266,7 @@ export default function ScholarMentoring({ id, token }: { id: number; token: str
         </p>
       )}
       {data.file_closed && <p className="text-sm text-ground-600" data-testid="mentoring-read-only">{t(`${K}.readOnly`)}</p>}
+      <RhythmStrip t={t} data={data} />
 
       {data.concern && (
         <section role="status" data-testid="mentoring-concern"
@@ -311,6 +344,13 @@ export default function ScholarMentoring({ id, token }: { id: number; token: str
         </section>
       )}
 
+      {data.handover_note && (
+        <section className={`${CARD} flex max-w-3xl flex-col gap-1`} data-testid="mentoring-handover-note"
+          aria-label={t(`${K}.handover.title`)}>
+          <h2 className="text-sm font-semibold text-ground-900">{t(`${K}.handover.title`)}</h2>
+          <p className="whitespace-pre-line text-sm text-ground-700">{data.handover_note}</p>
+        </section>
+      )}
       {mode === 'assign' && token && (
         <AssignForm t={t} data={data} changing={!!cur} busy={busy} onCancel={() => setMode('view')}
           onSubmit={(b) => run(() => assignMentor(id, b, { token }),
@@ -318,7 +358,7 @@ export default function ScholarMentoring({ id, token }: { id: number; token: str
       )}
       {mode === 'end' && cur && token && (
         <EndForm t={t} name={cur.name} busy={busy} onCancel={() => setMode('view')}
-          onSubmit={(reason) => run(() => endMentoring(id, { reason }, { token }),
+          onSubmit={(reason, handover) => run(() => endMentoring(id, { reason, handover_note: handover }, { token }),
             () => t(`${K}.done.ended`, { name: cur.name }))} />
       )}
 

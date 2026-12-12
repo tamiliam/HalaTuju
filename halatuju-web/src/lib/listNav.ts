@@ -46,6 +46,8 @@ export interface ListNavPosition {
 export const REQUESTS_LIST_NAV = 'requests'
 /** The Applications list's key. */
 export const SCHOLARSHIP_LIST_NAV = 'scholarship'
+/** The Scholars list's key (S6e: the list writes it, the scholar file reads it). */
+export const SCHOLARS_LIST_NAV = 'scholars'
 
 const PREFIX = 'halatuju_list_nav:'
 

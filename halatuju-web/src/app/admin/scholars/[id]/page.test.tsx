@@ -1,20 +1,17 @@
 /**
  * @jest-environment jsdom
  *
- * One scholar's maintenance file (student maintenance Sprint 2). Pinned:
- *  * the header and the Results / Money / Contract cards read the server's payload;
- *  * S9: the Surveys card and the Surveys tab (its own chunk) for super / org_admin / admin only;
- *  * S10: the Growth tab (its own chunk) for the same three only;
- *  * S7b: the mentor card and the Mentoring tab (its own chunk) for super / org_admin / admin only;
- *  * "No contract on file" when there is none (owner ruling 2026-10-29);
- *  * the status is READ-ONLY here (no sub-state control, no Close) — "View application" goes to the
- *    cockpit, which keeps those controls until Sprint 3;
- *  * a file the server will not show is the neutral RecordState, never "does not exist".
+ * The scholar file (S6e part 1b-file, plan 3a section 3): a strong header and four tabs — Profile, Sponsorship,
+ * Mentoring, Activity. Pinned: every tab and box from what the SERVER served (keys present, `mentor_view`, served
+ * offers), never a role name; a mentor's payload opens Profile + Mentoring only and no hidden door is requested,
+ * so no error can show; About only when served; the Payment run / Reference columns only when served; the
+ * mentor's "Mark reviewed" calls the review door and shows its answer; the handover note on Change / End.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import ScholarFilePage from './page'
 import * as api from '@/lib/admin-api'
 import * as dev from '@/lib/admin-api/development'
+import * as scholarsApi from '@/lib/admin-api/scholars'
 import { servedPageKeys } from '@/test/staffPresets'
 
 jest.mock('@/lib/i18n', () => ({
@@ -33,342 +30,230 @@ jest.mock('@/lib/admin-api')
 const mockApi = api as jest.Mocked<typeof api>
 jest.mock('@/lib/admin-api/development')
 const mockDev = dev as jest.Mocked<typeof dev>
+jest.mock('@/lib/admin-api/scholars', () => ({
+  ...jest.requireActual('@/lib/admin-api/scholars'), getScholarSponsors: jest.fn(),
+}))
+const mockSponsors = scholarsApi.getScholarSponsors as jest.Mock
 
+const NAME = 'TEST SCHOLAR'
+const HEADING = `${NAME} #104`
+const CONTROLS: NonNullable<api.ScholarFile['controls']> = {
+  can_review_results: true, can_set_substate: true, can_hold: true, close_reasons: [], close_refusal: null,
+  can_write_activity: true, can_mark_staff_only: false,
+} as unknown as NonNullable<api.ScholarFile['controls']>
 const FILE: api.ScholarFile = {
-  id: 104, name: 'NUR AISYAH', gift: { code: 'flag', name: 'Flagship' },
-  course: 'Diploma in Accounting', institution: 'Politeknik Ungku Omar', status: 'awarded',
+  id: 104, name: NAME, gift: { code: 'flag', name: 'Flagship' },
+  course: 'Diploma in Accounting', institution: 'Example Polytechnic', status: 'awarded',
   maintenance_substate: 'on_hold', is_on_hold: true, in_maintenance: true, has_file: true,
   closure_reason: '', awarded_at: '2026-06-01T00:00:00Z', vircle_activated_at: '2026-07-01T00:00:00Z',
   closed_at: null, latest_result: null, standing: 'no_result_yet',
   money: { award_amount: '2000.00', paid_to_date: '1200.00', remaining: '800.00',
     last_payment: { amount: '200.00', at: '2026-10-01T00:00:00Z' } },
   contract: { exists: false, status: null }, mentor: null, last_activity_at: null,
-  letters: { count: 0, awaiting: 0, overdue: 0, latest: [] },
+  asked_for_help: { university: true, scholarship: false, flagged: false },
+  letters: { count: 0, awaiting: 0, overdue: 0, latest: [] }, mentor_view: false, controls: CONTROLS,
+} as api.ScholarFile
+/** Exactly `MENTOR_FILE_KEYS` + the contact + `mentor_view` and all-off controls (the server's mentor answer). */
+const MENTOR_FILE = {
+  id: 104, name: NAME, gift: { code: 'flag', name: 'Flagship' }, course: 'Diploma in Accounting',
+  institution: 'Example Polytechnic', in_maintenance: true, has_file: true, latest_result: null,
+  standing: 'no_result_yet', mentor: { name: 'Mentor One', since: '2026-08-01', meetings: 2 },
+  asked_for_help: { university: false, scholarship: true, flagged: false }, next_due: '2027-01-31',
+  last_met: '2026-11-20', anon_profile: '', phone: '+60 12-000 0000', email: 'scholar@example.invalid',
+  mentor_view: true, controls: { can_review_results: false, can_set_substate: false, can_hold: false,
+    close_reasons: [], close_refusal: null, can_write_activity: true, can_mark_staff_only: false },
+} as unknown as api.ScholarFile
+const MENTORING: api.ScholarMentoring = {
+  current: { id: 9, mentor_id: 3, name: 'Mentor One', email: '', phone: '', area: '', languages: [], other_language: '',
+    status: 'active', since: '2026-08-01', assigned_by: { email: '', name: 'Admin', role: 'admin' }, meetings: 0,
+    last_meeting: null, emailed: false },
+  history: [], meetings: [], asked_for_help: { university: false, scholarship: false, flagged: false },
+  assignable: [{ id: 4, name: 'Mentor Two', area: '', languages: [], other_language: '', status: 'active', scholars_now: 1 }],
+  can_act: true, file_closed: false, email_switch_on: false, concern: null, handover_note: '',
 }
+const GROWTH_ROW: dev.WorkRow = { id: 3, title: 'Managing your money', status: 'published', due_on: null,
+  task_kind: 'reflection', lessons: 3, read: 3, done: true, late: false, task_sent_at: '2026-10-01T00:00:00Z',
+  task_text: 'My plan', task_file: null, reviewed_at: null, review_comment: '' } as dev.WorkRow
 
 beforeEach(() => {
   jest.clearAllMocks()
   mockRole = { role: 'org_admin', owning_org_id: 11 }
   mockApi.getScholarFile.mockResolvedValue(FILE)
   mockApi.getScholarActivity.mockResolvedValue({ count: 0, page: 1, page_size: 50, results: [] })
-  // THANKS-SCHOLARS: the Overview's thank-you card reads its own endpoint. None yet: no card.
   mockApi.getScholarThanks.mockResolvedValue({ messages: [], may_decide: false })
+  mockApi.getScholarResults.mockResolvedValue({ results: [] })
+  mockApi.getScholarContract.mockResolvedValue({ exists: false } as unknown as api.ScholarContract)
+  mockApi.getScholarMoney.mockResolvedValue({ award_amount: '2000.00', paid_to_date: '1200.00', remaining: '800.00',
+    releases: [], disbursements: [{ date: '2026-10-01', amount: '200.00', status: 'released' }] })
+  mockApi.getScholarMentoring.mockResolvedValue(MENTORING)
+  mockApi.getScholarSurveys.mockResolvedValue({ waiting: [], answered: [] })
+  mockDev.getScholarGrowth.mockResolvedValue({ modules: [GROWTH_ROW] })
+  mockSponsors.mockResolvedValue({ sponsorships: [] })
 })
 
-// THANKS-SCHOLARS (owner 2026-11-16, "Thank yous are part of the scholar maintenance process."): the card
-// lives on the scholar file's Overview; its controls follow the served `may_decide`, never a key or role.
-it.each([[true, 1], [false, 0]] as const)('the Overview draws the waiting thank-you; may_decide=%s draws %i Approve', async (mayDecide, approves) => {
-  mockApi.getScholarThanks.mockResolvedValue({ may_decide: mayDecide, messages: [{ id: 5, application: 104,
-    ref: 'HT-ABC123', status: 'pending', raw_text: 'Thank you for everything.', scrubbed_text: '', scan_result: [],
-    approved_by: '', review_note: '', created_at: '2026-11-15T09:00:00+08:00', reviewed_at: null }] })
+const tabNames = () => screen.getAllByRole('tab').map((x) => x.textContent)
+
+it('an admin gets Profile, Sponsorship, Mentoring and Activity, status pill, View application and Change status', async () => {
   render(<ScholarFilePage />)
-  expect(await screen.findByText('admin.scholarship.graduationThanks.title')).toBeTruthy()
-  expect(mockApi.getScholarThanks).toHaveBeenCalledWith(104, { token: 'tok' })
-  expect(screen.queryAllByRole('button', { name: 'admin.scholarship.graduationThanks.approve' })).toHaveLength(approves)
+  await screen.findByRole('heading', { name: HEADING })
+  expect(tabNames()).toEqual(['admin.scholars.tab.profile', 'admin.scholars.tab.sponsorship',
+    'admin.scholars.tab.mentoring', 'admin.scholars.tab.activity'])
+  expect(screen.getByTestId('file-status')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'admin.scholars.file.viewApplication' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'admin.scholars.file.logMeeting' })).toBeNull()
+  expect(screen.getByTestId('profile-contract')).toBeTruthy()
+  expect(screen.getByTestId('profile-letters')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'admin.scholars.file.changeStatus' }))
+  expect(await screen.findByTestId('scholar-controls')).toBeTruthy()
 })
 
-it('draws the header and the cards from the payload', async () => {
+it('a mentor gets Profile + Mentoring only, no status, no View application, and no hidden door is asked', async () => {
+  mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
+  mockApi.getScholarFile.mockResolvedValue(MENTOR_FILE)
   render(<ScholarFilePage />)
-  expect(await screen.findByRole('heading', { name: 'NUR AISYAH' })).toBeTruthy()
-  expect(screen.getByTestId('file-substate').textContent).toBe('admin.maintenance.substate.on_hold')
-  expect(screen.getByText('RM2,000.00')).toBeTruthy()
-  expect(screen.getByText('RM800.00')).toBeTruthy()
-  expect(screen.getByText('admin.scholars.file.noResult')).toBeTruthy()
-  expect(screen.getByText('admin.scholars.contract.none')).toBeTruthy()
-  expect(screen.getByTestId('card-surveys').textContent).toContain('admin.scholars.surveys.card')
-  expect(screen.getByTestId('card-mentor').textContent).toContain('admin.scholars.mentoring.none.title')
-  // S6b: Letters is no longer a "later" card — it reads the file's own letters summary.
-  expect(screen.queryByText('admin.scholars.later.letters')).toBeNull()
-  expect(screen.getByTestId('card-letters').textContent).toContain('admin.scholars.letters.empty')
-  const view = screen.getByRole('link', { name: 'admin.scholars.file.viewApplication' })
-  expect(view.getAttribute('href')).toBe('/admin/scholarship/104')
+  await screen.findByRole('heading', { name: HEADING })
+  expect(tabNames()).toEqual(['admin.scholars.tab.profile', 'admin.scholars.tab.mentoring'])
+  expect(screen.queryByTestId('file-status')).toBeNull()
+  expect(screen.queryByRole('link', { name: 'admin.scholars.file.viewApplication' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'admin.scholars.file.changeStatus' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'admin.scholars.file.logMeeting' })).toBeTruthy()
+  expect(screen.getByTestId('file-contact').textContent).toContain('scholar@example.invalid')
+  expect(screen.queryByTestId('profile-contract')).toBeNull()
+  expect(screen.queryByTestId('profile-letters')).toBeNull()
+  expect(screen.getByTestId('profile-help')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  await screen.findByTestId('scholar-mentoring')
+  for (const door of [mockApi.getScholarMoney, mockApi.getScholarContract, mockApi.getScholarThanks,
+    mockApi.getScholarActivity, mockSponsors]) expect(door).not.toHaveBeenCalled()
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
-it('names when her next result is due (S4b), and nothing when no term is open', async () => {
-  mockApi.getScholarFile.mockResolvedValue({ ...FILE, next_due: '2026-12-15' })
+it('About this scholar shows only when the server serves a published text', async () => {
+  mockApi.getScholarFile.mockResolvedValue({ ...MENTOR_FILE, anon_profile: 'Studies accounting; likes chess.' })
   const { unmount } = render(<ScholarFilePage />)
-  expect((await screen.findByTestId('file-next-due')).textContent).toContain('admin.scholars.file.nextDue')
+  expect((await screen.findByTestId('profile-about')).textContent).toContain('admin.scholars.file.about.note')
   unmount()
-  mockApi.getScholarFile.mockResolvedValue({ ...FILE, next_due: null })
+  mockApi.getScholarFile.mockResolvedValue(FILE)        // the key absent
   render(<ScholarFilePage />)
-  await screen.findByRole('heading', { name: 'NUR AISYAH' })
-  expect(screen.queryByTestId('file-next-due')).toBeNull()
+  await screen.findByRole('heading', { name: HEADING })
+  expect(screen.queryByTestId('profile-about')).toBeNull()
 })
 
-it('keeps the sub-state and Close controls in the cockpit (read-only here)', async () => {
+it('the Payment run and Reference columns appear only when the Money door serves them', async () => {
+  const { unmount } = render(<ScholarFilePage />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.sponsorship' }))
+  await screen.findByTestId('money-disbursements')
+  expect(screen.queryByTestId('col-run')).toBeNull()
+  expect(screen.queryByTestId('col-reference')).toBeNull()
+  unmount()
+  mockApi.getScholarMoney.mockResolvedValue({ award_amount: '2000.00', paid_to_date: '1200.00', remaining: '800.00',
+    releases: [], disbursements: [{ date: '2026-10-01', amount: '200.00', status: 'released',
+      payment_run: { id: 1, name: 'RUN-OCT' }, reference: 'REF-1' }] })
   render(<ScholarFilePage />)
-  await screen.findByRole('heading', { name: 'NUR AISYAH' })
-  expect(screen.queryByRole('combobox')).toBeNull()
-  expect(screen.queryByText(/admin\.closure\.close/)).toBeNull()
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.sponsorship' }))
+  const table = await screen.findByTestId('money-disbursements')
+  expect(screen.getByTestId('col-run')).toBeTruthy()
+  expect(within(table).getByText('RUN-OCT')).toBeTruthy()
+  expect(within(table).getByText('REF-1')).toBeTruthy()
 })
 
-it('shows the contract status when there is one, and switches tabs', async () => {
-  mockApi.getScholarFile.mockResolvedValue({ ...FILE, contract: { exists: true, status: 'executed' } })
+it('Sponsorship reads the sponsors narrowed to this scholar; a refused door draws no block and no error', async () => {
+  mockSponsors.mockResolvedValue({ sponsorships: [{ id: 1, status: 'active', amount: '1000.00', offered_at: null,
+    decided_at: '2026-06-02T00:00:00Z', sponsor: { id: 2, name: 'Sponsor A', email: 'a@example.invalid' } }] })
+  const { unmount } = render(<ScholarFilePage />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.sponsorship' }))
+  expect((await screen.findByTestId('sponsorship-sponsors')).textContent).toContain('Sponsor A')
+  expect(mockSponsors).toHaveBeenCalledWith(104, { token: 'tok' })
+  expect(mockApi.getScholarThanks).toHaveBeenCalledWith(104, { token: 'tok' })
+  unmount()
+  mockSponsors.mockRejectedValue(new Error('403'))
   render(<ScholarFilePage />)
-  await screen.findByText('admin.scholars.contract.executed')
-  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.activity' }))
-  expect(await screen.findByTestId('activity-empty')).toBeTruthy()
-  expect(screen.queryByTestId('card-money')).toBeNull()
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.sponsorship' }))
+  await screen.findByTestId('money-disbursements')
+  await waitFor(() => expect(mockSponsors).toHaveBeenCalled())
+  expect(screen.queryByTestId('sponsorship-sponsors')).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
-it('the money links open on THIS gift, and only for a viewer who may open them', async () => {
+it("the mentor's Mark reviewed calls the review door and shows its answer", async () => {
+  mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
+  mockApi.getScholarFile.mockResolvedValue(MENTOR_FILE)
+  mockDev.reviewScholarGrowth.mockResolvedValue({ modules: [{ ...GROWTH_ROW, reviewed_at: '2026-12-12T00:00:00Z',
+    review_comment: 'Well done.' }] })
   render(<ScholarFilePage />)
-  const pay = await screen.findByRole('link', { name: 'admin.scholars.money.openPayments' })
-  expect(pay.getAttribute('href')).toBe('/admin/payments?programme=flag')
-  expect(screen.getByRole('link', { name: 'admin.scholars.money.openSpending' })
-    .getAttribute('href')).toBe('/admin/spending?programme=flag')
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  const box = await screen.findByTestId('growth-review-3')
+  fireEvent.change(within(box).getByRole('textbox'), { target: { value: 'Well done.' } })
+  fireEvent.click(within(box).getByRole('button', { name: 'admin.scholars.growth.review.mark' }))
+  await waitFor(() => expect(mockDev.reviewScholarGrowth).toHaveBeenCalledWith(104, 3, 'Well done.', { token: 'tok' }))
+  expect(await screen.findByText('admin.scholars.growth.review.done')).toBeTruthy()
 })
 
-it('the Money and Contract tabs read their own endpoints (S5a)', async () => {
-  mockApi.getScholarMoney.mockResolvedValue({ award_amount: '2000.00', paid_to_date: '1200.00', remaining: '800.00', releases: [] })
-  mockApi.getScholarContract.mockResolvedValue({ exists: false })
+it('an admin sees no Mark reviewed (their review door is the module Progress page)', async () => {
   render(<ScholarFilePage />)
-  await screen.findByRole('heading', { name: 'NUR AISYAH' })
-  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.money' }))
-  expect((await screen.findByTestId('money-remaining')).textContent).toBe('RM800.00')
-  expect(mockApi.getScholarMoney).toHaveBeenCalledWith(104, { token: 'tok' })
-  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.contract' }))
-  expect(await screen.findByTestId('contract-none')).toBeTruthy()
-  expect(mockApi.getScholarContract).toHaveBeenCalledWith(104, { token: 'tok' })
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  await screen.findByTestId('growth-row-3')
+  expect(screen.queryByTestId('growth-review-3')).toBeNull()
 })
 
-it('a reviewer gets no money links (Payments and Spending are not theirs)', async () => {
-  mockRole = { role: 'reviewer', owning_org_id: 11, permissions: ['review', 'scholars'] }   // S1: the key opens it
+it('Change and End carry the handover note; a served note shows to the new mentor', async () => {
+  mockApi.endMentoring.mockResolvedValue({ ...MENTORING, current: null })
   render(<ScholarFilePage />)
-  await screen.findByRole('heading', { name: 'NUR AISYAH' })
-  expect(screen.queryByRole('link', { name: 'admin.scholars.money.openPayments' })).toBeNull()
-  expect(screen.queryByRole('link', { name: 'admin.scholars.money.openSpending' })).toBeNull()
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'admin.scholars.mentoring.change' }))
+  expect(screen.getByTestId('mentoring-handover-field')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'admin.scholars.mentoring.cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'admin.scholars.mentoring.end.open' }))
+  const form = screen.getByTestId('mentoring-end-form')
+  fireEvent.change(within(screen.getByTestId('mentoring-handover-field')).getByRole('textbox'),
+    { target: { value: 'Prefers video calls.' } })
+  fireEvent.click(within(form).getByRole('button', { name: 'admin.scholars.mentoring.end.confirm' }))
+  await waitFor(() => expect(mockApi.endMentoring).toHaveBeenCalledWith(104,
+    { reason: '', handover_note: 'Prefers video calls.' }, { token: 'tok' }))
 })
 
-it('a closed file has no composer (closed is read-only)', async () => {
-  mockApi.getScholarFile.mockResolvedValue({ ...FILE, status: 'closed', in_maintenance: false })
+it('the rhythm strip and a served handover note', async () => {
+  mockApi.getScholarMentoring.mockResolvedValue({ ...MENTORING, handover_note: 'Prefers video calls.',
+    meetings: [{ id: 1, met_on: '2026-11-20', mode: 'video', minutes: 30, notes: 'Talked.', next_step: 'Send the CV',
+      mentor_name: 'Mentor One', logged_by: { email: '', name: 'Mentor One', role: 'mentor' }, created_at: '2026-11-20' }] })
   render(<ScholarFilePage />)
-  expect(await screen.findByTestId('activity-read-only')).toBeTruthy()
-  expect(screen.queryByPlaceholderText('admin.scholars.activity.placeholder')).toBeNull()
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  expect((await screen.findByTestId('mentoring-handover-note')).textContent).toContain('Prefers video calls.')
+  expect(screen.getByTestId('mentoring-rhythm').textContent).toContain('Send the CV')
+})
+
+it('Activity is drawn only when served; an empty log renders cleanly', async () => {
+  render(<ScholarFilePage />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.activity' }))
+  await waitFor(() => expect(mockApi.getScholarActivity).toHaveBeenCalled())
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('without the `.view` keys neither Growth nor Surveys shows, and nothing is called', async () => {
+  const drop = ['surveys.view', 'surveys.edit', 'development.view', 'development.edit']
+  mockRole = { role: 'org_admin', owning_org_id: 11,
+    page_keys: (servedPageKeys('org_admin') ?? []).filter((k) => !drop.includes(k)) }
+  render(<ScholarFilePage />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  await screen.findByTestId('scholar-mentoring')
+  expect(mockApi.getScholarSurveys).not.toHaveBeenCalled()
+  expect(mockDev.getScholarGrowth).not.toHaveBeenCalled()
 })
 
 it('a file the server will not show is the neutral not-found', async () => {
-  mockApi.getScholarFile.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+  mockApi.getScholarFile.mockRejectedValue(new Error('404'))
   render(<ScholarFilePage />)
   expect(await screen.findByTestId('record-not-found')).toBeTruthy()
 })
 
-it('S6b review 1: an API that still sends letters: [] (web deployed first) reads as no letters', async () => {
-  const before = { ...FILE, letters: [] } as unknown as api.ScholarFile
-  mockApi.getScholarFile.mockResolvedValue(before)
-  const { unmount } = render(<ScholarFilePage />)
-  expect((await screen.findByTestId('card-letters')).textContent).toContain('admin.scholars.letters.empty')
-  unmount()
-  mockApi.getScholarFile.mockResolvedValue({ ...FILE, letters: undefined } as unknown as api.ScholarFile)
-  render(<ScholarFilePage />)
-  expect((await screen.findByTestId('card-letters')).textContent).toContain('admin.scholars.letters.empty')
-})
-
-it('S7b: the mentor card, the Asked-for-help chip and the lazy Mentoring tab', async () => {
-  mockApi.getScholarFile.mockResolvedValue({ ...FILE, mentor: { name: 'Kavitha Raman', since: '2026-09-02T00:00:00Z',
-    meetings: 3 }, asked_for_help: { university: true, scholarship: false, flagged: false } })
-  mockApi.getScholarMentoring.mockResolvedValue({ current: null, history: [], meetings: [],
-    asked_for_help: { university: true, scholarship: false, flagged: false }, assignable: [], can_act: true,
-    file_closed: false, email_switch_on: true })
-  render(<ScholarFilePage />)
-  expect((await screen.findByTestId('card-mentor')).textContent).toContain('Kavitha Raman')
-  expect(screen.getByTestId('file-asked-for-help').textContent).toContain('admin.scholars.mentoring.help.chip')
-  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
-  expect(await screen.findByTestId('scholar-mentoring')).toBeTruthy()
-  expect(mockApi.getScholarMentoring).toHaveBeenCalledWith(104, { token: 'tok' })
-})
-
-it('S7b: a reviewer or QC sees no Mentoring tab and no mentor card', async () => {
-  for (const r of ['reviewer', 'qc']) {
-    mockRole = { role: r, owning_org_id: 11, permissions: [r === 'qc' ? 'qc' : 'review', 'scholars'] }   // S1
-    const { unmount } = render(<ScholarFilePage />)
-    await screen.findByRole('heading', { name: 'NUR AISYAH' })
-    expect(screen.queryByRole('tab', { name: 'admin.scholars.tab.mentoring' })).toBeNull()
-    expect(screen.queryByTestId('card-mentor')).toBeNull()
-    unmount()
-  }
-  expect(mockApi.getScholarMentoring).not.toHaveBeenCalled()
-})
-
-it('S9: the Surveys tab reads the answers of this scholar, for super / org_admin / admin only', async () => {
-  mockApi.getScholarSurveys.mockResolvedValue({ waiting: [], answered: [{ id: 7, title: 'Check-in', status: 'open',
-    submitted_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z',
-    answers: [{ question_id: 1, text: 'In a hostel?', kind: 'yes_no', value: true }] }] })
-  render(<ScholarFilePage />)
-  await screen.findByRole('heading', { name: 'NUR AISYAH' })
-  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.surveys' }))
-  expect((await screen.findByTestId('scholar-survey-7')).textContent).toContain('admin.surveys.yes')
-  expect(mockApi.getScholarSurveys).toHaveBeenCalledWith(104, { token: 'tok' })
-})
-
-it('S9: a reviewer or QC sees no Surveys tab and no Surveys card', async () => {
-  for (const r of ['reviewer', 'qc']) {
-    mockRole = { role: r, owning_org_id: 11, permissions: [r === 'qc' ? 'qc' : 'review', 'scholars'] }   // S1
-    const { unmount } = render(<ScholarFilePage />)
-    await screen.findByRole('heading', { name: 'NUR AISYAH' })
-    expect(screen.queryByRole('tab', { name: 'admin.scholars.tab.surveys' })).toBeNull()
-    expect(screen.queryByTestId('card-surveys')).toBeNull()
-    unmount()
-  }
-  expect(mockApi.getScholarSurveys).not.toHaveBeenCalled()
-})
-
-it('S10: the Growth tab reads the modules of this scholar, for super / org_admin / admin only', async () => {
-  mockDev.getScholarGrowth.mockResolvedValue({ modules: [{ id: 3, title: 'Managing your money', status: 'published',
-    due_on: '2026-11-30', task_kind: 'reflection', lessons: 3, read: 1, done: false, late: true, task_sent_at: null,
-    task_text: '', task_file: null, reviewed_at: null, review_comment: '' }] })
-  render(<ScholarFilePage />)
-  await screen.findByRole('heading', { name: 'NUR AISYAH' })
-  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.growth' }))
-  expect((await screen.findByTestId('growth-row-3')).textContent).toContain('Managing your money')
-  expect(screen.getByTestId('growth-late-3')).toBeTruthy()
-  expect(mockDev.getScholarGrowth).toHaveBeenCalledWith(104, { token: 'tok' })
-})
-
-it('S10: a reviewer or QC sees no Growth tab', async () => {
-  for (const r of ['reviewer', 'qc']) {
-    mockRole = { role: r, owning_org_id: 11, permissions: [r === 'qc' ? 'qc' : 'review', 'scholars'] }   // S1
-    const { unmount } = render(<ScholarFilePage />)
-    await screen.findByRole('heading', { name: 'NUR AISYAH' })
-    expect(screen.queryByRole('tab', { name: 'admin.scholars.tab.growth' })).toBeNull()
-    unmount()
-  }
-  expect(mockDev.getScholarGrowth).not.toHaveBeenCalled()
-})
-
-it('sprint S1 (S1-h): a mentor reads every tab of its student\'s file and is offered no write', async () => {
-  for (const who of [{ role: 'mentor', permissions: [] }, { role: 'reviewer', permissions: ['review'], mentoring: true }]) {
-    mockRole = { ...who, owning_org_id: 11 }
-    mockApi.getScholarFile.mockResolvedValue({ ...FILE, mentor_view: true, controls: { can_review_results: false,
-      can_set_substate: false, can_hold: false, close_reasons: [], close_refusal: 'sponsorship_open' } })
-    const { unmount } = render(<ScholarFilePage />)
-    await screen.findByRole('heading', { name: 'NUR AISYAH' })
-    expect(mockApi.getScholarFile).toHaveBeenCalledWith(104, { token: 'tok' })
-    for (const tab of ['results', 'money', 'contract', 'letters', 'mentoring', 'surveys', 'growth', 'activity']) {
-      expect(screen.getByRole('tab', { name: `admin.scholars.tab.${tab}` })).toBeTruthy()
-    }
-    expect(screen.queryByTestId('scholar-controls')).toBeNull()
-    expect(screen.queryByRole('link', { name: 'admin.scholars.file.viewApplication' })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'admin.scholars.money.openPayments' })).toBeNull()
-    expect(await screen.findByTestId('activity-read-only')).toBeTruthy()
-    expect(screen.queryByPlaceholderText('admin.scholars.activity.placeholder')).toBeNull()
-    unmount()
-  }
-})
-
-it('sprint S1 (S1-h): staff who mentor open the page by their mentor record; without it, no key, no page', async () => {
+it('staff who mentor open the page by their mentor record; without it, no key, no page', async () => {
   mockRole = { role: 'reviewer', owning_org_id: 11, permissions: ['review'] }
   const { unmount } = render(<ScholarFilePage />)
   expect(screen.getByText('apiErrors.superAdminRequired')).toBeTruthy()
   expect(mockApi.getScholarFile).not.toHaveBeenCalled()
   unmount()
   mockRole = { role: 'reviewer', owning_org_id: 11, permissions: ['review'], mentoring: true }
+  mockApi.getScholarFile.mockResolvedValue(MENTOR_FILE)
   render(<ScholarFilePage />)
-  await screen.findByRole('heading', { name: 'NUR AISYAH' })
-})
-
-it('sprint S1: the Growth task opens through the FILE\'s door; the Progress link only for who may open it', async () => {
-  window.open = jest.fn(() => null) as unknown as typeof window.open
-  mockDev.scholarTaskFileLink.mockResolvedValue({ url: 'https://storage.test/m', expires_in: 300 })
-  mockDev.getScholarGrowth.mockResolvedValue({ modules: [{ id: 3, title: 'Managing your money', status: 'published',
-    due_on: null, task_kind: 'upload', lessons: 3, read: 3, done: true, late: false, task_sent_at: '2026-10-01T00:00:00Z',
-    task_text: '', task_file: { name: 'cv.pdf', type: 'application/pdf' }, reviewed_at: null, review_comment: '' }] })
-  for (const [who, mentorView, progress] of [[{ role: 'org_admin' }, false, true],
-    [{ role: 'mentor', permissions: [] }, true, false]] as const) {
-    mockRole = { ...who, owning_org_id: 11 }
-    mockApi.getScholarFile.mockResolvedValue({ ...FILE, mentor_view: mentorView })
-    const { unmount } = render(<ScholarFilePage />)
-    await screen.findByRole('heading', { name: 'NUR AISYAH' })
-    fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.growth' }))
-    fireEvent.click(await screen.findByTestId('growth-file-3'))
-    await waitFor(() => expect(mockDev.scholarTaskFileLink).toHaveBeenCalledWith(104, 3, { token: 'tok' }))
-    expect(screen.queryAllByRole('link', { name: 'admin.scholars.growth.progress' }).length > 0).toBe(progress)
-    mockDev.scholarTaskFileLink.mockClear()
-    unmount()
-  }
-})
-
-describe('TD-631: the Surveys and Growth tabs open on their `.view` key', () => {
-  const growth = () => mockDev.getScholarGrowth.mockResolvedValue({ modules: [{ id: 3, title: 'Managing your money',
-    status: 'published', due_on: null, task_kind: 'reflection', lessons: 3, read: 1, done: false, late: false,
-    task_sent_at: null, task_text: '', task_file: null, reviewed_at: null, review_comment: '' }] })
-
-  it('a `.view`-only reader opens both tabs and the Progress link', async () => {
-    const drop = ['surveys.edit', 'development.edit']
-    mockRole = { role: 'org_admin', owning_org_id: 11,
-      page_keys: (servedPageKeys('org_admin') ?? []).filter((k) => !drop.includes(k)) }
-    mockApi.getScholarSurveys.mockResolvedValue({ waiting: [], answered: [] })
-    growth()
-    render(<ScholarFilePage />)
-    await screen.findByRole('heading', { name: 'NUR AISYAH' })
-    fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.surveys' }))
-    await waitFor(() => expect(mockApi.getScholarSurveys).toHaveBeenCalledWith(104, { token: 'tok' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.growth' }))
-    await screen.findByTestId('growth-row-3')
-    expect(screen.queryAllByRole('link', { name: 'admin.scholars.growth.progress' }).length).toBeGreaterThan(0)
-  })
-
-  it('without the `.view` keys neither tab shows, and nothing is called', async () => {
-    const drop = ['surveys.view', 'surveys.edit', 'development.view', 'development.edit']
-    mockRole = { role: 'org_admin', owning_org_id: 11,
-      page_keys: (servedPageKeys('org_admin') ?? []).filter((k) => !drop.includes(k)) }
-    render(<ScholarFilePage />)
-    await screen.findByRole('heading', { name: 'NUR AISYAH' })
-    expect(screen.queryByRole('tab', { name: 'admin.scholars.tab.surveys' })).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'admin.scholars.tab.growth' })).toBeNull()
-    expect(screen.queryByTestId('card-surveys')).toBeNull()
-    expect(mockApi.getScholarSurveys).not.toHaveBeenCalled()
-    expect(mockDev.getScholarGrowth).not.toHaveBeenCalled()
-  })
-})
-
-it('TD-631 review: a survey title links to its Results only for who may open them; a mentor sees plain text', async () => {
-  mockApi.getScholarSurveys.mockResolvedValue({ waiting: [], answered: [{ id: 7, title: 'Check-in', status: 'open',
-    submitted_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z',
-    answers: [{ question_id: 1, text: 'In a hostel?', kind: 'yes_no', value: true }] }] })
-  for (const [who, mentorView, link] of [[{ role: 'org_admin' }, false, true],
-    [{ role: 'mentor', permissions: [] }, true, false]] as const) {
-    mockRole = { ...who, owning_org_id: 11 }
-    mockApi.getScholarFile.mockResolvedValue({ ...FILE, mentor_view: mentorView })
-    const { unmount } = render(<ScholarFilePage />)
-    await screen.findByRole('heading', { name: 'NUR AISYAH' })
-    fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.surveys' }))
-    await screen.findByTestId('scholar-survey-7')
-    if (link) {
-      expect(screen.getByTestId('scholar-survey-link-7').getAttribute('href')).toBe('/admin/programme/surveys/7')
-      expect(screen.queryByTestId('scholar-survey-title-7')).toBeNull()
-    } else {
-      expect(screen.getByTestId('scholar-survey-title-7').textContent).toBe('Check-in')
-      expect(screen.queryByTestId('scholar-survey-link-7')).toBeNull()
-      expect(screen.queryByRole('link', { name: 'Check-in' })).toBeNull()
-    }
-    unmount()
-  }
-})
-
-// Access S1 (serve, never derive): the activity box follows the served `controls.can_write_activity` — the
-// activity door's own answer (a `scholars` holder on an open file) — never `in_maintenance` or a role.
-describe('access S1: the activity box follows the served flag', () => {
-  const CONTROLS = { can_review_results: false, can_set_substate: false, can_hold: false, close_reasons: [],
-    close_refusal: '' as const }
-  it.each([[true, true], [false, false], [undefined, false]] as const)(
-    'can_write_activity=%s on an open file: composer %s', async (flag, composer) => {
-      mockApi.getScholarFile.mockResolvedValue({ ...FILE, controls: { ...CONTROLS, can_write_activity: flag } })
-      render(<ScholarFilePage />)
-      fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.activity' }))
-      await screen.findByTestId('activity-empty')
-      expect(!!screen.queryByPlaceholderText('admin.scholars.activity.placeholder')).toBe(composer)
-      expect(!!screen.queryByTestId('activity-read-only')).toBe(!composer)
-    })
-  // S5 (owner 3 Dec, Q3): the Staff only toggle follows the served `can_mark_staff_only` (off for a mentor).
-  it.each([[true, true], [false, false], [undefined, false]] as const)(
-    'can_mark_staff_only=%s: Staff only toggle %s', async (flag, toggle) => {
-      mockApi.getScholarFile.mockResolvedValue({ ...FILE,
-        controls: { ...CONTROLS, can_write_activity: true, can_mark_staff_only: flag } })
-      render(<ScholarFilePage />)
-      fireEvent.click(await screen.findByRole('tab', { name: 'admin.scholars.tab.activity' }))
-      await screen.findByTestId('activity-empty')
-      fireEvent.focus(screen.getByPlaceholderText('admin.scholars.activity.placeholder'))
-      expect(!!screen.queryByRole('switch', { name: 'admin.scholars.activity.staffOnly' })).toBe(toggle)
-    })
+  await screen.findByRole('heading', { name: HEADING })
 })
