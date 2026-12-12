@@ -42,7 +42,8 @@ WEIGHTS = {
     'within_limit': {'withinLimit': 2},
 }
 TRACKS = tuple(WEIGHTS)
-INCOME_PAPERS = frozenset({'str', 'income_proof', 'support_doc'})      # the papers that show an income
+#: The income papers. A route ``has_proof`` when one is on file and its earner is known.
+INCOME_PAPERS = frozenset({'str', 'income_proof', 'support_doc'})
 
 NOT_PRINTED = 'not_printed'
 #: Grey reasons that mean "not compared yet": the chip could cost points once compared, so it is never
@@ -155,8 +156,9 @@ def route_score(route: dict) -> dict:
     return {'kind': route.get('kind', ''), 'points': points, 'rule_not_met': rule,
             'band': RULE_NOT_MET if rule else _entries_band(entries),
             'not_compared': any(entry_not_compared(e) for e in entries),
-            'informal': informal_members(entries), 'has_proof': any(
-                e['track'] in INCOME_PAPERS and not e.get('missing') for e in entries), 'waiting': any(entry_waiting(e) for e in entries)}
+            'waiting': any(entry_waiting(e) for e in entries), 'informal': informal_members(entries),
+            'has_proof': any(e['track'] in INCOME_PAPERS and e.get('member') and not e.get('missing')
+                             for e in entries)}
 
 
 def _red(score) -> bool:
@@ -182,9 +184,9 @@ def choose_route(scores):
 
 
 def income_card_score(routes):
-    """``{'points', 'band', 'waiting', 'route', 'not_compared', 'informal', 'has_proof'}`` of the Income card, or None when there is
-    no route at all (the card is not asked for). ``routes``: see ``route_score``. ``waiting`` is the display
-    flag (ruling Q4), never a band."""
+    """``{'points', 'band', 'waiting', 'route', 'not_compared', 'informal', 'has_proof'}`` of the
+    Income card, or None when there is no route at all (the card is not asked for). ``routes``: see
+    ``route_score``. ``waiting`` is the display flag (ruling Q4), never a band."""
     scores = [route_score(r) for r in (routes or ()) if r and r.get('entries')]
     if not scores:
         return None

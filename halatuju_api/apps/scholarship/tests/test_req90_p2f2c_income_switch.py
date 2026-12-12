@@ -168,10 +168,15 @@ class NoRouteTests(IncomeSwitchBase):
         self.ic(app)
         self.assertEqual(self.codes(self.assertCard(app, UNVERIFIABLE)), ['income_earner_undeclared'])
 
+    def test_no_route_chosen_and_an_str_of_nobody_on_file_still_asks_whose(self):
+        app = self.app(route='', earner='', members=(), occupation='')
+        self.str_(app, member='')
+        self.assertIn('income_earner_undeclared', self.codes(self.assertCard(app, UNVERIFIABLE)))
+
 
 class InformalIncomeCapTests(IncomeSwitchBase):
-    """Owner ruling #374 (``income_declaration``): a declared amount is never Certain. Kept pending the
-    owner's answer; remove this class with ``income_informal_cap``."""
+    """Owner ruling #374 (``income_declaration``): a declared amount is never Certain. Confirmed
+    for the card points on 2026-12-12 (key document v1.3, Route 3)."""
 
     def on_a_letter(self, **kw):
         app = self.app(occupation='hawker', **kw)
@@ -226,12 +231,14 @@ class InformalIncomeCapTests(IncomeSwitchBase):
 class StrNumberOfAnotherParentTests(IncomeSwitchBase):
     def test_an_str_naming_one_parent_with_the_others_number_is_probable(self):
         """The #45 household, with no special rule (key document line 661, the points replace it): the name
-        matches, the number does not: IC No red, 3 x 1."""
-        app = self.app(route='str')
-        self.ic(app)
-        self.ic(app, 'mother', 'DEVI A/P MUTHU', '720202-14-2222')
-        self.str_(app, nric='720202-14-2222')
-        self.assertCard(app, PROBABLE, 3)
+        matches, the number does not (IC No red, 3 x 1); or the number does and the name does not."""
+        for printed in ({'nric': '720202-14-2222'}, {'name': 'DEVI A/P MUTHU'}):
+            with self.subTest(printed=printed):
+                app = self.app(route='str')
+                self.ic(app)
+                self.ic(app, 'mother', 'DEVI A/P MUTHU', '720202-14-2222')
+                self.str_(app, **printed)
+                self.assertCard(app, PROBABLE, 3)
 
 
 class AdapterFaultTests(IncomeSwitchBase):

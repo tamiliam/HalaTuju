@@ -491,8 +491,9 @@ def place_income_card(application, facts):
     ``income_earner_undeclared`` when they left none. ``income_above_b40_line`` is an award
     disqualifier read by its code, so it is on the fact exactly when the band is Rule not met: it leads
     the items then, and is dropped when a better route wins (principle 7, owner ruling q2a). In the same
-    way ``income_earner_undeclared`` is off the fact when the scored route has an income paper: the documents
-    decide (owner ruling), no route needs to be tapped. An earner's IC alone is no income paper. And ``income_informal_cap.REASON`` is
+    way ``income_earner_undeclared`` is off the fact when the scored route has a known earner's income paper:
+    the documents decide (owner ruling), no route needs to be tapped. An earner's IC alone is no income
+    paper, and an STR nobody on file matches does not say whose income it is. And ``income_informal_cap.REASON`` is
     on it exactly when the card is Probable on an informal amount."""
     from .document_snapshot import snapshot_unless_open
     for fact in facts:
