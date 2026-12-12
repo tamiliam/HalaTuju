@@ -10876,6 +10876,18 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-09 (request #90; record only).** The read-only proof (Q1 can lose 39, Q2 keep 2, Q3 gain 0, run by the lead on 9 Dec) reads the STR-route earner and the BC link only. It does not model the salary route's fallback earner roster or the genuineness aliases, so its "can lose" count is an upper bound. The code review (three rounds) found no path that adds a block. Fix idea: none needed unless a later change to these routes needs a fresh proof. *(Bug Fix lane, #90)*
 
+### [TD-973] The sign-in sync could replace a saved answer with an older browser copy ✅ RESOLVED (2026-12-12)
+
+**Closed by Data Safety S1 and S2, live 2026-12-12 (11:00 train, ebd44cb16).** The sign-in sync now fills empty fields only, and a blank save never wipes a saved answer. Plan: `docs/plans/data-safety-s1-plan.md`.
+
+### [TD-974] A results page opened from some entry points did not show the saved results ✅ RESOLVED (2026-12-12)
+
+**Closed by Data Safety S1, live 2026-12-12 (11:00 train, ebd44cb16).** Each results page now loads the saved results from every entry point, so a save keeps every other grade. Plan: `docs/plans/data-safety-s1-plan.md`.
+
+### [TD-975] The Applications read rule is stated twice in views_admin/base.py - low
+
+**Raised 2026-12-12 (Opus review of S6e 1c; not fixed, owner freeze).** `reads_application` and `_scoped_application` in `halatuju_api/apps/scholarship/views_admin/base.py` state the same rule, and the second does not call the first. The Scholars file (S6e 1c, not live yet) uses `reads_application` to decide who gets the scholar's contact details. A later tightening made only in `_scoped_application` would leave those details served to seats that the case detail refuses. Today both give the same answer. Fix idea: make `_scoped_application` decide with `reads_application(admin, app)`, after the audit, and keep the S6e equivalence test green. *(Team Work lane, S6e)*
+
 ### [TD-923] The student's copy of a document still carries raw read keys the student page does not use - low
 
 **Raised 2026-12-07 (TD-848 review round 1, outside its diff; not fixed, owner freeze).** TD-848 removed the free-text `warnings` from the student's copy of `vision_fields`. The review found that the same copy still carries other raw keys of the stored read: `authenticity.reason`, `error`, `ic_second_opinion_error`, `approval_read_error`, `capture`, `ic_second_opinion`, `_slip_ocr_diag`, `offer_reader_inputs` and `semester_reader_inputs`. Some hold free text or reader working data. The student sees only data about their own document, so this is not urgent. For the semester document's three fields, see TD-906. **Fix:** serve the student an allow-list of the keys the student pages read (`ApplicantDocumentSerializer.to_representation`, next to `_without_warnings` and `_without_institution`), with a test per student door, as `test_student_warnings_td848.py` does. Check each key against the student web code first: a key the page reads must stay. *(Bug Fix lane, TD-848)*
