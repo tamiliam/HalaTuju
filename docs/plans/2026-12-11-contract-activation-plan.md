@@ -1,15 +1,18 @@
 # Contract Activation - Implementation Plan
 
-> **DRAFT for owner review - nothing built; build starts after the release and the monthly audit.**
+> **DRAFT v2 for owner review (12 Dec 2026) - nothing built.** v2 folds in the owner's 12 Dec answers and
+> the read of the contract files. Build runs on the side (laptop, Wipe Guard), on its own branch chain,
+> once a laptop lane is free; it merges after the monthly audit.
 
-**Date:** 2026-12-11 · **Base:** origin/main d9f1193e2 · **Earlier plans:** `archive/2026-07-18-contract-module-plan.md`,
-`archive/2026-07-19-contract-golive-transition-plan.md`
+**Date:** 2026-12-11, revised 2026-12-12 · **Base:** origin/main bb652c1ca · **Earlier plans:**
+`archive/2026-07-18-contract-module-plan.md`, `archive/2026-07-19-contract-golive-transition-plan.md`
 
 ## 1. Goal
 
 Turn the bursary contract on, one gift at a time, with the lawyer's own Word document as the contract.
-Each student gets one sealed PDF: the lawyer's text with their details filled in, a signature page and a
-record page. A paid student who has not signed gets no more payments until they sign.
+The parties are **Willow Tree Berhad** and the student. Each student gets one sealed PDF: the lawyer's
+English text with their details filled in, a signature page and a record page. A paid student who has
+not signed gets no more payments until they sign.
 
 ## 2. What exists today (built in July, dark since)
 
@@ -37,12 +40,35 @@ record page. A paid student who has not signed gets no more payments until they 
 - **Emails and deadline.** With the switch on, the award email becomes a "review and sign" email with no
   check that the gift has a live contract (`sponsorship/offers.py`). The deadline arms at the separate
   sign-invitation command (which does check for a template), not at the offer email.
+- **Permissions.** The Contracts row of the permission catalogue has two powers, `contracts.view` and
+  `contracts.edit` (`courses/staff_permissions_v2.py`, `staff_tables.py` doors `contracts_read` /
+  `contracts_write`). There is no countersign power.
 - **Admin page.** `halatuju-web/src/app/admin/contracts/[id]/page.tsx`, tabs: config, clauses, quiz,
   schedule, preview, deploy.
 - **Student page.** Award page with review -> quiz -> sign (`views/award.py` `StudentAwardView`).
   Accept and decline are refused by the server while acceptance is switched off (urgent fix, 10 Dec).
 
-## 3. Gap list
+## 3. What the contract files show (read 12 Dec, short-lived agent, nothing kept)
+
+Source: the owner's download of the HalaTuju Drive folder "01 Administration and Legal / 01 BPB
+Donor-Student Agreement" (the laptop's Drive connector cannot see that Drive).
+
+- **Master** = "2026 June - BPB Student Agreement Final 280726.docx". The "... with Summary.docx" has
+  the SAME contract text plus a 14-point "Student Summary: Key Points to Keep in Mind" (about 435 words)
+  at the end. The 8 Oct PDF matches the master. English only. No images (the file size is embedded fonts).
+- **No tags today.** The fill-ins are typed text: `[Date]`, `[Student Full Name & NRIC]`,
+  `[Student Address]`, Schedule 2 `Placeholder 1-3` (government institution, programme, programme start
+  date), and Schedule 1 pre-filled (first month June 2026, 10 months, RM200 a month). No agreement
+  number. Clause 1 says the student's particulars are in Schedule 1, but Schedule 1 has no such section.
+- **Parties.** The Sponsor is an INDIVIDUAL donor, pre-filled with IC and home address; a "Successor
+  Company" may take over later (clause 7). The parent/guardian is not a party; the role is defined for
+  under-18 students. **This must change: Willow Tree Berhad is the Sponsor** (owner, 12 Dec).
+- **Signature section.** Four blocks: Student, Parent/Guardian, one Witness, Sponsor/Successor Company;
+  each a line plus Name and NRIC; no date or place.
+- **Dates.** Clause 10: the agreement "shall begin on the date first written above" = the `[Date]` at
+  the top. "Effective Date" (the date both sign) is defined in clause 1 and never used.
+
+## 4. Gap list
 
 Size: S small, M medium, L large. **[MONEY]** / **[IDENTITY]** = the money/identity rules apply
 (Opus build, fresh Opus review, owner phone check before live).
@@ -61,35 +87,42 @@ Size: S small, M medium, L large. **[MONEY]** / **[IDENTITY]** = the money/ident
 | G10 | Signature page + record page added to the PDF; one sealed PDF per student (hash recorded) | M | [IDENTITY] |
 | G11 | Key points upload; quiz made from the key points, not from clauses | M | - |
 | G12 | TD-NEW contract-identity-gate: student name + IC (and parent's for under-18) must match the documents before signing | M | [IDENTITY] |
-| G13 | TD-NEW contract-signer-org: the signer is picked from the signer org's admins (Q1), not "any super" | M | [IDENTITY] |
-| G14 | Parties = org + student (Q5); today the parent signs for every student as guarantor | M | [IDENTITY] |
-| G15 | Tamil PDF clamp: say plainly the contract is English; key points + quiz in en/ms/ta | S | - |
+| G13 | TD-NEW contract-countersign-key: a new `contracts.countersign` power decides who countersigns (D3), replacing super-only | M | [IDENTITY] |
+| G14 | Parties = Willow Tree Berhad + student (D1); adults sign alone, a parent signs only for under-18 (D2); today the parent signs for every student as guarantor | M | [IDENTITY] |
+| G15 | Tamil PDF clamp: say plainly the contract is English; key points + quiz in the student's chosen language (D5) | S | - |
 | G16 | Retire the clauses tab, the clause model and the clause-splitting import (delete replaced code) | M | - |
 | G17 | Cloud Scheduler jobs: signing reminders; the lapse job stays off until the cohort has signed | S | [MONEY] |
-| G18 | Lawyer items TD-140 (wording + e-signature) and TD-152 (who the party is) | - | legal |
+| G18 | Lawyer: Willow Tree as Sponsor, the tags, start date, e-signature, witness (Section 10); closes TD-140 and TD-152 | - | legal |
+| G19 | TD-NEW contract-party-details: Willow Tree's legal name, registration number and address held once and filled into the contract (D1) | S | - |
+| G20 | TD-NEW contract-agreement-date: the agreement date tag follows one rule (O5); the record page keeps the real signing times (D4) | S | [MONEY] |
 
-## 4. Owner decisions (final)
+## 5. Owner decisions (final)
 
 | When | Decision | Words (verbatim where quoted) |
 |------|----------|------------------------------|
 | 10 Dec 22:55 | New admin flow (slug contract-upload-final-version) | "We don't want to use the clauses tab. So there will be config, where you fill in the signatory details. Upload the final contract version. Upload key points for which quiz needs to be generated and then a preview and deploy. The schedule tab is fine." |
+| 10 Dec 23:20 | **The DocuSign model** (the template style, not the service) | "I like the docusign model" - shown a Word template with merge tags filled per person. |
 | 10 Dec 23:58 | Tags | "tags yes" - the lawyer's Word file uses tags from a FIXED system list; the system fills them from the checked profile, converts to PDF, adds a signature page and a record page; one sealed PDF per student; an upload with an unknown tag is refused. |
-| Q1 | Signer | A dropdown of admins of the organisation that gives the scholarship (signer org); the chosen person signs for the org. |
+| Q1 | Signer | ~~A dropdown of admins of the signer org.~~ **Replaced by D3 (12 Dec).** |
 | Q2 | Paid, unsigned | A paid student with no contract gets no more payments until they sign. |
 | Q3 | Scope | The contract is turned on per gift. |
 | Q4 | Deadline | The signing deadline starts at the offer email. |
-| Q5 | Parties | Org + student; the org name is in the config; the lawyer must agree. |
+| Q5 | Parties | Org + student; the org name is in the config; the lawyer must agree. **Named by D1.** |
 | 10 Dec 16:10 | Identity gate (slug contract-identity-gate) | Before signing, the profile name + IC (and for under-18 the parent's name + IC) must match the documents. Worked example: application 731 (name on record wrong). |
-| - | Timing | Build only after the current release and the monthly audit. |
+| 12 Dec | **D1 Parties** | "The contract will be between willow tree and student." Willow Tree Berhad, 202601048836 (1710931-P), company limited by guarantee, incorporated 26 Nov 2026 (SSM notice). Registered address: not on the SSM papers; to come from the owner or lawyer. |
+| 12 Dec | **D2 Adults** | "For adult students, students sign." A parent signs only for under-18 (was O1, option A). |
+| 12 Dec | **D3 Countersign** | "This should be part of the permissions system under contract page." Who may countersign = a power on the Contracts row (was O4). |
+| 12 Dec | **D4 Paid students** | "The contract will be backdated. Don't worry about the wording. The contract's wording is not our concern." |
+| 12 Dec | **D5 Language** | "The test [text] is in English only. The quiz is there to assist students understand the text. That could be in the student's chosen language." |
+| 12 Dec | **D6 Branches** | Contract work runs on its own branch chain, not side/laptop. |
+| 1 Jul | Signing in-house, no e-signature service | `decisions.md` 2026-07-01: typed name + PIN + sealed PDF hash + times, defensible under the Electronic Commerce Act 2006; no DocuSign or Adobe Sign (cost, integration, a third party holding student data). Still stands: we copy DocuSign's template style, not its service. Revisit only if the lawyer requires a provider (lawyer ask 4). |
+| - | Timing | Build on the side once a laptop lane is free; merge after the monthly audit. |
 
-Template source: HalaTuju Google Drive, "01 Administration and Legal / 01 BPB Donor-Student Agreement".
-Master = "2026 June - BPB Student Agreement Final 280726.docx". Key points = the summary in
-"... Final 280726 with Summary.docx".
+## 6. The new admin flow
 
-## 5. The new admin flow
-
-1. **Config.** Org name (the party), the gift, version, the signer (dropdown of the signer org's
-   admins), notify emails, deadline days.
+1. **Config.** The gift, version, notify emails, deadline days. The party block (Willow Tree's legal
+   name, registration number, address) is read from ONE home for the organisation (G19), not typed per
+   template. No signer is chosen here any more (D3).
 2. **Upload final contract.** The lawyer's .docx. The system lists every tag found; any tag not on the
    fixed list refuses the upload with the tag named. The file is kept, with its hash, and becomes
    read-only once submitted.
@@ -99,46 +132,65 @@ Master = "2026 June - BPB Student Agreement Final 280726.docx". Key points = the
 5. **Schedule.** Unchanged.
 6. **Preview.** The real PDF, filled with sample data (never a real student), with the signature and
    record pages, so the admin sees exactly what a student gets.
-7. **Deploy.** Checklist (contract uploaded, no unknown tags, key points, quiz, schedule, signer,
-   lawyer vetting recorded), submit, a super deploys. Turning the gift's contract switch on is a
-   separate, later step (the go-live runbook, Sprint C9).
+7. **Deploy.** Checklist (contract uploaded, no unknown tags, party details complete, key points, quiz,
+   schedule, at least one holder of `contracts.countersign` in the organisation, lawyer vetting
+   recorded), submit, a super deploys. Turning the gift's contract switch on is a separate, later step
+   (the go-live runbook, Sprint C9).
 
-**Fixed tag list (first proposal, lawyer to confirm):** student name, student IC, student address,
-parent name, parent IC (under-18 only), institution, course, start date, award amount, payment
-schedule, org name, signer name, signer title, agreement date, agreement number.
+**Fixed tag list (second proposal, lawyer to confirm; mapped to the spots in Section 3):**
 
-## 6. The student flow
+| Tag | Replaces | Filled from |
+|-----|----------|-------------|
+| `agreement_date` | `[Date]` at the top | O5 rule |
+| `student_name`, `student_ic` | `[Student Full Name & NRIC]` | the checked profile (identity gate) |
+| `student_address` | `[Student Address]` | the profile |
+| `institution`, `programme`, `programme_start` | Schedule 2 Placeholder 1-3 | the award's course record |
+| `first_month`, `months`, `monthly_amount` | Schedule 1 (today pre-filled) | the gift's payment schedule |
+| `sponsor_name`, `sponsor_reg_no`, `sponsor_address` | the Sponsor's details | the party block (G19) |
+| `countersigner_name`, `countersigner_title` | Sponsor signature block | filled AT countersign from the person who countersigns |
+| `parent_name`, `parent_ic` | Parent/Guardian block | under-18 only, the checked parent IC |
+
+The signature blocks themselves move to the system's signature page (one page, the same for every
+version), unless the lawyer wants them kept in the Word file with tags.
+
+## 7. The student flow
 
 1. **Offer email** (gift switch on) - "your award is ready to sign"; the deadline starts now (Q4).
    No email if the gift has no live contract (G4).
 2. **Identity gate** - profile name + IC must match their IC document; under-18: parent's name + IC
    must match the parent IC document. A mismatch stops them with a plain reason and puts the case on
    the admin's list to fix (e.g. application 731: correct the record first).
-3. **Read the contract** - their own filled-in PDF (English), with the key points in their language.
-4. **Quiz** - from the key points, in their language.
-5. **Sign** - student (and parent for under-18, see question O1), typed name + PIN.
-6. **Org signer countersigns** - only the signer named in the template (a super as fallback, logged).
-7. **Sealed PDF** - contract + signature page + record page (who, when, IP, PIN check, quiz pass,
-   template version and hash); emailed and filed in Drive.
+3. **Read the contract** - their own filled-in PDF, in English, the binding text (D5).
+4. **Quiz** - from the key points, in their chosen language (D5), to help them understand.
+5. **Sign** - the student; a parent too only if the student is under 18 (D2). Typed name + PIN. Today the PIN goes to the parent's locked phone; for an adult it must go to the student's own phone, so C7 first checks that phone number is fixed and cannot be changed by the student just before signing.
+6. **Countersign** - any member of the organisation who holds `contracts.countersign` (D3). Their name
+   and title are filled in at that moment. No named signer, no super fallback: the power decides.
+7. **Sealed PDF** - contract + signature page + record page (who, when - the REAL date and time of each
+   signature - IP, PIN check, quiz pass, template version and hash); emailed and filed in Drive.
 8. **Payments unblock** - the next run includes them (Q2).
 
-## 7. Sprint roadmap (9 sprints, plus one check before C4)
+## 8. Sprint roadmap (9 sprints)
 
 Every sprint: one deliverable, under ~40 files, CHANGELOG + decisions entry, targeted tests while
 building, the full suite once before push. "Owner yes" = a step only the owner can say yes to.
+
+**Branches (D6).** `contract-c1` from origin/main; each later sprint branches from the one before
+(`contract-c2` from `contract-c1`, ...). Pushed as backups only. At landing, after the audit, each is
+merged by the release lead on its base with a merge commit (never rebased), migrations renumbered if
+main took the number.
 
 | Sprint | Deliverable | Files area | Model / review | Owner steps | Tests | Migration |
 |--------|-------------|------------|----------------|-------------|-------|-----------|
 | **C1 Safety fixes** | G1-G5: TD-534 email with the new date (en/ms/ta); paid-money guard on every award path; friendly text for the 403; no sign email without a live contract; every accept/decline path refuses when off | `sponsorship/`, `parent_call.py`, `emails/signing.py`, `views/award.py`, student award page + i18n | Opus / fresh Opus, max 3 rounds | Phone check: the 403 text | Guard matrix: paid app cannot decline, withdraw or re-accept by direct call; email waits for a template | No |
 | **C2 Per-gift switch + payments gate** | G6, G7: a contract switch on the gift; payments D4-7 reads the gift; the platform switch stays as a master off-switch; deadline arms at the offer email | gift model, `payments.py`, `sponsorship/offers.py`, `signing_window.py`, gift admin toggle | Opus / fresh Opus | Owner yes to the migration; phone check of the toggle | Gift on/off matrix; payment run with one gift on, one off; 65-paid case simulated with no real data | Yes |
 | **C3 Identity gate** | G12: one gate before signing - student name + IC vs their IC doc; under-18 parent vs parent IC doc (reuses `guarantor_identity_check`, `identity.compare`); admin worklist row | `identity.py`, `bursary.py`, new `contract_identity.py`, award view, admin list | Opus / fresh Opus | Phone check on application 731's case (read only) | Match / mismatch / missing-doc / minor / adult; 731-shaped fixture | No |
-| **Check before C4** | Short-lived Sonnet agent reads the two .docx files: does the contract text match in both? Lists every field the text needs -> the tag list | Drive (read only), report back only | Sonnet, no review | Owner reads the report; lawyer tags the Word file | - | - |
-| **C4 Converter spike + document engine** | G8 (back end), G9, G10: fill the tagged .docx (docxtpl), convert to PDF, add the signature + record pages (pypdf), hash; unknown tag refused | new `contracts/document.py`, `Dockerfile` or a small converter service, storage | Opus / fresh Opus | Owner picks O2 after the spike numbers; owner yes to any new service | Golden test with a dummy .docx (no real data); unknown tag; Tamil/Malay names on the record page; size and time measured | Yes (template keeps the file, its hash, key points) |
-| **C5 Admin back end** | New flow end to end by API: config + signer dropdown (G13), upload final, upload key points, quiz from key points (G11), preview PDF, deploy checks | `contracts/` package, `views_admin` contracts, serializers | Opus / fresh Opus | Owner yes to the migration | Lifecycle by API; signer must be an admin of the signer org; cross-org 404 | Yes |
-| **C6 Admin screens** | Stitch screens first (config, upload final, key points, quiz, preview, deploy), then the page; clauses tab gone | `admin/contracts/[id]/`, `lib/admin-api.ts`, i18n en/ms/ta | Sonnet build / fresh Opus review | Approve Stitch screens; phone check | jest per tab; browser walk-through with a dummy contract | No |
-| **C7 Student signing** | Student flow steps 1-5: identity gate screen, read their filled PDF, key-points quiz, sign (parent for minors per O1); English notice in place of the Tamil clamp (G14, G15) | `views/award.py`, `bursary.py`, award page + quiz component, i18n | Opus / fresh Opus | Approve Stitch for changed screens; phone check | Sign as adult, as minor, stale quiz, gate refusal; mobile check | Maybe (party fields) |
-| **C8 Countersign + seal + pay** | Steps 6-8: the named signer countersigns (not super-only); sealed PDF emailed + filed; payments unblock; signing reminders job (G17) | `views_admin/graduation.py`, `bursary.py`, `payments.py`, cron | Opus / fresh Opus | Phone check as the signer; owner yes to the Scheduler job | Wrong admin refused; seal hash matches the stored file; paid-unsigned excluded then included | No |
-| **C9 Retire clauses + go-live runbook** | G16: remove the clause model, clause editor, clause import (expand-contract: stop using first, drop after); runbook; dry run end to end on a test gift with no real data | `contracts/`, admin page, tests, `docs/` | Sonnet build / Opus review; Haiku runs gates | Owner yes to the drop migration; owner runs the runbook | grep proves the clause code is gone; `bursary_e2e` green | Yes (drop) |
+| ~~Check before C4~~ | **Done 12 Dec** (Section 3). | - | - | - | - | - |
+| **C4 Converter spike + document engine** | G8 (back end), G9, G10, G20: fill the tagged .docx (docxtpl), convert to PDF, add the signature + record pages (pypdf), hash; unknown tag refused; agreement date by the O5 rule | new `contracts/document.py`, `Dockerfile` or a small converter service, storage | Opus / fresh Opus | Owner picks O2 after the spike numbers; owner yes to any new service | Golden test with a DUMMY .docx shaped like the real one (no real data); unknown tag; Tamil/Malay names on the record page; record page shows real times beside a backdated agreement date; size and time measured | Yes (template keeps the file, its hash, key points) |
+| **C5 Admin back end** | New flow end to end by API: config, party block (G19), upload final, upload key points, quiz from key points (G11), preview PDF, deploy checks; the `contracts.countersign` power in the catalogue (G13) | `contracts/` package, `views_admin` contracts, serializers, `staff_permissions_v2.py`, `staff_tables.py` | Opus / fresh Opus | Owner yes to the migration | Lifecycle by API; cross-org 404; access matrix rows for the new power; deploy refused with no countersign holder | Yes |
+| **C6 Admin screens** | Stitch screens first (config, upload final, key points, quiz, preview, deploy), then the page; clauses tab gone; the new power on the Team tables page | `admin/contracts/[id]/`, `lib/admin-api.ts`, i18n en/ms/ta | Sonnet build / fresh Opus review | Approve Stitch screens; phone check | jest per tab; browser walk-through with a dummy contract | No |
+| **C7 Student signing** | Student flow steps 1-5: identity gate screen, read their filled PDF, key-points quiz in their language, sign (adult alone, parent for under-18, D2); English notice in place of the Tamil clamp (G14, G15) | `views/award.py`, `bursary.py`, award page + quiz component, i18n | Opus / fresh Opus | Approve Stitch for changed screens; phone check | Sign as adult (no parent asked), as minor, stale quiz, gate refusal; mobile check | Maybe (party fields) |
+| **C8 Countersign + seal + pay** | Steps 6-8: countersign by `contracts.countersign` (D3), name + title filled then; sealed PDF emailed + filed; payments unblock; signing reminders job (G17) | `views_admin/graduation.py`, `bursary.py`, `payments.py`, cron | Opus / fresh Opus | Phone check as a countersigner; owner yes to the Scheduler job | Seat without the power refused; other-org holder 404; seal hash matches the stored file; paid-unsigned excluded then included | No |
+| **C9 Retire clauses + go-live runbook** | G16: remove the clause model, clause editor, clause import (expand-contract: stop using first, drop after); runbook; dry run end to end on a test gift with no real data | `contracts/`, admin page, tests, `docs/` | Sonnet build / Opus review; Haiku runs gates | Owner yes to the drop migration; owner settles O3; owner runs the runbook | grep proves the clause code is gone; `bursary_e2e` green | Yes (drop) |
 
 **Why 9.** The money and identity fixes (C1-C3) come first because the 65 paid students make them
 live the moment a gift is switched on. The document engine (C4) is the riskiest new technical piece,
@@ -146,61 +198,67 @@ so it comes before any screen. Back end and screens are split so each sprint sta
 is last because removing old code is only safe once nothing reads it. C1 and C3 can run side by side
 (two builders) if wanted; they touch different files.
 
-**Go-live runbook (C9, owner runs it).** Lawyer signs off (TD-140) -> the real template uploaded and
-deployed on the gift -> a read-only count of how many of the 65 pass the identity gate (lead's query)
--> fix the records that fail -> complete a monthly payment run -> switch the gift on the same day ->
-offer emails go, deadline starts -> the next run pays only signed students.
+**What does NOT wait for the lawyer.** C1-C3 need nothing from the lawyer. C4-C6 are built and tested
+on a dummy .docx shaped like the real one. Only the go-live (C9 runbook) needs the lawyer's tagged
+Word file and sign-off.
 
-## 8. Open questions for the owner
+**Go-live runbook (C9, owner runs it).** Lawyer signs off (TD-140) and returns the tagged Word file with
+Willow Tree as Sponsor -> Willow Tree's party details entered -> at least one countersign holder given
+the power -> the real template uploaded and deployed on the gift -> a read-only count of how many of the
+65 pass the identity gate (lead's query) -> fix the records that fail -> complete a monthly payment run
+-> switch the gift on the same day -> offer emails go, deadline starts -> the next run pays only signed
+students.
 
-**O1. Does a parent still sign for adult students?**
-- A. Parent signs (consents) only for under-18; adults sign alone. Matches Q5 (parties = org + student).
-- B. Keep today's rule: a parent signs as guarantor for every student.
-- **Recommend A**, if the lawyer agrees. It also removes the phone PIN and parent call for adults.
+## 9. Open questions for the owner
 
-**O2. Where does the Word -> PDF converter run?**
+**O2. Where does the Word -> PDF converter run?** (needed at C4)
 - A. Inside the API image (LibreOffice). One service, but the image grows by several hundred MB and every
   API start is slower.
 - B. A small separate converter service that sleeps when idle (about RM0 a month at our volume).
 - **Recommend B**; the C4 spike measures both first and reports the numbers before you choose.
 
-**O3. How do the 65 paid students come in?**
+**O3. How do the 65 paid students come in?** (needed at C9; planned as A until then)
 - A. All at once: switch the gift on straight after a monthly run, all offer emails the same day.
 - B. In batches of about 20, a week apart.
-- **Recommend A** (the July go-live plan's choice): one clear date, and the next run shows who has not
-  signed.
+- **Recommend A**: one clear date, and the next run shows who has not signed.
 
-**O4. Who may countersign if the named signer is away?**
-- A. Only the named signer; to change the signer, deploy a new version.
-- B. The named signer, or any super, with the reason logged.
-- **Recommend B**, so a holiday does not stop payments.
+**O5. Which date goes in `agreement_date`?** (needed at C4)
+- A. Each student's own award date (the day their sponsorship was offered and accepted). For a new
+  student that is the day they sign, so one rule covers both.
+- B. One date per gift, typed in the config (for example 1 June 2026 for the current gift).
+- **Recommend A**: true to each student, no typing, and the payment schedule already starts from the
+  award. C4 first checks that the award date is stored for all 65.
 
-## 9. Lawyer asks
+## 10. Lawyer asks (sent through the owner; wording is the lawyer's, D4)
 
-1. Agree the parties are the org and the student, with the org name from the config (Q5); does this
-   close TD-152 (named personal donor), and must the org be a registered body first?
-2. Approve the fixed tag list (Section 5) and tag the Word file with it.
-3. Confirm a typed name + PIN is a valid signature for this contract (TD-140, Electronic Commerce Act
-   2006), and approve the signature page and record page layout.
-4. Under-18 students: what the parent signs (consent or guarantee) - see O1.
-5. Confirm the summary ("key points") is a fair summary and may be shown to students beside the contract.
-6. The open points from the v2 review (TD-152 notes): clawback, "no other aid", publicity, CGPA 3.0 vs
-   2.0, one-sided changes, the donor data notice.
-7. English only as the binding text; may ms/ta key points be shown as courtesy?
+1. **Parties.** Willow Tree Berhad (202601048836 (1710931-P)) as the Sponsor, not an individual donor;
+   the registered address to print.
+2. **Tags.** Agree the tag list (Section 6), or let us insert the tags for the lawyer to approve. Clause 1
+   points to student particulars in Schedule 1, which has no such section.
+3. **Start date.** Paid students' agreements carry an earlier `[Date]`; the real signing times are on the
+   record page. Confirm acceptable. "Effective Date" is defined but unused.
+4. **E-signature.** Typed name + one-time PIN, for the student and Willow Tree's countersigner, valid
+   under the Electronic Commerce Act 2006 (TD-140).
+5. **Who signs.** Adults alone, parent only for under-18; is a witness needed for an online signature
+   (if not, the block is dropped)?
+6. **Key points.** The 14-point summary shown beside the agreement with a quiz to aid understanding:
+   confirm it is fair to show.
 
-## 10. Risks
+## 11. Risks
 
 | Risk | Mitigation |
 |------|------------|
 | Switching a gift on stops payment for all 65 paid students at once | O3 timing after a run; read-only count first; reminders; the run shows who is unsigned |
 | Identity gate fails many students (records wrong, like application 731) | Count before go-live; admin worklist; fix records before the switch |
 | A paid student declines or is withdrawn by a direct call | C1 paid-money guard on every path, server side |
-| Word -> PDF looks different from Word (fonts, page breaks) | Same fonts installed; preview is the real PDF; owner checks the preview before deploy |
+| Word -> PDF looks different from Word (fonts, page breaks) | The real file embeds its fonts; the converter must honour them; preview is the real PDF; owner checks the preview before deploy |
 | Converter makes the API slow or costly | O2 spike numbers first; separate service option |
 | Lawyer's tags misspelt | Upload refused with the tag named; preview with sample data |
-| Key points drift from the contract | Lawyer ask 5; the check before C4; quiz reviewed by the author |
+| Key points drift from the contract | Lawyer ask 6; quiz reviewed by the author |
 | Sealed PDF changed later | Hash stored at sealing and shown on the record page; file read-only in storage |
-| Signer leaves the org | O4; signer change = new template version |
+| Backdated date read as a false signing date | The record page carries the real time of every signature; the backdate is only the agreement's start (lawyer ask 3) |
+| No one holds the countersign power when needed | Deploy refuses without a holder; more than one holder recommended |
+| Old contract version with the individual donor's IC and home address | Never stored in the repo or a fixture; tests use a dummy .docx |
 | Real student data in an external e-sign trial | Not allowed; every test and dry run uses dummy data |
 | Old July decisions now contradicted (clauses are the source; Word file not kept) | New decisions.md entries in C4/C5 name what they replace |
 
