@@ -1,5 +1,5 @@
 """Card blocks: what blocks consent under the key document (request #90), section "What blocks consent",
-halatuju_api/docs/card-points-system.html. LIVE since P2c: ``services/consent_blockers.py`` reads the
+halatuju_api/docs/card-points-system.html. LIVE since P2c: ``services/document_gate.py`` reads the
 Identity, Academic and Pathway blocks through ``live_card_blocks``. The band-shift report still calls
 ``shadow_consent_blockers`` (its gate lines).
 
@@ -11,7 +11,8 @@ The rules:
 - System blocks stay and are named as system blocks (ruling Q5): the form steps and our own "IC check
   service down" (``ic_service_down``). The minor's guardian check and the closed round are enforced in
   ``views/consent.py`` / ``confirmation.py``, not by the gate's code list, and stay there.
-- Income blocks through ``income_card_block`` since P2f2d1a (``services/income_gate.py``, read by the sign step only).
+- Income blocks through ``income_card_block`` since P2f2d1a (``services/income_gate.py``); the sign and the
+  submit step both read all four through ``services/document_gate.py`` (Sprint 3, owner 12 Dec 2026).
 
 Every card block carries a reason code. The owner ruled (questions Q2 and Q3) that every red card blocks:
 an Academic Rule not met blocks, and so does a not-official offer of an STPM student (the STPM exemption of

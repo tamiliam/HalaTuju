@@ -9,23 +9,16 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 import logging
 
-from django.core.exceptions import ObjectDoesNotExist
-from django.db import DatabaseError
-
 from .. import requirements
-from ..card_blocks import INCOME_RULE_NOT_MET, INCOME_UNVERIFIABLE, live_card_blocks
-from .blockers import ic_identity_blockers
-from ..document_snapshot import present_doc_types, snapshot_unless_open
+from ..card_blocks import INCOME_RULE_NOT_MET, INCOME_UNVERIFIABLE
+from ..document_snapshot import snapshot_unless_open
 from .completeness import application_completeness
-from .income_gate import income_card_blockers, income_slots
+from .document_gate import (  # noqa: F401 (the two codes: callers import them from here)
+    CHECKS_UNAVAILABLE, FAIL_SOFT_ERRORS, IC_SERVICE_DOWN, holding_document_codes,
+)
+from .income_gate import income_slots
 
 logger = logging.getLogger('apps.scholarship.services')
-
-#: Request #90 P2c: the system block of our own IC read service (a waiting IC card, never a red chip).
-IC_SERVICE_DOWN = 'ic_service_down'
-#: P2c review r1 finding 4: a system block when OUR card check raised. Consent stays refused (the gate
-#: cannot say the cards are clear) but the page and the upload still work, and every slot stays open.
-CHECKS_UNAVAILABLE = 'checks_unavailable'
 
 
 def consent_blockers(application):
@@ -50,8 +43,11 @@ def consent_blockers(application):
     Request #90 P2f2d1a: the Income card blocks the same way (``income_gate``): ``income_unverifiable`` or
     ``income_rule_not_met``, or ``income_incomplete`` when the income question is open and no paper answers
     it. The per-document income codes, red and unreadable ones included, are no longer given here.
+
+    Request #90 Sprint 3: the document half is ``document_gate.document_codes``, which the submit step
+    (``documents_done``) reads too, so the two steps cannot disagree on a document.
     """
-    with snapshot_unless_open(application):
+    with snapshot_unless_open(application), holding_document_codes(application) as document_codes:
         c = application_completeness(application)
         blockers = []
         if not c['quiz_done']:
@@ -64,18 +60,8 @@ def consent_blockers(application):
             blockers.append('address_incomplete')
         if not c['funding_done']:
             blockers.append('funding_incomplete')
-        # System block: OUR IC read service failed or has not run (TD-080, TD-390). The Identity card
-        # waits on it (no colour, no points), so only this code says "try later".
-        if 'ic' in present_doc_types(application) and IC_SERVICE_DOWN in ic_identity_blockers(application):
-            blockers.append(IC_SERVICE_DOWN)
-        try:
-            blockers.extend(live_card_blocks(application))  # a red Identity / Academic / Pathway card
-        except FAIL_SOFT_ERRORS:  # a fault of ours must not 500 the page; consent stays refused
-            logger.exception('consent gate: card check failed for application %s', application.pk)
-            blockers.append(CHECKS_UNAVAILABLE)
-        blockers.extend(income_card_blockers(application))  # a red Income card (documents_done still asks the old rule)
-    # One line per code: the income gate and the identity gate can both say "try later" (TD-390).
-    return list(dict.fromkeys(blockers))
+        blockers.extend(document_codes)
+    return blockers
 
 
 #: Request #90 P2c: the document types each card block holds open. A red card is cleared by sending its
@@ -105,14 +91,6 @@ OUR_WAIT_CODES = ('ic_service_down',)
 #: The safety net, in `missing`: a document code the map below could not tie to a slot holds the gate,
 #: so every document slot of the case counts as blocking (still at most `HARD_LIMIT` uploads each).
 EVERY_SLOT = ('*', None)
-
-#: The faults of ours the fail-soft paths of #90 P2c catch (a database, missing-row, data-shape, lookup or
-#: index, arithmetic, import or I/O fault), instead of a bare ``except Exception``. #90 integration review:
-#: the consent page and the upload slot check now build the verdict (``verdict_of``), so the set matches
-#: ``_ROW_FAULTS`` (serializers_admin/detail_blocks.py): LookupError (KeyError, IndexError), ArithmeticError
-#: (ZeroDivisionError, decimal.InvalidOperation) and ObjectDoesNotExist (Model.DoesNotExist).
-FAIL_SOFT_ERRORS = (DatabaseError, ObjectDoesNotExist, ValueError, LookupError, ArithmeticError, AttributeError,
-                    TypeError, ImportError, OSError)
 
 #: Request #90 P2f2d1a: the Income card's codes; they hold the documents of the route the card scored.
 _INCOME_CARD_CODES = (INCOME_UNVERIFIABLE, INCOME_RULE_NOT_MET)

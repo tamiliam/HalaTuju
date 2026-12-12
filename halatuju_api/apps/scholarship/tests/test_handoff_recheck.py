@@ -110,7 +110,13 @@ class TestCompletenessUntouched(SimpleTestCase):
     # Re-pinned once: the owner allowed this one change on 8 Dec 2026 (H8 ruling "allow", via the
     # lead): the family part is done only after the siblings-finished answer; any further change
     # still needs the owner.
-    PINNED = '6e74063394cf04cc3776b9d892faab6311720daf6617d7401b893013270bcf96'
+    # Re-pinned a second time: on 12 Dec 2026 the owner gave permission, words "open lock yes" (via the
+    # lead), for request #90 Sprint 3. Scope: ONLY the document check, ONLY in the arm of a student who
+    # has not submitted (`profile_completed_at is None`), so that the submit step follows the four cards
+    # (`services/document_gate.py`). Quiz, story, funding, consent, address, guardian-document and family
+    # checks and the submitted students' frozen arm stay byte for byte the same; any further change
+    # still needs the owner.
+    PINNED = '9f6b9de7d89bd2e4453f8e130561989bb02a7b7863ae7b9a30284e3ab9892d0c'
 
     def test_completeness_py_is_byte_for_byte_unchanged(self):
         path = Path(__file__).resolve().parents[1] / 'services' / 'completeness.py'

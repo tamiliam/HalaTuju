@@ -1,10 +1,11 @@
 """Tests for STEP 2 deeper-info + funding need + completeness (Sprint 4a)."""
 import jwt
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.scholarship.tests.factories import (
-    make_application, make_cohort, make_student, matched_str_pair,
+    clean_card_documents, make_application, make_cohort, make_student, matched_str_pair,
 )
 from apps.scholarship.models import ScholarshipCohort
 from apps.scholarship.models import (
@@ -31,6 +32,27 @@ class TestCompleteness(TestCase):
         self.app = make_application(
             'shortlisted', cohort=self.cohort, student=self.profile,
         )
+
+    def _clean_cards(self):
+        """Her own papers, read and clean, and a father her name points to (request #90 Sprint 3, owner permission 12 Dec 2026:
+        the cards decide at submit, so a bare unread row is no longer enough)."""
+        self.profile.name = 'PRIYA A/P AROON'
+        self.profile.save()
+        self.app.father_name, self.app.father_occupation = 'AROON A/L SAMY', 'driver'
+        self.app.save()
+        clean_card_documents(self.app)
+
+    def _father(self, doc_type, **fields):
+        """The father's IC (no fields) or a paper read as his."""
+        read = {'vision_name': 'AROON A/L SAMY', 'vision_nric': '700101-14-5555'} if not fields else {
+            'vision_fields': {'fields': fields, 'warnings': [], 'student_verdict': 'ok', 'error': ''}}
+        return ApplicantDocument.objects.create(
+            application=self.app, doc_type=doc_type, storage_path=doc_type, household_member='father',
+            vision_run_at=timezone.now(), **read)
+
+    def _payslip(self):
+        return self._father('salary_slip', name='AROON A/L SAMY', nric='700101-14-5555', gross_income='RM2,000',
+                            period=timezone.localdate().strftime('%B %Y'))
 
     def test_all_incomplete_initially(self):
         self.assertEqual(
@@ -71,9 +93,7 @@ class TestCompleteness(TestCase):
         self.app.siblings_in_school, self.app.siblings_in_tertiary = 1, 0
         self.app.save()
         FundingNeed.objects.create(application=self.app, categories=['living'], programme_months=36)
-        ApplicantDocument.objects.create(application=self.app, doc_type='ic', storage_path='x')
-        ApplicantDocument.objects.create(application=self.app, doc_type='results_slip', storage_path='y')
-        ApplicantDocument.objects.create(application=self.app, doc_type='offer_letter', storage_path='o')
+        self._clean_cards()
         matched_str_pair(self.app)   # the earner's IC + his own STR, both read (ruling 2026-10-25)
         Consent.objects.create(application=self.app, version='t', is_active=True)
 
@@ -128,39 +148,31 @@ class TestCompleteness(TestCase):
         self.assertFalse(application_completeness(self.app)['documents_done'])
 
     def test_documents_done_true_with_str_route(self):
-        """Gate v2: STR route (father) — ic + results + offer_letter + parent_ic + STR."""
+        """Gate v2: STR route (father) — clean cards and his matched STR."""
         self.app.income_route, self.app.income_earner = 'str', 'father'
         self.app.save()
-        for dt in ('ic', 'results_slip', 'offer_letter'):
-            ApplicantDocument.objects.create(application=self.app, doc_type=dt, storage_path=dt)
+        self._clean_cards()
         matched_str_pair(self.app)   # the earner's IC + his own STR, both read (ruling 2026-10-25)
         self.assertTrue(application_completeness(self.app)['documents_done'])
 
     def test_documents_done_true_with_salary_route(self):
-        """Gate v2: salary route (father working) — IC + salary slip tagged to the member."""
+        """Gate v2: salary route (father working) — clean cards, his IC and his payslip."""
         self.app.income_route, self.app.income_working_members = 'salary', ['father']
         self.app.save()
-        for dt in ('ic', 'results_slip', 'offer_letter'):
-            ApplicantDocument.objects.create(application=self.app, doc_type=dt, storage_path=dt)
-        ApplicantDocument.objects.create(application=self.app, doc_type='parent_ic',
-                                         storage_path='pi', household_member='father')
-        ApplicantDocument.objects.create(application=self.app, doc_type='salary_slip',
-                                         storage_path='ss', household_member='father')
+        self._clean_cards()
+        self._father('parent_ic')
+        self._payslip()
         self.assertTrue(application_completeness(self.app)['documents_done'])
 
-    def test_epf_alone_does_not_satisfy_salary_route(self):
-        """Gate v2: EPF does NOT substitute the compulsory salary slip."""
+    def test_an_epf_that_proves_nothing_needs_the_payslip_and_then_does_not_hold_her(self):
+        """An EPF with nothing readable on it makes the Income card red; his payslip clears it, EPF and all."""
         self.app.income_route, self.app.income_working_members = 'salary', ['father']
         self.app.save()
-        for dt in ('ic', 'results_slip', 'offer_letter'):
-            ApplicantDocument.objects.create(application=self.app, doc_type=dt, storage_path=dt)
-        ApplicantDocument.objects.create(application=self.app, doc_type='parent_ic',
-                                         storage_path='pi', household_member='father')
-        ApplicantDocument.objects.create(application=self.app, doc_type='epf',
-                                         storage_path='e', household_member='father')
-        self.assertFalse(application_completeness(self.app)['documents_done'])   # slip still required
-        ApplicantDocument.objects.create(application=self.app, doc_type='salary_slip',
-                                         storage_path='ss', household_member='father')
+        self._clean_cards()
+        self._father('parent_ic')
+        self._father('epf', name='', nric='')
+        self.assertFalse(application_completeness(self.app)['documents_done'])
+        self._payslip()
         self.assertTrue(application_completeness(self.app)['documents_done'])
 
     def test_documents_done_false_when_parent_ic_missing(self):
@@ -186,8 +198,7 @@ class TestCompleteness(TestCase):
 
         # + compulsory documents (gate v2: ic + results_slip + offer_letter + the STR
         # route's earner IC + STR) — still not complete (consent + address missing)
-        for dt in ('ic', 'results_slip', 'offer_letter'):
-            ApplicantDocument.objects.create(application=self.app, doc_type=dt, storage_path=dt)
+        self._clean_cards()
         matched_str_pair(self.app)   # the earner's IC + his own STR, both read (ruling 2026-10-25)
         self.assertFalse(application_completeness(self.app)['complete'])
 

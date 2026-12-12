@@ -25,7 +25,8 @@ from apps.scholarship.services.blockers import document_red_blockers, document_u
 from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.stpm_parse import PARSER_VERSION
 from apps.scholarship.tests.factories import (
-    TEST_JWT_SECRET, authed_client, make_application, make_cohort, make_student, matched_str_pair,
+    TEST_JWT_SECRET, authed_client, clean_card_documents, make_application, make_cohort, make_student,
+    matched_str_pair,
 )
 from apps.scholarship.verdict_engine import VERDICT_ENGINE_VERSION, build_verdict
 from apps.scholarship.tests.factories import create_document
@@ -222,14 +223,17 @@ class TestTheRequirementRule(TestCase):
 class TestTheGates(TestCase):
     def _complete(self, app, results=('higher_results',)):
         FundingNeed.objects.create(application=app, categories=['living'], programme_months=36)
-        for dt in ('ic', 'offer_letter'):
-            _doc(app, dt)
+        # Request #90 sprint 3, owner permission 12 dec 2026: the cards decide at submit,
+        # so her own papers are read and clean, and her name points to the father on the STR.
+        app.profile.name = 'PRIYA A/P AROON'
+        app.profile.save()
+        clean_card_documents(app, only=('ic', 'offer_letter'))
         for dt in results:
-            _doc(app, dt, STPM_READ if dt == 'higher_results' else None)
+            _doc(app, dt, {**STPM_READ, 'candidate_name': app.profile.name} if dt == 'higher_results' else None)
         matched_str_pair(app)
         Consent.objects.create(application=app, version='t', is_active=True)
         ScholarshipApplication.objects.filter(pk=app.id).update(
-            income_route='str', income_earner='father', father_name='AROON',
+            income_route='str', income_earner='father', father_name='AROON A/L SAMY',
             father_occupation='driver', mother_name='KOMATHI', mother_occupation='homemaker',
             siblings_in_school=1, siblings_in_tertiary=0)
         return ScholarshipApplication.objects.get(pk=app.pk)
@@ -260,7 +264,7 @@ class TestTheGates(TestCase):
         self.assertIn(('results_slip', None), consent_blocking_slots(app)[1])
         self.assertNotIn(('higher_results', None), consent_blocking_slots(app)[1])
         self.assertFalse(application_completeness(app)['documents_done'])
-        _doc(app, 'results_slip')
+        clean_card_documents(app, only=('results_slip',))
         self.assertTrue(application_completeness(app)['documents_done'])
 
     def test_a_degree_bound_stpm_applicant_without_higher_results_is_blocked(self):

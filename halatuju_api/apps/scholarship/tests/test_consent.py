@@ -7,7 +7,8 @@ from apps.courses.models import StudentProfile
 from apps.scholarship.models import Consent
 from apps.scholarship.services import CONSENT_VERSION, age_from_nric, is_minor
 from apps.scholarship.tests.factories import (
-    APPROVED_INFORMAL_FIELDS, TEST_JWT_SECRET, auth_token, make_application, make_cohort, make_student,
+    APPROVED_INFORMAL_FIELDS, TEST_JWT_SECRET, auth_token, clean_card_documents, make_application, make_cohort,
+    make_student, matched_str_pair,
 )
 
 ADULT = 'consent-adult'
@@ -654,12 +655,15 @@ class TestIncomeGateV2(TestCase):
 
     def test_documents_done_strict_for_new_submission(self):
         from apps.scholarship.services import application_completeness
+        # Request #90 sprint 3, owner permission 12 dec 2026: the cards decide at submit,
+        # so the papers here are read and clean instead of bare rows.
         app = self._app(route='str', earner='father')          # shortlisted
-        for dt in ('ic', 'results_slip'):
-            self._doc(app, dt)
-        self._read_as_one_person(self._doc(app, 'parent_ic'), self._doc(app, 'str'))   # ruling 2026-10-25
+        app.profile.name = 'PRIYA A/P AROON'
+        app.profile.save()
+        clean_card_documents(app, only=('ic', 'results_slip'))
+        matched_str_pair(app)
         self.assertFalse(application_completeness(app)['documents_done'])  # no offer letter
-        self._doc(app, 'offer_letter')
+        clean_card_documents(app, only=('offer_letter',))
         self.assertTrue(application_completeness(app)['documents_done'])
 
     def test_slip_name_mismatch_blocks_submission(self):

@@ -385,7 +385,7 @@ class ChecksUnavailableTests(TestCase):
     def test_a_card_check_fault_is_a_checking_row_not_missing(self):
         app = make_application('shortlisted')
         from apps.scholarship.services import consent_blockers
-        with mock.patch('apps.scholarship.services.consent_blockers.live_card_blocks', side_effect=ValueError('x')):
+        with mock.patch('apps.scholarship.services.document_gate.live_card_blocks', side_effect=ValueError('x')):
             codes = consent_blockers(app)
             self.assertIn('checks_unavailable', codes)
             rows = required_doc_rows(app, codes=codes)

@@ -18,10 +18,10 @@ from django.test import TestCase
 from apps.courses.models import PartnerOrganisation, StudentProfile
 from apps.scholarship import requirements, services
 from apps.scholarship.models import (
-    ApplicantDocument, ApplicationItem, Consent, FundingNeed, Programme,
+    ApplicationItem, Consent, FundingNeed, Programme,
     ProgrammeApplicationItem, ScholarshipApplication, ScholarshipCohort,
 )
-from apps.scholarship.tests.factories import matched_str_pair
+from apps.scholarship.tests.factories import clean_card_documents, matched_str_pair
 
 
 class _SnapshotCase(TestCase):
@@ -36,7 +36,7 @@ class _SnapshotCase(TestCase):
 
     def setUp(self):
         self.profile = StudentProfile.objects.create(
-            supabase_user_id=f'snap-user-{self.id()}', nric='030303-14-7777',
+            supabase_user_id=f'snap-user-{self.id()}', name='PRIYA A/P AROON', nric='030303-14-7777',
             student_signals={'x': 1}, address='No. 1, Jalan Snap',
             postal_code='62100', city='Putrajaya')
         self.app = ScholarshipApplication.objects.create(
@@ -44,14 +44,14 @@ class _SnapshotCase(TestCase):
             aspirations='a', plans='p', daily_life='d', fears='f',
             # Gate v2: STR route + father earner so the STR doc satisfies the income route.
             income_route='str', income_earner='father',
-            father_name='F', father_occupation='driver',
+            father_name='AROON A/L SAMY', father_occupation='driver',
             mother_name='M', mother_occupation='homemaker',
             siblings_in_school=0, siblings_in_tertiary=0)
         FundingNeed.objects.create(application=self.app, categories=['books'], programme_months=12)
         Consent.objects.create(application=self.app, is_active=True)
-        for t in ('ic', 'results_slip', 'offer_letter'):
-            ApplicantDocument.objects.create(application=self.app, doc_type=t,
-                                             storage_path=f'{t}.pdf')
+        # Request #90 Sprint 3 (owner permission, 12 Dec 2026): the cards decide at submit, so her own papers
+        # are read and clean, and her name points to the father on the STR.
+        clean_card_documents(self.app)
         matched_str_pair(self.app)   # the earner's IC + his own STR, both read (ruling 2026-10-25)
 
     def _set(self, code, state, kind='question'):

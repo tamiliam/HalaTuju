@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: Request #90 Sprint 3 - the submit step follows the four cards (2026-12-12, branch feat/req90-lock, not live)
+
+- Owner permission "open lock yes" (12 Dec 2026) for the digest-locked `services/completeness.py`, for the document check of a student who has not submitted yet only. Before, 145 of 1,008 test mixes could sign and were refused at submit; now none.
+- New `services/document_gate.py`: the one home of the document check. `consent_blockers` (sign) and `application_completeness` (submit) both ask it: a red Identity, Academic, Pathway or Income card, an open income question, our IC service being down, or a fault in the check itself (refused, no crash). A compulsory document no card reads (a bill, a photo) holds submit by its presence.
+- The other form checks and the bar for a student who has submitted are the same, byte for byte; `TestCompletenessUntouched` re-pinned once.
+- Officer detail: the verdict is built before the completeness block, so the engine runs once. The student payload drops from 36 to 11 queries with seven documents on file.
+- Known, reported to the owner: the bar after submit does not count a support letter as the only income proof (unless read and the amount typed), nor a CGPA-only gift without an SPM slip. Such a student can submit, and her next edit un-submits her.
+- Tests: `test_req90_s3_submit_follows_cards.py`; `SignAndSubmitAgreeTests` replaces the pinned gaps; old-rule tests now use read, clean papers (`factories.clean_card_documents`).
+
 ### feat: Request #90 Sprint 3 - before submit the Income card follows one earner (2026-12-12, branch feat/req90-s3, not live)
 
 - Owner ruling 2026-12-12, the two roles of the card. Before submit (Check 1) it is a gate on the minimum papers: the STR, or ONE earner's papers, "either or", never two earners added up. After submit (Check 2) nothing changes: one household route, every working earner, all amounts added.

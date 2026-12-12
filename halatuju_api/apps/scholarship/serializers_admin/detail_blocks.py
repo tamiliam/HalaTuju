@@ -266,6 +266,8 @@ class ServesTheDetailBlocks:
         cache = self.__dict__.setdefault('_completeness_by_obj', {})
         if id(obj) not in cache:
             from ..services import application_completeness
+            if obj.profile_completed_at is None:
+                self._verdict(obj)      # #90 Sprint 3: the document check reads the cards; one engine run
             cache[id(obj)] = application_completeness(obj)
         return cache[id(obj)]
 

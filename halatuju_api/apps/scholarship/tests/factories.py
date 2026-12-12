@@ -795,3 +795,30 @@ def create_document(application=None, doc_type=None, **kw):
         if taken:
             kw['request_code'] = 'slot' + uuid.uuid4().hex[:12]
     return ApplicantDocument.objects.create(application=application, doc_type=doc_type, **kw)
+
+
+def clean_card_documents(application, only=('ic', 'results_slip', 'offer_letter')):
+    """Her IC, SPM slip and offer letter, read and clean, so the Identity, Academic and Pathway cards let her
+    through (none is red). Since request #90 Sprint 3 (owner permission "open lock yes", 12 Dec 2026) the
+    submit step follows the cards, so a bare, unread row no longer counts as a document that is done. A live
+    copy already on file is replaced."""
+    from apps.scholarship.models import ApplicantDocument
+    student = application.profile
+    ApplicantDocument.objects.filter(application=application, doc_type__in=only,
+                                     superseded_at__isnull=True).delete()
+    subjects = ('BAHASA MELAYU', 'BAHASA INGGERIS', 'MATEMATIK', 'SEJARAH', 'SAINS', 'FIZIK')
+    fields = {
+        'results_slip': {'candidate_name': student.name, '_debug_rows': ['JUMLAH MATA PELAJARAN : ENAM'],
+                         'results': [{'subject': s, 'grade': 'A'} for s in subjects]},
+        'offer_letter': {'candidate_name': student.name, 'institution': 'UNIVERSITI CONTOH',
+                         'programme': 'IJAZAH SARJANA MUDA', 'is_official_offer': True},
+    }
+    if 'ic' in only:
+        create_document(application, 'ic', storage_path=f'{application.id}/ic/clean', vision_run_at=timezone.now(),
+                        vision_name=student.name, vision_nric=student.nric)
+    for doc_type in only:
+        if doc_type in fields:
+            create_document(application, doc_type, storage_path=f'{application.id}/{doc_type}/clean',
+                            vision_run_at=timezone.now(), vision_name_match='match',
+                            vision_fields={'fields': fields[doc_type], 'warnings': [], 'student_verdict': 'ok',
+                                           'error': ''})

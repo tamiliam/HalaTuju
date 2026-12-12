@@ -6,14 +6,17 @@ It was MOVED here byte-identically at H15 and not touched — until the third re
 (2026-10-26, owner rulings D12/D9), which ADDED the higher-results upload to both arms on the
 brief's instruction: strictly additive on the submitted arm (an OR), and on the strict arm only
 for an application whose live requirement names `higher_results`. Nothing it judged before moves.
+Request #90 Sprint 3 (owner permission "open lock yes", 12 Dec 2026): the document check of a student who
+has NOT submitted follows the four cards (`document_gate.py`). Nothing else moved; the submitted arm is the
+same, byte for byte.
 
 Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
 """
 from .. import family, requirements
-from ..document_snapshot import SNAPSHOT_ORDER, present_doc_types
+from ..document_snapshot import present_doc_types
 from ..models import FundingNeed
-from .blockers import income_doc_blockers
+from .document_gate import documents_ready
 
 
 def application_completeness(application):
@@ -25,10 +28,10 @@ def application_completeness(application):
 
     funding_done (S3 redesign + S23): at least one category ticked AND
     programme_months set.
-    documents_done (gate v2, 2026-06-05): route-aware + STRICT for a not-yet-
-    submitted app — ic + results_slip + offer_letter + the route's compulsory
-    income docs (income_doc_blockers). An ALREADY-submitted app keeps the old
-    looser bar (grandfathered; see the inline note).
+    documents_done (request #90 Sprint 3, 2026-12-12): for a not-yet-submitted app
+    the four cards decide, as at the sign step (document_gate.documents_ready).
+    An ALREADY-submitted app keeps the old looser bar (grandfathered; see the
+    inline note).
     consent_done (S5): an active Consent row exists.
     address_done (S14): profile has street + postal_code + city (state already
     came from /apply). Stored on the profile, captured in the Story tab.
@@ -71,10 +74,8 @@ def application_completeness(application):
         except FundingNeed.DoesNotExist:
             funding_done = False
     present = present_doc_types(application)   # A2.4: from the open snapshot, else the same query
-    # Gate v2 (2026-06-05): the documents bar is route-aware and STRICT for a not-yet-
-    # submitted application — ic + results_slip + offer_letter (now compulsory for all)
-    # + the route's compulsory income docs (income_doc_blockers, sourced from the wizard
-    # requirement engine). GRANDFATHER: an already-submitted app (profile_completed_at
+    # A not-yet-submitted application follows the four cards (below).
+    # GRANDFATHER: an already-submitted app (profile_completed_at
     # set) keeps the OLD, looser bar (any one of str/salary/epf, OR income shown the
     # 25-July-2026 way; no offer letter) so a later edit never trips
     # revert_if_profile_incomplete on the new rules — those 6 are resolved at Check 2 /
@@ -84,34 +85,10 @@ def application_completeness(application):
     # and a loosening is exactly what "income shown any one way" was. Whenever the live
     # income bar widens, ask whether this copy needs the same arm.
     if application.profile_completed_at is None:
-        # A results slip in a different name is unusable (we can't attribute the results
-        # to the student), so it does NOT satisfy the bar — the student must re-upload the
-        # correct slip before submitting. 'pending'/'unreadable'/'match' all pass here;
-        # only a positive name MISMATCH blocks.
-        from ..academic_engine import _slip_name_status
-        slip = (application.documents.filter(doc_type='results_slip', superseded_at__isnull=True)
-                .order_by(*SNAPSHOT_ORDER).first())
-        slip_name_ok = slip is None or _slip_name_status(slip) != 'mismatch'
-        # Layer 0: WHICH documents this programme asks for now comes from the catalogue
-        # (`requirements.py`), not from a literal here. For every programme today the answer is
-        # the same set this line used to spell out — ic + results_slip + offer_letter, plus the
-        # income route — because the catalogue defaults reproduce it by construction. Nothing
-        # about the route ENGINE moves: `income_proof` is one switch over the whole of
-        # `income_doc_blockers`, never a way to take it apart.
-        required = requirements.required_documents(application)
-        required_types = required - requirements.DOCUMENT_AGGREGATES
-        # Third results route S3a: the higher-results upload is the same bar in another slot — a
-        # copy in a different name does not satisfy it, when it is the one we require (D12).
-        higher = (application.documents.filter(doc_type='higher_results', superseded_at__isnull=True)
-                  .order_by(*SNAPSHOT_ORDER).first()) if 'higher_results' in required else None
-        higher_name_ok = higher is None or _slip_name_status(higher) != 'mismatch'
-        documents_done = (
-            required_types.issubset(present)
-            # A results slip in a different name only matters if we asked for one.
-            and (slip_name_ok or 'results_slip' not in required)
-            and higher_name_ok
-            and not income_doc_blockers(application)
-        )
+        # Request #90 Sprint 3 (owner permission, 12 Dec 2026): the cards decide, never the documents one by
+        # one. The same answer holds the sign step (`document_gate.document_codes`, the one home), so a
+        # student who could sign is never refused here on a document. A fault in the check is "not done".
+        documents_done = documents_ready(application, present)
     else:
         # ⚠ THE SECOND INCOME ARM IS AN OR, AND IT MUST STAY ONE — DO NOT "TIDY" IT INTO ONE CALL.
         # The literal three-document set is the bar this branch has enforced since 5 June 2026 and
