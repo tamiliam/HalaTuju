@@ -280,7 +280,7 @@ describe('#90 bundle trim: only the list waits for the words of the language on 
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
-  it('a service-outage item keeps its own sentence (its key stays with the award page)', async () => {
+  it('a service-outage item keeps its own sentence, and says the IC can be sent again', async () => {
     await show({ is_minor: false, blockers: ['ic_service_down'] })
     await act(async () => { arrive.ms() })
     expect(screen.getByText(/document-check service is temporarily unavailable/)).toBeTruthy()
@@ -310,6 +310,11 @@ describe('#90 P2f2d1c: the words of a red Income card at the sign step', () => {
     expect(lines()[0]).toMatch(RULE)
   })
 
+  it.each(['brother', 'sister'])('the STR of a %s: says it does not count and what to send', async (member) => {
+    await renderWith(['income_unverifiable'], [], [{ code: 'income_str_sibling', member, doc_type: 'str' }])
+    expect(lines()).toEqual(["The STR is in a brother's or sister's name, so it does not count. Please upload the STR of a parent or guardian, or a parent's or guardian's latest payslip."])
+  })
+
   it('income_rule_not_met with no reasons (an older API) still gives its own sentence', async () => {
     await renderWith(['income_rule_not_met'])
     expect(lines()[0]).toMatch(RULE)
@@ -326,7 +331,7 @@ describe('#90 P2f2d1c: the words of a red Income card at the sign step', () => {
   })
 
   it.each([
-    ['ic_service_down', /document-check service is temporarily unavailable/],
+    ['ic_service_down', /document-check service is temporarily unavailable.*You can also send that IC again/],
     ['checks_unavailable', /This is on our side/],
   ])('%s keeps its own sentence', async (code, text) => {
     await renderWith([code])

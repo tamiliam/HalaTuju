@@ -4941,12 +4941,14 @@
               "income_over_limit": "Proof that the household income is within the limit, if an amount was read wrongly. The amounts come from: {docs}."
             },
             "held": {
-              "income_declared_probable": "The income ({members}) is a declared amount, so this card is Probable at best. Confirm it at the interview"
+              "income_declared_probable": "The income ({members}) is a declared amount, so this card is Probable at best. Confirm it at the interview",
+              "income_not_compared": "One check on the income papers ({members}) is not done yet, so this card is Probable at best. Check it at the interview"
             },
             "need": {
               "str": {
                 "upload": "This year's STR.",
                 "clearer": "A clearer copy of the same STR, with every page.",
+                "parent": "This year's approved STR of a parent or guardian, or a parent's or guardian's payslip.",
                 "recent": "This year's STR.",
                 "check": "This year's approved STR."
               },
@@ -5634,6 +5636,7 @@
           "typeLikelyGenuine": "Looks genuine, but the system is not certain.",
           "incomeEvidenceUnread": "Document could not be read.",
           "strNotStr": "Not an STR document.",
+          "strOfSibling": "A brother's or sister's STR does not count.",
           "strNameMismatch": "Name doesn't match any family IC.",
           "strIcMismatch": "IC No doesn't match any family IC.",
           "strStatusUnreadable": "Status could not be read.",
@@ -10756,11 +10759,13 @@
       "birth_certificate_missing": "Upload the birth certificate (to confirm your mother is your parent) in the Documents step.",
       "guardianship_letter_missing": "Upload the guardianship letter in the Documents step.",
       "checks_unavailable": "We could not finish checking your application just now. This is on our side. Please try again later.",
+      "ic_service_down": "Our document-check service is temporarily unavailable. Please try again later. You can also send that IC again in the Documents step.",
       "no_application": "We couldn't find your application.",
       "income_unverifiable": "We cannot confirm your household income from your documents yet. Please check the income documents in the Documents step.",
       "income_rule_not_met": "The income on the documents is above this programme's limit for a household of this size. If a document or the household size is wrong, please correct it.",
       "reason_income_amount_unreadable": "We could not read the income amount on {member}'s document. Please upload a clear copy that shows the amount.",
       "reason_income_over_limit": "The income on the documents is above this programme's limit for a household of this size. If a document or the household size is wrong, please correct it.",
+      "reason_income_str_sibling": "The STR is in a brother's or sister's name, so it does not count. Please upload the STR of a parent or guardian, or a parent's or guardian's latest payslip.",
       "income_reason_generic": "One of your income documents needs your attention. Please check the income documents in the Documents step.",
       "income_member_fallback": "your family member",
       "generic": "One item in the Documents step still needs your attention. Please check it."

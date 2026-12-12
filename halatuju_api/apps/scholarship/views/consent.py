@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from .. import request_ip
 from ..card_blocks import verdict_of
-from ..card_notes import card_notes
+from ..card_notes import card_notes, student_notes
 from ..document_snapshot import snapshot_unless_open
 from ..models import Consent
 from ..read_errors import ic_second_opinion_deferred
@@ -77,7 +77,7 @@ class ConsentView(APIView):
                 if app.profile_completed_at is None:
                     try:
                         app._cached_verdict = verdict_of(app)
-                        notes = card_notes(app)
+                        notes = student_notes(card_notes(app))
                     except FAIL_SOFT_ERRORS:  # P2c review r1 finding 4: no 500, the gate says why
                         logger.exception('consent page: card notes failed for application %s', app.pk)
                         notes = []

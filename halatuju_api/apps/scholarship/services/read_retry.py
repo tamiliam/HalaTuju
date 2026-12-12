@@ -29,6 +29,8 @@ Owner ruling 2026-11-03 (#53): that includes a STAMPED support document read bef
 
 #90 Sprint 3 (review round 1): an IC that read NOTHING because Google Vision failed on our side is re-read too
 (`_unread_ics`), for 72 hours from its upload: the Income card holds the student on it, so it must not wait for ever.
+Round 2: that IC carries `reprocess_attempted` while it is read, so a read that kills the process is never tried
+again by the sweep; and a Vision failure of our own stops the batch, as a Gemini failure does.
 """
 import logging
 from datetime import timedelta
@@ -267,11 +269,28 @@ def _reread_ic(doc):
     """TD-390: re-run the MyKad read (Vision OCR + the second opinion). Stamps the run time BEFORE
     reading so a killed read moves to the back of the queue; `vision.run_vision_for_document` never
     lets a failed second opinion replace a read one already completed. Returns the second opinion's
-    error while it is still owed, else the read's own error ('' when it recovered)."""
+    error while it is still owed, else the read's own error ('' when it recovered).
+
+    An IC that read NOTHING also carries the marker of ``reprocess_sweep`` while it is read: a read that kills
+    the process leaves it there, and ``_unread_ics`` does not pick it again."""
     from ..vision import run_vision_for_document
+    from .reprocess_sweep import REPROCESS_ATTEMPTED
+    before = doc.vision_error if not (doc.vision_name or doc.vision_nric) else ''
+
+    def unmark(error):
+        if before and ApplicantDocument.objects.filter(
+                pk=doc.pk, vision_error=REPROCESS_ATTEMPTED).update(vision_error=error):
+            doc.vision_error = error
     doc.vision_run_at = timezone.now()
-    doc.save(update_fields=['vision_run_at'])
-    result = run_vision_for_document(doc)
+    if before:
+        doc.vision_error = REPROCESS_ATTEMPTED
+    doc.save(update_fields=['vision_run_at', 'vision_error'] if before else ['vision_run_at'])
+    try:
+        result = run_vision_for_document(doc)
+    except Exception:
+        unmark('reprocess_failed')
+        raise
+    unmark(before)
     vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     return vf.get(IC_SECOND_OPINION_ERROR) or result.get('error') or ''
 
@@ -295,6 +314,13 @@ def _reread(doc):
         doc.vision_fields = {**vf, RETRY_UNTIL: until}
         doc.save(update_fields=['vision_fields'])
     return vf.get('error') or ''
+
+
+def _ocr_is_down(doc, err) -> bool:
+    """Our own Vision read of this IC failed (not the second opinion, not a fault of the file)."""
+    vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
+    return (doc.doc_type in ('ic', 'parent_ic') and not vf.get(IC_SECOND_OPINION_ERROR)
+            and is_ocr_service_error(err))
 
 
 def run_service_retries(docs, deadline=None, out=None):
@@ -323,6 +349,6 @@ def run_service_retries(docs, deadline=None, out=None):
             errored += 1
         else:
             processed += 1
-        if is_ai_service_error(err):
+        if is_ai_service_error(err) or _ocr_is_down(doc, err):
             break                       # still down — the rest wait for the next run, unbilled
     return scanned, processed, errored

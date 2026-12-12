@@ -4941,12 +4941,14 @@
               "income_over_limit": "Bukti bahawa pendapatan isi rumah dalam had, jika ada amaun yang tersalah baca. Amaun diambil daripada: {docs}."
             },
             "held": {
-              "income_declared_probable": "Pendapatan ({members}) ialah amaun yang diisytiharkan, jadi kad ini paling tinggi Berkemungkinan. Sahkan semasa temu duga"
+              "income_declared_probable": "Pendapatan ({members}) ialah amaun yang diisytiharkan, jadi kad ini paling tinggi Berkemungkinan. Sahkan semasa temu duga",
+              "income_not_compared": "Satu semakan pada dokumen pendapatan ({members}) belum dibuat, jadi kad ini paling tinggi Berkemungkinan. Semak semasa temu duga"
             },
             "need": {
               "str": {
                 "upload": "STR tahun ini.",
                 "clearer": "Salinan STR yang sama dengan lebih jelas, semua halaman.",
+                "parent": "STR tahun ini yang telah diluluskan milik ibu, bapa atau penjaga, atau slip gaji ibu, bapa atau penjaga.",
                 "recent": "STR tahun ini.",
                 "check": "STR tahun ini yang telah diluluskan."
               },
@@ -5634,6 +5636,7 @@
           "typeLikelyGenuine": "Nampak tulen, tetapi sistem tidak pasti.",
           "incomeEvidenceUnread": "Dokumen tidak dapat dibaca.",
           "strNotStr": "Bukan dokumen STR.",
+          "strOfSibling": "STR abang, kakak atau adik tidak dikira.",
           "strNameMismatch": "Nama tidak sepadan dengan mana-mana KP keluarga.",
           "strIcMismatch": "No. KP tidak sepadan dengan mana-mana KP keluarga.",
           "strStatusUnreadable": "Status tidak dapat dibaca.",
@@ -10756,11 +10759,13 @@
       "birth_certificate_missing": "Muat naik sijil kelahiran (untuk mengesahkan ibu anda ialah ibu bapa anda) dalam langkah Dokumen.",
       "guardianship_letter_missing": "Muat naik surat penjagaan dalam langkah Dokumen.",
       "checks_unavailable": "Kami tidak dapat menyelesaikan semakan permohonan anda buat masa ini. Ini masalah di pihak kami. Sila cuba lagi kemudian.",
+      "ic_service_down": "Perkhidmatan semakan dokumen kami tidak tersedia buat sementara waktu. Sila cuba lagi kemudian. Anda juga boleh menghantar IC itu sekali lagi dalam langkah Dokumen.",
       "no_application": "Kami tidak dapat menemui permohonan anda.",
       "income_unverifiable": "Kami belum dapat mengesahkan pendapatan isi rumah anda daripada dokumen anda. Sila semak dokumen pendapatan dalam langkah Dokumen.",
       "income_rule_not_met": "Pendapatan pada dokumen melebihi had program ini bagi isi rumah sebesar ini. Jika ada dokumen atau saiz isi rumah yang salah, sila betulkannya.",
       "reason_income_amount_unreadable": "Kami tidak dapat membaca jumlah pendapatan pada dokumen {member}. Sila muat naik salinan yang jelas yang menunjukkan jumlah itu.",
       "reason_income_over_limit": "Pendapatan pada dokumen melebihi had program ini bagi isi rumah sebesar ini. Jika ada dokumen atau saiz isi rumah yang salah, sila betulkannya.",
+      "reason_income_str_sibling": "STR ini atas nama abang, kakak atau adik anda, jadi ia tidak dikira. Sila muat naik STR ibu, bapa atau penjaga anda, atau slip gaji terkini ibu, bapa atau penjaga.",
       "income_reason_generic": "Salah satu dokumen pendapatan anda perlu perhatian anda. Sila semak dokumen pendapatan dalam langkah Dokumen.",
       "income_member_fallback": "ahli keluarga anda",
       "generic": "Satu item dalam langkah Dokumen masih perlu perhatian anda. Sila semaknya."

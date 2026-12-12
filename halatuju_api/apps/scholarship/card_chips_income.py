@@ -9,6 +9,7 @@ The same limits as ``card_chips``: stored reads and the serializer's read words 
 from __future__ import annotations
 
 from .card_chips import _entry, _missing, doc_payload
+from .card_points_income import SIBLINGS
 from .document_snapshot import latest_doc, snapshot_unless_open
 
 # ── request #90 P2f1: the income chips, a pass-through for the band-shift report (SHADOW) ───────────────
@@ -206,6 +207,8 @@ def served_income_chips(doc, serializer) -> dict | None:
     earners = ['']
     if dt == 'str':
         track, rows = 'str', doc_chips_income.v11_str_rows(p)
+        if _str_holder(app, doc) in SIBLINGS:       # the card's own red chip: a sibling's STR proves nothing
+            rows = [*rows, SIBLING_STR_ROW]
     elif dt in ('salary_slip', 'epf'):
         track, rows = 'income_proof', doc_chips_income.v11_income_proof_rows(p)
     elif dt == 'income_support_doc':
@@ -369,13 +372,17 @@ def _parent_ic_entry(application, member, s, informal=False, proof=None):
 #: Who can hold the family's STR (owner ruling 2026-09-19: "only the family's own STR count"; its recipient is a
 #: parent or the guardian). A brother's or sister's STR proves nothing here, whoever's IC is in that slot.
 _STR_HOLDERS = ('father', 'mother', 'guardian')
+#: The red chip of a brother's or sister's STR, on the card and in the drawer alike.
+SIBLING_STR_ROW = ('relationship', 'not', 'mismatch', False)
 
 
 def _str_holder(application, str_doc) -> str:
     """Whose STR it is. The STR PAGE decides, never the tapped route's payslip (review round 1, M1): the person
     named by the tag, else the declared earner, when that parent's own card (or the birth certificate's number
     for them) matches the recipient printed on the STR; else the parent or guardian it does match; else the
-    person named. A card in a brother's or sister's slot never takes the STR over (H1)."""
+    person named. A parent whose card matches on BOTH the name and the number goes before any other match: a card
+    that shows one short name also "matches" the page that prints that name as somebody's father (review round 2).
+    A card in a brother's or sister's slot never takes the STR over (H1)."""
     from .income_engine import _member_ic_doc, _name_bucket, _nric_bucket
     from .income_engine.identity_checks import chain_verified_earner, proof_identity
     named = ((getattr(str_doc, 'household_member', '') or '').strip()
@@ -385,7 +392,7 @@ def _str_holder(application, str_doc) -> str:
     by_name = [m for m, card in cards.items() if _name_bucket(name, card.vision_name) == 'match']
     by_number = [m for m, card in cards.items() if _nric_bucket(nric, card.vision_nric) == 'match']
     by_chain = [m for m in _STR_HOLDERS if chain_verified_earner(application, m, proof=page)]
-    matched = by_name + by_number + by_chain
+    matched = [m for m in by_name if m in by_number] or by_name + by_number + by_chain
     return named if not matched or named in matched else matched[0]
 
 
@@ -405,7 +412,7 @@ def _str_route(application, str_doc, s, bc, gl):
                 else (_missing('parent_ic'), None))
     if member in ('brother', 'sister'):
         # Not a parent, not the guardian: the Relationship is red whatever papers are there.
-        link = dict(_entry('relationship', [('relationship', 'not', 'mismatch', False)]), doc='str', member=member)
+        link = dict(_entry('relationship', [SIBLING_STR_ROW]), doc='str', member=member)
     else:
         link = _tagged_relationship(member, ic_p, _with_parent_side(application, bc, member, str_doc), gl)
     return {'kind': 'str', 'entries': [
@@ -484,6 +491,15 @@ def _earner_entries(application, member, s, bc, gl):
     return [{'any_of': [dict(proof, **{'with': rest}) for proof, *rest in choices]}]
 
 
+def _typed_beside_a_paper_being_read(application, member, proof, amount) -> bool:
+    """Principle 10: while the earner's payslip is still being read, a typed amount that counts only because an
+    STR is on file gives no colour. The payslip will say the amount."""
+    from .income_engine import earner_monthly_income, has_income_support_doc
+    return (amount is not None and _proof_waiting(proof)
+            and earner_monthly_income(application, member)[1] == 'declared_str'
+            and not has_income_support_doc(application, member))
+
+
 def _salary_route(application, members, s, bc, gl, household=None):
     """One salary route of ``members``: their entries, then ONE Within limit entry on their amounts added up.
     After submit ``members`` is every working member; before submit it is one earner. ``household`` = every
@@ -498,6 +514,8 @@ def _salary_route(application, members, s, bc, gl, household=None):
         proof = earner[0]
         entries += earner
         amount, rests_on_informal = income_informal_cap.card_income(application, member, household or members)
+        if _typed_beside_a_paper_being_read(application, member, proof, amount):
+            amount, rests_on_informal = None, False
         if rests_on_informal:
             informal.append(member)
         if amount is None:

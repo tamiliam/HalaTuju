@@ -16,6 +16,9 @@ const UNREADABLE_REASONS = new Set(['not_readable', 'unreadable'])
 /** The chip that says how recent a document is: what is needed is then a recent one, not "the right one". */
 const FRESH_CHIP: Record<string, string> = { str: 'current', income_proof: 'date' }
 
+/** A brother's or sister's STR proves nothing (owner ruling 2026-09-19), so a better copy of it is no help. */
+const SIBLINGS = new Set(['brother', 'sister'])
+
 /** True when the server says the income question is not answered yet (mock v2, Case 1). */
 export function incomeRouteNotChosen(note: CardNote | null | undefined): boolean {
   return note?.card === 'income' && note.route === '' && note.found.length === 0
@@ -77,7 +80,7 @@ export function incomeNoteWords(ns: string, note: CardNote, t: TFn, withPoints =
       found.push(seg(text, points(some, false)))
     }
   })
-  // Why the card is held below Certain although nothing is left to fix (an informal, declared amount).
+  // Why the card is held below Certain although nothing is left to fix (an informal, declared amount, or a check not done).
   for (const h of note.held || []) {
     const members = Array.isArray(h.params.members) ? h.params.members.map(String) : []
     const text = tOr(t, `${I}.held.${h.code}`, '', { members: list(members.map(who)) })
@@ -86,6 +89,7 @@ export function incomeNoteWords(ns: string, note: CardNote, t: TFn, withPoints =
   if (note.waiting) found.push({ text: t(`${ns}.stillBeingRead`) })
 
   const needLine = (n: CardNote['needed'][number]) => {
+    if (n.doc === 'str' && SIBLINGS.has(n.member || '')) return t(`${I}.need.str.parent`)
     const items = note.found.filter((i) => i.doc === n.doc && (i.member || '') === (n.member || ''))
     const old = n.action === 'check' && items.some((i) => i.chip !== null && i.chip === FRESH_CHIP[i.track])
     const vars = { doc: docName(n.doc, n.member), who: who(n.member) }

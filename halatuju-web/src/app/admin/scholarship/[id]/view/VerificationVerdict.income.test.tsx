@@ -81,6 +81,12 @@ test.each([
     "Needed: Proof that the household income is within the limit, if an amount was read wrongly. The amounts come from: father's payslip and mother's EPF statement."]],
   ['held by a declared amount: a reason and no upload line', note({ points: 0, held: [{ code: 'income_declared_probable', params: { members: ['father'] } }] }),
     ['Found: The income (father) is a declared amount, so this card is Probable at best. Confirm it at the interview.']],
+  ['held by a check that is not done: never an empty row', note({ points: 2, held: [{ code: 'income_not_compared', params: { members: ['guardian'] } }] }),
+    ['Found: One check on the income papers (guardian) is not done yet, so this card is Probable at best. Check it at the interview.']],
+  ["a brother's STR: a parent's is needed, not a better copy of it", note({ band: 'unverifiable', kind: 'needed', found: [
+    item('str', 'relationship', 'relationship', 'red', 6, 'mismatch', 'brother')], needed: [{ doc: 'str', action: 'check', member: 'brother' }] }),
+  ["Found: The STR does not show that the brother is the student's parent or guardian (Relationship, 6 points).",
+    "Needed: This year's approved STR of a parent or guardian, or a parent's or guardian's payslip."]],
 ])('%s', (_name, n, want) => {
   expect(draw([n]).lines).toEqual(want)
 })

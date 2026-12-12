@@ -215,7 +215,7 @@ def v11_str_rows(doc):
       not an approval (rejected / wrong_type / not_approved) grey as today.
     - Name and IC No show (score 0: the tie is scored once, on the earner's IC, line 523), today's colours.
       No IC number printed: IC No GREY 'not_printed' (today the row is left out).
-    - A wrong type does NOT cap Name, IC No or Status (review r2 S-E, line 661: the points replace the STR
+    - A wrong type does NOT cap Name, IC No or Status (review r2 S-E, "What changes from today": the points replace the STR
       genuineness cap). The red Type row costs its own points; every other row keeps its own colour. The
       live ``_str_rows`` cap is unchanged."""
     gf = _genuineness_chip(doc)

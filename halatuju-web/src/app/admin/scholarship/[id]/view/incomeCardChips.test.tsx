@@ -53,6 +53,15 @@ describe('mock v2, Case 2: the Income documents', () => {
   })
 })
 
+describe("a brother's or sister's STR", () => {
+  it('draws the red Relationship chip and says it does not count', () => {
+    const d = doc(20, 'str', [['recipient', 'verified', 'match'], ['current', 'verified', 'read'], ['type', 'verified', 'genuine'],
+      ['relationship', 'not', 'mismatch']], 'problem', { household_member: 'brother' })
+    expect(drawn(d)).toEqual(['Name:green', 'Year:green', 'Relationship:red', 'Type:green'])
+    expect(panel(d).textContent).toContain("A brother's or sister's STR does not count.")
+  })
+})
+
 describe('which chips a document draws', () => {
   it('identity, academic and offer documents keep the older chips', () => {
     for (const type of ['ic', 'results_slip', 'higher_results', 'offer_letter']) {

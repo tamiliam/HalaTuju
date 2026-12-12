@@ -32,7 +32,8 @@ function renderRich(body: string): React.ReactNode[] {
 /** #90 P2d2: the card row words on the student page (the same words as the officer's rows). */
 const NOTES = 'documentsTab.consentNotes'
 const BLOCKER = 'documentsTab.consentBlocker'
-// Stays in the scholarship slice: the award page (no documents slice) says the same sentence.
+// The answer to a refused sign: the award page (no documents slice) says the same sentence. The list
+// above the button has its own words (`BLOCKER`): there the student can also send that card again.
 const IC_SERVICE_DOWN = 'scholarship.consent.blocker.ic_service_down'
 
 /** S19 — the 7 structured codes that match Consent.GUARDIAN_RELATIONSHIPS on
@@ -391,7 +392,7 @@ export default function ScholarshipConsent({
                 ? `${BLOCKER}.${code}_year`
                 : member
                   ? `${BLOCKER}.${code}_member`
-                  : code === 'ic_service_down' ? IC_SERVICE_DOWN : `${BLOCKER}.${code}`
+                  : `${BLOCKER}.${code}`
               const text = member && isYearQualified(code)
                 ? t(key, { year: member })
                 : member

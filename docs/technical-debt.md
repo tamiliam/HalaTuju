@@ -11096,6 +11096,26 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 2026-12-13 (request #90 Sprint 3, Opus review round 1, L4; not fixed).** The student is then asked to type the amount, so nobody is stopped.
 
+### [TD-NEW-minor-consent-first-parent-ic] A minor's consent takes the first readable family IC, so a brother can sign as the father - low
+
+**Raised 2026-12-13 (request #90 Sprint 3, Opus review round 2; not fixed, freeze).** `views/consent.py` picks `parent_ic` with `next(...)` over an unordered list. The slot of a brother or sister is also a `parent_ic`. Older than the sprint. 37 live family ICs are tagged brother or sister.
+
+### [TD-NEW-payslip-of-a-parent-who-does-not-work-ignored] A RM9,000 payslip tagged father is not scored when the story says the father does not work - low
+
+**Raised 2026-12-13 (request #90 Sprint 3, Opus review round 2; not fixed, freeze).** The family list decides who earns, the same as before the sprint. Question for the owner: should the paper go before the story?
+
+### [TD-NEW-stranger-str-lifts-a-typed-amount] An approved STR in a stranger's name can lift a card from Can't verify to Probable - low
+
+**Raised 2026-12-13 (request #90 Sprint 3, Opus review round 2; not fixed, freeze).** The father's payslip amount cannot be read and he typed RM900: Can't verify. Add an approved STR in the name of a person we cannot place: Probable. It comes from the TD-285 rule that a name we cannot judge is not a stranger. Question for the owner.
+
+### [TD-NEW-certain-str-no-year-still-asks] An approved STR with no printed year can be Certain and still leave an open `str_not_current` item - low
+
+**Raised 2026-12-13 (request #90 Sprint 3, Opus review round 2; not fixed, freeze).** After submit that item may send a document request for a card that needs nothing.
+
+### [TD-NEW-one-name-ic-str-no-number] An STR with no IC number can go to the wrong parent when one parent's IC shows a single name - low
+
+**Raised 2026-12-13 (request #90 Sprint 3, Opus review round 2; not fixed, freeze).** Review round 2 made name plus number go first. With no number on the STR, the first name match still wins. 0 live cases known.
+
 ### [TD-NEW-slip-ic-read] The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium
 
 **Raised 2026-12-10 (request #90 P2b2, lead ruling 9 Dec 16:35, split plan section 12; not built, by ruling).** The SPM slip and the STPM results print the candidate's IC number, but the reader stores no such field. Key document v1.1 gives the slip an IC No chip (weight 1). Until it is read the chip is grey (reason `slip_ic_not_captured`) and Name carries weight 2 (`card_points.effective_weights`), so one red Name costs 6 (Can't verify) where a read IC number would make it 3 (Probable), and an amber Name costs 2 (Probable) instead of 1 (Certain). Since P2b2 this sets the live Academic band; `band_shift_report` counts the Academic cards it moves from Certain to Probable. **Fix:** a new read field for the printed IC number on the slip and the STPM results, a `MODEL_VERSION` bump of each reader, re-reads of the stored documents (a paid run, the owner's word first), then key document line 342 applies. *(Request #90)*

@@ -236,7 +236,7 @@ class InformalIncomeCapTests(IncomeSwitchBase):
 
 class StrNumberOfAnotherParentTests(IncomeSwitchBase):
     def test_an_str_naming_one_parent_with_the_others_number_is_probable(self):
-        """The #45 household, with no special rule (key document line 661, the points replace it): the name
+        """The #45 household, with no special rule (key document, "What changes from today": the points replace it): the name
         matches, the number does not (IC No red, 3 x 1); or the number does and the name does not."""
         for printed in ({'nric': '000101-14-2222'}, {'name': 'DEVI A/P MUTHU'}):
             with self.subTest(printed=printed):

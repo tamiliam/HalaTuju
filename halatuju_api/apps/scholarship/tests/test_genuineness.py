@@ -197,7 +197,7 @@ class TestVerdictCaps(_Base):
         self.assertIn('document_not_genuine', [i['code'] for i in facts[0]['unresolved']])
 
     def test_cap_never_upgrades_a_gap(self):
-        # Request #90 P2f2c2: the flat Income cap is gone (key document v1.3, line 661: the points replace
+        # Request #90 P2f2c2: the flat Income cap is gone (key document v1.3, "What changes from today": the points replace
         # it), so the invariant is checked on the ladder that remains.
         from apps.scholarship.verdict_engine import _apply_genuineness_ladder
         self._doc('str', {'status': 'wrong_type'})

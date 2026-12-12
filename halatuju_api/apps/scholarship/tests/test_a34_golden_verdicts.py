@@ -495,7 +495,7 @@ class TestGoldenFacts(_GoldenBase):
         for case, (chk, attrs, knobs) in PATHWAY_CASES.items():
             results[case] = self._pathway_case(chk, attrs, knobs)
         # The flat Income genuineness cap cases (c01 to c09) are gone with the cap (request #90 P2f2c,
-        # key document v1.3 line 661: the points replace it); the Income points are pinned in
+        # key document v1.3, "What changes from today": the points replace it); the Income points are pinned in
         # test_req90_p2f2c_income_switch.py.
         results.update(self._whole_verdict_cases())
         self.check(results)

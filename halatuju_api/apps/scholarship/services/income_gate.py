@@ -23,6 +23,7 @@ INCOME_INCOMPLETE = 'income_incomplete'
 #: The reasons served to the student beside the code (``reasons``): codes and the earner only, never points.
 AMOUNT_UNREADABLE = 'income_amount_unreadable'
 OVER_LIMIT = 'income_over_limit'
+STR_OF_SIBLING = 'income_str_sibling'
 #: Any one of these shows an earner's income, so an earner with none on file has all three slots open.
 _EVIDENCE_TYPES = ('salary_slip', 'epf', 'income_support_doc')
 
@@ -76,11 +77,13 @@ def answered(application) -> bool:
 
 def _reasons(code, route) -> list:
     """What the student's words need beside the code: the amount that cannot be read, with its earner; the
-    limit. A missing paper, or one still being read, is not an unreadable amount."""
-    from ..card_points_income import INCOME_PAPERS, entry_points, entry_waiting
+    limit; a brother's or sister's STR. A missing paper, or one still being read, is not an unreadable amount."""
+    from ..card_points_income import INCOME_PAPERS, SIBLINGS, entry_points, entry_waiting
     if code == INCOME_RULE_NOT_MET:
         return [{'code': OVER_LIMIT}]
     entries = (route or {}).get('entries') or ()
+    if (route or {}).get('kind') == 'str' and entries[0].get('member') in SIBLINGS:
+        return [{'code': STR_OF_SIBLING, 'member': entries[0]['member'], 'doc_type': 'str'}]
     read = {e.get('member') for e in entries
             if e['track'] in INCOME_PAPERS and not e.get('missing') and not entry_waiting(e)}
     return [{'code': AMOUNT_UNREADABLE, 'member': u['member'], 'doc_type': u['doc']}
@@ -124,10 +127,12 @@ def income_gate(application) -> dict:
 
 
 def _another_route_stands(routes) -> bool:
-    """Extra proof can only help: a route that is not red and needs no card of ours clears the hold."""
-    from ..card_points_income import income_card_score, income_route
-    return any(income_card_block(score, submitted=False) is None and not _waits_on_us(income_route([r]))
-               for r, score in ((r, income_card_score([r])) for r in routes) if score)
+    """Extra proof can only help: a route that is not red and needs no card of ours clears the hold. The same
+    rule as the card for a sibling's payslip (``no_sibling_rescue``)."""
+    from ..card_points_income import income_card_score, income_route, no_sibling_rescue, route_score
+    kept = no_sibling_rescue([dict(route_score(r), route=r) for r in routes if r and r.get('entries')])
+    return any(income_card_block(income_card_score([s['route']]), submitted=False) is None
+               and not _waits_on_us(income_route([s['route']])) for s in kept)
 
 
 def income_card_blockers(application) -> list:

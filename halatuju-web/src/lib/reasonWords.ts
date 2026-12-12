@@ -67,6 +67,8 @@ export const STR_REASON_WORDS: Record<string, string> = {
   'current.stale': `${R}strYearStale`,
   'current.future': `${R}strYearFuture`,
   'current.unreadable': `${R}strYearUnreadable`,
+  // A brother's or sister's STR (the Income card's own red chip; a parent's STR has no Relationship chip).
+  'relationship.mismatch': `${R}strOfSibling`,
 }
 
 /** Officer reason words for the four academic documents (chip Sprint 5 Phase C), keyed `<chip key>.<served

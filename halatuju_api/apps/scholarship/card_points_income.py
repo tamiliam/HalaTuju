@@ -172,7 +172,16 @@ def _red(score) -> bool:
     return score['rule_not_met'] or score['points'] >= 6
 
 
-_SIBLINGS = ('brother', 'sister')
+SIBLINGS = ('brother', 'sister')
+
+
+def no_sibling_rescue(scores) -> list:
+    """Before submit: a brother or sister never rescues a father, mother or guardian who is over the line, so
+    their routes go. Only another of those three can (ruling n2 speaks of the other parent; a sibling's link is
+    never checked, weight 0). One rule for the card and for the hold on an IC of ours (``income_gate``)."""
+    if any(s['rule_not_met'] and s['earner'] not in SIBLINGS for s in scores):
+        return [s for s in scores if s['earner'] not in SIBLINGS]
+    return list(scores)
 
 
 def _best_earner(scores):
@@ -180,12 +189,9 @@ def _best_earner(scores):
     route that passes; one that only waits for a document being read; an earner with an income paper and a fault
     that can be fixed; one with an income paper over the line; an earner with only an IC or a guardianship letter
     (lead ruling 2026-12-12), the same two steps; then those who sent nothing (over the line on a typed amount
-    first: that is what is known). A brother or sister never rescues a father, mother or guardian who is over the
-    line: only another of those three can (ruling n2 speaks of the other parent; a sibling's link is never
-    checked, weight 0). Among equals: Certain, the fewest points, the order handed in. Those who sent
+    first: that is what is known). Among equals: Certain, the fewest points, the order handed in. Those who sent
     nothing are not told apart by points."""
-    if any(s['rule_not_met'] and s['earner'] not in _SIBLINGS for s in scores):
-        scores = [s for s in scores if s['earner'] not in _SIBLINGS]
+    scores = no_sibling_rescue(scores)
 
     def key(s):
         if not _red(s):

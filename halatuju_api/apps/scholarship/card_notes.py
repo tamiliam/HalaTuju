@@ -30,6 +30,8 @@ from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
 
 NEEDED = 'needed'
 TO_CERTAIN = 'toCertain'
+#: ``held``: a check on this earner's papers was not made yet (a grey chip), so the card stays Probable.
+NOT_COMPARED = 'income_not_compared'
 
 #: The document type each chip track reads (the slot the student sends again).
 DOC_TYPE_OF_TRACK = {'ic': 'ic', 'spm_slip': 'results_slip', 'stpm': 'higher_results',
@@ -172,17 +174,30 @@ def income_note(score, routes, *, submitted, answer=('', '')) -> dict | None:
         'waiting': bool(score.get('waiting')), 'blocks': code is not None, 'blockCode': code,
         'found': sorted(found, key=lambda i: -i['points']), 'rules': [INCOME_RULE] if ruled else [],
         'kind': NEEDED if code is not None else TO_CERTAIN, 'needed': needed, 'route': route['kind'],
-        'held': _held(score, route),
+        'held': _held(score, route, found),
     }
 
 
-def _held(score, route) -> list:
+def _held(score, route, found) -> list:
     """Why a card with nothing left to fix is still not Certain: the informal amount it rests on, as the
-    verdict's own item (``income_informal_cap``). No upload changes it, so it is never a ``needed`` line."""
-    members = income_informal_cap.informal_members(route['entries'])
-    if score.get('band') != PROBABLE or not members:
+    verdict's own item (``income_informal_cap``), or else a check that was not made yet. No upload changes
+    either, so it is never a ``needed`` line."""
+    if score.get('band') != PROBABLE:
         return []
-    return [{'code': income_informal_cap.REASON, 'params': {'members': members}}]
+    members = income_informal_cap.informal_members(route['entries'])
+    if members:
+        return [{'code': income_informal_cap.REASON, 'params': {'members': members}}]
+    unchecked = list(dict.fromkeys(e['member'] for e in route['entries']
+                                   if e.get('member') and card_points_income.entry_not_compared(e)))
+    return [{'code': NOT_COMPARED, 'params': {'members': unchecked}}] if unchecked and not found else []
+
+
+def student_notes(notes) -> list:
+    """The notes as the student's consent page gets them: what was found and what to send, never the officers'
+    points or band."""
+    def without(row, *keys):
+        return {k: v for k, v in row.items() if k not in keys}
+    return [dict(without(n, 'points', 'band'), found=[without(i, 'points') for i in n['found']]) for n in notes]
 
 
 def card_notes(application, verdict=None, *, with_income=False) -> list:

@@ -1554,7 +1554,7 @@ class TestSalaryRouteStrSettle(TestCase):
                          'recipient_nric': '000101-43-5234',             # ← the MOTHER's IC number
                          'status': 'Lulus', 'year': '2026'})
         f = _facts(app)['income']
-        # Key document v1.3, line 661 (the tie to the STR is scored once, on the parent IC; a red Name costs 3)
+        # Key document v1.3, "What changes from today" (the tie to the STR is scored once, on the parent IC; a red Name costs 3)
         # = 3 points = Probable. The owner's 2026-07-07 ruling (settles green) gives way to the points; the
         # lead's 12 Dec instruction is to follow the key document. Was Certain.
         self.assertEqual(f['status'], 'review')
@@ -1569,7 +1569,7 @@ class TestSalaryRouteStrSettle(TestCase):
                  fields={'recipient_name': 'UNREADABLE GARBLE XYZ', 'recipient_nric': '030303-10-5289',
                          'status': 'Lulus', 'year': '2026'})
         f = _facts(app)['income']
-        # Key document v1.3, line 661: the STR's name is a garble, the IC No matches: the parent IC's Name is
+        # Key document v1.3, "What changes from today": the STR's name is a garble, the IC No matches: the parent IC's Name is
         # red (3) and its IC No green (0) = 3 = Probable (was Certain).
         self.assertEqual(f['status'], 'review')
         self.assertIn('str_verified', _codes(f['evidence']))

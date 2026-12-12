@@ -226,7 +226,7 @@ HIGHER_RESULTS_MISSING = 'higher_results_missing'
 
 def needed_higher_in_every_route(routes, higher) -> list:
     """Key document v1.2 row 357 ("Higher results needed but missing: 6 or more, Can't verify"): the missing
-    higher result is scored THROUGH THE POINTS (key document line 661: the points replace every special
+    higher result is scored THROUGH THE POINTS (key document, "What changes from today": the points replace every special
     cap), as a missing must-have document (every chip red) added to each route that lacks it. A route that
     already holds it is left as it is; with no route, it is the only one."""
     need = higher if higher is not None and higher.get('missing') else _missing('higher')

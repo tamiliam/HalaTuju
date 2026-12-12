@@ -16,7 +16,8 @@ export interface CardNoteFound {
   state: 'amber' | 'red' | 'missing' | 'unreadable'
   /** The chip's reason code ('' when none); 'unreadable' / 'not_readable' = it could not be read. */
   reason: string
-  points: number
+  /** Officers only: a student's copy carries no points. */
+  points?: number
   /** Income only: whose document it is (father, mother, guardian, brother, sister). */
   member?: string
   /** Income, the STR's Year chip only: the four-digit year read off the page (absent when none was read). */
@@ -30,9 +31,9 @@ export interface CardNoteNeed { doc: string; action: 'upload' | 'clearer' | 'che
 /** One card's note row (`apps/scholarship/card_notes.py`). A Certain card has no row. */
 export interface CardNote {
   card: 'identity' | 'academic' | 'pathway' | 'income'
-  /** The card's band (a `FactBand` key). */
-  band: string
-  points: number | null
+  /** The card's band (a `FactBand` key). Officers only, like `points`: a student's copy has neither. */
+  band?: string
+  points?: number | null
   /** A document on the card is still being read (display only, never a band). */
   waiting: boolean
   blocks: boolean
@@ -46,6 +47,6 @@ export interface CardNote {
   needed: CardNoteNeed[]
   /** Income only: the route the card scored on; '' = the income question is not answered yet. */
   route?: string
-  /** Income only: why a card with nothing left to fix is still not Certain (a declared amount). */
+  /** Income only: why a card with nothing left to fix is still not Certain (a declared amount, a check not done). */
   held?: { code: string; params: Record<string, unknown> }[]
 }

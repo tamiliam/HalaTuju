@@ -164,6 +164,13 @@ class ConsentGetCardNotesTests(TestCase):
         blocking = {n['blockCode'] for n in notes if n['blocks']}
         self.assertEqual(blocking, CARD_CODES & set(body['blockers']))
 
+    def test_the_students_notes_carry_no_points_and_no_band(self):
+        notes = self.get()['card_notes']
+        self.assertTrue(any(n['found'] for n in notes))
+        for n in notes:
+            self.assertFalse({'points', 'band'} & set(n))
+            self.assertFalse([i for i in n['found'] if 'points' in i])
+
     def test_a_submitted_case_gets_no_card_notes_and_no_card_block(self):
         self.app.profile_completed_at = timezone.now()
         self.app.save(update_fields=['profile_completed_at'])

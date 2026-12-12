@@ -344,7 +344,7 @@ class TestNotOwed(TestCase):
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
 class TestANeededHigherResultThatIsMissing(TestCase):
     """Key document v1.2 row 357: a higher result she needs and has not sent is a missing must-have
-    document, every chip red, scored through the points (key document line 661), never a special cap.
+    document, every chip red, scored through the points (key document, "What changes from today"), never a special cap.
     Only 'higher_results_missing' moves; the owed codes (not declared / not on file) do not."""
 
     def test_before_submit_none_on_file_is_cant_verify_through_the_points(self):
