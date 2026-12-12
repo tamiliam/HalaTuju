@@ -5,7 +5,7 @@
  * needed words." The cockpit's rows are `cockpitVerdict.cardNoteLines` (P2d1), which reads the
  * `admin.*` words; a student route may not reach an `admin.*` key (`sliceReach.test.ts`), so this is
  * the same logic with the message namespace passed in. The student page reads the same words,
- * copied under `scholarship.consent.notes`.
+ * copied under `documentsTab.consentNotes`.
  *
  * ⚠ PINNED: `__tests__/cardNoteRows.test.ts` runs this and `cardNoteLines` on the same notes and
  * requires the same result, and requires the student words to equal the officer words in every

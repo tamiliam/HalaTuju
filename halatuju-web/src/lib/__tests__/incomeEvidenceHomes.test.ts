@@ -478,7 +478,7 @@ describe('W-E the F8 blocker — served by the api, spoken by the web', () => {
 
   it.each([['en', en], ['ms', ms], ['ta', ta]] as const)(
     '%s: the student and the officer each have their own sentence for it', (_loc, bundle) => {
-      const student = messageAt(bundle, `scholarship.consent.blocker.${code}`)
+      const student = messageAt(bundle, `documentsTab.consentBlocker.${code}`)
       const officer = messageAt(bundle, `admin.scholarship.blockers.item.${code}`)
       for (const s of [student, officer]) {
         expect(typeof s).toBe('string')
@@ -488,7 +488,7 @@ describe('W-E the F8 blocker — served by the api, spoken by the web', () => {
       }
       // ⚠ IT MUST NOT READ LIKE "upload your STR". She HAS uploaded one; the sentence has to say
       // whose it is and offer her the OTHER way out, or she re-uploads the same screenshot.
-      const strMissing = messageAt(bundle, 'scholarship.consent.blocker.str_missing')
+      const strMissing = messageAt(bundle, 'documentsTab.consentBlocker.str_missing')
       expect(student).not.toBe(strMissing)
       expect(student.length).toBeGreaterThan(strMissing.length)
     })

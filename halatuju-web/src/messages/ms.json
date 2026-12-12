@@ -1847,142 +1847,8 @@
       "nricMismatch": "NRIC yang anda taip tidak sepadan dengan IC yang anda muat naik. Sila semak kedua-duanya.",
       "agree": "Saya telah membaca dan bersetuju dengan perkara di atas.",
       "agreeGuardian": "Sebagai ibu bapa atau penjaga, saya telah membaca dan bersetuju dengan perkara di atas bagi pihak pemohon.",
-      "blockersHeading": "Sebelum anda boleh memberi persetujuan, sila lengkapkan yang berikut:",
-      "partialMatchNote": "Tanda \"Sepadan sebahagian\" pada IC anda sendiri tidak menghalang anda memberi persetujuan. Hanya item di atas yang menghalang.",
       "blocker": {
-        "quiz_incomplete": "Lengkapkan langkah Kuiz.",
-        "story_incomplete": "Lengkapkan langkah Kisah Anda.",
-        "family_incomplete": "Lengkapkan butiran keluarga anda (nama + pekerjaan ibu bapa) dalam langkah Kisah Anda.",
-        "address_incomplete": "Masukkan alamat rumah anda (dalam langkah Kisah Anda).",
-        "funding_incomplete": "Lengkapkan langkah Pembiayaan.",
-        "identity_unverifiable": "Kami belum dapat mengesahkan identiti anda daripada IC anda. Muat naik gambar jelas bahagian depan IC anda sendiri dalam langkah Dokumen.",
-        "academic_unverifiable": "Kami belum dapat mengesahkan keputusan anda. Muat naik salinan jelas slip keputusan akhir anda, atas nama anda sendiri, dalam langkah Dokumen.",
-        "academic_rule_not_met": "Keputusan dalam rekod anda tidak memenuhi syarat keputusan biasiswa ini. Pastikan anda telah memuat naik slip keputusan akhir yang terkini dalam langkah Dokumen.",
-        "pathway_unverifiable": "Kami belum dapat mengesahkan tempat pengajian anda. Muat naik salinan jelas surat tawaran anda daripada institusi awam, atas nama anda sendiri, dalam langkah Dokumen.",
-        "pathway_rule_not_met": "Surat tawaran anda atau kursus yang anda pilih melanggar satu peraturan biasiswa (contohnya institusi swasta, kursus yang dibiayai oleh badan lain, pengajian di luar negara, atau tahun mula di luar pengambilan ini). Tukar kursus yang anda pilih di profil anda, atau muat naik surat tawaran yang betul dalam langkah Dokumen.",
-        "results_slip_grades_mismatch": "Slip keputusan anda tidak sepadan dengan gred yang anda masukkan — betulkannya dalam langkah Dokumen.",
-        "salary_slip_person_mismatch": "Nama pada slip gaji anda tidak sepadan dengan IC pencari pendapatan (ditunjukkan merah dalam langkah Dokumen) — sila muat naik slip gaji yang jelas atas nama orang itu.",
-        "str_person_mismatch": "STR anda tidak sepadan (nama/NRIC berbeza, atau tidak terkini — ditunjukkan merah dalam langkah Dokumen) — sila muat naik STR yang betul dan terkini.",
-        "birth_cert_person_mismatch": "Nama pada sijil kelahiran anda tidak sepadan (ditunjukkan merah dalam langkah Dokumen) — sila muat naik yang betul.",
-        "guardianship_person_mismatch": "Nama pada surat penjagaan anda tidak sepadan (ditunjukkan merah dalam langkah Dokumen) — sila muat naik yang betul.",
-        "parent_ic_person_mismatch": "IC ibu bapa atau penjaga anda tidak sepadan dengan dokumen pendapatan anda (ditunjukkan merah dalam langkah Dokumen) — sila semak dan muat naik semula.",
-        "parent_link_mismatch": "Sijil kelahiran (atau surat penjagaan) anda tidak mengaitkan anda dengan ibu bapa atau penjaga ini — nama atau nombor IC padanya tidak sepadan dengan maklumat anda atau mereka (ditunjukkan merah dalam langkah Dokumen). Sila pastikan ia sijil anda sendiri dan IC orang yang betul, dan muat naik semula yang salah.",
-        "parent_name_link_mismatch": "Nama pada IC bapa atau adik-beradik anda tidak sepadan dengan nama bapa anda seperti yang tertera dalam nama anda sendiri (selepas A/L, A/P, bin atau binti) atau pada sijil kelahiran anda (ditunjukkan merah dalam langkah Dokumen) — sila semak sama ada anda memuat naik IC orang yang betul.",
-        "income_document_unreadable": "Kami tidak dapat membaca salah satu dokumen pendapatan anda — sila muat naik semula foto yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik imbasan dokumen bercetak itu.",
-        "parent_ic_missing": "Muat naik IC ibu bapa atau penjaga anda dalam langkah Dokumen.",
-        "income_proof_missing": "Muat naik dokumen STR (Sumbangan Tunai Rahmah) anda dalam langkah Dokumen.",
-        "income_incomplete": "Lengkapkan bahagian Pendapatan isi rumah dalam langkah Dokumen.",
-        "str_missing": "Muat naik dokumen STR anda dalam langkah Dokumen.",
-        "str_stale": "STR anda adalah daripada tahun sebelumnya. Sila muat naik STR tahun ini.",
-        "str_stale_year": "STR anda adalah bagi tahun {year}. Sila muat naik STR tahun ini.",
-        "str_not_this_year": "Halaman STR yang anda muat naik adalah untuk tahun hadapan — mungkin status permohonan tahun depan. Sila muat naik STR tahun ini dalam langkah Dokumen, atau tunjukkan pendapatan ahli keluarga yang bekerja (slip gaji, penyata KWSP, atau jumlah dengan surat sokongan).",
-        "str_not_approved": "Halaman STR yang anda muat naik hanya menunjukkan permohonan telah diterima atau masih dalam proses (termasuk rayuan) — ia bukan kelulusan. Apabila ada, muat naik halaman Semakan Status yang menunjukkan Lulus, atau surat kelulusan. Jika tidak, tunjukkan pendapatan ahli keluarga yang bekerja (slip gaji, penyata KWSP, atau jumlah dengan surat sokongan).",
-        "str_not_household": "STR ini bukan atas nama sesiapa dalam keluarga anda. Muat naik STR isi rumah anda sendiri, atau tunjukkan pendapatan anda dengan cara lain.",
-        "income_evidence_missing": "Tunjukkan pendapatan setiap ahli keluarga yang bekerja dalam langkah Dokumen — slip gaji, penyata KWSP, atau jumlah yang diisytiharkan dengan surat sokongan.",
-        "income_evidence_missing_member": "Tunjukkan pendapatan {member} dalam langkah Dokumen — slip gaji, KWSP, atau jumlah dengan surat sokongan.",
-        "income_doc_unapproved_member": "Muat naik dokumen pendapatan {member} yang ditandatangani dan dicop oleh pengesah (cth. majikan, ketua kampung, penghulu atau guru besar).",
-        "salary_slip_missing": "Muat naik slip gaji bagi setiap ahli keluarga yang bekerja dalam langkah Dokumen.",
-        "parent_ic_missing_member": "Muat naik gambar jelas bahagian depan IC {member} dalam langkah Dokumen.",
-        "str_needs_recipient_ic": "Sila muat naik halaman STR yang menunjukkan nombor IC penerima (halaman 'Semakan Status' MySTR) dalam langkah Dokumen.",
-        "str_needs_recipient_ic_member": "Muat naik halaman STR {member} yang menunjukkan nombor IC beliau (halaman 'Semakan Status' MySTR) dalam langkah Dokumen.",
-        "salary_slip_missing_member": "Muat naik slip gaji terkini {member} (gambar jelas satu muka penuh) dalam langkah Dokumen.",
-        "birth_certificate_missing": "Muat naik sijil kelahiran (untuk mengesahkan ibu anda ialah ibu bapa anda) dalam langkah Dokumen.",
-        "guardianship_letter_missing": "Muat naik surat penjagaan dalam langkah Dokumen.",
-        "ic_service_down": "Perkhidmatan semakan dokumen kami tidak tersedia buat sementara waktu. Sila cuba lagi kemudian.",
-        "checks_unavailable": "Kami tidak dapat menyelesaikan semakan permohonan anda buat masa ini. Ini masalah di pihak kami. Sila cuba lagi kemudian.",
-        "no_application": "Kami tidak dapat menemui permohonan anda.",
-        "generic": "Satu item dalam langkah Dokumen masih perlu perhatian anda. Sila semaknya."
-      },
-      "notes": {
-        "card": {
-          "identity": "Identiti",
-          "academic": "Akademik",
-          "pathway": "Laluan"
-        },
-        "found": "Didapati:",
-        "needed": "Diperlukan:",
-        "and": " dan ",
-        "stillBeingRead": "Satu dokumen masih sedang dibaca",
-        "unreadable_one": "{chips} tidak dapat dibaca",
-        "unreadable_other": "{chips} tidak dapat dibaca",
-        "red_one": "Pada {doc}, {chips} tidak sepadan",
-        "red_other": "Pada {doc}, {chips} tidak sepadan",
-        "amber_one": "Pada {doc}, {chips} hanya sepadan sebahagiannya",
-        "amber_other": "Pada {doc}, {chips} hanya sepadan sebahagiannya",
-        "doc": {
-          "ic": "IC",
-          "spm_slip": "slip keputusan SPM",
-          "stpm": "slip keputusan STPM",
-          "higher": "slip keputusan",
-          "offer": "surat tawaran"
-        },
-        "chipName": {
-          "type": "Jenis",
-          "name": "Nama",
-          "ic_no": "No. IC",
-          "ic": "No. IC",
-          "results": "Gred",
-          "subjects": "Mata pelajaran",
-          "kind": "Kelayakan",
-          "cgpa": "PNGK",
-          "pathway": "Kursus",
-          "reportingDate": "Tarikh lapor diri"
-        },
-        "missing": {
-          "ic": "Tiada IC dalam fail",
-          "spm_slip": "Tiada slip keputusan SPM dalam fail",
-          "stpm": "Tiada keputusan STPM dalam fail",
-          "higher": "Tiada keputusan STPM / Matrikulasi / Asasi / Diploma dalam fail",
-          "offer": "Tiada surat tawaran dalam fail",
-          "any": "Tiada {doc} dalam fail"
-        },
-        "cannotRead": {
-          "ic": "Foto IC tidak dapat dibaca",
-          "spm_slip": "Slip keputusan SPM tidak dapat dibaca",
-          "stpm": "Slip keputusan STPM tidak dapat dibaca",
-          "higher": "Slip keputusan tidak dapat dibaca",
-          "offer": "Surat tawaran tidak dapat dibaca",
-          "any": "{doc} tidak dapat dibaca"
-        },
-        "rule": {
-          "pathway_offer_private": "Surat tawaran itu daripada institusi swasta. Hanya institusi awam yang layak: universiti awam, politeknik, kolej komuniti, matrikulasi, Tingkatan 6, IKBN, IKM atau ILP",
-          "pathway_funded_or_abroad": "Kursus itu dibiayai sepenuhnya atau di luar negara. Kedua-duanya tidak disokong oleh biasiswa ini",
-          "pathway_start_year_outside": "Kursus itu bermula di luar tahun yang diterima oleh biasiswa ini",
-          "academic_rule_not_met": "Keputusan dalam fail tidak memenuhi syarat keputusan biasiswa ini"
-        },
-        "ruleNeed": {
-          "pathway_offer_private": "Surat tawaran daripada institusi awam (universiti awam, politeknik, kolej komuniti, matrikulasi, Tingkatan 6, IKBN, IKM atau ILP), jika pelajar mempunyainya.",
-          "pathway_funded_or_abroad": "Surat tawaran bagi kursus di Malaysia yang belum dibiayai sepenuhnya, jika pelajar mempunyainya.",
-          "pathway_start_year_outside": "Surat tawaran bagi kursus yang bermula pada tahun yang diterima, jika pelajar mempunyainya.",
-          "academic_rule_not_met": "Slip keputusan akhir yang terkini, jika keputusannya memenuhi syarat."
-        },
-        "need": {
-          "ic": {
-            "upload": "Foto yang jelas bagi IC pelajar sendiri (depan).",
-            "clearer": "Foto yang lebih jelas bagi IC yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
-            "check": "IC pelajar sendiri, atau butiran yang dibetulkan supaya sepadan dengannya."
-          },
-          "results_slip": {
-            "upload": "Slip keputusan SPM atas nama pelajar.",
-            "clearer": "Salinan yang lebih jelas bagi slip keputusan SPM yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
-            "check": "Slip keputusan SPM atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
-          },
-          "higher_results": {
-            "upload": "Slip keputusan akhir atas nama pelajar.",
-            "clearer": "Salinan yang lebih jelas bagi slip keputusan yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
-            "check": "Slip keputusan akhir atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
-          },
-          "offer_letter": {
-            "upload": "Surat tawaran atas nama pelajar.",
-            "clearer": "Salinan yang lebih jelas bagi surat tawaran yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
-            "check": "Surat tawaran atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
-          },
-          "any": {
-            "upload": "Dokumen yang tiada itu, atas nama pelajar.",
-            "clearer": "Salinan yang lebih jelas bagi dokumen yang sama.",
-            "check": "Dokumen yang betul, atau butiran yang dibetulkan supaya sepadan dengannya."
-          }
-        }
+        "ic_service_down": "Perkhidmatan semakan dokumen kami tidak tersedia buat sementara waktu. Sila cuba lagi kemudian."
       },
       "given": "Persetujuan diberikan. Terima kasih.",
       "givenHeading": "Apa yang anda persetujui",
@@ -10721,6 +10587,142 @@
     }
   },
   "documentsTab": {
+    "consentBlockersHeading": "Sebelum anda boleh memberi persetujuan, sila lengkapkan yang berikut:",
+    "consentPartialMatchNote": "Tanda \"Sepadan sebahagian\" pada IC anda sendiri tidak menghalang anda memberi persetujuan. Hanya item di atas yang menghalang.",
+    "consentBlocker": {
+      "quiz_incomplete": "Lengkapkan langkah Kuiz.",
+      "story_incomplete": "Lengkapkan langkah Kisah Anda.",
+      "family_incomplete": "Lengkapkan butiran keluarga anda (nama + pekerjaan ibu bapa) dalam langkah Kisah Anda.",
+      "address_incomplete": "Masukkan alamat rumah anda (dalam langkah Kisah Anda).",
+      "funding_incomplete": "Lengkapkan langkah Pembiayaan.",
+      "identity_unverifiable": "Kami belum dapat mengesahkan identiti anda daripada IC anda. Muat naik gambar jelas bahagian depan IC anda sendiri dalam langkah Dokumen.",
+      "academic_unverifiable": "Kami belum dapat mengesahkan keputusan anda. Muat naik salinan jelas slip keputusan akhir anda, atas nama anda sendiri, dalam langkah Dokumen.",
+      "academic_rule_not_met": "Keputusan dalam rekod anda tidak memenuhi syarat keputusan biasiswa ini. Pastikan anda telah memuat naik slip keputusan akhir yang terkini dalam langkah Dokumen.",
+      "pathway_unverifiable": "Kami belum dapat mengesahkan tempat pengajian anda. Muat naik salinan jelas surat tawaran anda daripada institusi awam, atas nama anda sendiri, dalam langkah Dokumen.",
+      "pathway_rule_not_met": "Surat tawaran anda atau kursus yang anda pilih melanggar satu peraturan biasiswa (contohnya institusi swasta, kursus yang dibiayai oleh badan lain, pengajian di luar negara, atau tahun mula di luar pengambilan ini). Tukar kursus yang anda pilih di profil anda, atau muat naik surat tawaran yang betul dalam langkah Dokumen.",
+      "results_slip_grades_mismatch": "Slip keputusan anda tidak sepadan dengan gred yang anda masukkan — betulkannya dalam langkah Dokumen.",
+      "salary_slip_person_mismatch": "Nama pada slip gaji anda tidak sepadan dengan IC pencari pendapatan (ditunjukkan merah dalam langkah Dokumen) — sila muat naik slip gaji yang jelas atas nama orang itu.",
+      "str_person_mismatch": "STR anda tidak sepadan (nama/NRIC berbeza, atau tidak terkini — ditunjukkan merah dalam langkah Dokumen) — sila muat naik STR yang betul dan terkini.",
+      "birth_cert_person_mismatch": "Nama pada sijil kelahiran anda tidak sepadan (ditunjukkan merah dalam langkah Dokumen) — sila muat naik yang betul.",
+      "guardianship_person_mismatch": "Nama pada surat penjagaan anda tidak sepadan (ditunjukkan merah dalam langkah Dokumen) — sila muat naik yang betul.",
+      "parent_ic_person_mismatch": "IC ibu bapa atau penjaga anda tidak sepadan dengan dokumen pendapatan anda (ditunjukkan merah dalam langkah Dokumen) — sila semak dan muat naik semula.",
+      "parent_link_mismatch": "Sijil kelahiran (atau surat penjagaan) anda tidak mengaitkan anda dengan ibu bapa atau penjaga ini — nama atau nombor IC padanya tidak sepadan dengan maklumat anda atau mereka (ditunjukkan merah dalam langkah Dokumen). Sila pastikan ia sijil anda sendiri dan IC orang yang betul, dan muat naik semula yang salah.",
+      "parent_name_link_mismatch": "Nama pada IC bapa atau adik-beradik anda tidak sepadan dengan nama bapa anda seperti yang tertera dalam nama anda sendiri (selepas A/L, A/P, bin atau binti) atau pada sijil kelahiran anda (ditunjukkan merah dalam langkah Dokumen) — sila semak sama ada anda memuat naik IC orang yang betul.",
+      "income_document_unreadable": "Kami tidak dapat membaca salah satu dokumen pendapatan anda — sila muat naik semula foto yang lebih jelas dalam langkah Dokumen. Anda juga boleh memuat naik imbasan dokumen bercetak itu.",
+      "parent_ic_missing": "Muat naik IC ibu bapa atau penjaga anda dalam langkah Dokumen.",
+      "income_proof_missing": "Muat naik dokumen STR (Sumbangan Tunai Rahmah) anda dalam langkah Dokumen.",
+      "income_incomplete": "Lengkapkan bahagian Pendapatan isi rumah dalam langkah Dokumen.",
+      "str_missing": "Muat naik dokumen STR anda dalam langkah Dokumen.",
+      "str_stale": "STR anda adalah daripada tahun sebelumnya. Sila muat naik STR tahun ini.",
+      "str_stale_year": "STR anda adalah bagi tahun {year}. Sila muat naik STR tahun ini.",
+      "str_not_this_year": "Halaman STR yang anda muat naik adalah untuk tahun hadapan — mungkin status permohonan tahun depan. Sila muat naik STR tahun ini dalam langkah Dokumen, atau tunjukkan pendapatan ahli keluarga yang bekerja (slip gaji, penyata KWSP, atau jumlah dengan surat sokongan).",
+      "str_not_approved": "Halaman STR yang anda muat naik hanya menunjukkan permohonan telah diterima atau masih dalam proses (termasuk rayuan) — ia bukan kelulusan. Apabila ada, muat naik halaman Semakan Status yang menunjukkan Lulus, atau surat kelulusan. Jika tidak, tunjukkan pendapatan ahli keluarga yang bekerja (slip gaji, penyata KWSP, atau jumlah dengan surat sokongan).",
+      "str_not_household": "STR ini bukan atas nama sesiapa dalam keluarga anda. Muat naik STR isi rumah anda sendiri, atau tunjukkan pendapatan anda dengan cara lain.",
+      "income_evidence_missing": "Tunjukkan pendapatan setiap ahli keluarga yang bekerja dalam langkah Dokumen — slip gaji, penyata KWSP, atau jumlah yang diisytiharkan dengan surat sokongan.",
+      "income_evidence_missing_member": "Tunjukkan pendapatan {member} dalam langkah Dokumen — slip gaji, KWSP, atau jumlah dengan surat sokongan.",
+      "income_doc_unapproved_member": "Muat naik dokumen pendapatan {member} yang ditandatangani dan dicop oleh pengesah (cth. majikan, ketua kampung, penghulu atau guru besar).",
+      "salary_slip_missing": "Muat naik slip gaji bagi setiap ahli keluarga yang bekerja dalam langkah Dokumen.",
+      "parent_ic_missing_member": "Muat naik gambar jelas bahagian depan IC {member} dalam langkah Dokumen.",
+      "str_needs_recipient_ic": "Sila muat naik halaman STR yang menunjukkan nombor IC penerima (halaman 'Semakan Status' MySTR) dalam langkah Dokumen.",
+      "str_needs_recipient_ic_member": "Muat naik halaman STR {member} yang menunjukkan nombor IC beliau (halaman 'Semakan Status' MySTR) dalam langkah Dokumen.",
+      "salary_slip_missing_member": "Muat naik slip gaji terkini {member} (gambar jelas satu muka penuh) dalam langkah Dokumen.",
+      "birth_certificate_missing": "Muat naik sijil kelahiran (untuk mengesahkan ibu anda ialah ibu bapa anda) dalam langkah Dokumen.",
+      "guardianship_letter_missing": "Muat naik surat penjagaan dalam langkah Dokumen.",
+      "checks_unavailable": "Kami tidak dapat menyelesaikan semakan permohonan anda buat masa ini. Ini masalah di pihak kami. Sila cuba lagi kemudian.",
+      "no_application": "Kami tidak dapat menemui permohonan anda.",
+      "generic": "Satu item dalam langkah Dokumen masih perlu perhatian anda. Sila semaknya."
+    },
+    "consentNotes": {
+      "card": {
+        "identity": "Identiti",
+        "academic": "Akademik",
+        "pathway": "Laluan"
+      },
+      "found": "Didapati:",
+      "needed": "Diperlukan:",
+      "and": " dan ",
+      "stillBeingRead": "Satu dokumen masih sedang dibaca",
+      "unreadable_one": "{chips} tidak dapat dibaca",
+      "unreadable_other": "{chips} tidak dapat dibaca",
+      "red_one": "Pada {doc}, {chips} tidak sepadan",
+      "red_other": "Pada {doc}, {chips} tidak sepadan",
+      "amber_one": "Pada {doc}, {chips} hanya sepadan sebahagiannya",
+      "amber_other": "Pada {doc}, {chips} hanya sepadan sebahagiannya",
+      "doc": {
+        "ic": "IC",
+        "spm_slip": "slip keputusan SPM",
+        "stpm": "slip keputusan STPM",
+        "higher": "slip keputusan",
+        "offer": "surat tawaran"
+      },
+      "chipName": {
+        "type": "Jenis",
+        "name": "Nama",
+        "ic_no": "No. IC",
+        "ic": "No. IC",
+        "results": "Gred",
+        "subjects": "Mata pelajaran",
+        "kind": "Kelayakan",
+        "cgpa": "PNGK",
+        "pathway": "Kursus",
+        "reportingDate": "Tarikh lapor diri"
+      },
+      "missing": {
+        "ic": "Tiada IC dalam fail",
+        "spm_slip": "Tiada slip keputusan SPM dalam fail",
+        "stpm": "Tiada keputusan STPM dalam fail",
+        "higher": "Tiada keputusan STPM / Matrikulasi / Asasi / Diploma dalam fail",
+        "offer": "Tiada surat tawaran dalam fail",
+        "any": "Tiada {doc} dalam fail"
+      },
+      "cannotRead": {
+        "ic": "Foto IC tidak dapat dibaca",
+        "spm_slip": "Slip keputusan SPM tidak dapat dibaca",
+        "stpm": "Slip keputusan STPM tidak dapat dibaca",
+        "higher": "Slip keputusan tidak dapat dibaca",
+        "offer": "Surat tawaran tidak dapat dibaca",
+        "any": "{doc} tidak dapat dibaca"
+      },
+      "rule": {
+        "pathway_offer_private": "Surat tawaran itu daripada institusi swasta. Hanya institusi awam yang layak: universiti awam, politeknik, kolej komuniti, matrikulasi, Tingkatan 6, IKBN, IKM atau ILP",
+        "pathway_funded_or_abroad": "Kursus itu dibiayai sepenuhnya atau di luar negara. Kedua-duanya tidak disokong oleh biasiswa ini",
+        "pathway_start_year_outside": "Kursus itu bermula di luar tahun yang diterima oleh biasiswa ini",
+        "academic_rule_not_met": "Keputusan dalam fail tidak memenuhi syarat keputusan biasiswa ini"
+      },
+      "ruleNeed": {
+        "pathway_offer_private": "Surat tawaran daripada institusi awam (universiti awam, politeknik, kolej komuniti, matrikulasi, Tingkatan 6, IKBN, IKM atau ILP), jika pelajar mempunyainya.",
+        "pathway_funded_or_abroad": "Surat tawaran bagi kursus di Malaysia yang belum dibiayai sepenuhnya, jika pelajar mempunyainya.",
+        "pathway_start_year_outside": "Surat tawaran bagi kursus yang bermula pada tahun yang diterima, jika pelajar mempunyainya.",
+        "academic_rule_not_met": "Slip keputusan akhir yang terkini, jika keputusannya memenuhi syarat."
+      },
+      "need": {
+        "ic": {
+          "upload": "Foto yang jelas bagi IC pelajar sendiri (depan).",
+          "clearer": "Foto yang lebih jelas bagi IC yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
+          "check": "IC pelajar sendiri, atau butiran yang dibetulkan supaya sepadan dengannya."
+        },
+        "results_slip": {
+          "upload": "Slip keputusan SPM atas nama pelajar.",
+          "clearer": "Salinan yang lebih jelas bagi slip keputusan SPM yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
+          "check": "Slip keputusan SPM atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
+        },
+        "higher_results": {
+          "upload": "Slip keputusan akhir atas nama pelajar.",
+          "clearer": "Salinan yang lebih jelas bagi slip keputusan yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
+          "check": "Slip keputusan akhir atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
+        },
+        "offer_letter": {
+          "upload": "Surat tawaran atas nama pelajar.",
+          "clearer": "Salinan yang lebih jelas bagi surat tawaran yang sama: rata, dalam cahaya yang baik, keempat-empat penjuru kelihatan.",
+          "check": "Surat tawaran atas nama pelajar, atau butiran yang dibetulkan supaya sepadan dengannya."
+        },
+        "any": {
+          "upload": "Dokumen yang tiada itu, atas nama pelajar.",
+          "clearer": "Salinan yang lebih jelas bagi dokumen yang sama.",
+          "check": "Dokumen yang betul, atau butiran yang dibetulkan supaya sepadan dengannya."
+        }
+      }
+    },
     "slip": {
       "allEntered": "semua mata pelajaran dimasukkan",
       "missing": "Belum dimasukkan",

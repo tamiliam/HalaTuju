@@ -35,7 +35,11 @@ function drawer(canGrantUploads: boolean | undefined) {
   render(<DocumentsDrawer app={app as unknown as AdminScholarshipDetail} t={t as never} busy="" token="tok"
     canWrite={false} canGrantUploads={canGrantUploads} setViewerDoc={() => {}} doReRunVision={() => {}} />)
 }
-const openDialog = async () => { fireEvent.click(await screen.findByRole('button', { name: L('button') })) }
+// The box is its own chunk (LazyAllowMoreDialog), so it arrives a moment after the press.
+const openDialog = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: L('button') }))
+  await screen.findByTestId('allow-more-dialog')
+}
 const reasonBox = () => screen.getByLabelText(L('reason')) as HTMLTextAreaElement
 const submit = () => screen.getByTestId('allow-more-dialog').querySelector('button[type="submit"]') as HTMLButtonElement
 const pickerLabels = () => screen.getAllByRole('radio').map((r) => r.textContent)

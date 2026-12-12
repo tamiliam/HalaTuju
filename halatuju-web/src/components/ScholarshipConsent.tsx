@@ -1,9 +1,13 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useT } from '@/lib/i18n'
 import { isYearQualified } from '@/lib/blockerCodes'
 import { cardNoteRowWords } from '@/lib/cardNoteRows'
+// #90 bundle trim: the card rows' words (`documentsTab.consentNotes`) ride in the Documents slice, which
+// travels with the next-steps CHUNK (LazyScholarshipNextSteps), not on every scholarship route.
+import '@/lib/messagesDocuments'
+import { wordsReady } from '@/lib/wordsReady'
 import {
   getConsentStatus, recordConsent, listDocuments,
   type ApplicantDocument, type CardNote, type ConsentStatus,
@@ -25,7 +29,18 @@ function renderRich(body: string): React.ReactNode[] {
 }
 
 /** #90 P2d2: the card row words on the student page (the same words as the officer's rows). */
-const NOTES = 'scholarship.consent.notes'
+const NOTES = 'documentsTab.consentNotes'
+const BLOCKER = 'documentsTab.consentBlocker'
+// Stays in the scholarship slice: the award page (no documents slice) says the same sentence.
+const IC_SERVICE_DOWN = 'scholarship.consent.blocker.ic_service_down'
+
+/** The consent status, handed over only when the words of its list are in: a Malay or Tamil
+ *  reader never sees them in English first. With nothing to list there is nothing to wait for. */
+async function loadStatus(token: string, locale: string): Promise<ConsentStatus> {
+  const s = await getConsentStatus({ token })
+  if (s?.card_notes?.length || s?.blockers?.length) await wordsReady(locale)
+  return s
+}
 
 /** S19 — the 7 structured codes that match Consent.GUARDIAN_RELATIONSHIPS on
  *  the backend. (The guardianship letter is now optional for all of them.) */
@@ -79,10 +94,13 @@ export default function ScholarshipConsent({
   const [relationship, setRelationship] = useState<GuardianRelationship | ''>('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Read without re-fetching on a language switch (the switch itself waits for every required slice).
+  const localeRef = useRef(locale)
+  localeRef.current = locale
 
   useEffect(() => {
     if (!token) return
-    getConsentStatus({ token }).then(setStatus).catch(() => { /* ignore */ })
+    loadStatus(token, localeRef.current).then(setStatus).catch(() => { /* ignore */ })
     listDocuments({ token }).then((d) => setDocuments(d.documents || [])).catch(() => { /* ignore */ })
   }, [token])
 
@@ -153,15 +171,15 @@ export default function ScholarshipConsent({
         guardian_relationship: isMinor ? (relationship || '') : '',
         guardian_nric: isMinor ? guardianNric : '',
       }, { token })
-      setStatus(await getConsentStatus({ token }))
+      setStatus(await loadStatus(token, localeRef.current))
       onChange?.()   // refresh the parent's status/completeness (consent_done flips)
     } catch (err) {
       // TD-400: the parent's IC was only half read during our outage — "try later", not "check both".
       const pending = (err as { code?: string })?.code === 'parent_ic_service_down'
-      setError(t(pending ? 'scholarship.consent.blocker.ic_service_down' : 'scholarship.consent.error'))
+      setError(t(pending ? IC_SERVICE_DOWN : 'scholarship.consent.error'))
       // Re-fetch so a backend "not ready" rejection refreshes the blocker checklist
       // (e.g. if the readiness state changed since the tab was opened).
-      getConsentStatus({ token }).then(setStatus).catch(() => { /* ignore */ })
+      loadStatus(token, localeRef.current).then(setStatus).catch(() => { /* ignore */ })
     } finally {
       setSaving(false)
     }
@@ -332,7 +350,7 @@ export default function ScholarshipConsent({
           while this list is non-empty. */}
       {notReady && (
         <InfoBox kind="warning">
-          <p className="font-medium">{t('scholarship.consent.blockersHeading')}</p>
+          <p className="font-medium">{t('documentsTab.consentBlockersHeading')}</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
             {blockers.map((b) => {
               const note = noteFor(b)
@@ -358,21 +376,21 @@ export default function ScholarshipConsent({
               // a plain blocker code.
               const [code, member] = b.split(':')
               const key = member && isYearQualified(code)
-                ? `scholarship.consent.blocker.${code}_year`
+                ? `${BLOCKER}.${code}_year`
                 : member
-                  ? `scholarship.consent.blocker.${code}_member`
-                  : `scholarship.consent.blocker.${code}`
+                  ? `${BLOCKER}.${code}_member`
+                  : code === 'ic_service_down' ? IC_SERVICE_DOWN : `${BLOCKER}.${code}`
               const text = member && isYearQualified(code)
                 ? t(key, { year: member })
                 : member
                   ? t(key, { member: t(`scholarship.docs.income.wizard.member.${member}`) })
                   : t(key)
               // An unknown code must never show a raw key: fall back to a safe generic line.
-              return <li key={b}>{text === key ? t('scholarship.consent.blocker.generic') : text}</li>
+              return <li key={b}>{text === key ? t(`${BLOCKER}.generic`) : text}</li>
             })}
           </ul>
           {hasIcBlocker && (
-            <p className="mt-2 text-xs">{t('scholarship.consent.partialMatchNote')}</p>
+            <p className="mt-2 text-xs">{t('documentsTab.consentPartialMatchNote')}</p>
           )}
         </InfoBox>
       )}

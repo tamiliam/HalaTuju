@@ -14,7 +14,7 @@ const SCAN: Record<string, string> = {
   ta: 'அல்லது, அச்சிட்ட ஆவணத்தின் ஸ்கேனைப் பதிவேற்றலாம்.',
 }
 const KEYS: Record<string, Record<string, string>> = {
-  'scholarship.consent.blocker.income_document_unreadable': SCAN,
+  'documentsTab.consentBlocker.income_document_unreadable': SCAN,
   // Request #90 P2d2: the student's offer / results *_unreadable blocker lines went with their
   // codes; a red card's row now says it (the cockpit's 'clearer copy' words, P2d1 review S1).
   'scholarship.actionCentre.item.offer_unreadable.desc': FULL,
@@ -34,7 +34,7 @@ describe('unreadable texts offer a photo or scan of the printed document', () =>
       'The scan was unclear. Please upload a clearer copy. ' +
         'You can also upload a clear photo or scan of the printed document.',
     )
-    expect(get(en, 'scholarship.consent.blocker.income_document_unreadable')).toBe(
+    expect(get(en, 'documentsTab.consentBlocker.income_document_unreadable')).toBe(
       "We couldn't read one of your income documents — please re-upload a clearer photo in the Documents step. " +
         'You can also upload a scan of the printed document.',
     )

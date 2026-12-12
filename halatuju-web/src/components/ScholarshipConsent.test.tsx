@@ -7,6 +7,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import ScholarshipConsent from './ScholarshipConsent'
 import * as api from '@/lib/api'
+import { wordsReady } from '@/lib/wordsReady'
 
 // Resolve real en copy (with {placeholders}); a missing key comes back as the key, like the real hook.
 jest.mock('@/lib/i18n', () => {
@@ -25,6 +26,7 @@ jest.mock('@/lib/i18n', () => {
   return { useT: () => ({ t, locale: 'en' }), tOr }
 })
 jest.mock('@/lib/api')
+jest.mock('@/lib/wordsReady', () => ({ wordsReady: jest.fn(() => Promise.resolve()) }))
 const mockApi = api as jest.Mocked<typeof api>
 
 const STATUS = {
@@ -174,5 +176,56 @@ describe('#90 P2d2: a red card reads its served note row, in the officer words w
     await renderWith(['academic_unverifiable'], [pathwayNote])
     expect(screen.getByText(/We can't confirm your results yet/)).toBeTruthy()
     expect(screen.queryByTestId('consent-note-pathway')).toBeNull()
+  })
+})
+
+describe('#90 bundle trim: the list waits for the words of the language on screen', () => {
+  const note = {
+    card: 'identity', band: 'unverifiable', points: 0, waiting: false, blocks: true, blockCode: 'identity_unverifiable',
+    rules: [], kind: 'needed', found: [{ doc: 'ic', track: 'ic', chip: null, state: 'missing', reason: '', points: 60 }],
+    needed: [{ doc: 'ic', action: 'upload' }],
+  } as unknown as api.CardNote
+  const ready = wordsReady as jest.MockedFunction<typeof wordsReady>
+  const serve = (cardNotes: api.CardNote[]) => {
+    mockApi.getConsentStatus.mockResolvedValue(
+      { ...STATUS, is_minor: false, blockers: ['identity_unverifiable'], card_notes: cardNotes } as never)
+    mockApi.listDocuments.mockResolvedValue({ documents: [] } as never)
+  }
+
+  it('draws no list until the words are in, then the row', async () => {
+    let arrive = () => {}
+    ready.mockImplementationOnce(() => new Promise<void>((r) => { arrive = r }))
+    serve([note])
+    render(<ScholarshipConsent token="tok" locale="ms" />)
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(ready).toHaveBeenCalledWith('ms')
+    expect(screen.queryByText(/Before you can give consent/)).toBeNull()
+    await act(async () => { arrive() })
+    expect(await screen.findByTestId('consent-note-identity')).toBeTruthy()
+  })
+
+  it('a plain blocker line (no card row) waits for its words too', async () => {
+    let arrive = () => {}
+    ready.mockImplementationOnce(() => new Promise<void>((r) => { arrive = r }))
+    serve([])
+    render(<ScholarshipConsent token="tok" locale="ms" />)
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(screen.queryByText(/Before you can give consent/)).toBeNull()
+    await act(async () => { arrive() })
+    expect(await screen.findByText(/We can't confirm your identity from your IC yet/)).toBeTruthy()
+  })
+
+  it('with nothing to list there is nothing to wait for', async () => {
+    mockApi.getConsentStatus.mockResolvedValue(
+      { ...STATUS, is_minor: false, blockers: [], card_notes: [] } as never)
+    mockApi.listDocuments.mockResolvedValue({ documents: [] } as never)
+    render(<ScholarshipConsent token="tok" locale="ms" />)
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(ready).not.toHaveBeenCalled()
+  })
+
+  it('a service-outage item keeps its own sentence (its key stays with the award page)', async () => {
+    await renderWith(['ic_service_down'])
+    expect(screen.getByText(/document-check service is temporarily unavailable/)).toBeTruthy()
   })
 })

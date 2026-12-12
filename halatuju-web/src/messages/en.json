@@ -1847,142 +1847,8 @@
       "nricMismatch": "The NRIC you typed doesn't match the IC you uploaded. Please check both.",
       "agree": "I have read and agree to the above.",
       "agreeGuardian": "As parent or guardian, I have read and agree to the above on the applicant's behalf.",
-      "blockersHeading": "Before you can give consent, please complete the following:",
-      "partialMatchNote": "A \"Partial match\" mark on your own IC does not stop you giving consent. Only the items above do.",
       "blocker": {
-        "quiz_incomplete": "Finish the Quiz step.",
-        "story_incomplete": "Finish the Your Story step.",
-        "family_incomplete": "Complete your family details (parents' names + professions) in the Your Story step.",
-        "address_incomplete": "Add your home address (in the Your Story step).",
-        "funding_incomplete": "Complete the Funding step.",
-        "identity_unverifiable": "We can't confirm your identity from your IC yet. Upload a clear photo of the front of your own IC in the Documents step.",
-        "academic_unverifiable": "We can't confirm your results yet. Upload a clear copy of your final results slip, in your own name, in the Documents step.",
-        "academic_rule_not_met": "Your results on file do not meet this scholarship's results rule. Check that you uploaded your latest, final results slip in the Documents step.",
-        "pathway_unverifiable": "We can't confirm your place of study yet. Upload a clear copy of your offer letter from a public institution, in your own name, in the Documents step.",
-        "pathway_rule_not_met": "Your offer letter or the course you chose breaks a scholarship rule (for example a private institution, a course funded by another body, study abroad, or a start year outside this intake). Change the course you chose on your profile, or upload the right offer letter in the Documents step.",
-        "results_slip_grades_mismatch": "Your results slip doesn't match the grades you entered — fix them in the Documents step.",
-        "salary_slip_person_mismatch": "The name on your salary slip doesn't match the income-earner's IC (shown in red in the Documents step) — please re-upload a clear salary slip in that person's name.",
-        "str_person_mismatch": "Your STR doesn't match (the name/NRIC differs, or it isn't current — shown in red in the Documents step) — please re-upload the correct, current STR.",
-        "birth_cert_person_mismatch": "The names on your birth certificate don't match (shown in red in the Documents step) — please re-upload the correct one.",
-        "guardianship_person_mismatch": "The names on your guardianship letter don't match (shown in red in the Documents step) — please re-upload the correct one.",
-        "parent_ic_person_mismatch": "Your parent's or guardian's IC doesn't match your income documents (shown in red in the Documents step) — please check and re-upload.",
-        "parent_link_mismatch": "Your birth certificate (or guardianship letter) doesn't link you to this parent or guardian — the names or IC numbers on it don't match yours or theirs (shown in red in the Documents step). Please check it is your own certificate and the right person's IC, and re-upload whichever is wrong.",
-        "parent_name_link_mismatch": "The name on your father's or sibling's IC doesn't match your father's name as it appears in your own name (after A/L, A/P, bin or binti) or on your birth certificate (shown in red in the Documents step) — please check you uploaded the right person's IC.",
-        "income_document_unreadable": "We couldn't read one of your income documents — please re-upload a clearer photo in the Documents step. You can also upload a scan of the printed document.",
-        "parent_ic_missing": "Upload your parent's or guardian's IC in the Documents step.",
-        "income_proof_missing": "Upload your STR (Sumbangan Tunai Rahmah) document in the Documents step.",
-        "income_incomplete": "Complete the Household income section in the Documents step.",
-        "str_missing": "Upload your STR document in the Documents step.",
-        "str_stale": "Your STR is from an earlier year. Please upload this year's STR.",
-        "str_stale_year": "Your STR is from {year}. Please upload this year's STR.",
-        "str_not_this_year": "The STR page you uploaded is for a later year — it is probably next year's application status. Please upload this year's STR in the Documents step, or show a working family member's income instead (a payslip, EPF statement, or an amount with a supporting letter).",
-        "str_not_approved": "The STR page you uploaded only shows that the application was received or is still being processed (including an appeal) — it is not an approval. When you have one, upload the Semakan Status page that shows Lulus, or the approval letter. Otherwise, show a working family member's income instead (a payslip, EPF statement, or an amount with a supporting letter).",
-        "str_not_household": "This STR isn't in the name of anyone in your family. Upload your own household's STR, or show your income another way.",
-        "income_evidence_missing": "Show each working family member's income in the Documents step — a payslip, EPF statement, or a declared amount with a supporting letter.",
-        "income_evidence_missing_member": "Show {member}'s income in the Documents step — a payslip, EPF, or an amount with a supporting letter.",
-        "income_doc_unapproved_member": "Upload {member}'s income document signed and stamped by an approver (e.g. employer, ketua kampung, penghulu or headmaster).",
-        "salary_slip_missing": "Upload a salary slip for each working family member in the Documents step.",
-        "parent_ic_missing_member": "Upload a clear photo of the front of {member}'s IC in the Documents step.",
-        "str_needs_recipient_ic": "Please upload an STR page that shows the recipient's IC number (the MySTR 'Semakan Status' page) in the Documents step.",
-        "str_needs_recipient_ic_member": "Upload {member}'s STR page that shows their IC number (the MySTR 'Semakan Status' page) in the Documents step.",
-        "salary_slip_missing_member": "Upload {member}'s latest salary slip (a clear photo of the whole page) in the Documents step.",
-        "birth_certificate_missing": "Upload the birth certificate (to confirm your mother is your parent) in the Documents step.",
-        "guardianship_letter_missing": "Upload the guardianship letter in the Documents step.",
-        "ic_service_down": "Our document-check service is temporarily unavailable. Please try again later.",
-        "checks_unavailable": "We could not finish checking your application just now. This is on our side. Please try again later.",
-        "no_application": "We couldn't find your application.",
-        "generic": "One item in the Documents step still needs your attention. Please check it."
-      },
-      "notes": {
-        "card": {
-          "identity": "Identity",
-          "academic": "Academic",
-          "pathway": "Pathway"
-        },
-        "found": "Found:",
-        "needed": "Needed:",
-        "and": " and ",
-        "stillBeingRead": "A document is still being read",
-        "unreadable_one": "{chips} is unreadable",
-        "unreadable_other": "{chips} are unreadable",
-        "red_one": "On the {doc}, {chips} does not match",
-        "red_other": "On the {doc}, {chips} do not match",
-        "amber_one": "On the {doc}, {chips} only partly matches",
-        "amber_other": "On the {doc}, {chips} only partly match",
-        "doc": {
-          "ic": "IC",
-          "spm_slip": "SPM results slip",
-          "stpm": "STPM results slip",
-          "higher": "results slip",
-          "offer": "offer letter"
-        },
-        "chipName": {
-          "type": "Type",
-          "name": "Name",
-          "ic_no": "IC No",
-          "ic": "IC No",
-          "results": "Grades",
-          "subjects": "Subjects",
-          "kind": "Qualification",
-          "cgpa": "CGPA",
-          "pathway": "Course",
-          "reportingDate": "Reporting date"
-        },
-        "missing": {
-          "ic": "No IC on file",
-          "spm_slip": "No SPM results slip on file",
-          "stpm": "No STPM results on file",
-          "higher": "No STPM / Matriculation / Asasi / Diploma results on file",
-          "offer": "No offer letter on file",
-          "any": "No {doc} on file"
-        },
-        "cannotRead": {
-          "ic": "The IC photo cannot be read",
-          "spm_slip": "The SPM results slip cannot be read",
-          "stpm": "The STPM results slip cannot be read",
-          "higher": "The results slip cannot be read",
-          "offer": "The offer letter cannot be read",
-          "any": "The {doc} cannot be read"
-        },
-        "rule": {
-          "pathway_offer_private": "The offer letter is from a private institution. Only public institutions count: public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP",
-          "pathway_funded_or_abroad": "The course is fully funded or is overseas. Neither is supported by this bursary",
-          "pathway_start_year_outside": "The course started outside the years this bursary accepts",
-          "academic_rule_not_met": "The results on file do not meet this bursary's results rule"
-        },
-        "ruleNeed": {
-          "pathway_offer_private": "An offer letter from a public institution (public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP), if the student has one.",
-          "pathway_funded_or_abroad": "An offer letter for a course in Malaysia that is not already fully funded, if the student has one.",
-          "pathway_start_year_outside": "An offer letter for a course that started in an accepted year, if the student has one.",
-          "academic_rule_not_met": "The latest, final results slip, if it shows results that meet the rule."
-        },
-        "need": {
-          "ic": {
-            "upload": "A clear photo of the student's own IC (front).",
-            "clearer": "A clearer photo of the same IC: flat, in good light, all four corners showing.",
-            "check": "The student's own IC, or the entries corrected to match it."
-          },
-          "results_slip": {
-            "upload": "The SPM results slip, in the student's name.",
-            "clearer": "A clearer copy of the same SPM results slip: flat, in good light, all four corners showing.",
-            "check": "The SPM results slip in the student's name, or the entries corrected to match it."
-          },
-          "higher_results": {
-            "upload": "The final results slip, in the student's name.",
-            "clearer": "A clearer copy of the same results slip: flat, in good light, all four corners showing.",
-            "check": "The final results slip in the student's name, or the entries corrected to match it."
-          },
-          "offer_letter": {
-            "upload": "The offer letter, in the student's name.",
-            "clearer": "A clearer copy of the same offer letter: flat, in good light, all four corners showing.",
-            "check": "The offer letter in the student's name, or the entries corrected to match it."
-          },
-          "any": {
-            "upload": "The missing document, in the student's name.",
-            "clearer": "A clearer copy of the same document.",
-            "check": "The right document, or the entries corrected to match it."
-          }
-        }
+        "ic_service_down": "Our document-check service is temporarily unavailable. Please try again later."
       },
       "given": "Consent given. Thank you.",
       "givenHeading": "What you agreed to",
@@ -10721,6 +10587,142 @@
     }
   },
   "documentsTab": {
+    "consentBlockersHeading": "Before you can give consent, please complete the following:",
+    "consentPartialMatchNote": "A \"Partial match\" mark on your own IC does not stop you giving consent. Only the items above do.",
+    "consentBlocker": {
+      "quiz_incomplete": "Finish the Quiz step.",
+      "story_incomplete": "Finish the Your Story step.",
+      "family_incomplete": "Complete your family details (parents' names + professions) in the Your Story step.",
+      "address_incomplete": "Add your home address (in the Your Story step).",
+      "funding_incomplete": "Complete the Funding step.",
+      "identity_unverifiable": "We can't confirm your identity from your IC yet. Upload a clear photo of the front of your own IC in the Documents step.",
+      "academic_unverifiable": "We can't confirm your results yet. Upload a clear copy of your final results slip, in your own name, in the Documents step.",
+      "academic_rule_not_met": "Your results on file do not meet this scholarship's results rule. Check that you uploaded your latest, final results slip in the Documents step.",
+      "pathway_unverifiable": "We can't confirm your place of study yet. Upload a clear copy of your offer letter from a public institution, in your own name, in the Documents step.",
+      "pathway_rule_not_met": "Your offer letter or the course you chose breaks a scholarship rule (for example a private institution, a course funded by another body, study abroad, or a start year outside this intake). Change the course you chose on your profile, or upload the right offer letter in the Documents step.",
+      "results_slip_grades_mismatch": "Your results slip doesn't match the grades you entered — fix them in the Documents step.",
+      "salary_slip_person_mismatch": "The name on your salary slip doesn't match the income-earner's IC (shown in red in the Documents step) — please re-upload a clear salary slip in that person's name.",
+      "str_person_mismatch": "Your STR doesn't match (the name/NRIC differs, or it isn't current — shown in red in the Documents step) — please re-upload the correct, current STR.",
+      "birth_cert_person_mismatch": "The names on your birth certificate don't match (shown in red in the Documents step) — please re-upload the correct one.",
+      "guardianship_person_mismatch": "The names on your guardianship letter don't match (shown in red in the Documents step) — please re-upload the correct one.",
+      "parent_ic_person_mismatch": "Your parent's or guardian's IC doesn't match your income documents (shown in red in the Documents step) — please check and re-upload.",
+      "parent_link_mismatch": "Your birth certificate (or guardianship letter) doesn't link you to this parent or guardian — the names or IC numbers on it don't match yours or theirs (shown in red in the Documents step). Please check it is your own certificate and the right person's IC, and re-upload whichever is wrong.",
+      "parent_name_link_mismatch": "The name on your father's or sibling's IC doesn't match your father's name as it appears in your own name (after A/L, A/P, bin or binti) or on your birth certificate (shown in red in the Documents step) — please check you uploaded the right person's IC.",
+      "income_document_unreadable": "We couldn't read one of your income documents — please re-upload a clearer photo in the Documents step. You can also upload a scan of the printed document.",
+      "parent_ic_missing": "Upload your parent's or guardian's IC in the Documents step.",
+      "income_proof_missing": "Upload your STR (Sumbangan Tunai Rahmah) document in the Documents step.",
+      "income_incomplete": "Complete the Household income section in the Documents step.",
+      "str_missing": "Upload your STR document in the Documents step.",
+      "str_stale": "Your STR is from an earlier year. Please upload this year's STR.",
+      "str_stale_year": "Your STR is from {year}. Please upload this year's STR.",
+      "str_not_this_year": "The STR page you uploaded is for a later year — it is probably next year's application status. Please upload this year's STR in the Documents step, or show a working family member's income instead (a payslip, EPF statement, or an amount with a supporting letter).",
+      "str_not_approved": "The STR page you uploaded only shows that the application was received or is still being processed (including an appeal) — it is not an approval. When you have one, upload the Semakan Status page that shows Lulus, or the approval letter. Otherwise, show a working family member's income instead (a payslip, EPF statement, or an amount with a supporting letter).",
+      "str_not_household": "This STR isn't in the name of anyone in your family. Upload your own household's STR, or show your income another way.",
+      "income_evidence_missing": "Show each working family member's income in the Documents step — a payslip, EPF statement, or a declared amount with a supporting letter.",
+      "income_evidence_missing_member": "Show {member}'s income in the Documents step — a payslip, EPF, or an amount with a supporting letter.",
+      "income_doc_unapproved_member": "Upload {member}'s income document signed and stamped by an approver (e.g. employer, ketua kampung, penghulu or headmaster).",
+      "salary_slip_missing": "Upload a salary slip for each working family member in the Documents step.",
+      "parent_ic_missing_member": "Upload a clear photo of the front of {member}'s IC in the Documents step.",
+      "str_needs_recipient_ic": "Please upload an STR page that shows the recipient's IC number (the MySTR 'Semakan Status' page) in the Documents step.",
+      "str_needs_recipient_ic_member": "Upload {member}'s STR page that shows their IC number (the MySTR 'Semakan Status' page) in the Documents step.",
+      "salary_slip_missing_member": "Upload {member}'s latest salary slip (a clear photo of the whole page) in the Documents step.",
+      "birth_certificate_missing": "Upload the birth certificate (to confirm your mother is your parent) in the Documents step.",
+      "guardianship_letter_missing": "Upload the guardianship letter in the Documents step.",
+      "checks_unavailable": "We could not finish checking your application just now. This is on our side. Please try again later.",
+      "no_application": "We couldn't find your application.",
+      "generic": "One item in the Documents step still needs your attention. Please check it."
+    },
+    "consentNotes": {
+      "card": {
+        "identity": "Identity",
+        "academic": "Academic",
+        "pathway": "Pathway"
+      },
+      "found": "Found:",
+      "needed": "Needed:",
+      "and": " and ",
+      "stillBeingRead": "A document is still being read",
+      "unreadable_one": "{chips} is unreadable",
+      "unreadable_other": "{chips} are unreadable",
+      "red_one": "On the {doc}, {chips} does not match",
+      "red_other": "On the {doc}, {chips} do not match",
+      "amber_one": "On the {doc}, {chips} only partly matches",
+      "amber_other": "On the {doc}, {chips} only partly match",
+      "doc": {
+        "ic": "IC",
+        "spm_slip": "SPM results slip",
+        "stpm": "STPM results slip",
+        "higher": "results slip",
+        "offer": "offer letter"
+      },
+      "chipName": {
+        "type": "Type",
+        "name": "Name",
+        "ic_no": "IC No",
+        "ic": "IC No",
+        "results": "Grades",
+        "subjects": "Subjects",
+        "kind": "Qualification",
+        "cgpa": "CGPA",
+        "pathway": "Course",
+        "reportingDate": "Reporting date"
+      },
+      "missing": {
+        "ic": "No IC on file",
+        "spm_slip": "No SPM results slip on file",
+        "stpm": "No STPM results on file",
+        "higher": "No STPM / Matriculation / Asasi / Diploma results on file",
+        "offer": "No offer letter on file",
+        "any": "No {doc} on file"
+      },
+      "cannotRead": {
+        "ic": "The IC photo cannot be read",
+        "spm_slip": "The SPM results slip cannot be read",
+        "stpm": "The STPM results slip cannot be read",
+        "higher": "The results slip cannot be read",
+        "offer": "The offer letter cannot be read",
+        "any": "The {doc} cannot be read"
+      },
+      "rule": {
+        "pathway_offer_private": "The offer letter is from a private institution. Only public institutions count: public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP",
+        "pathway_funded_or_abroad": "The course is fully funded or is overseas. Neither is supported by this bursary",
+        "pathway_start_year_outside": "The course started outside the years this bursary accepts",
+        "academic_rule_not_met": "The results on file do not meet this bursary's results rule"
+      },
+      "ruleNeed": {
+        "pathway_offer_private": "An offer letter from a public institution (public university, polytechnic, community college, matriculation, Form 6, IKBN, IKM or ILP), if the student has one.",
+        "pathway_funded_or_abroad": "An offer letter for a course in Malaysia that is not already fully funded, if the student has one.",
+        "pathway_start_year_outside": "An offer letter for a course that started in an accepted year, if the student has one.",
+        "academic_rule_not_met": "The latest, final results slip, if it shows results that meet the rule."
+      },
+      "need": {
+        "ic": {
+          "upload": "A clear photo of the student's own IC (front).",
+          "clearer": "A clearer photo of the same IC: flat, in good light, all four corners showing.",
+          "check": "The student's own IC, or the entries corrected to match it."
+        },
+        "results_slip": {
+          "upload": "The SPM results slip, in the student's name.",
+          "clearer": "A clearer copy of the same SPM results slip: flat, in good light, all four corners showing.",
+          "check": "The SPM results slip in the student's name, or the entries corrected to match it."
+        },
+        "higher_results": {
+          "upload": "The final results slip, in the student's name.",
+          "clearer": "A clearer copy of the same results slip: flat, in good light, all four corners showing.",
+          "check": "The final results slip in the student's name, or the entries corrected to match it."
+        },
+        "offer_letter": {
+          "upload": "The offer letter, in the student's name.",
+          "clearer": "A clearer copy of the same offer letter: flat, in good light, all four corners showing.",
+          "check": "The offer letter in the student's name, or the entries corrected to match it."
+        },
+        "any": {
+          "upload": "The missing document, in the student's name.",
+          "clearer": "A clearer copy of the same document.",
+          "check": "The right document, or the entries corrected to match it."
+        }
+      }
+    },
     "slip": {
       "allEntered": "all subjects entered",
       "missing": "Not entered yet",

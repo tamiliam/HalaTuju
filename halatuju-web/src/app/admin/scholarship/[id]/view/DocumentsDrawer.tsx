@@ -27,7 +27,8 @@ import { PILL_STATE, STATE_COLOURS } from '@/lib/docChips'
 import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
-import { AllowMoreDialog, AllowMoreRow, slotForDoc, useAllowMoreSlots } from './AllowMoreDialog'
+import { AllowMoreRow, slotForDoc, useAllowMoreSlots } from './AllowMoreRow'
+import { LazyAllowMoreDialog } from './LazyAllowMoreDialog'   // #90 bundle trim
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { ACADEMIC_DOC_TYPES, ChipLine, DocTimes, NotesIcon, drawerChips, drawerPill } from './docChipRow'
 
@@ -412,7 +413,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
       </div>
 
       {allowing && slots.data && (
-        <AllowMoreDialog appId={app.id} token={token} slot={allowing.slot} data={slots.data} label={allowing.label} t={t}
+        <LazyAllowMoreDialog appId={app.id} token={token} slot={allowing.slot} data={slots.data} label={allowing.label} t={t}
           onClose={() => setAllowing(null)}
           onDone={() => { setAllowing(null); void slots.reload() }} />
       )}

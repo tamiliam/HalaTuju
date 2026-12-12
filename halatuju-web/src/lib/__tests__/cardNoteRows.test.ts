@@ -2,7 +2,7 @@
  * Request #90 P2d2: the student's card rows use the same found / needed words as the cockpit
  * (key doc v1.2, "The Blockers box"). `cardNoteRowWords` is the same logic as P2d1's
  * `cardNoteLines` with the message namespace passed in; these tests pin the two together, and pin
- * the student's copy of the words (`scholarship.consent.notes`) to the officer's
+ * the student's copy of the words (`documentsTab.consentNotes`) to the officer's
  * (`admin.scholarship.verdict.notes`) in every language.
  */
 import * as fs from 'fs'
@@ -13,7 +13,7 @@ import { cardNoteLines, READ_CHIPS as COCKPIT_READ_CHIPS } from '@/lib/cockpitVe
 import type { CardNote } from '@/lib/api/cardNotes'
 
 const ADMIN = 'admin.scholarship.verdict.notes'
-const STUDENT = 'scholarship.consent.notes'
+const STUDENT = 'documentsTab.consentNotes'
 /** Officer-only words: the student page shows no points, no title and no declared course. */
 const OFFICER_ONLY = ['title', 'forInterview', 'points_one', 'points_other', 'toCertain', 'declared']
 

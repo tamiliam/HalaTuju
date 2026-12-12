@@ -116,6 +116,7 @@ describe('[H] Allow more uploads: the control follows the served can_grant_uploa
   it('the control is never drawn from the role', () => {
     const drawer = readWeb('src/app/admin/scholarship/[id]/view/DocumentsDrawer.tsx', 'the drawer')
     const dialog = readWeb('src/app/admin/scholarship/[id]/view/AllowMoreDialog.tsx', 'the dialog')
-    for (const src of [drawer, dialog]) expect(src).not.toMatch(/isSuper|hasPerm\(|holdsDoor\(/)
+    const row = readWeb('src/app/admin/scholarship/[id]/view/AllowMoreRow.tsx', 'the row')
+    for (const src of [drawer, dialog, row]) expect(src).not.toMatch(/isSuper|hasPerm\(|holdsDoor\(/)
   })
 })
