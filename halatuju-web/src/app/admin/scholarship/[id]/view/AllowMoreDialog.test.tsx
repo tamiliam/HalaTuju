@@ -80,7 +80,7 @@ describe('the button follows the served can_grant_uploads', () => {
     api.getAllowMoreSlots.mockResolvedValue(served({}))
     drawer(true)
     fireEvent.click(await screen.findByTestId('allow-more-link-salary_slip'))
-    expect(screen.getByTestId('allow-more-dialog')).toBeTruthy()
+    expect(await screen.findByTestId('allow-more-dialog')).toBeTruthy()   // its own chunk: a moment later
   })
 
   it.each([
