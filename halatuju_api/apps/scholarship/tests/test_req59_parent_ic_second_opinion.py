@@ -10,7 +10,6 @@ The fix compares a parent's card with THAT parent's own reference (`parent_ic_re
 the student entered for that member, and that member's own income proof), on the same `name_match`
 bar the student's own card uses. The student's own IC is unchanged. Every AI call is mocked.
 """
-from unittest import expectedFailure
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
@@ -346,8 +345,7 @@ class TheStudentsMergeIsTheOldMergeExactly(TestCase):
 class ADifferentPersonsCardStillFails(TestCase):
     """The safety direction: the name is arbitrated, the NUMBER check stays independent."""
 
-    @expectedFailure    # looks wrong against the key doc: see the hand-back; flips loudly once the card holds her
-    def test_a_namesake_with_another_number_is_still_blocked_on_both_documents(self):
+    def test_a_namesake_with_another_number_is_probable_and_does_not_block(self):
         from apps.scholarship.income_engine import student_income_ic_check
         app = _app()
         slip = _slip(app, 'father', 'KUMAR A/L RAJU', FATHER_NRIC)
@@ -355,19 +353,20 @@ class ADifferentPersonsCardStillFails(TestCase):
                     second={'nric': '690909-10-5333', 'name': 'KUMAR A/L RAJU', 'address': ''})
         self.assertEqual(pic.vision_name, 'KUMAR A/L RAJU')         # the name read is fixed ...
         self.assertEqual(student_income_ic_check(pic)['proof_nric_status'], 'mismatch')   # ... the number is not
-        # LOOKS WRONG against the key doc (hand-back): a namesake card with another number is one red chip,
-        # so the Income card is Probable 3 and `[]` lets her through; the old gate stopped both documents.
-        self.assertEqual(_codes(app), ['income_unverifiable'])
+        # CHANGED (#90 S3): the old gate stopped both documents. Key doc, Income: the parent IC's IC No has weight 1,
+        # so a red one costs 3 = Probable, and "a red chip alone does not block". The officer still sees the red chip.
+        self.assertEqual(_codes(app), [])
+        self.assertEqual(_inc(app)[:2], ('probable', 3))
         self.assertTrue(slip.pk)
 
-    @expectedFailure    # looks wrong against the key doc: see the hand-back
     def test_a_second_opinion_reading_the_slips_number_does_not_replace_the_cards_own(self):
         app = _app()
         _slip(app, 'father', 'KUMAR A/L RAJU', FATHER_NRIC)
         _read(_doc(app, 'parent_ic', 'father'), nric='690909-10-5333', name='KUMAR A/L RAJV',
               second={'nric': FATHER_NRIC, 'name': 'KUMAR A/L RAJU', 'address': ''})
-        # LOOKS WRONG (hand-back): same as the namesake case, Probable 3 and `[]`; the old gate stopped her.
-        self.assertEqual(_codes(app), ['income_unverifiable'])
+        # The card's own number stays, so its IC No chip is red: 3 points, not 0 (the namesake case above).
+        self.assertEqual(_codes(app), [])
+        self.assertEqual(_inc(app)[:2], ('probable', 3))
 
     def test_the_students_own_card_in_the_fathers_slot_stays_blocked(self):
         app = _app()
