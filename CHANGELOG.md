@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: TD-965 sprint Phase A3 - Spending View / Change, Settings reads on View, mentor switches capped (2026-12-12, API only, not live)
+
+- **Spending split:** every Spending GET (the page, the flag log, the scholar page's Spending link) asks the new door `spending_read` (`spending.view`); every write (correct a category, flag / note / clear a shop) asks `spending_write` (`spending.edit`), split by method in `surface_gates.spending_door`. The old key `spending` still stands for both (it sits in the admin preset, the lead tier and the Admins seat), so everyone who holds it keeps reading and flagging: no data step, no migration. The Permissions editor stores Spending View alone like Payments View (`VIEW_ALONE`), and Spending Change stores the old key (`EDIT_ALIAS_OLD`); organisation admins are set to Spending View only.
+- **Settings reads:** Organisation Settings (org config, theme, the Overview layout) and Programme Settings (programmes, intake years, criteria, apply copy) GETs ask `settings_read` (`settings.view`) / `programme_settings_read` (`programmes.view`); writes keep `settings.edit` / `programmes.edit`. Change implies View, so no reader loses access.
+- **Mentor switches (A2 carry-over):** a Team Change holder whose removals are capped cannot turn off a switch they do not hold (403 `not_held`); the switches box serves `locked` and `may_change` is false when every switch is locked (`mentor_switches_admin.switches_not_held`).
+- **Overview keys:** designed only (plan file, Phase A3), with owner questions; nothing built.
+- **Web:** `pageDoors.ts` synced with the four new server doors.
+- Tests: new `apps/scholarship/tests/test_td965_a3_doors.py`; `test_m2b_stored_v2.py`, `test_permission_catalogue_v2.py`, `test_s6d_mentor_switches_door.py`, `test_s6d3c_super_mentor.py`, `test_m3c_granting.py` (taking Change leaves the read on View) updated.
+
 ### feat: TD-965 sprint Phase A2 - Team Change gives the Team-page actions; bill-to back on Billing Change (2026-12-12, API only, not live)
 
 - **New door `team_edit` (`team.edit`)** and the helper `staff_tables.may_manage_team` (the Organisation admin powers OR Team Change). Every Team-page action moved onto it, the same-organisation fence unchanged: Delete and Revoke (`views_staff.py`), change role, the Permissions editor, Team table Add / Remove and its candidates (`views_admin/staff.py`), reviewer Pause and gift (`reviewers.py`), the Staff list's work banner and archived rows, the person page's "opens elsewhere", the reviewer prediction metrics, and the Mentors tab (`staff_tables_admin.may_act`). `ORG_ADMIN_POWERS['manage_team']` names the new helper (M4a drift test). Invite and Resend of an Admin or Reviewer stay on `manage_team`.

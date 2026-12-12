@@ -64,14 +64,47 @@ Callers of `manage_team` to move (leave the invitation doors `AdminInviteView`, 
 (the reviewer wording, `AdminReviewerSystemEmailsView`) moves from `sources.*` to `team.view` / `team.edit`.
 Design point: a `team.edit` holder opening the Permissions editor is capped by `not_held` (only what they hold).
 
-## Phase A3 — Overview keys, Spending split, Settings reads
+## Phase A3 — Spending split, Settings reads (done, branch perm-powers); Overview keys designed, not built
 
-- `overview.*` and `programme_overview.*`: no v2 gate exists today (the org Overview is "always"; the programme
-  Overview reads per-section keys). Storing keys for reviewers would change `is_custom` and the reviewer presets,
-  so this needs its own design and its own data migration (a second migration; owner to confirm).
-- Spending: split the `spending` alias into `spending.view` / `spending.edit` (flag a shop, clear a flag), keeping
-  flagging for everyone who holds `spending` today (data step).
-- Read doors for `settings.view` / `programmes.view` (the Settings pages' GETs), keeping today's readers.
+**Spending (built).** Two doors: `spending_read` (`spending.view`) on every Spending GET (the page, the flag log,
+the scholar page's Spending link, `surface_gates.may_read_spending`) and `spending_write` (`spending.edit`) on every
+write (correct a category, flag / note / clear a shop), split by HTTP method in `surface_gates.spending_door`.
+The old key `spending` stays the compatibility path and still stands for both (`ALIASES`): it sits in
+`PRESETS['admin']`, the lead tier, `staff_tables.ADMIN_KEYS` (the Admins seat) and the old image reads
+`has_perm('spending')`, so retiring it would change presets / `is_custom` and the Admins table. **No data step:**
+everyone holding `spending` keeps View and Change with zero row writes. The editor stores `spending.view` alone
+when no `spending` is held (like `payments.view`, `VIEW_ALONE`), and asking `spending.edit` stores the old key
+(`EDIT_ALIAS_OLD`). Organisation admins are set to Spending View only.
+
+**Settings reads (built).** Organisation Settings (org config, theme, the org Overview layout) and Programme Settings
+(programme list / detail, intake years, criteria, apply copy) GETs ask `settings_read` (`settings.view`) /
+`programme_settings_read` (`programmes.view`); writes keep `settings.edit` / `programmes.edit`. Change implies View
+(`with_implied_views`), so nobody loses a read; 0107 already stores the views. No data step.
+
+**A2 carry-overs (built).** A capped Team Change holder cannot turn off a mentor switch they do not hold (403
+`not_held`); the switches box serves `locked` and `may_change` is false when every switch is locked
+(`mentor_switches_admin.switches_not_held`).
+
+**Overview keys (design only, no migration).**
+- `overview.view` would gate the organisation Overview page (today `always` for every staff login);
+  `overview.edit` would gate customising its layout (today `settings.edit`, `programme_overview.may_customise`).
+- `programme_overview.view` would gate the programme Overview page; its sections keep their own keys
+  (`SECTION_KEYS`: funnel on `see_all`, money on `MONEY_KEYS`, scholars, qc, mine). `programme_overview.edit`
+  has nothing to gate today (no programme-level layout).
+- Presets: every role preset would need `overview.view` and `programme_overview.view` (reviewers included) or they
+  lose the page. Storing them on rows flips `is_custom` unless the presets grow the keys too.
+- Data step (if built): one additive, idempotent migration adding both views to every active staff row's stored
+  v2 keys (row ids only, dry-run counts, working reverse). Counts touched: every active staff row (to be counted
+  read-only before the build).
+
+**Owner questions (A3).**
+1. Should every staff login keep the org Overview (keep `always`, no key), or should it become a givable page?
+2. If it becomes a key: do reviewers get `overview.view` / `programme_overview.view` by preset (extend the presets,
+   so `is_custom` does not flip)?
+3. A second data migration in this phase, against the "one migration" rule: yes or no?
+4. `programme_overview.edit`: drop it (nothing to change), or give it the layout customising?
+5. The Overview money section opens on the old `spending` key (`MONEY_KEYS`): should a Spending View holder see
+   the aggregate money too?
 
 ## Phase A4 — docs and the guide
 
@@ -84,4 +117,4 @@ rows (Phase B).
    change" (`billing.edit`) instead?
 2. `sponsors.platform_approve` lets a team member vet any sponsor ACCOUNT platform-wide (a sponsor belongs to no
    organisation, D6), as an organisation admin can. It still needs `sponsors.approve` beside it.
-3. The Overview keys need a second data migration (A3), against the "one migration" rule of this phase.
+3. The Overview keys need a second data migration (A3), against the "one migration" rule of this phase (A3 owner questions above).

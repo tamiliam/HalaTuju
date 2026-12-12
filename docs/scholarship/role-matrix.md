@@ -37,7 +37,7 @@ none.
 | `see_all` | Applications *(was "See all students"; relabelled sprint S1, 2026-11-09)* | Reads every application in the organisation (no writes unless assigned). Applications scope "all". **Since S1 it no longer opens Scholars** |
 | `scholars` | Scholars *(sprint S1, 2026-11-09)* | Reads every scholar's file in the organisation — the Scholars list, every per-scholar endpoint and tab — and writes on it: semester-result review (accept / query), letters, activity notes. Admin preset and lead tier; not in the reviewer or qc preset; nothing implies it. An Admins-table key. v2: `scholars.view` |
 | `qc` | Quality check | The QC gate, and working on any case in the organisation. **Needs `see_all`** (the editor holds it back; the server refuses a set without it and reads a stored one fail-closed) |
-| `spending` | Spending | The Spending page: named students' spending, flags, categories |
+| `spending` | Spending | The Spending page: named students' spending, flags, categories v2 (TD-965 A3): `spending.view` (every GET: the page, the flag log, the scholar page's Spending link) / `spending.edit` (every write: correct a category, flag / note / clear a shop); the old key stands for both |
 | `payments_prepare` | Prepare payment runs | Create, edit, cancel runs; sign as MAKER |
 | `payments_check` | Check payment runs | The optional middle signature. Dormant until somebody holds it; armed PER RUN when an eligible holder exists |
 | `payments_approve` | Approve payment runs | The final signature, which completes the run and releases Vircle → students. Never on a run the person signed OR CREATED (`created_by`; #39 S4 review fix 2) — the organisation admin's fallback excepted |
