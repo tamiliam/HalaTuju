@@ -97,6 +97,10 @@ export interface InvitationsPayload {
   /** Roles this caller may grant in this kind. ⚠ NOT the roles LISTED: `org_admin` appears in the
    *  admins table but is appointed at platform level by a super, never from here. */
   invitable_roles: string[]
+  /** P2 review round 3: why each role of this kind NOT in `invitable_roles` is refused: 'powers' (not an
+   *  organisation admin) or 'keys' (a key the role starts with is not held). Empty without Invitations Change.
+   *  Absent on an older api: then the Admins tab falls back to the org-admin-only line. */
+  refused_roles?: Record<string, 'powers' | 'keys'>
   /** Gift choices for the sponsor invite form. ACTIVE only, matching what the POST accepts —
    *  an invitation is a prompt to register TODAY, so a gift that is not open yet would be an
    *  invitation through a door that does not open. */

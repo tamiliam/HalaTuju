@@ -77,3 +77,14 @@ def invitable(caller, roles):
     if not may_invite_staff(caller):
         return ()
     return tuple(r for r in roles if within(caller, r))
+
+
+def refusal(caller, invited):
+    """Why ``caller`` may not invite into ``invited`` (P2 review round 3, served beside `invitable_roles` so the page
+    says the true reason): None = within the ceiling; 'powers' = a `POWERS_ROLES` role (by label) and the caller
+    lacks Organisation admin powers (only an organisation admin invites an Admin); 'keys' = the caller lacks a
+    key the role starts with (`keys_over`), e.g. an organisation admin whose stored list lost an Admin start key."""
+    if not keys_over(caller, invited):
+        return None
+    lacks_powers = not (caller is not None and staff_permissions.holds_org_admin_powers(caller))
+    return 'powers' if staff_permissions.label_of(invited) in POWERS_ROLES and lacks_powers else 'keys'

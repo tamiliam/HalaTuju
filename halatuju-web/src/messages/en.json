@@ -8131,6 +8131,8 @@
       "resent": "Invitation sent again.",
       "resendFailed": "We could not send it. The row below shows what happened.",
       "adminInviteOrgAdminOnly": "Only an organisation admin can invite an Admin.",
+      "adminInviteNeedsKeys": "You can't invite an Admin, because you don't hold every key an Admin starts with.",
+      "reviewerInviteNeedsKeys": "You can't invite a Reviewer, because you don't hold every key a Reviewer starts with.",
       "cancel": "Cancel invitation",
       "cancelConfirm": "Cancel the invitation to {email}? Its link will stop working. If they were invited into a group, they are removed from it, and you can invite the same address again later.",
       "cancelled": "Invitation cancelled.",
@@ -9103,7 +9105,7 @@
         "desc": "Opens with any switch on this tab."
       },
       "invitations": {
-        "desc": "See invitations to join the team. Change sends, resends and cancels them, Reviewer invitations included (only with the keys a Reviewer gets) and Admin invitations only by an organisation admin, and edits your organisation's own invitation email wording."
+        "desc": "See invitations to join the team. Change sends, resends and cancels them, Reviewer invitations included (only by someone who holds every key a Reviewer starts with, or an organisation admin) and Admin invitations only by an organisation admin, and edits your organisation's own invitation email wording."
       },
       "team": {
         "desc": "See the team tables and the Mentors list."

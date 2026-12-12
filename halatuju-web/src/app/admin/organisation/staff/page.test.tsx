@@ -1014,6 +1014,51 @@ describe('P2: staff invites answer to Invitations Change', () => {
     expect(screen.queryByTestId('admin-invite-org-admin-only')).toBeNull()
   })
 
+  // Review round 3 (LOW-B): the line says the SERVED reason (`refused_roles`), never a guess.
+  const refusing = (admins: Record<string, 'powers' | 'keys'>, reviewers: Record<string, 'powers' | 'keys'>) =>
+    async (kind: api.InvitationKind) => {
+      const p = payloadFor(kind)
+      if (kind === 'admins') return { ...p, invitable_roles: [], refused_roles: admins }
+      if (kind === 'reviewers') return { ...p, invitable_roles: [], refused_roles: reviewers }
+      return p
+    }
+
+  it('says an organisation admin missing an Admin start key lacks the keys, not the powers', async () => {
+    viewerRole = HOLDER
+    mockApi.getInvitations.mockImplementation(refusing({ admin: 'keys' }, { reviewer: 'keys' }))
+    render(<OrganisationInvitationsPage />)
+    await waitFor(() => expect(screen.getByTestId('admin-invite-needs-keys').textContent)
+      .toBe('admin.invitations.adminInviteNeedsKeys'))
+    expect(screen.queryByTestId('admin-invite-org-admin-only')).toBeNull()
+  })
+
+  it('says only an organisation admin invites an Admin when the reason is the powers', async () => {
+    viewerRole = HOLDER
+    mockApi.getInvitations.mockImplementation(refusing({ admin: 'powers' }, {}))
+    render(<OrganisationInvitationsPage />)
+    await waitFor(() => expect(screen.getByTestId('admin-invite-org-admin-only')).toBeTruthy())
+    expect(screen.queryByTestId('admin-invite-needs-keys')).toBeNull()
+  })
+
+  it('says why on the Reviewers tab instead of showing nothing', async () => {
+    viewerRole = HOLDER
+    mockApi.getInvitations.mockImplementation(refusing({ admin: 'powers' }, { reviewer: 'keys' }))
+    await loaded()
+    await pick('reviewers')
+    await waitFor(() => expect(screen.getByTestId('reviewer-invite-needs-keys').textContent)
+      .toBe('admin.invitations.reviewerInviteNeedsKeys'))
+    expect(screen.queryByText('admin.sendInvite')).toBeNull()
+  })
+
+  it('shows no Reviewers line when the Reviewer is invitable', async () => {
+    viewerRole = HOLDER
+    mockApi.getInvitations.mockImplementation(serving([], ['reviewer']))
+    await loaded()
+    await pick('reviewers')
+    await waitFor(() => expect(screen.getByText('admin.sendInvite')).toBeTruthy())
+    expect(screen.queryByTestId('reviewer-invite-needs-keys')).toBeNull()
+  })
+
   it('⚠ Team alone (manage_team, no invitations.edit) no longer invites, resends or cancels', async () => {
     viewerRole = TEAM_ONLY
     mockApi.getInvitations.mockImplementation(serving(['admin'], ['reviewer']))

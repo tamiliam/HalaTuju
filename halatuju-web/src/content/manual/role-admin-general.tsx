@@ -182,7 +182,9 @@ export const roleAdminGeneral: ManualChapter = {
       body: (
         <>Outside the money paths above and the switches you hold, the buttons that <em>change</em> things simply aren&rsquo;t shown to
         you — no invite, resend or revoke on the staff table, no approve/reject on sponsors, no verdict controls on
-        a case. If you need something done, ask your <strong>organisation admin</strong> (or the HalaTuju team).
+        a case. With <em>Invitations</em> Change switched on you may invite, resend and cancel a Reviewer&rsquo;s
+        invitation, but only if you hold every key a Reviewer starts with; only an organisation admin invites an
+        Admin. If you need something done, ask your <strong>organisation admin</strong> (or the HalaTuju team).
         This keeps a clean line between who <em>sees</em> and who <em>acts</em>, and it is also why you cannot
         approve or countersign your own work: every step of a money chain needs a different person.</>
       ),

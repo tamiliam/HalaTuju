@@ -121,6 +121,30 @@ class TestTheCeiling(_P2):
         self.assertEqual(self.invitable(self.team_only, 'reviewers'), [])
 
 
+    def refused(self, caller, kind):
+        r = authed_client(caller).get(f'{LIST}?kind={kind}')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        return r.json()['refused_roles']
+
+    def test_the_served_refusals_say_why(self):   # review round 3, LOW-B
+        # An organisation admin with the powers whose stored list lost a key an Admin starts with.
+        short = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now())
+        short.permissions = [k for k in short.permissions if k != 'scholars']   # not `see_all`: `qc` implies it
+        short.save(update_fields=['permissions'])
+        self.assertTrue(staff_tables.opens_door(short, 'invitations'))
+        self.assertEqual(staff_invite_ceiling.keys_over(short, 'admin'), ['scholars'])
+        self.assertEqual(self.refused(short, 'admins'), {'admin': 'keys'})
+        self.assertEqual(self.refused(self.editor, 'admins'), {'admin': 'powers'})
+        self.assertEqual(self.refused(self.admin_plus, 'admins'), {'admin': 'powers'})
+        self.assertEqual(self.refused(self.editor, 'reviewers'), {'reviewer': 'keys'})
+        for caller in (self.lead, self.super):
+            self.assertEqual(self.refused(caller, 'admins'), {})
+            self.assertEqual(self.refused(caller, 'reviewers'), {})
+        self.assertEqual(self.refused(self.reviewer_editor, 'reviewers'), {})
+        self.assertEqual(self.refused(self.team_only, 'reviewers'), {})   # no Invitations Change: view-only
+        self.assertEqual(staff_invite_ceiling.refusal(self.finance_holder, 'finance'), 'powers')   # by its label
+
+
 class TestInvite(_P2):
     def test_a_holder_invites_a_reviewer_into_their_own_organisation(self):
         r = self.post_invite(self.reviewer_editor, 'p2r1@example.test', 'reviewer')
@@ -231,8 +255,8 @@ class TestReinviteAndTheTeamPage(_P2):
     never signed in (`may_reuse`) asked as the inviter, both ways and across organisations; and a holder of
     Invitations Change is still refused the Team page's Revoke, Delete and Role change (TD-965)."""
 
-    def archived(self, email, org=None):
-        return make_admin('reviewer', owning_org=org or self.org, email=email, first_seen_at=timezone.now(),
+    def archived(self, email, org=None, role='reviewer'):
+        return make_admin(role, owning_org=org or self.org, email=email, first_seen_at=timezone.now(),
                           is_active=False, archived_at=timezone.now())
 
     def switched_off(self, email, org=None):
@@ -254,6 +278,22 @@ class TestReinviteAndTheTeamPage(_P2):
         self.assertFalse(may_restore(self.reviewer_editor, row))
         self.assertFalse(may_restore(self.reviewer_editor, self.archived('p2x3@example.test', org=self.other),
                                      as_inviter=True))
+
+    def test_an_archived_address_is_restored_only_within_the_ceiling(self):   # review round 3, LOW-A
+        ex_admin = self.archived('p2x7@example.test', role='admin')
+        for caller in (self.reviewer_editor, self.editor, self.admin_plus, self.powerless):
+            self.assertFalse(may_restore(caller, ex_admin, as_inviter=True))
+            self.assertFalse(may_reuse(caller, ex_admin, as_inviter=True))
+        for caller in (self.lead, self.super):   # an organisation admin with the powers, a super
+            self.assertTrue(may_restore(caller, ex_admin, as_inviter=True))
+        ex_reviewer = self.archived('p2x8@example.test')
+        self.assertTrue(may_restore(self.reviewer_editor, ex_reviewer, as_inviter=True))   # every Reviewer key
+        self.assertFalse(may_restore(self.editor, ex_reviewer, as_inviter=True))   # no `review`
+        # Through the real endpoint: the ex-Admin's address re-invited as a Reviewer by the Reviewer holder.
+        PartnerAdmin.objects.filter(pk=ex_admin.pk).update(supabase_user_id=None)
+        r = self.post_invite(self.reviewer_editor, 'p2x7@example.test', 'reviewer')
+        self.assertEqual(r.status_code, 409, r.content[:200])
+        self.assertTrue(PartnerAdmin.objects.get(pk=ex_admin.pk).is_archived)
 
     def test_a_switched_off_row_that_never_signed_in_is_reused_within_the_ceiling(self):
         row = self.switched_off('p2x4@example.test')

@@ -309,6 +309,18 @@ def invitable_roles(admin, kind):
     return list(courses_public.staff_invite_ceiling.invitable(admin, roles))
 
 
+def refused_roles(admin, kind):
+    """``{role: reason}`` for each role of ``kind``'s tab ``admin`` holds the door for yet may NOT invite, served
+    beside `invitable_roles` (P2 review round 3) so the page says why: 'powers' (not an organisation admin) or
+    'keys' (a key the role starts with is not held), `staff_invite_ceiling.refusal`. Empty without
+    `invitations.edit` (the page is view-only then) and on the Source tab (its own rule)."""
+    from apps.courses import public as courses_public
+    ceiling = courses_public.staff_invite_ceiling
+    if kind == KIND_SOURCE or not ceiling.may_invite_staff(admin):
+        return {}
+    return {r: why for r in KIND_INVITABLE_ROLES.get(kind, ()) if (why := ceiling.refusal(admin, r))}
+
+
 # ── writing ──────────────────────────────────────────────────────────────────────
 def open_invitation(audience, email):
     return open_only(Invitation.objects.filter(

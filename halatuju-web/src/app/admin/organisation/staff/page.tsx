@@ -433,9 +433,18 @@ export default function OrganisationInvitationsPage() {
                   : undefined} />
             </form>
           ) : kind === 'admins' && mayInvite && data?.kind === 'admins' ? (
-            // P2 review round 1 (LOW-5): the served ceiling offers no Admin (no Organisation admin powers); say why.
-            <p className="mt-4 text-sm text-ground-600" data-testid="admin-invite-org-admin-only">
-              {t('admin.invitations.adminInviteOrgAdminOnly')}</p>
+            // P2 review round 1 (LOW-5), round 3 (LOW-B): the served ceiling offers no Admin; say the SERVED
+            // reason ('keys': an organisation admin missing a key an Admin starts with; else not an org admin).
+            data.refused_roles?.admin === 'keys' ? (
+              <p className="mt-4 text-sm text-ground-600" data-testid="admin-invite-needs-keys">
+                {t('admin.invitations.adminInviteNeedsKeys')}</p>
+            ) : (
+              <p className="mt-4 text-sm text-ground-600" data-testid="admin-invite-org-admin-only">
+                {t('admin.invitations.adminInviteOrgAdminOnly')}</p>
+            )
+          ) : kind === 'reviewers' && mayInvite && data?.kind === 'reviewers' && data.refused_roles?.reviewer ? (
+            <p className="mt-4 text-sm text-ground-600" data-testid="reviewer-invite-needs-keys">
+              {t('admin.invitations.reviewerInviteNeedsKeys')}</p>
           ) : null}
         </div>
 
