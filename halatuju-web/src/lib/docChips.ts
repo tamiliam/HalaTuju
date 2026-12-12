@@ -18,6 +18,20 @@ export interface DocChipData {
   kind: 'fact' | 'year' | 'plain' | 'note'
   value?: string | number | null
   label?: string
+  /** Request #90: a green chip that is not a clean match; the Checks panel says why. */
+  note?: boolean
+  /** Request #90: whose Relationship chip this is, only when the document shows more than one. */
+  earner?: 'mother' | 'father'
+}
+
+/** Request #90: the card chips of one document (`card_chips`, officer payload only): the chips the card's points
+ *  read. `pill` is on the income documents only. */
+export interface CardChips {
+  track: string
+  rows: { key: string; status: DocChipData['status']; reason: string; note?: boolean; earner?: 'mother' | 'father' }[]
+  missing: boolean
+  waiting: boolean
+  pill?: ChipPillWord
 }
 
 /** The fields every document payload now carries (the API serves them; absent on an old payload). */

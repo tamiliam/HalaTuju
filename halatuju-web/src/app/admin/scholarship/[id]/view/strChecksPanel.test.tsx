@@ -11,6 +11,7 @@ import { DocumentsDrawer } from './DocumentsDrawer'
 import DocChecksPanel from '@/components/DocChecksPanel'
 import type { ViewerDoc } from '@/components/DocViewer'
 import type { AdminScholarshipDetail } from '@/lib/admin-api'
+import { withCardChips } from '@/test/adminApplicationDetail'
 import en from '@/messages/en.json'
 import { STATE_COLOURS } from '@/lib/docChips'
 
@@ -23,7 +24,7 @@ const t = (key: string, params?: Record<string, string>) => {
 jest.mock('@/lib/i18n', () => ({ useT: () => ({ t, locale: 'en' }) }))
 
 const chip = (key: string, state: string, reason = 'x') => ({ key, status: 'x', state, student_action: 'none', reason, kind: 'fact' })
-const str = (current_status: string, chips: unknown[], extra: Record<string, unknown> = {}) => ({
+const str = (current_status: string, chips: unknown[], extra: Record<string, unknown> = {}) => withCardChips({
   id: 3, doc_type: 'str', household_member: 'father', original_filename: 'x.pdf', storage_path: 'x',
   uploaded_at: '2026-10-30T00:00:00Z', superseded_at: null, download_url: 'https://example.test/x.pdf',
   content_type: 'application/pdf', chips, chip_pill: 'check',

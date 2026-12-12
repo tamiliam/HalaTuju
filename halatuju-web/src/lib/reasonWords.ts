@@ -44,6 +44,13 @@ export const INCOME_REASON_WORDS: Record<string, string> = {
   'date.unknown': `${R}incomeDateUnknown`,
   'date.future': `${R}incomeDateFuture`,   // TD-806
   'evidence.unread': `${R}incomeEvidenceUnread`,
+  // request #90: the v1.2 card chips
+  'date.stale': `${R}incomeDateTooOld`,
+  'type.unapproved': `${R}incomeUnapproved`,
+  'type.unreadable': `${R}acadUnreadable`,
+  'type.not_income_support_doc': `${R}incomeNotSupportDoc`,
+  'name.unreadable': `${R}acadUnreadable`,
+  'withinLimit.over_limit': `${R}incomeOverLimit`,
 }
 
 /** Officer reason words for the STR chips (chip Sprint 4, owner lines). The server serves only match /
@@ -99,14 +106,19 @@ export const ACADEMIC_REASON_WORDS: Record<string, string> = {
 /** Officer reason words for the birth certificate and the guardianship letter (chip S6), keyed `<chip key>.<served
  *  reason>`. The chip label names the field, so a word never repeats it. A name chip capped by a wrong-type
  *  Type chip carries the cap word; nothing read = amber "could not be read" on every name chip. */
-const REL_KEYS = ['child', 'mother', 'father', 'guardian', 'ward']
+const REL_KEYS = ['child', 'mother', 'father', 'guardian', 'ward', 'relationship']
 const REL_WORDS: [string, string][] = [['mismatch', 'relMismatch'], ['check', 'relCheckNumber'], ['check_near', 'relCheckNear'],
   ['check_name', 'relCheckName'], ['check_both', 'relCheckBoth'], ['check_one', 'relCheckOne'],
   ['partial', 'acadPartial'], ['close', 'acadPartial'], ['uncertain', 'acadUncertain'], ['pending', 'acadPending'],
-  ['unreadable', 'acadUnreadable'], ['not_birth_certificate', 'acadCapped']]
+  ['unreadable', 'acadUnreadable'], ['not_birth_certificate', 'acadCapped'], ['not_guardianship_letter', 'acadCapped']]
 export const REL_REASON_WORDS: Record<string, string> = {
   ...Object.fromEntries(REL_KEYS.flatMap((k) => REL_WORDS.map(([w, v]) => [`${k}.${w}`, `${R}${v}`]))),
   'type.not_birth_certificate': `${R}relNotBc`,
+  'type.not_guardianship_letter': `${R}relNotGuardianship`,
+  'type.unreadable': `${R}acadUnreadable`,
+  // request #90: the earner's Relationship chip
+  'relationship.cannot_verify': `${R}incomeCannotVerify`,
+  'relationship.no_father': `${R}relNoFather`,
   'type.suspect': `${R}acadSuspect`,
   // legacy Type words an older payload may still carry
   'type.wrong_type': `${R}relNotBc`,
@@ -160,6 +172,12 @@ export const PARENT_IC_REASON_WORDS: Record<string, string> = {
   'relationship.mismatch': `${R}relMismatch`,
   ...Object.fromEntries(ID_NEAR.map((w) => [`relationship.${w}`, `${R}acadPartial`])),
   'relationship.pending': `${R}acadPending`,   // review r1: an amber Relationship chip always has a reason line
+}
+
+/** Request #90: why a GREEN chip is not a clean match, by served reason (the panel says it inside `noteGreen`). */
+export const NOTE_WORDS: Record<string, string> = {
+  close: `${R}acadPartial`,
+  likely_genuine: `${R}typeLikelyGenuine`,
 }
 
 /** The reason words for one document: an income document's (or the STR's) words win over the shared

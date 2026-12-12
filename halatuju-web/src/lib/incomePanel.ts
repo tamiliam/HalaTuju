@@ -119,7 +119,8 @@ function cardValues(card: Card, member: string): { name: string; nric: string } 
   return { name: shownName(card.doc.vision_name), nric: (card.doc.vision_nric || '').trim() }
 }
 
-const typeRed = (chips: DocChipData[]) => chips.some((c) => c.key === 'type' && c.state === 'red')
+/** A red Type that names another document. An unsigned letter (`unapproved`) is red too, but its values still show (request #90). */
+const typeRed = (chips: DocChipData[]) => chips.some((c) => c.key === 'type' && c.state === 'red' && c.reason !== 'unapproved')
 
 /** `chips` = what the drawer row draws for `d` (a red Type chip = a wrong type: the values are dropped). */
 export function incomeChecksFor(d: AdminApplicantDocument, app: AdminScholarshipDetail,

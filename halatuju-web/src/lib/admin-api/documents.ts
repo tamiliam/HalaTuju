@@ -12,7 +12,7 @@ import type {
 import { API_BASE, adminMutate } from './client'
 import type { ApiOptions } from './client'
 
-import type { ChipPillWord, DocChipData } from '@/lib/docChips'
+import type { CardChips, ChipPillWord, DocChipData } from '@/lib/docChips'
 
 export interface AdminApplicantDocument {
   id: number
@@ -38,6 +38,8 @@ export interface AdminApplicantDocument {
   // Document chip standard: the SERVED chips, pill and read time (the server always serves them: [] and 'unread' on an error).
   chips?: DocChipData[]
   chip_pill?: ChipPillWord
+  /** Request #90: the chips the card points read; the drawer draws them for the income documents. null = none. */
+  card_chips?: CardChips | null
   read_at?: string | null
   vision_error: string
   vision_nric_verdict: '' | 'match' | 'mismatch' | 'unreadable'

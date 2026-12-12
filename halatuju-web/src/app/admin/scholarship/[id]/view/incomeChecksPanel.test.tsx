@@ -13,6 +13,7 @@ import { DocumentsDrawer } from './DocumentsDrawer'
 import DocChecksPanel from '@/components/DocChecksPanel'
 import type { ViewerDoc } from '@/components/DocViewer'
 import type { AdminApplicantDocument, AdminScholarshipDetail } from '@/lib/admin-api'
+import { withCardChips } from '@/test/adminApplicationDetail'
 import { INCOME_DOC_CURRENT_MONTHS } from '@/lib/incomeChecks'
 import { incomeChecksFor } from '@/lib/incomePanel'
 import { basicsFourChecks } from '@/content/manual/basics-four-checks'
@@ -34,7 +35,7 @@ const proof = { name: 'SAMPLE EARNER SLIP', nric: '030303010001', member: 'fathe
   name_status: 'close', nric_status: 'match',
   points: [{ key: 'amount', value: '1500' }, { key: 'period', value: 'Jan 2001' }] }
 
-const slip = (extra: Record<string, unknown> = {}) => ({
+const slip = (extra: Record<string, unknown> = {}) => withCardChips({
   ...base, id: 5, doc_type: 'salary_slip', figure_refused: false,
   chips: [
     { key: 'name', status: 'partial', state: 'amber', student_action: 'none', reason: 'close', kind: 'fact' },
@@ -45,7 +46,7 @@ const slip = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
-const epf = () => ({
+const epf = () => withCardChips({
   ...base, id: 6, doc_type: 'epf', household_member: 'father',
   chips: [
     { key: 'name', status: 'verified', state: 'green', student_action: 'none', reason: 'match', kind: 'fact' },
@@ -58,7 +59,7 @@ const epf = () => ({
       { key: 'address', value: '9 JALAN CONTOH' }] },
 })
 
-const support = () => ({
+const support = () => withCardChips({
   ...base, id: 7, doc_type: 'income_support_doc',
   chips: [{ key: 'evidence', status: 'verified', state: 'green', student_action: 'none', reason: 'read', kind: 'fact' }],
   chip_pill: 'verified', support_doc_check: { name: 'SAMPLE EARNER SUPPORT', amount: '900', issuer: 'x', kind: 'letter', read_status: 'read' },
