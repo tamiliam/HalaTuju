@@ -27,13 +27,22 @@ const BASE: api.ScholarMoney = {
 beforeEach(() => jest.clearAllMocks())
 
 it('shows the server figures and her last releases, with no spending block when the server sent none', async () => {
-  mockApi.getScholarMoney.mockResolvedValue(BASE)
+  mockApi.getScholarMoney.mockResolvedValue({ ...BASE, disbursements: [
+    { date: '2026-10-20', amount: '250.50', status: 'released', reference: 'RUN-9' }] })
   render(<ScholarMoney id={7} token="tok" links={[]} />)
   expect((await screen.findByTestId('money-paid_to_date')).textContent).toBe('RM550.50')
   expect(screen.getByTestId('money-remaining').textContent).toBe('RM1,449.50')
   expect(screen.getByTestId('money-disbursements').textContent).toContain('admin.scholars.moneyTab.status.released')
   expect(screen.queryByTestId('money-spending')).toBeNull()
   expect(screen.queryByRole('link')).toBeNull()
+})
+
+it('no `disbursements` served: the table is not drawn (no second source from releases)', async () => {
+  mockApi.getScholarMoney.mockResolvedValue(BASE)
+  render(<ScholarMoney id={7} token="tok" links={[]} />)
+  await screen.findByTestId('money-paid_to_date')
+  expect(screen.queryByTestId('money-disbursements')).toBeNull()
+  expect(screen.getByText('admin.scholars.money.noPayment')).toBeTruthy()
 })
 
 it('draws the spending block, its period and the links when they are there', async () => {

@@ -69,6 +69,8 @@ function StaffScholarsPage() {
   const [urlRead, setUrlRead] = useState(false)
   const [typed, setTyped] = useState('')
   const [search, setSearch] = useState('')
+  const searchRef = useRef('')
+  searchRef.current = search
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'name', dir: 'asc' })
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
@@ -79,21 +81,37 @@ function StaffScholarsPage() {
   const [seenIntakes, setSeenIntakes] = useState<string[]>([])
 
   useEffect(() => {
-    setFiltersState(readFilters(window.location.search)); setUrlRead(true)
+    const q = new URLSearchParams(window.location.search)
+    setFiltersState(readFilters(window.location.search))
+    // Back from a file lands on the same page, sort and search (they travel in the address bar with the filters).
+    const pg = parseInt(q.get('page') ?? '', 10)
+    if (pg > 0) setPage(pg)
+    const sk = q.get('sort') ?? ''
+    const key = sk.replace(/^-/, '') as SortKey
+    if (['name', 'year', 'cgpa', 'due', 'met'].includes(key)) setSort({ key, dir: sk.startsWith('-') ? 'desc' : 'asc' })
+    const typedQ = q.get('q') ?? ''
+    if (typedQ) { setTyped(typedQ); setSearch(typedQ) }
+    setUrlRead(true)
   }, [])
   useEffect(() => {
     if (!urlRead) return
-    const qs = writeFilters(window.location.search, filters)
+    const p = new URLSearchParams(writeFilters(window.location.search, filters))
+    for (const k of ['page', 'sort', 'q']) p.delete(k)
+    if (page > 1) p.set('page', String(page))
+    if (sort.key !== 'name' || sort.dir !== 'asc') p.set('sort', `${sort.dir === 'desc' ? '-' : ''}${sort.key}`)
+    if (search) p.set('q', search)
+    const qs = p.toString()
     if (qs === window.location.search.replace(/^\?/, '')) return
     window.history.replaceState(window.history.state, '', window.location.pathname + (qs ? `?${qs}` : ''))
-  }, [urlRead, filters])
+  }, [urlRead, filters, page, sort, search])
   const setFilters = (next: ScholarFilters) => { setFiltersState(next); setPage(1) }
   // What the server would ignore for this viewer is not asked (and shows no chip).
   const effective = useMemo(() => allowedFilters(filters, viewer), [filters, viewer])
 
   // The search box settles before it asks (a request per keystroke would race itself).
   useEffect(() => {
-    const id = setTimeout(() => { setSearch(typed); setPage(1) }, 300)
+    // Only a CHANGED search returns to page 1 (a restored one must keep its page).
+    const id = setTimeout(() => { if (typed !== searchRef.current) { setSearch(typed); setPage(1) } }, 300)
     return () => clearTimeout(id)
   }, [typed])
 

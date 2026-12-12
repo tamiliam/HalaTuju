@@ -32,12 +32,11 @@ const META: Record<PendingKey, { href: string; label: string; small?: boolean; t
   my_open: { href: '/admin/scholarship?assigned=me&band=open', label: 'admin.overview.myOpen' },
   my_due_soon: { href: '/admin/scholarship?assigned=me&band=due_soon', label: 'admin.overview.myDueSoon', tone: 'caution' },
   my_overdue: { href: '/admin/scholarship?assigned=me&band=overdue', label: 'admin.overview.myOverdue', tone: 'critical' },
-  // S6e: a mentor's four cards open the Scholars list, filtered by the card's SERVED `filter` (the fallback is only
-  // for a server that sent none). Same look as the reviewer's cards.
-  meeting_due: { href: '/admin/scholars?rhythm=meeting_due', label: 'admin.overview.meetingDue' },
-  first_meeting: { href: '/admin/scholars?rhythm=first_meeting', label: 'admin.overview.firstMeeting' },
-  results_overdue: { href: '/admin/scholars?standing=results_overdue', label: 'admin.overview.resultsOverdue', tone: 'critical' },
-  asked_help: { href: '/admin/scholars?mentoring=asked_for_help', label: 'admin.overview.askedHelp', tone: 'caution' },
+  // S6e: a mentor's four cards open the Scholars list ONLY by the card's SERVED `filter`; no link is built here.
+  meeting_due: { href: '', label: 'admin.overview.meetingDue' },
+  first_meeting: { href: '', label: 'admin.overview.firstMeeting' },
+  results_overdue: { href: '', label: 'admin.overview.resultsOverdue', tone: 'critical' },
+  asked_help: { href: '', label: 'admin.overview.askedHelp', tone: 'caution' },
 }
 
 /** `last` (e12): the AI score card, drawn by the page from data IT already fetched, never from my-pending. */
@@ -86,7 +85,7 @@ function PendingTile({ card }: { card: PendingCard }) {
     : m.tone === 'critical' ? 'text-critical-600' : m.tone === 'caution' ? 'text-caution-700' : 'text-ground-900'
   return (
     <li>
-      <Link href={card.filter ? listHref(card.filter) : m.href} data-testid={`pending-${card.key}`} data-zero={zero ? 'true' : 'false'}
+      <Wrap href={card.filter ? listHref(card.filter) : m.href || null} testId={`pending-${card.key}`} zero={zero}
         className={`flex min-h-11 items-center justify-between gap-3 px-4 py-3 transition-colors
           sm:block sm:rounded-xl sm:border sm:border-ground-200 sm:bg-ground-0 sm:p-4 sm:shadow-sm sm:hover:border-primary-300
           ${zero ? 'opacity-70' : ''}`}>
@@ -94,7 +93,14 @@ function PendingTile({ card }: { card: PendingCard }) {
         <span className="text-right sm:mt-1 sm:block sm:text-left">
           <span data-testid={`pending-count-${card.key}`} className={`text-2xl font-semibold tabular-nums ${numTone}`}>{card.count}</span>
         </span>
-      </Link>
+      </Wrap>
     </li>
   )
+}
+
+/** A link when there is somewhere to go; a plain block (not clickable) when a mentor card was served without a filter. */
+function Wrap({ href, testId, zero, className, children }: {
+  href: string | null; testId: string; zero: boolean; className: string; children: ReactNode }) {
+  const common = { 'data-testid': testId, 'data-zero': zero ? 'true' : 'false', className }
+  return href ? <Link href={href} {...common}>{children}</Link> : <div {...common}>{children}</div>
 }

@@ -61,6 +61,24 @@ it('shows the current mentor with the phone, the meetings with staff-only notes,
   expect(within(cur).getByText(`${K}.end.open`)).toBeTruthy()
 })
 
+it('Last met is the served field: an earlier mentor\'s meeting does not show as the current one', async () => {
+  mockApi.getScholarMentoring.mockResolvedValue({ ...WITH, current: { ...WITH.current!, last_meeting: null },
+    last_met: null } as never)
+  render(<ScholarMentoring id={104} token="tok" />)
+  const strip = await screen.findByTestId('mentoring-rhythm')
+  expect(strip.textContent).toContain(`${K}.rhythm.lastMet|`)
+  expect(strip.textContent).toContain(`${K}.rhythm.never`)
+  expect(strip.textContent).not.toContain('28-10-2026')
+})
+
+it('the handover note is capped at 500, as the server caps it', async () => {
+  mockApi.getScholarMentoring.mockResolvedValue(WITH)
+  render(<ScholarMentoring id={104} token="tok" />)
+  fireEvent.click(await screen.findByText(`${K}.change`))
+  const box = within(await screen.findByTestId('mentoring-handover-field')).getByRole('textbox')
+  expect(box.getAttribute('maxlength')).toBe('500')
+})
+
 it('changes the mentor: picker, reason, and the email Toggle on by default', async () => {
   mockApi.getScholarMentoring.mockResolvedValue(WITH)
   mockApi.assignMentor.mockResolvedValue({ ...WITH, emailed: true })

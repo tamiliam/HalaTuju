@@ -113,7 +113,7 @@ function HandoverField({ t, value, onChange }: { t: T; value: string; onChange: 
   return (
     <label className="flex flex-col gap-1 text-sm font-medium text-ground-700" data-testid="mentoring-handover-field">
       {t(`${K}.handover.label`)}
-      <textarea className={FIELD} rows={3} value={value} maxLength={1000} onChange={(e) => onChange(e.target.value)}
+      <textarea className={FIELD} rows={3} value={value} maxLength={500} onChange={(e) => onChange(e.target.value)}
         placeholder={t(`${K}.handover.placeholder`)} />
     </label>
   )
@@ -210,13 +210,16 @@ function MeetingForm({ t, busy, onSubmit, onCancel }: {
  * S7c: a meeting the MENTOR logged reads "logged by <name> (mentor)"; a concern they raised shows a
  * "Mentor concerned" chip on that meeting and at the top, where "Mark as handled" clears every open one.
  */
-/** S6e (plan 3a, M1): the strip at the top of the tab — last met, next due, the agreed next step. Last met and the
- *  step come from the newest SERVED meeting; "next due" only when the server serves `next_meeting_due`. */
+/** S6e (plan 3a, M1): the strip at the top of the tab — last met, next due, the agreed next step. Last met is the SERVED `last_met` (the current mentor's); the
+ *  step comes from the newest SERVED meeting; "next due" only when the server serves `next_meeting_due`. */
 function RhythmStrip({ t, data }: { t: T; data: Payload }) {
   const newest = [...data.meetings].sort((a, b) => (a.met_on < b.met_on ? 1 : -1))[0]
-  const due = (data as { next_meeting_due?: string | null }).next_meeting_due
+  const served = data as { last_met?: string | null; next_meeting_due?: string | null }
+  const due = served.next_meeting_due
+  // The CURRENT mentor's last meeting as the server serves it (never the newest of all, which may be a previous mentor's).
+  const lastMet = served.last_met !== undefined ? served.last_met : (data.current?.last_meeting ?? null)
   const items = [
-    t(`${K}.rhythm.lastMet`, { date: newest ? formatDate(newest.met_on) : t(`${K}.rhythm.never`) }),
+    t(`${K}.rhythm.lastMet`, { date: lastMet ? formatDate(lastMet) : t(`${K}.rhythm.never`) }),
     due ? t(`${K}.rhythm.nextDue`, { date: formatDate(due) }) : '',
     newest?.next_step ? t(`${K}.rhythm.nextStep`, { step: newest.next_step }) : '',
   ].filter(Boolean)

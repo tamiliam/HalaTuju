@@ -161,6 +161,19 @@ it('the whole row opens the file, and the prev/next record carries the ids, the 
     ids: [104, 105], backHref: '/admin/scholars?intake=2025', labelKey: 'admin.scholars.list.back', offset: 25, listTotal: 40 }))
 })
 
+it('Back from a file keeps the page, the sort and the search (they are in the address bar and the way back)', async () => {
+  window.history.replaceState(null, '', '/admin/scholars?intake=2025&page=2&sort=-cgpa&q=aisyah')
+  mockApi.getScholars.mockResolvedValue({ ...LIST, count: 40, page: 2, results: [ROW] })
+  render(<ScholarsPage />)
+  await screen.findAllByTestId('scholar-row')
+  expect(lastQuery()).toEqual(expect.objectContaining({ page: 2, sort: '-cgpa', search: 'aisyah' }))
+  const back = new URLSearchParams(readListNav(SCHOLARS_LIST_NAV)!.backHref.split('?')[1])
+  expect(back.get('intake')).toBe('2025')
+  expect(back.get('page')).toBe('2')
+  expect(back.get('sort')).toBe('-cgpa')
+  expect(back.get('q')).toBe('aisyah')
+})
+
 it('Overdue is drawn in red with its days, from the server\'s not_submitted standing', async () => {
   mockApi.getScholars.mockResolvedValue({ ...LIST, results: [{ ...ROW, standing: 'not_submitted', next_due: '2020-01-01' }] })
   render(<ScholarsPage />)

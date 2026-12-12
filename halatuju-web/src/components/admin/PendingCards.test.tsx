@@ -88,6 +88,14 @@ describe('per-role views', () => {
     expect(href('asked_help')).toBe('/admin/scholars?mentoring=asked_for_help&mentor=7')
   })
 
+  it('a mentor card served WITHOUT a filter is drawn, but is not a link', async () => {
+    serve([{ key: 'meeting_due', count: 3 }])
+    render(<PendingCards token="t" />)
+    const c = await screen.findByTestId('pending-meeting_due')
+    expect(c.getAttribute('href')).toBeNull()
+    expect(c.textContent).toBe('admin.overview.meetingDue3')
+  })
+
   it('the retired mentor keys (mentees, not_met) are no longer drawn', async () => {
     serve([{ key: 'mentees' as never, count: 5 }, { key: 'not_met' as never, count: 2 }, { key: 'asked_help', count: 1 }])
     render(<PendingCards token="t" />)

@@ -25,12 +25,10 @@ const money = (v: string | null | undefined) => (v == null ? '—' : `RM${rm(v)}
  * holds the `spending` permission, and this component draws it only when it is there.
  */
 /** S6e part 1b-file (owner ruling 1, 12 Dec 2026): Date · Payment run · Amount · Status · Reference. The Payment
- *  run and Reference COLUMNS appear only when the server served them (the payment runs read); an older payload
- *  without `disbursements` falls back to the released list. */
+ *  run and Reference COLUMNS appear only when the server served them (the payment runs read). One source: no `disbursements`, no rows. */
 function Disbursements({ data }: { data: MoneyPayload }) {
   const { t } = useT()
-  const rows: ScholarTranche[] = data.disbursements ?? data.releases.map((r) => ({
-    date: r.released_on, amount: r.amount, status: 'released', ...(r.reference !== undefined ? { reference: r.reference } : {}) }))
+  const rows: ScholarTranche[] = data.disbursements ?? []
   if (rows.length === 0) return <p className="mt-1 text-sm text-ground-500">{t('admin.scholars.money.noPayment')}</p>
   const runs = rows.some((r) => 'payment_run' in r)
   const refs = rows.some((r) => 'reference' in r)
