@@ -80,8 +80,12 @@ class AdminApplicationWitnessView(_AdminBase):
             # The witness is one of THE APPLICATION'S OWN ORGANISATION'S sources (sources Sprint B,
             # 2026-10-18) — for a super too. A tenant, the house, a platform referral partner or
             # another organisation's source is `unknown_organisation`, as an unknown code is.
+            # P1 review: only the sources the card offers (switched on and shown, as the GET serves),
+            # or the one already set (re-saving it changes nothing and emails nobody).
+            from django.db.models import Q
             from ..models import ReferralSource
-            own = ReferralSource.objects.owned_by(app.owning_organisation_id)
+            own = ReferralSource.objects.owned_by(app.owning_organisation_id).filter(
+                Q(is_active=True, show_in_apply=True) | Q(pk=previous_org_id))
             key = str(raw).strip()
             org = own.filter(code=key).first()
             if org is None and key.isdigit():
