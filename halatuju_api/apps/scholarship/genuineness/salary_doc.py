@@ -16,13 +16,16 @@ has NO shared letterhead — thousands of employer/payroll formats. The fingerpr
 
 Returns the canonical soft vocabulary ('genuine' / 'suspect' / 'not_salary') shared with every
 other genuineness type (see bands.canonical_status). SOFT throughout — the reviewer/officer is the
-authority; nothing here hard-blocks on its own. Pure + deterministic given the OCR text.
+authority; nothing here hard-blocks on its own. Deterministic given the OCR text and today's date
+(for the pay month only).
 
 BUMP MODEL_VERSION on ANY change to the marker groups, weights, or the decision cascade (same
 discipline as results_doc.MODEL_VERSION) — it is persisted on the document and gates re-scoring.
 """
 import re
 import unicodedata
+
+from django.utils import timezone
 
 from .declaration_doc import declaration_genuineness, is_declaration_text
 from .results_doc import _any_token, _norm_fold_upper_alnum
@@ -65,6 +68,7 @@ from .results_doc import _any_token, _norm_fold_upper_alnum
 #                        lowers it. Several such pages: the latest wage-line month wins (`_decide_pages`). The served
 #                        period is the month named IN the deciding page's wage line (`voucher_period`), never a date or
 #                        a reference number, never the AI's pick. A single page reads exactly as in 1.4.0.
+#                        v5a (same unreleased version): the month must make sense as a pay month (`_sane_pay_month`).
 MODEL_VERSION = '1.5.0'
 
 #: #88 v2a: what joins the pages of a multi-page scanned read (`vision.ocr`, the kept text), in page order. A form feed
@@ -293,6 +297,9 @@ def voucher_markers(tn) -> bool:
 #:     ("21 March - 20 April 2026") is not a month of the span, so the year-bearing end is read. Several wage words:
 #:     the latest of their months.
 #:   * No month with its 4-digit year in the span: no month, and the AI's period stays.
+#:   * v5a: a month must make sense: not after the current month, nor more than 5 years before it
+#:     (`_sane_pay_month`), and an amount is never its year (`_YEAR_LIKE_AMOUNT_RE`: "Gaji Mac 2000.00", "1950/-").
+#:     A month that fails is dropped BEFORE any choice above, so a sane month on the line or page still counts.
 _MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
               'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
 _PAY_RE = re.compile(_PAY)
@@ -305,6 +312,17 @@ _NAMED_YM_RE = re.compile(r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
 _NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
 _MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
                 'November', 'December')
+
+
+#: v5a: a number shaped like a year but written as an amount on the RAW line: with cents ("2000.00") or "/-" ("1950/-",
+#: "1950 /-"). A day and month after the dot ("Mac 2026.05/04/2026") are a date, not cents.
+_YEAR_LIKE_AMOUNT_RE = re.compile(r'(?<!\d)' + _YEAR + r'(?:\.\d{2}(?!\d|[./-]\d{1,2}\b)|(?=\s*/-))')
+_PAY_MONTH_MAX_AGE = 60       # months: 5 years
+
+
+def _sane_pay_month(ym, today):
+    """v5a (owner, 12 Dec 2026): does ``(year, month)`` make sense as a pay month on ``today``? Pure."""
+    return 0 <= (today.year - ym[0]) * 12 + today.month - ym[1] <= _PAY_MONTH_MAX_AGE
 
 
 def _ym(match):
@@ -345,10 +363,12 @@ def _period_month(months, joined):
     return months[-1] if 0 <= (y1 - y0) * 12 + (m1 - m0) <= _RANGE_MAX_SPAN else months[0]
 
 
-def wage_line_month(page_text):
-    """The pay month ``(year, month)`` a page's wage line names (the rule above), or None. Pure."""
-    found = []
+def wage_line_month(page_text, today=None):
+    """The pay month ``(year, month)`` a page's wage line names (the rule above), or None. ``today`` (default: the
+    Malaysian date at the call) is the date the month must make sense on."""
+    today, found = today or timezone.localdate(), []
     for raw in (page_text or '').splitlines():
+        raw = _YEAR_LIKE_AMOUNT_RE.sub(lambda m: re.sub(r'\d', '0', m.group()), raw)     # v5a: never read as a year
         line = _norm_fold_upper_alnum(raw)
         for pay in _PAY_RE.finditer(line):
             seg = line[pay.end():]
@@ -356,6 +376,7 @@ def wage_line_month(page_text):
             seg = seg[:stop.start()] if stop else seg
             numeric = _NUMERIC_YM_RE.match(seg)
             hits = ([numeric] if numeric else []) + list(_NAMED_YM_RE.finditer(seg))
+            hits = [m for m in hits if _sane_pay_month(_ym(m), today)]
             joined = len(hits) > 1 and _range_joined(raw, line, pay.end(), hits[0], hits[-1])
             month = _period_month([_ym(m) for m in hits], joined)
             if month:
@@ -370,11 +391,11 @@ def _page_read(text) -> dict:
     return decide(score_family(text))
 
 
-def _decide_pages(ocr_text):
+def _decide_pages(ocr_text, today=None):
     """``(result, deciding page index, pages)``. Page 1 decides as 1.4.0; only a not_salary page 1 lets a later page
     decide, and only one that reads, on its own, as an informal payment voucher. Several: the latest wage-line month (a
     tie keeps the earlier page). v3a: when any such page names no month, no page wins on its date: the EARLIEST such
-    page decides, so an undated page is never silently ranked below an older one. Pure."""
+    page decides, so an undated page is never silently ranked below an older one. ``today``: see `wage_line_month`."""
     pages = (ocr_text or '').split(PAGE_BREAK)
     first = _page_read(pages[0])
     if len(pages) == 1 or first.get('status') != 'not_salary':
@@ -383,7 +404,7 @@ def _decide_pages(ocr_text):
     for i, page in enumerate(pages[1:], 1):
         r = _page_read(page)
         if r.get('family') == 'informal' and (r.get('markers') or {}).get('voucher'):
-            found.append((i, r, wage_line_month(page)))
+            found.append((i, r, wage_line_month(page, today)))
     if not found:
         return first, 0, pages
     at, best, _ym_ = found[0] if any(ym is None for _i, _r, ym in found) else \
@@ -392,18 +413,18 @@ def _decide_pages(ocr_text):
     return best, at, pages
 
 
-def deciding_page(ocr_text):
-    """The text of the LATER page that decided a multi-page read (a voucher page), or None when page 1 decided. Pure."""
-    _r, at, pages = _decide_pages(ocr_text)
+def deciding_page(ocr_text, today=None):
+    """The text of the LATER page that decided a multi-page read (a voucher page), or None when page 1 decided."""
+    _r, at, pages = _decide_pages(ocr_text, today)
     return pages[at] if at else None
 
 
-def voucher_period(ocr_text) -> str:
+def voucher_period(ocr_text, today=None) -> str:
     """#88 v2a: the pay period to serve for a salary slip read as a PAYMENT VOUCHER ("March 2026"): the month named in
     the deciding page's wage line (`wage_line_month`); '' for any other read, or when that line names no month with
-    its year (then the AI's period stays). Deterministic. Pure."""
-    r, at, pages = _decide_pages(ocr_text)
-    ym = wage_line_month(pages[at]) if (r.get('markers') or {}).get('voucher') else None
+    its year that makes sense on ``today`` (then the AI's period stays). Deterministic."""
+    r, at, pages = _decide_pages(ocr_text, today)
+    ym = wage_line_month(pages[at], today) if (r.get('markers') or {}).get('voucher') else None
     return f'{_MONTH_NAMES[ym[1] - 1]} {ym[0]}' if ym else ''
 
 
@@ -462,13 +483,14 @@ def score_family(ocr_text: str) -> dict:
     }
 
 
-def salary_genuineness(ocr_text: str) -> dict:
+def salary_genuineness(ocr_text: str, today=None) -> dict:
     """Soft genuineness signal for a salary slip → ``{status, family, probability, reason,
     model_version}``. ``status`` ∈ {'genuine', 'suspect', 'not_salary'} (the canonical cap
     vocabulary); ``family`` names the recognised kind for the verdict/officer layer
-    (private/govt/singapore/gig/informal/not_salary). Pure + deterministic; never raises.
-    1.5.0: a multi-page read (`PAGE_BREAK`) is decided page by page (`_decide_pages`); one page reads as 1.4.0."""
-    return _decide_pages(ocr_text)[0]
+    (private/govt/singapore/gig/informal/not_salary). Deterministic; never raises.
+    1.5.0: a multi-page read (`PAGE_BREAK`) is decided page by page (`_decide_pages`); one page reads as 1.4.0.
+    ``today`` (`wage_line_month`) can only change WHICH of several later voucher pages decides, never the status."""
+    return _decide_pages(ocr_text, today)[0]
 
 
 def decide(m: dict) -> dict:

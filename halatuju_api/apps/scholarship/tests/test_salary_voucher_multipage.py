@@ -2,11 +2,19 @@
 as 1.4.0 did on page 1 alone; only a not_salary page 1 lets a later page decide, and only a page that reads, on its own,
 as an informal payment voucher. The served month is the one named IN the deciding page's wage line. Synthetic text only,
 no PII, no call of any kind."""
+import datetime
+from unittest import mock
+
 from django.test import SimpleTestCase
+from django.utils import timezone
 
 from apps.scholarship.genuineness.salary_doc import (PAGE_BREAK, deciding_page, first_page, salary_genuineness,
                                                      voucher_period, wage_line_month)
 from apps.scholarship.tests.test_salary_voucher import _DASH_MONTH, _EN, _MS, _NUMERIC, _RECEIVED
+
+#: v5a: a pay month must make sense on TODAY, so every test that reads one fixes the date (shared by the voucher tests).
+TODAY = datetime.date(2026, 12, 12)
+on_today = mock.patch.object(timezone, 'localdate', new=mock.Mock(return_value=TODAY))
 
 
 def _voucher(desc='Being payment of salary for March 2026', extra=''):
@@ -35,6 +43,7 @@ def _fam(text):
     return r['status'], r['family']
 
 
+@on_today
 class PageOneDecidesAsBefore(SimpleTestCase):
     def test_a_later_voucher_page_decides_only_when_page_1_is_not_salary(self):
         text = _join(OFFICE, OFFICE, _voucher())
@@ -59,6 +68,7 @@ class PageOneDecidesAsBefore(SimpleTestCase):
         self.assertEqual(first_page(None), '')
 
 
+@on_today
 class AnotherPageNeverRefusesRaisesOrLowers(SimpleTestCase):
     def test_a_voucher_plus_a_transfer_page(self):
         for text in (_join(_voucher(), TRANSFER), _join(TRANSFER, _voucher())):
@@ -113,6 +123,7 @@ class AnotherPageNeverRefusesRaisesOrLowers(SimpleTestCase):
                 self.assertEqual(voucher_period(text), '')
 
 
+@on_today
 class TheMonthIsTheWageLines(SimpleTestCase):
     def test_a_reference_number_is_never_the_month(self):
         for text in ('BAUCAR BAYARAN\nNo. PV/12/2026\nBayar kepada: Test Payee\nGaji bulan Mac 2026\nJumlah RM 950.00',

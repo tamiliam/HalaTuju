@@ -10,6 +10,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from apps.scholarship import vision
 from apps.scholarship.genuineness.salary_doc import PAGE_BREAK
 from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.tests.test_salary_voucher_multipage import on_today
 from apps.scholarship.vision.field_extraction import _compute_field_read
 
 _PAGE = 'PAYMENT VOUCHER\nPay to: Test Payee\nDescription {desc}\nMonth: {month}\nAmount RM1,000.00'
@@ -162,6 +163,7 @@ class NoExtraCallAnywhereElse(_Scanned, SimpleTestCase):
                 self.assertEqual(out['text'], P1)
 
 
+@on_today
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
 class TheReadServesTheLatestVoucherMonth(TestCase):
     """The whole read: page 1 for every other reader; a later voucher page that decided is the page Gemini and the
@@ -225,6 +227,21 @@ class TheReadServesTheLatestVoucherMonth(TestCase):
                 page = f'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran {desc}\nAmount RM1,000.00'
                 r = self._read([page], ai_period='April 2026')
                 self.assertEqual(r['fields']['period'], 'March 2026')
+
+    def test_a_month_that_makes_no_sense_leaves_the_ai_month(self):
+        """v5a: an amount read as a year, or a month out of the window, never overwrites the AI's period."""
+        for desc in ('Gaji Mac 2000.00', 'Gaji Mac 2026.00', 'Gaji Julai 1950/-', 'Gaji 10 2050.00', 'Gaji Januari 2027'):
+            with self.subTest(desc=desc):
+                r = self._read([f'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran {desc}\nAmount RM1,000.00'],
+                               ai_period='November 2026')
+                self.assertEqual(r['authenticity']['doc_seen'], 'informal')
+                self.assertEqual(r['fields']['period'], 'November 2026')
+
+    def test_an_amount_on_page_3_never_beats_the_real_voucher_on_page_2(self):
+        amount = 'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran Gaji Januari 2090.00\nAmount RM2,090.00'
+        r = self._read([P1, P3, amount])
+        self.assertEqual(r['fields']['period'], 'March 2026')
+        self.assertEqual((self.gemini_text, self.approval_page), (P3, 2))
 
     def test_a_missing_page_is_visible(self):
         r = self._read([P1, P3], pages_failed=1)

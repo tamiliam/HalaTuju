@@ -3,10 +3,12 @@ word (a date / reference word, a payment word or a contract word). A day number,
 amount is not a month and never blocks one; two months in the span are a pay period (the TD-807 house rule: the END
 month within the cap, the FIRST month past it). A multi-page read where a qualifying page names no month decides on
 the earliest qualifying page. Synthetic text only, no PII, no call of any kind."""
+import datetime
+
 from django.test import SimpleTestCase
 
 from apps.scholarship.genuineness.salary_doc import deciding_page, salary_genuineness, voucher_period, wage_line_month
-from apps.scholarship.tests.test_salary_voucher_multipage import OFFICE, _join
+from apps.scholarship.tests.test_salary_voucher_multipage import OFFICE, TODAY, _join, on_today
 
 #: A payment or contract month after the wage month: always the wage month (fix 1).
 PAYMENT_OR_CONTRACT = ('Gaji bulan Mac 2026 dibayar April 2026',
@@ -30,6 +32,7 @@ def _voucher(desc):
     return f'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran {desc}\nAmount RM1,500.00'
 
 
+@on_today
 class APaymentOrContractMonthIsNeverThePayMonth(SimpleTestCase):
     def test_the_payment_or_contract_month_is_cut_off(self):
         for desc in PAYMENT_OR_CONTRACT:
@@ -70,6 +73,7 @@ class APaymentOrContractMonthIsNeverThePayMonth(SimpleTestCase):
         self.assertEqual(wage_line_month('Gaji Mac 2026 Jan 2026'), (2026, 3))      # backwards: the first month
 
 
+@on_today
 class ADayOrAnAmountNeverBlocksAMonth(SimpleTestCase):
     def test_the_wage_month_is_read(self):
         for desc, month in DAY_IN_THE_WAGE_LINE:
@@ -91,6 +95,7 @@ class ADayOrAnAmountNeverBlocksAMonth(SimpleTestCase):
                 self.assertIsNone(wage_line_month(desc))
 
 
+@on_today
 class TheNewestDatedPageNeverBeatsAnUndatedOne(SimpleTestCase):
     def test_the_lead_example_serves_march_and_its_amount_page(self):
         cover = 'Kepada sesiapa yang berkenaan\nSurat iringan\nTest Payee'
@@ -150,6 +155,7 @@ JOINED = (('Gaji Mac 2026 - Jan 2027', (2026, 3)),                 # wider than 
           ('Salary Dec 2025 until Jan 2026', (2026, 1)), ('Salary 21 Dec 2025 to 20 Feb 2026', (2026, 2)))
 
 
+@on_today
 class TwoMonthsAreAPeriodOnlyWhenARangeWordJoinsThem(SimpleTestCase):
     def test_a_payment_date_after_the_wage_month_is_never_the_pay_month(self):
         for desc in NOT_A_PERIOD + JOIN_TRAPS:
@@ -171,6 +177,7 @@ class TwoMonthsAreAPeriodOnlyWhenARangeWordJoinsThem(SimpleTestCase):
                 self.assertEqual(wage_line_month(desc), (2026, 3))
 
 
+@on_today
 class ALaterPageWithAPaymentDateDoesNotOutrankTheNewestWageMonth(SimpleTestCase):
     def test_the_newest_wage_month_and_its_own_page_win(self):
         feb = 'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran gaji Feb 2026 pada 5 Mac 2026\nAmount RM900.00'
@@ -180,3 +187,54 @@ class ALaterPageWithAPaymentDateDoesNotOutrankTheNewestWageMonth(SimpleTestCase)
         self.assertEqual(voucher_period(text), 'March 2026')
         self.assertEqual(salary_genuineness(text)['markers']['page'], 3)
         self.assertEqual(deciding_page(text), mar)                 # the amount is read from page 3: RM1,500.00
+
+
+#: v5a: (wage line, the pay month it gives on TODAY, 12 December 2026). An amount is never a year, and a month after
+#: the current one or more than 5 years before it is dropped before any choice between months.
+MAKES_SENSE = (('Gaji Mac 2000.00', None), ('Gaji Mac 2085.50', None), ('Gaji Julai 1950/-', None),
+               ('Gaji Julai 1950 /-', None), ('Gaji 10 2050.00', None), ('Gaji Mac 2026.00', None),
+               ('Gaji Mac 2025/-', None), ('Gaji Mac 2025 /-', None), ('Gaji 10 2025.00', None),
+               ('Gaji Mac 2025.00/-', None), ('Gaji Mac RM2026.00', None), ('Gaji Mac 2000', None),
+               ('Gaji Mac 1900.00 April 2026', (2026, 4)), ('Gaji Mac 2025.00 April 2026', (2026, 4)),
+               ('Gaji Mac 2026 2025.00', (2026, 3)), ('Gaji April 2026 Mac 2090', (2026, 4)),
+               ('Gaji bulan Mac 2026, kontrak gaji hingga Disember 2027', (2026, 3)),
+               ('Gaji Dis 2026 - Jan 2027', (2026, 12)),
+               ('Gaji Mac 2090.00\nGaji Februari 2026', (2026, 2)))             # a sane month elsewhere on the page
+#: Real dates the amount rule must never touch.
+REAL_DATES = (('Gaji Mac 2026.', (2026, 3)), ('Gaji 03/2026', (2026, 3)), ('Gaji 03/2026.', (2026, 3)),
+              ('Gaji Mac 2026/April 2026', (2026, 4)), ('Gaji Mac 2026 - April 2026', (2026, 4)),
+              ('Gaji Mac 2026. RM2,000.00', (2026, 3)), ('Gaji Mac 2026.05/04/2026', (2026, 3)),
+              ('Gaji Mac 2026 RM 1950/-', (2026, 3)))
+
+
+class ThePayMonthMustMakeSense(SimpleTestCase):
+    def test_an_amount_or_a_senseless_month_is_never_the_pay_month(self):
+        for desc, month in MAKES_SENSE + REAL_DATES:
+            with self.subTest(desc=desc):
+                self.assertEqual(wage_line_month(desc, today=TODAY), month)
+
+    def test_the_window_is_the_current_month_and_five_years_back(self):
+        for desc, month in (('Gaji Disember 2026', (2026, 12)), ('Gaji 12/2026', (2026, 12)),      # the current month
+                            ('Gaji Januari 2027', None), ('Gaji 01/2027', None),                   # next month
+                            ('Gaji Disember 2021', (2021, 12)), ('Gaji November 2021', None)):     # 5 years, and past it
+            with self.subTest(desc=desc):
+                self.assertEqual(wage_line_month(desc, today=TODAY), month)
+        self.assertEqual(wage_line_month('Gaji Januari 2027', today=datetime.date(2027, 1, 1)), (2027, 1))
+
+    def test_the_default_date_is_read_at_the_call(self):
+        with on_today:
+            self.assertIsNone(wage_line_month('Gaji Januari 2027'))
+            self.assertEqual(wage_line_month('Gaji Disember 2026'), (2026, 12))
+
+    def test_an_amount_never_wins_the_page_choice(self):
+        march, amount = _voucher('gaji bulan Mac 2026'), _voucher('Gaji Januari 2090.00')
+        self.assertTrue(salary_genuineness(amount, today=TODAY)['markers'].get('voucher'))     # still a voucher page
+        text = _join(OFFICE, march, amount)
+        self.assertEqual(deciding_page(text, today=TODAY), march)
+        self.assertEqual(salary_genuineness(text, today=TODAY)['markers']['page'], 2)
+        self.assertEqual(voucher_period(text, today=TODAY), 'March 2026')
+
+    def test_a_rejected_month_serves_no_period(self):
+        for desc in ('Gaji Mac 2000.00', 'Gaji Julai 1950/-', 'Gaji Januari 2027'):
+            with self.subTest(desc=desc):
+                self.assertEqual(voucher_period(_voucher(desc), today=TODAY), '')
