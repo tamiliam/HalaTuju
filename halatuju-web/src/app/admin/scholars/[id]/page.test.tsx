@@ -274,3 +274,64 @@ it('staff who mentor open the page by their mentor record; without it, no key, n
   render(<ScholarFilePage />)
   await screen.findByRole('heading', { name: HEADING })
 })
+
+it("S6e 1c (i): a mentor's file offers a POST-only note in Mentoring and never reads the Activity list", async () => {
+  mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
+  mockApi.getScholarFile.mockResolvedValue(MENTOR_FILE)
+  mockApi.getScholarMentoring.mockResolvedValue({ ...MENTORING, can_act: false, can_log_meeting: true })
+  mockApi.addScholarActivity.mockResolvedValue({} as never)
+  render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  const box = await screen.findByTestId('mentor-note-box')
+  fireEvent.change(within(box).getByLabelText('admin.scholars.activity.addLabel'), { target: { value: 'Met at the library.' } })
+  fireEvent.click(within(box).getByRole('button', { name: 'admin.scholars.activity.save' }))
+  await waitFor(() => expect(mockApi.addScholarActivity).toHaveBeenCalledWith(104,
+    { kind: 'note', body: 'Met at the library.', internal: false }, { token: 'tok' }))
+  expect(mockApi.getScholarActivity).not.toHaveBeenCalled()
+})
+
+it('S6e 1c (i): no note box where the Activity tab is served (the admin writes in Activity)', async () => {
+  render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  await screen.findByTestId('scholar-mentoring')
+  expect(screen.queryByTestId('mentor-note-box')).toBeNull()
+})
+
+it("S6e 1c (f): the mentor's Log a meeting posts to the Scholars Mentoring sessions door", async () => {
+  mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
+  mockApi.getScholarFile.mockResolvedValue(MENTOR_FILE)
+  mockApi.logMentoringMeeting.mockResolvedValue(null as never)
+  render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  fireEvent.click(screen.getByRole('button', { name: 'admin.scholars.file.logMeeting' }))
+  const sheet = await screen.findByTestId('log-meeting-sheet')
+  fireEvent.change(within(sheet).getByTestId('log-meeting-date'), { target: { value: '01-12-2026' } })
+  fireEvent.change(within(sheet).getByTestId('log-meeting-notes'), { target: { value: 'Talked about exams.' } })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'admin.scholars.mentoring.meetings.save' }))
+  await waitFor(() => expect(mockApi.logMentoringMeeting).toHaveBeenCalledWith(104, expect.objectContaining({
+    met_on: '2026-12-01', notes: 'Talked about exams.', concern: false }), { token: 'tok' }))
+})
+
+it('S6e 1c (g): intake, next meeting due and the concern pill come from the served file', async () => {
+  mockApi.getScholarFile.mockResolvedValue({ ...FILE, intake: 2025, next_meeting_due: '2027-01-15',
+    mentor_concerned: true } as api.ScholarFile)
+  render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  const facts = screen.getByTestId('file-facts').textContent ?? ''
+  expect(facts).toContain('admin.scholars.file.intake|{"year":"2025"}')
+  expect(facts).toContain('admin.scholars.file.nextMeetingDue|{"date":"15/01/2027"}')
+  expect(screen.getByText('admin.scholars.file.mentorConcerned')).toBeTruthy()
+  expect(screen.queryByTestId('file-contact')).toBeNull()
+})
+
+it('S6e 1c: a seat on the mentor path (served rhythm, no Mentoring read) logs a meeting and sees Growth', async () => {
+  mockRole = { role: 'qc', permissions: ['qc', 'scholars'], owning_org_id: 11, mentoring: true }
+  mockApi.getScholarFile.mockResolvedValue({ ...FILE, last_met: null, next_meeting_due: null,
+    mentor_concerned: false } as unknown as api.ScholarFile)
+  render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  expect(screen.getByRole('button', { name: 'admin.scholars.file.logMeeting' })).toBeTruthy()
+  expect(tabNames()).toContain('admin.scholars.tab.mentoring')
+})

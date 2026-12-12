@@ -29,7 +29,7 @@ function resolve(all: Rule[], url: string): string | null {
   return null
 }
 
-it('has exactly the five rules, in this order, every one permanent', async () => {
+it('has exactly the seven rules (five Team, two My students), in this order, every one permanent', async () => {
   expect(await rules()).toEqual([
     { source: '/admin/organisation/reviewers', destination: '/admin/organisation/team', permanent: true },
     { source: '/admin/organisation/reviewers/admins/:id', destination: '/admin/organisation/team/admins/:id',
@@ -39,6 +39,8 @@ it('has exactly the five rules, in this order, every one permanent', async () =>
     { source: '/admin/organisation/reviewers/:id', destination: '/admin/organisation/team/reviewers/:id',
       permanent: true },
     { source: '/admin/organisation/mentors', destination: '/admin/organisation/team?tab=mentors', permanent: true },
+    { source: '/admin/my-students', destination: '/admin/scholars', permanent: true },
+    { source: '/admin/my-students/:id', destination: '/admin/scholars/:id', permanent: true },
   ])
 })
 
@@ -56,6 +58,8 @@ it.each([
   ['/admin/organisation/reviewers/mentors/3', '/admin/organisation/team/mentors/3'],
   ['/admin/organisation/reviewers', '/admin/organisation/team'],
   ['/admin/organisation/mentors', '/admin/organisation/team?tab=mentors'],
+  ['/admin/my-students', '/admin/scholars'],
+  ['/admin/my-students/104', '/admin/scholars/104'],
 ])('%s → %s', async (from, to) => {
   expect(resolve(await rules(), from)).toBe(to)
 })

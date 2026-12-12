@@ -175,7 +175,6 @@ OBJECT_IDS = (
     ('api/v1/admin/scholarship/applications/', {'pk': 'app_a', 'ref_id': 'referee_a',
                                                'doc_id': 'document_a'}),
     ('api/v1/admin/source/', {'pk': 'app_a'}),
-    ('api/v1/admin/mentor/students/', {'pk': 'app_a'}),
     ('api/v1/admin/mentors/', {'pk': 'mentor_obj_a'}),
     ('api/v1/admin/reviewers/', {'pk': 'reviewer_a'}),
     ('api/v1/admin/source-users/', {'pk': 'source_a'}),

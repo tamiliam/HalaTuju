@@ -67,19 +67,21 @@ export default function ScholarFileHeader({ file, showApplication, onChangeStatu
   const { t } = useT()
   const help = file.asked_for_help
   const helpWhat = helpWords(file, t)
-  const concerned = (file as { mentor_concerned?: boolean }).mentor_concerned === true
+  const concerned = file.mentor_concerned === true
   const result = file.latest_result
   const fundedSince = file.vircle_activated_at || file.awarded_at
   const facts = [
     file.gift?.name,
     file.course,
     file.institution,
+    file.intake && t(`${K}.intake`, { year: String(file.intake) }),
     fundedSince && t(`${K}.fundedSince`, { date: formatDate(fundedSince) }),
     result?.cgpa && t(`${K}.latestCgpa`, { cgpa: result.cgpa }),
     'mentor' in file && (file.mentor ? t(`${K}.mentorIs`, { name: file.mentor.name }) : t(`${K}.noMentor`)),
     file.next_due && t(`${K}.resultsDue`, { date: formatDate(file.next_due) }),
     file.last_met !== undefined && (file.last_met ? t(`${K}.lastMet`, { date: formatDate(file.last_met) })
       : t(`${K}.notMetYet`)),
+    file.next_meeting_due && t(`${K}.nextMeetingDue`, { date: formatDate(file.next_meeting_due) }),
   ].filter(Boolean) as string[]
 
   return (

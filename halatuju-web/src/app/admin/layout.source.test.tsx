@@ -70,8 +70,8 @@ it('leaves staff alone', () => {
   expect(screen.getByText('staff page')).toBeTruthy()
 })
 
-// Student maintenance S7a (2026-10-31): a MENTOR is held the same way — its pages are My students
-// (S7c), Profile and, since T5c P5 (2026-11-04), Organisation → Programmes, which is now its landing. Sprint S1
+// Student maintenance S7a (2026-10-31): a MENTOR is held the same way — its pages are (My students, S7c, gone in
+// S6e part 1c-web) Profile and, since T5c P5 (2026-11-04), Organisation → Programmes, which is now its landing. Sprint S1
 // (S1-h) adds Scholars: its current students' files, read-only (the server answers 404 for anyone else's).
 const MENTOR_LANDING = '/admin/organisation/programmes'
 const MENTOR = { role: 'mentor', is_admin: true, is_super_admin: false, permissions: [] }
@@ -88,7 +88,7 @@ it.each([
   expect(mockApi.getInvitations).not.toHaveBeenCalled()
 })
 
-it.each(['/admin/profile', '/admin/my-students', '/admin/my-students/104', '/admin/scholars',
+it.each(['/admin/profile', '/admin/scholars',
   '/admin/scholars/104', MENTOR_LANDING])('lets a mentor open %s', (path) => {
   mockRole = MENTOR
   mockPath = path

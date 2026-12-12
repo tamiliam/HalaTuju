@@ -40,8 +40,11 @@ const ROW: api.ScholarListRow = {
 const LIST: api.ScholarList = {
   summary: { in_programme: 65, on_hold: 1, probation: 5, ready_to_close: 0, closed: 2, below_minimum: 3, results_overdue: 4,
     no_mentor: 58, asked_for_help: 22 },
-  count: 1, page: 1, page_size: 25, results: [ROW],
+  count: 1, page: 1, page_size: 25, results: [ROW], scope: 'all', intakes: [2026, 2025], acts_as_mentor: false, mentee_ids: [],
 }
+/** A mentor's list as served: scope 'mentor', every row theirs. */
+const MENTOR_LIST = (rows: api.ScholarListRow[]): api.ScholarList => ({
+  ...LIST, results: rows, scope: 'mentor', acts_as_mentor: true, mentee_ids: rows.map((r) => r.id) })
 /** A mentor's row: the server leaves status / substate / hold / pending off it (and adds a phone). */
 const MENTOR_ROW: api.ScholarListRow = (() => {
   const { status: _s, maintenance_substate: _m, is_on_hold: _h, ...rest } = ROW
@@ -76,7 +79,7 @@ it('admin: seven columns, five dropdowns, the row and its link to the file', asy
 
 it('a mentor (rows without status): no Status, no Mentor filter or column, Last met instead, Asked for help only', async () => {
   mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
-  mockApi.getScholars.mockResolvedValue({ ...LIST, results: [MENTOR_ROW] })
+  mockApi.getScholars.mockResolvedValue(MENTOR_LIST([MENTOR_ROW]))
   render(<ScholarsPage />)
   await screen.findAllByText('NUR AISYAH')
   const heads = Array.from(document.querySelectorAll('thead th')).map((th) => (th.textContent ?? '').replace(/[▲▼]/g, ''))
@@ -94,7 +97,7 @@ it('a mentor (rows without status): no Status, no Mentor filter or column, Last 
 it('a mentor link that names a filter the server ignores does not ask for it (no Status, no Mentor)', async () => {
   window.history.replaceState(null, '', '/admin/scholars?substate=probation&mentoring=no_mentor&mentor=7&rhythm=meeting_due')
   mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
-  mockApi.getScholars.mockResolvedValue({ ...LIST, results: [MENTOR_ROW] })
+  mockApi.getScholars.mockResolvedValue(MENTOR_LIST([MENTOR_ROW]))
   render(<ScholarsPage />)
   await screen.findAllByText('NUR AISYAH')
   expect(lastQuery()).toEqual(expect.objectContaining({ substate: '', mentoring: '', mentor: '', rhythm: 'meeting_due' }))
@@ -137,14 +140,17 @@ it('the dropdowns ask the server (status, results incl. Overdue, mentoring, ment
   expect(window.location.search).toContain('intake=2025')
 })
 
-it('sorts by the SERVER keys (year, results, next due); there is no status sort', async () => {
+it('sorts by the SERVER keys (year, results, next due, and status where the server serves it)', async () => {
   render(<ScholarsPage />)
   await screen.findAllByText('NUR AISYAH')
   fireEvent.click(screen.getByRole('button', { name: /admin\.scholars\.list\.col\.results/ }))
   await waitFor(() => expect(lastQuery().sort).toBe('-cgpa'))
   fireEvent.click(screen.getByRole('button', { name: /admin\.scholars\.list\.col\.year/ }))
   await waitFor(() => expect(lastQuery().sort).toBe('year'))
-  expect(screen.queryByRole('button', { name: /admin\.scholars\.col\.status/ })).toBeNull()
+  // S6e 1c (e): the Status sort (scope 'all' only; a mentor's rows carry no status).
+  fireEvent.click(screen.getByRole('button', { name: /admin\.scholars\.col\.status/ }))
+  await waitFor(() => expect(lastQuery().sort).toBe('status'))
+  expect(Array.from(document.querySelectorAll('option')).map((o) => o.getAttribute('value'))).toContain('status:asc')
   fireEvent.change(screen.getAllByPlaceholderText('admin.scholars.list.searchAdmin')[0], { target: { value: 'aisyah' } })
   await waitFor(() => expect(lastQuery().search).toBe('aisyah'))
 })
@@ -248,4 +254,37 @@ it('sprint S1 (S1-h): anyone viewing as a mentor never waits on the gift gate; a
     else expect(screen.getByTestId('gift-wait')).toBeTruthy()      // staff still wait for the scopes
     unmount()
   }
+})
+
+it('S6e 1c (d): the view follows the SERVED scope, never the role name; the Intake dropdown offers the served intakes', async () => {
+  // A seat holding the Scholars key that the server answers in the mentor scope is drawn as a mentor ...
+  mockRole = { role: 'org_admin', permissions: ['scholars'], owning_org_id: 11 }
+  mockApi.getScholars.mockResolvedValue(MENTOR_LIST([MENTOR_ROW]))
+  const { unmount } = render(<ScholarsPage />)
+  await waitFor(() => expect(screen.getByTestId('last-met').textContent).toBe('02-11-2026'))
+  expect(screen.queryByTestId('filter-status')).toBeNull()
+  expect(screen.queryByRole('button', { name: /admin\.scholars\.col\.status/ })).toBeNull()
+  expect(Array.from(document.querySelectorAll('option')).map((o) => o.getAttribute('value'))).not.toContain('status:asc')
+  unmount()
+  // ... and a mentor login answered in scope 'all' is drawn from what was served (status column, no Last met).
+  mockRole = { role: 'mentor', permissions: [], owning_org_id: 11 }
+  mockApi.getScholars.mockResolvedValue(LIST)
+  render(<ScholarsPage />)
+  await waitFor(() => expect(screen.queryByTestId('last-met')).toBeNull())
+  expect(screen.getByTestId('filter-status')).toBeTruthy()
+  const years = Array.from(screen.getByTestId('filter-intake').querySelectorAll('option')).map((o) => o.getAttribute('value'))
+  expect(years).toEqual(['', '2026', '2025'])
+})
+
+it('S6e 1c (b): a Scholars-key seat that mentors (no Mentoring read) keeps its own card filter and sees Last met', async () => {
+  window.history.replaceState(null, '', '/admin/scholars?mentor=31&rhythm=meeting_due')
+  mockRole = { role: 'qc', permissions: ['qc', 'scholars'], owning_org_id: 11, mentoring: true }
+  const { mentor: _m, ...own } = ROW
+  // `acts_as_mentor` false on purpose: the columns never follow it (it moves with the page and filters).
+  mockApi.getScholars.mockResolvedValue({ ...LIST, results: [own], acts_as_mentor: false, mentee_ids: [104] })
+  render(<ScholarsPage />)
+  await screen.findAllByText('NUR AISYAH')
+  expect(lastQuery()).toEqual(expect.objectContaining({ mentor: '31', rhythm: 'meeting_due' }))
+  expect(screen.getByTestId('last-met').textContent).toBe('02-11-2026')
+  expect(screen.queryByTestId('mentor-cell')).toBeNull()
 })

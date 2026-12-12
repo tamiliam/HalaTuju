@@ -26,8 +26,6 @@ import { AdminAuthContext } from '@/lib/admin-auth-context'
 import { MENTOR_PAGE_KEYS, ORG_ADMIN_PAGE_KEYS, REVIEWER_PAGE_KEYS } from './servedKeys'
 import { ADMIN_STORAGE_KEY } from '@/lib/admin-supabase'
 import AdminNotFound from '@/app/admin/not-found'
-import MyStudentsPage from '@/app/admin/my-students/page'
-import MyStudentPage from '@/app/admin/my-students/[id]/page'
 import ProgrammesPage from '@/app/admin/organisation/programmes/page'
 import AdminProfilePage from '@/app/admin/profile/page'
 import ProgrammeOverviewPage from '@/app/admin/programme/overview/page'
@@ -123,34 +121,6 @@ function Console({ path, role, params, completion, children }: {
     </AdminAuthContext.Provider>
   )
   return params ? <PathParamsContext.Provider value={params}>{inner}</PathParamsContext.Provider> : inner
-}
-
-// ── A mentor's students ─────────────────────────────────────────────────────────────────────────
-
-const help = (university: boolean, scholarship: boolean) => ({ university, scholarship, flagged: false })
-const mentee = (id: number, name: string, extra: Record<string, unknown> = {}) => ({
-  id, name, course: 'Ijazah Sarjana Muda Kejuruteraan Mekanikal dengan Kepujian',
-  institution: 'Universiti Teknologi Malaysia', email: `pelajar${id}@contoh.invalid`, phone: '012-345 6789',
-  since: '2026-03-01', meetings: 3, last_meeting: '2026-10-20', latest_result: { cgpa: '3.42', semester: 'Semester 2 2025/26' },
-  standing: 'performing', asked_for_help: help(true, false), ...extra,
-})
-const MY_STUDENTS = {
-  organisation: 'Yayasan Contoh',
-  students: [
-    mentee(1, 'கவிதா த/பெ முனியாண்டி இராஜேந்திரன்', { asked_for_help: help(true, true) }),
-    mentee(2, 'Muhammad Haziq bin Contoh', { meetings: 0, last_meeting: null, latest_result: null, standing: 'no_result_yet' }),
-    mentee(3, 'Tan Contoh Ling', { standing: 'underperforming', latest_result: { cgpa: '2.31', semester: 'Semester 1 2025/26' } }),
-  ],
-}
-const MY_STUDENT = {
-  ...mentee(1, 'கவிதா த/பெ முனியாண்டி இராஜேந்திரன்', { asked_for_help: help(true, true) }),
-  organisation: 'Yayasan Contoh',
-  meetings: [
-    { id: 1, met_on: '2026-10-20', mode: 'phone', by_you: true, minutes: 30,
-      notes: 'அவள் இந்தச் செமஸ்டரில் இயந்திரவியல் பாடத்தில் சிரமப்படுகிறாள்; வாரம் இருமுறை படிப்புக் குழுவில் சேர ஒப்புக்கொண்டாள்.',
-      next_step: 'Semak keputusan ujian pertengahan semester', concern: true },
-    { id: 2, met_on: '2026-09-02', mode: 'in_person', by_you: false },
-  ],
 }
 
 // ── The Organisation overview ───────────────────────────────────────────────────────────────────
@@ -378,21 +348,6 @@ export const CONSOLE_MUST_SURFACES: Surface[] = [
     render: () => <Console path="/admin/no-such-page" role={REVIEWER}><AdminNotFound /></Console>,
   },
   {
-    slug: 'm8-my-students',
-    title: 'Mentor — My students',
-    note: 'Mobile M8: a mentor\'s students as rows (one long Tamil name), 44 px Log a meeting and Call.',
-    routes: { ...SCOPES, '/api/v1/admin/mentor/students/': () => MY_STUDENTS },
-    render: () => <Console path="/admin/my-students" role={MENTOR}><MyStudentsPage /></Console>,
-  },
-  {
-    slug: 'm8-my-student',
-    title: 'Mentor — one student',
-    note: 'Mobile M8: who she is and how to reach her, the latest result, what she asked for help with and the '
-      + 'meetings (the mentor\'s own in full, in Tamil).',
-    routes: { ...SCOPES, '/api/v1/admin/mentor/students/1/': () => MY_STUDENT },
-    render: () => <Console path="/admin/my-students/1" role={MENTOR} params={{ id: '1' }}><MyStudentPage /></Console>,
-  },
-  {
     slug: 'm8-programmes-org-admin',
     title: 'Admin — Programmes (an organisation admin)',
     note: 'T5c P5: the landing as an organisation admin — every gift as a card (one long Tamil name), New, the menu.',
@@ -469,9 +424,10 @@ export const CONSOLE_MUST_SURFACES: Surface[] = [
     title: 'Admin — the profile banner (staff nudges)',
     note: 'Staff nudges Phase A: the blue banner under the top bar — what is missing (a photo, a phone, the mentoring '
       + 'area), Complete profile, a 44 px X; it wraps on a phone, the link under the text.',
-    routes: { ...SCOPES, '/api/v1/admin/mentor/students/': () => MY_STUDENTS },
+    // S6e part 1c-web: hosted on the mentor's Programmes landing (My students is gone).
+    routes: { ...SCOPES, '/api/v1/admin/scholarship/my-programmes/': () => MY_PROGRAMMES_MENTOR },
     render: () => (
-      <Console path="/admin/my-students" role={MENTOR} completion={BANNER_COMPLETION}><MyStudentsPage /></Console>
+      <Console path="/admin/organisation/programmes" role={MENTOR} completion={BANNER_COMPLETION}><ProgrammesPage /></Console>
     ),
   },
   {
@@ -479,9 +435,10 @@ export const CONSOLE_MUST_SURFACES: Surface[] = [
     title: 'Admin — the highest-position question (request #69)',
     note: 'Request #69: the blue banner asks "What is the highest position you have held?" — four one-tap 44 px '
       + 'buttons that wrap, the line on why, a 44 px X.',
-    routes: { ...SCOPES, '/api/v1/admin/mentor/students/': () => MY_STUDENTS },
+    // S6e part 1c-web: hosted on the mentor's Programmes landing (My students is gone).
+    routes: { ...SCOPES, '/api/v1/admin/scholarship/my-programmes/': () => MY_PROGRAMMES_MENTOR },
     render: () => (
-      <Console path="/admin/my-students" role={MENTOR} completion={POSITION_COMPLETION}><MyStudentsPage /></Console>
+      <Console path="/admin/organisation/programmes" role={MENTOR} completion={POSITION_COMPLETION}><ProgrammesPage /></Console>
     ),
   },
   {

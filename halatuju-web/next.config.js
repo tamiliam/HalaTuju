@@ -41,6 +41,9 @@ const TEAM_REDIRECTS = [
   { source: '/admin/organisation/reviewers/mentors/:id', destination: '/admin/organisation/team/mentors/:id' },
   { source: '/admin/organisation/reviewers/:id', destination: '/admin/organisation/team/reviewers/:id' },
   { source: '/admin/organisation/mentors', destination: '/admin/organisation/team?tab=mentors' },
+  // S6e part 1c-web: My students is gone; a mentor's scholars and files live in Scholars (same record id).
+  { source: '/admin/my-students', destination: '/admin/scholars' },
+  { source: '/admin/my-students/:id', destination: '/admin/scholars/:id' },
 ].map((r) => ({ ...r, permanent: true }))
 
 /** @type {import('next').NextConfig} */

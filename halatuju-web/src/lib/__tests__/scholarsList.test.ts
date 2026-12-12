@@ -45,7 +45,14 @@ describe('what a viewer may use', () => {
   it('only a viewer who sees mentoring may sort by Last met', () => {
     expect(sortKeys(PLAIN)).not.toContain('met')
     expect(sortKeys(MENTOR)).toContain('met')
-    expect(sortKeys(ADMIN)).not.toContain('status' as never)
+    // S6e 1c (e): the Status sort only where the server serves a status (scope 'all').
+    expect(sortKeys(ADMIN)).toContain('status')
+    expect(sortKeys(MENTOR)).not.toContain('status')
+  })
+  it('S6e 1c: the mentor path keeps its own ?mentor= and the rhythm with it, never the rhythm alone', () => {
+    const own = { ...PLAIN, mentorsNow: true }
+    expect(allowedFilters(all, own)).toEqual({ ...all, mentoring: '' })
+    expect(allowedFilters({ ...all, mentor: '' }, own).rhythm).toBe('')
   })
 })
 

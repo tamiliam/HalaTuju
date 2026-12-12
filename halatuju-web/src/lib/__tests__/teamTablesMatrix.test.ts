@@ -31,6 +31,7 @@ import SERVED from './fixtures/t5cServedPayloads.json'
 import { t5cP5Moves } from '@/test/t5cP5Moves'
 import { s1Moves, s1Served } from '@/test/s1Moves'
 import { m2aMoves } from '@/test/m2aMoves'
+import { s6eMoves } from '@/test/s6eMoves'
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'teamTablesAccessBefore.json')
 const MIXED_FIXTURE = path.join(__dirname, 'fixtures', 'teamTablesAccessMixedBefore.json')
@@ -187,9 +188,10 @@ describe('Team tables T1: the console access matrix', () => {
     // T5c P5's declared move (Programmes is a row and the landing again) — see `test/t5cP5Moves.ts`.
     // Sprint S1's declared move (the Scholars row asks `scholars`) — see `test/s1Moves.ts`.
     // Sprint M2a's declared move (Team's address is `/team`) — see `test/m2aMoves.ts`.
+    // S6e part 1c-web's declared move (My students is gone) — see `test/s6eMoves.ts`.
     // NAVKEYS: measured with the served `page_keys`, so the TD-623 older-payload gift-door move no longer applies.
-    expect(measured[shape]).toEqual(m2aMoves(s1Moves(
-      r55GuideMoves(t5cP5Moves(t3Moves(expected), effectiveRole(SHAPES[shape]), isPlatform), shape), shape)))
+    expect(measured[shape]).toEqual(s6eMoves(m2aMoves(s1Moves(
+      r55GuideMoves(t5cP5Moves(t3Moves(expected), effectiveRole(SHAPES[shape]), isPlatform), shape), shape))))
   })
 })
 

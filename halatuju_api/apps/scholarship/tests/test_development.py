@@ -14,7 +14,8 @@ Doors, each driven through the real endpoints (or the job's real command):
 - STAFF: super / org_admin / admin; every other role refused; another organisation is 404 on every door incl.
   the CSV, a lesson file, a scholar's upload, the review and the scholar file's tab; the task type locks at the
   first start; lessons may be added / removed after a start; delete only while nobody started; archive.
-- MENTOR: the current mentor sees the student's modules on My students; an ended assignment loses sight.
+- MENTOR: the current mentor sees the student's modules on the scholar file's Growth tab (S6e part 1c: My
+  students' doors removed); another mentor or an ended assignment is 404.
 - THE EMAIL: switch off -> nobody, recorded (job) / 409 and nothing written (button); once per scholar per kind;
   the reminder skips those done; no address; archived / draft send nothing; no reminder without a due date.
 """
@@ -551,7 +552,7 @@ class TestTheMentor(_Base):
         assignment = MentorAssignment.objects.create(application=self.app, mentor=login.mentor)
         self.read_all(m)
         self.reflect(m)
-        page = f'/api/v1/admin/mentor/students/{self.app.id}/'
+        page = f'/api/v1/admin/scholarship/scholars/{self.app.id}/development/'
         mods = authed_client(login).get(page).json()['modules']
         self.assertEqual((mods[0]['title'], mods[0]['task_text'], mods[0]['read']),
                          ('Managing your money', 'I will cook three days a week.', 2))
@@ -662,12 +663,12 @@ class TestReviewFixes(_Base):
         self.assignment = MentorAssignment.objects.create(application=self.app, mentor=self.mentor.mentor)
 
     def file_url(self, mid=None):
-        return f'/api/v1/admin/mentor/students/{self.app.id}/modules/{mid or self.m.id}/file/'
+        return f'/api/v1/admin/scholarship/scholars/{self.app.id}/development/{mid or self.m.id}/file/'
 
     def test_1_the_mentor_link_is_signed_on_the_tap_for_the_current_mentor_only(self):
         ModuleProgress.objects.create(module=self.m, application=self.app, task_file_path='1/2/growth-3/' + 'e' * 32,
                                       task_file_name='cv.pdf', task_sent_at=timezone.now())
-        page = authed_client(self.mentor).get(f'/api/v1/admin/mentor/students/{self.app.id}/').json()
+        page = authed_client(self.mentor).get(f'/api/v1/admin/scholarship/scholars/{self.app.id}/development/').json()
         self.assertNotIn('url', page['modules'][0]['task_file'])   # never a (stale) link in the payload
         with patch(STORAGE + 'create_signed_download_url', return_value='https://storage.test/m') as sign:
             r = authed_client(self.mentor).get(self.file_url())
@@ -678,8 +679,8 @@ class TestReviewFixes(_Base):
             self.assertEqual(authed_client(self.mentor).get(self.file_url(hidden.id)).status_code, 404)
             other = make_admin('mentor', owning_org=self.org)
             self.assertEqual(authed_client(other).get(self.file_url()).status_code, 404)
-            staff = make_admin('org_admin', owning_org=self.org)   # staff with no mentoring: refused like 7c's doors
-            self.assertEqual(authed_client(staff).get(self.file_url()).status_code, 403)
+            reader = make_admin('reviewer', owning_org=self.org)   # no Growth read and no mentoring: refused
+            self.assertEqual(authed_client(reader).get(self.file_url()).status_code, 403)
             MentorAssignment.objects.filter(pk=self.assignment.pk).update(ended_at=timezone.now())
             self.assertEqual(authed_client(self.mentor).get(self.file_url()).status_code, 404)
 

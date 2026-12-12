@@ -163,8 +163,6 @@ export const MOBILE_CLASS: Record<string, RouteEntry> = {
   // The catch-all only throws `notFound()`; what it draws is `app/admin/not-found.tsx`, mounted by the surface.
   '/admin/[...notFound]': { cls: 'must', sprint: 'M6', surfaces: ['m8-admin-not-found'] },
   // Student maintenance S7c: a MENTOR's own pages — used on a phone (the approved MentorPhone board).
-  '/admin/my-students': { cls: 'must', sprint: 'M6', surfaces: ['m8-my-students'] },
-  '/admin/my-students/[id]': { cls: 'must', sprint: 'M6', surfaces: ['m8-my-student'] },
 
   // ── The rest of the admin console: lists and detail pages ─────────────────────────────────────
   '/admin': { cls: 'can', sprint: 'M7' },

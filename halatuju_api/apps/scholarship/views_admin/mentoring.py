@@ -167,8 +167,8 @@ class AdminScholarMentoringSessionsView(_MentoringBase):
                     concern=data.get('concern') is True)
             except mentoring.MentoringError as e:
                 return _mentoring_refusal(e.code)
-            # My students' own answer to a race: ended (or changed) between the write and this read, the
-            # meeting is saved and nothing of the file is served (`AdminMentorStudentSessionsView`).
+            # A race: ended (or changed) between the write and this read, the meeting is saved and nothing
+            # of the file is served (My students' own answer, kept when its door was removed in S6e 1c).
             self._mentee_rows = None          # re-read: the write may have raced an End
             if self._mentor_path(admin, pk) is None:
                 return Response({'saved': True}, status=status.HTTP_201_CREATED)

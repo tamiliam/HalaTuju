@@ -1,7 +1,8 @@
 """A2.4 / SP-13, TD-449, TD-500, TD-505 - query budgets for the smaller slow reads.
 
-* TD-500: the mentor's My students list reads every mentee's alias in ONE query, so five mentees
-  cost what two do.
+* TD-500: a mentor's current mentees (`mentor_desk.current_assignments`) read every mentee's alias in ONE
+  query, so five mentees cost what two do (read through the mentor's Scholars list since S6e part 1c removed
+  My students; that list's own budgets are `test_s6e_query_budgets.py`'s).
 * TD-505: the Overview's pending cards for a mentor and for a super (the pooled paths) are budgeted,
   and `review_sla.in_band` is a range filter, not an id list.
 * TD-449: the cockpit detail for an applicant WITH an offer letter (programme, institution, issuer).
@@ -17,14 +18,11 @@ from apps.scholarship.tests.factories import (
     make_programme, make_shortlistable_student,
 )
 
-MENTOR_ROUTE = '/api/v1/admin/mentor/students/'
+MENTOR_ROUTE = '/api/v1/admin/scholarship/scholars/'   # the mentor scope (S6e 1c: My students removed)
 PENDING_ROUTE = '/api/v1/admin/scholarship/my-pending/'
 #: reading -> budget (queries). Measured 2026-11-08.
-#: The mentor list still pays ~5 queries a mentee for the card's own reads (course, institution, latest
-#: result, standing, help flag) - recorded here, not part of TD-500 (the alias read), see technical-debt.
-#: 2026-12-12 (S6e part 1a-C2): `mentor_desk.current_assignments` loads the organisation's `configuration`
-#: with the rows (for the Results overdue card), which also saves the list a read a mentee: lowered 32 -> 27.
-BUDGETS = {'mentor-students-2': 17, 'mentor-students-5': 27, 'pending-mentor-2': 7,
+#: 2026-12-12 (S6e part 1c): the `mentor-students-*` budgets went with My students' list (removed, not raised).
+BUDGETS = {'pending-mentor-2': 7,
            'pending-mentor-5': 7, 'pending-super-1-org': 9, 'pending-super-3-orgs': 9,
            'detail-with-offer-letter': 52}
 
@@ -76,8 +74,6 @@ class TestTheOtherSlowReadsQueryBudget(TestCase):
         if name == 'detail-with-offer-letter':
             return self._offer_letter_detail()
         n = int(name.split('-')[-1] if name[-1].isdigit() else name.split('-')[-2])
-        if name.startswith('mentor-students'):
-            return self._count(self._mentees(n), MENTOR_ROUTE)
         if name.startswith('pending-mentor'):
             return self._count(self._mentees(n), PENDING_ROUTE)
         for _ in range(n):

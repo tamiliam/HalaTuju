@@ -115,7 +115,7 @@ describe('the counts', () => {
     render(<ProgrammesLanding />)
     const card = await screen.findByTestId('my-programme-b40')
     expect(within(card).getByTestId('count-scholars').textContent).toBe('admin.programmes.landing.scholars3')
-    expect(card.getAttribute('href')).toBe('/admin/my-students?programme=9')
+    expect(card.getAttribute('href')).toBe('/admin/scholars?programme=b40')
     fireEvent.click(card)
     // Not a step INTO the gift, so the breadcrumb is left alone.
     expect(mockSelect).not.toHaveBeenCalled()
@@ -175,7 +175,7 @@ describe('the card', () => {
   })
 
   it('cardHref follows `opens`', () => {
-    expect(cardHref(prog({ opens: 'my_students', id: 3 }))).toBe('/admin/my-students?programme=3')
+    expect(cardHref(prog({ opens: 'my_students', id: 3 }))).toBe('/admin/scholars?programme=b40')
     expect(cardHref(prog())).toBe('/admin/programme/overview?programme=b40')
   })
 })

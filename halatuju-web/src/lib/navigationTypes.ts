@@ -8,11 +8,11 @@ import type { DoorName, StaffPermission } from './staffPermissions'
 
 /** The scope a page belongs to. Platform → Organisation → Programme is the platform hierarchy
  *  (`apps/scholarship/models.py` Programme docstring); `utility` is "yours, not any scope's". */
-export type NavScope = 'platform' | 'organisation' | 'programme' | 'mentoring' | 'utility'
+export type NavScope = 'platform' | 'organisation' | 'programme' | 'utility'
 
 /** Scopes the sidebar renders as groups (N2). `utility` lives in the help/account menus.
- *  `mentoring` (student maintenance S7c) is the MENTOR's own group: My students, nobody else's. */
-export const SIDEBAR_SCOPES: readonly NavScope[] = ['platform', 'organisation', 'programme', 'mentoring']
+ *  (The mentor's own `mentoring` group, My students, went in S6e part 1c-web: a mentor reads Scholars.) */
+export const SIDEBAR_SCOPES: readonly NavScope[] = ['platform', 'organisation', 'programme']
 
 /** Dark-shipped features. One key per probe the shell runs; see `NavGate`. */
 export type ProbeKey = 'requests' | 'billing'

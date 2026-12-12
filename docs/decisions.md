@@ -17,6 +17,7 @@
   | `mentor/students/<pk>/sessions/` POST | `scholars/<pk>/mentoring/sessions/` POST (both scopes, a mentor entry) |
   | `mentor/students/<pk>/modules/<mid>/file/` | `scholars/<pk>/development/<mid>/file/` (own current scholar in either scope; it also writes an AUDIT line, which My students does not) |
   | the note (S5) | the Activity POST (`note_rights`) |
+- **1c-web (12 Dec 2026): the web follows the map.** The mentor's list, file, Log a meeting (`scholarFile/LogMeetingSheet`) and note (`scholarFile/MentorNoteBox`, POST-only) live on `/admin/scholars`; `/admin/my-students` and `/admin/my-students/:id` forward (308) to `/admin/scholars` and `/admin/scholars/:id`. The web decides the mentor view from the served `scope` and the file's served keys (`next_meeting_due`, `can_write_activity` without `last_activity_at`), never from role names or `acts_as_mentor`. My students' server routes go in the next commit of the same branch.
 - **Dead code removed.** The Activity GET's mentor branch (a mentor-scope seat is `mentor_hidden` there since part 1) and `letters.admin_dict(names_only=)` (no caller passed it).
 - **Budgets.** None raised. The mentor list LOWERED 11 -> 9 (`mentor-2-rows`, `mentor-5-rows`: the current assignments are read once per request); the admin list stays at 8 (intakes ride on the summary query).
 - **Revisit if:** the owner wants contact for every `scholars` holder (Wipe Guard's wording), or a mentor-scope seat should sort by status.

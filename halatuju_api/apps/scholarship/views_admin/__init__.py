@@ -168,10 +168,6 @@ from .development import (   # S10: Programme -> Development, a module's Progres
     AdminModuleProgressView, AdminModuleScholarView, AdminModulesView, AdminModuleView, AdminScholarGrowthFileView,
     AdminScholarGrowthReviewView, AdminScholarGrowthView,
 )
-from .mentor_students import (   # S7c: a mentor's own students
-    AdminMentorStudentModuleFileView, AdminMentorStudentSessionsView, AdminMentorStudentView,
-    AdminMentorStudentsView,
-)
 from .my_programmes import AdminMyProgrammesView   # T5c P5: the Programmes landing
 from .my_pending import AdminMyPendingView         # T5c P5b: the Overview's pending cards
 from .reviewers import (

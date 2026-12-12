@@ -111,7 +111,8 @@ export default function ScholarsTable({ rows, showMentor, showLastMet, sort, onS
               <SortHeader col="name" label={t('admin.scholars.list.col.scholar')} sort={sort} onSort={onSort} />
               <SortHeader col="year" label={t('admin.scholars.list.col.year')} sort={sort} onSort={onSort} />
               <th className={TH}>{t('admin.scholars.col.course')}</th>
-              {showStatus && <th className={TH}>{t('admin.scholars.col.status')}</th>}
+              {/* S6e 1c (e): the Status sort is the server's (`sort=status`); a mentor's rows carry no status. */}
+              {showStatus && <SortHeader col="status" label={t('admin.scholars.col.status')} sort={sort} onSort={onSort} />}
               <SortHeader col="cgpa" label={t('admin.scholars.list.col.results')} sort={sort} onSort={onSort} />
               <SortHeader col="due" label={t('admin.scholars.col.nextDue')} sort={sort} onSort={onSort} />
               {showMentor && <th className={TH}>{t('admin.scholars.col.mentor')}</th>}

@@ -39,11 +39,10 @@ const COUNTS = [
   ['scholars', 'admin.programmes.landing.scholars'],
 ] as const
 
-/** Where a card opens: the gift's Overview, or the mentor's own students narrowed to this gift. */
+/** Where a card opens: the gift's Overview, or (served `opens: 'my_students'`) the mentor's own scholars in
+ *  Scholars narrowed to this gift. S6e part 1c-web: My students is gone; Scholars is the mentor's list. */
 export function cardHref(p: MyProgramme): string {
-  return p.opens === 'my_students'
-    ? `/admin/my-students?programme=${p.id}`
-    : withGift('/admin/programme/overview', p.code)
+  return withGift(p.opens === 'my_students' ? '/admin/scholars' : '/admin/programme/overview', p.code)
 }
 
 /** The strip's own card look (PendingTile's, without the link), so the AI score card sits in it as one of them. */

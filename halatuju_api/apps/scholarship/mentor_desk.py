@@ -1,7 +1,9 @@
-"""The MENTOR's own door (student maintenance Sprint 7c, 2026-11-01; owner rulings in docs/decisions.md the
-same day): a signed-in mentor sees their CURRENT students and logs meetings with them.
+"""The MENTOR's own rules (student maintenance Sprint 7c, 2026-11-01; owner rulings in docs/decisions.md the
+same day): who a signed-in mentor's CURRENT students are, how they are reached, and the mentor's writes.
 
-The HTTP shapes are `views_admin/mentor_students.py`; the meeting validation and write are 7b's own
+The doors are the Scholars pages' (`views_admin/scholars.py`, `views_admin/mentoring.py`, `views_admin/development.py`);
+S6e part 1c (12 Dec 2026) removed My students' own doors (`admin/mentor/students/...`), whose capabilities live there
+now (docs/decisions.md 12 Dec 2026, the capability map). The meeting validation and write are 7b's own
 (`mentoring.clean_meeting` / `mentoring.write_session`) — one rule for staff and mentor.
 
 - WHO IS A MENTOR'S STUDENT (`current_assignments`): an OPEN `MentorAssignment` whose mentor is the
@@ -12,14 +14,9 @@ The HTTP shapes are `views_admin/mentor_students.py`; the meeting validation and
   they stop mentoring (their mentor record deactivated, their staff login untouched) they read nothing. When mentoring ends, the student leaves the list and every per-student door
   answers 404 — ONE answer for another mentor's student, an ended assignment, another organisation's
   file and an id that does not exist.
-- WHAT THE MENTOR SEES (`student_payload`) IS AN ALLOWLIST: the student's name; programme and
-  institution (`card_display`, what the scholar file shows); their email and phone; "your student
-  since"; what they asked for help with (`mentoring_read.help_asked`); the LATEST accepted result only —
-  CGPA and term — and the standing (`standing.standing_of`), or none. NEVER money, documents, slips,
-  family or income, letters, the contract, other mentors, history, staff notes, the activity log, a
-  photo, the sub-state or a hold. S10: the student's development modules (`development_progress.mentor_rows`):
-  lessons read, the task and what they sent (a short link to an upload), the review, "Late" — read-only.
-- MEETINGS: those of the CURRENT assignment, newest first. A meeting THIS mentor logged
+- WHAT THE MENTOR IS SERVED is the Scholars file's mentor allowlist (`scholars.mentor_file_payload`); the contact
+  (`contact_of`) is this module's one rule.
+- MEETINGS (`meeting_dict`): a meeting THIS mentor logged
   (`logged_by_mentor`) shows in full (notes, next step, minutes, concern); one STAFF logged shows date
   and how only — never its notes, next step, minutes or who.
 - THE MENTOR LOGS (`log_own_session`) with 7b's validation, under 7b's row lock on the application
@@ -32,14 +29,11 @@ The HTTP shapes are `views_admin/mentor_students.py`; the meeting validation and
 - NO EMAIL to anyone, ever, from this door (the system never emails a mentor; the student is not told).
 """
 from django.db import transaction
-from django.utils import timezone
 
-from . import card_display, maintenance_scope, mentoring, standing
+from . import maintenance_scope, mentoring
 from .mentoring import MentoringError
-from .mentoring_read import help_asked
-from .models import MentorAssignment, MentoringSession, ScholarshipApplication
+from .models import MentorAssignment, ScholarshipApplication
 from .models.activity import EVENT_MENTOR_CONCERN_RAISED
-from .results_review import latest_accepted
 
 
 def mentor_of(login):
@@ -49,7 +43,7 @@ def mentor_of(login):
 
     ⚠ S6d part 3b (owner, 10 Dec): THE GATE of every mentor door. With the switch "Mentor assigned students"
     off (`staff_permissions.mentor_assigned_on`) it is None, exactly as a reviewer with `review` off has the
-    B40 scope 'none': My students and the student page, the scholar file and every tab of it, a module file,
+    B40 scope 'none': the scholar file and every tab of it, a module file,
     meetings, concerns, activity notes, My pending's mentee card and My programmes all answer as for someone
     who does not mentor (the doors' own 403, before any student is looked up). The person stays on Mentors
     (`mentors_now`) and keeps every staff power of their own (the Mentoring tab's keys never read this)."""
@@ -102,22 +96,10 @@ def assignment_for(login, application_id):
     return next((a for a in current_assignments(login) if a.application_id == application_id), None)
 
 
-def _student_bits(app):
-    """Who the student is and how to reach them — the list card and the page share these."""
-    prof = getattr(app, 'profile', None)
-    return {
-        'id': app.pk,
-        'name': getattr(prof, 'name', '') or '',
-        'course': card_display.resolve_course(app),
-        'institution': card_display.resolve_institution(app),
-        **contact_of(app),
-    }
-
-
 def contact_of(app):
-    """The scholar's contact, THE rule My students serves (`_student_bits` asks it): ``{email, phone}``,
-    either blank when the scholar gave none. S6e part 1: the Scholars file and list serve a MENTOR this, and
-    no other copy of the rule exists (the web shows Call only when `phone` is not blank, as on My students)."""
+    """The scholar's contact, THE rule (My students served it until S6e part 1c): ``{email, phone}``, either
+    blank when the scholar gave none. S6e part 1: the Scholars file and list serve a MENTOR this, and no other
+    copy of the rule exists (the web shows Call only when `phone` is not blank)."""
     prof = getattr(app, 'profile', None)
     return {
         # The student's CURRENT contact address first; `notify_email` is the copy taken at submit
@@ -127,51 +109,6 @@ def contact_of(app):
     }
 
 
-def _result(app):
-    """The LATEST accepted result only (CGPA and its term), or None — and the standing."""
-    latest = latest_accepted(app)
-    result = None
-    if latest is not None and latest.cgpa is not None:
-        from .scholars import _two
-        result = {'cgpa': _two(latest.cgpa), 'semester': latest.semester or ''}
-    return result, standing.standing_of(app)
-
-
-def _meeting_counts(assignment_ids):
-    counts, last = {}, {}
-    for aid, met_on in (MentoringSession.objects.filter(assignment_id__in=list(assignment_ids))
-                        .order_by('-met_on', '-id').values_list('assignment_id', 'met_on')):
-        counts[aid] = counts.get(aid, 0) + 1
-        last.setdefault(aid, met_on)
-    return counts, last
-
-
-def list_payload(login, programme_id=None):
-    """My students: one card per current student (allowlist — see the module docstring).
-
-    `programme_id` (T5c P5 S1b, the landing's mentor card): only the current students of THAT gift
-    (`gifts_of`). It narrows the caller's own list and never widens it, so a gift holding none of their
-    students — another organisation's or an unknown id included — is simply an empty list."""
-    rows = current_assignments(login)
-    if programme_id is not None:
-        rows = [a for a in rows if programme_id in gifts_of(a.application)]
-    counts, last = _meeting_counts([a.pk for a in rows])
-    mentor = mentor_of(login)
-    out = []
-    for a in rows:
-        result, stand = _result(a.application)
-        out.append({**_student_bits(a.application), 'since': timezone.localdate(a.started_at),
-                    'meetings': counts.get(a.pk, 0), 'last_meeting': last.get(a.pk),
-                    'latest_result': result, 'standing': stand,
-                    'asked_for_help': help_asked(a.application)})
-    return {'organisation': _org_name(mentor), 'students': out}
-
-
-def _org_name(mentor):
-    org = getattr(mentor, 'organisation', None) if mentor is not None else None
-    return (getattr(org, 'name', '') or '') if org is not None else ''
-
-
 def meeting_dict(session, mentor_id):
     """One meeting as the MENTOR sees it: in full when they logged it, date + how otherwise."""
     if session.logged_by_mentor and session.mentor_id == mentor_id:
@@ -179,30 +116,6 @@ def meeting_dict(session, mentor_id):
                 'minutes': session.minutes, 'notes': session.notes, 'next_step': session.next_step,
                 'concern': bool(session.concern)}
     return {'id': session.pk, 'met_on': session.met_on, 'mode': session.mode, 'by_you': False}
-
-
-def student_payload(login, assignment):
-    """One student's page for the mentor (allowlist — see the module docstring)."""
-    app = assignment.application
-    result, stand = _result(app)
-    sessions = (MentoringSession.objects.filter(assignment_id=assignment.pk).order_by('-met_on', '-id'))
-    return {
-        **_student_bits(app),
-        'since': timezone.localdate(assignment.started_at),
-        'asked_for_help': help_asked(app),
-        'latest_result': result,
-        'standing': stand,
-        'organisation': _org_name(assignment.mentor),
-        'meetings': [meeting_dict(s, assignment.mentor_id) for s in sessions],
-        # S10: the student's development modules and their work (`development_progress.mentor_rows`, an
-        # allowlist): read-only, the CURRENT mentor only — an ended assignment never reaches this.
-        'modules': _modules(app),
-    }
-
-
-def _modules(app):
-    from .development_progress import mentor_rows
-    return mentor_rows(app)
 
 
 def log_own_session(login, application_id, *, met_on, mode, minutes=None, notes='', next_step='',

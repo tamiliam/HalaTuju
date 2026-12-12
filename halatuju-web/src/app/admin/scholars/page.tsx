@@ -10,6 +10,9 @@
 // S6e part 1b-list: dropdown filters + chips from the URL (the Overview's tiles and the mentor's cards open it
 // filtered), seven columns (a mentor's five plus Last met), the whole row opens the file; role differences are drawn
 // from served data (scope + the Mentoring door), never a role name.
+// S6e part 1c (d): "as a mentor" is the list's SERVED `scope` ('mentor'); before the first answer it is the seat's
+// keys (no Scholars key = the server can only answer in the mentor scope). The Intake dropdown offers the served
+// `intakes`; the Status sort is offered only where the server serves a status (scope 'all').
 //
 // ⚠ NO STANDING IS JUDGED HERE. The server's `standing` (S4a, `standing.py`: the latest ACCEPTED
 // result against the organisation's thresholds) is drawn as it comes; "Underperforming" asks the
@@ -32,7 +35,7 @@ import { useProgrammeParam, useProgrammeScope } from '@/lib/programmeScope'
 import { useGiftGate } from '@/lib/useGiftGate'
 import { SCHOLARS_LIST_NAV, writeListNav } from '@/lib/listNav'
 import {
-  FIRST_DIR, NO_FILTERS, activeCount, allowedFilters, queryFor, readFilters, sortKeys, writeFilters,
+  FIRST_DIR, NO_FILTERS, SORT_KEYS, activeCount, allowedFilters, queryFor, readFilters, sortKeys, writeFilters,
   type ListViewer, type ScholarFilters, type SortKey,
 } from '@/lib/scholarsList'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, nextSort, type SortDir } from '@/lib/tableView'
@@ -58,11 +61,17 @@ function StaffScholarsPage() {
   const programme = useProgrammeParam()
   const { programme: scoped } = useProgrammeScope()
   // Anyone viewing AS A MENTOR has no gift to choose (S1-h: the server lists their own current students,
-  // across gifts): a mentor login, and staff who mentor without the `scholars` key.
+  // across gifts). Before the list answers, that is a seat without the Scholars key (the server can only answer it
+  // in the mentor scope); after, it is the SERVED `scope` (S6e 1c (d)), never a role name.
   const giftGate = useGiftGate(role)
-  const asMentor = !readsAllScholars(role) && (effectiveRole(role) === 'mentor' || role?.mentoring === true)
-  const gate = asMentor ? 'open' : giftGate
-  const viewer: ListViewer = useMemo(() => ({ asMentor, seesMentors: seesMentors || asMentor }), [asMentor, seesMentors])
+  const keyless = !readsAllScholars(role)
+  const [servedScope, setServedScope] = useState<'all' | 'mentor' | null>(null)
+  const asMentor = servedScope ? servedScope !== 'all' : keyless   // the served scope: 'all' or 'mentor'
+  const gate = keyless ? 'open' : giftGate
+  // The mentor path (S6e 1c): a Scholars-key seat without the Mentoring read that mentors now (served `mentoring`).
+  const mentorsNow = !asMentor && !seesMentors && role?.mentoring === true
+  const viewer: ListViewer = useMemo(() => ({ asMentor, seesMentors: seesMentors || asMentor, mentorsNow }),
+    [asMentor, seesMentors, mentorsNow])
 
   // The filters are read ONCE from the address bar, then the controls own them and the bar follows.
   const [filters, setFiltersState] = useState<ScholarFilters>(NO_FILTERS)
@@ -78,7 +87,7 @@ function StaffScholarsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [mentors, setMentors] = useState<MentorOption[]>([])
-  const [seenIntakes, setSeenIntakes] = useState<string[]>([])
+  const [intakes, setIntakes] = useState<string[]>([])
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
@@ -88,7 +97,7 @@ function StaffScholarsPage() {
     if (pg > 0) setPage(pg)
     const sk = q.get('sort') ?? ''
     const key = sk.replace(/^-/, '') as SortKey
-    if (['name', 'year', 'cgpa', 'due', 'met'].includes(key)) setSort({ key, dir: sk.startsWith('-') ? 'desc' : 'asc' })
+    if ((SORT_KEYS as readonly string[]).includes(key)) setSort({ key, dir: sk.startsWith('-') ? 'desc' : 'asc' })
     const typedQ = q.get('q') ?? ''
     if (typedQ) { setTyped(typedQ); setSearch(typedQ) }
     setUrlRead(true)
@@ -136,12 +145,9 @@ function StaffScholarsPage() {
       .then((d) => {
         if (ticket !== latest.current) return
         setData(d)
-        // The server serves no list of intakes: the years seen so far (plus the chosen one) are the options.
-        setSeenIntakes((prev) => {
-          const years = d.results.map((r) => (r.intake ? String(r.intake) : '')).filter(Boolean)
-          const all = Array.from(new Set([...prev, ...years])).sort()
-          return all.length === prev.length ? prev : all
-        })
+        if (d.scope) setServedScope(d.scope)
+        // S6e 1c (e): the years the server says this caller may filter by (newest first).
+        setIntakes((d.intakes ?? []).map(String))
         // Prev/next in the file: this page's ids, where they sit in the whole list, and the way back (with the filters).
         writeListNav(SCHOLARS_LIST_NAV, {
           ids: d.results.map((r) => r.id),
@@ -168,10 +174,14 @@ function StaffScholarsPage() {
   const rows = data?.results ?? []
   const total = data?.count ?? 0
   const keys = sortKeys(viewer)
+  // The own-scholars path: a seat that mentors now, filtered to its own `?mentor=`, and the server served the
+  // mentoring row keys, so Last met is drawn as for a mentor. The columns follow the filter and the served keys,
+  // never the served `acts_as_mentor` (in scope 'all' that follows the page and filters, so it would flip).
+  const ownPath = mentorsNow && !!effective.mentor && rows.some((r) => r.last_met !== undefined)
   const onSort = (col: SortKey) => { setSort(nextSort(sort, col, FIRST_DIR[col])); setPage(1) }
   const controls = (
     <ScholarsFilterControls filters={effective} onChange={setFilters} viewer={viewer} mentors={mentors}
-      intakes={Array.from(new Set([...seenIntakes, ...(effective.intake ? [effective.intake] : [])])).sort()} />
+      intakes={effective.intake && !intakes.includes(effective.intake) ? [effective.intake, ...intakes] : intakes} />
   )
   const title = !asMentor && scoped
     ? t('admin.scholars.list.title', { programmeName: scoped.name }) : t('admin.scholars.title')
@@ -203,7 +213,7 @@ function StaffScholarsPage() {
 
       {error && <p className="mb-3 text-sm text-critical-600">{error}</p>}
 
-      <ScholarsTable rows={rows} showMentor={seesMentors && !asMentor} showLastMet={asMentor} sort={sort}
+      <ScholarsTable rows={rows} showMentor={seesMentors && !asMentor} showLastMet={asMentor || ownPath} sort={sort}
         onSort={onSort} loading={loading}
         emptyText={search ? t('admin.scholars.emptySearch') : t('admin.scholars.empty')} />
 
