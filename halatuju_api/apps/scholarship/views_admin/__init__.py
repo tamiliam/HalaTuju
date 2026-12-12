@@ -148,7 +148,7 @@ from .me import (AdminMeActivityView, AdminMePasswordView, AdminMePhotoView, Adm
 from .mentors import (   # S7a; S7d the staff-mentor door
     AdminMentorView, AdminMentorsView, AdminStaffMentorsView,
 )
-from .mentor_actions import AdminMentorActionView   # S7a: resend, revoke, deactivate, ... (moved out of mentors)
+from .mentor_actions import AdminMentorActionView, AdminMentorInvitationActionView   # S7a; TD-965 A2: by page
 from .mentor_gifts import AdminMentorGiftsView   # Invitations I4: a mentor's gifts
 from .mentor_switches import AdminMentorSwitchesView   # S6d: every mentor's switches
 from .mentoring import (   # S7b: the scholar file's Mentoring tab

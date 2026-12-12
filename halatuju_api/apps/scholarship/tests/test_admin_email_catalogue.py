@@ -69,10 +69,11 @@ class TestTheEndpoint(TestCase):
     def _get(self, who):
         return authed_client(self.people[who]).get(URL)
 
-    def test_the_template_editors_read_it_and_nobody_else(self):
-        # The sponsor / partner templates' gate (`may_do_admin_work`): super, org_admin, admin.
+    def test_team_view_holders_read_it_and_nobody_else(self):
+        # TD-965 A2 follow-up (owner, 12 Dec 2026, the page rule): the Team page's read, Team View
+        # (`team_view`): super, org_admin, admin and finance; was the Sources read (finance refused).
         for who, code in (('super', 200), ('org_admin', 200), ('admin', 200),
-                          ('finance', 403), ('reviewer', 403), ('qc', 403)):
+                          ('finance', 200), ('reviewer', 403), ('qc', 403)):
             with self.subTest(who=who):
                 self.assertEqual(self._get(who).status_code, code)
 

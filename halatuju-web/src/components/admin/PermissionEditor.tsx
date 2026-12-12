@@ -35,7 +35,9 @@ import { teamLabelRole } from '@/lib/staffRole'
  * `never_grantable` or `alias` is not drawn (its old key's row stands in for an alias) and rides along in
  * the saved set untouched. M3c (A12): a key the viewer may not give (`not_held`, or one of today's keys in
  * `keys_not_held`) is drawn disabled with a padlock, on when it opens today, under ONE legend line — unless
- * the person already holds it, when it may be taken away. S2 / M4a (owner Q1): an organisation admin's card
+ * the person already holds it, when it may be taken away (TD-965, owner 12 Dec 2026: not by a viewer the server
+ * marks `removals_capped`, a Team Change holder without Organisation admin powers, who may only take away a
+ * key they hold themselves). S2 / M4a (owner Q1): an organisation admin's card
  * (the server serves `org_admin_powers`) draws the "Organisation admin powers" switch with its served list, and
  * its Payments row says it comes with those powers, with no switches. No "Custom" chip: every admin is set up individually (the server's `custom` still tells
  * Reset whether there is anything to undo). The Engagement pages' need for Scholars is a note from the
@@ -115,8 +117,9 @@ function keyStates(view: StaffPermissionsView, served: Map<string, StaffV2Key>, 
     const v2 = served.get(key)
     if (v2) {
       if (HIDDEN_REASONS.includes(v2.reason)) return OFF
-      // A12: a key the viewer does not hold is locked — unless the person holds it already (it may go).
-      const keep = v2.reason === 'not_held' && held.includes(key)
+      // A12: a key the viewer does not hold is locked — unless the person holds it already (it may go), and
+      // since TD-965 (owner, 12 Dec 2026) not even then for a viewer whose removals are capped too.
+      const keep = v2.reason === 'not_held' && held.includes(key) && !view.removals_capped
       const lock = v2.reason === 'not_held' && !keep
       const tickable = (v2.grantable || keep) && !fixed
       // S2 / M4a: View is on and locked while another Payments switch is on.
@@ -130,7 +133,7 @@ function keyStates(view: StaffPermissionsView, served: Map<string, StaffV2Key>, 
     // S4: View scholars is on and locked while Manage scholar files is on.
     const brought = key === SCHOLARS_VIEW && bringsScholars(fixed ? held : want)
     const on = want.includes(key) || brought
-    const lock = !!view.keys_not_held?.includes(key) && !held.includes(key)
+    const lock = !!view.keys_not_held?.includes(key) && (!held.includes(key) || !!view.removals_capped)
     const wasOn = held.includes(key) || (key === SCHOLARS_VIEW && bringsScholars(held))
     // Applications is locked on while Quality check holds it (TD-499).
     return { shown: true, on, lock, disabled: frozen || lock || brought || (key === 'see_all' && want.includes('qc')),

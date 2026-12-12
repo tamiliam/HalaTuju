@@ -190,14 +190,32 @@ def not_held(asked, by):
     return [k for k in asked if counted(k) and k not in (old if k in sp.CATALOGUE else page)]
 
 
-def refuse_not_held(added, by):
+def refuse_not_held(added, by, *, removing=False):
     """M3c (A12): `PermissionChangeRefused` 'not_held' (403) when ``by`` gives a key of ``added`` they may not
     (`not_held`). The editor's save asks it; TD-965 A2: so does a Team table Add by a Team Change holder
-    without Organisation admin powers (`staff_tables_admin.change`)."""
+    without Organisation admin powers (`staff_tables_admin.change`). ``removing``: the keys are being TAKEN
+    AWAY (`removals_capped`), so the message says so."""
     gives = not_held(added, by)
     if gives:
+        verb = 'take away' if removing else 'give'
         raise PermissionChangeRefused(
-            'not_held', 403, 'You can only give a permission you hold yourself.', keys=gives)
+            'not_held', 403, f'You can only {verb} a permission you hold yourself.', keys=gives)
+
+
+def removals_capped(by):
+    """TD-965 (owner, 12 Dec 2026): somebody changing a team member's keys WITHOUT Organisation admin powers (a
+    Team Change holder, `team.edit`; never a super) may add AND REMOVE only keys they hold themselves. An
+    organisation admin or a super takes away any key, as before."""
+    from apps.courses import staff_permissions as sp
+    return by is not None and not by.is_super and not sp.holds_org_admin_powers(by)
+
+
+def refuse_capped_change(added, removed, by):
+    """The Team Change ceiling on one change (`removals_capped`): 403 'not_held' for an added or a removed key
+    ``by`` does not hold. Nothing for an organisation admin or a super (the editor's own add check stays)."""
+    if removals_capped(by):
+        refuse_not_held(added, by)
+        refuse_not_held(removed, by, removing=True)
 
 
 def v2_editor(target, by=None):
@@ -228,6 +246,8 @@ def v2_editor(target, by=None):
             'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(sp.label_of(target.role), ())),
             # M3c (A12): today's keys the viewer cannot give (the v2 ones carry 'not_held').
             'keys_not_held': not_held(editable_keys(), by),
+            # TD-965 (owner 12 Dec): true = a key in `keys_not_held` / 'not_held' may not be TAKEN AWAY either.
+            'removals_capped': removals_capped(by),
             # M2d D7: the pages short of Scholars for the person as held, for the tab's note at rest.
             'v2_gaps': scholars_gaps(held_set(target))}
 
@@ -397,6 +417,7 @@ def plan_change(target, asked, *, by=None):
             'org_admin_powers_team', 400, 'Organisation admin powers are only for organisation admins. '
             'They cannot be given to a team member.')
     refuse_not_held([k for k in after if k not in before], by)
+    refuse_capped_change((), [k for k in before if k not in after], by)   # owner 12 Dec: removals capped too
     _refuse_stranding(target, before, after)
     if lead:     # M3c (D1): always a list; `manage_team` comes with the key (S2), never stored
         stored = [k for k in after if k not in sp.LEAD_BY_ROLE]

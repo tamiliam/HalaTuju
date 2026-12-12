@@ -316,6 +316,9 @@ export interface StaffPermissionsView {
   v2_gaps?: string[]
   /** M3c (A12): today's keys this viewer may not give (they do not hold them); the v2 ones say `not_held`. */
   keys_not_held?: string[]
+  /** TD-965 (owner, 12 Dec 2026): this viewer (a Team Change holder without Organisation admin powers) may
+   *  also take AWAY only keys they hold, so a `not_held` key stays locked even when the person holds it. */
+  removals_capped?: boolean
   /** S2 / M4a: an organisation admin's card only (null otherwise): does the row hold Organisation admin
    *  powers (`organisation.admin`), and the powers it brings, in the server's order. Only a super edits it. */
   org_admin_powers?: { held: boolean; powers: string[] } | null
@@ -323,7 +326,7 @@ export interface StaffPermissionsView {
 
 /** M2b: one v2 page key. `grantable` false = not tickable here, with `reason`: `never_grantable` (the lead
  *  alone, for ever), `alias` (it comes with a switch above) or, since M3c (A12), `not_held` (the viewer may
- *  only give a key they hold themselves; taking it away is allowed). `held` = it opens for them today,
+ *  only give a key they hold themselves; taking it away is allowed, unless `removals_capped`). `held` = it opens for them today,
  *  however it got there. */
 export interface StaffV2Key {
   key: string

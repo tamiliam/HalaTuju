@@ -436,12 +436,14 @@ class AdminTeamAdminEmailsView(_SponsorEmailsBase):
     gated to the people who read the partner emails beside it, never wider.
 
     A1.10a (TD-497): it does NOT take the sponsor-email key above (finance and Admins-by-key hold
-    `sponsors.view`). It asks `sources_read` = `sources.view`, the very door the partner emails' READ asks
-    (`_SourcesBase`, TD-498), so the two stay in lockstep. Same holders as T1's admin-work union door.
+    `sponsors.view`). TD-965 A2 follow-up (owner, 12 Dec 2026: a page's reads answer to that page's own
+    permission): it asks `team_view` = `team.view`, the Team page's View, as the reviewer kinds beside it on
+    Team -> Emails do (`_FAMILY_DOORS`); it asked `sources_read` (`sources.view`) before. Organisation admin
+    powers bring `team.view`.
     """
     @staticmethod
     def may_open(admin):
-        return staff_tables.opens_door(admin, 'sources_read')
+        return staff_tables.opens_door(admin, 'team_view')
 
     def get(self, request):
         admin, err = self._emails_admin(request)

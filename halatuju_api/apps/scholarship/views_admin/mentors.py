@@ -236,15 +236,19 @@ def mentor_kind_extras(caller, mentor_ids):
     no longer only the Mentors page's readers; each row's `manageable` still says who may act. M3c review
     F1: an ALLOWLIST (`MENTOR_TAB_FIELDS`), for every caller — the tab needs no more, so even a Mentors
     reader gets the full record only from the Mentors page."""
-    from .. import surface_gates
+    from .. import mentor_invite, surface_gates
     from ..models import Mentor
     if not surface_gates.may_read_team(caller):
         return {'mentors': []}
     qs = Mentor.objects.filter(pk__in=list(mentor_ids))
     if not getattr(caller, 'is_super', False):
         qs = qs.filter(organisation_id=caller.owning_organisation_id)
-    rows = mentor_rows(caller, list(qs.order_by('id')))
-    return {'mentors': [{k: r[k] for k in MENTOR_TAB_FIELDS} for r in rows]}
+    mentors = list(qs.order_by('id'))
+    # TD-965 A2 follow-up: this tab's Resend and Cancel are the Invitations page's (`invitations.edit`), so its
+    # `manageable` is `mentor_invite.manageable`, never the Team page's (`team_manageable`).
+    by_id = {m.pk: mentor_invite.manageable(caller, m) for m in mentors}
+    rows = mentor_rows(caller, mentors)
+    return {'mentors': [{**{k: r[k] for k in MENTOR_TAB_FIELDS}, 'manageable': by_id[r['id']]} for r in rows]}
 
 
 class _MentorsBase(_AdminBase):
@@ -284,20 +288,32 @@ class _MentorsBase(_AdminBase):
         qs = live
         return (qs.filter(organisation=org) if org is not None else qs), None
 
+    #: Which page this endpoint's actions sit on, fixed HERE per endpoint on the server, never by a client flag
+    #: (owner, 12 Dec 2026: a page's actions answer to that page's own permission; `_SourceUserBase`'s pattern).
+    #: True: the Team page (Team Change, `mentor_invite.may_manage` / `team_manageable`). False: the Invitations
+    #: page's Mentor tab (Invitations Change, `mentor_invite.may_invite` / `manageable`).
+    on_team_page = True
+
+    def manageable(self, admin, mentor):
+        """This endpoint's page's `manageable` (`on_team_page`), served as the row's flag after an action."""
+        from .. import mentor_invite
+        return (mentor_invite.team_manageable if self.on_team_page else mentor_invite.manageable)(admin, mentor)
+
     def _target(self, request, pk):
-        """`(caller, mentor, login, error)` for an ACTION: super / org_admin (else 403), and a mentor
-        this caller may manage (else 404)."""
+        """`(caller, mentor, login, error)` for an ACTION: the page's Change (`on_team_page`; else 403), and a
+        mentor this caller may manage on that page (its own organisation's; a super any; else 404)."""
         from .. import mentor_invite
         admin = self.get_admin(request)
         if not admin:
             return None, None, None, self._deny()
-        if not mentor_invite.may_manage(admin):   # TD-965 A2: Team Change (was Invitations Change)
+        may_act = mentor_invite.may_manage if self.on_team_page else mentor_invite.may_invite   # TD-965 A2
+        if not may_act(admin):
             return None, None, None, self._deny_role()
         scope, err = self._in_scope(request, admin)
         if err:
             return None, None, None, err
         mentor = scope.select_related('organisation').filter(pk=pk).first()
-        if not mentor_invite.team_manageable(admin, mentor):
+        if not self.manageable(admin, mentor):
             return None, None, None, _error('not_found', status.HTTP_404_NOT_FOUND)
         return admin, mentor, mentor_invite.login_of(mentor), None
 

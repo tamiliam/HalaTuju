@@ -51,6 +51,7 @@ from apps.scholarship.tests.team_matrix_thanks import THANKS_OLD_POST, thanks_ce
 from apps.scholarship.tests.team_matrix_td851 import TD851_SHUT, td851_moved_cells, td851_shut   # TD-851
 from apps.scholarship.tests.team_matrix_s6e import S6E_RETIRED, s6e_added_cells   # S6e 1a-D review door; 1c retired
 from apps.scholarship.tests.team_matrix_p1 import p1_added_cells, p1_moved_cells   # P1 (TD-967, TD-964 ii)
+from apps.scholarship.tests.team_matrix_a2 import a2_added_cells, a2_moved_cells   # TD-965 A2 follow-ups
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_before.json'
 MIXED_FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_mixed_before.json'
@@ -660,6 +661,8 @@ def _expected_row(shape):
     row.update(td921_p3_added_cells(row))
     row.update(s6e_added_cells(row))
     row.update(p1_added_cells(row))
+    row.update(a2_added_cells(shape))
+    row.update(a2_moved_cells(row))
     return row
 
 

@@ -5,7 +5,8 @@
  *
  *   Mentors tab (`mayReadMentors`)            -> `mentors_read`   (`mentor_invite.may_read`)
  *   a scholar's mentor (scholars list + file) -> `mentoring_read` (`mentoring.may_read_mentoring`)
- *   Team -> Emails (`mayEditEmails`)          -> `sources`        (`_SourcesBase`, the partner emails)
+ *   Team -> Emails (`mayEditEmails`)          -> `team_view`      (`AdminTeamAdminEmailsView` and the reviewer
+ *                                                                   kinds; TD-965 A2, 12 Dec 2026: it was `sources`)
  *   the cockpit's witness card                -> `students_write` (`AdminApplicationWitnessView`; P1 / TD-967,
  *                                                                   12 Dec 2026: it was `sources`)
  *
@@ -54,7 +55,7 @@ describe('each web gate asks the door its endpoint asks', () => {
     for (const f of [['scholars', 'page.tsx'], ['scholars', '[id]', 'page.tsx']]) {
       expect(read(app, ...f)).toContain("holdsDoor(role, 'mentoring_read')")
     }
-    expect(read(app, 'organisation', 'team', 'page.tsx')).toContain("mayEditEmails = holdsDoor(role, 'sources')")
+    expect(read(app, 'organisation', 'team', 'page.tsx')).toContain("mayEditEmails = holdsDoor(role, 'team_view')")
     expect(read(app, 'scholarship', '[id]', 'view.tsx')).toContain("canSetWitness = holdsDoor(role, 'students_write')")
   })
 

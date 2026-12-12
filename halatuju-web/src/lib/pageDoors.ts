@@ -50,8 +50,13 @@ export const DOOR_KEYS = {
   // TD-921: Manage applications, the close / reopen switch (API `staff_tables.DOOR_KEYS`).
   manage_applications: ['students.manage'],
   sponsor_vet: ['sponsors.approve'],
+  // TD-965: the platform half of vetting (a sponsor account, the sponsor terms).
+  sponsors_platform: ['sponsors.platform_approve'],
   billing_read: ['billing.view'],
-  billing_write: ['billing.edit'],
+  // TD-965 (owner 12 Dec): paying the bill is "Pay the HalaTuju bill" (`billing.approve`); A2: writing the
+  // bill-to is the Billing page's Change (`billing.edit`, `billing_details`).
+  billing_write: ['billing.approve'],
+  billing_details: ['billing.edit'],
   requests_read: ['requests.view'],
   requests_write: ['requests.edit'],
   requests_decide: ['requests.approve'],
@@ -67,6 +72,9 @@ export const DOOR_KEYS = {
   credits_check: ['sponsors.check'],
   sponsor_terms_read: ['sponsors.view'],
   sponsor_emails_read: ['sponsors.view'],
+  // TD-965 A2 (owner 12 Dec): the Team page's View (its reads, Team -> Emails) and Change (every Team action).
+  team_view: ['team.view'],
+  team_edit: ['team.edit'],
 } as const satisfies Record<string, readonly string[]>
 
 export type DoorName = keyof typeof DOOR_KEYS

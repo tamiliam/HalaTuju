@@ -273,12 +273,13 @@
     "super",
     "org_admin_a",
     "admin_a",
+    "finance_a",
     "org_admin_b"
    ],
    "hide": [],
    "object": null,
    "flags": [],
-   "note": ""
+   "note": "TD-965 A2 follow-up: Team -> Emails reads answer to the Team page View (team.view), as the reviewer kinds beside it (reviewers/system-emails/); was sources.view."
   },
   {
    "route": "api/v1/admin/admins/",
@@ -670,6 +671,34 @@
    "object": "mentor_obj_a",
    "flags": [],
    "note": "object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/mentors/<int:pk>/resend/",
+   "method": "post",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "mentor_obj_a",
+   "flags": [],
+   "note": "TD-965 A2 follow-up: the Invitations page Mentor tab, Invitations Change (invitations.edit) + same org. object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+  },
+  {
+   "route": "api/v1/admin/mentors/<int:pk>/revoke/",
+   "method": "post",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "mentor_obj_a",
+   "flags": [],
+   "note": "TD-965 A2 follow-up: the Invitations page Mentor tab, Invitations Change (invitations.edit) + same org. object mentor_obj_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/mentors/<int:pk>/gifts/",

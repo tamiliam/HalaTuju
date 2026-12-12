@@ -21,6 +21,8 @@ class AdminMentorActionView(_MentorsBase):
     invitation again). 200 the row + `emailed`; 404 an unknown action or another organisation's
     mentor; 500 `not_configured`; 502 `reset_failed` / `send_failed`."""
     ACTIONS = ('resend', 'revoke', 'deactivate', 'reactivate', 'stop', 'resume', 'remove')   # M1a: + remove
+    # TD-965 A2 follow-up: `resend` / `revoke` are routed to `AdminMentorInvitationActionView` (Invitations
+    # Change); this door (Team Change) answers the Team page's actions.
     STAFF_ACTIONS = ('stop', 'resume')   # S7d: the only two that act on a staff mentor
 
     def post(self, request, pk, action):
@@ -58,7 +60,7 @@ class AdminMentorActionView(_MentorsBase):
             return _error('reset_failed', status.HTTP_502_BAD_GATEWAY, 'Failed to reset the password')
         logger.info('AUDIT mentor_%s mentor=%s account=%s emailed=%s by=%s', action, mentor.pk,
                     login.pk if login else '-', emailed, admin.email or '')
-        row = mentor_rows(admin, [mentor])[0]
+        row = {**mentor_rows(admin, [mentor])[0], 'manageable': self.manageable(admin, mentor)}   # this page's
         if action == 'resend' and not emailed:
             return Response({**row, 'emailed': False, 'error': 'Failed to send the email',
                              'code': 'send_failed'}, status=status.HTTP_502_BAD_GATEWAY)
@@ -100,3 +102,14 @@ def _has_scholars(login, n):
     # missing login or a blank name reads "This mentor", never a sentence that starts with a space.
     name = (login.name if login is not None else '') or 'This mentor'
     return Response(staff_mentor.has_scholars_body(name, n), status=status.HTTP_409_CONFLICT)
+
+
+class AdminMentorInvitationActionView(AdminMentorActionView):
+    """POST admin/mentors/<id>/resend/ and admin/mentors/<id>/revoke/ — the INVITATIONS page's Mentor tab
+    (`MentorRoster`: Resend, and Cancel = revoke). TD-965 A2 follow-up (owner, 12 Dec 2026: a page's actions
+    answer to that page's own permission): Invitations Change (`mentor_invite.may_invite`, else 403) and a mentor
+    of the caller's own organisation (`mentor_invite.manageable`; a super any; else 404). Routed before
+    `<action>/`, so these two never reach the Team page's door; the Team page never calls them. Fixed by the
+    route, never by a client flag (`_MentorsBase.on_team_page`)."""
+    on_team_page = False
+    ACTIONS = ('resend', 'revoke')

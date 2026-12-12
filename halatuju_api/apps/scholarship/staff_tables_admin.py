@@ -516,7 +516,7 @@ def change(target_id, table, action, *, by, dry_run=False, to_no_group=False):
         if target is None or not may_act(by, target, table):
             raise Refused('not_found', 404, 'Admin not found')
         p = plan_table_change(target, table, action, to_no_group=to_no_group)
-        spa.refuse_not_held(p['added'] if courses_public.staff_tables.team_edit_only(by) else [], by)   # TD-965 A2
+        spa.refuse_capped_change(p['added'], p['removed'], by)   # TD-965 A2 + owner 12 Dec: add AND remove capped
         if dry_run:
             return target, p
         fields = {'permissions': spa.keep_mentor_part(target.permissions, p['stored'])}   # S6d: Mentor part kept

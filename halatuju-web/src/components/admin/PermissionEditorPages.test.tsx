@@ -418,3 +418,43 @@ describe('S4: the Scholars row — View scholars, Manage scholar files and the t
     expect(manageSwitch().disabled).toBe(true)
   })
 })
+
+describe('TD-965 (owner, 12 Dec 2026): a viewer whose removals are capped may not take away a key they lack', () => {
+  // Team is held by the person but not by the viewer: served `not_held`, held true.
+  const teamNotHeld = (): api.StaffV2Group[] => [
+    { group: 'organisation', keys: [
+      k('invitations.view', true, null), k('invitations.edit', false, 'not_held'),
+      k('team.view', false, 'not_held', true), k('sponsors.view', true, null), k('sponsors.edit', true, null)] },
+  ]
+
+  it('uncapped: the held not_held key may still be taken away', async () => {
+    await open({ ...ADMIN, v2_keys: teamNotHeld() })
+    expect(teamSwitch().getAttribute('aria-checked')).toBe('true')
+    expect(teamSwitch().disabled).toBe(false)
+    fireEvent.click(teamSwitch())
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
+      [...ADMIN.permissions, 'invitations.view', 'sponsors.view', 'sponsors.edit'], true, { token: 'tok' }))
+  })
+
+  it('capped: the same key stays on and locked, with a padlock, and nothing is asked', async () => {
+    await open({ ...ADMIN, v2_keys: teamNotHeld(), removals_capped: true })
+    expect(teamSwitch().getAttribute('aria-checked')).toBe('true')
+    expect(teamSwitch().disabled).toBe(true)
+    fireEvent.click(teamSwitch())
+    expect(teamSwitch().getAttribute('aria-checked')).toBe('true')
+    expect(mockApi.saveStaffPermissions).not.toHaveBeenCalled()
+  })
+
+  it('capped: one of today\'s keys in keys_not_held is locked even when the person holds it', async () => {
+    await open({ ...ADMIN, keys_not_held: ['spending'], removals_capped: true })
+    const spending = screen.getByRole('switch', { name: 'admin.spending.nav' }) as HTMLButtonElement
+    expect(spending.getAttribute('aria-checked')).toBe('true')
+    expect(spending.disabled).toBe(true)
+  })
+
+  it('uncapped: the same held key in keys_not_held may be taken away', async () => {
+    await open({ ...ADMIN, keys_not_held: ['spending'] })
+    const spending = screen.getByRole('switch', { name: 'admin.spending.nav' }) as HTMLButtonElement
+    expect(spending.disabled).toBe(false)
+  })
+})

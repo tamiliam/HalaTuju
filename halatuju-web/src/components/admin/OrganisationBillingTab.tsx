@@ -37,9 +37,10 @@ function draftFrom(d: TenantBillingDetails): Draft {
 export default function OrganisationBillingTab() {
   const { token, role } = useAdminAuth()
   const { t } = useT()
-  // NAVKEYS review: WRITING the bill-to is `billing.edit` (`billing_write`, O15), as the server's POST
-  // asks; the read is `billing.view`. Without it the fields are read only and there is no Save.
-  const mayEdit = holdsDoor(role, 'billing_write')
+  // NAVKEYS review: WRITING the bill-to is `billing.edit`, as the server's POST asks (TD-965 A2: its own door,
+  // `billing_details`; paying the bill is `billing_write`); the read is `billing.view`. Without it the fields
+  // are read only and there is no Save.
+  const mayEdit = holdsDoor(role, 'billing_details')
   const [details, setDetails] = useState<TenantBillingDetails | null>(null)
   const [draft, setDraft] = useState<Draft>({ bill_to_name: '', address: '', emails: '' })
   const [orgChoices, setOrgChoices] = useState<string[] | null>(null)

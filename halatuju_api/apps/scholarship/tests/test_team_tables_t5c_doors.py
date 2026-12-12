@@ -106,7 +106,8 @@ def _doors(app):
         'source_invite.may_invite': (source_invite.may_invite, old_lead_invite, ('invitations.edit',)),
         'sponsor_terms': (_SponsorTermsBase.may_author, old_admin_work, ('sponsors.edit',)),
         'sponsor_emails': (_SponsorEmailsBase.may_open, old_admin_work, ('sponsors.edit',)),
-        'team_admin_emails': (AdminTeamAdminEmailsView.may_open, old_admin_work, ('sources.view',)),
+        # TD-965 A2 follow-up (owner, 12 Dec 2026, the page rule): on Team View, was `sources.view`.
+        'team_admin_emails': (AdminTeamAdminEmailsView.may_open, old_read_org, ('team.view',)),
         # P2 — T1's `_SourcesBase` asked `may_do_admin_work`; the credit screens asked `may_read_org`.
         'sources': (_SourcesBase.may_open, old_admin_work, ('sources.edit',)),
         'credits.may_read': (_CreditsBase.may_read, old_read_org, ('sponsors.view',)),
@@ -129,11 +130,11 @@ def _doors(app):
 #: The doors whose key is the ADMIN WORK set (R1): the `admin` preset opens each, finance none.
 ADMIN_WORK_DOORS = ('staff_tables.may_do_admin_work', 'announcements.may_post', 'surveys.may_make',
                     'development.may_make', 'mentoring.may_act', 'mentoring.may_assign',
-                    'mentor_invite.may_read', 'sponsor_terms', 'sponsor_emails', 'team_admin_emails', 'sources',
+                    'mentor_invite.may_read', 'sponsor_terms', 'sponsor_emails', 'sources',
                     'team_roster', 'credits.may_write', 'announcements.may_read', 'surveys.may_read',
                     'development.may_read', 'mentoring.may_read', 'sources.may_read')
 READ_DOORS = ('staff_tables.may_read_org', 'surface_gates.may_read_sponsors', 'surface_gates.may_read_team',
-              'credits.may_read', 'credits.may_sign')
+              'credits.may_read', 'credits.may_sign', 'team_admin_emails')
 LEAD_DOORS = ('mentor_invite.may_invite', 'source_invite.may_invite')
 
 

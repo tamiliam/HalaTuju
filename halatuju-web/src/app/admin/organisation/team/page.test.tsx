@@ -320,11 +320,12 @@ describe('the Emails tab', () => {
     expect(mockApi.getPartnerEmails).not.toHaveBeenCalled()
   })
 
-  it('does not offer the tab to finance, which may READ the reviewers list', async () => {
-    // Deciding what every volunteer is told is editorial, not financial.
+  it('offers the tab to anyone who holds Team view, finance included (TD-965 A2, the page rule)', async () => {
+    // Owner, 12 Dec 2026: a page's actions answer to that page's own permission. The Emails tab sits on
+    // the Team page, so Team view opens it (it used to ask for Sources view, another page's key).
     viewerRole = { role: 'finance' }
     await loaded()
-    expect(screen.queryByText('admin.reviewers.tabEmails')).toBeNull()
+    expect(screen.getByText('admin.reviewers.tabEmails')).toBeTruthy()
   })
 })
 
@@ -458,13 +459,14 @@ describe('the Admins tab (2026-09-09)', () => {
     expect(screen.queryByText('admin.restore')).toBeNull()
   })
 
-  it('⚠ still offers the tab bar to finance, who may not edit the emails', async () => {
+  it('⚠ still offers the tab bar to finance', async () => {
     // The bar used to render only for the roles that may edit emails. Admins is a READING tab, so
-    // that gate would have hidden it from `finance` entirely.
+    // that gate would have hidden it from `finance` entirely. (Since TD-965 A2 finance's Team view
+    // opens the Emails tab too.)
     viewerRole = { role: 'finance' }
     await loaded()
     expect(screen.getByText('admin.people.tabAdmins')).toBeTruthy()
-    expect(screen.queryByText('admin.reviewers.tabEmails')).toBeNull()
+    expect(screen.getByText('admin.reviewers.tabEmails')).toBeTruthy()
   })
 })
 

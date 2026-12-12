@@ -10,10 +10,12 @@ this module is the fence and the HTTP shape:
 - `AdminMentorSwitchesView` — `PATCH admin/mentors/<id>/switches/` `{mentor_switches: [the keys to be ON],
   dry_run?}` → 200 `{id, admin_id, dry_run, changed, mentor_switches, affected_scholars}`.
 
-⚠ WHO: the Mentors page's ACTING fence (`_MentorsBase._target`): `invitations.edit` (a super, or an organisation
-admin; else 403), and a mentor this caller manages (a super: any; an organisation admin: their own
-organisation's; else 404, never 403). Nobody changes their own switches here (`own_permissions`); staff on other
-tables also pass the Team editor's rule (`not_editable`, part 3b). The Team editor
+⚠ WHO: the Mentors page's ACTING fence (`_MentorsBase._target`, a Team-page door): Team Change (TD-965 A2:
+Organisation admin powers or `team.edit`; a super; else 403), and a mentor this caller manages (a super: any;
+otherwise their own organisation's; else 404, never 403). A Team Change holder without the powers turns a switch
+on or off only when it is on for themselves (owner, 12 Dec 2026; `mentor_switches_admin`). Nobody changes their
+own switches here (`own_permissions`); staff on other tables also pass the Team editor's rule (`not_editable`,
+part 3b). The Team editor
 (`AdminStaffPermissionsView`) serves and accepts no Mentor switch.
 """
 import logging
@@ -43,7 +45,7 @@ def switches_box(caller, mentor, login):
     # Round 3 Fix 4 (mentoring mirrors reviewing): a reader WITHOUT the editor's rights (a view-only admin label)
     # gets no box at all, as the reviewer's Permissions tab answers them 403. An editor who may not change THIS
     # person (own row, a fellow organisation admin) still sees it read-only, as on the reviewer's tab.
-    if not (mentor_invite.may_invite(caller) and mentor_invite.manageable(caller, mentor)):
+    if not mentor_invite.team_manageable(caller, mentor):   # TD-965 A2: the PATCH's own fence (Team Change)
         return None
     box = msa.mentor_editor(login)
     if box is None:

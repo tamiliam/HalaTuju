@@ -116,9 +116,10 @@ export default function AdminReviewersList() {
   // Editing what every reviewer is told is an editorial power, not a reading one — so the tab is
   // offered to the roles the endpoint admits and not to `finance`, which may read the list. The
   // endpoint is the authority; this only avoids offering a 403.
-  // Sprint M2b (D11): on the server's door — the tab's cards save through the partner-email endpoints
-  // (`_SourcesBase`, door `sources` = `sources.edit`). TD-623: the served keys only, no role list.
-  const mayEditEmails = holdsDoor(role, 'sources')
+  // Sprint M2b (D11): on the server's door. TD-965 A2 follow-up (owner, 12 Dec 2026: a page's reads answer to
+  // that page's own permission): the tab's reads (Admin emails, the reviewer kinds) ask the Team page's View
+  // (`team_view` = `team.view`); was `sources` (`sources.edit`). TD-623: the served keys only, no role list.
+  const mayEditEmails = holdsDoor(role, 'team_view')
   // T3: the Mentors tab — exactly who read the old Mentors page (the server's `mentor_invite.may_read`).
   const mayMentors = mayReadMentors(role)
   // ⚠ THE SAME GATE REVOKE HAD ON INVITATIONS, moved with the control and not widened. M3c list W: the

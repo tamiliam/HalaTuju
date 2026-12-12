@@ -256,9 +256,11 @@ LEAD_BY_ROLE_V2 = POWER_KEYS_V2      # TD-965: was NEVER_GRANTABLE (billing.edit
 ORG_ADMIN_POWERS = (
     # the door is `resolve` (S6b A2); TD-965 A2: every Team action asks `staff_tables.may_manage_team`, which
     # also opens on `team.edit` (`POWER_GIVEN_AS`); P2 (TD-964): inviting an Admin (and a Reviewer without
-    # `review`) asks the powers in the inviter's ceiling.
+    # `review`) asks the powers in the inviter's ceiling. TD-965 (owner, 12 Dec 2026): without the powers a Team
+    # Change holder also takes away only keys they hold (`removals_capped`).
     ('manage_team', ('courses/staff_permissions.py::on_record', 'courses/staff_tables.py::may_manage_team',
-                     'courses/staff_invite_ceiling.py::keys_over', 'courses/staff_invite_ceiling.py::refusal')),
+                     'courses/staff_invite_ceiling.py::keys_over', 'courses/staff_invite_ceiling.py::refusal',
+                     'scholarship/staff_permissions_admin.py::removals_capped')),
     ('pay_bill', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),   # door: `effective_v2`
     ('approve_requests', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),
     ('payment_runs', ('scholarship/payments_chain.py::may_read', 'scholarship/payments_chain.py::may_prepare')),
