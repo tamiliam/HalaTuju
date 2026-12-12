@@ -59,16 +59,15 @@ class Save(TestCase):
 
     def test_each_refusal_has_its_code_and_writes_nothing(self):
         rev = make_admin('reviewer', owning_org=self.org)
-        for asked, code in ((['review', 'billing.edit'], 'never_grantable'),
-                            (['review', 'requests.approve'], 'never_grantable'),
-                            (['review', 'manage_team'], 'lead_tier'),
+        # TD-965: `billing.edit` and `requests.approve` are givable now (no key is never-grantable)
+        for asked, code in ((['review', 'manage_team'], 'lead_tier'),
                             (['review', 'students.view'], 'alias_permission'),
                             (['review', 'payments.approve'], 'alias_permission'),
                             (['review', 'team.nonsense'], 'unknown_permission')):
             with self.subTest(asked=asked):
                 r = _patch(self.lead, rev, asked, v2=True)
                 self.assertEqual((r.status_code, r.json()['code']), (400, code))
-        self.assertEqual(_patch(self.lead, rev, ['billing.edit'], v2=True).json()['keys'], ['billing.edit'])
+        self.assertEqual(_patch(self.lead, rev, ['students.view'], v2=True).json()['keys'], ['students.view'])
         self.assertIsNone(self.fresh(rev).permissions)
         self.assertFalse(StaffPermissionChange.objects.exists())
 
@@ -138,8 +137,9 @@ class Get(TestCase):
         self.assertEqual([g['group'] for g in body['v2_keys']], list(v2.GROUPS))
         keys = {k['key']: k for g in body['v2_keys'] for k in g['keys']}
         self.assertEqual(list(keys), list(v2.CATALOGUE_V2))
+        # TD-965: a power's key is givable now
         self.assertEqual(keys['billing.edit'] | {}, {'key': 'billing.edit', 'page': 'billing', 'level': 'edit',
-                                                    'grantable': False, 'reason': 'never_grantable',
+                                                    'grantable': True, 'reason': None,
                                                     'held': False})
         # M3c (A9): a lead key is grantable; `lead_only` is no reason any more.
         self.assertEqual((keys['settings.edit']['reason'], keys['students.view']['reason']), (None, 'alias'))

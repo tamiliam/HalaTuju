@@ -97,13 +97,12 @@ class TheOrganisationAdminGives(_World):
                 self.assertEqual(r.status_code, 200, r.content[:300])
                 self.assertIn(key, _stored(rev))
 
-    def test_manage_team_and_the_never_grantable_keys_stay_refused(self):
+    def test_manage_team_stays_refused(self):
+        # TD-965 (owner 12 Dec 2026): `billing.edit` and `requests.approve` are givable now (see
+        # test_td965_givable_powers); the old `manage_team` spelling is still refused.
         rev = make_admin('reviewer', owning_org=self.org)
-        for key, code in (('manage_team', 'lead_tier'), ('billing.edit', 'never_grantable'),
-                          ('requests.approve', 'never_grantable')):
-            with self.subTest(key=key):
-                r = _patch(self.lead, rev, ['review', key])
-                self.assertEqual((r.status_code, r.json()['code']), (400, code))
+        r = _patch(self.lead, rev, ['review', 'manage_team'])
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'lead_tier'))
         self.assertIsNone(_stored(rev))
         self.assertFalse(StaffPermissionChange.objects.exists())
 

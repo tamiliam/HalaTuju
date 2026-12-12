@@ -54,7 +54,8 @@ class AdminPreset(TestCase):
 
 class Refusals(TestCase):
     def test_never_grantable_keys_are_catalogue_keys_and_lead_only(self):
-        self.assertEqual(set(v2.NEVER_GRANTABLE), {'billing.edit', 'requests.approve'})
+        # TD-965 (owner 12 Dec): every power can be given; nothing is never-grantable any more
+        self.assertEqual(set(v2.NEVER_GRANTABLE), set())
         for key in v2.NEVER_GRANTABLE:
             self.assertTrue(v2.CATALOGUE_V2[key][3], key)
 
@@ -88,9 +89,10 @@ class StoredV2(TestCase):
         self.assertEqual(v2.stored_v2(None), ())
 
     def test_only_grantable_keys_in_catalogue_order(self):
-        row = self._row('reviewer', ['mentoring.edit', 'review', 'team.view', 'billing.edit',
+        # TD-965: `billing.edit` is storable now (a givable power); `payments.prepare` (an alias) still is not.
+        row = self._row('reviewer', ['mentoring.edit', 'review', 'team.view', 'billing.edit', 'payments.prepare',
                                      'students.view', 'manage_team', 'nonsense', 7])
-        self.assertEqual(v2.stored_v2(row), ('team.view', 'mentoring.edit'))
+        self.assertEqual(v2.stored_v2(row), ('team.view', 'billing.edit', 'mentoring.edit'))
 
     def test_a_stored_page_key_opens_its_page_view_and_counts(self):
         row = self._row('reviewer', ['review', 'surveys.edit'])
@@ -102,14 +104,20 @@ class OrgAdminVocabulary(TestCase):
     """Sprint M3a (A1, A2, A3): the organisation admin's stored set and what the role still gives."""
 
     def test_the_stored_v2_set_is_every_catalogue_key_less_never_grantable_and_aliases(self):
-        expected = tuple(k for k in v2.CATALOGUE_V2 if k not in v2.NEVER_GRANTABLE and k not in v2.ALIAS_V2)
+        # TD-965: less the powers' keys too (held through the powers, never stored on the row)
+        expected = tuple(k for k in v2.CATALOGUE_V2 if k not in v2.NEVER_GRANTABLE and k not in v2.ALIAS_V2
+                         and k not in v2.POWER_KEYS_V2)
         self.assertEqual(v2.ORG_ADMIN_V2, expected)
-        self.assertEqual(len(v2.ORG_ADMIN_V2), 27)      # M3c (D5): + scholars.approve; TD-921: + students.manage
+        # M3c (D5): + scholars.approve; TD-921: + students.manage; TD-965: + settings.view, programmes.view
+        self.assertEqual(len(v2.ORG_ADMIN_V2), 29)
         self.assertEqual(v2.ORG_ADMIN_SET, (*sp.ORG_ADMIN_KEYS, *v2.ORG_ADMIN_V2))
 
     def test_what_the_role_gives(self):
         self.assertEqual(sp.LEAD_BY_ROLE, ('manage_team',))
-        self.assertEqual(v2.LEAD_BY_ROLE_V2, tuple(v2.NEVER_GRANTABLE))
+        # TD-965: the powers' keys (was the two never-grantable keys, now among them)
+        self.assertEqual(v2.LEAD_BY_ROLE_V2, v2.POWER_KEYS_V2)
+        self.assertEqual(v2.POWER_KEYS_V2, ('team.edit', 'billing.edit', 'billing.approve', 'requests.approve',
+                                            'sponsors.platform_approve'))
         for key in v2.LEAD_BY_ROLE_V2:
             self.assertIn(key, v2.CATALOGUE_V2)
             self.assertNotIn(key, v2.ORG_ADMIN_V2)
@@ -121,9 +129,11 @@ class OrgAdminVocabulary(TestCase):
     def test_the_grantable_set_is_the_org_admin_set_plus_payments_view(self):
         # M3c (A9): an org admin may give every key they store (A12 asks that they hold it). M4a: plus the
         # team View switch `payments.view` (an org admin stores no Payments switch; Q3).
-        self.assertEqual(set(v2.GRANTABLE_V2), {*v2.ORG_ADMIN_V2, 'payments.view'})
-        self.assertEqual(len(v2.GRANTABLE_V2), 28)      # TD-921 ("921 ok"): + students.manage
-        self.assertEqual(tuple(k for k in v2.GRANTABLE_V2 if k != 'payments.view'), tuple(v2.ORG_ADMIN_V2))
+        # TD-965: + the powers' keys (`POWER_KEYS_V2`), which an org admin holds through the powers, never stored.
+        self.assertEqual(set(v2.GRANTABLE_V2), {*v2.ORG_ADMIN_V2, 'payments.view', *v2.POWER_KEYS_V2})
+        self.assertEqual(len(v2.GRANTABLE_V2), 35)      # TD-921: + students.manage; TD-965: + 7
+        self.assertEqual(tuple(k for k in v2.GRANTABLE_V2 if k != 'payments.view' and k not in v2.POWER_KEYS_V2),
+                         tuple(v2.ORG_ADMIN_V2))
 
     def test_stored_v2_reads_nothing_for_an_org_admin(self):
         # S6c (TD-632): the lead tier is the open Organisation admin membership, so a saved, joined row.
@@ -198,9 +208,10 @@ class TheLabelSeatsNobody(TestCase):
     def test_a_stored_v2_key_seats_at_admins_and_an_unstorable_one_does_not(self):
         rev = make_admin('reviewer', owning_org=self.org, permissions=['review', 'sponsors.view'])
         self.assertTrue(st.in_admins(rev))
-        bad = make_admin('reviewer', owning_org=self.org, permissions=['review', 'billing.edit'])
+        # TD-965: `billing.edit` is storable now; an alias spelling (`payments.prepare`) still is not
+        bad = make_admin('reviewer', owning_org=self.org, permissions=['review', 'payments.prepare'])
         self.assertFalse(st.in_admins(bad))
-        self.assertNotIn('billing.edit', v2.effective_v2(bad))
+        self.assertNotIn('payments.prepare', v2.effective_v2(bad))
 
     def test_an_inactive_row_sits_nowhere(self):
         a = make_admin('admin', owning_org=self.org, is_active=False,

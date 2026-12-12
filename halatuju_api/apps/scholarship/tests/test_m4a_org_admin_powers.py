@@ -188,7 +188,9 @@ class TheEditor(TestCase):
     def test_the_card_serves_the_switch_and_its_list(self):
         body = authed_client(self.boss).get(_url(self.lead)).json()
         self.assertEqual(body['org_admin_powers'],
-                         {'held': True, 'powers': [code for code, _g in v2.ORG_ADMIN_POWERS]})
+                         {'held': True, 'powers': [code for code, _g in v2.ORG_ADMIN_POWERS],
+                          # TD-965: which switch gives each power to a team member (none: stays theirs)
+                          'given_as': {code: list(keys) for code, keys in v2.POWER_GIVEN_AS.items()}})
         self.assertIsNone(authed_client(self.lead).get(_url(self.member)).json()['org_admin_powers'])
 
     def test_a_team_row_is_refused_the_key(self):

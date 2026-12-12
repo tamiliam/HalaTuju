@@ -43,15 +43,16 @@ def may_read_invoices(admin):
 
 def may_read_billing(admin):
     """The usage and build-hours reads (`AdminBillingUsageView`, `AdminOrgBuildHoursView.get`):
-    `billing.view` (M3b G7). Paying the bill is `billing.edit` (O15): `may_write_billing`."""
+    `billing.view` (M3b G7). Paying the bill is `billing.approve` (O15; TD-965): `may_write_billing`."""
     return staff_tables.opens_door(admin, 'billing_read')
 
 
 def may_write_billing(admin):
     """Act on the bill (O15): declare a payment against an invoice (`AdminInvoiceDeclarationView`
-    'declare') and write the bill-to (`AdminOrgBillingDetailsView.post`): `billing.edit`. The key is
-    NEVER_GRANTABLE: an organisation admin holds it by role (`LEAD_BY_ROLE_V2`) and a super holds every
-    key, so a team member given `billing.view` reads the bill but cannot act on it (NAVKEYS review).
+    'declare') and write the bill-to (`AdminOrgBillingDetailsView.post`): `billing.approve` (TD-965). An organisation
+    admin holds it through Organisation admin powers (`LEAD_BY_ROLE_V2`), a super holds every key, and since
+    TD-965 a team member holds it when given "Pay the HalaTuju bill"; `billing.view` alone reads the bill but
+    cannot act on it (NAVKEYS review).
     The reads stay on `billing.view` (`may_read_invoices`, `may_read_billing`)."""
     return staff_tables.opens_door(admin, 'billing_write')
 
@@ -128,9 +129,13 @@ def may_approve_platform_sponsors(admin):
     are platform-level — a `Sponsor` and a `SponsorTermsVersion` belong to no organisation — so they reach
     every one (D6). A team member GRANTED the key accepts sponsors into their own organisation's gifts
     (`AdminSponsorMembershipView`, fenced by gift) and nothing platform-wide. Every organisation admin
-    keeps exactly what they had."""
+    keeps exactly what they had.
+
+    TD-965 (owner 12 Dec): the power can be GIVEN — "Approve sponsors from the HalaTuju platform"
+    (`sponsors.platform_approve`, door `sponsors_platform`). Giving it never takes it from the org admin."""
     from apps.courses import staff_permissions as sp
-    return may_vet_sponsors(admin) and bool(admin.is_super or sp.holds_org_admin_powers(admin))
+    return may_vet_sponsors(admin) and bool(
+        admin.is_super or sp.holds_org_admin_powers(admin) or staff_tables.opens_door(admin, 'sponsors_platform'))
 
 
 def may_correct_vircle_id(admin):

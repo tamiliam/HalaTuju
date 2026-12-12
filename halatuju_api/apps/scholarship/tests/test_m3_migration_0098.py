@@ -25,7 +25,8 @@ OLD = list(sp.ORG_ADMIN_KEYS)
 #: M3c (D5): `scholars.approve` joined the live set after 0098; migration 0099 appends it, so 0098's own
 #: planned list is the live set without it (`test_m3c_migration_0099` holds the two together).
 #: TD-921 ("921 ok"): `students.manage` joined the live set later still; migration 0106 adds it.
-M3C_KEYS = ('scholars.approve', 'students.manage')
+M3C_KEYS = ('scholars.approve', 'students.manage',
+            'settings.view', 'programmes.view')   # TD-965: courses 0107's Views, after this step
 FULL = [*sp.ORG_ADMIN_KEYS, *(k for k in v2.ORG_ADMIN_V2 if k not in M3C_KEYS)]
 REVIEWING = ['review', *FULL]
 

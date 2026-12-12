@@ -204,8 +204,13 @@ DOOR_KEYS = {
     'decide':             ('students.approve',),                # turn down a shortlisted applicant (TD-921: reject only)
     'manage_applications': ('students.manage',),                # close before / after award, reopen (TD-921)
     'sponsor_vet':        ('sponsors.approve',),                # vet, accept into a gift, publish terms (G6)
+    # TD-965: the platform half of vetting (a sponsor account, the sponsor terms; `may_approve_platform_sponsors`),
+    # beside Organisation admin powers, which bring the key (`effective_v2`).
+    'sponsors_platform':  ('sponsors.platform_approve',),
     'billing_read':       ('billing.view',),                    # usage, build hours, invoices (G7)
-    'billing_write':      ('billing.edit',),                    # declare a payment, write the bill-to (O15, NAVKEYS)
+    # TD-965 (owner 12 Dec): paying the bill is its own switch, "Pay the HalaTuju bill" (was `billing.edit`,
+    # which is now the page's general Change and opens nothing yet). Same holders: both came with the powers.
+    'billing_write':      ('billing.approve',),                 # declare a payment, write the bill-to (O15, NAVKEYS)
     'requests_read':      ('requests.view',),                   # the Requests area's reads (G8)
     'requests_write':     ('requests.edit',),                   # raise, answer, defer, modify, comment (G8)
     'requests_decide':    ('requests.approve',),                # approve / decline a quote (G8, O15)

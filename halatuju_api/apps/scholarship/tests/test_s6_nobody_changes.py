@@ -145,6 +145,11 @@ def served(a):
             'tables': list(st.tables(a))}
 
 
+#: Keys added to the catalogue after the frozen file was written (TD-921, TD-965).
+LATER_KEYS = ('students.manage', 'team.edit', 'sponsors.platform_approve', 'billing.approve', 'settings.view',
+              'programmes.view')
+
+
 class NobodyChangesAcrossTheInviteOrderTest(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -154,7 +159,8 @@ class NobodyChangesAcrossTheInviteOrderTest(TestCase):
     def read(self):
         # TD-921 (owner "921 ok", 6 Dec 2026): the new switch `students.manage` is in the organisation admin's
         # set (and a super's every key), so it is taken out before the compare; it moves nothing else.
-        return {n: {k: [x for x in v if x != 'students.manage'] for k, v in
+        # TD-965 (owner 12 Dec 2026): likewise the five new keys an organisation admin and a super now hold.
+        return {n: {k: [x for x in v if x not in LATER_KEYS] for k, v in
                     served(PartnerAdmin.objects.get(pk=a.pk)).items()} for n, a in self.people.items()}
 
     def test_every_signed_in_row_reads_as_it_did_before_the_invite_order(self):

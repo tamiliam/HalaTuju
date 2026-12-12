@@ -529,7 +529,7 @@ class AdminOrgBillingDetailsView(_InvoiceBase):
         admin, org, err = self._org(request)
         if err:
             return err
-        # The READ above is `billing.view`; WRITING where the bill goes is `billing.edit` (O15), held
+        # The READ above is `billing.view`; WRITING where the bill goes is `billing.approve` (O15, TD-965), held
         # by an organisation admin by role and by a super. Asked after `_org`, so another tenant's
         # code still answers the fence's 404, never a 403 that confirms it exists.
         from .. import surface_gates

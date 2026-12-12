@@ -170,16 +170,24 @@ def not_held(asked, by):
     only keys of the organisation admin's set (`ORG_ADMIN_SET`) and, since S2 / M4a (owner Q3), the
     Payments switches (`MONEY_KEYS`) count; a super gives anything. An old key opens through `resolve`, a
     v2 page key through `effective_v2`; Organisation admin powers counts as holding `MONEY_GIVE` (never
-    Check). In the order asked."""
+    Check). In the order asked.
+
+    TD-965 (owner 12 Dec): the org admin's powers can be given (`POWER_KEYS_V2`). Organisation admin powers
+    counts as holding them (`effective_v2` adds them); anybody else gives one only when it opens for them.
+    Somebody WITHOUT the powers (a team member given `team.edit`, from Phase A2) gives ONLY what they hold,
+    every key counted (`review` and `award_withdraw_request` too); the powers' exemptions stay as before."""
     from apps.courses import staff_permissions as sp
     v2 = _v2()
     if by is None or by.is_super:
         return []
     old, page = set(sp.resolve(by)), set(v2.effective_v2(by))
-    if sp.holds_org_admin_powers(by):
+    powers = sp.holds_org_admin_powers(by)
+    if powers:
         old.update(MONEY_GIVE)
-    return [k for k in asked if (k in v2.ORG_ADMIN_SET or k in MONEY_KEYS)
-            and k not in (old if k in sp.CATALOGUE else page)]
+
+    def counted(k):
+        return (not powers or k in v2.ORG_ADMIN_SET or k in v2.POWER_KEYS_V2 or k in MONEY_KEYS)
+    return [k for k in asked if counted(k) and k not in (old if k in sp.CATALOGUE else page)]
 
 
 def v2_editor(target, by=None):
@@ -202,8 +210,11 @@ def v2_editor(target, by=None):
     lead = sp.is_lead_tier(target)
     return {'v2_keys': groups, 'v2_held': list(stored_page_keys(target)),
             # S2 / M4a (owner Q1): an org admin card's Organisation admin powers switch and its plain list.
+            # TD-965: + each power's key(s) that give it (`POWER_GIVEN_AS`; empty = the org admin's alone).
             'org_admin_powers': ({'held': sp.org_admin_powers_on_record(target),
-                                  'powers': [code for code, _gates in v2.ORG_ADMIN_POWERS]} if lead else None),
+                                  'powers': [code for code, _gates in v2.ORG_ADMIN_POWERS],
+                                  'given_as': {code: list(keys) for code, keys in v2.POWER_GIVEN_AS.items()}}
+                                 if lead else None),
             'v2_preset': list(v2.ORG_ADMIN_V2 if lead else v2.V2_PRESETS.get(sp.label_of(target.role), ())),
             # M3c (A12): today's keys the viewer cannot give (the v2 ones carry 'not_held').
             'keys_not_held': not_held(editable_keys(), by),
@@ -364,7 +375,8 @@ def plan_change(target, asked, *, by=None):
     if lead and isinstance(asked, (list, tuple)):
         # S2 / M4a: the card serves an organisation admin's `manage_team` (`resolve`) and sends it back; it
         # comes with the powers key (`_lead_after`), so it is not "given" here and never refused `lead_tier`.
-        asked = [k for k in asked if k not in sp.LEAD_BY_ROLE]
+        # TD-965: the same for the page keys the powers bring (`POWER_KEYS_V2`): served as held, never stored.
+        asked = [k for k in asked if k not in sp.LEAD_BY_ROLE and k not in _v2().POWER_KEYS_V2]
     after = asked_set(asked)
     before = held_set(target)
     if lead:

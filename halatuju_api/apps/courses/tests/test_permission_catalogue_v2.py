@@ -69,20 +69,23 @@ _ADMIN_NO_MONEY = ('invitations.view', 'team.view', 'sources.view', 'sources.edi
                    'spending.edit')
 _ORG_READ = ('invitations.view', 'team.view', 'sponsors.view')
 _EVERY_PAGE_KEY = (
-    'invitations.view', 'invitations.edit', 'team.view', 'sources.view', 'sources.edit',
-    'sponsors.view', 'sponsors.edit', 'sponsors.check', 'sponsors.approve', 'billing.view',
-    'billing.edit', 'requests.view', 'requests.edit', 'requests.approve', 'settings.edit',
+    'invitations.view', 'invitations.edit', 'team.view', 'team.edit', 'sources.view', 'sources.edit',   # TD-965
+    'sponsors.view', 'sponsors.edit', 'sponsors.check', 'sponsors.approve', 'sponsors.platform_approve',
+    'billing.view', 'billing.edit', 'billing.approve', 'requests.view', 'requests.edit', 'requests.approve',
+    'settings.view', 'settings.edit',
     'students.view', 'scholars.view', 'scholars.approve', 'students.edit', 'students.approve', 'contracts.view',
     'contracts.edit', 'students.manage',   # TD-921 ("921 ok"): Manage applications, the fifth tier
-    'programmes.edit', *_ENGAGEMENT_ALL, 'payments.view', 'payments.prepare', 'payments.check',
+    'programmes.view', 'programmes.edit', *_ENGAGEMENT_ALL, 'payments.view', 'payments.prepare', 'payments.check',
     'payments.approve', 'spending.view', 'spending.edit')
 #: M4a (TD-620, owner-ruled): an organisation admin no longer holds the four money keys by role (nothing
 #: read them); Organisation admin powers give `organisation.admin` and `payments.view` instead.
 _M4A_DISPLAY_ONLY = {'payments.prepare', 'payments.check', 'payments.approve', 'sponsors.check'}
 _ORG_ADMIN_KEYED = {*(set(_EVERY_PAGE_KEY) - _M4A_DISPLAY_ONLY), 'organisation.admin'}
 #: ... and with the powers off: no Payments, no bill, no request approvals (the powers' own keys).
+#: TD-965: the powers' keys are `POWER_KEYS_V2` (+ `team.edit`, `billing.approve`, `sponsors.platform_approve`).
 _ORG_ADMIN_UNKEYED = set(_EVERY_PAGE_KEY) - _M4A_DISPLAY_ONLY - {'payments.view', 'billing.edit',
-                                                                 'requests.approve'}
+                                                                 'requests.approve', 'team.edit',
+                                                                 'billing.approve', 'sponsors.platform_approve'}
 
 #: shape -> (today's `resolve()` tuple, the hand-written v2 set). Set order does not matter.
 GOLDEN_V2 = {
@@ -158,7 +161,7 @@ class Vocabulary(TestCase):
     def test_the_catalogue_is_the_approved_list(self):
         self.assertEqual(set(v2.CATALOGUE_V2), set(_EVERY_PAGE_KEY))
         self.assertEqual(v2.HATS, ('review', 'qc'))
-        self.assertNotIn('team.edit', v2.V2_KEYS)          # ruling: not offered in T5
+        self.assertIn('team.edit', v2.V2_KEYS)             # TD-965 (owner 12 Dec): the manage_team power, givable
         self.assertNotIn('manage_team', v2.V2_KEYS)        # stays lead-tier only
         self.assertEqual(v2.CATALOGUE_V2['programmes.edit'][:2], (v2.PROGRAMME, 'programme_settings'))
 
@@ -168,7 +171,9 @@ class Vocabulary(TestCase):
             'programmes.edit', 'invitations.edit', 'sponsors.approve', 'billing.view', 'billing.edit',
             'requests.view', 'requests.edit', 'requests.approve', 'settings.edit', 'contracts.view',
             'contracts.edit', 'students.edit', 'students.approve',   # M3c D5
-            'students.manage'})                                        # TD-921 ("921 ok")
+            'students.manage',                                         # TD-921 ("921 ok")
+            # TD-965 (owner 12 Dec): the givable powers and the two Settings Views; no preset grants them
+            'team.edit', 'billing.approve', 'sponsors.platform_approve', 'settings.view', 'programmes.view'})
         # S4 (declared): `scholars.approve` left the set; 0101 stores it on every View scholars holder's row.
         self.assertFalse(v2.CATALOGUE_V2['scholars.approve'][3])
 
@@ -180,8 +185,12 @@ class Vocabulary(TestCase):
                 self.assertFalse(any(i.endswith(('.edit', '.check', '.prepare')) for i in implied))
         self.assertEqual(v2.IMPLIES['sponsors.approve'], ('sponsors.view',))
         self.assertEqual(v2.IMPLIES['payments.prepare'], ('payments.view',))
-        self.assertNotIn('settings.edit', v2.IMPLIES)      # no settings.view to imply
-        self.assertNotIn('programmes.edit', v2.IMPLIES)    # the gift cards are the "always" landing
+        # TD-965: each Settings page has a View now, which its Change implies (courses 0107 stores it too)
+        self.assertEqual(v2.IMPLIES['settings.edit'], ('settings.view',))
+        self.assertEqual(v2.IMPLIES['programmes.edit'], ('programmes.view',))
+        self.assertEqual(v2.IMPLIES['team.edit'], ('team.view',))
+        self.assertEqual(v2.IMPLIES['billing.approve'], ('billing.view',))
+        self.assertEqual(v2.IMPLIES['sponsors.platform_approve'], ('sponsors.view',))
         self.assertEqual(v2.with_implied_views(['requests.approve']),
                          ('requests.view', 'requests.approve'))
 
@@ -617,7 +626,8 @@ class DoorKeysTable(TestCase):
             'decide': ('students.approve',), 'sponsor_vet': ('sponsors.approve',),
             # TD-921 ("921 ok"): close (before / after award), reopen, cancel-reopen on their own switch.
             'manage_applications': ('students.manage',),
-            'billing_read': ('billing.view',), 'billing_write': ('billing.edit',),
+            # TD-965 (owner 12 Dec 2026): paying the bill is its own switch, `billing.approve`.
+            'billing_read': ('billing.view',), 'billing_write': ('billing.approve',),
             'requests_read': ('requests.view',),
             'requests_write': ('requests.edit',), 'requests_decide': ('requests.approve',),
             'contracts_read': ('contracts.view',), 'contracts_write': ('contracts.edit',),
@@ -627,6 +637,8 @@ class DoorKeysTable(TestCase):
             'payments_read': ('payments.view',),
             # S3 / M4b: the credit checker's seat; sponsor terms and emails read on `.view` (owner Q-D, TD-498).
             'credits_check': ('sponsors.check',),
+            # TD-965: approving the platform's sponsors, givable as its own switch.
+            'sponsors_platform': ('sponsors.platform_approve',),
             'sponsor_terms_read': ('sponsors.view',), 'sponsor_emails_read': ('sponsors.view',),
             # P3 (TD-966, owner 8 Dec 2026): the invitation wording reads on Invitations View.
             'invitations_read': ('invitations.view',),

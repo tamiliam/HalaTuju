@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: TD-965 sprint Phase A1 - the organisation admin's powers become givable (2026-12-12, API only, not live)
+
+- **New v2 keys** (all lead-only, no preset change): `team.edit`, `billing.approve` (pay the HalaTuju bill), `sponsors.platform_approve` (approve sponsors from the platform), `settings.view`, `programmes.view`. New tier `platform_approve`.
+- **Givable powers.** `NEVER_GRANTABLE` is empty: `billing.edit` and `requests.approve` can be given. Each Organisation admin power maps to the switch that gives it (`POWER_GIVEN_AS`, served on the card's `org_admin_powers.given_as`); `payment_fallback` stays with the organisation admin. The power keys are held through the powers and never stored on an organisation admin's row. Ceiling: an organisation admin gives any power key; anybody else only what they hold.
+- **Doors moved:** paying the bill (`billing_write`: declare a payment, write the bill-to) asks `billing.approve` (was `billing.edit`); approving platform sponsors also opens for `sponsors.platform_approve` (new door `sponsors_platform`). Same-organisation fence unchanged.
+- **Migration `courses/0107_store_settings_views`** (additive data, reversible): stores `settings.view` / `programmes.view` beside `settings.edit` / `programmes.edit` on every staff list holding the Change, one audit row per row changed.
+- Tests: new `apps/scholarship/tests/test_td965_givable_powers.py`; pins updated in the catalogue, stored-v2, save, granting, M4a and migration tests; the fixture factory applies 0107 (`pre_td965=True` stops before it).
+
 ### feat: S6e sprint part 1c-web - the mentor file and list on served data, My students removed from the web (2026-12-12, not live)
 
 - **List (d):** the columns follow the served `scope` ('mentor' is the mentor view), never `acts_as_mentor`; the Intake dropdown reads the served `intakes`; a Status sort is offered in scope 'all' only. `mentee_ids` is typed, not yet used.

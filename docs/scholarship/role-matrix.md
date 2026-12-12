@@ -104,6 +104,17 @@ parent's contact, creating / editing / cancelling runs (never signing as maker),
 **only under the per-run fallback** (nobody eligible holds `payments_approve`). Org admins stay OFF the
 Reviewers tab although the tier holds `qc` (owner, 2026-10-19).
 
+**Givable powers (TD-965 Phase A, owner 12 Dec 2026; API only, not live):** the organisation admin's powers can
+now be GIVEN to a team member, each on its own switch, and giving one never takes it from the organisation admin
+(`staff_permissions_v2.POWER_GIVEN_AS`, `POWER_KEYS_V2`): `manage_team` -> `team.edit`; `pay_bill` -> `billing.approve`
+(declare a payment, write the bill-to; was `billing.edit`); `approve_requests` -> `requests.approve`;
+`payment_runs` -> `payments.view` + `payments_prepare`; `platform_sponsors` -> `sponsors.platform_approve` (with
+`sponsors.approve`; vetting a sponsor ACCOUNT and publishing sponsor terms reach every organisation, D6);
+`credit_approve` and `vircle_id` -> `payments_approve`. STAYS with the organisation admin: `payment_fallback` and
+inviting an Admin. An organisation admin may give any power key; anybody else gives only what they hold. The
+power keys are never stored on an organisation admin's row (they come with Organisation admin powers). The
+`team.edit` doors (the Team-page actions) still ask `manage_team` until Phase A2.
+
 **Team tables T1 (owner, 2026-11-03, option B; `apps/courses/staff_tables.py`):** a team member holding an
 ADMIN key (`see_all`, `scholars`, `spending`, `payments_*`; `see_all` beside `qc` does not count) also sits at the Admins table,
 and opens the organisation READ pages the `admin` / `finance` presets open — Organisation, Invitations, People,
