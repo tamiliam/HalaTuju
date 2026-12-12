@@ -99,8 +99,8 @@ export type {
 // A mentor's own students (student maintenance S7c).
 
 // The referral organisations a student arrives through, and witness assignment.
-export { getOrgs, getSources, getSourceNames, updateSource, assignWitness } from './admin-api/sources'
-export type { OrgItem, SourceItem, SourcePerson } from './admin-api/sources'
+export { getOrgs, getSources, getSourceNames, updateSource, assignWitness, getWitnessChoices } from './admin-api/sources'
+export type { OrgItem, SourceItem, SourcePerson, WitnessChoice } from './admin-api/sources'
 
 // The partner, reviewer, invitation and sponsor e-mail templates an officer authors.
 export {

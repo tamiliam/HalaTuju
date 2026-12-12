@@ -124,11 +124,10 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   const isSuper = effectiveRole(role) === 'super'
   // Assignment (F7): the server's door `assign` (`students.edit`, M3c list W) — an org admin's own reviewers.
   const canAssign = holdsDoor(role, 'assign')
-  // Sources / witness-org management: super + admin + org_admin (owner 2026-07-19). Distinct from
-  // canAssign (reviewer assignment stays super/org_admin) — the Admin role manages sources/witness.
-  // Sprint M2b (D11): on the server's door — the witness endpoint is `_SourcesBase` (door `sources`,
-  // `sources.edit`), read from the served `page_keys`. TD-623: no role fallback.
-  const canManageSources = holdsDoor(role, 'sources')
+  // The Witness card: the Applications page's own Change (owner, 12 Dec 2026, P1 / TD-967) — the server's
+  // door `students_write` (`students.edit`), read from the served `page_keys`. It asked Sources Change
+  // (`sources.edit`) before. TD-623: no role fallback.
+  const canSetWitness = holdsDoor(role, 'students_write')
   const [app, setRawApp] = useState<AdminScholarshipDetail | null>(null)
   // ⚠ #75 re-check 3 (TD-216 class): where `id` changes in place (the prop path; production remounts on a
   // new `[id]`, see above), a request sent for the case before could land after the next one loaded.
@@ -197,7 +196,8 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   const verdict = useVerdict(ctx, genLang)
   const interview = useInterview(ctx)
   const requests = useRequests(ctx)
-  const postAward = usePostAward(ctx, canManageSources)
+  // The witness door also asks the case's own write scope (P1 fix round 1): the served `can_write`, never derived.
+  const postAward = usePostAward(ctx, canSetWitness && canWrite)
   const { officerVerdict, loadVerdictState } = verdict
   // A reply that may change the assessment (a reject before interview, a Cancel decline, an IC
   // re-check): put it on the page AND reload the ONE assessment box from it (owner 23 Nov). The

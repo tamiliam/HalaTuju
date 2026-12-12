@@ -1734,18 +1734,31 @@
   },
   {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/witness/",
-   "method": "patch",
+   "method": "get",
    "allow": [
     "super",
-    "org_admin_a",
-    "admin_a"
+    "org_admin_a"
    ],
    "hide": [
     "org_admin_b"
    ],
    "object": "app_a",
    "flags": [],
-   "note": "object app_a: reached by super, org_admin_a, admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "P1 (TD-967, 12 Dec 2026): the Witness card choices, same door as the PATCH (students.edit + organisation fence)"
+  },
+  {
+   "route": "api/v1/admin/scholarship/applications/<int:pk>/witness/",
+   "method": "patch",
+   "allow": [
+    "super",
+    "org_admin_a"
+   ],
+   "hide": [
+    "org_admin_b"
+   ],
+   "object": "app_a",
+   "flags": [],
+   "note": "object app_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b. P1 (TD-967, 12 Dec 2026): asks students.edit, so admin_a (Sources Change, no Applications Change) is refused"
   },
   {
    "route": "api/v1/admin/scholarship/assignable-admins/",
@@ -4409,14 +4422,15 @@
    "method": "post",
    "allow": [
     "super",
-    "org_admin_a"
+    "org_admin_a",
+    "admin_a"
    ],
    "hide": [
     "org_admin_b"
    ],
    "object": "source_a",
    "flags": [],
-   "note": "object source_a: reached by super, org_admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object source_a: reached by super, org_admin_a, admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b. P1 (TD-964 ii, 12 Dec 2026): the Sources page Remove asks sources.edit + organisation fence"
   },
   {
    "route": "api/v1/admin/source/applications/",

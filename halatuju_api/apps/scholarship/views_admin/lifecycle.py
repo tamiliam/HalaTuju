@@ -31,23 +31,44 @@ def _tranche_refusal(admin, app):
     return Response({'error': 'tranche_needs_payments', 'code': 'tranche_needs_payments'},
                     status=status.HTTP_403_FORBIDDEN)
 
-from .sources import _SourcesBase
-
-
-class AdminApplicationWitnessView(_SourcesBase):
+class AdminApplicationWitnessView(_AdminBase):
     """PATCH .../admin/scholarship/applications/<pk>/witness/ {witness_org: <code|id|null>} —
     assign (or clear) the witness-organisation OVERRIDE for a (typically sourceless) application.
     NULL/'' clears the override (bursary witness resolution then falls back to the source THIS
-    application named, else straight to the Foundation countersignature — sources Sprint C)."""
-    def patch(self, request, pk):
-        admin, err = self._sources_admin(request)
+    application named, else straight to the Foundation countersignature — sources Sprint C).
+    GET serves the card's choices: `{sources: [{id, code, name}]}`.
+
+    TD-967 (owner, 12 Dec 2026): the Witness card sits on the Applications case page, so both methods
+    ask THAT page's own `students.edit` (`surface_gates.may_work_students`), no longer Sources Change.
+    The choices come from here, not from the Sources list, so a `students.edit` holder without
+    `sources.view` can use the card; nothing about sources is widened (the list is this application's
+    own organisation's switched-on sources, the set the card offered, and only id, code and name)."""
+
+    def _witness_case(self, request, pk):
+        """`(app, admin, error)`: the Applications page's own case-write gate first, exactly as its
+        sibling `students.edit` writes (the guardian card, `_guardian_gate`): `_require_app_write`
+        (another organisation's case 404, a same-organisation case outside the caller's write scope 403,
+        `may_write_case`), then the page's key (403). P1 fix round 1."""
+        app, admin, err = self._require_app_write(request, pk)
+        if err:
+            return None, None, err
+        if not surface_gates.may_work_students(admin):   # students.edit (TD-967)
+            return None, None, self._deny_role()
+        return app, admin, None
+
+    def get(self, request, pk):
+        app, _admin, err = self._witness_case(request, pk)
         if err:
             return err
-        app = self._get_application(pk)
-        # Sources Sprint B: another organisation's application is a 404, like every app surface.
-        if app is None or not self._org_allows(admin, app):
-            return Response({'error': 'not_found', 'code': 'not_found'},
-                            status=status.HTTP_404_NOT_FOUND)
+        from ..models import ReferralSource
+        own = (ReferralSource.objects.owned_by(app.owning_organisation_id)
+               .filter(is_active=True, show_in_apply=True).order_by('name', 'pk'))
+        return Response({'sources': [{'id': s.id, 'code': s.code, 'name': s.name} for s in own]})
+
+    def patch(self, request, pk):
+        app, _admin, err = self._witness_case(request, pk)
+        if err:
+            return err
         if 'witness_org' not in request.data:
             return Response({'error': 'witness_org_required', 'code': 'witness_org_required'},
                             status=status.HTTP_400_BAD_REQUEST)

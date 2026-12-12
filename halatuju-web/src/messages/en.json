@@ -9196,7 +9196,7 @@
         "desc": "See the team tables and the Mentors list."
       },
       "sources": {
-        "desc": "Referral sources and the witness override."
+        "desc": "Referral sources and the person who signs in for each."
       },
       "sponsors": {
         "desc": "Sponsor terms, emails and recorded credits."
@@ -9265,7 +9265,7 @@
       },
       "assign": {
         "name": "Give cases to reviewers and nudge them",
-        "desc": "Never to yourself."
+        "desc": "Never to yourself. Also chooses the witness organisation for a student with no source."
       },
       "approveAwards": {
         "name": "Reject applications",

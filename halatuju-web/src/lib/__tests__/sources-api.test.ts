@@ -4,7 +4,7 @@
  * server error `code` — the endpoints are super/org_admin-fenced on the backend.
  */
 import {
-  getSources, updateSource, assignWitness, inviteSource, resendSourceUser, revokeSourceUser,
+  getSources, updateSource, assignWitness, getWitnessChoices, inviteSource, resendSourceUser, revokeSourceUser,
   getSourceApplications, getSourceAgreement, witnessAsSource, getSourceOverview, updateSourceProfile,
 } from '@/lib/admin-api'
 
@@ -68,6 +68,17 @@ describe('Sources admin-api', () => {
     expect(url).toContain('/api/v1/admin/scholarship/sources/5/')
     expect(init.method).toBe('PATCH')
     expect(JSON.parse(init.body!)).toEqual({ show_in_apply: false })
+  })
+
+  // P1 (TD-967, 12 Dec 2026): the Witness card's choices come from the witness route itself.
+  test('getWitnessChoices GETs the witness endpoint with the bearer token', async () => {
+    mockFetch(200, { sources: [{ id: 3, code: 'smc', name: 'SMC' }] })
+    const d = await getWitnessChoices(7, { token: 't' })
+    expect(d.sources).toEqual([{ id: 3, code: 'smc', name: 'SMC' }])
+    const [url, init] = call()
+    expect(url).toContain('/api/v1/admin/scholarship/applications/7/witness/')
+    expect(init.method ?? 'GET').toBe('GET')
+    expect(init.headers?.Authorization).toBe('Bearer t')
   })
 
   test('assignWitness PATCHes the witness endpoint with a code, then clears with null', async () => {

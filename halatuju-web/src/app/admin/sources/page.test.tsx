@@ -17,7 +17,7 @@ jest.mock('@/lib/i18n', () => ({
   useT: () => ({ t: (k: string, vars?: Record<string, string>) =>
     vars ? `${k}|${Object.values(vars).join(',')}` : k }),
 }))
-let mockRole: { role: string; is_super_admin: boolean } = { role: 'org_admin', is_super_admin: false }
+let mockRole: { role: string; is_super_admin: boolean; page_keys?: string[] } = { role: 'org_admin', is_super_admin: false }
 jest.mock('@/lib/admin-auth-context', () => ({
   useAdminAuth: () => ({ token: 'tok', role: jest.requireActual('@/test/staffPresets').withServedPageKeys(mockRole) }),
 }))
@@ -348,10 +348,22 @@ describe('the source\'s person, and Remove (I2)', () => {
     expect(screen.queryByText('admin.sources.person.remove')).toBeNull()
   })
 
-  it('offers Admin — who does not invite sources — the person but no Remove', async () => {
+  // P1 (owner, 12 Dec 2026, TD-964 (ii)): Remove on THIS page answers to Sources Change (`sources.edit`),
+  // no longer Invitations Change. The Admin preset holds Sources Change, so it now removes here.
+  it('offers Admin — who holds Sources Change — the person and Remove', async () => {
     mockRole = { role: 'admin', is_super_admin: false }
     await shown()
+    expect(within(screen.getByTestId('source-person-row-muet')).getByText('admin.sources.person.remove')).toBeTruthy()
+  })
+
+  it('offers no Remove to a viewer with Invitations Change but no Sources Change', async () => {
+    // The page itself opens by Sources Change, so this viewer meets its refusal and never a Remove.
+    mockRole = { role: 'org_admin', is_super_admin: false,
+      page_keys: ['sources.view', 'invitations.view', 'invitations.edit'] }
+    render(<SourcesPage />)
+    expect(await screen.findByText('admin.sources.superRequired')).toBeTruthy()
     expect(screen.queryByText('admin.sources.person.remove')).toBeNull()
+    expect(mockApi.revokeSourceUser).not.toHaveBeenCalled()
   })
 })
 
