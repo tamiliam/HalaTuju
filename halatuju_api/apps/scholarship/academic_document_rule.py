@@ -183,11 +183,27 @@ def _held_of(application):
     return (_courses().results_held(profile) or 'spm') if profile else 'spm'
 
 
-def document_rule_answer(application, slip_doc=None, higher_doc=None, rows=(), *, waiting=False):
+def one_group_tree(tree, group):
+    """``tree`` with its results section cut down to the ONE group of ``route`` ``group`` (judged alone),
+    every other section kept; None when the results section names no such group. Read-only: a new dict."""
+    sec = criteria.section(tree, 'results')
+    if not sec:
+        return None
+    _mode, groups = criteria._mode(sec)
+    picked = [g for g in (groups or ()) if isinstance(g, dict) and g.get('route') == group]
+    if not picked:
+        return None
+    return {**tree, 'all': [{'section': 'results', 'all': picked} if s is sec else s
+                            for s in tree.get('all', [])]}
+
+
+def document_rule_answer(application, slip_doc=None, higher_doc=None, rows=(), *, waiting=False, group=None):
     """True (Rule not met), False (passes) or None (cannot say) for the Academic card. ``rows`` are the
     card's chip rows ``(field, status, reason, capped)``; a red Name or Type among them gives None.
     ``waiting`` (any of the card's documents still being read) gives None too (review r1 nit 3): a
-    document still being read never blocks, so no Rule not met is judged until every read is in."""
+    document still being read never blocks, so no Rule not met is judged until every read is in.
+    ``group`` ('spm' / 'post_spm'): judge that results group ALONE (an either-or route's own group, P2b2
+    review r1 finding 3); None when the gift's results rule has no such group."""
     if waiting or _red_name_or_type(rows):
         return None
     cohort = getattr(application, 'cohort', None)
@@ -197,6 +213,10 @@ def document_rule_answer(application, slip_doc=None, higher_doc=None, rows=(), *
         tree = criteria.tree_of(cohort)
     except criteria.StoredTreeRefused:
         return None
+    if group is not None:
+        tree = one_group_tree(tree, group)
+        if tree is None:
+            return None
     held = _held_of(application)
     pad = _count_pad(tree)
     blank = spm_grades_case(None, None, pad, best=True)

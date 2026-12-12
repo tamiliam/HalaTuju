@@ -5,6 +5,8 @@ import logging
 from rest_framework import serializers
 from .. import doc_chips, doc_chips_student   # the modules, not their names: the dry run's guard patches them here
 from ..models import ApplicantDocument, ResolutionItem
+# What the student's copy leaves out (semester officer-only reads, TD-848 free text), moved unchanged.
+from .documents_student import _student_view, _without_institution, _without_warnings
 
 logger = logging.getLogger(__name__)
 _READ_AT = serializers.DateTimeField()   # one instance, unbound: only its to_representation is used
@@ -15,45 +17,6 @@ AUTHENTICITY_HIDDEN = frozenset({'defect_code'})
 # each exception type in a process logs one error (document id + exception type name only).
 CHIP_FALLBACKS = {'count': 0}
 _CHIP_FALLBACK_LOGGED: set = set()
-
-
-#: The semester result's institution read: the officer's row only (study 3.5), never served to the student.
-#: So is the CGPA's term in the check (review r4, A2: the officer's row; the student gets no new value).
-_OFFICER_ONLY_SEMESTER = ('institution', 'institution_status', 'cgpa_term')
-#: The stored read's officer-only fields: the institution read and its state, and the CGPA's term (review r6).
-_INSTITUTION_FIELDS = ('institution', 'semester_institution_state', 'semester_cgpa_term')
-#: The reader stamp (``vision_fields['semester_reader_inputs']``) is the officer's only: page counts, where the
-#: CGPA came from and the reader's calls. The student is served none of it (review r6).
-_STAMP_KEY = 'semester_reader_inputs'
-
-
-def _student_view(check):
-    """The semester check as the STUDENT is served it: without the institution read, its status or the
-    CGPA's term; the officer's 'check_latest' CGPA status is served as 'read' (no new ask of the student)."""
-    if not isinstance(check, dict):
-        return check
-    out = {k: v for k, v in check.items() if k not in _OFFICER_ONLY_SEMESTER}
-    if out.get('cgpa_status') == 'check_latest':
-        out['cgpa_status'] = 'read'
-    return out
-
-
-def _without_institution(vf):
-    """A copy of ``vision_fields`` without the institution read and its state, the CGPA's term, and the
-    whole reader stamp (review r6). The stored read is untouched."""
-    fields = vf.get('fields')
-    if isinstance(fields, dict) and set(_INSTITUTION_FIELDS) & fields.keys():
-        vf = {**vf, 'fields': {k: v for k, v in fields.items() if k not in _INSTITUTION_FIELDS}}
-    if _STAMP_KEY in vf:
-        vf = {k: v for k, v in vf.items() if k != _STAMP_KEY}
-    return vf
-
-
-def _without_warnings(vf):
-    """TD-848: a copy of ``vision_fields`` without ``warnings``, the model's own free text about the document
-    (it may quote a name, a number or odd wording). The student is served no free text; the officer keeps it.
-    No student chip or check reads it. The stored read is untouched."""
-    return {k: v for k, v in vf.items() if k != 'warnings'} if 'warnings' in vf else vf
 
 
 def _chip_module(audience):
@@ -80,6 +43,24 @@ def _served_chips(instance, data, audience='student'):
             logger.error('doc chips failed for document %s (%s); serving no chips',
                          getattr(instance, 'pk', None), kind)
         return [], 'unread'
+
+
+def _served_card_chips(instance, serializer):
+    """Request #90 P2b2: the key document v1.1 chips of this document (officer payload only), built by the
+    ONE adapter the verdict's card points read (``card_chips``, ruling Q7 a), so the band and the colours
+    the officer sees come from one source. Display only, so it can never break the read: any raise serves
+    None, counted and logged like ``_served_chips`` (the exception TYPE name only, never a value)."""
+    try:
+        from ..card_chips import served_card_chips
+        return served_card_chips(instance, serializer)
+    except Exception as exc:
+        CHIP_FALLBACKS['count'] += 1
+        kind = type(exc).__name__
+        if kind not in _CHIP_FALLBACK_LOGGED:
+            _CHIP_FALLBACK_LOGGED.add(kind)
+            logger.error('card chips failed for document %s (%s); serving none',
+                         getattr(instance, 'pk', None), kind)
+        return None
 
 
 def _read_at(instance):
@@ -238,6 +219,8 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
             if served is not vf:
                 data['vision_fields'] = served
         data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)
+        if self.chip_audience == 'officer':
+            data['card_chips'] = _served_card_chips(instance, self)
         data['read_at'] = _read_at(instance)
         return data
 
@@ -337,10 +320,19 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         from ..pathway_engine import student_offer_check, offer_pathway_switch
         chk = student_offer_check(obj)
         sw = offer_pathway_switch(obj.application) if getattr(obj, 'superseded_at', None) is None else None
-        chk['switched_from'] = ({'programme': sw['from_programme'], 'institution': sw['from_institution']}
-                                if sw else None)
+        chk['switched_from'] = ({'programme': sw['from_programme'], 'institution': sw['from_institution'],
+                                 'confirmed': self._switch_confirmed(obj)} if sw else None)
         chk['start_year_note'] = self._start_year_note(obj)
         return chk
+
+    @staticmethod
+    def _switch_confirmed(obj):
+        """Key document v1.2 line 370 (owner 9 Dec): the student tapped "Use the course on my letter"
+        (``confirmation.confirm_pathway`` writes ``pathway_confirmed_at``) AT OR AFTER this live offer
+        arrived (``uploaded_at``). A confirm made before a newer offer arrived does not count."""
+        at = getattr(getattr(obj, 'application', None), 'pathway_confirmed_at', None)
+        arrived = getattr(obj, 'uploaded_at', None)
+        return bool(at and arrived and at >= arrived)
 
     @staticmethod
     def _start_year_note(obj):

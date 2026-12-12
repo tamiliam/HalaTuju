@@ -18,7 +18,7 @@ from apps.scholarship.services.blockers import document_red_blockers, document_u
 from apps.scholarship.slip_coach import coach_detail
 from apps.scholarship.verdict_ladder import _academic_red_chips
 from apps.scholarship.tests.test_slip_check_matrix import (
-    CORE_ROWS, CORE_TYPED, DEGREE, DIPLOMA_HELD, GENUINE, POST_SPM, PROBABLE, SHORT_ROWS, SPM_HELD, _academic, _app,
+    CORE_ROWS, CORE_TYPED, DEGREE, DIPLOMA_HELD, GENUINE, POST_SPM, SHORT_ROWS, SPM_HELD, _academic, _app,
     _doc, cgpa_read, spm_read)
 
 HELD = {**DIPLOMA_HELD, 'spm_prereq_grades': CORE_TYPED}
@@ -83,7 +83,10 @@ class TertiaryShortRead807(TestCase):
         with mock.patch.object(academic_engine, 'student_slip_check', _without_flag):
             self.assertEqual(readers(), before)
         fact = before[0]
-        self.assertEqual(fact['status'], PROBABLE)
+        # Key doc v1.2, Academic "Each student on their own result: the student's highest result" and principle 9
+        # (a document the gift's rule does not read costs 0): the clean higher results decide, 0 = Certain. The
+        # SPM prerequisite is the course's, not the gift's rule; the reason line still reaches the officer.
+        self.assertEqual((fact['status'], fact['band']), ('verified', 'certain'))
         self.assertIn('academic_grades_unchecked', {i['code'] for i in fact['unresolved']})
 
     def test_a_short_read_that_caught_every_typed_subject_stays_green(self):

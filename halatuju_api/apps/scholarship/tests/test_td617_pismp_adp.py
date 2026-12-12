@@ -21,7 +21,7 @@ from django.test import TestCase, override_settings
 from apps.scholarship import award, higher_owed, results_route
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.tests.test_slip_check_matrix import (
-    GENUINE, MATRIC_HELD, SPM_HELD, SPM_ROWS, STPM_HELD, SUBMITTED, UNSURE, _academic, _app, _doc, spm_read)
+    CERTAIN, GENUINE, MATRIC_HELD, SPM_HELD, SPM_ROWS, STPM_HELD, SUBMITTED, _academic, _app, _doc, spm_read)
 from apps.scholarship.verdict_engine import build_verdict
 
 PIN = pathlib.Path(__file__).resolve().parent / 'fixtures' / 'td617_money_pin.json'
@@ -135,7 +135,10 @@ class UniversityPendidikanUnchanged(TestCase):
                 app = ScholarshipApplication.objects.get(pk=app.pk)
                 self.assertTrue(higher_owed.undeclared(app))
                 fact = _academic(app)
-                self.assertEqual(fact['status'], UNSURE)
+                # Lead rulings 6-9 (#90 P2b2): the key document (card-points-system.html, Academic card)
+                # has no "SPM cap when higher results are owed". Owed after submit is not "needed but
+                # missing": the card scores the clean SPM slip (Certain) and KEEPS the owed reason line.
+                self.assertEqual(fact['status'], CERTAIN)
                 self.assertIn('higher_results_not_declared', {i['code'] for i in fact['unresolved']})
 
 
@@ -178,7 +181,9 @@ class PismpCodeAtUniversityKeepsMain(TestCase):
         self.assertTrue(higher_owed.undeclared(app))
         self.assertEqual(higher_owed.ask_codes(app), {higher_owed.DECLARE_ASK_CODE})
         fact = _academic(app)
-        self.assertEqual(fact['status'], UNSURE)
+        # Lead rulings 6-9 (#90 P2b2, key document Academic card: no SPM cap for owed results): Certain
+        # on the clean SPM slip, the owed reason line kept.
+        self.assertEqual(fact['status'], CERTAIN)
         self.assertIn('higher_results_not_declared', {i['code'] for i in fact['unresolved']})
 
 

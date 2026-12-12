@@ -4,7 +4,7 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.scholarship import doc_chips, doc_chips_offer, doc_chips_student
+from apps.scholarship import doc_chips, doc_chips_income, doc_chips_offer, doc_chips_student
 from apps.scholarship.eval import chip_dry_run
 from apps.scholarship.eval import offer_s4_dry_run as dr
 from apps.scholarship.models import ApplicantDocument
@@ -102,7 +102,7 @@ class ChipDryRunTests(TestCase):
                 chip_dry_run.run_dry(allow_sqlite=True)
 
     def test_the_guard_trips_on_a_direct_call_too(self):
-        for module in (doc_chips, doc_chips_student, doc_chips_offer):
+        for module in (doc_chips, doc_chips_student, doc_chips_offer, doc_chips_income):
             for name in chip_dry_run.public_chip_functions(module):
                 with (self.subTest(module.__name__, name=name),
                       self.assertRaises(chip_dry_run.ChipsRefused) as caught):
@@ -113,6 +113,8 @@ class ChipDryRunTests(TestCase):
     def test_the_guard_covers_every_public_chip_function_not_only_chips_for(self):
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips),
                          ['chips_for', 'fact_chips', 'fact_status', 'pill_for', 'year_chip'])
+        self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_income),           # request #90 P2f1
+                         ['v11_income_proof_rows', 'v11_str_rows', 'v11_support_doc_rows', 'v11_within_limit'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_student),
                          ['chips_for', 'genuineness_note_key', 'pill_for'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_offer),            # chip S7
@@ -134,6 +136,40 @@ class ChipDryRunTests(TestCase):
                 getattr(doc_chips_offer, name)(*args)                    # really runs, no raise
                 with self.assertRaises(chip_dry_run.ChipsRefused), chip_dry_run._chips_refused():
                     getattr(doc_chips_offer, name)(*args)
+
+    def test_only_the_card_adapter_may_reach_the_chip_rows(self):
+        """Lead ruling 10 (#90 P2b2): the card-point bands read the chip rows through ``card_chips`` on
+        purpose, so a chip function reached through that adapter runs for real inside the guard; the same
+        function called by anything else is still refused."""
+        from apps.scholarship import card_chips
+        payload = {'doc_type': 'offer_letter', 'vision_fields': {}, 'authenticity': None,
+                   'pathway_check': {'name': 'match', 'ic': 'match', 'pathway': 'match'}}
+        with mock.patch.object(card_chips, 'doc_payload', lambda doc, s=None: payload):
+            with chip_dry_run._chips_refused():
+                entry, type_red = card_chips.offer_entry(object(), None)   # v11_offer_rows -> offer_rows
+            self.assertEqual(entry['track'], 'offer')
+            self.assertFalse(type_red)
+            self.assertIn('name', [r[0] for r in entry['rows']])
+        with self.assertRaises(chip_dry_run.ChipsRefused), chip_dry_run._chips_refused():
+            doc_chips_offer.v11_offer_rows(payload, payload['pathway_check'])   # not the adapter: refused
+
+    def test_the_guard_really_refuses_the_v11_income_functions_with_real_arguments(self):
+        """Request #90 P2f1: the four v1.2 income functions run for real outside the guard, and are refused
+        inside it, called through the module with real arguments (invented values only)."""
+        slip = {'doc_type': 'salary_slip', 'income_proof_check': {'name_status': 'match'}}
+        str_doc = {'doc_type': 'str', 'str_check': {'name_status': 'match', 'current_status': 'current'}}
+        support = {'doc_type': 'income_support_doc', 'vision_fields': {},
+                   'support_doc_check': {'read_status': 'read', 'name': 'Invented Name'}}
+        calls = {'v11_income_proof_rows': (slip,), 'v11_str_rows': (str_doc,),
+                 'v11_support_doc_rows': (support,),
+                 'v11_within_limit': ([{'amount': 1000, 'state': 'read'}], 5000)}
+        self.assertEqual(set(calls), {n for n in chip_dry_run.public_chip_functions(doc_chips_income)
+                                      if n.startswith('v11_')})
+        for name, args in calls.items():
+            with self.subTest(name):
+                self.assertTrue(getattr(doc_chips_income, name)(*args))   # really runs, no raise, rows out
+                with self.assertRaises(chip_dry_run.ChipsRefused), chip_dry_run._chips_refused():
+                    getattr(doc_chips_income, name)(*args)
 
     def test_the_guard_trips_when_a_verdict_path_calls_year_chip(self):
         from apps.scholarship import verdict_engine

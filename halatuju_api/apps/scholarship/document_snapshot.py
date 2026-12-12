@@ -280,6 +280,22 @@ def latest_doc(application, doc_type, *, member=ANY_MEMBER, members=None):
     return live_docs(application, doc_type, member=member, members=members).first()
 
 
+def latest_superseded_doc(application, doc_type):
+    """The most recently SUPERSEDED document of *doc_type* (newest ``superseded_at``), or ``None``.
+
+    Request #90 P2b2 (the a24 query budget): the course-switch check (``offer_pathway_switch``) runs
+    once per offer chip build inside ``card_chips.card_inputs``, which has a snapshot open; the
+    snapshot already holds the superseded rows (its load is unfiltered), so it answers from them."""
+    rows = _rows(application)
+    if rows is not None:
+        old = [d for d in rows if d.doc_type == doc_type and getattr(d, 'superseded_at', None) is not None]
+        return max(old, key=lambda d: d.superseded_at) if old else None
+    manager = _manager(application)
+    if manager is None:
+        return None
+    return manager.filter(doc_type=doc_type, superseded_at__isnull=False).order_by('-superseded_at').first()
+
+
 def has_live_doc(application, doc_type) -> bool:
     """Whether any LIVE document of *doc_type* is on file (the ``.exists()`` form)."""
     return live_docs(application, doc_type).exists()

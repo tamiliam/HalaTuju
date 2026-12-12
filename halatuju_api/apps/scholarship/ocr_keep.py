@@ -138,10 +138,12 @@ def ids_with_kept_text_like(doc_ids, *, same_as: str = '', markers=(), or_none: 
     corroborating document must not be the card's own page; the rule is
     ``vision.parent_ic_checks.text_like``.) ``or_none`` (1.2.1): also the ids of ``doc_ids`` with no
     stored text (or blank text, or text that folds to nothing, such as punctuation alone), so a
-    caller that drops every id returned fails closed."""
+    caller that drops every id returned fails closed. #88 v2a: page 1 only of a multi-page salary read
+    (`salary_doc.first_page`), the text this check read before."""
     from .genuineness.results_doc import _norm_fold_upper_alnum
+    from .genuineness.salary_doc import first_page
     from .vision.parent_ic_checks import text_like
-    texts = dict(_kept_rows(doc_ids).values_list('document_id', 'text'))
+    texts = {doc_id: first_page(text) for doc_id, text in _kept_rows(doc_ids).values_list('document_id', 'text')}
     out = {doc_id for doc_id, text in texts.items()
            if text_like(text or '', same_as=same_as or '', markers=markers)}
     if or_none:

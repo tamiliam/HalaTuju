@@ -685,7 +685,7 @@ class TestFenceCoverageCompleteness(TestCase):
         'AdminRequestInfoView': 'gate', 'AdminResolutionItemView': 'gate',
         'AdminRecordVerdictView': 'gate', 'AdminReopenDecisionView': 'gate',
         'AdminQcDecisionView': 'gate', 'AdminCancelReopenView': 'gate',
-        'AdminAllowMoreUploadsView': 'gate',   # TD-921 [H]: _scoped_application + may_grant_uploads
+        'AdminAllowMoreUploadsView': 'gate',   # TD-921 [H]: _scoped_application + may_call_grant_uploads
         # A1.13b (TD-198): the maker asks through _scoped_application; a decision / cancel loads the request
         # and answers 404 unless ITS organisation is the caller's, then the chain's same-organisation seat.
         '_WithdrawalBase': 'base — super refused at the door + org-fenced request lookup (_row, 404)',

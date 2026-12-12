@@ -145,7 +145,7 @@
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::own_both",
-      "value": 58
+      "value": 55
     },
     {
       "on": "2026-10-04",
@@ -153,7 +153,7 @@
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::stranger",
-      "value": 62
+      "value": 59
     },
     {
       "on": "2026-10-04",
@@ -161,7 +161,7 @@
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::own_unread",
-      "value": 58
+      "value": 55
     },
     {
       "on": "2026-10-04",
@@ -169,7 +169,7 @@
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::none",
-      "value": 60
+      "value": 57
     },
     {
       "on": "2026-10-04",

@@ -86,9 +86,10 @@ describe('Close follows the served can_close_pre_award at BOTH stages', () => {
 describe('[H] Allow more uploads: the control follows the served can_grant_uploads, and the route is the API\'s', () => {
   const api = adminApi as jest.Mocked<typeof adminApi>
   const slots = { grant_max_each: 4, grant_max_total: 8, slots: [{ doc_type: 'salary_slip', household_member: 'father',
-    request_code: '', uploads: 4, granted: 0, allowed_left: 0, grants: [] }] }
+    request_code: '', uploads: 4, granted: 0, allowed_left: 0, grants: [], grant_open: true, can_grant: true }] }
   const doc = () => buildDocument('salary_slip', { id: 91, household_member: 'father', download_url: null })
-  const grantBtn = () => screen.queryByRole('button', { name: 'admin.scholarship.allowMore.button' })
+  // the link's accessible name names the document (review round 1); this test's t answers the bare key
+  const grantBtn = () => screen.queryByRole('button', { name: 'admin.scholarship.allowMore.linkFor' })
 
   it.each([
     ['super', false, false],
@@ -99,7 +100,7 @@ describe('[H] Allow more uploads: the control follows the served can_grant_uploa
     api.getAllowMoreSlots.mockResolvedValue(slots)
     renderCockpit({ role, writes: { ...WRITER, can_grant_uploads: flag }, stage: 'interviewing', build: { documents: [doc()] } })
     await cockpitLoaded()
-    if (shows) expect(await screen.findByRole('button', { name: 'admin.scholarship.allowMore.button' })).toBeTruthy()
+    if (shows) expect(await screen.findByRole('button', { name: 'admin.scholarship.allowMore.linkFor' })).toBeTruthy()
     else expect(grantBtn()).toBeNull()
     // The slots are fetched only for who is served the flag (the route stays off every other cockpit load).
     expect(api.getAllowMoreSlots).toHaveBeenCalledTimes(shows ? 1 : 0)

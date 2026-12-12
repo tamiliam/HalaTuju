@@ -133,7 +133,8 @@ class ParityChipsAreInTheCatalogTests(SimpleTestCase):
 # serves (``authenticity.status``, the check words). Those are covered by the generator reading the
 # real tables and by the parity-membership test, not by this one.
 CHIP_MODULES = ('doc_chips', 'doc_chips_student', 'doc_chips_academic', 'doc_chips_relationship',
-                'doc_chips_offer', 'doc_chips_identity')
+                'doc_chips_offer', 'doc_chips_identity',
+                'doc_chips_income')          # request #90 P2f1: the v1.2 income rows (shadow), moved out of doc_chips
 TONES = ('verified', 'partial', 'not', 'unknown')
 # helper name -> argument roles, per module (the officer and student helpers have different signatures)
 HELPERS = {
@@ -152,6 +153,8 @@ LABEL_PREFIXES = ('_D', '_I', '_U', '_S', '_L', '_O')
 NOT_CHIP_WORDS = {
     ('checkword', 'warn'): 'tone-variant NAME inside _SUPPORT_TONE (picks a tone; never served)',
     ('checkword', 'info'): 'tone-variant NAME inside _SUPPORT_TONE (picks a tone; never served)',
+    ('reason', 'verified'): "doc_chips_offer.v11_offer_rows tests status in ('unknown', 'verified') (request #90); "
+                            'the tuple rule reads that membership tuple as (status, reason). A tone, never a reason',
 }
 
 

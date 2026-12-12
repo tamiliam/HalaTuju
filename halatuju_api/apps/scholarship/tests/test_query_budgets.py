@@ -132,16 +132,20 @@ class TestTheOfficerApplicantViewQueryBudget(TestCase):
     def setUpTestData(cls):
         cls.budgets = _budgets()
 
-    def _case(self, documents=(), with_source=False):
+    def _case(self, documents=(), with_source=False, as_reviewer=False):
         """An applicant an officer would actually be reading: an org, its gift, a cohort under it,
         a student the real engine shortlists, and the case at `interviewing` — the stage the
         cockpit is open on. The officer is an `org_admin` fenced to that organisation.
-        `with_source`: her application named one of the organisation's sources (sources Sprint C)."""
+        `with_source`: her application named one of the organisation's sources (sources Sprint C).
+        `as_reviewer`: the officer is instead the case's ASSIGNED reviewer (TD-NEW-grant-button-closed-case,
+        review round 1: `may_reopen` short-circuits `may_call_grant_uploads` for an org_admin, so only the
+        assignee walks the reviewer arm of the served `can_grant_uploads`)."""
         org = make_org()
         cohort = make_cohort(programme=make_programme(organisation=org), owning_organisation=org)
         if with_source:
             make_source(org, 'qb-src')
-        app = make_application('interviewing', cohort=cohort,
+        reviewer = make_admin('reviewer', owning_org=org) if as_reviewer else None
+        app = make_application('interviewing', cohort=cohort, reviewer=reviewer,
                                student=make_shortlistable_student(
                                    referral_source='qb-src' if with_source else None))
         assert (app.source_id is not None) == with_source
@@ -150,11 +154,11 @@ class TestTheOfficerApplicantViewQueryBudget(TestCase):
                 application=app, doc_type=doc_type,
                 storage_path=f'test/{app.id}/{doc_type}-{i}.pdf',
                 original_filename=f'test-{doc_type}.pdf')
-        client = authed_client(make_admin('org_admin', owning_org=org))
+        client = authed_client(reviewer or make_admin('org_admin', owning_org=org))
         return client, f'/api/v1/admin/scholarship/applications/{app.id}/'
 
-    def _queries_to_open(self, documents=(), with_source=False):
-        client, url = self._case(documents, with_source)
+    def _queries_to_open(self, documents=(), with_source=False, as_reviewer=False):
+        client, url = self._case(documents, with_source, as_reviewer)
         # One warm-up request first. Django's test client and the auth layer each read a row the
         # FIRST time they are used in a test, and counting those would make the budget depend on
         # what ran before it rather than on what this endpoint does.
@@ -174,6 +178,13 @@ class TestTheOfficerApplicantViewQueryBudget(TestCase):
             f'THE BUDGET — it may only go down (and `test_code_standards.py` refuses to let it go '
             f'up). Find the extra read: the usual cause is a helper that builds a fresh queryset '
             f'inside a loop or inside a function the serializer calls once per field.')
+
+    def test_the_assigned_reviewer_opens_a_bare_applicant_inside_the_same_budget(self):
+        """TD-NEW-grant-button-closed-case, review round 1: the reviewer arm of `can_grant_uploads` (assignee,
+        `review`, own organisation, case stage) is held to the BARE budget; never a new or higher one."""
+        now, limit = self._queries_to_open(as_reviewer=True), self.budgets[BARE]
+        self.assertLessEqual(now, limit, f'The assigned reviewer opening one applicant costs {now} queries; the '
+                                         f'budget is {limit}. ⚠ DO NOT RAISE IT: find the extra read.')
 
     def test_an_applicant_with_a_source_costs_what_a_bare_one_does(self):
         """Sources Sprint C: the cockpit serves the application's `source` (and the old

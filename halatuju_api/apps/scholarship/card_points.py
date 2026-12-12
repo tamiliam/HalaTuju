@@ -1,6 +1,7 @@
 """Card points: the weights and the scale of key document v1.1 (request #90),
-halatuju_api/docs/card-points-system.html. SHADOW in P2a: nothing live calls this module yet; the
-band-shift report (``management/commands/band_shift_report.py``) does. P2b makes the verdict read it.
+halatuju_api/docs/card-points-system.html. LIVE since P2b2: the verdict reads its bands for Identity,
+Academic and Pathway (through ``card_chips.card_scores``, from ``verdict_ladder``); the band-shift report
+(``management/commands/band_shift_report.py``) reads it too.
 
 Pure: it reads chip rows (``(key, status, ...)`` tuples, the chip modules' row shape) and numbers, and
 nothing else. No database, no storage, no AI call, no chip-module import (the rows are handed in).

@@ -22,8 +22,14 @@ function pathway(status: AdminVerdictFact['status'], evidence: string[], unresol
 describe('CONFIDENT_DISQUALIFIERS mirror', () => {
   test('the FE set equals the backend tuple', () => {
     const be = backendDisqualifiers()
-    expect(be.length).toBeGreaterThanOrEqual(5)
+    // Request #90 P2b2 (key document card-points-system.html v1.2): offer_not_official left the set
+    // (a not-official offer is a red Type chip, so Can't verify), so the backend now holds exactly 4.
+    expect(be.length).toBe(4)
     expect([...CONFIDENT_DISQUALIFIERS].sort()).toEqual([...be].sort())
+  })
+  test('#90 P2b2: offer_not_official is no longer a confident disqualifier on either side', () => {
+    expect(CONFIDENT_DISQUALIFIERS.has('offer_not_official')).toBe(false)
+    expect(backendDisqualifiers()).not.toContain('offer_not_official')
   })
   test('IPTS offers (2026-11-18): an IPTS / private-wing offer is a confident disqualifier on both sides', () => {
     expect(CONFIDENT_DISQUALIFIERS.has('pathway_offer_private')).toBe(true)

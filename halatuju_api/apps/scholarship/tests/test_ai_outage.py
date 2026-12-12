@@ -403,7 +403,9 @@ class ADeferredReadAsksTheStudentForNothing(TestCase):
         app = make_application('profile_complete')
         _doc(app, 'offer_letter', vision_fields=dict(_SERVICE_READ))
         pathway = next(f for f in build_verdict(app) if f['fact'] == 'pathway')
-        self.assertEqual(pathway['status'], 'review')
+        # Key doc v1.2, principle: "A document still being read gives no colour. The card shows Waiting. It
+        # never blocks." (0 points, the waiting flag.)
+        self.assertEqual((pathway['waiting'], pathway['points']), (True, 0))
         self.assertEqual([i['code'] for i in pathway['unresolved']], ['offer_not_read_yet'])
         self.assertNotIn('offer_not_read_yet', CODE_TO_TICKET)
         self.assertNotIn('offer_not_read_yet', _ticketable_unresolved(app))

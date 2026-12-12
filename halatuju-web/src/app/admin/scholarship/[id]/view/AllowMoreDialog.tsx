@@ -5,8 +5,10 @@
  *
  *  * `useAllowMoreSlots` fetches the case's upload slots ONCE, and only for who the case detail serves
  *    `can_grant_uploads` to (the route is kept off every other cockpit load).
- *  * `AllowMoreRow` is what the row shows: the limit line, the button, the "N of M extra used" line, the
- *    grant trail.
+ *  * `AllowMoreRow` is what the row shows: the limit line with its "Allow more uploads" link, the "N of M extra
+ *    used" line, the grant trail. Since TD-NEW-grant-button-closed-case (owner, 12 Dec 2026: "no use showing
+ *    them only to deny later") it draws NOTHING for a slot the server serves as not open to a grant
+ *    (`grant_open`: a closed case, locked documents).
  *  * `AllowMoreDialog` is the small box: a number, a reason (10 characters or more), the cap line.
  *
  * ⚠ Nothing here derives a rule. The most per grant, the most in all and what a slot still takes are SERVED
@@ -71,36 +73,40 @@ export function refusalText(e: unknown, t: T): string {
   return t(`admin.scholarship.allowMore.refusal.${key || 'other'}`)
 }
 
-/** What the row adds under a document at (or past) its limit: the limit line + button, or the open-again line,
- *  the "N of M extra used" line and the trail. Draws nothing for a slot that is neither at its limit nor granted. */
-export function AllowMoreRow({ slot, data, t, onAllow }: {
+/** What the row adds under a document at (or past) its limit: "Upload limit reached." with an inline "Allow more
+ *  uploads" link (or, all extras used, the none-left words), or the open-again line; then the "N of M extra used"
+ *  line and the trail. Draws nothing where a grant is not possible now (the served `grant_open`), and nothing
+ *  for a slot that is neither at its limit nor granted. */
+export function AllowMoreRow({ slot, data, t, label, onAllow }: {
   slot: UploadSlot
   data: AllowMoreSlots
   t: T
+  /** The document's own label (the row's title): names the link for a screen reader, one link per document. */
+  label: string
   onAllow: () => void
 }) {
+  if (!slot.grant_open) return null
   const atLimit = slot.allowed_left === 0
   if (!atLimit && slot.granted === 0 && slot.grants.length === 0) return null
-  const canAsk = atLimit && slot.granted < data.grant_max_total
   return (
     <div className="mt-1.5 space-y-1" data-testid={`allow-more-${slot.doc_type}`}>
       {atLimit ? (
-        <p className="rounded-md bg-caution-50 px-2 py-1 text-xs md:text-[11px] font-medium text-caution-800">
-          {t('admin.scholarship.allowMore.limitReached')}
+        <p className="flex flex-wrap items-center gap-x-1 rounded-md bg-caution-50 px-2 text-xs md:text-[11px] font-medium text-caution-800">
+          <span className="py-1">{t('admin.scholarship.allowMore.limitReachedShort')}</span>
+          {slot.can_grant ? (
+            <button type="button" onClick={onAllow} data-testid={`allow-more-link-${slot.doc_type}`}
+              aria-label={t('admin.scholarship.allowMore.linkFor', { doc: label })}
+              className="inline-flex min-h-11 items-center font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800 md:min-h-8">
+              {t('admin.scholarship.allowMore.button')}
+            </button>
+          ) : (
+            <span className="py-1">{t('admin.scholarship.allowMore.noneLeft')}</span>
+          )}
         </p>
       ) : (
         <p className="rounded-md bg-positive-50 px-2 py-1 text-xs md:text-[11px] font-medium text-positive-800">
           {slot.allowed_left === 1 ? t('admin.scholarship.allowMore.openAgainOne') : t('admin.scholarship.allowMore.openAgain', { n: String(slot.allowed_left) })}
         </p>
-      )}
-      {canAsk && (
-        <button type="button" onClick={onAllow}
-          className="min-h-11 rounded-lg border border-primary-300 px-3 text-sm font-medium text-primary-700 hover:bg-primary-50 md:min-h-8 md:text-xs">
-          {t('admin.scholarship.allowMore.button')}
-        </button>
-      )}
-      {atLimit && !canAsk && (
-        <p className="text-xs md:text-[11px] text-ground-500">{t('admin.scholarship.allowMore.noneLeft')}</p>
       )}
       <p className="text-xs md:text-[11px] text-ground-500">
         {t('admin.scholarship.allowMore.given', { granted: String(slot.granted), total: String(data.grant_max_total) })}

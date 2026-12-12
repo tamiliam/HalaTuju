@@ -37,8 +37,9 @@ Slots that predate the counter (no row yet) count their stored copies, supersede
 seeded from those copies the first time it is written (an upload or a Remove), so history is never lost.
 The documents lock is checked first, in the view, exactly as for any upload.
 
-ALLOW MORE UPLOADS (TD-921 [H], closes TD-780). "Manage applications" (`manage_gates.may_grant_uploads`) may
-grant a slot `GRANT_MAX_EACH` (4) more uploads at a time, `GRANT_MAX_TOTAL` (8) in all (TD-921 Q1=A), with a
+ALLOW MORE UPLOADS (TD-921 [H], closes TD-780). "Manage applications", or the assigned reviewer of an open case
+(`manage_gates.may_call_grant_uploads`) may grant a slot `GRANT_MAX_EACH` (4) more uploads at a time,
+`GRANT_MAX_TOTAL` (8) in all (TD-921 Q1=A), with a
 reason (`grant_uploads`). The grants are summed into `DocumentSlotReplaces.granted` (never lowered) and each one
 is logged in `DocumentSlotGrant` (inserted only, never edited or deleted). With G = the slot's `granted`, every
 limit above moves up by G: four becomes 4 + G, the replaces shown 3 + G, the blocker ceiling 8 + G. A grant

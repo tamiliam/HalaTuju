@@ -24,6 +24,10 @@ a confident disqualifier beats everything (`ruleNotMet`); an unreadable higher-r
 (`unverifiable`) on any non-gap status; an other-kind slip (`higher_results_kind_differs` /
 `higher_results_is_spm`) caps a verified or review fact at `unsure`; "Probable needs a green": a review
 fact whose evidence is only soft signals or the "not checked" note is `unsure`.
+
+Request #90 P2b2 (2026-12-10): Identity, Academic and Pathway carry their card-points band on the fact
+(``fact['band']``, key document v1.2) and ``fact_band`` returns it as it is; the rules above now apply to
+Income only (and to a stored verdict built before the switch).
 """
 from __future__ import annotations
 
@@ -58,6 +62,14 @@ HIGHER_RESULTS_UNREADABLE = 'higher_results_unreadable'
 HIGHER_RESULTS_KIND_CODES = frozenset({'higher_results_kind_differs', 'higher_results_is_spm'})
 
 _DISQUALIFIERS = frozenset(CONFIDENT_DISQUALIFIERS)
+#: P2b2 review r1 finding 2: the disqualifiers a verdict built BEFORE the card points (a stored
+#: ``ai_verdict_snapshot`` fact with no ``band`` key) was read with. FROZEN as a literal: it is the set of
+#: the day before P2b2 (today's set plus ``offer_not_official``, which left ``award.CONFIDENT_DISQUALIFIERS``
+#: in P2b2), so a decided case's stored band never moves after the fact. Read ONLY for a fact with no
+#: ``band`` key; a fact that carries its band is read as that band.
+LEGACY_DISQUALIFIERS = frozenset({'income_above_b40_line', 'pathway_funded_or_abroad',
+                                  'pathway_start_year_outside', 'pathway_offer_private',
+                                  'offer_not_official'})
 
 
 def _codes(items) -> set:
@@ -70,10 +82,19 @@ def has_rule_not_met(fact) -> bool:
 
 
 def fact_band(fact) -> str:
-    """The band key of ONE `build_verdict` fact dict (see the module docstring)."""
+    """The band key of ONE `build_verdict` fact dict (see the module docstring).
+
+    Request #90 P2b2: a fact that carries its own ``band`` (Identity, Academic and Pathway, set by the
+    card points in ``verdict_ladder``) is that band, exactly; the status rules below (the disqualifier,
+    the unreadable slip, the other-kind cap, "Probable needs a green") are the card points' job there and
+    stay only for Income and for a verdict built before the switch (a stored snapshot has no ``band``)."""
+    band = fact.get('band')
+    if band in BANDS:
+        return band
     unresolved = _codes(fact.get('unresolved'))
     status = fact.get('status')
-    if unresolved & _DISQUALIFIERS:
+    disqualifiers = _DISQUALIFIERS if 'band' in fact else LEGACY_DISQUALIFIERS   # review r1, finding 2
+    if unresolved & disqualifiers:
         return RULE_NOT_MET
     if status != 'gap' and HIGHER_RESULTS_UNREADABLE in unresolved:
         return UNVERIFIABLE

@@ -112,10 +112,17 @@ class TestIdentity(_Base):
         self.assertEqual(f['status'], 'gap')
         self.assertIn('ic_unreadable', _codes(f['unresolved']))
 
-    def test_service_down_is_review_not_gap(self):
+    def test_service_down_waits_and_is_never_a_red_card(self):
+        # Key document (card-points-system.html), principles "A document still being read gives no
+        # colour. The card shows Waiting" and "What blocks consent": our own IC check service being down
+        # is a system block (ic_service_down), no card shows it. Lead ruling 1 (#90 P2b2, 10 Dec): the
+        # IC costs 0 and the card waits; never Can't verify on our outage.
         _add_ic(self.app, nric='', name='', error='Vision API quota exceeded')
         f = _facts(self.app)['identity']
-        self.assertEqual(f['status'], 'review')
+        self.assertTrue(f['waiting'])
+        self.assertEqual(f['points'], 0)
+        self.assertEqual(f['band'], 'certain')
+        self.assertEqual(f['status'], 'review')          # review r1 finding 1: Waiting is never 'verified'
         self.assertIn('ic_service_down', _codes(f['unresolved']))
 
     def test_address_state_divergence_does_not_downgrade_identity(self):
@@ -148,20 +155,24 @@ class TestAcademic(_Base):
         self.assertEqual(f['status'], 'gap')
         self.assertIn('results_slip_missing', _codes(f['unresolved']))
 
-    def test_slip_present_is_review_with_grades_pending(self):
+    def test_slip_with_no_grade_read_is_cant_verify(self):
         _add_doc(self.app, 'results_slip', student_verdict='ok', name_match='found')
         f = _facts(self.app)['academic']
-        self.assertEqual(f['status'], 'review')  # grades not yet cross-checked (S2)
+        # Key doc v1.2, Academic "Results red (no grade on the slip can be read) 6 Can't verify":
+        # Results red 6 + Subjects amber 1 (Name green, slip IC not captured) = 7.
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 7))
         self.assertIn('results_slip_name_ok', _codes(f['evidence']))
         self.assertIn('grades_unverified', _codes(f['unresolved']))
 
-    def test_slip_name_mismatch_is_probable_via_red_chip(self):
-        # Owner 2026-07-07 red-chip ladder: a slip in a different name is a RED Name chip (−1), no
-        # longer a hard gap — a lone mismatch on a genuine slip lands Probable ('review'). (Still an
-        # application_completeness submission blocker — a separate gate.)
+    def test_slip_name_mismatch_is_a_red_name_chip_cant_verify(self):
+        # A slip in a different name is a RED Name chip. Key doc v1.2 ("Until our reads capture the slip's
+        # IC number"): slip IC No grey, Name weight 2, so Name red 6; with Results red (no grade read) 6 and
+        # Subjects amber 1 = 13, Can't verify. (Still an application_completeness blocker, a separate gate.)
         _add_doc(self.app, 'results_slip', student_verdict='name_mismatch')
         f = _facts(self.app)['academic']
-        self.assertEqual(f['status'], 'review')
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 13))
         self.assertIn('results_slip_name_mismatch', _codes(f['unresolved']))
 
 
@@ -677,7 +688,11 @@ class TestPathway(_Base):
         self._genuine_offer(programme='Ijazah Sarjana Muda Perguruan (PISMP)',
                             institution='IPG Kampus Temenggong Ibrahim')
         f = _facts(self.app)['pathway']
+        # Lead ruling 2 (#90 P2b2): she must still confirm the course, so the Course chip is AMBER
+        # (key document card-points-system.html, Pathway table, Course row: weight 2) = 2 points = Probable.
         self.assertEqual(f['status'], 'review')                       # Probable, NOT verified
+        self.assertEqual(f['band'], 'probable')
+        self.assertEqual(f['points'], 2)
         self.assertIn('pathway_undeclared', _codes(f['unresolved']))
         self.assertNotIn('pathway_confirm', _codes(f['unresolved']))
 
@@ -687,7 +702,11 @@ class TestPathway(_Base):
         self._undeclared()
         self._genuine_offer(programme='Tingkatan Enam (Sains Sosial)', institution='SMK Contoh')
         f = _facts(self.app)['pathway']
+        # Lead ruling 3 (#90 P2b2): Course chip AMBER until she confirms (key document Pathway table,
+        # Course row: weight 2) = 2 points = Probable.
         self.assertEqual(f['status'], 'review')
+        self.assertEqual(f['band'], 'probable')
+        self.assertEqual(f['points'], 2)
         self.assertIn('pathway_confirm', _codes(f['unresolved']))
         self.assertNotIn('pathway_undeclared', _codes(f['unresolved']))
 
@@ -775,13 +794,13 @@ class TestPathway(_Base):
         self.assertEqual(f['status'], 'review')
         self.assertIn('document_not_genuine', _codes(f['unresolved']))
 
-    def test_fake_offer_is_unsure_the_step_alone_and_still_disqualifies(self):
-        # S6 (owner chip table 2026-11-02 + ruling 8): the Pathway chip is never counted red; fake(−2) alone → 🟡 Unsure,
-        # with the confident 'offer_not_official' caveat (an award CONFIDENT_DISQUALIFIER) and the
-        # submission block (`offer_fails`, rule 1). Was 2026-07-08's −3 → Fail.
+    def test_fake_offer_is_a_red_type_cant_verify(self):
+        # Key doc v1.2, Pathway "Type red (not an official letter) 6 Can't verify". The 'offer_not_official'
+        # caveat is still written (it says why); since P2b2 it is no longer an award CONFIDENT_DISQUALIFIER.
         self._offer('not_offer_letter')
         f = _facts(self.app)['pathway']
-        self.assertEqual(f['status'], 'recommend')
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 6))
         self.assertIn('offer_not_official', _codes(f['unresolved']))
 
     def test_genuine_official_offer_still_verifies(self):
@@ -799,14 +818,15 @@ class TestPathway(_Base):
         d.save(update_fields=['vision_fields'])
         self.assertEqual(_facts(self.app)['pathway']['status'], 'gap')
 
-    def test_genuine_offer_wrong_person_is_unsure_two_chips(self):
-        # A GENUINE wrong-person offer (Name + IC both mismatch = 2 red chips, step 0) → −2 → 🟡
-        # Unsure (amber, family slip-up), NOT red. A LONE name/IC slip would be −1 (Probable).
+    def test_genuine_offer_wrong_person_is_cant_verify_two_red_chips(self):
+        # A GENUINE wrong-person offer: key doc v1.2, Pathway "Name red + IC No red 6 Can't verify".
+        # A LONE name/IC slip is 3 (Probable), see test_offer_lone_*.
         d = _add_doc(self.app, 'offer_letter', student_verdict='name_mismatch', fields=self._WRONG_OFFER)
         d.vision_fields = dict(d.vision_fields, authenticity={'status': 'genuine', 'reason': 'x'})
         d.save(update_fields=['vision_fields'])
         f = _facts(self.app)['pathway']
-        self.assertEqual(f['status'], 'recommend')
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 6))
         self.assertIn('offer_name_mismatch', _codes(f['unresolved']))
 
 
@@ -820,10 +840,10 @@ class TestPathway(_Base):
         d.save(update_fields=['vision_fields'])
         self.assertEqual(_facts(self.app)['pathway']['status'], 'verified')
 
-    def test_offer_missing_ic_plus_pathway_mismatch_plus_suspect_is_fail_hash64(self):
-        # The #64 worked example. S6: a suspect offer (step −1) whose IC is missing (yellow, not counted)
-        # and whose place clashes with the declaration (yellow; the confirm query holds the base at
-        # Probable) → 🔵 Probable + the pathway_confirm query. Was −3 → Fail (2026-07-07 / 07-08).
+    def test_offer_missing_ic_plus_pathway_mismatch_plus_suspect_is_unsure_hash64(self):
+        # The #64 worked example. Key doc v1.2, Pathway: Type amber (suspect) 2 + IC No amber (unreadable;
+        # lead ruling v1.2: an unreadable offer IC No stays amber) 1 + Course amber (place clash) 2 = 5,
+        # Unsure, plus the pathway_confirm query.
         self.app.chosen_pathway = 'asasi'          # same family as the Foundation offer (within-type clash)
         self.app.pre_u_institution = 'SMK Mentakab'; self.app.save()
         d = _add_doc(self.app, 'offer_letter', student_verdict='ok',
@@ -832,7 +852,8 @@ class TestPathway(_Base):
         d.vision_fields = dict(d.vision_fields, authenticity={'status': 'suspect', 'reason': 'x'})
         d.save(update_fields=['vision_fields'])
         f = _facts(self.app)['pathway']
-        self.assertEqual(f['status'], 'review')
+        self.assertEqual(f['status'], 'recommend')
+        self.assertEqual((f['band'], f['points']), ('unsure', 5))
         self.assertIn('pathway_confirm', _codes(f['unresolved']))
 
     def test_offer_matching_declared_is_verified_no_nag(self):
@@ -886,16 +907,17 @@ class TestPathway(_Base):
         self.assertIn('offer_name_mismatch', _codes(f['unresolved']))
 
     def test_offer_notice_without_identity_is_no_identity_unsure(self):
-        # Naveen: a general UTM NOTICE whose body read fine (issuer/institution/programme present) but
-        # carries NO candidate name or IC. S6: both are yellow chips (not counted), so the base band's own
-        # under-claim holds it ('review', shown Unsure for want of a green). The officer is still told
-        # "no identity on it" (offer_no_identity), never "ask for a clearer copy".
+        # A general UTM NOTICE whose body read fine (issuer/institution/programme present) but carries NO
+        # candidate name or IC. Key doc v1.2 ("What changes": an unreadable offer Name is red; lead ruling:
+        # an unreadable offer IC No stays amber): Name red 3 + IC No amber 1 = 4, Unsure. The officer is
+        # still told "no identity on it" (offer_no_identity), never "ask for a clearer copy".
         _add_doc(self.app, 'offer_letter', student_verdict='ok',
                  fields={'candidate_name': '', 'candidate_nric': '',
                          'institution': 'Universiti Teknologi Malaysia',
                          'programme': 'Program Asasi dan Diploma UTM'})
         f = _facts(self.app)['pathway']
-        self.assertEqual(f['status'], 'review')
+        self.assertEqual(f['status'], 'recommend')
+        self.assertEqual((f['band'], f['points']), ('unsure', 4))
         self.assertIn('offer_no_identity', _codes(f['unresolved']))
         self.assertNotIn('offer_unreadable', _codes(f['unresolved']))
 
@@ -970,8 +992,10 @@ class TestSheelaIntegration(_Base):
         self.assertEqual(facts['identity']['status'], 'verified')
         self.assertEqual(facts['identity']['unresolved'], [])
         self.assertIn('name_resolved_truncation', _codes(facts['identity']['evidence']))
-        # Academic: review (grades pending S2).
-        self.assertEqual(facts['academic']['status'], 'review')
+        # Academic: key doc v1.2, "Results red (no grade on the slip can be read) 6 Can't verify":
+        # Results red 6 + Subjects amber 1 = 7 (this slip's read carries no grades).
+        self.assertEqual(facts['academic']['status'], 'gap')
+        self.assertEqual(facts['academic']['band'], 'unverifiable')
         # Income: gap (red) — she hasn't walked the income wizard yet (no income_earner),
         # so there's no income information to check at all (consistent with a missing
         # IC / slip / offer: nothing provided → can't verify).
@@ -2031,9 +2055,13 @@ class TestGenuinenessLadder(_Base):
         self.assertEqual(f['status'], 'review')            # verified -1 (Probable with the id greens)
         self.assertIn('ic_low_confidence', _codes(f['unresolved']))
 
-    def test_identity_not_ic_is_unsure(self):
+    def test_identity_not_ic_is_cant_verify(self):
+        # Key doc v1.2, The scale: "A red weight-2 chip costs 6 on its own ... a wrong document (red Type)
+        # needs no special rule": Type red 6 (+ Name and IC No capped red) = Can't verify.
         self._auth(_add_ic(self.app, nric=self.profile.nric, name=self.profile.name), 'not_ic')
-        self.assertEqual(_facts(self.app)['identity']['status'], 'recommend')   # verified -2
+        f = _facts(self.app)['identity']
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual(f['band'], 'unverifiable')
 
     def test_identity_genuine_ic_unchanged(self):
         self._auth(_add_ic(self.app, nric=self.profile.nric, name=self.profile.name), 'genuine')
@@ -2051,10 +2079,13 @@ class TestGenuinenessLadder(_Base):
         self.assertEqual(f['status'], 'review')            # verified -1
         self.assertIn('document_not_genuine', _codes(f['unresolved']))
 
-    def test_academic_wrong_type_slip_is_unsure(self):
+    def test_academic_wrong_type_slip_is_cant_verify(self):
+        # Key doc v1.2, Academic "Document in the wrong slot": Type red, the slot's chips red = Can't verify.
         self.profile.grades = {'bm': 'A-'}; self.profile.save()
         self._auth(self._slip([{'subject': 'Bahasa Melayu', 'grade': 'A-'}]), 'not_results_slip')
-        self.assertEqual(_facts(self.app)['academic']['status'], 'recommend')   # verified -2
+        f = _facts(self.app)['academic']
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual(f['band'], 'unverifiable')
 
     def test_academic_suspect_plus_grade_mismatch_is_unsure(self):
         # suspect (step 1) + a confirmed Results grade mismatch (1 red chip) = -2 -> Unsure.
@@ -2063,18 +2094,22 @@ class TestGenuinenessLadder(_Base):
                                {'subject': 'Matematik', 'grade': 'A'}]), 'suspect')
         self.assertEqual(_facts(self.app)['academic']['status'], 'recommend')
 
-    def test_academic_suspect_name_mismatch_is_unsure(self):
-        # Owner 2026-07-07: a wrong-name slip is a RED Name chip (-1), no longer a hard stop; with a
-        # suspect genuineness (-1) it lands 🟡 Unsure (not Fail). Softened by design (rare / OCR misread).
+    def test_academic_suspect_name_mismatch_is_cant_verify(self):
+        # Key doc v1.2: Type amber 2 + Name red 6 (weight 2 while the slip IC is not captured) + Results red
+        # (no grade read) 6 + Subjects amber 1 = 15, Can't verify.
         self._auth(_add_doc(self.app, 'results_slip', student_verdict='name_mismatch'), 'suspect')
-        self.assertEqual(_facts(self.app)['academic']['status'], 'recommend')
+        f = _facts(self.app)['academic']
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 15))
 
     # -- worked examples + chip stacking --
-    def test_identity_name_and_nric_both_mismatch_is_unsure(self):
-        # Two red chips (Name + NRIC) on a genuine IC = -2 -> Unsure (a student's own IC misread on
-        # both is rare; owner accepted). A LONE mismatch would be -1 (Probable).
+    def test_identity_name_and_nric_both_mismatch_is_cant_verify(self):
+        # Key doc v1.2, Identity: Name red 3 + IC No red 3 = 6, Can't verify (a different name and IC
+        # number mean a different person). A LONE mismatch is 3 (Probable).
         self._auth(_add_ic(self.app, nric='999999-99-9999', name='SOMEONE ELSE'), 'genuine')
-        self.assertEqual(_facts(self.app)['identity']['status'], 'recommend')
+        f = _facts(self.app)['identity']
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 6))
 
     # ── Reporting-date BONUS (owner 2026-07-08) ──
     _BONUS_FIELDS = {'reporting_date': '9 Jun 2026', 'reporting_date_label': 'Tarikh Mendaftar',
@@ -2091,37 +2126,40 @@ class TestGenuinenessLadder(_Base):
         d.save(update_fields=['vision_fields'])
         return d
 
-    def test_suspect_offer_with_validated_summons_is_certain(self):
-        # A cropped/thin OFFICIAL letter carrying a validated registration summons: the bonus
-        # lifts the effective step to 0 AND clears the pathway-not-established chip → 🟢 Certain.
-        # The truthful caveat + the amber Official chip + Check-2 all stay (band-only lift).
+    def test_suspect_offer_with_validated_summons_gets_no_bonus(self):
+        # Key doc v1.2: the Reporting date costs 0 and "the points replace every special rule", so the
+        # summons no longer lifts the band: Type amber (suspect) 2 = Probable. The truthful caveat stays.
         self.app.chosen_pathway = 'diploma'        # same family as the UA Diploma offer (no switch)
         self.app.save()
         self._bonus_offer('suspect')
         f = _facts(self.app)['pathway']
-        self.assertEqual(f['status'], 'verified')
-        self.assertIn('offer_reporting_official', _codes(f['evidence']))
+        self.assertEqual(f['status'], 'review')
+        self.assertEqual((f['band'], f['points']), ('probable', 2))
+        self.assertNotIn('offer_reporting_official', _codes(f['evidence']))
         self.assertIn('document_not_genuine', _codes(f['unresolved']))
 
-    def test_fake_offer_with_summons_lifts_one_band_only(self):
-        # fake + bonus → effective step 1 → 🔵 Probable (S6: no Pathway chip stacks on it). Never green;
-        # the confident offer_not_official caveat stays, and the submission still blocks (rule 1).
+    def test_fake_offer_with_summons_is_not_lifted(self):
+        # Key doc v1.2: no reporting-date bonus; Pathway "Type red (not an official letter) 6 Can't verify".
+        # The offer_not_official caveat stays.
         self._bonus_offer('not_offer_letter')
         f = _facts(self.app)['pathway']
-        self.assertEqual(f['status'], 'review')
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 6))
         self.assertIn('offer_not_official', _codes(f['unresolved']))
 
-    def test_bonus_never_offsets_identity_chips(self):
-        # Guard rail: the bonus is genuineness evidence, NOT identity evidence — a wrong-person
-        # letter with a beautiful Tarikh Mendaftar keeps its Name+IC chips: suspect→0 effective,
-        # +2 identity chips → 🟡 Unsure (not lifted to Probable/Certain).
+    def test_summons_never_offsets_identity_chips(self):
+        # Guard rail: a wrong-person letter with a beautiful Tarikh Mendaftar keeps its Name + IC chips.
+        # Key doc v1.2, Pathway: Type amber 2 + Name red 3 + IC No red 3 = 8 (Reporting date costs 0),
+        # Can't verify; never lifted.
         self._bonus_offer('suspect', fields=dict(self._BONUS_FIELDS,
                           candidate_name='SOMEONE ELSE BIN OTHER', candidate_nric='000101-01-1234'))
-        self.assertEqual(_facts(self.app)['pathway']['status'], 'recommend')
+        f = _facts(self.app)['pathway']
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 8))
 
     def test_private_letter_gets_no_bonus(self):
-        # #93 UniMAIWP: a date + label but NO public-issuer signature on the page → no bonus;
-        # S6: fake(−2) alone = 🟡 Unsure (was −3 Fail with the Pathway chip); it still blocks (rule 1).
+        # #93 UniMAIWP: a date + label but NO public-issuer signature on the page → no bonus. Key doc
+        # v1.2, Pathway "Type red (not an official letter) 6 Can't verify".
         d = _add_doc(self.app, 'offer_letter', student_verdict='ok',
                      fields={'reporting_date': '19 September 2026', 'reporting_date_label': 'Tarikh',
                              'candidate_name': 'SHEELA MARY GRACE A/P S.XAVIER',
@@ -2131,11 +2169,13 @@ class TestGenuinenessLadder(_Base):
             'status': 'not_offer_letter', 'reason': 'x', 'doc_seen': 'ua_offer',
             'present': ['Program / Kod Program']})
         d.save(update_fields=['vision_fields'])
-        self.assertEqual(_facts(self.app)['pathway']['status'], 'recommend')
+        f = _facts(self.app)['pathway']
+        self.assertEqual(f['status'], 'gap')
+        self.assertEqual((f['band'], f['points']), ('unverifiable', 6))
 
-    def test_pathway_hash31_pemakluman_pathway_mismatch_is_probable(self):
-        # The #31 worked example: a pemakluman scores 'suspect' (p~0.40, step -1); Name + IC green; the
-        # offer names a different place (S6: a YELLOW Pathway chip + the confirm query) -> Probable.
+    def test_pathway_hash31_pemakluman_pathway_mismatch_is_unsure(self):
+        # The #31 worked example: a pemakluman scores 'suspect'; Name + IC green; the offer names a
+        # different place. Key doc v1.2, Pathway "Type amber + Course amber 4 Unsure", + the confirm query.
         self.app.chosen_pathway = 'stpm'           # same family as the Tingkatan Enam offer (place clash)
         self.app.pre_u_institution = 'SMK Mentakab'; self.app.save()
         d = _add_doc(self.app, 'offer_letter', student_verdict='ok',
@@ -2144,7 +2184,8 @@ class TestGenuinenessLadder(_Base):
                              'institution': 'SMK Temerloh', 'programme': 'Tingkatan Enam'})
         self._auth(d, 'suspect')
         f = _facts(self.app)['pathway']
-        self.assertEqual(f['status'], 'review')
+        self.assertEqual(f['status'], 'recommend')
+        self.assertEqual((f['band'], f['points']), ('unsure', 4))
         self.assertIn('pathway_confirm', _codes(f['unresolved']))
 
 

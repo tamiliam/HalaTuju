@@ -147,6 +147,9 @@ _TICKS_CUT_OFF = (
     'The rule that reads it (family_earners.kept_as_live) is in a listed file. Pinning it would move this '
     'digest on the deploy commit itself.')
 
+_P2F1_REPORT_ONLY = ('Report only (request #90 P2f1, shadow): card_chips.income_doc_payload / income_chip_rows '
+                     'are called by band_shift_report alone, never by the verdict; they join the files at P2f2.')
+
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
 _KNOWN_GAPS = {
@@ -165,6 +168,24 @@ _KNOWN_GAPS = {
         'apps/scholarship/stpm_parse.py:*': _OWN_MODEL,
         'apps/scholarship/matric_parse.py:*': _OWN_MODEL,
         'apps/scholarship/poly_diploma_parse.py:*': _OWN_MODEL,
+        # Request #90 P2b2: card_chips (the ONE adapter) builds the serializer only to call its chip
+        # methods; the chip logic they reach (doc_chips_academic/identity/offer) is in the files. The
+        # serializer class also carries storage URLs, replace slots and display text, which never reach a
+        # band, so pinning the whole class would drag them into the digest. A chip-method change in the
+        # serializer itself changes a band with no bump - the reviewer was told.
+        'apps/scholarship/serializers/documents.py:ApplicantDocumentSerializer via apps/scholarship/card_chips.py':
+            'Glue only: the adapter calls the serializer chip methods; their chip logic is in the files.',
+        # Request #90 P2f1 joined with P2b2 (16:00 stack, 2026-12-11): P2f1 added a SHADOW income
+        # pass-through to the end of card_chips.py (income_doc_payload, income_chip_rows). Only the
+        # band-shift report's income-chip section calls it; no verdict path does, so these imports cannot
+        # change an answer today. Scoped to card_chips.py only. When P2f2 lets the income chips reach a
+        # band, these files join MODELS['verdict_engine']['files'] and the version bumps.
+        **{f'apps/scholarship/{dep} via apps/scholarship/card_chips.py': _P2F1_REPORT_ONLY for dep in (
+            'doc_chips.py:STATES', 'doc_chips.py:fact_chips',
+            'doc_chips_income.py:v11_income_proof_rows', 'doc_chips_income.py:v11_str_rows',
+            'doc_chips_income.py:v11_support_doc_rows',
+            'doc_chips_relationship.py:v11_bc_rows', 'doc_chips_relationship.py:v11_guardianship_rows',
+            'sgd_conversion.py:AdminApplicantDocumentSerializer')},
     },
     'results_doc': {
         'apps/courses/public.py:*': _COURSES,
@@ -172,7 +193,7 @@ _KNOWN_GAPS = {
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
         f'{_VISION}:_is_pdf via {_APPROVAL_PIN}': _TRANSPORT,
         f'{_VISION}:extract_document_fields via {_HIGHER_PIN}': _FIELD_READER,
-        f'apps/scholarship/pdf_pages.py:pdf_pages_png via {_APPROVAL_PIN}': _TRANSPORT,
+        **{f'apps/scholarship/pdf_pages.py:{n} via {_APPROVAL_PIN}': _TRANSPORT for n in ('pdf_pages_png', 'pdf_page_pngs')},
         **{f'{_G}/declaration_doc.py:{n} via {_APPROVAL_PIN}': _OTHER_MODELS_FILE for n in (
             'DECLARATION', 'income_doc_genuineness')},
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,

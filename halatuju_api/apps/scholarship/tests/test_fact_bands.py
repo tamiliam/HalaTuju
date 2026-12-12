@@ -44,11 +44,16 @@ PARITY = [
     ('soft-signal-only review is Unsure', fact('income', 'review', ['utility_percapita_b40']), 'unsure'),
     ('recommend is Unsure', fact('income', 'recommend'), 'unsure'),
     ('gap is Cant verify', fact('identity', 'gap'), 'unverifiable'),
-    # officerCockpit.test.ts - red tile reason
-    ('review + offer_not_official is Rule not met',
+    # officerCockpit.test.ts - red tile reason. Request #90 P2b2 review r1 finding 2: a stored verdict
+    # with NO band (built before P2b2) reads with the frozen LEGACY disqualifiers, offer_not_official
+    # among them, so an old snapshot keeps its band; a fact WITH a band reads that band (P2b2: a
+    # not-official offer is a red Type chip, Can't verify).
+    ('review + offer_not_official, no band, keeps its old Rule not met (r1 finding 2)',
      fact('pathway', 'review', ['nric_match'], ['offer_not_official']), 'ruleNotMet'),
-    ('review, no evidence + offer_not_official is Rule not met',
-     fact('pathway', 'review', [], ['offer_not_official']), 'ruleNotMet'),
+    ('gap + offer_not_official, no band, keeps its old Rule not met (r1 finding 2)',
+     fact('pathway', 'gap', [], ['offer_not_official']), 'ruleNotMet'),
+    ('gap + offer_not_official WITH a band reads the band (P2b2)',
+     dict(fact('pathway', 'gap', [], ['offer_not_official']), band='unverifiable'), 'unverifiable'),
     ('a disqualifier listed second still wins',
      fact('pathway', 'review', ['nric_match'], ['pathway_declared', 'pathway_start_year_outside']), 'ruleNotMet'),
     ('gap + pathway_funded_or_abroad is Rule not met',
@@ -94,7 +99,7 @@ PARITY = [
     ('verified + an SPM slip is Unsure', fact('academic', 'verified', ['name_ok'], ['higher_results_is_spm']),
      'unsure'),
     ('a disqualifier beats unreadable',
-     fact('academic', 'review', [], ['higher_results_unreadable', 'offer_not_official']), 'ruleNotMet'),
+     fact('academic', 'review', [], ['higher_results_unreadable', 'pathway_offer_private']), 'ruleNotMet'),
     ('a disqualifier beats kind differs',
      fact('academic', 'verified', [], ['higher_results_kind_differs', 'income_above_b40_line']), 'ruleNotMet'),
     ('a code in EVIDENCE is not a disqualifier', fact('pathway', 'verified', ['offer_not_official']), 'certain'),
@@ -117,10 +122,30 @@ class TestParity(SimpleTestCase):
             with self.subTest(name):
                 self.assertEqual(fb.fact_band(f), want)
 
-    def test_the_five_disqualifiers_are_the_award_list(self):
+    def test_the_four_disqualifiers_are_the_award_list(self):
+        # Request #90 P2b2 (owner, no STPM exception): offer_not_official left the list.
         self.assertEqual(sorted(CONFIDENT_DISQUALIFIERS), sorted([
-            'offer_not_official', 'income_above_b40_line', 'pathway_funded_or_abroad',
+            'income_above_b40_line', 'pathway_funded_or_abroad',
             'pathway_start_year_outside', 'pathway_offer_private']))
+        self.assertNotIn('offer_not_official', CONFIDENT_DISQUALIFIERS)
+
+    def test_a_card_band_on_the_fact_is_read_as_it_is(self):
+        # P2b2: Identity, Academic and Pathway carry the card-points band; fact_band returns it whatever
+        # the status or the codes say (the card points already judged them).
+        for band in fb.BANDS:
+            with self.subTest(band):
+                f = dict(fact('pathway', 'verified', [], ['pathway_offer_private', 'higher_results_unreadable']),
+                         band=band)
+                self.assertEqual(fb.fact_band(f), band)
+        probable_no_green = dict(fact('academic', 'review', ['higher_results_not_checked']), band='probable')
+        self.assertEqual(fb.fact_band(probable_no_green), 'probable')   # "Probable needs a green" is gone here
+        self.assertEqual(fb.floor_facts([dict(fact('academic', 'gap'), band='unverifiable'),
+                                         dict(fact('pathway', 'gap'), band='ruleNotMet')]),
+                         ['academic', 'pathway'])
+
+    def test_an_unknown_band_word_falls_back_to_the_status_rules(self):
+        # 'waiting' is a display flag, never a band (ruling Q4): a fact carrying it as a band reads by status.
+        self.assertEqual(fb.fact_band(dict(fact('identity', 'verified'), band='waiting')), 'certain')
 
     def test_every_band_is_a_known_key(self):
         self.assertEqual({want for _, _, want in PARITY}, set(fb.BANDS))
@@ -257,7 +282,7 @@ class TestQcFloorRuleNotMet(TestCase):
         self.assertTrue(any('qc_gap_override' in m and 'facts=pathway' in m for m in logs.output))
 
     def test_a_blank_reason_is_refused(self):
-        verdict = self._clean_but(fact('pathway', 'review', ['x'], ['offer_not_official']))
+        verdict = self._clean_but(fact('pathway', 'review', ['x'], ['pathway_start_year_outside']))
         with mock.patch(VIEW_ENGINE, return_value=verdict):
             r = self._qc({'decision': 'accept', 'override_reason': '   '}, who=self.superadmin)
         self.assertEqual(r.status_code, 400)

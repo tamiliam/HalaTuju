@@ -16,6 +16,10 @@ export interface UploadSlot {
   uploads: number
   granted: number
   allowed_left: number
+  /** A grant would be taken now (the case not closed, this type's documents open): served, never derived. */
+  grant_open: boolean
+  /** `grant_open` and room left under the cap. */
+  can_grant: boolean
   grants: UploadGrantLine[]
 }
 

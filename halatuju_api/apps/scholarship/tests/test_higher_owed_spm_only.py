@@ -99,9 +99,11 @@ class TestGroup1DeclaredSpmOnly(TestCase):
         from apps.scholarship.wrong_slip import HIGHER_KINDS
         self.assertNotIn(higher_owed.UNSPECIFIED, HIGHER_KINDS)     # never mistaken for a declared kind
 
-    def test_academic_is_unsure_and_the_drawer_slot_is_generic(self):
+    def test_academic_is_certain_and_the_drawer_slot_is_generic(self):
+        # P2b2: owed higher results no longer cap the card; Certain + reason line
+        # (docs/decisions.md:3-5; key doc v1.2 "What changes from today").
         f = _academic(_spm_only())
-        self.assertEqual(f['status'], 'recommend')                  # was Certain on the SPM slip alone
+        self.assertEqual(f['status'], 'verified')
         note = next(i for i in f['unresolved'] if i['code'] == UNDECLARED)
         self.assertEqual(note['params'], {'kind': ''})              # '' → "STPM / Matriculation / Asasi / Diploma results"
         self.assertNotIn(higher_owed.NOTE_CODE, _codes(f['unresolved']))
@@ -124,7 +126,8 @@ class TestGroup1DeclaredSpmOnly(TestCase):
         type(app).objects.filter(pk=app.pk).update(status='interviewed')
         sync_check2_queries(_fresh(app))
         self.assertEqual(_items(app, DECLARE).get().status, 'open')
-        self.assertEqual(_academic(app)['status'], 'recommend')     # the cap still shows the gap
+        # P2b2: no cap; the owed results show as a reason line (docs/decisions.md:3-5; key doc v1.2).
+        self.assertEqual(_academic(app)['status'], 'verified')
 
     def test_the_late_stage_exception_is_these_two_asks_only(self):
         app = _spm_only(stage='interviewing')
@@ -161,11 +164,12 @@ class TestGroup2DeclaredOnALegacyRow(TestCase):
         self.assertEqual(higher_owed.declared_kind(app), 'stpm')
         self.assertFalse(higher_owed.undeclared(app))
 
-    def test_owed_as_stpm_with_388s_slot_cap_and_ask(self):
+    def test_owed_as_stpm_with_388s_slot_and_ask(self):
         app = _submitted(profile=LEGACY_STPM)
         self.assertEqual(higher_owed.owed_kind(app), 'stpm')
         f = _academic(app)
-        self.assertEqual(f['status'], 'recommend')
+        # P2b2: owed higher results no longer cap the card (docs/decisions.md:3-5; key doc v1.2).
+        self.assertEqual(f['status'], 'verified')
         note = next(i for i in f['unresolved'] if i['code'] == higher_owed.NOTE_CODE)
         self.assertEqual(note['params'], {'held': 'STPM', 'kind': 'stpm'})
         sync_check2_queries(app)
@@ -204,15 +208,17 @@ class TestGroup3OnFileButUndeclared(TestCase):
         sync_check2_queries(app)
         self.assertEqual(_items(app, DECLARE).get().status, 'open')
         f = _academic(app)
-        self.assertEqual(f['status'], 'recommend')
+        # P2b2: Certain + reason line, no cap (docs/decisions.md:3-5; key doc v1.2).
+        self.assertEqual(f['status'], 'verified')
         self.assertIn(ON_FILE, _codes(f['unresolved']))
         self.assertNotIn(UNDECLARED, _codes(f['unresolved']))      # the drawer's Missing slot goes
 
-    def test_168s_shape_once_read_still_unsure(self):
+    def test_168s_shape_once_read_is_certain_with_the_reason(self):
         app = _spm_only()
         _doc(app, 'higher_results', STPM_SLIP, results_kind='stpm')
         f = _academic(app)
-        self.assertEqual(f['status'], 'recommend')
+        # P2b2: Certain + reason line, no cap (docs/decisions.md:3-5; key doc v1.2).
+        self.assertEqual(f['status'], 'verified')
         self.assertIn(ON_FILE, _codes(f['unresolved']))
         self.assertNotIn('higher_results_cgpa_ok', _codes(f['evidence']))
 
@@ -247,8 +253,8 @@ class TestGroup3OnFileButUndeclared(TestCase):
         self.assertFalse(answers_higher_ask(doc))
 
     def test_171s_shape_frozen_after_s3a(self):
-        """Snapshot already requires the upload (S3's card): no #388 slot, but never Certain on an
-        undeclared upload, and the declare ask."""
+        """Snapshot already requires the upload (S3's card): no #388 slot, Certain with the
+        undeclared-upload reason line, and the declare ask."""
         app = _app(SPM_HELD, DEGREE, stage='profile_complete')
         app.requirements_snapshot = {**HIGHER_FROZEN, 'documents': {**HIGHER_FROZEN['documents'],
                                                                     'results_slip': 'required'}}
@@ -258,7 +264,8 @@ class TestGroup3OnFileButUndeclared(TestCase):
         app = _fresh(app)
         self.assertEqual(higher_owed.owed_kind(app), '')
         f = _academic(app)
-        self.assertEqual(f['status'], 'recommend')
+        # P2b2 overrules "never Certain on an undeclared upload" (docs/decisions.md:3-5; key doc v1.2).
+        self.assertEqual(f['status'], 'verified')
         self.assertIn(ON_FILE, _codes(f['unresolved']))
         sync_check2_queries(app)
         self.assertEqual(_items(app, DECLARE).get().status, 'open')
@@ -332,6 +339,48 @@ class TestNotOwed(TestCase):
         f = _academic(app)
         self.assertIn(higher_owed.NOTE_CODE, _codes(f['unresolved']))
         self.assertNotIn(UNDECLARED, _codes(f['unresolved']))
+
+
+@override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
+class TestANeededHigherResultThatIsMissing(TestCase):
+    """Key document v1.2 row 357: a higher result she needs and has not sent is a missing must-have
+    document, every chip red, scored through the points (key document line 661), never a special cap.
+    Only 'higher_results_missing' moves; the owed codes (not declared / not on file) do not."""
+
+    def test_before_submit_none_on_file_is_cant_verify_through_the_points(self):
+        from apps.scholarship import card_points
+        app = _app(SPM_HELD, DEGREE)                                 # shortlisted: before submit
+        _doc(app, 'results_slip', SPM_READ, authenticity=GENUINE_SPM)
+        f = _academic(app)
+        self.assertIn('higher_results_missing', _codes(f['unresolved']))
+        self.assertEqual((f['status'], f['band']), ('gap', 'unverifiable'))
+        self.assertGreaterEqual(f['points'], card_points.missing_points('higher'))
+
+    def test_the_owed_case_keeps_its_band(self):
+        f = _academic(_spm_only())                                   # submitted, owed, not declared
+        self.assertIn(UNDECLARED, _codes(f['unresolved']))
+        self.assertNotIn('higher_results_missing', _codes(f['unresolved']))
+        self.assertEqual((f['status'], f['band'], f['points']), ('verified', 'certain', 0))
+
+    def test_after_submit_a_frozen_required_slot_scores_the_same_and_adds_no_consent_block(self):
+        """After submit the band follows the same points (Can't verify); the consent gate never reads
+        the Academic band (key document line 623), so its only code here is the upload it always asked for."""
+        from apps.scholarship.services.consent_blockers import consent_blockers
+
+        def frozen(with_higher):
+            app = _app(SPM_HELD, DEGREE, stage='profile_complete', requirements_snapshot=HIGHER_FROZEN)
+            _doc(app, 'results_slip', SPM_READ, authenticity=GENUINE_SPM)
+            if with_higher:
+                _doc(app, 'higher_results', STPM_SLIP, results_kind='stpm')
+            return _fresh(app)
+
+        missing, sent = frozen(False), frozen(True)
+        f = _academic(missing)
+        self.assertIn('higher_results_missing', _codes(f['unresolved']))
+        self.assertEqual(f['band'], 'unverifiable')
+        self.assertNotEqual(_academic(sent)['band'], 'unverifiable')
+        self.assertEqual(set(consent_blockers(missing)) - set(consent_blockers(sent)),
+                         {'higher_results_missing'})
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)

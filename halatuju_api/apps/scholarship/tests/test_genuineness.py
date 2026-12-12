@@ -71,13 +71,13 @@ class TestSurfaces(_Base):
         self.assertEqual(identity['status'], 'review')
         self.assertIn('ic_low_confidence', [i['code'] for i in identity['unresolved']])
 
-    def test_not_an_ic_also_caps_but_never_fails(self):
+    def test_not_an_ic_is_a_red_type_so_cant_verify(self):
         self._ic(auth={'status': 'not_an_ic'})
         identity = next(f for f in build_verdict(self.app) if f['fact'] == 'identity')
-        # Ladder: a wrong-type IC is a −2 step → 'recommend' (🟡 Unsure); still never 'gap' on
-        # genuineness alone (the content name + NRIC were matching).
-        self.assertEqual(identity['status'], 'recommend')
-        self.assertNotEqual(identity['status'], 'gap')
+        # Key doc v1.2, The scale: "A red weight-2 chip costs 6 on its own ... a wrong document (red Type)
+        # needs no special rule", even when the content name + NRIC matched: Can't verify.
+        self.assertEqual(identity['status'], 'gap')
+        self.assertEqual(identity['band'], 'unverifiable')
 
     def test_likely_genuine_stays_verified(self):
         self._ic(auth={'status': 'likely_genuine'})

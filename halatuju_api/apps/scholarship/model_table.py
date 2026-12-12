@@ -27,12 +27,20 @@ MODELS = {
             'verdict_engine', 'verdict_identity', 'verdict_academic', 'verdict_income_salary', 'verdict_context',
             'verdict_income_str', 'verdict_pathway', 'verdict_caps', 'verdict_ladder', 'pathway_engine',
             'start_year', 'higher_results', 'requirements', 'document_snapshot', 'offer_private', 'criteria',
-            'criteria_read', 'shortlisting', 'birth_state', 'results_route', 'family_earners', 'family_old_words')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
+            'criteria_read', 'shortlisting', 'birth_state', 'results_route', 'family_earners', 'family_old_words',
+            # Request #90 P2b2: the card points set the I/A/P bands, from the v1.1 chips of the ONE adapter
+            'card_chips', 'card_points', 'academic_document_rule', 'doc_chips_academic', 'doc_chips_identity',
+            'doc_chips_offer')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
         'pins': [(f'{_G}/{mod}.py', n) for mod, names in (  # read by offer_private (IPTS) and pathway_engine
             ('offer_reading', ('_PRIVATE_BODIES', '_PRIVATE_SIGNS', '_TAG', '_TIE_UP', '_public_names')),
             ('offer_signatures', ('_IIUM_EN', '_UA_NAMES')), ('offer_confirmations', ('_NO_PRIVATE_WING',
              '_POLY_DEPARTMENTS', 'CONFIRMATION_SEEN')), ('results_doc', ('_PRIVATE_ARM_PHRASES',
              '_norm_fold_upper_alnum', '_private_arm_offer'))) for n in names]
+        # Request #90 P2b2: what the card files import from elsewhere (pins follow their imports) - the
+        # shared chip helpers and the five band names (the serializer glue: a known gap in test_model_versions)
+        + [(f'{_APP}/doc_chips.py', n) for n in ('_check_obj', '_chip', '_coalesce', '_genuineness_chip', '_get',
+                                                 '_trim', '_truthy', '_word', 'fact_status')]
+        + [(f'{_APP}/fact_bands.py', n) for n in ('CERTAIN', 'PROBABLE', 'UNSURE', 'UNVERIFIABLE', 'RULE_NOT_MET')]
         + [(f'{_APP}/fact_bands.py', 'HIGHER_RESULTS_UNREADABLE'), (f'{_APP}/offer_exact.py', 'ISSUER_PRINTS_NO_IC')] + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'PAYSLIP_ONLY_TOPICS', 'valid_topics')] + [(f'{_APP}/doc_parse_epf.py', n) for n in ('epf_shown_date', 'epf_shown_balance')],  # case 1048 topic codes; EPF old-value display
     },
     'results_doc': {
@@ -49,7 +57,9 @@ MODELS = {
         'constant': (f'{_G}/salary_doc.py', 'MODEL_VERSION'),
         'files': [f'{_G}/salary_doc.py', f'{_G}/declaration_doc.py'],
         'pins': [(f'{_G}/results_doc.py', '_any_token'),
-                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum')],
+                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum'),
+                 (f'{_APP}/income_engine/utilities.py', '_RANGE_MAX_SPAN'),   # #88 v3a: a wage-line range (TD-807)
+                 (f'{_APP}/income_engine/utilities.py', '_RANGE_JOIN_RE')],   # #88 v4a: its range words
     },
     'electricity_doc': {
         'constant': (f'{_G}/electricity_doc.py', 'MODEL_VERSION'),

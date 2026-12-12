@@ -275,6 +275,9 @@ class TestPrivate(_Base):
         # Request #88 Part 2 Rule 2 (owner-approved spec): re-chips stored not_salary payslips that are payment
         # vouchers, on their stored text in memory only (never printed), no read, no AI call.
         'scholarship/management/commands/rechip_salary_vouchers.py': {'kept_texts'},
+        # Request #88 (owner go, 11 Dec 2026): which voucher check named stored slips fail, true/false only,
+        # on their stored text in memory only (never printed), read-only transaction, no read, no AI call.
+        'scholarship/management/commands/voucher_marker_check.py': {'kept_texts'},
         # OCR-15: the one-off parent IC capture asks which documents already have text (ids only).
         'scholarship/management/commands/capture_parent_ic_text.py': {'ids_with_kept_text'},
         # OCR-16: the paid eval scores slips on their text and finds sample words (ids printed only).
@@ -475,6 +478,13 @@ class TestTheReadPath(_Base):
         self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, markers=('Warganegara',)), {marked.pk})
         self.assertEqual(ocr_keep.ids_with_kept_text_like(ids, same_as='  '), set())
         self.assertEqual(ocr_keep.ids_with_kept_text_like([other.pk], same_as='MADE UP CARD FACE',
+                                                          markers=('WARGANEGARA',)), set())
+
+    def test_ids_with_kept_text_like_reads_page_1_of_a_multi_page_salary_read(self):
+        """#88 v2a: an IC-like page 2 of a kept multi-page salary read never makes the document match."""
+        from apps.scholarship.genuineness.salary_doc import PAGE_BREAK
+        doc = self._store(PAGE_BREAK.join(['PAYMENT VOUCHER MADE UP', 'WARGANEGARA MADE UP CARD FACE']))
+        self.assertEqual(ocr_keep.ids_with_kept_text_like([doc.pk], same_as='MADE UP CARD FACE',
                                                           markers=('WARGANEGARA',)), set())
 
     def test_ids_with_kept_text_like_or_none_adds_the_ids_with_no_text(self):

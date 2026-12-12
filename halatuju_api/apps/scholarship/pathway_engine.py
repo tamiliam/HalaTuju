@@ -209,13 +209,11 @@ def offer_pathway_switch(application):
     ``{from_programme, from_institution, to_programme, to_institution}`` or None. Surfaced ALWAYS —
     even after the student confirms the new pathway — so a switch never passes unnoticed (a confirmed
     switch used to read a silent Certain green). Pure read; no writes."""
-    from .models import ApplicantDocument
+    from .document_snapshot import latest_superseded_doc
     live = _latest_offer(application)
     if live is None:
         return None
-    prev = (ApplicantDocument.objects.filter(
-                application=application, doc_type='offer_letter', superseded_at__isnull=False)
-            .order_by('-superseded_at').first())
+    prev = latest_superseded_doc(application, 'offer_letter')     # snapshot-aware (a24 query budget)
     if prev is None:
         return None
     lc, pc = student_offer_check(live), student_offer_check(prev)

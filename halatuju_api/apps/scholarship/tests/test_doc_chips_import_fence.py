@@ -3,8 +3,9 @@
 The chip modules are ``doc_chips`` (the officer's chips), ``doc_chips_student`` (the student's,
 chip standard S1) and ``doc_chips_academic`` (the results slip, higher results,
 semester result and school-leaving certificate, both audiences, S5), ``doc_chips_relationship`` (S6),
-``doc_chips_offer`` (the offer letter, both audiences, S7) and ``doc_chips_identity`` (the own and the
-earner's IC, both audiences, Doc 7). Five locks, because no single one is enough here:
+``doc_chips_offer`` (the offer letter, both audiences, S7), ``doc_chips_identity`` (the own and the
+earner's IC, both audiences, Doc 7) and ``doc_chips_income`` (the key document v1.2 income rows, shadow,
+request #90 P2f1). Five locks, because no single one is enough here:
 
 1. DIRECT (static, lazy imports included): no engine file names a chip module at all: imported,
    named as code (N1: a ``doc_chips`` / ``chips_for`` / ``pill_for`` Name or Attribute), or named in
@@ -56,9 +57,21 @@ ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholars
                      'apps/scholarship/eval/chip_words_catalog.py',   # Sprint 9 Phase A: eval-only, builds the catalog
                      # Request #90 P2a (ruling Q7, one source of truth): the ONE adapter the card points read
                      # chips through. Not an engine name; it calls the serializer's read words, never storage.
-                     'apps/scholarship/card_chips.py'}
+                     'apps/scholarship/card_chips.py',
+                     # Request #90 P2b2: the model table NAMES the chip files (strings, never an import) so
+                     # the verdict engine's digest moves when a chip rule that sets a card band moves.
+                     'apps/scholarship/model_table.py'}
+# Request #90 P2b2 (ruling Q7 a): the ONE road from an engine to the chips. The card points set the
+# Identity, Academic and Pathway bands from the v1.1 chips, read through the adapter ``card_chips`` and
+# nothing else. Each engine file allowed to import it, with why; the import must be LAZY (inside a
+# function), so that importing the engine never loads a chip module (lock 3).
+ADAPTER = 'card_chips'
+ADAPTER_IMPORTERS = {
+    'apps/scholarship/verdict_ladder.py': 'P2b2: the verdict reads the I/A/P bands from the card points.',
+}
 _CHIP_MODULES = {'doc_chips', 'doc_chips_student', 'doc_chips_academic', 'doc_chips_relationship',
-                 'doc_chips_offer', 'doc_chips_identity'}   # Sprint 5: + academic; S6: + relationship; S7: + offer; Doc 7: + identity
+                 'doc_chips_offer', 'doc_chips_identity',   # Sprint 5: + academic; S6: + relationship; S7: + offer; Doc 7: + identity
+                 'doc_chips_income'}                        # request #90 P2f1: + income (the v1.2 rows, shadow)
 # The chip family itself (the student module imports the officer one), by FULL path: a file elsewhere
 # that merely shares the name is still scanned.
 _CHIP_PATHS = {f'apps/scholarship/{m}.py' for m in _CHIP_MODULES}
@@ -368,3 +381,51 @@ class DocChipsImportFenceTests(SimpleTestCase):
                               capture_output=True, text=True, timeout=300)
         self.assertIn('CLEAN', done.stdout, done.stdout[-2000:] + done.stderr[-2000:])
         self.assertEqual(done.returncode, 0)
+
+
+def _adapter_imports(tree):
+    """``[(lazy, node)]`` for each import of the adapter module in ``tree``: lazy = inside a function."""
+    out = []
+
+    def walk(node, in_func):
+        for child in ast.iter_child_nodes(node):
+            func = in_func or isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+            if isinstance(child, ast.ImportFrom):
+                parts = (child.module or '').split('.') + [a.name for a in child.names]
+                if ADAPTER in parts:
+                    out.append((in_func, child))
+            elif isinstance(child, ast.Import):
+                if any(ADAPTER in a.name.split('.') for a in child.names):
+                    out.append((in_func, child))
+            walk(child, func)
+    walk(tree, False)
+    return out
+
+
+class AdapterRoadTests(SimpleTestCase):
+    """Lock 6 (request #90 P2b2): the engines reach the chips through the ONE adapter only, lazily."""
+
+    def test_only_the_listed_engines_import_the_adapter(self):
+        importers = {_posix(p) for p in engine_files() if _adapter_imports(_tree(p))}
+        self.assertEqual(importers, set(ADAPTER_IMPORTERS))
+
+    def test_every_adapter_import_is_lazy(self):
+        for rel in ADAPTER_IMPORTERS:
+            with self.subTest(rel):
+                found = _adapter_imports(_tree(pathlib.PurePosixPath(rel)))
+                self.assertTrue(found)
+                self.assertTrue(all(lazy for lazy, _ in found), 'a module-level import loads the chips')
+
+    def test_the_adapter_scan_sees_both_forms_and_the_level(self):
+        tree = ast.parse('from . import card_chips\ndef f():\n    from .card_chips import card_scores\n')
+        self.assertEqual([lazy for lazy, _ in _adapter_imports(tree)], [False, True])
+        self.assertEqual(_adapter_imports(ast.parse('from . import card_chipsx\n')), [])
+
+    def test_the_adapter_never_builds_a_storage_url(self):
+        # The replay's netguard stops every outside call: the adapter calls the serializer's read words
+        # only, never get_download_url (a signed storage URL) nor the storage module.
+        src = (API_ROOT / 'apps/scholarship/card_chips.py').read_text(encoding='utf-8')
+        tree = ast.parse(src)
+        names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        self.assertNotIn('get_download_url', names)
+        self.assertNotIn('storage', set(_imports(tree)))

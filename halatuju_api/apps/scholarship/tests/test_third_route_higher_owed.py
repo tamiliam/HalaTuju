@@ -6,8 +6,8 @@ owner option A, application #388) — `apps/scholarship/higher_owed.py`.
 and uploaded only an SPM slip. Before this change the cockpit showed nothing missing and Academic
 read Certain on the SPM slip alone.
 
-Pinned here: the missing slot is SERVED (the Academic fact's reason item), Academic is at most
-Probable with the reason named, one Check-2 ask is raised (stage rules, once, idempotent), an
+Pinned here: the missing slot is SERVED (the Academic fact's reason item), Academic scores the
+documents on file with the reason named (lead rulings 6-9, #90 P2b2: no cap), one Check-2 ask is raised (stage rules, once, idempotent), an
 upload of those results closes it, and — above all — no gate reads any of it, so a submitted
 application is NEVER sent back to the wizard by it.
 """
@@ -66,11 +66,34 @@ class TestTheShapeIs388s(TestCase):
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)
 class TestShowTheGapAndCapTheVerdict(TestCase):
-    def test_388_reads_unsure_with_the_reason_named(self):
+    def test_388_reads_certain_with_the_reason_named(self):
         f = _academic(_submitted())
-        self.assertEqual(f['status'], 'recommend')                    # Unsure (owner 2026-11-06): a must for university
+        # Lead rulings 6-9 (#90 P2b2): the key document (card-points-system.html, Academic card) drops
+        # the "SPM cap when higher results are owed" (owner 2026-11-06's Unsure). Owed after submit is
+        # not "needed but missing": the card scores the clean SPM slip, Certain, and KEEPS the reason.
+        self.assertEqual(f['status'], 'verified')
         note = next(i for i in f['unresolved'] if i['code'] == higher_owed.NOTE_CODE)
         self.assertEqual(note['params'], {'held': 'STPM', 'kind': 'stpm'})   # the drawer's slot
+
+    def test_owed_after_submit_never_costs_the_card_or_blocks(self):
+        """Lead rulings 6-9 (#90 P2b2; docs/decisions.md): a higher result owed after submit is not
+        "needed but missing". The Academic card scores the documents on file (no missing higher entry
+        costing 6+), and the shadow gate gives no academic block, even read as an open application."""
+        from apps.scholarship import card_blocks, card_chips
+        app = _submitted()
+        self.assertEqual(higher_owed.owed_kind(app), 'stpm')
+        inputs = card_chips.card_inputs(app)
+        tracks = [e['track'] for route in inputs['academic']['routes'] for e in route]
+        self.assertNotIn('higher', tracks)
+        self.assertNotIn('stpm', tracks)
+        scores = card_chips.card_scores(app)
+        self.assertEqual(scores['academic']['band'], 'certain')
+        self.assertLess(scores['academic']['points'], 6)
+        academic_codes = {card_blocks.ACADEMIC_UNVERIFIABLE, card_blocks.ACADEMIC_RULE_NOT_MET}
+        self.assertFalse(academic_codes & set(card_blocks.shadow_consent_blockers(app, scores, [])))
+        app.profile_completed_at = None                                  # read as open: still no block
+        self.assertFalse(academic_codes & set(card_blocks.shadow_consent_blockers(app, scores, [])))
+        self.assertFalse(academic_codes & set(card_blocks.card_block_reasons(scores, submitted=False)))
 
     def test_the_same_slip_on_a_post_spm_pathway_stays_certain(self):
         """The control: the cap comes from the owed results, not from the slip."""
@@ -83,7 +106,12 @@ class TestShowTheGapAndCapTheVerdict(TestCase):
         a submitted SPM-only holder bound for a degree owes them too, kind unknown. Pinned in full in
         `test_higher_owed_spm_only.py`."""
         app = _submitted(profile=SPM_HELD)
-        self.assertEqual(_academic(app)['status'], 'recommend')
+        f = _academic(app)
+        # Lead rulings 6-9 (#90 P2b2, key document Academic card: no SPM cap for owed results): Certain
+        # on the clean SPM slip, the owed reason line kept.
+        self.assertEqual(f['status'], 'verified')
+        self.assertTrue({higher_owed.NOTE_CODE, higher_owed.UNDECLARED_NOTE_CODE}
+                        & {i['code'] for i in f['unresolved']})
         self.assertEqual(higher_owed.owed_kind(app), higher_owed.UNSPECIFIED)
 
     def test_no_course_chosen_gets_nothing_new(self):

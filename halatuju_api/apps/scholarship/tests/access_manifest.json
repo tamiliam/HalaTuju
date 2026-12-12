@@ -1194,7 +1194,7 @@
    ],
    "object": "app_a",
    "flags": [],
-   "note": "TD-921 [H]: Manage applications (students.manage) allows a slot more uploads, inside the organisation fence (manage_gates.may_grant_uploads, the rule of may_reopen); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "TD-921 [H]: Manage applications (students.manage) allows a slot more uploads, inside the organisation fence (manage_gates.may_call_grant_uploads: the rule of may_reopen, or the assigned reviewer of an OPEN case, covered in test_upload_grants_reviewer); object app_a (active, so its reviewer is refused): reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/documents/allow-more/",
@@ -1208,7 +1208,7 @@
    ],
    "object": "app_a",
    "flags": [],
-   "note": "TD-921 [H]: Manage applications (students.manage) allows a slot more uploads, inside the organisation fence (manage_gates.may_grant_uploads, the rule of may_reopen); object app_a: reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "TD-921 [H]: Manage applications (students.manage) allows a slot more uploads, inside the organisation fence (manage_gates.may_call_grant_uploads: the rule of may_reopen, or the assigned reviewer of an OPEN case, covered in test_upload_grants_reviewer); object app_a (active, so its reviewer is refused): reached by super, org_admin_a; refused to admin_a, qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
   },
   {
    "route": "api/v1/admin/scholarship/applications/<int:pk>/finalise-profile/",

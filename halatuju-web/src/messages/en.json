@@ -5409,7 +5409,8 @@
         "button": "Allow more uploads",
         "confirm": "Allow {n} more",
         "confirmOne": "Allow 1 more",
-        "limitReached": "Upload limit reached. The student cannot send this document again.",
+        "limitReachedShort": "Upload limit reached.",
+        "linkFor": "Allow more uploads: {doc}",
         "openAgain": "Open again. The student has {n} uploads left.",
         "openAgainOne": "Open again. The student has 1 upload left.",
         "noneLeft": "No extra uploads left for this document.",
@@ -5434,6 +5435,7 @@
         }
       },
       "docsDrawer": {
+        "noteGreen": "Accepted, with a note: {note}",
         "reason": {
           "notWaterBill": "Not a water bill.",
           "notElectricityBill": "Not an electricity bill.",
@@ -5666,7 +5668,8 @@
           "school": "School",
           "behaviour": "Behaviour",
           "type": "Type",
-          "institution": "Institution"
+          "institution": "Institution",
+          "withinLimit": "Within limit"
         },
         "billValue": {
           "amount": "Amount",
@@ -9097,7 +9100,7 @@
     "perm": {
       "review": {
         "name": "Review assigned students",
-        "desc": "Interview and decide on the students assigned to them."
+        "desc": "Interview and decide on the students assigned to them, and allow them more uploads."
       },
       "see_all": {
         "name": "Applications",
