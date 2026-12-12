@@ -369,15 +369,14 @@ def _earner_entries(application, member, s, bc, gl):
 
 def _salary_route(application, members, s, bc, gl):
     from . import doc_chips_income, income_informal_cap
-    from .income_engine import earner_monthly_income
     from .income_engine.amounts import household_income_line
     entries, items, unread, still_reading, informal = [], [], [], [], []
     for member in members:
         earner = _earner_entries(application, member, s, bc, gl)
         proof = earner[0]
         entries += earner
-        amount, source = earner_monthly_income(application, member)
-        if income_informal_cap.counts_informal_amount(application, member, source):
+        amount, rests_on_informal = income_informal_cap.card_income(application, member, members)
+        if rests_on_informal:
             informal.append(member)
         if amount is None:
             first = (proof.get('any_of') or (proof,))[0]
@@ -404,8 +403,9 @@ def income_card_input(application) -> list:
     - Salary route, when the household has working members (``effective_working_members``, ``any_route``:
       extra proof can only help, principle 7): per earner the payslip, EPF or support letter on file
       (``_earner_entries``), the earner's IC against it, the Relationship. Then ONE
-      household Within limit entry (``v11_within_limit`` on ``earner_monthly_income``, against the live line
-      ``household_income_line``); its ``over_limit`` makes the route Rule not met.
+      household Within limit entry (``v11_within_limit`` on ``income_informal_cap.card_income``: the earner's
+      monthly income, or the amount on his approved letter; against the live line ``household_income_line``);
+      its ``over_limit`` makes the route Rule not met.
     Missing documents are ``_missing``; Waiting is carried by the rows ('pending'), display only."""
     from .income_engine import effective_working_members
     s = _officer_serializer()
