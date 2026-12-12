@@ -267,6 +267,8 @@ additive and nullable or defaulted), not "no DB change".
 
 ### Part 1c-server: built (branch s6e-1c-server, 12 Dec 2026, not live)
 - Done on the server: (a) + (b) the mentor path in both scopes, the mentor entry, cards and list on the current stint, `?mentor=<own id>` / `?rhythm=` for the path; (d) + (e) the list serves `scope`, `acts_as_mentor`, `mentee_ids`, `intakes` and a Status sort; (f) sessions parity with My students and the module-file equivalent; (g) `intake`, `next_meeting_due`, `mentor_concerned`, and phone / email for the current mentor or the case's Applications reader. Matrix pins in `halatuju_api/apps/scholarship/tests/test_s6e_mentor_path.py`. Rulings and the capability map: `docs/decisions.md`, 12 Dec 2026 "The mentor path in both scopes".
+- The Applications read rule has two homes (`reads_application` and `_scoped_application`). `views_admin/base.py` is untouched in S6e; a test-only equivalence pin in `test_s6e_mentor_path.py` keeps the two in step until the one-home refactor, TD-975 (raised on main, bbea775b9).
+- Owner ruling, 12 Dec 2026: a returning mentor sees the meetings they logged themselves in an earlier spell in full; meetings logged by other mentors or by the team stay date and how only.
 - Left for 1c-web, in the same push: the web reads `scope` / `mentee_ids` instead of the role name (d), "Log a meeting" moves to the Scholars sessions POST (f), the mentor's note composer (i), then the removal of My students (web callers first, then its server code).
 
 ## 4. S6f: Super mentor powers and escalations
