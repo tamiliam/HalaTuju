@@ -16,7 +16,7 @@ import { offerChecksFor } from '@/lib/offerChecks'
 import { identityChecksFor } from '@/lib/identityChecks'
 import { DocChip, DocPill } from '@/components/DocChip'
 import { chipFieldName, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
-import { reasonWordsFor } from '@/lib/reasonWords'
+import { NOTE_WORDS, reasonWordsFor } from '@/lib/reasonWords'
 
 export interface DocChecks {
   chips: DocChipData[]
@@ -202,12 +202,14 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
         <ul className="mt-3 space-y-2">
           {checks.chips.map((c, i) => {
             const word = (c.state === 'amber' || c.state === 'red') ? words[`${c.key}.${c.reason}`] : undefined
+            const note = c.state === 'green' && c.note ? NOTE_WORDS[c.reason] : undefined
             return (
               <li key={`${c.key}-${i}`} className="rounded-lg border border-ground-100 px-2.5 py-2" data-check={c.state}>
                 <DocChip state={c.state} plain={c.kind === 'plain'}>
                   {chipFieldName(c, t) ? `${chipFieldName(c, t)}: ` : null}{chipText(c, t)}
                 </DocChip>
                 {word && <p className={`mt-1 text-[11.5px] leading-snug ${STATE_COLOURS[c.state].line}`} data-check-reason>{t(word)}</p>}
+                {note && <p className={`mt-1 text-[11.5px] leading-snug ${STATE_COLOURS.green.line}`} data-check-note>{t(`${p}noteGreen`, { note: t(note) })}</p>}
               </li>
             )
           })}

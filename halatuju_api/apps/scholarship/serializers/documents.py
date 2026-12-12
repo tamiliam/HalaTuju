@@ -45,14 +45,25 @@ def _served_chips(instance, data, audience='student'):
         return [], 'unread'
 
 
+def _card_pill(rows):
+    """The pill of an income document, from the card chips the drawer draws (today's rule, ``pill_for``). A
+    Type chip that is green only because the page is genuine is left out: alone it never says "verified"."""
+    from ..doc_chips import STATES, pill_for
+    return pill_for([{'kind': 'fact', 'state': STATES[r['status']]} for r in rows
+                     if not (r['key'] == 'type' and r['reason'] in ('genuine', 'likely_genuine'))])
+
+
 def _served_card_chips(instance, serializer):
     """Request #90 P2b2: the key document v1.1 chips of this document (officer payload only), built by the
     ONE adapter the verdict's card points read (``card_chips``, ruling Q7 a), so the band and the colours
     the officer sees come from one source. Display only, so it can never break the read: any raise serves
     None, counted and logged like ``_served_chips`` (the exception TYPE name only, never a value)."""
     try:
-        from ..card_chips import served_card_chips
-        return served_card_chips(instance, serializer)
+        from ..card_chips import INCOME_DOC_TYPES, served_card_chips
+        served = served_card_chips(instance, serializer)
+        if served is not None and instance.doc_type in INCOME_DOC_TYPES:
+            served['pill'] = _card_pill(served['rows'])
+        return served
     except Exception as exc:
         CHIP_FALLBACKS['count'] += 1
         kind = type(exc).__name__

@@ -44,7 +44,7 @@ import type {
   AdminSponsorProfile,
   AdminVerdictFact,
 } from '@/lib/admin-api'
-import type { ChipPillWord, DocChipData } from '@/lib/docChips'
+import type { CardChips, ChipPillWord, DocChipData } from '@/lib/docChips'
 
 // drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
 // ── The stage table (mirrors factories.STAGES) ───────────────────────────────────────────────
@@ -159,7 +159,7 @@ export function servedPill(chips: DocChipData[]): ChipPillWord {
 export function buildServedDocument(
   docType: string, chips: DocChipData[], overrides: Partial<AdminApplicantDocument> = {},
 ): AdminApplicantDocument {
-  return buildDocument(docType, { chips, chip_pill: servedPill(chips), ...overrides })
+  return withCardChips(buildDocument(docType, { chips, chip_pill: servedPill(chips), ...overrides }))
 }
 
 /** One uploaded document. Every field of the interface, so a card cannot be drawn from a
@@ -547,4 +547,13 @@ export function buildApplicationDetail(
     built.case_stage = 'pre_award_end'
   }
   return built
+}
+
+/** Request #90: the same document with its fact chips served as `card_chips` too (the officer payload of the seven
+ *  income documents, which the drawer draws from). The card has no amount or contribution row, so those stay in `chips`. */
+export function withCardChips<T extends { chips?: unknown; chip_pill?: unknown }>(doc: T): T & { card_chips: CardChips } {
+  const status = { green: 'verified', amber: 'partial', red: 'not', grey: 'unknown' } as const
+  const rows = ((doc.chips ?? []) as DocChipData[]).filter((c) => c.kind === 'fact' && !['amount', 'contribution'].includes(c.key))
+    .map((c) => ({ key: c.key, status: status[c.state], reason: c.reason, note: false }))
+  return { ...doc, card_chips: { track: 'x', rows, missing: false, waiting: false, pill: (doc.chip_pill ?? 'unread') as ChipPillWord } }
 }

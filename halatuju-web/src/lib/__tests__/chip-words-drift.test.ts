@@ -14,7 +14,7 @@ import * as path from 'path'
 import { API_ROOT } from '@/test/apiSource'
 import {
   REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
-  IC_REASON_WORDS, PARENT_IC_REASON_WORDS,
+  IC_REASON_WORDS, PARENT_IC_REASON_WORDS, NOTE_WORDS,
 } from '@/lib/reasonWords'
 
 import en from '@/messages/en.json'
@@ -102,15 +102,13 @@ const NO_LINE_WORDS = new Set([
  *  catalog lists reasons per family, not per chip key, so this is a baseline, not a claim that each is
  *  wanted. Three groups: the student's supporting-document verdicts (the student sees them as a label, not
  *  an officer reason); the wrong-document words (the wrongType / Type chip names the problem); and a few
- *  family words (no_father, off; chip Doc 7 worded wrong_card, not_readable, not_ic and not_parent_ic, and retired readable). A NEW server word fails the test until it is mapped or listed
+ *  family words (off; chip Doc 7 worded wrong_card, not_readable, not_ic and not_parent_ic, and retired readable). A NEW server word fails the test until it is mapped or listed
  *  here on purpose; a word later mapped must be removed from here. */
 const UNWORDED_BASELINE = new Set([
   'address_mismatch', 'good', 'incomplete', 'name_mismatch', 'review_manually',
-  'not_bank_statement', 'not_document', 'not_guardianship_letter', 'not_income_support_doc',
+  'not_bank_statement', 'not_document',
   'not_other', 'not_photo', 'not_reference_letter', 'not_spm', 'not_statement_of_intent',
-  'no_father', 'off',
-  // shadow, request #90 P2f1; P2f2 gives them officer lines when they go live
-  'over_limit', 'cannot_verify', 'unapproved',
+  'off',
 ])
 
 describe('chip words drift (server catalog vs the web words)', () => {
@@ -140,7 +138,7 @@ describe('chip words drift (server catalog vs the web words)', () => {
   it('every officer reason word on the web is in en, ms and ta', () => {
     const maps = [REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
       IC_REASON_WORDS, PARENT_IC_REASON_WORDS]
-    const gaps = maps.flatMap((m) => Object.entries(m)).map(([w, k]) => [w, missing(k)] as const).filter(([, m]) => m.length)
+    const gaps = [...maps, NOTE_WORDS].flatMap((m) => Object.entries(m)).map(([w, k]) => [w, missing(k)] as const).filter(([, m]) => m.length)
     expect(gaps).toEqual([])
   })
 

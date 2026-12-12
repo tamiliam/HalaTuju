@@ -29,7 +29,7 @@ API_DIR = Path(__file__).resolve().parents[3]                    # halatuju_api
 _SKIP_DIRS = frozenset({'tests', 'migrations', '__pycache__', 'node_modules', '.venv', 'venv', '.pytest_cache'})
 GUARDED = 'support_letter_proof'
 #: Where the name may appear (file -> the top-level functions whose bodies may name it).
-ALLOWED = {'apps/scholarship/card_chips.py': frozenset({'income_card_input', '_parent_ic_entry'})}
+ALLOWED = {'apps/scholarship/card_chips.py': frozenset({'_earner_ic_rows'})}
 TARGET = 'apps.scholarship.income_engine.identity_checks.support_letter_proof'
 FAKE_URL = 'https://storage.invalid/signed'
 _DOTTED = re.compile(r'^[\w.]+$')
@@ -183,7 +183,7 @@ class SupportLetterProofIsReportOnlyTests(SimpleTestCase):
                "p = mock.patch('apps.scholarship.income_engine.identity_checks.support_letter_proof')\n"
                '# support_letter_proof in a comment\n')
         self.assertEqual(len(_refs(ast.parse(src))), 3)
-        self.assertEqual(_refs(ast.parse('def income_card_input(a):\n    return support_letter_proof(a, {})\n'),
+        self.assertEqual(_refs(ast.parse('def _earner_ic_rows(a):\n    return support_letter_proof(a, {})\n'),
                                ALLOWED['apps/scholarship/card_chips.py']), [])
 
 

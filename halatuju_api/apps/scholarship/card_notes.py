@@ -13,12 +13,16 @@ internal words reach the student: the words are the frontend's (keys ``verdict.n
 ``scholarship.consent.card.*``, P2d).
 
 The chips come from the ONE adapter (``card_chips``, ruling Q7) and the band from the verdict
-(``verdict_ladder._set_card_band``), so a note never disagrees with its card. Income is not here (P2f2).
+(``verdict_ladder._set_card_band``), so a note never disagrees with its card.
+
+Income (P2f2e, key document "Income"): ``income_note``, OFFICER only (the Within limit line is officer only,
+owner 9 Dec "2a"), so the student's consent page does not ask for it. It shows once the verdict's Income fact
+carries ``points`` (the Income band switch): until then the band is not the points' band and there is no row.
 """
 from __future__ import annotations
 
-from . import card_chips, card_points
-from .card_blocks import card_block, verdict_card_scores, verdict_of
+from . import card_chips, card_points, card_points_income
+from .card_blocks import card_block, income_card_block, verdict_card_scores, verdict_of
 from .card_points import CARDS
 from .document_snapshot import snapshot_unless_open
 from .fact_bands import CERTAIN, RULE_NOT_MET
@@ -39,27 +43,29 @@ UPLOAD = 'upload'      # not on file
 CLEARER = 'clearer'    # on file, cannot be read: a clearer copy of the same document
 CHECK = 'check'        # on file, a chip does not match: the right document, or the entry fixed
 ACADEMIC_RULE = 'academic_rule_not_met'
+INCOME_RULE = 'income_over_limit'      # the household sum read is over the B40 line
 
 
-def _entry_found(entry) -> list:
+def _entry_found(entry, points=card_points) -> list:
     """The items of ONE document entry that cost points, each ``{doc, track, chip, state, reason,
     points}``. A missing document is one item (``chip`` None, state ``missing``); one on file that cannot
     be read at all costs the same but is state ``unreadable`` (a clearer copy, P2c review r1 finding 3); a
     document still being read gives none (it adds no points)."""
     track = entry['track']
-    doc = DOC_TYPE_OF_TRACK.get(track, track)
+    doc = entry.get('doc') or DOC_TYPE_OF_TRACK.get(track, track)
+    who = {'member': entry['member']} if entry.get('member') else {}
     if entry.get('missing'):
         unreadable = bool(entry.get('unreadable'))
         return [{'doc': doc, 'track': track, 'chip': None, 'state': 'unreadable' if unreadable else 'missing',
-                 'reason': 'unreadable' if unreadable else '', 'points': card_points.missing_points(track)}]
+                 'reason': 'unreadable' if unreadable else '', 'points': points.missing_points(track), **who}]
     rows = entry.get('rows') or ()
-    weights = card_points.effective_weights(rows, track)
+    weights = points.effective_weights(rows, track)
     out = []
     for r in rows:
         cost = card_points.chip_cost(r[1], weights.get(r[0], 0))
         if cost:
             out.append({'doc': doc, 'track': track, 'chip': r[0], 'state': _STATE.get(r[1], r[1]),
-                        'reason': r[2] if len(r) > 2 and isinstance(r[2], str) else '', 'points': cost})
+                        'reason': r[2] if len(r) > 2 and isinstance(r[2], str) else '', 'points': cost, **who})
     return out
 
 
@@ -112,15 +118,73 @@ def card_note(card, score, inp, rule_codes, *, submitted) -> dict | None:
     }
 
 
-def card_notes(application, verdict=None) -> list:
+def income_score_of(verdict) -> dict | None:
+    """The Income fact's ``{'points', 'band', 'waiting'}`` when the verdict scored it by points, else None."""
+    fact = next((f for f in verdict or () if isinstance(f, dict) and f.get('fact') == 'income'), None)
+    if fact is None or 'points' not in fact:
+        return None
+    return {'points': fact['points'], 'band': fact.get('band'), 'waiting': bool(fact.get('waiting'))}
+
+
+def income_route(routes) -> dict | None:
+    """The route the Income card scored on (``card_points_income.choose_route``), each ``any_of`` entry
+    resolved to the one it scored."""
+    pairs = [(card_points_income.route_score(r), r) for r in (routes or ()) if r and r.get('entries')]
+    if not pairs:
+        return None
+    chosen = card_points_income.choose_route([s for s, _r in pairs])
+    route = next(r for s, r in pairs if s is chosen)
+    return dict(route, entries=card_points_income.scored_entries(route))
+
+
+def income_note(score, routes, *, submitted) -> dict | None:
+    """The Income card's note row (officer only), or None for a Certain card. Same shape as ``card_note``;
+    an item and a needed line also name the earner (``member``)."""
+    if not score or score.get('band') == CERTAIN:
+        return None
+    route = income_route(routes) or {'kind': '', 'entries': []}
+    ruled = score.get('band') == RULE_NOT_MET
+    found, needed = [], []
+
+    def need(doc, action, member):
+        if not any(n['doc'] == doc and n.get('member') == member for n in needed):
+            needed.append(dict({'doc': doc, 'action': action}, **({'member': member} if member else {})))
+
+    for entry in route['entries']:
+        items = _entry_found(entry, card_points_income)
+        found += items
+        if not items:
+            continue
+        if entry['track'] != 'within_limit':
+            need(items[0]['doc'], _action(items), entry.get('member'))
+        elif not ruled:
+            for u in entry.get('unread') or ():     # the documents whose amount the sum needs
+                need(u['doc'], CLEARER, u['member'])
+    if ruled:       # the documents that show the sum over the line
+        for entry in route['entries']:
+            if entry['track'] in ('income_proof', 'support_doc') and not entry.get('missing'):
+                need(entry['doc'], CHECK, entry.get('member'))
+    code = income_card_block(score, submitted=submitted)
+    return {
+        'card': 'income', 'band': score['band'], 'points': score.get('points'),
+        'waiting': bool(score.get('waiting')), 'blocks': code is not None, 'blockCode': code,
+        'found': sorted(found, key=lambda i: -i['points']), 'rules': [INCOME_RULE] if ruled else [],
+        'kind': NEEDED if code is not None else TO_CERTAIN, 'needed': needed, 'route': route['kind'],
+    }
+
+
+def card_notes(application, verdict=None, *, with_income=False) -> list:
     """The note rows of the application's Identity, Academic and Pathway cards, in card order (Certain
     cards have none). ``verdict``: the built verdict when the caller has it (the officer detail
     serializer's ``_cached_verdict``), else ``card_blocks.verdict_of``. Reads only: no storage, no
-    network (the chips come from the stored reads)."""
+    network (the chips come from the stored reads). ``with_income`` adds the Income row (officers only)."""
     with snapshot_unless_open(application):
         verdict = verdict if verdict is not None else verdict_of(application)
         scores = {c: s for c, s in verdict_card_scores(verdict).items() if s.get('band') != CERTAIN}
-        if not scores:
+        income = income_score_of(verdict) if with_income else None
+        income_routes = (card_chips.income_card_input(application)
+                         if income and income['band'] != CERTAIN else None)
+        if not scores and income_routes is None:
             return []
         rule_codes = card_chips.verdict_rule_codes(verdict)
         inputs = card_chips.card_inputs(application, rule_codes)
@@ -130,4 +194,6 @@ def card_notes(application, verdict=None) -> list:
         row = card_note(card, scores.get(card), inputs.get(card), rule_codes, submitted=submitted)
         if row is not None:
             out.append(row)
+    if income_routes is not None:
+        out.append(income_note(income, income_routes, submitted=submitted))
     return out

@@ -397,6 +397,8 @@ def served_card_chips(doc, serializer) -> dict | None:
         entry, _type_red = offer_entry(doc, serializer, **offer_flags(application_rule_codes(doc.application)))
     elif doc.doc_type in _SERVED_ENTRY:
         entry = _SERVED_ENTRY[doc.doc_type](doc, serializer)
+    elif doc.doc_type in INCOME_DOC_TYPES:
+        return _served_income_chips(doc, serializer)
     else:
         return None
     rows = [{'key': r[0], 'status': r[1], 'reason': r[2] if len(r) > 2 else ''} for r in entry['rows']]
@@ -472,6 +474,99 @@ def income_chip_rows(payload) -> dict:
     return {'old': old, 'new': [(r[0], doc_chips.STATES[r[1]]) for r in rows]}
 
 
+def _earner_ic_rows(doc, p, c, informal):
+    """The earner's IC rows. Route 3 (``informal``): the served check with the support letter's ``proof_*``
+    words laid over it (``support_letter_proof``) when there is one to compare."""
+    from . import doc_chips_identity
+    if informal:
+        from .income_engine.identity_checks import support_letter_proof
+        proof = support_letter_proof(doc, c)
+        c = c if proof is None else dict(c, **proof)
+    return doc_chips_identity.v11_parent_ic_rows(p, c, informal=informal)
+
+
+def _relationship_earners(application) -> list:
+    """The earners whose Relationship the card can ask for: the STR holder (its member tag, else the
+    declared earner) and every working member, each once."""
+    from .income_engine import effective_working_members
+    str_doc = latest_doc(application, 'str')
+    out = [_str_holder(application, str_doc)] if str_doc is not None else []
+    out += list(effective_working_members(application, any_route=True))
+    return [m for m in dict.fromkeys(out or [(getattr(application, 'income_earner', '') or '').strip()]) if m]
+
+
+def _name_link_rows(application, member, ic_payload, serializer) -> list:
+    """The Relationship row an earner's own IC shows: only when the card scores that earner's Relationship on
+    the name link (a father linked by name only, a brother or sister; key document, "Relationship: one derived
+    chip per earner"). With a better birth certificate the chip sits there, not here. Display only: the card
+    scores the link once, on its own entry (``_tagged_relationship``), never on the ``parent_ic`` entry."""
+    if member not in ('father', 'brother', 'sister') or member not in _relationship_earners(application):
+        return []
+    bc = _income_payload(latest_doc(application, 'birth_certificate'), serializer) if member == 'father' else None
+    entry = _relationship_entry(member, ic_payload, bc, None)
+    if entry['missing'] or entry['track'] not in ('name_link', 'sibling_link'):
+        return []
+    return [r for r in entry['rows'] if r[0] == 'relationship']
+
+
+def _genuine_type_rows(payload, rows) -> list:
+    """The green Type chip (key document: Type is considered and shown on every income document). The row
+    functions leave it out when the document is genuine, because it costs 0. Added only when the served
+    genuineness verdict says so; no verdict at all adds nothing."""
+    status = (payload.get('authenticity') or {}).get('status')
+    if status not in ('genuine', 'likely_genuine') or any(r[0] == 'type' for r in rows):
+        return []
+    return [('type', 'verified', status, False)]
+
+
+def _served_income_chips(doc, serializer) -> dict | None:
+    """The v1.2 chips (key document, "Income") of ONE income document, in ``served_card_chips``'s shape, from
+    the same row functions ``income_card_input`` reads (request #90 P2f2e). A birth certificate carries one
+    Relationship row per earner it can prove (``earner``: 'mother' / 'father'). ``note`` is True on a green
+    chip that is not a clean match (Probable shows green with a note, owner 9 Dec)."""
+    from . import doc_chips_income, doc_chips_relationship
+    from .income_engine import member_is_informal
+    p, dt, app = income_doc_payload(doc, serializer), doc.doc_type, doc.application
+    earners = ['']
+    if dt == 'str':
+        track, rows = 'str', doc_chips_income.v11_str_rows(p)
+    elif dt in ('salary_slip', 'epf'):
+        track, rows = 'income_proof', doc_chips_income.v11_income_proof_rows(p)
+    elif dt == 'income_support_doc':
+        track, rows = 'support_doc', doc_chips_income.v11_support_doc_rows(p)
+    elif dt == 'parent_ic':
+        track, c = 'parent_ic', p.get('income_ic_check')
+        if not isinstance(c, dict):
+            return None
+        member = (getattr(doc, 'household_member', '') or '').strip()
+        informal = bool(member) and not c.get('proof_kind') and member_is_informal(app, member)
+        rows = _earner_ic_rows(doc, p, c, informal) + _name_link_rows(app, member, p, serializer)
+    elif dt == 'birth_certificate':
+        track, c = 'relationship', p.get('bc_check')
+        if not isinstance(c, dict):
+            return None
+        earners = [m for m in _relationship_earners(app) if m in ('mother', 'father')]
+        rows = [r for r in doc_chips_relationship.v11_bc_rows(p, c) if r[0] != 'relationship']
+        rows += [(r[0], r[1], r[2], m) for m in earners
+                 for r in doc_chips_relationship.v11_bc_rows(p, c, m) if r[0] == 'relationship']
+    else:
+        track, c = 'relationship', p.get('guardianship_check')
+        if not isinstance(c, dict):
+            return None
+        rows = doc_chips_relationship.v11_guardianship_rows(p, c)
+    rows = list(rows) + _genuine_type_rows(p, rows)
+    out = []
+    for r in rows:
+        reason = r[2] if len(r) > 2 and isinstance(r[2], str) else ''
+        row = {'key': r[0], 'status': r[1], 'reason': reason,
+               'note': r[1] == 'verified' and reason in ('close', 'likely_genuine')}
+        if len(r) > 3 and isinstance(r[3], str) and r[3]:
+            row['earner'] = r[3]
+        out.append(row)
+    return {'track': track, 'rows': out, 'missing': False,
+            'waiting': any(r['status'] == 'unknown' and r['reason'] == 'pending' for r in out)}
+
+
 # ── request #90 P2f2b: the Income card's routes, LIVE since P2f2c ───────────────────────────────────
 #: The paper(s) that can prove each earner's Relationship (key document v1.2, "Relationship: one derived
 #: chip per earner"), as (source, track): 'bc' = the birth certificate, 'gl' = the guardianship letter,
@@ -532,35 +627,50 @@ def _parent_ic_entry(application, member, s, informal=False, proof=None):
     """``(entry, payload)`` of the earner's IC, read against ``proof`` (``_ic_check_against``). Route 3
     (``informal``): the served check with the support letter's ``proof_*`` words laid over it
     (``support_letter_proof``) when there is one to compare."""
-    from . import doc_chips_identity
     from .income_engine import _member_ic_doc
-    from .income_engine.identity_checks import support_letter_proof
     doc = _member_ic_doc(application, member)
     p = _income_payload(doc, s)
     c = p.get('income_ic_check') if p is not None else None
     if not isinstance(c, dict):
         return _missing('parent_ic'), None
-    if informal:
-        letter = support_letter_proof(doc, c)
-        c = c if letter is None else dict(c, **letter)
-    else:
+    if not informal:
         c = _ic_check_against(doc, c, proof)
         p = dict(p, income_ic_check=c)
-    return _entry('parent_ic', doc_chips_identity.v11_parent_ic_rows(p, c, informal=informal)), p
+    return _entry('parent_ic', _earner_ic_rows(doc, p, c, informal)), p
+
+
+def _str_holder(application, str_doc) -> str:
+    """The STR's member tag, else the declared earner, else the person on file whose card the STR names."""
+    from .income_engine import student_str_check
+    return ((getattr(str_doc, 'household_member', '') or '').strip()
+            or (getattr(application, 'income_earner', '') or '').strip()
+            or ((student_str_check(str_doc) or {}).get('member') or ''))
 
 
 def _str_route(application, str_doc, s, bc, gl):
     """The STR, its holder's IC against it, and the holder's Relationship. The holder: the STR's member tag,
     else the declared earner, else the person on file whose card the STR names (``str_check``)."""
     from . import doc_chips_income
-    p = _income_payload(str_doc, s)
-    member = ((getattr(str_doc, 'household_member', '') or '').strip()
-              or (getattr(application, 'income_earner', '') or '').strip()
-              or ((p.get('str_check') or {}).get('member') or ''))
+    member = _str_holder(application, str_doc)
     ic, ic_p = (_parent_ic_entry(application, member, s, proof=str_doc) if member
                 else (_missing('parent_ic'), None))
-    return {'kind': 'str', 'entries': [_entry('str', doc_chips_income.v11_str_rows(p)),
-                                       ic, _relationship_entry(member, ic_p, bc, gl)]}
+    return {'kind': 'str', 'entries': [
+        dict(_entry('str', doc_chips_income.v11_str_rows(_income_payload(str_doc, s))), doc='str', member=member),
+        dict(ic, doc='parent_ic', member=member), _tagged_relationship(member, ic_p, bc, gl)]}
+
+
+def _tagged_relationship(member, ic_payload, bc, gl):
+    """``_relationship_entry`` with the paper the note names: the father's / a sibling's name link is on the
+    earner's own IC, a guardian's is the letter, else the birth certificate."""
+    entry = _relationship_entry(member, ic_payload, bc, gl)
+    link = entry['track'] in ('name_link', 'sibling_link')
+    paper = 'parent_ic' if link else 'guardianship_letter' if member == 'guardian' else 'birth_certificate'
+    return dict(entry, doc=paper, member=member)
+
+
+def _proof_waiting(entry) -> bool:
+    """True when the earner's income proof is on file and still being read (a 'pending' row)."""
+    return any(r[2] == 'pending' for e in (entry.get('any_of') or (entry,)) for r in e['rows'] if len(r) > 2)
 
 
 def _income_proof_rows(doc, p):
@@ -593,7 +703,8 @@ def _earner_entries(application, member, s, bc, gl):
 
     def entries(informal, proof_entry, doc=None):
         ic, ic_p = _parent_ic_entry(application, member, s, informal=informal, proof=doc)
-        return [proof_entry, ic, _relationship_entry(member, ic_p, bc, gl)]
+        return [dict(proof_entry, member=member), dict(ic, doc='parent_ic', member=member),
+                _tagged_relationship(member, ic_p, bc, gl)]
 
     choices = []
     for doc_type in ('salary_slip', 'epf', 'income_support_doc'):
@@ -603,10 +714,11 @@ def _earner_entries(application, member, s, bc, gl):
         informal, p = doc_type == 'income_support_doc', _income_payload(doc, s)
         proof = (_entry('support_doc', doc_chips_income.v11_support_doc_rows(p)) if informal else
                  _entry('income_proof', _income_proof_rows(doc, p)))
-        choices.append(entries(informal, proof, doc))
+        choices.append(entries(informal, dict(proof, doc=doc_type), doc))
     if not choices:
         informal = member_is_informal(application, member)
-        return entries(informal, _missing('support_doc' if informal else 'income_proof'))
+        track, doc_type = ('support_doc', 'income_support_doc') if informal else ('income_proof', 'salary_slip')
+        return entries(informal, dict(_missing(track), doc=doc_type))
     if len(choices) == 1:
         return choices[0]
     return [{'any_of': [dict(proof, **{'with': rest}) for proof, *rest in choices]}]
@@ -616,19 +728,30 @@ def _salary_route(application, members, s, bc, gl):
     from . import doc_chips_income
     from .income_engine import earner_monthly_income
     from .income_engine.amounts import household_income_line
-    entries, items = [], []
+    entries, items, unread, still_reading = [], [], [], []
     for member in members:
-        entries += _earner_entries(application, member, s, bc, gl)
+        earner = _earner_entries(application, member, s, bc, gl)
+        proof = earner[0]
+        entries += earner
         amount, _source = earner_monthly_income(application, member)
+        if amount is None:
+            first = (proof.get('any_of') or (proof,))[0]
+            unread.append({'doc': first['doc'], 'member': member})
+            still_reading.append(_proof_waiting(proof))
         items.append({'amount': amount, 'state': 'unreadable' if amount is None else 'read'})
     limit = doc_chips_income.v11_within_limit(items, household_income_line(application))
-    entries.append(_entry('within_limit', [limit['row']]))
+    row = limit['row']
+    if unread and all(still_reading) and not limit['over_limit']:
+        # Principle 10: a document still being read gives no colour, so the sum waits too (never red).
+        row = (row[0], 'unknown', 'pending', False)
+    entries.append(dict(_entry('within_limit', [row]), doc='within_limit', unread=unread))
     return {'kind': 'salary', 'entries': entries, 'over_limit': limit['over_limit']}
 
 
 def income_card_input(application) -> list:
     """The Income card's routes (request #90 P2f2b; key document v1.2, "Income") for
-    ``card_points_income.income_card_score``; live through ``verdict_income_salary.income_points_score``.
+    ``card_points_income.income_card_score`` (live through ``verdict_income_salary.income_points_score``)
+    and for the Income card note (``card_notes``).
 
     - STR route, only when an STR document is there: the STR, the STR holder's IC (the STR's member tag, else
       the declared earner) and that earner's Relationship.

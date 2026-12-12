@@ -41,10 +41,10 @@ from apps.scholarship.tests.factories import make_application, make_cohort, make
 #: Still shadow after P2c: the band-shift report only. (#90 P2c: card_blocks, the consent gate's rules, went
 #: live; it moved from SHADOW to LIVE_CARD, with the new card_notes.) Request #90 P2f2a: the Income card
 #: points (``card_points_income``) are shadow too until the Income switch.
-SHADOW = ('apps.scholarship.management.commands.band_shift_report', 'apps.scholarship.card_points_income')
+SHADOW = ('apps.scholarship.management.commands.band_shift_report',)    # P2f2e: card_points_income is live
 #: LIVE since P2b2: the card points set the Identity, Academic and Pathway bands. LIVE since P2c (2026-12-11):
 #: card_blocks (the consent gate reads the cards) and card_notes (the Found / Needed / Certain rows).
-LIVE_CARD = ('apps.scholarship.card_points', 'apps.scholarship.card_chips',
+LIVE_CARD = ('apps.scholarship.card_points', 'apps.scholarship.card_points_income', 'apps.scholarship.card_chips',
              'apps.scholarship.academic_document_rule', 'apps.scholarship.card_blocks',
              'apps.scholarship.card_notes')
 #: The only live modules (beyond the card modules themselves) that may reach a live card module, with why.

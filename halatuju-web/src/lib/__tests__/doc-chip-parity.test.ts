@@ -21,7 +21,7 @@ import type { DocChipData } from '@/lib/docChips'
 import en from '@/messages/en.json'
 import { servedPill } from '@/test/adminApplicationDetail'
 import { readApi } from '@/test/apiSource'
-import { ChipLine, NO_CHIPS_PILL, drawerChips, drawerPill } from '../../app/admin/scholarship/[id]/view/docChipRow'
+import { CARD_CHIP_DOC_TYPES, ChipLine, NO_CHIPS_PILL, drawerChips, drawerPill } from '../../app/admin/scholarship/[id]/view/docChipRow'
 
 type Chip = { key: string; status?: string; state: string; kind: string; value?: string; reason?: string }
 type Case = { name: string; doc: Record<string, unknown>; chips: Chip[]; pill: string }
@@ -35,10 +35,11 @@ function t(key: string): string {
   return key
 }
 
-/** The chips the drawer draws for a served academic doc, read off the DOM (state + visible words). */
+/** The served `chips` as drawn, read off the DOM (state + visible words). Request #90: the drawer draws an income
+ *  document from `card_chips` (incomeCardChips.test.tsx); its `chips` are still served and still need their words here. */
 function servedDrawing(c: Case): { state: string; words: string }[] {
   const doc = { ...c.doc, chips: c.chips, chip_pill: c.pill } as unknown as AdminApplicantDocument
-  const { container } = render(createElement(ChipLine, { chips: drawerChips(doc), t }))
+  const { container } = render(createElement(ChipLine, { chips: CARD_CHIP_DOC_TYPES.includes(doc.doc_type) ? doc.chips! : drawerChips(doc), t }))
   return [...container.querySelectorAll('span[data-chip]')].map((el) => {
     const copy = el.cloneNode(true) as Element
     copy.querySelectorAll('.sr-only, [aria-hidden]').forEach((x) => x.remove())
@@ -65,7 +66,7 @@ describe('document chip parity (today\'s web vs the shared fixture)', () => {
     const pill = servedPill(c.chips as DocChipData[])
     expect(pill).toBe(hasRedChip ? 'problem' : c.pill)
     const served = { ...doc, chips: c.chips as DocChipData[], chip_pill: pill }
-    expect(drawerPill(served)).toBe(pill)
+    if (!CARD_CHIP_DOC_TYPES.includes(doc.doc_type)) expect(drawerPill(served)).toBe(pill)
     // The profile ticks still read the old relationship rules (owner pick s9a = a): they must keep matching the served chips.
     if (RELATIONSHIP.includes(doc.doc_type)) {
       expect(relationshipChips(doc, factStatus).map(({ key, status, state, kind, reason }) => ({ key, status, state, kind, reason })))

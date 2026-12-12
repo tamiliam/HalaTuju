@@ -22021,3 +22021,10 @@ Q7 (10 Dec). Services: API + web (one constant). Migration: none. Verdict engine
 **Alternatives considered:** names only, as for student edits (loses the only way to undo a wrong backfill by hand).
 **Rationale:** scores are not identifiers, the run is one-off and it uses `.update()`, so no other record of the old figure exists.
 **Revisit if:** the backfill is run again or a restore tool appears (then drop the values in `write_trace.log_backfill`).
+
+## 2026-12-12 - Relationship chip and unreadable income values follow the key document v1.2 (request #90 P2f2e; supersedes the #78 chip colours)
+
+- Supersedes, for the v1.2 income chips (`card_chips`), two lines of the 2026-11-23 decision (request #78): the chip takes its worst row, and an unreadable value is amber. Now each side of a birth certificate or guardianship letter is scored like Identity and the worse side sets the Relationship chip: 0-1 green, 2-3 green with a note, 4-5 amber, 6 or more red. A must-have value that cannot be read is red.
+- The card, not the chip, blocks: a red chip alone does not.
+- The Income row under the cards is for officers only for now (the Within limit line is officer only, owner 9 Dec). It shows once the verdict's Income fact carries points (P2f2c1).
+- The #78 scoring in `match_bands` stays for the older `chips` and the older gates until their own parts retire them.

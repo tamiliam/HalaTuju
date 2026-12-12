@@ -20,14 +20,34 @@ export const ACADEMIC_DOC_TYPES = ['results_slip', 'higher_results', 'semester_r
  *  owner pick s9b = a; flip here. */
 export const NO_CHIPS_PILL: ChipPillWord = 'unread'
 
-/** The chips to draw: the served ones, none when the payload has none. */
-export function drawerChips(d: AdminApplicantDocument): DocChipData[] {
-  return d.chips ?? []
+/** Request #90: the documents that show the Income card's own chips (`card_chips`), so the drawer and the card agree. */
+export const CARD_CHIP_DOC_TYPES = ['str', 'salary_slip', 'epf', 'income_support_doc', 'parent_ic', 'birth_certificate', 'guardianship_letter']
+const CARD_STATE: Record<DocChipData['status'], DocChipData['state']> = { verified: 'green', partial: 'amber', not: 'red', unknown: 'grey' }
+
+/** An income document's chips: the card's, Type last (mock v2), then the copied figures, which are values and
+ *  not card chips, so only `chips` carries them (a figure the engine refused as misread is amber there). */
+const FIGURE_KEYS = ['amount', 'contribution', 'statementDate']
+const figures = (d: AdminApplicantDocument) => (d.chips ?? []).filter((c) => FIGURE_KEYS.includes(c.key))
+function cardChips(d: AdminApplicantDocument): DocChipData[] {
+  const rows = d.card_chips?.rows ?? []
+  const many = rows.filter((r) => r.key === 'relationship').length > 1
+  return [...rows.filter((r) => r.key !== 'type'), ...rows.filter((r) => r.key === 'type')]
+    .map((r): DocChipData => ({ key: r.key, status: r.status, state: CARD_STATE[r.status], student_action: 'none', reason: r.reason,
+      kind: 'fact', note: r.note, earner: many ? r.earner : undefined }))
+    .concat(figures(d))
 }
 
-/** The pill to draw: the served one, else NO_CHIPS_PILL. */
+/** The chips to draw: the served ones, none when the payload has none. */
+export function drawerChips(d: AdminApplicantDocument): DocChipData[] {
+  return CARD_CHIP_DOC_TYPES.includes(d.doc_type) ? cardChips(d) : d.chips ?? []
+}
+
+/** The pill to draw: the served one, else NO_CHIPS_PILL. A refused figure (amber) still turns a green income pill to
+ *  "check", as it did before the card chips. */
 export function drawerPill(d: AdminApplicantDocument): ChipPillWord {
-  return d.chip_pill ?? NO_CHIPS_PILL
+  if (!CARD_CHIP_DOC_TYPES.includes(d.doc_type)) return d.chip_pill ?? NO_CHIPS_PILL
+  const pill = d.card_chips?.pill ?? NO_CHIPS_PILL
+  return pill !== 'problem' && figures(d).some((c) => c.state === 'amber') ? 'check' : pill
 }
 
 export function chipText(c: DocChipData, t: T): string {
@@ -35,9 +55,9 @@ export function chipText(c: DocChipData, t: T): string {
     const v = String(c.value ?? '')
     return (c.key === 'amount' || c.key === 'contribution') && !/^rm/i.test(v) ? `RM ${v}` : v
   }
-  return c.kind === 'year'
-    ? t(`admin.scholarship.docsDrawer.${c.key}`, { year: String(c.value ?? '') })
-    : t(`admin.scholarship.docsDrawer.fact.${c.key}`)
+  if (c.kind === 'year') return t(`admin.scholarship.docsDrawer.${c.key}`, { year: String(c.value ?? '') })
+  const label = t(`admin.scholarship.docsDrawer.fact.${c.key}`)
+  return c.earner ? `${label} (${t(`admin.scholarship.docsDrawer.fact.${c.earner}`)})` : label
 }
 
 /** The field name a plain chip needs because its value alone says nothing (the EPF statement date, the
