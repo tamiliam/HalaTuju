@@ -16,12 +16,16 @@ has NO shared letterhead — thousands of employer/payroll formats. The fingerpr
 
 Returns the canonical soft vocabulary ('genuine' / 'suspect' / 'not_salary') shared with every
 other genuineness type (see bands.canonical_status). SOFT throughout — the reviewer/officer is the
-authority; nothing here hard-blocks on its own. Pure + deterministic given the OCR text.
+authority; nothing here hard-blocks on its own. Deterministic given the OCR text and today's date
+(for the pay month only).
 
 BUMP MODEL_VERSION on ANY change to the marker groups, weights, or the decision cascade (same
 discipline as results_doc.MODEL_VERSION) — it is persisted on the document and gates re-scoring.
 """
 import re
+import unicodedata
+
+from django.utils import timezone
 
 from .declaration_doc import declaration_genuineness, is_declaration_text
 from .results_doc import _any_token, _norm_fold_upper_alnum
@@ -57,7 +61,25 @@ from .results_doc import _any_token, _norm_fold_upper_alnum
 #                        (`voucher_wage_heading`) and returns the informal read directly: a true aid word is
 #                        not_salary under any title, and no voucher-titled aid / deduction document reaches the
 #                        govt / private branches.
-MODEL_VERSION = '1.4.0'
+#   1.5.0 (2026-12-12) — request #88 v2a (owner's choice): a scanned multi-page salary PDF is read on up to 3 pages,
+#                        joined with `PAGE_BREAK` (kept text only). Page 1 decides exactly as 1.4.0 did on page 1 alone.
+#                        Only when page 1 reads not_salary may a later page decide, and only when that page ON ITS OWN
+#                        reads an informal payment voucher (`markers.voucher`); nothing on another page refuses, raises or
+#                        lowers it. Several such pages: the latest wage-line month wins (`_decide_pages`). The served
+#                        period is the month named IN the deciding page's wage line (`voucher_period`), never a date or
+#                        a reference number, never the AI's pick. A single page reads exactly as in 1.4.0.
+#                        v5a (same unreleased version): the month must make sense as a pay month (`_sane_pay_month`).
+MODEL_VERSION = '1.5.0'
+
+#: #88 v2a: what joins the pages of a multi-page scanned read (`vision.ocr`, the kept text), in page order. A form feed
+#: on a line of its own; no single-page read and no text layer contains it. Only this model reads the pages; every other
+#: reader of a kept text takes `first_page`.
+PAGE_BREAK = '\n\f\n'
+
+
+def first_page(text) -> str:
+    """Page 1 of a read's text: the text itself unless it holds `PAGE_BREAK` (#88 v2a review round 1). Pure."""
+    return (text or '').split(PAGE_BREAK, 1)[0]
 
 # ── Marker groups (normalised substring probes; matched via _norm_fold_upper_alnum) ──────────
 # Statutory scaffold — the private-payslip discriminator. Each GROUP counts once.
@@ -252,6 +274,167 @@ def voucher_markers(tn) -> bool:
                 and _VOUCHER_MONTH.search(tn) and _VOUCHER_AMOUNT.search(tn) and not _VOUCHER_NOT_RE.search(tn))
 
 
+#: #88 v2a review round 1: the pay month is read only IN a wage line: on one line of the page, after a wage word
+#: (`_PAY`), up to the first stop word (`_WAGE_LINE_STOP`). v3a: ONE rule, the month tied to the wage word.
+#:   * The stop list is a date / reference word, a PAYMENT word (DIBAYAR / BAYAR / PAID / CREDITED, a payment date,
+#:     "PAYMENT ON") or a CONTRACT word (KONTRAK / CONTRACT, an expiry), so "Gaji Mac 2026 dibayar April 2026" and
+#:     "Gaji Mac 2026, kontrak hingga Disember 2027" are March. A payment word followed by FOR / BAGI / UNTUK names
+#:     the wage itself ("Wages paid for March 2026") and does not stop. BAYARAN is not BAYAR ("Bayaran gaji").
+#:   * Inside that span a month name with its own year counts (Malay, English, abbreviated); a numeric MM YYYY only
+#:     right after the wage word (and its link word). A day number, an ordinal, "hb", a day range or an amount is not a
+#:     month and never blocks one ("Gaji 1hb hingga 31hb Mac 2026", "Gaji RM1,200.00 April 2026").
+#:   * v4a: two months in the span are a pay PERIOD only when a range word JOINS them on the RAW line (before the
+#:     normaliser strips the signs): the raw text strictly between the end of the first month-year and the start of
+#:     the last month is ONLY a join (`income_engine.utilities._RANGE_JOIN_RE`: - and its dashes, /, ~, to, until,
+#:     till, hingga, sehingga, sampai, ke; or `_LIST_JOIN_RE`: dan, &), with at most one day number or ordinal
+#:     after it, and that day only when the first month carries a day of its own ("21 Dec 2025 to 20 Feb 2026",
+#:     "1hb Dis 2025 hingga 31hb Jan 2026"). So "Gaji Mac 2026 pada 5 April 2026", "Gaji Mac 2026 dimasukkan ke
+#:     akaun pada 5 April 2026" and "Gaji Mac 2026 - 5 April 2026" (a month, then a full payment date) are March.
+#:     Otherwise the FIRST month, the wage word's own. A joined period follows the house rule for a period written
+#:     across months (TD-807, `income_engine.utilities._RANGE_MAX_SPAN`): the END month when it is at most that many
+#:     months after the first ("Dis 2025 - Jan 2026" is January 2026), and the FIRST month when the span is wider or
+#:     runs backwards (so a far contract end never becomes the pay month). A first month with no year of its own
+#:     ("21 March - 20 April 2026") is not a month of the span, so the year-bearing end is read. Several wage words:
+#:     the latest of their months.
+#:   * No month with its 4-digit year in the span: no month, and the AI's period stays.
+#:   * v5a: a month must make sense: not after the current month, nor more than 5 years before it
+#:     (`_sane_pay_month`), and an amount is never its year (`_YEAR_LIKE_AMOUNT_RE`: "Gaji Mac 2000.00", "1950/-").
+#:     A month that fails is dropped BEFORE any choice above, so a sane month on the line or page still counts.
+#:     v5b: a page whose only month is TOO OLD ranks as the oldest page, not as undated; that month is never served.
+_MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
+              'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
+_PAY_RE = re.compile(_PAY)
+_WAGE_LINE_STOP = re.compile(
+    r'\b(?:TARIKH|DATE|DATED|NO|NOMBOR|REF|REFERENCE|RUJUKAN|PV|VOUCHER|BAUCAR|BAUCER'
+    r'|(?:DIBAYAR|BAYAR|PAID|CREDITED|DIKREDITKAN)\b(?! (?:FOR|BAGI|UNTUK)\b)'
+    r'|(?:PAYMENT|PEMBAYARAN) (?:DATE|ON|MADE|PADA|\d)|PAY ?DATE'
+    r'|KONTRAK|CONTRACT|PERJANJIAN|AGREEMENT|TAMAT|EXPIRES?|EXPIRY|VALID|SAH (?:SE)?HINGGA|BERKUAT KUASA)\b')
+_NAMED_YM_RE = re.compile(r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
+_NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
+_MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+                'November', 'December')
+
+
+#: v5a: a number shaped like a year but written as an amount on the RAW line: with cents ("2000.00") or "/-" ("1950/-",
+#: "1950 /-"). A day and month after the dot ("Mac 2026.05/04/2026") are a date, not cents. v5b: "00" is never a day, so
+#: it is cents after a dot, comma or dash with any spaces ("2025 .00", "2025,00"), unless a clock time ("00:30").
+_YEAR_LIKE_AMOUNT_RE = re.compile(
+    r'(?<!\d)' + _YEAR + r'(?:\.\d{2}(?!\d|[./-]\d{1,2}\b)|\s*[.,-]\s*00(?![\d:])|(?=\s*/-))')
+_PAY_MONTH_MAX_AGE = 60       # months: 5 years
+
+
+def _sane_pay_month(ym, today, too_old=False):
+    """v5a (owner, 12 Dec 2026): does ``(year, month)`` make sense as a pay month on ``today``? ``too_old``: is it past
+    the 5 years instead? Pure."""
+    age = (today.year - ym[0]) * 12 + today.month - ym[1]
+    return age > _PAY_MONTH_MAX_AGE if too_old else 0 <= age <= _PAY_MONTH_MAX_AGE
+
+
+def _ym(match):
+    word, year = match.group(1), int(match.group(2))
+    month = int(word) if word.isdigit() else _MONTH_NUM[word[:3]]
+    return year, month
+
+
+_LIST_JOIN_RE = re.compile(r'[\s,.]*(?:\bdan\b|&)\s*(?:\d{1,2}[\s.]*)?')   # v4a: the joins utilities reads apart
+_DAY_TOKEN_RE = re.compile(r'(?:0?[1-9]|[12]\d|3[01])(?:HB|ST|ND|RD|TH)?')
+_ORDINAL_RE = re.compile(r'(?<=\d)\s*(?:hb|st|nd|rd|th)\b')
+
+
+def _range_joined(raw, line, at, first, last):
+    """v4a: True when, on the RAW line, the text strictly between the first month-year (``first``, a match in the
+    wage segment, which starts at ``at`` on the normalised ``line``) and the last month (``last``) is only a range
+    join, with at most a day number or ordinal after it, and that day only when the first month carries a day of
+    its own (the rule above). Each word of ``line`` is one alphanumeric run of the folded raw line, so a word's
+    index finds its raw span. Pure."""
+    from ..income_engine.utilities import _RANGE_JOIN_RE      # TD-807: the house rule's range words, one home
+    folded = ''.join(c for c in unicodedata.normalize('NFKD', raw) if not unicodedata.combining(c)).upper()
+    spans = [m.span() for m in re.finditer(r'[A-Z0-9]+', folded)]
+    words = line.split(' ')
+    head, year_word, tail = (line.count(' ', 0, at + p) for p in (first.start(1), first.end(2), last.start(1)))
+    gap = _ORDINAL_RE.sub('', folded[spans[year_word][1]:spans[tail][0]].lower())
+    if not (_RANGE_JOIN_RE.fullmatch(gap) or _LIST_JOIN_RE.fullmatch(gap)):
+        return False
+    return not re.search(r'\d', gap) or (head > 0 and bool(_DAY_TOKEN_RE.fullmatch(words[head - 1])))
+
+
+def _period_month(months, joined):
+    """The pay month of the months written in one wage span, in order (the rule above), or None. ``joined``: a range
+    word joins the first and the last month on the raw line (`_range_joined`). Pure."""
+    if len(months) < 2 or not joined:
+        return months[0] if months else None
+    from ..income_engine.utilities import _RANGE_MAX_SPAN     # TD-807: the house rule's cap, one home
+    (y0, m0), (y1, m1) = months[0], months[-1]
+    return months[-1] if 0 <= (y1 - y0) * 12 + (m1 - m0) <= _RANGE_MAX_SPAN else months[0]
+
+
+def wage_line_month(page_text, today=None, too_old=False):
+    """The pay month ``(year, month)`` a page's wage line names (the rule above), or None. ``today`` (default: the
+    Malaysian date at the call) is the date the month must make sense on. ``too_old`` reads only months past the 5
+    years: for ranking pages (`_decide_pages`), never to serve."""
+    today, found = today or timezone.localdate(), []
+    for raw in (page_text or '').splitlines():
+        raw = _YEAR_LIKE_AMOUNT_RE.sub(lambda m: re.sub(r'\d', '0', m.group()), raw)     # v5a: never read as a year
+        line = _norm_fold_upper_alnum(raw)
+        for pay in _PAY_RE.finditer(line):
+            seg = line[pay.end():]
+            stop = _WAGE_LINE_STOP.search(seg)
+            seg = seg[:stop.start()] if stop else seg
+            numeric = _NUMERIC_YM_RE.match(seg)
+            hits = ([numeric] if numeric else []) + list(_NAMED_YM_RE.finditer(seg))
+            hits = [m for m in hits if _sane_pay_month(_ym(m), today, too_old)]
+            joined = len(hits) > 1 and _range_joined(raw, line, pay.end(), hits[0], hits[-1])
+            month = _period_month([_ym(m) for m in hits], joined)
+            if month:
+                found.append(month)
+    return max(found, default=None)
+
+
+def _page_read(text) -> dict:
+    """1.4.0's read of ONE page: the declaration check, then the cascade over that page's markers. Pure."""
+    if is_declaration_text(text):     # 1.2.0 (#374): a declaration form is never a payslip family
+        return declaration_genuineness(MODEL_VERSION)
+    return decide(score_family(text))
+
+
+def _decide_pages(ocr_text, today=None):
+    """``(result, deciding page index, pages)``. Page 1 decides as 1.4.0; only a not_salary page 1 lets a later page
+    decide, and only one that reads, on its own, as an informal payment voucher. Several: the latest wage-line month (a
+    tie keeps the earlier page). v3a: when any such page names no month, no page wins on its date: the EARLIEST such
+    page decides, so an undated page is never silently ranked below an older one. v5b: a page whose only month is too
+    old is dated, and older than any page with a sane month. ``today``: see `wage_line_month`."""
+    pages = (ocr_text or '').split(PAGE_BREAK)
+    first = _page_read(pages[0])
+    if len(pages) == 1 or first.get('status') != 'not_salary':
+        return first, 0, pages
+    found = []
+    for i, page in enumerate(pages[1:], 1):
+        r = _page_read(page)
+        if r.get('family') == 'informal' and (r.get('markers') or {}).get('voucher'):
+            found.append((i, r, wage_line_month(page, today) or wage_line_month(page, today, too_old=True)))
+    if not found:
+        return first, 0, pages
+    at, best, _ym_ = found[0] if any(ym is None for _i, _r, ym in found) else \
+        max(found, key=lambda f: (f[2], -f[0]))
+    best['markers']['page'] = at + 1
+    return best, at, pages
+
+
+def deciding_page(ocr_text, today=None):
+    """The text of the LATER page that decided a multi-page read (a voucher page), or None when page 1 decided."""
+    _r, at, pages = _decide_pages(ocr_text, today)
+    return pages[at] if at else None
+
+
+def voucher_period(ocr_text, today=None) -> str:
+    """#88 v2a: the pay period to serve for a salary slip read as a PAYMENT VOUCHER ("March 2026"): the month named in
+    the deciding page's wage line (`wage_line_month`); '' for any other read, or when that line names no month with
+    its year that makes sense on ``today`` (then the AI's period stays). Deterministic."""
+    r, at, pages = _decide_pages(ocr_text, today)
+    ym = wage_line_month(pages[at], today) if (r.get('markers') or {}).get('voucher') else None
+    return f'{_MONTH_NAMES[ym[1] - 1]} {ym[0]}' if ym else ''
+
+
 def voucher_wage_heading(ocr_text) -> bool:
     """True when a wage title (BAUCAR / BAUCER GAJI, SALARY VOUCHER) heads the RAW OCR text: it begins one of the
     first `_HEADING_LINES` non-empty lines, before any payee label (review round 3 follow-up). Pure."""
@@ -307,14 +490,14 @@ def score_family(ocr_text: str) -> dict:
     }
 
 
-def salary_genuineness(ocr_text: str) -> dict:
+def salary_genuineness(ocr_text: str, today=None) -> dict:
     """Soft genuineness signal for a salary slip → ``{status, family, probability, reason,
     model_version}``. ``status`` ∈ {'genuine', 'suspect', 'not_salary'} (the canonical cap
     vocabulary); ``family`` names the recognised kind for the verdict/officer layer
-    (private/govt/singapore/gig/informal/not_salary). Pure + deterministic; never raises."""
-    if is_declaration_text(ocr_text):     # 1.2.0 (#374): a declaration form is never a payslip family
-        return declaration_genuineness(MODEL_VERSION)
-    return decide(score_family(ocr_text))
+    (private/govt/singapore/gig/informal/not_salary). Deterministic; never raises.
+    1.5.0: a multi-page read (`PAGE_BREAK`) is decided page by page (`_decide_pages`); one page reads as 1.4.0.
+    ``today`` (`wage_line_month`) can only change WHICH of several later voucher pages decides, never the status."""
+    return _decide_pages(ocr_text, today)[0]
 
 
 def decide(m: dict) -> dict:

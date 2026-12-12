@@ -30,7 +30,7 @@ MODELS = {
             'criteria_read', 'shortlisting', 'birth_state', 'results_route', 'family_earners', 'family_old_words',
             # Request #90 P2b2: the card points set the I/A/P bands, from the v1.1 chips of the ONE adapter
             'card_chips', 'card_points', 'academic_document_rule', 'doc_chips_academic', 'doc_chips_identity',
-            'doc_chips_offer',
+            'doc_chips_offer', 'cgpa_labels',
             # Request #90 P2f2c: the Income band's points and the chip rules they read
             'card_points_income', 'card_chips_income', 'income_informal_cap', 'income_open_reason', 'doc_chips_income',
             'doc_chips_relationship')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
@@ -64,7 +64,9 @@ MODELS = {
         'constant': (f'{_G}/salary_doc.py', 'MODEL_VERSION'),
         'files': [f'{_G}/salary_doc.py', f'{_G}/declaration_doc.py'],
         'pins': [(f'{_G}/results_doc.py', '_any_token'),
-                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum')],
+                 (f'{_G}/results_doc.py', '_norm_fold_upper_alnum'),
+                 (f'{_APP}/income_engine/utilities.py', '_RANGE_MAX_SPAN'),   # #88 v3a: a wage-line range (TD-807)
+                 (f'{_APP}/income_engine/utilities.py', '_RANGE_JOIN_RE')],   # #88 v4a: its range words
     },
     'electricity_doc': {
         'constant': (f'{_G}/electricity_doc.py', 'MODEL_VERSION'),
@@ -148,6 +150,19 @@ MODELS = {
             'SEMESTER_STATES',
             'SEMESTER_INSTITUTION_STATES', 'SEMESTER_RIGHT_KINDS', 'SEMESTER_WRONG_KINDS', 'SEMESTER_CAPTURES',
             'SEMESTER_CUT_OFF', 'SEMESTER_STATE_OF')],
+    },
+    'higher_pages': {   # the later pages of a higher-results PDF: the latest cumulative CGPA
+        'constant': (f'{_APP}/vision/higher_pages.py', 'HIGHER_PAGES_VERSION'),
+        'files': [f'{_APP}/vision/higher_pages.py', f'{_APP}/vision/higher_page_order.py', f'{_APP}/results_kind.py',
+                  f'{_APP}/cgpa_labels.py'],
+        'pins': [(f'{_APP}/profile_engine.py', 'MODEL_CASCADE'), (f'{_APP}/name_order.py', 'patronymic_reversed'),
+                 (f'{_APP}/read_errors.py', 'EMPTY_ANSWER'), (f'{_APP}/read_errors.py', 'is_ai_service_error')]
+        + [(f'{_APP}/vision/{f}.py', n) for f, n in (
+            ('gemini_read', '_WARNING_VOICE'), ('judge', '_any_field_filled'),
+            ('names', 'name_match'), ('names', '_split_glued_markers'), ('names', 'canonical_name_tokens'),
+            ('schemas', '_STR'), ('schemas', '_enum'), ('semester_read', 'MAX_PAGES'),
+            ('semester_read', 'MEDIA_RESOLUTION'), ('semester_read', 'cgpa_text'),
+            ('field_extraction', '_read_higher_results'))],
     },
     'offer_parse': {
         'constant': (f'{_APP}/offer_parse.py', 'PARSER_VERSION'),

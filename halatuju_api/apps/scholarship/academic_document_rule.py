@@ -21,7 +21,7 @@ a. SPM grade counts: a row with no readable grade, a row the read missed (the pr
    printed letter and Malay band disagree takes the better of the two in the best case, the worse in the
    worst case.
 b. The CGPA floor reads only a figure printed under a CUMULATIVE label (CGPA / PNGK / cumulative,
-   ``higher_results._CUMULATIVE_LABEL``). A semester GPA alone is not shown: best 4.00, worst none.
+   ``cgpa_labels.stored_label_is_cumulative``). A semester GPA alone is not shown: best 4.00, worst none.
 c. STPM is judged on the PRINTED PNGK only (``cgpa_of`` returns it), never a PNGK worked out from grades.
 d. A Matriculation / Asasi co-curricular score is never printed on what we read: best 10, worst 0.
 e. A merit input that is not printed is never True: it ranges best to worst. The SPM UPU merit needs the
@@ -41,7 +41,8 @@ from types import SimpleNamespace
 
 from . import criteria
 from .academic_engine import _band_to_grade, _norm_grade, _slip_key, _split_band
-from .higher_results import _CUMULATIVE_LABEL, _as_cgpa
+from .cgpa_labels import stored_label_is_cumulative
+from .higher_results import _as_cgpa
 
 #: SPM grades that are read and count for no credit rule (``criteria.GRADES`` holds the credit ones).
 _NO_CREDIT = ('D', 'E', 'G', 'TH')
@@ -129,7 +130,7 @@ def printed_cumulative_cgpa(doc, held):
     read, fields = _fields_of(doc)
     if not read or (fields.get('results_kind_detected') or '') != held:
         return None
-    if not _CUMULATIVE_LABEL.search(str(fields.get('cgpa_label') or '')):
+    if not stored_label_is_cumulative(fields.get('cgpa_label')):
         return None
     return _as_cgpa(fields.get('cgpa'))
 

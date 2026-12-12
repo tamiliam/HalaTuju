@@ -63,6 +63,7 @@ from django.db import DatabaseError, transaction
 from apps.scholarship import ocr_keep
 from apps.scholarship.doc_parse_epf import EPF_PARSER_VERSION, RELAXED_SWITCH, _relaxed_on
 from apps.scholarship.genuineness.bands import canonical_status, stored_authenticity
+from apps.scholarship.genuineness.salary_doc import first_page
 from apps.scholarship.genuineness.sample_stamp import is_sample_flagged
 from apps.scholarship.income_engine.salary_figures import _epf_monthly_salary, epf_no_employer
 from apps.scholarship.management.commands.reextract_documents import decided_now, left_out, parse_ids
@@ -249,6 +250,7 @@ class Command(BaseCommand):
         text = ocr_keep.kept_texts([doc.pk]).get(doc.pk) or ''
         if len(text) > ocr_keep.MAX_CHARS:          # cut when kept: not the text the reader saw
             return paid('text_cut')
+        text = first_page(text)                     # #88 v2a: a re-slotted multi-page salary read: page 1, as read
         try:
             result = read_fields_offline(doc, text=text, **supporting_read_context(doc))
         except PaidCallRefused as e:

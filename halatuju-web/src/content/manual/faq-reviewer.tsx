@@ -304,5 +304,15 @@ export const REVIEWER_FAQ: QA[] = [
         chip is red, its reason explains the chips it turns red) and shows the name
         and IC No on the page beside the IC on file for the family member it was checked against, the status, and the year.</>,
     },
+    {
+      q: <>A student has used every upload for a document. Can I let them send it again?</>,
+      a: <>Yes, on a case assigned to you that is still open. In <strong>Documents</strong>, the row reads
+        <em> Upload limit reached.</em> with an <strong>Allow more uploads</strong> link: choose how many more and
+        give a short reason. Each document can be given up to 8 extra uploads in all. The link shows only where a
+        grant would work: never on a rejected, closed, withdrawn or expired case (unless its decision has been
+        reopened), and from <strong>Awaiting QC</strong> on only for a document the student can still send at that
+        stage (for example, higher results while the interview is being checked). See
+        <em> Allow more uploads</em> in the Guide.</>,
+    },
     ...REVIEWER_FAQ_LATER,
 ]

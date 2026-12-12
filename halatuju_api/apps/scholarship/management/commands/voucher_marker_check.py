@@ -26,12 +26,14 @@ _NOT_WORDS = frozenset(sd._norm_fold_upper_alnum(w)
 
 
 def checks(text) -> dict:
-    """{check name: bool} for the voucher rule on ``text``, plus the excluding keyword (or '')."""
+    """{check name: bool} for the voucher rule on ``text``, plus the excluding keyword (or ''). #88 v2a: on a multi-page
+    read the checks run on the page that decided (a later voucher page, else page 1); the outcome on every page."""
+    verdict = sd.salary_genuineness(text)
+    text = sd.deciding_page(text) or sd.first_page(text)
     tn = sd._norm_fold_upper_alnum(text)
     not_hit = sd._VOUCHER_NOT_RE.search(tn)
     word = sd._norm_fold_upper_alnum(not_hit.group(0)) if not_hit else ''
     m = sd.score_family(text)
-    verdict = sd.salary_genuineness(text)
     return {
         'title': bool(sd._VOUCHER_TITLE_RE.search(tn)),
         'payee': bool(sd._VOUCHER_PAYEE_RE.search(tn)),

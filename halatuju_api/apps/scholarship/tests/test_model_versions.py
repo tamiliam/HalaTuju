@@ -188,10 +188,11 @@ _KNOWN_GAPS = {
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
         f'{_VISION}:_is_pdf via {_APPROVAL_PIN}': _TRANSPORT,
         f'{_VISION}:extract_document_fields via {_HIGHER_PIN}': _FIELD_READER,
-        f'apps/scholarship/pdf_pages.py:pdf_pages_png via {_APPROVAL_PIN}': _TRANSPORT,
+        **{f'apps/scholarship/pdf_pages.py:{n} via {_APPROVAL_PIN}': _TRANSPORT for n in ('pdf_pages_png', 'pdf_page_pngs')},
         **{f'{_G}/declaration_doc.py:{n} via {_APPROVAL_PIN}': _OTHER_MODELS_FILE for n in (
             'DECLARATION', 'income_doc_genuineness')},
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
+        f'apps/scholarship/vision/higher_pages.py:add_later_pages via {_HIGHER_PIN}': _OWN_MODEL,
         **_GEN_AI_ERRORS,
     },
     'school_leaving_doc': {f'{dep} via {_MISFILED_AS_PIN}': _NOT_REACHED_FROM_MISFILED_AS
@@ -216,6 +217,14 @@ _KNOWN_GAPS = {
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
         f'{_VISION}:_is_pdf': _TRANSPORT,
         'apps/scholarship/pdf_pages.py:*': _TRANSPORT,
+    },
+    'higher_pages': {   # the same shared call and page preparation as semester_reader
+        f'{_VISION}:_call_gemini_json': _TRANSPORT,
+        f'{_VISION}:_is_pdf': _TRANSPORT,
+        **{f'apps/scholarship/pdf_pages.py:{n}': _TRANSPORT for n in (
+            'pdf_page_count', 'pdf_page_pngs', '_checked', '_render')},
+        f'{_VISION}:extract_document_fields via {_HIGHER_PIN}': _FIELD_READER,
+        f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
     },
     'semester_reader': {   # semester method Phase 1: the same shared call and page preparation as offer_reader
         f'{_VISION}:_call_gemini_json': _TRANSPORT,

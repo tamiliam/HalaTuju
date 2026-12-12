@@ -22029,7 +22029,7 @@ Q7 (10 Dec). Services: API + web (one constant). Migration: none. Verdict engine
 - The Income row under the cards is for officers only for now (the Within limit line is officer only, owner 9 Dec). It shows once the verdict's Income fact carries points (P2f2c1).
 - The #78 scoring in `match_bands` stays for the older `chips` and the older gates until their own parts retire them.
 
-## 2026-12-12 - The card points set the Income band (request #90 Sprint 3; verdict engine 2026-12-12.1)
+## 2026-12-12 - The card points set the Income band (request #90 Sprint 3; verdict engine 2026-12-13.1)
 
 Key document: `halatuju_api/docs/card-points-system.html` v1.3, "Income". Not live until it is pushed and released.
 
@@ -22064,7 +22064,7 @@ Key document `halatuju_api/docs/card-points-system.html`, "What blocks consent".
 - **`services/completeness.py` is not changed** (H8 ruling; `test_handoff_recheck.TestCompletenessUntouched`, pin as before). The first draft changed its income call; the join dropped that.
 - **OPEN: the submit step can refuse a student whom the card passes.** None in 1,296 mixes of read STR and payslip papers once `align_route_to_documents` has run. But 145 of 1,008 wider mixes do: 109 with a paper still being read, 36 without (32 an approved support letter, 4 a payslip on the STR route with no STR or one with no name read). The old rule does not count what the card counts. Before alignment, an unanswered income question with good papers also gives `income_incomplete`. Pinned as known in `tests/test_req90_p2f2d_income_gate.py`; no ruling yet.
 - **Lead ruling (12 Dec 2026), marker out of place.** A family IC that WAS read but carries the family name in the wrong place gives an amber Relationship chip ("please check", key document line 86): 2 points, Probable. It used to stay Waiting for ever. A card not read yet, or one our service failed on, still waits.
-- **Versions.** The gate moves no band. The marker ruling does, inside verdict engine 2026-12-12.1, which is not live yet.
+- **Versions.** The gate moves no band. The marker ruling does, inside verdict engine 2026-12-13.1, which is not live yet.
 
 ## 2026-12-12 - The Income card has two roles: one earner before submit, the household after (request #90 Sprint 3)
 

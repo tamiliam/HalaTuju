@@ -480,6 +480,13 @@ class TestTheReadPath(_Base):
         self.assertEqual(ocr_keep.ids_with_kept_text_like([other.pk], same_as='MADE UP CARD FACE',
                                                           markers=('WARGANEGARA',)), set())
 
+    def test_ids_with_kept_text_like_reads_page_1_of_a_multi_page_salary_read(self):
+        """#88 v2a: an IC-like page 2 of a kept multi-page salary read never makes the document match."""
+        from apps.scholarship.genuineness.salary_doc import PAGE_BREAK
+        doc = self._store(PAGE_BREAK.join(['PAYMENT VOUCHER MADE UP', 'WARGANEGARA MADE UP CARD FACE']))
+        self.assertEqual(ocr_keep.ids_with_kept_text_like([doc.pk], same_as='MADE UP CARD FACE',
+                                                          markers=('WARGANEGARA',)), set())
+
     def test_ids_with_kept_text_like_or_none_adds_the_ids_with_no_text(self):
         """OCR-15 1.2.1: ``or_none`` also returns the asked ids with nothing stored (fail closed),
         never an id that was not asked for; off by default."""

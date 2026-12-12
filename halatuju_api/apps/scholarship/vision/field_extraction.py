@@ -13,6 +13,8 @@ from ..higher_results import extract as _higher_extract
 from ..income_declaration import read_approval as _read_approval
 from ..read_errors import EMPTY_ANSWER, OCR_SERVICE_FAILED, is_ai_service_error, is_ocr_service_error, read_deferred
 from .authenticity import add_read_authenticity
+from .higher_pages import STAMP_KEY as _HIGHER_PAGES_KEY
+from .higher_pages import add_later_pages, keep_later_cgpa
 from .judge import _any_field_filled, doc_student_verdict
 from .ocr import _doc_usage_ctx
 from .warning_topics import KEY as _WARNING_TOPICS_KEY
@@ -193,8 +195,8 @@ def _offer_context(doc, page1_text):
 _EX_KEPT = ('parser_version', 'stpm_rows_from_entry', 'stpm_rows_sign_from_point', 'approval_read_error',
             'approval_read_until', 'offer_reader_version', 'offer_reader_inputs', '_slip_ocr_diag',
             'exam_year_read', _WARNING_TOPICS_KEY,
-            'semester_reader_version', 'semester_reader_inputs')   # semester method Phase 1: the stamp
-
+            'semester_reader_version', 'semester_reader_inputs',   # semester method Phase 1: the stamp
+            _HIGHER_PAGES_KEY)   # which pages of a higher-results PDF were read
 
 
 def _read_results_slip(doc, ocr, _o, image_fn, pre_words):
@@ -253,8 +255,12 @@ def _empty_answer_failed(ex):
 
 def _read_higher_results(doc, ocr, image_fn):
     """Higher results (`higher_results.extract`). OCR-11: an all-empty AI answer is a failed read (the
-    routing detection `results_kind_*` is not a field). Its own definition so the model register can pin it."""
-    ex = _higher_extract(doc, ocr, image_fn, _v.extract_document_fields)
+    routing detection `results_kind_*` is not a field). Its own definition so the model register can pin it.
+    An AI read saw page 1 only: a PDF's later pages give the latest cumulative CGPA (`higher_pages`)."""
+    shown = []
+    ex = _higher_extract(doc, ocr, lambda: shown.append(image_fn()) or shown[-1], _v.extract_document_fields)
+    if shown and ex.get('capture') == 'ai':
+        ex = add_later_pages(ex, shown[-1], doc.content_type)
     return _empty_answer_failed(ex) if ex.get('capture') == 'ai' else ex
 
 
@@ -345,7 +351,8 @@ def _read_labelled_doc(doc, ocr, image_fn):
     # TD-718: an STR application details page is not a proof, whichever reader (rules / Gemini) read it.
     from ..str_application_page import guard_str_source
     ex = guard_str_source(doc.doc_type, ex, r['text'])
-    return _read_approval(doc, ex, r['text'], image_fn)   # #374: informal income docs — one image call
+    page = {'page': r['approval_page']} if r.get('approval_page') else {}   # #88 v3a: a later page decided
+    return _read_approval(doc, ex, r['text'], image_fn, **page)   # #374: informal income docs — one image call
 
 
 def _read_semester_result(doc, ocr, image_fn):
@@ -406,6 +413,7 @@ def _store_field_read(doc, result):
                        doc.id, result['error'])
         return {**result, 'stale_kept': True}
     keep_stored_authenticity(doc, prior, result)          # TD-407: never a score replaced by silence
+    keep_later_cgpa(doc, prior, result)                   # nor a later page's CGPA by a failed later-pages call
     doc.vision_fields = result
     doc.vision_fields_run_at = timezone.now()
     doc.save(update_fields=['vision_fields', 'vision_fields_run_at'])
@@ -461,6 +469,7 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
     # A full-pipeline ocr dict (ocr_document_full) may carry the fetched bytes + the word
     # boxes from its single Vision call — reuse them instead of re-downloading / re-billing.
     _o = ocr if isinstance(ocr, dict) else {}
+    read_ocr = _salary_deciding_page(doc, ocr)     # #88 v2a: the voucher page that decided, else ``ocr`` itself
 
     def _image():
         if offline is not None:
@@ -480,12 +489,54 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
     elif doc.doc_type == 'semester_result':
         ex = _read_semester_result(doc, ocr, _image)
     else:
-        ex = _read_labelled_doc(doc, ocr, _image)
+        ex = _read_labelled_doc(doc, read_ocr, _image)
 
     result = _build_read_result(doc, ex, names=names, postcode=postcode, city=city, street=street,
                                 check_address=check_address)
+    if doc.doc_type == 'salary_slip':
+        _serve_voucher_period(result, _o)
     add_read_authenticity(doc, result, ocr=ocr, image=image, image_fn=_image)
     return result
+
+
+def _salary_deciding_page(doc, ocr):
+    """#88 v2a review round 1: a salary slip read on several pages (``ocr['pages_text']``) whose decision came from a
+    LATER voucher page (`salary_doc.deciding_page`) is read on THAT page's text (labels, the one Gemini call, the
+    approval rule), so the amount and the served month come from one page. Otherwise ``ocr`` as handed in (page 1).
+    v3a: ``approval_page`` is that page's PDF page number (``ocr['pages_at']``: a page that failed to read is not in
+    ``pages_text``), so the approval image is that page alone."""
+    pages_text = ocr.get('pages_text') if isinstance(ocr, dict) and doc.doc_type == 'salary_slip' else None
+    if not pages_text:
+        return ocr
+    from ..genuineness.salary_doc import deciding_page, salary_genuineness
+    page = deciding_page(pages_text)
+    if page is None:
+        return ocr
+    at = salary_genuineness(pages_text)['markers']['page']          # 1-based, among the pages read
+    pages_at = ocr.get('pages_at') if isinstance(ocr.get('pages_at'), list) else []
+    return {**ocr, 'text': page, 'approval_page': pages_at[at - 1] if len(pages_at) >= at else at}
+
+
+#: The verdicts of a read that found nothing usable: no deterministic period is served on them.
+_NO_PERIOD_VERDICTS = frozenset({'wrong_doc', 'unreadable', 'review_manually'})
+
+
+def _serve_voucher_period(result, ocr):
+    """#88 v2a: the pages counts of a multi-page read (``pages_read`` / ``pages_failed``, small ints, no text), and on a
+    salary slip read as a PAYMENT VOUCHER the served pay period: the month the deciding page's wage line names
+    (`salary_doc.voucher_period`), never the AI's pick. Left as read when the read failed, was blank or the wrong
+    document, the text is not to hand, or the wage line names no month with its year."""
+    from ..genuineness.salary_doc import voucher_period
+    for key in ('pages_read', 'pages_failed'):
+        if isinstance(ocr.get(key), int):
+            result[key] = ocr[key]
+    fields, text = result.get('fields'), ocr.get('pages_text') or ocr.get('text')
+    if not text or not isinstance(fields, dict) or result.get('error') \
+            or result.get('student_verdict') in _NO_PERIOD_VERDICTS:
+        return
+    period = voucher_period(text)
+    if period:
+        fields['period'] = period
 
 
 def _run_field_extraction_impl(doc, *, names, postcode='', city='', street='', check_address=False, ocr=None) -> dict:

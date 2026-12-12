@@ -183,6 +183,22 @@ export const roleReviewer: ManualChapter = {
       ),
     },
     {
+      anchor: 'reviewer-allow-more',
+      perm: 'review',
+      title: 'Allow more uploads',
+      body: (
+        <>A student can send each document only a set number of times. When a student reaches that limit on a case
+        assigned to you, the document&rsquo;s row in <strong>Documents</strong> reads <em>Upload limit
+        reached.</em> followed by an <strong>Allow more uploads</strong> link. Choose how many more (up to 4 at a
+        time, and 8 in all for that document, shared with anyone else who allows more), give a short reason and
+        confirm. The row then says how many uploads are open again and lists who allowed them and when. The link
+        shows only where a grant would work: never on a case that is rejected, closed, withdrawn or expired (unless
+        its decision has been reopened), and from <strong> Awaiting QC</strong> on only for a document the student
+        can still send at that stage (for example, higher results while the interview is being checked). When all 8 are used, the row says no extra uploads are left. If the
+        case is moved to another reviewer, the link moves with it.</>
+      ),
+    },
+    {
       anchor: 'reviewer-profile-card',
       perm: 'review',
       title: 'The student profile',

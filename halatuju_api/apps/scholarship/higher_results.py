@@ -68,6 +68,9 @@ TICKETS = {
 RESULTS_PAGE = {'stpm': '/onboarding/stpm-grades', 'matric': '/onboarding/higher-grades',
                 'asasi': '/onboarding/higher-grades', 'diploma': '/onboarding/higher-grades'}
 
+#: A label that names a CUMULATIVE figure — the only one a mismatch may be asserted against. A bare
+#: PNG / GPA is one semester's (review fix 7); an unlabelled number cannot be told apart.
+from .cgpa_labels import stored_label_is_cumulative
 #: The STPM subject names a slip prints, and the ONE matcher (typo-tolerant, 2026-11-07): `stpm_names`.
 from .stpm_names import _STPM_BY_NAME, _STPM_NAMES, _squash, stpm_key, stpm_keyed_rows  # re-exported
 
@@ -84,9 +87,6 @@ CGPA_TOLERANCE = 0.05
 #: STPM (C4, owner 2026-10-28): the PNGK is worked out from the grades and the print is two-place,
 #: so 0.01 (+ float slack) — the cockpit marks' figure too (`stpm_marks` imports it).
 STPM_CGPA_TOLERANCE = 0.01 + 1e-9
-#: A label that names a CUMULATIVE figure — the only one a mismatch may be asserted against. A bare
-#: PNG / GPA is one semester's (review fix 7); an unlabelled number cannot be told apart.
-_CUMULATIVE_LABEL = re.compile(r'PNGK|CGPA|KUMULATIF|CUMULATIVE|HIMPUNAN', re.IGNORECASE)
 
 
 def _as_cgpa(v):
@@ -346,7 +346,7 @@ def student_higher_check(doc) -> dict:
         cgpa_status = 'pending'
     elif abs(slip_cgpa - entered) <= (STPM_CGPA_TOLERANCE if kind_held == 'stpm' else CGPA_TOLERANCE):
         cgpa_status = 'match'
-    elif _CUMULATIVE_LABEL.search(str(f.get('cgpa_label') or '')):
+    elif stored_label_is_cumulative(f.get('cgpa_label')):
         cgpa_status = 'mismatch'
     else:
         cgpa_status = 'pending'       # a figure we cannot tell is cumulative: never a note (fix 7)

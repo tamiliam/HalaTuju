@@ -126,6 +126,8 @@ def _auth_income_doc(doc, ocr):
     # usable-salary-slip check + the declaration rule (`income_declaration`).
     from ..genuineness.declaration_doc import income_doc_genuineness
     rr, text = _ocr_read(doc, ocr)
+    if text.strip() and doc.doc_type == 'salary_slip':     # #88 v2a: the salary model reads every page read
+        text = (rr or {}).get('pages_text') or text
     if text.strip() and not (rr or {}).get('error') and (sg := income_doc_genuineness(text, doc.doc_type)):
         return _family_auth(sg)
     return None

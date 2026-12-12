@@ -115,7 +115,7 @@ APPROVAL_PROMPT = (
 _INFORMAL_TEXT_FAMILIES = frozenset({'informal', 'declaration'})
 
 
-def read_approval(doc, ex, ocr_text, image_fn):
+def read_approval(doc, ex, ocr_text, image_fn, page=None):
     """Add the approval fields (`APPROVAL_FIELDS`) to a fresh read ``ex`` of an INFORMAL income document — every
     `income_support_doc`, and a payslip whose OCR text the salary model reads as informal or a declaration
     (`genuineness.declaration_doc.income_doc_genuineness`, deterministic, no call) — from ONE multimodal
@@ -126,7 +126,11 @@ def read_approval(doc, ex, ocr_text, image_fn):
     the call fails — our side, never the family's — the fields are NOT added and the read is marked
     (`APPROVAL_ERROR`, with a window `APPROVAL_UNTIL` stamped at the FIRST failure, TD-390's shape): the
     document stays "not yet checked" (`approval_unchecked`) and the hourly sweep retries it within the window;
-    after it, `approval_expired` — the officer checks by eye and the family is asked again."""
+    after it, `approval_expired` — the officer checks by eye and the family is asked again.
+
+    #88 v3a: ``page`` is the PDF page number of a LATER page that decided a multi-page salary read (a voucher page,
+    `field_extraction._salary_deciding_page`); the same one call then sees THAT page alone, so a stamp on another
+    page never approves it. None (page 1 decided, or any other read): the pages as before."""
     if ex.get('error') or not isinstance(ex.get('fields'), dict) or \
             getattr(doc, 'doc_type', '') not in ('salary_slip', 'income_support_doc'):
         return ex
@@ -152,7 +156,7 @@ def read_approval(doc, ex, ocr_text, image_fn):
     if data and vision._is_pdf(getattr(doc, 'content_type', ''), data):
         # Round 3: a form's approval box is often on its LAST page — send the pages stacked (first two +
         # the last, `pdf_pages.MAX_STACKED_PAGES`), still ONE call. Other callers keep page 1 only.
-        stacked = pdf_pages_png(data)
+        stacked = _deciding_page_png(data, page) if page and page > 1 else pdf_pages_png(data)
         img, mime = (stacked, 'image/png') if stacked else (None, '')
     else:
         img, mime = vision._as_image_for_gemini(data, getattr(doc, 'content_type', '')) if data else (None, '')
@@ -165,6 +169,13 @@ def read_approval(doc, ex, ocr_text, image_fn):
         return failed(str((got or {}).get('_error') or 'no answer')[:200] if isinstance(got, dict) else 'no answer')
     approval = {k: (got.get(k) if isinstance(got.get(k), str) else '') for k in APPROVAL_FIELDS}
     return {**ex, 'fields': {**ex['fields'], **approval}}
+
+
+def _deciding_page_png(data, page):
+    """#88 v3a: PDF page ``page`` (1-based) alone, as PNG, or None when it does not render (our side: retried)."""
+    from . import pdf_pages
+    pngs = pdf_pages.pdf_page_pngs(data, page)
+    return pngs[page - 1] if len(pngs) >= page else None
 
 
 #: OCR-11 round 1: a pixel darker than this grey level (0-255) is ink. Paper in a phone photo, a scanner's

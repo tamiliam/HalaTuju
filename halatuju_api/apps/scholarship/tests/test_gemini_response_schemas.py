@@ -22,6 +22,7 @@ def _all_schemas():
     from apps.scholarship import spend_category
     from apps.scholarship.genuineness import ic, results_doc, sample_stamp, supporting_doc
     from apps.scholarship.vision import gemini_read
+    from apps.scholarship.vision import higher_pages
     from apps.scholarship.vision.schemas import _FIELD_SCHEMAS, SEMESTER_LATER_SCHEMA
     out = {f'_FIELD_SCHEMAS[{k}]': v for k, v in _FIELD_SCHEMAS.items()}
     out.update({
@@ -42,6 +43,7 @@ def _all_schemas():
         'higher_results.SCHEMA': higher_results.SCHEMA,
         # semester method Phase 1: `gemini_read.semester_ask`'s 'schema' (SEMESTER_SCHEMA is _FIELD_SCHEMAS[semester_result])
         'schemas.SEMESTER_LATER_SCHEMA': SEMESTER_LATER_SCHEMA,
+        'higher_pages.SCHEMA': higher_pages.SCHEMA,     # the later pages of a higher-results PDF
     })
     out.update({f'ai_model.ask[3.8]({k})': v for k, v in _schemas_sent_on_38().items()})
     return out
@@ -93,6 +95,7 @@ _CALL_SITES = {
     'scholarship/genuineness/sample_stamp.py': {'_SCHEMA'},
     'scholarship/genuineness/supporting_doc.py': {'schema'},  # (both pairs are in `_all_schemas`)
     'scholarship/vision/gemini_read.py': {'_IC_GEMINI_SCHEMA', 'schema'},
+    'scholarship/vision/higher_pages.py': {'SCHEMA'},  # the later pages of a higher-results PDF, its own limits
 }
 
 
