@@ -190,6 +190,16 @@ def not_held(asked, by):
     return [k for k in asked if counted(k) and k not in (old if k in sp.CATALOGUE else page)]
 
 
+def refuse_not_held(added, by):
+    """M3c (A12): `PermissionChangeRefused` 'not_held' (403) when ``by`` gives a key of ``added`` they may not
+    (`not_held`). The editor's save asks it; TD-965 A2: so does a Team table Add by a Team Change holder
+    without Organisation admin powers (`staff_tables_admin.change`)."""
+    gives = not_held(added, by)
+    if gives:
+        raise PermissionChangeRefused(
+            'not_held', 403, 'You can only give a permission you hold yourself.', keys=gives)
+
+
 def v2_editor(target, by=None):
     """M2b D9: the v2 page keys by group for the Permissions tab — each ``{key, page, level, grantable,
     reason, held}`` (``held`` = `effective_v2_on_record`, what the record opens; ``reason`` = why it cannot be ticked)
@@ -386,10 +396,7 @@ def plan_change(target, asked, *, by=None):
         raise PermissionChangeRefused(
             'org_admin_powers_team', 400, 'Organisation admin powers are only for organisation admins. '
             'They cannot be given to a team member.')
-    gives = not_held([k for k in after if k not in before], by)
-    if gives:
-        raise PermissionChangeRefused(
-            'not_held', 403, 'You can only give a permission you hold yourself.', keys=gives)
+    refuse_not_held([k for k in after if k not in before], by)
     _refuse_stranding(target, before, after)
     if lead:     # M3c (D1): always a list; `manage_team` comes with the key (S2), never stored
         stored = [k for k in after if k not in sp.LEAD_BY_ROLE]

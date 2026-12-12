@@ -54,7 +54,7 @@ class StaffListView(PartnerAdminMixin, APIView):
             if admin.owning_organisation_id is None:
                 people = people.none()
         _, staff_lifecycle = scholarship_staff()
-        if not admin.has_perm('manage_team'):
+        if not staff_tables.may_manage_team(admin):   # TD-965 A2: the powers or Team Change
             return Response({'staff': staff_lifecycle.staff_list_rows(admin, people)})
         rows, archived_open = (staff_lifecycle.staff_list_rows(admin, people, archived_of) if archived_of is not None
                                else (staff_lifecycle.staff_list_rows(admin, people), 0))

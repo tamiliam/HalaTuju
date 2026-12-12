@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: TD-965 sprint Phase A2 - Team Change gives the Team-page actions; bill-to back on Billing Change (2026-12-12, API only, not live)
+
+- **New door `team_edit` (`team.edit`)** and the helper `staff_tables.may_manage_team` (the Organisation admin powers OR Team Change). Every Team-page action moved onto it, the same-organisation fence unchanged: Delete and Revoke (`views_staff.py`), change role, the Permissions editor, Team table Add / Remove and its candidates (`views_admin/staff.py`), reviewer Pause and gift (`reviewers.py`), the Staff list's work banner and archived rows, the person page's "opens elsewhere", the reviewer prediction metrics, and the Mentors tab (`staff_tables_admin.may_act`). `ORG_ADMIN_POWERS['manage_team']` names the new helper (M4a drift test). Invite and Resend of an Admin or Reviewer stay on `manage_team`.
+- **Mentor management** (edit, deactivate, reactivate, remove, set gifts, add a staff member as mentor: `mentors.py` `_target`, `AdminStaffMentorsView`, `mentor_gifts.py`) moved from Invitations Change to Team Change, the Add sheet included (`mentor_invite.may_manage`, `team_manageable`). Inviting a mentor and the Invitations page rows keep Invitations Change.
+- **Team -> Emails:** the reviewer wording (`org_emails.py`, family `reviewer`) reads on `team.view` (new door `team_view`) and writes on `team.edit`, no longer `sources.*`; the system-emails list reads on Team View.
+- **Ceiling for a Team Change holder who is not an organisation admin** (`staff_tables.team_edit_only`): never their own row (`staff_fence`), never an organisation admin or a super, never a fellow organisation admin's page (the read fence keeps the powers); a Team table Add now runs the same `not_held` check as the Permissions editor, so they cannot seat a friend in Admins with keys they do not hold (`staff_permissions_admin.refuse_not_held`).
+- **Billing split:** the bill-to details (`AdminOrgBillingDetailsView.post`) ask `billing.edit` again (new door `billing_details`, `surface_gates.may_edit_billing_details`); declaring a payment stays on `billing.approve` (`billing_write`).
+- Tests: new `apps/scholarship/tests/test_td965_a2_team_edit.py`; `test_td965_givable_powers.py` payers hold both billing keys.
+
 ### feat: TD-965 sprint Phase A1 - the organisation admin's powers become givable (2026-12-12, API only, not live)
 
 - **New v2 keys** (all lead-only, no preset change): `team.edit`, `billing.approve` (pay the HalaTuju bill), `sponsors.platform_approve` (approve sponsors from the platform), `settings.view`, `programmes.view`. New tier `platform_approve`.

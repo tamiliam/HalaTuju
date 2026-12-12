@@ -72,7 +72,7 @@ def _staff_rules(caller, a, footprint, sole):
 
 def _mentor_rules(caller, a, footprint, records):
     """The mentor Delete's rule (`mentor_invite.delete_mentor`): the caller manages the mentor."""
-    manageable = mentor_invite.manageable(caller, a.mentor)
+    manageable = mentor_invite.team_manageable(caller, a.mentor)   # TD-965 A2: Team Change
     return manageable, {'may_delete': manageable, 'alone': False,
                         'revocable': bool(manageable and a.pk != caller.pk),
                         'records': bool(footprint) or a.mentor_id in records}

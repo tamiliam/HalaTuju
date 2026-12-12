@@ -107,13 +107,18 @@ Reviewers tab although the tier holds `qc` (owner, 2026-10-19).
 **Givable powers (TD-965 Phase A, owner 12 Dec 2026; API only, not live):** the organisation admin's powers can
 now be GIVEN to a team member, each on its own switch, and giving one never takes it from the organisation admin
 (`staff_permissions_v2.POWER_GIVEN_AS`, `POWER_KEYS_V2`): `manage_team` -> `team.edit`; `pay_bill` -> `billing.approve`
-(declare a payment, write the bill-to; was `billing.edit`); `approve_requests` -> `requests.approve`;
+(declare a payment; was `billing.edit`; the bill-to details went back to `billing.edit` in A2); `approve_requests` -> `requests.approve`;
 `payment_runs` -> `payments.view` + `payments_prepare`; `platform_sponsors` -> `sponsors.platform_approve` (with
 `sponsors.approve`; vetting a sponsor ACCOUNT and publishing sponsor terms reach every organisation, D6);
 `credit_approve` and `vircle_id` -> `payments_approve`. STAYS with the organisation admin: `payment_fallback` and
 inviting an Admin. An organisation admin may give any power key; anybody else gives only what they hold. The
 power keys are never stored on an organisation admin's row (they come with Organisation admin powers). The
-`team.edit` doors (the Team-page actions) still ask `manage_team` until Phase A2.
+`team.edit` doors (Phase A2): every Team-page action (delete, revoke, change role, the Permissions editor, Team
+table Add / Remove, reviewer pause and gift, mentor management) asks `staff_tables.may_manage_team`, the powers OR
+Team Change, inside the same-organisation fence; Team -> Emails reads on `team.view`. A Team
+Change holder who is not an organisation admin never acts on their own row, an organisation admin or a super, and
+gives on a Team table Add only keys they hold (`not_held`). Invite and Resend of an Admin or Reviewer stay with
+`manage_team`.
 
 **Team tables T1 (owner, 2026-11-03, option B; `apps/courses/staff_tables.py`):** a team member holding an
 ADMIN key (`see_all`, `scholars`, `spending`, `payments_*`; `see_all` beside `qc` does not count) also sits at the Admins table,

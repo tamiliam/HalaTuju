@@ -47,9 +47,16 @@ def may_read_billing(admin):
     return staff_tables.opens_door(admin, 'billing_read')
 
 
+def may_edit_billing_details(admin):
+    """TD-965 A2 (owner 12 Dec: Change = the page's general changes; approvals are extra switches): write the
+    bill-to (`AdminOrgBillingDetailsView.post`) on the Usage & Billing page's Change, `billing.edit`. An
+    organisation admin holds it through Organisation admin powers (`POWER_KEYS_V2`); a super holds every key."""
+    return staff_tables.opens_door(admin, 'billing_details')
+
+
 def may_write_billing(admin):
-    """Act on the bill (O15): declare a payment against an invoice (`AdminInvoiceDeclarationView`
-    'declare') and write the bill-to (`AdminOrgBillingDetailsView.post`): `billing.approve` (TD-965). An organisation
+    """Pay the bill (O15): declare a payment against an invoice (`AdminInvoiceDeclarationView`
+    'declare'): `billing.approve` (TD-965; the bill-to is `may_edit_billing_details` since A2). An organisation
     admin holds it through Organisation admin powers (`LEAD_BY_ROLE_V2`), a super holds every key, and since
     TD-965 a team member holds it when given "Pay the HalaTuju bill"; `billing.view` alone reads the bill but
     cannot act on it (NAVKEYS review).

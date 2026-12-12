@@ -40,7 +40,7 @@ class AdminStaffRoleView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return self._deny_role()
         target = PartnerAdmin.objects.filter(pk=admin_id).first()
         if target is None or not courses_public.staff_target_manageable(admin, target):
@@ -103,7 +103,7 @@ class AdminStaffPermissionsView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return None, None, self._deny()
-        if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return None, None, self._deny_role()
         # T3: the profile and the mentor link ride on this query (the person page's `person` block).
         target = (courses_public.staff_membership.annotate(PartnerAdmin.objects)   # S6b: roles, same query
@@ -274,12 +274,13 @@ class AdminTeamTableView(_AdminBase):
     answers what the change WOULD do and refuses exactly as the write would."""
 
     def post(self, request, table):
+        from apps.courses import public as courses_public
         from apps.courses.models import PartnerAdmin
         from .. import staff_tables_admin as sta
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return self._deny_role()
         body = request.data if isinstance(request.data, dict) else None
         action = body.get('action') if body else None
@@ -335,7 +336,7 @@ class AdminTeamCandidatesView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return self._deny_role()
         if table not in sta.TABLES:
             return Response({'error': 'Not found', 'code': 'not_found'}, status=status.HTTP_404_NOT_FOUND)

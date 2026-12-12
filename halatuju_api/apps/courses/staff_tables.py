@@ -210,7 +210,10 @@ DOOR_KEYS = {
     'billing_read':       ('billing.view',),                    # usage, build hours, invoices (G7)
     # TD-965 (owner 12 Dec): paying the bill is its own switch, "Pay the HalaTuju bill" (was `billing.edit`,
     # which is now the page's general Change and opens nothing yet). Same holders: both came with the powers.
-    'billing_write':      ('billing.approve',),                 # declare a payment, write the bill-to (O15, NAVKEYS)
+    'billing_write':      ('billing.approve',),                 # declare a payment (pay the bill; O15, NAVKEYS)
+    # TD-965 A2 (owner 12 Dec: Change = the page's general changes; approvals are extra switches): writing
+    # where the bill goes (`AdminOrgBillingDetailsView.post`) is the page's Change, not paying the bill.
+    'billing_details':    ('billing.edit',),
     'requests_read':      ('requests.view',),                   # the Requests area's reads (G8)
     'requests_write':     ('requests.edit',),                   # raise, answer, defer, modify, comment (G8)
     'requests_decide':    ('requests.approve',),                # approve / decline a quote (G8, O15)
@@ -227,12 +230,31 @@ DOOR_KEYS = {
     'credits_check':       ('sponsors.check',),                 # credit_steps.holds_checker_seat
     'sponsor_terms_read':  ('sponsors.view',),                  # _SponsorTermsBase GETs
     'sponsor_emails_read': ('sponsors.view',),                  # AdminSponsorEmailsView.get
+    # ── TD-965 A2 (owner 12 Dec): the Team page's View and Change. `team_edit` is every Team action
+    # (`may_manage_team`, beside Organisation admin powers); `team_view` its reads (Team -> Emails). ──
+    'team_view':           ('team.view',),
+    'team_edit':           ('team.edit',),
 }
 
 
 def opens_door(admin, door):
     """`opens(admin, *DOOR_KEYS[door])`. ⚠ An unknown door name RAISES (KeyError), never stays shut."""
     return opens(admin, *DOOR_KEYS[door])
+
+
+def may_manage_team(admin):
+    """TD-965 A2: THE TEAM PAGE'S CHANGE, ONE HOME: Organisation admin powers (`manage_team`, `resolve`; a
+    super holds every key) OR the `team_edit` door (`team.edit`, givable since A1). The same-organisation
+    fence stays each caller's (`staff_fence`); a holder WITHOUT the powers is capped by `team_edit_only`."""
+    return bool(admin is not None and (admin.has_perm('manage_team') or opens_door(admin, 'team_edit')))
+
+
+def team_edit_only(admin):
+    """TD-965 A2: may manage the team through `team.edit` ALONE (no super, no Organisation admin powers).
+    Such a caller acts under the ceiling (`staff_permissions_admin.not_held`: gives only what they hold),
+    never on themselves (`staff_fence`), never on an organisation admin or a super."""
+    return bool(admin is not None and not admin.is_super and not admin.has_perm('manage_team')
+                and opens_door(admin, 'team_edit'))
 
 
 def old_keys_open(keys, door):

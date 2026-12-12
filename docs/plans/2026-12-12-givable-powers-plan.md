@@ -34,7 +34,13 @@ Powers -> switches (`staff_permissions_v2.POWER_GIVEN_AS`): `manage_team` -> `te
 - Doors: `billing_write` -> `billing.approve`; `may_approve_platform_sponsors` also opens on `sponsors_platform`.
 - Migration `courses/0107_store_settings_views` (additive data).
 
-## Phase A2 — Team Change doors (next)
+## Phase A2 — Team Change doors (done, branch perm-powers)
+
+Built 12 Dec 2026: door `team_edit` / `team_view`, `staff_tables.may_manage_team` and `team_edit_only`; every
+caller below moved; Team table Add capped by `not_held` (`staff_permissions_admin.refuse_not_held`); the read
+fence's fellow-org-admin clause stays on the powers; bill-to back on `billing.edit` (door `billing_details`).
+Tests `test_td965_a2_team_edit.py`. The brief as written:
+
 
 Each gate becomes `holds_org_admin_powers OR opens_door('team_edit')` (a new door on `team.edit`), the
 same-organisation fence intact, tests both ways (key + same org allowed; without refused; other org refused; org

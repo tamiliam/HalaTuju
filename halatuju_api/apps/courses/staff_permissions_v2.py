@@ -64,7 +64,7 @@ CATALOGUE_V2 = {
     # today the `platform_sponsors` power (`surface_gates.may_approve_platform_sponsors`).
     'sponsors.platform_approve': (ORGANISATION, 'sponsors', PLATFORM_APPROVE, LEAD_ONLY),
     'billing.view':          (ORGANISATION, 'billing', VIEW, LEAD_ONLY),
-    'billing.edit':          (ORGANISATION, 'billing', EDIT, LEAD_ONLY),    # TD-965: general; no door today
+    'billing.edit':          (ORGANISATION, 'billing', EDIT, LEAD_ONLY),    # TD-965 A2: the bill-to details (`billing_details`)
     'billing.approve':       (ORGANISATION, 'billing', APPROVE, LEAD_ONLY),  # TD-965: pay the bill (`pay_bill`)
     'requests.view':         (ORGANISATION, 'requests', VIEW, LEAD_ONLY),
     'requests.edit':         (ORGANISATION, 'requests', EDIT, LEAD_ONLY),
@@ -254,7 +254,9 @@ LEAD_BY_ROLE_V2 = POWER_KEYS_V2      # TD-965: was NEVER_GRANTABLE (billing.edit
 #: (owner Q-C, 23 Nov: each also opens to the Payments Approve switch).
 #: (A3's money carry-over by role, `LEAD_MONEY_UNTIL_M4`, is gone: TD-620.)
 ORG_ADMIN_POWERS = (
-    ('manage_team', ('courses/staff_permissions.py::on_record',)),   # the door is `resolve` (S6b A2)
+    # the door is `resolve` (S6b A2); TD-965 A2: every Team action asks `staff_tables.may_manage_team`, which
+    # also opens on `team.edit` (`POWER_GIVEN_AS`)
+    ('manage_team', ('courses/staff_permissions.py::on_record', 'courses/staff_tables.py::may_manage_team')),
     ('pay_bill', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),   # door: `effective_v2`
     ('approve_requests', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),
     ('payment_runs', ('scholarship/payments_chain.py::may_read', 'scholarship/payments_chain.py::may_prepare')),

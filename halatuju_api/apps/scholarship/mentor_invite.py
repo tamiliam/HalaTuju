@@ -113,6 +113,25 @@ def manageable(caller, mentor):
             and mentor.organisation_id == caller.owning_organisation_id)
 
 
+def may_manage(caller):
+    """TD-965 A2 (owner 12 Dec): managing mentors on Team (the Mentors actions, a mentor's gifts, "Add a staff
+    member as mentor") is the Team page's Change (`staff_tables.may_manage_team`: Organisation admin powers or
+    `team.edit`; was `invitations.edit`)."""
+    from apps.courses import staff_tables
+    return staff_tables.may_manage_team(caller)
+
+
+def team_manageable(caller, mentor):
+    """TD-965 A2: `manageable` for the Team actions (`may_manage`): a super any mentor; Team Change only its
+    OWN organisation's. The Invitations page's mentor rows keep `manageable` (`invitations.edit`)."""
+    if caller is None or mentor is None:
+        return False
+    if caller.is_super:
+        return True
+    return (may_manage(caller) and caller.owning_organisation_id is not None
+            and mentor.organisation_id == caller.owning_organisation_id)
+
+
 def login_of(mentor, *, lock=False):
     """The mentor's sign-in row (exactly one: the invite writes it with the mentor). ``lock`` (S6d part 3b,
     `mentoring.assign`): read it under its row lock, the same query, so an assign and a switch-off of

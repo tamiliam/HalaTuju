@@ -143,7 +143,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
 
     def delete(self, request, admin_id):
         admin = self.get_admin(request)
-        if not admin or not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: the powers or Team Change
             return Response({'error': 'Super admin access required'}, status=403)
         staff_footprint, staff_lifecycle = scholarship_staff()
 
@@ -533,7 +533,7 @@ class AdminRevokeView(PartnerAdminMixin, APIView):
 
     def patch(self, request, admin_id):
         admin = self.get_admin(request)
-        if not admin or not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: the powers or Team Change
             return Response({'error': 'Super admin access required'}, status=403)
         if str(admin_id) == str(admin.pk):   # M1a (O10, owner): no self-suspend
             return Response({'error': 'You cannot suspend your own account.', 'code': 'self'}, status=403)

@@ -125,7 +125,8 @@ class TheCeiling(TestCase):
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET, BILLING_USAGE_ENABLED=True)
 class PayingTheBill(TestCase):
-    """`billing_write` (`may_write_billing`): declare a payment, write the bill-to. Was `billing.edit`."""
+    """`billing_write` (`may_write_billing`): declare a payment. Was `billing.edit`. A2: the bill-to went back to
+    `billing.edit` (`billing_details`), so the payers here hold both; the split is pinned in test_td965_a2_team_edit."""
 
     @classmethod
     def setUpTestData(cls):
@@ -138,9 +139,10 @@ class PayingTheBill(TestCase):
         cls.other_payer = make_admin('admin', owning_org=cls.other_org)
 
     def setUp(self):
-        for lead, who, key in ((self.lead, self.payer, 'billing.approve'), (self.lead, self.viewer, 'billing.view'),
-                               (self.other_lead, self.other_payer, 'billing.approve')):
-            r = _patch(lead, who, [*_stored(who), key])
+        for lead, who, keys in ((self.lead, self.payer, ('billing.approve', 'billing.edit')),
+                                (self.lead, self.viewer, ('billing.view',)),
+                                (self.other_lead, self.other_payer, ('billing.approve', 'billing.edit'))):
+            r = _patch(lead, who, [*_stored(who), *keys])
             self.assertEqual(r.status_code, 200, r.content[:300])
 
     def post(self, who, org, name):

@@ -5,6 +5,7 @@ every `from apps.courses.views_admin import _staff_target_manageable` keeps work
 """
 
 
+from . import staff_tables
 from .staff_permissions import LEGACY_LABELS
 
 # S6c (TD-663): a leftover RETIRED label (`finance`, `qc`) is managed, listed and deletable as its successor
@@ -66,9 +67,11 @@ def manageable_if_restored(caller, target):
         return False        # not staff: a source user (S1; S2 has its doors), a mentor (S7a, ditto)
     if caller.is_super:
         return True
-    if caller.has_perm('manage_team'):      # M3b G1: the caller arm reads the key (O15: an OA's by role)
+    if staff_tables.may_manage_team(caller):   # M3b G1 + TD-965 A2: the powers, or Team Change (`team.edit`)
         if target.is_super or target.role not in _ORG_ADMIN_MANAGEABLE_ROLES:
             return False
+        if target.pk == caller.pk and staff_tables.team_edit_only(caller):
+            return False    # TD-965 A2: Team Change never acts on its own row (an org admin's is never manageable)
         return (caller.owning_organisation_id is not None
                 and target.owning_organisation_id == caller.owning_organisation_id)
     return False
@@ -112,7 +115,8 @@ def staff_target_readable(caller, target):
     reads every non-archived row of their OWN organisation in a manageable role (members too) or
     `org_admin`, view-only where they may not manage (owner, 2026-11-10: a fellow org admin's page is
     view only). A super reads anyone a super manages. Never a super's page for an org admin, never a
-    source user's, never a mentor login's (it keeps its own page, `admin/mentors/<id>/`)."""
+    source user's, never a mentor login's (it keeps its own page, `admin/mentors/<id>/`). TD-965 A2: the
+    fellow-org-admin read stays with the org admin's powers; Team Change alone never opens an org admin's page."""
     if _staff_target_manageable(caller, target):
         return True
     if caller is None or target is None or target.is_archived or target.is_source_user or target.is_mentor:

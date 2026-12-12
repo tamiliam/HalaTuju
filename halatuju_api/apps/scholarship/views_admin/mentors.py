@@ -190,7 +190,7 @@ def mentor_rows(caller, mentors, *, team=False, logins=None):
             'signed_in': mentor_invite.has_signed_in(login, issued),
             'last_seen_at': _iso(login.last_seen_at) if login else None,
             'deactivated_at': _iso(m.deactivated_at),
-            'manageable': mentor_invite.manageable(caller, m),
+            'manageable': mentor_invite.team_manageable(caller, m),   # TD-965 A2: Team Change
             'scholars_now': now.get(m.pk, 0),   # S7b
             'gifts': gifts.get(m.pk, []),        # I4: none = every gift
             'every_gift': m.pk not in gifts,
@@ -216,7 +216,7 @@ def _delete_fields(caller, mentor, login, staff, footprints):
     from apps.courses import staff_tables
     from .. import mentor_invite
     work = footprints.get(login.pk, {}) if login is not None else {}
-    never = login is None or staff or not mentor_invite.manageable(caller, mentor)
+    never = login is None or staff or not mentor_invite.team_manageable(caller, mentor)   # TD-965 A2
     in_group = bool(login is not None and staff_tables.groups_to_leave(login))
     return {'work': work, 'deletable': not never and not work and not in_group, 'delete_never': never}
 
@@ -290,13 +290,13 @@ class _MentorsBase(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return None, None, None, self._deny()
-        if not mentor_invite.may_invite(admin):
+        if not mentor_invite.may_manage(admin):   # TD-965 A2: Team Change (was Invitations Change)
             return None, None, None, self._deny_role()
         scope, err = self._in_scope(request, admin)
         if err:
             return None, None, None, err
         mentor = scope.select_related('organisation').filter(pk=pk).first()
-        if not mentor_invite.manageable(admin, mentor):
+        if not mentor_invite.team_manageable(admin, mentor):
             return None, None, None, _error('not_found', status.HTTP_404_NOT_FOUND)
         return admin, mentor, mentor_invite.login_of(mentor), None
 
@@ -555,7 +555,7 @@ class AdminStaffMentorsView(_MentorsBase):
         admin = self.get_admin(request)
         if not admin:
             return None, None, self._deny()
-        if not mentor_invite.may_invite(admin):
+        if not mentor_invite.may_manage(admin):   # TD-965 A2: Team Change (the Add sheet, as Team candidates)
             return None, None, self._deny_role()
         if not admin.is_super:
             org_id = admin.owning_organisation_id

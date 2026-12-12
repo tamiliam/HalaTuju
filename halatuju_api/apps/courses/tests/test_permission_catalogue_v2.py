@@ -498,6 +498,7 @@ V2_DOOR_MODULES = {
     'scholarship/mentor_invite.py',          # invitations.edit (may_invite)
     'scholarship/source_invite.py',          # invitations.edit (may_invite)
     'scholarship/views_admin/sponsor_terms.py',   # sponsors.edit
+    'scholarship/views_admin/reviewers.py',       # TD-965 A2: team.view (Team -> Emails system list)
     'scholarship/views_admin/org_emails.py',      # sponsors.edit (sponsor emails)
     # T5c P2
     'scholarship/views_admin/sources.py',    # sources.edit (Sources, Partner emails, witness override)
@@ -628,6 +629,8 @@ class DoorKeysTable(TestCase):
             'manage_applications': ('students.manage',),
             # TD-965 (owner 12 Dec 2026): paying the bill is its own switch, `billing.approve`.
             'billing_read': ('billing.view',), 'billing_write': ('billing.approve',),
+            # TD-965 A2: the bill-to back on Billing Change; the Team-page actions on Team View / Change.
+            'billing_details': ('billing.edit',), 'team_view': ('team.view',), 'team_edit': ('team.edit',),
             'requests_read': ('requests.view',),
             'requests_write': ('requests.edit',), 'requests_decide': ('requests.approve',),
             'contracts_read': ('contracts.view',), 'contracts_write': ('contracts.edit',),

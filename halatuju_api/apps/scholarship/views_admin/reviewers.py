@@ -406,10 +406,11 @@ class AdminReviewerPauseView(_ReviewersBase):
     """
 
     def post(self, request, pk):
+        from apps.courses import public as courses_public
         admin, org_id, err = self._side(request)
         if err:
             return err
-        if not admin.has_perm('manage_team'):   # M3b G1 (who gets work, D4)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2 (who gets work, D4)
             return self._deny_role()
         # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving.
         # ⚠ NO `include_revoked` HERE, deliberately: pausing a closed account is meaningless, so a
@@ -450,7 +451,7 @@ class AdminReviewerProgrammeView(_ReviewersBase):
         admin, org_id, err = self._side(request)
         if err:
             return err
-        if not admin.has_perm('manage_team'):   # M3b G1 (who gets work, D4)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2 (who gets work, D4)
             return self._deny_role()
         # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving. A non-super
         # with NO organisation never gets here: `_side` refuses them (TD-541, closed in S6b).
@@ -491,9 +492,14 @@ class AdminReviewerSystemEmailsView(_ReviewersBase):
     """
 
     def get(self, request):
-        admin, org_id, err = self._side(request)
-        if err:
-            return err
+        # TD-965 A2: Team -> Emails reads on Team View (`team.view`; was the reviewers side, which also asks
+        # `invitations.view`). No organisation data, so no fence to narrow.
+        from apps.courses import public as courses_public
+        admin = self.get_admin(request)
+        if not admin:
+            return self._deny()
+        if not courses_public.staff_tables.opens_door(admin, 'team_view'):
+            return self._deny_role()
         from .. import reviewer_system_emails
         return Response({'emails': reviewer_system_emails.rendered()})
 
