@@ -234,34 +234,36 @@ def recipient_for(org):
     return [email] if email else []
 
 
-def is_enabled(kind):
-    """True when this kind may send.
+def may_send(kind, tpl):
+    """True when the CHOSEN row (`partner_templates.template_for`) lets this kind send. No query.
 
-    A PARTNER kind needs BOTH gates: the platform flag and the template's own switch. A STUDENT
-    kind needs only its own switch (owner, 2026-08-01) — ``PARTNER_COMMS_ENABLED`` answers "what do
-    ORGANISATIONS receive?", and a student's notice that an organisation can see their details must
-    not disappear because the partner feature was taken dark for an unrelated reason.
-    """
+    A PARTNER kind needs BOTH gates: the platform flag and the row's own switch. A STUDENT, REVIEWER
+    or INVITE kind needs only its own switch (owner, 2026-08-01) — ``PARTNER_COMMS_ENABLED`` answers
+    "what do ORGANISATIONS receive?". `enabled` comes from the same row that supplies the wording."""
     exempt = (PartnerEmailTemplate.STUDENT_KINDS | PartnerEmailTemplate.REVIEWER_KINDS
               | PartnerEmailTemplate.INVITE_KINDS)
     if kind not in exempt and not getattr(settings, 'PARTNER_COMMS_ENABLED', False):
         return False
-    return PartnerEmailTemplate.objects.filter(kind=kind, enabled=True).exists()
+    return bool(tpl is not None and tpl.enabled)
 
 
-def template_state(kind):
-    """`'missing'` / `'off'` / `'on'` — what the stored row says about this kind.
+def is_enabled(kind, org=None):
+    """True when this kind may send for this organisation (its copy, else the platform default)."""
+    from . import partner_templates
+    return may_send(kind, partner_templates.template_for(kind, org))
 
-    ⚠ THE THREE STATES ARE NOT TWO. A caller that only asks "is it enabled?" cannot tell a template
-    the owner switched OFF from a template that was never seeded, and for the five REVIEWER kinds
-    those must behave in opposite directions: `off` means STOP (they are live emails, and a switch
-    that does not stop them is a lie the screen tells), while `missing` means fall back to the
-    hard-coded sender so a seeding slip cannot silence working mail. See `emails._reviewer_render`.
-    """
-    tpl = PartnerEmailTemplate.objects.filter(kind=kind).only('enabled').first()
+
+def template_state(kind, org=None):
+    """`'missing'` / `'off'` / `'on'` — what the row this organisation uses says about this kind.
+
+    ⚠ THE THREE STATES ARE NOT TWO: for the five REVIEWER kinds `off` means STOP, while `missing`
+    means fall back to the hard-coded sender so a seeding slip cannot silence working mail. See
+    `emails._reviewer_render`. One query (TD-966: the row is chosen once, `enabled` read from it)."""
+    from . import partner_templates
+    tpl = partner_templates.template_for(kind, org)
     if tpl is None:
         return 'missing'
-    return 'on' if (tpl.enabled and is_enabled(kind)) else 'off'
+    return 'on' if may_send(kind, tpl) else 'off'
 
 
 # ── attribution + counts ──────────────────────────────────────────────────────

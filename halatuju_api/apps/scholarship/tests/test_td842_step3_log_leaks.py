@@ -257,7 +257,7 @@ class AlertAndMoneyLogTest(_Base, TestCase):
 
 class TemplateRenderLogTest(TestCase):
     def test_reviewer_template_render_failure_logs_the_class_only(self):
-        with mock.patch('apps.scholarship.partner_comms.template_state', _boom), \
+        with mock.patch('apps.scholarship.partner_templates.template_for', _boom), \
                 self.assertLogs(LOGGER, level='WARNING') as cm:
             out = reviewer_mail._reviewer_render('assigned', EMAIL, {})
         self.assertEqual(out, reviewer_mail._REVIEWER_LEGACY)

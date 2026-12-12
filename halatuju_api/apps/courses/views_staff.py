@@ -339,10 +339,12 @@ class AdminInviteView(PartnerAdminMixin, APIView):
         # invitee — report it instead of swallowing it, and the UI tells the owner to Resend.
         if google:
             emailed = send_partner_welcome_email(email, name, role, temp_password=None, google=True,
-                                                 ref=(f'invitation {inv.pk}' if inv else None))
+                                                 ref=(f'invitation {inv.pk}' if inv else None),
+                                                 org=(inv.organisation_id if inv else owning_org))
         else:
             emailed = send_partner_welcome_email(email, name, role, temp_password=made.temp_password,
-                                                 ref=(f'invitation {inv.pk}' if inv else None))
+                                                 ref=(f'invitation {inv.pk}' if inv else None),
+                                                 org=(inv.organisation_id if inv else owning_org))
         _record_invitation_send(inv, emailed, actor=admin)
 
         if google:
@@ -412,6 +414,7 @@ class AdminResendView(PartnerAdminMixin, APIView):
         emailed = send_partner_welcome_email(
             target.email, target.name, role, temp_password=temp_password,
             ref=(f'invitation {inv.pk}' if inv else None),
+            org=(inv.organisation_id if inv else target.owning_organisation_id),
         )
         _record_invitation_send(inv, emailed, 'send failed', actor=admin)
         if not emailed:

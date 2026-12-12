@@ -6,6 +6,7 @@ and every importer are unchanged.
 """
 from django.db.models import Count, Max
 from rest_framework import status
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from ..models import Sponsor
 from .. import sponsor_comms as sponsor_comms_mod
@@ -17,7 +18,7 @@ from .base import _AdminBase
 from .sources import _SourcesBase, _source_application_counts
 
 
-def _partner_email_dict(tpl, last=None):
+def _partner_email_dict(tpl, last=None, platform=False):
     """One partner-email template as the admin screen sees it: the wording, its switch, the
     placeholders it may use, and when it last went out."""
     from .. import partner_comms
@@ -37,11 +38,58 @@ def _partner_email_dict(tpl, last=None):
         'subject': tpl.subject,
         'body': tpl.body,
         'placeholders': sorted(partner_comms.PLACEHOLDERS.get(tpl.kind, set())),
+        # TD-966, whose wording this is: 'own' = the organisation's own copy; 'default' = the platform
+        # default it falls back to (its first save makes its own copy); 'platform' = a super editing
+        # the default itself, which every organisation without a copy sends.
+        'wording': ('platform' if platform else
+                    'own' if tpl.pk is not None and tpl.organisation_id is not None else 'default'),
         'updated_by_email': tpl.updated_by_email or '',
         'updated_at': tpl.updated_at.isoformat() if tpl.updated_at else None,
         'last_sent_at': last['sent_at'].isoformat() if last and last.get('sent_at') else None,
         'last_sent_orgs': (last or {}).get('orgs', 0),
     }
+
+
+def _wording_admin(view, request, invite):
+    """`(admin, error)` — the gate for the email wording (TD-966, owner 8 Dec 2026). The INVITATION
+    kinds live on Organisation -> Invitations -> Emails, so they answer to that page: a read asks `invitations.view`, a write `invitations.edit`. Every other kind keeps the
+    Sources doors (`_SourcesBase`) until Team View and Change exists (TD-965)."""
+    if not invite:
+        return view._sources_admin(request)
+    admin = view.get_admin(request)
+    if not admin:
+        return None, view._deny()
+    if request.method in SAFE_METHODS:
+        allowed = staff_tables.opens_door(admin, 'invitations_read')
+    else:
+        allowed = staff_tables.opens_door(admin, 'invitations')
+    if not allowed:
+        return None, view._deny_role()
+    return admin, None
+
+
+def _wording_org(view, request, admin):
+    """`(organisation id or None, error)` — WHOSE wording this request reads and writes (TD-966).
+
+    Anybody but a super: always their OWN organisation (the same-organisation fence; another
+    organisation's `?org=` is 404, as `_org_narrowing` answers). An organisation-less one has no copy
+    to read or write: 404. A super names the organisation with `?org=<code>`; with none named they
+    read and write the PLATFORM DEFAULT, which only a super may edit (owner, 12 Dec 2026)."""
+    org, err = view._org_narrowing(request, admin)
+    if err:
+        return None, err
+    if view.has_role(admin, 'super'):
+        # Only a TENANT organisation keeps its own wording (the rule org-scoped staff live under);
+        # a referral partner named in `?org=` is the same 404 as an unknown code.
+        from apps.courses.models import PartnerOrganisation
+        if org is not None and not PartnerOrganisation.objects.tenants().filter(pk=org.pk).exists():
+            return None, Response({'error': 'not_found', 'code': 'not_found'},
+                                  status=status.HTTP_404_NOT_FOUND)
+        return (org.pk if org else None), None
+    own = getattr(admin, 'owning_organisation_id', None)
+    if not own:
+        return None, Response({'error': 'not_found', 'code': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
+    return own, None
 
 
 class AdminPartnerEmailsView(_SourcesBase):
@@ -53,22 +101,30 @@ class AdminPartnerEmailsView(_SourcesBase):
     partners, none with a contact email on file.
     """
     def get(self, request):
-        admin, err = self._sources_admin(request)
+        family = (request.GET.get('family') or '').strip()
+        admin, err = _wording_admin(self, request, family == 'invite')
         if err:
             return err
         from django.conf import settings as _settings
-        from .. import partner_comms
+        from .. import partner_comms, partner_templates
         from ..models import PartnerEmailLog, PartnerEmailTemplate
-        # Sources Sprint B (2026-10-18): the sources, their counts and the send log are the
-        # CALLER'S ORGANISATION'S only (a super: every organisation's, or `?org=`'s). The
-        # templates themselves are still one platform-wide set — their wording is not fenced.
-        sources, err = self._sources_in_scope(request, admin)
+        # TD-966: the wording is the caller's ORGANISATION's (its copy, else the platform default);
+        # a super reads `?org=`'s, or the platform default with none named.
+        org_id, err = _wording_org(self, request, admin)
         if err:
             return err
-
-        by_kind = {t.kind: t for t in PartnerEmailTemplate.objects.all()}
+        by_kind = partner_templates.templates_for(org_id)
+        # Sources Sprint B (2026-10-18): the sources, their counts and the send log are the
+        # CALLER'S ORGANISATION'S only (a super: every organisation's, or `?org=`'s). The
+        # Invitations tab is not a Sources surface: it is served no source and no send log.
+        if family == 'invite':
+            sources = None
+        else:
+            sources, err = self._sources_in_scope(request, admin)
+            if err:
+                return err
         last = {}
-        for row in (PartnerEmailLog.objects.filter(ok=True, organisation__in=sources)
+        for row in (() if sources is None else PartnerEmailLog.objects.filter(ok=True, organisation__in=sources)
                     .values('kind').annotate(sent_at=Max('sent_at'), orgs=Count('organisation',
                                                                                 distinct=True))):
             last[row['kind']] = row
@@ -81,7 +137,6 @@ class AdminPartnerEmailsView(_SourcesBase):
         # so a NEW family cannot leak onto the Sources screen by forgetting to exclude it. That is
         # exactly what happened when the invitation kinds were added: the reviewer filter was a
         # two-way split, and the two new kinds silently landed in the partner list.
-        family = (request.GET.get('family') or '').strip()
         families = {
             'reviewer': PartnerEmailTemplate.REVIEWER_KINDS,
             'invite': PartnerEmailTemplate.INVITE_KINDS,
@@ -89,11 +144,11 @@ class AdminPartnerEmailsView(_SourcesBase):
         named = set().union(*families.values())
         wanted = families.get(family)
         templates = [
-            _partner_email_dict(by_kind[k], last.get(k))
+            _partner_email_dict(by_kind[k], last.get(k), platform=org_id is None)
             for k in partner_comms.KINDS
             if k in by_kind and (k in wanted if wanted is not None else k not in named)
         ]
-        visible = list(sources.order_by('name', 'pk'))
+        visible = [] if sources is None else list(sources.order_by('name', 'pk'))
         qualifying = {o.id for o in partner_comms.qualifying_partners()} & {o.id for o in visible}
         counts = _source_application_counts()
         # Every source in the fence, each with WHY it does or doesn't qualify (it needs an address).
@@ -128,16 +183,26 @@ class AdminPartnerEmailDetailView(_SourcesBase):
     conduit phrasing and "your students" are refused.
     """
     def patch(self, request, kind):
-        admin, err = self._sources_admin(request)
+        from .. import partner_comms, partner_templates
+        from ..models import PartnerEmailTemplate
+        admin, err = _wording_admin(self, request, kind in PartnerEmailTemplate.INVITE_KINDS)
         if err:
             return err
-        from .. import partner_comms
-        from ..models import PartnerEmailTemplate
-
-        tpl = PartnerEmailTemplate.objects.filter(kind=kind).first()
+        org_id, err = _wording_org(self, request, admin)
+        if err:
+            return err
+        # TD-966: an organisation's FIRST save makes its own copy (of the text it was reading); it
+        # never writes the platform row. Only a super with no organisation named edits the default.
+        tpl = partner_templates.row_to_edit(kind, org_id)
         if tpl is None:
             return Response({'error': 'not_found', 'code': 'not_found'},
                             status=status.HTTP_404_NOT_FOUND)
+        if request.data.get('reset'):
+            if org_id is None:
+                return Response({'error': 'nothing_to_reset', 'code': 'nothing_to_reset'},
+                                status=status.HTTP_400_BAD_REQUEST)
+            partner_templates.reset_to_default(kind, org_id)
+            return Response(_partner_email_dict(partner_templates.template_for(kind, org_id)))
 
         subject = tpl.subject if 'subject' not in request.data else (
             (request.data.get('subject') or '').strip()[:255])
@@ -176,21 +241,44 @@ class AdminPartnerEmailDetailView(_SourcesBase):
                                  'placeholders': list(in_subject)},
                                 status=status.HTTP_400_BAD_REQUEST)
 
-        fields = []
+        # Only what the request SENT is applied; the rest stays whatever the row holds (never a stale
+        # unsaved default, which a retried first save would otherwise write over the rival's copy).
+        sent = {}
         if 'enabled' in request.data:
-            tpl.enabled = bool(request.data.get('enabled'))
-            fields.append('enabled')
-        if subject != tpl.subject:
-            tpl.subject = subject
-            fields.append('subject')
-        if body != tpl.body:
-            tpl.body = body
-            fields.append('body')
-        if fields:
-            tpl.updated_by_email = (getattr(admin, 'email', '') or '')[:254]
-            fields += ['updated_by_email', 'updated_at']
-            tpl.save(update_fields=fields)
-        return Response(_partner_email_dict(tpl))
+            sent['enabled'] = bool(request.data.get('enabled'))
+        if 'subject' in request.data:
+            sent['subject'] = subject
+        if 'body' in request.data:
+            sent['body'] = body
+        tpl = _save_wording(tpl, kind, org_id, sent, (getattr(admin, 'email', '') or '')[:254])
+        return Response(_partner_email_dict(tpl, platform=org_id is None))
+
+
+def _save_wording(tpl, kind, org_id, sent, editor):
+    """Write only the fields the request sent and that differ, and make an organisation's copy only when
+    something did (TD-966). Two first saves at the same moment: the second loses the insert race,
+    re-reads the copy the first made and applies only ITS fields there, instead of a 500. A save that
+    changes nothing replies with the row that governs (the default, when no copy exists)."""
+    from django.db import IntegrityError, transaction
+    from .. import partner_templates
+    changed = [f for f, v in sent.items() if getattr(tpl, f) != v]
+    if not changed:
+        return tpl if tpl.pk is not None else (partner_templates.template_for(kind, org_id) or tpl)
+    for f in changed:
+        setattr(tpl, f, sent[f])
+    tpl.updated_by_email = editor
+    if tpl.pk is not None:
+        tpl.save(update_fields=changed + ['updated_by_email', 'updated_at'])
+        return tpl
+    try:
+        with transaction.atomic():
+            tpl.save()   # a new copy is inserted whole
+        return tpl
+    except IntegrityError:
+        tpl = partner_templates.row_to_edit(kind, org_id)
+        if tpl is None or tpl.pk is None:   # not the race: no copy appeared, so do not loop
+            raise
+        return _save_wording(tpl, kind, org_id, sent, editor)
 
 
 def _sponsor_email_dict(tpl, last=None, staff=True):

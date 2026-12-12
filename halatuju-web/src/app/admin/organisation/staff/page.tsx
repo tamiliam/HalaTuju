@@ -321,7 +321,7 @@ export default function OrganisationInvitationsPage() {
 
       <MessageBanner message={message} />
 
-      {panel === 'emails' && <InvitationEmailsCard token={token} t={t} />}
+      {panel === 'emails' && <InvitationEmailsCard token={token} t={t} canEdit={mayInvite} />}
 
       {panel === 'invitations' && (<>
         <div className="mb-6 rounded-xl border bg-ground-0 p-6 shadow-sm">

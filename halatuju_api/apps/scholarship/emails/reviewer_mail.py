@@ -45,7 +45,7 @@ _REVIEWER_LEGACY = 'legacy'
 _REVIEWER_FAILED = 'failed'
 
 
-def _reviewer_render(kind, to_email, context, reply_to=None):
+def _reviewer_render(kind, to_email, context, reply_to=None, org=None):
     """Send one of the five reviewer emails FROM ITS STORED TEMPLATE, if there is one.
 
     Returns `_REVIEWER_SENT` (the row governed and we sent), `_REVIEWER_FAILED` (the row governed
@@ -67,14 +67,13 @@ def _reviewer_render(kind, to_email, context, reply_to=None):
     if not to_email:
         return _REVIEWER_STOPPED
     try:
-        from .. import partner_comms
-        from ..models import PartnerEmailTemplate as _T
-        state = partner_comms.template_state(kind)
-        if state == 'missing':
+        from .. import partner_comms, partner_templates
+        # TD-966: the case's ORGANISATION's copy, else the platform default; one row, its own switch.
+        tpl = partner_templates.template_for(kind, org)
+        if tpl is None:
             return _REVIEWER_LEGACY
-        if state == 'off':
+        if not partner_comms.may_send(kind, tpl):
             return _REVIEWER_STOPPED
-        tpl = _T.objects.filter(kind=kind).first()
         ctx = dict(context)
         ctx.setdefault('dashboard_link', _reviewer_dashboard_cta())
         subject, text_body, html_body = partner_comms.render(kind, tpl, ctx)
@@ -92,7 +91,7 @@ def _reviewer_render(kind, to_email, context, reply_to=None):
 
 
 def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='', review_by='',
-                                 reply_to=None):
+                                 reply_to=None, org=None):
     """F7: notify a reviewer that an applicant has been assigned to them. English-only
     (reviewers are internal staff). Sent on each (re)assignment — never re-sent for an
     unchanged assignee, because assign_reviewer short-circuits a no-op before this fires.
@@ -107,7 +106,7 @@ def send_reviewer_assigned_email(to_email, reviewer_name, *, ref='', programme='
     outcome = _reviewer_render('reviewer_assigned', to_email, {
         'reviewer_name': reviewer_name, 'ref': ref, 'programme': programme,
         'review_by': review_by,
-    }, reply_to=reply_to)
+    }, reply_to=reply_to, org=org)
     if outcome is _REVIEWER_STOPPED:
         return None
     if outcome is not _REVIEWER_LEGACY:
@@ -170,7 +169,7 @@ def _invite_kind_for_role(role):
     return None
 
 
-def _invite_render(kind, context, must_contain=()):
+def _invite_render(kind, context, must_contain=(), org=None):
     """The stored wording for an invitation kind → `(subject, body)`, or None to use the built-in.
 
     ⚠ **IT NEVER ASKS WHETHER THE TEMPLATE IS SWITCHED ON**, and that is the whole difference from
@@ -184,9 +183,9 @@ def _invite_render(kind, context, must_contain=()):
     must not take invitations down with it — the built-in body below is always there.
     """
     try:
-        from .. import partner_comms
-        from ..models import PartnerEmailTemplate as _T
-        tpl = _T.objects.filter(kind=kind).first()
+        from .. import partner_comms, partner_templates
+        # TD-966: the INVITATION's organisation's copy, else the platform default.
+        tpl = partner_templates.template_for(kind, org)
         if tpl is None:
             return None
         # S7b follow-up review fix 2 — SEND-TIME BACKSTOP for a subject carrying a block (`{access}`
@@ -262,7 +261,7 @@ _ADMIN_WELCOME_BODY = (
 )
 
 
-def build_partner_welcome_email(to_email, name, role, temp_password=None, google=False):
+def build_partner_welcome_email(to_email, name, role, temp_password=None, google=False, *, org=None):
     """The wording of the welcome email → ``(subject, body)``.
 
     Split out of the sender so the console's read-only system-email list renders THIS text rather
@@ -281,6 +280,7 @@ def build_partner_welcome_email(to_email, name, role, temp_password=None, google
     role_label = _PARTNER_ROLE_LABELS.get(staff_permissions.label_of(role), 'a team member')
     frontend = _P.frontend_url
     link = f'{frontend}/admin/login'
+    owner_org = org          # TD-966: WHOSE wording (the invitation's organisation); `org` below is the name
     org = _P.org_short_name
     # ⚠ ONE home for the access paragraph, shared with the editable template's `{access}` block —
     # so the wording an organisation cannot edit is also the wording the built-in body uses, and
@@ -302,7 +302,7 @@ def build_partner_welcome_email(to_email, name, role, temp_password=None, google
         'name': who, 'role_label': role_label, 'login_link': link, 'access': access,
         'org_name': org, 'programme_name': _P.programme_name('en'),
         'team_signoff': _P.team_signoff('en'),
-    }, must_contain=(access, link)) if template_kind else None
+    }, must_contain=(access, link), org=owner_org) if template_kind else None
     if stored:
         return stored
 
@@ -326,7 +326,8 @@ def build_partner_welcome_email(to_email, name, role, temp_password=None, google
     return f'Your access to {org}', body
 
 
-def send_partner_welcome_email(to_email, name, role, temp_password=None, google=False, *, ref=None):
+def send_partner_welcome_email(to_email, name, role, temp_password=None, google=False, *, ref=None,
+                               org=None):
     """Onboard a new partner admin / reviewer. English-only (internal staff), like every other
     admin-facing email here.
 
@@ -344,7 +345,7 @@ def send_partner_welcome_email(to_email, name, role, temp_password=None, google=
     """
     if not to_email:
         return False
-    subject, body = build_partner_welcome_email(to_email, name, role, temp_password, google)
+    subject, body = build_partner_welcome_email(to_email, name, role, temp_password, google, org=org)
     try:
         EmailMessage(
             subject=subject,
@@ -360,7 +361,7 @@ def send_partner_welcome_email(to_email, name, role, temp_password=None, google=
 
 
 def send_qc_returned_email(to_email, reviewer_name, *, ref='', applicant_name='', qc_comments='',
-                           case_id=None):
+                           case_id=None, org=None):
     """QC (2026-07): notify a reviewer that quality control has RETURNED their case for revision,
     carrying the QC's comments (what was missing / the gaps). English-only (internal staff), from
     the monitored interview@ alias. Best-effort — a mail hiccup never breaks the QC action.
@@ -369,7 +370,7 @@ def send_qc_returned_email(to_email, reviewer_name, *, ref='', applicant_name=''
     outcome = _reviewer_render('qc_returned', to_email, {
         'reviewer_name': reviewer_name, 'ref': ref, 'applicant_name': applicant_name,
         'qc_comments': qc_comments, 'dashboard_link': cta,
-    })
+    }, org=org)
     if outcome is not _REVIEWER_LEGACY:
         return outcome is _REVIEWER_SENT
     reviewer = reviewer_name or 'there'
@@ -387,14 +388,15 @@ def send_qc_returned_email(to_email, reviewer_name, *, ref='', applicant_name=''
     return _send_plain(to_email, _reviewer_subject('Case returned by QC — action needed', ref), body)
 
 
-def send_qc_rejected_email(to_email, reviewer_name, *, ref='', applicant_name='', qc_comments=''):
+def send_qc_rejected_email(to_email, reviewer_name, *, ref='', applicant_name='', qc_comments='',
+                           org=None):
     """QC (2026-07): notify a reviewer that quality control has REJECTED one of their cases outright
     (not returned for revision — the case is closed). Carries the QC's reason. English-only (internal
     staff), from the monitored interview@ alias. Best-effort — a mail hiccup never breaks the action."""
     outcome = _reviewer_render('qc_rejected', to_email, {
         'reviewer_name': reviewer_name, 'ref': ref, 'applicant_name': applicant_name,
         'qc_comments': qc_comments,
-    })
+    }, org=org)
     if outcome is not _REVIEWER_LEGACY:
         return outcome is _REVIEWER_SENT
     reviewer = reviewer_name or 'there'

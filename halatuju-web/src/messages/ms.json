@@ -3724,7 +3724,11 @@
         "subject": "Subjek",
         "body": "Isi",
         "placeholderHint": "Klik untuk memasukkan butiran ke dalam teks:",
-        "sharedNote": "Digunakan untuk setiap organisasi yang memenuhi syarat.",
+        "wordingOwn": "Kata-kata organisasi anda sendiri.",
+        "wordingDefault": "Kata-kata lalai platform. Mengubahnya akan membuat salinan organisasi anda sendiri; kata-kata lalai kekal seperti sedia ada.",
+        "wordingPlatform": "Kata-kata lalai platform: setiap organisasi yang tiada salinan sendiri menghantar kata-kata ini.",
+        "useDefault": "Kembali kepada kata-kata lalai platform",
+        "useDefaultFailed": "Tidak dapat kembali kepada kata-kata lalai platform. Sila cuba lagi.",
         "flagOffTitle": "E-mel rakan kongsi dimatikan untuk seluruh program.",
         "flagOffBody": "Suis anda di bawah disimpan dan kekal di bawah kawalan anda, tetapi tiada apa yang dihantar sebelum suis program — yang berada di luar skrin ini — dihidupkan.",
         "nobodyTitle": "Belum ada organisasi rakan yang mempunyai alamat e-mel, jadi tiada apa yang boleh dihantar.",
@@ -9190,7 +9194,7 @@
         "desc": "Dibuka dengan mana-mana suis pada tab ini."
       },
       "invitations": {
-        "desc": "Lihat jemputan yang dihantar untuk menyertai pasukan."
+        "desc": "Lihat jemputan yang dihantar untuk menyertai pasukan. Ubah juga menyunting kata-kata e-mel jemputan organisasi anda."
       },
       "team": {
         "desc": "Lihat jadual pasukan dan senarai Mentor."

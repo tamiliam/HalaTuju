@@ -3724,7 +3724,11 @@
         "subject": "Subject",
         "body": "Body",
         "placeholderHint": "Click to drop a detail into the text:",
-        "sharedNote": "Used for every qualifying organisation.",
+        "wordingOwn": "Your organisation's own wording.",
+        "wordingDefault": "The platform default wording. Changing it makes your organisation's own copy; the default stays as it is.",
+        "wordingPlatform": "The platform default: every organisation without its own copy sends this.",
+        "useDefault": "Go back to the platform default",
+        "useDefaultFailed": "Could not go back to the platform default. Please try again.",
         "flagOffTitle": "Partner emails are switched off for the whole programme.",
         "flagOffBody": "Your switches below are saved and stay under your control, but nothing is sent until the programme switch — which lives outside this screen — is thrown.",
         "nobodyTitle": "No partner organisation has an email address yet, so nothing can be sent.",
@@ -9190,7 +9194,7 @@
         "desc": "Opens with any switch on this tab."
       },
       "invitations": {
-        "desc": "See invitations sent to join the team."
+        "desc": "See invitations sent to join the team. Change also edits your organisation's invitation email wording."
       },
       "team": {
         "desc": "See the team tables and the Mentors list."

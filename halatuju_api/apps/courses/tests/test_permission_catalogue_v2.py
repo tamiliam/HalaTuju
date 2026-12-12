@@ -628,6 +628,8 @@ class DoorKeysTable(TestCase):
             # S3 / M4b: the credit checker's seat; sponsor terms and emails read on `.view` (owner Q-D, TD-498).
             'credits_check': ('sponsors.check',),
             'sponsor_terms_read': ('sponsors.view',), 'sponsor_emails_read': ('sponsors.view',),
+            # P3 (TD-966, owner 8 Dec 2026): the invitation wording reads on Invitations View.
+            'invitations_read': ('invitations.view',),
         })
 
     def test_an_unknown_door_raises(self):

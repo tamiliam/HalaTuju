@@ -85,3 +85,20 @@ describe('the caveats are stated once, not per row', () => {
     expect(screen.getByText('admin.invitations.emails.alwaysSends')).toBeTruthy()
   })
 })
+
+describe('TD-966: Edit follows Invitations Change, not Invitations View', () => {
+  it('a View-only reader sees the letters but no Edit, so never meets a refused save', async () => {
+    await loaded()
+    expect(screen.getByText('admin.invitations.emails.kind.invite_admin')).toBeTruthy()
+    expect(screen.queryByText('admin.reviewers.emails.edit')).toBeNull()
+  })
+
+  it('a holder of Invitations Change gets Edit on every row', async () => {
+    render(<InvitationEmailsCard token="tok" t={t} canEdit />)
+    await waitFor(() =>
+      expect(screen.getByText('admin.invitations.emails.kind.invite_admin')).toBeTruthy())
+    for (const kind of KINDS) {
+      expect(within(rowFor(kind)).getByText('admin.reviewers.emails.edit')).toBeTruthy()
+    }
+  })
+})
