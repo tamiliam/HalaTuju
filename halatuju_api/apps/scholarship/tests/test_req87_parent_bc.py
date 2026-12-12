@@ -15,12 +15,13 @@ Owner rulings this file pins:
 All names and IC numbers are made up.
 """
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
 from apps.scholarship import help_engine
 from apps.scholarship.income_engine import (income_cluster_advice, relationship_doc_for,
                                             student_bc_check, student_income_ic_check)
-from apps.scholarship.services.blockers import document_unreadable_blockers
-from apps.scholarship.tests.factories import make_application, make_cohort, make_student
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.tests.factories import clean_card_documents, make_application, make_cohort, make_student
 from apps.scholarship.tests.test_income_evidence_homes import _doc
 
 STUDENT = 'KAVIN KUMAR'                 # no connector: the patronymic cannot link the father
@@ -51,6 +52,36 @@ class _Base(TestCase):
             'bc_child_name': child, 'bc_child_nric': child_nric,
             'bc_father_name': father, 'bc_father_nric': father_nric,
             'bc_mother_name': mother, 'bc_mother_nric': mother_nric})
+
+    def _open(self, route='salary', earner='father'):
+        """An OPEN application (the card gate speaks only before submit): his IC is on file and her own
+        IC, results and offer letter are clean, so only the Income card can speak."""
+        app = make_application('shortlisted', cohort=self.cohort,
+                               student=make_student(name=STUDENT, nric=STUDENT_IC),
+                               income_route=route, income_earner=earner,
+                               income_working_members=[earner] if route == 'salary' else [],
+                               father_name=FATHER, mother_name=MOTHER, father_occupation='private',
+                               mother_occupation='homemaker', other_family_members=[])
+        _doc(app, 'parent_ic', earner, name=FATHER, nric=FATHER_IC)
+        clean_card_documents(app)
+        return app
+
+    def _proof(self, app, kind):
+        if kind == 'str':
+            _doc(app, 'str', 'father', fields={
+                'recipient_name': FATHER, 'recipient_nric': FATHER_IC, 'status': 'Lulus',
+                'year': str(timezone.localdate().year), 'source_type': 'semakan_status'})
+        else:
+            _doc(app, 'salary_slip', 'father', fields={
+                'name': FATHER, 'nric': FATHER_IC, 'gross_income': '1800.00',
+                'period': timezone.localdate().strftime('%B %Y')})
+
+    def _card(self, app):
+        """(band, points, the card's open reasons, the codes that stop her before submit)."""
+        from apps.scholarship.verdict_engine import build_verdict
+        income = next(f for f in build_verdict(app) if f['fact'] == 'income')
+        return (income.get('band'), income.get('points'), [i['code'] for i in income['unresolved']],
+                document_codes(app))
 
     def _father_case(self, *, bc='father'):
         app = self._app('father')
@@ -86,8 +117,16 @@ class FatherOwnCertificateTests(_Base):
         self.assertEqual(income_cluster_advice(app, 'father'), 'bc_not_own')
 
     def test_no_new_blocker(self):
-        app, _ic = self._father_case()
-        self.assertNotIn('income_document_unreadable', document_unreadable_blockers(app))
+        """The certificate is asked for, never required: the father's own certificate (wrong child) beside
+        his good STR changes nothing at the card gate against the same family with no certificate."""
+        without = self._open('str')
+        self._proof(without, 'str')
+        app = self._open('str')
+        self._proof(app, 'str')
+        self._bc(app, FATHER, FATHER_IC, father=GRANDFATHER)
+        (b1, p1, _r1, c1), (b2, p2, _r2, c2) = self._card(app), self._card(without)
+        self.assertEqual((b1, p1, c1), (b2, p2, c2))          # same band, points and stop; only the reason differs
+        self.assertNotIn('income_document_unreadable', c1)
 
     def _old_bc_case(self, child_number):
         """Review r1: the real shape. A father's own certificate is decades old, so it prints no
@@ -266,3 +305,56 @@ class NamePatternHintTests(_Base):
         _app, ic = self._father_case(bc='none')
         self.assertTrue(AdminApplicantDocumentSerializer(ic).data['income_ic_check']['display_name_pattern'])
         self.assertNotIn('display_name_pattern', ApplicantDocumentSerializer(ic).data['income_ic_check'])
+
+
+class AnotherChildsCertificateOnTheCardGate(_Base):
+    """Extra check (#90 Sprint 3): a birth certificate that names a DIFFERENT child (a sibling, or no one on
+    file), uploaded where the student's own belongs. What does the card gate do with it, in three families?
+    The outcomes are pinned as they stand today; the hand-back reports them without judging."""
+
+    def _sibling(self, app):
+        """A sibling's certificate: another child, the father (and mother) named as the parents."""
+        self._bc(app, 'ARJUN KUMAR', STRANGER_IC, father=FATHER, father_nric=FATHER_IC,
+                 mother=MOTHER, mother_nric=MOTHER_IC)
+
+    def _stranger(self, app):
+        self._bc(app, STRANGER, STRANGER_IC, father=GRANDFATHER)
+
+    def _own(self, app):
+        self._bc(app, STUDENT, STUDENT_IC, father=FATHER, father_nric=FATHER_IC, mother=MOTHER,
+                 mother_nric=MOTHER_IC)
+
+    def _check(self, route, proof, shape):
+        app = self._open(route)
+        if proof:
+            self._proof(app, proof)
+        getattr(self, '_' + shape)(app)
+        return self._card(app)
+
+    # Band, points, open reasons, codes that stop her before submit. A student with no connector in her name
+    # needs HER OWN certificate to link her father, so every family below that has none stays unverifiable.
+    def test_a_good_str_plus_another_childs_certificate(self):
+        for shape in ('sibling', 'stranger'):
+            with self.subTest(shape=shape):
+                self.assertEqual(self._check('str', 'str', shape),
+                                 ('unverifiable', 6, ['father_patronymic_mismatch'], ['income_unverifiable']))
+        # control: her own certificate in the same slot, the same STR: certain, nothing stops her
+        self.assertEqual(self._check('str', 'str', 'own'), ('certain', 0, [], []))
+
+    def test_a_good_payslip_plus_another_childs_certificate(self):
+        for shape in ('sibling', 'stranger'):
+            with self.subTest(shape=shape):
+                self.assertEqual(self._check('salary', 'slip', shape),
+                                 ('unverifiable', 6, ['father_patronymic_mismatch'], ['income_unverifiable']))
+        # control: her own certificate: probable, 0 points, nothing stops her
+        self.assertEqual(self._check('salary', 'slip', 'own'),
+                         ('probable', 0, ['income_unverified_needs_interview'], []))
+
+    def test_no_other_income_paper_plus_another_childs_certificate(self):
+        for shape in ('sibling', 'stranger'):
+            with self.subTest(shape=shape):
+                self.assertEqual(self._check('salary', '', shape),
+                                 ('unverifiable', 15, ['father_patronymic_mismatch'], ['income_unverifiable']))
+        # control: her own certificate alone does not carry the card: unverifiable, 9 points
+        self.assertEqual(self._check('salary', '', 'own'),
+                         ('unverifiable', 9, ['income_unverified_needs_interview'], ['income_unverifiable']))

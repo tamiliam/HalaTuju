@@ -119,17 +119,17 @@ class AReceivedPageIsAFailedStr(TestCase):
                     self.assertIs(has_valid_str(app), False)
                     self.assertIs(str_confirmed_current(app), False)
                     self.assertIs(salary_income_satisfied(app), False)
-                    gate = _income_gate(app)
-                    self.assertIn('str_not_approved', gate)
-                    self.assertNotIn('str_person_mismatch', gate)   # never "doesn't match"
-                    self.assertIn('str_not_approved', consent_blockers(app))
+                    # CHANGED code only (was str_not_approved): the Income card is red, the same stop. A received
+                    # application is no approval, so the STR is a red must-have (key doc, Income).
+                    self.assertEqual(_income_gate(app), ['income_unverifiable'])
+                    self.assertIn('income_unverifiable', consent_blockers(app))
                     self.assertEqual(doc_match_verdict(str_doc), 'mismatch')   # closes no request
                     chip = ApplicantDocumentSerializer(str_doc).data['str_check']
                     self.assertEqual(chip['current_status'], 'not_approved')
 
     def test_the_salary_route_also_asks_for_the_earners_income(self):
         app, _ = _family('salary', year='2026', status='Permohonan Diterima')
-        self.assertIn('income_evidence_missing:father', _income_gate(app))
+        self.assertEqual(_income_gate(app), ['income_unverifiable'])   # no payslip: red, the salary papers are owed
 
     def test_real_salary_proof_carries_the_household(self):
         from apps.scholarship.income_engine import member_income_evidenced
@@ -138,13 +138,15 @@ class AReceivedPageIsAFailedStr(TestCase):
                 app, _ = _family(route, year='2026', status='Permohonan Diterima')
                 _payslip(app)
                 self.assertIs(member_income_evidenced(app, 'father'), True)
-                self.assertNotIn('str_person_mismatch', _income_gate(app))
+                self.assertEqual(_income_gate(app), [])
 
-    def test_a_blank_status_stays_amber_and_passes_as_before(self):
+    def test_a_blank_status_stays_unreadable_and_now_holds_the_card(self):
         from apps.scholarship.income_engine import str_not_breached, student_str_check
         app, str_doc = _family('str', year='2026', status='')
         self.assertEqual(student_str_check(str_doc)['current_status'], 'unreadable')
         self.assertIs(str_not_breached(app), True)
+        # CHANGED (was: passes as before). Key doc: an unreadable must-have counts all its chips red (7 points).
+        self.assertEqual(_income_gate(app), ['income_unverifiable'])
 
     def test_the_verdict_fails_the_str_and_names_the_state(self):
         app, _ = _family('str', year='2026', status='Permohonan Diterima')

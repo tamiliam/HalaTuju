@@ -11,7 +11,10 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.scholarship.models import ApplicantDocument
-from apps.scholarship.tests.factories import APPROVED_INFORMAL_FIELDS, make_application, make_student
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.tests.factories import (
+    APPROVED_INFORMAL_FIELDS, clean_card_documents, make_application, make_student,
+)
 
 STUDENT, STUDENT_NRIC = 'THENMOZHI A/P KUMARAN', '030303-05-0132'
 FATHER, FATHER_NRIC = 'KUMARAN A/L SUBRAMANIAM', '000101-05-5671'
@@ -48,7 +51,8 @@ class _Case(TestCase):
         # Signed and stamped: this file is about the GENUINENESS flag. An informal slip also needs its
         # approver since ruling 2A (#374) — `test_income_declarations` owns that rule.
         return _doc(app, 'salary_slip', member=member, status=status, seen=seen,
-                    fields={'gross_income': '1,450.00', **APPROVED_INFORMAL_FIELDS})
+                    fields={'name': FATHER, 'nric': FATHER_NRIC, 'period': timezone.localdate().strftime('%B %Y'),
+                            'gross_income': '1,450.00', **APPROVED_INFORMAL_FIELDS})
 
 
 class ThePerEarnerAnswer(_Case):
@@ -118,23 +122,30 @@ class ThePerEarnerAnswer(_Case):
 class TheGate(_Case):
 
     def test_a_payslip_flagged_as_possibly_fake_does_not_clear_the_salary_route(self):
+        """It is not verified income, but since #90 Sprint 3 it no longer stops her (see CHANGED below)."""
         from apps.scholarship.income_engine import income_established, member_income_evidenced
-        from apps.scholarship.services import income_doc_blockers
-        app = self._app()
+        app = self._app(stage='shortlisted')
         self._father_ic(app)
         self._slip(app, 'suspect', FAKE)
+        clean_card_documents(app)
         self.assertIs(member_income_evidenced(app, 'father'), False)
         self.assertIs(income_established(app), False)
-        self.assertIn('income_evidence_missing:father', income_doc_blockers(app))
+        from apps.scholarship.verdict_engine import build_verdict
+        income = next(f for f in build_verdict(app) if f['fact'] == 'income')
+        # CHANGED: the old gate stopped her (income_evidence_missing:father). The card marks a flagged payslip amber
+        # (suspect chip), the Income card is Probable (2 points), and key doc: 2-3 points is not red, so nothing holds
+        # her; the officer sees the flag. The slip still counts for nothing as verified income (asserted above).
+        self.assertEqual((income['band'], income['points']), ('probable', 2))
+        self.assertEqual(document_codes(app), [])
 
     def test_an_informal_genuine_or_unscored_payslip_still_does(self):
-        from apps.scholarship.services import income_doc_blockers
         for status, seen in (('suspect', 'informal'), ('genuine', 'private'), (None, None)):
             with self.subTest(status):
-                app = self._app()
+                app = self._app(stage='shortlisted')
                 self._father_ic(app)
                 self._slip(app, status, seen)
-                self.assertEqual(income_doc_blockers(app), [])
+                clean_card_documents(app)
+                self.assertEqual(document_codes(app), [])
 
 
 class CheckTwoAndTheHold(_Case):

@@ -173,7 +173,7 @@ class TestEveryGateCodeOpensASlot(TestCase):
         self._father_ic(app, 'TAN AH KAU')
         self._str(app, 'TAN AH KOW')                         # one syllable off, no IC number on the page
         codes = consent_blockers(app)
-        self.assertIn('str_needs_recipient_ic:father', codes)
+        self.assertIn('income_unverifiable', codes)     # was str_needs_recipient_ic:father (card code now)
         slots, missing = consent_blocking_slots(app)
         self.assertIn(('str', 'father', ''), slots)
         self.assertIn(('parent_ic', 'father', ''), slots)
@@ -190,7 +190,7 @@ class TestEveryGateCodeOpensASlot(TestCase):
                         storage_path='t/isd', vision_run_at=timezone.now(), vision_fields={
                             'fields': {'amount': 'RM800', **_CHECKED}, 'student_verdict': 'ok', 'error': '',
                             'authenticity': {'status': 'suspect', 'doc_seen': 'declaration', 'probability': 0.5}})
-        self.assertIn('income_doc_unapproved:father', consent_blockers(app))
+        self.assertIn('income_unverifiable', consent_blockers(app))   # was income_doc_unapproved:father
         slots, missing = consent_blocking_slots(app)
         self.assertIn(('income_support_doc', 'father', ''), slots)
         self.assertNotIn(EVERY_SLOT, missing)
@@ -202,7 +202,7 @@ class TestEveryGateCodeOpensASlot(TestCase):
         app, client = self._app()
         self._father_ic(app, _FATHER.upper())
         self._str(app, '')                                   # the recipient did not read
-        self.assertIn('income_document_unreadable', consent_blockers(app))
+        self.assertIn('income_unverifiable', consent_blockers(app))   # was income_document_unreadable
         slots, missing = consent_blocking_slots(app)
         self.assertIn(('str', 'father', ''), slots)
         self.assertIn(('parent_ic', 'father', ''), slots)
@@ -211,9 +211,11 @@ class TestEveryGateCodeOpensASlot(TestCase):
     def test_an_str_tagged_to_an_earlier_earner_opens_the_current_earners_str_slot(self, *_):
         app, client = self._app(income_earner='mother')
         stale = self._str(app, _FATHER.upper(), _FATHER_NRIC)    # tagged 'father', last year's
-        stale.vision_fields['fields']['year'] = '2025'
+        stale.vision_fields['fields'].update(year='2025', status='')    # an earlier year that did not read
         stale.save()
-        self.assertTrue(any(c.startswith('str_stale') for c in consent_blockers(app)))
+        # CHANGED (#90 S3): a 2025 'Lulus' is a red chip alone (Probable) and no longer holds her; an unread
+        # one counts red (key doc v1.3), so it is the card that holds her.
+        self.assertIn('income_unverifiable', consent_blockers(app))
         slots, _missing = consent_blocking_slots(app)
         self.assertIn(('str', 'mother', ''), slots)
         self.assertEqual(self._walk(client, app, 'str', '', 7), [201] * 7)
@@ -233,17 +235,20 @@ class TestEveryGateCodeOpensASlot(TestCase):
         import importlib
         cb_module = importlib.import_module('apps.scholarship.services.consent_blockers')
         emitted = _gate_codes()
-        for known in ('quiz_incomplete', 'str_missing', 'str_not_household',
-                      'str_needs_recipient_ic', 'income_doc_unapproved', 'income_document_unreadable',
-                      'income_evidence_missing', 'parent_ic_missing', 'str_person_mismatch', 'ic_service_down'):
+        # The old direct document codes (str_missing, str_not_household, ...) are gone with the direct gate
+        # (#90 S3); what the consent gate can still say is the four form codes, the IC codes and the outage codes.
+        for known in ('quiz_incomplete', 'story_incomplete', 'family_incomplete', 'address_incomplete',
+                      'funding_incomplete', 'ic_unreadable', 'ic_name_mismatch', 'ic_nric_mismatch',
+                      'ic_service_down', 'checks_unavailable'):
             self.assertIn(known, emitted)                    # the walk reads the real gate
         exempt = set(cb_module.NOT_DOCUMENT_CODES) | set(cb_module.OUR_WAIT_CODES)
-        self.assertLessEqual(exempt, emitted)                # no stale exemption
+        # no stale exemption; income_incomplete comes from the income gate (a card module the walk does not read)
+        self.assertLessEqual(exempt - {'income_incomplete'}, emitted)
         app, _client = self._app()
         # #90 P2c: the five card codes come from card_blocks (live_card_blocks), not from a literal in the
         # two blocker modules, so the source walk cannot see them; each must still open its slot.
         from apps.scholarship.card_blocks import CARD_BLOCK_CODES
-        for code in CARD_BLOCK_CODES:
+        for code in (*CARD_BLOCK_CODES, 'income_unverifiable', 'income_rule_not_met'):
             with self.subTest(card_code=code), patch(
                     'apps.scholarship.services.consent_blockers.consent_blockers', return_value=[code]):
                 slots, missing = consent_blocking_slots(app)

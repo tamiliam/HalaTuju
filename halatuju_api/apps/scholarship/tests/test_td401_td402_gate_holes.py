@@ -17,7 +17,8 @@ TD-401 newly blocks nobody already in flight.
 from django.test import TestCase
 
 from apps.scholarship.models import ApplicantDocument
-from apps.scholarship.tests.factories import make_application, make_student
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.tests.factories import clean_card_documents, make_application, make_student
 from django.utils import timezone
 
 STUDENT_NRIC = '030303-14-1234'
@@ -81,10 +82,17 @@ class TheStudentsIcMustReadItsNric(TestCase):
 
 
 
+def _codes(app):
+    """What stops her before submit (request #90 Sprint 3): the document codes of the four cards. Her own IC,
+    results and offer letter are clean, so only the income card can speak."""
+    clean_card_documents(app)
+    return document_codes(app)
+
+
 class AnStrNobodyMatchedCarriesNoClusterPastTheGate(TestCase):
     def _app(self, *, earner, route='str', members=()):
         return make_application(
-            'profile_complete', income_route=route, income_earner=earner,
+            'shortlisted', income_route=route, income_earner=earner,
             income_working_members=list(members), father_name=FATHER, mother_name=MOTHER,
             father_occupation='private', mother_occupation='homemaker', other_family_members=[],
             student=make_student(nric=STUDENT_NRIC, name=STUDENT))
@@ -100,39 +108,37 @@ class AnStrNobodyMatchedCarriesNoClusterPastTheGate(TestCase):
             'student_verdict': 'ok', 'error': ''})
 
     def test_the_reviewers_scenario_blocks_on_the_earners_missing_ic(self):
-        from apps.scholarship.services import consent_blockers, income_doc_blockers
+        from apps.scholarship.services import application_completeness, consent_blockers, reconcile_income_route
         app = self._app(earner='mother')                       # re-pointed; her IC never uploaded
         self._card(app, 'father', FATHER, FATHER_NRIC)         # clean, patronymic-linked
         self._str(app, STRANGER, STRANGER_NRIC)
-        out = income_doc_blockers(app)
-        self.assertIn('parent_ic_missing:mother', out)
-        self.assertIn('parent_ic_missing:mother', consent_blockers(app))    # the consent door
-        from apps.scholarship.services import application_completeness, reconcile_income_route
-        self.assertIs(application_completeness(app)['documents_done'], False)   # the submit door
+        # Key doc: an STR no card matched proves nobody's income; her own earner has no paper, so the card is red.
+        self.assertEqual(_codes(app), ['income_unverifiable'])
+        self.assertIn('income_unverifiable', consent_blockers(app))               # the consent door
+        self.assertIs(application_completeness(app)['documents_done'], False)     # the submit door
         # The consent-time route reconcile reads the gate's rule too: an STR nobody matched never
         # "proves" a salary cluster that would move this household onto the salary route.
         self.assertEqual(reconcile_income_route(app, by='test'), 'str')
 
     def test_a_genuine_family_still_passes(self):
-        from apps.scholarship.services import income_doc_blockers
         app = self._app(earner='mother')
         self._card(app, 'mother', MOTHER, MOTHER_NRIC)
         _doc(app, 'birth_certificate', vision_fields={
             'fields': {'bc_child_name': STUDENT, 'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC},
             'student_verdict': 'ok', 'error': ''})
         self._str(app, MOTHER, MOTHER_NRIC)
-        self.assertEqual(income_doc_blockers(app), [])
+        self.assertEqual(_codes(app), [])
 
     def test_a_cluster_whose_income_shows_on_its_own_still_skips_the_str_triplet(self):
-        """Owner 2026-07-22, unchanged: a fully documented earner settles income on its own."""
-        from apps.scholarship.services import income_doc_blockers
+        """Owner 2026-07-22, unchanged: a fully documented earner settles income on its own (key doc: extra
+        proof can only help, so a stranger's STR beside a good payslip does not hold her)."""
         app = self._app(earner='mother')
         self._card(app, 'father', FATHER, FATHER_NRIC)
         _doc(app, 'salary_slip', household_member='father', vision_fields={
             'fields': {'name': FATHER.upper(), 'nric': FATHER_NRIC, 'gross_income': '2500',
                        'period': '09/2026'}, 'student_verdict': 'ok', 'error': ''})
         self._str(app, STRANGER, STRANGER_NRIC)
-        self.assertEqual(income_doc_blockers(app), [])
+        self.assertEqual(_codes(app), [])
 
     def test_the_verdict_reading_is_untouched(self):
         """F8 / TD-402 are GATE rulings: the predicate the verdict reads stays recipient-agnostic."""
@@ -144,33 +150,29 @@ class AnStrNobodyMatchedCarriesNoClusterPastTheGate(TestCase):
         self.assertIs(salary_income_satisfied(app, str_must_match=True), False)
 
     def test_the_salary_route_early_return_uses_the_same_rule(self):
-        """Salary route, father working, his clean card linked, no payslip, an STR no card matched:
-        the early return no longer fires, and (owner ruling 2026-10-25, below) neither does the
-        per-member reading let the unmatched STR stand in for his income."""
+        """Salary route, father working, his clean card linked, no payslip, an STR no card matched: the
+        stranger's STR stands in for nobody's income, so the card is red; a second working member whose IC never
+        arrived does not clear it either."""
         from apps.scholarship.income_engine import salary_income_satisfied
-        from apps.scholarship.services import income_doc_blockers
         app = self._app(earner='', route='salary', members=('father',))
         self._card(app, 'father', FATHER, FATHER_NRIC)
         self._str(app, STRANGER, STRANGER_NRIC)
         self.assertIs(salary_income_satisfied(app, str_must_match=True), False)
-        # A second working member whose IC never arrived: the early return used to wave the whole
-        # household through on the father's STR-carried cluster; now her missing IC is asked.
-        # Family list: the family answers decide who earns, so the mother's occupation changes too.
+        self.assertEqual(_codes(app), ['income_unverifiable'])
         app.income_working_members = ['father', 'mother']
         app.mother_occupation = 'private'
         app.save(update_fields=['income_working_members', 'mother_occupation'])
-        self.assertIn('parent_ic_missing:mother', income_doc_blockers(app))
+        self.assertEqual(_codes(app), ['income_unverifiable'])
 
 
 class AnUnmatchedStrIsNoWorkingMembersIncomeProofEither(TestCase):
-    """Owner ruling 2026-10-25 (option A), ONE rule on BOTH routes, superseding F1 FOR THE GATE: an
-    STR is income proof only when a card MATCHED its recipient. Unmatched, the gate asks for the IC of
-    the roster member who could settle it (the Documents page offers that card, TD-309); with every
-    card on file, the stranger rule's answer, or a clearer document. The verdict keeps F1's reading."""
+    """Owner ruling 2026-10-25 (option A), ONE rule on BOTH routes: an STR is income proof only when a card
+    MATCHED its recipient. Since #90 Sprint 3 the gate says it as a red Income card (``income_unverifiable``),
+    not as the old per-member codes; the verdict keeps F1's reading."""
 
     def _app(self, *, route='salary', earner='', working=('mother',), mother_occ='private'):
         return make_application(
-            'profile_complete', income_route=route, income_earner=earner,
+            'shortlisted', income_route=route, income_earner=earner,
             income_working_members=list(working), father_name=FATHER, mother_name=MOTHER,
             father_occupation='private', mother_occupation=mother_occ, other_family_members=[],
             student=make_student(nric=STUDENT_NRIC, name=STUDENT))
@@ -194,112 +196,102 @@ class AnUnmatchedStrIsNoWorkingMembersIncomeProofEither(TestCase):
             'student_verdict': 'ok', 'error': ''})
 
     def test_probe_1_a_strangers_str_nobody_could_judge_now_blocks(self):
-        """Father on the form with no IC (so F1 cannot judge), mother working with no payslip. Only
-        the father's card could settle whose STR it is, so the gate asks for it — the card the
-        Documents page offers (`ic_slots`); once it lands and mismatches, it is 1b."""
         from apps.scholarship.income_shown import income_shown
         from apps.scholarship.income_str_ownership import str_owner_ic_asks
-        from apps.scholarship.services import consent_blockers, income_doc_blockers
+        from apps.scholarship.services import consent_blockers
         app = self._app()
         self._mother_cluster(app)
         self._str(app, STRANGER, STRANGER_NRIC)
-        self.assertEqual(income_doc_blockers(app), ['parent_ic_missing:father'])
-        self.assertIn('parent_ic_missing:father', consent_blockers(app))
+        self.assertEqual(_codes(app), ['income_unverifiable'])
+        self.assertIn('income_unverifiable', consent_blockers(app))
         self.assertEqual(str_owner_ic_asks(app)['missing'], ['father'])   # the page's slot, same rule
         # The student's own income cue already said "not shown" — the surfaces now agree.
         self.assertFalse(income_shown(app, 'mother').shown)
 
-    def test_probe_1b_a_judged_strangers_str_still_reads_str_not_household(self):
-        from apps.scholarship.income_str_ownership import STR_NOT_HOUSEHOLD
-        from apps.scholarship.services import income_doc_blockers
+    def test_probe_1b_a_judged_strangers_str_still_blocks(self):
         app = self._app()
         self._mother_cluster(app)
         self._father_ic(app)
         self._str(app, STRANGER, STRANGER_NRIC)
-        # The family answers decide who earns: both parents carry an earning code here.
-        self.assertEqual(sorted(income_doc_blockers(app)),
-                         ['income_evidence_missing:father', 'income_evidence_missing:mother',
-                          STR_NOT_HOUSEHOLD])
+        self.assertEqual(_codes(app), ['income_unverifiable'])
 
     def test_probe_1c_the_str_route_dodge_is_closed(self):
-        """The probe-1 family on the STR route (earner = the mother, the father's IC never uploaded,
-        a stranger's STR): used to read []. The STR route asks the same question now."""
-        from apps.scholarship.services import income_doc_blockers
+        """The probe-1 family on the STR route (earner = the mother, a stranger's STR): red, with the father's
+        IC absent and with it on file."""
         app = self._app(route='str', earner='mother', working=())
         self._mother_cluster(app)
         self._str(app, STRANGER, STRANGER_NRIC)
-        self.assertEqual(income_doc_blockers(app), ['parent_ic_missing:father'])
+        self.assertEqual(_codes(app), ['income_unverifiable'])
         self._father_ic(app)                       # every card on file, still no match → stranger
-        self.assertEqual(income_doc_blockers(app), ['str_not_household'])
+        self.assertEqual(_codes(app), ['income_unverifiable'])
 
     def test_family_3_the_working_fathers_household_str_names_the_mother(self):
-        """Father works with no payslip, the STR names the (non-working) mother, her IC not on file:
-        ask for HER IC — the Documents page offers her a card (TD-309) — not his income. Her card
-        landing and matching clears the gate."""
-        from apps.scholarship.income_str_ownership import str_owner_ic_asks
-        from apps.scholarship.services import income_doc_blockers
+        """Father works with no payslip, the STR names the (non-working) mother, her IC not on file: red. Her
+        card landing and matching clears the gate."""
         app = self._app(working=('father',), mother_occ='homemaker')
         self._father_ic(app)
         self._str(app, MOTHER, MOTHER_NRIC)
-        self.assertEqual(income_doc_blockers(app), ['parent_ic_missing:mother'])
-        self.assertEqual(str_owner_ic_asks(app)['missing'], ['mother'])
+        self.assertEqual(_codes(app), ['income_unverifiable'])
         _doc(app, 'parent_ic', household_member='mother', vision_run_at=timezone.now(),
              vision_name=MOTHER.upper(), vision_nric=MOTHER_NRIC)
-        self.assertEqual(income_doc_blockers(app), [])
+        # CHANGED (key doc: a missing must-have counts all its chips red): her IC alone cleared the old gate; the
+        # STR holder's Relationship needs her birth certificate, so the card stays red until it lands too.
+        self.assertEqual(_codes(app), ['income_unverifiable'])
+        _doc(app, 'birth_certificate', vision_fields={
+            'fields': {'bc_child_name': STUDENT, 'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC},
+            'student_verdict': 'ok', 'error': ''})
+        self.assertEqual(_codes(app), [])
 
     def test_genuine_5_the_str_route_with_a_matched_str_passes(self):
-        from apps.scholarship.services import income_doc_blockers
         app = self._app(route='str', earner='mother', working=())
         self._mother_cluster(app)
         self._str(app, MOTHER, MOTHER_NRIC)
-        self.assertEqual(income_doc_blockers(app), [])
+        self.assertEqual(_codes(app), [])
 
     def test_an_str_whose_recipient_did_not_read_asks_for_a_clearer_one(self):
-        """Every card on file, the STR read but its recipient blank: no match, not a stranger."""
-        from apps.scholarship.services import income_doc_blockers
+        """Every card on file, the STR read but its recipient blank: no match, not a stranger; red."""
         app = self._app(route='str', earner='mother', working=())
         self._mother_cluster(app)
         self._father_ic(app)
         self._str(app, '', '')
-        self.assertEqual(income_doc_blockers(app), ['income_document_unreadable'])
+        self.assertEqual(_codes(app), ['income_unverifiable'])
 
     def test_an_str_our_outage_never_read_is_try_later_not_the_students_fault(self):
-        from apps.scholarship.services import income_doc_blockers
         app = self._app(route='str', earner='mother', working=())
         self._mother_cluster(app)
         self._father_ic(app)
         _doc(app, 'str', vision_fields={'student_verdict': 'review_manually', 'service_error': True})
-        self.assertEqual(income_doc_blockers(app), ['ic_service_down'])
+        codes = _codes(app)
+        # Key doc: a paper our service has not read is Waiting, never red, so it cannot be her fault.
+        self.assertNotIn('income_unverifiable', codes)
+        self.assertEqual(codes, [])
 
     def test_genuine_2_a_payslip_carries_her_income(self):
-        from apps.scholarship.services import income_doc_blockers
         app = self._app()
         self._mother_cluster(app)
         _doc(app, 'salary_slip', household_member='mother', vision_fields={
             'fields': {'name': MOTHER.upper(), 'nric': MOTHER_NRIC, 'gross_income': '2200',
                        'period': '09/2026'}, 'student_verdict': 'ok', 'error': ''})
         self._str(app, STRANGER, STRANGER_NRIC)
-        self.assertEqual(income_doc_blockers(app), [])
+        self.assertEqual(_codes(app), [])
 
-    def test_genuine_3_the_mothers_own_str_with_her_ic_missing_asks_for_her_ic(self):
-        """Expected under the ruling: until a card matches the STR, her IC is what is asked for."""
-        from apps.scholarship.services import income_doc_blockers
+    def test_genuine_3_the_mothers_own_str_with_her_ic_missing_is_red_until_her_card_lands(self):
+        """Her IC is what settles whose STR it is: without it the card is red, with it she passes."""
         app = self._app()
         _doc(app, 'birth_certificate', vision_fields={
             'fields': {'bc_child_name': STUDENT, 'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC},
             'student_verdict': 'ok', 'error': ''})
         self._str(app, MOTHER, MOTHER_NRIC)
-        out = income_doc_blockers(app)
-        self.assertIn('parent_ic_missing:mother', out)
-        # The IC ask alone: her card may match the STR, so she is not sent hunting for a payslip.
-        self.assertNotIn('income_evidence_missing:mother', out)
+        self.assertEqual(_codes(app), ['income_unverifiable'])
+        _doc(app, 'parent_ic', household_member='mother', vision_run_at=timezone.now(),
+             vision_name=MOTHER.upper(), vision_nric=MOTHER_NRIC)
+        self.assertEqual(_codes(app), [])
 
     def test_genuine_4_the_mothers_own_str_matched_by_her_card_passes(self):
-        from apps.scholarship.services import income_doc_blockers
         app = self._app()
         self._mother_cluster(app)
         self._str(app, MOTHER, MOTHER_NRIC)
-        self.assertEqual(income_doc_blockers(app), [])
+        self.assertEqual(_codes(app), [])
 
     def test_the_verdict_keeps_its_lenient_reading(self):
         """The ruling is a GATE ruling: the predicate the band reads still accepts the STR."""

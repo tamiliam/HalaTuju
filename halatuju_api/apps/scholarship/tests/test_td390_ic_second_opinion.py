@@ -18,8 +18,8 @@ from django.utils import timezone
 
 from apps.scholarship import read_errors, vision
 from apps.scholarship.models import ApplicantDocument
-from apps.scholarship.tests.factories import make_application, make_student
-from apps.scholarship.tests.factories import create_document
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.tests.factories import clean_card_documents, create_document, make_application, make_student
 
 _402 = ("All AI models failed: gemini-2.5-flash: 402 RESOURCE_EXHAUSTED. Your prepayment credits are "
         "depleted.; gemini-2.5-flash-lite: 402 RESOURCE_EXHAUSTED.")
@@ -214,7 +214,7 @@ class AParentsIc(TestCase):
     always asks for the second opinion — an outage marks every one, and its readers must say pending."""
 
     def setUp(self):
-        self.app = make_application('profile_complete', income_route='str', income_earner='father',
+        self.app = make_application('shortlisted', income_route='str', income_earner='father',
                                     student=make_student(nric=STUDENT_NRIC, name='Arun A/L Kumar'))
 
     def _parent(self, name):
@@ -222,19 +222,27 @@ class AParentsIc(TestCase):
         _read(pic, nric='700101-14-5677', name=name, second={'_error': _402})
         return pic
 
+    def _add_str(self):
+        _doc(self.app, 'str', household_member='father', vision_fields={
+            'fields': {'recipient_name': 'RAMASAMY A/L GOPAL', 'recipient_nric': '700101145677',
+                       'status': 'Lulus', 'year': str(timezone.localdate().year),
+                       'source_type': 'semakan_status'},
+            'student_verdict': 'ok', 'error': ''})
+
     def test_a_deferred_parent_ic_is_pending_and_asks_for_nothing(self):
         from apps.scholarship.help_engine import verdict_for_document
         from apps.scholarship.income_engine import student_income_ic_check
         from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_unresolved, doc_match_verdict
-        from apps.scholarship.services import document_red_blockers, document_unreadable_blockers
         pic = self._parent('RAMASAMY A/L GOPAL')       # misread — no patronymic link to "Kumar"
         self.assertTrue(read_errors.ic_second_opinion_deferred(pic))
         chk = student_income_ic_check(pic)
         self.assertEqual(chk['name_status'], 'pending')
         self.assertTrue(chk['deferred'])
         self.assertEqual(doc_match_verdict(pic), 'pending')
-        self.assertNotIn('parent_ic_person_mismatch', document_red_blockers(self.app))
-        self.assertNotIn('income_document_unreadable', document_unreadable_blockers(self.app))
+        self._add_str()
+        clean_card_documents(self.app)
+        # only the outage's "try later": no mismatch, no unreadable (was parent_ic_person_mismatch / unreadable)
+        self.assertEqual(document_codes(self.app), ['ic_service_down'])
         asks = set(_ticketable_unresolved(self.app))
         self.assertFalse(asks & {'father_patronymic_mismatch', 'earner_ic_unreadable'})
         self.assertFalse(asks & STUDENT_DOC_REQUEST_CODES & {'earner_ic_unreadable'})
@@ -242,14 +250,15 @@ class AParentsIc(TestCase):
 
     def test_a_blank_deferred_parent_ic_is_service_down_in_the_verdict(self):
         from apps.scholarship.help_engine import verdict_for_document
-        from apps.scholarship.services import document_unreadable_blockers
         from apps.scholarship.verdict_engine import build_verdict
         pic = self._parent('')
         income = next(f for f in build_verdict(self.app) if f['fact'] == 'income')
         codes = [i['code'] for i in income['unresolved']]
         self.assertIn('ic_service_down', codes)
         self.assertNotIn('earner_ic_unreadable', codes)
-        self.assertNotIn('income_document_unreadable', document_unreadable_blockers(self.app))
+        self._add_str()
+        clean_card_documents(self.app)
+        self.assertEqual(document_codes(self.app), ['ic_service_down'])
         self.assertNotEqual(verdict_for_document(pic), 'unreadable')
 
     def test_the_salary_route_says_service_down_too(self):
@@ -292,7 +301,7 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
     Only the earner's OWN deferred card, with no clean card to decide it, may hold a mismatch back."""
 
     def _household(self, route):
-        app = make_application('profile_complete', income_route=route, income_earner='father',
+        app = make_application('shortlisted', income_route=route, income_earner='father',
                                income_working_members=['father'] if route == 'salary' else [],
                                father_name='Muthu A/L Raman', mother_name='Siti Binti Ahmad',
                                father_occupation='private', mother_occupation='homemaker',
@@ -314,26 +323,26 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
     def _blocked_both_ways(self, route):
         """The gate's answer with the mother's card deferred, and with that mark removed."""
         from apps.scholarship.income_engine import student_str_check
-        from apps.scholarship.services import income_doc_blockers
         app, mother = self._household(route)
+        clean_card_documents(app)
         sc = student_str_check(app.documents.get(doc_type='str'))
-        deferred = income_doc_blockers(app)
+        deferred = document_codes(app)
         mother.vision_fields = {k: v for k, v in mother.vision_fields.items()
                                 if k != read_errors.IC_SECOND_OPINION_ERROR}
         mother.save(update_fields=['vision_fields'])
-        return sc, deferred, income_doc_blockers(app)
+        return sc, deferred, document_codes(app)
 
     def test_a_strangers_str_still_blocks_on_the_str_route(self):
-        from apps.scholarship.income_str_ownership import STR_NOT_HOUSEHOLD
         sc, deferred, clean = self._blocked_both_ways('str')
         self.assertEqual(sc['name_status'], 'mismatch')        # father's clean card decides it
-        self.assertIn(STR_NOT_HOUSEHOLD, clean)                 # what live f3105a5b answers
+        # the card gate (#90 S3) holds her: a stranger's STR is no proof (was str_not_household)
+        self.assertEqual(clean, ['income_unverifiable'])
         self.assertEqual(deferred, clean)                       # the mother's deferral changes nothing
 
     def _earner_only_household(self, route, *, mother_clean=False):
         """Scenario B (owner ruling 2026-10-25): the father is the earner and his OWN card is half-read;
         the mother is not in the household (deceased) unless `mother_clean`, when her card reads cleanly."""
-        app = make_application('profile_complete', income_route=route, income_earner='father',
+        app = make_application('shortlisted', income_route=route, income_earner='father',
                                income_working_members=['father'] if route == 'salary' else [],
                                father_name='Muthu A/L Raman', father_occupation='private',
                                mother_name='Siti Binti Ahmad',
@@ -353,27 +362,26 @@ class AnotherMembersDeferredCardClearsNoStranger(TestCase):
         return app
 
     def test_scenario_b_waits_inside_the_window_and_blames_after_it(self):
-        from apps.scholarship.income_str_ownership import STR_NOT_HOUSEHOLD
-        from apps.scholarship.services import consent_blockers, income_doc_blockers
+        from apps.scholarship.services import consent_blockers
         for route in ('str', 'salary'):
             with self.subTest(route=route):
                 app = self._earner_only_household(route)
-                held = income_doc_blockers(app)
+                clean_card_documents(app)
+                held = document_codes(app)
                 self.assertIn('ic_service_down', held)          # "still checking, try later"
-                self.assertNotIn(STR_NOT_HOUSEHOLD, held)       # never the student's fault
                 self.assertEqual(consent_blockers(app).count('ic_service_down'), 1)
                 with patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(hours=73)):
-                    lapsed = income_doc_blockers(app)
-                self.assertIn(STR_NOT_HOUSEHOLD, lapsed)        # the old answer, once the window lapses
-                self.assertNotIn('ic_service_down', lapsed)
+                    lapsed = document_codes(app)
+                # was str_not_household once lapsed; now the Income card holds her, in both routes
+                self.assertEqual((held, lapsed), (['ic_service_down'], ['income_unverifiable']))
 
     def test_scenario_c_a_clean_card_decides_and_the_answer_is_unchanged(self):
-        from apps.scholarship.income_str_ownership import STR_NOT_HOUSEHOLD
-        from apps.scholarship.services import income_doc_blockers
         app = self._earner_only_household('str', mother_clean=True)
-        out = income_doc_blockers(app)
-        self.assertIn(STR_NOT_HOUSEHOLD, out)
-        self.assertNotIn('ic_service_down', out)
+        clean_card_documents(app)
+        out = document_codes(app)
+        # CHANGED (#90 S3): old blamed the stranger's STR at once (the mother's clean card decided). The card
+        # gate keeps waiting on the EARNER's own half-read card (the STR cannot be judged without it).
+        self.assertEqual(out, ['ic_service_down'])
 
     def test_the_salary_route_answer_is_untouched_by_the_mothers_deferral(self):
         sc, deferred, clean = self._blocked_both_ways('salary')

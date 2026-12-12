@@ -34,7 +34,7 @@ from django.utils import timezone
 
 from apps.scholarship.doc_parse import parse_by_labels
 from apps.scholarship.models import ApplicantDocument
-from apps.scholarship.tests.factories import make_application, make_student
+from apps.scholarship.tests.factories import clean_card_documents, make_application, make_student
 
 STUDENT, STUDENT_NRIC = 'Vimal A/L Rasanthiran', '030303-10-2468'
 FATHER, FATHER_NRIC = 'Rasanthiran A/L Velappan', '000101-10-5135'
@@ -352,8 +352,11 @@ _OUT = (OUTSIDER, OUTSIDER_NRIC)
 
 
 def _blockers(app):
-    from apps.scholarship.services.blockers import income_doc_blockers
-    return income_doc_blockers(app)
+    """What stops her before submit (#90 Sprint 3): the card gate. Her own IC, results and offer letter are clean,
+    so only the Income card can speak."""
+    from apps.scholarship.services.document_gate import document_codes
+    clean_card_documents(app)
+    return document_codes(app)
 
 
 def _add_ic(app, member):
@@ -384,7 +387,8 @@ class AnOutsidersApprovalFollowsTheBaseOrder(TestCase):
                 if order == 'outsider first':
                     outsider = _live_str(app, 'father', status='Lulus', year='2026', who=_OUT)
                     self.assertEqual(_status(outsider), 'current')
-                    self.assertIn('str_not_household', _blockers(app), 'the fixture is a true stranger')
+                    # the outsider's approval alone names a stranger: red (key doc: a stranger is no proof)
+                    self.assertEqual(_blockers(app), ['income_unverifiable'])
                     mother = _upload_str(app, 'mother', status='', year=year)
                     self.assertEqual(_status(mother), 'unreadable')
                 else:
@@ -392,7 +396,7 @@ class AnOutsidersApprovalFollowsTheBaseOrder(TestCase):
                     outsider = _upload_str(app, 'father', status='Lulus', year='2026', who=_OUT)
                 self._live_one(app, mother if winner == 'family' else outsider)
                 if winner == 'family':
-                    self.assertNotIn('str_not_household', _blockers(app))
+                    self.assertEqual(_blockers(app), ['income_unverifiable'])
 
     def test_2_the_familys_approval_takes_the_slot_from_an_outsiders_dated_approval(self):
         """Unchanged from round 3, now for the round-4 reason: the family's approval is MATCHED (tier
@@ -403,13 +407,13 @@ class AnOutsidersApprovalFollowsTheBaseOrder(TestCase):
             mother = _upload_str(app, 'mother', status='Lulus', year='')     # undated: "older" by rank
             self.assertEqual(_status(mother), 'unconfirmed')
             self._live_one(app, mother)
-            self.assertNotIn('str_not_household', _blockers(app))
+            self.assertEqual(_blockers(app), ['income_unverifiable'])
         with self.subTest(order='family first'):
             app = _app()
             mother = _live_str(app, 'mother', status='Lulus', year='')
             _upload_str(app, 'father', status='Lulus', year='2026', who=_OUT)
             self._live_one(app, mother)
-            self.assertNotIn('str_not_household', _blockers(app))
+            self.assertEqual(_blockers(app), ['income_unverifiable'])
 
     def test_3_an_approval_nobody_has_judged_yet_yields_to_a_newer_unread_page(self):
         """Reworked (round 3: "keeps tier two"). An approval no card has matched yet is tier 1, so a
@@ -464,9 +468,9 @@ class Round4OnlyAMatchedApprovalHoldsTheSlot(TestCase):
                 _add_ic(app, 'mother')
                 self._live_one(app, mother)
                 blockers = _blockers(app)
-                self.assertNotIn('str_not_household', blockers)
-                if ics == ('father',):
-                    self.assertEqual(blockers, [], 'as on the base: amber, the family can submit')
+                # CHANGED (#90 S3): base was amber, the family could submit. The family's live page is
+                # unreadable, and a must-have that cannot be read counts red (key doc v1.3): the card stops her.
+                self.assertEqual(blockers, ['income_unverifiable'])
 
     def test_a_matched_approval_holds_against_a_newer_unread_page(self):
         for year in ('2026', ''):
@@ -632,7 +636,7 @@ class Round5TheMatchIsThePagesOwn(TestCase):
         app = _app()
         _add_bc(app)
         self._outsider_then_father(app, ('current', 'mismatch', 'mismatch'))
-        self.assertEqual(_blockers(app), [])
+        self.assertEqual(_blockers(app), ['income_unverifiable'])
 
     def test_2_no_ic_on_file_the_base_order_decides(self):
         """No IC on file: the outsider's copy reads current / no_ref / no_ref alone. Both copies are
@@ -641,7 +645,7 @@ class Round5TheMatchIsThePagesOwn(TestCase):
         app = _app(ics=())
         _add_bc(app)
         self._outsider_then_father(app, ('current', 'no_ref', 'no_ref'))
-        self.assertNotIn('str_not_household', _blockers(app))
+        self.assertEqual(_blockers(app), ['income_unverifiable'])
 
     def test_3_control_without_a_birth_certificate(self):
         app = _app()
@@ -649,7 +653,7 @@ class Round5TheMatchIsThePagesOwn(TestCase):
         father = _upload_str(app, 'father', status='', year='2026')
         self._live_one(app, father)
         self.assertIs(_own_hit(outsider), False)
-        self.assertNotIn('str_not_household', _blockers(app))
+        self.assertEqual(_blockers(app), ['income_unverifiable'])
 
     def test_4_the_familys_own_approval_with_a_bc_still_holds_the_slot(self):
         from apps.scholarship.income_engine.freshness import _dedup_str_rank

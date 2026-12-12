@@ -12,7 +12,8 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.scholarship.models import ApplicantDocument
-from apps.scholarship.tests.factories import make_application, make_student
+from apps.scholarship.services.document_gate import document_codes
+from apps.scholarship.tests.factories import clean_card_documents, make_application, make_student
 from apps.scholarship.vision import name_match, relationship_name_match
 
 STUDENT, STUDENT_NRIC = 'Mary Anak Johnny', '030303-13-5566'
@@ -57,7 +58,7 @@ class TheStudentsOwnIC(TestCase):
         """The IC's name verdict (the officer's chip and the gate's soft name check) — the gate itself
         ignores the name while the NRIC verifies, so the verdict is the surface that reads it."""
         from apps.scholarship.serializers import ApplicantDocumentSerializer
-        app = make_application('profile_complete', student=make_student(name=STUDENT, nric=STUDENT_NRIC))
+        app = make_application('shortlisted', student=make_student(name=STUDENT, nric=STUDENT_NRIC))
         ic = _doc(app, 'ic', vision_run_at=timezone.now(), vision_name='MARY AK JOHNNY', vision_nric=STUDENT_NRIC)
         self.assertEqual(ApplicantDocumentSerializer(ic).data['vision_name_verdict'], 'match')
 
@@ -65,9 +66,19 @@ class TheStudentsOwnIC(TestCase):
 class TheHouseholdSTR(TestCase):
     """STR route, the father the earner; both parents' cards on file and read."""
 
+    def _codes(self, app):
+        """The document codes before submit (#90 Sprint 3); her own papers are clean, so only income speaks."""
+        clean_card_documents(app)
+        return document_codes(app)
+
+    def _reasons(self, app):
+        from apps.scholarship.verdict_engine import build_verdict
+        fact = next(f for f in build_verdict(app) if f['fact'] == 'income')
+        return [i['code'] for i in fact['unresolved']]
+
     def _app(self, father, mother):
         return make_application(
-            'profile_complete', income_route='str', income_earner='father', income_working_members=[],
+            'shortlisted', income_route='str', income_earner='father', income_working_members=[],
             father_name=father, mother_name=mother, father_occupation='private',
             mother_occupation='homemaker', other_family_members=[],
             student=make_student(name=STUDENT, nric=STUDENT_NRIC))
@@ -76,6 +87,11 @@ class TheHouseholdSTR(TestCase):
         for member, name, nric in (('father', father, '000101-13-5671'), ('mother', mother, '030303-13-5682')):
             _doc(app, 'parent_ic', household_member=member, vision_run_at=timezone.now(),
                  vision_name=name, vision_nric=nric)
+        # The student's own certificate names both parents, so the Relationship row is clean in every test here.
+        _doc(app, 'birth_certificate', vision_fields={
+            'fields': {'bc_child_name': STUDENT.upper(), 'bc_father_name': father, 'bc_father_nric': '000101-13-5671',
+                       'bc_mother_name': mother, 'bc_mother_nric': '030303-13-5682'},
+            'student_verdict': 'ok', 'error': ''})
 
     def _str(self, app, name, nric=''):
         _doc(app, 'str', vision_fields={
@@ -95,9 +111,7 @@ class TheHouseholdSTR(TestCase):
     def test_one_romanised_syllable_is_not_a_stranger_it_asks_for_the_ic_number_page(self):
         """Review: the STR read fine, so the ask is for its IC-number page — never "a clearer photo",
         never the father's IC again (his card read fine), never `str_person_mismatch`."""
-        from apps.scholarship.income_str_ownership import (STR_NOT_HOUSEHOLD, str_owner_ic_asks,
-                                                           str_recipient_is_stranger)
-        from apps.scholarship.services import income_doc_blockers
+        from apps.scholarship.income_str_ownership import str_owner_ic_asks, str_recipient_is_stranger
         for str_name in ('TAN AH KOW', 'TAN AH KAI'):              # a romanisation, or a brother
             with self.subTest(str_name):
                 app = self._app('Tan Ah Kau', 'Lim Mei Ling')
@@ -105,32 +119,32 @@ class TheHouseholdSTR(TestCase):
                 self._str(app, str_name)                              # name only, no NRIC on the STR
                 self.assertIs(str_recipient_is_stranger(app), False)
                 self.assertEqual(str_owner_ic_asks(app), {'missing': [], 'unreadable': []})
-                out = income_doc_blockers(app)
-                self.assertIn('str_needs_recipient_ic:father', out)
-                for never in (STR_NOT_HOUSEHOLD, 'income_document_unreadable', 'str_person_mismatch'):
-                    self.assertNotIn(never, out)
+                codes = self._codes(app)
+                # CHANGED: the old gate asked for the STR's IC-number page; the card reads the STR name against the
+                # father's card as red (key doc: Income, STR recipient) and holds her as Can't verify,
+                # as for a stranger.
+                self.assertEqual(codes, ['income_unverifiable'])
+                self.assertEqual(self._reasons(app), ['str_recipient_mismatch'])
 
     def test_on_the_salary_route_the_income_ask_stands_beside_it(self):
-        from apps.scholarship.services import income_doc_blockers
         app = make_application(
-            'profile_complete', income_route='salary', income_earner='', income_working_members=['father'],
+            'shortlisted', income_route='salary', income_earner='', income_working_members=['father'],
             father_name='Tan Ah Kau', mother_name='Lim Mei Ling', father_occupation='private',
             mother_occupation='homemaker', other_family_members=[],
             student=make_student(name=STUDENT, nric=STUDENT_NRIC))
         self._cards(app, 'TAN AH KAU', 'LIM MEI LING')
         self._str(app, 'TAN AH KOW')
-        out = income_doc_blockers(app)
-        self.assertIn('income_evidence_missing:father', out)
-        self.assertIn('str_needs_recipient_ic:father', out)
+        # An STR that does not carry him is no income paper for the working father: red, the payslip is owed.
+        self.assertEqual(self._codes(app), ['income_unverifiable'])
 
     def test_a_different_given_name_is_still_a_stranger(self):
-        from apps.scholarship.income_str_ownership import STR_NOT_HOUSEHOLD, str_recipient_is_stranger
-        from apps.scholarship.services import income_doc_blockers
+        from apps.scholarship.income_str_ownership import str_recipient_is_stranger
         app = self._app('Tan Ah Kow', 'Lim Mei Ling')
         self._cards(app, 'TAN AH KOW', 'LIM MEI LING')
         self._str(app, 'TAN AH MENG')
         self.assertIs(str_recipient_is_stranger(app), True)
-        self.assertIn(STR_NOT_HOUSEHOLD, income_doc_blockers(app))
+        self.assertEqual(self._codes(app), ['income_unverifiable'])
+        self.assertEqual(self._reasons(app), ['str_recipient_mismatch'])
 
     def test_a_longer_given_name_sharing_the_initial_is_still_a_stranger(self):
         """KENNETH is not a romanisation of KAU: a syllable is short (≤ 6 letters)."""

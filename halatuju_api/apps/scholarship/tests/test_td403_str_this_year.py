@@ -28,7 +28,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.scholarship.models import ApplicantDocument
-from apps.scholarship.tests.factories import make_application, make_student, matched_str_pair
+from apps.scholarship.tests.factories import clean_card_documents, make_application, make_student, matched_str_pair
 from apps.scholarship.tests.factories import create_document
 
 STUDENT_NRIC = '030303-14-1234'
@@ -51,8 +51,21 @@ def _family(route, *, year, status='Lulus', source_type='semakan_status'):
 
 
 def _income_gate(app):
-    from apps.scholarship.services import document_red_blockers, income_doc_blockers
-    return list(income_doc_blockers(app)) + list(document_red_blockers(app))
+    """What stops her before submit (#90 Sprint 3): the document codes of the four cards. Her own IC, results
+    and offer letter are clean, so only the Income card can speak. After submit the card gate asks nothing."""
+    from apps.scholarship.services.document_gate import document_codes
+    clean_card_documents(app)
+    return document_codes(app)
+
+
+def _income_band(app):
+    fact = _income_fact(app)
+    return fact['band'], fact['points']
+
+
+def _income_reasons(app):
+    """The reason codes the Income card gives beside its band (the words the student is shown)."""
+    return [i['code'] for i in _income_fact(app)['unresolved']]
 
 
 def _payslip(app):
@@ -117,7 +130,9 @@ class TheCurrencyLadder(TestCase):
 
 
 class AnEarlierYearsStrDoesNotCount(TestCase):
-    def test_it_blocks_with_the_stale_ask_on_both_routes(self):
+    def test_it_is_a_red_chip_and_a_probable_card_on_both_routes(self):
+        """CHANGED (was: the gate held her with str_stale:2025). Key doc: a year that is not this year is one red
+        chip, 3 points = Probable, and a red chip alone never blocks; the card still says "needs this year's STR"."""
         from apps.scholarship.income_engine import salary_income_satisfied, str_not_breached
         from apps.scholarship.serializers import ApplicantDocumentSerializer
         from apps.scholarship.services import consent_blockers
@@ -126,13 +141,13 @@ class AnEarlierYearsStrDoesNotCount(TestCase):
                 app, str_doc = _family(route, year='2025')
                 self.assertIs(str_not_breached(app), False)
                 self.assertIs(salary_income_satisfied(app), False)
-                gate = _income_gate(app)
-                self.assertIn('str_stale:2025', gate)           # "Your STR is from 2025 …"
-                self.assertNotIn('str_person_mismatch', gate)   # never "doesn't match"
-                self.assertNotIn('str_not_this_year', gate)
-                self.assertIn('str_stale:2025', consent_blockers(app))
+                self.assertEqual(_income_gate(app), [])
+                self.assertEqual(_income_band(app), ('probable', 3))
+                self.assertFalse([c for c in consent_blockers(app) if c.startswith(('str_', 'income_'))])
                 chip = ApplicantDocumentSerializer(str_doc).data['str_check']
                 self.assertEqual(chip['current_status'], 'stale')   # "needs this year's STR"
+        app, _ = _family('str', year='2025')
+        self.assertEqual(_income_reasons(app), ['str_not_current'])
 
     def test_an_earlier_year_with_an_unread_status_blocks_too(self):
         """Review of 0d32b712: a 2025 page whose status did not read was 'unreadable' — counted by
@@ -145,7 +160,9 @@ class AnEarlierYearsStrDoesNotCount(TestCase):
                 with self.subTest(status=status, route=route):
                     app, str_doc = _family(route, year='2025', status=status)
                     self.assertIs(str_not_breached(app), False)
-                    self.assertIn('str_stale:2025', _income_gate(app))
+                    # An earlier year with no approved status is red all through (9 points): the card holds her.
+                    self.assertEqual(_income_gate(app), ['income_unverifiable'])
+                    self.assertEqual(_income_band(app), ('unverifiable', 9))
                     self.assertEqual(doc_match_verdict(str_doc), 'mismatch')   # closes no request
 
     def test_this_year_or_no_year_with_an_unread_status_is_as_before(self):
@@ -157,11 +174,16 @@ class AnEarlierYearsStrDoesNotCount(TestCase):
                     app, str_doc = _family(route, year=year, status='')
                     self.assertEqual(student_str_check(str_doc)['current_status'], 'unreadable')
                     self.assertIs(str_not_breached(app), True)
-                    self.assertFalse([c for c in _income_gate(app) if c.startswith('str_')])
+                    # CHANGED (was: counts at the gate, "as before"). Key doc: an unreadable must-have counts all its
+                    # chips red, so a status that did not read holds her until a clearer STR comes (7 points).
+                    self.assertEqual(_income_gate(app), ['income_unverifiable'])
+                    self.assertEqual(_income_band(app), ('unverifiable', 7))
 
     def test_the_salary_route_also_asks_for_the_earners_income(self):
         app, _ = _family('salary', year='2025')
-        self.assertIn('income_evidence_missing:father', _income_gate(app))
+        # CHANGED (was: income_evidence_missing:father). A 2025 'Lulus' STR is one red chip, Probable 3: not held.
+        self.assertEqual(_income_gate(app), [])
+        self.assertEqual(_income_band(app), ('probable', 3))
 
     def test_a_valid_payslip_still_carries_the_household(self):
         """Income shown another way: the old STR is a soft follow-up, as for a rejected one."""
@@ -208,10 +230,12 @@ class ALaterYearsPageDoesNotCountAndBlamesNobody(TestCase):
                     self.assertIs(has_valid_str(app), False)
                     self.assertEqual(household_str_status(app), (None, None))
                     self.assertIs(salary_income_satisfied(app), False)
-                    gate = _income_gate(app)
-                    self.assertIn('str_not_this_year', gate)
-                    self.assertNotIn('str_person_mismatch', gate)     # never the stale / mismatch copy
-                    self.assertIn('str_not_this_year', consent_blockers(app))
+                    # CHANGED (was: held with str_not_this_year, both statuses). A 2027 'Lulus' is one red chip
+                    # (3 points, Probable) and passes; a 2027 'berjaya' (the application-status page) reads red all through.
+                    held = status == 'berjaya'
+                    self.assertEqual(_income_gate(app), ['income_unverifiable'] if held else [])
+                    self.assertEqual(_income_band(app), ('unverifiable', 9) if held else ('probable', 3))
+                    self.assertEqual('income_unverifiable' in consent_blockers(app), held)
 
     def test_the_chip_coach_request_and_verdict_never_say_stale(self):
         from apps.scholarship.help_engine import verdict_for_document
@@ -355,7 +379,10 @@ class ASubmittedCaseKeepsItsSubmissionYear(TestCase):
         _app, str_doc = _family('str', year='2026')        # still in the wizard (no stamp)
         with self._at_now():
             self.assertEqual(student_str_check(str_doc)['current_status'], 'stale')
-            self.assertIn('str_stale:2026', _income_gate(_app))
+            # CHANGED (was: str_stale:2026). One red chip, Probable 3: she may submit;
+            # the card says "needs this year's".
+            self.assertEqual(_income_gate(_app), [])
+            self.assertEqual(_income_band(_app), ('probable', 3))
 
     def test_a_case_sent_back_to_the_wizard_reads_today_and_resubmission_restamps(self):
         from apps.scholarship.income_engine import str_this_year, student_str_check
@@ -447,12 +474,15 @@ class TheYearTurnsAtMalaysianMidnight(TestCase):
         app, _ = _family('str', year='2026')
         with mock.patch.object(timezone, 'now', return_value=self.LAST_MINUTE):
             self.assertEqual(_income_gate(app), [])
+            self.assertEqual(_income_band(app)[0], 'certain')
         with mock.patch.object(timezone, 'now', return_value=self.FIRST_MINUTE):
-            self.assertIn('str_stale:2026', _income_gate(app))
+            self.assertEqual(_income_gate(app), [])    # CHANGED (was: str_stale:2026): a red chip alone, Probable 3
+            self.assertEqual(_income_band(app), ('probable', 3))
 
     def test_a_2027_page_is_future_until_midnight_and_then_counts(self):
         app, _ = _family('str', year='2027')
         with mock.patch.object(timezone, 'now', return_value=self.LAST_MINUTE):
-            self.assertIn('str_not_this_year', _income_gate(app))
+            self.assertEqual(_income_band(app), ('probable', 3))   # CHANGED (was: str_not_this_year): a red chip alone
         with mock.patch.object(timezone, 'now', return_value=self.FIRST_MINUTE):
             self.assertEqual(_income_gate(app), [])
+            self.assertEqual(_income_band(app)[0], 'certain')
