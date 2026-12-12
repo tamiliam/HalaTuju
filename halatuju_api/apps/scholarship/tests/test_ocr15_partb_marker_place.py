@@ -181,9 +181,9 @@ class _ReviewFixtures:
         this month and an amount."""
         today = timezone.localdate()
         ApplicantDocument.objects.filter(application=app, doc_type='parent_ic').update(
-            vision_nric='700101-14-5003')
+            vision_nric='000101-14-5003')
         for slip in ApplicantDocument.objects.filter(application=app, doc_type='salary_slip'):
-            slip.vision_fields = {'fields': {'name': slip.vision_name, 'nric': '700101-14-5003',
+            slip.vision_fields = {'fields': {'name': slip.vision_name, 'nric': '000101-14-5003',
                                              'period': today.strftime('%m/%Y'), 'gross_income': gross},
                                   'student_verdict': 'ok', 'warnings': [], 'error': ''}
             slip.save(update_fields=['vision_fields'])

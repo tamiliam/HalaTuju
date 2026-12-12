@@ -188,7 +188,8 @@ def _genuine_type_rows(payload, rows) -> list:
     """The green Type chip (key document: Type is considered and shown on every income document). The row
     functions leave it out when the document is genuine, because it costs 0. Added only when the served
     genuineness verdict says so; no verdict at all adds nothing."""
-    status = (payload.get('authenticity') or {}).get('status')
+    from .genuineness.bands import stored_status
+    status = stored_status(payload)
     if status not in ('genuine', 'likely_genuine') or any(r[0] == 'type' for r in rows):
         return []
     return [('type', 'verified', status, False)]
@@ -365,21 +366,27 @@ def _parent_ic_entry(application, member, s, informal=False, proof=None):
             _with_marker_place(application, member, p))
 
 
+#: Who can hold the family's STR (owner ruling 2026-09-19: "only the family's own STR count"; its recipient is a
+#: parent or the guardian). A brother's or sister's STR proves nothing here, whoever's IC is in that slot.
+_STR_HOLDERS = ('father', 'mother', 'guardian')
+
+
 def _str_holder(application, str_doc) -> str:
-    """The STR's member tag, else the declared earner; but the DOCUMENTS decide: when that person's own card
-    matches neither the name nor the IC number printed on the STR and another family member's card does, the
-    holder is that member (a tag or a tap naming the other parent never turns a good STR red)."""
-    from .income_engine import _member_ic_doc, _name_bucket, _nric_bucket, student_str_check
+    """Whose STR it is. The STR PAGE decides, never the tapped route's payslip (review round 1, M1): the person
+    named by the tag, else the declared earner, when that parent's own card (or the birth certificate's number
+    for them) matches the recipient printed on the STR; else the parent or guardian it does match; else the
+    person named. A card in a brother's or sister's slot never takes the STR over (H1)."""
+    from .income_engine import _member_ic_doc, _name_bucket, _nric_bucket
+    from .income_engine.identity_checks import chain_verified_earner, proof_identity
     named = ((getattr(str_doc, 'household_member', '') or '').strip()
              or (getattr(application, 'income_earner', '') or '').strip())
-    sc = student_str_check(str_doc) or {}
-    matched = sc.get('member') or ''
-    if not named or matched == named or 'match' not in (sc.get('name_status'), sc.get('nric_status')):
-        return named or matched
-    card = _member_ic_doc(application, named)
-    own = card is not None and 'match' in (_name_bucket(sc.get('name'), card.vision_name),
-                                           _nric_bucket(sc.get('nric'), card.vision_nric))
-    return named if own else matched or named
+    page = _kind, name, nric = proof_identity(str_doc)
+    cards = {m: card for m in _STR_HOLDERS if (card := _member_ic_doc(application, m)) is not None}
+    by_name = [m for m, card in cards.items() if _name_bucket(name, card.vision_name) == 'match']
+    by_number = [m for m, card in cards.items() if _nric_bucket(nric, card.vision_nric) == 'match']
+    by_chain = [m for m in _STR_HOLDERS if chain_verified_earner(application, m, proof=page)]
+    matched = by_name + by_number + by_chain
+    return named if not matched or named in matched else matched[0]
 
 
 def _str_year(str_doc) -> dict:
@@ -396,11 +403,15 @@ def _str_route(application, str_doc, s, bc, gl):
     member = _str_holder(application, str_doc)
     ic, ic_p = (_parent_ic_entry(application, member, s, proof=str_doc) if member
                 else (_missing('parent_ic'), None))
+    if member in ('brother', 'sister'):
+        # Not a parent, not the guardian: the Relationship is red whatever papers are there.
+        link = dict(_entry('relationship', [('relationship', 'not', 'mismatch', False)]), doc='str', member=member)
+    else:
+        link = _tagged_relationship(member, ic_p, _with_parent_side(application, bc, member, str_doc), gl)
     return {'kind': 'str', 'entries': [
         dict(_entry('str', doc_chips_income.v11_str_rows(_income_payload(str_doc, s))), doc='str', member=member,
              **_str_year(str_doc)),
-        dict(ic, doc='parent_ic', member=member),
-        _tagged_relationship(member, ic_p, _with_parent_side(application, bc, member, str_doc), gl)]}
+        dict(ic, doc='parent_ic', member=member), link]}
 
 
 def _tagged_relationship(member, ic_payload, bc, gl):
@@ -532,8 +543,8 @@ def income_card_input(application) -> list:
     ``card_points_income.income_card_score`` (live through ``verdict_income_salary.income_points_score``)
     and for the Income card note (``card_notes``).
 
-    - STR route, only when an STR document is there: the STR, the STR holder's IC (the STR's member tag, else
-      the declared earner) and that earner's Relationship.
+    - STR route, only when an STR document is there: the STR, the STR holder's IC (``_str_holder``: the parent
+      or guardian the page names) and that earner's Relationship.
     - Salary route, when the household has working members (``effective_working_members``, ``any_route``:
       extra proof can only help, principle 7): per earner the payslip, EPF or support letter on file
       (``_earner_entries``), the earner's IC against it, the Relationship. Then ONE

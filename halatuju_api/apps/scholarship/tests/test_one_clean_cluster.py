@@ -118,7 +118,7 @@ class TestEitherRouteSatisfies(_Base):
             self.assertTrue(income_engine.income_established(app))
 
 
-MOTHER, MOTHER_NRIC = 'KAMALA A/P SUPPIAH', '700202-14-2222'
+MOTHER, MOTHER_NRIC = 'KAMALA A/P SUPPIAH', '000101-14-2222'
 
 
 class TestOneCleanClusterOnTheCards(GateBase):
@@ -183,7 +183,7 @@ class TestOneCleanClusterOnTheCards(GateBase):
         self.ic(app, 'mother', MOTHER, MOTHER_NRIC)
         self.str_(app, 'mother', MOTHER, MOTHER_NRIC)
         self.doc(app, 'birth_certificate', '', {
-            'bc_child_name': child_name, 'bc_child_nric': '060303-14-0211',
+            'bc_child_name': child_name, 'bc_child_nric': '030303-14-0211',
             'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC}, vision_fields_run_at=timezone.now())
         return app
 
@@ -194,7 +194,7 @@ class TestOneCleanClusterOnTheCards(GateBase):
         # BrightPath #23 (owner 2026-09-08): proving the income must not settle who somebody's parent is.
         app = self.mother_case('LATHA A/P GOPAL')
         ApplicantDocument.objects.filter(application=app, doc_type='birth_certificate').update(
-            vision_fields={'fields': {'bc_child_name': 'LATHA A/P GOPAL', 'bc_child_nric': '990101-08-9999',
+            vision_fields={'fields': {'bc_child_name': 'LATHA A/P GOPAL', 'bc_child_nric': '000101-08-9999',
                                       'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC},
                            'warnings': [], 'student_verdict': 'ok', 'error': ''})
         self.assertEqual(self.income(app), ['income_unverifiable'])

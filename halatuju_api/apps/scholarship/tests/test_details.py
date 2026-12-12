@@ -44,14 +44,14 @@ class TestCompleteness(TestCase):
 
     def _father(self, doc_type, **fields):
         """The father's IC (no fields) or a paper read as his."""
-        read = {'vision_name': 'AROON A/L SAMY', 'vision_nric': '700101-14-5555'} if not fields else {
+        read = {'vision_name': 'AROON A/L SAMY', 'vision_nric': '000101-14-5555'} if not fields else {
             'vision_fields': {'fields': fields, 'warnings': [], 'student_verdict': 'ok', 'error': ''}}
         return ApplicantDocument.objects.create(
             application=self.app, doc_type=doc_type, storage_path=doc_type, household_member='father',
             vision_run_at=timezone.now(), **read)
 
     def _payslip(self):
-        return self._father('salary_slip', name='AROON A/L SAMY', nric='700101-14-5555', gross_income='RM2,000',
+        return self._father('salary_slip', name='AROON A/L SAMY', nric='000101-14-5555', gross_income='RM2,000',
                             period=timezone.localdate().strftime('%B %Y'))
 
     def test_all_incomplete_initially(self):

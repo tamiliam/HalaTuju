@@ -15,9 +15,9 @@ from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import APPROVED_INFORMAL_FIELDS, make_application, make_student
 from apps.scholarship.verdict_engine import build_verdict
 
-FATHER, FATHER_NRIC = 'RAMAN A/L SIVA', '700101-14-1111'
-STRANGER, STRANGER_NRIC = 'GOPAL A/L MUTHU', '650505-08-5555'
-BROTHER, BROTHER_NRIC = 'KUMAR A/L RAMAN', '990909-14-3333'
+FATHER, FATHER_NRIC = 'RAMAN A/L SIVA', '000101-14-1111'
+STRANGER, STRANGER_NRIC = 'GOPAL A/L MUTHU', '000101-08-5555'
+BROTHER, BROTHER_NRIC = 'KUMAR A/L RAMAN', '000101-14-3333'
 LINE = 6336                                            # max(5860, 1584 x 4 people)
 
 
@@ -28,7 +28,7 @@ class IncomeSwitchBase(TestCase):
         self.addCleanup(patcher.stop)
 
     def app(self, route='salary', earner='father', members=('father',), occupation='factory_worker'):
-        student = make_student(name='ANIS A/P RAMAN', nric='060303-14-0211', household_size=4)
+        student = make_student(name='ANIS A/P RAMAN', nric='030303-14-0211', household_size=4)
         return make_application('shortlisted', student=student, income_route=route, income_earner=earner,
                                 father_occupation=occupation, income_working_members=list(members))
 
@@ -238,11 +238,11 @@ class StrNumberOfAnotherParentTests(IncomeSwitchBase):
     def test_an_str_naming_one_parent_with_the_others_number_is_probable(self):
         """The #45 household, with no special rule (key document line 661, the points replace it): the name
         matches, the number does not (IC No red, 3 x 1); or the number does and the name does not."""
-        for printed in ({'nric': '720202-14-2222'}, {'name': 'DEVI A/P MUTHU'}):
+        for printed in ({'nric': '000101-14-2222'}, {'name': 'DEVI A/P MUTHU'}):
             with self.subTest(printed=printed):
                 app = self.app(route='str')
                 self.ic(app)
-                self.ic(app, 'mother', 'DEVI A/P MUTHU', '720202-14-2222')
+                self.ic(app, 'mother', 'DEVI A/P MUTHU', '000101-14-2222')
                 self.str_(app, **printed)
                 self.assertCard(app, PROBABLE, 3)
 

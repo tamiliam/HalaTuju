@@ -11084,6 +11084,18 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 2026-12-08 (family list, adversarial review round 1; not fixed; for the owner at the monthly audit).** A retired member uploads an EPF statement that shows no employer. The engine reads that member's income as RM0 and treats it as known (`halatuju_api/apps/scholarship/income_engine/salary_figures.py`, about lines 177-178, through `amounts.py`, about lines 82-85). A readable EPF statement counts as documented (`income_engine/gaps.py`, about lines 44-46), so the pension question stops (`income_engine/pension.py`, about line 34). A real pension can then be missed, and the household income can be understated. `pension.py` (about lines 16-19) names this risk. The live site already does this when a student ticks a retired member. By the owner's ruling of 8 Dec 2026, a retired member has no special rule, so the family list keeps the same behaviour; the change is that a new case with a retired parent reaches it without a tick. A fix is a pension-only rule (for example: an EPF statement with no employer never makes a retired member's income known), so it needs the owner's word. *(Misc lane, family list)*
 
+### [TD-NEW-several-live-strs-or-payslips-newest-wins] With two live STRs, or two live payslips, of one person, only the newest is scored - low
+
+**Raised 2026-12-13 (request #90 Sprint 3, Opus review round 1, M3 and L3; not fixed, freeze).** The Income card takes the newest live document of a type. A good STR with a newer bad one beside it gives a red card, though the key document says extra documents never count against the student. 0 live cases on 2026-12-13. Fix: score each and keep the best, before submit.
+
+### [TD-NEW-negative-payslip-figure-read-as-positive] A payslip figure printed as "-RM1,000" is read as RM1,000 - low
+
+**Raised 2026-12-13 (request #90 Sprint 3, Opus review round 1, L1; not fixed, older than the sprint).** The amount parser drops the sign. 0 live cases known.
+
+### [TD-NEW-letter-bare-month-word-unread] A support letter that says "month" or "bulan" with no "per" or "se-" gives no monthly amount - low
+
+**Raised 2026-12-13 (request #90 Sprint 3, Opus review round 1, L4; not fixed).** The student is then asked to type the amount, so nobody is stopped.
+
 ### [TD-NEW-slip-ic-read] The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium
 
 **Raised 2026-12-10 (request #90 P2b2, lead ruling 9 Dec 16:35, split plan section 12; not built, by ruling).** The SPM slip and the STPM results print the candidate's IC number, but the reader stores no such field. Key document v1.1 gives the slip an IC No chip (weight 1). Until it is read the chip is grey (reason `slip_ic_not_captured`) and Name carries weight 2 (`card_points.effective_weights`), so one red Name costs 6 (Can't verify) where a read IC number would make it 3 (Probable), and an amber Name costs 2 (Probable) instead of 1 (Certain). Since P2b2 this sets the live Academic band; `band_shift_report` counts the Academic cards it moves from Certain to Probable. **Fix:** a new read field for the printed IC number on the slip and the STPM results, a `MODEL_VERSION` bump of each reader, re-reads of the stored documents (a paid run, the owner's word first), then key document line 342 applies. *(Request #90)*

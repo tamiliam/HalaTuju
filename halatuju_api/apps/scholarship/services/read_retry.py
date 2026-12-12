@@ -26,6 +26,9 @@ The rules, each pinned in `tests/test_ai_outage.py`:
 #374 / owner ruling 2A (2026-10-28): the same pass also re-reads, ONCE each, live income documents whose
 read predates the approver fields (`approval_unchecked_documents`), so none stays "still checking".
 Owner ruling 2026-11-03 (#53): that includes a STAMPED support document read before `has_signature`.
+
+#90 Sprint 3 (review round 1): an IC that read NOTHING because Google Vision failed on our side is re-read too
+(`_unread_ics`), for 72 hours from its upload: the Income card holds the student on it, so it must not wait for ever.
 """
 import logging
 from datetime import timedelta
@@ -39,7 +42,7 @@ from django.utils import timezone
 from ..income_declaration import APPROVAL_TRIED
 from ..models import ApplicantDocument
 from ..read_errors import (IC_SECOND_OPINION_ERROR, RATE_LIMITED, SERVICE_ERROR_PREFIXES,
-                           SERVICE_RETRY_UNTIL, is_ai_service_error)
+                           SERVICE_RETRY_UNTIL, is_ai_service_error, is_ocr_service_error)
 from .blockers import _SELF_HEAL_READ_TYPES
 
 logger = logging.getLogger('apps.scholarship.services')   # the package's name: the log metric counts by it
@@ -89,10 +92,28 @@ def service_error_documents(limit):
                        vision_fields__ic_second_opinion_until__gt=int(now.timestamp()))
                .exclude(application__status__in=CASE_CLOSED_STATES)
                .order_by('vision_run_at')[:max(limit - len(fields), 0)])
-        return fields + list(ics) + _kept_out_documents(errs, now, max(limit - len(fields) - len(ics), 0))
+        picked = fields + list(ics)
+        picked += _unread_ics(now, limit - len(picked), {d.pk for d in picked})
+        return picked + _kept_out_documents(errs, now, max(limit - len(picked), 0))
     except Exception:                   # the never-read sweep must still run
         logger.exception('service-error retry selection failed; the never-read sweep continues')
         return []
+
+
+def _unread_ics(now, limit, taken):
+    """Live ICs of open cases that read NOTHING because our OCR service failed (`is_ocr_service_error`) or the
+    sweep's own read crashed ('reprocess_failed'), uploaded within the window; least recently tried first. Never
+    'reprocess_attempted': that read killed the process once. A file-level error is the student's to send again."""
+    if limit <= 0:
+        return []
+    from .decline import CASE_CLOSED_STATES
+    rows = (ApplicantDocument.objects
+            .filter(doc_type__in=('ic', 'parent_ic'), superseded_at__isnull=True, vision_run_at__isnull=False,
+                    vision_nric='', vision_name='', uploaded_at__gte=now - SERVICE_RETRY_WINDOW)
+            .exclude(vision_error='').exclude(pk__in=taken)
+            .exclude(application__status__in=CASE_CLOSED_STATES)
+            .order_by('vision_run_at'))
+    return [d for d in rows if d.vision_error == 'reprocess_failed' or is_ocr_service_error(d.vision_error)][:limit]
 
 
 def _kept_out_documents(errs, now, limit):

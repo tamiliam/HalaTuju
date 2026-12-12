@@ -15,7 +15,7 @@ from apps.scholarship.tests.factories import make_application, make_cohort, make
 from apps.scholarship.verdict_engine import build_verdict
 from apps.scholarship.verdict_income_salary import NOT_ON_CERTAIN
 
-FATHER, FATHER_NRIC = 'RAMAN A/L SIVA', '700101-14-1111'
+FATHER, FATHER_NRIC = 'RAMAN A/L SIVA', '000101-14-1111'
 SERVICE = '503 Service Unavailable'
 ROUTES = {'STR': 'str', 'payslip': 'salary_slip', 'informal': 'income_support_doc'}
 #: state -> is it ours to finish (Waiting)? ``ours`` is our service's stored error.

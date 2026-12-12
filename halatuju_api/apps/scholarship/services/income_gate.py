@@ -141,6 +141,16 @@ def income_card_blockers(application) -> list:
         return [CHECKS_UNAVAILABLE]
 
 
+def income_wait_slots(application):
+    """``(docs, keys)`` of the family ICs our own read has not finished on the scored route: ``ic_service_down``
+    holds them, and the student may send the card again, so a read that failed on our side never leaves her with
+    nothing to do (review round 1). The student's own IC is not here."""
+    from ..income_engine import _member_ic_doc
+    route = income_gate(application)['route']
+    members = [e['member'] for e in (route or {}).get('entries') or () if e.get('our_read')]
+    return ([_member_ic_doc(application, m) for m in members], [('parent_ic', m, '') for m in members])
+
+
 def income_slots(application):
     """``(docs, keys, absent)`` for ``consent_blocking_slots``: the documents of the route the card scored, the
     live copy of each, or its empty slot. A father's broken name link also opens the birth certificate, which

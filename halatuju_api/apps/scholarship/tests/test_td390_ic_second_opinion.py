@@ -217,14 +217,16 @@ class AParentsIc(TestCase):
         self.app = make_application('shortlisted', income_route='str', income_earner='father',
                                     student=make_student(nric=STUDENT_NRIC, name='Arun A/L Kumar'))
 
+    FATHER_NRIC = '700101-14-5677'
+
     def _parent(self, name):
         pic = _doc(self.app, 'parent_ic', household_member='father')
-        _read(pic, nric='700101-14-5677', name=name, second={'_error': _402})
+        _read(pic, nric=self.FATHER_NRIC, name=name, second={'_error': _402})
         return pic
 
     def _add_str(self):
         _doc(self.app, 'str', household_member='father', vision_fields={
-            'fields': {'recipient_name': 'RAMASAMY A/L GOPAL', 'recipient_nric': '700101145677',
+            'fields': {'recipient_name': 'RAMASAMY A/L GOPAL', 'recipient_nric': self.FATHER_NRIC,
                        'status': 'Lulus', 'year': str(timezone.localdate().year),
                        'source_type': 'semakan_status'},
             'student_verdict': 'ok', 'error': ''})

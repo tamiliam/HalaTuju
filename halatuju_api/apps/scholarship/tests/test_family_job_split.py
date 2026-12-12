@@ -223,9 +223,9 @@ class TestStaleSlipAsk(TestCase):
                         siblings_in_tertiary=0)
                     create_document(application=app, doc_type='parent_ic', household_member='father',
                                     storage_path=f'fake/ic/{app.id}', vision_name='Test Father',
-                                    vision_nric='700101-14-5555', vision_run_at=TODAY_AT_NOON)
+                                    vision_nric='000101-14-5555', vision_run_at=TODAY_AT_NOON)
                     slip = _slip(app, 'father', period)
-                    slip.vision_fields['fields'].update(name='Test Father', nric='700101-14-5555')
+                    slip.vision_fields['fields'].update(name='Test Father', nric='000101-14-5555')
                     slip.save()
                     app.profile_completed_at = None           # the gate is silent on a row that has submitted
                     self.assertEqual(scored_card(app)[1]['points'], points)

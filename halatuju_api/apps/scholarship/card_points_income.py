@@ -196,13 +196,14 @@ def choose_route(scores):
     before one held at Probable, whose points can be fewer. When every such
     route is red (Can't verify) and a salary route shows the household over the line, the card is Rule
     not met (what the documents show). Otherwise the fewest points. Routes of one earner each are settled
-    first (``_best_earner``); when that earner passes with every paper read, an STR route that still waits is not a
-    complete STR and does not take over (lead ruling 2026-12-12)."""
+    first (``_best_earner``). A route that still waits for a document being read is not complete: it never goes before one
+    that passes with every paper read, an STR or an earner's, before submit or after (key document lines 422 and
+    428; lead ruling 2026-12-12, both ways since review round 1)."""
     earners = [s for s in scores if s.get('earner')]
     if earners:
-        best = _best_earner(earners)
-        settled = not _red(best) and not best['waiting']
-        scores = [s for s in scores if not s.get('earner') and not (settled and s['waiting'])] + [best]
+        scores = [s for s in scores if not s.get('earner')] + [_best_earner(earners)]
+    if any(not _red(s) and not s['waiting'] for s in scores):
+        scores = [s for s in scores if _red(s) or not s['waiting']]
 
     def key(s):
         return (s['band'] != CERTAIN, s['points'], 0 if s['kind'] == 'str' else 1)

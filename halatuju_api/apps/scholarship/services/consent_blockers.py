@@ -16,7 +16,7 @@ from .completeness import application_completeness
 from .document_gate import (  # noqa: F401 (the two codes: callers import them from here)
     CHECKS_UNAVAILABLE, FAIL_SOFT_ERRORS, IC_SERVICE_DOWN, holding_document_codes,
 )
-from .income_gate import income_slots
+from .income_gate import income_slots, income_wait_slots
 
 logger = logging.getLogger('apps.scholarship.services')
 
@@ -166,6 +166,10 @@ def _blocking_slots(application):
         for c in codes.intersection(_INCOME_CARD_CODES):
             docs, keys, absent = income_slots(application)
             tie(c, docs, keys=keys, absent=absent)
+        if IC_SERVICE_DOWN in codes:
+            # A family IC our read has not finished: she may send it again. Her own IC ties nothing here.
+            docs, keys = income_wait_slots(application)
+            tie(IC_SERVICE_DOWN, docs, keys=keys)
     exempt = NOT_DOCUMENT_CODES + OUR_WAIT_CODES
     if any(c.partition(':')[0] not in exempt for c in codes - tied):
         missing.add(EVERY_SLOT)

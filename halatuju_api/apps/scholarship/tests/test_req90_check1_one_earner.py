@@ -14,9 +14,9 @@ from apps.scholarship.services.income_gate import income_gate, income_slots
 from apps.scholarship.tests.factories import APPROVED_INFORMAL_FIELDS
 from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase, NOT_MET, UNVERIFIED
 
-WHO = {'father': ('RAMAN A/L SIVA', '700101-14-1111'), 'mother': ('LETCHUMI A/P MANIAM', '720202-14-2222'),
-       'guardian': ('GOPAL A/L MUTHU', '650505-08-5555'), 'brother': ('KUMAR A/L RAMAN', '990909-14-3333')}
-OTHER = ('SELVAM A/L KANNAN', '600606-10-7777')
+WHO = {'father': ('RAMAN A/L SIVA', '000101-14-1111'), 'mother': ('LETCHUMI A/P MANIAM', '000101-14-2222'),
+       'guardian': ('GOPAL A/L MUTHU', '000101-08-5555'), 'brother': ('KUMAR A/L RAMAN', '000101-14-3333')}
+OTHER = ('SELVAM A/L KANNAN', '000101-10-7777')
 
 
 class OneEarnerBase(GateBase):
@@ -29,7 +29,7 @@ class OneEarnerBase(GateBase):
         app.save()
         if certificate:
             self.doc(app, 'birth_certificate', '', {
-                'bc_child_name': 'ANIS A/P RAMAN', 'bc_child_nric': '060303-14-0211',
+                'bc_child_name': 'ANIS A/P RAMAN', 'bc_child_nric': '030303-14-0211',
                 'bc_mother_name': WHO['mother'][0], 'bc_mother_nric': WHO['mother'][1],
                 'bc_father_name': WHO['father'][0], 'bc_father_nric': WHO['father'][1]})
         if 'guardian' in states:
@@ -296,11 +296,11 @@ class AStrangersPapersTests(OneEarnerBase):
         app.profile.name = 'TAN MEI LING'
         app.profile.save()
         app.documents.filter(doc_type='birth_certificate').update(vision_fields={
-            'fields': {'bc_child_name': 'TAN MEI LING', 'bc_child_nric': '060303-14-0211',
-                       'bc_father_name': 'TAN AH KOW', 'bc_father_nric': '700101-14-1111'},
+            'fields': {'bc_child_name': 'TAN MEI LING', 'bc_child_nric': '030303-14-0211',
+                       'bc_father_name': 'TAN AH KOW', 'bc_father_nric': '000101-14-1111'},
             'student_verdict': 'ok', 'warnings': [], 'error': ''})
-        self.ic(app, 'father', 'TAN AH KOW', '700101-14-1111')
-        self.slip(app, 'father', 'TAN AH KOW', '700101-14-1111', gross='RM1,000')
+        self.ic(app, 'father', 'TAN AH KOW', '000101-14-1111')
+        self.slip(app, 'father', 'TAN AH KOW', '000101-14-1111', gross='RM1,000')
         app = type(app).objects.get(pk=app.pk)
         self.assertEqual(self.relationship(app), ['verified'])
         self.assertCard(app, CERTAIN, 0)
@@ -374,7 +374,7 @@ class TheTapDoesNotScoreTests(OneEarnerBase):
     def mothers_card(self, route, submitted, papers):
         """The mother is the one earner; her slot holds another woman's IC, beside ``papers`` of hers."""
         app = self.household(submitted=submitted, earner='mother', route=route, mother='')
-        self.ic(app, 'mother', 'KAMALA A/P RAJAN', '710710-10-7778')
+        self.ic(app, 'mother', 'KAMALA A/P RAJAN', '000101-10-7778')
         name, nric = WHO['mother']
         if 'slip' in papers:
             self.slip(app, 'mother', name, nric, gross='RM1,000')
