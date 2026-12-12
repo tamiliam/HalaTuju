@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - P2f2c (the switch) and P2f2e (the v1.2 Income chips, note and drawer) joined. `card_chips.py` split: its Income half is `card_chips_income.py`. The papers on file decide when no route is chosen; informal income is Probable at best (`income_informal_cap.py`; owner 2026-12-12, request #374, key document v1.3). Verdict engine 2026-12-12.1. See `docs/decisions.md`.
 - P2f2c1-c: `band_shift_report --income-switch` (live Income band against the card points, ids and codes only; the old rule is the report-only copy `eval/income_band_before.py`, deleted when the sprint is live). A card that is not Certain always says why (`income_open_reason.py`, existing codes); the earner's IC chip shows the comparison the card scored; one STR holder rule.
+- P2f2c1-d: the monthly amount printed on an earner's approved, read, unflagged support letter counts in Within limit when the student typed none, and the card is then Probable at best (`income_informal_cap.card_income`; the Rule not met line prints the same amount). An unclear pay period stays unread. A reason that only explains the officer's card (`income_open_reason`, marked `card_only`) raises no student ticket and no email; a ticket already open stays open.
 
 ### chore: Request #90 Sprint 1+2 integration - P2c, P2d1, P2d2, P2e and P2f2 joined on main (2026-12-12, branch land/req90-s12, not live)
 

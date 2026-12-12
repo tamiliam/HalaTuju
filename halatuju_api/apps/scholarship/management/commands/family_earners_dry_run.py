@@ -84,12 +84,14 @@ def _reading(app):
     verdict's unresolved ticketable codes in ``STUDENT_DOC_REQUEST_CODES``), as plain codes."""
     from apps.scholarship.check2_queries import _gap_sets
     from apps.scholarship.income_engine import income_requirements
+    from apps.scholarship.income_open_reason import CARD_ONLY
     from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_unresolved
     from apps.scholarship.verdict_engine import build_verdict
     owed = [b['member'] for b in income_requirements(app).get('members') or []]
     gaps, proof = _gap_sets(app)
     verdict = next((f.get('status') or '-' for f in build_verdict(app) if f.get('fact') == 'income'), '-')
-    tickets = sorted(c for c in _ticketable_unresolved(app) if c in STUDENT_DOC_REQUEST_CODES)
+    tickets = sorted(c for c, info in _ticketable_unresolved(app).items()
+                     if c in STUDENT_DOC_REQUEST_CODES and not info.get(CARD_ONLY))
     return owed, sorted(gaps | proof), verdict, tickets
 
 

@@ -4,12 +4,17 @@ The card points band the route with the fewest points, also one nobody tapped, w
 reasons of the tapped route only. So a card could be Probable, or red, and say nothing. The reasons come off
 the chips the score counted (the same chips the card note lists), biggest first, in the verdict's EXISTING
 codes. A chip with no code of its own gives the officer's open line (``_income_open_item``); no new sentence.
+
+They are for the officer's card only (lead ruling 2026-12-12): each carries ``CARD_ONLY``, and ``resolution``
+raises no student ticket and no email for it.
 """
 from __future__ import annotations
 
 from .card_points_income import entry_points, income_route
 from .verdict_engine import _income_open_item, _item
 
+#: The item key that says "shown on the officer's card, never asked of the student".
+CARD_ONLY = 'card_only'
 _UNREADABLE = frozenset({'unreadable', 'not_readable'})
 #: The paper -> (missing, unreadable, wrong kind, does not match).
 _RELATIONSHIP = {
@@ -65,7 +70,8 @@ def _reason(entry, route_kind):
 
 def open_reasons(application, routes, waiting=False) -> list:
     """The unresolved items of a card that is not Certain and has none. Each code once, its earners joined. A
-    card only ``waiting`` (a document still being read, no chip lost) has no reason yet: it says Waiting."""
+    card only ``waiting`` (a document still being read, no chip lost) has no reason yet: it says Waiting. Every
+    item is marked ``CARD_ONLY``."""
     route = income_route(routes) or {'kind': '', 'entries': []}
     if waiting and not any(entry_points(e) for e in route['entries']):
         return []
@@ -80,4 +86,4 @@ def open_reasons(application, routes, waiting=False) -> list:
             members = item['params'].setdefault('members', [])
             if member not in members:
                 members.append(member)
-    return list(out.values()) or [_income_open_item(application)]
+    return [dict(item, **{CARD_ONLY: True}) for item in list(out.values()) or [_income_open_item(application)]]

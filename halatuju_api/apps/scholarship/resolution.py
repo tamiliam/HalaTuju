@@ -28,6 +28,7 @@ from django.utils import timezone
 
 from .family_asks import family_raise_is_silent   # family list P2: an old case's family ask is quiet
 from .genuineness.offer_issuers import hold_for_officer, officer_must_close, release_not_checked_holds
+from .income_open_reason import CARD_ONLY     # request #90: a reason for the officer's card, never an ask
 from .income_str_ownership import hold_if_str_unmatched, str_upload_unmatched
 from .higher_results import TICKETS as _HIGHER_TICKETS, match_verdict as _higher_match_verdict  # S3a
 from . import recent_letter
@@ -146,13 +147,18 @@ def item_set_aside(item):
 
 def _ticketable_unresolved(application):
     """{code: {fact, params}} for every unresolved verdict item that maps to a
-    student ticket (i.e. is in CODE_TO_TICKET)."""
+    student ticket (i.e. is in CODE_TO_TICKET). An item that only explains the officer's card
+    (``income_open_reason``) also carries ``CARD_ONLY``: it keeps an open ticket open, but asks nothing new."""
     out = {}
     for fact in build_verdict(application):
         for item in fact['unresolved']:
             code = item['code']
             if code in CODE_TO_TICKET:
-                out[code] = {'fact': fact['fact'], 'params': item.get('params', {})}
+                info = {'fact': fact['fact'], 'params': item.get('params', {})}
+                if item.get(CARD_ONLY):
+                    out.setdefault(code, {**info, CARD_ONLY: True})
+                else:
+                    out[code] = info
     # #388: while Check 2's ask for owed higher results is open it is the ONE Action-Centre card for
     # that document — S3's higher-results tickets are not raised beside it (an open one auto-resolves).
     from .higher_owed import ask_owns_higher_tickets
@@ -169,7 +175,7 @@ def sync_resolution_items(application):
     """Reconcile SYSTEM items with the current verdict; return the open items
     (system + officer). Idempotent and race-safe.
 
-      - ticketable code with no system item yet  → create an open item
+      - ticketable code with no system item yet  → create an open item (never for a ``CARD_ONLY`` one)
       - OPEN system item whose code has cleared   → auto-resolve it
       - already-resolved system items             → left as-is (no re-nag; a document
         DELETION re-opens its own ticket — ``after_document_deleted``, TD-079)
@@ -200,7 +206,7 @@ def sync_resolution_items(application):
 
     raised_student_visible = set()    # the codes of the new student-visible items
     for code, info in wanted.items():
-        if code in existing or not may_ask:
+        if code in existing or not may_ask or info.get(CARD_ONLY):
             continue
         spec = CODE_TO_TICKET[code]
         try:
@@ -252,8 +258,9 @@ def after_document_deleted(application, doc_type):
     that re-fires. Gated like a create (``auto_queries_allowed``): past Completed nobody is asked."""
     from .services import auto_queries_allowed
     if auto_queries_allowed(application):
-        back = [c for c in _ticketable_unresolved(application)
-                if c in STUDENT_DOC_REQUEST_CODES and CODE_TO_TICKET[c].get('doc_type') == doc_type]
+        back = [c for c, info in _ticketable_unresolved(application).items()
+                if c in STUDENT_DOC_REQUEST_CODES and CODE_TO_TICKET[c].get('doc_type') == doc_type
+                and not info.get(CARD_ONLY)]      # request #90: a card-only reason re-asks nothing either
         # Only a ticket the SYSTEM or the STUDENT closed: an officer's hand resolution is a
         # decision ("awaiting UPU"), and its typed reason is the audit trail — kept (review fix).
         # Income S1b: a ticket the student DECLINED ("I don't have this") is never re-asked, even once a

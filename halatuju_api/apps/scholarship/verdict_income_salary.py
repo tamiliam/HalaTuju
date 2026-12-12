@@ -447,15 +447,17 @@ def _no_route_score():
 
 def _over_limit_item(application):
     """The Rule not met line: the per-person income read against the per-person share of the line. An
-    amount still unread leaves the sum of the read ones, which is already over."""
-    from .income_engine import earner_monthly_income, effective_working_members, income_headroom
+    amount still unread leaves the sum of the read ones, which is already over. The amounts are the ones the
+    card counted (``card_income``), so the line and the card agree."""
+    from .income_engine import effective_working_members, income_headroom
     from .income_engine.amounts import household_income_line
+    from .income_informal_cap import card_income
     members = effective_working_members(application, any_route=True)
     _band, ctx = income_headroom(application, members)
     amount, ceiling = ctx.get('per_capita'), ctx.get('per_capita_ceiling')
     if amount is None or ceiling is None:
         size = application.profile.household_size      # over the limit needs a line, and a line a size
-        read = [earner_monthly_income(application, m)[0] for m in members]
+        read = [card_income(application, m, members)[0] for m in members]
         amount = round(sum(a for a in read if a is not None) / size, 2)
         ceiling = round(household_income_line(application) / size, 2)
     return _item('income_above_b40_line', amount=amount, ceiling=ceiling)
