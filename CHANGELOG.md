@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### release: Request #90 Sprint 1 and 2 live (2026-12-12, 16:00 train)
+
+- 3b4ea3d6a on `live` and `main`: api halatuju-api-01363-fbj, web halatuju-web-01177-82d. No migration.
+- Live now: the consent gate and the card notes read the Identity, Academic and Pathway cards (P2c); the cockpit tiles, Blockers box and student consent page (P2d1, P2d2); the Documents panel with every required document (P2e); the Identity weight fix (idA). The entries below that say "not live" for these parts are live with this release.
+- Not live: the Income card points. P2f2 is shadow only; Sprint 3 switches it on.
+- Owner phone check is still to come.
+
 ### chore: Request #90 Sprint 1+2 integration - P2c, P2d1, P2d2, P2e and P2f2 joined on main (2026-12-12, branch land/req90-s12, not live)
 
 - Merged in order on origin/main: P2c (card rules, card notes, consent card blocks, `FAIL_SOFT_ERRORS`, `_consent_gate`), P2d1 (cockpit tiles band only), P2d2 (Blockers box, student consent page), P2e (Documents panel required rows) and P2f2 (Income card points shadow, report-only adapter, idA Identity weight fix; `VERDICT_ENGINE_VERSION` 2026-12-11.3 kept). Where P2c and P2f2 met in `card_blocks.py`, the Income block code (shadow) is kept and the dead `old_card_blocked` stays removed (P2c); the shadow scan lists `card_points_income` as shadow and `card_blocks` as live.
