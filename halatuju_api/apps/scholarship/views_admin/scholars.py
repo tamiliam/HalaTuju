@@ -261,12 +261,12 @@ class AdminScholarListView(_ScholarsBase):
             summary = {k: v for k, v in summary.items() if k not in MENTOR_SUMMARY_DROP}
             results = [{**{k: v for k, v in r.items() if k not in MENTOR_ROW_DROP}, 'phone': phones[r['id']]}
                        for r in results]
-        # S6e part 1c (d): the scope the list was served in, and the rows this caller mentors NOW (every row
-        # in the mentor scope; in the `scholars` scope, theirs among the page — no read for a non-mentor).
+        # S6e part 1c (d): the scope the list was served in, the rows this caller mentors NOW among the page, and
+        # whether the SEAT mentors anyone now (review: not just on this page or filter; the one cached read).
         mine = [a.pk for a in page_rows if not staff or a.pk in self._mentees(admin)]
         return Response({'summary': summary, 'count': count, 'page': page, 'page_size': size,
                          'results': results, 'scope': scope, 'intakes': intakes,
-                         'acts_as_mentor': bool(mine), 'mentee_ids': mine})
+                         'acts_as_mentor': bool(self._mentees(admin)), 'mentee_ids': mine})
 
     def _own_mentees(self, admin, q):
         """True when `?mentor=` names the caller's OWN mentor record and they mentor now (`mentor_of`)."""

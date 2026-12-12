@@ -10,17 +10,23 @@ BOTH SCOPES, and the matrix pins of owner condition 4.
   * The Scholars sessions POST does everything My students' does (`AdminMentorStudentSessionsView`): the same
     fields, the same current-mentor rule, the same activity lines.
   * THE MATRIX (`SEATS`, `PINS`): admin_mentor, org_admin_mentor, reviewer_mentor and a custom Scholars-only seat that
-    mentors, each against a CURRENT mentee, an ENDED mentee and SOMEONE ELSE'S scholar, door by door.
+    mentors, each against a CURRENT mentee, an ENDED mentee and SOMEONE ELSE'S scholar, door by door — the Growth
+    review POST among them (review follow-up, 12 Dec 2026), each scholar having SENT a task so there is one to review.
+  * THE READ-RULE PIN (`TestTheApplicationsReadRuleHasOneAnswer`): `reads_application` and `_scoped_application`
+    give the same answer for every seat and case (TD-975).
 No personal data: every name, address and phone here is an obvious placeholder.
 """
+from unittest import mock
+
 from django.utils import timezone
 
 from apps.scholarship import mentoring, my_pending, scholars
-from apps.scholarship.models import Mentor, MentoringSession, StudentActivity
-from apps.scholarship.tests.factories import authed_client, make_admin, make_student
+from apps.scholarship.models import Mentor, MentoringSession, ModuleProgress, ScholarshipApplication, StudentActivity
+from apps.scholarship.tests.factories import authed_client, make_admin, make_org, make_student
+from apps.scholarship.tests.test_development import _module
 from apps.scholarship.tests.test_mentoring import _scholar
 from apps.scholarship.tests.test_s6e_mentor_scholars import API, _Base, meeting
-from apps.scholarship.views_admin.base import reads_application, scholars_scope
+from apps.scholarship.views_admin.base import _AdminBase, org_allows, reads_application, scholars_scope
 
 FAKE_PHONE = '+60 00-000 0000'
 FAKE_EMAIL = 'scholar-a@example.test'
@@ -44,29 +50,44 @@ KEYS = {
     'reviewer_mentor': {'scope': 'mentor', 'tab': False, 'act': False, 'growth': False, 'case': False},
     'scholars_only_mentor': {'scope': 'all', 'tab': False, 'act': False, 'growth': False, 'case': False},
 }
-DOORS = ('file', 'mentoring', 'growth', 'growth file', 'sessions')
+DOORS = ('file', 'mentoring', 'growth', 'growth file', 'sessions', 'growth review')
 #: `{seat: {whose: {door: status}}}`. `growth file` with no upload is 404 once past the door. A meeting with
 #: an ENDED mentee (no mentor now) is a staff entry for an edit holder, refused 409 `no_mentor` as today.
+#: `growth review` (`AdminScholarGrowthReviewView`): every scholar has SENT the task, so a refusal is the door's.
+#: An admin who reads Growth but is not her CURRENT mentor is the door's one 404 (they have their own door); the
+#: Scholars-only seat, which reads Growth only on the mentor path, is 403 at `_growth_reader`.
 PINS = {
     'admin_mentor': {
-        'current': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201},
-        'ended': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 409},
-        'theirs': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201},
+        'current': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201,
+                    'growth review': 200},
+        'ended': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 409,
+                  'growth review': 404},
+        'theirs': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201,
+                   'growth review': 404},
     },
     'org_admin_mentor': {
-        'current': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201},
-        'ended': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 409},
-        'theirs': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201},
+        'current': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201,
+                    'growth review': 200},
+        'ended': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 409,
+                  'growth review': 404},
+        'theirs': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201,
+                   'growth review': 404},
     },
     'reviewer_mentor': {
-        'current': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201},
-        'ended': {'file': 404, 'mentoring': 404, 'growth': 404, 'growth file': 404, 'sessions': 404},
-        'theirs': {'file': 404, 'mentoring': 404, 'growth': 404, 'growth file': 404, 'sessions': 404},
+        'current': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201,
+                    'growth review': 200},
+        'ended': {'file': 404, 'mentoring': 404, 'growth': 404, 'growth file': 404, 'sessions': 404,
+                  'growth review': 404},
+        'theirs': {'file': 404, 'mentoring': 404, 'growth': 404, 'growth file': 404, 'sessions': 404,
+                   'growth review': 404},
     },
     'scholars_only_mentor': {
-        'current': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201},
-        'ended': {'file': 200, 'mentoring': 403, 'growth': 403, 'growth file': 403, 'sessions': 403},
-        'theirs': {'file': 200, 'mentoring': 403, 'growth': 403, 'growth file': 403, 'sessions': 403},
+        'current': {'file': 200, 'mentoring': 200, 'growth': 200, 'growth file': 404, 'sessions': 201,
+                    'growth review': 200},
+        'ended': {'file': 200, 'mentoring': 403, 'growth': 403, 'growth file': 403, 'sessions': 403,
+                  'growth review': 403},
+        'theirs': {'file': 200, 'mentoring': 403, 'growth': 403, 'growth file': 403, 'sessions': 403,
+                   'growth review': 403},
     },
 }
 
@@ -78,6 +99,11 @@ class _PathBase(_Base):
             name='SCHOLAR ENDED', contact_email='scholar-ended@example.test', contact_phone=FAKE_PHONE))
         type(self.app.profile).objects.filter(pk=self.app.profile_id).update(
             contact_email=FAKE_EMAIL, contact_phone=FAKE_PHONE)
+        # Every scholar has SENT the Growth task, so the review door's refusals are its fence, never 409.
+        self.m = _module(self.org)
+        for app in (self.app, self.ended, self.theirs):
+            ModuleProgress.objects.create(module=self.m, application=app, task_text='Placeholder task.',
+                                          task_sent_at=timezone.now())
 
     def seat(self, name):
         """The seat `name` (`SEATS`), mentoring `self.app` NOW and `self.ended` no more; `self.theirs` is Mentor B's."""
@@ -104,6 +130,9 @@ class _PathBase(_Base):
             return client.get(f'{API}{pk}/development/')
         if name == 'growth file':
             return client.get(f'{API}{pk}/development/999999/file/')
+        if name == 'growth review':
+            return client.post(f'{API}{pk}/development/{self.m.pk}/review/', {'comment': 'Placeholder.'},
+                               format='json')
         return client.post(f'{API}{pk}/mentoring/sessions/', meeting(), format='json')
 
 
@@ -127,10 +156,83 @@ class TestTheMatrix(_PathBase):
             person = self.seat(name)
             client = authed_client(person)
             for whose, doors in table.items():
+                self.assertEqual(tuple(doors), DOORS)
                 for door, code in doors.items():
                     with self.subTest(seat=name, whose=whose, door=door):
                         r = self.door(client, door, self.whose(whose).pk)
                         self.assertEqual(r.status_code, code, r.content[:200])
+
+    def test_a_refused_review_writes_nothing(self):
+        for name in SEATS:
+            client = authed_client(self.seat(name))
+            for whose in ('ended', 'theirs'):
+                with self.subTest(seat=name, whose=whose):
+                    self.door(client, 'growth review', self.whose(whose).pk)
+                    row = ModuleProgress.objects.get(module=self.m, application=self.whose(whose))
+                    self.assertEqual((row.reviewed_at, row.reviewed_by_email, row.review_comment), (None, '', ''))
+
+
+class TestTheGrowthTaskFileOnTheMentorPath(_PathBase):
+    """The Growth module file door (`scholars/<pk>/development/<mid>/file/`) opens for the Scholars-only seat on
+    its CURRENT mentee: the signed link comes back (storage mocked as `test_mentor_scholars` mocks it)."""
+    SIGN = 'apps.scholarship.storage.create_signed_download_url'
+    PATH = '1/2/growth-3/' + 'e' * 32
+
+    def test_the_scholars_only_mentor_opens_their_current_mentees_upload(self):
+        person = self.seat('scholars_only_mentor')
+        upload = _module(self.org, title='Placeholder upload', task_kind='upload', task_prompt='Upload a file')
+        ModuleProgress.objects.create(module=upload, application=self.app, task_file_path=self.PATH,
+                                      task_file_name='placeholder.pdf', task_sent_at=timezone.now())
+        with mock.patch(self.SIGN, return_value='https://storage.test/m') as sign:
+            r = authed_client(person).get(f'{API}{self.app.pk}/development/{upload.pk}/file/')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertEqual(r.json()['url'], 'https://storage.test/m')
+        sign.assert_called_once_with(self.PATH, expires_in=300)
+
+
+class TestTheApplicationsReadRuleHasOneAnswer(_PathBase):
+    """Two homes for the Applications read rule; one-home refactor is TD-975. Until then this pin keeps them
+    equal, because the Scholars file serves phone/email on reads_application.
+
+    Called as the views call them: `_scoped_application(request, pk)` with the caller as `get_admin`'s answer
+    (any error means "not found for this seat"); `reads_application(admin, app)` behind the org fence the Scholars
+    file applies first (`_file_for` -> `org_allows`; its docstring leaves the fence to the caller)."""
+
+    def seats(self):
+        out = {name: self.seat(name) for name in SEATS}
+        out['reviewer_assigned'] = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now(),
+                                              email='reviewer-assigned@example.test')
+        out['reviewer_unassigned'] = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now(),
+                                                email='reviewer-unassigned@example.test')
+        out['org_admin'] = self.lead
+        out['admin_other_org'] = make_admin('admin', owning_org=make_org(), first_seen_at=timezone.now(),
+                                            email='admin-other-org@example.test')
+        ScholarshipApplication.objects.filter(pk__in=[self.app.pk, self.theirs.pk]).update(
+            assigned_to=out['reviewer_assigned'])
+        return out
+
+    def answers(self):
+        """`{(seat, whose): (reads_application behind the fence, _scoped_application found it)}`."""
+        out = {}
+        for name, admin in self.seats().items():
+            for whose in ('current', 'ended', 'theirs'):
+                app = ScholarshipApplication.objects.get(pk=self.whose(whose).pk)
+                view = _AdminBase()
+                with mock.patch.object(view, 'get_admin', return_value=admin):
+                    found, err = view._scoped_application(None, app.pk)
+                out[(name, whose)] = (org_allows(admin, app) and reads_application(admin, app),
+                                      found is not None and err is None)
+        return out
+
+    def test_reads_application_equals_scoped_application(self):
+        answers = self.answers()
+        for (name, whose), (read, scoped) in answers.items():
+            with self.subTest(seat=name, whose=whose):
+                self.assertEqual(read, scoped)
+        # Not vacuous: the seats give both a yes and a no, and the assigned reviewer's yes is the case's.
+        self.assertEqual({read for read, _ in answers.values()}, {True, False})
+        self.assertEqual([answers[('reviewer_assigned', w)][0] for w in ('current', 'ended', 'theirs')],
+                         [True, False, True])
 
 
 class TestTheMeetingEntry(_PathBase):
@@ -267,6 +369,25 @@ class TestTheList(_PathBase):
         self.assertEqual((lead['scope'], lead['acts_as_mentor'], lead['mentee_ids']), ('all', False, []))
         mentor = authed_client(self.login).get(API).json()
         self.assertEqual((mentor['scope'], mentor['mentee_ids']), ('mentor', []))   # Mentor A has none now
+
+    def test_acts_as_mentor_is_the_seat_not_the_page(self):
+        """Review follow-up (12 Dec 2026): in scope 'all' a seat that mentors anyone now acts as a mentor, even
+        when its mentee is filtered off the page; a seat that mentors no one does not."""
+        person = self.seat('scholars_only_mentor')
+        client = authed_client(person)
+        searched = client.get(API, {'search': 'NO SUCH SCHOLAR'}).json()
+        self.assertEqual((searched['scope'], searched['count'], searched['mentee_ids'], searched['acts_as_mentor']),
+                         ('all', 0, [], True))
+        other_page = client.get(API, {'page_size': 1, 'page': 1}).json()
+        if self.app.pk in other_page['mentee_ids']:
+            other_page = client.get(API, {'page_size': 1, 'page': 2}).json()
+        self.assertEqual((other_page['mentee_ids'], other_page['acts_as_mentor']), ([], True))
+        nobody = make_admin('admin', owning_org=self.org, **SCHOLARS_ONLY, first_seen_at=timezone.now(),
+                            email='not-a-mentor@example.test')
+        for seat in (self.lead, nobody):
+            with self.subTest(seat=seat.email):
+                body = authed_client(seat).get(API, {'search': 'NO SUCH SCHOLAR'}).json()
+                self.assertEqual((body['scope'], body['acts_as_mentor']), ('all', False))
 
     def test_the_mentor_path_honours_its_own_mentor_and_rhythm_filters(self):
         person = self.seat('scholars_only_mentor')
