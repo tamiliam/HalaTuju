@@ -30,10 +30,13 @@ export const NO_FILTERS: ScholarFilters = { status: '', standing: '', mentoring:
 
 /** What this viewer may use — read from the served scope and door, never a role name. */
 export interface ListViewer {
-  /** Reads the list AS A MENTOR (the server's scope 'mentor'): no status, no hold, no mentor filter. */
+  /** Reads the list AS A MENTOR (the server's served `scope` 'mentor'): no status, no hold, no mentor filter. */
   asMentor: boolean
   /** Holds the Mentoring read door (an admin who sees mentors). A mentor-only reader always may. */
   seesMentors: boolean
+  /** S6e 1c: a `scholars`-scope seat WITHOUT the Mentoring read that mentors now (the served `role.mentoring`):
+   *  its own `?mentor=` (My pending's card) and `?rhythm=` are honoured by the server (the mentor path). */
+  mentorsNow?: boolean
 }
 
 export const STATUS_OPTIONS: readonly Exclude<StatusFilter, ''>[] = ['on_track', 'probation', 'on_hold', 'ready_to_close', 'closed']
@@ -48,12 +51,18 @@ const STANDING_WORDS = ['performing', 'underperforming', 'failing', 'not_submitt
 const SUBSTATES = ['on_track', 'probation', 'ready_to_close']
 
 /** The list's sortable columns, each the SERVER's `?sort=` key (a leading `-` is descending). */
-export type SortKey = 'name' | 'year' | 'cgpa' | 'due' | 'met'
-export const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = { name: 'asc', year: 'asc', cgpa: 'desc', due: 'asc', met: 'desc' }
+export type SortKey = 'name' | 'year' | 'cgpa' | 'due' | 'met' | 'status'
+export const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = {
+  name: 'asc', year: 'asc', cgpa: 'desc', due: 'asc', met: 'desc', status: 'asc' }
+export const SORT_KEYS: readonly SortKey[] = ['name', 'year', 'cgpa', 'due', 'met', 'status']
 
-/** The sorts a viewer is offered (the Sort menu on a phone; the headers on a desktop). `met` is the Mentoring tab's. */
+/** The sorts a viewer is offered (the Sort menu on a phone; the headers on a desktop). `met` is the Mentoring tab's;
+ *  `status` only where the server serves the status (scope 'all': a mentor's rows carry none, S6e 1c (e)). */
 export function sortKeys(v: ListViewer): SortKey[] {
-  return (v.asMentor || v.seesMentors) ? ['name', 'year', 'cgpa', 'due', 'met'] : ['name', 'year', 'cgpa', 'due']
+  const keys: SortKey[] = ['name', 'year', 'cgpa', 'due']
+  if (v.asMentor || v.seesMentors) keys.push('met')
+  if (!v.asMentor) keys.push('status')
+  return keys
 }
 
 /** The filters in the address bar (`?substate=&on_hold=1&closed=1&standing=&mentoring=&mentor=&intake=&rhythm=`). */
@@ -84,8 +93,9 @@ export function allowedFilters(f: ScholarFilters, v: ListViewer): ScholarFilters
     ...f,
     status: v.asMentor ? '' : f.status,
     mentoring: f.mentoring && mentoringOk ? f.mentoring : '',
-    mentor: v.asMentor || !v.seesMentors ? '' : f.mentor,
-    rhythm: v.asMentor || v.seesMentors ? f.rhythm : '',
+    mentor: v.asMentor || !(v.seesMentors || v.mentorsNow) ? '' : f.mentor,
+    // The mentor path (`mentorsNow`): the rhythm rides only with their own `?mentor=` (the server's rule).
+    rhythm: v.asMentor || v.seesMentors || (v.mentorsNow && f.mentor) ? f.rhythm : '',
   }
 }
 

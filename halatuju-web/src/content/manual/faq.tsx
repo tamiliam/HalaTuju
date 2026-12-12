@@ -426,10 +426,10 @@ export const FAQ: Record<Audience, QA[]> = {
       q: <>Who can give a student a mentor, and does the mentor see the student&rsquo;s file?</>,
       a: <>An organisation admin or an admin assigns, changes and ends a mentor on the scholar file&rsquo;s
         <strong> Mentoring</strong> tab, and logs the meetings there. Reviewers do not see that tab. The
-        mentor never sees the file. On <strong>My students</strong> they see only their current students: name,
-        programme, email and phone, what the student asked for help with, and the latest result. They log their
-        own meetings there, and can tell the team they are worried. They never see money, documents, family
-        details, letters or staff notes. A mentor can never be assigned to their own application, and a
+        mentor opens <strong>Scholars</strong> and sees only their current students&rsquo; files: name,
+        programme, email and phone, what the student asked for help with, the latest result and the Mentoring
+        tab. They log their own meetings and add notes there, and can tell the team they are worried. They never
+        see money, documents, family details, letters or the activity log. A mentor can never be assigned to their own application, and a
         deactivated mentor&rsquo;s students lose them at once. A member of staff (an organisation admin,
         admin or reviewer) can also be a mentor on their own sign-in: an organisation
         admin adds them with <strong>Add Mentor</strong> on Team &rarr; Mentors (no email is sent). Each
@@ -470,7 +470,7 @@ export const FAQ: Record<Audience, QA[]> = {
         time, and can change their task until you mark it reviewed. <strong>Progress</strong> shows who is done, in
         progress or not started, who is &ldquo;Late&rdquo; after the due date, each reflection or upload to review
         (your comment goes to the scholar), a Remind button and a CSV. The scholar&rsquo;s file has a Growth tab, and
-        their current mentor sees it on My students. Once a scholar starts, the task type is locked; a started
+        their current mentor sees it on that file in Scholars. Once a scholar starts, the task type is locked; a started
         module is archived, never deleted. It is optional and never touches money; sponsors and partners never see
         it.</>,
     },

@@ -8,7 +8,7 @@ import { dayFirstFromIso, isoFromDayFirst, todayIso } from '@/lib/invoices'
 import Toggle from '@/components/Toggle'
 import {
   assignMentor, endMentoring, getScholarMentoring, handleMentorConcern, logMentoringMeeting,
-  type AssignableMentor, type MeetingMode, type ScholarMentoring as Payload, type StaffRef,
+  type AssignableMentor, type MeetingMode, type MentoringRhythm, type ScholarMentoring as Payload, type StaffRef,
 } from '@/lib/admin-api'
 
 type T = (k: string, p?: Record<string, string>) => string
@@ -211,13 +211,13 @@ function MeetingForm({ t, busy, onSubmit, onCancel }: {
  * "Mentor concerned" chip on that meeting and at the top, where "Mark as handled" clears every open one.
  */
 /** S6e (plan 3a, M1): the strip at the top of the tab — last met, next due, the agreed next step. Last met is the SERVED `last_met` (the current mentor's); the
- *  step comes from the newest SERVED meeting; "next due" only when the server serves `next_meeting_due`. */
-function RhythmStrip({ t, data }: { t: T; data: Payload }) {
+ *  step comes from the newest SERVED meeting; "next due" only when the server serves `next_meeting_due`.
+ *  S6e 1c (g): both come from the scholar FILE (`rhythm`, typed; the tab's own payload serves neither). */
+function RhythmStrip({ t, data, rhythm }: { t: T; data: Payload; rhythm?: MentoringRhythm }) {
   const newest = [...data.meetings].sort((a, b) => (a.met_on < b.met_on ? 1 : -1))[0]
-  const served = data as { last_met?: string | null; next_meeting_due?: string | null }
-  const due = served.next_meeting_due
+  const due = rhythm?.next_meeting_due
   // The CURRENT mentor's last meeting as the server serves it (never the newest of all, which may be a previous mentor's).
-  const lastMet = served.last_met !== undefined ? served.last_met : (data.current?.last_meeting ?? null)
+  const lastMet = rhythm?.last_met !== undefined ? rhythm.last_met : (data.current?.last_meeting ?? null)
   const items = [
     t(`${K}.rhythm.lastMet`, { date: lastMet ? formatDate(lastMet) : t(`${K}.rhythm.never`) }),
     due ? t(`${K}.rhythm.nextDue`, { date: formatDate(due) }) : '',
@@ -229,7 +229,15 @@ function RhythmStrip({ t, data }: { t: T; data: Payload }) {
   )
 }
 
-export default function ScholarMentoring({ id, token }: { id: number; token: string | null }) {
+export default function ScholarMentoring({ id, token, rhythm, onLogMeeting }: {
+  id: number
+  token: string | null
+  /** S6e 1c (g): the file's served `last_met` / `next_meeting_due`. */
+  rhythm?: MentoringRhythm
+  /** S6e 1c (f): the mentor's "Log a meeting" sheet (the Scholars sessions POST); drawn when the tab serves
+   *  `can_log_meeting` (the CURRENT mentor's own door). */
+  onLogMeeting?: () => void
+}) {
   const { t } = useT()
   const [data, setData] = useState<Payload | null>(null)
   const [failed, setFailed] = useState(false)
@@ -269,7 +277,7 @@ export default function ScholarMentoring({ id, token }: { id: number; token: str
         </p>
       )}
       {data.file_closed && <p className="text-sm text-ground-600" data-testid="mentoring-read-only">{t(`${K}.readOnly`)}</p>}
-      <RhythmStrip t={t} data={data} />
+      <RhythmStrip t={t} data={data} rhythm={rhythm} />
 
       {data.concern && (
         <section role="status" data-testid="mentoring-concern"
@@ -371,6 +379,11 @@ export default function ScholarMentoring({ id, token }: { id: number; token: str
           <h2 className="text-base font-semibold text-ground-900">{t(`${K}.meetings.title`)}</h2>
           {data.can_act && cur && mode === 'view' && (
             <button type="button" className={PRIMARY} onClick={() => { setMode('meeting'); setBanner(null) }}>
+              {t(`${K}.meetings.log`)}
+            </button>
+          )}
+          {!data.can_act && data.can_log_meeting && onLogMeeting && (
+            <button type="button" className={PRIMARY} onClick={onLogMeeting} data-testid="mentoring-log-own">
               {t(`${K}.meetings.log`)}
             </button>
           )}

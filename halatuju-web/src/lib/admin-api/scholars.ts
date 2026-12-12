@@ -86,6 +86,14 @@ export interface ScholarList {
   page: number
   page_size: number
   results: ScholarListRow[]
+  /** S6e 1c (d): the scope the list was served in ('mentor': the caller's own current scholars). */
+  scope?: 'all' | 'mentor'
+  /** S6e 1c (e): the round years this caller may filter by, newest first. */
+  intakes?: number[]
+  /** S6e 1c (d): this caller mentors at least one row of the page now. */
+  acts_as_mentor?: boolean
+  /** S6e 1c (d): the page's rows this caller mentors now (every row in the mentor scope). */
+  mentee_ids?: number[]
 }
 
 export interface ScholarListQuery {
@@ -129,9 +137,17 @@ export interface ScholarFile extends Omit<ScholarRow, 'mentor' | 'asked_for_help
   anon_profile?: string
   /** S6e 1a-A: the mentor's own last meeting. */
   last_met?: string | null
-  /** A mentor's contact strip (`mentor_desk.contact_of`). */
+  /** A mentor's contact strip (`mentor_desk.contact_of`). S6e 1c: served only to the CURRENT mentor or the
+   *  case's Applications reader; absent otherwise, and then no Call or Email is drawn. */
   phone?: string
   email?: string
+  /** S6e 1c: the intake year (the award's year). */
+  intake?: number | null
+  /** S6e 1c: when the next meeting is due (DD-MM-YYYY shown). Served only to a Mentoring reader or the current
+   *  mentor; ABSENT otherwise. */
+  next_meeting_due?: string | null
+  /** S6e 1c: the current mentor flagged a worry. Same readers as `next_meeting_due`. */
+  mentor_concerned?: boolean
   /** S4a: the organisation's thresholds the standing was judged by. */
   thresholds?: { minimum: string; failing: string }
   /** S4b: when her next result is due (null: no open term). */

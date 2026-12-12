@@ -30,7 +30,8 @@ import ScholarControls from '@/components/admin/ScholarControls'
 import ScholarFileHeader from '@/components/admin/scholarFile/ScholarFileHeader'
 import ScholarProfileTab from '@/components/admin/scholarFile/ScholarProfileTab'
 import ScholarSponsorshipTab from '@/components/admin/scholarFile/ScholarSponsorshipTab'
-import LogMeetingSheet from '@/components/mentor/LogMeetingSheet'
+import LogMeetingSheet from '@/components/admin/scholarFile/LogMeetingSheet'
+import MentorNoteBox from '@/components/admin/scholarFile/MentorNoteBox'
 import { canAccess, effectiveRole } from '@/lib/navigation'
 import { getScholarFile, type ScholarFile } from '@/lib/admin-api'
 import { lazySource } from '@/components/source/LazySource'
@@ -105,9 +106,16 @@ function StaffScholarFile() {
   const has = (k: string) => Object.prototype.hasOwnProperty.call(file, k)
   // The mentoring door, as the server asks it (`may_read_mentoring`).
   // drift-test: halatuju-web/src/lib/__tests__/m2bDoorMirrors.test.ts
-  const seesMentors = asMentor || holdsDoor(role, 'mentoring_read')
+  const mentorDoor = holdsDoor(role, 'mentoring_read')
+  // S6e 1c: the mentor path in the 'all' scope. The server serves the rhythm (`next_meeting_due`) only to a
+  // Mentoring reader or the scholar's CURRENT mentor, so the served key without the door means "your mentee".
+  const mentorPath = !asMentor && has('next_meeting_due') && !mentorDoor
+  const mentors = asMentor || mentorPath
+  const seesMentors = mentors || mentorDoor
   const seesSurveys = asMentor || holdsDoor(role, 'surveys_read')
-  const seesGrowth = asMentor || holdsDoor(role, 'development_read')
+  const seesGrowth = mentors || holdsDoor(role, 'development_read')
+  // The mentor's note: written (POST only) when the server grants it but serves no Activity list to read.
+  const notesOnly = !!file.controls?.can_write_activity && !has('last_activity_at')
   const tabs = TABS.filter((x) => (x.key !== 'sponsorship' || !!file.money)
     && (x.key !== 'mentoring' || seesMentors) && (x.key !== 'activity' || has('last_activity_at')))
   const shown = tabs.some((x) => x.key === tab) ? tab : 'profile'
@@ -125,7 +133,7 @@ function StaffScholarFile() {
       <ScholarFileHeader file={file}
         showApplication={!!file.status && !asMentor && canAccess('/admin/scholarship', viewer, role?.permissions)}
         onChangeStatus={offersStatus ? () => setSheet('status') : undefined}
-        onLogMeeting={asMentor ? () => setSheet('meeting') : undefined} />
+        onLogMeeting={mentors ? () => setSheet('meeting') : undefined} />
 
       <PanelTabs tabs={tabs} active={shown} onSelect={setTab} ariaLabelKey="admin.scholars.file.tabsLabel" />
 
@@ -138,10 +146,13 @@ function StaffScholarFile() {
       )}
       {shown === 'mentoring' && (
         <div className="flex max-w-4xl flex-col gap-6">
-          <ScholarMentoring key={reloads} id={file.id} token={token} />
+          <ScholarMentoring key={reloads} id={file.id} token={token}
+            rhythm={{ last_met: file.last_met, next_meeting_due: file.next_meeting_due }}
+            onLogMeeting={mentors ? () => setSheet('meeting') : undefined} />
+          {notesOnly && <MentorNoteBox id={file.id} token={token} />}
           {seesGrowth && (
             <Sub title={t('admin.scholars.tab.growth')}>
-              <ScholarGrowth id={file.id} token={token} canMarkReviewed={asMentor}
+              <ScholarGrowth id={file.id} token={token} canMarkReviewed={mentors}
                 progressLinks={mayOpen('/admin/programme/development', role)} />
             </Sub>
           )}
@@ -163,7 +174,7 @@ function StaffScholarFile() {
         <ScholarControls key={`${file.status}-${file.maintenance_substate}`} file={file} token={token}
           onChanged={() => { setSheet(null); reload() }} />
       </Sheet>
-      {asMentor && (
+      {mentors && (
         <LogMeetingSheet open={sheet === 'meeting'} studentId={file.id} studentName={file.name}
           organisation={file.gift?.name ?? ''} token={token} onClose={() => setSheet(null)}
           onSaved={() => { setSheet(null); reload() }} />

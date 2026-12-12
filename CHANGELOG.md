@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: S6e sprint part 1c-web - the mentor file and list on served data, My students removed from the web (2026-12-12, not live)
+
+- **List (d):** the columns follow the served `scope` ('mentor' is the mentor view), never `acts_as_mentor`; the Intake dropdown reads the served `intakes`; a Status sort is offered in scope 'all' only. `mentee_ids` is typed, not yet used.
+- **File (g):** the header shows the served `intake`, `next_meeting_due` and the `mentor_concerned` pill; phone and email only when served. The Mentoring tab's rhythm is typed (`MentoringRhythm`) from the file's served `last_met` / `next_meeting_due`; the RhythmStrip cast is gone. The mentor path (a seat served `next_meeting_due` without the Mentoring door) gets the Mentoring tab, Growth and Log a meeting.
+- **Log a meeting (f):** `LogMeetingSheet` moved to `components/admin/scholarFile/` and posts to `scholars/<pk>/mentoring/sessions/` with `concern`.
+- **Note box (i):** `MentorNoteBox`, POST-only (`addScholarActivity`), shown when `can_write_activity` is served and `last_activity_at` is not; it never GETs the activity list (page test).
+- **My students removed (web):** `app/admin/my-students/` (both pages), `components/mentor/{MyStudents,MyStudentFile,mentorBits,mentorScreens.test}`, `lib/admin-api/mentorDesk.ts`, the Mentoring nav group, its icon, mobile routes, sandbox surfaces and i18n (`admin.myStudents`, `admin.nav.myStudents`, `admin.nav.group.mentoring`, `admin.scholars.growth.mentorNote`). `/admin/my-students` and `/admin/my-students/:id` now forward (308) to `/admin/scholars` and `/admin/scholars/:id`. The mentor menu is Programmes, Scholars, Profile; a `my_students` programme card opens `/admin/scholars`. Matrix fixtures change through the declared `src/test/s6eMoves.ts`; the `roleIsDisplayOnly` list loses its My students entry (lowered).
+- **ms/ta drafts flagged for Sol:** admin.scholars.file.{intake,nextMeetingDue}; admin.scholars.mentorNote.{title,help}; reworded to drop "staff": admin.myProfile.can.staffMentor, admin.mentors.staffSheet.intro, admin.development.progress.footnote, admin.team.becomesMentor. (admin.scholars.logMeeting.* moved from admin.myStudents unchanged.)
+- **Not yet done:** the server half (the four `admin/mentor/students/` routes, `views_admin/mentor_students.py`, `test_mentor_desk.py`, references). `test_route_web_callers` fails until it lands: do not push this commit without it.
+
 ### feat: S6e sprint part 1c-server - the mentor path in both scopes, the list's scope and intakes, the file's contact and rhythm (2026-12-12, not live)
 
 - **Mentor path in both scopes.** A View-scholars holder who mentors a scholar now gets, for that scholar only, the Mentoring tab, the Growth tab (file and review) and logging a meeting; their keys' answer stands where it gives more. Never another mentor's scholar or an ended mentee. A meeting with one's own current scholar is a mentor entry in either scope; anyone else's stays a staff entry.

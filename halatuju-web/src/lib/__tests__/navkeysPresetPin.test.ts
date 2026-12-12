@@ -20,6 +20,7 @@ import { NAV_ITEMS, NO_PROBES, defaultRoute, effectiveRole, visibleNav, type Pro
 import { mayOpen } from '@/lib/pageGuard'
 import { servedViewer } from '@/test/staffPresets'
 import SERVED from './fixtures/t5cServedPayloads.json'
+import { s6eMoves } from '@/test/s6eMoves'
 
 const BEFORE = path.join(__dirname, 'fixtures', 'navkeysMenusBefore.json')
 const WRITE = !!process.env.NAVKEYS_WRITE
@@ -82,8 +83,9 @@ describe('NAVKEYS: every standard preset gets the same menu, routes and landing 
     expect(Object.keys(before).filter((k) => k !== 'finance' && k !== 'qc')).toEqual(PRESETS)
   })
 
-  it.each(PRESETS)('%s: identical to before (no declared move)', (name) => {
-    expect(measure(preset(name))).toEqual(before[name])
+  // S6e part 1c-web's declared move (My students is gone) — see `test/s6eMoves.ts`; nothing else moves.
+  it.each(PRESETS)('%s: identical to before (except the declared 1c-web move)', (name) => {
+    expect(measure(preset(name))).toEqual(s6eMoves(before[name]))
   })
 })
 

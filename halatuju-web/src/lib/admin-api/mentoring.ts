@@ -93,6 +93,15 @@ export interface ScholarMentoring {
   emailed?: boolean | null
   /** S6e: the note the previous mentor's change / end left for the CURRENT one ('' or absent: none). */
   handover_note?: string
+  /** S6e part 1: the CURRENT mentor's own meeting door (the mentor's body only; absent for the keys' tab). */
+  can_log_meeting?: boolean
+}
+
+/** S6e 1c (g): the tab's rhythm strip facts, as the scholar FILE serves them (the tab's own payload has none):
+ *  `last_met` (a mentor's own meetings, mentor scope) and `next_meeting_due` (the Mentoring readers and the mentor). */
+export interface MentoringRhythm {
+  last_met?: string | null
+  next_meeting_due?: string | null
 }
 
 const base = (id: number) => `/api/v1/admin/scholarship/scholars/${id}/mentoring/`
@@ -123,7 +132,8 @@ export async function endMentoring(id: number, body: { reason: string; handover_
  *  bad_mode, bad_minutes, notes_required, too_long, no_mentor, file_closed. */
 export async function logMentoringMeeting(
   id: number,
-  body: { met_on: string; mode: MeetingMode; minutes: number | null; notes: string; next_step: string },
+  // S6e 1c (f): `concern` ("I am worried") is read only for the scholar's CURRENT mentor (a mentor entry).
+  body: { met_on: string; mode: MeetingMode; minutes: number | null; notes: string; next_step: string; concern?: boolean },
   options?: ApiOptions,
 ) {
   return adminMutate<ScholarMentoring>(`${base(id)}sessions/`, 'POST', body, options)

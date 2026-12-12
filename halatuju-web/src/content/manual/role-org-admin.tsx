@@ -88,16 +88,16 @@ export const roleOrgAdmin: ManualChapter = {
         or was flagged for mentoring). &ldquo;You have a mentor&rdquo; is under <strong>Student communications
         &rarr; Mentoring</strong>, where you can switch it off or change its wording. Mentors and meetings never
         reach sponsors or partners.</p>
-        <p className="mt-2"><strong>For mentors:</strong> a mentor signs in to <strong>My students</strong>, their
-        current students only, and logs their own meetings there. On the Mentoring tab you read their notes, and
+        <p className="mt-2"><strong>For mentors:</strong> a mentor signs in to <strong>Scholars</strong>, their
+        current students only, and logs their own meetings on each scholar&rsquo;s file. On the Mentoring tab you read their notes, and
         the meeting says &ldquo;logged by &hellip; (mentor)&rdquo;. If the mentor says they are worried, the
         scholar shows <strong>Mentor concerned</strong> on the tab and on the Scholars list, which has a filter of
         that name. <strong>Mark as handled</strong> clears it, and a new concern raises it again. Nobody is
         emailed when a mentor logs a meeting.</p>
         <p className="mt-2"><strong>Staff who also mentor:</strong> on Team &rarr; Mentors, <strong>Add
         Mentor</strong> lists your organisation admins, admins and reviewers who are not
-        mentors yet. They keep their role and every page, and gain My students and a Mentoring
-        card on their profile; no email is sent, so tell them yourself. Their row&rsquo;s &ldquo;Also in&rdquo;
+        mentors yet. They keep their role and every page; their own scholars show on Scholars, and they gain a
+        Mentoring card on their profile; no email is sent, so tell them yourself. Their row&rsquo;s &ldquo;Also in&rdquo;
         names their other tables. <strong>Stop mentoring</strong> ends their mentoring and leaves their staff sign-in
         alone; <strong>Mentor again</strong> (under Inactive) brings it back, with no students. Revoking them,
         or cancelling their invitation also ends it, and restoring them does not bring
@@ -133,8 +133,8 @@ export const roleOrgAdmin: ManualChapter = {
           on first), or to take you out of Admins. Somebody removed from Reviewers who is still in Admins stays an
           Admin and will open the admin work pages (Announcements, Surveys, Sources and the like); the question
           says so. Somebody who also mentors can leave their last staff table and stay on as a mentor only
-          (they keep their sign-in and their scholars, and see only My students, their Profile and, on Scholars, the
-          files of the scholars they mentor now, read-only) &mdash; if
+          (they keep their sign-in and their scholars, and see only their Profile and, on Scholars, the files of
+          the scholars they mentor now) &mdash; if
           they have signed in and hold no cases; otherwise revoke them or stop their mentoring instead.</span>
           <span className="mt-2 block"><strong>Team &rarr; Mentors</strong> lists the mentors who have signed in
           and the staff who also mentor, with their scholars now, meetings in the last 90 days, the last meeting
