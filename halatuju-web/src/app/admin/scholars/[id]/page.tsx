@@ -103,7 +103,8 @@ function StaffScholarFile() {
   const asMentor = file.mentor_view === true
   // Each tab on what was SERVED (TD-623: the served keys only, no role lists).
   const has = (k: string) => Object.prototype.hasOwnProperty.call(file, k)
-  // The mentoring door, as the server asks it (`may_read_mentoring`); `m2bDoorMirrors` pins this line.
+  // The mentoring door, as the server asks it (`may_read_mentoring`).
+  // drift-test: halatuju-web/src/lib/__tests__/m2bDoorMirrors.test.ts
   const seesMentors = asMentor || holdsDoor(role, 'mentoring_read')
   const seesSurveys = asMentor || holdsDoor(role, 'surveys_read')
   const seesGrowth = asMentor || holdsDoor(role, 'development_read')

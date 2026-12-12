@@ -23,7 +23,9 @@ const BTN = 'inline-flex h-10 items-center justify-center rounded-lg px-4 text-s
 const SECONDARY = `${BTN} border border-ground-300 bg-ground-0 text-ground-700 hover:bg-ground-50`
 
 /** "‹ Back to scholars · Previous · 4 of 65 · Next" — the list's own record (`listNav`), as the Applications
- *  list carries it into the application page. No record (a direct link): the back link only. */
+ *  list carries it into the application page. "4 of 65" is the place in the WHOLE list when the list wrote its
+ *  `offset` and `listTotal`, else the place on the page it came from. Previous / Next walk that page's ids.
+ *  No record (a direct link): the back link only. */
 function FileListNav({ id }: { id: number }) {
   const { t } = useT()
   const nav = useListNav(SCHOLARS_LIST_NAV, id)
@@ -36,7 +38,7 @@ function FileListNav({ id }: { id: number }) {
         <button ref={prevRef} type="button" data-list-nav="prev" className={STEP}
           disabled={nav.prevId === null} onClick={() => go('prev', nav.prevId)}>‹ {t('admin.previous')}</button>
         <span className="text-sm text-ground-500" data-list-nav="position">
-          {t(`${K}.position`, { n: String(nav.index + 1), m: String(nav.total) })}
+          {t(`${K}.position`, { n: String(nav.overallPosition ?? nav.index + 1), m: String(nav.listTotal ?? nav.total) })}
         </span>
         <button ref={nextRef} type="button" data-list-nav="next" className={STEP}
           disabled={nav.nextId === null} onClick={() => go('next', nav.nextId)}>{t('admin.next')} ›</button>

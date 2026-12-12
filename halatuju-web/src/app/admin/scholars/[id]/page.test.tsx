@@ -240,6 +240,23 @@ it('without the `.view` keys neither Growth nor Surveys shows, and nothing is ca
   expect(mockDev.getScholarGrowth).not.toHaveBeenCalled()
 })
 
+it("prev / next read the Scholars list's record: the place in the WHOLE list; no record, no steps", async () => {
+  const { unmount } = render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  expect(document.querySelector('[data-list-nav="position"]')).toBeNull()
+  unmount()
+  window.sessionStorage.setItem('halatuju_list_nav:scholars', JSON.stringify({
+    ids: [103, 104, 105], backHref: '/admin/scholars?page=2', labelKey: 'admin.scholars.list.back',
+    offset: 30, listTotal: 65 }))
+  render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  await waitFor(() => expect(document.querySelector('[data-list-nav="position"]')?.textContent)
+    .toBe('admin.scholars.file.position|{"n":"32","m":"65"}'))
+  expect(document.querySelector('[data-list-nav="back"]')?.getAttribute('href')).toBe('/admin/scholars?page=2')
+  expect((document.querySelector('[data-list-nav="prev"]') as HTMLButtonElement).disabled).toBe(false)
+  window.sessionStorage.clear()
+})
+
 it('a file the server will not show is the neutral not-found', async () => {
   mockApi.getScholarFile.mockRejectedValue(new Error('404'))
   render(<ScholarFilePage />)

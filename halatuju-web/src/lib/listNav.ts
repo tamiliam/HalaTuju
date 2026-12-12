@@ -30,6 +30,9 @@ export interface ListNavRecord {
   backHref: string
   /** The i18n key of the tab's name, for "Back to <tab>". */
   labelKey: string
+  /** S6e: where this PAGE starts in the whole list (0-based) and the list's full count, for "4 of 65". Optional. */
+  offset?: number
+  listTotal?: number
 }
 
 /** Where one detail page sits in its list. `prevId` / `nextId` are null at the ends. */
@@ -40,13 +43,16 @@ export interface ListNavPosition {
   nextId: number | null
   backHref: string
   labelKey: string
+  /** S6e: this row's place in the WHOLE list (1-based) and the list's count; absent when the list did not say. */
+  overallPosition?: number
+  listTotal?: number
 }
 
 /** The Requests list's key. Each list has its own, so two lists never read each other's ids. */
 export const REQUESTS_LIST_NAV = 'requests'
 /** The Applications list's key. */
 export const SCHOLARSHIP_LIST_NAV = 'scholarship'
-/** The Scholars list's key (S6e: the list writes it, the scholar file reads it). */
+/** S6e: the Scholars list's key (its file page reads it for Previous / Next). */
 export const SCHOLARS_LIST_NAV = 'scholars'
 
 const PREFIX = 'halatuju_list_nav:'
@@ -79,7 +85,13 @@ export function readListNav(
     const v = JSON.parse(raw) as Partial<ListNavRecord>
     const ok = Array.isArray(v.ids) && v.ids.every((n) => typeof n === 'number')
       && typeof v.backHref === 'string' && typeof v.labelKey === 'string'
-    return ok ? { ids: v.ids as number[], backHref: v.backHref as string, labelKey: v.labelKey as string } : null
+    if (!ok) return null
+    const rec: ListNavRecord = { ids: v.ids as number[], backHref: v.backHref as string, labelKey: v.labelKey as string }
+    if (Number.isSafeInteger(v.offset) && Number.isSafeInteger(v.listTotal)) {
+      rec.offset = v.offset
+      rec.listTotal = v.listTotal
+    }
+    return rec
   } catch {
     return null
   }
@@ -97,6 +109,8 @@ export function positionIn(record: ListNavRecord | null, id: number): ListNavPos
     nextId: index < record.ids.length - 1 ? record.ids[index + 1] : null,
     backHref: record.backHref,
     labelKey: record.labelKey,
+    ...(record.offset !== undefined && record.listTotal !== undefined
+      ? { overallPosition: record.offset + index + 1, listTotal: record.listTotal } : {}),
   }
 }
 
