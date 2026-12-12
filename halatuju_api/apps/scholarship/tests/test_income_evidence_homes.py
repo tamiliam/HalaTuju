@@ -1070,11 +1070,26 @@ class TestWhoseStrIsIt(IncomeHomesBase):
                 self.assertEqual(self.blockers(app), ['income_unverifiable'])
                 _doc(app, 'birth_certificate',
                      fields={'bc_child_name': STUDENT_NAME, 'bc_mother_name': 'Kamala A/P Suppiah'})
-                # FLAG for the lead: on the STR route (declared earner father) the card stays red though the
-                # mother's own STR matches her IC and her birth certificate links her. The key doc says a
-                # complete STR takes over; the salary route does clear. Pinned as it is today, not endorsed.
-                self.assertEqual(self.blockers(app), [] if route == 'salary' else ['income_unverifiable'])
+                # The documents decide whose STR it is (card_chips_income._str_holder): her card matches it, so
+                # her complete STR takes over on both routes, though the declared earner is the father.
+                self.assertEqual(self.blockers(app), [])
                 self.assertEqual(str_owner_ic_asks(app), {'missing': [], 'unreadable': []})
+
+    def test_the_matching_card_names_the_str_holder_before_a_tag_or_a_tap(self):
+        """Request #90 Sprint 3: a tag or a tap naming a person whose card does not match the STR gives way to
+        the family member whose card does. No card matches it: the tag, then the declared earner."""
+        from apps.scholarship.card_chips_income import _str_holder
+        app = self._app(route='str', members=(), earner='father')
+        self._ic(app)
+        doc = _str_doc(app, recipient_name=self.MOTHER_NAME, recipient_nric=self.MOTHER_NRIC)
+        for tag, want in (('', 'father'), ('mother', 'mother')):           # only his card: the fallback
+            doc.household_member = tag
+            self.assertEqual(_str_holder(app, doc), want)
+        self._mother_ic(app)
+        doc = app.documents.get(pk=doc.pk)
+        for tag in ('', 'father', 'mother'):
+            doc.household_member = tag
+            self.assertEqual(_str_holder(app, doc), 'mother')
 
     def test_an_nric_only_strangers_str_does_not_clear_the_gate(self):
         """TD-285 adversarial review F3: the NAME did not read, the NRIC read and is somebody

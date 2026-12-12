@@ -313,6 +313,19 @@ class CardGateInsteadOfDocumentChecksTests(GateBase):
             vision_name_match='mismatch')
         self.assertFalse([c for c in document_codes(app) if c.startswith('income')])
 
+    def test_a_grade_that_differs_from_the_slip_does_not_hold_her(self):
+        # Owner 2026-07-08, kept by the key doc: a typed grade that differs from the slip is soft. The slip is
+        # the authority and the officer sees the difference.
+        from unittest.mock import patch
+        app = self.good_set()
+        from apps.scholarship.academic_engine import student_slip_check
+        slip = app.documents.get(doc_type='results_slip')
+        self.assertEqual(document_codes(app), [])
+        with patch('apps.scholarship.academic_engine.student_slip_check',
+                   return_value=dict(student_slip_check(slip) or {}, results='mismatch')) as asked:
+            self.assertEqual(document_codes(app), [])
+        self.assertTrue(asked.called)
+
     def test_a_missing_pathway_paper_holds_her_and_a_paper_being_read_does_not(self):
         # Key doc: a missing must-have counts its chips red; Waiting never blocks.
         app = self.good_set()

@@ -29,6 +29,8 @@ GOVT_SLIP = ('JABATAN AKAUNTAN NEGARA MALAYSIA\nPENYATA GAJI BAGI BULAN MAC 2026
              'GAJI POKOK 2,100.00  ELAUN 300.00  POTONGAN 150.00  GAJI BERSIH 2,250.00')
 STUDENT, STUDENT_NRIC = 'THENMOZHI A/P KUMARAN', '030303-05-0132'
 FATHER, FATHER_NRIC = 'KUMARAN A/L SUBRAMANIAM', '000101-05-5671'
+#: What a clean paper of the father's prints, so that a red card comes from the approval and nothing else.
+HIS = {'name': FATHER, 'nric': FATHER_NRIC}
 APPROVED = {'issuer_header': 'JAWATANKUASA KEMAJUAN DAN KESELAMATAN KAMPUNG CONTOH',
             'approver_name': 'ENCIK CONTOH', 'approver_title': 'Ketua Kampung', 'has_stamp_or_signature': 'yes'}
 
@@ -654,12 +656,12 @@ class ThePerEarnerAnswerAndTheGate(_Case):
         from apps.scholarship.income_shown import income_shown
         app = self._app()
         self._father_ic(app)
-        form = _doc(app, 'salary_slip', fields={'gross_income': 'RM800', **CHECKED})
+        form = _doc(app, 'salary_slip', fields={'gross_income': 'RM800', **HIS, **CHECKED})
         a = income_shown(app, 'father')
         self.assertIs(a.shown, False)
         self.assertEqual([u.as_dict() for u in a.unusable], [{'doc_id': form.id, 'doc_type': 'salary_slip',
                                                              'reason': 'approval_no_header_approver'}])
-        # Key doc: a paper that counts for nothing leaves the Income card red.
+        # Key doc, Type: no stamp and no signature is red, 6 points, so the Income card is Can't verify.
         self.assertIn('income_unverifiable', _income_codes(app))
 
     def test_an_informal_payslip_needs_its_approver_too(self):
@@ -690,9 +692,11 @@ class ThePerEarnerAnswerAndTheGate(_Case):
         from apps.scholarship.income_shown import income_shown
         app = self._app()
         self._father_ic(app)
-        _doc(app, 'salary_slip', fields={'gross_income': 'RM800', **APPROVED})
+        _doc(app, 'salary_slip', fields={'gross_income': 'RM800', **HIS, **APPROVED,
+                                         'period': timezone.localdate().strftime('%B %Y')})
         a = income_shown(app, 'father')
         self.assertEqual((a.shown, a.way, a.declared), (True, 'salary_slip', True))
+        self.assertEqual(_income_codes(app), [])
 
     def test_a_real_payslip_or_epf_outranks_an_approved_form(self):
         from apps.scholarship.income_shown import income_shown
@@ -713,10 +717,10 @@ class ThePerEarnerAnswerAndTheGate(_Case):
                 with self.subTest(seen=seen, counts=counts):
                     app = self._app(income_declared={'father': 800})
                     self._father_ic(app)
-                    _doc(app, 'income_support_doc', seen=seen, fields=fields)
+                    _doc(app, 'income_support_doc', seen=seen, fields={**HIS, **fields})
                     self.assertIs(has_income_support_doc(app, 'father'), counts)
-                    if not counts:   # an unapproved letter leaves the Income card red (key doc: counts for nothing)
-                        self.assertIn('income_unverifiable', _income_codes(app))
+                    # Key doc, Route 3 Type: no stamp or no signature is red (Can't verify); approved clears.
+                    self.assertEqual(_income_codes(app), [] if counts else ['income_unverifiable'])
 
     def test_hotfix_live_shapes_a_village_stamp_with_its_approver_needs_no_letterhead(self):
         """Hotfix 2026-10-28, from the live re-read's field shapes: a stamp + a named/titled approver counts
@@ -796,10 +800,10 @@ class ThePerEarnerAnswerAndTheGate(_Case):
         from apps.scholarship.income_engine import has_income_support_doc
         app = self._app(income_declared={'father': 800})
         self._father_ic(app)
-        _doc(app, 'income_support_doc', seen=None, fields={'amount': 'RM800'})     # read before the rule
+        _doc(app, 'income_support_doc', seen=None, fields={**HIS, 'amount': 'RM800'})     # read before the rule
         self.assertIs(has_income_support_doc(app, 'father'), False)
-        # Changed: the card gate has no per-letter "try later" code; a letter that counts for nothing is red.
-        self.assertIn('income_unverifiable', _income_codes(app))
+        # Key doc: Waiting never blocks. Our check of the letter is not finished, so nothing holds her.
+        self.assertEqual(_income_codes(app), [])
 
 
 class TheCoachAndCheckTwo(_Case):
