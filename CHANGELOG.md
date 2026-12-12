@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: the final CGPA is read when it is printed after page 1 of a higher-results PDF (2026-12-12, branch feat/higher-later-pages, not live)
+
+- A Matriculation / Asasi / Diploma transcript (or an STPM the exact reader hands on) that runs over two pages prints its last cumulative CGPA on a later page. The AI read saw page 1 only, so it gave no CGPA or an older running one. After the page 1 read, a PDF of two pages or more now gets ONE more call with pages 1 to 4 (`vision/higher_pages.py`, new registered model `higher_pages` 1.0.0; `results_doc` 1.40.0 because `_read_higher_results` is pinned there).
+- The latest printed cumulative figure wins, never the highest; a semester average or a credit total is never used. Only `cgpa` and `cgpa_label` can change: never the name, the kind or a subject row.
+- A later page with no student printed is a continuation of page 1. A page that prints another student, another kind of document or another enrolment is refused, and so are the nameless pages after it. The signing officer is not the student.
+- `higher_pages_read` is stored beside `capture` (pages read, where the CGPA came from, pages refused, calls; no name, number or figure), for officers only. When pages could not be used (more than 4, not rendered, refused with a figure, a failed call) it says the CGPA may not be the latest and one plain officer note says so. No chip, point, band, gate or consent rule changed.
+- One-page files, photos and exact reads: same calls, same stored shape. No stored document is re-read by this change.
+- Tests: `test_higher_pages.py` (new, 25), `test_semester_status_doors.py` (1 new). Synthetic PDFs, invented names, Gemini mocked. No migration.
+
 ### feat: #88 v2a - a scanned salary voucher is read past page 1, and the newest qualifying month is served (2026-12-12, branch side/laptop, landed on land/req88-1212)
 
 - A scanned multi-page salary slip PDF is now read up to 3 pages with Cloud Vision (at most 2 extra calls per document). The page texts are joined in order and kept; the read's own text stays page 1. A page that fails to read is skipped, and a page 1 failure is today's failure. The read stores `pages_read` / `pages_failed`. A single page, a photo, a PDF with a text layer and every other document type make no extra call. Word boxes stay page 1's.

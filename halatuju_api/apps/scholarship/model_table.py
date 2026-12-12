@@ -144,6 +144,18 @@ MODELS = {
             'SEMESTER_INSTITUTION_STATES', 'SEMESTER_RIGHT_KINDS', 'SEMESTER_WRONG_KINDS', 'SEMESTER_CAPTURES',
             'SEMESTER_CUT_OFF', 'SEMESTER_STATE_OF')],
     },
+    'higher_pages': {   # the later pages of a higher-results PDF: the latest cumulative CGPA
+        'constant': (f'{_APP}/vision/higher_pages.py', 'HIGHER_PAGES_VERSION'),
+        'files': [f'{_APP}/vision/higher_pages.py', f'{_APP}/results_kind.py'],
+        'pins': [(f'{_APP}/profile_engine.py', 'MODEL_CASCADE'), (f'{_APP}/name_order.py', 'patronymic_reversed'),
+                 (f'{_APP}/read_errors.py', 'EMPTY_ANSWER')]
+        + [(f'{_APP}/vision/{f}.py', n) for f, n in (
+            ('gemini_read', 'semester_ask'), ('gemini_read', '_WARNING_VOICE'), ('judge', '_any_field_filled'),
+            ('names', 'name_match'), ('names', '_split_glued_markers'), ('names', 'canonical_name_tokens'),
+            ('schemas', '_STR'), ('schemas', '_enum'), ('semester_read', 'MAX_PAGES'),
+            ('semester_read', 'MEDIA_RESOLUTION'), ('semester_read', 'cgpa_text'),
+            ('field_extraction', '_read_higher_results'))],
+    },
     'offer_parse': {
         'constant': (f'{_APP}/offer_parse.py', 'PARSER_VERSION'),
         'files': [f'{_APP}/{m}.py' for m in 'offer_parse* offer_ums_refusal offer_owner_words offer_exact pdf*'.split()],

@@ -55,5 +55,10 @@
       {"digest": "4113b9f210842f90dd1f12514972f6cf9617027c1a0457b2c398d4a4b4bfa3c7", "note": "TD-952 (2026-12-08, branch td952-render, unshipped): no file of this model changed, so the digest and version stay. A picture this model is shown of a PDF saved again (an incremental update, refused before as edited) is now drawn from pdfium's own saved copy, after the whole render gate passes on that copy (pdf_render_check.render_route, offer_parse 2.10.12); its text layer stays empty where the update rewrote what the text walk reads."},
       {"digest": "0199d0d9a640792c9e3b219be2dafca5cf46fea14c42291713a7c42aeeade5f4", "note": "Request #88 v3a (2026-12-12, unshipped): income_declaration.read_approval gained a page argument, which only the salary voucher read passes (the later PDF page that decided, shown alone); a read with no page, the only kind a results document makes, is the same call on the same picture. The answers of this model are unchanged."}
     ]
+  },
+  "1.40.0": {
+    "digest": "10f694966452208f6105f54ee46cdaf7151619b33fd179ecf84f913ad50309c0",
+    "note": "A higher-results PDF's later pages (2026-12-12): _read_higher_results also asks vision/higher_pages.py (its own registered model) for the latest cumulative CGPA after an AI read of page 1. One-page files, photos and exact reads are unchanged. No marker, family, band, weight or threshold of this model moved.",
+    "also_ok": []
   }
 }

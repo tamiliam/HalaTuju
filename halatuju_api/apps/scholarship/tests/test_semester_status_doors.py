@@ -100,6 +100,13 @@ class SerializerTests(TestCase):
         self.assertEqual(doc.vision_fields['fields']['semester_cgpa_term'], 'ZZ TEST TERM NINE')
         self.assertEqual(doc.vision_fields['semester_reader_inputs']['cgpa_from'], 'page_1')
 
+    def test_the_higher_results_page_stamp_is_the_officers_only(self):
+        doc = sem_doc(self.app, {**new_vf(stored()), 'higher_pages_read': {'cgpa_from': 'page_2'}}, 'higher-stamp')
+        with patch.object(ApplicantDocumentSerializer, 'get_download_url', lambda self, obj: None):
+            student, officer = ApplicantDocumentSerializer(doc).data, AdminApplicantDocumentSerializer(doc).data
+        self.assertNotIn('higher_pages_read', student['vision_fields'])
+        self.assertEqual(officer['vision_fields']['higher_pages_read'], {'cgpa_from': 'page_2'})
+
     def test_one_semester_result_with_a_note_goes_through_both_doors(self):   # merge check: r6 + TD-861
         vf = new_vf(stored(institution='ZZ TEST COLLEGE'))
         vf['warnings'] = ['candidate_nric is missing']

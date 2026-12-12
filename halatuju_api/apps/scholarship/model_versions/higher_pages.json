@@ -1,0 +1,7 @@
+{
+  "1.0.0": {
+    "digest": "4a79600bc9c2ae8d64a133ae0c9e39600517ecc350993c52974daa438dc5515b",
+    "note": "First version (2026-12-12): after an AI read of page 1 of a higher-results PDF of two pages or more, one more call shows pages 1 to 4 at high detail and the latest printed cumulative CGPA (never the highest, never a semester average) replaces page 1's. Only cgpa and cgpa_label can change. A page of another student, another document or another enrolment is refused; a page that prints no student continues page 1. Any failure keeps page 1's read.",
+    "also_ok": []
+  }
+}

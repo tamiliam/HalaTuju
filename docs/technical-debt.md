@@ -11080,3 +11080,7 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-NEW-req87-vocab-bc-not-own] The replay vocabulary engine does not know the new coach code `bc_not_own` - low
 
 **Raised 2026-12-10 (request #87, kept out of scope by the lead).** `eval/replay/vocab_engine.py` was not regenerated for the new coach code `bc_not_own` (`income_engine/advice.py`, `help_engine.py`), so its hash is behind. A replay or lens run that groups by coach code will list `bc_not_own` as unknown until the file is regenerated. Fix: regenerate `vocab_engine.py` in a lead-owned change, then check that the replay tests still pass.
+
+### [TD-NEW-higher-results-page-1-only] The AI read of a higher-results PDF saw page 1 only, so a final CGPA on page 2 was missed - medium ✅ RESOLVED 2026-12-12
+
+**Raised and resolved 2026-12-12 (branch feat/higher-later-pages).** `higher_results.extract` shows the AI page 1 only. A transcript whose last cumulative CGPA falls on a later page was stored with no CGPA (a red Academic card, consent stopped) or with an older running one. Resolved by `vision/higher_pages.py`: one more call for a PDF of two pages or more, the latest cumulative figure wins, another student's or document's page is refused. Left as they are: only the first 4 pages are read (flagged); subject rows still come from page 1 alone; if the second call fails, page 1's read stands and is not retried; documents already stored change only if they are read again (the lead's decision).
