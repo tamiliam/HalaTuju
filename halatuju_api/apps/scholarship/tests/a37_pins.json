@@ -1066,6 +1066,7 @@
      "overview_layout",
      "invoices",
      "billing_corrections",
+     "partner_email_templates",
      "student_email_templates",
      "student_email_switches",
      "student_email_log",

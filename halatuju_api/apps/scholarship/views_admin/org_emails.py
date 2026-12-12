@@ -78,11 +78,11 @@ def _wording_org(view, request, admin):
     org, err = view._org_narrowing(request, admin)
     if err:
         return None, err
-    if view.has_role(admin, 'super'):
+    if admin.is_super:
         # Only a TENANT organisation keeps its own wording (the rule org-scoped staff live under);
-        # a referral partner named in `?org=` is the same 404 as an unknown code.
-        from apps.courses.models import PartnerOrganisation
-        if org is not None and not PartnerOrganisation.objects.tenants().filter(pk=org.pk).exists():
+        # a referral partner named in `?org=` is the same 404 as an unknown code. The row's own
+        # manager answers, so no courses model is imported across the app boundary.
+        if org is not None and not type(org).objects.tenants().filter(pk=org.pk).exists():
             return None, Response({'error': 'not_found', 'code': 'not_found'},
                                   status=status.HTTP_404_NOT_FOUND)
         return (org.pk if org else None), None
