@@ -9,7 +9,7 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import { reviewerCardState } from '@/lib/officerCockpit'
 import { listAssignees, type AssignCandidate } from '@/lib/assignOptions'
-import type { AdminScholarshipDetail, SourceItem } from '@/lib/admin-api'
+import type { AdminScholarshipDetail, WitnessChoice } from '@/lib/admin-api'
 
 import type { T } from './shared'
 
@@ -28,7 +28,7 @@ export function AssignAndWitness({
   admins: AssignCandidate[]
   doAssign: (adminId: number | null) => void
   witnessCardVisible: boolean
-  activeSources: SourceItem[]
+  activeSources: WitnessChoice[]
   witnessSel: string
   setWitnessSel: Dispatch<SetStateAction<string>>
   witnessBusy: boolean
@@ -77,8 +77,8 @@ export function AssignAndWitness({
       {/* ── Witness organisation — directly below Reviewer assigned (owner 2026-07-22; it used
             to sit full-width BELOW the whole cockpit grid, far from the related controls).
             Three gates, all required:
-              • role      — the `sources` door (`canManageSources`; M2b: `sources.edit`, held by
-                            super/admin/org_admin — they manage sources + witnesses, unlike assignment)
+              • role      — the `students_write` door (`canSetWitness`: `students.edit`, the Applications
+                            page's own Change; owner, 12 Dec 2026, P1 / TD-967 — it was `sources.edit`)
               • sourceless — a student WITH a referring org is witnessed by that org, so the
                             control would be meaningless for them
               • stage     — `showsWitnessCard`: from AWAITING QC onward. Only an AWARDED student

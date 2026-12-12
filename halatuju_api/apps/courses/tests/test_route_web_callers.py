@@ -49,9 +49,6 @@ NOT_CALLED_FROM_WEB = {
         'TD-387: the super-only path exists, the screen needs a Stitch prototype first.',
     'api/v1/admin/referral-partners/<int:org_id>/':
         'TD-387: as the list above.',
-    'api/v1/admin/sponsorships/':
-        'decisions.md (staff-permissions table): the same rows reach the console through the '
-        'sponsor detail; the list route is read by no screen.',
     'api/v1/institutions/<str:institution_id>/':
         'Public catalogue detail; the web reads the list only. Kept as public API, pinned by '
         'courses/tests/test_api.py.',

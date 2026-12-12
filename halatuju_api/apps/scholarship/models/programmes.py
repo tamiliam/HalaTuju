@@ -431,6 +431,13 @@ class ScholarshipCohort(models.Model):
         help_text="Check-2 query SLA: days after submit to answer clarify queries before "
                   "the application is ready for assignment regardless (proceed-as-is, flagged).",
     )
+    # S6e (owner, 11 Dec 2026): the mentoring rhythm. A mentor meets each scholar at least every N days;
+    # it drives the "Meeting due" to-do card and the Overview tile "Not met in N days". `db_default` so the
+    # image still serving inserts rows between the migrate and the deploy.
+    mentor_meet_every_days = models.PositiveSmallIntegerField(
+        default=60, db_default=60,
+        help_text="Mentoring rhythm: a mentor meets each scholar at least every this many days.",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

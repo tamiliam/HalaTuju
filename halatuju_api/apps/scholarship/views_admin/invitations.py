@@ -160,9 +160,11 @@ class AdminInvitationsView(_ReviewersBase):
             # Every invitation ever sent, per kind. The page needs it to tell an empty table
             # apart: nobody asked yet, or everybody asked has arrived. See `kind_totals`.
             'totals': totals,
-            # What this caller may actually grant here. The FE renders the sub-selection from it
-            # rather than keeping its own copy, so the two cannot drift.
-            'invitable_roles': list(inv_service.KIND_INVITABLE_ROLES.get(kind, ())),
+            # What this caller may actually grant here (P2: within their ceiling). The FE renders the
+            # sub-selection from it rather than keeping its own copy, so the two cannot drift.
+            'invitable_roles': inv_service.invitable_roles(admin, kind),
+            # P2 review round 3: why each role NOT in `invitable_roles` is refused ('powers' / 'keys').
+            'refused_roles': inv_service.refused_roles(admin, kind),
             # The gift choices for the sponsor invite form. ACTIVE only, matching exactly what
             # the POST accepts — an invitation is a prompt to register TODAY, so offering a gift
             # that is not open yet would invite somebody into a door that does not open. (The
@@ -255,7 +257,8 @@ class AdminInvitationsView(_ReviewersBase):
         from ..emails import send_sponsor_invitation_email
         ok, error = send_sponsor_invitation_email(
             email, org_name=(inv.organisation.name if inv.organisation else ''), note=(request.data.get('note') or ''),
-            code=inv.code, invited_by=admin.name, ref=f'invitation {inv.pk}')
+            code=inv.code, invited_by=admin.name, ref=f'invitation {inv.pk}',
+            org=inv.organisation_id)
         inv_service.record_send(inv, ok, error, actor=admin)
         return Response({'id': inv.id, 'emailed': ok},
                         status=status.HTTP_201_CREATED if ok else status.HTTP_502_BAD_GATEWAY)

@@ -10,8 +10,9 @@ import type { ApiOptions } from './client'
 
 // ── Partner emails (2026-07-26) ───────────────────────────────────────────
 // Five programme-wide emails to the referral organisations that run this bursary alongside us.
-// One switch per email — on means every QUALIFYING partner receives it; there is no
-// per-organisation choice (owner ruling).
+// One switch per email — on means every QUALIFYING partner receives it. Since TD-966 (owner, 12 Dec
+// 2026) each organisation has its own copy of the wording and switch, made on its first save; until
+// then it reads the platform default, which only a super edits.
 
 export interface PartnerEmailTemplate {
   kind: string
@@ -23,6 +24,10 @@ export interface PartnerEmailTemplate {
   subject: string
   body: string
   placeholders: string[]
+  /** TD-966: whose wording this is. `own` = the organisation's own copy; `default` = the platform
+   *  default it falls back to (its first save makes its own copy); `platform` = a super editing the
+   *  default itself. Server-computed. */
+  wording?: 'own' | 'default' | 'platform'
   updated_by_email: string
   updated_at: string | null
   last_sent_at: string | null
@@ -147,7 +152,8 @@ export async function getReviewerSystemEmails(options?: ApiOptions) {
 
 export async function updatePartnerEmail(
   kind: string,
-  data: Partial<{ enabled: boolean; subject: string; body: string }>,
+  /** `reset: true` (TD-966) deletes the organisation's own copy, so it reads the platform default again. */
+  data: Partial<{ enabled: boolean; subject: string; body: string; reset: boolean }>,
   options?: ApiOptions,
 ) {
   return adminMutate<PartnerEmailTemplate>(

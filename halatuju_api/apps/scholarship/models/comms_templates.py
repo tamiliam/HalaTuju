@@ -15,10 +15,10 @@ from django.db import models
 class PartnerEmailTemplate(models.Model):
     """One of the five partner emails: its wording AND its on/off switch.
 
-    Enablement is a property of the TEMPLATE, not of an (organisation, kind) pair —
-    owner ruling 2026-07-26: *"if the email template is active, it goes out to all
-    qualifying partners. It is either, or."* So there is exactly one row per kind and
-    no per-organisation selection anywhere in this feature.
+    Enablement is a property of the TEMPLATE ROW — owner ruling 2026-07-26: *"if the email
+    template is active, it goes out to all qualifying partners. It is either, or."* Since TD-966
+    (12 Dec 2026) the row is the one the SENDING organisation uses: its own copy, else the platform
+    default (organisation NULL) — so the switch an organisation sees is the switch that governs it.
 
     `body` is plain text with `{placeholder}` tokens (the allowlist per kind lives in
     `partner_comms.KINDS`); blank lines are paragraph breaks. Rendering wraps it in the
@@ -94,7 +94,15 @@ class PartnerEmailTemplate(models.Model):
         'invite_admin', 'invite_reviewer', 'invite_source', 'invite_sponsor', 'invite_mentor',
     })
 
-    kind = models.CharField(max_length=32, choices=KIND_CHOICES, unique=True)
+    # TD-966 (owner choice (c), 8 Dec 2026; built 12 Dec 2026): NULL = the PLATFORM DEFAULT, which only a
+    # super edits; a row with an organisation is THAT organisation's own copy, made on its first save
+    # (copy of the text it was reading). Every lookup goes through `partner_templates.template_for`:
+    # the organisation's copy, else the default; `enabled` is read from the SAME row. CASCADE, as
+    # `LetterTemplate`: a copy is the organisation's own wording and means nothing without it.
+    organisation = models.ForeignKey(
+        'courses.PartnerOrganisation', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='partner_email_templates')
+    kind = models.CharField(max_length=32, choices=KIND_CHOICES)
     enabled = models.BooleanField(default=False)
     subject = models.CharField(max_length=255)
     body = models.TextField()
@@ -105,6 +113,13 @@ class PartnerEmailTemplate(models.Model):
     class Meta:
         db_table = 'partner_email_templates'
         ordering = ['kind']
+        constraints = [
+            models.UniqueConstraint(fields=['organisation', 'kind'],
+                                    condition=models.Q(organisation__isnull=False),
+                                    name='partner_email_tpl_org_kind_uniq'),
+            models.UniqueConstraint(fields=['kind'], condition=models.Q(organisation__isnull=True),
+                                    name='partner_email_tpl_default_kind_uniq'),
+        ]
 
     def __str__(self):
         return f'{self.kind} ({"on" if self.enabled else "off"})'

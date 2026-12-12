@@ -176,7 +176,12 @@ class AdminSponsorshipListView(_AdminBase):
     Role gate (TD-153 b, 2026-09-30): the SPONSORS surface's four roles. No page calls this list;
     the same sponsor ↔ student ↔ amount rows reach the console through the sponsor detail
     (`AdminSponsorDetailView`), which is gated super / org_admin / admin / finance. qc, reviewer
-    and partner are refused, as on that page."""
+    and partner are refused, as on that page.
+
+    S6e part 1a-E (12 Dec 2026, docs/decisions.md): `?application=<id>` NARROWS the same rows to one
+    scholar, for the scholar file's Sponsorship tab (its Sponsors block). Same door, same fence, same
+    fields: it never widens. Not digits is 400 `bad_application`; another organisation's id is an
+    empty list, the same answer as a scholar nobody funds, so it confirms nothing."""
     def get(self, request):
         admin = self.get_admin(request)
         if not admin:
@@ -190,4 +195,10 @@ class AdminSponsorshipListView(_AdminBase):
         st = request.query_params.get('status')
         if st:
             qs = qs.filter(status=st)
+        one = request.query_params.get('application')
+        if one is not None:
+            if not (one.isascii() and one.isdigit() and len(one) < 10):
+                return Response({'error': 'bad_application', 'code': 'bad_application'},
+                                status=status.HTTP_400_BAD_REQUEST)
+            qs = qs.filter(application_id=int(one))     # inside the org fence above, never instead of it
         return Response({'sponsorships': [_sponsorship_dict(s) for s in qs]})

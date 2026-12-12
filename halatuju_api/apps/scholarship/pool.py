@@ -192,6 +192,16 @@ def sponsor_portfolio_status(application):
     return 'on_track'
 
 
+def profile_published(application):
+    """THE ONE HOME of "this sponsor profile is published" (S6e part 1a-B; Wipe Guard, 11 Dec 2026): the
+    anonymised write-up an admin reviewed and published (`publish_profile_to_pool`). A draft, an unreviewed
+    or a reopened (`reopen` sets `anon_published` back to False) profile is NOT published. `is_pool_eligible`
+    and a mentor's scholar file (`scholars.mentor_file_payload`) read it; the pool querysets below are the SQL
+    form of the same flag (`sponsor_profile__anon_published=True`)."""
+    sp = getattr(application, 'sponsor_profile', None)
+    return sp is not None and bool(sp.anon_published)
+
+
 def is_pool_eligible(application):
     """A single application is poolable iff its SponsorProfile is anon-published, it is in
     the QC-cleared ``recommended`` stage, AND it has an active share_with_sponsors consent.
@@ -202,8 +212,7 @@ def is_pool_eligible(application):
     they have left the discovery pool. Publishing is bound to the QC-Accept transition
     (``publish_profile_to_pool``); this status check is the belt-and-suspenders read gate so a
     stray publish can never leak a not-yet-cleared case."""
-    sp = getattr(application, 'sponsor_profile', None)
-    if sp is None or not sp.anon_published:
+    if not profile_published(application):
         return False
     if application.status != 'recommended':
         return False

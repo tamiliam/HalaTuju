@@ -27,10 +27,11 @@ from rest_framework.response import Response
 
 from apps.courses import public as courses_public
 
-from .. import activity, activity_people, mentor_desk, mentoring, scholars, surface_gates
+from .. import (activity, activity_people, mentor_desk, mentoring, payments_chain, scholars,
+                 scholars_filters, surface_gates)
 from ..maintenance_scope import has_file, is_in_maintenance
 from ..models import SemesterResult, StudentActivity
-from .base import LOOK_UP, _AdminBase, may_hold, note_rights, scholars_scope
+from .base import LOOK_UP, _AdminBase, may_hold, note_rights, reads_application, scholars_scope
 
 
 def _staff_names(emails):
@@ -51,6 +52,51 @@ def _int(value, default, lo, hi):
     return max(lo, min(hi, n))
 
 
+#: S6e part 1 (owner Q1, 11 Dec 2026): the list keys a MENTOR-ONLY caller is not served — the facts their
+#: file does not show them (`scholars.MENTOR_FILE_KEYS`): a hold is a payment fact, the sub-state carries it,
+#: the last activity is the Activity tab's. The tiles that count those go too. S6e part 1a-A (owner, 11 Dec
+#: 2026, an approved widening; docs/decisions.md): the results-due date (`next_due`) is served again.
+MENTOR_ROW_DROP = ('status', 'maintenance_substate', 'is_on_hold', 'pending_review', 'last_activity_at')
+MENTOR_SUMMARY_DROP = ('on_hold', 'probation', 'ready_to_close')
+#: S6e part 1 review L3: the only `?sort=` keys a MENTOR-ONLY caller may use — the columns they are served
+#: (name, CGPA, #id; S6e part 1a-A: results due, year and last met — THEIR OWN meetings, `last_met`). The last
+#: activity is not theirs, so neither is its order; anything else falls back to `scholars.DEFAULT_SORT`.
+MENTOR_SORTS = ('name', '-name', 'cgpa', '-cgpa', 'id', '-id', 'due', '-due', 'year', '-year', 'met', '-met')
+#: The sorts that read the mentoring (`last_met`): only for a role that sees the Mentoring tab.
+MENTORING_SORTS = ('met', '-met')
+#: The one `?mentoring=` filter a MENTOR-ONLY caller may use (S6e part 1a-A, plan 3a: "a mentor gets Asked
+#: for help only"); every other value is ignored for them.
+MENTOR_MENTORING = ('asked_for_help',)
+
+
+def _digits(value):
+    """A `?mentor=` / `?intake=` value as an int, or None (anything else is ignored, never an error)."""
+    text = (value or '').strip()
+    return int(text) if text.isdigit() and len(text) < 10 else None
+
+
+def _s6e_narrowed(qs, q, *, staff, sees_mentors, lines, overdue):
+    """S6e part 1a-A: the Intake, Results (a standing word), Mentor and rhythm filters.
+    ⚠ `?mentor=` is for an ADMIN who sees the Mentoring tab only: a mentor-only caller's is IGNORED (their list
+    is their own scholars, `_fenced`; it never names another mentor's). The rhythm reads `last_met`, which for a
+    mentor-only caller is their OWN meetings (`scholars.annotate`), so it cannot reveal anyone else's dates.
+    S6e part 1c: an admin WITHOUT the Mentoring read who mentors may name THEMSELVES (`_own_mentees`): the
+    view then passes `sees_mentors` for that narrowed list only (their own current scholars)."""
+    intake = _digits(q.get('intake'))
+    if intake is not None:
+        qs = qs.filter(intake_year=intake)
+    word = q.get('standing', '')
+    if word in scholars_filters.STANDING_FILTERS:
+        qs = scholars_filters.standing_q(qs, word, lines, overdue)
+    mentor_id = _digits(q.get('mentor')) if staff and sees_mentors else None
+    if mentor_id is not None:
+        qs = qs.filter(scholars_filters.mentor_q(mentor_id))
+    rhythm = q.get('rhythm', '')
+    if sees_mentors and rhythm in scholars_filters.RHYTHM_FILTERS:
+        qs = scholars_filters.rhythm_filter(qs, rhythm)
+    return qs
+
+
 class _ScholarsBase(_AdminBase):
     """The fence for every Scholars endpoint. ⚠ A MENTOR LOGIN reaches a view only on the methods it
     lists in `mentor_methods` (`get_admin`): the READ views list `('get',)` (S1-h), the writes nothing."""
@@ -68,8 +114,23 @@ class _ScholarsBase(_AdminBase):
     def _fenced(self, qs, admin, scope):
         qs = self._org_scoped(qs, admin)
         if scope == 'mentor':     # S1-h: ONLY their current students (`mentor_desk.current_assignments`)
-            qs = qs.filter(pk__in=[a.application_id for a in mentor_desk.current_assignments(admin)])
+            qs = qs.filter(pk__in=list(self._mentees(admin)))
         return qs
+
+    def _mentees(self, admin):
+        """``{application id: assignment}`` — the caller's CURRENT scholars (`mentor_desk.current_assignments`,
+        the `mentor_of` gate), read ONCE per request (a view instance serves one request); empty, and no read,
+        for someone who does not mentor now."""
+        if getattr(self, '_mentee_rows', None) is None:
+            self._mentee_rows = {a.application_id: a for a in mentor_desk.current_assignments(admin)}
+        return self._mentee_rows
+
+    def _mentor_path(self, admin, app_id):
+        """S6e part 1c (owner, 12 Dec 2026): the caller's CURRENT assignment on ``app_id`` — IN EITHER SCOPE —
+        or None. A `scholars` holder who mentors this scholar now gets, for THIS scholar only, what a mentor-
+        scope seat gets (the Mentoring tab's read, the Growth tab and its review, logging a meeting) where their
+        keys give less; it never narrows a key's answer and never reaches another scholar or an ended mentee."""
+        return self._mentees(admin).get(app_id)
 
     @staticmethod
     def _as_mentor(admin):
@@ -78,21 +139,26 @@ class _ScholarsBase(_AdminBase):
         every tab of their own current student's file."""
         return scholars_scope(admin) == 'mentor'
 
-    def _file_for(self, request, pk, *, mentor_may_write=False):
+    def _file_for(self, request, pk, *, mentor_may_write=False, mentor_hidden=False):
         """`(app, admin, error)`: the application IFF it has a file AND this admin may read it.
         Cross-org, unknown and no-file are all 404 — the same answer, so none confirms a record.
         ``mentor_may_write`` (S5): ONLY the activity POST passes it — a caller in the mentor scope then
         passes on to `note_rights` instead of the 403; the 404 for a non-student is untouched. The
-        assignment found is kept for `_note_rights`, so the file asks the mentoring once."""
+        assignment found is kept for `_note_rights`, so the file asks the mentoring once.
+        ``mentor_hidden`` (S6e part 1, owner Q1 11 Dec): a door a mentor never reaches (Money, Contract,
+        Letters, Activity; the owner kept Results open, 11 Dec) — the mentor scope gets the SAME 404 as a scholar
+        who is not theirs, before any lookup. Admins (the `scholars` key, mentoring or not) are unchanged."""
         self._mentor_assignment = LOOK_UP
         admin, scope, err = self._scholars_admin(request)
         if err:
             return None, None, err
+        if scope == 'mentor' and mentor_hidden:
+            return None, None, Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
         if scope == 'mentor':
             # S1-h: another mentor's student, an ended assignment, another organisation's file, their
             # own application and an unknown id are ONE 404; then every write on their student is 403
             # (S5: but the activity note, which `note_rights` judges).
-            self._mentor_assignment = mentor_desk.assignment_for(admin, pk)
+            self._mentor_assignment = self._mentor_path(admin, pk)
             if self._mentor_assignment is None:
                 return None, None, Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
             if request.method not in SAFE_METHODS and not mentor_may_write:
@@ -110,7 +176,9 @@ class _ScholarsBase(_AdminBase):
 class AdminScholarListView(_ScholarsBase):
     """GET admin/scholarship/scholars/ — `?programme=` `?closed=1` `?substate=` `?on_hold=1`
     `?search=` `?sort=` `?page=` `?page_size=` `?mentoring=no_mentor|asked_for_help` (S7b)
-    `|mentor_concerned` (S7c).
+    `|mentor_concerned` (S7c). S6e part 1a-A: `?intake=<year>`, `?standing=<standing word>` (besides
+    `below_minimum` / `results_overdue`), `?mentor=<mentor id>` (admins only), `?rhythm=meeting_due|first_meeting
+    |not_met`; sorts `year`, `met` (and `due` for a mentor too).
     Returns `{summary, count, page, page_size, results}`.
     `summary` counts the scoped in-maintenance population (closed or not, it is what the tiles say).
     A mentor (S1-h) lists only their current students."""
@@ -141,28 +209,69 @@ class AdminScholarListView(_ScholarsBase):
         wanted = q.get('standing')
         # S7b: the mentor column, the two Mentoring pills and their counts are for the roles that
         # see the Mentoring tab (`mentoring.may_read_mentoring`, TD-498: a read); for the rest the keys are absent.
-        sees_mentors = scope == 'mentor' or mentoring.may_read_mentoring(admin)
+        reads_tab = scope == 'mentor' or mentoring.may_read_mentoring(admin)
+        # S6e part 1c: the mentor path in the `scholars` scope — an admin without the tab's read who names
+        # THEMSELVES (`?mentor=`, My pending's card) gets a mentor's list of their own current scholars.
+        own = not reads_tab and self._own_mentees(admin, q)
+        sees_mentors = reads_tab or own
         staff = scope != 'mentor'                   # a mentor's "last activity" skips Staff-only rows
-        qs = scholars.filter_rows(scholars.annotate(scoped(closed), with_internal=staff),
-                                  substate=q.get('substate', ''),
-                                  on_hold=q.get('on_hold') == '1',
+        # S6e part 1 review L2: a mentor's "Mentor concerned" (row, tile, filter) counts only the concerns
+        # THEY logged — the Mentoring tab's own rule — never a previous mentor's.
+        concern_of = admin.mentor_id if (own or not staff) else None
+        # S6e part 1a-A: a mentor's Mentoring filter is "Asked for help" only (plan 3a).
+        wanted_mentoring = q.get('mentoring', '')
+        if (own or not staff) and wanted_mentoring not in MENTOR_MENTORING:
+            wanted_mentoring = ''
+        qs = scholars.filter_rows(scholars.annotate(scoped(closed), with_internal=staff,
+                                                    concern_mentor_id=concern_of),
+                                  # S6e part 1: a mentor is never served the sub-state or a hold, so
+                                  # they cannot filter by them either (`MENTOR_ROW_DROP`).
+                                  substate=q.get('substate', '') if staff else '',
+                                  on_hold=staff and q.get('on_hold') == '1',
                                   search=courses_public.people_search_term(request, 'search'),  # TD-421
                                   below=below if wanted == 'below_minimum' else None,
                                   overdue=overdue if wanted == 'results_overdue' else None,
-                                  mentoring=q.get('mentoring', '') if sees_mentors else '')
+                                  mentoring=wanted_mentoring if sees_mentors else '',
+                                  with_ic=staff)    # review M2: a mentor's search never reads the IC
+        qs = _s6e_narrowed(qs, q, staff=staff, sees_mentors=sees_mentors, lines=lines, overdue=overdue)
+        if own:                 # exactly their CURRENT scholars, as a mentor-scope list (`_fenced`)
+            qs = qs.filter(pk__in=list(self._mentees(admin)))
         sort = q.get('sort') or scholars.DEFAULT_SORT
+        if (not staff and sort not in MENTOR_SORTS) or (not sees_mentors and sort in MENTORING_SORTS):
+            sort = scholars.DEFAULT_SORT            # review L3; the last met is the Mentoring tab's
         qs = qs.order_by(*scholars.SORTS.get(sort, scholars.SORTS['name']))
         count = qs.count()
         size = _int(q.get('page_size'), 25, 1, scholars.MAX_PAGE_SIZE)
         page = _int(q.get('page'), 1, 1, max(1, -(-count // size)))
         page_rows = list(qs[(page - 1) * size:page * size])
-        summary = scholars.summary(scholars.annotate(scoped(None), with_internal=staff), below, overdue)
+        # S6e part 1c: `intakes`, the years this caller may filter by, ride on the tiles' one query.
+        summary, intakes = scholars.summary_with_intakes(scholars.annotate(
+            scoped(None), with_internal=staff, concern_mentor_id=concern_of), below, overdue)
         results = scholars.rows(page_rows)
-        if not sees_mentors:
+        if not reads_tab:       # the tiles count the whole list: never for the mentor path (`own`)
             summary = {k: v for k, v in summary.items() if k not in scholars.MENTORING_KEYS}
+        if not sees_mentors:
             results = [{k: v for k, v in r.items() if k not in scholars.MENTORING_ROW_KEYS} for r in results]
+        if not staff:
+            # S6e part 1 (owner Q1): the mentor's rows lose what their file does not show (hold, sub-state,
+            # status, a result awaiting review, the last activity; S6e 1a-A serves the due date again) and gain
+            # the scholar's phone for the row's Call button, exactly as My students serves it (`mentor_desk.contact_of`).
+            # Every row here is their current scholar (`_fenced`), so the row's Log a meeting needs no flag.
+            phones = {a.pk: mentor_desk.contact_of(a)['phone'] for a in page_rows}
+            summary = {k: v for k, v in summary.items() if k not in MENTOR_SUMMARY_DROP}
+            results = [{**{k: v for k, v in r.items() if k not in MENTOR_ROW_DROP}, 'phone': phones[r['id']]}
+                       for r in results]
+        # S6e part 1c (d): the scope the list was served in, the rows this caller mentors NOW among the page, and
+        # whether the SEAT mentors anyone now (review: not just on this page or filter; the one cached read).
+        mine = [a.pk for a in page_rows if not staff or a.pk in self._mentees(admin)]
         return Response({'summary': summary, 'count': count, 'page': page, 'page_size': size,
-                         'results': results})
+                         'results': results, 'scope': scope, 'intakes': intakes,
+                         'acts_as_mentor': bool(self._mentees(admin)), 'mentee_ids': mine})
+
+    def _own_mentees(self, admin, q):
+        """True when `?mentor=` names the caller's OWN mentor record and they mentor now (`mentor_of`)."""
+        wanted = _digits(q.get('mentor'))
+        return wanted is not None and wanted == admin.mentor_id and mentor_desk.mentor_of(admin) is not None
 
 
 class AdminScholarFileView(_ScholarsBase):
@@ -176,17 +285,41 @@ class AdminScholarFileView(_ScholarsBase):
         if err:
             return err
         as_mentor = self._as_mentor(admin)
-        body = scholars.file_payload(app, with_internal=not as_mentor)
-        if not (as_mentor or mentoring.may_read_mentoring(admin)):  # S7b: the Mentoring tab's readers' only
+        # S6e part 1c: this scholar's CURRENT mentor, in either scope (never an ended one, never another's).
+        mentors = as_mentor or self._mentor_path(admin, app.pk) is not None
+        reads_tab = not as_mentor and mentoring.may_read_mentoring(admin)
+        if as_mentor:
+            # S6e part 1 (owner Q1): an allowlist — Overview's contact, latest result and help asked, the
+            # mentor card; never money, contract, letters or the activity (`scholars.MENTOR_FILE_KEYS`).
+            body = {**scholars.mentor_file_payload(app, admin.mentor_id), **mentor_desk.contact_of(app)}
+        else:
+            body = scholars.file_payload(app)
+            # S6e part 1c (g): the phone and email ONLY to whoever reads them today — the scholar's current
+            # mentor (My students, `contact_of`) or the Applications read of this case (the case detail's
+            # contact, `reads_application`). The `scholars` key alone does not add them.
+            if mentors or reads_application(admin, app):
+                body.update(mentor_desk.contact_of(app))
+        if not (mentors or reads_tab):      # S7b: the Mentoring tab's readers' only (S6e 1c: and the mentor's)
             body = {k: v for k, v in body.items() if k not in ('mentor', 'asked_for_help')}
-        writes = not as_mentor
+        # S6e part 1c (g): the intake for all; the next meeting due and the concern chip for the tab's readers
+        # (the list's admin rule) or the mentor (their own meetings and concerns only, the mentor list's rule).
+        body.update(scholars_filters.file_rhythm(app, mentor_id=None if reads_tab else admin.mentor_id,
+                                                 mentoring=mentors or reads_tab))
         notes = self._note_rights(admin, app)       # S5: the activity POST's own rule, a mentor's too
-        can_write = writes and self._can_review_app(admin, app)
-        return Response({**body, 'mentor_view': as_mentor, 'controls': scholars.controls(
+        # S6e 1c round 2 (M1): the ONE answer to "is this seat the scholar's CURRENT mentor?" (the list's
+        # `mentee_ids` meaning), so the web draws the mentor's controls from it and never guesses.
+        body['is_your_mentee'] = mentors
+        if as_mentor:
+            # S6e part 1 review L1: every offer off, no close refusal, and no money read to work one out;
+            # only the activity note, which a mentor still adds (S5), is served as its door.
+            return Response({**body, 'mentor_view': True,
+                             'controls': scholars.mentor_controls(app, can_write_activity=bool(notes.kinds))})
+        can_write = self._can_review_app(admin, app)
+        return Response({**body, 'mentor_view': False, 'controls': scholars.controls(
             app, can_write=can_write,
             can_close=can_write and surface_gates.may_manage_applications(admin),   # TD-921: the close door
-            can_hold=writes and may_hold(admin, app),            # S4: the offer equals the door
-            can_review_results=writes and self._may_write_file(admin, app),
+            can_hold=may_hold(admin, app),                       # S4: the offer equals the door
+            can_review_results=self._may_write_file(admin, app),
             can_write_activity=bool(notes.kinds), can_mark_staff_only=notes.may_mark_staff_only)})
 
 
@@ -210,15 +343,18 @@ class AdminScholarMoneyView(_ScholarsBase):
     """GET admin/scholarship/scholars/<pk>/money/ — the file's Money tab (S5a): award, paid,
     remaining and her last releases by the Payments rules (`scholar_money`), all as strings, plus
     her spending this term by category ONLY for a viewer holding the `spending` permission (the
-    key is absent otherwise). Read-only, so a closed file reads the same."""
+    key is absent otherwise). Read-only, so a closed file reads the same. S6e part 1a-E (owner ruling 1,
+    12 Dec 2026): every tranche for a View-scholars reader; its payment run and reference only with
+    the payment runs read (`payments_chain.may_read`)."""
     mentor_methods = ('get',)
 
     def get(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         from .. import scholar_money
-        return Response(scholar_money.money_payload(app, may_see_spending=admin.has_perm('spending')))
+        return Response(scholar_money.money_payload(app, may_see_spending=admin.has_perm('spending'),
+                                                    may_see_runs=payments_chain.may_read(admin)))
 
 
 class AdminScholarContractView(_ScholarsBase):
@@ -229,7 +365,7 @@ class AdminScholarContractView(_ScholarsBase):
     mentor_methods = ('get',)
 
     def get(self, request, pk):
-        app, _admin, err = self._file_for(request, pk)
+        app, _admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         from .. import scholar_money
@@ -285,22 +421,19 @@ class AdminScholarActivityView(_ScholarsBase):
     `{code}` on bad_kind (a kind outside the caller's) / staff_only_not_allowed (a literal
     `internal: true` without the "Staff only" right is refused; any other value is not treated as Staff only) / empty_body / too_long.
 
-    A mentor (S1-h) reads the log WITHOUT the "Staff only" rows (`internal`) — they are not staff — and
-    the counts leave them out too; the P1 actor rule (`activity_people`) serves them no known email.
+    A mentor-scope seat does not read the log (S6e part 1, owner Q1: `mentor_hidden`, the one 404).
     S5: the mentor of this scholar NOW (a mentor login, or staff mentoring them — a View scholars holder
     too, Q5) adds a plain note, never "Staff only" (`mentor_desk.add_own_note`, re-checked under the
     lock: an End that commits first refuses it with 404). The ONLY scholar view with a mentor write."""
     mentor_methods = ('get', 'post')
 
     def get(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
+        # S6e part 1c: a mentor-scope seat never gets here (`mentor_hidden`), so no mentor reading of the log.
         qs = StudentActivity.objects.filter(application=app).order_by('-created_at', '-id')
-        as_mentor = self._as_mentor(admin)
-        if as_mentor:
-            qs = qs.exclude(internal=True)
-        may_mentoring = as_mentor or mentoring.may_read_mentoring(admin)     # TD-498 (A1.10a): a read
+        may_mentoring = mentoring.may_read_mentoring(admin)     # TD-498 (A1.10a): a read
         if not may_mentoring:
             # S7b review fix 2: the mentoring lines name the mentor; a role outside the Mentoring
             # tab (a reviewer, QC) never receives them — under EVERY filter, the counts included.
@@ -318,8 +451,10 @@ class AdminScholarActivityView(_ScholarsBase):
         page = _int(request.query_params.get('page'), 1, 1, max(1, -(-count // size)))
         rows = list(qs[(page - 1) * size:page * size])
         actors = activity_people.Actors(rows, app, may_see_mentors=may_mentoring)
+        runs = payments_chain.may_read(admin)       # S6e owner ruling 1: the run's name, as the Money door
         body = {'count': count, 'page': page, 'page_size': size,
-                'results': [scholars.activity_dict(r, actors, names_only=as_mentor) for r in rows]}
+                'results': [scholars.activity_dict(r, actors, may_see_runs=runs)
+                            for r in rows]}
         if want_counts:
             body['counts'] = counts
         return Response(body)
@@ -355,5 +490,6 @@ class AdminScholarActivityView(_ScholarsBase):
         as_mentor = self._as_mentor(admin)
         actors = activity_people.Actors([row], app,
                                         may_see_mentors=as_mentor or mentoring.may_read_mentoring(admin))
-        return Response(scholars.activity_dict(row, actors, names_only=as_mentor),
+        return Response(scholars.activity_dict(row, actors, names_only=as_mentor,
+                                               may_see_runs=payments_chain.may_read(admin)),
                         status=status.HTTP_201_CREATED)

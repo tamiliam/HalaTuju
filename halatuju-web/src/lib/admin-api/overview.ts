@@ -146,6 +146,8 @@ export interface OverviewLayout {
   updated_at: string | null
 }
 
+export interface OverviewScholarTile { key: string; count: number; filter: Record<string, string | number> }
+
 export interface ProgrammeOverview {
   programme: { code: string; name: string } | null
   generated_at: string
@@ -181,6 +183,10 @@ export interface ProgrammeOverview {
   /** LL1: the AI prediction scoreboard — the same object `verdict-metrics/` serves. Present only
    *  for a reader the server allows; its presence is the permission. */
   ai_prediction?: VerdictMetrics
+  /** S6e: the Scholars section. Present only for a holder of the Scholars key; `mentoring` (row 2) only with the
+   *  Mentoring read, and its `days` is null when the gifts' meeting rhythms differ. Each tile's `filter` is the
+   *  Scholars list's own query (it also carries `programme` / `intake` when the Overview is narrowed). */
+  scholars?: { scholars: OverviewScholarTile[]; mentoring?: { days: number | null; tiles: OverviewScholarTile[] } }
   /** The round the figures were narrowed to, echoed back — `null` when the whole history is shown. */
   intake: OverviewIntake | null
   /** The chosen gift's rounds, newest year first. `[]` when no gift is chosen (the picker hides). */

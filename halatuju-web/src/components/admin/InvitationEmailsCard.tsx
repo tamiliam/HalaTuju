@@ -30,13 +30,16 @@ import PartnerTemplateEditor from '@/components/sources/PartnerTemplateEditor'
  * ⚠ ONE CARD, TWO PLACES (S7b follow-up, 2026-11-01): Organisation → Mentors → Emails mounts this same
  * card with `only={['invite_mentor']}` and a closing `note` — one template, one editor, no copy.
  */
-export default function InvitationEmailsCard({ token, t, only, note }: {
+export default function InvitationEmailsCard({ token, t, only, note, canEdit = false }: {
   token: string | null
   t: (key: string, params?: Record<string, string>) => string
   /** Show only these kinds (the Mentors page's Emails tab: the mentor's invitation). */
   only?: readonly string[]
   /** A closing line under the list (the Mentors page: "Mentors receive no other email"). */
   note?: string
+  /** TD-966: Edit shows only to a holder of Invitations Change (door `invitations`); a View-only
+   *  holder reads the list, since the server would refuse the save. Closed unless told otherwise. */
+  canEdit?: boolean
 }) {
   const [data, setData] = useState<PartnerEmailsPayload | null>(null)
   const [openKind, setOpenKind] = useState<string | null>(null)
@@ -94,13 +97,15 @@ export default function InvitationEmailsCard({ token, t, only, note }: {
                     of its own. Both facts are now stated ONCE, in the header. A caveat repeated
                     down a list stops being read. */}
               </div>
-              <button type="button"
-                onClick={() => setOpenKind(openKind === tpl.kind ? null : tpl.kind)}
-                className="shrink-0 text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline">
-                {t(openKind === tpl.kind ? 'common.cancel' : 'admin.reviewers.emails.edit')}
-              </button>
+              {canEdit && (
+                <button type="button"
+                  onClick={() => setOpenKind(openKind === tpl.kind ? null : tpl.kind)}
+                  className="shrink-0 text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline">
+                  {t(openKind === tpl.kind ? 'common.cancel' : 'admin.reviewers.emails.edit')}
+                </button>
+              )}
             </div>
-            {openKind === tpl.kind && (
+            {canEdit && openKind === tpl.kind && (
               <div className="mt-4">
                 <PartnerTemplateEditor
                   template={tpl} token={token} t={t}

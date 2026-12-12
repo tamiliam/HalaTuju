@@ -34,9 +34,9 @@ def _people_dicts(admin, source_ids):
 
 def _person_dict(admin, person, phone=None):
     """The source's ACTIVE person for the Sources row (one person per source, Invitations I2,
-    2026-11-08), or None. `manageable` is `source_invite.manageable` — the same check the Remove
-    endpoint (`admin/source-users/<id>/revoke/`) enforces, so the row never offers a link the
-    server refuses. `joined_at` is their first sign-in; None while they are still waiting.
+    2026-11-08), or None. `manageable` is `source_invite.manageable_on_sources` (`sources.edit` + the
+    same-organisation fence; TD-964 (ii), 12 Dec 2026) — the same check the Remove endpoint
+    (`admin/source-users/<id>/revoke/`) enforces, so the row never offers a link the server refuses. `joined_at` is their first sign-in; None while they are still waiting.
     `phone` is the person's OWN (their Profile), which the inviting organisation sees (owner,
     2026-10-31) — it moved here with them from the Invitations "Signed in" table."""
     if person is None:
@@ -47,7 +47,7 @@ def _person_dict(admin, person, phone=None):
         'name': person.name,
         'email': person.email,
         'joined_at': person.first_seen_at.isoformat() if person.first_seen_at else None,
-        'manageable': source_invite.manageable(admin, person),
+        'manageable': source_invite.manageable_on_sources(admin, person),
         'phone': phone,
     }
 
@@ -210,14 +210,15 @@ def _source_application_counts():
 
 
 class _SourcesBase(_AdminBase):
-    """Gate for the Sources, partner-email and witness-assignment endpoints: super, admin, or
+    """Gate for the Sources and partner-email endpoints: super, admin, or
     org_admin (owner 2026-07-19 — the Admin role manages sources too). qc/reviewer/partner → 403.
 
     Team tables T5c (P2): the door asks the v2 key `sources.edit` (`may_open`). One gate reads AND
     writes here (list + PATCH share it), so it asks `.edit`, which implies `.view` (P1's convention,
     TD-498 splits it). Same holders as T1's `may_do_admin_work`: super, org_admin, the `admin` label;
     finance and Admins-by-key refused (parity test `test_team_tables_t5c_doors`). Every subclass rides
-    this one door: Sources, Partner emails (`org_emails.py`) and the witness override (`lifecycle.py`).
+    this one door: Sources and Partner emails (`org_emails.py`). The witness override (`lifecycle.py`) left
+it on 12 Dec 2026 (P1, TD-967): it asks the Applications page's own case-write gate and `students.edit`.
 
     A1.10a (TD-498): a READ (GET / HEAD / OPTIONS) asks `sources.view` (`may_read`); every write still
     asks `sources.edit` (`may_open`). Today both keys have the same holders, so nobody moves; once T5g

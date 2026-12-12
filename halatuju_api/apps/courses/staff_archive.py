@@ -190,14 +190,20 @@ def before_delete(caller, admin_id, data):
                      'archived': True, 'login': login})
 
 
-def may_restore(caller, existing):
+def may_restore(caller, existing, *, as_inviter=False):
     """Whether a staff re-invite of ``existing``'s address brings this ARCHIVED row back (`restore`): the
     caller would manage them once back (`manageable_if_restored`: own organisation, a manageable role,
     never a mentor or source login) and they are not a super. Their records are why they were archived,
-    so the footprint does not refuse here (it does for `bring_back`)."""
+    so the footprint does not refuse here (it does for `bring_back`). P2 review round 3: asked as the inviter, the
+    row's earlier role must also sit within the caller's ceiling (`staff_invite_ceiling.within`, by its label),
+    as the switched-off path's `manageable_as_invited` asks: an archived ex-Admin is never re-invited by a holder
+    who could not invite an Admin."""
     from .staff_fence import manageable_if_restored
+    from .staff_invite_ceiling import within
+    from .staff_permissions import label_of
     return (existing is not None and existing.is_archived and not existing.is_super
-            and manageable_if_restored(caller, existing))
+            and manageable_if_restored(caller, existing, as_inviter=as_inviter)   # P2: the invite's own key
+            and (not as_inviter or within(caller, label_of(existing.role))))
 
 
 def _never_mentored(row):

@@ -93,6 +93,10 @@ class MentorAssignment(models.Model):
     ended_by_email = models.CharField(max_length=254, blank=True, default='')
     end_reason = models.TextField(blank=True, default='')
     emailed_student = models.BooleanField(default=False)
+    #: S6e (owner, 11 Dec 2026): the short handover note written when this mentoring is CHANGED or ENDED
+    #: (by whoever makes the change). Read ONLY by the mentor who now holds the scholar (`handover.note_for`)
+    #: and by admins with the Mentoring read; never served to a sponsor or the scholar, never logged.
+    handover_note = models.TextField(blank=True, default='', db_default='')
 
     class Meta:
         db_table = 'mentor_assignments'

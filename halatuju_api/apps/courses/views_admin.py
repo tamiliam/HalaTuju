@@ -341,6 +341,11 @@ class AdminRoleView(PartnerAdminMixin, APIView):
             # S7d: a staff member who also mentors NOW (an active mentor record) gets My students in
             # their menu; their landing does not change. A mentor login reads its role instead.
             'mentoring': admin.mentors_now,
+            # S6e part 1 (additive; no other key changes): True when the caller mentors NOW with the switch
+            # "Mentor assigned students" on — the same two tests as `scholarship.mentor_desk.mentor_of`, the
+            # gate of the Scholars page's mentor scope (pinned equal in test_s6e_mentor_scholars), so the
+            # menu can show the mentor's Scholars entry; False when switched off.
+            'mentor_scholars': bool(admin.mentors_now and staff_permissions.mentor_assigned_on(admin)),
             # Team tables T1: the tables this person sits in (`staff_tables.tables`; S6b: the stored
             # membership) — the menu, the page guards, the landing and the Guide read them.
             'tables': list(staff_tables.tables(admin)),
@@ -589,7 +594,8 @@ def _scholarship_staff_modules():
     """The ONE courses → scholarship import for the staff rules (code standards count the statement)."""
     from apps.scholarship import public as scholarship_public
     return (scholarship_public.staff_footprint, scholarship_public.staff_lifecycle, scholarship_public.mentoring,
-            scholarship_public.staff_mentor, scholarship_public.invitations, scholarship_public.staff_work)   # M1a: + the last two
+            scholarship_public.staff_mentor, scholarship_public.invitations, scholarship_public.staff_work,
+            scholarship_public.staff_permissions_admin)   # M1a: + invitations, staff_work; P2: + the ceiling rule
 
 
 def scholarship_staff():

@@ -73,7 +73,7 @@ export {
   assignMentor, endMentoring, getScholarMentoring, handleMentorConcern, logMentoringMeeting,
 } from './admin-api/mentoring'
 export type {
-  AssignableMentor, CurrentMentor, MeetingMode, MentoringMeeting, PastMentor, ScholarMentoring, StaffRef,
+  AssignableMentor, CurrentMentor, MeetingMode, MentoringMeeting, MentoringRhythm, PastMentor, ScholarMentoring, StaffRef,
 } from './admin-api/mentoring'
 
 // Programme -> Announcements (student maintenance S8).
@@ -97,12 +97,10 @@ export type {
 } from './admin-api/surveys'
 
 // A mentor's own students (student maintenance S7c).
-export { getMyStudent, getMyStudents, logMyMeeting } from './admin-api/mentorDesk'
-export type { MyMeeting, MyStudent, MyStudentCard, MyStudentResult, MyStudents } from './admin-api/mentorDesk'
 
 // The referral organisations a student arrives through, and witness assignment.
-export { getOrgs, getSources, getSourceNames, updateSource, assignWitness } from './admin-api/sources'
-export type { OrgItem, SourceItem, SourcePerson } from './admin-api/sources'
+export { getOrgs, getSources, getSourceNames, updateSource, assignWitness, getWitnessChoices } from './admin-api/sources'
+export type { OrgItem, SourceItem, SourcePerson, WitnessChoice } from './admin-api/sources'
 
 // The partner, reviewer, invitation and sponsor e-mail templates an officer authors.
 export {
@@ -284,7 +282,7 @@ export type {
   OverviewFunnel, OverviewMoney, OverviewAttention, OverviewWeekCount, OverviewMonthCount,
   OverviewMoneyMonth, OverviewStudentWeek, OverviewStudentOverall, OverviewCategory,
   OverviewBand, OverviewMyCase, OverviewQcCase, OverviewPace, OverviewIntake, OverviewLayoutRow,
-  OverviewLayout, OverviewLayoutScope, OverviewLayoutSource, ProgrammeOverview,
+  OverviewLayout, OverviewLayoutScope, OverviewLayoutSource, OverviewScholarTile, ProgrammeOverview,
 } from './admin-api/overview'
 
 // The officer's sponsor-spending screen.
@@ -301,7 +299,7 @@ export {
   getScholarResults, reviewScholarResult, getScholarMoney, getScholarContract,
 } from './admin-api/scholars'
 export type {
-  ScholarStanding, ScholarResult, ScholarGift, ScholarRow, ScholarSummary,
+  ScholarStanding, ScholarResult, ScholarGift, ScholarRow, ScholarListRow, ScholarSummary,
   ScholarList, ScholarListQuery, ScholarFile, ActivityKind, ScholarActivity, ScholarActivityPage,
   ActivityActor, ActivityShow,
   ScholarControls, ScholarResultRow, ScholarMoney, ScholarContract, ScholarContractParty,

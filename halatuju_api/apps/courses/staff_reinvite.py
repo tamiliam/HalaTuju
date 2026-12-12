@@ -43,7 +43,7 @@ def is_withdrawn(sub, supabase_user):
         and supabase_admin.link_refusal(sub, email) is None)
 
 
-def may_reuse(caller, existing):
+def may_reuse(caller, existing, *, as_inviter=False):
     """Whether a re-invite of ``existing``'s address may bring the row back instead of a 409.
 
     ⚠ NEVER A REVOKED WORKER (review H1). `first_seen_at` NULL is "not recorded" for everybody
@@ -59,9 +59,9 @@ def may_reuse(caller, existing):
     from .views_admin import scholarship_staff
     if existing is not None and existing.is_archived:   # M1a: an archived row comes back by `restore`
         from .staff_archive import may_restore
-        return may_restore(caller, existing)
+        return may_restore(caller, existing, as_inviter=as_inviter)
     if not (existing is not None and not existing.is_active and existing.first_seen_at is None
-            and not existing.is_super and manageable_as_invited(caller, existing)):
+            and not existing.is_super and manageable_as_invited(caller, existing, as_inviter=as_inviter)):
         return False
     staff_footprint, _ = scholarship_staff()
     return not staff_footprint.has_footprint(existing)

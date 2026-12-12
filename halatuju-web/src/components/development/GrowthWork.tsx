@@ -10,10 +10,10 @@ const LINK = 'inline-flex min-h-11 items-center text-sm font-medium text-primary
 type T = (k: string, vars?: Record<string, string>) => string
 
 /**
- * One scholar's development modules and their work — the scholar file's Growth tab (staff) and the mentor's
- * My students page share it (student maintenance S10). Read-only: lessons read x of y, the task and what they
- * sent, the review, "Late". ``openFile`` opens an uploaded task (the file's Growth tab: the scholar file's door; the
- * mentor's desk: its own door). ``progressLinks`` adds a link to the module's Progress page (staff only).
+ * One scholar's development modules and their work — the scholar file's Growth tab, for the team and the scholar's
+ * mentor (student maintenance S10; S6e part 1c-web retired My students, its other caller). Read-only: lessons read
+ * x of y, the task and what they sent, the review, "Late". ``openFile`` opens an uploaded task (the scholar file's
+ * door, `scholars/<pk>/development/<mid>/file/`). ``progressLinks`` adds a link to the module's Progress page (staff only).
  */
 export default function GrowthWork({ rows, t, openFile, progressLinks }: {
   rows: WorkRow[]; t: T; openFile?: (row: WorkRow) => void; progressLinks?: boolean

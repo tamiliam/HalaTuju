@@ -298,7 +298,9 @@ class TestRefusals(_Base):
                 self.assertEqual(authed_client(who).get(tab(self.app.id)).status_code,
                                  404 if who.role == 'mentor' else 403)
                 self.assertEqual(self.assign(self.kavitha, caller=who).status_code, 403)
-                self.assertEqual(self.meet(caller=who).status_code, 403)
+                # S6e review 1 (owner, M1): a mentor login may log a meeting with its own current student
+                # from Scholars, so here too the answer is the 404 for "not your student".
+                self.assertEqual(self.meet(caller=who).status_code, 404 if who.role == 'mentor' else 403)
         self.assertEqual(MentorAssignment.objects.count(), 0)
         self.assertEqual(self.assign(self.kavitha, caller=self.officer).status_code, 200)
         self.assertTrue(authed_client(self.officer).get(tab(self.app.id)).json()['can_act'])

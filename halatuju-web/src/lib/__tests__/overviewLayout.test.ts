@@ -16,9 +16,9 @@ const rows = (): LayoutRow[] => SECTION_KEYS.map((key) => ({ key, on: true }))
 const keysOf = (list: readonly LayoutRow[]) => list.map((r) => r.key)
 
 describe('SECTION_KEYS — the catalogue, and nothing outside it', () => {
-  it('is the six customisable widgets in the platform default order, ai_prediction last (e11)', () => {
+  it('is the seven customisable widgets in the platform default order, scholars last (S6e; ai_prediction was last in e11)', () => {
     expect(SECTION_KEYS.slice()).toEqual([
-      'funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction',
+      'funnel', 'money', 'attention', 'applications_series', 'money_series', 'ai_prediction', 'scholars',
     ])
   })
 
@@ -71,12 +71,12 @@ describe('isDirty', () => {
 describe('moveItem', () => {
   it('moves a middle row up', () => {
     expect(keysOf(moveItem(rows(), 2, -1)))
-      .toEqual(['funnel', 'attention', 'money', 'applications_series', 'money_series', 'ai_prediction'])
+      .toEqual(['funnel', 'attention', 'money', 'applications_series', 'money_series', 'ai_prediction', 'scholars'])
   })
 
   it('moves a middle row down', () => {
     expect(keysOf(moveItem(rows(), 1, 1)))
-      .toEqual(['funnel', 'attention', 'money', 'applications_series', 'money_series', 'ai_prediction'])
+      .toEqual(['funnel', 'attention', 'money', 'applications_series', 'money_series', 'ai_prediction', 'scholars'])
   })
 
   /* ⚠ THE ENDS ARE HARMLESS AS WELL AS DISABLED — a refused move returns the list unchanged
@@ -100,13 +100,13 @@ describe('reorderByDrop', () => {
   it('drops a row BEFORE a target that is above it', () => {
     // money_series (fifth of six) onto money (index 1) → it lands at index 1.
     expect(keysOf(reorderByDrop(rows(), 'money_series', 'money')))
-      .toEqual(['funnel', 'money_series', 'money', 'attention', 'applications_series', 'ai_prediction'])
+      .toEqual(['funnel', 'money_series', 'money', 'attention', 'applications_series', 'ai_prediction', 'scholars'])
   })
 
   it('drops a row AFTER a target that is below it', () => {
     // funnel (first) onto attention (index 2) → it lands where attention was.
     expect(keysOf(reorderByDrop(rows(), 'funnel', 'attention')))
-      .toEqual(['money', 'attention', 'funnel', 'applications_series', 'money_series', 'ai_prediction'])
+      .toEqual(['money', 'attention', 'funnel', 'applications_series', 'money_series', 'ai_prediction', 'scholars'])
   })
 
   /* ⚠⚠ THE SAME REFERENCE COMES BACK ON A NO-OP, and that is the assertion — a new array with

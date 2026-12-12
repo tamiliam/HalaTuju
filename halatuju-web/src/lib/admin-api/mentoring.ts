@@ -91,6 +91,17 @@ export interface ScholarMentoring {
   concern?: { count: number; raised_at: string } | null
   /** Only on an assign's answer: whether "You have a mentor" went. */
   emailed?: boolean | null
+  /** S6e: the note the previous mentor's change / end left for the CURRENT one ('' or absent: none). */
+  handover_note?: string
+  /** S6e part 1: the CURRENT mentor's own meeting door (the mentor's body only; absent for the keys' tab). */
+  can_log_meeting?: boolean
+}
+
+/** S6e 1c (g): the tab's rhythm strip facts, as the scholar FILE serves them (the tab's own payload has none):
+ *  `last_met` (a mentor's own meetings, mentor scope) and `next_meeting_due` (the Mentoring readers and the mentor). */
+export interface MentoringRhythm {
+  last_met?: string | null
+  next_meeting_due?: string | null
 }
 
 const base = (id: number) => `/api/v1/admin/scholarship/scholars/${id}/mentoring/`
@@ -102,7 +113,8 @@ export async function getScholarMentoring(id: number, options?: ApiOptions) {
 /** Assign or change. Refusals arrive as `code`: mentor_not_found, mentor_inactive, own_application,
  *  already_assigned, file_closed, conflict, too_long. */
 export async function assignMentor(
-  id: number, body: { mentor_id: number; reason: string; email_student: boolean }, options?: ApiOptions,
+  id: number, body: { mentor_id: number; reason: string; email_student: boolean; handover_note?: string },
+  options?: ApiOptions,
 ) {
   return adminMutate<ScholarMentoring>(`${base(id)}assign/`, 'POST', body, options)
 }
@@ -112,7 +124,7 @@ export async function handleMentorConcern(id: number, options?: ApiOptions) {
   return adminMutate<ScholarMentoring>(`${base(id)}handle-concern/`, 'POST', {}, options)
 }
 
-export async function endMentoring(id: number, body: { reason: string }, options?: ApiOptions) {
+export async function endMentoring(id: number, body: { reason: string; handover_note?: string }, options?: ApiOptions) {
   return adminMutate<ScholarMentoring>(`${base(id)}end/`, 'POST', body, options)
 }
 
@@ -120,7 +132,8 @@ export async function endMentoring(id: number, body: { reason: string }, options
  *  bad_mode, bad_minutes, notes_required, too_long, no_mentor, file_closed. */
 export async function logMentoringMeeting(
   id: number,
-  body: { met_on: string; mode: MeetingMode; minutes: number | null; notes: string; next_step: string },
+  // S6e 1c (f): `concern` ("I am worried") is read only for the scholar's CURRENT mentor (a mentor entry).
+  body: { met_on: string; mode: MeetingMode; minutes: number | null; notes: string; next_step: string; concern?: boolean },
   options?: ApiOptions,
 ) {
   return adminMutate<ScholarMentoring>(`${base(id)}sessions/`, 'POST', body, options)
