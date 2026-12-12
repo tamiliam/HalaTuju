@@ -66,6 +66,8 @@ ACCEPTED = (
     ('SALARY July 2026', (2026, 7)), ('GAJI Julai 2026', (2026, 7)), ('Gaji bulan Julai 2026', (2026, 7)),
     ('Salary 31 July 2026', (2026, 7)), ('Gaji 31 Julai 2026', (2026, 7)), ('Gaji 1-31 Julai 2026', (2026, 7)),
     ('31 July 2026\nSALARY', (2026, 7)), ('31 July\n2026 SALARY', (2026, 7)), ('31\nJulai 2026\nGAJI', (2026, 7)),
+    ('31/07/2026 SALARY', (2026, 7)), ('31/7/2026 Gaji', (2026, 7)), ('31-07-2026 GAJI', (2026, 7)),
+    ('31.07.2026 staff salary 1,500.00', (2026, 7)), ('Bagi 31/07/2026 gaji', (2026, 7)),
     ('SALARY\n31 July 2026', (2026, 7)), ('GAJI\nJulai 2026', (2026, 7)),
 )
 #: Not a wage paid: each has a voucher title, a payee, a month and an amount.
@@ -74,7 +76,9 @@ REFUSED = (
     'Julai 2026 pinjaman gaji', 'Julai 2026 bantuan gaji', 'Julai 2026 bonus gaji', 'Julai 2026 tunggakan gaji',
     '31 July 2026 SALARY REPORT', 'July 2026 salary processing fee', 'July 2026 salary survey',
     '31 July 2026 OFFICE ITEMS', '31 July 2026 TRANSPORT', 'No. Gaji 12345', '31 July 2026 No. Gaji 12345',
-    'Date 31 July 2026 salary', 'Ref 07/2026 SALARY', 'PV-07/2026 SALARY', '31/07/2026 SALARY',
+    'Date 31 July 2026 salary', 'Ref 07/2026 SALARY', 'PV-07/2026 SALARY', '31/13/2026 SALARY',
+    'PV-31/07/2026 SALARY', 'Ref 31/07/2026 SALARY', 'Date 31/07/2026 SALARY', 'Paid on 31/07/2026 SALARY',
+    '1 07/2026 SALARY', '31/07/2026 SALARY REPORT', '31/07/2026 SALARY ADVANCE', '31/07/2026 OFFICE ITEMS',
     'Kontrak hingga 31 Julai 2026 gaji', 'Contract Jan 2026 to July 2026 salary',
 )
 
@@ -94,14 +98,15 @@ class TheDateMayComeBeforeOrAfterTheWageWord(SimpleTestCase):
                 self.assertEqual((r['status'], r['family']), ('not_salary', 'not_salary'))
 
     def test_a_month_after_the_word_always_wins_over_one_before(self):
-        for desc in ('5 August 2026 Salary for July 2026', 'PV-11/2026 Gaji bulan Julai 2026',
+        for desc in ('5 August 2026 Salary for July 2026', '05/08/2026 Salary for July 2026', 'PV-11/2026 Gaji bulan Julai 2026',
                      'August 2026\nGaji bulan Julai 2026'):
             with self.subTest(desc=desc):
                 self.assertEqual(wage_line_month(_page(desc)), (2026, 7))
 
     def test_a_labelled_date_is_never_the_pay_month(self):
         for text in ('Date 31 July 2026 salary', 'Tarikh\n31 Julai 2026\nGaji', 'Dibayar 5 Ogos 2026 gaji',
-                     'Paid on 5 August 2026 salary', 'Kontrak hingga Disember 2026 gaji', '15/01/2026 gaji',
+                     'Paid on 5 August 2026 salary', 'Kontrak hingga Disember 2026 gaji', 'Tarikh 15/01/2026 gaji',
+                     'Tarikh\n15/01/2026 gaji', 'DATE\nPARTICULARS\nAMOUNT\n15/01/2026 gaji', '15/01/2026\ngaji',
                      'SB/07/2026 gaji', 'salary paid 5 April 2026'):
             with self.subTest(text=text):
                 self.assertIsNone(wage_line_month(text))

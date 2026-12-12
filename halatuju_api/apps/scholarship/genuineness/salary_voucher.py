@@ -21,7 +21,7 @@ from .results_doc import _norm_fold_upper_alnum
 #     Mac 2026", "Salary for March 2026"). A wage word elsewhere (an account name "Salaries & Wages", a staff
 #     "No. Gaji") does not count;
 #   * a MONTH-YEAR (`_VOUCHER_MONTH`: a month name with its year or after BULAN / MONTH OF, or MM/YYYY,
-#     MM-YYYY); a full dd/mm/yyyy date is not a pay month;
+#     MM-YYYY); a full dd/mm/yyyy date is not a pay month, except (1.6.0) right before the wage word;
 #   * an AMOUNT (`_VOUCHER_AMOUNT`: RM + digits, RINGGIT, or an amount label followed by digits);
 #   * and NONE of the other payment documents' markers (`_VOUCHER_NOT`): an EPF statement, STR, a bank
 #     transfer / receipt / statement, a utility bill, an invoice, an official receipt, an aid payment
@@ -227,9 +227,11 @@ _WAGE_FILLER = r'(?:MONTHLY|STAFF|BULANAN|BAYARAN|PEMBAYARAN|PAYMENT OF|PAYMENT 
 _FILLER_ONLY_RE = re.compile(r' (?:' + _WAGE_FILLER + r' ){0,2}')
 _FILLER_END_RE = re.compile(r'(?:(?:^| )' + _WAGE_FILLER + r'){1,2}$')
 #: A date on one line: a NAMED month and its year, with or without its day; or a numeric MM YYYY that starts the line or
-#: follows BULAN / MONTH (OF) / FOR / BAGI / UNTUK, so a reference ("PV-07/2026", "SB/07/2026") is never one.
+#: follows BULAN / MONTH (OF) / FOR / BAGI / UNTUK, so a reference ("PV-07/2026", "SB/07/2026") is never one. A full
+#: numeric date ("31/07/2026 GAJI", day first) stands in the same places, with its signs on the raw line (`_FULL_DATE_RE`).
 _DATE_RE = re.compile(r'\b(?:(?P<day>' + _DAY + r') )?(?P<name>' + _NAME + r') (?P<y1>' + _YEAR + r')\b'
-                      r'|(?:^|\b(?:BULAN|MONTH|MONTH OF|FOR|BAGI|UNTUK) )(?P<num>1[0-2]|0?[1-9]) (?P<y2>' + _YEAR + r')\b')
+                      r'|(?:^|\b(?:BULAN|MONTH|MONTH OF|FOR|BAGI|UNTUK) )(?:(?P<nday>0?[1-9]|[12]\d|3[01]) )?'
+                      r'(?P<num>1[0-2]|0?[1-9]) (?P<y2>' + _YEAR + r')\b')
 #: The same over the wrapped lines (joined by a line feed). A numeric month and its year are never on two lines: "1" over
 #: "2026 SALARY" is a row number.
 _WRAPPED_DATE_RE = re.compile(r'(?:\b(?P<day>' + _DAY + r')[ \n])?\b(?P<name>' + _NAME + r')[ \n](?P<y1>' + _YEAR + r')$'
@@ -240,6 +242,8 @@ _DATE_PART_RE = re.compile(r'(?:' + _DAY + r')?(?:(?:^| )' + _NAME + r')?(?:(?:^
 _DATE_LINE_RE = re.compile(r'(?:' + _DAY + r' )?(' + _NAME + r') (' + _YEAR + r')')
 #: A one-digit month that starts a line needs its sign on the raw line: "1. 2026 SALARY" is a row number.
 _SIGNED_MONTH_RE = re.compile(r'\W*\d\s*[/-]\s*' + _YEAR)
+#: A full numeric date as it is written: the same sign twice, and no reference glued to it ("PV-31/07/2026").
+_FULL_DATE_RE = re.compile(r'(?<![\w/.-])\d{1,2}\s*([/.-])\s*\d{1,2}\s*\1\s*' + _YEAR + r'(?!\d)')
 #: How far the date-first path reads on one line, on each side of the wage word (a bound on the work, M3).
 _REACH = 120
 #: Words that make it something other than a wage paid. Date-first path only.
@@ -330,7 +334,8 @@ def _date_before(rows, i, start, dates, ends):
     if at >= 0 and start - ends[at] <= _REACH and _FILLER_ONLY_RE.fullmatch(line, ends[at], start):
         m = dates[at]
         left = _left_of(line, m.start())
-        if _row_number(m, raw) or _not_its_date(left, bool(m['day'])):
+        unsigned = not _FULL_DATE_RE.search(raw) if m['nday'] else _row_number(m, raw)      # "1 07/2026 SALARY"
+        if unsigned or _not_its_date(left, bool(m['day'] or m['nday'])):
             return None
         if not left and i and (_date_column(rows, i) or _DATE_HEAD_RE.search(
                 _left_of(rows[i - 1][1], len(rows[i - 1][1])))):
@@ -405,9 +410,10 @@ def _day_after(rows):
 
 
 def _wage_described(text) -> bool:
-    """Does the page describe the payment as a WAGE? 1.5.0's description rule first, unchanged; then 1.6.0's two narrow
-    additions. Pure."""
-    if _VOUCHER_DESC.search(_norm_fold_upper_alnum(text)):
+    """Does the page describe the payment as a WAGE, and name a month? 1.5.0's two tests first, unchanged; then 1.6.0's
+    two narrow additions, which hold a month of their own ("31/07/2026 GAJI" is no month for 1.5.0's test). Pure."""
+    tn = _norm_fold_upper_alnum(text)
+    if _VOUCHER_DESC.search(tn) and _VOUCHER_MONTH.search(tn):
         return True
     rows = _voucher_lines(text)
     return _day_after(rows) or any(True for _dates in _date_first(rows))
@@ -416,7 +422,7 @@ def _wage_described(text) -> bool:
 def voucher_markers(text) -> bool:
     """True when a page's text is a salary PAYMENT VOUCHER (1.4.0, the rule above; 1.6.0: `_wage_described`). Pure."""
     tn = _norm_fold_upper_alnum(text)
-    return bool(_VOUCHER_TITLE_RE.search(tn) and _VOUCHER_PAYEE_RE.search(tn) and _VOUCHER_MONTH.search(tn)
+    return bool(_VOUCHER_TITLE_RE.search(tn) and _VOUCHER_PAYEE_RE.search(tn)
                 and _VOUCHER_AMOUNT.search(tn) and not _VOUCHER_NOT_RE.search(tn) and _wage_described(text))
 
 

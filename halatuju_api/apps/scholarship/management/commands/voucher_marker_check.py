@@ -39,7 +39,7 @@ def checks(text) -> dict:
         'title': bool(sv._VOUCHER_TITLE_RE.search(tn)),
         'payee': bool(sv._VOUCHER_PAYEE_RE.search(tn)),
         'wage_desc': sv._wage_described(text),
-        'month_year': bool(sv._VOUCHER_MONTH.search(tn)),
+        'month_year': bool(sv._VOUCHER_MONTH.search(tn)) or any(True for _d in sv._date_first(sv._voucher_lines(text))),
         'amount': bool(sv._VOUCHER_AMOUNT.search(tn)),
         'excluding_word': bool(not_hit),
         'voucher_rule': sv.voucher_markers(text),
