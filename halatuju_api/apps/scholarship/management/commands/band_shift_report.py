@@ -34,12 +34,19 @@ READ-ONLY: ONE read-only transaction, always rolled back, with every write, stor
     python manage.py band_shift_report                  # --counts (the default): every case
     python manage.py band_shift_report --ids 5,19,28    # just these, one line per case and card
     python manage.py band_shift_report --ic-weight-move # ONLY the idA section below (counts and ids)
+    python manage.py band_shift_report --income-switch  # ONLY the Income switch section below
 
 ``--ic-weight-move`` (owner decision idA, 11 Dec): the Identity, Academic and Pathway card-points bands
 with the OLD IC No weight move (Name takes the IC No weight for ANY grey or absent IC No) against the NEW
 one (only when no IC number is printed or the tie cannot be checked, ``card_points._no_ic_number``). Per
 card, the old -> new band pairs that changed, open and submitted apart, with the ids. Same read-only
 transaction; it never sets exit 1.
+
+``--income-switch`` (Sprint 3, P2f2c): the Income band of the LIVE rule (``eval.income_band_before``, a
+report-only copy that goes when the sprint is live) against the card points' band. Per old -> new pair the
+ids, the totals per band, then the cases that become Certain, the cases that become red with their reason
+codes, and the cases that wait. Open and submitted apart; ids, codes and counts only. Same read-only
+transaction; it never sets exit 1. The default report has no Income band (its Income part is the chips).
 """
 from __future__ import annotations
 
@@ -399,6 +406,8 @@ class Command(BaseCommand):
         parser.add_argument('--allow-sqlite', action='store_true', help=argparse.SUPPRESS)
         parser.add_argument('--ic-weight-move', action='store_true',
                             help='Only the idA section: I/A/P bands, old vs new IC No weight move.')
+        parser.add_argument('--income-switch', action='store_true',
+                            help='Only the Income switch section: the live Income band vs the card points.')
 
     def handle(self, *args, **opts):
         from apps.scholarship.eval.offer_s4_dry_run import read_only_rollback
@@ -406,6 +415,8 @@ class Command(BaseCommand):
         ids = [int(x) for x in (opts['ids'] or '').split(',') if x.strip()]
         if opts.get('ic_weight_move'):
             return self._ic_weight_move(ids, opts)
+        if opts.get('income_switch'):
+            return self._income_switch(ids, opts)
         rows, errors, submitted_errors = [], [], []
         income_rows, income_failed = [], []     # P2f1: the income chips, apart (never the exit code)
         with read_only_rollback(allow_sqlite=opts['allow_sqlite']):
@@ -445,7 +456,16 @@ class Command(BaseCommand):
             sys.exit(1)
 
     def _ic_weight_move(self, ids, opts):
-        """The idA section alone (read-only, one rolled-back transaction); never sets the exit code."""
+        """The idA section alone."""
+        self._section('ic_weight_move', ic_weight_move_case, render_ic_weight_move, ids, opts)
+
+    def _income_switch(self, ids, opts):
+        """The Income switch section alone (its old side is report only: ``eval.income_band_before``)."""
+        from apps.scholarship.eval.income_band_before import income_switch_case, render_income_switch
+        self._section('income_switch', income_switch_case, render_income_switch, ids, opts)
+
+    def _section(self, name, case, render, ids, opts):
+        """One section alone (read-only, one rolled-back transaction); never sets the exit code."""
         from apps.scholarship.eval.offer_s4_dry_run import read_only_rollback
         from apps.scholarship.models import ScholarshipApplication
         rows, failed = [], []
@@ -457,9 +477,9 @@ class Command(BaseCommand):
             for app in qs.select_related('profile').order_by('id'):
                 try:
                     with transaction.atomic():
-                        rows.append(ic_weight_move_case(app))
+                        rows.append(case(app))
                 except Exception as exc:   # id and class only
                     failed.append(f"{app.id}:{type(exc).__name__}")
-        for line in render_ic_weight_move(rows):
+        for line in render(rows):
             self.stdout.write(line)
-        self.stdout.write(f"ic_weight_move_failed={len(failed)} ids=" + _comma_ids(failed))
+        self.stdout.write(f"{name}_failed={len(failed)} ids=" + _comma_ids(failed))

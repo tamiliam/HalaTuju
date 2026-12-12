@@ -183,6 +183,17 @@ def choose_route(scores):
     return best
 
 
+def income_route(routes) -> dict | None:
+    """The route the Income card scored on (``choose_route``), each ``any_of`` entry
+    resolved to the one it scored."""
+    pairs = [(route_score(r), r) for r in (routes or ()) if r and r.get('entries')]
+    if not pairs:
+        return None
+    chosen = choose_route([s for s, _r in pairs])
+    route = next(r for s, r in pairs if s is chosen)
+    return dict(route, entries=scored_entries(route))
+
+
 def income_card_score(routes):
     """``{'points', 'band', 'waiting', 'route', 'not_compared', 'informal', 'has_proof'}`` of the
     Income card, or None when there is no route at all (the card is not asked for). ``routes``: see

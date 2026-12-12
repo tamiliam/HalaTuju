@@ -1,28 +1,26 @@
 """Request #90 P2f2b (shadow): the earner's IC compared with the support letter on route 3, and proof that
-nothing live moves. Key document: halatuju_api/docs/card-points-system.html (v1.2, line 523: the parent IC's
+the served check does not move. Key document: halatuju_api/docs/card-points-system.html (v1.2, line 523: the parent IC's
 Name and IC No show the tie with the income document; scored once, on the IC).
 
-``income_engine.identity_checks.support_letter_proof`` is NEW and report only: the live engine still never
-compares the card with a support letter (``_cluster_proof_identity`` reads the STR or the payslip / EPF), so
+``income_engine.identity_checks.support_letter_proof`` feeds the Income card
+only: the served check never compares the card with a support letter (``_cluster_proof_identity`` reads the STR or the payslip / EPF), so
 the served ``income_ic_check`` keeps ``proof_kind`` '' on route 3. Proofs, synthetic data only:
 
 1. The function itself: match, mismatch, no number printed, letter not read / missing / another member's,
    a deferred card, and its words run through the existing ``v11_parent_ic_rows`` as real colours.
 2. Static: under ``halatuju_api/`` (tests aside) nothing names it but ``card_chips_income.income_card_input``.
-3. Run-time: the live doors (the verdict facts and bands, ``consent_blockers``, the four
-   ``services.blockers`` gates) and the served ``income_ic_check`` of every parent IC are the same with the
-   function POISONED (it raises if called) as without, on route 3 cases.
+3. Run-time: the served ``income_ic_check`` of every parent IC is the same with the function POISONED (it
+   raises if called) as without, on route 3 cases. The live doors call it since P2f2c.
 """
 import ast
 import re
 from pathlib import Path
 from unittest import mock
 
-from django.db import transaction
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
+from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student
 
 API_DIR = Path(__file__).resolve().parents[3]                    # halatuju_api
@@ -31,7 +29,6 @@ GUARDED = 'support_letter_proof'
 #: Where the name may appear (file -> the top-level functions whose bodies may name it).
 ALLOWED = {'apps/scholarship/card_chips_income.py': frozenset({'_earner_ic_rows'})}
 TARGET = 'apps.scholarship.income_engine.identity_checks.support_letter_proof'
-FAKE_URL = 'https://storage.invalid/signed'
 _DOTTED = re.compile(r'^[\w.]+$')
 
 FATHER = 'RAMAN A/L SIVA'
@@ -198,32 +195,15 @@ class NothingLiveMovesTests(TestCase):
             _letter(app, **letter_kw)
             cls.ids.append(app.id)
 
-    def _outputs(self):
+    def test_the_served_ic_check_does_not_call_it(self):
+        """The served check never compares the card with a support letter; the chips and the Income band do
+        (live since P2f2c, so the old "no live door calls it" half of this test is gone)."""
         from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
-        from apps.scholarship.tests.test_req90_shadow_no_live_change import _live_outputs, _plain
-        out = {}
-        with transaction.atomic(), \
-                mock.patch('django.utils.timezone.now', return_value=self.clock), \
-                mock.patch('apps.scholarship.storage.create_signed_download_url', return_value=FAKE_URL), \
-                mock.patch('apps.scholarship.storage.create_signed_download_urls',
-                           side_effect=lambda paths, *a, **k: {p: FAKE_URL for p in paths}):
-            for i in self.ids:
-                ics = ApplicantDocument.objects.filter(application_id=i, doc_type='parent_ic')
-                out[i] = dict(_live_outputs(i), income_ic_check=_plain(
-                    [ApplicantDocumentSerializer(d, context={}).data.get('income_ic_check') for d in ics]))
-            transaction.set_rollback(True)
-        return out
-
-    def test_the_live_doors_and_the_served_ic_check_do_not_call_it(self):
-        self.clock = timezone.now()
-        live = self._outputs()
-        with mock.patch(TARGET, side_effect=AssertionError('support_letter_proof reached from a live door')):
-            poisoned = self._outputs()
-        self.assertEqual(poisoned, live)
-        for i in self.ids:
-            self.assertTrue(live[i]['income_ic_check'])
-            self.assertEqual({c['proof_kind'] for c in live[i]['income_ic_check']}, {''})   # still not compared
-            self.assertTrue(any(f.get('fact') == 'income' for f in live[i]['other_facts']))
+        for ic in ApplicantDocument.objects.filter(application_id__in=self.ids, doc_type='parent_ic'):
+            live = ApplicantDocumentSerializer(context={}).get_income_ic_check(ic)
+            with mock.patch(TARGET, side_effect=AssertionError('support_letter_proof reached')):
+                self.assertEqual(ApplicantDocumentSerializer(context={}).get_income_ic_check(ic), live)
+            self.assertEqual(live['proof_kind'], '')           # still not compared
 
     def test_the_poison_bites(self):
         from apps.scholarship.income_engine import identity_checks

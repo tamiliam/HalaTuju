@@ -140,36 +140,36 @@
       "value": 24
     },
     {
-      "on": "2026-10-04",
-      "by": "Later-tier batch 2 (TD-308)",
+      "on": "2026-12-12",
+      "by": "Request #90 P2f2c (the Income cap read the STR once more)",
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::own_both",
-      "value": 55
+      "value": 54
     },
     {
-      "on": "2026-10-04",
-      "by": "Later-tier batch 2 (TD-308)",
+      "on": "2026-12-12",
+      "by": "Request #90 P2f2c (the Income cap read the STR once more)",
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::stranger",
-      "value": 59
+      "value": 58
     },
     {
-      "on": "2026-10-04",
-      "by": "Later-tier batch 2 (TD-308)",
+      "on": "2026-12-12",
+      "by": "Request #90 P2f2c (the Income cap read the STR once more)",
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::own_unread",
-      "value": 55
+      "value": 54
     },
     {
-      "on": "2026-10-04",
-      "by": "Later-tier batch 2 (TD-308)",
+      "on": "2026-12-12",
+      "by": "Request #90 P2f2c (the Income cap read the STR once more)",
       "why": "The Check-2 reconcile on a submitted STR-route household, per STR shape: 72 / 83 / 79 / 60 before one STR reading per pass; the none shape holds no STR and is the control.",
       "ledger": "query_budgets",
       "key": "apps.scholarship.check2_queries.sync_check2_queries::none",
-      "value": 57
+      "value": 56
     },
     {
       "on": "2026-10-04",

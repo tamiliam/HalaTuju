@@ -24,6 +24,7 @@ from __future__ import annotations
 from . import card_chips, card_chips_income, card_points, card_points_income, income_informal_cap
 from .card_blocks import card_block, income_card_block, verdict_card_scores, verdict_of
 from .card_points import CARDS
+from .card_points_income import income_route
 from .document_snapshot import snapshot_unless_open
 from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
 
@@ -124,17 +125,6 @@ def income_score_of(verdict) -> dict | None:
     if fact is None or 'points' not in fact:
         return None
     return {'points': fact['points'], 'band': fact.get('band'), 'waiting': bool(fact.get('waiting'))}
-
-
-def income_route(routes) -> dict | None:
-    """The route the Income card scored on (``card_points_income.choose_route``), each ``any_of`` entry
-    resolved to the one it scored."""
-    pairs = [(card_points_income.route_score(r), r) for r in (routes or ()) if r and r.get('entries')]
-    if not pairs:
-        return None
-    chosen = card_points_income.choose_route([s for s, _r in pairs])
-    route = next(r for s, r in pairs if s is chosen)
-    return dict(route, entries=card_points_income.scored_entries(route))
 
 
 def income_note(score, routes, *, submitted) -> dict | None:

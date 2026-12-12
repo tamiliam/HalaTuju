@@ -471,13 +471,12 @@ def _add_genuineness_line(application, fact, score):
     str_doc = _latest_doc(application, 'str')
     if score['route'] != 'str' or str_doc is None or 'document_not_genuine' in codes:
         return
+    from .card_chips_income import _str_holder      # the ONE holder rule: the one the score uses
     from .income_engine import student_str_check
     from .verdict_engine import _suspect_genuineness
     from .verdict_ladder import doc_caveat
     docs = [] if (student_str_check(str_doc) or {}).get('current_status') == 'wrong_type' else ['str']
-    holder = ((getattr(str_doc, 'household_member', '') or '').strip()
-              or (getattr(application, 'income_earner', '') or '').strip())
-    if holder == 'mother' and not codes & {'birth_cert_not_genuine', 'birth_cert_unreadable'}:
+    if _str_holder(application, str_doc) == 'mother' and not codes & {'birth_cert_not_genuine', 'birth_cert_unreadable'}:
         docs.append('birth_certificate')
     st = _suspect_genuineness(application, docs)
     if st:
@@ -494,7 +493,8 @@ def place_income_card(application, facts):
     way ``income_earner_undeclared`` is off the fact when the scored route has a known earner's income paper:
     the documents decide (owner ruling), no route needs to be tapped. An earner's IC alone is no income
     paper, and an STR nobody on file matches does not say whose income it is. And ``income_informal_cap.REASON`` is
-    on it exactly when the card is Probable on an informal amount."""
+    on it exactly when the card is Probable on an informal amount. A card that is not Certain always says why:
+    with no line left, the reason comes off the chips the score counted (``income_open_reason``)."""
     from .document_snapshot import snapshot_unless_open
     for fact in facts:
         if fact['fact'] == 'income':
@@ -505,7 +505,7 @@ def place_income_card(application, facts):
 
 def _place_income_fact(application, fact):
     from . import income_informal_cap
-    from .fact_bands import PROBABLE, RULE_NOT_MET
+    from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
     from .verdict_ladder import _set_card_band
     score = income_points_score(application)
     settled = {'income_above_b40_line', income_informal_cap.REASON}     # lines the points place themselves
@@ -520,6 +520,10 @@ def _place_income_fact(application, fact):
     if score['band'] == RULE_NOT_MET:
         items = [_over_limit_item(application)] + items
     if score['band'] == PROBABLE and score['informal']:
-        items.append(_item(income_informal_cap.REASON, members=score['informal']))
+        items.append(_item('income_declared_probable', members=score['informal']))    # = REASON
     fact['unresolved'] = items
     _add_genuineness_line(application, fact, score)
+    if score['band'] != CERTAIN and not fact['unresolved']:
+        from .card_chips_income import income_card_input
+        from .income_open_reason import open_reasons
+        fact['unresolved'] = open_reasons(application, income_card_input(application), score['waiting'])

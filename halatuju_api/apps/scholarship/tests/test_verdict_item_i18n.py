@@ -32,7 +32,7 @@ _SUFFIXED = {'str_not_current': ('wrong_type', 'rejected', 'stale', 'unreadable'
 # Dynamic `_item(code, ...)` call sites, where `code` is a variable chosen from a literal pair.
 # Listed so a NEW dynamic site fails this test and gets a deliberate decision rather than
 # silently escaping the check. (file, line) is informational; the count is what is asserted.
-_KNOWN_DYNAMIC = 2
+_KNOWN_DYNAMIC = 3       # the third: income_open_reason.open_reasons, enumerated in its own test below
 
 
 def _emitting_sources():
@@ -124,6 +124,13 @@ class TestVerdictItemI18n(SimpleTestCase):
         for lang in ('ms', 'ta'):
             missing = sorted(required - set(self._items(lang)))
             self.assertEqual(missing, [], f'{lang}.json is missing verdict item string(s): {missing}')
+
+    def test_the_open_reason_codes_are_all_checked_literals(self):
+        """``income_open_reason`` picks its code off the scored chips; every one it can pick is a literal of
+        the route builders, so the check above covers it."""
+        from apps.scholarship.income_open_reason import CODES
+        codes, _ = _scan()
+        self.assertEqual(set(CODES) - set(codes), set())
 
     def test_no_new_unverifiable_dynamic_call_site(self):
         """A `_item(code, ...)` whose code is a variable cannot be checked above. The two that

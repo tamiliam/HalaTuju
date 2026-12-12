@@ -115,6 +115,29 @@ def _name_link_rows(application, member, ic_payload, serializer) -> list:
     return [r for r in entry['rows'] if r[0] == 'relationship']
 
 
+def _scored_ic_rows(doc, serializer):
+    """The rows of an earner's IC as the Income card SCORED them (request #90 P2f2c, gap 2): the IC against the
+    paper of the chosen route, which may be a route nobody tapped, plus the Relationship when the score reads
+    it off this card. None when the chosen route does not score this IC: the served check stands then. The
+    route is worked out once per response (kept on the serializer, which lives for one)."""
+    from .card_points_income import income_route
+    from .income_engine import _member_ic_doc
+    app = doc.application
+    kept = getattr(serializer, '_scored_income_route', None)
+    if kept is None or kept[0] is not app:
+        kept = serializer._scored_income_route = (app, income_route(income_card_input(app)))
+    entries = [e for e in (kept[1] or {}).get('entries', ()) if e.get('doc') == 'parent_ic' and not e['missing']]
+    with snapshot_unless_open(app):
+        mine = {m for m in {e['member'] for e in entries}
+                if getattr(_member_ic_doc(app, m), 'pk', None) == doc.pk}
+    card = next((e for e in entries if e['member'] in mine and e['track'] == 'parent_ic'), None)
+    if card is None:
+        return None
+    link = [r for e in entries if e['member'] == card['member'] and e['track'] in ('name_link', 'sibling_link')
+            for r in e['rows'] if r[0] == 'relationship']
+    return list(card['rows']) + link
+
+
 def _genuine_type_rows(payload, rows) -> list:
     """The green Type chip (key document: Type is considered and shown on every income document). The row
     functions leave it out when the document is genuine, because it costs 0. Added only when the served
@@ -146,7 +169,9 @@ def served_income_chips(doc, serializer) -> dict | None:
             return None
         member = (getattr(doc, 'household_member', '') or '').strip()
         informal = bool(member) and not c.get('proof_kind') and member_is_informal(app, member)
-        rows = _earner_ic_rows(doc, p, c, informal) + _name_link_rows(app, member, p, serializer)
+        rows = _scored_ic_rows(doc, serializer)
+        if rows is None:
+            rows = _earner_ic_rows(doc, p, c, informal) + _name_link_rows(app, member, p, serializer)
     elif dt == 'birth_certificate':
         track, c = 'relationship', p.get('bc_check')
         if not isinstance(c, dict):
