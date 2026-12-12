@@ -93,8 +93,8 @@ Size: S small, M medium, L large. **[MONEY]** / **[IDENTITY]** = the money/ident
 | G16 | Retire the clauses tab, the clause model and the clause-splitting import (delete replaced code) | M | - |
 | G17 | Cloud Scheduler jobs: signing reminders; the lapse job stays off until the cohort has signed | S | [MONEY] |
 | G18 | Lawyer: Willow Tree as Sponsor, the tags, start date, e-signature, witness (Section 10); closes TD-140 and TD-152 | - | legal |
-| G19 | TD-NEW contract-party-details: Willow Tree's legal name, registration number and address held once and filled into the contract (D1) | S | - |
-| G20 | TD-NEW contract-agreement-date: the agreement date tag follows one rule (O5); the record page keeps the real signing times (D4) | S | [MONEY] |
+| G19 | TD-NEW contract-party-details: Willow Tree's legal name, registration number and address are config fields, filled into the contract (D1, D8) | S | - |
+| G20 | TD-NEW contract-agreement-date: one agreement date per gift, typed in the config (D7); the record page keeps the real signing times (D4) | S | [MONEY] |
 
 ## 5. Owner decisions (final)
 
@@ -116,13 +116,16 @@ Size: S small, M medium, L large. **[MONEY]** / **[IDENTITY]** = the money/ident
 | 12 Dec | **D5 Language** | "The test [text] is in English only. The quiz is there to assist students understand the text. That could be in the student's chosen language." |
 | 12 Dec | **D6 Branches** | Contract work runs on its own branch chain, not side/laptop. |
 | 1 Jul | Signing in-house, no e-signature service | `decisions.md` 2026-07-01: typed name + PIN + sealed PDF hash + times, defensible under the Electronic Commerce Act 2006; no DocuSign or Adobe Sign (cost, integration, a third party holding student data). Still stands: we copy DocuSign's template style, not its service. Revisit only if the lawyer requires a provider (lawyer ask 4). |
+| 12 Dec | **D7 Agreement date** | "Fix the date for each gift. It could be date filled by the org in the config." One date per gift, typed in the config (was O5, option B). |
+| 12 Dec | **D8 Party details** | "This address could also be a field in config." Willow Tree's name, registration number and address are config fields. |
+| 12 Dec | **D9 Lawyer does not block** | "I'll pass the points to the lawyer. Let's not wait. They'll adjust the doc. We focus on the flow and design." The lawyer fits the Word file to our tag list; we build to the plan. |
 | - | Timing | Build on the side once a laptop lane is free; merge after the monthly audit. |
 
 ## 6. The new admin flow
 
-1. **Config.** The gift, version, notify emails, deadline days. The party block (Willow Tree's legal
-   name, registration number, address) is read from ONE home for the organisation (G19), not typed per
-   template. No signer is chosen here any more (D3).
+1. **Config.** The gift, version, notify emails, deadline days, the **agreement date** (one date for
+   the gift, D7) and the **party block** (Willow Tree's legal name, registration number and registered
+   address, D8). No signer is chosen here any more (D3).
 2. **Upload final contract.** The lawyer's .docx. The system lists every tag found; any tag not on the
    fixed list refuses the upload with the tag named. The file is kept, with its hash, and becomes
    read-only once submitted.
@@ -141,12 +144,12 @@ Size: S small, M medium, L large. **[MONEY]** / **[IDENTITY]** = the money/ident
 
 | Tag | Replaces | Filled from |
 |-----|----------|-------------|
-| `agreement_date` | `[Date]` at the top | O5 rule |
+| `agreement_date` | `[Date]` at the top | the config (D7) |
 | `student_name`, `student_ic` | `[Student Full Name & NRIC]` | the checked profile (identity gate) |
 | `student_address` | `[Student Address]` | the profile |
 | `institution`, `programme`, `programme_start` | Schedule 2 Placeholder 1-3 | the award's course record |
 | `first_month`, `months`, `monthly_amount` | Schedule 1 (today pre-filled) | the gift's payment schedule |
-| `sponsor_name`, `sponsor_reg_no`, `sponsor_address` | the Sponsor's details | the party block (G19) |
+| `sponsor_name`, `sponsor_reg_no`, `sponsor_address` | the Sponsor's details | the config party block (D8) |
 | `countersigner_name`, `countersigner_title` | Sponsor signature block | filled AT countersign from the person who countersigns |
 | `parent_name`, `parent_ic` | Parent/Guardian block | under-18 only, the checked parent IC |
 
@@ -185,7 +188,7 @@ main took the number.
 | **C2 Per-gift switch + payments gate** | G6, G7: a contract switch on the gift; payments D4-7 reads the gift; the platform switch stays as a master off-switch; deadline arms at the offer email | gift model, `payments.py`, `sponsorship/offers.py`, `signing_window.py`, gift admin toggle | Opus / fresh Opus | Owner yes to the migration; phone check of the toggle | Gift on/off matrix; payment run with one gift on, one off; 65-paid case simulated with no real data | Yes |
 | **C3 Identity gate** | G12: one gate before signing - student name + IC vs their IC doc; under-18 parent vs parent IC doc (reuses `guarantor_identity_check`, `identity.compare`); admin worklist row | `identity.py`, `bursary.py`, new `contract_identity.py`, award view, admin list | Opus / fresh Opus | Phone check on application 731's case (read only) | Match / mismatch / missing-doc / minor / adult; 731-shaped fixture | No |
 | ~~Check before C4~~ | **Done 12 Dec** (Section 3). | - | - | - | - | - |
-| **C4 Converter spike + document engine** | G8 (back end), G9, G10, G20: fill the tagged .docx (docxtpl), convert to PDF, add the signature + record pages (pypdf), hash; unknown tag refused; agreement date by the O5 rule | new `contracts/document.py`, `Dockerfile` or a small converter service, storage | Opus / fresh Opus | Owner picks O2 after the spike numbers; owner yes to any new service | Golden test with a DUMMY .docx shaped like the real one (no real data); unknown tag; Tamil/Malay names on the record page; record page shows real times beside a backdated agreement date; size and time measured | Yes (template keeps the file, its hash, key points) |
+| **C4 Converter spike + document engine** | G8 (back end), G9, G10, G20: fill the tagged .docx (docxtpl), convert to PDF, add the signature + record pages (pypdf), hash; unknown tag refused; agreement date from the config (D7) | new `contracts/document.py`, `Dockerfile` or a small converter service, storage | Opus / fresh Opus | Owner picks O2 after the spike numbers; owner yes to any new service | Golden test with a DUMMY .docx shaped like the real one (no real data); unknown tag; Tamil/Malay names on the record page; record page shows real times beside a backdated agreement date; size and time measured | Yes (template keeps the file, its hash, key points) |
 | **C5 Admin back end** | New flow end to end by API: config, party block (G19), upload final, upload key points, quiz from key points (G11), preview PDF, deploy checks; the `contracts.countersign` power in the catalogue (G13) | `contracts/` package, `views_admin` contracts, serializers, `staff_permissions_v2.py`, `staff_tables.py` | Opus / fresh Opus | Owner yes to the migration | Lifecycle by API; cross-org 404; access matrix rows for the new power; deploy refused with no countersign holder | Yes |
 | **C6 Admin screens** | Stitch screens first (config, upload final, key points, quiz, preview, deploy), then the page; clauses tab gone; the new power on the Team tables page | `admin/contracts/[id]/`, `lib/admin-api.ts`, i18n en/ms/ta | Sonnet build / fresh Opus review | Approve Stitch screens; phone check | jest per tab; browser walk-through with a dummy contract | No |
 | **C7 Student signing** | Student flow steps 1-5: identity gate screen, read their filled PDF, key-points quiz in their language, sign (adult alone, parent for under-18, D2); English notice in place of the Tamil clamp (G14, G15) | `views/award.py`, `bursary.py`, award page + quiz component, i18n | Opus / fresh Opus | Approve Stitch for changed screens; phone check | Sign as adult (no parent asked), as minor, stale quiz, gate refusal; mobile check | Maybe (party fields) |
@@ -198,9 +201,9 @@ so it comes before any screen. Back end and screens are split so each sprint sta
 is last because removing old code is only safe once nothing reads it. C1 and C3 can run side by side
 (two builders) if wanted; they touch different files.
 
-**What does NOT wait for the lawyer.** C1-C3 need nothing from the lawyer. C4-C6 are built and tested
-on a dummy .docx shaped like the real one. Only the go-live (C9 runbook) needs the lawyer's tagged
-Word file and sign-off.
+**Nothing waits for the lawyer (D9).** The owner has passed Section 10 to the lawyer, who fits the
+Word file to our tag list. C1-C8 are built and tested on a dummy .docx shaped like the real one. Only
+the go-live (C9 runbook) needs the lawyer's tagged Word file and sign-off.
 
 **Go-live runbook (C9, owner runs it).** Lawyer signs off (TD-140) and returns the tagged Word file with
 Willow Tree as Sponsor -> Willow Tree's party details entered -> at least one countersign holder given
@@ -222,14 +225,9 @@ students.
 - B. In batches of about 20, a week apart.
 - **Recommend A**: one clear date, and the next run shows who has not signed.
 
-**O5. Which date goes in `agreement_date`?** (needed at C4)
-- A. Each student's own award date (the day their sponsorship was offered and accepted). For a new
-  student that is the day they sign, so one rule covers both.
-- B. One date per gift, typed in the config (for example 1 June 2026 for the current gift).
-- **Recommend A**: true to each student, no typing, and the payment schedule already starts from the
-  award. C4 first checks that the award date is stored for all 65.
+**O5. Settled 12 Dec (D7):** one agreement date per gift, typed in the config.
 
-## 10. Lawyer asks (sent through the owner; wording is the lawyer's, D4)
+## 10. Lawyer asks (passed on by the owner 12 Dec; wording is the lawyer's, D4; nothing waits, D9)
 
 1. **Parties.** Willow Tree Berhad (202601048836 (1710931-P)) as the Sponsor, not an individual donor;
    the registered address to print.
