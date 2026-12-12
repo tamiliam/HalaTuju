@@ -160,7 +160,8 @@ def served_income_chips(doc, serializer) -> dict | None:
         if not isinstance(c, dict):
             return None
         rows = doc_chips_relationship.v11_guardianship_rows(p, c)
-    rows = list(rows) + _genuine_type_rows(p, rows)
+    if not (track == 'income_proof' and any(r[0] == 'type' for r in _income_proof_rows(doc, p))):
+        rows = list(rows) + _genuine_type_rows(p, rows)     # never a green Type the score counts against it
     out = []
     for r in rows:
         reason = r[2] if len(r) > 2 and isinstance(r[2], str) else ''
@@ -304,7 +305,8 @@ def _earner_entries(application, member, s, bc, gl):
     payslip, the EPF statement and the support letter are each a choice, each with its own IC comparison
     (``with``), and the card points take the cheapest (``any_of``). Nothing on file: the missing paper is
     the one the occupation asks for."""
-    from . import doc_chips_income
+    from . import doc_chips_income, income_informal_cap
+    from .income_declaration import is_informal
     from .income_engine import _cluster_docs, member_is_informal
 
     def entries(informal, proof_entry, doc=None):
@@ -320,7 +322,8 @@ def _earner_entries(application, member, s, bc, gl):
         informal, p = doc_type == 'income_support_doc', _income_payload(doc, s)
         proof = (_entry('support_doc', doc_chips_income.v11_support_doc_rows(p)) if informal else
                  _entry('income_proof', _income_proof_rows(doc, p)))
-        choices.append(entries(informal, dict(proof, doc=doc_type), doc))
+        proof = income_informal_cap.flag(dict(proof, doc=doc_type), [member] if is_informal(doc) else [])
+        choices.append(entries(informal, proof, doc))
     if not choices:
         informal = member_is_informal(application, member)
         track, doc_type = ('support_doc', 'income_support_doc') if informal else ('income_proof', 'salary_slip')
@@ -331,15 +334,17 @@ def _earner_entries(application, member, s, bc, gl):
 
 
 def _salary_route(application, members, s, bc, gl):
-    from . import doc_chips_income
+    from . import doc_chips_income, income_informal_cap
     from .income_engine import earner_monthly_income
     from .income_engine.amounts import household_income_line
-    entries, items, unread, still_reading = [], [], [], []
+    entries, items, unread, still_reading, informal = [], [], [], [], []
     for member in members:
         earner = _earner_entries(application, member, s, bc, gl)
         proof = earner[0]
         entries += earner
-        amount, _source = earner_monthly_income(application, member)
+        amount, source = earner_monthly_income(application, member)
+        if income_informal_cap.counts_informal_amount(application, member, source):
+            informal.append(member)
         if amount is None:
             first = (proof.get('any_of') or (proof,))[0]
             unread.append({'doc': first['doc'], 'member': member})
@@ -350,7 +355,8 @@ def _salary_route(application, members, s, bc, gl):
     if unread and all(still_reading) and not limit['over_limit']:
         # Principle 10: a document still being read gives no colour, so the sum waits too (never red).
         row = (row[0], 'unknown', 'pending', False)
-    entries.append(dict(_entry('within_limit', [row]), doc='within_limit', unread=unread))
+    entries.append(income_informal_cap.flag(
+        dict(_entry('within_limit', [row]), doc='within_limit', unread=unread), informal))
     return {'kind': 'salary', 'entries': entries, 'over_limit': limit['over_limit']}
 
 

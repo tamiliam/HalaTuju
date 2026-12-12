@@ -146,6 +146,94 @@ class NoRouteTests(IncomeSwitchBase):
         self.assertTrue(self.codes(fact))
 
 
+    def test_no_route_chosen_and_the_papers_on_file_decide(self):
+        """Owner ruling: the documents decide the route. The card says nothing about a step not walked."""
+        slip, letter = self.app(route='', earner='', members=()), self.app(route='', earner='', members=())
+        for app, paper in ((slip, self.slip), (letter, self.str_)):
+            with self.subTest(paper=paper.__name__):
+                self.ic(app)
+                paper(app)
+                fact = self.assertCard(app, CERTAIN, 0)
+                self.assertEqual((fact['status'], self.codes(fact)), ('verified', []))
+
+    def test_no_route_chosen_and_a_bad_paper_is_banded_by_that_paper(self):
+        app = self.app(route='', earner='', members=())
+        self.ic(app)
+        self.slip(app, years_ago=2)
+        self.assertNotIn('income_earner_undeclared', self.codes(self.assertCard(app, PROBABLE, 3)))
+
+    def test_no_route_chosen_and_no_income_paper_is_cant_verify(self):
+        """The earner's IC alone proves no income: nothing to score."""
+        app = self.app(route='', earner='', members=(), occupation='')
+        self.ic(app)
+        self.assertEqual(self.codes(self.assertCard(app, UNVERIFIABLE)), ['income_earner_undeclared'])
+
+
+class InformalIncomeCapTests(IncomeSwitchBase):
+    """Owner ruling #374 (``income_declaration``): a declared amount is never Certain. Kept pending the
+    owner's answer; remove this class with ``income_informal_cap``."""
+
+    def on_a_letter(self, **kw):
+        app = self.app(occupation='hawker', **kw)
+        app.income_declared = {'father': 900}
+        app.save()
+        self.ic(app)
+        self.letter(app)
+        return app
+
+    def test_a_clean_support_letter_is_probable_and_says_why(self):
+        from apps.scholarship.card_notes import card_notes
+        app = self.on_a_letter()
+        fact = self.assertCard(app, PROBABLE, 0)
+        reason = {'code': 'income_declared_probable', 'params': {'members': ['father']}}
+        self.assertEqual((fact['status'], fact['unresolved']), ('review', [reason]))
+        note = next(n for n in card_notes(app, with_income=True) if n['card'] == 'income')
+        self.assertEqual((note['held'], note['found'], note['needed']), ([reason], [], []))
+
+    def test_a_clean_str_does_not_need_the_informal_amount(self):
+        """Key document line 604."""
+        app = self.on_a_letter()
+        self.str_(app)
+        fact = self.assertCard(app, CERTAIN, 0)
+        self.assertNotIn('income_declared_probable', self.codes(fact))
+
+    def test_a_certain_str_with_one_point_beats_the_held_letter(self):
+        app = self.on_a_letter()
+        self.str_(app)
+        with mock.patch('apps.scholarship.doc_chips_income.v11_str_rows',
+                        return_value=[('type', 'verified', '', False), ('current', 'partial', 'last_year', False)]):
+            self.assertCard(app, CERTAIN, 1)
+
+    def test_a_formal_payslip_does_not_need_the_informal_letter(self):
+        app = self.on_a_letter()
+        self.slip(app)
+        self.assertCard(app, CERTAIN, 0)
+
+    def test_an_old_payslip_and_a_letter_rest_on_the_letter(self):
+        app = self.on_a_letter()
+        self.slip(app, years_ago=2)
+        self.assertCard(app, PROBABLE, 0)
+
+    def test_the_cap_never_lifts_a_worse_card(self):
+        app = self.app(occupation='hawker')
+        self.ic(app)
+        self.doc(app, 'income_support_doc', 'father', {'name': FATHER, 'nric': FATHER_NRIC, 'amount': 'RM900',
+                                                       'has_signature': 'no', 'has_stamp': 'no'})
+        fact = self.assertCard(app, UNVERIFIABLE)
+        self.assertNotIn('income_declared_probable', self.codes(fact))
+
+
+class StrNumberOfAnotherParentTests(IncomeSwitchBase):
+    def test_an_str_naming_one_parent_with_the_others_number_is_probable(self):
+        """The #45 household, with no special rule (key document line 661, the points replace it): the name
+        matches, the number does not: IC No red, 3 x 1."""
+        app = self.app(route='str')
+        self.ic(app)
+        self.ic(app, 'mother', 'DEVI A/P MUTHU', '720202-14-2222')
+        self.str_(app, nric='720202-14-2222')
+        self.assertCard(app, PROBABLE, 3)
+
+
 class AdapterFaultTests(IncomeSwitchBase):
     """Regressions: what the switch would have put live."""
 
@@ -182,7 +270,7 @@ class AdapterFaultTests(IncomeSwitchBase):
         unsaid.income_declared = {'father': 900}
         unsaid.save()
         self.letter(unsaid)
-        self.assertCard(unsaid, CERTAIN, 0)
+        self.assertCard(unsaid, PROBABLE, 0)                # 0 points; held by the informal-income cap
 
     def test_an_untagged_str_finds_its_holder(self):
         app = self.app(earner='', members=())
@@ -230,8 +318,9 @@ class FalseCertainTests(IncomeSwitchBase):
     def test_an_informal_payslip_not_checked_for_an_approver_is_never_certain(self):
         self.assertCard(self.informal(self.app(), 'declaration'), PROBABLE)
 
-    def test_an_approved_informal_payslip_still_counts_in_full(self):
-        self.assertCard(self.informal(self.app(), 'informal', **APPROVED_INFORMAL_FIELDS), CERTAIN, 0)
+    def test_an_approved_informal_payslip_costs_nothing_and_is_never_certain(self):
+        app = self.informal(self.app(), 'informal', **APPROVED_INFORMAL_FIELDS)
+        self.assertEqual(self.codes(self.assertCard(app, PROBABLE, 0)), ['income_declared_probable'])
 
     def test_a_payslip_flagged_as_possibly_fake_costs_its_type(self):
         self.assertCard(self.informal(self.app(), 'private'), PROBABLE, 2)

@@ -21,11 +21,11 @@ carries ``points`` (the Income band switch): until then the band is not the poin
 """
 from __future__ import annotations
 
-from . import card_chips, card_chips_income, card_points, card_points_income
+from . import card_chips, card_chips_income, card_points, card_points_income, income_informal_cap
 from .card_blocks import card_block, income_card_block, verdict_card_scores, verdict_of
 from .card_points import CARDS
 from .document_snapshot import snapshot_unless_open
-from .fact_bands import CERTAIN, RULE_NOT_MET
+from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
 
 NEEDED = 'needed'
 TO_CERTAIN = 'toCertain'
@@ -170,7 +170,17 @@ def income_note(score, routes, *, submitted) -> dict | None:
         'waiting': bool(score.get('waiting')), 'blocks': code is not None, 'blockCode': code,
         'found': sorted(found, key=lambda i: -i['points']), 'rules': [INCOME_RULE] if ruled else [],
         'kind': NEEDED if code is not None else TO_CERTAIN, 'needed': needed, 'route': route['kind'],
+        'held': _held(score, route),
     }
+
+
+def _held(score, route) -> list:
+    """Why a card with nothing left to fix is still not Certain: the informal amount it rests on, as the
+    verdict's own item (``income_informal_cap``). No upload changes it, so it is never a ``needed`` line."""
+    members = income_informal_cap.informal_members(route['entries'])
+    if score.get('band') != PROBABLE or not members:
+        return []
+    return [{'code': income_informal_cap.REASON, 'params': {'members': members}}]
 
 
 def card_notes(application, verdict=None, *, with_income=False) -> list:

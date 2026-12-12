@@ -442,7 +442,7 @@ def _no_route_score():
     from .card_points import CANT_VERIFY_FROM
     from .fact_bands import UNVERIFIABLE
     return {'points': CANT_VERIFY_FROM, 'band': UNVERIFIABLE, 'waiting': False, 'route': None,
-            'not_compared': False}
+            'not_compared': False, 'informal': [], 'has_proof': False}
 
 
 def _over_limit_item(application):
@@ -490,7 +490,10 @@ def place_income_card(application, facts):
     card is Can't verify (``_no_route_score``) and always says why: the builders' own items, or
     ``income_earner_undeclared`` when they left none. ``income_above_b40_line`` is an award
     disqualifier read by its code, so it is on the fact exactly when the band is Rule not met: it leads
-    the items then, and is dropped when a better route wins (principle 7, owner ruling q2a)."""
+    the items then, and is dropped when a better route wins (principle 7, owner ruling q2a). In the same
+    way ``income_earner_undeclared`` is off the fact when the scored route has an income paper: the documents
+    decide (owner ruling), no route needs to be tapped. An earner's IC alone is no income paper. And ``income_informal_cap.REASON`` is
+    on it exactly when the card is Probable on an informal amount."""
     from .document_snapshot import snapshot_unless_open
     for fact in facts:
         if fact['fact'] == 'income':
@@ -500,16 +503,22 @@ def place_income_card(application, facts):
 
 
 def _place_income_fact(application, fact):
-    from .fact_bands import RULE_NOT_MET
+    from . import income_informal_cap
+    from .fact_bands import PROBABLE, RULE_NOT_MET
     from .verdict_ladder import _set_card_band
     score = income_points_score(application)
+    settled = {'income_above_b40_line', income_informal_cap.REASON}     # lines the points place themselves
     if score is None:
         score = _no_route_score()
         if not fact['unresolved']:
             fact['unresolved'] = [_item('income_earner_undeclared')]
+    elif score['has_proof']:
+        settled.add('income_earner_undeclared')
     _set_card_band(fact, score)
-    items = [i for i in fact['unresolved'] if i['code'] != 'income_above_b40_line']
+    items = [i for i in fact['unresolved'] if i['code'] not in settled]
     if score['band'] == RULE_NOT_MET:
         items = [_over_limit_item(application)] + items
+    if score['band'] == PROBABLE and score['informal']:
+        items.append(_item(income_informal_cap.REASON, members=score['informal']))
     fact['unresolved'] = items
     _add_genuineness_line(application, fact, score)

@@ -22,11 +22,13 @@ The rules (key document v1.2):
 - Never a false Certain (lead ruling, P2f2): a weighted chip that is grey because it was NOT COMPARED yet
   (``not_compared`` / ``no_ref``, e.g. the parent IC against a support letter, a tie the engine does not
   serve yet) holds the card at Probable at best. "Waiting" (``pending``) is the display flag only.
+- A route that rests on an informal amount is Probable at best (``income_informal_cap``, owner ruling #374).
 """
 from __future__ import annotations
 
 from .card_points import chip_cost, points_band
 from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
+from .income_informal_cap import formal_choices, informal_members
 
 #: The weight of each chip key per income track (the chip modules' officer row keys).
 WEIGHTS = {
@@ -40,6 +42,7 @@ WEIGHTS = {
     'within_limit': {'withinLimit': 2},
 }
 TRACKS = tuple(WEIGHTS)
+INCOME_PAPERS = frozenset({'str', 'income_proof', 'support_doc'})      # the papers that show an income
 
 NOT_PRINTED = 'not_printed'
 #: Grey reasons that mean "not compared yet": the chip could cost points once compared, so it is never
@@ -118,8 +121,27 @@ def chosen_entry(entry: dict) -> dict:
 
 
 def scored_entries(route: dict) -> list:
-    """The entries the route is scored on: every ``any_of`` settled, its ``with`` entries laid out."""
-    return [e for entry in (route.get('entries') or ()) for e in choice_entries(chosen_entry(entry))]
+    """The entries the route is scored on: every ``any_of`` settled, its ``with`` entries laid out. When the
+    fewest points rest on an informal paper (held at Probable) and the formal papers alone are Certain, the
+    formal ones are scored: extra proof can only help (key document line 92)."""
+    def laid_out(entries):
+        return [e for entry in entries for e in choice_entries(chosen_entry(entry))]
+    entries = list(route.get('entries') or ())
+    fewest = laid_out(entries)
+    if informal_members(fewest):
+        formal = laid_out(formal_choices(e) for e in entries)
+        if _entries_band(formal) == CERTAIN:
+            return formal
+    return fewest
+
+
+def _entries_band(entries) -> str:
+    """The band of scored entries on their points, held at Probable when a chip was not compared or the
+    amount is informal."""
+    band = points_band(sum(entry_points(e) for e in entries))
+    if band == CERTAIN and (any(entry_not_compared(e) for e in entries) or informal_members(entries)):
+        return PROBABLE
+    return band
 
 
 def route_score(route: dict) -> dict:
@@ -130,12 +152,11 @@ def route_score(route: dict) -> dict:
     entries = scored_entries(route)
     points = sum(entry_points(e) for e in entries)
     rule = bool(route.get('over_limit'))
-    not_compared = any(entry_not_compared(e) for e in entries)
-    band = RULE_NOT_MET if rule else points_band(points)
-    if band == CERTAIN and not_compared:
-        band = PROBABLE
-    return {'kind': route.get('kind', ''), 'points': points, 'band': band, 'rule_not_met': rule,
-            'not_compared': not_compared, 'waiting': any(entry_waiting(e) for e in entries)}
+    return {'kind': route.get('kind', ''), 'points': points, 'rule_not_met': rule,
+            'band': RULE_NOT_MET if rule else _entries_band(entries),
+            'not_compared': any(entry_not_compared(e) for e in entries),
+            'informal': informal_members(entries), 'has_proof': any(
+                e['track'] in INCOME_PAPERS and not e.get('missing') for e in entries), 'waiting': any(entry_waiting(e) for e in entries)}
 
 
 def _red(score) -> bool:
@@ -144,11 +165,12 @@ def _red(score) -> bool:
 
 def choose_route(scores):
     """The route the card takes (principle 7 + the owner's STR ruling): of the routes that are not Rule not
-    met, the one with fewer points (an STR route wins a tie: it is the special route). When every such
+    met, the one with fewer points (an STR route wins a tie: it is the special route); a Certain route goes
+    before one held at Probable, whose points can be fewer. When every such
     route is red (Can't verify) and a salary route shows the household over the line, the card is Rule
     not met (what the documents show). Otherwise the fewest points."""
     def key(s):
-        return (s['points'], 0 if s['kind'] == 'str' else 1)
+        return (s['band'] != CERTAIN, s['points'], 0 if s['kind'] == 'str' else 1)
     clean = [s for s in scores if not s['rule_not_met']]
     best = min(clean, key=key) if clean else None
     if best is not None and not _red(best):
@@ -160,7 +182,7 @@ def choose_route(scores):
 
 
 def income_card_score(routes):
-    """``{'points', 'band', 'waiting', 'route', 'not_compared'}`` of the Income card, or None when there is
+    """``{'points', 'band', 'waiting', 'route', 'not_compared', 'informal', 'has_proof'}`` of the Income card, or None when there is
     no route at all (the card is not asked for). ``routes``: see ``route_score``. ``waiting`` is the display
     flag (ruling Q4), never a band."""
     scores = [route_score(r) for r in (routes or ()) if r and r.get('entries')]
@@ -168,4 +190,5 @@ def income_card_score(routes):
         return None
     chosen = choose_route(scores)
     return {'points': chosen['points'], 'band': chosen['band'], 'waiting': chosen['waiting'],
-            'route': chosen['kind'], 'not_compared': chosen['not_compared']}
+            'route': chosen['kind'], 'not_compared': chosen['not_compared'],
+            'informal': chosen['informal'], 'has_proof': chosen['has_proof']}
