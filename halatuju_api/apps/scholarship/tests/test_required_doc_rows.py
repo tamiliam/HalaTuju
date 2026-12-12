@@ -283,13 +283,6 @@ class IncomeRowsFollowTheCardTests(GateBase):
                 if band == 'certain':
                     self.assertEqual(held, [])
 
-    def test_the_old_rule_is_not_asked(self):
-        app = self.app()
-        self.slip(app)
-        with mock.patch('apps.scholarship.services.blockers.income_doc_blockers', side_effect=AssertionError('old rule')):
-            from apps.scholarship.serializers_admin.required_docs import _income_rows
-            self.assertTrue(_income_rows(app, 'salary'))
-
     def test_a_fault_of_ours_is_a_checking_row_and_keeps_the_panel(self):
         app = self.submitted(self.app())
         with mock.patch('apps.scholarship.card_chips_income.income_card_input', side_effect=ValueError('x')), \

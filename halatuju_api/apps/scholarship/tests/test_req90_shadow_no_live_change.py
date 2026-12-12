@@ -13,7 +13,7 @@ Proofs, synthetic data only:
    (``verdict_ladder.card_point_scores`` returns nothing, so every card takes the old ladder). The two
    shadow modules are POISONED in both runs (``sys.modules[name] = None`` and the attribute dropped from
    the parent package, so any import of them raises). The Income fact, every other non-card fact,
-   ``consent_blockers`` and the four ``services.blockers`` gates must be equal across the two runs; the
+   ``consent_blockers``, ``document_gate.document_codes`` and the IC identity gate must be equal across the two runs; the
    Identity, Academic and Pathway bands must sit inside ``fact_bands.BANDS`` and be the card points' own.
 2. Static. No module under ``halatuju_api/`` (tests and the shadow modules aside) imports a shadow module,
    names one in a string (an ``import_module`` / ``call_command`` by name) or reaches one as a package
@@ -180,6 +180,7 @@ def _live_outputs(app_id):
     from apps.scholarship.fact_bands import fact_bands
     from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
     from apps.scholarship.services import blockers, consent_blockers
+    from apps.scholarship.services.document_gate import document_codes
     from apps.scholarship.verdict_engine import build_verdict
 
     def fresh():
@@ -196,11 +197,7 @@ def _live_outputs(app_id):
         'cockpit_present': bool(AdminApplicationDetailSerializer(fresh(), context={}).data),
         'consent_blockers': list(consent_blockers(fresh())),
         'ic_identity_blockers': blockers.ic_identity_blockers(fresh()),
-        'income_doc_blockers': blockers.income_doc_blockers(fresh()),
-        'document_red_blockers': blockers.document_red_blockers(fresh()),
-        'document_red_blockers_per_doc': blockers.document_red_blockers(fresh(), per_doc=True),
-        'document_unreadable_blockers': blockers.document_unreadable_blockers(fresh()),
-        'document_unreadable_blockers_per_doc': blockers.document_unreadable_blockers(fresh(), per_doc=True),
+        'document_codes': document_codes(fresh()),
     })
 
 
@@ -329,8 +326,8 @@ class SwitchChangesOnlyTheCardsTests(TestCase):
         self.assertGreater(len({b for _c, b in bands}), 2, bands)       # more than two bands seen
 
     def test_income_consent_and_the_gates_do_not_move_with_the_switch(self):
-        """Income (and any other non-card fact), consent_blockers and the four services.blockers gates are
-        the same with the card points live and with the card path cut (the old ladder)."""
+        """Income (and any other non-card fact), consent_blockers, the document gate and the IC identity gate are
+        the same with the card points live and with the card path cut (the old ladder), but for the card codes."""
         live, cut = self._both_runs()
         from apps.scholarship.card_blocks import CARD_BLOCK_CODES
         for i in self.ids:
@@ -338,7 +335,7 @@ class SwitchChangesOnlyTheCardsTests(TestCase):
                 if door in CARD_DOORS:
                     continue
                 a, b = live[i][door], cut[i][door]
-                if door == 'consent_blockers':
+                if door in ('consent_blockers', 'document_codes'):
                     # #90 P2c: the gate reads the card bands, so the five card codes may differ between the
                     # runs; every other code (form steps, system, income) must not.
                     a, b = [c for c in a if c not in CARD_BLOCK_CODES], [c for c in b if c not in CARD_BLOCK_CODES]

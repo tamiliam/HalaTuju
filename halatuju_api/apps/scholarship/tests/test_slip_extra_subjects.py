@@ -21,7 +21,7 @@ from apps.scholarship import help_engine
 from apps.scholarship.academic_engine import compare_academics, read_slip, student_slip_check
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.resolution import doc_match_verdict
-from apps.scholarship.services.blockers import document_red_blockers
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.slip_coach import coach_detail
 from apps.scholarship.tests.factories import make_application, make_student
 from apps.scholarship.verdict_engine import build_verdict
@@ -179,14 +179,13 @@ class VerdictLadderAndBlockers(TestCase):
         self.assertEqual(_academic_red_chips(self.app), 1)
 
     def test_extra_adds_no_submission_blocker_and_no_document_red(self):
-        clean_app = make_application('submitted', student=make_student(grades=CORE_TYPED))
-        ApplicantDocument.objects.create(
-            application=clean_app, doc_type='results_slip', storage_path=f'{clean_app.id}/rs/x',
-            vision_run_at=timezone.now(),
-            vision_fields={'student_verdict': 'ok', 'fields': {'candidate_name': 'X', 'results': CORE}})
         slip = self._upload(CORE)
         self.assertEqual(student_slip_check(slip)['extra'], ['Fizik'])   # the case is real
-        self.assertEqual(document_red_blockers(self.app), document_red_blockers(clean_app))
+        # CHANGED (#90 S3): was document_red_blockers equal to a clean application's. Key doc, Academic: the extra
+        # subject is one red Subjects chip (weight 1, 3x = 3), so the card is Probable and does not block.
+        card = self._academic()
+        self.assertEqual((card['band'], card['points']), ('probable', 3))
+        self.assertNotIn('academic_unverifiable', document_codes(self.app))
         self.assertEqual(doc_match_verdict(slip), 'ok')
 
 

@@ -29,8 +29,14 @@ from django.utils import timezone
 from apps.scholarship import gemini, read_errors, vision
 from apps.scholarship.models import ApplicantDocument, ResolutionItem
 from apps.scholarship.tests.factories import (
-    TEST_JWT_SECRET, authed_client, create_document, make_admin, make_application,
+    TEST_JWT_SECRET, authed_client, clean_card_documents, create_document, make_admin, make_application,
 )
+
+
+def _inc(app):
+    from apps.scholarship.verdict_engine import build_verdict
+    f = next(f for f in build_verdict(app) if f['fact'] == 'income')
+    return f.get('band'), f.get('points'), [i['code'] for i in f['unresolved']]
 
 #: What Google returned all day on 2026-10-23/24, per model.
 _402 = ("402 RESOURCE_EXHAUSTED. {'error': {'code': 402, 'message': 'Your prepayment credits are "
@@ -95,13 +101,14 @@ class OurOutageIsNotTheStudentsUnreadableDocument(TestCase):
 
     def _assert_deferred_not_blocked(self, doc, code):
         from apps.scholarship.help_engine import VERDICT_GUIDANCE, verdict_for_document
-        from apps.scholarship.services import consent_blockers, document_unreadable_blockers
+        from apps.scholarship.services import consent_blockers
+        from apps.scholarship.services.document_gate import document_codes
         doc.refresh_from_db()
         vf = doc.vision_fields
         self.assertEqual(vf['student_verdict'], 'review_manually')
         self.assertIs(vf['service_error'], True)
         self.assertIn('402', vf['error'])                       # the CAUSE, not a retired model's 404
-        self.assertNotIn(code, document_unreadable_blockers(self.app))
+        self.assertNotIn(code, document_codes(self.app))
         self.assertNotIn(code, consent_blockers(self.app))
         # The student is told a reviewer will check it by hand — not to re-take the photo.
         self.assertEqual(verdict_for_document(doc), 'review_manually')
@@ -158,20 +165,29 @@ class OurOutageIsNotTheStudentsUnreadableDocument(TestCase):
         too — so a deferred certificate still asked the family to re-upload it. The genuinely
         unreadable certificate beside it proves the branch is reached."""
         from apps.scholarship.income_engine import income_cluster_advice
-        from apps.scholarship.services import document_unreadable_blockers
+        from apps.scholarship.services.document_gate import document_codes
         app = make_application('shortlisted', income_route='str', income_earner='mother')
         now = timezone.now()
         _doc(app, 'parent_ic', household_member='mother', vision_run_at=now,
              vision_name='SITI BINTI AHMAD', vision_nric='030303-14-5678')
+        _doc(app, 'str', household_member='mother', vision_fields={'fields': {
+            'recipient_name': 'SITI BINTI AHMAD', 'recipient_nric': '030303-14-5678', 'status': 'Lulus',
+            'year': str(now.year), 'source_type': 'semakan_status'}})
+        clean_card_documents(app)
         bc = _doc(app, 'birth_certificate', vision_run_at=now, vision_fields_run_at=now,
                   vision_fields=dict(_SERVICE_READ))
         self.assertNotEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
-        self.assertNotIn('income_document_unreadable', document_unreadable_blockers(app))
+        # Our outage is a waiting certificate: no points, so the Income card is not red and nothing holds her.
+        self.assertEqual(_inc(app)[:2], ('certain', 0))
+        self.assertEqual(document_codes(app), [])
         bc.vision_fields = {'fields': {}, 'warnings': [], 'student_verdict': 'unreadable',
                             'capture': 'ai', 'error': 'no text read', 'service_error': False}
         bc.save(update_fields=['vision_fields'])
         self.assertEqual(income_cluster_advice(app, 'mother'), 'income_rel_doc_unreadable')
-        self.assertIn('income_document_unreadable', document_unreadable_blockers(app))
+        # CHANGED (#90 S3): was income_document_unreadable. Key doc, Income: an unreadable must-have makes all its
+        # chips red (birth certificate Type 2 + Relationship 2, 3x each), so the card is Can't verify and blocks.
+        self.assertEqual(_inc(app), ('unverifiable', 6, ['birth_cert_unreadable']))
+        self.assertEqual(document_codes(app), ['income_unverifiable'])
 
 
 class TheServiceErrorClassifier(TestCase):

@@ -14,7 +14,7 @@ from apps.scholarship import academic_engine, doc_chips as O, doc_chips_student 
 from apps.scholarship.academic_engine import student_slip_check
 from apps.scholarship.help_engine import verdict_for_document
 from apps.scholarship.resolution import doc_match_verdict
-from apps.scholarship.services.blockers import document_red_blockers, document_unreadable_blockers
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.slip_coach import coach_detail
 from apps.scholarship.verdict_ladder import _academic_red_chips
 from apps.scholarship.tests.test_slip_check_matrix import (
@@ -76,7 +76,7 @@ class TertiaryShortRead807(TestCase):
 
         def readers():
             return (_academic(app), doc_match_verdict(slip), verdict_for_document(slip), _academic_red_chips(app),
-                    document_red_blockers(app), document_unreadable_blockers(app),
+                    document_codes(app),
                     coach_detail(slip, 'slip_grade_mismatch'))
 
         before = readers()

@@ -21,7 +21,7 @@ from apps.scholarship.higher_results import (
 from apps.scholarship.models import ApplicantDocument, Consent, FundingNeed, ScholarshipApplication
 from apps.scholarship.services.completeness import application_completeness
 from apps.scholarship.services.consent_blockers import consent_blocking_slots, consent_blockers
-from apps.scholarship.services.blockers import document_red_blockers, document_unreadable_blockers
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.stpm_parse import PARSER_VERSION
 from apps.scholarship.tests.factories import (
@@ -279,8 +279,7 @@ class TestTheGates(TestCase):
         _doc(app, 'results_slip', {'candidate_name': 'SOMEONE ELSE', 'results': []},
              verdict='name_mismatch')
         _doc(app, 'results_slip', {'candidate_name': ''}, verdict='unreadable')
-        self.assertNotIn('results_slip_name_mismatch', document_red_blockers(app))
-        self.assertNotIn('results_slip_unreadable', document_unreadable_blockers(app))
+        self.assertEqual(document_codes(app), [])      # neither the wrong-name nor the unreadable optional slip holds her
         self.assertNotIn('academic_unverifiable', consent_blockers(app))   # #90 P2c: no card block from the optional slip
         self.assertTrue(application_completeness(app)['documents_done'])
 
@@ -299,7 +298,7 @@ class TestTheGates(TestCase):
         _doc(app, 'higher_results', {}, verdict='unreadable')
         # #90 P2c key doc v1.2: an unreadable upload costs the Academic card its points; the red card blocks.
         self.assertIn('academic_unverifiable', consent_blockers(app))
-        self.assertNotIn('higher_results_unreadable', document_unreadable_blockers(app))
+        self.assertIn('academic_unverifiable', document_codes(app))
 
     def test_an_spm_only_degree_bound_applicant_is_blocked_without_higher_results(self):
         app = self._complete(_app(self._profile_extras(**SPM_HELD), DEGREE), results=('results_slip',))
