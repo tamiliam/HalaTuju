@@ -301,13 +301,13 @@ class ServesTheDetailBlocks:
         return cache[id(obj)]
 
     def get_ai_card_notes(self, obj):
-        """Request #90 P2c: the rows under the Identity, Academic and Pathway cards (``card_notes``):
+        """Request #90 P2c: the rows under the four cards (``card_notes``):
         Found / Needed / "To make it Certain", as codes. Certain cards have no row."""
         from ..card_notes import card_notes
         from ..services.consent_blockers import FAIL_SOFT_ERRORS
         verdict = self._verdict(obj)
         try:
-            return card_notes(obj, verdict)
+            return card_notes(obj, verdict, with_income=True)
         except FAIL_SOFT_ERRORS:  # P2c review r1 finding 4: the notes are advisory, never a 500
             import logging
             logging.getLogger('apps.scholarship.services').exception(

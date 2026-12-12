@@ -1,0 +1,131 @@
+"""Request #90 P2f2e: the Income card note and the served v1.2 income chips (key document v1.2, "Income" and
+"The note under the cards"). Synthetic data only."""
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+
+from apps.scholarship import card_chips, card_notes
+from apps.scholarship.card_points_income import income_card_score
+from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.tests.factories import make_application, make_student
+
+G, A, R, X = 'verified', 'partial', 'not', 'unknown'
+
+
+def entry(track, doc, member='father', **rows):
+    return {'track': track, 'doc': doc, 'member': member, 'missing': False, 'waiting': False,
+            'rows': [(k,) + (v if isinstance(v, tuple) else (v, 'ok')) + (False,) for k, v in rows.items()]}
+
+
+def missing(track, doc, member='father'):
+    return {'track': track, 'doc': doc, 'member': member, 'missing': True, 'waiting': False, 'rows': []}
+
+
+IC = entry('parent_ic', 'parent_ic', type=G, name=G, ic_no=G)
+BC = entry('relationship', 'birth_certificate', type=G, relationship=G)
+
+
+def str_route(**rows):
+    return {'kind': 'str', 'entries': [entry('str', 'str', **{'type': G, 'status': G, 'current': G, **rows}), IC, BC]}
+
+
+def salary(proof, limit, over=False, unread=()):
+    lim = dict(entry('within_limit', 'within_limit', member='', withinLimit=limit), unread=list(unread))
+    return {'kind': 'salary', 'entries': [proof, IC, BC, lim], 'over_limit': over}
+
+
+def note(*routes, submitted=False):
+    return card_notes.income_note(income_card_score(routes), routes, submitted=submitted)
+
+
+class IncomeNoteTests(SimpleTestCase):
+    def test_certain_has_no_row(self):
+        self.assertIsNone(note(str_route()))
+
+    def test_mock_case_2_old_str_year(self):
+        n = note(str_route(current=(R, 'stale')))
+        self.assertEqual((n['band'], n['points'], n['kind'], n['blocks'], n['blockCode']),
+                         ('probable', 3, 'toCertain', False, None))
+        self.assertEqual(n['found'], [{'doc': 'str', 'track': 'str', 'chip': 'current', 'state': 'red',
+                                       'reason': 'stale', 'points': 3, 'member': 'father'}])
+        self.assertEqual(n['needed'], [{'doc': 'str', 'action': 'check', 'member': 'father'}])
+
+    def test_old_year_and_unsure_type_biggest_first(self):
+        n = note(str_route(current=(R, 'stale'), type=(A, 'suspect')))
+        self.assertEqual([(i['chip'], i['points']) for i in n['found']], [('current', 3), ('type', 2)])
+        self.assertFalse(n['blocks'])
+
+    def test_missing_birth_certificate_blocks_before_submit_only(self):
+        r = {'kind': 'str', 'entries': [str_route()['entries'][0], IC, missing('relationship', 'birth_certificate')]}
+        n = note(r)
+        self.assertEqual((n['kind'], n['blockCode']), ('needed', 'income_unverifiable'))
+        self.assertEqual(n['needed'], [{'doc': 'birth_certificate', 'action': 'upload', 'member': 'father'}])
+        self.assertEqual((note(r, submitted=True)['kind'], note(r, submitted=True)['blocks']), ('toCertain', False))
+
+    def test_over_the_line_names_the_rule_and_the_document(self):
+        proof = entry('income_proof', 'salary_slip', type=G, date=G)
+        n = note(salary({'any_of': [proof]}, (R, 'over_limit'), over=True))
+        self.assertEqual((n['band'], n['rules'], n['blockCode']),
+                         ('ruleNotMet', ['income_over_limit'], 'income_rule_not_met'))
+        self.assertEqual(n['needed'], [{'doc': 'salary_slip', 'action': 'check', 'member': 'father'}])
+
+    def test_a_good_str_wins_over_a_salary_over_the_line(self):
+        proof = entry('income_proof', 'salary_slip', type=G, date=G)
+        self.assertEqual(note(salary(proof, (R, 'over_limit'), over=True), str_route(current=(R, 'stale')))['route'],
+                         'str')
+
+    def test_an_unread_amount_names_the_earners_document(self):
+        proof = entry('income_proof', 'salary_slip', type=G, date=G)
+        n = note(salary(proof, (R, 'unreadable'), unread=[{'doc': 'salary_slip', 'member': 'father'}]))
+        self.assertEqual(n['needed'], [{'doc': 'salary_slip', 'action': 'clearer', 'member': 'father'}])
+        self.assertEqual((n['found'][0]['chip'], n['found'][0]['points'], n['rules']), ('withinLimit', 6, []))
+
+    def test_no_row_until_the_verdict_scores_income_by_points(self):
+        self.assertIsNone(card_notes.income_score_of([{'fact': 'income', 'band': 'probable'}]))
+        self.assertEqual(card_notes.income_score_of([{'fact': 'income', 'band': 'probable', 'points': 3}]),
+                         {'points': 3, 'band': 'probable', 'waiting': False})
+
+
+class ServedIncomeChipTests(TestCase):
+    def setUp(self):
+        self.app = make_application('shortlisted', student=make_student(name='ANIS A/P RAMAN'),
+                                    income_route='salary', income_earner='father')
+
+    def _doc(self, doc_type, **kw):
+        return ApplicantDocument.objects.create(application=self.app, doc_type=doc_type, household_member='father',
+                                                storage_path=f'{self.app.id}/{doc_type}/x', **kw)
+
+    def _chips(self, doc):
+        return card_chips.served_card_chips(doc, card_chips._officer_serializer())
+
+    def test_an_unreadable_support_letter_is_red(self):
+        doc = self._doc('income_support_doc', vision_run_at=timezone.now(), vision_fields={
+            'fields': {}, 'warnings': [], 'student_verdict': 'unreadable', 'error': ''})
+        out = self._chips(doc)
+        self.assertEqual(out['track'], 'support_doc')
+        self.assertEqual({(r['key'], r['status'], r['reason']) for r in out['rows']},
+                         {(k, 'not', 'unreadable') for k in ('type', 'name', 'ic_no')})
+
+    def test_a_document_not_read_yet_waits(self):
+        out = self._chips(self._doc('income_support_doc'))
+        self.assertTrue(out['waiting'])
+        self.assertEqual({r['status'] for r in out['rows']}, {'unknown'})
+
+    def test_the_same_rows_the_card_scores(self):
+        ic = self._doc('parent_ic', vision_run_at=timezone.now(), vision_name='RAMAN A/L SIVA',
+                       vision_nric='000101-14-1111')
+        route = card_chips.income_card_input(self.app)[0]
+        scored = next(e for e in route['entries'] if e['track'] == 'parent_ic')
+        self.assertEqual([(r['key'], r['status'], r['reason']) for r in self._chips(ic)['rows']],
+                         [tuple(r[:3]) for r in scored['rows']])
+
+    def test_a_birth_certificate_serves_the_earners_relationship(self):
+        doc = self._doc('birth_certificate', vision_run_at=timezone.now(), vision_fields={
+            'fields': {'child_name': 'ANIS A/P RAMAN', 'father_name': 'RAMAN A/L SIVA'}, 'error': ''})
+        rows = [r for r in self._chips(doc)['rows'] if r['key'] == 'relationship']
+        self.assertEqual([r['earner'] for r in rows], ['father'])
+
+    def test_the_sum_waits_while_the_only_unread_proof_is_being_read(self):
+        self._doc('salary_slip')
+        limit = card_chips.income_card_input(self.app)[0]['entries'][-1]
+        self.assertEqual(limit['track'], 'within_limit')
+        self.assertIn(limit['rows'][0][1:3], {('unknown', 'pending')})
