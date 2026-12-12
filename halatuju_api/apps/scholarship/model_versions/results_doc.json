@@ -59,6 +59,8 @@
   "1.40.0": {
     "digest": "10f694966452208f6105f54ee46cdaf7151619b33fd179ecf84f913ad50309c0",
     "note": "A higher-results PDF's later pages (2026-12-12): _read_higher_results also asks vision/higher_pages.py (its own registered model) for the latest cumulative CGPA after an AI read of page 1. One-page files, photos and exact reads are unchanged. No marker, family, band, weight or threshold of this model moved.",
-    "also_ok": []
+    "also_ok": [
+      {"digest": "18f7bfca6929629d35424bbcf0860f0fa57e8569b96a87240f8e8edddbcd5e00", "note": "Later-pages CGPA housekeeping (2026-12-12, commit 07ef0cad3, unshipped): four private helpers in vision/higher_pages.py and vision/higher_page_order.py got unique names, and halatuju/ai_registry.py gained the row higher_pages_read. Names only; the code in each helper is the same, so no answer can move."}
+    ]
   }
 }
