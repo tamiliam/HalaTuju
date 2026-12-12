@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { Fragment, useState, useEffect, useMemo } from 'react'
 import { useT } from '@/lib/i18n'
 import { isYearQualified } from '@/lib/blockerCodes'
 import { cardNoteRowWords } from '@/lib/cardNoteRows'
+import { incomeBlockerLines, isIncomeCardCode } from '@/lib/incomeConsentWords'
 // #90 bundle trim: the card rows' words (`documentsTab.consentNotes`) ride in the Documents slice, which
 // travels with the next-steps CHUNK (LazyScholarshipNextSteps), not on every scholarship route.
 import '@/lib/messagesDocuments'
@@ -370,6 +371,16 @@ export default function ScholarshipConsent({
                       <span className="block"><b>{t(words.needLabel)}</b> {words.needed.join(' ')}</span>
                     )}
                   </li>
+                )
+              }
+              // #90 P2f2d1c: a red Income card says why, from the served reasons (never points, never a figure).
+              if (isIncomeCardCode(b)) {
+                return (
+                  <Fragment key={b}>
+                    {incomeBlockerLines(b, status?.income_reasons, t, BLOCKER).map((line, i) => (
+                      <li key={`${b}-${i}`} data-testid="consent-income-line">{line}</li>
+                    ))}
+                  </Fragment>
                 )
               }
               // Member-qualified income codes ("parent_ic_missing:father") name the person;

@@ -4922,7 +4922,8 @@
               },
               "name_link": {
                 "relationship": {
-                  "red": "The {who}'s name is not part of the student's name"
+                  "red": "The {who}'s name is not part of the student's name",
+                  "amber": "The {who}'s name may not be part of the student's name: the family-name marker is out of place. Please check"
                 }
               },
               "within_limit": {
@@ -5296,7 +5297,8 @@
           "income_document_unreadable": "A clearer income document — we couldn't read the one uploaded",
           "ic_service_down": "Nothing from the student — our document-check service is temporarily unavailable. Try again later.",
           "checks_unavailable": "Nothing from the student — our checks could not finish (a system error). Try again later.",
-          "no_application": "No application found."
+          "no_application": "No application found.",
+          "generic": "An item in the Documents step needs attention (see the cards)"
         }
       },
       "decision": {
@@ -10754,6 +10756,12 @@
       "guardianship_letter_missing": "Upload the guardianship letter in the Documents step.",
       "checks_unavailable": "We could not finish checking your application just now. This is on our side. Please try again later.",
       "no_application": "We couldn't find your application.",
+      "income_unverifiable": "We cannot confirm your household income from your documents yet. Please check the income documents in the Documents step.",
+      "income_rule_not_met": "The income on the documents is above this programme's limit for a household of this size. If a document or the household size is wrong, please correct it.",
+      "reason_income_amount_unreadable": "We could not read the income amount on {member}'s document. Please upload a clear copy that shows the amount.",
+      "reason_income_over_limit": "The income on the documents is above this programme's limit for a household of this size. If a document or the household size is wrong, please correct it.",
+      "income_reason_generic": "One of your income documents needs your attention. Please check the income documents in the Documents step.",
+      "income_member_fallback": "your family member",
       "generic": "One item in the Documents step still needs your attention. Please check it."
     },
     "consentNotes": {

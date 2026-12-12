@@ -4922,7 +4922,8 @@
               },
               "name_link": {
                 "relationship": {
-                  "red": "Nama {who} tiada dalam nama pelajar"
+                  "red": "Nama {who} tiada dalam nama pelajar",
+                  "amber": "Nama {who} mungkin bukan sebahagian daripada nama pelajar: penanda nama keluarga tidak pada tempatnya. Sila semak"
                 }
               },
               "within_limit": {
@@ -5296,7 +5297,8 @@
           "income_document_unreadable": "Dokumen pendapatan yang lebih jelas — kami tidak dapat membaca yang dimuat naik",
           "ic_service_down": "Tiada daripada pelajar — perkhidmatan semakan dokumen kami tidak tersedia buat sementara waktu. Cuba lagi kemudian.",
           "checks_unavailable": "Tiada daripada pelajar — semakan kami tidak dapat diselesaikan (ralat sistem). Cuba lagi kemudian.",
-          "no_application": "Tiada permohonan dijumpai."
+          "no_application": "Tiada permohonan dijumpai.",
+          "generic": "Satu item dalam langkah Dokumen perlu perhatian (lihat kad)"
         }
       },
       "decision": {
@@ -10754,6 +10756,12 @@
       "guardianship_letter_missing": "Muat naik surat penjagaan dalam langkah Dokumen.",
       "checks_unavailable": "Kami tidak dapat menyelesaikan semakan permohonan anda buat masa ini. Ini masalah di pihak kami. Sila cuba lagi kemudian.",
       "no_application": "Kami tidak dapat menemui permohonan anda.",
+      "income_unverifiable": "Kami belum dapat mengesahkan pendapatan isi rumah anda daripada dokumen anda. Sila semak dokumen pendapatan dalam langkah Dokumen.",
+      "income_rule_not_met": "Pendapatan pada dokumen melebihi had program ini bagi isi rumah sebesar ini. Jika ada dokumen atau saiz isi rumah yang salah, sila betulkannya.",
+      "reason_income_amount_unreadable": "Kami tidak dapat membaca jumlah pendapatan pada dokumen {member}. Sila muat naik salinan yang jelas yang menunjukkan jumlah itu.",
+      "reason_income_over_limit": "Pendapatan pada dokumen melebihi had program ini bagi isi rumah sebesar ini. Jika ada dokumen atau saiz isi rumah yang salah, sila betulkannya.",
+      "income_reason_generic": "Salah satu dokumen pendapatan anda perlu perhatian anda. Sila semak dokumen pendapatan dalam langkah Dokumen.",
+      "income_member_fallback": "ahli keluarga anda",
       "generic": "Satu item dalam langkah Dokumen masih perlu perhatian anda. Sila semaknya."
     },
     "consentNotes": {
