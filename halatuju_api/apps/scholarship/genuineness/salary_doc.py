@@ -22,6 +22,7 @@ BUMP MODEL_VERSION on ANY change to the marker groups, weights, or the decision 
 discipline as results_doc.MODEL_VERSION) — it is persisted on the document and gates re-scoring.
 """
 import re
+import unicodedata
 
 from .declaration_doc import declaration_genuineness, is_declaration_text
 from .results_doc import _any_token, _norm_fold_upper_alnum
@@ -278,10 +279,19 @@ def voucher_markers(tn) -> bool:
 #:   * Inside that span a month name with its own year counts (Malay, English, abbreviated); a numeric MM YYYY only
 #:     right after the wage word (and its link word). A day number, an ordinal, "hb", a day range or an amount is not a
 #:     month and never blocks one ("Gaji 1hb hingga 31hb Mac 2026", "Gaji RM1,200.00 April 2026").
-#:   * Two or more months in the span are a pay period: the house rule for a period written across months (TD-807,
-#:     `income_engine.utilities._RANGE_MAX_SPAN`) reads the END month when it is at most that many months after the
-#:     first ("21 March - 20 April 2026" is April 2026), and the FIRST month when the span is wider or runs backwards
-#:     (so a far contract end never becomes the pay month). Several wage words: the latest of their months.
+#:   * v4a: two months in the span are a pay PERIOD only when a range word JOINS them on the RAW line (before the
+#:     normaliser strips the signs): the raw text strictly between the end of the first month-year and the start of
+#:     the last month is ONLY a join (`income_engine.utilities._RANGE_JOIN_RE`: - and its dashes, /, ~, to, until,
+#:     till, hingga, sehingga, sampai, ke; or `_LIST_JOIN_RE`: dan, &), with at most one day number or ordinal
+#:     after it, and that day only when the first month carries a day of its own ("21 Dec 2025 to 20 Feb 2026",
+#:     "1hb Dis 2025 hingga 31hb Jan 2026"). So "Gaji Mac 2026 pada 5 April 2026", "Gaji Mac 2026 dimasukkan ke
+#:     akaun pada 5 April 2026" and "Gaji Mac 2026 - 5 April 2026" (a month, then a full payment date) are March.
+#:     Otherwise the FIRST month, the wage word's own. A joined period follows the house rule for a period written
+#:     across months (TD-807, `income_engine.utilities._RANGE_MAX_SPAN`): the END month when it is at most that many
+#:     months after the first ("Dis 2025 - Jan 2026" is January 2026), and the FIRST month when the span is wider or
+#:     runs backwards (so a far contract end never becomes the pay month). A first month with no year of its own
+#:     ("21 March - 20 April 2026") is not a month of the span, so the year-bearing end is read. Several wage words:
+#:     the latest of their months.
 #:   * No month with its 4-digit year in the span: no month, and the AI's period stays.
 _MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
               'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
@@ -303,9 +313,32 @@ def _ym(match):
     return year, month
 
 
-def _period_month(months):
-    """The pay month of the months written in one wage span, in order (the rule above), or None. Pure."""
-    if len(months) < 2:
+_LIST_JOIN_RE = re.compile(r'[\s,.]*(?:\bdan\b|&)\s*(?:\d{1,2}[\s.]*)?')   # v4a: the joins utilities reads apart
+_DAY_TOKEN_RE = re.compile(r'(?:0?[1-9]|[12]\d|3[01])(?:HB|ST|ND|RD|TH)?')
+_ORDINAL_RE = re.compile(r'(?<=\d)\s*(?:hb|st|nd|rd|th)\b')
+
+
+def _range_joined(raw, line, at, first, last):
+    """v4a: True when, on the RAW line, the text strictly between the first month-year (``first``, a match in the
+    wage segment, which starts at ``at`` on the normalised ``line``) and the last month (``last``) is only a range
+    join, with at most a day number or ordinal after it, and that day only when the first month carries a day of
+    its own (the rule above). Each word of ``line`` is one alphanumeric run of the folded raw line, so a word's
+    index finds its raw span. Pure."""
+    from ..income_engine.utilities import _RANGE_JOIN_RE      # TD-807: the house rule's range words, one home
+    folded = ''.join(c for c in unicodedata.normalize('NFKD', raw) if not unicodedata.combining(c)).upper()
+    spans = [m.span() for m in re.finditer(r'[A-Z0-9]+', folded)]
+    words = line.split(' ')
+    head, year_word, tail = (line.count(' ', 0, at + p) for p in (first.start(1), first.end(2), last.start(1)))
+    gap = _ORDINAL_RE.sub('', folded[spans[year_word][1]:spans[tail][0]].lower())
+    if not (_RANGE_JOIN_RE.fullmatch(gap) or _LIST_JOIN_RE.fullmatch(gap)):
+        return False
+    return not re.search(r'\d', gap) or (head > 0 and bool(_DAY_TOKEN_RE.fullmatch(words[head - 1])))
+
+
+def _period_month(months, joined):
+    """The pay month of the months written in one wage span, in order (the rule above), or None. ``joined``: a range
+    word joins the first and the last month on the raw line (`_range_joined`). Pure."""
+    if len(months) < 2 or not joined:
         return months[0] if months else None
     from ..income_engine.utilities import _RANGE_MAX_SPAN     # TD-807: the house rule's cap, one home
     (y0, m0), (y1, m1) = months[0], months[-1]
@@ -315,13 +348,16 @@ def _period_month(months):
 def wage_line_month(page_text):
     """The pay month ``(year, month)`` a page's wage line names (the rule above), or None. Pure."""
     found = []
-    for line in (_norm_fold_upper_alnum(raw) for raw in (page_text or '').splitlines()):
+    for raw in (page_text or '').splitlines():
+        line = _norm_fold_upper_alnum(raw)
         for pay in _PAY_RE.finditer(line):
             seg = line[pay.end():]
             stop = _WAGE_LINE_STOP.search(seg)
             seg = seg[:stop.start()] if stop else seg
             numeric = _NUMERIC_YM_RE.match(seg)
-            month = _period_month(([_ym(numeric)] if numeric else []) + [_ym(m) for m in _NAMED_YM_RE.finditer(seg)])
+            hits = ([numeric] if numeric else []) + list(_NAMED_YM_RE.finditer(seg))
+            joined = len(hits) > 1 and _range_joined(raw, line, pay.end(), hits[0], hits[-1])
+            month = _period_month([_ym(m) for m in hits], joined)
             if month:
                 found.append(month)
     return max(found, default=None)

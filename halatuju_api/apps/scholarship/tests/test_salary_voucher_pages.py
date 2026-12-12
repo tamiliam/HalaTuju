@@ -167,16 +167,18 @@ class TheReadServesTheLatestVoucherMonth(TestCase):
     """The whole read: page 1 for every other reader; a later voucher page that decided is the page Gemini and the
     approval rule read, so the amount and the served month come from one page."""
 
-    def _read(self, pages, ai_period='January 2026', pages_failed=0, ai_fields=None, pages_at=None):
+    def _read(self, pages, ai_period='January 2026', pages_failed=0, ai_fields=None, pages_at=None, ai=None):
+        """``ai``: optional stand-in for Gemini, called with the text it is given (v4a)."""
         doc = create_document(application=make_application('submitted'), doc_type='salary_slip',
                               household_member='father', storage_path='x/v2a', content_type='application/pdf')
-        ai = {'fields': ai_fields if ai_fields is not None else
-              {'name': 'Test Payee', 'period': ai_period, 'gross_income': '1000'}, 'warnings': [], 'error': None}
+        ai_result = {'fields': ai_fields if ai_fields is not None else
+                     {'name': 'Test Payee', 'period': ai_period, 'gross_income': '1000'}, 'warnings': [], 'error': None}
         ocr = {'text': pages[0], 'words': None, 'image': b'x', 'error': None}
         if len(pages) > 1:
             ocr.update(pages_text=PAGE_BREAK.join(pages), pages_read=len(pages), pages_failed=pages_failed,
                        pages_at=pages_at or list(range(1, len(pages) + 1)))
-        with patch('apps.scholarship.vision.extract_document_fields', return_value=ai) as gemini, \
+        reads = {'side_effect': lambda text, *a, **k: ai(text)} if callable(ai) else {'return_value': ai_result}
+        with patch('apps.scholarship.vision.extract_document_fields', **reads) as gemini, \
              patch('apps.scholarship.vision.field_extraction._read_approval',
                    side_effect=lambda d, ex, t, f, **kw: ex) as approval:
             r = _compute_field_read(doc, names=['Test Payee'], ocr=ocr)
@@ -193,6 +195,19 @@ class TheReadServesTheLatestVoucherMonth(TestCase):
         self.assertEqual(self.approval_text, P3)
         self.assertEqual(self.approval_page, 3)           # v3a: the approval image is the deciding page
         self.assertEqual((r['pages_read'], r['pages_failed']), (3, 0))
+
+    def test_a_payment_date_on_page_2_never_outranks_the_newest_wage_month_on_page_3(self):
+        """v4a (H1): "Feb 2026 pada 5 Mac 2026" is February, so page 3's March wins with page 3's own amount."""
+        feb = 'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran gaji Feb 2026 pada 5 Mac 2026\nAmount RM900.00'
+        mar = 'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran gaji Mac 2026\nAmount RM1,500.00'
+
+        def gemini(text):     # the stand-in reads the amount off the page it is given
+            amount = '1500' if 'RM1,500.00' in text else '900' if 'RM900.00' in text else ''
+            return {'fields': {'name': 'Test Payee', 'period': 'April 2026', 'gross_income': amount},
+                    'warnings': [], 'error': None}
+        r = self._read([P1, feb, mar], ai=gemini)
+        self.assertEqual((r['fields']['period'], r['fields']['gross_income']), ('March 2026', '1500'))
+        self.assertEqual((self.gemini_text, self.approval_page), (mar, 3))
 
     def test_the_approval_page_is_the_pdf_page_when_an_earlier_page_failed(self):
         self._read([P1, P3], pages_failed=1, pages_at=[1, 3])

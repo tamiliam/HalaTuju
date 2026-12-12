@@ -5,7 +5,7 @@ month within the cap, the FIRST month past it). A multi-page read where a qualif
 the earliest qualifying page. Synthetic text only, no PII, no call of any kind."""
 from django.test import SimpleTestCase
 
-from apps.scholarship.genuineness.salary_doc import salary_genuineness, voucher_period, wage_line_month
+from apps.scholarship.genuineness.salary_doc import deciding_page, salary_genuineness, voucher_period, wage_line_month
 from apps.scholarship.tests.test_salary_voucher_multipage import OFFICE, _join
 
 #: A payment or contract month after the wage month: always the wage month (fix 1).
@@ -116,3 +116,67 @@ class TheNewestDatedPageNeverBeatsAnUndatedOne(SimpleTestCase):
         """Left as it is (the lead logs it): a January voucher on page 1 with March on page 2 serves January."""
         text = _join(_voucher('gaji bulan Januari 2026'), _voucher('gaji bulan Mac 2026'))
         self.assertEqual(voucher_period(text), 'January 2026')
+
+
+#: v4a (H1): a month on the wage line, then a payment date or a received / issued / settled month with no range word
+#: JOINING the two: always the wage word's own month, March 2026.
+NOT_A_PERIOD = ('Bayaran gaji Mac 2026 pada 5 April 2026', 'Bayaran gaji Mac 2026, 5 April 2026',
+                'Gaji bulan Mac 2026 sebanyak RM1,500.00 pada 5 April 2026',
+                'Gaji bulan Mac 2026 (bayaran 5 April 2026)',
+                'Gaji Mac 2026 bayaran 5 April 2026', 'Gaji Mac 2026 bertarikh 5 April 2026',
+                'Gaji Mac 2026 dimasukkan ke akaun pada 5 April 2026', 'Gaji Mac 2026 diterima 5 April 2026',
+                'Gaji Mac 2026 Cheque 123456 5 April 2026', 'Gaji Mac 2026 RM1,500 5 April 2026',
+                'Gaji Mac 2026 05 Apr 2026', 'Salary for March 2026 5 April 2026',
+                'Salary for March 2026 on 5 April 2026',
+                'Salary March 2026 transferred 5 April 2026', 'Salary March 2026 disbursed on 5 April 2026',
+                'Salary March 2026 released on 5 April 2026', 'Salary March 2026 remitted 5 April 2026',
+                'Salary March 2026 received on 5 April 2026', 'Salary March 2026 issued 5 April 2026',
+                'Salary March 2026 due 5 April 2026', 'Salary March 2026 Pay on 5 April 2026',
+                'Salary March 2026 settled April 2026', 'Gaji Mac 2026 dikeluarkan April 2026',
+                'Gaji Mac 2026 diserahkan April 2026', 'Gaji Mac 2026 diproses April 2026')
+#: v4a traps: a sign or a range word on the line that does NOT join the two months. "Gaji Mac 2026 - 5 April 2026"
+#: is a month, then a full payment date: a dash before a day counts only when the first month has a day too.
+JOIN_TRAPS = ('Gaji Mac 2026 - 5 April 2026', 'Gaji Mac 2026 dibayar 05-04-2026', 'Gaji Mac 2026 5/4/2026',
+              'Gaji Mac 2026 dimasukkan ke akaun 5 April 2026')
+#: v4a: a range word joining two months, and the month each gives (the TD-807 house rule).
+JOINED = (('Gaji Mac 2026 - Jan 2027', (2026, 3)),                 # wider than 2 months: the first
+          ('Gaji 21 March - 20 April 2026', (2026, 4)), ('Gaji Dis 2025 - Jan 2026', (2026, 1)),
+          ('Gaji Disember 2025 hingga Februari 2026', (2026, 2)), ('Gaji Disember 2025 hingga Mac 2026', (2025, 12)),
+          ('Gaji 1hb Mac hingga 31hb Mac 2026', (2026, 3)), ('Gaji 1hb Dis 2025 hingga 31hb Jan 2026', (2026, 1)),
+          ('Gaji March to April 2026', (2026, 4)), ('Gaji Dis 2025 – Jan 2026', (2026, 1)),
+          ('Gaji Dis 2025/Jan 2026', (2026, 1)), ('Gaji Dis 2025 sehingga Jan 2026', (2026, 1)),
+          ('Gaji Dis 2025 sampai Jan 2026', (2026, 1)), ('Gaji Dis 2025 ke Jan 2026', (2026, 1)),
+          ('Gaji Dis 2025 dan Jan 2026', (2026, 1)), ('Gaji Dis 2025 & Jan 2026', (2026, 1)),
+          ('Salary Dec 2025 until Jan 2026', (2026, 1)), ('Salary 21 Dec 2025 to 20 Feb 2026', (2026, 2)))
+
+
+class TwoMonthsAreAPeriodOnlyWhenARangeWordJoinsThem(SimpleTestCase):
+    def test_a_payment_date_after_the_wage_month_is_never_the_pay_month(self):
+        for desc in NOT_A_PERIOD + JOIN_TRAPS:
+            with self.subTest(desc=desc):
+                self.assertEqual(wage_line_month(desc), (2026, 3))
+                self.assertEqual(voucher_period(_voucher(desc)), 'March 2026')
+                self.assertEqual(voucher_period(_join(OFFICE, _voucher(desc))), 'March 2026')
+
+    def test_a_joined_range_follows_the_house_rule(self):
+        for desc, month in JOINED:
+            with self.subTest(desc=desc):
+                self.assertEqual(wage_line_month(desc), month)
+
+    def test_the_join_must_sit_between_the_two_months(self):
+        """A range word elsewhere on the line, or a word beside the join, is not a period."""
+        for desc in ('Gaji Mac 2026 akaun - April 2026', 'Gaji Mac 2026 - akaun April 2026',
+                     'Gaji Mac 2026 ke akaun April 2026', 'Gaji ke Mac 2026 akaun April 2026'):
+            with self.subTest(desc=desc):
+                self.assertEqual(wage_line_month(desc), (2026, 3))
+
+
+class ALaterPageWithAPaymentDateDoesNotOutrankTheNewestWageMonth(SimpleTestCase):
+    def test_the_newest_wage_month_and_its_own_page_win(self):
+        feb = 'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran gaji Feb 2026 pada 5 Mac 2026\nAmount RM900.00'
+        mar = 'PAYMENT VOUCHER\nPay to: Test Payee\nBayaran gaji Mac 2026\nAmount RM1,500.00'
+        text = _join(OFFICE, feb, mar)
+        self.assertEqual(wage_line_month(feb), (2026, 2))
+        self.assertEqual(voucher_period(text), 'March 2026')
+        self.assertEqual(salary_genuineness(text)['markers']['page'], 3)
+        self.assertEqual(deciding_page(text), mar)                 # the amount is read from page 3: RM1,500.00
