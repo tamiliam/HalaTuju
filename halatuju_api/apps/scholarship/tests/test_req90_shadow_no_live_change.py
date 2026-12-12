@@ -52,6 +52,7 @@ LIVE_CARD = ('apps.scholarship.card_points', 'apps.scholarship.card_points_incom
 LIVE_CARD_IMPORTERS = {
     'apps/scholarship/verdict_ladder.py': 'the verdict reads the I/A/P bands from the card points (lazy import)',
     'apps/scholarship/verdict_income_salary.py': 'the verdict reads the Income band from the card points (lazy import)',
+    'apps/scholarship/income_open_reason.py': 'names why an Income card is not Certain, off the chips the card points counted (#90 P2f2c gap 4)',
     'apps/scholarship/serializers/documents.py': 'serves the v1.1 chips (card_chips) to the officer (ruling Q7 a)',
     'apps/scholarship/model_table.py': 'names the card files as strings so the verdict digest moves',
     # #90 P2c: the consent gate and the card notes read the card bands.
