@@ -39,7 +39,17 @@ Powers -> switches (`staff_permissions_v2.POWER_GIVEN_AS`): `manage_team` -> `te
 Built 12 Dec 2026: door `team_edit` / `team_view`, `staff_tables.may_manage_team` and `team_edit_only`; every
 caller below moved; Team table Add capped by `not_held` (`staff_permissions_admin.refuse_not_held`); the read
 fence's fellow-org-admin clause stays on the powers; bill-to back on `billing.edit` (door `billing_details`).
-Tests `test_td965_a2_team_edit.py`. The brief as written:
+Tests `test_td965_a2_team_edit.py`.
+
+Follow-up (12 Dec 2026, owner rulings): split by page on the server, per route. Mentor Resend / Revoke on the
+Invitations page: `admin/mentors/<pk>/resend/` and `revoke/` (`AdminMentorInvitationActionView`) on Invitations
+Change; the Team page's mentor actions and `mentors/<pk>/switches/` on Team Change. Admin emails
+(`AdminTeamAdminEmailsView`): `sources_read` -> `team_view`. Removals capped: a Team Change holder who is not an
+org admin or super adds or removes only keys they hold (`refuse_capped_change`: editor, Team table, Mentor
+switches; 403 `not_held`). Web: `pageDoors.ts` synced; Emails tab on `team_view`; bill-to on `billing_details`;
+the editor honours the served `removals_capped`. Tests `test_td965_a2_page_split.py`, `team_matrix_a2.py`.
+
+The brief as written:
 
 
 Each gate becomes `holds_org_admin_powers OR opens_door('team_edit')` (a new door on `team.edit`), the

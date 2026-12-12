@@ -118,7 +118,11 @@ table Add / Remove, reviewer pause and gift, mentor management) asks `staff_tabl
 Team Change, inside the same-organisation fence; Team -> Emails reads on `team.view`. A Team
 Change holder who is not an organisation admin never acts on their own row, an organisation admin or a super, and
 gives on a Team table Add only keys they hold (`not_held`). Invite and Resend of an Admin or Reviewer stay with
-`manage_team`.
+`manage_team`. A2 follow-up (owner, 12 Dec 2026): each page's actions answer to that page's own permission, so a
+mentor's Resend and Revoke on the Invitations page ask Invitations Change (their own routes) while the Team page's
+mentor actions and switches ask Team Change; Team -> Emails -> Admin emails reads on Team View (finance included).
+Removals are capped too: a Team Change holder who is not an organisation admin or a super may add OR take away
+only keys they hold (Permissions editor, Team table Add / Remove, Mentor switches; 403 `not_held` otherwise).
 
 **Team tables T1 (owner, 2026-11-03, option B; `apps/courses/staff_tables.py`):** a team member holding an
 ADMIN key (`see_all`, `scholars`, `spending`, `payments_*`; `see_all` beside `qc` does not count) also sits at the Admins table,
