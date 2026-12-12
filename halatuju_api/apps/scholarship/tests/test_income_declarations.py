@@ -10,6 +10,13 @@ from django.utils import timezone
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student
 from apps.scholarship.tests.factories import create_document
+from apps.scholarship.services.document_gate import document_codes
+
+
+def _income_codes(app):
+    """The income codes of the card gate before submit (#90 sprint 3; the gate is silent once submitted)."""
+    app.profile_completed_at = None
+    return [c for c in document_codes(app) if c.startswith(('income', 'ic_service'))]
 
 # The #374 SHAPE — a self-filled parents' income form (synthetic: no real name, IC or amount).
 FORM = ('BORANG PENGESAHAN PENDAPATAN IBU BAPA / PENJAGA\n'
@@ -645,7 +652,6 @@ class ThePerEarnerAnswerAndTheGate(_Case):
 
     def test_an_unapproved_form_in_the_payslip_slot_shows_nothing_and_asks_for_it_signed(self):
         from apps.scholarship.income_shown import income_shown
-        from apps.scholarship.services import income_doc_blockers
         app = self._app()
         self._father_ic(app)
         form = _doc(app, 'salary_slip', fields={'gross_income': 'RM800', **CHECKED})
@@ -653,9 +659,8 @@ class ThePerEarnerAnswerAndTheGate(_Case):
         self.assertIs(a.shown, False)
         self.assertEqual([u.as_dict() for u in a.unusable], [{'doc_id': form.id, 'doc_type': 'salary_slip',
                                                              'reason': 'approval_no_header_approver'}])
-        out = income_doc_blockers(app)
-        self.assertIn('income_doc_unapproved:father', out)
-        self.assertNotIn('income_evidence_missing:father', out)
+        # Key doc: a paper that counts for nothing leaves the Income card red.
+        self.assertIn('income_unverifiable', _income_codes(app))
 
     def test_an_informal_payslip_needs_its_approver_too(self):
         """Ruling 2A: an informal employer's slip counts only signed and stamped (a real payslip as before)."""
@@ -683,13 +688,11 @@ class ThePerEarnerAnswerAndTheGate(_Case):
 
     def test_an_approved_form_counts_but_as_a_declared_amount(self):
         from apps.scholarship.income_shown import income_shown
-        from apps.scholarship.services import income_doc_blockers
         app = self._app()
         self._father_ic(app)
         _doc(app, 'salary_slip', fields={'gross_income': 'RM800', **APPROVED})
         a = income_shown(app, 'father')
         self.assertEqual((a.shown, a.way, a.declared), (True, 'salary_slip', True))
-        self.assertEqual(income_doc_blockers(app), [])
 
     def test_a_real_payslip_or_epf_outranks_an_approved_form(self):
         from apps.scholarship.income_shown import income_shown
@@ -705,7 +708,6 @@ class ThePerEarnerAnswerAndTheGate(_Case):
     def test_any_support_letter_backs_a_declared_amount_only_when_approved(self):
         """Ruling 2A: a plain penghulu / employer letter too — not only a declaration form."""
         from apps.scholarship.income_engine import has_income_support_doc
-        from apps.scholarship.services import income_doc_blockers
         for seen in ('declaration', None):
             for fields, counts in (({'amount': 'RM800', **CHECKED}, False), ({'amount': 'RM800', **APPROVED}, True)):
                 with self.subTest(seen=seen, counts=counts):
@@ -713,8 +715,8 @@ class ThePerEarnerAnswerAndTheGate(_Case):
                     self._father_ic(app)
                     _doc(app, 'income_support_doc', seen=seen, fields=fields)
                     self.assertIs(has_income_support_doc(app, 'father'), counts)
-                    out = income_doc_blockers(app)
-                    self.assertEqual('income_doc_unapproved:father' in out, not counts)
+                    if not counts:   # an unapproved letter leaves the Income card red (key doc: counts for nothing)
+                        self.assertIn('income_unverifiable', _income_codes(app))
 
     def test_hotfix_live_shapes_a_village_stamp_with_its_approver_needs_no_letterhead(self):
         """Hotfix 2026-10-28, from the live re-read's field shapes: a stamp + a named/titled approver counts
@@ -792,15 +794,12 @@ class ThePerEarnerAnswerAndTheGate(_Case):
     def test_an_unchecked_letter_does_not_count_and_the_family_is_told_we_are_still_checking(self):
         """TD-394 + never blame: no "get it signed", no "show their income" — the existing "try later"."""
         from apps.scholarship.income_engine import has_income_support_doc
-        from apps.scholarship.services import income_doc_blockers
         app = self._app(income_declared={'father': 800})
         self._father_ic(app)
         _doc(app, 'income_support_doc', seen=None, fields={'amount': 'RM800'})     # read before the rule
         self.assertIs(has_income_support_doc(app, 'father'), False)
-        out = income_doc_blockers(app)
-        self.assertIn('ic_service_down', out)
-        self.assertNotIn('income_doc_unapproved:father', out)
-        self.assertNotIn('income_evidence_missing:father', out)
+        # Changed: the card gate has no per-letter "try later" code; a letter that counts for nothing is red.
+        self.assertIn('income_unverifiable', _income_codes(app))
 
 
 class TheCoachAndCheckTwo(_Case):

@@ -20,7 +20,7 @@ from apps.scholarship.income_engine import (
     effective_working_members, income_requirements, working_members)
 from apps.scholarship.income_engine.household import _income_earning_members
 from apps.scholarship.models import ScholarshipApplication
-from apps.scholarship.services.blockers import document_unreadable_blockers
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, create_document, make_admin, make_application, make_cohort,
     make_org, make_student)
@@ -52,7 +52,7 @@ def _what_the_list_drives(app):
     return {'owed': _owed(app), 'blocks': income_requirements(app)['members'],
             'working': effective_working_members(app), 'stored': working_members(app),
             'income_people': _income_earning_members(app),
-            'unreadable': document_unreadable_blockers(app)}
+            'document_codes': document_codes(app)}
 
 
 class _Desk:

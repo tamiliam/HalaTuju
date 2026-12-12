@@ -202,11 +202,13 @@ class TestStaleSlipAsk(TestCase):
             self, _today):
         # Review round 2 (S1, R3): a slip older than 12 months counts for nothing, not even as the
         # source of the "send a current slip" ask; the paper is asked for as missing instead.
-        from apps.scholarship.services.blockers import income_doc_blockers
+        from apps.scholarship.services.document_gate import document_codes
         app = _case(father='unemployed_recent')
         _slip(app, 'father', '11/2025')
         self.assertFalse(stale_income_proof(app))
-        self.assertIn('income_evidence_missing:father', income_doc_blockers(app))
+        app.profile_completed_at = None                       # the gate is silent on a row that has submitted
+        # Key doc: a slip over 12 months old counts for nothing, so the earner's income is Can't verify.
+        self.assertIn('income_unverifiable', document_codes(app))
 
     def test_a_working_members_old_slip_still_raises_it(self, _today):
         app = _case(father='factory')

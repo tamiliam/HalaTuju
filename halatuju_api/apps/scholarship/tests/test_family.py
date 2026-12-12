@@ -9,8 +9,11 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase, TestCase
 
 from apps.scholarship import family
+from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.services import save_application_details
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
+from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase
 
 
 class CopyPathwayGuardTests(SimpleTestCase):
@@ -281,144 +284,71 @@ class FamilyCompletenessTests(_AppBase):
         self.assertTrue(application_completeness(app)['family_done'])
 
 
-class ConsentRedGateTests(TestCase):
-    """document_red_blockers: ANY red ('Doesn't match' / STR rejected-stale) per-document
-    check blocks consent. Reads the stored student_*_check verdicts (mocked here)."""
+class CardGateInsteadOfDocumentChecksTests(GateBase):
+    """The per-document red checks (``document_red_blockers`` and ``document_unreadable_blockers``) are gone:
+    request #90 Sprint 3, the submit and sign steps read the four cards (``document_codes``). What each old
+    test protected, asked of the cards."""
 
-    @classmethod
-    def setUpTestData(cls):
-        cls.cohort = make_cohort(code='red', name='B40', year=2026)
+    def test_a_rejected_str_holds_her(self):
+        # Key doc: a red STR with nothing else behind it is a red Income card (Can't verify / Rule not met).
+        app = self.base(route='str')
+        self.ic(app)
+        self.str_(app, status='Ditolak')
+        self.assertIn(document_codes(app)[0], {'income_unverifiable', 'income_rule_not_met'})
 
-    def _app_with_doc(self, doc_type):
-        from apps.scholarship.models import ApplicantDocument
-        profile = make_student(
-            supabase_user_id=f'red-{self.id()}', name='X', nric='030303-14-1234')
-        app = make_application('submitted', cohort=self.cohort, student=profile)
-        ApplicantDocument.objects.create(application=app, doc_type=doc_type, storage_path='x')
-        return app
+    def test_a_good_str_lets_her_through(self):
+        app = self.base(route='str')
+        self.ic(app)
+        self.str_(app)
+        self.assertEqual(document_codes(app), [])
 
-    def test_results_slip_name_mismatch_no_longer_blocks_here_and_grades_never_did(self):
-        from unittest.mock import patch
-        from apps.scholarship.services import document_red_blockers
-        app = self._app_with_doc('results_slip')
-        # #90 P2c key doc v1.2: a red chip alone no longer blocks; the slip's name mismatch costs the
-        # Academic CARD points and a red card blocks (card_blocks), so this gate stays silent on the slip.
-        with patch('apps.scholarship.academic_engine.student_slip_check',
-                   return_value={'name': 'mismatch', 'subjects': 'match', 'results': 'match'}):
-            self.assertEqual(document_red_blockers(app), [])
-        # Owner 2026-07-08: a GRADE/subject mismatch is now SOFT (the slip is authoritative and the
-        # officer sees the exact diff) — it no longer blocks submission, only the coach + officer
-        # chip flag it.
-        with patch('apps.scholarship.academic_engine.student_slip_check',
-                   return_value={'name': 'match', 'subjects': 'match', 'results': 'mismatch'}):
-            self.assertNotIn('results_slip_grades_mismatch', document_red_blockers(app))
+    def test_a_red_chip_alone_holds_no_one(self):
+        # Key doc: a red chip alone never blocks (the card's points do); the slip name and a grades
+        # mismatch cost the Academic card points only (the red academic card is tested in
+        # FamilyCompletenessTests.test_consent_blocks_on_a_red_academic_card).
+        app = self.base()
+        self.ic(app)
+        self.slip(app)
+        ApplicantDocument.objects.filter(application=app, doc_type='results_slip').update(
+            vision_name_match='mismatch')
+        self.assertFalse([c for c in document_codes(app) if c.startswith('income')])
 
-    def test_str_rejected_or_stale_blocks(self):
-        from unittest.mock import patch
-        from apps.scholarship.services import document_red_blockers
-        app = self._app_with_doc('str')
-        with patch('apps.scholarship.income_engine.student_str_check',
-                   return_value={'name_status': 'match', 'nric_status': 'match', 'current_status': 'rejected'}):
-            self.assertIn('str_person_mismatch', document_red_blockers(app))
+    def test_a_missing_pathway_paper_holds_her_and_a_paper_being_read_does_not(self):
+        # Key doc: a missing must-have counts its chips red; Waiting never blocks.
+        app = self.good_set()
+        self.assertEqual(document_codes(app), [])
+        app.documents.filter(doc_type='offer_letter').delete()
+        self.assertTrue(any(c.startswith('pathway') for c in document_codes(app)), document_codes(app))
+        ApplicantDocument.objects.create(application=app, doc_type='offer_letter', storage_path='o')
+        self.assertFalse([c for c in document_codes(app) if c.startswith(('income', 'identity'))])
 
-    def test_bc_child_mismatch_blocks(self):
-        from unittest.mock import patch
-        from apps.scholarship.services import document_red_blockers
-        app = self._app_with_doc('birth_certificate')
-        with patch('apps.scholarship.income_engine.student_bc_check',
-                   return_value={'child_status': 'mismatch', 'mother_status': 'match', 'father_status': 'match'}):
-            self.assertIn('birth_cert_person_mismatch', document_red_blockers(app))
-
-    def test_a_red_FATHER_row_does_not_block(self):
-        """⚠ BrightPath #23, owner 2026-09-08: *"A red on the father row does NOT [stop a
-        submission], because a father may legitimately have no Malaysian number — Nila's does
-        not — and that must never be what stops a student."*
-
-        The father row compares the certificate against the patronymic in the STUDENT'S OWN name,
-        so a foreign father, an absent father, or a student whose name simply does not carry the
-        patronymic all read red through no fault of the family. It is still READ and still shown
-        to the officer; it just no longer holds the door. Child and mother still block."""
-        from unittest.mock import patch
-        from apps.scholarship.services import document_red_blockers
-        app = self._app_with_doc('birth_certificate')
-        with patch('apps.scholarship.income_engine.student_bc_check',
-                   return_value={'child_status': 'match', 'mother_status': 'match',
-                                 'father_status': 'mismatch'}):
-            self.assertEqual(document_red_blockers(app), [])
-        # ...and the two rows that DO block still do.
-        with patch('apps.scholarship.income_engine.student_bc_check',
-                   return_value={'child_status': 'match', 'mother_status': 'mismatch',
-                                 'father_status': 'match'}):
-            self.assertIn('birth_cert_person_mismatch', document_red_blockers(app))
-
-    def test_a_red_father_row_does_not_hold_a_re_upload_either(self):
-        # The same rule at the OTHER gate: `doc_match_verdict` decides whether a re-uploaded
-        # certificate closes its Action-Centre task. A red father there would leave a student
-        # re-uploading for ever over a row they cannot change.
+    def test_a_red_father_row_does_not_hold_a_re_upload(self):
+        # BrightPath #23 (owner 2026-09-08): a red father row never stops a student. `doc_match_verdict` decides
+        # whether a re-uploaded certificate closes its Action-Centre task; a red father there would leave a
+        # student re-uploading for ever over a row they cannot change.
         from unittest.mock import patch
         from apps.scholarship.resolution import doc_match_verdict
-        app = self._app_with_doc('birth_certificate')
-        doc = app.documents.filter(doc_type='birth_certificate').first()
+        profile = make_student(supabase_user_id=f'red-{self.id()}', name='X', nric='030303-14-1234')
+        app = make_application('submitted', cohort=make_cohort(code='red', name='B40', year=2026), student=profile)
+        doc = ApplicantDocument.objects.create(application=app, doc_type='birth_certificate', storage_path='x')
         with patch('apps.scholarship.income_engine.student_bc_check',
                    return_value={'child_status': 'match', 'mother_status': 'match',
                                  'father_status': 'mismatch'}):
             self.assertNotEqual(doc_match_verdict(doc), 'mismatch')
 
-    def test_offer_pathway_clash_is_soft_not_gated(self):
-        from unittest.mock import patch
-        from apps.scholarship.services import document_red_blockers
-        app = self._app_with_doc('offer_letter')
-        # name/ic match, only the pathway clashes → SOFT, not gated.
-        with patch('apps.scholarship.pathway_engine.student_offer_check',
-                   return_value={'name': 'match', 'ic': 'match', 'pathway': 'mismatch'}):
-            self.assertEqual(document_red_blockers(app), [])
-        with patch('apps.scholarship.pathway_engine.student_offer_check',
-                   return_value={'name': 'mismatch', 'ic': 'match', 'pathway': 'match'}):
-            # #90 P2c key doc v1.2: a red chip alone no longer blocks (the Pathway card does).
-            self.assertEqual(document_red_blockers(app), [])
+    def good_set(self):
+        app = self.base()
+        self.ic(app)
+        self.slip(app)
+        return app
 
-    def test_unreadable_slip_and_offer_no_longer_block_here_and_pending_never_does(self):
-        from unittest.mock import patch
-        from apps.scholarship.models import ApplicantDocument
-        from apps.scholarship.services import document_unreadable_blockers
-        app = self._app_with_doc('results_slip')
-        ApplicantDocument.objects.create(application=app, doc_type='offer_letter', storage_path='o')
-        with patch('apps.scholarship.academic_engine.student_slip_check',
-                   return_value={'name': 'unreadable', 'subjects': 'unreadable', 'results': 'unreadable'}), \
-             patch('apps.scholarship.pathway_engine.student_offer_check',
-                   return_value={'name': 'unreadable', 'ic': 'pending'}):
-            # #90 P2c key doc v1.2: an unreadable slip / offer costs its CARD the points and the red card
-            # blocks (card_blocks); this per-document gate no longer names them.
-            self.assertEqual(document_unreadable_blockers(app), [])
-        # 'pending' (not processed yet / our OCR outage) must NOT block.
-        with patch('apps.scholarship.academic_engine.student_slip_check',
-                   return_value={'name': 'pending', 'subjects': 'pending', 'results': 'pending'}), \
-             patch('apps.scholarship.pathway_engine.student_offer_check',
-                   return_value={'name': 'pending', 'ic': 'pending'}):
-            self.assertEqual(document_unreadable_blockers(app), [])
-
-    def test_salary_route_unreadable_income_ic_blocks(self):
-        # Regression: an unreadable earner IC on the SALARY route must gate submission too.
-        # The earlier code passed the income_working_members LIST to working_members (which
-        # reads an APPLICATION) → it always resolved to [], so the per-earner loop never ran
-        # and a blurry salary-route earner IC/relationship doc slipped past the gate (STR was
-        # fine, salary was not). Now driven by effective_working_members(application).
-        from unittest.mock import patch
-        from django.utils import timezone
-        from apps.scholarship.models import ApplicantDocument
-        from apps.scholarship.services import document_unreadable_blockers
-        profile = make_student(
-            supabase_user_id=f'sal-{self.id()}', name='Y', nric='000101-14-2345')
-        app = make_application(
-            'submitted', cohort=self.cohort, student=profile, income_route='salary',
-            income_working_members=['mother'])
-        ApplicantDocument.objects.create(
-            application=app, doc_type='parent_ic', household_member='mother',
-            storage_path='m-ic', vision_run_at=timezone.now())
-        with patch('apps.scholarship.income_engine.student_income_ic_check',
-                   return_value={'readable': False}), \
-             patch('apps.scholarship.income_engine.income_cluster_advice', return_value=''):
-            self.assertIn('income_document_unreadable', document_unreadable_blockers(app))
+    def test_an_unreadable_earner_ic_holds_her_on_the_salary_route(self):
+        # Regression (old test_salary_route_unreadable_income_ic_blocks): an unreadable earner IC on the
+        # SALARY route must hold her too, not only on the STR route.
+        app = self.good_set()
+        ApplicantDocument.objects.filter(application=app, doc_type='parent_ic').update(
+            vision_name='', vision_nric='')
+        self.assertIn('income_unverifiable', document_codes(app))
 
 
 class PersonNameValidatorTests(TestCase):

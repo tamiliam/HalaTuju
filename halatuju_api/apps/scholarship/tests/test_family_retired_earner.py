@@ -34,11 +34,11 @@ from apps.scholarship.family import BENEFIT_OCC, NON_EARNING
 from apps.scholarship.family_asks import FAMILY_ASK_CODES
 from apps.scholarship.family_earners import (
     derivation_off, derives, evidence_roles, household_earners)
-from apps.scholarship.income_declaration import UNAPPROVED
 from apps.scholarship.income_engine import (
     earner_monthly_income, income_per_capita, salary_income_satisfied, working_members)
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_unresolved
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.tests.factories import (
     APPROVED_INFORMAL_FIELDS, create_document, make_application, make_student)
@@ -57,7 +57,6 @@ _LETTER = {'student_verdict': 'ok',
 _STR = {'fields': {'status': 'Lulus', 'year': '2026', 'source_type': 'semakan_status',
                    'recipient_name': '', 'recipient_nric': ''},
         'authenticity': {'status': 'genuine'}}
-_INCOME_BLOCKER_PREFIXES = ('income_incomplete', 'income_evidence_missing', UNAPPROVED)
 
 
 def _doc(app, doc_type, member='', vision_fields=None, **kw):
@@ -89,8 +88,16 @@ def _papers(app, scenario):
         _doc(app, 'str', '', dict(_STR), vision_run_at=timezone.now())
 
 
+def _gate_codes(app):
+    """What the cards hold her on before she submits, whatever stage the fixture row sits at: the gate is
+    silent on a row that has submitted, so the stamp is cleared on this in-memory copy only."""
+    row = ScholarshipApplication.objects.get(pk=app.pk)
+    row.profile_completed_at = None
+    return document_codes(row)
+
+
 def _income_blockers(app):
-    return [c for c in services.income_doc_blockers(app) if c.startswith(_INCOME_BLOCKER_PREFIXES)]
+    return [c for c in _gate_codes(app) if c.startswith('income_')]
 
 
 def _reading(app):
@@ -100,7 +107,7 @@ def _reading(app):
     gaps, proof = _gap_sets(app)
     return {
         'working_members': members,
-        'income_blockers': services.income_doc_blockers(app),
+        'document_codes': _gate_codes(app),
         'salary_income_satisfied': salary_income_satisfied(app),
         'earner_monthly_income': earner_monthly_income(app, 'father'),
         'income_per_capita': income_per_capita(app, members),
@@ -144,7 +151,9 @@ class TestTheLiveCaseShape(TestCase):
     def _check(self, app):
         self.assertEqual(working_members(app), ['father'])
         self.assertEqual(earner_monthly_income(app, 'father')[1], 'declared_evidenced')
-        self.assertEqual(_income_blockers(app), [])
+        # The question is answered (no income_incomplete). The father's IC is not on file, so the card is red
+        # for that paper alone (key doc: a missing must-have counts red); the old test left that gap out.
+        self.assertEqual(_income_blockers(app), ['income_unverifiable'])
 
     def test_worked_out_and_after_the_stamp(self):
         app = _case('awaiting_qc', ticks=[], declared={'father': 900})
@@ -190,7 +199,7 @@ class TestNoEarnerAndNoStr(TestCase):
     def test_both_parents_keep_house_and_cannot_submit(self):
         app = _case(father_occupation='homemaker')
         self.assertEqual(working_members(app), [])
-        self.assertEqual(services.income_doc_blockers(app), ['income_incomplete'])
+        self.assertIn('income_incomplete', _gate_codes(app))
 
 
 class TestTheFreeze(TestCase):
@@ -282,10 +291,13 @@ class TestANewCaseWithAnUntickedRetiredParent(TestCase):
         self.assertEqual(ScholarshipApplication.objects.get(pk=app.pk).status, 'profile_complete')
 
     def test_an_unsubmitted_case_gains_no_blocker_while_the_brother_is_complete(self):
-        before, after = self._both(self._old('shortlisted'), services.income_doc_blockers)
+        before, after = self._both(self._old('shortlisted'), lambda a: set(_gate_codes(a)))
         self.assertEqual(after, before)
 
     def test_an_unsubmitted_case_with_no_complete_earner_is_asked_for_the_father(self):
         before, after = self._both(self._old('shortlisted', brother_ic=False),
-                                   lambda a: set(services.income_doc_blockers(a)))
-        self.assertEqual(after - before, {'parent_ic_missing:father', 'income_evidence_missing:father'})
+                                   lambda a: set(_gate_codes(a)))
+        # Changed by Sprint 3 (key doc: before submit the Income card takes the BEST single earner, either/or):
+        # the father is no longer asked for beside a brother, so the card is red for both lists, with no new code.
+        self.assertEqual(after - before, set())
+        self.assertIn('income_unverifiable', after)

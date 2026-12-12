@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 from apps.courses.models import StudentProfile
 from apps.scholarship.models import Consent
 from apps.scholarship.services import CONSENT_VERSION, age_from_nric, is_minor
+from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.tests.factories import (
     APPROVED_INFORMAL_FIELDS, TEST_JWT_SECRET, auth_token, clean_card_documents, make_application, make_cohort,
     make_student, matched_str_pair,
@@ -69,8 +70,8 @@ class TestConsentApi(TestCase):
         from apps.scholarship.models import ApplicantDocument, FundingNeed
         if ic_name:
             profile.name = ic_name
-        elif not profile.name:
-            profile.name = 'Student Name'
+        else:
+            profile.name = 'PRIYA A/P AROON'
         profile.student_signals = {'aptitude': 'science'}
         profile.address, profile.postal_code, profile.city = '1 Jalan Test', '50000', 'KL'
         profile.save()
@@ -91,16 +92,16 @@ class TestConsentApi(TestCase):
             application=app, doc_type='ic', storage_path='x/ic',
             vision_nric=ic_nric or profile.nric, vision_name=ic_name or profile.name,
             vision_run_at=now, vision_error='')
-        ApplicantDocument.objects.create(application=app, doc_type='results_slip', storage_path='x/r')
-        ApplicantDocument.objects.create(application=app, doc_type='offer_letter', storage_path='x/o')
+        # Request #90 Sprint 3: the cards decide, so the slip and the offer letter are read and clean.
+        clean_card_documents(app, only=('results_slip', 'offer_letter'))
         # Owner ruling 2026-10-25: an STR is income proof only once a card MATCHED its recipient, so
         # the ready family's STR names the parent whose IC is on file (`_add_parent_ic_with_ocr` too).
         ApplicantDocument.objects.create(application=app, doc_type='str', storage_path='x/s',
-                                         vision_fields=self._str_fields('AROON', '030303-14-0001'),
+                                         vision_fields=self._str_fields('AROON A/L SAMY', '030303-14-0001'),
                                          vision_run_at=now)
         if parent_ic:
             ApplicantDocument.objects.create(application=app, doc_type='parent_ic', storage_path='x/pi',
-                                             vision_name='AROON', vision_nric='030303-14-0001',
+                                             vision_name='AROON A/L SAMY', vision_nric='030303-14-0001',
                                              vision_run_at=now, vision_error='')
 
     @staticmethod
@@ -167,11 +168,18 @@ class TestConsentApi(TestCase):
         view's hard-gate name+NRIC match has something to compare against."""
         from django.utils import timezone
         from apps.scholarship.models import ApplicantDocument
+        # The card names the earning father, so the student's patronymic must link him (the Income card reads
+        # IC and STR as one household); her own papers are read again under that name.
+        on_card = name
+        profile = self.app_minor.profile
+        profile.name = f'PRIYA A/P {name.split()[0].upper()}'
+        profile.save()
+        clean_card_documents(self.app_minor)
         ApplicantDocument.objects.filter(application=self.app_minor, doc_type='str').update(
-            vision_fields=self._str_fields(name, nric))      # this parent's own STR (see _make_ready)
+            vision_fields=self._str_fields(on_card, nric))      # this parent's own STR (see _make_ready)
         return ApplicantDocument.objects.create(
             application=self.app_minor, doc_type='parent_ic', storage_path='x/p',
-            vision_nric=nric, vision_name=name,
+            vision_nric=nric, vision_name=on_card,
             vision_run_at=timezone.now(), vision_error='',
         )
 
@@ -202,7 +210,8 @@ class TestConsentApi(TestCase):
         }, format='json')
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()['error'], 'consent_not_ready')
-        self.assertIn('parent_ic_missing:father', resp.json()['blockers'])   # member-qualified (STR earner)
+        # Sprint 3: no earner IC on file is a red Income card (was the member-qualified parent_ic_missing:father).
+        self.assertIn('income_unverifiable', resp.json()['blockers'])
 
     def test_minor_non_parent_ok_without_letter(self):
         """The guardianship letter is now OPTIONAL — a non-parent guardian
@@ -358,9 +367,9 @@ class TestConsentApi(TestCase):
     def test_ic_partial_name_does_not_block(self):
         """A subset name (same person, shorter/longer form) passes — NRIC is the
         hard identity key, so 'partial' is allowed."""
-        self._make_ready(self.app_adult, self.adult, ic_name='Priya Devi Kumar')
+        self._make_ready(self.app_adult, self.adult, ic_name='Priya Devi A/P Aroon')   # the patronymic links her father
         ic = self._ic_doc(self.app_adult)
-        ic.vision_name = 'Priya Kumar'   # subset of the profile name → 'partial'
+        ic.vision_name = 'Priya A/P Aroon'   # subset of the profile name → 'partial'
         ic.save()
         self._auth(ADULT)
         resp = self.client.post('/api/v1/scholarship/consent/', {}, format='json')
@@ -425,7 +434,7 @@ class TestConsentApi(TestCase):
 class TestIncomeGateV2(TestCase):
     """Gate v2 (2026-06-05): route-aware compulsory income docs + a compulsory offer
     letter + grandfathering for already-submitted apps. Tested directly against
-    `income_doc_blockers` / `consent_blockers` / `application_completeness`."""
+    `document_codes` / `consent_blockers` / `application_completeness`."""
 
     @classmethod
     def setUpTestData(cls):
@@ -444,206 +453,12 @@ class TestIncomeGateV2(TestCase):
             application=app, doc_type=doc_type, storage_path=f'x/{doc_type}/{member}',
             household_member=member)
 
-    def _blockers(self, app):
-        from apps.scholarship.services import income_doc_blockers
-        return income_doc_blockers(app)
-
-    def _red_blockers(self, app):
-        from apps.scholarship.services import document_red_blockers
-        return document_red_blockers(app)
-
-    # ── route-aware income requirements ──────────────────────────────────────
     def test_blank_route_is_income_incomplete(self):
-        self.assertEqual(self._blockers(self._app(route='')), ['income_incomplete'])
-
-    def test_str_father_needs_earner_ic_and_str_no_bc(self):
-        app = self._app(route='str', earner='father')
-        # STR doc leads, then the earner IC (matches the Documents-UI display order);
-        # the IC code is member-qualified so the checklist names the earner.
-        self.assertEqual(self._blockers(app), ['str_missing', 'parent_ic_missing:father'])
-        ic, s = self._doc(app, 'parent_ic'), self._doc(app, 'str')
-        # Owner ruling 2026-10-25: an STR nobody has read yet matches no card — "try later", ours.
-        self.assertEqual(self._blockers(app), ['ic_service_down'])
-        self._read_as_one_person(ic, s)
-        self.assertEqual(self._blockers(app), [])   # father → patronymic, no BC
-
-    def _read_as_one_person(self, ic, str_doc):
-        """The IC and the STR READ, and naming the same parent (the ruling's genuine family)."""
-        from django.utils import timezone
-        ic.vision_name, ic.vision_nric, ic.vision_run_at = 'Rani A/P Muthu', '030303-14-5006', timezone.now()
-        ic.save()
-        str_doc.vision_fields = {'fields': {'recipient_name': 'RANI A/P MUTHU', 'recipient_nric': '030303-14-5006',
-                                            'status': 'Lulus', 'year': '2026'}, 'student_verdict': 'ok'}
-        str_doc.save()
-
-    def test_str_mother_also_needs_birth_certificate(self):
-        app = self._app(route='str', earner='mother')
-        self._read_as_one_person(self._doc(app, 'parent_ic'), self._doc(app, 'str'))
-        self.assertEqual(self._blockers(app), ['birth_certificate_missing'])
-        self._doc(app, 'birth_certificate')
-        self.assertEqual(self._blockers(app), [])
-
-    def test_salary_mother_needs_ic_income_and_bc(self):
-        app = self._app(route='salary', members=['mother'])
-        # Income shown ANY ONE way (owner 2026-07-25) → the code is income_evidence_missing, not a
-        # lonely salary_slip. A payslip is one way to satisfy it.
-        self.assertEqual(set(self._blockers(app)),
-                         {'parent_ic_missing:mother', 'income_evidence_missing:mother', 'birth_certificate_missing'})
-        self._doc(app, 'parent_ic', member='mother')
-        self._doc(app, 'salary_slip', member='mother')
-        self._doc(app, 'birth_certificate')   # single household doc, untagged
-        self.assertEqual(self._blockers(app), [])
-
-    def _epf_with_value(self, app, member, contribution='200'):
-        d = self._doc(app, 'epf', member=member)
-        d.vision_fields = {'fields': {'avg_monthly_contribution': contribution}}  # → a monthly figure
-        d.save()
-        return d
-
-    def test_salary_epf_with_value_satisfies_income(self):
-        # Owner 2026-07-25 (decision #2): a readable EPF (a monthly figure derivable) counts as
-        # income evidence on its own — no separate payslip required.
-        app = self._app(route='salary', members=['father'])
-        self._doc(app, 'parent_ic', member='father')
-        self._epf_with_value(app, 'father')
-        self.assertEqual(self._blockers(app), [])   # father → patronymic, no BC; income shown via EPF
-
-    def test_salary_bare_epf_without_value_does_not_satisfy(self):
-        # A blank/unreadable EPF (no derivable figure) is NOT income evidence.
-        app = self._app(route='salary', members=['father'])
-        self._doc(app, 'parent_ic', member='father')
-        self._doc(app, 'epf', member='father')      # present but no readable value
-        self.assertEqual(self._blockers(app), ['income_evidence_missing:father'])
-
-    def _support_letter(self, app, member):
-        d = self._doc(app, 'income_support_doc', member=member)
-        d.vision_fields = {'student_verdict': 'ok',   # a real, readable supporting letter — approved (2A, #374)
-                           'fields': dict(APPROVED_INFORMAL_FIELDS)}
-        d.save()
-        return d
-
-    def test_declared_plus_support_letter_satisfies_income(self):
-        # Revathi (owner 2026-07-25): father deceased, mother earns informally, no STR. A declared
-        # amount + a supporting letter (a ketua-kampung / school / employer letter) clears the
-        # income gate — no payslip needed.
-        app = self._app(route='salary', members=['mother'])
-        app.income_declared = {'mother': 800}
-        app.save()
-        self._doc(app, 'parent_ic', member='mother')
-        self._doc(app, 'birth_certificate')
-        # A declared amount ALONE (no letter yet) does NOT satisfy — stays blocked.
-        self.assertEqual(set(self._blockers(app)), {'income_evidence_missing:mother'})
-        self._support_letter(app, 'mother')
-        self.assertEqual(self._blockers(app), [])
-
-    def test_declared_amount_alone_without_letter_does_not_satisfy(self):
-        app = self._app(route='salary', members=['father'])
-        app.income_declared = {'father': 1500}
-        app.save()
-        self._doc(app, 'parent_ic', member='father')
-        self.assertEqual(self._blockers(app), ['income_evidence_missing:father'])
-
-    def test_salary_multi_member_each_member_checked(self):
-        app = self._app(route='salary', members=['father', 'mother'])
-        self._doc(app, 'parent_ic', member='father')
-        self._doc(app, 'salary_slip', member='father')   # father complete; mother's missing
-        b = set(self._blockers(app))
-        self.assertEqual(b, {'parent_ic_missing:mother', 'income_evidence_missing:mother', 'birth_certificate_missing'})
-
-    def test_salary_tagging_is_member_scoped(self):
-        # Father's slip must NOT satisfy the mother's requirement (tag-scoped).
-        app = self._app(route='salary', members=['mother'])
-        self._doc(app, 'parent_ic', member='father')     # wrong member
-        self._doc(app, 'salary_slip', member='father')
-        self.assertEqual(set(self._blockers(app)),
-                         {'parent_ic_missing:mother', 'income_evidence_missing:mother', 'birth_certificate_missing'})
-
-    # ── STR-as-means-test: a non-breached STR makes the salary SLIP supportive (P3, #45) ─────
-    def _str_doc(self, app, *, member='', auth='genuine', **fields):
-        from apps.scholarship.models import ApplicantDocument
-        from django.utils import timezone
-        fields.setdefault('status', 'Lulus')
-        fields.setdefault('year', '2026')
-        return ApplicantDocument.objects.create(
-            application=app, doc_type='str', storage_path=f'x/str/{member}', household_member=member,
-            vision_fields={'fields': fields, 'authenticity': {'status': auth}}, vision_run_at=timezone.now())
-
-    def test_salary_slip_supportive_when_non_breached_str_present(self):
-        # #45: an e-hailing father with no payslip no longer traps a genuinely-B40 family at submission
-        # when a valid STR is on file — the STR is the means-test, so the slip is supportive, not required.
-        # Owner ruling 2026-10-25: the STR carries his income only once his card MATCHED its recipient.
-        app = self._app(route='salary', members=['father', 'mother'])
-        ic = self._doc(app, 'parent_ic', member='father')
-        ic.vision_name, ic.vision_nric = 'Rajan A/L Muthu', '030303-14-5555'
-        ic.save()
-        self._doc(app, 'parent_ic', member='mother')
-        self._doc(app, 'salary_slip', member='mother')     # mother's slip present; father's (informal) absent
-        self._doc(app, 'birth_certificate')
-        self._str_doc(app, member='father', recipient_name='RAJAN A/L MUTHU',
-                      recipient_nric='030303-14-5555')     # a valid, non-breached STR (the father's)
-        self.assertEqual(self._blockers(app), [])          # no salary_slip_missing:father
-
-    def test_income_evidence_still_required_when_str_breached(self):
-        # A wrong-type STR (a non-STR in the slot) does NOT stand in for income — the member still
-        # needs SOME income evidence (a payslip / EPF / declared+letter).
-        app = self._app(route='salary', members=['father'])
-        self._doc(app, 'parent_ic', member='father')
-        self._str_doc(app, member='father', status='approved', source_type='unknown')   # → wrong_type
-        self.assertIn('income_evidence_missing:father', self._blockers(app))
-
-    def test_member_ic_still_required_even_with_non_breached_str(self):
-        # The STR stands in for INCOME, not identity: the member IC is still compulsory.
-        app = self._app(route='salary', members=['father'])
-        self._str_doc(app, member='father')                # valid STR but no father IC on file
-        self.assertIn('parent_ic_missing:father', self._blockers(app))
-        self.assertNotIn('income_evidence_missing:father', self._blockers(app))
-
-    # ── #4 (2026-06-11): an OPTIONAL wrong-person income proof must not hard-block ─────
-    def test_str_route_optional_salary_slip_mismatch_does_not_block(self):
-        # The father's payslip dropped onto a mother-STR cluster: the STR is the income proof,
-        # so the slip is OPTIONAL. It IS a person-mismatch, but it must NOT trap submission.
-        from apps.scholarship.income_engine import student_income_proof_check
-        app = self._app(route='str', earner='mother')
-        ic = self._doc(app, 'parent_ic')                          # mother's IC (untagged on STR)
-        ic.vision_name, ic.vision_nric = 'Saraswathi Muthaiyah', '030303-01-6280'
-        ic.save()
-        str_doc = self._doc(app, 'str')                           # the actual income proof (matches)
-        str_doc.vision_fields = {'fields': {'recipient_name': 'Saraswathi Muthaiyah',
-                                            'recipient_nric': '030303-01-6280',
-                                            'status': 'diluluskan', 'year': '2026'}}
-        str_doc.save()
-        slip = self._doc(app, 'salary_slip')                      # untagged → the STR earner cluster
-        slip.vision_fields = {'fields': {'name': 'Subramaniam Karuppaiyah', 'nric': '030303-05-5058'}}
-        slip.save()
-        self.assertEqual(student_income_proof_check(slip)['name_status'], 'mismatch')  # it IS wrong-person
-        self.assertNotIn('salary_slip_person_mismatch', self._red_blockers(app))       # …but does NOT block
-
-    def test_str_route_optional_epf_mismatch_does_not_block(self):
-        app = self._app(route='str', earner='mother')
-        ic = self._doc(app, 'parent_ic')
-        ic.vision_name, ic.vision_nric = 'Saraswathi Muthaiyah', '030303-01-6280'
-        ic.save()
-        str_doc = self._doc(app, 'str')
-        str_doc.vision_fields = {'fields': {'recipient_name': 'Saraswathi Muthaiyah',
-                                            'recipient_nric': '030303-01-6280',
-                                            'status': 'diluluskan', 'year': '2026'}}
-        str_doc.save()
-        epf = self._doc(app, 'epf')
-        epf.vision_fields = {'fields': {'name': 'Subramaniam Karuppaiyah', 'nric': '030303-05-5058'}}
-        epf.save()
-        self.assertEqual(self._red_blockers(app), [])   # EPF mismatch on the STR route never blocks
-
-    def test_salary_route_compulsory_slip_mismatch_still_blocks(self):
-        # A salary-route slip tagged to a SELECTED member IS the compulsory income proof — a
-        # wrong-person upload there must still block (re-upload the right one).
-        app = self._app(route='salary', members=['father'])
-        ic = self._doc(app, 'parent_ic', member='father')
-        ic.vision_name, ic.vision_nric = 'Ravi Govindasamy', '030303-10-5655'
-        ic.save()
-        slip = self._doc(app, 'salary_slip', member='father')
-        slip.vision_fields = {'fields': {'name': 'Someone Else Entirely', 'nric': '999999-99-9999'}}
-        slip.save()
-        self.assertIn('salary_slip_person_mismatch', self._red_blockers(app))
+        # The income card gate asks for the route first; the old per-document codes are gone, and
+        # the red-card cases are held by test_req90_p2f2d_income_gate.py and test_one_clean_cluster.py.
+        app = self._app(route='')
+        app.profile_completed_at = None
+        self.assertIn('income_incomplete', document_codes(app))
 
     # ── offer letter + documents_done + grandfather ──────────────────────────
     def test_offer_letter_compulsory(self):

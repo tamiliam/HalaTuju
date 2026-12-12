@@ -18,6 +18,7 @@ from rest_framework.test import APIClient
 from apps.courses.models import StudentProfile
 from apps.scholarship.models import ScholarshipApplication, ScholarshipCohort
 from apps.scholarship import services
+from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase
 
 TEST_JWT_SECRET = 'test-supabase-jwt-secret'
 ENGINE = 'apps.scholarship.income_engine'
@@ -109,18 +110,17 @@ class TestReconcileLogic(_Base):
         self.assertEqual((sw.call_args.kwargs['route'], sw.call_args.kwargs['earner']), ('str', 'father'))
 
 
-class TestSalaryGateHonoursStr(_Base):
-    """income_doc_blockers: the salary route clears on a dispositive STR (the symmetric-gate fix)."""
+class TestSalaryGateHonoursStr(GateBase):
+    """The income card gate: a complete STR of the family's own takes over a salary declaration (#90 sprint 3)."""
 
     def test_valid_str_clears_the_salary_route(self):
-        app = self._app(route='salary')   # no workers ticked, no docs
-        with mock.patch(f'{ENGINE}.household_str_status', return_value=('current', 'father')):
-            self.assertEqual(services.income_doc_blockers(app), [])
+        app = self.base(route='salary')   # declared salary, but a read STR of the family's own is on file
+        self.ic(app)
+        self.str_(app)
+        self.assertEqual(self.income_codes(app), [])
 
     def test_no_str_and_no_workers_still_blocks(self):
-        app = self._app(route='salary')
-        with mock.patch(f'{ENGINE}.household_str_status', return_value=(None, None)):
-            self.assertEqual(services.income_doc_blockers(app), ['income_incomplete'])
+        self.assertEqual(self.income_codes(self.unanswered()), ['income_incomplete'])
 
 
 @override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
