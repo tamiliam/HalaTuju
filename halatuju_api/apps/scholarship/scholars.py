@@ -428,9 +428,10 @@ def file_payload(app):
 #: S6e part 1a-B (owner widening 11 Dec 2026; docs/decisions.md): `anon_profile`, the sponsor profile's
 #: anonymised text ("About this scholar") ONLY while it is published (`pool.profile_published`), else ''.
 #: S6e part 1c (g): the view adds `intake`, `next_meeting_due` and `mentor_concerned` (their own concerns).
+#: S6e 1c round 2 (M1): and `is_your_mentee` (always true here: the mentor scope reads only current scholars).
 MENTOR_FILE_KEYS = ('id', 'name', 'gift', 'course', 'institution', 'in_maintenance', 'has_file',
                     'latest_result', 'standing', 'mentor', 'asked_for_help', 'next_due', 'last_met',
-                    'anon_profile', 'intake', 'next_meeting_due', 'mentor_concerned')
+                    'anon_profile', 'intake', 'next_meeting_due', 'mentor_concerned', 'is_your_mentee')
 
 
 def mentor_file_payload(app, mentor_id):

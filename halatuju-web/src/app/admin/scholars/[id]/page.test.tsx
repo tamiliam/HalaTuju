@@ -60,7 +60,7 @@ const MENTOR_FILE = {
   standing: 'no_result_yet', mentor: { name: 'Mentor One', since: '2026-08-01', meetings: 2 },
   asked_for_help: { university: false, scholarship: true, flagged: false }, next_due: '2027-01-31',
   last_met: '2026-11-20', anon_profile: '', phone: '+60 12-000 0000', email: 'scholar@example.invalid',
-  mentor_view: true, controls: { can_review_results: false, can_set_substate: false, can_hold: false,
+  is_your_mentee: true, mentor_view: true, controls: { can_review_results: false, can_set_substate: false, can_hold: false,
     close_reasons: [], close_refusal: null, can_write_activity: true, can_mark_staff_only: false },
 } as unknown as api.ScholarFile
 const MENTORING: api.ScholarMentoring = {
@@ -326,12 +326,43 @@ it('S6e 1c (g): intake, next meeting due and the concern pill come from the serv
   expect(screen.queryByTestId('file-contact')).toBeNull()
 })
 
-it('S6e 1c: a seat on the mentor path (served rhythm, no Mentoring read) logs a meeting and sees Growth', async () => {
+it('S6e 1c: a seat on the mentor path (served is_your_mentee, no Mentoring read) logs a meeting and sees Growth', async () => {
   mockRole = { role: 'qc', permissions: ['qc', 'scholars'], owning_org_id: 11, mentoring: true }
   mockApi.getScholarFile.mockResolvedValue({ ...FILE, last_met: null, next_meeting_due: null,
-    mentor_concerned: false } as unknown as api.ScholarFile)
+    mentor_concerned: false, is_your_mentee: true } as unknown as api.ScholarFile)
   render(<ScholarFilePage />)
   await screen.findByRole('heading', { name: HEADING })
   expect(screen.getByRole('button', { name: 'admin.scholars.file.logMeeting' })).toBeTruthy()
   expect(tabNames()).toContain('admin.scholars.tab.mentoring')
+})
+
+// S6e 1c round 2 (M1): the mentor's controls come from the served `is_your_mentee`, never from the served rhythm and
+// this screen's own door mirror. A Mentoring reader is served `next_meeting_due` too; with `page_keys` missing the
+// mirror says "no door", which the old guess read as "your mentee".
+const READER_FILE = { ...FILE, next_meeting_due: '2027-01-15', mentor_concerned: false, is_your_mentee: false,
+  mentor: { name: 'Mentor One', since: '2026-08-01', meetings: 2 } } as unknown as api.ScholarFile
+
+it('S6e 1c round 2: a Mentoring reader without page_keys gets no mentor-only control when is_your_mentee is false', async () => {
+  mockRole = { role: 'org_admin', owning_org_id: 11, page_keys: undefined }
+  mockApi.getScholarFile.mockResolvedValue(READER_FILE)
+  render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  expect(screen.queryByRole('button', { name: 'admin.scholars.file.logMeeting' })).toBeNull()
+  expect(tabNames()).not.toContain('admin.scholars.tab.mentoring')     // so no Mark reviewed and no note box
+  expect(screen.queryByTestId('log-meeting-sheet')).toBeNull()
+  expect(mockDev.getScholarGrowth).not.toHaveBeenCalled()
+})
+
+it('S6e 1c round 2: a Mentoring reader who is not the mentor gets no Log a meeting, Mark reviewed or note box', async () => {
+  // No Activity list served but the note offered: the shape that drew the note box before round 2.
+  const noActivity: Record<string, unknown> = { ...READER_FILE }
+  delete noActivity.last_activity_at
+  mockApi.getScholarFile.mockResolvedValue(noActivity as unknown as api.ScholarFile)
+  render(<ScholarFilePage />)
+  await screen.findByRole('heading', { name: HEADING })
+  expect(screen.queryByRole('button', { name: 'admin.scholars.file.logMeeting' })).toBeNull()
+  fireEvent.click(screen.getByRole('tab', { name: 'admin.scholars.tab.mentoring' }))
+  await screen.findByTestId('growth-row-3')
+  expect(screen.queryByTestId('growth-review-3')).toBeNull()
+  expect(screen.queryByTestId('mentor-note-box')).toBeNull()
 })

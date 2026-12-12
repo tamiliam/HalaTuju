@@ -313,6 +313,69 @@ class TestNarrowMeetings(_Base):
         self.assertIn('Placeholder reason.', [h.get('end_reason') for h in tab['history']])
 
 
+    NARROW = {'id', 'met_on', 'mode', 'by_you'}
+    HANDOVER = 'Placeholder handover note.'
+
+    def scholars_only_mentor(self):
+        """Review round 2 (M2): a seat holding the `scholars` key ALONE (no Mentoring read), made the CURRENT
+        mentor (Mentor A's spell ends with a handover note for them); it logs one meeting of its own."""
+        person = make_admin('admin', owning_org=self.org, permissions=['scholars'], pre_m2b=True, joined=False,
+                            first_seen_at=timezone.now(), email='scholars-only-mentor@example.invalid')
+        person.mentor = Mentor.objects.create(organisation=self.org)
+        person.save(update_fields=['mentor'])
+        mentoring.end(self.lead, self.app, reason='Placeholder reason two.', handover_note=self.HANDOVER)
+        mentoring.assign(self.lead, self.app, person.mentor, email_student=False)
+        r = authed_client(person).post(f'{API}{self.app.id}/mentoring/sessions/',
+                                       meeting(notes='Seat note.', next_step='Seat step.'), format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        mail.outbox.clear()
+        return person
+
+    def test_a_scholars_only_mentor_seat_reads_the_mentors_narrow_body(self):
+        person = self.scholars_only_mentor()
+        self.assertEqual((scholars_scope(person), mentoring.may_read_mentoring(person)), ('all', False))
+        tab = authed_client(person).get(f'{API}{self.app.id}/mentoring/').json()
+        own = [m for m in tab['meetings'] if m['by_you']]
+        others = [m for m in tab['meetings'] if not m['by_you']]
+        self.assertEqual([(m['notes'], m['next_step']) for m in own], [('Seat note.', 'Seat step.')])
+        self.assertEqual(len(others), 3)                # Mentor B's, Mentor A's and the staff meeting
+        for m in others:
+            self.assertEqual(set(m), self.NARROW)
+        for text in ('Other mentor note.', 'Own note.', 'Staff note.', 'Other step.', 'Own step.',
+                     'Placeholder reason.', 'Placeholder reason two.'):
+            self.assertNotIn(text, str(tab))
+        self.assertIsNone(tab['concern'])               # neither earlier mentor's open concern is theirs
+        # The handover note as the mentor login reads it (`test_s6e_handover_note`): the one left for THEM at the
+        # top, never in a history row; a history row never names the reason or who ended it.
+        self.assertEqual(tab['handover_note'], self.HANDOVER)
+        self.assertEqual(len(tab['history']), 3)       # A's first (empty) spell, B's, A's second
+        for h in tab['history']:
+            for key in ('end_reason', 'ended_by', 'handover_note'):
+                self.assertNotIn(key, h)
+
+    def test_a_returning_mentor_reads_their_own_earlier_spell_in_full(self):
+        """M3 (owner, 12 Dec 2026): Mentor A logged a meeting (setUp), was ended; Mentor B took over and logged
+        one, was ended; A is back. A reads THEIR OWN first-spell meeting in full; B's meetings and the staff
+        meeting stay date and how only. A's own earlier open concern still counts; B's never does."""
+        mentoring.end(self.lead, self.app)
+        mentoring.assign(self.lead, self.app, self.other, email_student=False)
+        mentor_desk.log_own_session(self.other_login, self.app.id, met_on=today(), mode='phone',
+                                    notes='Other mentor second note.', next_step='Other second step.', concern=True)
+        mentoring.end(self.lead, self.app)
+        mentoring.assign(self.lead, self.app, self.mine, email_student=False)
+        mail.outbox.clear()
+        tab = authed_client(self.login).get(f'{API}{self.app.id}/mentoring/').json()
+        own = [m for m in tab['meetings'] if m['by_you']]
+        others = [m for m in tab['meetings'] if not m['by_you']]
+        self.assertEqual([(m['notes'], m['next_step'], m['concern']) for m in own], [('Own note.', 'Own step.', True)])
+        self.assertEqual(len(others), 3)                # Mentor B's two and the staff meeting
+        for m in others:
+            self.assertEqual(set(m), self.NARROW)
+        for text in ('Other mentor note.', 'Other mentor second note.', 'Other second step.', 'Staff note.'):
+            self.assertNotIn(text, str(tab))
+        self.assertEqual(tab['concern']['count'], 1)    # their own earlier concern; B's two never
+
+
 class TestControlsRefused(_Base):
     """The Mentoring tab's controls, each refused for a mentor-only caller — a mentor login (`get_admin`)
     and a team member who mentors without the `scholars` key (`_file_for`) — with nothing changed."""

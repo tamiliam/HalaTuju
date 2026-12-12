@@ -107,15 +107,14 @@ function StaffScholarFile() {
   // The mentoring door, as the server asks it (`may_read_mentoring`).
   // drift-test: halatuju-web/src/lib/__tests__/m2bDoorMirrors.test.ts
   const mentorDoor = holdsDoor(role, 'mentoring_read')
-  // S6e 1c: the mentor path in the 'all' scope. The server serves the rhythm (`next_meeting_due`) only to a
-  // Mentoring reader or the scholar's CURRENT mentor, so the served key without the door means "your mentee".
-  const mentorPath = !asMentor && has('next_meeting_due') && !mentorDoor
-  const mentors = asMentor || mentorPath
+  // S6e 1c round 2 (M1): the mentor path, in either scope, is what the server SERVES (`is_your_mentee`: this seat
+  // is the scholar's CURRENT mentor) — never guessed from the served rhythm and this screen's door mirror.
+  const mentors = file.is_your_mentee === true
   const seesMentors = mentors || mentorDoor
   const seesSurveys = asMentor || holdsDoor(role, 'surveys_read')
   const seesGrowth = mentors || holdsDoor(role, 'development_read')
   // The mentor's note: written (POST only) when the server grants it but serves no Activity list to read.
-  const notesOnly = !!file.controls?.can_write_activity && !has('last_activity_at')
+  const notesOnly = mentors && !!file.controls?.can_write_activity && !has('last_activity_at')
   const tabs = TABS.filter((x) => (x.key !== 'sponsorship' || !!file.money)
     && (x.key !== 'mentoring' || seesMentors) && (x.key !== 'activity' || has('last_activity_at')))
   const shown = tabs.some((x) => x.key === tab) ? tab : 'profile'

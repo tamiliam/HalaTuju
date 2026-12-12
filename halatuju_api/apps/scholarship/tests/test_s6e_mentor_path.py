@@ -204,6 +204,11 @@ class TestTheApplicationsReadRuleHasOneAnswer(_PathBase):
         out['reviewer_unassigned'] = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now(),
                                                 email='reviewer-unassigned@example.test')
         out['org_admin'] = self.lead
+        # Review round 2 (L3): the super (every organisation) and a QC seat (`qc` implies `see_all`).
+        out['super'] = make_admin('super', super_admin=True, first_seen_at=timezone.now(),
+                                  email='super-seat@example.test')
+        out['qc'] = make_admin('qc', owning_org=self.org, first_seen_at=timezone.now(),
+                               permissions=['see_all', 'qc'], email='qc-seat@example.test')
         out['admin_other_org'] = make_admin('admin', owning_org=make_org(), first_seen_at=timezone.now(),
                                             email='admin-other-org@example.test')
         ScholarshipApplication.objects.filter(pk__in=[self.app.pk, self.theirs.pk]).update(
@@ -232,6 +237,8 @@ class TestTheApplicationsReadRuleHasOneAnswer(_PathBase):
         self.assertEqual({read for read, _ in answers.values()}, {True, False})
         self.assertEqual([answers[('reviewer_assigned', w)][0] for w in ('current', 'ended', 'theirs')],
                          [True, False, True])
+        for name in ('super', 'qc'):        # L3: both read every case of the organisation on Applications
+            self.assertEqual([answers[(name, w)] for w in ('current', 'ended', 'theirs')], [(True, True)] * 3, name)
 
 
 class TestTheMeetingEntry(_PathBase):
@@ -422,3 +429,45 @@ class TestTheList(_PathBase):
         listed = authed_client(self.login).get(API, cards['first_meeting']['filter']).json()
         self.assertEqual([r['id'] for r in listed['results']], [self.app.pk])
         self.assertIsNone(listed['results'][0]['last_met'])
+
+
+class TestTheServedYourMenteeFlag(_PathBase):
+    """S6e 1c round 2 (M1): the file serves `is_your_mentee` — this seat is the scholar's CURRENT mentor, the
+    list's `mentee_ids` meaning — so the web draws Log a meeting, Mark reviewed, the note box and the rhythm from
+    it instead of guessing from the served rhythm and its own door mirror."""
+
+    def flag(self, person, app):
+        r = authed_client(person).get(f'{API}{app.pk}/')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        return r.json()['is_your_mentee']
+
+    def test_true_for_the_current_mentor_in_either_scope(self):
+        for name in ('admin_mentor', 'scholars_only_mentor', 'reviewer_mentor'):
+            with self.subTest(seat=name):
+                person = self.seat(name)
+                self.assertIs(self.flag(person, self.app), True)
+                # The list's meaning, the same answer for the same seat.
+                self.assertEqual(authed_client(person).get(API).json()['mentee_ids'], [self.app.pk])
+
+    def test_a_mentor_login_reads_it_true(self):
+        mentoring.end(self.lead, self.app)
+        mentoring.assign(self.lead, self.app, self.mine, email_student=False)
+        self.assertIs(self.flag(self.login, self.app), True)
+
+    def test_false_for_an_ended_mentor_and_another_mentors_scholar(self):
+        for name in ('admin_mentor', 'scholars_only_mentor'):
+            with self.subTest(seat=name):
+                person = self.seat(name)
+                self.assertIs(self.flag(person, self.ended), False)
+                self.assertIs(self.flag(person, self.theirs), False)
+
+    def test_false_for_the_lead_and_a_plain_mentoring_reader(self):
+        reader = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now(),
+                            email='mentoring-reader@example.test')
+        self.assertTrue(mentoring.may_read_mentoring(reader))       # not vacuous: they read the Mentoring tab
+        self.assertIsNone(reader.mentor_id)
+        for seat in (self.lead, reader):
+            with self.subTest(seat=seat.email):
+                body = authed_client(seat).get(f'{API}{self.app.pk}/').json()
+                self.assertIn('next_meeting_due', body)               # the rhythm alone no longer means "yours"
+                self.assertIs(body['is_your_mentee'], False)

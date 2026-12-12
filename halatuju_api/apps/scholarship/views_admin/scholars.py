@@ -306,6 +306,9 @@ class AdminScholarFileView(_ScholarsBase):
         body.update(scholars_filters.file_rhythm(app, mentor_id=None if reads_tab else admin.mentor_id,
                                                  mentoring=mentors or reads_tab))
         notes = self._note_rights(admin, app)       # S5: the activity POST's own rule, a mentor's too
+        # S6e 1c round 2 (M1): the ONE answer to "is this seat the scholar's CURRENT mentor?" (the list's
+        # `mentee_ids` meaning), so the web draws the mentor's controls from it and never guesses.
+        body['is_your_mentee'] = mentors
         if as_mentor:
             # S6e part 1 review L1: every offer off, no close refusal, and no money read to work one out;
             # only the activity note, which a mentor still adds (S5), is served as its door.

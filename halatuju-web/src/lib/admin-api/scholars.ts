@@ -143,11 +143,14 @@ export interface ScholarFile extends Omit<ScholarRow, 'mentor' | 'asked_for_help
   email?: string
   /** S6e 1c: the intake year (the award's year). */
   intake?: number | null
-  /** S6e 1c: when the next meeting is due (DD-MM-YYYY shown). Served only to a Mentoring reader or the current
-   *  mentor; ABSENT otherwise. */
+  /** S6e 1c: when the next meeting is due (ISO; the header shows it DD/MM/YYYY via `formatDate`). Served only to a
+   *  Mentoring reader or the current mentor; ABSENT otherwise. */
   next_meeting_due?: string | null
   /** S6e 1c: the current mentor flagged a worry. Same readers as `next_meeting_due`. */
   mentor_concerned?: boolean
+  /** S6e 1c round 2: this seat is the scholar's CURRENT mentor (the list's `mentee_ids` meaning), in either scope.
+   *  The ONE answer the file's mentor controls (Log a meeting, Mark reviewed, the note box) are drawn from. */
+  is_your_mentee?: boolean
   /** S4a: the organisation's thresholds the standing was judged by. */
   thresholds?: { minimum: string; failing: string }
   /** S4b: when her next result is due (null: no open term). */
