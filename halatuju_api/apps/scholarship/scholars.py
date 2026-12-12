@@ -524,8 +524,9 @@ def result_dict(row, *, names=None):
 
 
 #: The `meta` keys that carry a payment run's name (`payment_released`: `run` from a run, `reference`
-#: from a hand release). S6e owner ruling 1 (12 Dec 2026): only for the payment runs read.
-RUN_META_KEYS = ('run', 'reference')
+#: from a hand release; `substate_changed`: `excluded_from_runs`, the runs an on-hold scholar was taken
+#: out of, `maintenance.set_substate`). S6e owner ruling 1 (12 Dec 2026): only for the payment runs read.
+RUN_META_KEYS = ('run', 'reference', 'excluded_from_runs')
 
 
 def activity_dict(row, actors=None, *, names_only=False, may_see_runs=False):

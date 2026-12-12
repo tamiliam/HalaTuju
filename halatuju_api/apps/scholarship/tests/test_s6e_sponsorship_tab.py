@@ -22,7 +22,8 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.scholarship import disbursement, mentoring, payments, payments_chain
+from apps.scholarship import activity, disbursement, mentoring, payments, payments_chain
+from apps.scholarship.models.activity import EVENT_SUBSTATE_CHANGED
 from apps.scholarship.models import (
     BursarySpendTxn, Disbursement, GraduationMessage, PaymentRun, PaymentRunItem, Sponsor, Sponsorship,
 )
@@ -396,6 +397,21 @@ class TestActivityRunName(_Base):
         _, released = self.activity(seat)
         self.assertEqual(sorted((e['meta'].get('run', ''), e['meta'].get('reference', '')) for e in released),
                          [('', HAND_REF), (RUN_NAME, '')])
+
+    def test_an_on_hold_row_hides_the_runs_it_left(self):
+        """Round 2: `substate_changed` carries `excluded_from_runs` ([{run: <run name>, ...}],
+        `maintenance.set_substate`); it goes the way of `run` and `reference`."""
+        activity.log_event(self.app, EVENT_SUBSTATE_CHANGED, internal=True,
+                           meta={'old': 'on_track', 'new': 'on_hold',
+                                 'excluded_from_runs': [{'run': RUN_NAME, 'signatures_cleared': True}]})
+        for perms, sees in ((['scholars'], False), (['scholars', 'payments_check'], True)):
+            seat = make_admin('reviewer', owning_org=self.org, permissions=perms)
+            r = authed_client(seat).get(f'{API}{self.app.id}/activity/')
+            self.assertEqual(r.status_code, 200)
+            row, = [e for e in r.json()['results'] if e['event'] == EVENT_SUBSTATE_CHANGED]
+            self.assertEqual((row['meta']['old'], row['meta']['new']), ('on_track', 'on_hold'))
+            self.assertEqual('excluded_from_runs' in row['meta'], sees)
+            self.assertEqual(RUN_NAME.encode() in r.content, sees)
 
 
 class TestNarrowingWithoutAnOrganisation(_Base):
