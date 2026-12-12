@@ -7,9 +7,11 @@ nobody's existing cell moves. Its door is the Growth tab's own (`_file_for`, the
 same way. Past the door, ONLY the scholar's CURRENT mentor may write (`mentor_desk.review_own_task`, the
 `mentor_of` gate); everyone else is the one 404 — an admin, super or organisation admin (who keep their own
 door, `AdminModuleScholarView` .../review/), a mentor who is not hers, another organisation's caller. The probe's
-application is a submitted case with no mentor and the module id is missing, so every shape that passes the
-door reads 404: no shape of the matrix reaches the write. The current mentor's 200 is pinned where a mentored
-scholar exists (`test_s6e_mentor_growth_review.py`; `test_access_matrix.py` MENTOR_ONLY_WRITES).
+cells are 403 or 404 because (1) the 403s are DERIVED from the Growth tab GET (the same door refuses the same
+shapes), and (2) the probe's scholar has NO mentor, so no matrix seat is its current mentor and every shape that
+passes the door reads the one 404 (`access_world` maps `mid` to a real module, module_a, so the 404 is the mentor
+gate, not a missing module): no shape of the matrix reaches the write. The positive path (the current mentor
+past the fence) is pinned in `test_access_matrix.py` MENTOR_ONLY_WRITES and `test_s6e_mentor_growth_review.py`.
 """
 
 S6E_GROWTH_GET = 'GET api/v1/admin/scholarship/scholars/<int:pk>/development/'

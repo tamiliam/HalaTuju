@@ -213,6 +213,15 @@ class TestMentorList(_Base):
             with self.subTest(search=text):
                 self.assertEqual(self.ids(mentor, search=text), [self.app.id])
 
+    def test_search_never_reads_the_notify_email_for_a_mentor(self):
+        """Review round 1: the notify email is never served to a mentor, so their search cannot confirm a
+        guess at it; staff search still finds it."""
+        type(self.app).objects.filter(pk=self.app.pk).update(notify_email='notify.only@example.invalid')
+        for text in ('notify.only@example.invalid', 'notify.only'):
+            with self.subTest(search=text):
+                self.assertEqual(self.ids(authed_client(self.login), search=text), [])
+                self.assertEqual(self.ids(authed_client(self.lead), search=text), [self.app.id])
+
     def test_mentor_concerned_counts_their_own_concerns_only(self):
         """Review L2: a previous mentor's open concern is not this mentor's row, tile or filter."""
         mentoring.end(self.lead, self.app)

@@ -362,6 +362,38 @@
       "ledger": "query_budgets",
       "key": "api/v1/admin/scholarship/scholars/<int:pk>/graduation-messages/::GET::3-messages",
       "value": 4
+    },
+    {
+      "on": "2026-12-12",
+      "by": "S6e sprint part 1a review round 1",
+      "why": "A MENTOR's Scholars list (their current scholars only), two rows each with a semester result, a meeting of theirs and a phone (mentor_desk.contact_of). The org admin's pair does not cover the mentor path (its row trim and the phone). Measured 11 on 2026-12-12, equal to the five-row reading: a row costs nothing extra.",
+      "ledger": "query_budgets",
+      "key": "api/v1/admin/scholarship/scholars/::GET::mentor-2-rows",
+      "value": 11
+    },
+    {
+      "on": "2026-12-12",
+      "by": "S6e sprint part 1a review round 1",
+      "why": "The same mentor list at five rows. Measured 11 on 2026-12-12, equal to two rows.",
+      "ledger": "query_budgets",
+      "key": "api/v1/admin/scholarship/scholars/::GET::mentor-5-rows",
+      "value": 11
+    },
+    {
+      "on": "2026-12-12",
+      "by": "S6e sprint part 1a review round 1",
+      "why": "The programme Overview as an org admin, whose Scholars section (overview_scholars.scholars_section, both rows: Scholars and Mentoring) counts two mentored scholars, each with a result and a meeting. Measured 25 on 2026-12-12 for the whole GET, equal to the five-scholar reading: a scholar costs nothing extra.",
+      "ledger": "query_budgets",
+      "key": "api/v1/admin/scholarship/programme-overview/::GET::scholars-section-2-scholars",
+      "value": 25
+    },
+    {
+      "on": "2026-12-12",
+      "by": "S6e sprint part 1a review round 1",
+      "why": "The same Overview with five mentored scholars. Measured 25 on 2026-12-12, equal to two.",
+      "ledger": "query_budgets",
+      "key": "api/v1/admin/scholarship/programme-overview/::GET::scholars-section-5-scholars",
+      "value": 25
     }
   ],
   "_history": [

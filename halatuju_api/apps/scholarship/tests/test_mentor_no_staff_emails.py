@@ -2,6 +2,11 @@
 email address — on every tab, after staff have done real work on the file (a note, a reviewed result, a
 letter issued and withdrawn with no name kept, mentoring assigned / ended / logged, a handled concern,
 and a row by a writer nobody knows any more). Staff still see the addresses (their tab is unchanged).
+
+S6e part 1a review round 1: the sweep also covers every OTHER body a mentor reaches: the Scholars list
+(its rows carry a mentor field and a phone), the Overview's mentor cards (`my-pending`), the Growth tab
+after a STAFF member reviewed a task, the Growth review POST's reply and the meeting POST's reply; and
+the handover note left on the assignment reaches no mentor who is not the current one.
 """
 from unittest.mock import patch
 
@@ -9,13 +14,16 @@ from django.utils import timezone
 
 from apps.courses.models import PartnerAdmin
 from apps.scholarship import activity, mentoring, results_review
-from apps.scholarship.models import Letter, MentoringSession
+from apps.scholarship.models import Letter, MentoringSession, ModuleProgress
 from apps.scholarship.models.activity import EVENT_RESULT_REVIEWED
 from apps.scholarship.tests.factories import authed_client, record_result
+from apps.scholarship.tests.test_development import _module
 from apps.scholarship.tests.test_mentor_scholars import API, _Base, shown, tabs
 
 UPLOAD = 'apps.scholarship.storage.upload_object'
 GONE = 'gone.officer@example.invalid'
+PENDING = '/api/v1/admin/scholarship/my-pending/'
+HANDOVER = 'Placeholder handover note for the next mentor.'
 
 
 class TestMentorsSeeNamesNotAddresses(_Base):
@@ -35,12 +43,17 @@ class TestMentorsSeeNamesNotAddresses(_Base):
         self.assertEqual(r.status_code, 201, r.content)
         Letter.objects.filter(application=self.app).update(
             issued_by_name='', withdrawn_at=timezone.now(), withdrawn_by_email=lead.email, withdrawn_by_name='')
-        mentoring.end(lead, self.app, reason='swap')
+        mentoring.end(lead, self.app, reason='swap', handover_note=HANDOVER)
         mentoring.assign(lead, self.app, self.kavitha, email_student=False)
         mentoring.log_session(lead, self.app, met_on=timezone.localdate(),
                               mode='video', minutes=30, notes='Planned the term.')
         MentoringSession.objects.filter(application=self.app).update(
             concern=True, concern_handled_at=timezone.now(), concern_handled_by_email=lead.email)
+        # S6e review round 1: a Growth task a STAFF member has reviewed (the reviewer's address is stored).
+        self.module = _module(self.org)
+        ModuleProgress.objects.create(module=self.module, application=self.app, task_text='My budget plan.',
+                                      task_sent_at=timezone.now(), reviewed_at=timezone.now(),
+                                      reviewed_by_email=lead.email, review_comment='Seen by staff.')
 
     def addresses(self):
         return [e for e in PartnerAdmin.objects.values_list('email', flat=True) if e] + [GONE]
@@ -55,6 +68,45 @@ class TestMentorsSeeNamesNotAddresses(_Base):
             body = r.content.decode().lower()
             for address in self.addresses():
                 with self.subTest(url=url, address=address):
+                    self.assertNotIn(address.lower(), body)
+
+    def assert_no_address(self, label, r, status=200):
+        self.assertEqual(r.status_code, status, (label, r.content[:300]))
+        body = r.content.decode().lower()
+        for address in self.addresses():
+            with self.subTest(body=label, address=address):
+                self.assertNotIn(address.lower(), body)
+        return body
+
+    def test_no_staff_address_in_any_other_body_a_mentor_reads_or_is_answered(self):
+        # S6e review round 1: the list, the cards, the Growth tab after a staff review, and the replies of
+        # the two mentor writes (Growth review, meeting log), each checked for every staff address.
+        client = self.client_for()
+        pk = self.app.id
+        listed = client.get(API)
+        self.assert_no_address('scholars list', listed)
+        self.assertEqual([r['id'] for r in listed.json()['results']], [pk])
+        self.assert_no_address('my-pending', client.get(PENDING))
+        growth = self.assert_no_address('growth after a staff review', client.get(f'{API}{pk}/development/'))
+        self.assertIn('seen by staff.', growth)
+        self.assert_no_address('growth review reply', client.post(
+            f'{API}{pk}/development/{self.module.id}/review/', {'comment': 'Well done.'}, format='json'))
+        self.assert_no_address('meeting reply', client.post(f'{API}{pk}/mentoring/sessions/', {
+            'met_on': str(timezone.localdate()), 'mode': 'video', 'minutes': 30, 'notes': 'Placeholder.'},
+            format='json'), status=201)
+        # The current mentor reads the handover note left for them (the fixture is live).
+        self.assertIn(HANDOVER.lower(), client.get(f'{API}{pk}/mentoring/').content.decode().lower())
+
+    def test_the_handover_note_reaches_no_mentor_but_the_current_one(self):
+        other = self.client_for(mentoring._login(self.faizal))
+        bodies = {'scholars list': other.get(API), 'my-pending': other.get(PENDING),
+                  **{url: other.get(url) for url in tabs(self.app.id) + tabs(self.theirs.id)}}
+        for label, r in bodies.items():
+            body = r.content.decode().lower()
+            with self.subTest(body=label):
+                self.assertIn(r.status_code, (200, 404), label)
+                self.assertNotIn(HANDOVER.lower(), body)
+                for address in self.addresses():
                     self.assertNotIn(address.lower(), body)
 
     def test_their_names_still_show(self):

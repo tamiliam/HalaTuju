@@ -244,6 +244,16 @@ additive and nullable or defaulted), not "no DB change".
 - Remove the TEMPORARY S6e Growth-review reason (`scholars/<int:pk>/development/<int:mid>/review/`) from the same file once the review screen calls it.
 - Make `reference` optional on the web's `ScholarMoney` releases type (`halatuju-web/src/lib/admin-api/scholars.ts`): since part 1a-E the Money door sends it only to a reader holding the payment runs read (owner ruling 1, 12 Dec 2026).
 
+### Part 1c must (1a adversarial review round 1, 12 Dec 2026)
+- **(a) Staff who mentor, in scope 'all'.** A staff seat that holds the Scholars key in scope 'all' AND has a current mentor assignment is not treated as a mentor on the Scholars door: `views_admin/scholars.py` `_as_mentor` is true only in scope 'mentor'; `development.py` (about lines 353-356) does the same; and `views_admin/mentoring.py` sessions POST sends every 'all' caller to `mentoring.log_session`. So a custom seat with Scholars but without `mentoring.view` / `development.view` who mentors gets 403 on their own mentee's Mentoring tab and on the Growth GET and review POST, and the meeting they log is a staff entry. Today My students covers them. Before 1c removes My students, mentor powers must be judged by `mentor_desk.assignment_for` in both scopes. Wipe Guard yes, 12 Dec 2026, with conditions:
+  1. The mentor path adds powers for the CURRENT assignment's scholar only, and never more than a scope-'mentor' seat gets for that scholar. Where the seat's own keys already give more (for example `mentoring.view`), the keys' answer stands. The mentor path never narrows what a seat already had, and never reaches any other scholar.
+  2. A meeting that seat logs for its own mentee is recorded as the mentor's entry; a meeting for anyone else stays a staff entry.
+  3. The cards and the list must agree: the cards count current assignments only, like the list. Fixed in the same change, which folds in (b).
+  4. Matrix pins: `admin_mentor`, `org_admin_mentor` and `reviewer_mentor`, each with a current mentee, an ended mentee and someone else's scholar; plus a custom Scholars-only seat that mentors.
+  5. It lands in the same branch push as 1c's removal of My students, so no build has the removal without the fix. It goes into 1c's adversarial review by name.
+- **(b) Card and list disagree for an admin who mentors.** `my_pending._mentor_cards` counts last met across every stint, while the list uses the current open assignment; and without the Mentoring read the list ignores `?mentor=` and `?rhythm=`, so the card opens the unfiltered list. Fixed together with (a) (condition 3).
+- **(c) Noted, not fixed.** A mentor can partly infer "ready to close" or a pending review from a past `next_due` with a standing other than `not_submitted` (own scholars only). Accepted by Wipe Guard as low sensitivity (own scholars only); recorded, no fix.
+
 ## 4. S6f: Super mentor powers and escalations
 
 **Money-adjacent.** Order: owner questions first (Q4 to Q7), then the picture, then the build (Opus), then an

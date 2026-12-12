@@ -207,8 +207,9 @@ def filter_rows(qs, *, substate='', on_hold=False, search='', below=None, overdu
     """`below` (from `below_minimum_q`) narrows to the students under their minimum; `overdue`
     (from `overdue_q`) to those with a result past due and grace (S4b); `mentoring` (S7b) to
     `no_mentor` or `asked_for_help` (an ANNOTATED queryset). `with_ic=False` (S6e part 1 review M2, a
-    MENTOR-ONLY caller): the search never reads the IC — name, #id, email and phone only (what they are
-    served), so a mentor cannot find a scholar by an IC they were never shown."""
+    MENTOR-ONLY caller): the search never reads the IC or the notify email — name, #id, the profile email
+    and phone only (what they are served), so a mentor cannot confirm a guess at a field never shown
+    (review round 1)."""
     if mentoring == 'no_mentor':
         qs = qs.filter(has_mentor=False)
     elif mentoring == 'asked_for_help':
@@ -236,10 +237,9 @@ def _searched(qs, text, with_ic):
     # IC and phone matched DIGITS-ONLY on both sides, so `000101140001` and a `000101` prefix find
     # `000101-14-0001`. Its own expression is reused rather than the function, because a bare
     # number may ALSO be an application number, and that alternative has to join the same OR.
-    cond = (Q(profile__name__icontains=text)
-            | Q(profile__contact_email__icontains=text) | Q(notify_email__icontains=text))
-    if with_ic:
-        cond |= Q(profile__nric__icontains=text)
+    cond = Q(profile__name__icontains=text) | Q(profile__contact_email__icontains=text)
+    if with_ic:     # staff only: the IC and the notify email (never served to a mentor)
+        cond |= Q(profile__nric__icontains=text) | Q(notify_email__icontains=text)
     digits = re.sub(r'\D', '', text)
     if digits:
         qs = qs.annotate(_phone_digits=courses_public.digits_expr('profile__contact_phone'))

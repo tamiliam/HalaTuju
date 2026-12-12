@@ -18,13 +18,14 @@ only with the owner's yes, before the image that reads the columns goes live:
     BEGIN;
     SET LOCAL lock_timeout = '5s';
     ALTER TABLE "mentor_assignments" ADD COLUMN "handover_note" text DEFAULT '' NOT NULL;
-    ALTER TABLE "scholarship_cohorts" ADD COLUMN "mentor_meet_every_days" smallint DEFAULT 60 NOT NULL
+    ALTER TABLE "scholarship_cohorts" ADD COLUMN IF NOT EXISTS "mentor_meet_every_days" smallint DEFAULT 60 NOT NULL
         CHECK ("mentor_meet_every_days" >= 0);
     INSERT INTO django_migrations (app, name, applied)
         VALUES ('scholarship', '0229_mentor_meet_every_days_handover_note', now());
     COMMIT;
 
-Check the `mentor_assignments` table name against `MentorAssignment._meta.db_table` before running.
+The cohort line is `_ADD_RHYTHM['postgresql']` below, word for word; the assignment line is what the
+generated `AddField` runs (no IF NOT EXISTS). Check the `mentor_assignments` table name against `MentorAssignment._meta.db_table` before running.
 No RLS step: a column on an existing table inherits that table's policies.
 """
 

@@ -65,6 +65,7 @@ from apps.scholarship.tests.factories import (
 )
 from apps.scholarship.tests.test_income_whose_str_vouches import WhoseStrBase
 from apps.scholarship.tests.test_assign_query_budget import ASSIGN_BUDGETS
+from apps.scholarship.tests.test_s6e_query_budgets import S6E_BUDGETS
 
 #: `…/halatuju_api`. Four levels up from `apps/scholarship/tests/this_file.py`. Derived, never
 #: hard-coded — `test_code_standards.py` does the same, for the same reason: a file that changes
@@ -1015,6 +1016,7 @@ class TestEveryBudgetThisFileReadsIsInTheRecord(TestCase):
         **PENDING_BUDGETS,
         **THANKS_BUDGETS,
         **ASSIGN_BUDGETS,      # A2.3: measured in test_assign_query_budget.py
+        **S6E_BUDGETS,         # S6e 1a review round 1: measured in test_s6e_query_budgets.py
     }
 
     def test_every_measured_key_has_a_budget(self):
