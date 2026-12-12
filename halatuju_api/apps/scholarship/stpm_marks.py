@@ -34,7 +34,7 @@ from .higher_results import STPM_CGPA_TOLERANCE as CGPA_MATCH_TOLERANCE
 
 
 def _cgpa_mark(chk, calculated, fields):
-    from .higher_results import _CUMULATIVE_LABEL
+    from .cgpa_labels import stored_label_is_cumulative
     if calculated is None:
         return 'not_calculated'
     slip = chk['cgpa_slip'] if chk else None
@@ -42,7 +42,7 @@ def _cgpa_mark(chk, calculated, fields):
         return None
     if abs(slip - calculated) <= CGPA_MATCH_TOLERANCE:
         return 'match'
-    return 'differ' if _CUMULATIVE_LABEL.search(str(fields.get('cgpa_label') or '')) else None
+    return 'differ' if stored_label_is_cumulative(fields.get('cgpa_label')) else None
 
 
 def stpm_marks(application):

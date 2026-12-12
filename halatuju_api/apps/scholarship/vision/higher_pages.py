@@ -10,28 +10,33 @@ again beside the later pages, so identity and semester order are compared within
 A file of more than `MAX_PAGES` pages is shown as page 1 and its LAST pages, where the final figure is.
 
 The LATEST printed cumulative wins, never the highest. A later page that prints no student is a continuation
-of page 1 (a transcript's page 2 often prints no name); one that prints another student, another college,
-programme or kind of document is refused, and so are the nameless pages after it. A wrong CGPA is worse than an
-empty one: a figure the pages do not settle never fills a CGPA page 1 did not give, and one that replaces page
-1's is flagged. Everything fails soft: page 1's read stands. What was read is stamped beside `capture`
-(``STAMP_KEY``), without a name, a number or a figure."""
+of page 1 (a transcript's page 2 often prints no name).
+
+THE SAFE RULE (review round 2). A figure of the second call is stored only when it is proved clean: `_doubts`
+is the one list of conditions, and it names each one that fails. With any doubt the CGPA stays exactly what
+page 1's read gave (its figure, or nothing) and the read is flagged, so this module is never worse than no
+second call. The one exception: a figure an earlier run proved and stored for the same file is kept
+(`keep_later_cgpa`). Everything fails soft. What was read is stamped beside `capture` (``STAMP_KEY``), without
+a name, a number or a figure."""
 import logging
 import re
 import time
+from typing import NamedTuple
 
 from .. import results_kind
-from ..cgpa_labels import CREDIT_LABEL, CUMULATIVE_LABEL, SEMESTER_LABEL, is_cumulative
+from ..cgpa_labels import printed_label_kind
 from ..read_errors import is_ai_service_error
 from .. import vision as _v   # seams resolve on the package: one patch target reaches every caller
 from .gemini_read import _WARNING_VOICE
+from .higher_page_order import Term, contradicts, is_after, page_number, term
 from .judge import _any_field_filled
-from .names import canonical_name_tokens, name_match
+from .names import name_match
 from .schemas import _STR, _enum
 from .semester_read import MAX_PAGES, MEDIA_RESOLUTION, cgpa_text
 
 logger = logging.getLogger(__name__)
 
-HIGHER_PAGES_VERSION = '1.1.0'
+HIGHER_PAGES_VERSION = '1.2.0'
 STAMP_KEY = 'higher_pages_read'
 #: The call runs inside the upload request (120 s worker limit): one try per model, two tries at most. The
 #: second goes to the next model of the cascade, after a short wait when the service itself failed.
@@ -82,78 +87,187 @@ NOT_LATEST_NOTE = ('The later pages of this file do not settle which CGPA is the
 LEFT_EMPTY_NOTE = ('No CGPA was taken from the later pages of this file, because they could not be read with '
                    'certainty. Please look for the CGPA on those pages.')
 
-_ROMAN = {'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6, 'VII': 7, 'VIII': 8, 'IX': 9, 'X': 10}
-_STUDY_YEAR = re.compile(r'\b(?:TAHUN|YEAR)\s*(\d(?!\d)|VI|IV|V|III|II|I)\b', re.I)
-_NUMBER = re.compile(r'(?<!\d)(\d{1,2})(?!\d)|\b(VIII|VII|VI|IV|IX|III|II|I|V|X)\b')
+#: Words a later page adds to its title to say it goes on from the page before.
+_GOES_ON = frozenset('SAMBUNGAN SAMB CONTINUED CONTINUATION CONT'.split())
 
 
 def add_later_pages(ex, data, content_type):
     """``ex`` (page 1's AI read) with the latest cumulative CGPA its later pages print. The same object,
-    untouched, for a photo, a one-page file, a file that cannot be opened and a failed read. Never raises."""
-    try:
-        return _add_later_pages(ex, data, content_type)
-    except Exception:
-        logger.warning('higher_pages: later pages not read; page 1 stands', exc_info=True)
-        return ex
-
-
-def _add_later_pages(ex, data, content_type):
+    untouched, for a photo, a one-page file and a failed read. Never raises."""
     from ..pdf_pages import pdf_page_count
     fields = ex.get('fields')
     if ex.get('error') or not isinstance(fields, dict) or not data or not _v._is_pdf(content_type, data):
         return ex
     in_file = pdf_page_count(data)
-    if in_file <= 1 or not _any_field_filled(fields) or fields.get('results_kind_detected') == 'spm':
+    if in_file == 1 or not _any_field_filled(fields) or fields.get('results_kind_detected') == 'spm':
         return ex
+    if not in_file:         # page 1 was read, so the file opens: the count failed, and there may be more pages
+        return _result(ex, fields, _stamp(0, doubts=['pages_not_counted']))
+    try:
+        return _add_later_pages(ex, fields, data, in_file)
+    except Exception:
+        logger.warning('higher_pages: later pages not read; page 1 stands', exc_info=True)
+        return _result(ex, fields, _stamp(in_file, doubts=['failed']))
+
+
+def _stamp(in_file, **over) -> dict:
+    return {'version': HIGHER_PAGES_VERSION, 'pages': 1, 'pages_in_file': in_file, 'cgpa_from': '', 'cgpa_by': '',
+            'cgpa_may_not_be_latest': False, 'doubts': [], 'refused': [], 'calls': [], **over}
+
+
+def _add_later_pages(ex, fields, data, in_file):
     pages = _shown_pages(in_file)
     pngs = _page_pngs(data, pages, in_file)
     unsure, pages = len(pngs) < len(pages), pages[:len(pngs)]
-    stamp = {'version': HIGHER_PAGES_VERSION, 'pages': max(len(pngs), 1), 'pages_in_file': in_file,
-             'cgpa_from': '', 'cgpa_may_not_be_latest': False, 'refused': [], 'calls': []}
-    own = []
+    stamp = _stamp(in_file, pages=max(len(pngs), 1))
+    entries = {}
     if len(pngs) > 1:
         entries, stamp['calls'] = _ask(pngs, pages, in_file)
-        own, stamp['refused'], muddled = _own_pages(fields, entries) if entries else ([], [], True)
-        unsure = unsure or muddled or any(
-            r['why'] == 'not_answered' or _cumulative(entries[r['page']])[0] or _unclear(entries[r['page']])
-            for r in stamp['refused'])
-    number, entry, stands, doubt = _latest_page(fields, own)
-    unsure = (unsure or doubt or (number == 1 and in_file > MAX_PAGES)      # the hidden pages may hold a later one
-              or any(_state(e, 'cgpa_state') == 'not_legible' or (n > 1 and _unclear(e)) for n, e in own))
-    if unsure and not stands:
-        entry = None                         # page 1 gave no cumulative figure: an unsure one never fills it
+    read = _own_pages(fields, entries)
+    stamp['refused'] = [{'page': p.number, 'why': p.why} for p in read if p.number > 1 and p.why]
+    chosen = next((p for p in reversed(read) if p.clean and not p.why), None)
+    first = _page_1_figure(fields)
+    if chosen and chosen.number == 1 and first.clean and first.figure == chosen.figure:
+        chosen = None                                   # page 1's own read already says it
+    stamp['doubts'] = _doubts(first, chosen, read, all_shown=in_file <= MAX_PAGES, all_drawn=not unsure)
+    return _result(ex, fields, stamp, chosen)
+
+
+def _result(ex, fields, stamp, chosen=None) -> dict:
+    """``ex`` with ``chosen``'s figure when the stamp holds no doubt; else with page 1's own, flagged if in doubt."""
     out = dict(ex, fields=dict(fields), warnings=list(ex.get('warnings') or []))
-    if entry is not None:
+    doubts = stamp['doubts']
+    if chosen and not doubts:
         if not _entry_text(fields, 'cgpa'):
             out['warnings'] = _without_notes(out['warnings'])
-        out['fields']['cgpa'], out['fields']['cgpa_label'] = _cumulative(entry)
-    if _entry_text(out['fields'], 'cgpa'):
-        stamp['cgpa_from'] = f'page_{number if entry is not None else 1}'
-        stamp['cgpa_may_not_be_latest'] = unsure
-    if unsure:
+        out['fields']['cgpa'], out['fields']['cgpa_label'] = chosen.value, _entry_text(chosen.entry, 'cgpa_label')
+        stamp.update(cgpa_from=f'page_{chosen.number}', cgpa_by='later_pages')
+    elif _entry_text(fields, 'cgpa'):
+        stamp.update(cgpa_from='page_1', cgpa_by='first_read', cgpa_may_not_be_latest=bool(doubts))
+    if doubts:
         out['warnings'].append(NOT_LATEST_NOTE if stamp['cgpa_from'] else LEFT_EMPTY_NOTE)
     out[STAMP_KEY] = stamp
     return out
 
 
+class _Page(NamedTuple):
+    """One page of the second call's answer. ``why`` = why it is not a page of our document ('' = it is).
+    ``clean`` = it prints one CGPA under a label that names the student's own cumulative average. ``silent`` = it
+    prints no cumulative figure at all. Neither = a figure is there that cannot be used; ``figure`` is its number
+    when that much is readable, else None."""
+    number: int
+    entry: dict
+    why: str
+    value: str
+    figure: object
+    clean: bool
+    silent: bool
+    term: Term
+
+
+def _page(number, entry, why='') -> _Page:
+    if not isinstance(entry, dict):
+        return _Page(number, {}, why or 'not_answered', '', None, False, False, Term())
+    text, label, state = (_entry_text(entry, k) for k in ('cgpa', 'cgpa_label', 'cgpa_state'))
+    kind, state = printed_label_kind(label), state.lower()
+    value = cgpa_text(text) if re.search(r'[.,]', text.split('/')[0]) else ''    # "3" may be a cut-off 3.10
+    figure = float(value) if value and state == 'read' else None
+    if not text:
+        silent = state == 'not_printed' and (not label or kind in ('semester', 'credits'))
+    else:       # a credit total has two digits or more: "3.39" beside "JAM KREDIT" may be the CGPA
+        silent = state == 'read' and (
+            kind == 'semester' or (kind == 'credits' and bool(re.fullmatch(r'1?\d\d(?:[.,]\d\d?)?', text))))
+    return _Page(number, entry, why, value, figure, figure is not None and kind == 'cumulative', silent,
+                 term(*(_entry_text(entry, k) for k in ('semester', 'session', 'printed_page'))))
+
+
+def _page_1_figure(fields) -> _Page:
+    """Page 1's own read (the first call, the one live stores), in the same shape."""
+    text = _entry_text(fields, 'cgpa')
+    return _page(1, {'cgpa': text, 'cgpa_label': _entry_text(fields, 'cgpa_label'),
+                     'cgpa_state': 'read' if text else 'not_printed'})
+
+
+def _doubts(first, chosen, read, *, all_shown, all_drawn) -> list:
+    """Every condition the CGPA about to be stored does NOT meet, by name; [] = it is proved clean.
+    ``first`` = page 1's own read; ``chosen`` = the last clean figure of the second call that would replace it
+    (None = page 1's read stands); ``read`` = the second call's pages. The label, the value, the person, the
+    programme and the institution of ``chosen`` are conditions of `_page` and `_why_not_ours`: a figure that
+    fails one is never chosen, and is then a doubt here like any other figure that could not be used."""
+    second = next((p for p in read if p.number == 1), None)
+    if second is None or second.why:
+        return ['page_1_not_settled']                   # no answer, or not the page 1 we know: nothing is proved
+    out = []
+    if any(p.why == 'not_answered' for p in read):
+        out.append('page_not_answered')                 # the images may be numbered wrongly too
+    figure, number = (chosen.figure, chosen.number) if chosen else (first.figure, 1)
+    if not all_drawn:
+        out.append('pages_not_drawn')
+    if number == 1 and not all_shown:
+        out.append('pages_not_shown')
+    if any(not p.silent and not (p.clean and p.figure == figure) for p in read if p.number > number):
+        out.append('later_figure_not_used')
+    if number == 1:
+        # the two reads of page 1 must give one figure, and the second must name it as cumulative
+        if first.silent and second.silent:
+            if _entry_text(first.entry, 'cgpa'):
+                out.append('page_1_figure_not_clear')   # live stores one semester's average here
+        elif second.figure is None or (not first.silent and first.figure != second.figure):
+            out.append('page_1_read_two_ways')
+        elif not second.clean:
+            out.append('page_1_figure_not_clear')
+        return out
+    if first.figure == figure and not second.silent and second.figure != figure:
+        out.append('page_1_read_two_ways')              # the answer may have swapped its pages
+    own = [p for p in read if not p.why]
+    if any(contradicts(a.term, b.term, False) for i, a in enumerate(own) for b in own[i + 1:]):
+        out.append('order')                             # the file is not in order, so its last page proves nothing
+    seen = False                                        # was this very figure printed on an earlier page?
+    before = [p for p in read if p.number < number and (not p.why or not p.silent)]
+    for page in before:
+        figures = {p.figure for p in ((page, first) if page.number == 1 else (page,)) if not p.silent}
+        if figures == {figure}:
+            seen = True
+            continue
+        if contradicts(page.term, chosen.term, bool(figures)):
+            out.append('order')
+        if seen and figures and not is_after(page.term, chosen.term):
+            out.append('figure_comes_back')             # an earlier page may be in the file twice
+    return list(dict.fromkeys(out))
+
+
 def keep_later_cgpa(doc, prior, result):
-    """A re-read of the SAME file whose later pages could not be read keeps the CGPA a later page gave before
-    (page 1's older figure, or nothing, is no better read). ``result`` is changed in place: the CGPA, its label,
-    its note and the stamp, with the failed calls. A call that answered always stands."""
+    """A re-read of the SAME file keeps the CGPA the second call proved and stored before, unless the new second
+    call proves one itself, on that page or a later one. ``result`` is changed in place: the CGPA, its label, its
+    note and the stamp, with the new calls. The kept figure is flagged when the new call did answer for its page
+    and did not confirm it, or when the file now reads as another person's; a failed call (no answer, or none for
+    that page) says nothing against it. Under newer rules an answer for that page always stands: a re-read is
+    how a wrong figure is put right."""
     old, fields = prior.get(STAMP_KEY), result.get('fields')
     if doc.doc_type != 'higher_results' or not isinstance(old, dict) or not isinstance(fields, dict):
         return
     stored, new = prior.get('fields') or {}, result.get(STAMP_KEY) or {}
-    if (not re.fullmatch(r'page_(?!1$)\d+', str(old.get('cgpa_from') or '')) or not _entry_text(stored, 'cgpa')
-            or result.get('error') or result.get('capture') != 'ai' or fields.get('results_kind_detected') == 'spm'):
+    source = _source_page(old)
+    if (old.get('cgpa_by') != 'later_pages' or not source or not _entry_text(stored, 'cgpa') or result.get('error')
+            or result.get('capture') != 'ai' or fields.get('results_kind_detected') == 'spm'):
+        return
+    if new and not new.get('doubts') and _source_page(new) >= source:
         return
     calls = new.get('calls') or []
-    if calls and not calls[-1].get('error') and new.get('pages', 0) >= old.get('pages', 0):
+    answered = bool(calls) and not calls[-1].get('error') and new.get('pages', 0) >= old.get('pages', 0) and not any(
+        r.get('why') == 'not_answered' and r.get('page') == source for r in new.get('refused') or [])
+    if answered and old.get('version') != HIGHER_PAGES_VERSION:
         return
+    names = [_entry_text(f, 'candidate_name') for f in (stored, fields)]
+    unsure = bool(old.get('cgpa_may_not_be_latest')) or answered or (any(names) and name_match(*names) != 'match')
     fields['cgpa'], fields['cgpa_label'] = stored['cgpa'], stored.get('cgpa_label') or ''
-    result['warnings'] = _without_notes(result.get('warnings') or []) + (
-        [NOT_LATEST_NOTE] if old.get('cgpa_may_not_be_latest') else [])
-    result[STAMP_KEY] = {**old, 'calls': calls, 'kept_from_earlier_read': True}
+    result['warnings'] = _without_notes(result.get('warnings') or []) + ([NOT_LATEST_NOTE] if unsure else [])
+    result[STAMP_KEY] = {**old, 'calls': calls, 'cgpa_may_not_be_latest': unsure, 'kept_from_earlier_read': True}
+
+
+def _source_page(stamp) -> int:
+    m = re.fullmatch(r'page_(\d+)', str(stamp.get('cgpa_from') or ''))
+    return int(m.group(1)) if m else 0
 
 
 def _without_notes(warnings) -> list:
@@ -191,9 +305,9 @@ def _ask(pngs, pages, in_file):
                                       media_resolution=MEDIA_RESOLUTION, models=[model], timeout_ms=limit)
         entries, error = _entries(answer, pages)
         calls.append({'part': 'later_pages', 'model': _entry_text(answer, '_model'), 'error': error})
-        if error not in ('service_error', 'document_error') or _never_called(answer):
-            break
-        if error == 'service_error' and len(calls) < len(TRY_TIMEOUTS_MS):
+        if error != 'service_error' or _never_called(answer):
+            break                            # a document the model refuses is refused again: no second paid try
+        if len(calls) < len(TRY_TIMEOUTS_MS):
             time.sleep(RETRY_WAIT_S)
     return entries, calls
 
@@ -204,8 +318,9 @@ def _never_called(answer) -> bool:
 
 
 def _entry_text(entry, key) -> str:
-    value = entry.get(key) if isinstance(entry, dict) else ''
-    return ' '.join(str(value).split()) if isinstance(value, (str, int)) else ''
+    """The text of one answer, in one line. A value of another type is its own text, never "nothing printed"."""
+    value = entry.get(key) if isinstance(entry, dict) else None
+    return '' if value is None else ' '.join(str(value).split())
 
 
 def _state(entry, key) -> str:
@@ -230,70 +345,63 @@ def _entries(answer, pages):
     return {p: out.get(n) for n, p in enumerate(pages, 1)}, ''
 
 
-def _cumulative(entry):
-    """``(cgpa, label)`` of one page, or ``('', '')``: a CGPA's shape under a label that names the
-    student's own cumulative average (`cgpa_labels`)."""
-    label = _entry_text(entry, 'cgpa_label')
-    value = cgpa_text(_entry_text(entry, 'cgpa'))
-    if not value or _state(entry, 'cgpa_state') != 'read' or not is_cumulative(label):
-        return '', ''
-    return value, label
-
-
-def _unclear(entry) -> bool:
-    """The page shows a CGPA-shaped figure that was not used and that its label does not clearly make a
-    semester average: it may be the figure we want, or stand in the place of it."""
-    label = _entry_text(entry, 'cgpa_label')
-    return bool(cgpa_text(_entry_text(entry, 'cgpa'))) and not _cumulative(entry)[0] and (
-        CUMULATIVE_LABEL.search(label) or not SEMESTER_LABEL.search(label)) and not CREDIT_LABEL.search(label)
-
-
-def _same_person(a, b) -> bool:
-    return name_match(a, b) in ('match', 'partial')
-
-
-def _own_pages(fields, entries):
-    """``([(page, entry)], [{page, why}], muddled)``: page 1, then each later page that belongs to its document.
-    The stored name decides whose it is; the second call's own reading of page 1 counts only when there is none.
-    Muddled = that reading is missing or names somebody else, so page 1's numbers prove nothing."""
-    first = entries.get(1) or {}
-    own, refused = [(1, first)], []
-    stored, printed = _entry_text(fields, 'candidate_name'), _student(first)
-    wrong_first = bool(stored and printed) and not _same_person(stored, printed)
-    known = {} if wrong_first else {**first, 'institution': _entry_text(first, 'institution')
-                                    or _entry_text(fields, 'institution')}
+def _own_pages(fields, entries) -> list:
+    """The `_Page` of every page the call answered for, page 1 first. The stored name decides whose document it
+    is; the second call's own reading of page 1 counts only when there is none."""
+    if not entries:
+        return []
+    first = entries.get(1)
+    stored, printed = _entry_text(fields, 'candidate_name'), _entry_text(first, 'student_name')
+    student = stored or printed
+    known = {**(first or {}), 'stored_institution': fields.get('institution'), 'stored_title': fields.get('exam')}
     kind = str(fields.get('results_kind_detected') or '') or _kind(known)
-    away = 'another_student' if wrong_first else ''     # why a nameless page cannot simply go on from the last
-    before = 1
+    away = ''                                           # why a nameless page cannot simply go on from the last
+    if printed and not _same_person(printed, student):
+        away = 'another_student'
+    elif first is None or _state(first, 'page_kind') != 'results':
+        away = 'page_1_not_settled'
+    out, before = [_page(1, first, away)], 1
     for number in sorted(n for n in entries if n > 1):
         entry = entries[number]
         if number > before + 1:
             away = away or _NOT_SHOWN
         before = number
-        if entry is not None and _state(entry, 'page_kind') == 'blank':
+        page = _page(number, entry)
+        if entry is not None and _state(entry, 'page_kind') == 'blank' and page.silent:
             continue
-        why = _why_not_ours(entry, known, stored or printed, kind)
-        if not why and away and not _student(entry) and not (away == _NOT_SHOWN and _linked(number, entry, known)):
+        why = _why_not_ours(entry, known, student, kind) or _page_number_does_not_fit(number, entry, known)
+        if not why and away and not _entry_text(entry, 'student_name') and not (
+                away == _NOT_SHOWN and _linked(number, entry, known)):
             why = away
         away = why
-        if why:
-            refused.append({'page': number, 'why': why})
-        else:
-            own.append((number, entry))
-    return own, refused, wrong_first or entries.get(1) is None
+        out.append(page._replace(why=why))
+    return out
 
 
 def _linked(number, entry, first) -> bool:
     """A nameless page after pages that were not shown goes on from page 1: it prints page 1's IC or student
     number, or the page number it must have if the file is one document."""
-    if any(_id_key(entry, k) and _id_key(entry, k) == _id_key(first, k) for k in ('nric', 'student_no')):
+    if any(_key(entry, k) and _key(entry, k) == _key(first, k) for k in ('nric', 'student_no')):
         return True
-    printed, start = _number(_entry_text(entry, 'printed_page')), _number(_entry_text(first, 'printed_page')) or 1
-    return bool(printed) and printed - start == number - 1
+    printed, start = (page_number(_entry_text(e, 'printed_page'))[0] for e in (entry, first))
+    return bool(printed) and printed - (start or 1) == number - 1
+
+
+def _page_number_does_not_fit(number, entry, first) -> str:
+    """A nameless page is a continuation only while its printed number fits: never a first page, and never
+    further on than its place in the file (then the pages between are somewhere else, and so may its student be)."""
+    printed, start = (page_number(_entry_text(e, 'printed_page'))[0] for e in (entry, first))
+    if _entry_text(entry, 'student_name') or not printed:
+        return ''
+    if printed == 1:
+        return 'another_document'
+    return 'nothing_to_compare' if printed - (start or 1) > number - 1 else ''
 
 
 def _why_not_ours(entry, first, student, kind) -> str:
-    """Why ``entry`` is not a page of the document ``first`` opens, ``student``'s, or ''."""
+    """Why ``entry`` is not proved to be a page of ``student``'s document, the one ``first`` opens, or ''.
+    Every name, number, title, institution and programme the page prints must be the one page 1 prints. A
+    matching number never excuses another name, and the officer's name read as the student's is another name."""
     if entry is None:
         return 'not_answered'
     if _state(entry, 'page_kind') != 'results':
@@ -301,100 +409,42 @@ def _why_not_ours(entry, first, student, kind) -> str:
     other = _kind(entry)
     if other == 'spm' or (other and kind and other != kind):
         return 'another_document'
-    ids = {k: (_id_key(entry, k), _id_key(first, k)) for k in ('nric', 'student_no')}
-    if any(a and b and a != b for a, b in ids.values()):
+    ids = [(_key(entry, k), _key(first, k)) for k in ('nric', 'student_no')]
+    if any(a and b and a != b for a, b in ids):
         return 'another_student'
-    if _state(entry, 'student_name_state') == 'not_legible':
+    name = _entry_text(entry, 'student_name')
+    if _state(entry, 'student_name_state') != ('read' if name else 'not_printed') and not (
+            name and _state(entry, 'student_name_state') == 'not_printed'):
         return 'name_not_legible'
-    name = _student(entry)
-    if name and not any(a and a == b for a, b in ids.values()) and not (student and _same_person(name, student)):
+    if not student:
+        return 'another_student' if name else 'nothing_to_compare'
+    if name and not _same_person(name, student):
         return 'another_student'
-    if not name and _number(_entry_text(entry, 'printed_page')) == 1:
-        return 'another_document'           # a continuation never starts a document of its own
-    if ids['student_no'][0] and ids['student_no'][0] == ids['student_no'][1]:
-        return ''
-    return 'another_document' if any(_differs(entry, first, k) for k in ('institution', 'programme')) else ''
+    if any(a and not b for a, b in ids) and not any(a and a == b for a, b in ids):
+        return 'nothing_to_compare'
+    for key, stored in (('institution', 'stored_institution'), ('programme', ''), ('title', 'stored_title')):
+        printed, known = _key(entry, key), [k for k in (_key(first, key), _key(first, stored)) if k]
+        if printed and not known:
+            return 'nothing_to_compare'
+        if printed and printed not in known and not (key == 'title' and _shorter_title(entry, first)):
+            return 'another_document'
+    return ''
 
 
-def _student(entry) -> str:
-    """The student a page prints, or ''. A name counts whatever its state says. The officer's name in the
-    signature block is not the student."""
-    name, officer = _entry_text(entry, 'student_name'), _entry_text(entry, 'signatory_name')
-    if name and officer and canonical_name_tokens(name) == canonical_name_tokens(officer):
-        return ''
-    return name
+def _shorter_title(entry, first) -> bool:
+    """A continuation may repeat page 1's title in fewer words, or with "SAMBUNGAN"; it never adds to it."""
+    words = set(re.findall(r'\w+', _entry_text(entry, 'title').upper())) - _GOES_ON
+    return any(words <= set(re.findall(r'\w+', _entry_text(first, k).upper())) for k in ('title', 'stored_title'))
+
+
+def _same_person(a, b) -> bool:
+    """The whole name, not a part of it: a father's name alone fits every child of his."""
+    return name_match(a, b) == 'match'
 
 
 def _kind(entry) -> str:
     return results_kind.detect(' '.join(_entry_text(entry, k) for k in ('title', 'programme', 'institution')))
 
 
-def _id_key(entry, key) -> str:
-    return re.sub(r'[^A-Z0-9]', '', _entry_text(entry, key).upper())
-
-
-def _differs(entry, first, key) -> bool:
-    a, b = (set(re.findall(r'[A-Z0-9]+', _entry_text(e, key).upper())) for e in (entry, first))
-    return bool(a and b) and not (a <= b or b <= a)
-
-
-def _number(text) -> int:
-    """The first small whole number in ``text`` (digits, or a Roman numeral I to X), else 0."""
-    m = _NUMBER.search(re.sub(r'\b(?:19|20)\d\d\b(?:\s*/\s*\d{2,4})?', ' ', text.upper()))
-    if not m:
-        return 0
-    return int(m.group(1)) if m.group(1) else _ROMAN[m.group(2)]
-
-
-def _term(entry):
-    """``(year, semester number, year of study)`` of the page's cumulative figure; 0 for what it does not print."""
-    semester, session = _entry_text(entry, 'semester'), _entry_text(entry, 'session')
-    year = re.search(r'\b(?:19|20)\d\d\b', f'{session} {semester}')
-    study = _STUDY_YEAR.search(f'{semester} {session}')
-    return int(year.group(0)) if year else 0, _number(semester), _number(study.group(1)) if study else 0
-
-
-def _latest_page(fields, own):
-    """``(page, entry, stands, doubt)`` of the latest cumulative figure. ``stands`` = page 1's read gave a
-    cumulative figure; ``entry`` None = no page replaces that read. Page 1's own figure replaces it only where
-    it gave none, or gave one under a label that is not cumulative."""
-    label, first = _entry_text(fields, 'cgpa_label'), cgpa_text(_entry_text(fields, 'cgpa'))
-    stands = bool(first) and (not label or is_cumulative(label))
-    best, doubt, term, seen = None, False, (0, 0, 0), []
-    for number, entry in own:
-        printed = _term(entry)
-        term = printed if any(printed) or _student(entry) else term    # a nameless page goes on from the last
-        figure = float((first if number == 1 and stands else _cumulative(entry)[0]) or 0)
-        if not figure:
-            continue
-        new = (number, entry, term, _number(_entry_text(entry, 'printed_page')), figure)
-        # an earlier page's figure again, after a different one: that page may be in the file twice
-        again = best is not None and figure != best[4] and any(
-            f == figure and not any(a and b and a != b for a, b in zip(t, printed)) for f, t in seen)
-        seen.append((figure, printed))
-        if best is None:
-            best = new
-            continue
-        keep, unsure = _earlier_is_newer(best, new)
-        doubt = doubt or unsure or (again and not keep)
-        best = best if keep else new
-    if best is None or (best[0] == 1 and stands):
-        second = _cumulative(own[0][1])[0] if own else ''
-        return 1, None, stands, doubt or bool(stands and second and float(second) != float(first))
-    return best[0], best[1], stands, doubt
-
-
-def _earlier_is_newer(a, b):
-    """``(keep a, doubt)`` for two pages in file order. File order holds unless the pages say otherwise: both
-    print a year (year, then semester, decides); or only semester numbers, or only page numbers, run
-    backwards. Semester numbers that run backwards are always a doubt: they begin again each year of study,
-    and while the page numbers run on they do not even change the order."""
-    (year_a, sem_a, study_a), (year_b, sem_b, study_b) = a[2], b[2]
-    page_a, page_b = a[3], b[3]
-    if year_a and year_b and (year_a != year_b or (sem_a and sem_b and sem_a != sem_b)):
-        return (year_a, sem_a) > (year_b, sem_b), False
-    back = bool(study_a and study_b and study_a > study_b)       # the year of study runs backwards
-    if sem_a and sem_b and sem_a != sem_b:
-        onward = bool(page_a and page_b and page_a < page_b)
-        return (sem_a > sem_b and not onward), sem_a > sem_b or back
-    return bool(page_a and page_b and page_a > page_b), back
+def _key(entry, key) -> str:
+    return re.sub(r'[\W_]', '', _entry_text(entry, key).upper())

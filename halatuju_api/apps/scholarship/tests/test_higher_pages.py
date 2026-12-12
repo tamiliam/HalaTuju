@@ -79,14 +79,16 @@ class TheLatestCumulativeIsRead(SimpleTestCase):
         self.assertRead(ex, '3.10', 'page_2')
         self.assertEqual(ex['warnings'], ['The stamp is faint.'])
 
-    def test_the_officer_is_not_the_student(self):
+    def test_the_officer_read_as_the_student_is_another_name(self):
+        """The officer belongs in "signatory_name". Read as the student, nothing proves whose page it is."""
         ex, _ = read([named(1, '3.55'), named(2, '3.52', name=OFFICER, signatory_name=OFFICER)])
-        self.assertRead(ex, '3.52', 'page_2')
+        self.assertRead(ex, '3.55', 'page_1', unsure=True)
 
     def test_a_semester_figure_or_credit_total_is_never_used(self):
-        for label in ('PURATA NILAIAN MATA', 'PNG', 'GPA', 'HIMPUNAN JAM KREDIT'):
+        for label, value in (('PURATA NILAIAN MATA', '3.39'), ('PNG', '3.39'), ('GPA', '3.39'),
+                             ('HIMPUNAN JAM KREDIT', '84.00')):
             with self.subTest(label):
-                ex, _ = read([named(1, '3.55'), page(2, '3.39', label)])
+                ex, _ = read([named(1, '3.55'), page(2, value, label)])
                 self.assertRead(ex, '3.55', 'page_1')
         ex, _ = read([named(1), page(2, '84.00')], cgpa='')
         self.assertRead(ex, '', '')
@@ -104,11 +106,11 @@ class TheLatestCumulativeIsRead(SimpleTestCase):
                    named(2, '3.55', printed_page='', session='2030/2031', semester='2')]
         missed = [named(1, printed_page='2'), named(2, '3.55', printed_page='1')]   # only the first call saw page 1's
         for entries in (by_page, by_year, missed):
-            self.assertRead(read(entries, cgpa='3.52')[0], '3.52', 'page_1')
+            self.assertRead(read(entries, cgpa='3.52')[0], '3.52', 'page_1', unsure=True)
 
     def test_order_that_disagrees_with_itself_is_flagged(self):
         ex, _ = read([named(1, '3.55', semester='5'), named(2, '3.52', semester='4')])
-        self.assertRead(ex, '3.52', 'page_2', unsure=True)
+        self.assertRead(ex, '3.55', 'page_1', unsure=True)
 
     def test_a_blank_page_is_skipped(self):
         ex, _ = read([named(1, '3.55'), page(2, page_kind='blank'), page(3, '3.52')], pages=3)
@@ -157,10 +159,10 @@ class AnotherStudentOrDocumentIsRefused(SimpleTestCase):
                                                              programme='PROGRAM MATRIKULASI')], 'another_document')
         self.assertRefused([named(1, '3.55'), page(2, '3.99', printed_page='1')], 'another_document')
 
-    def test_the_same_student_number_is_the_same_transcript(self):
+    def test_the_same_student_number_does_not_excuse_another_programme(self):
         ex, _ = read([named(1, '3.55', student_no='T0001', programme='DIPLOMA UJIAN AWAM'),
                       named(2, '3.52', student_no='T0001', programme='DIPLOMA IN CIVIL TESTING')])
-        self.assertEqual(ex['fields']['cgpa'], '3.52')
+        self.assertEqual((ex['fields']['cgpa'], ex[hp.STAMP_KEY]['cgpa_may_not_be_latest']), ('3.55', True))
 
 
 class NothingElseChanges(SimpleTestCase):
@@ -361,10 +363,10 @@ class ReviewRound1(SimpleTestCase):
                     named(3, '3.55', printed_page='')]
         self.assertTrue(read(repeated, pages=3)[0][hp.STAMP_KEY]['cgpa_may_not_be_latest'])
         years = ('SEMESTER 2 TAHUN 1', 'SEMESTER 1 TAHUN 2')
-        for a, b in (years, years[::-1], ('SEMESTER V', 'SEMESTER IV')):
+        for a, b in (years[::-1], ('SEMESTER V', 'SEMESTER IV'), years):
             ex, _ = read([named(1, '3.55', semester=a, printed_page=''),
                           named(2, '3.10', semester=b, printed_page='')])
-            self.assertTrue(ex[hp.STAMP_KEY]['cgpa_may_not_be_latest'], (a, b))
+            self.check(ex, *(('3.10', 'page_2', False) if (a, b) == years else ('3.55', 'page_1', True)))
         back_up = [named(1, '3.55', semester='4'), named(2, '3.50', semester='5'), named(3, '3.55', semester='6')]
         self.check(read(back_up, pages=3)[0], '3.55', 'page_3', False)     # the same figure again, a later semester
 

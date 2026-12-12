@@ -146,7 +146,8 @@ MODELS = {
     },
     'higher_pages': {   # the later pages of a higher-results PDF: the latest cumulative CGPA
         'constant': (f'{_APP}/vision/higher_pages.py', 'HIGHER_PAGES_VERSION'),
-        'files': [f'{_APP}/vision/higher_pages.py', f'{_APP}/results_kind.py', f'{_APP}/cgpa_labels.py'],
+        'files': [f'{_APP}/vision/higher_pages.py', f'{_APP}/vision/higher_page_order.py', f'{_APP}/results_kind.py',
+                  f'{_APP}/cgpa_labels.py'],
         'pins': [(f'{_APP}/profile_engine.py', 'MODEL_CASCADE'), (f'{_APP}/name_order.py', 'patronymic_reversed'),
                  (f'{_APP}/read_errors.py', 'EMPTY_ANSWER'), (f'{_APP}/read_errors.py', 'is_ai_service_error')]
         + [(f'{_APP}/vision/{f}.py', n) for f, n in (

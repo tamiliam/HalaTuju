@@ -222,8 +222,8 @@
     "also_ok": []
   },
   "2026-12-12.1": {
-    "digest": "6c3cfbaf5f573a4779cd63b3ee89999e06099c835d3f7789c0c3a0b408467163",
-    "note": "One list of cumulative CGPA labels (cgpa_labels.py, shared with higher_pages). HPNM, CPA, OVERALL, KESELURUHAN, TERKUMPUL and the dotted or spaced forms of PNGK / CGPA now count as cumulative, unless the label also names credits, a minimum, a pass mark, a target or a prediction. Only a stored read under such a label moves: a printed figure that differs from the typed one goes from 'pending' to 'mismatch' (the officer item higher_results_cgpa_mismatch and the student note), and the Academic card rule can now read that printed figure. A matching figure was 'match' under any label and still is, so nothing turns green. Every label counted before still counts.",
+    "digest": "8e34dfa47d8e4f448e62c6821ee5b13aff9c8efdcf30f8ed9b6d031213480ebd",
+    "note": "One list of cumulative CGPA labels (cgpa_labels.py, shared with higher_pages). The five old words (PNGK, CGPA, KUMULATIF, CUMULATIVE, HIMPUNAN) count wherever they stand, as before. HPNM, CPA, CUM, ACCUMULATED, OVERALL, KESELURUHAN, TERKUMPUL and the dotted or spaced forms of PNGK / CGPA now count too, only in a label whose every word is known and none names a semester, credits or a total (review round 2). Only a stored read under such a label moves: a printed figure that differs from the typed one goes from 'pending' to 'mismatch' (the officer item higher_results_cgpa_mismatch and the student note), and the Academic card rule can now read that printed figure. A matching figure was 'match' under any label and still is, so nothing turns green. Every label counted before still counts.",
     "also_ok": []
   }
 }
