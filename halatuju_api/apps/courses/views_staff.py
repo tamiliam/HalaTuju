@@ -25,7 +25,8 @@ from django.db import DatabaseError, transaction
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import referral_links, staff_archive, staff_gift, staff_invitee, staff_membership, staff_reinvite, staff_tables
+from . import (referral_links, staff_archive, staff_gift, staff_invite_ceiling, staff_invitee, staff_membership,
+               staff_reinvite, staff_tables)
 from .staff_delete_rules import delete_fields, is_sole_org_admin, lock_org_admins_of, sole_org_admin_ids
 from .staff_fence import intended_role, manageable_as_invited
 from .staff_permissions import LEGACY_LABELS, label_of
@@ -42,7 +43,7 @@ logger = logging.getLogger('apps.courses.views_admin')
 #: the other account — not its organisation, its role, its name or whether it is switched off.
 NOT_INVITABLE = "This email address can't be invited. Ask HalaTuju support."
 
-#: Team tables T2: the roles an organisation admin may INVITE (one Admin, one Reviewer).
+#: Team tables T2: the roles an Invitations holder may INVITE (one Admin, one Reviewer), each within their ceiling.
 ORG_ADMIN_INVITABLE_ROLES = frozenset({'admin', 'reviewer'})
 
 
@@ -203,19 +204,19 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
 
 class AdminInviteView(PartnerAdminMixin, APIView):
     """POST /api/v1/admin/invite/ — invite staff. A platform super may add any staff role
-    (incl. a new organisation admin = add-tenant); an org_admin may add programme staff
-    (reviewer/admin) to their OWN organisation only. S6c: a retired label (`finance` / `qc`) is 400
+    (incl. a new organisation admin = add-tenant); an invitations.edit holder may add programme staff
+    (reviewer/admin) to their OWN org within their ceiling (P2, staff_invite_ceiling). S6c: a retired label (`finance` / `qc`) is 400
     `role_not_invitable` for a super."""
 
     def post(self, request):
         admin = self.get_admin(request)
         if not admin:
             return Response({'error': 'Admin access required'}, status=403)
-        # Who may invite: the PLATFORM super (any staff role incl. a new org admin), OR an
-        # ORGANISATION admin (org_admin) delegating programme staff within their OWN org.
+        # Who may invite: the PLATFORM super (any staff role incl. a new org admin), OR (P2, TD-964, owner 12 Dec
+        # 2026) an `invitations.edit` holder inviting programme staff into their OWN org, within their ceiling.
         caller_super = admin.is_super
-        caller_org_admin = not caller_super and admin.has_perm('manage_team')   # M3b G1
-        if not (caller_super or caller_org_admin):
+        caller_in_org = not caller_super and staff_invite_ceiling.may_invite_staff(admin)   # was `manage_team`
+        if not (caller_super or caller_in_org):
             return Response({'error': 'Super admin access required'}, status=403)
 
         email = request.data.get('email', '').strip().lower()
@@ -230,9 +231,9 @@ class AdminInviteView(PartnerAdminMixin, APIView):
         if caller_super:
             invitable = {'admin', 'partner', 'reviewer', 'org_admin'}   # S6c: never a retired label
         else:
-            # Team tables T2: an org admin invites an Admin or a Reviewer (owner rulings 4 and 8; S6c:
-            # the retired labels are gone, `_ORG_ADMIN_MANAGEABLE_ROLES`).
-            invitable = ORG_ADMIN_INVITABLE_ROLES
+            # Team tables T2: an Admin or a Reviewer (S6c: never a retired label); P2: only a role whose start
+            # keys the caller holds (`staff_invite_ceiling`), so one past the ceiling is 403 `role_not_allowed`.
+            invitable = staff_invite_ceiling.invitable(admin, ORG_ADMIN_INVITABLE_ROLES)
         role = request.data.get('role', 'reviewer')
         if role not in invitable:
             if caller_super and role in LEGACY_LABELS:
@@ -251,16 +252,16 @@ class AdminInviteView(PartnerAdminMixin, APIView):
         # TD-335: a switched-off invitee who never signed in is invited AGAIN (`staff_reinvite`).
         reuse = PartnerAdmin.objects.filter(email__iexact=email).order_by('id').first()  # any case
         exists = already_exists_answer(admin, reuse)   # request #39: says only what People shows
-        if reuse is not None and not staff_reinvite.may_reuse(admin, reuse):
+        if reuse is not None and not staff_reinvite.may_reuse(admin, reuse, as_inviter=True):
             return exists
 
         # ── Resolve the referral org (`org`, partner only) + the B40 tenant fence
         #    (`owning_organisation`). The two are DISTINCT: referral ≠ ownership. ──
         org = None
         owning_org = None
-        if caller_org_admin:
-            # An org_admin's invites ALWAYS land in the caller's own organisation; any org
-            # inputs are ignored (role already restricted to reviewer/admin/qc above).
+        if caller_in_org:
+            # A non-super's invites ALWAYS land in the caller's own organisation; any org
+            # inputs are ignored (role already restricted to reviewer/admin above).
             owning_org = admin.owning_organisation
             if owning_org is None:
                 return Response({'error': 'Your account is not bound to an organisation.',
@@ -379,8 +380,8 @@ class AdminResendView(PartnerAdminMixin, APIView):
     """
 
     def post(self, request, admin_id):
-        admin = self.get_admin(request)   # M3b G1: `manage_team` (a super holds every key), then the fence
-        target = PartnerAdmin.objects.filter(id=admin_id).first() if admin and admin.has_perm('manage_team') else None
+        admin = self.get_admin(request)   # P2 (TD-964): `invitations.edit` (a super holds every key), then the fence
+        target = PartnerAdmin.objects.filter(id=admin_id).first() if staff_invite_ceiling.may_invite_staff(admin) else None
         # S6b: ONE fence (`staff_invitee.resend_refusal`), served by the Invitations list as `may_resend`: 403 no
         # key; 404 not found or not manageable (no existence probe); 400 switched off; 400 signed in (TD-440); 409
         # no OPEN staff invitation (fix A5 + review R5: a revoked or accepted one is never reissued).

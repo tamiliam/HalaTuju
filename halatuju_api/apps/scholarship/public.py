@@ -20,7 +20,7 @@ Rules:
 """
 from . import (
     birth_state, constants, emails, gemini, identity, invitations, mentoring, staff_footprint,
-    staff_lifecycle, staff_mentor, staff_work, usage, whatsapp,
+    staff_lifecycle, staff_mentor, staff_permissions_admin, staff_work, usage, whatsapp,
 )
 from .criteria import StoredTreeRefused
 from .family import (
@@ -45,5 +45,6 @@ __all__ = [
     'copy_family_roster', 'copy_pathway', 'derive_first_in_family', 'emails',
     'family_save_errors', 'gemini', 'has_structured_roster', 'identity', 'invitations',
     'mentoring', 'roster_fields_to_copy', 'StoredTreeRefused', 'reviewer_profile_complete',
-    'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'tidy_member_names', 'usage', 'whatsapp',
+    'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_permissions_admin', 'staff_work',
+    'tidy_member_names', 'usage', 'whatsapp',
 ]

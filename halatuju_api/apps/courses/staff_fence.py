@@ -45,7 +45,7 @@ def _deletable_now(caller, target, work=None):
     return not (work if work is not None else staff_footprint.footprint(target))
 
 
-def _staff_target_manageable(caller, target):
+def _staff_target_manageable(caller, target, *, as_inviter=False):
     """Whether ``caller`` may manage (resend/revoke) the staff row ``target``. A platform
     super manages anyone; an ``org_admin`` manages ONLY non-super programme staff
     (reviewer/admin) bound to the caller's OWN owning organisation. Anyone else: no.
@@ -56,17 +56,27 @@ def _staff_target_manageable(caller, target):
     which asks `manageable_if_restored`)."""
     if target is None or target.is_archived:
         return False
-    return manageable_if_restored(caller, target)
+    return manageable_if_restored(caller, target, as_inviter=as_inviter)
 
 
-def manageable_if_restored(caller, target):
+def _caller_arm(caller, as_inviter):
+    """The key the caller arm reads. The Team page: `manage_team` (M3b G1; O15: an org admin's by role). The
+    Invitations page's staff invite, re-send and cancel (``as_inviter``, P2 / TD-964, owner 12 Dec 2026):
+    `invitations.edit` (`staff_invite_ceiling.may_invite_staff`); the same-organisation fence is unchanged."""
+    if as_inviter:
+        from .staff_invite_ceiling import may_invite_staff
+        return may_invite_staff(caller)
+    return caller.has_perm('manage_team')
+
+
+def manageable_if_restored(caller, target, *, as_inviter=False):
     """`_staff_target_manageable` without the archive refusal: the re-invite's question about an
     archived row ("would this caller manage them once they are back?"). Nothing else asks it."""
     if caller is None or target is None or target.is_source_user or target.is_mentor:
         return False        # not staff: a source user (S1; S2 has its doors), a mentor (S7a, ditto)
     if caller.is_super:
         return True
-    if caller.has_perm('manage_team'):      # M3b G1: the caller arm reads the key (O15: an OA's by role)
+    if _caller_arm(caller, as_inviter):      # M3b G1: the caller arm reads the key (P2: or the Invitations one)
         if target.is_super or target.role not in _ORG_ADMIN_MANAGEABLE_ROLES:
             return False
         return (caller.owning_organisation_id is not None
@@ -95,15 +105,25 @@ def intended_role(target, *, open_only=False, invitations=None):
     return staff[0].role if staff else None
 
 
-def manageable_as_invited(caller, target, invitations=None):
+def manageable_as_invited(caller, target, invitations=None, *, as_inviter=False):
     """`_staff_target_manageable`, with a bare invitee judged by its INTENDED role (`intended_role`), as the
     Invitations Cancel judges it (S6b review R1): an org admin may not revoke, delete, re-send or re-invite
     a super's org_admin invitee, whose bare row would otherwise pass the fence as a `member`. Asked by
     Revoke, Delete (both halves), Resend and the re-invite's `staff_reinvite.may_reuse`. ``invitations``:
-    the target's preloaded rows (`intended_role`), so a TABLE asks it with no query per row."""
-    if not _staff_target_manageable(caller, target):
+    the target's preloaded rows (`intended_role`), so a TABLE asks it with no query per row.
+
+    P2 (TD-964): ``as_inviter`` = asked by an Invitations-page action (staff re-send, cancel, re-invite): the
+    caller arm is `invitations.edit`, and the intended role must sit within the caller's ceiling
+    (`staff_invite_ceiling.within`): a holder re-sends or cancels only what they could have invited."""
+    if not _staff_target_manageable(caller, target, as_inviter=as_inviter):
         return False
-    return caller.is_super or (intended_role(target, invitations=invitations) or target.role) in _ORG_ADMIN_MANAGEABLE_ROLES
+    if caller.is_super:
+        return True
+    invited_as = intended_role(target, invitations=invitations) or target.role
+    if invited_as not in _ORG_ADMIN_MANAGEABLE_ROLES:
+        return False
+    from .staff_invite_ceiling import within
+    return not as_inviter or within(caller, invited_as)
 
 
 def staff_target_readable(caller, target):

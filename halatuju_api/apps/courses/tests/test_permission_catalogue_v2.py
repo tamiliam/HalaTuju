@@ -502,6 +502,8 @@ V2_DOOR_MODULES = {
     'scholarship/payments_chain.py',
     # S3 / M4b: the credit seats (maker: sponsors.edit; checker: sponsors.check; cancel: sponsors.edit)
     'scholarship/credit_steps.py',
+    # P2 (TD-964): Admin / Reviewer invite, re-send, cancel (invitations.edit; parity: test_perm_p2_staff_invites)
+    'courses/staff_invite_ceiling.py',
 }
 
 

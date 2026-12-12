@@ -41,7 +41,7 @@ none.
 | `payments_prepare` | Prepare payment runs | Create, edit, cancel runs; sign as MAKER |
 | `payments_check` | Check payment runs | The optional middle signature. Dormant until somebody holds it; armed PER RUN when an eligible holder exists |
 | `payments_approve` | Approve payment runs | The final signature, which completes the run and releases Vircle → students. Never on a run the person signed OR CREATED (`created_by`; #39 S4 review fix 2) — the organisation admin's fallback excepted |
-| `manage_team` | (not switchable) | Invite, resend, revoke, restore, delete, change role, **change permissions**. Lead tier only in #39 (owner question 3) |
+| `manage_team` | (not switchable) | Revoke, restore, delete, change role, **change permissions** (the Team page; TD-965). Lead tier only in #39 (owner question 3). Since P2 (TD-964, 12 Dec 2026) inviting, re-sending and cancelling an Admin or Reviewer invitation is Invitations Change (`invitations.edit`), within the inviter's ceiling: never into a role whose starting keys they do not hold, and an Admin only by a holder of the organisation-admin powers or a super (`courses/staff_invite_ceiling.py`) |
 
 Reading Payments (list, run, CSV, funding summary) is open to anybody holding any `payments_*` key, or
 the lead tier.
