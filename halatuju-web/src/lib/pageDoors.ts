@@ -75,6 +75,11 @@ export const DOOR_KEYS = {
   // TD-965 A2 (owner 12 Dec): the Team page's View (its reads, Team -> Emails) and Change (every Team action).
   team_view: ['team.view'],
   team_edit: ['team.edit'],
+  // TD-965 A3 (owner 12 Dec): the Settings pages' reads (Change implies View), and the Spending page split.
+  settings_read: [`${'settings'}.view`],
+  programme_settings_read: ['programmes.view'],
+  spending_read: ['spending.view'],
+  spending_write: ['spending.edit'],
 } as const satisfies Record<string, readonly string[]>
 
 export type DoorName = keyof typeof DOOR_KEYS

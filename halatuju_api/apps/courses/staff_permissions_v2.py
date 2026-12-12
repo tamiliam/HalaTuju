@@ -214,8 +214,19 @@ ALIAS_V2 = tuple(k for k in CATALOGUE_V2 if any(k in keys for keys in ALIASES.va
 #: Payments View switch (an alias of the three old money keys, stored by itself when none is held), so
 #: this is `ORG_ADMIN_V2` plus `payments.view` (`test_m2b_stored_v2` pins it).
 PAYMENTS_VIEW = 'payments.view'
+#: TD-965 A3 (owner 12 Dec: every page is No access / View / View and change): the Spending page's View,
+#: stored by itself (as `payments.view`) when its old key is not held. The old key `spending` stays the
+#: stored form of "View and change" (`ALIASES`: both keys), so nobody holding it changes and the presets,
+#: the Admins seat and the old image read it as before.
+SPENDING_VIEW, SPENDING_EDIT = 'spending.view', 'spending.edit'
+#: An alias VIEW stored by itself -> the old keys that already mean it (stored only when none is held).
+VIEW_ALONE = {PAYMENTS_VIEW: ('payments_prepare', 'payments_check', 'payments_approve'),
+              SPENDING_VIEW: ('spending',)}
+#: TD-965 A3: an alias CHANGE the editor accepts and stores through the one old key that means it (the web
+#: ticks `spending.edit`; the row stores `spending`, never the v2 spelling).
+EDIT_ALIAS_OLD = {SPENDING_EDIT: 'spending'}
 GRANTABLE_V2 = tuple(k for k in CATALOGUE_V2
-                     if k == PAYMENTS_VIEW or (k not in NEVER_GRANTABLE and k not in ALIAS_V2))
+                     if k in VIEW_ALONE or (k not in NEVER_GRANTABLE and k not in ALIAS_V2))
 
 #: M3c: an alias VIEW and the one old key that means it (`ALIASES`: `students.view` <- `see_all`,
 #: `scholars.view` <- `scholars`). A ticked `students.edit` / `scholars.approve` implies its page's view
@@ -293,7 +304,7 @@ def refusal_reason(key):
     save (`staff_permissions_admin`, A12 `not_held`)."""
     if key in NEVER_GRANTABLE:
         return 'never_grantable'
-    if key in ALIAS_V2 and key not in GRANTABLE_V2:      # S2: `payments.view` is both
+    if key in ALIAS_V2 and key not in GRANTABLE_V2 and key not in EDIT_ALIAS_OLD:   # S2, A3: both
         return 'alias'
     return None
 
@@ -354,7 +365,8 @@ def org_admin_v2(admin):
     if not isinstance(stored, (list, tuple)):
         return ORG_ADMIN_V2
     held = {k for k in stored if isinstance(k, str)}
-    return tuple(k for k in ORG_ADMIN_V2 if k in held)
+    # TD-965 A3: an organisation admin set to Spending View only stores `spending.view` (no `spending`).
+    return tuple(k for k in (*ORG_ADMIN_V2, SPENDING_VIEW) if k in held)
 
 
 def org_admin_list(admin, *, review):

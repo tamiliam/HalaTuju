@@ -234,6 +234,12 @@ DOOR_KEYS = {
     # (`may_manage_team`, beside Organisation admin powers); `team_view` its reads (Team -> Emails). ──
     'team_view':           ('team.view',),
     'team_edit':           ('team.edit',),
+    # ── TD-965 A3 (owner 12 Dec: every page is No access / View / View and change, each action on its own
+    # page's key): the Settings pages' reads, and the Spending page split (GETs / writes). ──
+    'settings_read':       ('settings.view',),                  # Organisation Settings GETs (Change implies it)
+    'programme_settings_read': ('programmes.view',),            # Programme Settings GETs (Change implies it)
+    'spending_read':       ('spending.view',),                  # the Spending page and its flag log, GET
+    'spending_write':      ('spending.edit',),                  # correct a category, flag / note / clear a shop
 }
 
 

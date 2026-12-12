@@ -110,7 +110,7 @@ class TestTheDoor(_Super):
     def test_the_box_offers_it_off_and_not_active_yet(self):
         box, history = self.box()
         self.assertEqual(box, {'keys': BOTH, 'held': [sp.MENTOR_ASSIGNED], 'inactive': [sp.MENTOR_SUPER],
-                               'may_change': True})
+                               'locked': [], 'may_change': True})
         self.assertEqual(history, [])
 
     def test_on_and_off_round_trip_never_blocked_while_scholars_are_held(self):

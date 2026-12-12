@@ -175,7 +175,10 @@ class AGrantedTeamMember(_World):
         self.assertEqual(authed_client(self.member).get(PROGRAMMES).status_code, 403)
         give(self.lead, self.member, 'programmes.edit')
         self.assertEqual(authed_client(self.member).get(PROGRAMMES).status_code, 200)
+        # TD-965 A3: the list's GET reads on Programme Settings View, which Change brought with it.
         take(self.lead, self.member, 'programmes.edit')
+        self.assertEqual(authed_client(self.member).get(PROGRAMMES).status_code, 200)
+        take(self.lead, self.member, 'programmes.view')
         self.assertEqual(authed_client(self.member).get(PROGRAMMES).status_code, 403)
 
     def test_they_can_never_give_themselves_a_key(self):

@@ -633,6 +633,9 @@ class DoorKeysTable(TestCase):
             'billing_read': ('billing.view',), 'billing_write': ('billing.approve',),
             # TD-965 A2: the bill-to back on Billing Change; the Team-page actions on Team View / Change.
             'billing_details': ('billing.edit',), 'team_view': ('team.view',), 'team_edit': ('team.edit',),
+            # TD-965 A3: the Settings pages' reads, the Spending split.
+            'settings_read': ('settings.view',), 'programme_settings_read': ('programmes.view',),
+            'spending_read': ('spending.view',), 'spending_write': ('spending.edit',),
             'requests_read': ('requests.view',),
             'requests_write': ('requests.edit',), 'requests_decide': ('requests.approve',),
             'contracts_read': ('contracts.view',), 'contracts_write': ('contracts.edit',),

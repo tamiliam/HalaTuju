@@ -79,16 +79,26 @@ def _refuse_mentor_stranding(target, before, after):
     return 0
 
 
-def _refuse_capped_switches(before, after, by):
-    """TD-965 (owner, 12 Dec 2026): somebody without Organisation admin powers (a Team Change holder; never a
-    super, `removals_capped`) turns a Mentor switch on OR off only when it is on for themselves (they are on
-    Mentors and the switch reads on, `mentor_switches_on_record`). 403 'not_held', a dry run too; nothing moves."""
+def switches_not_held(by):
+    """TD-965 (owner, 12 Dec 2026): the Mentor switches ``by`` may NOT move, on or off: none for an organisation
+    admin or a super; for anybody else (a Team Change holder, `removals_capped`) every switch that is not on for
+    themselves (they are on Mentors and it reads on, `mentor_switches_on_record`). In `MENTOR_KEYS` order. The
+    write's refusal and the served box's ``locked`` / ``may_change`` (A3) both read it."""
     from apps.courses.public import staff_permissions as sp
     from apps.courses.public import staff_tables
     if not removals_capped(by):
-        return
+        return []
     held = set(sp.mentor_switches_on_record(by)) if staff_tables.in_mentors(by) else set()
-    moved = [k for k in sp.MENTOR_KEYS if (k in before) != (k in after) and k not in held]
+    return [k for k in sp.MENTOR_KEYS if k not in held]
+
+
+def _refuse_capped_switches(before, after, by):
+    """TD-965 (owner, 12 Dec 2026): a Team Change holder without Organisation admin powers turns a Mentor switch
+    on OR off only when it is on for themselves (`switches_not_held`). 403 'not_held', a dry run too; nothing
+    moves."""
+    from apps.courses.public import staff_permissions as sp
+    locked = set(switches_not_held(by))
+    moved = [k for k in sp.MENTOR_KEYS if (k in before) != (k in after) and k in locked]
     if moved:
         raise PermissionChangeRefused(
             'not_held', 403, 'You can only change a Mentor switch that is on for you.', keys=moved)

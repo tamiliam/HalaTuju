@@ -135,11 +135,13 @@ def asked_set(asked):
             'that one instead.', keys=alias)
     pages = v2.with_implied_views(page)
     held = sp.with_implied([*(k for k in asked if k in sp.CATALOGUE),
-                            *(v2.VIEW_ALIAS_OLD[k] for k in pages if k in v2.VIEW_ALIAS_OLD)])
-    # S2 / M4a: the Payments View switch is stored by itself only; an old money key already means it.
-    view_alone = not any(k.startswith('payments_') for k in held)
+                            *(v2.VIEW_ALIAS_OLD[k] for k in pages if k in v2.VIEW_ALIAS_OLD),
+                            *(v2.EDIT_ALIAS_OLD[k] for k in page if k in v2.EDIT_ALIAS_OLD)])   # TD-965 A3
+
+    def alone(k):   # S2 / M4a, TD-965 A3: a View switch is stored by itself only; an old key already means it
+        return k in v2.VIEW_ALONE and not any(o in held for o in v2.VIEW_ALONE[k])
     return (*(k for k in sp.CATALOGUE if k in held),
-            *(k for k in pages if k not in v2.ALIAS_V2 or (k == v2.PAYMENTS_VIEW and view_alone)),
+            *(k for k in pages if k not in v2.ALIAS_V2 or alone(k)),
             *((v2.ORG_ADMIN_KEY,) if v2.ORG_ADMIN_KEY in asked else ()))
 
 

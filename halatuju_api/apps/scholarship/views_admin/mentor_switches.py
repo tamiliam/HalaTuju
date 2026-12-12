@@ -51,7 +51,10 @@ def switches_box(caller, mentor, login):
     if box is None:
         return None
     may = (login.is_active and login.pk != caller.pk and (login.is_mentor or spa.may_edit(login, caller)))
-    return {**box, 'may_change': bool(may)}
+    # TD-965 A3 (the A2 removal cap): ``locked`` = the switches this caller may not move, on or off; with every
+    # switch locked there is nothing to change, so ``may_change`` is false (the write would only answer 403).
+    locked = msa.switches_not_held(caller)
+    return {**box, 'locked': locked, 'may_change': bool(may) and len(locked) < len(box['keys'])}
 
 
 def switches_history(caller, login, box):

@@ -66,8 +66,11 @@ class Refusals(TestCase):
                 reason = v2.refusal_reason(key)
                 if key in v2.NEVER_GRANTABLE:
                     self.assertEqual(reason, 'never_grantable')
-                elif key in v2.ALIAS_V2 and key != 'payments.view':
-                    self.assertEqual(reason, 'alias')     # M4a: the team View switch is stored
+                elif key in v2.EDIT_ALIAS_OLD:
+                    self.assertIsNone(reason)             # TD-965 A3: offered, stored as its old key
+                    self.assertNotIn(key, v2.GRANTABLE_V2)
+                elif key in v2.ALIAS_V2 and key not in v2.VIEW_ALONE:
+                    self.assertEqual(reason, 'alias')     # M4a, A3: the View switches alone are stored
                 else:
                     self.assertIsNone(reason)
                     self.assertIn(key, v2.GRANTABLE_V2)
@@ -130,9 +133,10 @@ class OrgAdminVocabulary(TestCase):
         # M3c (A9): an org admin may give every key they store (A12 asks that they hold it). M4a: plus the
         # team View switch `payments.view` (an org admin stores no Payments switch; Q3).
         # TD-965: + the powers' keys (`POWER_KEYS_V2`), which an org admin holds through the powers, never stored.
-        self.assertEqual(set(v2.GRANTABLE_V2), {*v2.ORG_ADMIN_V2, 'payments.view', *v2.POWER_KEYS_V2})
-        self.assertEqual(len(v2.GRANTABLE_V2), 35)      # TD-921: + students.manage; TD-965: + 7
-        self.assertEqual(tuple(k for k in v2.GRANTABLE_V2 if k != 'payments.view' and k not in v2.POWER_KEYS_V2),
+        # TD-965 A3: + `spending.view`, the Spending page's View stored alone (`VIEW_ALONE`).
+        self.assertEqual(set(v2.GRANTABLE_V2), {*v2.ORG_ADMIN_V2, *v2.VIEW_ALONE, *v2.POWER_KEYS_V2})
+        self.assertEqual(len(v2.GRANTABLE_V2), 36)      # TD-921: + students.manage; TD-965: + 7; A3: + 1
+        self.assertEqual(tuple(k for k in v2.GRANTABLE_V2 if k not in v2.VIEW_ALONE and k not in v2.POWER_KEYS_V2),
                          tuple(v2.ORG_ADMIN_V2))
 
     def test_stored_v2_reads_nothing_for_an_org_admin(self):

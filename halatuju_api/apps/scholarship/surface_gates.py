@@ -85,6 +85,38 @@ def may_edit_programmes(admin):
     return staff_tables.opens_door(admin, 'programme_settings')
 
 
+#: The methods that only READ (the page's View door); any other asks the page's Change.
+READS = ('GET', 'HEAD', 'OPTIONS')
+
+
+def settings_door(admin, method):
+    """TD-965 A3: an Organisation Settings endpoint (settings, theme, Overview layout): a read asks
+    `settings.view` (`settings_read`), a write `settings.edit`. A Change implies its View."""
+    if method in READS:
+        return staff_tables.opens_door(admin, 'settings_read')
+    return may_edit_settings(admin)
+
+
+def programmes_door(admin, method):
+    """TD-965 A3: a Programme Settings endpoint (a gift's configuration, intake years, criteria): a read asks
+    `programmes.view` (`programme_settings_read`), a write `programmes.edit`."""
+    if method in READS:
+        return staff_tables.opens_door(admin, 'programme_settings_read')
+    return may_edit_programmes(admin)
+
+
+def may_read_spending(admin):
+    """TD-965 A3: the Spending page and a shop's flag log, and the scholar file's Spending link:
+    `spending.view` (the old key `spending` means it, and Change implies it)."""
+    return staff_tables.opens_door(admin, 'spending_read')
+
+
+def spending_door(admin, method):
+    """TD-965 A3: a Spending endpoint: a read `spending.view`, a write (correct a category, flag, note or
+    clear a shop) `spending.edit`."""
+    return may_read_spending(admin) if method in READS else staff_tables.opens_door(admin, 'spending_write')
+
+
 def may_edit_invitations(admin):
     """Send or cancel an invitation (`views_admin/invitations.py`): `invitations.edit` (M3b G2)."""
     return staff_tables.opens_door(admin, 'invitations')
