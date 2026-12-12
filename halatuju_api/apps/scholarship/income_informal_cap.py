@@ -1,9 +1,10 @@
 """The informal-income cap: an income card whose chosen route rests on an INFORMAL amount is Probable at
 best (owner ruling #374, 2026-10-27, ``income_declaration``: *"Even when it counts, a declared amount is
-never Certain"*). KEPT PENDING THE OWNER'S ANSWER: key document v1.2 does not mention it.
+never Certain"*). Confirmed for the card points by the owner on 2026-12-12 (code i1); key document v1.3,
+"Route 3: informal salary".
 
-TO REMOVE IT: delete this module and its calls in ``card_chips_income`` (``flag``), ``card_points_income``
-(``formal_choices``, ``informal_members``) and ``verdict_income_salary`` / ``card_notes`` (``REASON``).
+Read by ``card_chips_income`` (``flag``), ``card_points_income`` (``formal_choices``, ``informal_members``)
+and ``verdict_income_salary`` / ``card_notes`` (``REASON``).
 
 How it works. The adapter flags an entry with the earners whose amount is informal (``FLAG``): the income
 paper itself (a support letter, an informal payslip) and the household Within limit sum (the amount it

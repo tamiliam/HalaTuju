@@ -61,7 +61,7 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">HalaTuju · Key document · Version 1.2 · 9 Dec 2026</div>
+  <div class="eyebrow">HalaTuju · Key document · Version 1.3 · 12 Dec 2026</div>
   <h1>Card Points System</h1>
   <p class="muted">How document chips turn into the four AI prediction cards. One set of principles, no special cases. This page assumes every chip is already marked correctly.</p>
   <p class="note"><b>Key document (owner 9 Dec).</b> This is part of the model. It sets every chip's colour and weight, and how the points give each card its band (Certain, Probable, Unsure, Can't verify). <b>Any change to a chip's colour or weight, and any new chip, amends this document and raises its version.</b> Do not make a new document for it. Read it before you change a chip, a weight, a band or the note under the cards. Source in the repo: <code>halatuju_api/docs/card-points-system.html</code>. Status: agreed design for #90 Phase 2. Where today's live code differs, "What changes from today" says how.</p>
@@ -464,7 +464,7 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
           <tr><td>Parent IC · IC No (matches the support document; none printed there = <span class="p x">grey</span>, Name takes 2)</td><td class="n">1</td></tr>
           <tr><td>Link document (below)</td><td>its chips</td></tr>
           <tr><td colspan="2"><b>Optional</b></td></tr>
-          <tr><td>A second support document (for example a bank statement as well as a letter). Used only when it scores better.</td><td class="n">0</td></tr>
+          <tr><td>A second support document (for example a bank statement as well as a letter). Used only when it scores better.</td><td class="n">0</td></tr> <tr><td colspan="2"><b>Probable at best (owner 12 Dec, #374, v1.3).</b> A declared informal amount is never Certain, even with 0 points. A route that does not need it (for example a clean STR) can still be Certain.</td></tr>
         </tbody>
       </table></div>
     </div>
@@ -702,6 +702,7 @@ td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:righ
       <tr><td class="n">1.0</td><td>9 Dec 2026</td><td>First key version. Joins the #90 Phase 2 drafts (page versions 1 to 29) agreed with the owner on 8–9 Dec: the principles, the points scale, every card's weights, the STR and salary route tables (owner 9 Dec), the sibling rule ("1a"), the household line ("2a") and the note under the cards ("a").</td></tr>
       <tr><td class="n">1.1</td><td>9 Dec 2026</td><td>Owner 9 Dec (cockpit points 1–5, then 1–6, "mock ok"). New section "What blocks consent": a red card blocks, a red chip does not; Rule not met blocks before submit; nothing new blocks after submit; the Blockers box and Documents panel rules. The note: tiles show the band only; one Found / Needed (or To make it Certain) row per card that is not Certain, in neutral words. No chip colour, weight or band changed.</td></tr>
       <tr><td class="n">1.2</td><td>9 Dec 2026</td><td>Owner 9 Dec (Q1–Q3 "a"): every red card blocks before submit, with no exceptions; income over the B40 line, Academic Rule not met and an unofficial STPM offer now block; the STPM exception is dropped. Owner 9 Dec ("a"): before any #90 Phase 2 part that changes bands goes live, replay the 50 frozen exam cases (pass = agreement does not drop and wrong greens do not rise). Lead 9 Dec: the Academic Rule not met boundary; ic_service_down is a system block, not a card; SPM/STPM slip IC not yet captured = grey and Name weight 2 until the reads capture it. Lead rulings confirming the stated rules (no change): Name takes weight 2 when no IC is printed; an unreadable slip Name, offer IC No or Subjects stays amber; the Academic card checks the one document the results decision rests on and takes the route with fewer points, never a sum.</td></tr>
+      <tr><td class="n">1.3</td><td>12 Dec 2026</td><td>Owner, 12 Dec 2026: a declared informal amount is never Certain (Probable at best).</td></tr>
     </tbody>
   </table></div>
 </section>
