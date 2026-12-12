@@ -19,7 +19,7 @@ from apps.scholarship.tests.factories import (
 
 LANDING = '/api/v1/admin/scholarship/my-programmes/'
 OVERVIEW = '/api/v1/admin/scholarship/programme-overview/'
-DESK = '/api/v1/admin/mentor/students/'
+DESK = '/api/v1/admin/scholarship/scholars/'   # S6e 1c: the mentor card opens the Scholars list (My students removed)
 NAMES = ('id', 'code', 'name_en', 'name_ms', 'name_ta', 'is_active', 'lifecycle', 'archived', 'opens')
 COUNTS = ('intake_years', 'applications', 'awarded')
 
@@ -140,32 +140,32 @@ class MyProgrammes(TestCase):
         self.assertEqual((rows['mp-g2']['cases'], rows['mp-g2']['scholars'], rows['mp-g2']['opens']),
                          (0, 1, 'my_students'))
 
-    # ── S1b: My students narrowed to one gift (the mentor card's link) ───────────────────────────────
-    def desk(self, who, value=None):
-        return authed_client(who).get(DESK + ('' if value is None else f'?programme={value}'))
+    # ── S1b: the mentor's list narrowed to one gift (the mentor card's link, `?programme=<code>`). S6e part 1c:
+    # My students' `?programme=<id>` went with its door; the card now opens the Scholars list, whose gift
+    # narrowing (`_gift_narrowing`) is by code and answers 404 for a code outside the caller's organisation.
+    def desk(self, who, code=None):
+        return authed_client(who).get(DESK, {} if code is None else {'programme': code})
 
-    def desk_ids(self, who, value=None):
-        r = self.desk(who, value)
+    def desk_ids(self, who, code=None):
+        r = self.desk(who, code)
         self.assertEqual(r.status_code, 200, r.content)
-        return [s['id'] for s in r.json()['students']]
+        return [s['id'] for s in r.json()['results']]
 
     def test_my_students_narrows_to_the_named_gift(self):
         everyone = self.desk_ids(self.mentor)
         self.assertEqual(len(everyone), 1)
-        self.assertEqual(self.desk_ids(self.mentor, self.g2.pk), everyone)
-        self.assertEqual(self.desk_ids(self.both, self.g2.pk), self.desk_ids(self.both))
+        self.assertEqual(self.desk_ids(self.mentor, self.g2.code), everyone)
+        self.assertEqual(self.desk_ids(self.both, self.g2.code), self.desk_ids(self.both))
 
     def test_a_gift_with_none_of_their_students_is_an_empty_list(self):
-        self.assertEqual(self.desk_ids(self.mentor, self.g1.pk), [])
-        self.assertEqual(self.desk_ids(self.mentor, self.g4.pk), [])      # an ENDED assignment's gift
-        self.assertEqual(self.desk_ids(self.both, self.g1.pk), [])        # cases there, no student
-        self.assertEqual(self.desk_ids(self.mentor, self.gb.pk), [])      # another organisation's gift
-        self.assertEqual(self.desk_ids(self.mentor, 987654), [])          # unknown: the same answer
+        self.assertEqual(self.desk_ids(self.mentor, self.g1.code), [])
+        self.assertEqual(self.desk_ids(self.mentor, self.g4.code), [])     # an ENDED assignment's gift
+        self.assertEqual(self.desk_ids(self.both, self.g1.code), [])       # cases there, no student
 
-    def test_a_value_that_is_not_a_gift_id_is_404(self):
-        for value in ('mp-g2', '-1', '1.0', '²'):
-            with self.subTest(value=value):
-                self.assertEqual(self.desk(self.mentor, value).status_code, 404)
+    def test_another_organisations_gift_and_an_unknown_code_are_one_404(self):
+        for code in (self.gb.code, 'mp-unknown'):
+            with self.subTest(code=code):
+                self.assertEqual(self.desk(self.mentor, code).status_code, 404)
 
     def test_the_filter_reaches_through_the_cohort_like_the_gift_cards(self):
         moved = make_cohort(programme=self.g1)
@@ -173,14 +173,15 @@ class MyProgrammes(TestCase):
         MentorAssignment.objects.create(application=app, mentor=self.mentor.mentor)
         moved.programme = self.g4
         moved.save(update_fields=['programme'])                           # the file's column stays g1
-        self.assertIn(app.pk, self.desk_ids(self.mentor, self.g1.pk))
-        self.assertIn(app.pk, self.desk_ids(self.mentor, self.g4.pk))
-        self.assertNotIn(app.pk, self.desk_ids(self.mentor, self.g2.pk))
+        self.assertIn(app.pk, self.desk_ids(self.mentor, self.g1.code))
+        self.assertIn(app.pk, self.desk_ids(self.mentor, self.g4.code))
+        self.assertNotIn(app.pk, self.desk_ids(self.mentor, self.g2.code))
 
-    def test_the_filter_opens_the_desk_to_nobody_new(self):
-        for who in (self.reviewer, self.org_admin, make_admin('source_partner', owning_org=self.org)):
+    def test_the_filter_opens_the_list_to_nobody_new(self):
+        # A reviewer who does not mentor and a source user stay refused; an org admin reads on its own key.
+        for who in (self.reviewer, make_admin('source_partner', owning_org=self.org)):
             with self.subTest(role=who.role):
-                self.assertEqual(self.desk(who, self.g2.pk).status_code, 403)
+                self.assertEqual(self.desk(who, self.g2.code).status_code, 403)
 
     # ── outsiders and the fence ───────────────────────────────────────────────────────────────────────
     def test_a_referral_partner_and_a_source_user_are_refused(self):
@@ -207,7 +208,7 @@ class MyProgrammes(TestCase):
     def test_a_reviewer_opening_a_gift_with_no_case_of_theirs_gets_404(self):
         self.assertEqual(self.overview(self.reviewer, 'mp-g4'), 404)
         self.assertEqual(self.overview(self.reviewer, 'mp-g2'), 404)
-        self.assertEqual(self.overview(self.both, 'mp-g2'), 404)           # mentoring-only: My students instead
+        self.assertEqual(self.overview(self.both, 'mp-g2'), 404)           # mentoring-only: their Scholars list instead
 
     def test_a_reviewer_opens_a_gift_with_an_open_or_done_case_and_the_unnamed_overview(self):
         self.assertEqual(self.overview(self.reviewer, 'mp-g1'), 200)

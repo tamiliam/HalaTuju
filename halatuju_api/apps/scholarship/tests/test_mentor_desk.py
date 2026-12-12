@@ -1,23 +1,27 @@
 """Student maintenance S7c (2026-11-01): a MENTOR sees their current students and logs meetings; a concern
 reaches staff, who mark it handled.
 
+S6e part 1c (12 Dec 2026): My students' own doors (`admin/mentor/students/...`) are removed; every test here now
+drives their Scholars equivalents (docs/decisions.md 12 Dec 2026, the capability map): the list is the mentor's
+Scholars list, the student page the scholar file (and its Mentoring tab), the log the Mentoring sessions POST. The
+file's allowlist and the narrow meetings are pinned in `test_s6e_mentor_scholars.py` (TestPayloadStrip,
+TestNarrowMeetings).
+
 Doors, each driven through the real endpoints:
 
 - READ: the list is the caller's OPEN assignments only; the per-student page and the log answer 404 for
   another mentor's student, an ended assignment, another organisation's file, an unknown id and the
   mentor's own application; a deactivated mentor and every non-mentor are refused.
-- WHAT IS SERVED is an allowlist (money, documents, letters, family, staff notes never), and a meeting
-  staff logged carries no notes, next step or minutes.
+- WHAT IS SERVED: the scholar's CURRENT contact address (the submit copy only when the profile has none).
 - WRITE: 7b's validation, the file in maintenance, the assignment re-checked under the lock (a staff End
   racing the log wins and nothing is written); no email to anyone.
 - CONCERN: raised only by the mentor's log; handled only by staff of the organisation; twice is
   idempotent; a later concern re-raises; the Scholars chip, filter and count agree; reviewer / QC see no
   concern line, chip or count; the student's own tab is unchanged (date + how).
-- `mentor_methods`: the three new views are the only 7c additions (sprint S1 adds the Scholars reads).
+- `mentor_methods`: the closed list of views a mentor may call (S6e 1c: My students' four went with their doors).
 """
 import datetime
 import json
-from decimal import Decimal
 from unittest.mock import patch
 
 from django.core import mail
@@ -28,19 +32,28 @@ from django.utils import timezone
 from apps.courses.models import PartnerAdmin
 from apps.courses.models_claim import ProfileLoginAlias
 from apps.scholarship import closure, mentor_desk, mentoring
-from apps.scholarship.models import MentorAssignment, MentoringSession, SemesterResult, StudentActivity
+from apps.scholarship.models import MentorAssignment, MentoringSession, StudentActivity
 from apps.scholarship.tests.factories import (
-    TEST_JWT_SECRET, authed_client, make_admin, make_application, make_student,
+    TEST_JWT_SECRET, authed_client, make_admin, make_student,
 )
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
 
-DESK = '/api/v1/admin/mentor/students/'
 SCHOLARS = '/api/v1/admin/scholarship/scholars/'
+DESK = SCHOLARS   # S6e 1c: the mentor's list is their Scholars list (My students' list removed)
 LOCMEM = override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 
 
 def page(app_id):
-    return f'{DESK}{app_id}/'
+    """The student page's equivalent: the scholar file (S6e 1c)."""
+    return f'{SCHOLARS}{app_id}/'
+
+
+def sessions(app_id):
+    return f'{SCHOLARS}{app_id}/mentoring/sessions/'
+
+
+def listed(r):
+    return [row['id'] for row in r.json()['results']]
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
@@ -67,7 +80,7 @@ class _Base(TestCase):
         body.setdefault('mode', 'video')
         body.setdefault('minutes', 45)
         body.setdefault('notes', 'Went through the timetable.')
-        return self.mentor(login).post(f'{DESK}{(app or self.app).id}/sessions/', body, format='json')
+        return self.mentor(login).post(sessions((app or self.app).id), body, format='json')
 
     def staff_meet(self, **body):
         body.setdefault('met_on', timezone.localdate().isoformat())
@@ -92,21 +105,13 @@ class TestTheMentorSeesOnlyCurrentStudents(_Base):
         mentoring.end(self.org_admin, ended)                                                 # mentoring ended
         r = self.mentor().get(DESK)
         self.assertEqual(r.status_code, 200, r.content)
-        body = r.json()
-        self.assertEqual([s['id'] for s in body['students']], [self.app.id])
-        self.assertEqual(body['organisation'], self.org.name)
-        self.assertEqual(set(body['students'][0]), {
-            'id', 'name', 'course', 'institution', 'email', 'phone', 'since', 'meetings', 'last_meeting',
-            'latest_result', 'standing', 'asked_for_help'})
-        row = body['students'][0]
-        self.assertEqual((row['name'], row['latest_result'], row['standing'], row['meetings']),
-                         ('NUR AISYAH', None, 'no_result_yet', 0))
-        self.assertTrue(row['asked_for_help']['university'])
+        self.assertEqual(listed(r), [self.app.id])
+        self.assertEqual(r.json()['mentee_ids'], [self.app.id])
 
     def test_when_mentoring_ends_the_student_leaves_and_every_door_is_404(self):
         self.assertEqual(self.mentor().get(page(self.app.id)).status_code, 200)
         mentoring.end(self.org_admin, self.app)
-        self.assertEqual(self.mentor().get(DESK).json()['students'], [])
+        self.assertEqual(listed(self.mentor().get(DESK)), [])
         self.assertEqual(self.mentor().get(page(self.app.id)).status_code, 404)
         self.assertEqual(self.log().status_code, 404)
         self.assertEqual(MentoringSession.objects.count(), 0)
@@ -121,27 +126,27 @@ class TestTheMentorSeesOnlyCurrentStudents(_Base):
         for app_id in (theirs.id, foreign.id, 999999):
             with self.subTest(app_id=app_id):
                 self.assertEqual(self.mentor().get(page(app_id)).status_code, 404)
-                r = self.mentor().post(f'{page(app_id)}sessions/', {
+                r = self.mentor().post(sessions(app_id), {
                     'met_on': timezone.localdate().isoformat(), 'mode': 'video', 'notes': 'x'}, format='json')
                 self.assertEqual(r.status_code, 404)
         self.assertEqual(MentoringSession.objects.count(), 0)
 
     def test_the_mentor_who_is_the_student_has_no_access(self):
         ProfileLoginAlias.objects.create(alias_uid=self.login.supabase_user_id, profile=self.app.profile)
-        self.assertEqual(self.mentor().get(DESK).json()['students'], [])
+        self.assertEqual(listed(self.mentor().get(DESK)), [])
         self.assertEqual(self.mentor().get(page(self.app.id)).status_code, 404)
         self.assertEqual(self.log().status_code, 404)
         self.assertEqual(MentoringSession.objects.count(), 0)
 
     def test_a_closed_file_leaves_the_list(self):
         closure.close_application(self.app, closure_reason='graduated', by_email=self.org_admin.email)
-        self.assertEqual(self.mentor().get(DESK).json()['students'], [])
+        self.assertEqual(listed(self.mentor().get(DESK)), [])
         self.assertEqual(self.log().status_code, 404)
 
     def test_an_open_assignment_on_a_file_out_of_maintenance_is_not_served(self):
         """Belt and braces: the read requires the maintenance predicate, not only an open row."""
         type(self.app).objects.filter(pk=self.app.pk).update(status='recommended')
-        self.assertEqual(self.mentor().get(DESK).json()['students'], [])
+        self.assertEqual(listed(self.mentor().get(DESK)), [])
         self.assertEqual(self.mentor().get(page(self.app.id)).status_code, 404)
 
     def test_a_deactivated_mentor_is_refused(self):
@@ -155,66 +160,19 @@ class TestTheMentorSeesOnlyCurrentStudents(_Base):
         self.assertEqual(self.mentor().get(DESK).status_code, 403)
         self.assertEqual(self.log().status_code, 403)
 
-    def test_staff_sources_and_students_are_refused(self):
-        callers = [self.org_admin, make_admin('super', super_admin=True), make_admin('admin', owning_org=self.org),
-                   make_admin('source_partner', owning_org=self.org), self.app.profile.supabase_user_id]
+    def test_sources_and_students_are_refused(self):
+        # S6e 1c: staff READ the Scholars pages on their own keys (and log staff entries, `test_s6e_mentor_path`);
+        # My students' "staff refused" leaves with its door. A source and the student stay refused.
+        callers = [make_admin('source_partner', owning_org=self.org), self.app.profile.supabase_user_id]
         for who in callers:
             with self.subTest(who=getattr(who, 'role', 'student')):
                 c = authed_client(who)
-                self.assertIn(c.get(DESK).status_code, (401, 403))
-                self.assertIn(c.get(page(self.app.id)).status_code, (401, 403))
-                r = c.post(f'{page(self.app.id)}sessions/', {
+                self.assertIn(c.get(DESK).status_code, (401, 403, 404))
+                self.assertIn(c.get(page(self.app.id)).status_code, (401, 403, 404))
+                r = c.post(sessions(self.app.id), {
                     'met_on': timezone.localdate().isoformat(), 'mode': 'video', 'notes': 'x'}, format='json')
-                self.assertIn(r.status_code, (401, 403))
+                self.assertIn(r.status_code, (401, 403, 404))
         self.assertEqual(MentoringSession.objects.count(), 0)
-
-
-class TestWhatTheMentorIsServed(_Base):
-    FORBIDDEN = ('award', 'paid', 'remaining', 'disburs', 'contract', 'letter', 'document', 'slip', 'income',
-                 'household', 'guardian', 'family', 'photo', 'substate', 'on_hold', 'history', 'activity',
-                 'nric', 'STAFF SECRET', 'end_reason', 'logged_by_email', 'Faizal')
-
-    def test_the_student_page_is_an_allowlist(self):
-        SemesterResult.objects.create(application=self.app, semester='Sem 1', cgpa=Decimal('2.50'),
-                                      review_status='accepted')
-        SemesterResult.objects.create(application=self.app, semester='Sem 2', cgpa=Decimal('3.21'),
-                                      review_status='accepted')
-        SemesterResult.objects.create(application=self.app, semester='Sem 3', cgpa=Decimal('1.00'),
-                                      review_status='pending')
-        self.staff_meet()
-        r = self.mentor().get(page(self.app.id))
-        self.assertEqual(r.status_code, 200, r.content)
-        body = r.json()
-        self.assertEqual(set(body), {'id', 'name', 'course', 'institution', 'email', 'phone', 'since',
-                                     'asked_for_help', 'latest_result', 'standing', 'organisation', 'meetings',
-                                     'modules'})   # S10: their development modules (read-only)
-        self.assertEqual((body['email'], body['phone'], body['since']),
-                         ('aisyah@example.test', '0172223344', timezone.localdate().isoformat()))
-        # The LATEST accepted result only, with its term; a pending one never shows.
-        self.assertEqual(body['latest_result'], {'cgpa': '3.21', 'semester': 'Sem 2'})
-        self.assertEqual(body['standing'], 'performing')
-        text = json.dumps(body)
-        for needle in self.FORBIDDEN + ('2.50', '1.00', 'Sem 1'):
-            self.assertNotIn(needle, text)
-
-    def test_a_staff_logged_meeting_is_date_and_how_only_and_theirs_is_in_full(self):
-        self.staff_meet()
-        self.assertEqual(self.log(notes='MY NOTE', next_step='MY STEP', minutes=30).status_code, 201)
-        meetings = self.mentor().get(page(self.app.id)).json()['meetings']
-        self.assertEqual(len(meetings), 2)
-        staff = next(m for m in meetings if not m['by_you'])
-        mine = next(m for m in meetings if m['by_you'])
-        self.assertEqual(set(staff), {'id', 'met_on', 'mode', 'by_you'})
-        self.assertEqual(staff['mode'], 'in_person')
-        self.assertEqual((mine['notes'], mine['next_step'], mine['minutes'], mine['concern']),
-                         ('MY NOTE', 'MY STEP', 30, False))
-
-    def test_a_meeting_logged_under_an_earlier_assignment_is_not_shown(self):
-        self.log(notes='FIRST TIME ROUND')
-        mentoring.assign(self.org_admin, self.app, self.faizal, email_student=False)
-        mentoring.assign(self.org_admin, self.app, self.kavitha, email_student=False)
-        meetings = self.mentor().get(page(self.app.id)).json()['meetings']
-        self.assertEqual(meetings, [])
 
 
 class TestTheStudentEmailIsTheCurrentOne(_Base):
@@ -301,7 +259,7 @@ class TestTheMentorLogsAMeeting(_Base):
     def test_saved_meetings_cannot_be_edited(self):
         self.log()
         s = MentoringSession.objects.get()
-        url = f'{page(self.app.id)}sessions/'
+        url = sessions(self.app.id)
         for method in ('put', 'patch', 'delete'):
             with self.subTest(method=method):
                 r = getattr(self.mentor(), method)(url, {'notes': 'changed'}, format='json')
@@ -351,7 +309,7 @@ class TestTheConcern(_Base):
         self.assertEqual(tab['concern']['count'], 1)
         self.assertTrue(tab['meetings'][0]['concern'])
         self.assertIsNone(tab['meetings'][0]['concern_handled_at'])
-        mine = self.mentor().get(page(self.app.id)).json()['meetings'][0]
+        mine = self.mentor().get(f'{SCHOLARS}{self.app.id}/mentoring/').json()['meetings'][0]
         self.assertTrue(mine['concern'])
 
     def test_staff_cannot_raise_one(self):
@@ -437,18 +395,14 @@ class TestTheConcern(_Base):
 
 
 class TestTheMentorMethodsAreTheListedOnes(TestCase):
-    """Every view a mentor may call — the 7a / 7b own-account doors and the three 7c doors, nothing else."""
+    """Every view a mentor may call — the 7a / 7b own-account doors and the Scholars doors, nothing else (S6e 1c:
+    My students' four views went with their doors)."""
 
     EXPECTED = {
         'AdminRoleView': ('get',), 'AdminSetPasswordView': ('post',),
         'AdminMeView': ('get', 'patch'), 'AdminMePhotoView': ('post', 'delete'),
         'AdminMeActivityView': ('get',), 'AdminMePasswordView': ('post',),
         'ReviewerProfileView': ('get', 'patch'),
-        # S7c — the mentor's own students.
-        'AdminMentorStudentsView': ('get',), 'AdminMentorStudentView': ('get',),
-        'AdminMentorStudentSessionsView': ('post',),
-        # S10 review 1 — the student's uploaded module task, signed on the tap.
-        'AdminMentorStudentModuleFileView': ('get',),
         # Team tables T5c P5 — the Programmes landing: the gifts of the mentor's own current students.
         'AdminMyProgrammesView': ('get',),
         # Team tables T5c P5b S1 — the Overview's pending cards: the mentor's own mentee counts.
@@ -464,7 +418,7 @@ class TestTheMentorMethodsAreTheListedOnes(TestCase):
         # Sprint THANKS-SCHOLARS — the scholar's graduation thank-yous, read only (the decide POST none).
         # S6e: the GET now answers a mentor 404 (hidden, like Money), kept listed so the login's 404 matches.
         'AdminScholarThanksView': ('get',),
-        # S6e review 1 (owner) — log a meeting with their own current scholar from Scholars, as My students does.
+        # S6e review 1 (owner) — log a meeting with their own current scholar from Scholars (My students' own, until 1c).
         'AdminScholarMentoringSessionsView': ('post',),
         # S6e part 1a-D (owner, 11 Dec 2026) — mark their own current scholar's Growth task reviewed, with a comment.
         'AdminScholarGrowthReviewView': ('post',),

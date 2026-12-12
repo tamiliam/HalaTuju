@@ -1,7 +1,6 @@
 """Mentors' routes (student maintenance S7a, 2026-10-31): the Mentors page and its staff actions. The
 invite itself is `POST admin/invitations/` with `audience='mentor'` (`views_admin/mentors.py`).
 S7b (2026-11-01): the scholar file's Mentoring tab and the student's own (`scholarship/bursary/mentoring/`).
-S7c (2026-11-01): a mentor's own students (`admin/mentor/students/`).
 S7d (2026-11-01): a staff member added as a mentor (`admin/mentors/staff/`).
 Team tables T2 (2026-11-03): Team -> Admins / Reviewers -> Add and Remove from (`admin/team/<table>/`,
 `admin/team/<table>/candidates/`) — the Team page's routes live beside the mentors' (Mentors joins Team in T3).
@@ -16,11 +15,9 @@ of the scholarship urlconf, spelt in full — exactly as the route walks read th
 from django.urls import path
 
 from .views_admin import (
-    AdminMentorActionView, AdminMentorGiftsView, AdminMentorStudentModuleFileView, AdminMentorStudentSessionsView,
-    AdminMentorStudentView, AdminMentorStudentsView, AdminMentorView, AdminMentorsView,
-    AdminMentorSwitchesView, AdminScholarMentoringActionView, AdminScholarMentoringSessionsView,
-    AdminScholarMentoringView, AdminStaffMentorsView, AdminTeamCandidatesView, AdminTeamAdminEmailsView,
-    AdminTeamTableView,
+    AdminMentorActionView, AdminMentorGiftsView, AdminMentorView, AdminMentorsView, AdminMentorSwitchesView,
+    AdminScholarMentoringActionView, AdminScholarMentoringSessionsView, AdminScholarMentoringView,
+    AdminStaffMentorsView, AdminTeamCandidatesView, AdminTeamAdminEmailsView, AdminTeamTableView,
 )
 from .views_bursary import BursaryMentoringView
 
@@ -35,10 +32,6 @@ urlpatterns = [
     path('admin/scholarship/scholars/<int:pk>/mentoring/sessions/', AdminScholarMentoringSessionsView.as_view()),
     path('admin/scholarship/scholars/<int:pk>/mentoring/<str:action>/', AdminScholarMentoringActionView.as_view()),
     path('scholarship/bursary/mentoring/', BursaryMentoringView.as_view()),
-    path('admin/mentor/students/', AdminMentorStudentsView.as_view()),
-    path('admin/mentor/students/<int:pk>/', AdminMentorStudentView.as_view()),
-    path('admin/mentor/students/<int:pk>/sessions/', AdminMentorStudentSessionsView.as_view()),
-    path('admin/mentor/students/<int:pk>/modules/<int:mid>/file/', AdminMentorStudentModuleFileView.as_view()),
     path('admin/admin-emails/', AdminTeamAdminEmailsView.as_view()),   # T4: Team -> Emails -> Admin emails
     path('admin/team/<str:table>/', AdminTeamTableView.as_view()),
     path('admin/team/<str:table>/candidates/', AdminTeamCandidatesView.as_view()),

@@ -7,8 +7,8 @@ BOTH SCOPES, and the matrix pins of owner condition 4.
     never reaches another mentor's scholar or an ended mentee (`_ScholarsBase._mentor_path`).
   * A meeting with one's OWN current scholar is a MENTOR entry (`logged_by_mentor`), in either scope; with anyone
     else's it is a staff entry (`mentoring.log_session`, for `mentoring.edit` holders only).
-  * The Scholars sessions POST does everything My students' does (`AdminMentorStudentSessionsView`): the same
-    fields, the same current-mentor rule, the same activity lines.
+  * The Scholars sessions POST does everything My students' did (its sessions door, removed in 1c): the same
+    fields, the same current-mentor rule, the same activity lines — pinned here as direct expectations.
   * THE MATRIX (`SEATS`, `PINS`): admin_mentor, org_admin_mentor, reviewer_mentor and a custom Scholars-only seat that
     mentors, each against a CURRENT mentee, an ENDED mentee and SOMEONE ELSE'S scholar, door by door.
 No personal data: every name, address and phone here is an obvious placeholder.
@@ -24,7 +24,6 @@ from apps.scholarship.views_admin.base import reads_application, scholars_scope
 
 FAKE_PHONE = '+60 00-000 0000'
 FAKE_EMAIL = 'scholar-a@example.test'
-MY_STUDENTS = '/api/v1/admin/mentor/students/'
 PENDING = '/api/v1/admin/scholarship/my-pending/'
 
 #: A custom seat: a signed-in team member holding the `scholars` key ALONE ("View scholars"), seated in no table
@@ -166,7 +165,8 @@ class TestTheMeetingEntry(_PathBase):
 
 
 class TestSessionsParityWithMyStudents(_PathBase):
-    """`AdminMentorStudentSessionsView` and the Scholars sessions POST store the same meeting the same way."""
+    """The Scholars sessions POST stores the meeting exactly as My students' sessions door did (removed in 1c):
+    the mentor's entry, the concern tick, forged body fields ignored, the same activity lines."""
     FIELDS = ('met_on', 'mode', 'minutes', 'notes', 'next_step', 'concern', 'logged_by_mentor', 'mentor_id',
               'assignment_id', 'logged_by_email')
 
@@ -182,22 +182,23 @@ class TestSessionsParityWithMyStudents(_PathBase):
         return row, events
 
     def test_the_same_fields_and_the_same_activity_lines(self):
-        mine = self.logged(f'{MY_STUDENTS}{self.app.pk}/sessions/')
-        theirs = self.logged(f'{API}{self.app.pk}/mentoring/sessions/')
-        self.assertEqual(mine, theirs)
-        self.assertEqual((mine[0]['logged_by_mentor'], mine[0]['mentor_id']), (True, self.mine.pk))
+        row, events = self.logged(f'{API}{self.app.pk}/mentoring/sessions/')
+        current = self.app.mentor_assignments.get(ended_at__isnull=True)
+        self.assertEqual(row, {
+            'met_on': timezone.localdate(), 'mode': 'video', 'minutes': 30, 'notes': 'Placeholder note.',
+            'next_step': 'Placeholder step.', 'concern': True, 'logged_by_mentor': True, 'mentor_id': self.mine.pk,
+            'assignment_id': current.pk, 'logged_by_email': self.login.email})
+        self.assertEqual(events, ['mentor_concern_raised', 'session_logged'])
 
-    def test_a_mentor_not_assigned_is_refused_by_both(self):
-        for url in (f'{MY_STUDENTS}{self.theirs.pk}/sessions/', f'{API}{self.theirs.pk}/mentoring/sessions/'):
-            with self.subTest(url=url):
-                self.assertEqual(authed_client(self.login).post(url, meeting(), format='json').status_code, 404)
+    def test_a_mentor_not_assigned_is_refused(self):
+        url = f'{API}{self.theirs.pk}/mentoring/sessions/'
+        self.assertEqual(authed_client(self.login).post(url, meeting(), format='json').status_code, 404)
         self.assertFalse(MentoringSession.objects.filter(application=self.theirs).exists())
 
-    def test_an_ended_mentor_is_refused_by_both(self):
+    def test_an_ended_mentor_is_refused(self):
         mentoring.end(self.lead, self.app)
-        for url in (f'{MY_STUDENTS}{self.app.pk}/sessions/', f'{API}{self.app.pk}/mentoring/sessions/'):
-            with self.subTest(url=url):
-                self.assertEqual(authed_client(self.login).post(url, meeting(), format='json').status_code, 404)
+        url = f'{API}{self.app.pk}/mentoring/sessions/'
+        self.assertEqual(authed_client(self.login).post(url, meeting(), format='json').status_code, 404)
 
 
 class TestTheContactOnTheFile(_PathBase):

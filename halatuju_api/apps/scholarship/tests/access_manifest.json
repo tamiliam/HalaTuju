@@ -601,52 +601,6 @@
    "note": ""
   },
   {
-   "route": "api/v1/admin/mentor/students/",
-   "method": "get",
-   "allow": [
-    "mentor_a"
-   ],
-   "hide": [],
-   "object": null,
-   "flags": [],
-   "note": ""
-  },
-  {
-   "route": "api/v1/admin/mentor/students/<int:pk>/",
-   "method": "get",
-   "allow": [
-    "mentor_a"
-   ],
-   "hide": [],
-   "object": null,
-   "flags": [],
-   "note": ""
-  },
-  {
-   "route": "api/v1/admin/mentor/students/<int:pk>/modules/<int:mid>/file/",
-   "method": "get",
-   "allow": [],
-   "hide": [
-    "mentor_a"
-   ],
-   "object": null,
-   "flags": [
-    "UNCOVERED: the world seeds no mentoring module file"
-   ],
-   "note": ""
-  },
-  {
-   "route": "api/v1/admin/mentor/students/<int:pk>/sessions/",
-   "method": "post",
-   "allow": [
-    "mentor_a"
-   ],
-   "hide": [],
-   "object": null,
-   "flags": [],
-   "note": ""
-  },
-  {
    "route": "api/v1/admin/mentors/",
    "method": "get",
    "allow": [

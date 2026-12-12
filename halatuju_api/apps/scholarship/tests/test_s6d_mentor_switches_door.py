@@ -26,7 +26,7 @@ from apps.scholarship.models import MentorAssignment, MentoringSession, StaffPer
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin, make_org
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
 
-DESK = '/api/v1/admin/mentor/students/'
+DESK = '/api/v1/admin/scholarship/scholars/'   # S6e 1c: My students removed; the mentor's Scholars doors
 ACTIVITY = '/api/v1/admin/scholarship/scholars/{}/activity/'
 LOCMEM = override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 
@@ -61,7 +61,7 @@ class _Door(TestCase):
         return sp.mentor_switches_on_record(PartnerAdmin.objects.get(pk=(row or self.login).pk))
 
     def log(self):
-        return authed_client(self.login).post(f'{DESK}{self.app.id}/sessions/', {
+        return authed_client(self.login).post(f'{DESK}{self.app.id}/mentoring/sessions/', {
             'met_on': timezone.localdate().isoformat(), 'mode': 'video', 'minutes': 30, 'notes': 'Met.'},
             format='json')
 
