@@ -87,7 +87,9 @@ class TestMentorAboutThisScholar(_Base):
         self.profile(anon_published=True)
         self.assertEqual(scholars.MENTOR_FILE_KEYS, (
             'id', 'name', 'gift', 'course', 'institution', 'in_maintenance', 'has_file', 'latest_result',
-            'standing', 'mentor', 'asked_for_help', 'next_due', 'last_met', 'anon_profile'))
+            'standing', 'mentor', 'asked_for_help', 'next_due', 'last_met', 'anon_profile',
+            # S6e part 1c (g, the lead's brief 12 Dec): the intake and the meeting rhythm, their own concerns.
+            'intake', 'next_meeting_due', 'mentor_concerned'))
         body = self.file().json()
         self.assertEqual(set(body), set(scholars.MENTOR_FILE_KEYS) | {'email', 'phone', 'mentor_view', 'controls'})
 

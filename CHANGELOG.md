@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: S6e sprint part 1c-server - the mentor path in both scopes, the list's scope and intakes, the file's contact and rhythm (2026-12-12, not live)
+
+- **Mentor path in both scopes.** A View-scholars holder who mentors a scholar now gets, for that scholar only, the Mentoring tab, the Growth tab (file and review) and logging a meeting; their keys' answer stands where it gives more. Never another mentor's scholar or an ended mentee. A meeting with one's own current scholar is a mentor entry in either scope; anyone else's stays a staff entry.
+- **Cards and list agree.** "Last met" counts the current assignment's meetings only; an admin who names themselves in `?mentor=` gets their own scholars with `?rhythm=` honoured.
+- **List:** new `scope`, `acts_as_mentor`, `mentee_ids`, `intakes` and a Status sort (`sort=status`). **File:** new `intake`, `next_meeting_due`, `mentor_concerned`; phone and email for the current mentor or the case's Applications reader only.
+- **Sessions parity** with My students (same fields, same activity lines, same refusals), pinned by a test; the Growth module file serves the mentor path.
+- Removed dead code: the Activity GET's mentor branch and `letters.admin_dict(names_only=)`. Mentor list query budget lowered 11 -> 9. New tests `apps/scholarship/tests/test_s6e_mentor_path.py` (condition 4 matrix: admin, org admin, reviewer and a View-scholars-only seat that mentors, each against a current mentee, an ended mentee and another mentor's scholar). No migration.
+
 ### feat: S6e sprint part 1b-list - the Scholars list, the Overview Scholars section and the mentor cards (2026-12-12, web only, not live)
 
 - **Scholars list** (`/admin/scholars`): header "{gift} Scholars" with a count, five dropdowns (Status, Results with Overdue, Mentoring, Mentor, Intake), removable chips for what has no dropdown (`standing=below_minimum`, `rhythm=`), seven columns for an admin (a mentor sees Scholar, Year, Course, Results, Next due and Last met), the whole row opens the file, hairline rows plus a Filters and Sort sheet on a phone. Everything the viewer may use is drawn from served data (the rows' keys, scope, the Mentoring door), never a role name. The old summary tiles and the Last activity column are gone. Prev/next from the file carries `offset` and `listTotal` (`SCHOLARS_LIST_NAV`).

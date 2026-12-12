@@ -265,6 +265,10 @@ additive and nullable or defaulted), not "no DB change".
   - (h) Only what stays inside S6e; anything else goes on the later list.
   - Query budgets are not raised. If a new field pushes a count up, fix the query.
 
+### Part 1c-server: built (branch s6e-1c-server, 12 Dec 2026, not live)
+- Done on the server: (a) + (b) the mentor path in both scopes, the mentor entry, cards and list on the current stint, `?mentor=<own id>` / `?rhythm=` for the path; (d) + (e) the list serves `scope`, `acts_as_mentor`, `mentee_ids`, `intakes` and a Status sort; (f) sessions parity with My students and the module-file equivalent; (g) `intake`, `next_meeting_due`, `mentor_concerned`, and phone / email for the current mentor or the case's Applications reader. Matrix pins in `halatuju_api/apps/scholarship/tests/test_s6e_mentor_path.py`. Rulings and the capability map: `docs/decisions.md`, 12 Dec 2026 "The mentor path in both scopes".
+- Left for 1c-web, in the same push: the web reads `scope` / `mentee_ids` instead of the role name (d), "Log a meeting" moves to the Scholars sessions POST (f), the mentor's note composer (i), then the removal of My students (web callers first, then its server code).
+
 ## 4. S6f: Super mentor powers and escalations
 
 **Money-adjacent.** Order: owner questions first (Q4 to Q7), then the picture, then the build (Opus), then an

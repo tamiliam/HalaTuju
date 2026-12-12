@@ -52,6 +52,8 @@ SORTS = {
     '-year': (F('funded_from').asc(nulls_last=True), '-id'),
     'met': (F('last_met').asc(nulls_last=True), 'id'),
     '-met': (F('last_met').desc(nulls_last=True), '-id'),
+    # S6e part 1c (e): the Status column (admins only — never in a mentor's `MENTOR_SORTS`), in the pill's order.
+    'status': (scholars_filters.status_rank().asc(), 'id'), '-status': (scholars_filters.status_rank().desc(), '-id'),
     'id': ('id',), '-id': ('-id',),
 }
 DEFAULT_SORT = 'name'
@@ -265,8 +267,21 @@ def summary(qs, below, overdue, **extra):
     the in-maintenance counts, the closed files, and the students under their minimum (S4a). `extra`
     (S6e part 1a-C2, the Overview's Scholars section): more `{key: Q}` counts over the same in-maintenance
     population, in the same aggregate, returned under their keys."""
+    row = qs.aggregate(**_tiles(below, overdue, extra))
+    return {k: row[k] or 0 for k in (*SUMMARY_KEYS, *extra)}
+
+
+def summary_with_intakes(qs, below, overdue):
+    """`(summary, intakes)` in the SAME one query (S6e part 1c): the tiles counted per intake year and added
+    up (every tile is a plain count, so the sums are `summary`'s), and the years found, newest first."""
+    groups = list(qs.order_by().values('intake_year').annotate(**_tiles(below, overdue, {})))
+    tiles = {k: sum(g[k] or 0 for g in groups) for k in SUMMARY_KEYS}
+    return tiles, sorted({g['intake_year'] for g in groups if g['intake_year'] is not None}, reverse=True)
+
+
+def _tiles(below, overdue, extra):
     live = maintenance_scope.in_maintenance_q()
-    row = qs.aggregate(
+    return dict(
         in_programme=Count('id', filter=live),
         on_hold=Count('id', filter=live & Q(maintenance_substate='on_hold')),
         probation=Count('id', filter=live & Q(maintenance_substate='probation')),
@@ -280,7 +295,6 @@ def summary(qs, below, overdue, **extra):
         # S7c: the "Mentor concerned · n" pill, over the same population as its filter's list.
         mentor_concerned=Count('id', filter=live & Q(has_open_concern=True)),
         **{key: Count('id', filter=live & cond) for key, cond in extra.items()})
-    return {k: row[k] or 0 for k in (*SUMMARY_KEYS, *extra)}
 
 
 def _gift(app):
@@ -413,9 +427,10 @@ def file_payload(app):
 #: (`next_due`) and `last_met`, the latest of THEIR OWN meetings with the scholar (never another mentor's).
 #: S6e part 1a-B (owner widening 11 Dec 2026; docs/decisions.md): `anon_profile`, the sponsor profile's
 #: anonymised text ("About this scholar") ONLY while it is published (`pool.profile_published`), else ''.
+#: S6e part 1c (g): the view adds `intake`, `next_meeting_due` and `mentor_concerned` (their own concerns).
 MENTOR_FILE_KEYS = ('id', 'name', 'gift', 'course', 'institution', 'in_maintenance', 'has_file',
                     'latest_result', 'standing', 'mentor', 'asked_for_help', 'next_due', 'last_met',
-                    'anon_profile')
+                    'anon_profile', 'intake', 'next_meeting_due', 'mentor_concerned')
 
 
 def mentor_file_payload(app, mentor_id):

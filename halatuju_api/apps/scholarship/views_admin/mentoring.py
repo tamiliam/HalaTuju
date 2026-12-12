@@ -14,7 +14,10 @@ key is refused) AND the tab's own readers (`mentoring.may_read_mentoring`, write
 the Mentors roster's people). A `scholars` holder without the tab's key is refused this tab (403). A
 MENTOR (S1-h) reads the tab of their own current student, read-only (`can_act` false, nothing
 assignable) and writes ONE thing here, a meeting (S6e part 1, the sessions POST: My students' own rule,
-`mentor_desk.log_own_session`); never assign, end or mark handled. A closed file reads, and refuses
+`mentor_desk.log_own_session`); never assign, end or mark handled. S6e part 1c (owner, 12 Dec 2026): the
+same MENTOR PATH holds in the `scholars` scope — a key holder who is this scholar's current mentor reads the
+tab (their keys' fuller answer where they have `mentoring.view`) and logs a meeting as a MENTOR entry, even
+with `mentoring.edit`; a meeting with anyone else's scholar stays a staff entry. A closed file reads, and refuses
 every write (409 `file_closed`). One class per url shape (lessons, Billing 2026-10-29).
 """
 from rest_framework import status
@@ -56,9 +59,14 @@ class _MentoringBase(_ScholarsBase):
         # (S6e part 1: `mentor_may_write`, the sessions POST alone), which `mentor_desk` then judges.
         if self._as_mentor(admin):
             return app, admin, None
-        if not (mentoring.may_read_mentoring if request.method in SAFE_METHODS else mentoring.may_act)(admin):
-            return None, None, self._deny_role()
-        return app, admin, None
+        safe = request.method in SAFE_METHODS
+        if (mentoring.may_read_mentoring if safe else mentoring.may_act)(admin):
+            return app, admin, None
+        # S6e part 1c: a `scholars` holder who is THIS scholar's current mentor reads the tab and logs a meeting
+        # (`mentor_may_write`, the sessions POST alone) as a mentor would; never assign, end or mark handled.
+        if (safe or mentor_may_write) and self._mentor_path(admin, app.pk) is not None:
+            return app, admin, None
+        return None, None, self._deny_role()
 
     def _mentor_body(self, admin, app):
         """The tab for a MENTOR-ONLY caller (S6e part 1): names only, other meetings as date + how
@@ -66,9 +74,15 @@ class _MentoringBase(_ScholarsBase):
         `can_log_meeting` — their own meeting door (`AdminScholarMentoringSessionsView`), open while the
         file is in maintenance."""
         body = mentoring_read.file_payload(admin, app, names_only=True,
-                                           mentor_id=self._mentor_assignment.mentor_id)
+                                           mentor_id=self._mentor_path(admin, app.pk).mentor_id)
         body.update(can_act=False, assignable=[], can_log_meeting=not body['file_closed'])
         return body
+
+    def _tab(self, admin, app):
+        """The keys' answer where it gives more (`mentoring.view`), else the mentor's own (S6e part 1c)."""
+        if self._as_mentor(admin) or not mentoring.may_read_mentoring(admin):
+            return self._mentor_body(admin, app)
+        return mentoring_read.file_payload(admin, app)
 
 
 class AdminScholarMentoringView(_MentoringBase):
@@ -80,9 +94,7 @@ class AdminScholarMentoringView(_MentoringBase):
         app, admin, err = self._mentoring_file(request, pk)
         if err:
             return err
-        if self._as_mentor(admin):
-            return Response(self._mentor_body(admin, app))
-        return Response(mentoring_read.file_payload(admin, app))
+        return Response(self._tab(admin, app))
 
 
 class AdminScholarMentoringActionView(_MentoringBase):
@@ -145,7 +157,9 @@ class AdminScholarMentoringSessionsView(_MentoringBase):
         if err:
             return err
         data = _data(request)
-        if self._as_mentor(admin):
+        # S6e part 1c (owner condition 2): a meeting with one's OWN current scholar is a MENTOR entry, in either
+        # scope (`log_own_session`: logged_by_mentor, the concern tick); with anyone else's, a staff entry.
+        if self._mentor_path(admin, app.pk) is not None:
             try:
                 mentor_desk.log_own_session(
                     admin, pk, met_on=data.get('met_on'), mode=data.get('mode'), minutes=data.get('minutes'),
@@ -155,9 +169,10 @@ class AdminScholarMentoringSessionsView(_MentoringBase):
                 return _mentoring_refusal(e.code)
             # My students' own answer to a race: ended (or changed) between the write and this read, the
             # meeting is saved and nothing of the file is served (`AdminMentorStudentSessionsView`).
-            if mentor_desk.assignment_for(admin, pk) is None:
+            self._mentee_rows = None          # re-read: the write may have raced an End
+            if self._mentor_path(admin, pk) is None:
                 return Response({'saved': True}, status=status.HTTP_201_CREATED)
-            return Response(self._mentor_body(admin, app), status=status.HTTP_201_CREATED)
+            return Response(self._tab(admin, app), status=status.HTTP_201_CREATED)
         try:
             mentoring.log_session(admin, app, met_on=data.get('met_on'), mode=data.get('mode'),
                                   minutes=data.get('minutes'), notes=data.get('notes', ''),

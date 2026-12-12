@@ -366,18 +366,18 @@
     {
       "on": "2026-12-12",
       "by": "S6e sprint part 1a review round 1",
-      "why": "A MENTOR's Scholars list (their current scholars only), two rows each with a semester result, a meeting of theirs and a phone (mentor_desk.contact_of). The org admin's pair does not cover the mentor path (its row trim and the phone). Measured 11 on 2026-12-12, equal to the five-row reading: a row costs nothing extra.",
+      "why": "A MENTOR's Scholars list (their current scholars only), two rows each with a semester result, a meeting of theirs and a phone (mentor_desk.contact_of). The org admin's pair does not cover the mentor path (its row trim and the phone). Measured 11 on 2026-12-12, equal to the five-row reading: a row costs nothing extra. LOWERED to 9 by S6e part 1c-server (2026-12-12): the current assignments are read once per request, not once per population.",
       "ledger": "query_budgets",
       "key": "api/v1/admin/scholarship/scholars/::GET::mentor-2-rows",
-      "value": 11
+      "value": 9
     },
     {
       "on": "2026-12-12",
       "by": "S6e sprint part 1a review round 1",
-      "why": "The same mentor list at five rows. Measured 11 on 2026-12-12, equal to two rows.",
+      "why": "The same mentor list at five rows. Measured 11 on 2026-12-12, equal to two rows. LOWERED to 9 by S6e part 1c-server (2026-12-12), as the two-row reading.",
       "ledger": "query_budgets",
       "key": "api/v1/admin/scholarship/scholars/::GET::mentor-5-rows",
-      "value": 11
+      "value": 9
     },
     {
       "on": "2026-12-12",

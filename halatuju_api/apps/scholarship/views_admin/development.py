@@ -297,7 +297,15 @@ class AdminModuleLessonFileSignView(_DevelopmentBase):
             return _module_refusal(e)
 
 
-class AdminScholarGrowthView(_ScholarsBase):
+class _GrowthBase(_ScholarsBase):
+    def _growth_reader(self, admin, app):
+        """The Growth tab's readers: the module makers' read (`development.view`), a mentor-scope seat (its own
+        current scholar, `_file_for`), or — S6e part 1c — a `scholars` holder who mentors THIS scholar now."""
+        return (svc.may_read_development(admin) or self._as_mentor(admin)
+                or self._mentor_path(admin, app.pk) is not None)
+
+
+class AdminScholarGrowthView(_GrowthBase):
     """GET admin/scholarship/scholars/<pk>/development/ — the scholar file's Growth tab: each module this scholar
     can see or started, with their work. The file's own fence (`_file_for`: another organisation's, unknown or
     no file is 404) AND the module makers' roles — or a mentor on their own current student (S1-h)."""
@@ -307,12 +315,13 @@ class AdminScholarGrowthView(_ScholarsBase):
         app, admin, err = self._file_for(request, pk)
         if err:
             return err
-        if not (self._as_mentor(admin) or svc.may_read_development(admin)):        # TD-498 (A1.10a): a read
+        # TD-498 (A1.10a): a read; S6e part 1c: or this scholar's current mentor, in either scope (`_mentor_path`)
+        if not self._growth_reader(admin, app):
             return self._deny_role()
         return Response(development_progress.scholar_file_payload(app))
 
 
-class AdminScholarGrowthFileView(_ScholarsBase):
+class AdminScholarGrowthFileView(_GrowthBase):
     """GET admin/scholarship/scholars/<pk>/development/<mid>/file/ — a short signed link to the scholar's uploaded
     task for ONE module, opened from the file's Growth tab (S1 review should-fix 1: the module's own file door
     is the makers', so a mentor's tap there was refused). The Growth tab's fence and readers exactly: `_file_for`
@@ -324,7 +333,7 @@ class AdminScholarGrowthFileView(_ScholarsBase):
         app, admin, err = self._file_for(request, pk)
         if err:
             return err
-        if not (self._as_mentor(admin) or svc.may_read_development(admin)):
+        if not self._growth_reader(admin, app):
             return self._deny_role()
         url = development_files.signed_url(development_progress.file_task_path(app, mid))
         if not url:
@@ -333,7 +342,7 @@ class AdminScholarGrowthFileView(_ScholarsBase):
         return Response({'url': url, 'expires_in': development_files.SIGNED_FOR})
 
 
-class AdminScholarGrowthReviewView(_ScholarsBase):
+class AdminScholarGrowthReviewView(_GrowthBase):
     """POST admin/scholarship/scholars/<pk>/development/<mid>/review/ `{comment}` — S6e part 1a-D (owner, 11 Dec
     2026, decisions.md): the scholar's CURRENT mentor marks her Growth task reviewed, with a comment she sees.
     A new MENTOR write door; admins keep theirs (`AdminModuleScholarView` .../progress/<app>/review/, unchanged).
@@ -353,7 +362,7 @@ class AdminScholarGrowthReviewView(_ScholarsBase):
         app, admin, err = self._file_for(request, pk, mentor_may_write=True)
         if err:
             return err
-        if not (self._as_mentor(admin) or svc.may_read_development(admin)):
+        if not self._growth_reader(admin, app):
             return self._deny_role()
         try:   # her CURRENT mentor only: `mentor_desk.assignment_for` (the `mentor_of` gate), re-checked under lock
             mentor_desk.review_own_task(admin, pk, mid, _data(request).get('comment'))

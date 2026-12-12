@@ -352,11 +352,11 @@ def mask_email(address):
     return f'{local[:1]}…@{domain}' if local and domain else ''
 
 
-def admin_dict(letter, today=None, *, names_only=False):
-    """One letter for the staff tab. ``names_only`` (S1 ruling A — a MENTOR reads the tab): who issued or
-    withdrew it by NAME only; a blank name stays blank rather than falling back to the address."""
+def admin_dict(letter, today=None):
+    """One letter for the staff tab (S6e part 1: a mentor never reads it — `mentor_hidden` — so no names-only
+    reading): who issued or withdrew it by name, else the address."""
     def by(name, email):
-        return name or ('' if names_only else email)
+        return name or email
     return {'id': letter.id, 'kind': letter.kind, 'language': letter.language, 'subject': letter.subject,
             'body': letter.body, 'clause': letter.clause, 'issued_at': letter.issued_at,
             'issued_by_name': by(letter.issued_by_name, letter.issued_by_email),
