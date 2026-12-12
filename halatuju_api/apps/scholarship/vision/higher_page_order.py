@@ -57,7 +57,7 @@ def page_number(text):
     return _number(m.group(1)), _number(m.group(2)) if m.group(2) else None, True
 
 
-def _read(text):
+def _read_order(text):
     """``(year of study, number, calendar year, month)`` of one printed text, or None when not understood."""
     text = re.sub(r'[A-Z0-9]+', lambda m: _WORDS.get(m.group(0), m.group(0)), ' '.join(text.upper().split()))
     if not text.isascii():
@@ -91,7 +91,7 @@ def _read(text):
 def term(semester, session, printed_page) -> Term:
     """The `Term` of a page from the three texts it prints."""
     page, pages, readable = page_number(printed_page)
-    reads = [_read(t) if t else (None,) * 4 for t in (semester, session)]
+    reads = [_read_order(t) if t else (None,) * 4 for t in (semester, session)]
     if None in reads:
         return Term(page=page, pages=pages, readable=False)
     (study_a, number, year_a, month_a), (study_b, half, year_b, month_b) = reads
