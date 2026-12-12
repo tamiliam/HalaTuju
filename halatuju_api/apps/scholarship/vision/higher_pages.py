@@ -102,15 +102,15 @@ def add_later_pages(ex, data, content_type):
     if in_file == 1 or not _any_field_filled(fields) or fields.get('results_kind_detected') == 'spm':
         return ex
     if not in_file:         # page 1 was read, so the file opens: the count failed, and there may be more pages
-        return _result(ex, fields, _stamp(0, doubts=['pages_not_counted']))
+        return _later_pages_result(ex, fields, _later_pages_stamp(0, doubts=['pages_not_counted']))
     try:
         return _add_later_pages(ex, fields, data, in_file)
     except Exception:
         logger.warning('higher_pages: later pages not read; page 1 stands', exc_info=True)
-        return _result(ex, fields, _stamp(in_file, doubts=['failed']))
+        return _later_pages_result(ex, fields, _later_pages_stamp(in_file, doubts=['failed']))
 
 
-def _stamp(in_file, **over) -> dict:
+def _later_pages_stamp(in_file, **over) -> dict:
     return {'version': HIGHER_PAGES_VERSION, 'pages': 1, 'pages_in_file': in_file, 'cgpa_from': '', 'cgpa_by': '',
             'cgpa_may_not_be_latest': False, 'doubts': [], 'refused': [], 'calls': [], **over}
 
@@ -119,7 +119,7 @@ def _add_later_pages(ex, fields, data, in_file):
     pages = _shown_pages(in_file)
     pngs = _page_pngs(data, pages, in_file)
     unsure, pages = len(pngs) < len(pages), pages[:len(pngs)]
-    stamp = _stamp(in_file, pages=max(len(pngs), 1))
+    stamp = _later_pages_stamp(in_file, pages=max(len(pngs), 1))
     entries = {}
     if len(pngs) > 1:
         entries, stamp['calls'] = _ask(pngs, pages, in_file)
@@ -130,10 +130,10 @@ def _add_later_pages(ex, fields, data, in_file):
     if chosen and chosen.number == 1 and first.clean and first.figure == chosen.figure:
         chosen = None                                   # page 1's own read already says it
     stamp['doubts'] = _doubts(first, chosen, read, all_shown=in_file <= MAX_PAGES, all_drawn=not unsure)
-    return _result(ex, fields, stamp, chosen)
+    return _later_pages_result(ex, fields, stamp, chosen)
 
 
-def _result(ex, fields, stamp, chosen=None) -> dict:
+def _later_pages_result(ex, fields, stamp, chosen=None) -> dict:
     """``ex`` with ``chosen``'s figure when the stamp holds no doubt; else with page 1's own, flagged if in doubt."""
     out = dict(ex, fields=dict(fields), warnings=list(ex.get('warnings') or []))
     doubts = stamp['doubts']
@@ -381,7 +381,7 @@ def _own_pages(fields, entries) -> list:
 def _linked(number, entry, first) -> bool:
     """A nameless page after pages that were not shown goes on from page 1: it prints page 1's IC or student
     number, or the page number it must have if the file is one document."""
-    if any(_key(entry, k) and _key(entry, k) == _key(first, k) for k in ('nric', 'student_no')):
+    if any(_id_text(entry, k) and _id_text(entry, k) == _id_text(first, k) for k in ('nric', 'student_no')):
         return True
     printed, start = (page_number(_entry_text(e, 'printed_page'))[0] for e in (entry, first))
     return bool(printed) and printed - (start or 1) == number - 1
@@ -409,7 +409,7 @@ def _why_not_ours(entry, first, student, kind) -> str:
     other = _kind(entry)
     if other == 'spm' or (other and kind and other != kind):
         return 'another_document'
-    ids = [(_key(entry, k), _key(first, k)) for k in ('nric', 'student_no')]
+    ids = [(_id_text(entry, k), _id_text(first, k)) for k in ('nric', 'student_no')]
     if any(a and b and a != b for a, b in ids):
         return 'another_student'
     name = _entry_text(entry, 'student_name')
@@ -423,7 +423,7 @@ def _why_not_ours(entry, first, student, kind) -> str:
     if any(a and not b for a, b in ids) and not any(a and a == b for a, b in ids):
         return 'nothing_to_compare'
     for key, stored in (('institution', 'stored_institution'), ('programme', ''), ('title', 'stored_title')):
-        printed, known = _key(entry, key), [k for k in (_key(first, key), _key(first, stored)) if k]
+        printed, known = _id_text(entry, key), [k for k in (_id_text(first, key), _id_text(first, stored)) if k]
         if printed and not known:
             return 'nothing_to_compare'
         if printed and printed not in known and not (key == 'title' and _shorter_title(entry, first)):
@@ -446,5 +446,5 @@ def _kind(entry) -> str:
     return results_kind.detect(' '.join(_entry_text(entry, k) for k in ('title', 'programme', 'institution')))
 
 
-def _key(entry, key) -> str:
+def _id_text(entry, key) -> str:
     return re.sub(r'[\W_]', '', _entry_text(entry, key).upper())

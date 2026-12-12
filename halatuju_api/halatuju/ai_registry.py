@@ -86,6 +86,11 @@ JOBS = [
      'seam': SEAM_JSON, 'provider': GEMINI,
      'source': BY_CASCADE, 'from': 'vision.doc_read_cascade(results_slip)',
      'module': 'apps/scholarship/vision/gemini_read.py'},
+    # A transcript whose final CGPA is on a later page: one extra read of those pages, 2026-12-12.
+    {'key': 'higher_pages_read', 'label': 'Reading the later pages of a results transcript',
+     'seam': SEAM_JSON, 'provider': GEMINI,
+     'source': BY_CASCADE, 'from': 'profile_engine.MODEL_CASCADE',
+     'module': 'apps/scholarship/vision/higher_pages.py'},
     {'key': 'offer_read', 'label': 'Reading an offer letter',      # offer exact-read S4: its own reader
      'seam': SEAM_JSON, 'provider': GEMINI,
      'source': BY_CASCADE, 'from': 'profile_engine.MODEL_CASCADE',
