@@ -60,6 +60,7 @@ LIVE_CARD_IMPORTERS = {
     'apps/scholarship/services/income_gate.py': 'the sign step blocks on a red Income card (#90 P2f2d1a)',
     'apps/scholarship/views/consent.py': 'the student consent GET serves the card notes (verdict_of, card_notes)',
     'apps/scholarship/serializers_admin/detail_blocks.py': 'the officer detail serves ai_card_notes (lazy import)',
+    'apps/scholarship/serializers_admin/required_docs.py': 'the Documents panel takes its Income rows from the card (#90 Sprint 3 d1b)',
     # Lead ruling 10 (P2b2): the dry run lets the verdict reach the chip rows through card_chips only; it
     # names the adapter as a string to recognise its frame and imports nothing from it.
     'apps/scholarship/eval/chip_dry_run.py': 'names card_chips (a string) as the one adapter the dry run lets through',
