@@ -15,6 +15,11 @@ All notable changes to this project will be documented in this file.
 - Joined with Data Safety S1-S4 (ebd44cb16, 2026-12-12): both sides had used `VERDICT_ENGINE_VERSION` 2026-12-11.3. Data Safety keeps .3 (it lands first); this branch's unreleased .3 (idA) is renumbered 2026-12-11.4, with one digest for the joined source, so its `also_ok` entries under .2 and .3 are dropped and their reasons kept in the .4 note. No line of the rules changed on either side.
 - First-load trim, no change on screen: the consent form's list words (card rows, blocker lines, heading, partial-match note) moved to the `documentsTab` slice, the form waits for them before it draws the list, and the cockpit's Allow one more upload box is its own lazy chunk (`LazyAllowMoreDialog.tsx`). Budget lines lowered as the script asked: `/scholarship/apply` 198.8 to 197, `/scholarship/application` 195 to 193.
 
+### release: Data Safety S1 to S4 live (2026-12-12, 11:00 train)
+
+- ebd44cb16 on `live` and `main`: api halatuju-api-01362-jrw, web halatuju-web-01176-gqs. No migration.
+- Numbers given at landing: TD-973 (sign-in sync fills empty fields only) and TD-974 (results pages show the saved results), both closed by this release; TD-975 raised (the Applications read rule is stated twice).
+
 ### fix: blank space below the case page on a computer (2026-12-11, branch land/docs-list-blank-space, owner freeze exception)
 
 - The Documents card's list (`data-docs-list`, `DocumentsDrawer.tsx`) is a scroll box from md up but was not positioned. Each chip's sr-only words (the field name of a plain chip, the state word of a coloured chip) are `position:absolute`, so they escaped the scroll box and stretched the page, leaving a large blank space below the cockpit on every case with the Documents card (owner phone check, cases 196, 282, 306, 312, 345, 356). Fix: `relative` on the list, the same fix the activity log already has. Phones were not affected (no scroll box there).
@@ -146,7 +151,7 @@ All notable changes to this project will be documented in this file.
 - Review round 1: the not_own claim reads the certificate's child number only when it has 12 digits (a parent's own certificate is decades old, so it has no MyKad number or an old one; the name decides), and skips a half-read parent card (TD-390); the coach hint names the parent only when it knows who; helper renamed to `_pattern_words` (one rule, one home). Officer case page measured at 35 queries with and without this change (cap 38).
 - Review round 2: no not_own claim when the certificate names a parent on file AS a parent (its father row matches the father's card, or its mother row is green against the mother's card), so a misread own certificate or a sibling's never tells the student to upload the certificate they already uploaded. `VERDICT_ENGINE_VERSION` stays 2026-12-10.2 (never live); its digest and note are updated. Three new tests in `test_req87_parent_bc.py`.
 - Logged, not fixed: TD-NEW-req87-father-bc-verdict-wording, TD-NEW-req87-vocab-bc-not-own.
-### feat: Data Safety sprint S4 (trimmed) - every profile or details write leaves a trace; three commands made safe (2026-12-11, branch s4-trace, not live)
+### feat: Data Safety sprint S4 (trimmed) - every profile or details write leaves a trace; three commands made safe (2026-12-11, branch s4-trace, LIVE 2026-12-12)
 
 - F17: one `record_written` row on `student_activity` (staff-only) per profile or details write that changed something. It names the field names, the door (`profile_put`, `profile_sync`, `details`) and the source (`page`, `signin`, `unmarked`). Never a value. No row when nothing changed. Reuses the existing table (the `event` column has no choices), so no model and no migration. New module `apps/scholarship/write_trace.py`; wired in `courses/views/profile.py` (PUT and sync) and `services/details.py` (the story and application PATCH, one writer). The staff timeline shows the row's own line (`scholarActivity.ts`).
 - F12 `align_institution_to_catalogue` and F13 `reextract_offers` now preview by default; `--apply` writes. `--dry-run` stays as an alias of the default. `align_institution_to_catalogue` skips decided cases (`family.DECIDED_STATUSES`). `reextract_offers` skips settled cases only (awarded, active, maintenance, closed, rejected, withdrawn, expired; `review_sla.TERMINAL` minus recommended): recommended cases are still re-read. The `reextract-offers` cron entry passes `--apply`, so the live cron job behaves as before except that it now skips settled cases only.
@@ -154,7 +159,7 @@ All notable changes to this project will be documented in this file.
 - F11 `backfill_stpm_cgpa --apply` writes one audit row per changed profile (column names and old/new scores; a bounded exception to the no-old-values principle, see docs/decisions.md).
 - No Submit copy, daily check, restore, migration or Scheduler job (owner ruling 11 Dec). Plan: `docs/plans/data-safety-s4-plan.md`.
 
-### feat: Data Safety sprint S3 - submitted cases are protected from deletes and silent resets (2026-12-11, branch s3-delete-guard, not live)
+### feat: Data Safety sprint S3 - submitted cases are protected from deletes and silent resets (2026-12-11, branch s3-delete-guard, LIVE 2026-12-12)
 
 Plan `docs/plans/data-safety-s3-plan.md`. No migration. Services: api.
 
@@ -169,7 +174,7 @@ Plan `docs/plans/data-safety-s3-plan.md`. No migration. Services: api.
 - Review round 2 (Services: both): the blank guard now covers every result the engine reads (SPM grades, the SPM grades of an STPM holder, MUET, co-curriculum, the completed list), and one blank subject keeps its grade while the lock holds (a subject named for removal still goes; a new grade still wins); one lock answer, `wrong_slip.actions_locked` (person level, lead's decision), drives the doors, both cards' `actions_open` and `move_offered`; the card names the lock (`onboarding.switchSpmLocked`) when move-to-SPM or SPM-only is refused; the profile save and its reviewer note are one transaction (`_save_and_note`, rows locked). Live check: no unstamped old award exists, so follow-up 6 is closed. Detail: the plan's "Review round 2" section.
 - Not built: web wording for the new refusals (including the move-to-higher refusal), income documents in the compulsory set, a warning dialog for the STPM <-> third-route switch.
 
-### feat: Data Safety sprint S2 - a blank save never wipes a saved answer (2026-12-11, branch s2-blank-guard, not live)
+### feat: Data Safety sprint S2 - a blank save never wipes a saved answer (2026-12-11, branch s2-blank-guard, LIVE 2026-12-12)
 
 Plan `docs/plans/data-safety-s2-plan.md`. No migration. Services: both.
 
@@ -184,7 +189,7 @@ Plan `docs/plans/data-safety-s2-plan.md`. No migration. Services: both.
 - Review round 2: the web sends a write-only `family_split_client` marker (`/profile` with a family field, the story page always), so a version 2 row keeps added members and counts; a new pathway only makes its old dependants clearable (they clear when named); the PUT copy reverts only a case that was complete before and incomplete after; the apply-submit copy skips blanks; onboarding keeps the results marker after a retryable failure; the derived "other job" clear reaches the profile copy; a map of blanks counts as blank on both sides. Tests: `test_blank_guard_round2.py` (14) plus web cases.
 - Not built: F9 (needs a column), the `income_*` and SPM split keys, a catalogue-driven story optional list, a note when a named clear is refused.
 
-### feat: Data Safety sprint S1 - after Submit, the sign-in sync fills empty fields and never replaces a saved one (2026-12-10, branch s1-sync-guard, not live)
+### feat: Data Safety sprint S1 - after Submit, the sign-in sync fills empty fields and never replaces a saved one (2026-12-10, branch s1-sync-guard, LIVE 2026-12-12)
 
 **S1 v2, API part** (owner, 10 Dec 2026, option B; supersedes the option A bullets below where they differ; plan `docs/plans/data-safety-s1-plan.md`, "S1 v2"):
 

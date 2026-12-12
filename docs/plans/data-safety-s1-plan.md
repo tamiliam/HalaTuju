@@ -88,7 +88,7 @@ in, then check the saved grades on the profile and the case are unchanged.
 ## Trailers (last commit)
 
 Phone-check: second-browser sign-in on a submitted test student leaves the saved grades unchanged.
-Migration: none. Services: api. TD number: `TD-NEW-sync-fill-only` until the lead lands it.
+Migration: none. Services: api. TD number: TD-973 (landed 2026-12-12).
 
 ## Decision S1-A (owner)
 
@@ -154,7 +154,7 @@ Centre, from dashboard Edit Profile and from My Profile Merit Score: the saved r
 save, and every other grade is still there. Plus the second-browser sign-in check above.
 
 Trailers: `Phone-check: results pages show saved results from all three entry points and a save keeps every
-other grade` / `Migration: none` / `Services: both` / `TD: TD-NEW-results-edit-shows-saved`.
+other grade` / `Migration: none` / `Services: both` / `TD: TD-974`.
 
 ### Review outcome and follow-ups (10 Dec 2026)
 
