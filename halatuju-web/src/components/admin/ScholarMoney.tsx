@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/formatDate'
 import { rm } from '@/lib/programmeOverview'
 import { getScholarMoney, type ScholarMoney as MoneyPayload } from '@/lib/admin-api'
 import type { ScholarTranche } from '@/lib/admin-api/scholars'
+import TableFrame from './TableFrame'
 
 const CARD = PHONE_CARD_XL   // Mobile M7a (rule 15): a section on a phone, this card from md
 const money = (v: string | null | undefined) => (v == null ? '—' : `RM${rm(v)}`)
@@ -35,7 +36,7 @@ function Disbursements({ data }: { data: MoneyPayload }) {
   const refs = rows.some((r) => 'reference' in r)
   const th = 'py-2 pr-3 text-left text-xs font-medium text-ground-500'
   return (
-    <div className="mt-1 overflow-x-auto">
+    <TableFrame bare phoneRows minWidth={480} className="mt-1" label={t('admin.scholars.moneyTab.disbursements')}>
       <table className="w-full text-sm" data-testid="money-disbursements">
         <thead><tr>
           <th className={th}>{t('admin.scholars.moneyTab.col.date')}</th>
@@ -47,16 +48,16 @@ function Disbursements({ data }: { data: MoneyPayload }) {
         <tbody className="divide-y divide-ground-100">
           {rows.map((r, i) => (
             <tr key={i}>
-              <td className="py-2 pr-3 text-ground-700">{r.date ? formatDate(r.date) : '—'}</td>
-              {runs && <td className="py-2 pr-3 text-ground-700">{r.payment_run?.name || '—'}</td>}
-              <td className="py-2 pr-3 text-right tabular-nums font-medium text-ground-900">{money(r.amount)}</td>
-              <td className="py-2 pr-3 text-ground-700">{t(`admin.scholars.moneyTab.status.${r.status}`)}</td>
-              {refs && <td className="py-2 pr-3 text-ground-700">{r.reference || '—'}</td>}
+              <td className="py-2 pr-3 text-ground-700" data-label={t('admin.scholars.moneyTab.col.date')}>{r.date ? formatDate(r.date) : '—'}</td>
+              {runs && <td className="py-2 pr-3 text-ground-700" data-label={t('admin.scholars.moneyTab.col.run')}>{r.payment_run?.name || '—'}</td>}
+              <td className="py-2 pr-3 text-right tabular-nums font-medium text-ground-900" data-label={t('admin.scholars.moneyTab.col.amount')}>{money(r.amount)}</td>
+              <td className="py-2 pr-3 text-ground-700" data-label={t('admin.scholars.moneyTab.col.status')}>{t(`admin.scholars.moneyTab.status.${r.status}`)}</td>
+              {refs && <td className="py-2 pr-3 text-ground-700" data-label={t('admin.scholars.moneyTab.col.reference')}>{r.reference || '—'}</td>}
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </TableFrame>
   )
 }
 

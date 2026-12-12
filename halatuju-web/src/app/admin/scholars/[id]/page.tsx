@@ -7,13 +7,11 @@
 // a served door or offer), never from a role name: a mentor's payload (`MENTOR_FILE_KEYS`) has no `money` (no
 // Sponsorship), no `last_activity_at` (no Activity), no `contract` / `letters` / `status`, so those doors are
 // never requested for them and no error can show. Results fold into Profile; Growth and Surveys into Mentoring.
-// ⚠ A SHELL, HONESTLY: only what exists is shown. The header and the Overview's cards read the
-// server's payload. S9: the Surveys card and tab (its own chunk, `ScholarSurveys`) are drawn only for
-// whoever opens the door `surveys` (the server refuses the rest). S7b: the Mentoring tab (its own chunk,
-// `ScholarMentoring`) and the Overview's mentor card are drawn only for whoever opens `mentoring_read`
-// (the server leaves the keys out for the rest). TD-623: the served keys only, no role lists. The Money
-// and Contract TABS (S5a) read their own endpoints: releases, spending (with the `spending` permission
-// only) and the executed PDF.
+// ⚠ A SHELL, HONESTLY: only what exists is shown. S9: Surveys (its own chunk, `ScholarSurveys`) is drawn
+// only for whoever opens `surveys_read`. S7b: the Mentoring tab (its own chunk, `ScholarMentoring`) only for
+// whoever opens `mentoring_read` (the server leaves the keys out for the rest). TD-623: the served keys only,
+// no role lists. The Sponsorship tab (S5a) reads its own endpoints: disbursements, spending (with the
+// `spending` permission only) and the sponsors list (hidden when that door refuses).
 // ⚠ THE SUB-STATE AND CLOSE LIVE HERE since Sprint 3 (`ScholarControls`, moved from the cockpit's
 // PostAwardPanels): drawn from the server's `controls` offer, judged again by the cockpit doors. A
 // hold is a money act (payments rights, S1 M1). "View application" opens the full review screen.
@@ -105,7 +103,8 @@ function StaffScholarFile() {
   const asMentor = file.mentor_view === true
   // Each tab on what was SERVED (TD-623: the served keys only, no role lists).
   const has = (k: string) => Object.prototype.hasOwnProperty.call(file, k)
-  const seesMentors = asMentor || has('mentor')
+  // The mentoring door, as the server asks it (`may_read_mentoring`); `m2bDoorMirrors` pins this line.
+  const seesMentors = asMentor || holdsDoor(role, 'mentoring_read')
   const seesSurveys = asMentor || holdsDoor(role, 'surveys_read')
   const seesGrowth = asMentor || holdsDoor(role, 'development_read')
   const tabs = TABS.filter((x) => (x.key !== 'sponsorship' || !!file.money)
