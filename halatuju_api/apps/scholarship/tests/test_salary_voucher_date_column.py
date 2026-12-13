@@ -3,11 +3,10 @@ sure?" are two questions: a table with a DATE column, a date label or another mo
 sure (none is served, the AI's period stays), but the page is still a wage voucher.
 
 Made-up layouts and numbers, no PII, no call of any kind."""
-import time
-
 from django.test import SimpleTestCase
 
 from apps.scholarship.genuineness.salary_doc import salary_genuineness, voucher_period
+from apps.scholarship.tests._timing import wall_backstop
 from apps.scholarship.tests.test_salary_voucher_multipage import TODAY, on_today
 from apps.scholarship.tests.test_salary_voucher_two_paths import NO_MONTH, REFUSED, _page, _read
 
@@ -110,8 +109,6 @@ class ALongPageIsReadQuickly(SimpleTestCase):
         for unit in ('31/07/2026 salary ', 'Period 1/7/2026 - 31/7/2026|', 'SALARY|31/07/2026|', 'Date|Description|', 'Adv for ',
                      'JULY 2026|', '1-31/7/2026 ', 'posted '):
             text = _page('Date|Description|Amount|' + (unit * (20000 // len(unit) + 1))[:20000])
-            with self.subTest(unit=unit):
-                start = time.perf_counter()
+            with self.subTest(unit=unit), wall_backstop(self):
                 salary_genuineness(text, TODAY)
                 voucher_period(text, TODAY)
-                self.assertLess(time.perf_counter() - start, 8)

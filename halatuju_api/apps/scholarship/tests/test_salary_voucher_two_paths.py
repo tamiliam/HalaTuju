@@ -6,12 +6,12 @@
     of a voucher title, never takes a labelled date, and accepts only a wage paid.
 
 Every sample goes through the public functions. Made-up layouts and numbers, no PII, no call of any kind."""
-import time
 from itertools import product
 
 from django.test import SimpleTestCase
 
 from apps.scholarship.genuineness.salary_doc import salary_genuineness, score_family, voucher_period, wage_line_month
+from apps.scholarship.tests._timing import wall_backstop
 from apps.scholarship.tests.test_salary_voucher_multipage import _join, on_today
 
 
@@ -146,12 +146,10 @@ class TheDateFirstPathIsNarrow(SimpleTestCase):
 @on_today
 class OneLongLineIsReadInLinearTime(SimpleTestCase):
     def test_fifty_thousand_characters(self):
-        """About 0.2 s of processor time each; the shape before this fix took 64 to 149 s. Processor time, not the clock,
-        so a busy machine does not fail it."""
+        """About 0.2 s each; the shape before this fix took 64 to 149 s, so the shared backstop (TD-693) tells them apart
+        and a busy machine does not fail it."""
         for unit in ('SALARY ', 'GAJI 1 HINGGA 31 ', '31 July 2026 SALARY ', 'SALARY JULY 2026 - '):
             text = _page((unit * (50_000 // len(unit) + 1))[:50_000])
-            with self.subTest(unit=unit):
-                began = time.process_time()
+            with self.subTest(unit=unit), wall_backstop(self):
                 score_family(text)
                 voucher_period(text)
-                self.assertLess(time.process_time() - began, 8)
