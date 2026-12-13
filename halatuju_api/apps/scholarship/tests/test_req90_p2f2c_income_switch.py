@@ -306,8 +306,11 @@ class FalseCertainTests(IncomeSwitchBase):
 
     def test_a_father_whose_name_link_cannot_be_judged_needs_a_paper(self):
         """Key document, Relationship: with no birth certificate the father's name must sit inside the
-        student's. A name that carries no father's name proves nothing: no link, red, 3 x 2."""
-        self.assertCard(self.one_name_student(), UNVERIFIABLE, 6)
+        student's. A name that carries no father's name proves nothing: after submit no link, red, 3 x 2.
+        Before submit it costs nothing (owner ruling W1, 2026-12-13)."""
+        app = self.one_name_student()
+        self.assertCard(app, CERTAIN, 0)
+        self.assertCard(self.submitted(app), UNVERIFIABLE, 6)
 
     def test_a_brothers_unjudged_link_still_costs_nothing(self):
         app = self.app(earner='brother', members=('brother',), occupation='')

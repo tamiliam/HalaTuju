@@ -310,7 +310,8 @@ class NamePatternHintTests(_Base):
 class AnotherChildsCertificateOnTheCardGate(_Base):
     """Extra check (#90 Sprint 3): a birth certificate that names a DIFFERENT child (a sibling, or no one on
     file), uploaded where the student's own belongs. What does the card gate do with it, in three families?
-    The outcomes are pinned as they stand today; the hand-back reports them without judging."""
+    Before submit it never counts against her (owner ruling W1, 2026-12-13: nobody can judge this father's
+    link, so it is grey); after submit the link is red, as it was."""
 
     def _sibling(self, app):
         """A sibling's certificate: another child, the father (and mother) named as the parents."""
@@ -324,20 +325,25 @@ class AnotherChildsCertificateOnTheCardGate(_Base):
         self._bc(app, STUDENT, STUDENT_IC, father=FATHER, father_nric=FATHER_IC, mother=MOTHER,
                  mother_nric=MOTHER_IC)
 
-    def _check(self, route, proof, shape):
+    def _check(self, route, proof, shape, submitted=False):
         app = self._open(route)
         if proof:
             self._proof(app, proof)
         getattr(self, '_' + shape)(app)
+        if submitted:
+            app.profile_completed_at = timezone.now()
+            app.save()
         return self._card(app)
 
     # Band, points, open reasons, codes that stop her before submit. A student with no connector in her name
-    # needs HER OWN certificate to link her father, so every family below that has none stays unverifiable.
+    # needs HER OWN certificate to link her father, so after submit every family below that has none is
+    # unverifiable. Before submit she may sign on the other papers, exactly as with no certificate at all.
     def test_a_good_str_plus_another_childs_certificate(self):
         for shape in ('sibling', 'stranger'):
             with self.subTest(shape=shape):
-                self.assertEqual(self._check('str', 'str', shape),
-                                 ('unverifiable', 6, ['father_patronymic_mismatch'], ['income_unverifiable']))
+                self.assertEqual(self._check('str', 'str', shape), ('certain', 0, [], []))
+                self.assertEqual(self._check('str', 'str', shape, submitted=True),
+                                 ('unverifiable', 6, ['father_patronymic_mismatch'], []))
         # control: her own certificate in the same slot, the same STR: certain, nothing stops her
         self.assertEqual(self._check('str', 'str', 'own'), ('certain', 0, [], []))
 
@@ -345,7 +351,9 @@ class AnotherChildsCertificateOnTheCardGate(_Base):
         for shape in ('sibling', 'stranger'):
             with self.subTest(shape=shape):
                 self.assertEqual(self._check('salary', 'slip', shape),
-                                 ('unverifiable', 6, ['father_patronymic_mismatch'], ['income_unverifiable']))
+                                 ('probable', 0, ['income_unverified_needs_interview'], []))
+                self.assertEqual(self._check('salary', 'slip', shape, submitted=True),
+                                 ('unverifiable', 6, ['father_patronymic_mismatch'], []))
         # control: her own certificate: probable, 0 points, nothing stops her
         self.assertEqual(self._check('salary', 'slip', 'own'),
                          ('probable', 0, ['income_unverified_needs_interview'], []))
@@ -354,7 +362,9 @@ class AnotherChildsCertificateOnTheCardGate(_Base):
         for shape in ('sibling', 'stranger'):
             with self.subTest(shape=shape):
                 self.assertEqual(self._check('salary', '', shape),
-                                 ('unverifiable', 15, ['father_patronymic_mismatch'], ['income_unverifiable']))
+                                 ('unverifiable', 9, ['income_unverified_needs_interview'], ['income_unverifiable']))
+                self.assertEqual(self._check('salary', '', shape, submitted=True),
+                                 ('unverifiable', 15, ['father_patronymic_mismatch'], []))
         # control: her own certificate alone does not carry the card: unverifiable, 9 points
         self.assertEqual(self._check('salary', '', 'own'),
                          ('unverifiable', 9, ['income_unverified_needs_interview'], ['income_unverifiable']))

@@ -557,6 +557,7 @@ NOT_ON_CERTAIN = frozenset({'income_salary_unsure', 'income_salary_probable', 'i
 
 def _place_income_fact(application, fact):
     from . import income_informal_cap
+    from .income_open_reason import without_unjudged_father_link
     from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
     from .verdict_ladder import _set_card_band
     score = income_points_score(application)
@@ -572,6 +573,7 @@ def _place_income_fact(application, fact):
         settled |= NOT_ON_CERTAIN
         fact['evidence'] = [i for i in fact['evidence'] if i['code'] not in NOT_ON_CERTAIN]
     items = _chosen_earner_items(application, [i for i in fact['unresolved'] if i['code'] not in settled])
+    items = without_unjudged_father_link(application, items)
     if score['band'] == RULE_NOT_MET:
         items = [_over_limit_item(application)] + items
     if score['band'] == PROBABLE and score['informal']:

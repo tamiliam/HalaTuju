@@ -68,6 +68,31 @@ def _reason(entry, route_kind):
     return '', {}
 
 
+def without_unjudged_father_link(application, items) -> list:
+    """``items`` without "the father's name does not match" when, before submit, nobody can judge his name link
+    (the student's name carries no father's name). The builders raise it off a birth certificate that names
+    another child; his Relationship chip is grey then and costs nothing (owner ruling W1, 2026-12-13), so the
+    reason goes too. Another member named on the same line stays. A clear mismatch, and every submitted case,
+    keeps the line."""
+    from .card_chips_income import before_submit
+    from .income_engine import _member_ic_doc, father_relationship, student_name_for_link
+    code = 'father_patronymic_mismatch'
+    if not any(i['code'] == code for i in items) or not before_submit(application):
+        return items
+    name = (getattr(_member_ic_doc(application, 'father'), 'vision_name', '') or '').strip()
+    if father_relationship(student_name_for_link(application), name) != 'unknown':
+        return items
+    out = []
+    for item in items:
+        if item['code'] == code:
+            members = [m for m in item['params'].get('members') or () if m != 'father']
+            if not members:
+                continue
+            item = dict(item, params=dict(item['params'], members=members))
+        out.append(item)
+    return out
+
+
 def open_reasons(application, routes, waiting=False) -> list:
     """The unresolved items of a card that is not Certain and has none. Each code once, its earners joined. A
     card only ``waiting`` (a document still being read, no chip lost) has no reason yet: it says Waiting. Every

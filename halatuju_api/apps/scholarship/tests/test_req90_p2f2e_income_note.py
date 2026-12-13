@@ -169,17 +169,21 @@ class ServedIncomeChipTests(TestCase):
     def test_a_father_with_no_name_link_is_red_on_his_ic(self):
         self.assertEqual(self._relationship(self._ic(name='KUMAR A/L SIVA')), [('not', 'mismatch')])
 
-    def test_a_name_link_nobody_can_judge_is_red_on_screen_as_in_the_score(self):
-        """No birth certificate, and the student's own name carries no father's name: no proof at all. The
-        score counts it red; the chip on the father's IC says the same, never a free grey."""
+    def test_a_name_link_nobody_can_judge_looks_on_screen_as_in_the_score(self):
+        """No birth certificate, and the student's own name carries no father's name: no proof at all. Grey
+        before submit (owner ruling W1, 2026-12-13), red after it; the chip on the father's IC and the score
+        always say the same."""
         self.app.profile.name = 'ANIS'
         self.app.profile.save()
         ic = self._ic()
-        self.assertEqual(self._relationship(ic), [('not', 'mismatch')])
-        scored = next(e for e in card_chips_income.income_card_input(self.app)[0]['entries']
-                      if e['track'] == 'name_link')
-        self.assertEqual([tuple(r[1:3]) for r in scored['rows'] if r[0] == 'relationship'],
-                         self._relationship(ic))
+        for submitted_at, chip in ((None, ('unknown', 'unknown')), (timezone.now(), ('not', 'mismatch'))):
+            with self.subTest(submitted=bool(submitted_at)):
+                self.app.profile_completed_at = submitted_at
+                self.app.save()
+                self.assertEqual(self._relationship(ic), [chip])
+                scored = next(e for e in card_chips_income.income_card_input(self.app)[0]['entries']
+                              if e['track'] == 'name_link')
+                self.assertEqual([tuple(r[1:3]) for r in scored['rows'] if r[0] == 'relationship'], [chip])
 
     def test_the_chip_sits_on_the_paper_the_card_scores(self):
         ic = self._ic()
