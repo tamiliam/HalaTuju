@@ -764,8 +764,8 @@ def make_application(stage='submitted', *, outcome=None, cohort=None, student=No
 def historic_send_back(app):
     """Put a SUBMITTED ``app`` in the state a past send-back left behind, and refresh it.
 
-    Until 13 Dec 2026 a student's own edit could move a submitted case back to ``shortlisted``. 6 live rows
-    carry ``first_submitted_at`` from those send-backs and must still read as "old". The product can no
+    Until 13 Dec 2026 a student's own edit could move a submitted case back to ``shortlisted``. No live row
+    shows one since ``first_submitted_at`` went live; earlier moves were never recorded. The product can no
     longer make this state (owner ruling), so a test writes it here and nowhere else."""
     type(app).objects.filter(pk=app.pk).update(
         status='shortlisted', profile_completed_at=None, requirements_snapshot=None,

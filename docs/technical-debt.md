@@ -11116,6 +11116,66 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 2026-12-13 (request #90 Sprint 3, Opus review round 2; not fixed, freeze).** Review round 2 made name plus number go first. With no number on the STR, the first name match still wins. 0 live cases known.
 
+### [TD-NEW-declined-ask-then-letter-removed] A student who declined an income ask and then removes her only support letter has a red card and no ask - medium
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** Steps, after submit: the father is paid by cash, with his IC and a support letter; she answers the payslip ask with "I don't have this"; she then removes the letter. The Income card is red, the only reason is for the officer, and nothing in her queue asks for a paper, because a declined ask is never asked again. The officer can raise one by hand. An STR or a payslip is not affected. Fix idea: refuse to remove the last income proof after submit, or ask for a support letter when it goes. Add the test to `TestRemovingTheOnlyIncomePaper`.
+
+### [TD-NEW-no-send-back-scan-narrow] The guard against a move back to `shortlisted` scans listed doors and fixed patterns only - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** A `.update(profile_completed_at=None)` in another service would pass `test_no_send_back_to_shortlisted.py`.
+
+### [TD-NEW-academic-card-reads-newest-higher] The Academic card reads the newest higher result, not the one that counts - medium
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** `card_chips.py` calls `latest_doc(application, 'higher_results')` where the rest of the engine calls `higher_results.higher_doc`. 0 live cases on 13 Dec 2026. `test_matric_poly_rulings.py` holds an expected failure.
+
+### [TD-NEW-stranger-in-sibling-slot-is-certain] A stranger's papers in the brother or sister slot can make the Income card Certain before submit - medium
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** There is no document that ties a sibling to the student. Accepted with the owner's rule of one good earner.
+
+### [TD-NEW-mononym-father-note-names-the-wrong-paper] A student whose name has no A/L, A/P, Bin or Binti is told to check the parent's IC, not to send the birth certificate - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** The card is red on Relationship; only the words are wrong. The same student with a sibling earner only is offered a certificate that does not help.
+
+### [TD-NEW-str-slot-engine-wrong-doc-says-not-approved] The officer's panel says "not approved" when the paper in the STR slot is not an STR - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** Only when the engine alone finds it.
+
+### [TD-NEW-str-holder-falls-back-while-parent-ic-unread] The STR holder falls back to the declared earner while a parent's IC is unread - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** It corrects itself when the IC is read.
+
+### [TD-NEW-one-failing-ic-stops-the-sweep] One IC that keeps failing can stop the hourly second read for the ones behind it - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** `services/read_retry.py`.
+
+### [TD-NEW-ic-service-down-words-after-72h] "Try again later" stays on the sign step after the 72 hours of second reads end - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** She can send the IC again; the words do not say so.
+
+### [TD-NEW-pathway-offer-not-official-stpm-label] `pathway_offer_not_official_stpm` is missing from `CARD_BLOCK_CODES` in `blockers.ts` - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).**
+
+### [TD-NEW-guardian-letter-other-ward] A guardianship letter for another child shows the officer `father_patronymic_mismatch` - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).**
+
+### [TD-NEW-stale-unsubmit-comments] Comments in `completeness.py` and `income_engine/evidence.py` still speak of un-submitting - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** Both files are locked or digest-pinned, so the words wait for the next real change.
+
+### [TD-NEW-signed-then-red-card-not-named] A card that turns red after she signs stops Submit, but the signed page does not name the card - medium
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** Submit answers 400 `incomplete_profile`.
+
+### [TD-NEW-income-gate-second-layer-orphans] Old income gate helpers are used by tests only - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** `salary_income_satisfied`, `income_established`, `member_approval_state`, `str_recipient_is_stranger`, `str_recipient_ic_needed` and their codes.
+
+### [TD-NEW-stranger-ic-real-payslip-probable] A stranger's IC beside the real parent's own payslip stays Probable - low
+
+**Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).**
+
 ### [TD-NEW-slip-ic-read] The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium
 
 **Raised 2026-12-10 (request #90 P2b2, lead ruling 9 Dec 16:35, split plan section 12; not built, by ruling).** The SPM slip and the STPM results print the candidate's IC number, but the reader stores no such field. Key document v1.1 gives the slip an IC No chip (weight 1). Until it is read the chip is grey (reason `slip_ic_not_captured`) and Name carries weight 2 (`card_points.effective_weights`), so one red Name costs 6 (Can't verify) where a read IC number would make it 3 (Probable), and an amber Name costs 2 (Probable) instead of 1 (Certain). Since P2b2 this sets the live Academic band; `band_shift_report` counts the Academic cards it moves from Certain to Probable. **Fix:** a new read field for the printed IC number on the slip and the STPM results, a `MODEL_VERSION` bump of each reader, re-reads of the stored documents (a paid run, the owner's word first), then key document line 342 applies. *(Request #90)*
