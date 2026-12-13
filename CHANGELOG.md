@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### release: TD-965, staff permissions View and Change for every area, live (2026-12-13, 21:00 train)
+
+- 43ed8b6fd on `live` and `main`, pushed at 21:05 MYT. Server live 22:01 (halatuju-api-01367-46q), website live 22:22 (halatuju-web-01180-j5h).
+- Live now: TD-965, a plain No Access / View / View and Change control for each staff area. The entries below that say "not live" for TD-965 are live with this release.
+- Migrations, run by hand at 22:23, after the code, in one transaction: courses 0107_store_settings_views and 0108_grant_mentoring_edit. After-check 8 of 8 ok (staff rows 4, 21, 22 and 25).
+- Order used: server, website, then SQL, because the new website on the old server hides the settings and Team buttons.
+- Checks: station API suite 34,741 passed, the 7 known Windows failures only; laptop jest 10,467 passed; build and page sizes passed; phone-screen check 823 passed, 13 network timeouts, all 13 pass when run again alone (TD-901).
+- Roll back: api halatuju-api-01366-tdf, web halatuju-web-01179-4v6.
+- Known, not fixed: TD-991 to TD-996.
+- Owner phone check is still to come.
+
 ### release: the #88 salary voucher rule finish live (2026-12-13, 16:00 train)
 
 - 39ad0b8e89fc265404e3dd03814bf428bced74ac on `live` and `main`: api halatuju-api-01366-tdf (100 % of the traffic since 17:09 MYT, health 200, release-decisions job on the same image), API only (no web files, no migration). The push was at 16:01 MYT.
