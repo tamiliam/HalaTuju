@@ -35,6 +35,13 @@ _DESC_CUES = ['BEING PAYMENT OF', 'BEING PAYMENT FOR', 'PAYMENT OF', 'PAYMENT FO
               'BAGI', 'PERKARA', 'BUTIRAN', 'DESCRIPTION', 'PARTICULARS']
 _VOUCHER_DESC = re.compile(r'\b' + _alt(_DESC_CUES) + r'(?: [A-Z]+){0,2} ' + _PAY
                            + r'|' + _PAY + r'(?: ' + _alt(_MONTH_LINK) + r')? ' + _MONTH_YEAR)
+_VOUCHER_MONTH = re.compile(_MONTH_YEAR)
+
+
+def _described(tn) -> bool:
+    """1.5.0's whole description test on a page's normalised text: a wage described, and a month somewhere. Only a page
+    that passes it keeps 1.5.0's month reading (`_months_after`) when its month is served. Pure."""
+    return bool(_VOUCHER_DESC.search(tn) and _VOUCHER_MONTH.search(tn))
 
 
 #: #88 v2a review round 1: the pay month is read only IN a wage line: on one line of the page, after a wage word

@@ -91,6 +91,60 @@ class AFullDateAfterTheWageWord(SimpleTestCase):
 
 
 @on_today
+class ANamedDateAfterTheWageWord(SimpleTestCase):
+    """Round 4: "SALARY 5 AUGUST 2026" follows the same rules as "5 AUGUST 2026 SALARY" and "SALARY 05/08/2026"."""
+
+    def test_the_day_decides(self):
+        for day, month in ((1, ''), (5, ''), (15, ''), (16, 'July 2026'), (31, 'July 2026')):
+            for desc in (f'SALARY {day} JULY 2026|RM1200', f'Gaji {day} Julai 2026', f'Wages for {day} July 2026',
+                         f'GAJI {day}HB JULAI 2026 RM1,500.00'):
+                with self.subTest(desc=desc):
+                    self.assertEqual(_read(_page(desc)), (True, month))
+
+    def test_another_month_on_the_page_is_never_overruled(self):
+        for desc in ('SALARY 5 AUGUST 2026 FOR JULY 2026', 'SALARY 28 AUGUST 2026 FOR JULY 2026',
+                     'SALARY 5 AUGUST 2026|Period: 1/7/2026 - 31/7/2026', 'SALARY 28 AUGUST 2026|Period: 1/7/2026 - 31/7/2026',
+                     'Bulan: Julai 2026|Gaji 5 Ogos 2026', 'Bulan: Julai 2026|Gaji 28 Ogos 2026',
+                     'SALARY 1 JANUARY 2026 TO 31 AUGUST 2026', 'JULY 2026 SALARY 5 AUGUST 2026', 'JULY 2026 SALARY 28 AUGUST 2026'):
+            with self.subTest(desc=desc):
+                self.assertIn(voucher_period(_page(desc)), ('', 'July 2026'))
+                self.assertNotEqual(wage_line_month(_page(desc)), (2026, 8))
+
+    def test_under_a_date_column(self):
+        for day in (5, 28):
+            page = _under('Perkara Tarikh Jumlah (RM)', f'Julai 2026 Gaji Pekerja {day} Ogos 2026 1200.00|Jumlah RM1200')
+            with self.subTest(day=day):
+                self.assertIn(voucher_period(page), ('', 'July 2026'))
+        self.assertEqual(_read(_page('DATE ITEM AMOUNT|Salary 31 July 2026')), NO_MONTH)
+
+    def test_a_range_is_read_by_its_end(self):
+        for desc in ('Salary 1 July 2026 - 31 July 2026', 'Gaji 1-31 Julai 2026', 'Gaji 1hb hingga 31hb Julai 2026',
+                     'Salary 26 June - 25 July 2026', 'Salary 26 June 2026 to 25 July 2026'):
+            with self.subTest(desc=desc):
+                self.assertEqual(_read(_page(desc)), JULY)
+
+    def test_not_a_wage_paid(self):
+        for desc in ('SALARY 31 JULY 2026 ADV|RM500', 'SALARY 31 JULY 2026|50% ADV|RM500', 'SALARY 31 JULY 2026|ADV',
+                     'Salary 31 July 2026 - deposit', 'Salary 31 July 2026 EPF', 'Salary 31 July 2026 for EPF',
+                     'Salary for EPF 31 July 2026', 'Upah 31 Julai 2026 potong rumput RM50', 'Wages 31 July 2026 petrol|RM50',
+                     'GAJI 31/07/2026|50% ADV', 'GAJI 31/07/2026 for EPF', 'Duit muka gaji 31 Julai 2026',
+                     'Duit muka Julai 2026 gaji RM50', 'Pinjam Julai 2026 gaji RM50', 'Salary 31 July 2026 loan'):
+            with self.subTest(desc=desc):
+                self.assertEqual(_read(_page(desc)), REFUSED)
+
+    def test_a_page_1_5_0_accepted_keeps_its_month(self):
+        for desc in ('Being payment of salary 5 August 2026', 'Payment of salary 5 August 2026', 'Bayaran gaji 5 Ogos 2026'):
+            with self.subTest(desc=desc):
+                self.assertEqual(_read(_page(desc)), (True, 'August 2026'))
+
+    def test_the_newest_page_still_decides(self):
+        pages = [_page(f'SALARY 5 {m} 2026') for m in ('August', 'September', 'October')]
+        text = _join(pages[1], pages[2], pages[0])
+        self.assertEqual(salary_genuineness(text)['markers'].get('page', 1), 2)
+        self.assertEqual(voucher_period(text), '')
+
+
+@on_today
 class WaysToWriteTheRow(SimpleTestCase):
     def test_a_row_number_a_short_year_a_range_or_two_wage_words(self):
         for desc in ('1 31/07/2026 GAJI', '1. 31/07/2026 Gaji', '31/07/26 GAJI', '1/7/2026 - 31/7/2026 GAJI',

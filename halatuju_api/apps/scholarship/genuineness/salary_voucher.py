@@ -5,8 +5,8 @@ too. Text only, no call of any kind."""
 import re
 
 from .results_doc import _norm_fold_upper_alnum
-from .salary_voucher_after import _MONTH_YEAR, _VOUCHER_DESC, _alt, _words_re
-from .salary_voucher_dates import _date_first, _day_after, _voucher_lines
+from .salary_voucher_after import _alt, _described, _words_re
+from .salary_voucher_dates import _date_first, _voucher_lines
 
 # ── 1.4.0 (request #88 Part 2, Rule 1): the payment voucher, an INFORMAL payslip ────────────────────────
 # A small employer often pays a wage against a voucher, not a payslip: "PAYMENT VOUCHER / BAUCAR BAYARAN,
@@ -19,7 +19,7 @@ from .salary_voucher_dates import _date_first, _day_after, _voucher_lines
 #     cue ("being payment of", "bayaran", "for", "untuk", "bagi" ...), or followed by its month ("Gaji bulan
 #     Mac 2026", "Salary for March 2026"). A wage word elsewhere (an account name "Salaries & Wages", a staff
 #     "No. Gaji") does not count;
-#   * a MONTH-YEAR (`_VOUCHER_MONTH`: a month name with its year or after BULAN / MONTH OF, or MM/YYYY,
+#   * a MONTH-YEAR (`salary_voucher_after._VOUCHER_MONTH`: a month name with its year or after BULAN / MONTH OF, or MM/YYYY,
 #     MM-YYYY); a full dd/mm/yyyy date is not a pay month, except (1.6.0) right before the wage word;
 #   * an AMOUNT (`_VOUCHER_AMOUNT`: RM + digits, RINGGIT, or an amount label followed by digits);
 #   * and NONE of the other payment documents' markers (`_VOUCHER_NOT`): an EPF statement, STR, a bank
@@ -90,18 +90,13 @@ _VOUCHER_NOT_RE = _words_re(sorted(set(_VOUCHER_NOT + _VOUCHER_AID + _VOUCHER_NO
 _VOUCHER_PAYEE_RE = re.compile(_words_re(_VOUCHER_PAYEE).pattern
                                + r'|\bRECEIVED FROM(?: [A-Z0-9]+){1,10} THE SUM OF\b'
                                + r'|\bTERIMA DARIPADA(?: [A-Z0-9]+){1,10} (?:WANG )?SEBANYAK\b')
-_VOUCHER_MONTH = re.compile(_MONTH_YEAR)
 _VOUCHER_AMOUNT = re.compile(r'\bRM ?\d|\bRINGGIT\b|\b(?:AMOUNT|JUMLAH|AMAUN)\b(?: [A-Z]+){0,3} \d')
 
 
 def _wage_described(text) -> bool:
-    """Does the page describe the payment as a WAGE, and name a month? 1.5.0's two tests first, unchanged; then 1.6.0's
-    two narrow additions, which hold a month of their own ("31/07/2026 GAJI" is no month for 1.5.0's test). Pure."""
-    tn = _norm_fold_upper_alnum(text)
-    if _VOUCHER_DESC.search(tn) and _VOUCHER_MONTH.search(tn):
-        return True
-    rows = _voucher_lines(text)
-    return bool(_day_after(rows)) or any(True for _dates in _date_first(rows))
+    """Does the page describe the payment as a WAGE, and name a month? 1.5.0's test first, unchanged; then 1.6.0's
+    narrow path, which holds a month of its own ("31/07/2026 GAJI" is no month for 1.5.0's test). Pure."""
+    return _described(_norm_fold_upper_alnum(text)) or any(True for _dates in _date_first(_voucher_lines(text)))
 
 
 def voucher_markers(text) -> bool:

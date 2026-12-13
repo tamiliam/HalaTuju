@@ -7,9 +7,9 @@ from bisect import bisect_left, bisect_right
 from django.utils import timezone
 
 from .results_doc import _norm_fold_upper_alnum
-from .salary_voucher_after import (_MONTH_LINK, _MONTH_NUM, _MONTH_WORDS, _NUMERIC_YM_RE, _PAY_RE, _VOUCHER_DESC,
-                                   _WAGE_LINE_STOP, _YEAR, _YEAR_LIKE_AMOUNT_RE, _alt, _months_after, _sane_pay_month,
-                                   _words_re, _ym)
+from .salary_voucher_after import (_MONTH_LINK, _MONTH_NUM, _MONTH_WORDS, _NAMED_YM_RE, _NUMERIC_YM_RE, _PAY_RE,
+                                   _WAGE_LINE_STOP, _YEAR, _YEAR_LIKE_AMOUNT_RE, _alt, _described, _months_after,
+                                   _sane_pay_month, _words_re, _ym)
 
 #: 1.6.0 (`_own_month_unread`, `_month_before`): the wage's own month written without a year, or beside a label.
 _OWN_MONTH_RE = re.compile(r'\b(?:' + _alt(_MONTH_WORDS) + r'|(?:BULAN|MONTH|MONTH OF) (?:1[0-2]|0?[1-9])'
@@ -40,8 +40,9 @@ _LABELLED_MONTH_RE = re.compile(r'\b(?:BULAN|MONTH|MONTH OF|PERIOD|TEMPOH) (?:(?
 #     "gaji caruman" never match;
 #   * the date is not labelled, on its line or the line above, as a document, payment or signing date, a reference, a
 #     contract's end, an account or a report (`_not_its_date`).
-# A day may also stand between the wage word and its month on ONE line ("Salary 31 July 2026": `_DAY_AFTER_RE`), and a full
-# numeric date right after the wage word counts ("GAJI 31/07/2026": `_full_date_after`).
+# A date WITH A DAY right after the wage word, on ONE line, is on this path too, named ("Salary 31 July 2026") or numeric
+# ("GAJI 31/07/2026"): `_date_after`. 1.5.0 refuses it unless a cue word stands before it ("Being payment of salary 31 July
+# 2026"), and a page 1.5.0 accepted (`_described`) keeps 1.5.0's month. On every other page all the rules below hold.
 # To COUNT as a wage voucher is one question; which MONTH to serve is a stricter one (review round 2). A date-first month is
 # served only when it is SURE, else none is, and the AI's period stays:
 #   * the date has no day, or a day from `_MONTH_END_FROM` on: "5 August 2026 SALARY" is most likely the day July was paid;
@@ -131,7 +132,7 @@ _NOT_WAGE_LEFT_RE = re.compile(r'\b' + _alt(_NOT_WAGE + _ACCOUNT_LABEL) + r'(?: 
 #: The short names of the refused kinds and of the statutory payments, read only on the date's or wage word's OWN line: an
 #: "EPF" or "Less EPF" beside or above a wage refuses nothing.
 _SHORT_KIND_LEFT_RE = re.compile(
-    r'(?:\b(?:ADV|ADVANCES|ADVANS|WANG MUKA|DEPOSITS?|CENGKERAM|SAGUHATI|HUTANG|OT|COMM|REIMB)|(?<!\bLESS )(?<!\bTOLAK )(?<!\bAFTER )'
+    r'(?:\b(?:ADV|ADVANCES|ADVANS|WANG MUKA|DUIT MUKA|PINJAM|DEPOSITS?|CENGKERAM|SAGUHATI|HUTANG|OT|COMM|REIMB)|(?<!\bLESS )(?<!\bTOLAK )(?<!\bAFTER )'
     r'(?<!\bSELEPAS )(?<!\bNET OF )\b(?:EPF|KWSP|SOCSO|PERKESO|EIS|SIP|PCB))'
     r'(?: (?:FOR|BAGI|UNTUK|OF|ON|THE|MONTH|BULAN|PAYMENT|BAYARAN|PAID|STAFF|PEKERJA))*$')
 #: "50% ADV" on the next line, on the raw line: the per cent sign keeps "2 Deposit", the voucher's next item, out.
@@ -144,7 +145,14 @@ _NEXT_LINE_NOT_RE = re.compile(r'(?:REPORT|PROCESSING|FEES?|SURVEY|SOFTWARE|AUDI
                                r'|VOUCHERS?(?! (?:NO|DATE)\b)|CARUMAN|ADV|DEPOSIT|LETTER|CERTIFICATE|REVIEW|SAGUHATI|TAX'
                                r'|CUKAI)\b')
 _AMOUNT_LINE_RE = re.compile(r'RM(?:\d|\b)|\d|(?:TOTAL|JUMLAH|AMOUNT|AMAUN)\b')
-_DAY_AFTER_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?' + _DAYS + r'{1,2}' + _NAME + r' ' + _YEAR + r'\b')
+#: The same short names right after the wage word, its link words and its date ("SALARY 31 JULY 2026 FOR EPF").
+_SHORT_KIND_RIGHT_RE = re.compile(r'(?: (?:' + _LINKS + r'|' + _NAME + r'|' + _DAY + r'|' + _YEAR + r'))*'
+                                  r' (?:ADV|ADVANCES|ADVANS|WANG MUKA|DUIT MUKA|PINJAM|DEPOSITS?|CENGKERAM|SAGUHATI|HUTANG|OT'
+                                  r'|COMM|REIMB|EPF|KWSP|SOCSO|PERKESO|EIS|SIP|PCB)\b')
+#: A named date with its day right after the wage word; of a range ("1 July 2026 - 31 July 2026", "1-31 July 2026") the end.
+_DAY_AFTER_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?(?:' + _DAY + r' (?P<from>' + _NAME + r') (?:(?P<y0>' + _YEAR + r') )?'
+                           r'(?:(?:HINGGA|SEHINGGA|SAMPAI|TO|UNTIL) )?)?' + _DAYS + r'?(?P<day>' + _DAY + r') (?P<name>'
+                           + _NAME + r') (?P<y1>' + _YEAR + r')\b')
 #: The date before the wage word is NOT its month when one of these labels it.
 _EVENT = (r'PAYMENT|BAYARAN|PEMBAYARAN|VOUCHER|BAUCAR|BAUCER|ISSUED?|PAID|RECEIVED|TERIMA|DITERIMA|DOCUMENT|DOKUMEN|PRINTED'
           r'|CETAK|DICETAK|DUE|CHEQUE|CEK|TRANSFER|TRANSAKSI|TRANSACTION|KELUARAN|DIKELUARKAN|KREDIT|CREDIT|POSTING'
@@ -400,24 +408,42 @@ def _date_below(rows, i):
     return _ym(m), _at_month_end(day) and not _doubtful_above(rows, i, bool(day))
 
 
-def _full_date_after(rows, i, pay, written):
-    """``((year, month), sure)`` of the full numeric date right after the wage word ("GAJI 31/07/2026", "Salary 1/7/2026 -
-    31/7/2026": the end), or None. ``written``: see `_date_before`. Pure."""
+def _date_after(rows, i, pay, written):
+    """``((year, month), sure)`` of the date with a day right after the wage word ("GAJI 31/07/2026", "Salary 31 July 2026",
+    "Salary 1/7/2026 - 31/7/2026": the end); None when there is none; False when there is one and what stands round it says
+    that it is no wage paid, which refuses this wage word. ``written``: see `_date_before`. Pure."""
     line = rows[i][1]
     m = _FULL_AFTER_RE.match(line, pay.end()) if written else None
-    if not m or (m['nday'], m['num'], m['y2']) not in written or not _follow_ok(rows, i, m.end()):
+    if not m or (m['nday'], m['num'], m['y2']) not in written:
+        m = _DAY_AFTER_RE.match(line, pay.end())
+    if not m:
         return None
     left = _left_of(line, pay.start())
-    if _not_wage_left(left) or (not left and _TITLE_ABOVE_RE.search(_above(rows, i))):
-        return None
-    return _date_ym(m), _at_month_end(m['nday']) and not _doubtful_above(rows, i, True)
+    if not _follow_ok(rows, i, m.end()) or _not_wage_left(left) or (not left and _TITLE_ABOVE_RE.search(_above(rows, i))):
+        return False
+    return _date_ym(m), _at_month_end(m.groupdict().get('day') or m.groupdict().get('nday')) \
+        and not _doubtful_above(rows, i, True)
+
+
+def _range_starts(line):
+    """The first month of each two-month period right after a wage word of ``line`` ("Salary 26 June - 25 July 2026"), at most
+    `_RANGE_MAX_SPAN` months long: part of the read date, not another month. Pure."""
+    from ..income_engine.utilities import _RANGE_MAX_SPAN     # TD-807: the house rule's cap, one home
+    found = set()
+    for m in (_DAY_AFTER_RE.match(line, pay.end()) for pay in _PAY_RE.finditer(line)):
+        if m and m['from']:
+            (year, month), first = _date_ym(m), _MONTH_NUM[m['from'][:3]]
+            start = int(m['y0'] or year - (first > month))
+            if 0 <= (year - start) * 12 + month - first <= _RANGE_MAX_SPAN:
+                found.add((start, first))
+    return found
 
 
 def _follow_ok(rows, i, end):
     """Does what follows the wage word, which ends at ``end`` of line ``i``, leave it a wage paid? Pure."""
     line = rows[i][1]
     m = _FOLLOW_RE.match(line, end, min(len(line), end + _REACH))
-    if not m or (m['more'] and _NOT_WAGE_RE.search(m['more'].split(' RM', 1)[0])):
+    if not m or (m['more'] and (_NOT_WAGE_RE.search(m['more'].split(' RM', 1)[0]) or _SHORT_KIND_RIGHT_RE.match(m['more']))):
         return False
     if end < len(line) or i + 1 >= len(rows):
         return True
@@ -436,29 +462,16 @@ def _date_first(rows):
                 ends = [m.end() for m in dates]
                 written = {(m['d'], m['m'], m['y']) for m in _FULL_DATE_RE.finditer(raw)}
             before = _date_before(rows, i, pay.start(), dates, ends, written)
-            after = _full_date_after(rows, i, pay, written)
+            after = _date_after(rows, i, pay, written)
             below = _date_below(rows, i)
-            if after or ((before or below) and _follow_ok(rows, i, pay.end())):
+            if after or (after is None and (before or below) and _follow_ok(rows, i, pay.end())):
                 yield i, before, after or below
 
 
-def _day_after(rows):
-    """Each wage word with its month on one line and the day between them ("Salary 31 July 2026"), which 1.5.0 refused when no
-    cue word stands before it: is its month sure (no DATE heading right above)? Pure."""
-    found = []
-    for i, (_raw, line) in enumerate(rows):
-        for pay in _PAY_RE.finditer(line):
-            m = _DAY_AFTER_RE.match(line, pay.end())
-            if m and not _not_wage_left(_left_of(line, pay.start())) \
-                    and not _NOT_WAGE_RE.search(line[m.end():m.end() + _REACH].split(' RM', 1)[0]):
-                found.append(not _date_heading(rows, i))
-    return found
-
-
-def _own_month_unread(rows):
-    """Is a wage word of the page followed by its own month, one `_months_after` could not read (no year, a year that
-    makes no sense, or written alone on the next line)? Then no date may stand in for it: "5 Ogos 2026 Gaji bulan Julai".
-    Pure."""
+def _own_month_unread(rows, read):
+    """Is a wage word of the page followed by its own month, and that month is not in ``read`` (the months of the dates the
+    date-first path found): it has no year, another month, or stands alone on the next line? Then no date may stand in for
+    it: "5 Ogos 2026 Gaji bulan Julai". Pure."""
     for i, (_raw, line) in enumerate(rows):
         pays = list(_PAY_RE.finditer(line))
         if not pays:
@@ -466,8 +479,13 @@ def _own_month_unread(rows):
         stops = [m.start() for m in _WAGE_LINE_STOP.finditer(line)] + [len(line)]
         months = [m.start() for m in _OWN_MONTH_RE.finditer(line)] + [len(line) + 1]
         for pay in pays:
-            if months[bisect_left(months, pay.end())] < stops[bisect_left(stops, pay.end())] \
-                    or _NUMERIC_YM_RE.match(line, pay.end()):
+            dated = _DAY_AFTER_RE.match(line, pay.end())                 # its own date: a month past it is the question
+            if dated and _date_ym(dated) not in read:
+                return True
+            end = dated.end() if dated else pay.end()
+            own, stop = months[bisect_left(months, end)], stops[bisect_left(stops, end)]
+            named = _NAMED_YM_RE.match(line, own) if own < stop else None
+            if (own < stop and not (named and _ym(named) in read)) or _NUMERIC_YM_RE.match(line, pay.end()):
                 return True
         if i + 1 < len(rows) and _LINKS_TO_END_RE.match(line, pays[-1].end()):
             below = _DATE_LINE_RE.fullmatch(rows[i + 1][1])              # "5 August 2026 SALARY" / "JULY 2026"
@@ -478,20 +496,24 @@ def _own_month_unread(rows):
 
 
 def _month_before(rows, today, too_old, ranking):
-    """1.6.0: the month of the date before (or right after or below) a wage word, for a page where no wage word has a month
-    after it; or None. Nothing is returned when the page names the wage's month in another way: a month after a wage word
-    without its year, two different dates round one wage word, a labelled month ("Bulan: Julai") that differs, or another
-    month near it (`_other_month_near`); nor, unless ``ranking``, when the month is not sure (the rule above). Pure."""
+    """1.6.0: the month of the date before (or right after or below) a wage word, for a page 1.5.0's reading gives no month;
+    or None. Nothing is returned when the page names the wage's month in another way: a month after a wage word without
+    its year or of another month, two different dates round one wage word, a labelled month ("Bulan: Julai") that differs,
+    or another month near it (`_other_month_near`); nor, unless ``ranking``, when the month is not sure (the rule above).
+    Pure."""
     found = list(_date_first(rows))
-    if not found or any(a and b and a[0] != b[0] for _i, a, b in found) or _own_month_unread(rows):
+    if not found or any(a and b and a[0] != b[0] for _i, a, b in found):
         return None
     months = {(a or b)[0] for _i, a, b in found}
+    if _own_month_unread(rows, months):
+        return None
     best = max((ym for ym in months if _sane_pay_month(ym, today, too_old)), default=None)
     labelled = {int(m['num']) if m['num'] else _MONTH_NUM[m['name'][:3]]
                 for m in _LABELLED_MONTH_RE.finditer(' '.join(ln for _raw, ln in rows))} | _period_months(rows)
     if not best or (labelled and best[1] not in labelled):
         return None
-    sure = any((ranking or (a or b)[1]) and not _other_month_near(rows, i, months)
+    starts = {i: _range_starts(rows[i][1]) for i in {i for i, _a, _b in found}}
+    sure = any((ranking or (a or b)[1]) and not _other_month_near(rows, i, months | starts[i])
                for i, a, b in found if (a or b)[0] == best)
     return best if sure else None
 
@@ -503,6 +525,6 @@ def wage_line_month(page_text, today=None, too_old=False, ranking=False):
     serve."""
     today, rows = today or timezone.localdate(), _voucher_lines(page_text)
     found = _months_after(rows, today, too_old)
-    if found and not ranking and False in _day_after(rows) and not _VOUCHER_DESC.search(_norm_fold_upper_alnum(page_text)):
-        return None                                 # under a DATE column, and no 1.5.0 description: the date cell
-    return max(found) if found else _month_before(rows, today, too_old, ranking)
+    if found and (_described(_norm_fold_upper_alnum(page_text)) or not any(True for _dates in _date_first(rows))):
+        return max(found)
+    return _month_before(rows, today, too_old, ranking)      # a page only the date-first path accepts: its rules decide
