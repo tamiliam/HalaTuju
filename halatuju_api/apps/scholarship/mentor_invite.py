@@ -94,10 +94,9 @@ def may_invite(caller):
 def may_read(caller):
     """Who may open the Mentors page: a super, an organisation admin, an admin (read-only).
 
-    A1.10a (TD-497, lead's call): the door `mentors_read` = `mentoring.view`. NOT `team.view` (ruling 2's
-    filing): finance and a person at Admins by a key hold `team.view`, so it would OPEN the page to them.
-    `mentoring.view` is held by exactly T1's admin-work holders (super, org_admin, the `admin` label), so
-    nobody gains or loses the page."""
+    TD-965 B2 (owner 13 Dec 2026, the page rule: each page's reads answer to its own page's View): the door
+    `mentors_read` = `team.view`, the Team page's View (was `mentoring.view` since A1.10a). The live count
+    before the move showed nobody newly sees the list."""
     from apps.courses import staff_tables
     return staff_tables.opens_door(caller, 'mentors_read')
 

@@ -95,7 +95,7 @@ class AdminOverviewLayoutView(_AdminBase):
     """GET/PUT/DELETE `admin/scholarship/organisation/overview-layout/` — which Overview widgets an
     organisation shows, and in what order (Programme Overview phase 2, 2026-09-18).
 
-    Edited from the Overview's Customise mode by the org admin; read by
+    Edited from the Overview's Customise mode by an Organisation Settings Change holder; read by
     `programme_overview.build` for every role in the organisation as a NARROWING of what the
     role may see (`overview_layout.apply` — never a widening; `mine`/`qc` are pages, not
     widgets, and are not in the list at all).
@@ -112,7 +112,8 @@ class AdminOverviewLayoutView(_AdminBase):
     ("Use the organisation layout"); DELETE without it is a 400 `programme_required`. Without
     `?programme=` everything is as before: the organisation's layout, now the gifts' default.
 
-    Who may write: `org_admin` and super — the layout changes what every colleague sees.
+    Who may write: Organisation Settings Change (`settings.edit`, the `settings` door; a super holds every
+    key, and an organisation admin holds it by default) — the layout changes what every colleague sees.
 
     PUT is ALL-OR-NOTHING: the body must be the FULL ordered list of the widgets with a
     boolean each (`overview_layout.validate_sections`; a list missing ONLY `ADDED_LATER` keys gains

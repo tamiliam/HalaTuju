@@ -187,7 +187,9 @@ DOOR_KEYS = {
     'credits_read':   ('sponsors.view',),                       # _CreditsBase.may_read (P2)
     # ── A1.10a (TD-497, RD-03): the last union-door callers, each on its own keys, same holders. ──
     'team_roster':    ('team.view', 'mentoring.view'),          # views_staff admin/admins/ (it names mentors)
-    'mentors_read':   ('mentoring.view',),                      # mentor_invite.may_read (the Mentors list)
+    # TD-965 B2 (owner 13 Dec 2026, the page rule): the Mentors list lives on the Team page, so it reads on Team
+    # View (was `mentoring.view`; live count: nobody newly sees it). Mentoring itself is one switch under Scholars.
+    'mentors_read':   ('team.view',),                           # mentor_invite.may_read (the Mentors list)
     'credits_write':  ('sponsors.edit',),                       # _CreditsBase record / cancel (money)
     'credits_sign':   ('sponsors.view',),                       # _CreditsBase sign; the step is the service's
     # ── A1.10a (TD-498): each page's READ on its `.view`; its writes stay on the `.edit` door above. ──

@@ -304,7 +304,7 @@ def _doors():
         'org_read': (staff_tables.may_read_org, _ORG_READ),
         'sponsors_list': (surface_gates.may_read_sponsors, ('sponsors.view',)),
         'team_read': (surface_gates.may_read_team, ('team.view', 'invitations.view')),
-        'mentors_read': (mentor_invite.may_read, ('mentoring.view',)),     # A1.10a: was the union door
+        'mentors_read': (mentor_invite.may_read, ('team.view',)),     # TD-965 B2: the Team page's View
         'announcements_read': (announcements.may_read_announcements, ('announcements.view',)),    # A1.10a TD-498
         'surveys_read': (surveys.may_read_surveys, ('surveys.view',)),
         'development_read': (development.may_read_development, ('development.view',)),
@@ -617,7 +617,7 @@ class DoorKeysTable(TestCase):
             'sponsor_emails': ('sponsors.edit',), 'sources': ('sources.edit',),
             'credits_read': ('sponsors.view',),
             # A1.10a (TD-497): the last union-door callers, each on its own keys.
-            'team_roster': ('team.view', 'mentoring.view'), 'mentors_read': ('mentoring.view',),
+            'team_roster': ('team.view', 'mentoring.view'), 'mentors_read': ('team.view',),
             'credits_write': ('sponsors.edit',), 'credits_sign': ('sponsors.view',),
             # A1.10a (TD-498): the reads on `.view`.
             'announcements_read': ('announcements.view',), 'surveys_read': ('surveys.view',),

@@ -43,7 +43,7 @@ export function holdsDoor(role: Served | null | undefined, door: DoorName): bool
 
 /**
  * Team tables T3 (2026-11-03): who sees Team → **Mentors** and a mentor's detail page. Sprint M2b (D11): the
- * server's `mentor_invite.may_read` asks the door `mentors_read` (`mentoring.view`, A1.10a), so this reads
+ * server's `mentor_invite.may_read` asks the door `mentors_read` (`team.view` since TD-965 B2), so this reads
  * the served `page_keys`. TD-623: no role fallback (`MENTORS_READ_ROLES` is gone); a payload without
  * `page_keys` opens nothing. Visibility only: `GET admin/mentors/` and `GET admin/mentors/<id>/` are the fence.
  */

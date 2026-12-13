@@ -732,9 +732,9 @@ def build(admin, org, programme, *, cohort=None, now=None, withhold=()):
     a different question. The layout's organisation is the SLA organisation: the tenant, or the
     named gift's owner under the platform scope; with neither there is no layout to apply.
 
-    ⚠ `layout` (keys and flags, never data) is on the payload for org_admin and super ONLY — it
-    is what Customise mode edits, and the page shows the Customise button by its PRESENCE, never
-    by a client-side role check.
+    ⚠ `layout` (keys and flags, never data) is on the payload ONLY for a holder of Organisation Settings
+    Change (`settings.edit`, `may_customise`; a super holds every key) — it is what Customise mode edits,
+    and the page shows the Customise button by its PRESENCE, never by a client-side role check.
     """
     from .review_sla import clocks as review_clocks
     from .intake_round import round_state

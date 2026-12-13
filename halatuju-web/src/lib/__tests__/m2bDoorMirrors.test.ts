@@ -23,10 +23,11 @@ const API = path.join(WEB, '..', '..', 'halatuju_api', 'apps', 'scholarship')
 const read = (...p: string[]) => fs.readFileSync(path.join(...p), 'utf8')
 
 describe('mayReadMentors reads the served door', () => {
-  it('a served payload answers by `mentoring.view`, whatever the label', () => {
-    expect(mayReadMentors({ role: 'reviewer', page_keys: ['mentoring.view'] })).toBe(true)
-    expect(mayReadMentors({ role: 'admin', page_keys: ['team.view', 'sponsors.view'] })).toBe(false)
-    expect(mayReadMentors({ role: 'finance', page_keys: ['invitations.view', 'team.view'] })).toBe(false)
+  // TD-965 B2 (owner 13 Dec 2026, the page rule): the Mentors list reads on Team View (was `mentoring.view`).
+  it('a served payload answers by `team.view`, whatever the label', () => {
+    expect(mayReadMentors({ role: 'reviewer', page_keys: ['team.view'] })).toBe(true)
+    expect(mayReadMentors({ role: 'admin', page_keys: ['mentoring.view', 'mentoring.edit'] })).toBe(false)
+    expect(mayReadMentors({ role: 'finance', page_keys: ['invitations.view', 'sponsors.view'] })).toBe(false)
   })
 
   it('TD-623: a payload without keys opens nothing, whatever the label', () => {

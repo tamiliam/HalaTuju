@@ -32,7 +32,7 @@ export const DOOR_KEYS = {
   credits_read: ['sponsors.view'],
   // A1.10a (TD-497, TD-498): the last union-door callers, and each page's read on its `.view`.
   team_roster: ['team.view', 'mentoring.view'],
-  mentors_read: ['mentoring.view'],
+  mentors_read: ['team.view'],
   credits_write: ['sponsors.edit'],
   credits_sign: ['sponsors.view'],
   announcements_read: ['announcements.view'],
