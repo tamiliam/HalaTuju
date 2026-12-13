@@ -157,12 +157,28 @@ def _v12_link_row(doc, c):
     return ('relationship', 'unknown', ns or '', False)
 
 
-def father_link_rows(doc, c, rows):
+def _link_waits_for(bc):
+    """True while the birth certificate that could still prove the father is being read (``_v12_waiting``: never
+    read, or our service failed on it). It ends when the sweep gives up (``service_retry_open``, 72 hours). A
+    certificate our hourly upload limit put off (``rate_limited``) holds nothing (lead ruling, 2026-12-13)."""
+    from .doc_chips_income import _v12_waiting
+    from .read_errors import RATE_LIMITED, service_retry_open
+    vf = _get(bc, 'vision_fields')
+    limited = RATE_LIMITED in (_trim(_get(bc, 'vision_error')), _trim(_get(vf, 'error')))
+    return _v12_waiting(bc) and not limited and service_retry_open(vf)
+
+
+def father_link_rows(doc, c, rows, bc=None):
     """A father's IC rows, his Relationship settled when nobody can judge his name link (the student's name
     carries no father's name). His name link is his proof, so after submit that is no link: RED, 6 points.
     Before submit (``link_unjudged``, laid on the check by ``card_chips_income``) it is GREY and costs 0: Check 1
     asks for the minimum papers, and "stranger can be caught by Check 2 or reviewer" (owner ruling W1,
-    2026-12-13). A card still being read stays Waiting; a link the birth certificate proved stays green."""
+    2026-12-13). A card still being read stays Waiting; a link the birth certificate proved stays green. While
+    ``bc``, his birth certificate, is still being read, a red or unjudged link waits for it, before and after
+    submit (key document line 95): the certificate may prove him. A green or amber link stands."""
+    if _link_waits_for(bc):
+        return [('relationship', 'unknown', _V12_WAITING, False)
+                if r[0] == 'relationship' and r[1] in ('not', 'unknown') else r for r in rows]
     if not _truthy(_get(c, 'link_unjudged')):
         return [('relationship', 'not', _V12_NO_NAME_LINK, False)
                 if r == ('relationship', 'unknown', 'unknown', False) else r for r in rows]
@@ -224,7 +240,8 @@ def v11_parent_ic_rows(doc, c, officer=False, informal=False):
     - Wrong card: AMBER 'wrong_card', as today.
     - Relationship (officer, as today: no Type chip, not a wrong card, a father / brother / sister): the name
       link (``_v12_link_row``). A father's card with an AMBER Type (``suspect``) whose name was read is judged
-      too: the Type costs its own weight, and the link is never counted as a missing document on top (W1). For
+      too: the Type costs its own weight, and the link is never counted as a missing document on top (W1). When
+      our own read of it failed or has not run, the link waits; a card read with no name on it stays red. For
       a father with a birth certificate, the certificate's chip is the one the card uses
       (``doc_chips_relationship``), the better of the two papers."""
     gf, cap, rows = _type(doc)
@@ -250,7 +267,8 @@ def v11_parent_ic_rows(doc, c, officer=False, informal=False):
             w = _v12_proof_word(c, display, raw)
             rows.append((key, _PROOF.get(w, 'unknown'), w or '', False))
     member = _word(_get(c, 'member'))
-    doubtful_father = member == 'father' and gf is not None and gf['status'] == 'partial' and _trim(_get(c, 'name'))
+    doubtful_father = (member == 'father' and gf is not None and gf['status'] == 'partial'
+                       and (_trim(_get(c, 'name')) or waiting))
     if officer and (gf is None or doubtful_father) and not wrong and member in _PATRONYMIC_MEMBER:
         rows.append(_v12_link_row(doc, c))
     return rows

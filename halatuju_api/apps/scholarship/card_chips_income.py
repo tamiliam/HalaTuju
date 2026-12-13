@@ -333,7 +333,7 @@ def _relationship_entry(member, ic_payload, bc, gl):
             c = ic_payload['income_ic_check']
             rows = doc_chips_identity.v11_parent_ic_rows(ic_payload, c, officer=True)
             if member == 'father':
-                rows = doc_chips_identity.father_link_rows(ic_payload, c, rows)
+                rows = doc_chips_identity.father_link_rows(ic_payload, c, rows, bc)
                 if c.get('link_unjudged') and any(r[0] == 'relationship' for r in rows):
                     lists = [(t, rs) for t, rs in lists if ('relationship', 'verified') in [r[:2] for r in rs]]
             lists.append((track, rows))
