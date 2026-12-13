@@ -28,6 +28,8 @@ ROUTES = ('salary', 'str')
 #: Child on the certificate, father on the certificate.
 SIBLING = (('ARJUN MEERA', '030303-14-9999'), WHO['father'])
 STRANGERS = (('ARJUN MEERA', '030303-14-9999'), OTHER)
+#: The student's OWN certificate, and it names a different father from the one who sent his papers.
+OTHER_FATHER = ((NO_MARKER, '030303-14-0211'), OTHER)
 
 
 class UnjudgedFatherBase(OneEarnerBase):
@@ -102,6 +104,16 @@ class BeforeSubmitTests(UnjudgedFatherBase):
                     self.assertIsNone(self.note(app))
                     self.assertMayGoOn(app)
 
+    def test_her_own_certificate_naming_another_father_is_still_grey(self):
+        """Lead ruling A, 2026-12-13: her name has no marker, so the link stays one nobody can judge from it."""
+        for route in ROUTES:
+            with self.subTest(route=route):
+                app = self.family(route=route, bc=OTHER_FATHER)
+                self.assertEqual(self.codes(self.assertCard(app, CERTAIN, 0)), [])
+                self.assertEqual((self.scored(app), self.panel(app)), (('parent_ic', GREY), [GREY]))
+                self.assertIsNone(self.note(app))
+                self.assertMayGoOn(app)
+
     def test_her_own_certificate_still_proves_the_link(self):
         for route in ROUTES:
             with self.subTest(route=route):
@@ -163,12 +175,32 @@ class AfterSubmitTests(UnjudgedFatherBase):
                     self.assertEqual([(i['chip'], i['state']) for i in self.note(app)['found']],
                                      [('relationship', 'red')])
 
+    def test_her_own_certificate_naming_another_father_is_red(self):
+        """Lead ruling A, 2026-12-13."""
+        for route in ROUTES:
+            with self.subTest(route=route):
+                app = self.family(route=route, bc=OTHER_FATHER, submitted=True)
+                self.assertCard(app, UNVERIFIABLE, 6)
+                self.assertEqual(self.scored(app)[1][0], 'not')
+                self.assertEqual([(i['chip'], i['state']) for i in self.note(app)['found']],
+                                 [('relationship', 'red')])
+
+    def test_a_father_name_from_anak_or_bt_that_does_not_fit_is_red(self):
+        """Lead ruling B, 2026-12-13."""
+        for joiner in ('ANAK', 'AK', 'BT', 'BTE'):
+            with self.subTest(joiner=joiner):
+                app = self.family(name=f'ANIS {joiner} GOPAL', submitted=True)
+                self.assertCard(app, UNVERIFIABLE, 6)
+                self.assertEqual(self.scored(app), ('parent_ic', RED))
+
     def test_the_same_student_turns_red_at_submit(self):
-        app = self.family(bc=SIBLING)
-        self.assertCard(app, CERTAIN, 0)
-        app.profile_completed_at = timezone.now()
-        app.save()
-        self.assertCard(type(app).objects.get(pk=app.pk), UNVERIFIABLE, 6)
+        for bc in (SIBLING, OTHER_FATHER):
+            with self.subTest(child=bc[0][0]):
+                app = self.family(bc=bc)
+                self.assertCard(app, CERTAIN, 0)
+                app.profile_completed_at = timezone.now()
+                app.save()
+                self.assertCard(type(app).objects.get(pk=app.pk), UNVERIFIABLE, 6)
 
 
 class UnchangedTests(UnjudgedFatherBase):
