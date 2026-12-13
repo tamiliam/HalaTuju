@@ -244,6 +244,14 @@ function useWorkingSet({ adminId, token, onSaved, initial, table }: Omit<Permiss
         next = [...next, `${page}.view`]
       }
       if (page && !on && key.endsWith('.view')) next = next.filter((k) => pageOf(k) !== page)
+      // TD-965 review round 1: a key that brought a row's View (`VIEW_BROUGHT_BY`: Payments' Check) going off
+      // leaves the row at View, so its plain View is stored unless another kept key still brings it — and
+      // only if this editor may give it (the ceiling); otherwise the row falls to No access as the server reads.
+      if (!on) {
+        for (const [v, by] of Object.entries(VIEW_BROUGHT_BY)) {
+          if (by.includes(key) && !by.some((k) => next.includes(k)) && !next.includes(v) && grantable.has(v)) next = [...next, v]
+        }
+      }
       if (key === 'qc' && on && !next.includes('see_all')) next = [...next, 'see_all']
       // TD-965 B2: a switch's companions go on and off with it (Mentoring and its read).
       const also = SWITCH_ALSO[key] ?? []

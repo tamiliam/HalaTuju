@@ -136,6 +136,39 @@ describe('TD-499: Quality check IMPLIES See all students (the server rule since 
   })
 })
 
+describe('TD-965 review round 1: turning off a key that brings a row\'s View keeps the View', () => {
+  const VIEW = ['payments', 'view'].join('.')
+
+  it('Check off, nothing else bringing View: the row stays at View and sends payments.view', async () => {
+    mockApi.saveStaffPermissions.mockResolvedValue(plan({}))
+    await open({ ...ROHINI, permissions: ['review', 'payments_check'] })
+    expect(level(PAYMENTS)).toBe('view')
+    fireEvent.click(toggle('payments_check'))
+    expect(isOn('payments_check')).toBe(false)
+    expect(level(PAYMENTS)).toBe('view')
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(
+      7, ['review', VIEW], true, { token: 'tok' }))
+  })
+
+  it('Check off while Approve still brings View: no View key is added', async () => {
+    mockApi.saveStaffPermissions.mockResolvedValue(plan({}))
+    await open({ ...ROHINI, permissions: ['review', 'payments_check', 'payments_approve'] })
+    fireEvent.click(toggle('payments_check'))
+    expect(level(PAYMENTS)).toBe('view')
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(
+      7, ['review', 'payments_approve'], true, { token: 'tok' }))
+  })
+
+  it('the ceiling: a View the editor may not give is never added', async () => {
+    mockApi.saveStaffPermissions.mockResolvedValue(plan({}))
+    const served = SERVED.map((g) => ({ ...g, keys: g.keys.map((x) => (x.key === VIEW ? v2(VIEW, 'not_held') : x)) }))
+    await open({ ...ROHINI, permissions: ['review', 'payments_check'], v2_keys: served })
+    fireEvent.click(toggle('payments_check'))
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(
+      7, ['review'], true, { token: 'tok' }))
+  })
+})
+
 it('asks the server for a dry run and words the line from its answer (Rohini\'s Spending)', async () => {
   mockApi.saveStaffPermissions.mockResolvedValue(
     plan({ permissions: ['review', 'spending'], custom: true, added: ['spending'] }))
