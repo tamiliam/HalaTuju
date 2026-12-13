@@ -434,8 +434,8 @@ describe('the gates', () => {
     expect(screen.queryByText('admin.revoke')).toBeNull()
   })
 
-  it('a mentor page the viewer may not read: refused, and nothing asked', () => {
-    viewer = { role: 'finance' }
+  it('a mentor page the viewer may not read (no Team View, TD-965 B2): refused, and nothing asked', () => {
+    viewer = { role: 'reviewer' }
     view('mentors', 3)
     expect(screen.getByText('apiErrors.superAdminRequired')).toBeTruthy()
     expect(mM.getMentorDetail).not.toHaveBeenCalled()

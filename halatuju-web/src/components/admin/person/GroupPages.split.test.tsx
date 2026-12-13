@@ -129,12 +129,12 @@ describe('U4: the header chips link to the person\'s other group pages', () => {
     expect(chipHrefs()).toEqual({ 'chip-link-mentors': '/admin/organisation/team/mentors/4' })
   })
 
-  it('a `finance` reader: neither the admin nor the mentor page, so no chip links', async () => {
+  it('a `finance` reader: Team View opens the mentor page (TD-965 B2), not the admin page (no Team Change)', async () => {
     viewer = { role: 'finance' }
     mR.getReviewerDetail.mockResolvedValue(reviewerDetail(ALL_THREE))
     render(<ReviewerGroupPage id={2} />)
     await header()
-    expect(chipHrefs()).toEqual({})
+    expect(chipHrefs()).toEqual({ 'chip-link-mentors': '/admin/organisation/team/mentors/4' })
   })
 
   it('a mentor chip without a mentor id stays plain', async () => {
