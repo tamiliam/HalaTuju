@@ -91,6 +91,13 @@ it('sends none of them when this device never entered any', async () => {
   expect(sent.grades).toEqual({ bm: 'A' })
 })
 
+it("Data Safety S1 v2: the sign-in resend marks itself 'signin' (the server only fills gaps)", async () => {
+  localStorage.setItem(KEY_GRADES, JSON.stringify({ bm: 'A' }))
+  render(<AuthGateModal />)
+  await waitFor(() => expect(mockApi.syncProfile).toHaveBeenCalled())
+  expect(mockApi.syncProfile.mock.calls[0][0].sync_source).toBe('signin')
+})
+
 // ── Third results route S2b: the results travel as a SET, the completed list whole ──────────
 describe('the results half of the sign-in sync (third results route S2b)', () => {
   it('sends a Matriculation completion with its CGPA, koko and the FULL completed list', async () => {

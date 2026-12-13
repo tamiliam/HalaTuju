@@ -71,7 +71,7 @@ class CronRunView(APIView):
         'expire-temp-passwords': 'expire_temp_passwords',  # daily: rotate partner temp passwords unchanged past the 7-day TTL
         'notify-contact-submissions': 'notify_contact_submissions',  # frequent: email unread contact-form messages
         'reextract-documents': 'reextract_documents',  # one-off batches (20/run): re-read stale docs with current parsers
-        'reextract-offers': 'reextract_offers',  # one-off batches (20/run): re-score offers with missing/below-genuine (<0.70) authenticity under the current MODEL_VERSION
+        'reextract-offers': ('reextract_offers', ('--apply',)),  # one-off batches (20/run): re-score offers with missing/below-genuine (<0.70) authenticity under the current MODEL_VERSION
         'finalise-profiles': 'run_pending_finalise',  # EVERY 5 MIN (A2.1): the final profile record-verdict queued (profile_finalise), then the first-assign drafts (A2.3b, assign_draft)
         'reprocess-ic-vision': 'reprocess_unread_ic',  # HOURLY (0 * * * *): self-heal reads stuck unprocessed or deferred by OUR outage (services.read_retry)
         'backfill-anon-blurbs': 'backfill_anon_blurbs',  # one-off (billable): card blurb for published profiles missing one

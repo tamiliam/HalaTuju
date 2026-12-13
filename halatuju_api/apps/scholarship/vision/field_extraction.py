@@ -13,6 +13,8 @@ from ..higher_results import extract as _higher_extract
 from ..income_declaration import read_approval as _read_approval
 from ..read_errors import EMPTY_ANSWER, OCR_SERVICE_FAILED, is_ai_service_error, is_ocr_service_error, read_deferred
 from .authenticity import add_read_authenticity
+from .higher_pages import STAMP_KEY as _HIGHER_PAGES_KEY
+from .higher_pages import add_later_pages, keep_later_cgpa
 from .judge import _any_field_filled, doc_student_verdict
 from .ocr import _doc_usage_ctx
 from .warning_topics import KEY as _WARNING_TOPICS_KEY
@@ -193,8 +195,8 @@ def _offer_context(doc, page1_text):
 _EX_KEPT = ('parser_version', 'stpm_rows_from_entry', 'stpm_rows_sign_from_point', 'approval_read_error',
             'approval_read_until', 'offer_reader_version', 'offer_reader_inputs', '_slip_ocr_diag',
             'exam_year_read', _WARNING_TOPICS_KEY,
-            'semester_reader_version', 'semester_reader_inputs')   # semester method Phase 1: the stamp
-
+            'semester_reader_version', 'semester_reader_inputs',   # semester method Phase 1: the stamp
+            _HIGHER_PAGES_KEY)   # which pages of a higher-results PDF were read
 
 
 def _read_results_slip(doc, ocr, _o, image_fn, pre_words):
@@ -253,8 +255,12 @@ def _empty_answer_failed(ex):
 
 def _read_higher_results(doc, ocr, image_fn):
     """Higher results (`higher_results.extract`). OCR-11: an all-empty AI answer is a failed read (the
-    routing detection `results_kind_*` is not a field). Its own definition so the model register can pin it."""
-    ex = _higher_extract(doc, ocr, image_fn, _v.extract_document_fields)
+    routing detection `results_kind_*` is not a field). Its own definition so the model register can pin it.
+    An AI read saw page 1 only: a PDF's later pages give the latest cumulative CGPA (`higher_pages`)."""
+    shown = []
+    ex = _higher_extract(doc, ocr, lambda: shown.append(image_fn()) or shown[-1], _v.extract_document_fields)
+    if shown and ex.get('capture') == 'ai':
+        ex = add_later_pages(ex, shown[-1], doc.content_type)
     return _empty_answer_failed(ex) if ex.get('capture') == 'ai' else ex
 
 
@@ -407,6 +413,7 @@ def _store_field_read(doc, result):
                        doc.id, result['error'])
         return {**result, 'stale_kept': True}
     keep_stored_authenticity(doc, prior, result)          # TD-407: never a score replaced by silence
+    keep_later_cgpa(doc, prior, result)                   # nor a later page's CGPA by a failed later-pages call
     doc.vision_fields = result
     doc.vision_fields_run_at = timezone.now()
     doc.save(update_fields=['vision_fields', 'vision_fields_run_at'])

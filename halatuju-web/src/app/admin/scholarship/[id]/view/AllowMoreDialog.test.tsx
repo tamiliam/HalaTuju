@@ -41,7 +41,11 @@ function drawer(canGrantUploads: boolean | undefined) {
 /** The link's accessible name STARTS with its visible words and then names the document (review round 1), so a
  *  match on the start finds it, and a null on the start also rules out the old separate button. */
 const ALLOW = new RegExp(`^${L('button')}`)
-const openDialog = async () => { fireEvent.click(await screen.findByRole('button', { name: ALLOW })) }
+// The box is its own chunk (LazyAllowMoreDialog), so it arrives a moment after the press.
+const openDialog = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: ALLOW }))
+  await screen.findByTestId('allow-more-dialog')
+}
 const reasonBox = () => screen.getByLabelText(L('reason')) as HTMLTextAreaElement
 const submit = () => screen.getByTestId('allow-more-dialog').querySelector('button[type="submit"]') as HTMLButtonElement
 const pickerLabels = () => screen.getAllByRole('radio').map((r) => r.textContent)
@@ -76,7 +80,7 @@ describe('the button follows the served can_grant_uploads', () => {
     api.getAllowMoreSlots.mockResolvedValue(served({}))
     drawer(true)
     fireEvent.click(await screen.findByTestId('allow-more-link-salary_slip'))
-    expect(screen.getByTestId('allow-more-dialog')).toBeTruthy()
+    expect(await screen.findByTestId('allow-more-dialog')).toBeTruthy()   // its own chunk: a moment later
   })
 
   it.each([

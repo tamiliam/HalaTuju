@@ -39,17 +39,19 @@ class TheStudentsIcMustReadItsNric(TestCase):
     def _ic(self, app, nric):
         return _doc(app, 'ic', vision_run_at=timezone.now(), vision_name=STUDENT.upper(), vision_nric=nric)
 
-    def test_a_name_without_an_nric_is_unreadable_and_blocks(self):
+    def test_a_name_without_an_nric_is_unreadable_but_the_card_does_not_block(self):
         from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_unresolved
         from apps.scholarship.services import consent_blockers, ic_identity_blockers
         from apps.scholarship.verdict_engine import build_verdict
         app = self._app()
         self._ic(app, nric='')
         self.assertEqual(ic_identity_blockers(app), ['ic_unreadable'])
-        self.assertIn('ic_unreadable', consent_blockers(app))
+        # #90 P2c key doc v1.2: a red chip alone no longer blocks. A red IC No alone is Probable, so the
+        # Identity card is not red and consent is not blocked (was: consent_blockers gave ic_unreadable).
+        self.assertNotIn('ic_unreadable', consent_blockers(app))
+        self.assertNotIn('identity_unverifiable', consent_blockers(app))
         identity = next(f for f in build_verdict(app) if f['fact'] == 'identity')
-        # P2b2: a red IC No alone = Probable (owner ruling 10 Dec 2026 ~16:10, IC option 2);
-        # the gate still blocks on ic_unreadable.
+        # P2b2: a red IC No alone = Probable (owner ruling 10 Dec 2026 ~16:10, IC option 2).
         self.assertEqual(identity['status'], 'review')
         self.assertIn('ic_unreadable', set(_ticketable_unresolved(app)) & STUDENT_DOC_REQUEST_CODES)
 

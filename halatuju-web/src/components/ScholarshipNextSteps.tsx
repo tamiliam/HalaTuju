@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useT } from '@/lib/i18n'
 import { updateScholarshipDetails, confirmScholarshipApplication, getScholarshipApplication, type ScholarshipApplication, type StudentProfile } from '@/lib/api'
 import { setOnboardingReturn, showsActionCentre } from '@/lib/scholarship'
-import { applicationToDetailsForm, buildDetailsPayload, type DetailsFormState } from '@/lib/scholarshipDetails'
+import { applicationToDetailsForm, buildDetailsPayload, changedDetailsPayload, type DetailsFormState } from '@/lib/scholarshipDetails'
 import { firstTooLongField } from '@/lib/applyTooLong'
 import {
   STORY_FIELD_LABEL_KEYS,
@@ -192,7 +192,7 @@ export default function ScholarshipNextSteps({
     setSaved(false)
     setHoldNote(false)
     try {
-      const updated = await updateScholarshipDetails(app.id, buildDetailsPayload(form), { token })
+      const updated = await updateScholarshipDetails(app.id, changedDetailsPayload(buildDetailsPayload(form), buildDetailsPayload(applicationToDetailsForm(app))), { token })   // Data Safety S2 (D2)
       setApp(updated)
       setForm(applicationToDetailsForm(updated))
       // Family list P4: a save that took someone with papers off the earner list stays here, so the note is seen.

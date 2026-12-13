@@ -370,7 +370,11 @@ class TestTheLivePath(TestCase):
         from apps.scholarship.services.blockers import document_unreadable_blockers
         only_junk = _app(MATRIC_HELD, DEGREE)
         self._junk(only_junk)
-        self.assertIn('higher_results_unreadable', document_unreadable_blockers(only_junk))   # it IS asked
+        # #90 P2c key doc v1.2: the per-document code is gone; the unreadable upload costs the Academic
+        # card its points and the red card blocks.
+        from apps.scholarship.services.consent_blockers import consent_blockers
+        self.assertNotIn('higher_results_unreadable', document_unreadable_blockers(only_junk))
+        self.assertIn('academic_unverifiable', consent_blockers(only_junk))
         app = _app(MATRIC_HELD, DEGREE)
         self._upload(mine(MATRIC), app=app)
         self._junk(app)

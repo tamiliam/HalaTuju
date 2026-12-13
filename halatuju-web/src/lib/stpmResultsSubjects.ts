@@ -53,6 +53,60 @@ export function stpmSubjectLabel(s: StpmSubject, locale: string): string {
   return locale === 'en' ? s.en : locale === 'ta' ? s.ta : s.name
 }
 
+/**
+ * Data Safety S1 v2 — the STPM stream, worked out from the saved subject keys when this browser has
+ * no saved stream (the server has no stream column; only the page's own save stores it). Without
+ * one, the page hid every saved STPM subject behind the stream question. The one home for the rule:
+ * any science-only subject (MATH_T, PHYSICS, CHEMISTRY, BIOLOGY, FURTHER_MATH) → science; else any
+ * arts-only subject → arts; only ICT / MATH_M (offered to both) → science; PA and unknown keys are
+ * ignored; nothing to go on → null (the student picks, as before).
+ */
+export function deriveStpmStream(keys: string[]): 'science' | 'arts' | null {
+  const streams = keys.map((k) => STPM_SUBJECTS.find((s) => s.id === k)?.stream)
+  if (streams.includes('science')) return 'science'
+  if (streams.includes('arts')) return 'arts'
+  if (streams.includes('both')) return 'science'
+  return null
+}
+
+/**
+ * S1 v2 review round 1 — the stream the page opens on. This browser's stored stream (only the
+ * page's own save writes it) stays while at least one saved subject belongs to that stream alone,
+ * so an arts student with a science elective keeps arts. When no saved subject belongs to it and
+ * one belongs to the other stream alone, it is stale (an older save on this device, the subjects
+ * saved since elsewhere) and the other stream wins. PA, ICT and MATH_M (both streams) never decide.
+ * No stored stream: the subjects decide, through `deriveStpmStream`.
+ */
+export function stpmStreamFromSaved(
+  keys: string[], stored: string | null,
+): 'science' | 'arts' | null {
+  if (stored !== 'science' && stored !== 'arts') return deriveStpmStream(keys)
+  const other = stored === 'science' ? 'arts' : 'science'
+  const streams = keys.map((k) => STPM_SUBJECTS.find((s) => s.id === k)?.stream)
+  return !streams.includes(stored) && streams.includes(other) ? other : stored
+}
+
+/**
+ * Data Safety S1 v2 — where each saved STPM subject goes on the page: three main slots, then the
+ * extra (elective) slot. Subjects that fit the stream fill the main slots first; a saved subject
+ * from the other stream still gets a slot (the page offers a slot's own pick even when it is
+ * outside the stream's list), so a mixed set never shows a blank slot. PA has its own row.
+ * Review round 1: a fifth subject and beyond get extra main rows rather than being hidden, so no
+ * saved grade is ever sent back that the student cannot see (or remove).
+ */
+export function stpmSlotsFromSaved(
+  keys: string[], stream: 'science' | 'arts' | null,
+): { main: string[]; elective: string } {
+  const subjects = keys.filter((k) => k !== 'PA')
+  const fits = (k: string) => {
+    const s = STPM_SUBJECTS.find((x) => x.id === k)
+    return !!s && (s.stream === stream || s.stream === 'both')
+  }
+  const ordered = [...subjects.filter(fits), ...subjects.filter((k) => !fits(k))]
+  const main = [...ordered.slice(0, 3), '', '', ''].slice(0, 3)
+  return { main: [...main, ...ordered.slice(4)], elective: ordered[3] ?? '' }
+}
+
 export const STPM_GRADES = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'F']
 
 /** Map frontend subject IDs (localStorage) to backend API keys (stpm_quiz_engine). */

@@ -150,6 +150,8 @@ class TheCommandsPreFlight(TestCase):
 
     def _run(self, name, target, **kw):
         out, err = StringIO(), StringIO()
+        if name == 'reextract_offers':
+            kw.setdefault('apply', True)     # S4 (F13): the command previews unless told to apply
         ret = {'scanned': 0, 'processed': 0, 'errored': 0, 'by_type': {}}
         with patch(target, return_value=ret if name == 'reprocess_unread_ic' else True) as m:
             call_command(name, stdout=out, stderr=err, **kw)

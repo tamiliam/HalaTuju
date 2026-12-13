@@ -19,7 +19,7 @@ import { useT } from '@/lib/i18n'
 // The Action Centre's own newer words (`documentsTab.actionCentre.*`, `documentsTab.sample.*`) ride
 // in the Documents slice, which travels with THIS chunk (LazyActionCentre), not every scholarship route.
 import '@/lib/messagesDocuments'
-import { loadCatalogue } from '@/lib/messages'
+import { wordsReady } from '@/lib/wordsReady'
 import {
   getResolutionItems,
   listDocuments,
@@ -45,12 +45,6 @@ import PostAwardTask from '@/components/scholarship/LazyPostAwardTask'
 import IncomeRouteSwitch from '@/components/LazyIncomeRouteSwitch'   // TD-352: a minority's panel, on demand
 import { ActionCard } from '@/components/action-centre/ActionCard'
 import { SentCard, LoadErrorCard, OfficerHoldCard } from '@/components/action-centre/StatusCards'
-
-/** Resolves once the on-screen language holds every required slice (English always does); never rejects. */
-async function wordsReady(locale: string | undefined): Promise<void> {
-  if (!locale || locale === 'en') return
-  try { await loadCatalogue(locale as Parameters<typeof loadCatalogue>[0]) } catch { /* English fallback */ }
-}
 
 // ── Main component ────────────────────────────────────────────────────────
 

@@ -1,7 +1,23 @@
 """The computed-block getters of the cockpit payload (verdict, award, agreement, household, interview, nudge and the rest)."""
 
+import logging
+import re
+
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import DatabaseError
+
 from .interviews import InterviewSessionSerializer, interview_schedule_payload
 from .names import _admin_name_by_email
+from .required_docs import required_doc_rows
+
+
+logger = logging.getLogger('apps.scholarship.services')
+
+#: Review round 4 (S3): the faults `required_doc_rows` may meet in the documents' stored reads, the gate and
+#: the requirements (a lookup or index, a missing row, a bad value, a division, a stored pattern). Named,
+#: not a bare `Exception` (no noqa): the rows are advisory, so any of these serves None (not served).
+_ROW_FAULTS = (DatabaseError, ObjectDoesNotExist, LookupError, ValueError, AttributeError, TypeError,
+               ImportError, ArithmeticError, re.error)
 
 
 class ServesTheDetailBlocks:
@@ -267,11 +283,45 @@ class ServesTheDetailBlocks:
 
     def get_consent_blockers(self, obj):
         """The exact gate that must clear before a shortlisted student can submit — the SAME
-        list the consent POST enforces (missing/mismatched docs, offer-not-official, an
-        incomplete section, an IC identity issue). Lets the cockpit answer "why can't this
-        student submit yet?" instead of the owner guessing. Empty = ready to submit."""
-        from ..services import consent_blockers
-        return consent_blockers(obj)
+        list the consent POST enforces (an incomplete section, a red Identity / Academic / Pathway card
+        (#90 P2c), an income document, our IC service down). Lets the cockpit answer "why can't this
+        student submit yet?" instead of the owner guessing. Empty = ready to submit. The gate reads the
+        verdict this serializer already built (``_verdict``), so no second engine run."""
+        return list(self._consent_codes(obj))
+
+    def _consent_codes(self, obj):
+        """`consent_blockers` ONCE per serialised application (kept on THIS serializer, as `_completeness`
+        is): `consent_blockers` and `required_doc_rows` share it, so the Documents panel reads the very
+        answer the gate gives at no extra query (#90 P2e review round 4)."""
+        cache = self.__dict__.setdefault('_consent_codes_by_obj', {})
+        if id(obj) not in cache:
+            from ..services import consent_blockers
+            self._verdict(obj)
+            cache[id(obj)] = tuple(consent_blockers(obj))
+        return cache[id(obj)]
+
+    def get_ai_card_notes(self, obj):
+        """Request #90 P2c: the rows under the Identity, Academic and Pathway cards (``card_notes``):
+        Found / Needed / "To make it Certain", as codes. Certain cards have no row."""
+        from ..card_notes import card_notes
+        from ..services.consent_blockers import FAIL_SOFT_ERRORS
+        verdict = self._verdict(obj)
+        try:
+            return card_notes(obj, verdict)
+        except FAIL_SOFT_ERRORS:  # P2c review r1 finding 4: the notes are advisory, never a 500
+            import logging
+            logging.getLogger('apps.scholarship.services').exception(
+                'officer detail: card notes failed for application %s', obj.pk)
+            return []
+
+    def get_required_doc_rows(self, obj):
+        """Request #90 P2e: every required document for the Documents panel (``required_doc_rows``)."""
+        try:
+            return required_doc_rows(obj, codes=self._consent_codes(obj))
+        except _ROW_FAULTS:
+            # Advisory rows, never a 500. None (not []) = "not served": the drawer falls back to its own rows.
+            logger.exception('officer detail: required doc rows failed for application %s', obj.pk)
+            return None
 
     def get_nudge(self, obj):
         """The "you haven't submitted yet" reminder state for the cockpit button — applicable /

@@ -2,6 +2,7 @@
  * Uploading a document, every per-document check the reader returns for it, the document
  * help coach, referees, and the consent record.
  */
+import type { CardNote } from './cardNotes'
 import { apiRequest } from './client'
 import type { ApiOptions } from './client'
 import { uploadContentType } from '../uploadContentType'
@@ -423,6 +424,9 @@ export interface ConsentStatus {
   // readable and matching the student's name/NRIC. The FE renders these as a
   // checklist and keeps the consent button disabled until the list is empty.
   blockers: string[]
+  /** Request #90 P2c: the rows under the Identity, Academic and Pathway cards (codes; the screens word
+   *  them). Before submit only; empty after submit or for a Certain card. Optional for an older API. */
+  card_notes?: CardNote[]
 }
 
 export async function signUploadDocument(

@@ -43,7 +43,9 @@ jest.mock('@/lib/api', () => ({
   sendPhoneVerification: jest.fn(), checkPhoneVerification: jest.fn(),
 }))
 jest.mock('@/components/AppHeader', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/components/SchoolSelect', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/SchoolSelect', () => ({ __esModule: true,
+  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) =>
+    <input aria-label="school-select" value={value} onChange={(e) => onChange(e.target.value)} /> }))
 jest.mock('@/components/FamilyRosterFields', () => ({ __esModule: true, default: () => <div data-testid="roster" /> }))
 jest.mock('@/components/Toggle', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/profile/LazyGuardianContactSection', () => ({ __esModule: true, default: () => null }))
@@ -246,17 +248,30 @@ describe('identity section', () => {
     await mount()
     editSection(0)
     fireEvent.change(screen.getByLabelText('profile.name'), { target: { value: 'A NEW NAME' } })
+    fireEvent.click(screen.getByText('onboarding.male'))
     profileMock.mockResolvedValue({ ...BASE, name_locked: true })       // what the re-load finds
     await save()
     await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(2))
     expect(updateMock.mock.calls[0][0]).toHaveProperty('name', 'A NEW NAME')
-    const retry = updateMock.mock.calls[1][0]
-    expect(retry).not.toHaveProperty('name')
-    expect(retry).toMatchObject({ address: '12 Jalan A', contact_phone: '012-345 6789' })   // the rest rides
+    expect(updateMock.mock.calls[1][0]).toEqual({ gender: 'male' })   // Data Safety S2: only the changes, no name
     await waitFor(() => expect(mockToast.showToast).toHaveBeenCalledWith('profile.nameLockedOthersSaved', 'error'))
     editSection(0)
     expect((screen.getByLabelText('profile.name') as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByLabelText('profile.name') as HTMLInputElement).value).toBe('TEST STUDENT')
+  })
+
+  // Data Safety S2, doubt 1: when the name was the only change there is nothing else to save, so no
+  // empty retry and no "other changes saved": the student is told the name is held, and it re-loads.
+  it('a refused name that was the only change is not retried and never reads as saved', async () => {
+    updateMock.mockRejectedValueOnce(Object.assign(new Error('403'), { bodyCode: 'name_locked' }))
+    await mount()
+    editSection(0)
+    fireEvent.change(screen.getByLabelText('profile.name'), { target: { value: 'A NEW NAME' } })
+    profileMock.mockResolvedValue({ ...BASE, name_locked: true })
+    await save()
+    await waitFor(() => expect(mockToast.showToast).toHaveBeenCalledWith('profile.nameLockedContact', 'error'))
+    expect(updateMock).toHaveBeenCalledTimes(1)
+    expect(mockToast.showToast).not.toHaveBeenCalledWith('profile.nameLockedOthersSaved', 'error')
   })
 
   it('a refusal with no name sent is said, and not retried', async () => {
@@ -328,7 +343,7 @@ describe('identity section', () => {
     })
   })
 
-  it('saves the whole profile payload without the nric, then refreshes and leaves the editor', async () => {
+  it('saves only what changed (Data Safety S2), never the nric, then refreshes and leaves the editor', async () => {
     await mount()
     editSection(0)
     fireEvent.change(screen.getAllByRole('textbox').find(el => (el as HTMLInputElement).value === 'TEST STUDENT')!,
@@ -336,12 +351,7 @@ describe('identity section', () => {
     await save()
     await waitFor(() => expect(updateMock).toHaveBeenCalled())
     const body = updateMock.mock.calls[0][0]
-    expect(body).toMatchObject({
-      name: 'NEW NAME', gender: 'female', nationality: 'malaysian', preferred_state: 'Kedah',
-      address: '12 Jalan A', postal_code: '08000', household_income: 2500, household_size: 5,
-      angka_giliran: 'AB123C456', school: 'SMK Test', contact_email: 'c@example.com',
-    })
-    expect(body).not.toHaveProperty('nric')
+    expect(body).toEqual({ name: 'NEW NAME' })     // a stale tab never resends the unchanged fields
     expect(updateMock.mock.calls[0][1]).toEqual({ token: 'tkn' })
     await waitFor(() => expect(mockAuth.refreshProfile).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByText('profile.save')).toBeNull())
@@ -464,9 +474,8 @@ describe('family section', () => {
     fireEvent.change(screen.getByDisplayValue('5'), { target: { value: '6' } })
     await save()
     await waitFor(() => expect(updateMock).toHaveBeenCalled())
-    expect(updateMock.mock.calls[0][0]).toMatchObject({
-      household_size: 6, household_income: 2500, father_name: 'Ravi', father_occupation_other: 'Driver',
-    })
+    // Data Safety S2: only what changed; the unchanged roster is not resent.
+    expect(updateMock.mock.calls[0][0]).toEqual({ household_size: 6 })
   })
 
   it('shows the read-only family summary with the profession', async () => {
@@ -499,12 +508,21 @@ describe('application section', () => {
     expect(updateMock).not.toHaveBeenCalled()
   })
 
-  it('a School is sent on Save', async () => {
+  it('a changed School is sent on Save', async () => {
+    await mount({ school: 'SMK Contoh' })
+    editSection(4)
+    fireEvent.change(screen.getByLabelText('school-select'), { target: { value: 'SMK Lain' } })
+    await save()
+    await waitFor(() => expect(updateMock).toHaveBeenCalled())
+    expect(updateMock.mock.calls[0][0]).toEqual({ school: 'SMK Lain' })
+  })
+
+  it('an unchanged School is not resent (Data Safety S2: a stale tab never resends it)', async () => {
     await mount({ school: 'SMK Contoh' })
     editSection(4)
     await save()
     await waitFor(() => expect(updateMock).toHaveBeenCalled())
-    expect(updateMock.mock.calls[0][0]).toMatchObject({ school: 'SMK Contoh' })
+    expect(updateMock.mock.calls[0][0]).not.toHaveProperty('school')
   })
 
   it('uppercases, drops spaces and cuts Angka Giliran to eleven characters (the STPM shape fits)', async () => {
@@ -526,14 +544,12 @@ describe('application section', () => {
     expect(screen.getByTestId('pathway-picker')).toBeTruthy()
   })
 
-  it('saves the plans fields in snake shape', async () => {
+  it('unchanged plans are not resent (Data Safety S2; the snake shape is pinned in profilePayload.test)', async () => {
     await mount({ pathway_certainty: 'sure', chosen_pathway: 'degree', pre_u_track: 'x' })
     editSection(4)
     await save()
     await waitFor(() => expect(updateMock).toHaveBeenCalled())
-    expect(updateMock.mock.calls[0][0]).toMatchObject({
-      pathway_certainty: 'sure', chosen_pathway: 'degree', pre_u_track: 'x', pathways_considered: [],
-    })
+    expect(updateMock.mock.calls[0][0]).not.toHaveProperty('pathway_certainty')
   })
 })
 

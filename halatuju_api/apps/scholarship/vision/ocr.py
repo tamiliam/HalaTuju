@@ -261,8 +261,9 @@ SALARY_MAX_PAGES = 3
 
 def _with_later_pages(doc, image: bytes, page1_text, read) -> dict:
     """The later pages of a scanned salary slip PDF: ``{pages_text, pages_read, pages_failed, pages_at}``, or ``{}`` (any
-    other type, a page 1 that read nothing, a one-page file, or (v3a) a page 1 the salary model does not read as
-    not_salary, since only then may a later page decide: no further call). ``pages_text`` is page 1's text joined
+    other type, a page 1 that read nothing, a one-page file, or (v3a) a page 1 that decides alone: no further call. A
+    later page may decide only when page 1 reads not_salary or, since 1.6.0, is itself a payment voucher:
+    `salary_doc.later_pages_count`). ``pages_text`` is page 1's text joined
     (`salary_doc.PAGE_BREAK`, page order) with pages 2 to `SALARY_MAX_PAGES`, each read by ``read(png)`` (one Vision
     call). A later page that fails to render, errs or reads nothing is left out and counted in ``pages_failed`` (a
     failed render ends the pages there: `pdf_page_pngs`). ``pages_at`` (v3a) is the PDF page number of each text
@@ -270,8 +271,8 @@ def _with_later_pages(doc, image: bytes, page1_text, read) -> dict:
     if getattr(doc, 'doc_type', None) != 'salary_slip' or not (page1_text or '').strip():
         return {}
     from .. import pdf_pages
-    from ..genuineness.salary_doc import PAGE_BREAK, salary_genuineness
-    if salary_genuineness(page1_text).get('status') != 'not_salary':
+    from ..genuineness.salary_doc import PAGE_BREAK, later_pages_count
+    if not later_pages_count(page1_text):
         return {}
     count = pdf_pages.pdf_page_count(image)
     if count <= 1:

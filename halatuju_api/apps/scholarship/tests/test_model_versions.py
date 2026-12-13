@@ -149,6 +149,9 @@ _TICKS_CUT_OFF = (
 
 _P2F1_REPORT_ONLY = ('Report only (request #90 P2f1, shadow): card_chips.income_doc_payload / income_chip_rows '
                      'are called by band_shift_report alone, never by the verdict; they join the files at P2f2.')
+_P2F2B_REPORT_ONLY = ('Report only (request #90 P2f2b, shadow): income_engine.support_letter_proof and '
+                      'card_chips.income_card_input are called by tests alone today, never by the verdict, a '
+                      'serializer or a gate; they join the files at the Income switch.')
 
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
@@ -186,6 +189,15 @@ _KNOWN_GAPS = {
             'doc_chips_income.py:v11_support_doc_rows',
             'doc_chips_relationship.py:v11_bc_rows', 'doc_chips_relationship.py:v11_guardianship_rows',
             'sgd_conversion.py:AdminApplicantDocumentSerializer')},
+        # Request #90 P2f2b-1 (shadow): support_letter_proof cleans the two names before comparing, as
+        # link_display.income_ic_display does. Only the report-only income adapter calls it; no verdict
+        # path does. Scoped to identity_checks.py only; joins the files when the income chips reach a band.
+        'apps/scholarship/name_guard.py:clean_person_name via apps/scholarship/income_engine/identity_checks.py':
+            _P2F2B_REPORT_ONLY,
+        # Request #90 P2f2b-2 (shadow): income_card_input builds the Income card routes from the v11 row
+        # helpers. Only tests call it; no verdict path does. Scoped to card_chips.py only.
+        **{f'apps/scholarship/{dep} via apps/scholarship/card_chips.py': _P2F2B_REPORT_ONLY for dep in (
+            'doc_chips_income.py:v11_within_limit', 'doc_chips_relationship.py:v11_best_relationship')},
     },
     'results_doc': {
         'apps/courses/public.py:*': _COURSES,
@@ -197,6 +209,7 @@ _KNOWN_GAPS = {
         **{f'{_G}/declaration_doc.py:{n} via {_APPROVAL_PIN}': _OTHER_MODELS_FILE for n in (
             'DECLARATION', 'income_doc_genuineness')},
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
+        f'apps/scholarship/vision/higher_pages.py:add_later_pages via {_HIGHER_PIN}': _OWN_MODEL,
         **_GEN_AI_ERRORS,
     },
     'school_leaving_doc': {f'{dep} via {_MISFILED_AS_PIN}': _NOT_REACHED_FROM_MISFILED_AS
@@ -221,6 +234,14 @@ _KNOWN_GAPS = {
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
         f'{_VISION}:_is_pdf': _TRANSPORT,
         'apps/scholarship/pdf_pages.py:*': _TRANSPORT,
+    },
+    'higher_pages': {   # the same shared call and page preparation as semester_reader
+        f'{_VISION}:_call_gemini_json': _TRANSPORT,
+        f'{_VISION}:_is_pdf': _TRANSPORT,
+        **{f'apps/scholarship/pdf_pages.py:{n}': _TRANSPORT for n in (
+            'pdf_page_count', 'pdf_page_pngs', '_checked', '_render')},
+        f'{_VISION}:extract_document_fields via {_HIGHER_PIN}': _FIELD_READER,
+        f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
     },
     'semester_reader': {   # semester method Phase 1: the same shared call and page preparation as offer_reader
         f'{_VISION}:_call_gemini_json': _TRANSPORT,

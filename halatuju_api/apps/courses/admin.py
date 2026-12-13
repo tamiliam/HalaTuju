@@ -2,6 +2,8 @@
 Django Admin configuration for courses app.
 """
 from django.contrib import admin
+
+from . import student_delete_guard
 from .models import (
     FieldTaxonomy,
     Course, CourseRequirement, CourseTag,
@@ -71,6 +73,15 @@ class StudentProfileAdmin(admin.ModelAdmin):
     readonly_fields = ['created_at', 'updated_at']
     # Bumi coverage Sprint B: the Bumiputera answer is course-guide only — staff never see it.
     exclude = ['bumiputera']
+
+    def get_deleted_objects(self, objs, request):
+        """Data Safety S3 review round 1 (finding 3): a protected student (`student_delete_guard`)
+        is listed as PROTECTED, so the delete page and the bulk action both refuse it (the model's
+        own guard stops every other path)."""
+        deleted, counts, perms_needed, protected = super().get_deleted_objects(objs, request)
+        refused = [f'{obj}: {refusal["error"]}' for obj in objs
+                   for refusal in [student_delete_guard.delete_refusal(obj)] if refusal]
+        return deleted, counts, perms_needed, list(protected) + refused
 
 
 @admin.register(SavedCourse)

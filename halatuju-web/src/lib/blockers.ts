@@ -35,13 +35,12 @@ export function parseBlocker(raw: string): { code: string; member: string } {
   return { code, member }
 }
 
-/** The wizard step a blocker belongs to — drives the "currently stuck at" line. */
+/** The wizard step a blocker belongs to: a form step, or `documents` for everything else. */
 export type BlockerStep = 'quiz' | 'story' | 'funding' | 'documents'
 
 // Only the section codes map to an earlier step. EVERYTHING else the consent gate can emit
-// (missing / mismatched / unreadable documents, the household-income section, IC identity)
-// is resolved in the Documents step — so `documents` is the default, and a code we don't
-// know yet still lands somewhere sensible rather than breaking the line.
+// (a red card, the income documents, our own "try later" blocks) is resolved in the Documents
+// step, so `documents` is the default, and a code we don't know yet still lands somewhere sensible.
 const STEP_OF: Record<string, BlockerStep> = {
   quiz_incomplete: 'quiz',
   story_incomplete: 'story',
@@ -54,15 +53,57 @@ export function stepOf(code: string): BlockerStep {
   return STEP_OF[code] || 'documents'
 }
 
-const STEP_ORDER: BlockerStep[] = ['quiz', 'story', 'funding', 'documents']
+// ── Request #90 P2d2: the box counts the red cards (key doc v1.2, "The Blockers box") ─────────
+// The consent gate blocks on a red Identity, Academic or Pathway card with one code per card
+// (`card_blocks.py`, served since P2c). The box does not list them: it says how many cards are
+// in each red band, names them and sends the officer to the cards ("See the cards"), where the
+// rows under the tiles say what was found and what is needed. Income keeps its document lines
+// until Sprint 3 (P2f2d1 adds the Income card's codes here).
 
-/**
- * The EARLIEST step still holding the student up — where the officer should send them
- * first (they walk the wizard in order). Null when there are no blockers.
- */
-export function stuckStep(codes: string[]): BlockerStep | null {
-  const steps = new Set((codes || []).map((c) => stepOf(parseBlocker(c).code)))
-  return STEP_ORDER.find((s) => steps.has(s)) || null
+/** The two red bands, in the order the box names them. Keys of `admin.scholarship.verdict.band`. */
+export type RedBand = 'unverifiable' | 'ruleNotMet'
+const RED_BAND_ORDER: readonly RedBand[] = ['unverifiable', 'ruleNotMet']
+/** The cards in tile order. Keys of `admin.scholarship.verdict.fact`. */
+const CARD_ORDER: readonly string[] = ['identity', 'academic', 'pathway']
+
+/** Each card code the gate can send: its card and its red band (`card_blocks.py`). */
+export const CARD_BLOCK_CODES: Readonly<Record<string, { card: string; band: RedBand }>> = {
+  identity_unverifiable: { card: 'identity', band: 'unverifiable' },
+  academic_unverifiable: { card: 'academic', band: 'unverifiable' },
+  academic_rule_not_met: { card: 'academic', band: 'ruleNotMet' },
+  pathway_unverifiable: { card: 'pathway', band: 'unverifiable' },
+  pathway_rule_not_met: { card: 'pathway', band: 'ruleNotMet' },
+}
+
+export function isCardBlock(raw: string): boolean {
+  return Object.prototype.hasOwnProperty.call(CARD_BLOCK_CODES, parseBlocker(raw).code)
+}
+
+/** The box's three parts: the unfinished form steps, the red cards by band, and every other
+ *  document line (income, our own "try later" blocks, a code not known yet), in served order. */
+export interface BlockerGroups {
+  formSteps: string[]
+  cardBands: Array<{ band: RedBand; cards: string[] }>
+  documents: string[]
+}
+
+export function groupBlockers(codes: string[] | null | undefined): BlockerGroups {
+  const list = codes || []
+  const formSteps = list.filter((c) => stepOf(parseBlocker(c).code) !== 'documents')
+  const cardBands = RED_BAND_ORDER.map((band) => ({
+    band,
+    cards: CARD_ORDER.filter((card) => list.some((c) => {
+      const hit = CARD_BLOCK_CODES[parseBlocker(c).code]
+      return !!hit && hit.card === card && hit.band === band
+    })),
+  })).filter((g) => g.cards.length > 0)
+  const documents = list.filter((c) => stepOf(parseBlocker(c).code) === 'documents' && !isCardBlock(c))
+  return { formSteps, cardBands, documents }
+}
+
+/** i18n key of one unfinished form step ("Quiz: not finished."). */
+export function formStepLabelKey(code: string): string {
+  return `admin.scholarship.blockers.formStep.${parseBlocker(code).code}`
 }
 
 /**

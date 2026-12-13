@@ -187,11 +187,15 @@ class TestADeletionReAsks(_Case):
         self._delete(doc)
         self.assertEqual(self._ticket('offer_letter_missing').status, 'resolved')
 
-    def test_deleting_an_ic_returns_her_to_the_form_instead(self):
+    def test_an_ic_cannot_be_removed_after_submit(self):
+        # Data Safety S3 (F7): this Remove used to un-submit her. An IC is now replaced, not removed,
+        # so the Remove is refused, she stays submitted and the ticket her upload closed stays closed.
         doc = self._closed_by_an_upload('ic', 'ic_missing')
-        self._delete(doc)
+        with patch('apps.scholarship.storage.delete_objects', return_value=True):
+            r = self.client.delete(f'/api/v1/scholarship/documents/{doc.id}/')
+        self.assertEqual((r.status_code, r.json()['code']), (409, 'compulsory_document_kept'))
         self.app.refresh_from_db()
-        self.assertEqual(self.app.status, 'shortlisted')          # un-submitted: the form asks
+        self.assertEqual(self.app.status, 'profile_complete')
         self.assertEqual(self._ticket('ic_missing').status, 'resolved')
 
 

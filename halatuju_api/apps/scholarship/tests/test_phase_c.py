@@ -536,15 +536,19 @@ class TestStickyProfileCompleteRevert(PhaseCBase):
         app.refresh_from_db()
         self.assertEqual(app.status, 'interviewing')
 
-    def test_deleting_compulsory_doc_reverts_via_api(self):
+    def test_deleting_compulsory_doc_after_submit_is_refused_via_api(self):
+        # Data Safety S3 (F7): a submitted case's IC can be replaced, never removed, so the Remove
+        # that used to un-submit her is refused and she stays submitted. (The revert itself is still
+        # covered above, for an edit that does reach it.)
         app = self._confirmed()
         ic = ApplicantDocument.objects.get(application=app, doc_type='ic')
         self._auth(STUDENT)
         r = self.client.delete(f'/api/v1/scholarship/documents/{ic.id}/')
-        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'compulsory_document_kept')
         app.refresh_from_db()
-        self.assertEqual(app.status, 'shortlisted')
-        self.assertIsNone(app.profile_completed_at)
+        self.assertEqual(app.status, 'profile_complete')
+        self.assertTrue(ApplicantDocument.objects.filter(pk=ic.pk).exists())
 
 
 class TestWhoTheInterviewIsCreditedTo(TestCase):

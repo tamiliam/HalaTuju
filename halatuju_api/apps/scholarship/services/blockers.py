@@ -1,5 +1,7 @@
 """
-Everything that can stop a case: identity, income, offer, red and unreadable docs.
+Everything that can stop a case: identity, income, offer, red and unreadable docs. Since request #90 P2c the
+Identity, Academic and Pathway documents block through their cards (``card_blocks``); the red and unreadable
+blockers here read the income documents only.
 
 Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
@@ -261,7 +263,10 @@ def _unmatched_str_asks(application, *, ic_asked):
 
 
 def _offer_blocks(application):
-    """Whether the offer should BLOCK submission: ONLY when it is scored ``not_offer_letter`` — a FAIL
+    """RETIRED from the consent gate by request #90 P2c (the Pathway CARD blocks now, and the STPM exemption
+    below is gone from the gate: owner ruling Q3). Kept only for ``eval/offer_s6_dry_run``.
+
+    Whether the offer should BLOCK submission: ONLY when it is scored ``not_offer_letter`` — a FAIL
     for the bursary (owner ruling 1, 2026-11-01; offer exact-read S6, ``pathway_engine.offer_fails``).
     A ``suspect`` offer NEVER blocks (ruling 8: the student is told it is not an offer letter and urged
     to upload hers; Check 2 or a reviewer can ask for it). An offer that is missing / genuine / UNKNOWN
@@ -339,8 +344,6 @@ def document_red_blockers(application, per_doc=False):
     bills (soft hardship signal) are deliberately NOT gated. Returns blocker codes; `per_doc` returns
     [(live document, code)] instead (H6 fix round 3: which COPY holds the student)."""
     from .. import income_engine
-    from ..academic_engine import student_slip_check
-    from ..pathway_engine import student_offer_check
     from ..doc_red_keys import person_red     # the person-red keys' one home (TD-110)
     codes = []
     # #4 (2026-06-11): a person-mismatch on an income PROOF only hard-blocks when that proof is
@@ -357,40 +360,16 @@ def document_red_blockers(application, per_doc=False):
     # established, every OTHER income-document error -- an extraneous misread second-parent IC on a
     # clean salary cluster (#19), or the OTHER parent's IC cross-checked against a single-recipient
     # STR and 'mismatching' meaninglessly (#28) -- becomes a soft Check-2 follow-up, not a
-    # submission blocker. The student's OWN identity/academic/pathway reds (results_slip /
-    # offer_letter) still always block -- they're not income-cluster docs.
+    # submission blocker. The student's OWN identity/academic/pathway documents block through their
+    # CARDS since #90 P2c, not here.
     income_ok = income_engine.income_established(application)
-    # Third results route S3a (D9): a results upload blocks only when it is the REQUIRED one — the
-    # SPM slip of a higher-results applicant is optional and never a blocker; the reviewer still
-    # sees its chips. `higher_results` carries the same identity red (a slip in another name).
-    asked = requirements.required_documents(application)
-
     for doc in live_docs(application):
         dt = doc.doc_type
         if income_ok and dt in _INCOME_CLUSTER_DOC_TYPES:
             continue
-        if dt in ('results_slip', 'higher_results') and dt not in asked:
-            continue
-        if dt == 'higher_results':
-            from ..academic_engine import _slip_name_status
-            if _slip_name_status(doc) == 'mismatch':
-                codes.append((doc, 'higher_results_name_mismatch'))
-        elif dt == 'results_slip':
-            chk = student_slip_check(doc)
-            if chk.get('name') == 'mismatch':
-                codes.append((doc, 'results_slip_name_mismatch'))      # identity red -> still hard-blocks
-            # A GRADE / subject mismatch is NO LONGER a hard submission block (owner 2026-07-08):
-            # the slip is the authoritative record and the officer sees the exact discrepancy in
-            # the cockpit (the slip-check chip), so it is reconciled at review / interview rather
-            # than walling the student out of submitting -- a student who simply under-typed a
-            # grade (#48: typed G, slip E) must not be trapped. The student's coach still names
-            # the diff and links to the grades page so they can correct it if they wish.
-        elif dt == 'offer_letter':
-            # Name / IC are hard identity reds; the pathway-clash is a SOFT "is this
-            # where you're going?" signal and is deliberately not gated here.
-            if person_red(dt, student_offer_check(doc)):
-                codes.append((doc, 'offer_letter_mismatch'))
-        elif dt == 'parent_ic':
+        # Request #90 P2c: the results slip, the higher results and the offer letter are no longer gated
+        # here; their CARD blocks when it is red (``card_blocks``), a red chip alone does not.
+        if dt == 'parent_ic':
             chk = income_engine.student_income_ic_check(doc)
             if person_red(dt, chk):
                 codes.append((doc, _parent_ic_red_code(chk)))
@@ -444,23 +423,12 @@ def document_unreadable_blockers(application, per_doc=False):
     2026-10-24; before it, ANY extraction error — Gemini's prepaid credit running out included —
     was stored as 'unreadable' and blocked here, although this docstring already claimed
     otherwise. Returns blocker codes; `per_doc` returns [(live document, code)] (H6 fix round 3)."""
-    from ..academic_engine import student_slip_check
-    from ..pathway_engine import student_offer_check
     from ..income_engine import (income_cluster_advice, effective_working_members,
                                 _member_ic_doc, relationship_doc_for, student_income_ic_check)
     codes = []
-    asked = requirements.required_documents(application)      # S3a (D9): only the REQUIRED upload
-    slip = latest_doc(application, 'results_slip') if 'results_slip' in asked else None
-    if slip and student_slip_check(slip).get('name') == 'unreadable':
-        codes.append((slip, 'results_slip_unreadable'))
-    from ..higher_results import higher_doc, student_higher_check   # M4b: the upload the verdict reads
-    higher = higher_doc(application) if 'higher_results' in asked else None
-    if higher is not None:
-        if student_higher_check(higher).get('readable') is False:
-            codes.append((higher, 'higher_results_unreadable'))
-    offer = latest_doc(application, 'offer_letter')
-    if offer and student_offer_check(offer).get('name') == 'unreadable':
-        codes.append((offer, 'offer_letter_unreadable'))
+    # Request #90 P2c: an unreadable results slip, higher results or offer letter is no longer gated
+    # here: it costs its CARD the points (a missing must-have counts every chip red) and the red card
+    # blocks (``card_blocks``).
     # Income cluster — per earner.
     route = (getattr(application, 'income_route', '') or '').strip()
     if route == 'str':

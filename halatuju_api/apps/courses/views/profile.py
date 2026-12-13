@@ -1,11 +1,12 @@
 """The student profile: read, update and the login-time sync."""
+from django.db import transaction
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from halatuju.middleware.supabase_auth import SupabaseIsAuthenticated
 from ..bumiputera import foreign_never_bumi, nationality_payload
-from .. import results_switch
+from .. import blank_guard, profile_sync_rule, results_switch
 from ..exam_questions import results_held, third_route_payload
 from ..models import StudentProfile
 from ..serializers import ProfileUpdateSerializer
@@ -20,6 +21,19 @@ def _scholarship_public():
     one never runs at app-load."""
     from apps.scholarship import public as scholarship_public
     return scholarship_public
+
+
+def _save_and_note(serializer, overrides):
+    """Save the profile, then the reviewer's note on an unlocked profile-side clear of held results
+    (Data Safety S3 review round 1, finding 5: on any scored, not-yet-Submitted application, through
+    the scholarship door). Review round 2 (item 6): ONE transaction, so the clear never lands without
+    its note; the door locks each application row for its notes' read-modify-write."""
+    with transaction.atomic():
+        profile = serializer.save(**overrides)
+        note = getattr(serializer, 'results_switch_note', None)
+        if note:
+            _scholarship_public().note_profile_switch(profile, **note)
+    return profile
 
 
 def _family_list_errors(profile, validated, open_app=None):
@@ -37,6 +51,34 @@ def _family_list_errors(profile, validated, open_app=None):
             validated['other_family_members'] = family.tidy_member_names(
                 validated['other_family_members'])
     return errors
+
+
+#: Data Safety S2 (F5): the `PUT /profile/` fields a blank may never overwrite once answered. The
+#: school and pre-U place keep their own guard (`results_switch.keep_stored_on_blank`, the same rule).
+_PUT_GUARDED = (
+    'name', 'gender', 'nationality', 'preferred_state', 'preferred_call_language', 'address',
+    'postal_code', 'city', 'contact_email', 'contact_phone', 'household_income', 'household_size',
+    'angka_giliran',
+)
+#: D2: the optional profile answers a save may clear, and only by naming them in ``clear_fields``.
+_PUT_CLEARABLE = frozenset({'contact_email', 'angka_giliran'})
+
+
+def _drop_blank_overwrites(profile, data, raw):
+    """Data Safety S2 (F5, F16): drop from the PUT's validated ``data`` every blank that would
+    overwrite a saved answer (`blank_guard`), unless the field is optional and named in the explicit
+    clear flag (read from the ``raw`` payload). A parent's "other job" text clears when that parent's
+    job is no longer 'other'; a new pathway makes its old dependants clearable on the profile, and
+    they clear only when the save names them too (review round 2; the copy to an application keeps
+    its offer guards). Used by PUT and by every sync source. Returns the clear names the roster /
+    pathway copies honour."""
+    family = _scholarship_public()
+    derived = blank_guard.pathway_clears(profile, data)     # profile only: the offer guards stand
+    clear = blank_guard.requested_clears(raw) | blank_guard.occupation_other_clears(profile, data)
+    blank_guard.drop_blank_overwrites(
+        profile, data, _PUT_GUARDED + family.GUARDED_ROSTER_FIELDS + family.PROFILE_PATHWAY_FIELDS,
+        _PUT_CLEARABLE | family.ROSTER_CLEARABLE | family.PATHWAY_CLEARABLE | derived, clear)
+    return clear
 
 
 class ProfileView(APIView):
@@ -282,9 +324,15 @@ class ProfileView(APIView):
         # The open application the roster/pathway copy below writes to, read BEFORE anything is
         # saved: a copy that would empty its filled family list after submit refuses the whole PUT.
         open_app = self._open_application(profile, serializer.validated_data)
+        # Data Safety S2 review round 2 (F10): complete BEFORE anything is saved, so the copy below
+        # un-submits only a case this save took from complete to incomplete, never an old gap.
+        was_complete = open_app is not None and _scholarship_public().is_complete_submission(open_app)
         family_errors = _family_list_errors(profile, serializer.validated_data, open_app)
         if family_errors:
             return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
+        # Data Safety S2 (F5): after the family rule (an emptied list is still refused whole, with its
+        # message), before anything is saved: a blank never overwrites a saved answer.
+        clear = _drop_blank_overwrites(profile, serializer.validated_data, request.data)
 
         # #67 scope 3 (D3): once the IC lock is on, the name may change only to the card's own.
         # Refused whole (nothing saved), like a locked NRIC — the screen shows the padlock note.
@@ -298,19 +346,26 @@ class ProfileView(APIView):
             overrides['name'] = identity.student_name_to_store(
                 profile, serializer.validated_data['name'])
 
+        # Data Safety S4 (F17): one trace row for this save (field names, never values).
+        trace = _scholarship_public().write_trace.for_profile(profile, 'profile_put', 'page')
+
         # Capture old contact values before save
         old_contact_email = profile.contact_email
         old_contact_phone = profile.contact_phone
 
         # Sprint B: a foreign student is never Bumiputera (`bumiputera.foreign_never_bumi`).
         overrides.update(foreign_never_bumi(profile, serializer.validated_data))
-        profile = serializer.save(**overrides)
+        profile = _save_and_note(serializer, overrides)
 
-        # Reset verification when contact details actually change
-        if 'contact_email' in serializer.validated_data and profile.contact_email != old_contact_email:
+        # Reset verification when contact details actually change. Data Safety S3 (F5): compared
+        # normalised, so the same address or number sent again keeps "verified".
+        contact = _scholarship_public().contact_change
+        if ('contact_email' in serializer.validated_data
+                and contact.email_changed(old_contact_email, profile.contact_email)):
             profile.contact_email_verified = False
             profile.save(update_fields=['contact_email_verified'])
-        if 'contact_phone' in serializer.validated_data and profile.contact_phone != old_contact_phone:
+        if ('contact_phone' in serializer.validated_data
+                and contact.phone_changed(old_contact_phone, profile.contact_phone)):
             profile.contact_phone_verified = False
             profile.save(update_fields=['contact_phone_verified'])
 
@@ -332,21 +387,30 @@ class ProfileView(APIView):
         pathway_changed = any(f in vd for f in PROFILE_PATHWAY_FIELDS)
         if family_changed or pathway_changed:
             if open_app is not None:
+                trace.watch(open_app, list(PROFILE_FAMILY_FIELDS + PROFILE_PATHWAY_FIELDS) + ['first_in_family'],
+                            prefix='application.')
                 fields = []
                 if family_changed:
                     # A stale old page on a version 2 application leaves its split and members;
                     # a version 1 profile never overwrites a version 2 application's split.
                     copy_fields = scholarship_public.roster_fields_to_copy(vd, profile, open_app)
-                    copy_family_roster(profile, open_app, copy_fields); fields += list(copy_fields)
+                    copy_family_roster(profile, open_app, copy_fields, clear)
+                    fields += list(copy_fields)
                     # Family list P1: first-in-family is DERIVED from the roster, as on the
                     # application door; a /profile edit must not leave it stale.
                     if scholarship_public.has_structured_roster(open_app):
                         open_app.first_in_family = scholarship_public.derive_first_in_family(open_app)
                         fields.append('first_in_family')
                 if pathway_changed:
-                    copy_pathway(profile, open_app); fields += list(PROFILE_PATHWAY_FIELDS)
+                    copy_pathway(profile, open_app, clear); fields += list(PROFILE_PATHWAY_FIELDS)
                 open_app.save(update_fields=fields)
+                # Data Safety S2 (F10): as on the application door, a submitted case the copy left
+                # incomplete goes back to the wizard; only one that was complete before this save
+                # (review round 2: never for a gap that was already there).
+                if was_complete:
+                    scholarship_public.revert_if_profile_incomplete(open_app)
 
+        trace.flush()
         return Response({'message': 'Profile updated'})
 
     @staticmethod
@@ -392,30 +456,39 @@ class ProfileSyncView(APIView):
         # re-sign-in through the auth gate must not clobber it back to the Google handle.
         # Explicit edits still go through PUT /profile/, which is unaffected.
         data = request.data.copy()
+        source = profile_sync_rule.source_of(data)      # S1 v2: 'signin' / 'page' / 'unmarked'
         if (profile.name or '').strip():
             data.pop('name', None)
         elif 'name' in data:
             # #67 scope 3 (D3): a locked name is held to the card (silently, as above).
             if not _scholarship_public().identity.name_change_allowed(profile, data.get('name')):
                 data.pop('name', None)
+        # Data Safety S1 v2: the sign-in resend fills only; a page save goes as typed; unmarked = A.
+        data, kept = profile_sync_rule.filter_sync(profile, data, source)
+        profile_sync_rule.log_kept(kept, source)
 
-        serializer = ProfileUpdateSerializer(profile, data=data, partial=True)
+        serializer = ProfileUpdateSerializer(profile, data=data, partial=True,
+                                             context={'sync_source': source})
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         family_errors = _family_list_errors(profile, serializer.validated_data)   # family list P1
         if family_errors:
             return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
+        # Data Safety S2 review round 1: every source, as on PUT (a page or unmarked save too).
+        _drop_blank_overwrites(profile, serializer.validated_data, request.data)
 
+        trace = _scholarship_public().write_trace.for_profile(profile, 'profile_sync', source)   # S4 (F17)
         overrides = foreign_never_bumi(profile, serializer.validated_data)    # Sprint B
         if 'name' in serializer.validated_data:      # scope 3b (E6): the card's words, tidied
             overrides['name'] = _scholarship_public().identity.student_name_to_store(
                 profile, serializer.validated_data['name'])
-        profile = serializer.save(**overrides)
+        profile = _save_and_note(serializer, overrides)
 
         # A `?ref=` code the browser resends on EVERY sign-in: the REFERRAL PARTNER column only,
         # first touch, partner rows only — never the bursary's source (two columns, 2026-10-09).
         from .. import referral_links
         referral_links.apply_ref_code(profile, request.data.get('referral_source'))
+        trace.flush()
 
         return Response({
             'message': 'Profile synced',

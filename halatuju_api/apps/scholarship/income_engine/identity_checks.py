@@ -217,6 +217,39 @@ def student_income_ic_check(doc):
     }
 
 
+def support_letter_proof(doc, chk):
+    """SHADOW (request #90 P2f2b; only card_chips' report-only income adapter calls it, no verdict,
+    serializer or gate does). Route 3: an informal earner is proved by a support letter, which
+    ``_cluster_proof_identity`` never reads, so the card's ``proof_*`` stay 'no_ref'. This compares
+    the earner's card (``chk``, the served ``income_ic_check``) with that member's latest live
+    ``income_support_doc``, in the shape ``student_income_ic_check`` / ``income_ic_display`` serve:
+    raw ``proof_*`` buckets, then display words ('match' on a raw or clean-name match, else
+    'no_ref'); a deferred read never shows a mismatch (TD-390). None when there is no member, no
+    letter, or the letter has not read as a real support document (its own chips say so; the card
+    stays grey 'not compared')."""
+    member = (chk or {}).get('member') or ''
+    if getattr(doc, 'doc_type', '') != 'parent_ic' or not member:
+        return None
+    letter = _cluster_docs(doc.application, member, 'income_support_doc').first()
+    vf = getattr(letter, 'vision_fields', None) if letter is not None else None
+    if not isinstance(vf, dict) or vf.get('student_verdict') != 'ok':
+        return None
+    from ..name_guard import clean_person_name
+    f = _doc_fields(letter)
+    name, nric = (chk.get('name') or '').strip(), (chk.get('nric') or '').strip()
+    p_name, p_nric = (f.get('name', '') or '').strip(), (f.get('nric', '') or '').strip()
+    raw = [_name_bucket(name, p_name), _nric_bucket(nric, p_nric)]
+    if chk.get('deferred'):
+        raw = ['no_ref' if s == 'mismatch' else s for s in raw]
+    shown = ['match' if s == 'match' else 'no_ref' for s in raw]
+    clean, p_clean = clean_person_name(name), clean_person_name(p_name)
+    if shown[0] != 'match' and clean and p_clean and _name_bucket(clean, p_clean) == 'match':
+        shown[0] = 'match'
+    return {'proof_kind': 'income_support_doc',
+            'proof_name_status': raw[0], 'proof_nric_status': raw[1],
+            'display_proof_name_status': shown[0], 'display_proof_nric_status': shown[1]}
+
+
 def parent_ic_reference(doc):
     """Request #59 (2026-11-05): what a PARENT's card (``parent_ic``) is compared with when the AI
     second opinion re-reads it (``vision._merge_ic_reads``) — that parent's OWN reference, never the

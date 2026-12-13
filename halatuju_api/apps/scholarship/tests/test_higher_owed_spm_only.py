@@ -363,8 +363,8 @@ class TestANeededHigherResultThatIsMissing(TestCase):
         self.assertEqual((f['status'], f['band'], f['points']), ('verified', 'certain', 0))
 
     def test_after_submit_a_frozen_required_slot_scores_the_same_and_adds_no_consent_block(self):
-        """After submit the band follows the same points (Can't verify); the consent gate never reads
-        the Academic band (key document line 623), so its only code here is the upload it always asked for."""
+        """After submit the band follows the same points (Can't verify); nothing new blocks after submit
+        (#90 P2c key doc v1.2: a submitted case gets no card code), so the gate adds no block either way."""
         from apps.scholarship.services.consent_blockers import consent_blockers
 
         def frozen(with_higher):
@@ -379,8 +379,7 @@ class TestANeededHigherResultThatIsMissing(TestCase):
         self.assertIn('higher_results_missing', _codes(f['unresolved']))
         self.assertEqual(f['band'], 'unverifiable')
         self.assertNotEqual(_academic(sent)['band'], 'unverifiable')
-        self.assertEqual(set(consent_blockers(missing)) - set(consent_blockers(sent)),
-                         {'higher_results_missing'})
+        self.assertEqual(set(consent_blockers(missing)) - set(consent_blockers(sent)), set())
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=True)

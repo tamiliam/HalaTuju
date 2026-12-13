@@ -254,16 +254,22 @@ class FamilyCompletenessTests(_AppBase):
         self._fill(app)
         self.assertNotIn('family_incomplete', consent_blockers(app))
 
-    def test_consent_blocks_on_results_slip_name_mismatch(self):
+    def test_consent_blocks_on_a_red_academic_card(self):
+        # #90 key doc v1.2: the slip's name mismatch no longer has its own code; it costs the Academic
+        # card points, and a red Academic card blocks as academic_unverifiable. (Was results_slip_name_mismatch.)
         from unittest.mock import patch
+        from apps.scholarship.fact_bands import CERTAIN, UNVERIFIABLE
         from apps.scholarship.models import ApplicantDocument
         from apps.scholarship.services import consent_blockers
         app = self._app()
         ApplicantDocument.objects.create(application=app, doc_type='results_slip', storage_path='x/r')
-        with patch('apps.scholarship.academic_engine._slip_name_status', return_value='mismatch'):
-            self.assertIn('results_slip_name_mismatch', consent_blockers(app))
-        with patch('apps.scholarship.academic_engine._slip_name_status', return_value='match'):
-            self.assertNotIn('results_slip_name_mismatch', consent_blockers(app))
+        for band, expect in ((UNVERIFIABLE, True), (CERTAIN, False)):
+            with patch('apps.scholarship.verdict_engine.build_verdict', return_value=[
+                    {'fact': 'academic', 'status': 'review', 'band': band, 'points': 8 if expect else 0,
+                     'evidence': [], 'unresolved': []}]):
+                codes = consent_blockers(app)
+            self.assertNotIn('results_slip_name_mismatch', codes)
+            self.assertEqual('academic_unverifiable' in codes, expect)
 
     def test_grandfathered_submitted_app_is_exempt(self):
         from django.utils import timezone
@@ -291,14 +297,15 @@ class ConsentRedGateTests(TestCase):
         ApplicantDocument.objects.create(application=app, doc_type=doc_type, storage_path='x')
         return app
 
-    def test_results_slip_name_mismatch_blocks_but_grades_do_not(self):
+    def test_results_slip_name_mismatch_no_longer_blocks_here_and_grades_never_did(self):
         from unittest.mock import patch
         from apps.scholarship.services import document_red_blockers
         app = self._app_with_doc('results_slip')
-        # Name mismatch = identity red → still hard-blocks consent.
+        # #90 P2c key doc v1.2: a red chip alone no longer blocks; the slip's name mismatch costs the
+        # Academic CARD points and a red card blocks (card_blocks), so this gate stays silent on the slip.
         with patch('apps.scholarship.academic_engine.student_slip_check',
                    return_value={'name': 'mismatch', 'subjects': 'match', 'results': 'match'}):
-            self.assertIn('results_slip_name_mismatch', document_red_blockers(app))
+            self.assertEqual(document_red_blockers(app), [])
         # Owner 2026-07-08: a GRADE/subject mismatch is now SOFT (the slip is authoritative and the
         # officer sees the exact diff) — it no longer blocks submission, only the coach + officer
         # chip flag it.
@@ -367,9 +374,10 @@ class ConsentRedGateTests(TestCase):
             self.assertEqual(document_red_blockers(app), [])
         with patch('apps.scholarship.pathway_engine.student_offer_check',
                    return_value={'name': 'mismatch', 'ic': 'match', 'pathway': 'match'}):
-            self.assertIn('offer_letter_mismatch', document_red_blockers(app))
+            # #90 P2c key doc v1.2: a red chip alone no longer blocks (the Pathway card does).
+            self.assertEqual(document_red_blockers(app), [])
 
-    def test_unreadable_slip_and_offer_block_but_pending_does_not(self):
+    def test_unreadable_slip_and_offer_no_longer_block_here_and_pending_never_does(self):
         from unittest.mock import patch
         from apps.scholarship.models import ApplicantDocument
         from apps.scholarship.services import document_unreadable_blockers
@@ -379,9 +387,9 @@ class ConsentRedGateTests(TestCase):
                    return_value={'name': 'unreadable', 'subjects': 'unreadable', 'results': 'unreadable'}), \
              patch('apps.scholarship.pathway_engine.student_offer_check',
                    return_value={'name': 'unreadable', 'ic': 'pending'}):
-            codes = document_unreadable_blockers(app)
-            self.assertIn('results_slip_unreadable', codes)
-            self.assertIn('offer_letter_unreadable', codes)
+            # #90 P2c key doc v1.2: an unreadable slip / offer costs its CARD the points and the red card
+            # blocks (card_blocks); this per-document gate no longer names them.
+            self.assertEqual(document_unreadable_blockers(app), [])
         # 'pending' (not processed yet / our OCR outage) must NOT block.
         with patch('apps.scholarship.academic_engine.student_slip_check',
                    return_value={'name': 'pending', 'subjects': 'pending', 'results': 'pending'}), \

@@ -68,6 +68,9 @@ TICKETS = {
 RESULTS_PAGE = {'stpm': '/onboarding/stpm-grades', 'matric': '/onboarding/higher-grades',
                 'asasi': '/onboarding/higher-grades', 'diploma': '/onboarding/higher-grades'}
 
+#: A label that names a CUMULATIVE figure — the only one a mismatch may be asserted against. A bare
+#: PNG / GPA is one semester's (review fix 7); an unlabelled number cannot be told apart.
+from .cgpa_labels import stored_label_is_cumulative
 #: The STPM subject names a slip prints, and the ONE matcher (typo-tolerant, 2026-11-07): `stpm_names`.
 from .stpm_names import _STPM_BY_NAME, _STPM_NAMES, _squash, stpm_key, stpm_keyed_rows  # re-exported
 
@@ -84,9 +87,6 @@ CGPA_TOLERANCE = 0.05
 #: STPM (C4, owner 2026-10-28): the PNGK is worked out from the grades and the print is two-place,
 #: so 0.01 (+ float slack) — the cockpit marks' figure too (`stpm_marks` imports it).
 STPM_CGPA_TOLERANCE = 0.01 + 1e-9
-#: A label that names a CUMULATIVE figure — the only one a mismatch may be asserted against. A bare
-#: PNG / GPA is one semester's (review fix 7); an unlabelled number cannot be told apart.
-_CUMULATIVE_LABEL = re.compile(r'PNGK|CGPA|KUMULATIF|CUMULATIVE|HIMPUNAN', re.IGNORECASE)
 
 
 def _as_cgpa(v):
@@ -304,6 +304,11 @@ def _stpm_exam_year(fields) -> str:
     return m.group(1) if m else ''
 
 
+def _actions_open(app) -> bool:
+    from .wrong_slip import actions_locked      # the doors' own lock (review round 2, finding 3)
+    return app is not None and not actions_locked(app)
+
+
 def student_higher_check(doc) -> dict:
     """The facts of ONE higher-results document against the student's own profile — the single
     source the Documents card, the gates and the Academic card read, so none can disagree.
@@ -341,7 +346,7 @@ def student_higher_check(doc) -> dict:
         cgpa_status = 'pending'
     elif abs(slip_cgpa - entered) <= (STPM_CGPA_TOLERANCE if kind_held == 'stpm' else CGPA_TOLERANCE):
         cgpa_status = 'match'
-    elif _CUMULATIVE_LABEL.search(str(f.get('cgpa_label') or '')):
+    elif stored_label_is_cumulative(f.get('cgpa_label')):
         cgpa_status = 'mismatch'
     else:
         cgpa_status = 'pending'       # a figure we cannot tell is cumulative: never a note (fix 7)
@@ -386,9 +391,9 @@ def student_higher_check(doc) -> dict:
         'mismatched': mismatched, 'unrecognised': unrecognised, 'uncertain': uncertain, 'extra': extra,
         'unchecked': unchecked, 'readable': readable, 'note': note, 'note_kind': note_kind,
         'note_path': RESULTS_PAGE.get(note_kind, ''),
-        # The note's two ACTIONS (move it / SPM only) are open only before the Step-4 Submit
-        # (review fix 1+2); after it the reviewer's own request route is the way.
-        'actions_open': getattr(getattr(doc, 'application', None), 'profile_completed_at', 1) is None,
+        # The note's two ACTIONS (move it / SPM only) are open only while the door would take them
+        # (Data Safety S3 review round 2: the person-level lock, `wrong_slip.actions_locked`).
+        'actions_open': _actions_open(getattr(doc, 'application', None)),
     }
 
 

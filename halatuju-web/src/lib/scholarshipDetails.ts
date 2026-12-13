@@ -6,6 +6,7 @@
  * Keep it off `scholarship.ts` so its `familyRoster` edge does not ship to the apply page.
  */
 import type { ScholarshipApplication } from '@/lib/api'
+import { changedPayload, isBlank } from '@/lib/changedPayload'
 import { cleanOtherMembers, siblingSplitPayload, type OtherMember } from '@/lib/familyRoster'
 
 export interface DetailsFormState {
@@ -170,4 +171,27 @@ export function buildDetailsPayload(f: DetailsFormState): Record<string, unknown
     postal_code: f.postalCode.trim(),
     city: f.city.trim(),
   }
+}
+
+/** Review round 1: only the changed keys travel, roster included; the server falls back to the
+ *  stored values. The sibling split is the one pair (`family.apply_split_marker` reads them together). */
+const SPLIT_KEYS = ['siblings_finished_tertiary', 'siblings_finished_away']
+
+/** Data Safety S2 (owner D2): the story Save sends only what the student changed since the last
+ *  saved copy (`base`, built from the application the page holds), so a tab left open never resends
+ *  old answers. A field she emptied on purpose is named in `clear_fields`; the funding note is named
+ *  by its own key, as the server reads it. The server still clears only optional fields. A save that
+ *  Review round 2: every story save carries the write-only marker `family_split_client` (this page is
+ *  always the new client), so a version 2 row never reads it as an old page's echo. Sent always, not only
+ *  with a family field, because the test cost the story page's first load its budget; the server ignores
+ *  it on a save with no family field, and never stores it. */
+export function changedDetailsPayload(
+  full: Record<string, unknown>, base: Record<string, unknown>,
+): Record<string, unknown> {
+  const out = changedPayload(full, base, [SPLIT_KEYS])
+  const note = (v: unknown) => (v as { funding_note?: unknown } | undefined)?.funding_note
+  if ('funding_need' in out && isBlank(note(full.funding_need)) && !isBlank(note(base.funding_need))) {
+    out.clear_fields = [...((out.clear_fields as string[] | undefined) ?? []), 'funding_note']
+  }
+  return { ...out, family_split_client: true }
 }

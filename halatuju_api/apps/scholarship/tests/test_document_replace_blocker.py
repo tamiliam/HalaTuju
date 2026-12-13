@@ -233,13 +233,21 @@ class TestEveryGateCodeOpensASlot(TestCase):
         import importlib
         cb_module = importlib.import_module('apps.scholarship.services.consent_blockers')
         emitted = _gate_codes()
-        for known in ('quiz_incomplete', 'str_missing', 'offer_not_official', 'ic_unreadable', 'str_not_household',
+        for known in ('quiz_incomplete', 'str_missing', 'str_not_household',
                       'str_needs_recipient_ic', 'income_doc_unapproved', 'income_document_unreadable',
                       'income_evidence_missing', 'parent_ic_missing', 'str_person_mismatch', 'ic_service_down'):
             self.assertIn(known, emitted)                    # the walk reads the real gate
         exempt = set(cb_module.NOT_DOCUMENT_CODES) | set(cb_module.OUR_WAIT_CODES)
         self.assertLessEqual(exempt, emitted)                # no stale exemption
         app, _client = self._app()
+        # #90 P2c: the five card codes come from card_blocks (live_card_blocks), not from a literal in the
+        # two blocker modules, so the source walk cannot see them; each must still open its slot.
+        from apps.scholarship.card_blocks import CARD_BLOCK_CODES
+        for code in CARD_BLOCK_CODES:
+            with self.subTest(card_code=code), patch(
+                    'apps.scholarship.services.consent_blockers.consent_blockers', return_value=[code]):
+                slots, missing = consent_blocking_slots(app)
+                self.assertTrue(slots or missing)
         for head in sorted(emitted):
             for code in (head, f'{head}:father'):
                 with self.subTest(code=code), patch(

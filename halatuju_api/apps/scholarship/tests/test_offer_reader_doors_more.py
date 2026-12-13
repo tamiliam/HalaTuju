@@ -63,10 +63,13 @@ class CourseStartYearIsMainsTest(TestCase):
 
 
 class OtherDoorsTest(TestCase):
-    def test_a_blank_name_still_raises_the_unreadable_blocker(self):
+    def test_a_blank_name_still_reads_unreadable_but_no_longer_has_its_own_blocker(self):
+        # #90 P2c key doc v1.2: an unreadable offer costs the Pathway card its points and the red card
+        # blocks (card_blocks); document_unreadable_blockers no longer names offer_letter_unreadable.
         app = make_application('submitted')
-        _offer(app, candidate_name='')
-        self.assertIn('offer_letter_unreadable', document_unreadable_blockers(app))
+        doc = _offer(app, candidate_name='')
+        self.assertEqual(student_offer_check(doc)['name'], 'unreadable')
+        self.assertNotIn('offer_letter_unreadable', document_unreadable_blockers(app))
 
     def test_no_reporting_date_means_no_reporting_bonus(self):
         app = make_application('submitted')

@@ -113,12 +113,30 @@ def spm_genuineness_skipped(doc) -> bool:
     return bool(higher_kind(doc)) and not c3_scored(doc)
 
 
+def actions_locked(application) -> bool:
+    """THE one answer to "are the student's results actions shut?" (the three
+    `views_results` doors, the higher-results card's `actions_open` and this card's `move_offered`;
+    Data Safety S3 review round 2, finding 3: screen and door agree). The held-results lock is
+    PERSON level (`results_switch.held_results_locked`, through the courses door), because the held
+    results are shared by every case of the student: a recommended or closed-and-awarded case beside
+    a new draft shuts the draft's actions too. A case with no profile falls back to its own
+    submitted test."""
+    if application is None:
+        return True
+    from apps.courses import public as courses_public
+    from . import results_route
+    if getattr(application, 'profile_id', None):
+        return courses_public.results_switch.held_results_locked(application.profile)
+    return results_route.submitted(application)
+
+
 def move_offered(application) -> bool:
     """D15 + D12: is the "Move it to … results" action on offer for this applicant? Only where the
     Documents page shows the higher-results card (a degree, or no course chosen while holding higher
-    results), and only before the Step-4 Submit (the S3 actions' rule: 409 after it)."""
+    results), and only while the results actions are open (`actions_locked`, the door's own test:
+    409 otherwise)."""
     from . import requirements, results_route
-    if application is None or getattr(application, 'profile_completed_at', None) is not None:
+    if application is None or actions_locked(application):
         return False
     if not results_route.gift_asks_higher(application):     # D16c: an SPM-only intake has no card
         return False
@@ -141,7 +159,7 @@ def slip_check(doc, name) -> dict | None:
         'exam_year': '', 'exam_year_status': '', 'was_skewed': False,
         'missing': [], 'mismatched': [], 'uncertain': [], 'slip_count': 0, 'extra': [],
         'higher_kind': kind, 'move_offered': offered,
-        'actions_open': getattr(app, 'profile_completed_at', None) is None,
+        'actions_open': app is not None and not actions_locked(app),
     }
 
 

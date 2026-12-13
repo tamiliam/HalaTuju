@@ -36,7 +36,7 @@ STR arm), so the tightening can never newly block a family that documented an ea
 """
 
 #: The blocker code the gate emits. Rendered to the student as
-#: ``scholarship.consent.blocker.str_not_household`` and to the officer as
+#: ``documentsTab.consentBlocker.str_not_household`` and to the officer as
 #: ``admin.scholarship.blockers.item.str_not_household`` (en / ms / ta).
 STR_NOT_HOUSEHOLD = 'str_not_household'
 

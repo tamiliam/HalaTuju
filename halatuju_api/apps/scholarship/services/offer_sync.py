@@ -558,6 +558,15 @@ def realign_after_rescore(offer_id, application_id, authenticity, apply):
     return realign_bumi_only_pick(offer.application, offer, chk)
 
 
+def is_complete_submission(application):
+    """True when ``application`` is a submitted (``profile_complete``) case that is complete now.
+    Data Safety S2 review round 2: the profile PUT reads it BEFORE its copy, and runs
+    `revert_if_profile_incomplete` after only when it was True, so an edit never un-submits a case
+    whose gap was already there."""
+    return application.status == 'profile_complete' \
+        and application_completeness(application)['complete']
+
+
 def revert_if_profile_incomplete(application):
     """Honest-funnel guard: if a ``profile_complete`` application is edited back
     into an incomplete state (e.g. the student deletes a compulsory document, or

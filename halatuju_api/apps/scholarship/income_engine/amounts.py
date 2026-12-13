@@ -222,9 +222,7 @@ def income_headroom(application, members):
     # must pass, so the binding line is the STRICTER one and 'over' comes when EITHER fails.
     # Otherwise ('any', or one line) the more generous line (either may be absent - code-health
     # S4 #14 made this the shared test for BOTH routes).
-    both = mode == 'all' and gross_ceiling is not None and pc_ceiling is not None
-    lines = [c for c in (gross_ceiling, (pc_ceiling or 0) * size) if c]
-    ceiling = min(lines) if both else max(lines)
+    ceiling, both = _binding_line(gross_ceiling, pc_ceiling, mode, size)
     breach_room = ceiling - gross
     # Under 'all' the binding per-person share is the STRICTER of the two (the household line
     # divided by the size, or the per-person line), so the officer copy "per-capita RM a is above
@@ -245,6 +243,29 @@ def income_headroom(application, members):
     if not all_known or breach_room < per_person_line:
         return 'unsure', ctx
     return 'probable', ctx
+
+
+def _binding_line(gross_ceiling, pc_ceiling, mode, size):
+    """``(ceiling, both)``: the household's monthly income line (RM) the salary verdict
+    (``income_headroom``) tests the household's gross against, for a size > 0 and at least one
+    line. An 'all' section with both lines: the STRICTER one (``both`` True); otherwise the more
+    generous (passing on EITHER line, ruling A)."""
+    both = mode == 'all' and gross_ceiling is not None and pc_ceiling is not None
+    lines = [c for c in (gross_ceiling, (pc_ceiling or 0) * size) if c]
+    return (min(lines) if both else max(lines)), both
+
+
+def household_income_line(application):
+    """The household's monthly income line (RM) the salary verdict tests against
+    (``_binding_line`` of the gift's own ceilings and the household size), or None when the gift
+    sets no line or there is no household size. Read only by the report-only Income card adapter
+    (request #90 P2f2b, ``card_chips.income_card_input``), so it reuses the live line."""
+    from apps.scholarship.criteria_read import income_ceilings
+    gross_ceiling, pc_ceiling, mode = income_ceilings(getattr(application, 'cohort', None))
+    size = getattr(getattr(application, 'profile', None), 'household_size', None)
+    if not size or size <= 0 or not (gross_ceiling or pc_ceiling):
+        return None
+    return _binding_line(gross_ceiling, pc_ceiling, mode, size)[0]
 
 
 def _per_person_line(gross_ceiling, pc_ceiling, size):

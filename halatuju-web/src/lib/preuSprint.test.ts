@@ -211,6 +211,29 @@ describe('STPM-to-SPM switch', () => {
     expect(p.clear_held_results).toBeUndefined()
     expect(sync.mock.calls[1][0]).toEqual({ grades: { bm: 'A' } })
   })
+  it('Data Safety S3: a results save refused as locked drops its completion and results, resends the rest', async () => {
+    const sync = api.syncProfile as jest.Mock
+    sync.mockReset()
+    sync.mockRejectedValueOnce(Object.assign(new Error('400'), {
+      status: 400, fieldErrors: { results_exam_type: ['Your application uses the results you hold; contact us to change them.'] },
+    })).mockResolvedValueOnce({})
+    const p = {
+      name: 'A', grades: { bm: 'A' }, exam_type: 'matric', results_exam_type: 'matric', higher_cgpa: 3.8,
+      higher_koko: 9, higher_institution_type: 'public', completed_qualifications: ['spm', 'matric'],
+      stpm_grades: {}, stpm_cgpa: undefined,
+    } as unknown as SyncProfileData
+    await syncProfileSafely(p, { token: 't' })
+    expect(sync).toHaveBeenCalledTimes(2)
+    expect(p.results_exam_type).toBeUndefined()          // the page reads this as "refused"
+    expect(sync.mock.calls[1][0]).toEqual({ name: 'A', grades: { bm: 'A' } })
+  })
+  it('a results_exam_type refusal without a sent marker is thrown as before', async () => {
+    const sync = api.syncProfile as jest.Mock
+    sync.mockReset()
+    sync.mockRejectedValueOnce(Object.assign(new Error('400'), { status: 400, fieldErrors: { results_exam_type: ['x'] } }))
+    await expect(syncProfileSafely({ grades: { bm: 'A' } } as SyncProfileData, { token: 't' })).rejects.toThrow('400')
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
   it('any other failure is thrown as before', async () => {
     const sync = api.syncProfile as jest.Mock
     sync.mockRejectedValueOnce(Object.assign(new Error('500'), { status: 500 }))

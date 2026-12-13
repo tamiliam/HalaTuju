@@ -152,7 +152,7 @@ class TestConsentApi(TestCase):
         blockers = set(resp.json()['blockers'])
         # All five outstanding categories surface together (not one at a time).
         self.assertTrue({'quiz_incomplete', 'story_incomplete', 'funding_incomplete',
-                         'ic_missing', 'results_slip_missing'}.issubset(blockers))
+                         'identity_unverifiable', 'academic_unverifiable'}.issubset(blockers))   # #90 P2c: red cards, not per-document codes
 
     def test_minor_requires_guardian(self):
         self._make_ready(self.app_minor, self.minor, parent_ic=False)
@@ -315,16 +315,17 @@ class TestConsentApi(TestCase):
 
     # ─── Consent-readiness gate: student IC identity (name + NRIC) ─────────
 
-    def test_ic_nric_mismatch_blocks_consent(self):
+    def test_ic_nric_mismatch_alone_no_longer_blocks_consent(self):
+        # #90 key doc v1.2: a red chip alone no longer blocks; a red card does. A wrong NRIC with the
+        # name matching costs 3 points = Probable, so the Identity card is not red. (Was: ic_nric_mismatch.)
+        # The wrong-person IC (NRIC and name both wrong) still blocks: test_ic_name_mismatch_blocks_consent.
         self._make_ready(self.app_adult, self.adult)
         ic = self._ic_doc(self.app_adult)
         ic.vision_nric = '999999-99-9999'   # doesn't match the profile NRIC
         ic.save()
         self._auth(ADULT)
         resp = self.client.post('/api/v1/scholarship/consent/', {}, format='json')
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json()['error'], 'consent_not_ready')
-        self.assertIn('ic_nric_mismatch', resp.json()['blockers'])
+        self.assertEqual(resp.status_code, 201)
 
     def test_ic_name_mismatch_blocks_consent(self):
         # A name mismatch blocks ONLY when the NRIC ALSO fails (a genuinely wrong
@@ -338,7 +339,7 @@ class TestConsentApi(TestCase):
         self._auth(ADULT)
         resp = self.client.post('/api/v1/scholarship/consent/', {}, format='json')
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('ic_name_mismatch', resp.json()['blockers'])
+        self.assertIn('identity_unverifiable', resp.json()['blockers'])   # #90 P2c: the red Identity card blocks
 
     def test_ic_name_mismatch_with_nric_match_allowed(self):
         # The hard key is the NRIC. A flaky name OCR (e.g. a locality picked up as
@@ -351,7 +352,7 @@ class TestConsentApi(TestCase):
         resp = self.client.post('/api/v1/scholarship/consent/', {}, format='json')
         # Not blocked by the name; consent goes through (or fails only on other gates).
         if resp.status_code == 400:
-            self.assertNotIn('ic_name_mismatch', resp.json().get('blockers', []))
+            self.assertNotIn('identity_unverifiable', resp.json().get('blockers', []))
 
     def test_ic_partial_name_does_not_block(self):
         """A subset name (same person, shorter/longer form) passes — NRIC is the
@@ -373,7 +374,7 @@ class TestConsentApi(TestCase):
         self._auth(ADULT)
         resp = self.client.post('/api/v1/scholarship/consent/', {}, format='json')
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('ic_unreadable', resp.json()['blockers'])
+        self.assertIn('identity_unverifiable', resp.json()['blockers'])   # #90 P2c: the red Identity card blocks
 
     def test_ic_service_down_blocks_consent(self):
         """A Vision service error (down / quota / config) → try later, not re-upload."""
@@ -398,7 +399,7 @@ class TestConsentApi(TestCase):
         resp = self.client.get('/api/v1/scholarship/consent/')
         self.assertEqual(resp.status_code, 200)
         self.assertIn('blockers', resp.json())
-        self.assertIn('ic_missing', resp.json()['blockers'])
+        self.assertIn('identity_unverifiable', resp.json()['blockers'])   # #90 P2c: the red Identity card blocks
 
     def test_get_consent_status_minor(self):
         self._auth(MINOR)
@@ -649,7 +650,7 @@ class TestIncomeGateV2(TestCase):
         app = self._app(route='str', earner='father')
         self._doc(app, 'parent_ic')
         self._doc(app, 'str')
-        self.assertIn('offer_letter_missing', consent_blockers(app))   # income done, offer not
+        self.assertIn('pathway_unverifiable', consent_blockers(app))   # income done, offer not (#90 P2c: the red Pathway card)
 
     def test_documents_done_strict_for_new_submission(self):
         from apps.scholarship.services import application_completeness
@@ -790,51 +791,59 @@ class TestOfferValidityGate(TestCase):
                 'model_version': '1.1'}},
             vision_run_at=timezone.now())
 
-    def test_offer_gate_blocks_a_fail_and_never_a_suspect(self):
-        # Offer exact-read S6 (owner rulings 1 + 8, 2026-11-01): the gate blocks ONLY a not_offer_letter
-        # offer (a fail), whatever the band; a suspect never blocks, even at Unsure. (Supersedes
-        # 2026-07-08's "block a not-official offer below Probable".)
+    def test_offer_gate_blocks_a_red_pathway_card_and_never_an_unsure_one(self):
+        # #90 P2c key doc v1.2 "What blocks consent": the offer gate is the Pathway CARD. A red card
+        # (Can't verify / Rule not met) blocks as pathway_unverifiable / pathway_rule_not_met; an Unsure
+        # or better card never blocks, whatever the authenticity chip says. (Was: offer_not_official.)
         from unittest.mock import patch
+        from apps.scholarship.fact_bands import UNSURE, UNVERIFIABLE
         from apps.scholarship.services import consent_blockers
         app = self._app()
         self._offer(app, 'suspect')
         with patch('apps.scholarship.verdict_engine.build_verdict', return_value=[
-                {'fact': 'pathway', 'status': 'recommend', 'evidence': [], 'unresolved': []}]):
-            self.assertNotIn('offer_not_official', consent_blockers(app))
+                {'fact': 'pathway', 'status': 'recommend', 'band': UNSURE, 'points': 4, 'evidence': [],
+                 'unresolved': []}]):
+            self.assertNotIn('pathway_unverifiable', consent_blockers(app))
         app.documents.all().delete()
         self._offer(app, 'not_offer_letter')
         with patch('apps.scholarship.verdict_engine.build_verdict', return_value=[
-                {'fact': 'pathway', 'status': 'verified', 'evidence': [], 'unresolved': []}]):
-            self.assertIn('offer_not_official', consent_blockers(app))
+                {'fact': 'pathway', 'status': 'review', 'band': UNVERIFIABLE, 'points': 8, 'evidence': [],
+                 'unresolved': []}]):
+            self.assertIn('pathway_unverifiable', consent_blockers(app))
 
-    def test_stpm_route_not_blocked_by_unverifiable_offer(self):
-        # STPM route (owner 2026-07-20): a Form-Six student's pathway proof is a school enrolment
-        # letter (Surat Pengesahan Pelajar) the genuineness model can't recognise — it reads
-        # not_genuine and the pathway sits red. The SAME setup that blocks a non-STPM student (above)
-        # must NOT block an STPM one at the submission door; the reviewer audits the pathway by hand.
+    def test_stpm_route_not_official_offer_now_blocks_as_pathway_unverifiable(self):
+        # #90 P2c key doc v1.2: the STPM exemption is gone (owner ruling Q3): a red Pathway card blocks an
+        # STPM student too, with the plain pathway_unverifiable. (Was: STPM never blocked on offer_not_official.)
         from unittest.mock import patch
+        from apps.scholarship.fact_bands import UNVERIFIABLE
         from apps.scholarship.services import consent_blockers
         app = self._app()
         app.chosen_pathway = 'stpm'
         app.save(update_fields=['chosen_pathway'])
-        self._offer(app, 'not_offer_letter')                # S6: the one status that blocks elsewhere
+        self._offer(app, 'not_offer_letter')
         with patch('apps.scholarship.verdict_engine.build_verdict', return_value=[
-                {'fact': 'pathway', 'status': 'recommend', 'evidence': [], 'unresolved': []}]):
+                {'fact': 'pathway', 'status': 'review', 'band': UNVERIFIABLE, 'points': 8, 'evidence': [],
+                 'unresolved': []}]):
+            self.assertIn('pathway_unverifiable', consent_blockers(app))
             self.assertNotIn('offer_not_official', consent_blockers(app))
-        # …but PRESENCE is still required — an STPM student with NOTHING uploaded is still gated.
+        # …and PRESENCE is still required: nothing uploaded is a red Pathway card too.
         app.documents.all().delete()
-        self.assertIn('offer_letter_missing', consent_blockers(app))
+        self.assertIn('pathway_unverifiable', consent_blockers(app))
 
     def test_offer_gate_allows_blue_and_above(self):
+        # #90 P2c: the VERDICT BAND (the Pathway card) decides; Unsure and better never block.
         from unittest.mock import patch
+        from apps.scholarship.fact_bands import CERTAIN, PROBABLE, UNSURE
         from apps.scholarship.services import consent_blockers
         app = self._app()
-        self._offer(app, 'suspect')  # authenticity is irrelevant now — the VERDICT BAND decides
-        for band_status, evidence in (('verified', []),                       # Certain
-                                      ('review', [{'code': 'offer_official'}])):  # Probable (needs a green)
+        self._offer(app, 'suspect')  # authenticity is irrelevant now: the card BAND decides
+        for band in (CERTAIN, PROBABLE, UNSURE):
             with patch('apps.scholarship.verdict_engine.build_verdict', return_value=[
-                    {'fact': 'pathway', 'status': band_status, 'evidence': evidence, 'unresolved': []}]):
-                self.assertNotIn('offer_not_official', consent_blockers(app))
+                    {'fact': 'pathway', 'status': 'review', 'band': band, 'points': 2, 'evidence': [],
+                     'unresolved': []}]):
+                codes = consent_blockers(app)
+                self.assertNotIn('pathway_unverifiable', codes)
+                self.assertNotIn('pathway_rule_not_met', codes)
 
     def test_submitted_student_grandfathered_not_blocked(self):
         # An already-submitted student with a now-non-genuine offer is NOT gated by the offer-
@@ -843,7 +852,7 @@ class TestOfferValidityGate(TestCase):
         from apps.scholarship.services import consent_blockers
         app = self._app(submitted=True)
         self._offer(app, 'suspect')
-        self.assertNotIn('offer_not_official', consent_blockers(app))
+        self.assertNotIn('pathway_unverifiable', consent_blockers(app))   # #90 P2c: no card block after submit
 
     def test_offer_validity_not_in_application_completeness(self):
         # Status invariant: the offer-validity check lives ONLY in the submission gate, NOT in

@@ -155,6 +155,30 @@ class TestBackfillStpmCgpa(TestCase):
         self.assertEqual(StudentProfile.objects.get(pk=self.nokoko.profile.pk).stpm_pngk, 3.75)
         self.assertIn('0 profile(s) to write', self._run())          # idempotent
 
+    def test_apply_writes_one_audit_row_per_changed_profile_with_scores_only(self):
+        """Data Safety S4 (F11): a row per changed profile, on its latest application: column names and
+        old/new scores, nothing personal. The preview and the unchanged profiles leave none."""
+        from apps.scholarship.models import StudentActivity
+        self._run()
+        self.assertFalse(StudentActivity.objects.exists())               # preview: no row
+        self._run('--apply')
+        row = StudentActivity.objects.get(application=self.flips)
+        self.assertEqual(row.event, 'record_written')
+        self.assertTrue(row.internal)
+        self.assertEqual(row.meta['source'], 'backfill')
+        self.assertEqual(row.meta['fields'], ['stpm_cgpa', 'stpm_koko'])
+        self.assertEqual(row.meta['changes']['stpm_cgpa'], {'old': '3.21', 'new': '3.75'})
+        self.assertEqual(row.meta['changes']['stpm_koko'], {'old': None, 'new': '3.75'})
+        text = str(row.meta) + row.body
+        self.assertNotIn(self.flips.profile.name, text)
+        self.assertNotIn(self.flips.profile.nric, text)
+        # one per application whose profile changed; the loose profile has no file
+        self.assertEqual(StudentActivity.objects.filter(event='record_written').count(),
+                         StudentActivity.objects.filter(event='record_written').values('application').distinct().count())
+        before = StudentActivity.objects.count()
+        self._run('--apply')                                             # idempotent: nothing to write
+        self.assertEqual(StudentActivity.objects.count(), before)
+
     def _get(self, p):
         r = StudentProfile.objects.get(pk=p.pk)
         return r.stpm_cgpa, r.stpm_koko

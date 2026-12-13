@@ -9,6 +9,11 @@
 import { adminFetch, adminMutate } from './client'
 import type { ApiOptions } from './client'
 import type { AdminScholarshipDetail } from './applications'
+import type { CardNote } from '@/lib/api'
+
+/** Request #90 P2c: one row under the Identity / Academic / Pathway cards on the officer detail
+ *  (`ai_card_notes`). The SAME shape the consent GET serves the student (`card_notes`). */
+export type AiCardNote = CardNote
 
 /** The old override roll-up `verdictReliability` reads (no endpoint has served it since F4). */
 export interface OverrideSummary {
@@ -140,6 +145,9 @@ export interface ServedFactBands {
   ai_fact_bands?: Record<string, string>
   /** The facts that stop a QC accept of a Recommend: 'gap' or Rule not met (I-10). */
   qc_floor_facts?: string[]
+  /** Request #90 P2c: the rows under the Identity, Academic and Pathway cards, from the same verdict
+   *  (a Certain card has none). Optional for an older API: the page then shows no rows. */
+  ai_card_notes?: AiCardNote[]
 }
 
 export interface QcDecisionPayload {
@@ -224,6 +232,11 @@ export interface AdminVerdictFact {
   status: 'verified' | 'review' | 'recommend' | 'gap'
   evidence: AdminVerdictItem[]
   unresolved: AdminVerdictItem[]
+  /** Request #90 P2b2: the card points' band, points and Waiting flag (Identity, Academic and Pathway;
+   *  absent on Income and on a verdict built before the switch). `waiting` is display only, never a band. */
+  band?: string
+  points?: number
+  waiting?: boolean
 }
 
 /** Check 2 STEP 1 — the deterministic submission review. */

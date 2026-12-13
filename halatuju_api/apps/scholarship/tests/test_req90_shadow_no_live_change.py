@@ -3,8 +3,8 @@ Key document: halatuju_api/docs/card-points-system.html (request #90).
 
 Since P2b2 the card points (``card_points``, ``card_chips``, ``academic_document_rule``: the LIVE card
 modules) set the Identity, Academic and Pathway bands of ``build_verdict``. Everything else must be as
-before, and two modules stay SHADOW: ``card_blocks`` (the consent gate's v1.1 rules, P2c) and the
-``band_shift_report`` command.
+before, and one module stays SHADOW: the ``band_shift_report`` command. (P2c, 2026-12-11: ``card_blocks``
+and the new ``card_notes`` went LIVE: the consent gate reads the card bands.)
 
 Proofs, synthetic data only:
 
@@ -38,16 +38,24 @@ from django.utils import timezone
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.tests.factories import make_application, make_cohort, make_student
 
-#: Still shadow after P2b2: the consent gate's v1.1 rules (P2c) and the band-shift report.
-SHADOW = ('apps.scholarship.card_blocks', 'apps.scholarship.management.commands.band_shift_report')
-#: LIVE since P2b2: the card points set the Identity, Academic and Pathway bands.
+#: Still shadow after P2c: the band-shift report only. (#90 P2c: card_blocks, the consent gate's rules, went
+#: live; it moved from SHADOW to LIVE_CARD, with the new card_notes.) Request #90 P2f2a: the Income card
+#: points (``card_points_income``) are shadow too until the Income switch.
+SHADOW = ('apps.scholarship.management.commands.band_shift_report', 'apps.scholarship.card_points_income')
+#: LIVE since P2b2: the card points set the Identity, Academic and Pathway bands. LIVE since P2c (2026-12-11):
+#: card_blocks (the consent gate reads the cards) and card_notes (the Found / Needed / Certain rows).
 LIVE_CARD = ('apps.scholarship.card_points', 'apps.scholarship.card_chips',
-             'apps.scholarship.academic_document_rule')
+             'apps.scholarship.academic_document_rule', 'apps.scholarship.card_blocks',
+             'apps.scholarship.card_notes')
 #: The only live modules (beyond the card modules themselves) that may reach a live card module, with why.
 LIVE_CARD_IMPORTERS = {
     'apps/scholarship/verdict_ladder.py': 'the verdict reads the I/A/P bands from the card points (lazy import)',
     'apps/scholarship/serializers/documents.py': 'serves the v1.1 chips (card_chips) to the officer (ruling Q7 a)',
     'apps/scholarship/model_table.py': 'names the card files as strings so the verdict digest moves',
+    # #90 P2c: the consent gate and the card notes read the card bands.
+    'apps/scholarship/services/consent_blockers.py': 'the gate blocks on a red card; slots via results_documents_read',
+    'apps/scholarship/views/consent.py': 'the student consent GET serves the card notes (verdict_of, card_notes)',
+    'apps/scholarship/serializers_admin/detail_blocks.py': 'the officer detail serves ai_card_notes (lazy import)',
     # Lead ruling 10 (P2b2): the dry run lets the verdict reach the chip rows through card_chips only; it
     # names the adapter as a string to recognise its frame and imports nothing from it.
     'apps/scholarship/eval/chip_dry_run.py': 'names card_chips (a string) as the one adapter the dry run lets through',
@@ -296,8 +304,6 @@ class SwitchChangesOnlyTheCardsTests(TestCase):
                 with self.subTest(module=name), self.assertRaises(ImportError):
                     importlib.import_module(name)
             with self.assertRaises(ImportError):
-                from apps.scholarship import card_blocks  # noqa: F401
-            with self.assertRaises(ImportError):
                 from apps.scholarship.management.commands import band_shift_report  # noqa: F401
             from apps.scholarship.card_chips import card_scores  # noqa: F401   the live path still loads
         for name in SHADOW:
@@ -320,12 +326,18 @@ class SwitchChangesOnlyTheCardsTests(TestCase):
         """Income (and any other non-card fact), consent_blockers and the four services.blockers gates are
         the same with the card points live and with the card path cut (the old ladder)."""
         live, cut = self._both_runs()
+        from apps.scholarship.card_blocks import CARD_BLOCK_CODES
         for i in self.ids:
             for door in live[i]:
                 if door in CARD_DOORS:
                     continue
+                a, b = live[i][door], cut[i][door]
+                if door == 'consent_blockers':
+                    # #90 P2c: the gate reads the card bands, so the five card codes may differ between the
+                    # runs; every other code (form steps, system, income) must not.
+                    a, b = [c for c in a if c not in CARD_BLOCK_CODES], [c for c in b if c not in CARD_BLOCK_CODES]
                 with self.subTest(application=i, door=door):
-                    self.assertEqual(cut[i][door], live[i][door], _differing_paths(live[i][door], cut[i][door]))
+                    self.assertEqual(b, a, _differing_paths(a, b))
         self.assertTrue(all(live[i]['cockpit_present'] for i in self.ids))   # a real payload
         self.assertTrue(any(f.get('fact') == 'income' for i in self.ids for f in live[i]['other_facts']))
 
@@ -524,7 +536,7 @@ class NoLiveModuleImportsTheShadowTests(TestCase):
             hits = self._hits(path, SHADOW, v11=path not in self.LIVE_CARD_FILES)
             if hits:
                 offenders[str(path.relative_to(API_DIR))] = hits
-        self.assertEqual(offenders, {}, 'a live module reaches a shadow module (P2c is still shadow)')
+        self.assertEqual(offenders, {}, 'a live module reaches a shadow module (the band-shift report is still shadow)')
 
     def test_only_the_listed_modules_reach_a_live_card_module(self):
         """P2b2: the verdict (lazily), the document serializer and the model table, nothing else. Each
@@ -542,11 +554,14 @@ def _rows(track, **not_green):
     """A document's chip rows on ``track``: every weighted chip green except those named
     (``name='not'``, ``ic_no='unknown'``...)."""
     from apps.scholarship.card_points import WEIGHTS
-    return [(k, not_green.get(k, 'verified')) for k in WEIGHTS[track]]
+    vals = {k: not_green.get(k, 'verified') for k in WEIGHTS[track]}
+    # A (status, reason) value carries its reason (owner decision idA: 'not_printed' moves the IC weight).
+    return [(k, *v) if isinstance(v, tuple) else (k, v) for k, v in vals.items()]
 
 
-def _entry(track, missing=False, **not_green):
-    return {'track': track, 'rows': [] if missing else _rows(track, **not_green), 'missing': missing}
+def _entry(track, missing=False, issuer_prints_no_ic=False, **not_green):
+    return {'track': track, 'rows': [] if missing else _rows(track, **not_green), 'missing': missing,
+            'issuer_prints_no_ic': issuer_prints_no_ic}
 
 
 #: Key document v1.2 example tables (Academic, Pathway; a few Identity rows; the 27-row Identity table is
@@ -571,7 +586,7 @@ KEY_DOCUMENT_EXAMPLES = (
     ('STPM CGPA + results red', [[_entry('stpm', cgpa='not', results='not')]], False, 6, 'unverifiable'),
     ('Qualification red', [[_entry('stpm', kind='not')]], False, 3, 'probable'),
     ('Higher results missing', [[_entry('higher', missing=True)]], False, 21, 'unverifiable'),
-    ('Diploma, no IC printed, name red', [[_entry('higher', ic='unknown', name='not')]], False, 6,
+    ('Diploma, no IC printed, name red', [[_entry('higher', ic=('unknown', 'not_read'), name='not')]], False, 6,
      'unverifiable'),
     # Academic: ruling Q3 (Both adds up; Either takes the fewer points)
     ('Both: SPM name amber + STPM CGPA amber', [[_entry('spm_slip', name='partial'),
@@ -585,8 +600,8 @@ KEY_DOCUMENT_EXAMPLES = (
     ('Offer reporting date not shown', [[_entry('offer', reportingDate='unknown')]], False, 0, 'certain'),
     ('Offer course amber', [[_entry('offer', pathway='partial')]], False, 2, 'probable'),
     ('Offer name red, IC green', [[_entry('offer', name='not')]], False, 3, 'probable'),
-    ("Offer name red, no IC (someone else's)", [[_entry('offer', name='not', ic_no='unknown')]], False, 6,
-     'unverifiable'),
+    ("Offer name red, no IC (someone else's)",
+     [[_entry('offer', name='not', ic_no=('unknown', ''), issuer_prints_no_ic=True)]], False, 6, 'unverifiable'),
     ('Offer type + course amber', [[_entry('offer', type='partial', pathway='partial')]], False, 4, 'unsure'),
     ('Offer name red + course amber', [[_entry('offer', name='not', pathway='partial')]], False, 5, 'unsure'),
     ('Offer name + IC red', [[_entry('offer', name='not', ic_no='not')]], False, 6, 'unverifiable'),

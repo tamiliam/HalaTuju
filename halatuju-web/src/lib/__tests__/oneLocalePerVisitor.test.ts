@@ -31,7 +31,10 @@
  * test at the bottom proves a sliced static import is caught.
  *
  * Test files are exempt throughout: a test runs in node, ships to nobody, and several i18n guards
- * exist precisely to read all three catalogues at once.
+ * exist precisely to read all three catalogues at once. So are the test-only helpers in `src/test/`
+ * (`TEST_HELPER_DIR`, e.g. `tEn.ts`, the real English `t` for tests that pin words) — but only
+ * because a claim below proves no production module imports from that folder, so nothing in it
+ * can reach a bundle.
  */
 import * as fs from 'fs'
 import * as path from 'path'
@@ -135,11 +138,23 @@ function stripComments(src: string): string {
     .replace(/(^|[^:])\/\/[^\n]*/g, (m, lead: string) => lead + ' '.repeat(m.length - lead.length))
 }
 
+/**
+ * Test-only helpers (request #90 integration, 2026-12-12): `src/test/` holds code that only test files
+ * import — `tEn.ts` reads the whole English catalogue on purpose. The folder is exempt like a test
+ * file, and the claim 'no production module imports a test-only helper' below is what keeps the
+ * exemption honest: the day app code imports from it, that claim is red.
+ */
+const TEST_HELPER_DIR = path.join(SRC, 'test')
+
+/** An import of a test-only helper: `@/test/…` (static or `import()`), or a relative path into `test/`. */
+const TEST_HELPER_IMPORT = /(?:from\s*|import\s*\(?\s*)['"](?:@\/test\/|(?:\.\.?\/)+test\/)[^'"]*['"]/
+
 function walk(dir: string, acc: string[]): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) {
       if (entry.name === '__tests__' || entry.name === 'node_modules' || entry.name === 'messages') continue
+      if (full === TEST_HELPER_DIR) continue
       walk(full, acc)
     } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
       acc.push(full)
@@ -217,6 +232,24 @@ describe('one locale per visitor', () => {
     const offenders = SOURCE_FILES.filter((f) => whole.test(stripComments(fs.readFileSync(f, 'utf8'))))
       .map(relative)
     expect(offenders).toEqual([])
+  })
+
+  test('no production module imports a test-only helper (src/test/), so its exemption ships nothing', () => {
+    // The exemption above is safe only while this holds: put `import { tEn } from '@/test/tEn'` in
+    // any app module and the whole English catalogue rides in its bundle, and this is red.
+    expect(fs.existsSync(path.join(TEST_HELPER_DIR, 'tEn.ts'))).toBe(true)
+    expect(SOURCE_FILES.map(relative).some((rel) => rel.startsWith('src/test/'))).toBe(false)
+    const offenders = SOURCE_FILES
+      .filter((f) => TEST_HELPER_IMPORT.test(stripComments(fs.readFileSync(f, 'utf8'))))
+      .map(relative)
+    expect(offenders).toEqual([])
+  })
+
+  test('the test-helper import pattern is not blind — fixtures', () => {
+    expect(TEST_HELPER_IMPORT.test("import { tEn } from '@/test/tEn'\n")).toBe(true)
+    expect(TEST_HELPER_IMPORT.test('import x from "../../test/tEn"\n')).toBe(true)
+    expect(TEST_HELPER_IMPORT.test("const m = import('@/test/tEn')\n")).toBe(true)
+    expect(TEST_HELPER_IMPORT.test("import { t } from '@/lib/i18n'\n")).toBe(false)
   })
 
   test('every declared exemption names a real file and says what it costs', () => {

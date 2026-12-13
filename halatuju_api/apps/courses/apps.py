@@ -85,6 +85,10 @@ class CoursesConfig(AppConfig):
         - At startup, load into Pandas DataFrames for the engine
         - Engine logic remains unchanged (golden master preserved)
         """
+        # Data Safety S3 review round 1 (finding 3): every delete path asks the student delete guard.
+        from . import student_delete_guard
+        student_delete_guard.connect()
+
         # Only load data if we're in the main process (not migrations/shell). The eligibility
         # DataFrame is only needed to SERVE eligibility; skip it for schema + read-only diagnostic
         # commands so they boot fast (esp. run locally against a remote DB).

@@ -125,6 +125,7 @@ export type {
   SchoolLeavingCheck, PathwayCheck, ConsentStatus, DocumentLimits, GradeDiff,
   DocumentHelp,
 } from './api/documents'
+export type { CardNote, CardNoteFound, CardNoteNeed } from './api/cardNotes'
 
 // The Student Action Centre — what we asked for and what came back.
 export { getResolutionItems, resolveResolutionItem, declineResolutionItem } from './api/resolution'

@@ -18,6 +18,7 @@ import {
 } from '@/lib/storage'
 import { confirmSpmSwitch, markSpmSaved } from '@/lib/resultsSwitch'
 import { setApplyReturn } from '@/lib/scholarship'
+import { markResultsCleared, resultsClearFields } from '@/lib/resultsClears'
 
 const push = jest.fn()
 
@@ -69,6 +70,12 @@ beforeEach(() => {
   // Bumi coverage Sprint B: a Malaysian answers Bumiputera before continuing.
   ;(getProfile as jest.Mock).mockResolvedValue({ gender: 'female', bumiputera: false })
   localStorage.setItem(KEY_PROFILE, JSON.stringify({ gender: 'female', bumiputera: false }))
+})
+
+it("Data Safety S1 v2: the page's own save marks itself 'page' (written as typed)", async () => {
+  localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+  const sent = await finish()
+  expect(sent.sync_source).toBe('page')
 })
 
 it('Bumi coverage Sprint B: the Bumiputera answer travels with the demographics', async () => {
@@ -308,5 +315,54 @@ describe('the switch to SPM at the sync', () => {
     sessionStorage.setItem(KEY_CLEAR_HELD_PENDING, JSON.stringify({ state: 'ready', at: Date.now() - 31 * 60 * 1000 }))
     const sent = await finish()
     expect(sent).not.toHaveProperty('clear_held_results')
+  })
+})
+
+describe('Data Safety S2 (owner D2 a): a subject removed on purpose', () => {
+  it('names its map in clear_fields once, and forgets it after the sync', async () => {
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    markResultsCleared('grades', 'phy')
+    const sent = await finish()
+    expect(sent.clear_fields).toEqual(['grades:phy'])
+    await waitFor(() => expect(resultsClearFields(localStorage)).toEqual([]))
+  })
+
+  // Review round 2: a failure a retry can fix keeps the map, so the retry still names the removal.
+  it('a retryable failure keeps the map, and the retry names it again', async () => {
+    syncMock.mockRejectedValueOnce(Object.assign(new Error('API error: 500'), { status: 500 }))
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    markResultsCleared('grades', 'phy')
+    await finish()
+    await screen.findByRole('alert')
+    expect(resultsClearFields(localStorage)).toEqual(['grades:phy'])
+    const button = screen.getByRole('button', { name: /onboarding\.seeRecommendations/ })
+    await act(async () => { fireEvent.click(button) })
+    await waitFor(() => expect(syncMock).toHaveBeenCalledTimes(2))
+    expect(syncMock.mock.calls[1][0].clear_fields).toEqual(['grades:phy'])
+    await waitFor(() => expect(resultsClearFields(localStorage)).toEqual([]))
+  })
+
+  it('a failure a retry cannot fix (400) forgets the map', async () => {
+    syncMock.mockRejectedValueOnce(Object.assign(new Error('API error: 400'), { status: 400, fieldErrors: {} }))
+    localStorage.setItem(KEY_RESULTS_EXAM_TYPE, 'spm')
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    markResultsCleared('grades', 'phy')
+    await finish()
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'))
+    expect(resultsClearFields(localStorage)).toEqual([])
+  })
+
+  it('a blank state is never sent over a saved one', async () => {
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    const sent = await finish()
+    expect(sent).not.toHaveProperty('preferred_state')
+  })
+
+  it('no removal sends no clear', async () => {
+    localStorage.setItem(KEY_GRADES, JSON.stringify(SPM))
+    const sent = await finish()
+    expect(sent).not.toHaveProperty('clear_fields')
   })
 })

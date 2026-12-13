@@ -95,14 +95,14 @@ class TestFamilyNotEmptied(TestCase):
 
     def test_an_old_client_on_a_version_2_row_keeps_the_stored_members(self):
         # The old web's member list is dropped on a version 2 row, so the stored member keeps the
-        # list filled: the blanked name saves and the case stays worked out.
+        # list filled and the case stays worked out. Data Safety S2: the blank name never overwrites.
         app = self._app(income_route='salary', family_roster_version=2, siblings_finished_tertiary=0,
                         siblings_finished_away=0,
                         other_family_members=[{'role': 'brother', 'occupation': 'factory'}],
                         **FATHER_ONLY)
         code, body = self._patch(app, {'father_name': '', 'other_family_members': []})
         self.assertEqual(code, 200, body)
-        self.assertEqual((app.father_name, len(app.other_family_members)), ('', 1))
+        self.assertEqual((app.father_name, len(app.other_family_members)), ('Sample Name A', 1))
         self.assertTrue(family_earners.derives(app))
 
     def test_a_cleaned_away_member_list_counts_as_empty(self):
@@ -140,15 +140,16 @@ class TestFamilyNotEmptied(TestCase):
         self.assertEqual((app.father_name, app.siblings_in_school), ('Sample Name A', 0))
 
     def test_before_submit_an_empty_save_is_accepted_at_both_doors(self):
+        # Accepted (no refusal), and since Data Safety S2 the blank never overwrites the saved name.
         app = self._app('shortlisted', submitted=False, **FATHER_ONLY)
         code, body = self._patch(app, {'father_name': ''})
         self.assertEqual(code, 200, body)
-        self.assertEqual(app.father_name, '')
+        self.assertEqual(app.father_name, 'Sample Name A')
         app = self._app('shortlisted', submitted=False, **FATHER_ONLY)
         code, body = self._put(app.profile, {'father_name': ''})
         self.assertEqual(code, 200, body)
         app.refresh_from_db()
-        self.assertEqual((app.profile.father_name, app.father_name), ('', ''))
+        self.assertEqual((app.profile.father_name, app.father_name), ('Sample Name A', 'Sample Name A'))
 
     def test_a_never_filled_list_may_stay_empty_after_submit(self):
         app = self._app()
@@ -166,7 +167,7 @@ class TestFamilyNotEmptied(TestCase):
         code, body = self._patch(app, {'father_name': '', 'father_occupation': '',
                                        'mother_occupation': ''})
         self.assertEqual(code, 200, body)
-        self.assertEqual((app.father_name, app.mother_name), ('', 'Sample Name B'))
+        self.assertEqual((app.father_name, app.mother_name), ('Sample Name A', 'Sample Name B'))
         self.assertTrue(family.has_structured_roster(app))
         self.assertTrue(family_earners.derives(app))
 

@@ -138,7 +138,8 @@ export default function AuthGateModal() {
   }
 
   const syncLocalStorageToBackend = async (tkn: string) => {
-    const syncData: SyncProfileData = {}
+    // Data Safety S1 v2: the sign-in resend marks itself, so the server only fills what it lacks.
+    const syncData: SyncProfileData = { sync_source: 'signin' }
     try {
       const grades = localStorage.getItem(KEY_GRADES)
       if (grades) syncData.grades = JSON.parse(grades)

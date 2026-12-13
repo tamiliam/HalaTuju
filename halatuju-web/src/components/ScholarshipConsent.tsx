@@ -3,9 +3,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useT } from '@/lib/i18n'
 import { isYearQualified } from '@/lib/blockerCodes'
+import { cardNoteRowWords } from '@/lib/cardNoteRows'
+// #90 bundle trim: the card rows' words (`documentsTab.consentNotes`) ride in the Documents slice, which
+// travels with the next-steps CHUNK (LazyScholarshipNextSteps), not on every scholarship route.
+import '@/lib/messagesDocuments'
+import { wordsReady } from '@/lib/wordsReady'
 import {
   getConsentStatus, recordConsent, listDocuments,
-  type ApplicantDocument, type ConsentStatus,
+  type ApplicantDocument, type CardNote, type ConsentStatus,
 } from '@/lib/api'
 import Toggle from '@/components/Toggle'
 import FieldLabel from '@/components/FieldLabel'
@@ -22,6 +27,12 @@ function renderRich(body: string): React.ReactNode[] {
       : <strong key={i}>{chunk}</strong>
   )
 }
+
+/** #90 P2d2: the card row words on the student page (the same words as the officer's rows). */
+const NOTES = 'documentsTab.consentNotes'
+const BLOCKER = 'documentsTab.consentBlocker'
+// Stays in the scholarship slice: the award page (no documents slice) says the same sentence.
+const IC_SERVICE_DOWN = 'scholarship.consent.blocker.ic_service_down'
 
 /** S19 — the 7 structured codes that match Consent.GUARDIAN_RELATIONSHIPS on
  *  the backend. (The guardianship letter is now optional for all of them.) */
@@ -75,6 +86,8 @@ export default function ScholarshipConsent({
   const [relationship, setRelationship] = useState<GuardianRelationship | ''>('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The language whose words for the blocker list are in memory (the list alone waits for them).
+  const [wordsFor, setWordsFor] = useState<string | null>(null)
 
   useEffect(() => {
     if (!token) return
@@ -84,6 +97,22 @@ export default function ScholarshipConsent({
 
   const isMinor = !!status?.is_minor
   const hasActive = !!status?.consents?.some((c) => c.is_active)
+  // Consent is the FINAL step: the backend returns every unmet precondition
+  // (profile incomplete, missing documents, IC unreadable / name-NRIC mismatch)
+  // as `blockers`. We list them all so the student can fix them in one pass, and
+  // keep the consent toggle + button disabled until the list is empty.
+  const blockers = status?.blockers ?? []
+  const notReady = blockers.length > 0
+  // Only the LIST waits for its words (a Malay or Tamil reader never sees them in English first);
+  // the status, the form and the disabled button never do. Keyed by language, so a switch waits
+  // again; a failed load resolves too, and the list then falls back to English.
+  useEffect(() => {
+    if (!notReady) return
+    let live = true
+    void wordsReady(locale).then(() => { if (live) setWordsFor(locale) })
+    return () => { live = false }
+  }, [locale, notReady])
+  const wordsIn = wordsFor === locale
   const hasParentIc = documents.some((d) => d.doc_type === 'parent_ic')
   // A guardianship letter is OPTIONAL (a non-parent guardian may upload one but
   // it is not required) — so it no longer gates consent.
@@ -154,7 +183,7 @@ export default function ScholarshipConsent({
     } catch (err) {
       // TD-400: the parent's IC was only half read during our outage — "try later", not "check both".
       const pending = (err as { code?: string })?.code === 'parent_ic_service_down'
-      setError(t(pending ? 'scholarship.consent.blocker.ic_service_down' : 'scholarship.consent.error'))
+      setError(t(pending ? IC_SERVICE_DOWN : 'scholarship.consent.error'))
       // Re-fetch so a backend "not ready" rejection refreshes the blocker checklist
       // (e.g. if the readiness state changed since the tab was opened).
       getConsentStatus({ token }).then(setStatus).catch(() => { /* ignore */ })
@@ -198,14 +227,14 @@ export default function ScholarshipConsent({
     )
   }
 
-  // Consent is the FINAL step: the backend returns every unmet precondition
-  // (profile incomplete, missing documents, IC unreadable / name-NRIC mismatch)
-  // as `blockers`. We list them all so the student can fix them in one pass, and
-  // keep the consent toggle + button disabled until the list is empty.
-  const blockers = status?.blockers ?? []
-  const notReady = blockers.length > 0
   // SUP1: the "Partial match" note is about an IC, so it shows only when an IC item is listed.
-  const hasIcBlocker = blockers.some((b) => /^(parent_)?ic_/.test(b.split(':')[0]))
+  // #90 P2c: a red Identity card blocks as identity_unverifiable, which is an IC item too.
+  const hasIcBlocker = blockers.some((b) => /^((parent_)?ic_|identity_unverifiable$)/.test(b.split(':')[0]))
+  // #90 P2d2 (key doc v1.2: "The student's checklist and the cockpit use the same found / needed
+  // words"): a red card's line is its served note row, in the words the officer sees (without the
+  // points). A card code with no note (the notes could not be built) keeps its own line.
+  const blockingNotes = (status?.card_notes ?? []).filter((n) => n.blocks && n.blockCode)
+  const noteFor = (code: string): CardNote | undefined => blockingNotes.find((n) => n.blockCode === code)
 
   const adultIncomplete = !checked
   const minorIncomplete =
@@ -320,31 +349,49 @@ export default function ScholarshipConsent({
       {/* Outstanding-items checklist — placed BELOW the action button so the
           consent text + Give-consent button stay the focus; the button is disabled
           while this list is non-empty. */}
-      {notReady && (
+      {notReady && wordsIn && (
         <InfoBox kind="warning">
-          <p className="font-medium">{t('scholarship.consent.blockersHeading')}</p>
+          <p className="font-medium">{t('documentsTab.consentBlockersHeading')}</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
             {blockers.map((b) => {
+              const note = noteFor(b)
+              if (note) {
+                const words = cardNoteRowWords(NOTES, note, t, { points: false })
+                return (
+                  <li key={b} data-testid={`consent-note-${note.card}`} className="break-words">
+                    <b>{t(`${NOTES}.card.${note.card}`)}</b>
+                    {words.found.length > 0 && (
+                      <span className="block">
+                        <b>{t(`${NOTES}.found`)}</b>
+                        {words.found.map((seg, i) => <span key={i}>{' '}{seg.text}.</span>)}
+                      </span>
+                    )}
+                    {words.needLabel && (
+                      <span className="block"><b>{t(words.needLabel)}</b> {words.needed.join(' ')}</span>
+                    )}
+                  </li>
+                )
+              }
               // Member-qualified income codes ("parent_ic_missing:father") name the person;
               // year-qualified ones (TD-403, "str_stale:2025") name the year; everything else is
               // a plain blocker code.
               const [code, member] = b.split(':')
               const key = member && isYearQualified(code)
-                ? `scholarship.consent.blocker.${code}_year`
+                ? `${BLOCKER}.${code}_year`
                 : member
-                  ? `scholarship.consent.blocker.${code}_member`
-                  : `scholarship.consent.blocker.${code}`
+                  ? `${BLOCKER}.${code}_member`
+                  : code === 'ic_service_down' ? IC_SERVICE_DOWN : `${BLOCKER}.${code}`
               const text = member && isYearQualified(code)
                 ? t(key, { year: member })
                 : member
                   ? t(key, { member: t(`scholarship.docs.income.wizard.member.${member}`) })
                   : t(key)
               // An unknown code must never show a raw key: fall back to a safe generic line.
-              return <li key={b}>{text === key ? t('scholarship.consent.blocker.generic') : text}</li>
+              return <li key={b}>{text === key ? t(`${BLOCKER}.generic`) : text}</li>
             })}
           </ul>
           {hasIcBlocker && (
-            <p className="mt-2 text-xs">{t('scholarship.consent.partialMatchNote')}</p>
+            <p className="mt-2 text-xs">{t('documentsTab.consentPartialMatchNote')}</p>
           )}
         </InfoBox>
       )}

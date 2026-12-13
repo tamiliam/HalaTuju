@@ -1,0 +1,19 @@
+{
+  "1.0.0": {
+    "digest": "4a79600bc9c2ae8d64a133ae0c9e39600517ecc350993c52974daa438dc5515b",
+    "note": "First version (2026-12-12): after an AI read of page 1 of a higher-results PDF of two pages or more, one more call shows pages 1 to 4 at high detail and the latest printed cumulative CGPA (never the highest, never a semester average) replaces page 1's. Only cgpa and cgpa_label can change. A page of another student, another document or another enrolment is refused; a page that prints no student continues page 1. Any failure keeps page 1's read.",
+    "also_ok": []
+  },
+  "1.1.0": {
+    "digest": "560446e17ff0d281d482014f83e5a13b89b1ca386485ea2b98ad614132e9e421",
+    "note": "Adversarial review round 1 (2026-12-12; 1.0.0 was never live). A figure the pages do not settle never fills a CGPA page 1 did not give. A file over 4 pages is shown as page 1 and its last three. A nameless page is refused when its college or programme differs, or when it follows hidden pages and nothing links it to page 1. The stored name alone decides whose page it is. Minimum, pass-mark, target and predicted figures are never used; dotted labels are. An unused figure under an unclear label, semesters that run backwards, a page repeated later and two readings of page 1 that differ are flagged. Two tries at most (25 s, then 20 s on the next model). A failed call keeps the later page's CGPA already stored.",
+    "also_ok": []
+  },
+  "1.2.0": {
+    "digest": "4e7a971d47e3dfeb9cf937e384c57160d3b570cacb8bb18af83007c9ab14b53a",
+    "note": "Adversarial review round 2 (2026-12-12; 1.1.0 was never live). One list of conditions decides whether a figure of the second call is stored; each that fails is named in the stamp (doubts). With any doubt the CGPA is exactly what page 1's read gave, flagged: the second call can no longer store a figure it is not sure of. A label is clean only when every word of it is known. A figure that cannot be used on a later page, a refused page included, is a doubt. Another printed name, programme, college, title or page number refuses the page, and a matching IC or student number no longer excuses it; what page 1 does not print cannot be compared. Year of study, semester, session, month and page number must agree with the file order (vision/higher_page_order.py). A re-read never wipes a figure an earlier read proved. Only a service error is tried twice.",
+    "also_ok": [
+      {"digest": "242abda3fc44bd87cf981cf0bf23f8956d03b2c2d6a7ab65f501327f88ebe654", "note": "Later-pages CGPA housekeeping (2026-12-12, commit 07ef0cad3, unshipped): four private helpers in vision/higher_pages.py and vision/higher_page_order.py got unique names, and halatuju/ai_registry.py gained the row higher_pages_read. Names only; the code in each helper is the same, so no answer can move."}
+    ]
+  }
+}

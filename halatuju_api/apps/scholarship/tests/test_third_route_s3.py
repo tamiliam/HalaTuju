@@ -20,7 +20,7 @@ from apps.scholarship.higher_results import (
 )
 from apps.scholarship.models import ApplicantDocument, Consent, FundingNeed, ScholarshipApplication
 from apps.scholarship.services.completeness import application_completeness
-from apps.scholarship.services.consent_blockers import consent_blockers
+from apps.scholarship.services.consent_blockers import consent_blocking_slots, consent_blockers
 from apps.scholarship.services.blockers import document_red_blockers, document_unreadable_blockers
 from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.stpm_parse import PARSER_VERSION
@@ -244,8 +244,7 @@ class TestTheGates(TestCase):
         app = self._complete(_app(self._profile_extras(**STPM_HELD), DEGREE,
                                   aspirations='a', plans='p', daily_life='d', fears='f'))
         self.assertTrue(application_completeness(app)['documents_done'])
-        self.assertNotIn('results_slip_missing', consent_blockers(app))
-        self.assertNotIn('higher_results_missing', consent_blockers(app))
+        self.assertNotIn('academic_unverifiable', consent_blockers(app))   # #90 P2c: the Academic card is not red
         r = authed_client(app.profile).post(f'/api/v1/scholarship/applications/{app.id}/confirm/')
         self.assertEqual(r.status_code, 200, r.content)
         app.refresh_from_db()
@@ -257,16 +256,18 @@ class TestTheGates(TestCase):
 
     def test_acceptance_post_spm_pathway_stpm_typed_cannot_submit_without_the_spm_slip(self):
         app = self._complete(_app(self._profile_extras(**STPM_HELD), POLY_PATHWAY), results=())
-        self.assertIn('results_slip_missing', consent_blockers(app))
-        self.assertNotIn('higher_results_missing', consent_blockers(app))
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # #90 P2c key doc v1.2: the red Academic card blocks; the slot says which document
+        self.assertIn(('results_slip', None), consent_blocking_slots(app)[1])
+        self.assertNotIn(('higher_results', None), consent_blocking_slots(app)[1])
         self.assertFalse(application_completeness(app)['documents_done'])
         _doc(app, 'results_slip')
         self.assertTrue(application_completeness(app)['documents_done'])
 
     def test_a_degree_bound_stpm_applicant_without_higher_results_is_blocked(self):
         app = self._complete(_app(self._profile_extras(**STPM_HELD), DEGREE), results=())
-        self.assertIn('higher_results_missing', consent_blockers(app))
-        self.assertNotIn('results_slip_missing', consent_blockers(app))
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # #90 P2c key doc v1.2: the red Academic card blocks; the slot says which document
+        self.assertIn(('higher_results', None), consent_blocking_slots(app)[1])
+        self.assertNotIn(('results_slip', None), consent_blocking_slots(app)[1])
         self.assertFalse(application_completeness(app)['documents_done'])
 
     def test_D9_an_optional_spm_slip_never_blocks(self):
@@ -276,28 +277,36 @@ class TestTheGates(TestCase):
         _doc(app, 'results_slip', {'candidate_name': ''}, verdict='unreadable')
         self.assertNotIn('results_slip_name_mismatch', document_red_blockers(app))
         self.assertNotIn('results_slip_unreadable', document_unreadable_blockers(app))
+        self.assertNotIn('academic_unverifiable', consent_blockers(app))   # #90 P2c: no card block from the optional slip
         self.assertTrue(application_completeness(app)['documents_done'])
 
     def test_higher_results_in_another_name_blocks_like_the_spm_slip(self):
         app = self._complete(_app(self._profile_extras(**STPM_HELD), DEGREE), results=())
         _doc(app, 'higher_results', {**STPM_READ, 'candidate_name': 'SOMEONE ELSE'},
              verdict='name_mismatch')
-        self.assertIn('higher_results_name_mismatch', document_red_blockers(app))
+        # #90 key doc v1.2: the name red chip stays in the verdict; the gate reads the Academic card.
+        self.assertIn('higher_results_name_mismatch', {i['code'] for i in build_verdict(app) and
+                      next(f for f in build_verdict(app) if f['fact'] == 'academic')['unresolved']})
+        self.assertIn('academic_unverifiable', consent_blockers(app))
         self.assertFalse(application_completeness(app)['documents_done'])
 
     def test_an_unreadable_higher_upload_blocks(self):
         app = self._complete(_app(self._profile_extras(**STPM_HELD), DEGREE), results=())
         _doc(app, 'higher_results', {}, verdict='unreadable')
-        self.assertIn('higher_results_unreadable', document_unreadable_blockers(app))
+        # #90 P2c key doc v1.2: an unreadable upload costs the Academic card its points; the red card blocks.
+        self.assertIn('academic_unverifiable', consent_blockers(app))
+        self.assertNotIn('higher_results_unreadable', document_unreadable_blockers(app))
 
     def test_an_spm_only_degree_bound_applicant_is_blocked_without_higher_results(self):
         app = self._complete(_app(self._profile_extras(**SPM_HELD), DEGREE), results=('results_slip',))
-        self.assertIn('higher_results_missing', consent_blockers(app))
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # #90 P2c key doc v1.2: the red Academic card blocks; the slot says which document
+        self.assertIn(('higher_results', None), consent_blocking_slots(app)[1])
         self.assertFalse(application_completeness(app)['documents_done'])
 
     def test_an_spm_applicant_is_unchanged(self):
         app = self._complete(_app(self._profile_extras(**SPM_HELD), MATRIC_PATHWAY), results=())
-        self.assertIn('results_slip_missing', consent_blockers(app))
+        self.assertIn('academic_unverifiable', consent_blockers(app))   # #90 P2c key doc v1.2: the red Academic card blocks; the slot says which document
+        self.assertIn(('results_slip', None), consent_blocking_slots(app)[1])
         self.assertNotIn('higher_results', requirements.resolve(app, 'document'))
 
     def test_legacy_submitted_arm_still_needs_the_spm_slip_under_a_pre_s3a_snapshot(self):
@@ -660,8 +669,9 @@ class TestMoveItToTheSpmSlip(TestCase):
         self.assertFalse(app.results_change_notes[0]['submitted'])
         app = ScholarshipApplication.objects.get(pk=app.pk)
         blockers = consent_blockers(app)
-        self.assertIn('higher_results_missing', blockers)          # the card asks again
-        self.assertNotIn('results_slip_missing', blockers)          # the SPM card is satisfied
+        self.assertIn('academic_unverifiable', blockers)          # the Academic card asks again (#90 P2c)
+        self.assertIn(('higher_results', None), consent_blocking_slots(app)[1])
+        self.assertNotIn(('results_slip', None), consent_blocking_slots(app)[1])   # the SPM slip is satisfied
 
     def test_one_live_slip_per_slot(self):
         app = _app(STPM_HELD, DEGREE)

@@ -61,10 +61,33 @@ class TestReextractOffersCommand(TestCase):
         low = _offer(app, {'status': 'suspect', 'probability': 0.3})
         _offer(app, {'status': 'genuine', 'probability': 0.8})            # skipped
         with patch('apps.scholarship.management.commands.reextract_offers.reextract_document') as m:
-            out = self._run(dry_run=True)
+            out = self._run(dry_run=True, apply=True)   # --dry-run stays an alias and wins
         m.assert_not_called()
         self.assertIn(f'doc{low.id}', out)
         self.assertIn('1 would be processed', out)
+
+    def test_previews_by_default_skips_settled_but_keeps_recommended(self):
+        """Data Safety S4 (F13): no --apply = a listing, no read; an awarded case is never targeted,
+        a recommended one still is (the cron job keeps re-reading it)."""
+        app = _app('pv')
+        low = _offer(app, {'status': 'suspect', 'probability': 0.3})
+        rec = _app('rc')
+        rec.status = 'recommended'
+        rec.save(update_fields=['status'])
+        rec_offer = _offer(rec, {'status': 'suspect', 'probability': 0.3})
+        settled = _app('dc')
+        settled.status = 'awarded'
+        settled.save(update_fields=['status'])
+        skipped = _offer(settled, {'status': 'suspect', 'probability': 0.3})
+        with patch('apps.scholarship.management.commands.reextract_offers.reextract_document') as m:
+            out = self._run()
+            self.assertIn(f'doc{low.id}', out)
+            self.assertIn(f'doc{rec_offer.id}', out)
+            self.assertNotIn(f'doc{skipped.id}', out)
+            self.assertIn('use --apply', out)
+            m.assert_not_called()
+            self._run(apply=True)
+        self.assertEqual(sorted(c.args[0].id for c in m.call_args_list), sorted([low.id, rec_offer.id]))
 
     def test_processes_targets_marks_pass_and_is_idempotent(self):
         app = _app('p')
@@ -78,14 +101,14 @@ class TestReextractOffersCommand(TestCase):
 
         with patch('apps.scholarship.management.commands.reextract_offers.reextract_document',
                    side_effect=_touch) as m:
-            self._run(limit=20)
+            self._run(limit=20, apply=True)
             self.assertEqual(m.call_count, 1)                              # only the low one
             low.refresh_from_db(); genuine.refresh_from_db()
             self.assertEqual(low.vision_fields.get(PASS_MARKER), True)
             self.assertNotIn(PASS_MARKER, genuine.vision_fields)
             # Second run: the low offer is marked done → nothing left.
             m.reset_mock()
-            out2 = self._run(limit=20)
+            out2 = self._run(limit=20, apply=True)
             m.assert_not_called()
             self.assertIn('nothing left', out2)
 
@@ -94,7 +117,7 @@ class TestReextractOffersCommand(TestCase):
         low = _offer(app, {'status': 'suspect', 'probability': 0.3})
         with patch('apps.scholarship.management.commands.reextract_offers.reextract_document',
                    side_effect=RuntimeError('boom')):
-            out = self._run(limit=20)
+            out = self._run(limit=20, apply=True)
         low.refresh_from_db()
         self.assertEqual(low.vision_fields.get(PASS_MARKER), 'error')
         self.assertIn('1 errors this run', out)

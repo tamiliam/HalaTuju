@@ -7,7 +7,9 @@
  */
 
 import { docTypeToFact } from '@/lib/docCategory'
-import type { AdminVerdictFact, AdminVerdictItem, AdminApplicantDocument, OverrideSummary } from '@/lib/admin-api'
+import { tOr } from '@/lib/i18n'
+import type { AdminVerdictFact, AdminVerdictItem, AdminApplicantDocument, AiCardNote, OverrideSummary } from '@/lib/admin-api'
+import type { CardNoteFound } from '@/lib/api'
 
 // ── Verdict item i18n key ─────────────────────────────────────────────────────
 
@@ -79,11 +81,15 @@ export const CONFIDENT_DISQUALIFIERS = new Set<string>([
 ])
 
 /**
- * The tile's one-line subtitle item. A confident disqualifier leads, so the tile names the
- * reason it is red (#804, owner 2026-11-18: a red Pathway tile read "No pathway chosen yet"
- * while the start year was the reason). Next, the first unresolved problem. Otherwise, on a tile
- * that is not green, the "genuineness NOT checked yet" note leads the positive lines, so a
- * blue tile never reads as though the results were proved. Null = fall back to the status.
+ * The tile's one-line subtitle item, for a tile WITHOUT a served card note: the Income tile (until
+ * Sprint 3), and an Identity, Academic or Pathway card the server sent no note for (a card it could
+ * not score by points, an older API, the serializer's fallback). Request #90 P2d1: a card WITH a
+ * note shows its band only; its reasons are the row under the tiles (`cardNoteLines`).
+ * A confident disqualifier leads, so the tile names the reason it is red (#804). Next, the first
+ * unresolved problem. Otherwise, on a tile that is not green, the "genuineness NOT checked yet"
+ * note leads the positive lines. Then the first evidence line that is not a soft signal (those are
+ * the "For the interview" line; the engine lists the utility lines FIRST in Income evidence).
+ * Null = fall back to the status.
  */
 export function factSubtitleItem(fact: AdminVerdictFact, band: FactBand): AdminVerdictItem | null {
   const decisive = fact.unresolved.find((it) => CONFIDENT_DISQUALIFIERS.has(it.code))
@@ -93,7 +99,7 @@ export function factSubtitleItem(fact: AdminVerdictFact, band: FactBand): AdminV
     const nc = fact.evidence.find((e) => e.code === HIGHER_RESULTS_NOT_CHECKED)
     if (nc) return nc
   }
-  return fact.evidence[0] ?? null
+  return fact.evidence.find((e) => !INTERVIEW_SIGNALS.has(e.code)) ?? null
 }
 
 /** The detail list under the tiles: every line except the one the tile's subtitle already shows. */
@@ -104,6 +110,152 @@ export function factDetailItems(
   return {
     unresolved: fact.unresolved.filter((it) => it !== shown),
     evidence: fact.evidence.filter((it) => it !== shown),
+  }
+}
+
+// ── Card rows: "Why the cards are not Certain" (request #90 P2d1) ─────────────
+
+/** The cards whose tiles show the band only and whose reasons come from the served card notes.
+ *  Income keeps today's tile and list until Sprint 3. */
+export const NOTE_CARDS: readonly string[] = ['identity', 'academic', 'pathway']
+
+/** A tile that WAITS: a card still being read, drawn grey "Waiting" instead of its band. A red
+ *  band still shows red (it blocks consent whether or not a document is still being read). Waiting
+ *  is display only: never a band (key doc v1.2). */
+export function isWaitingTile(fact: AdminVerdictFact, band: FactBand): boolean {
+  return NOTE_CARDS.includes(fact.fact) && fact.waiting === true && BAND_TONE[band] !== 'red'
+}
+
+/** The soft signals (they cost no points) that show as one "For the interview" line: the utility
+ *  lines the key doc names (water and electricity bills, unpaid arrears). A SUBSET of the backend
+ *  `fact_bands.SOFT_EVIDENCE`, pinned by `__tests__/cardNotesDrift.test.ts`: every other soft
+ *  code is listed there with where it shows instead (`pathway_declared` on the Pathway row; the
+ *  EPF and household-size lines stay in the Income list until Sprint 3), so a new backend soft code
+ *  fails the test until someone decides where it goes. */
+export const INTERVIEW_SIGNALS = new Set<string>(['utility_percapita_b40', 'utility_percapita_high', 'utility_hardship'])
+
+export function interviewSignals(verdict: AdminVerdictFact[] | null | undefined): AdminVerdictItem[] {
+  return (verdict || []).flatMap((f) => f.evidence.filter((e) => INTERVIEW_SIGNALS.has(e.code)))
+}
+
+/** The course the student declared (the Pathway fact's `pathway_declared` line), or null. A
+ *  pathway CODE (stpm, matric...) is localised; a "course — institution" text is shown as is. */
+export function declaredCourse(
+  verdict: AdminVerdictFact[] | null | undefined, t: (key: string, params?: Record<string, string>) => string,
+): string | null {
+  const pathway = (verdict || []).find((f) => f.fact === 'pathway')
+  const it = pathway?.evidence.find((e) => e.code === 'pathway_declared')
+  const v = it?.params?.pathway
+  if (typeof v !== 'string' || !v.trim()) return null
+  return tOr(t, `scholarship.actionCentre.pathwayName.${v}`, v)
+}
+
+/** One piece of a "Found:" line: a sentence (the renderer adds the full stop) and, where the
+ *  sentence names chips that cost points, the points in grey. */
+export interface NoteSegment { text: string; points?: string }
+export interface NoteRowLines {
+  found: NoteSegment[]
+  /** i18n key of the label before the "needed" lines ("Needed:" / "To make it Certain:"); null = no line. */
+  needLabel: string | null
+  needed: string[]
+}
+
+const NOTE = 'admin.scholarship.verdict.notes'
+const UNREADABLE_REASONS = new Set(['not_readable', 'unreadable'])
+/** The value chips of each track (`card_points.WEIGHTS` without `type` and the 0-weight reporting
+ *  date). When every one of them is unreadable, the whole document "cannot be read". */
+export const READ_CHIPS: Record<string, readonly string[]> = {
+  ic: ['name', 'ic_no'],
+  spm_slip: ['results', 'subjects', 'name', 'ic'],
+  stpm: ['kind', 'cgpa', 'results', 'name', 'ic'],
+  higher: ['kind', 'cgpa', 'name', 'ic'],
+  offer: ['pathway', 'name', 'ic_no'],
+}
+/** The chip that IS the broken rule: its sentence is the rule's, so the chip is not repeated. */
+const RULE_CHIP: Record<string, string> = { pathway: 'pathway', academic: 'results' }
+/** The documents a broken rule is about: the rule's own "needed" line replaces theirs. */
+const RULE_DOCS: Record<string, readonly string[]> = {
+  pathway: ['offer_letter'], academic: ['results_slip', 'higher_results'],
+}
+
+/**
+ * The words of ONE card's row, from the served note (`apps/scholarship/card_notes.py`). Pure: every
+ * sentence is an i18n key, so the row reads the same for an admin, a reviewer or the student.
+ * Found: a broken rule first, then per document (biggest cost first, as served) a missing or
+ * unreadable document, unreadable chips, red chips, amber chips; the declared course when the offer
+ * letter is missing; "still being read" when the card waits. Needed: the rule's own line, then one
+ * line per document; a card that does not block says what would make it Certain instead.
+ */
+export function cardNoteLines(
+  note: AiCardNote, t: (key: string, params?: Record<string, string>) => string,
+  opts: { declaredCourse?: string | null } = {},
+): NoteRowLines {
+  const found: NoteSegment[] = []
+  const rules = note.rules || []
+  const ruleChip = rules.length ? RULE_CHIP[note.card] : undefined
+  for (const code of rules) found.push({ text: tOr(t, `${NOTE}.rule.${code}`, code) })
+
+  const pts = (n: number) => t(n === 1 ? `${NOTE}.points_one` : `${NOTE}.points_other`, { n: String(n) })
+  const chipName = (c: string) => tOr(t, `${NOTE}.chipName.${c}`, c)
+  const names = (list: CardNoteFound[]) => {
+    const n = list.map((i) => chipName(String(i.chip)))
+    return n.length <= 1 ? (n[0] ?? '') : `${n.slice(0, -1).join(', ')}${t(`${NOTE}.and`)}${n[n.length - 1]}`
+  }
+  const sum = (list: CardNoteFound[]) => list.reduce((s, i) => s + (i.points || 0), 0)
+  const plural = (list: CardNoteFound[]) => (list.length === 1 ? 'one' : 'other')
+
+  // Group by document, in the served order (biggest cost first).
+  const byTrack = new Map<string, CardNoteFound[]>()
+  for (const i of note.found || []) {
+    if (ruleChip && i.chip === ruleChip) continue
+    byTrack.set(i.track, [...(byTrack.get(i.track) || []), i])
+  }
+  let offerMissing = false
+  byTrack.forEach((items, track) => {
+    const doc = tOr(t, `${NOTE}.doc.${track}`, track)
+    for (const i of items.filter((x) => x.chip === null)) {
+      if (i.state === 'missing') {
+        found.push({ text: tOr(t, `${NOTE}.missing.${track}`, t(`${NOTE}.missing.any`, { doc })) })
+        if (track === 'offer') offerMissing = true
+      } else {
+        found.push({ text: tOr(t, `${NOTE}.cannotRead.${track}`, t(`${NOTE}.cannotRead.any`, { doc })) })
+      }
+    }
+    const chips = items.filter((x) => x.chip !== null)
+    const unread = chips.filter((x) => UNREADABLE_REASONS.has(x.reason))
+    if (unread.length) {
+      // "The IC photo cannot be read" only when NONE of the document's values could be read (mock
+      // v2: Name and IC No both unreadable). One unreadable chip names just that chip.
+      const values = READ_CHIPS[track]
+      if (values && values.every((c) => unread.some((x) => x.chip === c))) {
+        found.push({ text: tOr(t, `${NOTE}.cannotRead.${track}`, t(`${NOTE}.cannotRead.any`, { doc })) })
+      }
+      found.push({ text: t(`${NOTE}.unreadable_${plural(unread)}`, { chips: names(unread) }), points: pts(sum(unread)) })
+    }
+    for (const state of ['red', 'amber'] as const) {
+      const list = chips.filter((x) => x.state === state && !UNREADABLE_REASONS.has(x.reason))
+      if (list.length) {
+        found.push({ text: t(`${NOTE}.${state}_${plural(list)}`, { chips: names(list), doc }), points: pts(sum(list)) })
+      }
+    }
+  })
+  if (note.card === 'pathway' && offerMissing && opts.declaredCourse) {
+    found.push({ text: t(`${NOTE}.declared`, { course: opts.declaredCourse }) })
+  }
+  if (note.waiting) found.push({ text: t(`${NOTE}.stillBeingRead`) })
+
+  const ruleDocs = rules.length ? (RULE_DOCS[note.card] || []) : []
+  const needed = [
+    ...rules.map((code) => tOr(t, `${NOTE}.ruleNeed.${code}`, '')).filter(Boolean),
+    ...(note.needed || []).filter((n) => !ruleDocs.includes(n.doc)).map((n) => {
+      const action = n.action === 'upload' && n.doc === 'offer_letter' && opts.declaredCourse ? 'uploadForCourse' : n.action
+      return tOr(t, `${NOTE}.need.${n.doc}.${action}`, t(`${NOTE}.need.any.${n.action}`))
+    }),
+  ]
+  return {
+    found,
+    needLabel: needed.length ? (note.kind === 'toCertain' ? `${NOTE}.toCertain` : `${NOTE}.needed`) : null,
+    needed,
   }
 }
 
@@ -162,6 +314,30 @@ export function groupDocumentsByFact(
   orderBy(groups.academic, ['higher_results', 'results_slip', 'semester_result'])
   orderBy(groups.additional, ['school_leaving_cert', 'statement_of_intent', 'photo'])
   return groups
+}
+
+/** Request #90 P2e: one REQUIRED document as the api serves it (`required_doc_rows`): the card it
+ *  is listed under, its code, and whether it is on file ('uploaded'), not on file ('missing'), or
+ *  cannot be asked yet ('waiting': the income route is not chosen). */
+export interface RequiredDocRow { card: string; doc_type: string; state: 'uploaded' | 'missing' | 'waiting' | 'checking'; member?: string; reason?: string }
+
+/** The served required-document rows filed under the drawer's sections (the card is the section key;
+ *  an unknown card is `other`), plus the "x of y uploaded" count (waiting rows are not counted).
+ *  Once the income route is chosen the api serves its compulsory slots as income rows (the gate's own
+ *  answer: STR, earner IC, evidence, relationship document), so they are counted here too (mock v2:
+ *  "5 of 5 uploaded") and a supporting document never is. Absent rows (an older api) = nothing extra. */
+export function groupRequiredRows(rows: RequiredDocRow[] | null | undefined) {
+  const keys = ['identity', 'academic', 'pathway', 'income', 'additional', 'other']
+  const by: Record<string, RequiredDocRow[]> = Object.fromEntries(keys.map((k) => [k, []]))
+  let uploaded = 0
+  let total = 0
+  for (const r of rows || []) {
+    by[keys.includes(r.card) ? r.card : 'other'].push(r)
+    if (r.state === 'waiting') continue
+    total += 1
+    if (r.state === 'uploaded') uploaded += 1
+  }
+  return { by, uploaded, total }
 }
 
 // ── AI reliability (the scorekeeper — verification-assurance Sprint 3) ─────────

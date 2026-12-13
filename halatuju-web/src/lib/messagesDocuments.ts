@@ -2,7 +2,8 @@
  * THE STUDENT DOCUMENTS TAB'S OWN WORDS — third results route S3 (2026-10-26), the TD-360 slice
  * pattern (`lib/messagesAdmin.ts`) applied to one student surface.
  *
- * ⚠ IMPORTED FOR ITS SIDE EFFECT BY `components/ScholarshipDocuments.tsx` ONLY, which is reached
+ * ⚠ IMPORTED FOR ITS SIDE EFFECT ONLY BY THE FIVE COMPONENTS NAMED HERE, never by a page. First,
+ * `components/ScholarshipDocuments.tsx`, which is reached
  * through `components/scholarship/LazyScholarshipDocuments.tsx` (an `import()`) on
  * `/scholarship/application` and statically by the design sandbox — so these words travel with the
  * Documents tab's CHUNK and are in no route's first-load JS. WHY: every core string moves every
@@ -13,6 +14,11 @@
  * (reached only from those two chunks): the Action Centre's newer words and the sample viewer's live
  * under `documentsTab.actionCentre.*` / `documentsTab.sample.*`. The Action Centre waits for the
  * slice of the language on screen before it draws, so it never shows those words in English first.
+ *
+ * Also by `components/scholarship/ResultsRouteNote.tsx` (TD-773, `documentsTab.resultsNote.*`, reached
+ * through `LazyResultsRouteNote.tsx`) and, since the #90 bundle trim (2026-12-12), by
+ * `components/ScholarshipConsent.tsx` (`documentsTab.consent*`, reached through
+ * `LazyScholarshipNextSteps.tsx`): the consent form's blocker list alone waits for its words.
  *
  * What evaluating this module does (exactly what the admin slice does):
  *  1. merges the English `documentsTab` slice INTO the English catalogue, so the tab's first paint

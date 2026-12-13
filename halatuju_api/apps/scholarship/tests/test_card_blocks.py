@@ -98,7 +98,3 @@ class SystemBlockTests(SimpleTestCase):
         self.assertEqual(new, [B.PATHWAY_UNVERIFIABLE, 'income_document_unreadable', 'parent_ic_missing:mother',
                                'str_person_mismatch'])
 
-    def test_old_card_blocked(self):
-        self.assertTrue(B.old_card_blocked(['offer_letter_missing'], 'pathway'))
-        self.assertFalse(B.old_card_blocked(['offer_letter_missing'], 'identity'))
-        self.assertFalse(B.old_card_blocked(['ic_service_down'], 'identity'))   # a system block, not the card

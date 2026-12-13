@@ -173,7 +173,7 @@ class TestADeclineMovesNothingElse(TestCase):
             IncompleteProfileError, application_completeness, confirm_profile, consent_blockers)
         app = make_application('shortlisted', student=make_student())
         blockers = consent_blockers(app)
-        self.assertIn('offer_letter_missing', blockers)
+        self.assertIn('pathway_unverifiable', blockers)   # #90 P2c: the red Pathway card (was offer_letter_missing)
         self.assertFalse(application_completeness(app)['documents_done'])
         offer = _ask(app, 'system', 'offer_letter_missing', doc_type='offer_letter', fact='pathway')
         self.assertIsNone(optional_asks.decline(offer, 'not_have'))

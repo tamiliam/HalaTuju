@@ -1,10 +1,12 @@
 /**
- * Officer Blockers card — pure helpers (status gate, member-qualified codes, stuck step).
+ * Officer Blockers card — pure helpers (status gate, member-qualified codes, grouping into form
+ * steps / red cards / document lines; request #90 P2d2).
  * The blocker LIST itself is the backend's consent gate; these only route it to copy.
  */
 import {
-  BLOCKER_BOX_STATUSES, showsBlockerBox, parseBlocker, stepOf, stuckStep, blockerLabelKey,
-  blockerVars, isYearQualified, nudgeButton, NudgeState,
+  BLOCKER_BOX_STATUSES, showsBlockerBox, parseBlocker, stepOf, blockerLabelKey,
+  blockerVars, isYearQualified, nudgeButton, NudgeState, groupBlockers, isCardBlock, formStepLabelKey,
+  CARD_BLOCK_CODES,
 } from '@/lib/blockers'
 
 describe('showsBlockerBox', () => {
@@ -31,7 +33,7 @@ describe('parseBlocker', () => {
     expect(parseBlocker('salary_slip_missing:father')).toEqual({ code: 'salary_slip_missing', member: 'father' })
   })
   test('leaves a bare code alone', () => {
-    expect(parseBlocker('ic_missing')).toEqual({ code: 'ic_missing', member: '' })
+    expect(parseBlocker('str_missing')).toEqual({ code: 'str_missing', member: '' })
   })
 })
 
@@ -73,9 +75,9 @@ describe('stepOf', () => {
     expect(stepOf('funding_incomplete')).toBe('funding')
   })
   test('every document / identity / income code falls to Documents', () => {
-    for (const c of ['ic_missing', 'results_slip_missing', 'offer_letter_missing', 'offer_not_official',
+    for (const c of ['identity_unverifiable', 'academic_rule_not_met', 'pathway_unverifiable',
       'str_missing', 'parent_ic_missing', 'birth_certificate_missing', 'income_incomplete',
-      'ic_name_mismatch', 'results_slip_unreadable']) {
+      'ic_service_down', 'checks_unavailable']) {
       expect(stepOf(c)).toBe('documents')
     }
   })
@@ -84,19 +86,51 @@ describe('stepOf', () => {
   })
 })
 
-describe('stuckStep', () => {
-  test('returns the EARLIEST outstanding step', () => {
-    expect(stuckStep(['ic_missing', 'quiz_incomplete'])).toBe('quiz')
-    expect(stuckStep(['ic_missing', 'address_incomplete'])).toBe('story')
-    expect(stuckStep(['funding_incomplete', 'str_missing'])).toBe('funding')
+describe('isCardBlock (request #90 P2d2)', () => {
+  test('the five card codes the consent gate serves', () => {
+    expect(Object.keys(CARD_BLOCK_CODES).sort()).toEqual([
+      'academic_rule_not_met', 'academic_unverifiable', 'identity_unverifiable',
+      'pathway_rule_not_met', 'pathway_unverifiable',
+    ])
+    for (const c of Object.keys(CARD_BLOCK_CODES)) expect(isCardBlock(c)).toBe(true)
   })
-  test('documents-only blockers report Documents', () => {
-    // #145's real shape: nothing uploaded at all, sections all done.
-    expect(stuckStep(['ic_missing', 'results_slip_missing', 'offer_letter_missing',
-      'str_missing', 'parent_ic_missing:mother', 'birth_certificate_missing'])).toBe('documents')
+  test('form steps, income and service codes are not card blocks', () => {
+    for (const c of ['quiz_incomplete', 'str_missing', 'parent_ic_missing:mother', 'str_stale:2025',
+      'ic_service_down', 'checks_unavailable', 'some_new_code']) {
+      expect(isCardBlock(c)).toBe(false)
+    }
   })
-  test('no blockers → null', () => {
-    expect(stuckStep([])).toBeNull()
+})
+
+describe('groupBlockers (request #90 P2d2)', () => {
+  test('nothing owed: three empty groups', () => {
+    expect(groupBlockers([])).toEqual({ formSteps: [], cardBands: [], documents: [] })
+    expect(groupBlockers(null)).toEqual({ formSteps: [], cardBands: [], documents: [] })
+  })
+  test('splits form steps, red cards and document lines, keeping the served order', () => {
+    const g = groupBlockers(['pathway_rule_not_met', 'str_missing', 'quiz_incomplete',
+      'identity_unverifiable', 'address_incomplete', 'parent_ic_missing:mother'])
+    expect(g.formSteps).toEqual(['quiz_incomplete', 'address_incomplete'])
+    expect(g.documents).toEqual(['str_missing', 'parent_ic_missing:mother'])
+    // Mock v2: "Can't verify" before "Rule not met".
+    expect(g.cardBands).toEqual([
+      { band: 'unverifiable', cards: ['identity'] },
+      { band: 'ruleNotMet', cards: ['pathway'] },
+    ])
+  })
+  test('cards in one band are named in card order (Identity, Academic, Pathway)', () => {
+    const g = groupBlockers(['pathway_unverifiable', 'academic_unverifiable', 'identity_unverifiable'])
+    expect(g.cardBands).toEqual([{ band: 'unverifiable', cards: ['identity', 'academic', 'pathway'] }])
+  })
+  test('service codes and unknown codes stay as document lines, never dropped', () => {
+    expect(groupBlockers(['ic_service_down', 'checks_unavailable', 'some_new_code']).documents)
+      .toEqual(['ic_service_down', 'checks_unavailable', 'some_new_code'])
+  })
+})
+
+describe('formStepLabelKey', () => {
+  test('one key per form-step code', () => {
+    expect(formStepLabelKey('quiz_incomplete')).toBe('admin.scholarship.blockers.formStep.quiz_incomplete')
   })
 })
 

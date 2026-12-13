@@ -31,7 +31,7 @@ class TestOffersLogIsSafe(TestCase):
     def _run(self, side_effect):
         out = StringIO()
         with patch(TARGET, side_effect=side_effect):
-            call_command('reextract_offers', stdout=out, stderr=StringIO(), limit=20)
+            call_command('reextract_offers', stdout=out, stderr=StringIO(), limit=20, apply=True)
         return out.getvalue()
 
     def _assert_clean(self, text):

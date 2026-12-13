@@ -353,4 +353,4 @@ class The66TemplateScoresAsBefore(SimpleTestCase):
 
     def test_the_model_version(self):
         # #1057 shipped as 1.38.0; the semester method took 1.39.0 after it (judge.py only, no offer rule change).
-        self.assertEqual(MODEL_VERSION, '1.39.0')
+        self.assertEqual(MODEL_VERSION, '1.40.0')   # CGPA on later pages
