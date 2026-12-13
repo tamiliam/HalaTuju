@@ -262,9 +262,11 @@ function useWorkingSet({ adminId, token, onSaved, initial, table }: Omit<Permiss
       const gone = (k: string) => k === viewKey || k === editKey
         || (level === 0 && (subs.includes(k) || (page !== null && pageOf(k) === page)))
       const next = cur.filter((k) => !gone(k))
-      if (level >= 1) next.push(viewKey)
-      if (level === 2) next.push(editKey)
-      return next
+      const edit = level === 2 ? [editKey] : []
+      // A View that one of today's kept keys already means (`VIEW_BROUGHT_BY`: Payments' Prepare, Spending's old
+      // key) is not sent as well: the server would not store it, and the card would read as changed for ever.
+      if (level >= 1 && !(VIEW_BROUGHT_BY[viewKey] ?? []).some((k) => next.includes(k) || edit.includes(k))) next.push(viewKey)
+      return [...next, ...edit]
     })
   }, [])
 

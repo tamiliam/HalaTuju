@@ -5,8 +5,10 @@
  * record the owner approved on 2026-10-21: two groups of site Toggles, Quality check bringing See
  * all students (TD-499: it IMPLIES it, as the server says), "changed" markers, a consequence line worded from the SERVER's
  * dry run (never re-derived here), the server's refusal shown as it is, Save and Reset.
- * Sprint M2d: the Admins keys sit in the by-page boxes (`lib/permissionLayout.ts`), a page's switch named
- * by the sidebar's label; no "Custom" chip (D6).
+ * Sprint M2d: the Admins keys sit in the by-page boxes (`lib/permissionLayout.ts`), a page's control named
+ * by the sidebar's label; no "Custom" chip (D6). TD-965 B2: every page row is No access / View / View and
+ * change, some over today's keys (Applications over `see_all`, Spending over `spending.view` / `spending`);
+ * extra switches (the withdrawals, Check, Approve) only for approvals.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import PermissionEditor from './PermissionEditor'
@@ -27,9 +29,17 @@ const mockApi = api as jest.Mocked<typeof api>
 
 const KEYS = ['review', 'see_all', 'scholars', 'qc', 'spending', 'payments_prepare', 'payments_check',
   'payments_approve', 'award_withdraw_request', 'award_withdraw_approve']
+/** TD-965 B2: the page keys the server serves beside today's keys for the programme three-ways, as for a
+ *  viewer who may give them all (the aliases `students.view` / `scholars.view` are served but never drawn). */
+const v2 = (key: string, reason: api.StaffV2Key['reason'] = null): api.StaffV2Key => ({
+  key, page: key.split('.')[0], level: key.split('.')[1], grantable: reason === null, reason, held: false,
+})
+const SERVED: api.StaffV2Group[] = [{ group: 'programme', keys: [v2('students.view', 'alias'),
+  v2('scholars.view', 'alias'), v2('students.edit'), v2('scholars.approve'), v2('payments.view'),
+  v2('spending.view'), v2('spending.edit')] }]
 const ROHINI: api.StaffPermissionsView = {
   id: 7, name: 'Rohini', role: 'reviewer', is_active: true, editable: true,
-  preset: ['review'], permissions: ['review'], custom: false, keys: KEYS,
+  preset: ['review'], permissions: ['review'], custom: false, keys: KEYS, v2_keys: SERVED,
   // T3: the tables she sits in decide the sections; Rohini (keys in both) sits in both.
   tables: ['admins', 'reviewers'],
 }
@@ -38,14 +48,20 @@ const plan = (over: Partial<api.StaffPermissionsPlan>): api.StaffPermissionsPlan
   added: [], removed: [], consequences: [], ...over,
 })
 
-/** M2d: a page's own switch carries the sidebar's label; a sub-item and a Reviewers key their own words.
- *  S4: View scholars is a sub-item of the Scholars row, so it carries its own words. */
-const LABEL: Record<string, string> = {
-  see_all: 'admin.scholarship.nav', spending: 'admin.spending.nav',
-}
-const label = (key: string) => LABEL[key] ?? `admin.perm.${key}.name`
+/** An extra switch or a Reviewers key carries its own words (`admin.perm.<key>.name`). */
+const label = (key: string) => `admin.perm.${key}.name`
 const toggle = (key: string) => screen.getByRole('switch', { name: label(key) })
 const isOn = (key: string) => toggle(key).getAttribute('aria-checked') === 'true'
+/** TD-965 B2: a page row's three-way, named by the sidebar's label, and one of its options. */
+const APPLICATIONS = 'admin.scholarship.nav'
+const SCHOLARS = 'admin.scholars.nav'
+const PAYMENTS = 'admin.payments.title'
+const SPENDING = 'admin.spending.nav'
+type Level = 'none' | 'view' | 'edit'
+const radio = (row: string, l: Level) => within(screen.getByRole('radiogroup', { name: row }))
+  .getByRole('radio', { name: `admin.permEditor.level.${l}` }) as HTMLButtonElement
+const level = (row: string) => (['none', 'view', 'edit'] as const)
+  .find((l) => radio(row, l).getAttribute('aria-checked') === 'true')
 
 async function open(view: api.StaffPermissionsView = ROHINI, onSaved = jest.fn()) {
   mockApi.getStaffPermissions.mockResolvedValue(view)
@@ -66,19 +82,20 @@ it('shows the two groups of toggles the server serves, from the person\'s curren
   const reviewers = screen.getByTestId('perm-section-reviewers')
   expect(within(admins).getByText('admin.permLayout.box.organisation')).toBeTruthy()
   expect(within(admins).getByText('admin.permLayout.box.programme')).toBeTruthy()
-  // M2d: in sidebar order — Applications, Scholars (View scholars and the withdrawals; S4), Payments' three,
-  // Spending.
+  // M2d: in sidebar order. TD-965 B2: a three-way per page (Applications, Scholars, Payments, Spending), the
+  // extra switches only for approvals (the two withdrawals under Scholars, Check and Approve under Payments).
+  expect(within(admins).getAllByRole('radiogroup').map((g) => g.getAttribute('aria-label'))).toEqual(
+    [APPLICATIONS, SCHOLARS, PAYMENTS, SPENDING])
   expect(within(admins).getAllByRole('switch').map((b) => b.getAttribute('aria-label'))).toEqual(
-    ['see_all', 'scholars', 'award_withdraw_request', 'award_withdraw_approve', 'payments_prepare',
-      'payments_check', 'payments_approve', 'spending'].map(label))
+    ['award_withdraw_request', 'award_withdraw_approve', 'payments_check', 'payments_approve'].map(label))
   expect(within(reviewers).getAllByRole('switch').map((b) => b.getAttribute('aria-label'))).toEqual(
     ['admin.perm.review.name', 'admin.perm.qc.name'])
   expect(screen.queryByText('admin.permEditor.students')).toBeNull()
   expect(screen.queryByText('admin.permEditor.money')).toBeNull()
-  expect(screen.getAllByRole('switch')).toHaveLength(KEYS.length)       // toggles, never checkboxes
+  expect(screen.getAllByRole('switch')).toHaveLength(6)                 // toggles, never checkboxes
   expect(screen.queryByRole('checkbox')).toBeNull()
   expect(isOn('review')).toBe(true)
-  expect(isOn('spending')).toBe(false)
+  for (const row of [APPLICATIONS, SCHOLARS, PAYMENTS, SPENDING]) expect(level(row)).toBe('none')
   expect(screen.queryByText('admin.permEditor.custom')).toBeNull()
   expect(screen.getByText('admin.permEditor.noChange(name=Rohini)')).toBeTruthy()
   expect(screen.getByText('admin.permEditor.footnote')).toBeTruthy()
@@ -90,19 +107,19 @@ describe('TD-499: Quality check IMPLIES See all students (the server rule since 
     mockApi.saveStaffPermissions.mockResolvedValue(plan({}))
     await open()
     expect((toggle('qc') as HTMLButtonElement).disabled).toBe(false)
-    expect(isOn('see_all')).toBe(false)
+    expect(level(APPLICATIONS)).toBe('none')
     fireEvent.click(toggle('qc'))
     expect(isOn('qc')).toBe(true)
-    expect(isOn('see_all')).toBe(true)
+    expect(level(APPLICATIONS)).toBe('view')
     await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(
       7, ['review', 'qc', 'see_all'], true, { token: 'tok' }))
   })
 
   it('refuses to switch See all students off while Quality check is on (locked), and never strips Quality check', async () => {
     await open({ ...ROHINI, permissions: ['review', 'see_all', 'qc'] })
-    expect((toggle('see_all') as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(toggle('see_all'))
-    expect(isOn('see_all')).toBe(true)
+    expect(radio(APPLICATIONS, 'none').disabled).toBe(true)
+    fireEvent.click(radio(APPLICATIONS, 'none'))
+    expect(level(APPLICATIONS)).toBe('view')
     expect(isOn('qc')).toBe(true)
     expect(mockApi.saveStaffPermissions).not.toHaveBeenCalled()
   })
@@ -112,8 +129,8 @@ describe('TD-499: Quality check IMPLIES See all students (the server rule since 
     await open({ ...ROHINI, permissions: ['review', 'see_all', 'qc'] })
     fireEvent.click(toggle('qc'))
     expect(isOn('qc')).toBe(false)
-    expect(isOn('see_all')).toBe(true)
-    expect((toggle('see_all') as HTMLButtonElement).disabled).toBe(false)
+    expect(level(APPLICATIONS)).toBe('view')
+    expect(radio(APPLICATIONS, 'none').disabled).toBe(false)
     await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(
       7, ['review', 'see_all'], true, { token: 'tok' }))
   })
@@ -123,7 +140,7 @@ it('asks the server for a dry run and words the line from its answer (Rohini\'s 
   mockApi.saveStaffPermissions.mockResolvedValue(
     plan({ permissions: ['review', 'spending'], custom: true, added: ['spending'] }))
   await open()
-  fireEvent.click(toggle('spending'))
+  fireEvent.click(radio(SPENDING, 'edit'))         // View and change is stored as today's key alone
   expect(mockApi.saveStaffPermissions).toHaveBeenCalledWith(7, ['review', 'spending'], true,
     { token: 'tok' })
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe(
@@ -150,8 +167,9 @@ it('names every consequence the server returns, and what is taken away', async (
 
 it('says the withdrawal approve seat needs every case, in all three languages', async () => {
   // A1.13b review fix: the server names `withdraw_approve_needs_view`; the line is worded per locale.
+  // TD-965 B2: the switch sits under Scholars, so Sampel reads Scholars (it needs the row's View).
   const fin = { ...ROHINI, name: 'Sampel', role: 'finance', preset: ['payments_approve'],
-                permissions: ['payments_approve'] }
+                permissions: ['payments_approve', 'scholars'] }
   mockApi.saveStaffPermissions.mockResolvedValue(plan({
     added: ['award_withdraw_approve'], consequences: ['withdraw_approve_needs_view'],
   }))
@@ -196,7 +214,7 @@ it('saves for real, tells the page, and says it is done', async () => {
     .mockResolvedValueOnce(plan({ dry_run: false, added: ['spending'],
                                   permissions: ['review', 'spending'], custom: true }))
   const onSaved = await open()
-  fireEvent.click(toggle('spending'))
+  fireEvent.click(radio(SPENDING, 'edit'))
   const save = screen.getByText('admin.permEditor.save') as HTMLButtonElement
   await waitFor(() => expect(save.disabled).toBe(false))
   await act(async () => { fireEvent.click(save) })
@@ -211,8 +229,9 @@ it('resets to the preset in one press', async () => {
   const custom = { ...ROHINI, permissions: ['review', 'spending'], custom: true }
   mockApi.saveStaffPermissions.mockResolvedValue(plan({ removed: ['spending'] }))
   await open(custom)
+  expect(level(SPENDING)).toBe('edit')
   fireEvent.click(screen.getByText('admin.permEditor.reset(preset=admin.role.reviewer)'))
-  expect(isOn('spending')).toBe(false)
+  expect(level(SPENDING)).toBe('none')
   await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenCalledWith(
     7, ['review'], true, { token: 'tok' }))
 })
@@ -223,13 +242,15 @@ it('M2: shows a row nobody edits as locked switches under one line — no Save, 
   mockApi.getStaffPermissions.mockResolvedValue({ ...ROHINI, editable: false, permissions: ['review', 'see_all'] })
   render(<PermissionEditor adminId={7} name="Rohini" token="tok" />)
   await waitFor(() => expect(screen.getByTestId('perm-fixed').textContent).toBe('admin.permEditor.fixed(name=Rohini)'))
-  expect(screen.getAllByRole('switch')).toHaveLength(KEYS.length)
-  for (const b of screen.getAllByRole('switch')) expect((b as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getAllByRole('switch')).toHaveLength(6)
+  for (const b of [...screen.getAllByRole('switch'), ...screen.getAllByRole('radio')]) {
+    expect((b as HTMLButtonElement).disabled).toBe(true)
+  }
   expect(isOn('review')).toBe(true)
-  expect(isOn('see_all')).toBe(true)
-  expect(isOn('spending')).toBe(false)
-  fireEvent.click(toggle('spending'))
-  expect(isOn('spending')).toBe(false)
+  expect(level(APPLICATIONS)).toBe('view')
+  expect(level(SPENDING)).toBe('none')
+  fireEvent.click(radio(SPENDING, 'edit'))
+  expect(level(SPENDING)).toBe('none')
   expect(mockApi.saveStaffPermissions).not.toHaveBeenCalled()
   expect(screen.queryByTestId('perm-reset')).toBeNull()
   expect(screen.queryByText('admin.permEditor.save')).toBeNull()
@@ -243,10 +264,10 @@ it('drops the old preview the moment a new dry run starts, so Save cannot act on
     .mockResolvedValueOnce(plan({ added: ['spending'], permissions: ['review', 'spending'] }))
     .mockImplementationOnce(() => new Promise((res) => { answer = res }))
   await open()
-  fireEvent.click(toggle('spending'))
+  fireEvent.click(radio(SPENDING, 'edit'))
   const save = screen.getByText('admin.permEditor.save') as HTMLButtonElement
   await waitFor(() => expect(save.disabled).toBe(false))
-  fireEvent.click(toggle('see_all'))                        // a second change, its answer pending
+  fireEvent.click(radio(APPLICATIONS, 'view'))              // a second change, its answer pending
   expect(save.disabled).toBe(true)
   await act(async () => { answer(plan({ added: ['see_all', 'spending'] })) })
   expect(save.disabled).toBe(false)
@@ -338,7 +359,7 @@ describe('Changes', () => {
                                     permissions: ['review', 'spending'], custom: true }))
     await open()
     mockApi.getStaffPermissions.mockResolvedValue({ ...ROHINI, history: [change({ added: ['spending'] })] })
-    fireEvent.click(toggle('spending'))
+    fireEvent.click(radio(SPENDING, 'edit'))
     const save = screen.getByText('admin.permEditor.save') as HTMLButtonElement
     await waitFor(() => expect(save.disabled).toBe(false))
     await act(async () => { fireEvent.click(save) })
@@ -467,11 +488,11 @@ describe('M1b (owner O12): opened from one table, the card draws that table only
   })
 
   it('saving never drops the keys of the hidden section', async () => {
-    mockApi.saveStaffPermissions.mockResolvedValue(plan({ permissions: ['review', 'spending', 'payments_check'] }))
+    mockApi.saveStaffPermissions.mockResolvedValue(plan({ permissions: ['review', 'spending', 'payments_prepare'] }))
     await openFrom('admins')
-    fireEvent.click(toggle('payments_check'))
+    fireEvent.click(radio(PAYMENTS, 'edit'))
     await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenCalledTimes(1))
-    expect(mockApi.saveStaffPermissions.mock.calls[0][1]).toEqual(['review', 'spending', 'payments_check'])
+    expect(mockApi.saveStaffPermissions.mock.calls[0][1]).toEqual(['review', 'spending', 'payments_prepare'])
     const save = screen.getByText('admin.permEditor.save') as HTMLButtonElement
     await waitFor(() => expect(save.disabled).toBe(false))
     await act(async () => { fireEvent.click(save) })
