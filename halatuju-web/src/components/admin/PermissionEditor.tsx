@@ -6,7 +6,7 @@ import { BoxShell, LayoutBox, Padlock, PermSaveBar as SaveBar, PowersRow, Switch
 import { permName } from './permName'
 import { useT } from '@/lib/i18n'
 import {
-  LAYOUT_KEYS, PAYMENTS_BRING_VIEW, PAYMENTS_VIEW, PERMISSION_LAYOUT, SCHOLARS_MANAGE, SCHOLARS_VIEW,
+  LAYOUT_KEYS, PAYMENTS_BRING_VIEW, PAYMENTS_VIEW, PERMISSION_LAYOUT, SCHOLARS_MANAGE, SCHOLARS_VIEW, SWITCH_ALSO,
 } from '@/lib/permissionLayout'
 import {
   getStaffPermissions, saveStaffPermissions,
@@ -122,22 +122,23 @@ function keyStates(view: StaffPermissionsView, served: Map<string, StaffV2Key>, 
       const keep = v2.reason === 'not_held' && held.includes(key) && !view.removals_capped
       const lock = v2.reason === 'not_held' && !keep
       const tickable = (v2.grantable || keep) && !fixed
-      // S2 / M4a: View is on and locked while another Payments switch is on.
+      // S2 / M4a: View is on while another Payments switch is on (TD-965 B2: the row's three-way shows it; No
+      // access clears them all, so it is no longer locked).
       const brought = key === PAYMENTS_VIEW && tickable && brings(want)
       // D4: a key nobody here may store shows what opens today; so does a fixed card (its set is the server's).
       const on = tickable ? want.includes(key) || brought : v2.held
       const wasOn = held.includes(key) || (key === PAYMENTS_VIEW && brings(held))
-      return { shown: true, on, lock, disabled: frozen || lock || brought, changed: tickable && on !== wasOn }
+      return { shown: true, on, lock, disabled: frozen || lock, changed: tickable && on !== wasOn }
     }
     if (!view.keys.includes(key)) return OFF
-    // S4: View scholars is on and locked while Manage scholar files is on.
+    // S4: View scholars is on while Manage scholar files is on (TD-965 B2: the row's three-way shows it).
     const brought = key === SCHOLARS_VIEW && bringsScholars(fixed ? held : want)
     const on = want.includes(key) || brought
     const lock = !!view.keys_not_held?.includes(key) && (!held.includes(key) || !!view.removals_capped)
     const wasOn = held.includes(key) || (key === SCHOLARS_VIEW && bringsScholars(held))
     // Applications is locked on while Quality check holds it (TD-499).
-    return { shown: true, on, lock, disabled: frozen || lock || brought || (key === 'see_all' && want.includes('qc')),
-      changed: on !== wasOn, note: brought ? 'admin.permEditor.scholarsBrought' : undefined }
+    return { shown: true, on, lock, disabled: frozen || lock || (key === 'see_all' && want.includes('qc')),
+      changed: on !== wasOn }
   }
 }
 
@@ -239,6 +240,9 @@ function useWorkingSet({ adminId, token, onSaved, initial, table }: Omit<Permiss
       }
       if (page && !on && key.endsWith('.view')) next = next.filter((k) => pageOf(k) !== page)
       if (key === 'qc' && on && !next.includes('see_all')) next = [...next, 'see_all']
+      // TD-965 B2: a switch's companions go on and off with it (Mentoring and its read).
+      const also = SWITCH_ALSO[key] ?? []
+      next = on ? [...next, ...also.filter((k) => !next.includes(k))] : next.filter((k) => !also.includes(k))
       // S4: Manage scholar files brings View scholars, and View cannot go while Manage stays.
       if (key === SCHOLARS_MANAGE && on && !next.includes(SCHOLARS_VIEW)) next = [...next, SCHOLARS_VIEW]
       if (key === SCHOLARS_VIEW && !on && next.includes(SCHOLARS_MANAGE)) return cur
@@ -249,12 +253,15 @@ function useWorkingSet({ adminId, token, onSaved, initial, table }: Omit<Permiss
       return next
     })
   }, [seatedAdmins, seeAllWasAdmin, scholarsViewWasHeld, grantable])
-  // D2: the three-way writes the page's view and change at once; "No access" clears the whole page.
-  const choose = useCallback((viewKey: string, editKey: string, level: 0 | 1 | 2) => {
+  // D2: the three-way writes the page's view and change at once; "No access" clears the whole row (TD-965 B2:
+  // its extra switches too, `subs`) and, for a page key, the whole page.
+  const choose = useCallback((viewKey: string, editKey: string, level: 0 | 1 | 2, subs: readonly string[] = []) => {
     setSaved(false)
     setWant((cur) => {
       const page = pageOf(viewKey)
-      const next = cur.filter((k) => k !== viewKey && k !== editKey && (level > 0 || pageOf(k) !== page))
+      const gone = (k: string) => k === viewKey || k === editKey
+        || (level === 0 && (subs.includes(k) || (page !== null && pageOf(k) === page)))
+      const next = cur.filter((k) => !gone(k))
       if (level >= 1) next.push(viewKey)
       if (level === 2) next.push(editKey)
       return next
