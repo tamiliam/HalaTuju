@@ -47,10 +47,10 @@ export const orgAdminPermissionsSection: ManualSection = {
         <li><strong>Team</strong> has the same rule as every page. With <strong>View</strong> the person opens all
         six tabs (Members, Admins, Reviewers, Mentors, Emails and Terms) and can change nothing. With <strong>View
         and change</strong> they can add and remove reviewers and mentors, edit the wording on the Emails tab, and
-        suspend or delete Members who hold no role. Inviting a mentor or revoking a mentor&rsquo;s invitation is on
-        <strong> Invitations</strong> (View and change), which has its own door: Invitations View with Team View.</li>
+        suspend or delete Members who hold no role at all (never an Admin, a Reviewer, a mentor or anyone seated at a table). Inviting a mentor or revoking a mentor&rsquo;s invitation is on
+        <strong> Invitations</strong> (View and change), which has its own door: Invitations View with Team View. People who have not yet signed in stay on Invitations; they show on the Team lists only to someone who can also read Invitations.</li>
         <li>The organisation <strong>Overview</strong> is open to every member of staff; there is no key for it. The
-        money on a programme&rsquo;s Overview opens with <strong>Spending View</strong>. Customising either Overview
+        money on a programme&rsquo;s Overview opens with <strong>Spending View</strong> or <strong>Payments View</strong>. Customising either Overview
         (the organisation&rsquo;s, or a programme&rsquo;s) follows <strong>Settings Change</strong>.</li>
         <li><strong>Spending</strong> has View and View and change. Settings reads on View and writes on Change.</li>
         <li>Payments come with your role until payments move to permissions: you start payment runs and

@@ -73,7 +73,7 @@ export const roleAdminGeneral: ManualChapter = {
         with nobody in it is not shown. An <strong>intake year</strong> picker at the top narrows every figure
         to one round. Your organisation admin may have switched some panels off for the whole organisation;
         a panel you expected and cannot see is that, not a fault. It is a read, like the rest of your remit — there is nothing on it to
-        click that changes anything. Everyone on the team can open it (the money on it opens with <em>Spending View</em>; Customise needs <em>Settings Change</em>), and each of them sees the part that
+        click that changes anything. Everyone on the team can open it (the money on it opens with <em>Spending View</em> or <em>Payments View</em>; Customise needs <em>Settings Change</em>), and each of them sees the part that
         belongs to their job, so your colleague&rsquo;s Overview will not look like yours.</>
       ),
     },

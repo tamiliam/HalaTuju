@@ -123,17 +123,18 @@ mentor's Resend and Revoke on the Invitations page ask Invitations Change (their
 mentor actions and switches ask Team Change; Team -> Emails -> Admin emails reads on Team View (finance included).
 Removals are capped too: a Team Change holder who is not an organisation admin or a super may add OR take away
 only keys they hold (Permissions editor, Team table Add / Remove, Mentor switches; 403 `not_held` otherwise).
+Team Change without the organisation admin powers suspends, restores and deletes ONLY members who hold no role; it can still add and remove reviewers and mentors at the tables.
 
 **Permissions editor and the Team page (TD-965 Phase B2, owner 13 Dec 2026; not live):** (1) every page row is
 No access / View / View and change; a page's actions answer to that page's own permission; the ceiling applies both
 ways (a holder cannot give or take away a key they do not hold). (2) The organisation admin's powers can be given;
 only the payment fallback and Invite an Admin stay with the role (the editor tags the rest "Can be given" and those
 two "Organisation admin only"). (3) No Overview keys: the organisation Overview is open to all staff, the programme
-Overview money opens on Spending View, and customising either Overview follows Settings Change (`settings.edit`).
+Overview money opens on Spending View or Payments View, and customising either Overview follows Settings Change (`settings.edit`).
 (4) Spending: View and View and change; Settings reads on View and writes on Change. (5) Mentoring is one switch under
 Scholars (`mentoring.edit`, bringing `mentoring.view`, needing Scholars View); the Mentors list follows Team View.
 (6) Team View alone opens the six tabs (Members, Admins, Reviewers, Mentors, Emails, Terms), read-only; Team Change adds
-and removes reviewers and mentors, edits the Emails wording and suspends or deletes Members who hold no role.
+and removes reviewers and mentors, edits the Emails wording and suspends, restores or deletes only Members who hold no role at all (role member, no table seat, not a mentor; never an Admin, a Reviewer, a seated member, a mentor login or a leftover finance / qc row). Invitees (not yet signed in) show on the Team lists only to someone who also reads Invitations (Invitations View + Team View).
 (7) Inviting a mentor and revoking a mentor's invitation stay on Invitations Change; the Invitations page has its
 own door (Invitations View + Team View). Migration `0108` gives `mentoring.edit` to the one staff holder who had
 `mentoring.view` without it. Org-admin power keys are stripped from org admins, so removing an org admin's powers

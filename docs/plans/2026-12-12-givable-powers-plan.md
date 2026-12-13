@@ -91,7 +91,7 @@ when no `spending` is held (like `payments.view`, `VIEW_ALONE`), and asking `spe
 Overview stays open to every staff login (no row, no migration). The programme Overview keeps its per-section gates
 (`SECTION_KEYS`: funnel on `see_all`, money on `MONEY_KEYS`, scholars, qc, mine). `overview.*` and
 `programme_overview.*` are dropped from this plan; neither was ever added to the catalogue. Owner question 5 (money
-on Spending View) was answered yes and built in B1.
+on Spending View or Payments View) was answered yes and built in B1.
 
 ## Phase B1 — the web gates follow the split doors (done, branch perm-powers, 13 Dec 2026)
 
@@ -102,7 +102,7 @@ on Spending View) was answered yes and built in B1.
 - Organisation Settings / Programme Settings: menu rows on `settings_read` / `programme_settings_read`; a View-only
   holder sees the tabs read-only (a disabled fieldset); edit needs `settings` / `programme_settings`. The apply
   copy's language tabs stay pressable.
-- Programme Overview money section (server, `programme_overview._opens`): also opens on Spending View
+- Programme Overview money section (server, `programme_overview._opens`): also opens on Spending View or Payments View
   (`surface_gates.may_read_spending`; `spending.edit` and the old `spending` key imply it). Same-organisation fence
   unchanged. Tests `test_td965_b1_overview_money.py`.
 - Left on purpose: `profileCards.ts` money / named perms keep the old `spending` key (they mean the money power,
@@ -120,7 +120,7 @@ on Spending View) was answered yes and built in B1.
   the ceiling applies both ways (a holder cannot give or take away a key they do not hold).
 - **Review round 1:** Team View alone opens the Team page and its six tabs (Members, Admins, Reviewers, Mentors,
   Emails, Terms), read-only; Team Change adds and removes existing people at the tables, edits the Emails wording
-  and suspends or deletes Members with no role. Inviting a mentor and revoking a mentor's invitation stay on
+  and suspends, restores or deletes only Members with no role at all (never an Admin, Reviewer, seated member or mentor; round 2). Invitees stay on Invitations. Inviting a mentor and revoking a mentor's invitation stay on
   Invitations Change; the Invitations page keeps its own door (Invitations View + Team View). The editor keeps View
   when an approval switch that brings it is turned off. Org-admin power keys are stripped from org admins
   (`staff_permissions_admin.plan_change`), so removing an org admin's powers also removes mentor management.

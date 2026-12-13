@@ -225,7 +225,8 @@ export const FAQ: Record<Audience, QA[]> = {
       a: <>With <strong>View</strong> they open all six tabs (Members, Admins, Reviewers, Mentors, Emails and
         Terms) and can read everything but change nothing. With <strong>View and change</strong> they can add and
         remove reviewers and mentors, edit the wording on the Emails tab, and suspend or delete Members who hold no
-        role. Inviting a mentor, or revoking a mentor&rsquo;s invitation, is on <strong>Invitations</strong> (View
+        role at all (never an Admin, a Reviewer, a mentor or anyone seated at a table). People who have not yet signed
+        in stay on Invitations. Inviting a mentor, or revoking a mentor&rsquo;s invitation, is on <strong>Invitations</strong> (View
         and change); that page opens with Invitations View and Team View.</>,
     },
     {
