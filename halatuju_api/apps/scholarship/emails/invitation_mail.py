@@ -9,7 +9,7 @@ from .reviewer_mail import _invite_render, _welcome_access_block
 from .shared import _P, _PROG_EN, _log_send_failure, _send_error_text
 
 
-def build_sponsor_invitation_email(*, org_name='', note='', code='', invited_by=''):
+def build_sponsor_invitation_email(*, org_name='', note='', code='', invited_by='', org=None):
     """The wording of an ADMIN-EXTENDED sponsor invitation → ``(subject, body)``.
 
     ⚠ **DISTINCT FROM `send_sponsor_referral_invite`, WHICH IS SPONSOR-TO-SPONSOR.** That one is a
@@ -29,7 +29,7 @@ def build_sponsor_invitation_email(*, org_name='', note='', code='', invited_by=
     stored = _invite_render('invite_sponsor', {
         'name': '', 'org_name': who, 'invited_by': invited_by or who, 'link': link,
         'note': (note or '').strip(), 'team_signoff': _P.team_signoff('en'),
-    }, must_contain=(link,))
+    }, must_contain=(link,), org=org)
     if stored:
         return stored
 
@@ -54,7 +54,7 @@ def build_sponsor_invitation_email(*, org_name='', note='', code='', invited_by=
     return f'An invitation to become a donor of {who}', body
 
 
-def build_source_invitation_email(*, org_name='', contact_person='', login_link='', access=''):
+def build_source_invitation_email(*, org_name='', contact_person='', login_link='', access='', org=None):
     """The wording of a SOURCE PARTNER's invitation to the console → ``(subject, body)``.
 
     ⚠ **ONE SENDER, `send_source_invitation_email`, AND NOTHING ELSE CALLS IT** (source sign-in S2,
@@ -70,12 +70,13 @@ def build_source_invitation_email(*, org_name='', contact_person='', login_link=
     Those are separate relationships and the owner has ruled they stay named apart — do not widen
     this letter to cover the platform `partner` role.
     """
+    owner_org = org          # TD-966: WHOSE wording; `org` below is the name
     org = org_name or 'your organisation'
     who = contact_person or 'there'
     stored = _invite_render('invite_source', {
         'org_name': org, 'contact_person': who, 'login_link': login_link, 'access': access,
         'team_signoff': _P.team_signoff('en'),
-    }, must_contain=(access, login_link))
+    }, must_contain=(access, login_link), org=owner_org)
     if stored:
         return stored
 
@@ -96,13 +97,13 @@ def build_source_invitation_email(*, org_name='', contact_person='', login_link=
 
 
 def send_sponsor_invitation_email(to_email, *, org_name='', note='', code='', invited_by='',
-                                  ref=None):
+                                  ref=None, org=None):
     """Best-effort send of the above. Returns (ok, error) so the invitation can record BOTH —
     a bounce is usually the whole explanation for an invitation nobody acted on."""
     if not to_email:
         return False, 'no address'
     subject, body = build_sponsor_invitation_email(
-        org_name=org_name, note=note, code=code, invited_by=invited_by)
+        org_name=org_name, note=note, code=code, invited_by=invited_by, org=org)
     try:
         # ⚠ Replies go to the SPONSOR alias, not general support — matching the peer-to-peer
         # invitation, which is the other letter a prospective donor might have received. Chosen
@@ -119,7 +120,7 @@ def send_sponsor_invitation_email(to_email, *, org_name='', note='', code='', in
 
 
 def send_source_invitation_email(to_email, *, name='', source_name='', temp_password=None,
-                                 google=False, ref=None):
+                                 google=False, ref=None, org=None):
     """Invite a SOURCE's person to sign in (source sign-in S2). Returns ``(ok, error)``, so the
     invitation records both, like the sponsor letter.
 
@@ -134,7 +135,7 @@ def send_source_invitation_email(to_email, *, name='', source_name='', temp_pass
         return False, 'no address'
     subject, body = build_source_invitation_email(
         org_name=source_name, contact_person=name, login_link=f'{_P.frontend_url}/admin/login',
-        access=_welcome_access_block(to_email, temp_password, google))
+        access=_welcome_access_block(to_email, temp_password, google), org=org)
     try:
         EmailMessage(subject=subject, body=body, from_email=_P.email_from,
                      to=[to_email], reply_to=[_P.email_support]).send()
@@ -144,7 +145,7 @@ def send_source_invitation_email(to_email, *, name='', source_name='', temp_pass
         return False, _send_error_text(e)
 
 
-def build_mentor_invitation_email(*, org_name='', name='', login_link='', access=''):
+def build_mentor_invitation_email(*, org_name='', name='', login_link='', access='', org=None):
     """The wording of a MENTOR's invitation to sign in (student maintenance S7a, 2026-10-31) →
     ``(subject, body)``.
 
@@ -156,12 +157,13 @@ def build_mentor_invitation_email(*, org_name='', name='', login_link='', access
     that renders without it, or without the link, falls back to this one. English, like every staff
     letter.
     """
+    owner_org = org          # TD-966: WHOSE wording; `org` below is the name
     org = org_name or 'the organisation'
     who = name or 'there'
     stored = _invite_render('invite_mentor', {
         'name': who, 'org_name': org, 'programme_name': _PROG_EN, 'login_link': login_link,
         'access': access, 'team_signoff': _P.team_signoff('en'),
-    }, must_contain=(access, login_link))
+    }, must_contain=(access, login_link), org=owner_org)
     if stored:
         return stored
     body = (
@@ -181,7 +183,7 @@ def build_mentor_invitation_email(*, org_name='', name='', login_link='', access
 
 
 def send_mentor_invitation_email(to_email, *, name='', org_name='', temp_password=None,
-                                 google=False, ref=None):
+                                 google=False, ref=None, org=None):
     """Invite a MENTOR to sign in (S7a). Returns ``(ok, error)``, so the invitation records both.
     THE ONLY SENDER of `build_mentor_invitation_email`; replies go to support, as for a staff
     invitation (somebody who cannot get in needs the people who can let them in)."""
@@ -189,7 +191,7 @@ def send_mentor_invitation_email(to_email, *, name='', org_name='', temp_passwor
         return False, 'no address'
     subject, body = build_mentor_invitation_email(
         org_name=org_name, name=name, login_link=f'{_P.frontend_url}/admin/login',
-        access=_welcome_access_block(to_email, temp_password, google))
+        access=_welcome_access_block(to_email, temp_password, google), org=org)
     try:
         EmailMessage(subject=subject, body=body, from_email=_P.email_from,
                      to=[to_email], reply_to=[_P.email_support]).send()

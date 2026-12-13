@@ -35,6 +35,7 @@ import { pyDictOfSeqs, readApi } from '@/test/apiSource'
 import { t5cP5Moves } from '@/test/t5cP5Moves'
 import { s1Moves, s1Served } from '@/test/s1Moves'
 import { m2aMoves } from '@/test/m2aMoves'
+import { s6eMoves } from '@/test/s6eMoves'
 
 const PAYLOADS = path.join(__dirname, 'fixtures', 't5cServedPayloads.json')
 const BEFORE = path.join(__dirname, 'fixtures', 't5cDoorsMenusBefore.json')
@@ -111,8 +112,9 @@ describe('Team tables T5c P4: no menu, route or page gate moved', () => {
   // T5c P5's declared move (Programmes is a row and the landing again) — see `test/t5cP5Moves.ts`.
   // Sprint S1's declared move and served payload (the Scholars row asks `scholars`) — see `test/s1Moves.ts`.
   // Sprint M2a's declared move (Team's address is `/team`) — see `test/m2aMoves.ts`.
+  // S6e part 1c-web's declared move (My students is gone) — see `test/s6eMoves.ts`.
   const after = (shape: string) =>
-    m2aMoves(s1Moves(t5cP5Moves(before[shape], effectiveRole(SHAPES[shape]), isPlatform), shape))
+    s6eMoves(m2aMoves(s1Moves(t5cP5Moves(before[shape], effectiveRole(SHAPES[shape]), isPlatform), shape)))
   const served = (shape: string) => s1Served(shape, SHAPES[shape])
 
   it.each(Object.keys(SHAPES))('%s, served today (with page_keys): identical to before', (shape) => {

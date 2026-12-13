@@ -259,10 +259,10 @@ class LeavingTheLastStaffTable(_Base):
         # The Mentors table now reads them as a mentor login (Deactivate is theirs), still active.
         row = next(m for m in authed_client(self.lead).get(MENTORS).json()['mentors'] if m['id'] == adm.mentor_id)
         self.assertEqual((row['staff_role'], row['status'], row['tables']), (None, 'active', ['mentors']))
-        # …and they are no staff any more: the admin pages refuse them; My students is theirs.
+        # …and they are no staff any more: the admin pages refuse them; their students' Scholars list is theirs.
         client = authed_client(adm)
         self.assertEqual(client.get('/api/v1/admin/scholarship/announcements/').status_code, 403)
-        self.assertEqual(client.get('/api/v1/admin/mentor/students/').status_code, 200)
+        self.assertEqual(client.get('/api/v1/admin/scholarship/scholars/').status_code, 200)
 
     def test_a_reviewer_and_a_qc_leave_reviewers_the_same_way_and_come_back_by_t2(self):
         for role in ('reviewer', 'qc'):

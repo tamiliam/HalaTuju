@@ -2,8 +2,9 @@
 reviewer's "Review assigned students".
 
 Switched OFF, everything a mentor does with their scholars stops, as for a reviewer with `review` off:
-- EVERY mentor door refuses, through ONE gate (`mentor_desk.mentor_of`): the My students list and page, the module
-  file, the scholar's file and each of its tabs the mentor role opens, a meeting, a concern, an activity note. The
+- EVERY mentor door refuses, through ONE gate (`mentor_desk.mentor_of`): the Scholars list, the module file, the
+  scholar's file and each of its tabs the mentor role opens, a meeting, a concern, an activity note (S6e 1c: My
+  students' own doors are gone; their Scholars equivalents are checked here instead). The
   answer is the reviewer's (403 `_deny_role`, before any lookup), the same for a scholar who does not exist.
 - No new scholar (`mentoring.refusal_for_mentor`: `mentor_switched_off`; the picker leaves them out).
 - The door never writes that state while scholars are held (409 `has_scholars`, `test_s6d_mentor_switches_door`);
@@ -16,13 +17,13 @@ from django.utils import timezone
 
 from apps.courses import staff_permissions as sp
 from apps.courses.models import PartnerAdmin
-from apps.scholarship import mentoring, staff_mentor
+from apps.scholarship import mentor_desk, mentoring, staff_mentor
 from apps.scholarship.models import MentoringSession, StudentActivity
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
 
-DESK = '/api/v1/admin/mentor/students/'
-FILE = '/api/v1/admin/scholarship/scholars/{}/'
+LIST = '/api/v1/admin/scholarship/scholars/'   # S6e 1c: My students' list removed; the mentor's Scholars list
+FILE = LIST + '{}/'
 LOCMEM = override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 REFUSED = {'error': 'Your admin role cannot perform this action.'}
 
@@ -48,7 +49,7 @@ class _Base(TestCase):
 
     def reads(self, pk):
         return {
-            'list': DESK, 'page': f'{DESK}{pk}/', 'module file': f'{DESK}{pk}/modules/1/file/',
+            'list': LIST, 'module file': f'{FILE.format(pk)}development/1/file/',
             'file': FILE.format(pk), 'activity': f'{FILE.format(pk)}activity/',
             'development': f'{FILE.format(pk)}development/', 'letters': f'{FILE.format(pk)}letters/',
             'surveys': f'{FILE.format(pk)}surveys/', 'mentoring': f'{FILE.format(pk)}mentoring/',
@@ -57,8 +58,8 @@ class _Base(TestCase):
     def writes(self, pk):
         met = {'met_on': timezone.localdate().isoformat(), 'mode': 'video', 'minutes': 30, 'notes': 'Met.'}
         return {
-            'meeting': (f'{DESK}{pk}/sessions/', met),
-            'concern': (f'{DESK}{pk}/sessions/', {**met, 'concern': True}),
+            'meeting': (f'{FILE.format(pk)}mentoring/sessions/', met),
+            'concern': (f'{FILE.format(pk)}mentoring/sessions/', {**met, 'concern': True}),
             'note': (f'{FILE.format(pk)}activity/', {'kind': 'note', 'body': 'S6d 3b'}),
         }
 
@@ -70,7 +71,10 @@ class TestEveryDoorRefusesWhenOff(_Base):
             if name in ('module file',):
                 continue                                         # no module is seeded: a 404 after the gate
             with self.subTest(door=name):
-                self.assertEqual(client.get(url).status_code, 200, url)
+                # S6e part 1 (owner Q1, a DECLARED flip): Activity and Letters are hidden from a mentor —
+                # 404 when on, still 403 when off (the switch gate is first).
+                expected = 404 if name in ('activity', 'letters') else 200
+                self.assertEqual(client.get(url).status_code, expected, url)
         for name, (url, body) in self.writes(self.app.id).items():
             with self.subTest(door=name):
                 self.assertEqual(client.post(url, body, format='json').status_code, 201, url)
@@ -135,4 +139,7 @@ class TestAnAdminWhoAlsoMentors(_Base):
         other = _scholar(cohort=self.app.cohort)
         mentoring.assign(row, other, self.mentor, email_student=False)        # the Mentoring tab's own power
         self.assertEqual(mentoring.scholars_now([self.mentor.pk]), {self.mentor.pk: 2})
-        self.assertEqual(client.get(DESK).status_code, 403)                    # but not the mentor's desk
+        # …but not the mentor path (My students' 403 until S6e 1c): the gate is shut, the list names no mentee.
+        self.assertIsNone(mentor_desk.mentor_of(row))
+        listed = client.get(LIST).json()
+        self.assertEqual((listed['acts_as_mentor'], listed['mentee_ids']), (False, []))

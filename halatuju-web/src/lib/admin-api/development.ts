@@ -234,6 +234,13 @@ export async function getScholarGrowth(id: number, options?: ApiOptions) {
   return adminFetch<{ modules: WorkRow[] }>(`/api/v1/admin/scholarship/scholars/${id}/development/`, options)
 }
 
+/** S6e (owner, 11 Dec 2026): the scholar's CURRENT mentor marks her Growth task reviewed, with a comment she sees.
+ *  The answer is the Growth tab's payload. Refusals: nothing_to_review (409); anyone else is the one 404. */
+export async function reviewScholarGrowth(id: number, moduleId: number, comment: string, options?: ApiOptions) {
+  return adminMutate<{ modules: WorkRow[] }>(
+    `/api/v1/admin/scholarship/scholars/${id}/development/${moduleId}/review/`, 'POST', { comment }, options)
+}
+
 /** A short signed link to ONE module's uploaded task, through the scholar FILE's door (S1: the Growth tab's
  *  own fence and readers, so a mentor reaches their current student's upload; the module's door is the makers'). */
 export async function scholarTaskFileLink(id: number, moduleId: number, options?: ApiOptions) {

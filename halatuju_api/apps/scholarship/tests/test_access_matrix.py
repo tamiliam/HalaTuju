@@ -39,6 +39,7 @@ from django.test import override_settings
 from django.urls import URLPattern, URLResolver, get_resolver
 from django.urls.resolvers import RoutePattern
 
+from apps.scholarship.models import MentorAssignment
 from apps.scholarship.tests import access_world
 from apps.scholarship.tests.access_world import INTERNAL_ROUTES, JWT_ROLES, roles_for
 from apps.scholarship.tests.factories import TEST_JWT_SECRET
@@ -278,11 +279,16 @@ def test_access(world, route, method, role):
 #: terms, the M3c fence). The payment seats (E1, by role until M4) never differed at the route: the
 #: `admin` preset holds `payments_prepare`; who signs what is `test_m4a_maker_checker`'s.
 GRANTED, GRANTED_LIKE = 'admin_granted_a', 'org_admin_a'
+#: P2 (TD-964, owner 12 Dec 2026): the staff INVITE and RE-SEND answer to `invitations.edit` (an `ORG_ADMIN_SET` key
+#: the granted member holds) within the inviter's ceiling. P2 review round 1: a Reviewer invitation needs every key
+#: a Reviewer starts with, `review` included, unless the inviter is an organisation admin; the granted member holds
+#: no `review`, so they still differ there (no longer for `manage_team`). The Team-page actions stay on `manage_team`.
 GRANTED_DIFFERS = {
-    ('api/v1/admin/invite/', 'post'): 'manage_team: team changes stay with the organisation admin (D4)',
+    ('api/v1/admin/invite/', 'post'): 'P2 ceiling: a Reviewer invitation needs review, which the granted member lacks',
+    ('api/v1/admin/admins/<int:admin_id>/resend/', 'post'):
+        'P2 ceiling: a Reviewer invitation needs review, which the granted member lacks',
     ('api/v1/admin/admins/<int:admin_id>/', 'delete'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/revoke/', 'patch'): 'manage_team: team changes stay with the organisation admin (D4)',
-    ('api/v1/admin/admins/<int:admin_id>/resend/', 'post'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/role/', 'patch'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/permissions/', 'get'): 'manage_team: team changes stay with the organisation admin (D4)',
     ('api/v1/admin/admins/<int:admin_id>/permissions/', 'patch'): 'manage_team: team changes stay with the organisation admin (D4)',
@@ -481,8 +487,16 @@ SCHOLAR_CASE_WRITES = {(f'api/v1/admin/scholarship/applications/<int:pk>/{tail}'
 #: TD-921: a close past the award is a file write AND Manage applications (`students.manage`), so it left
 #: SCHOLAR_CASE_WRITES (Manage scholar files alone no longer closes) for its own test below.
 CLOSE = ('api/v1/admin/scholarship/applications/<int:pk>/close/', 'post')
+#: Scholar-file writes that ONLY the scholar's current mentor makes, each with its ruling. They are not "Manage
+#: scholar files" writes, so the switch sweep below leaves them out; `test_a_mentor_only_write_admits_only_her_mentor`
+#: holds each one the opposite way. A new entry needs its own owner ruling (`test_the_mentor_only_writes_are_ruled`).
+MENTOR_ONLY_WRITES = {
+    f'{SCHOLARS_ROUTES}<int:pk>/development/<int:mid>/review/':
+        'owner 11 Dec 2026: mentor-only Growth review door; admins use development/<pk>/progress/<app_id>/review/',
+}
 SCHOLAR_WRITE_PAIRS = sorted({p for p in PAIRS if p[0].startswith(SCHOLARS_ROUTES) and p[1] != 'get'
-                              and '/mentoring/' not in p[0]} | SCHOLAR_CASE_WRITES)
+                              and '/mentoring/' not in p[0] and p[0] not in MENTOR_ONLY_WRITES}
+                             | SCHOLAR_CASE_WRITES)
 SCHOLAR_READ_PAIRS = sorted({(f'{SCHOLARS_ROUTES}<int:pk>/{tail}', 'get')
                              for tail in ('', 'results/', 'letters/', 'activity/')} & set(PAIRS))
 
@@ -496,6 +510,43 @@ def test_scholar_files_open_by_switch(world, route, method):
            for role in ('org_admin_a', 'admin_a', 'scholars_manager_a', 'scholars_viewer_a', 'admin_invited_a')}
     assert got == {'org_admin_a': True, 'admin_a': True, 'scholars_manager_a': True,
                    'scholars_viewer_a': False, 'admin_invited_a': False}, f'{method.upper()} {route}: {got}'
+
+
+#: Everyone but student A's current mentor: the admins and the switch holders, the super, a mentor of nobody, her
+#: past mentor, a team member who mentors but not her, organisation B, both reviewers and the partner.
+_NOT_HER_MENTOR = ('super', 'org_admin_a', 'admin_a', 'scholars_manager_a', 'mentor_unassigned_a', 'mentor_past_a',
+                   'staff_mentor_view_a', 'org_admin_b', 'reviewer_a', 'reviewer_a2', 'partner_a')
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('route', sorted(MENTOR_ONLY_WRITES))
+def test_a_mentor_only_write_admits_only_her_mentor(world, route):
+    """The exclusion above, held the other way: student A's current mentor passes the fence (the world seeds no
+    sent task, so 409 `nothing_to_review` is past it), and every other caller is refused (403 / 404)."""
+    def code(role):
+        cache.clear()
+        with transaction.atomic():
+            got = world.call(role, route, 'post').status_code
+            transaction.set_rollback(True)
+        return got
+    assert code('mentor_a') in {200, 409}, route
+    refused = {role: code(role) for role in _NOT_HER_MENTOR}
+    assert all(c in {403, 404} for c in refused.values()), f'POST {route}: {refused}'
+    # The team member who mentors passes ONLY once she is assigned (the assignment, never View scholars, opens it).
+    cache.clear()
+    with transaction.atomic():
+        MentorAssignment.objects.filter(application=world.app_a, ended_at__isnull=True).delete()
+        MentorAssignment.objects.create(application=world.app_a, mentor=world.staff_mentor_view_a.mentor)
+        assigned = world.call('staff_mentor_view_a', route, 'post').status_code
+        moved_away = world.call('mentor_a', route, 'post').status_code
+        transaction.set_rollback(True)
+    assert (assigned in {200, 409}, moved_away) == (True, 404), (assigned, moved_away)
+
+
+def test_the_mentor_only_writes_are_ruled():
+    """One entry, the S6e part 1a-D door. The next mentor-only write needs its own owner ruling here."""
+    assert len(MENTOR_ONLY_WRITES) == 1, sorted(MENTOR_ONLY_WRITES)
+    assert {(r, 'post') for r in MENTOR_ONLY_WRITES} <= set(PAIRS), sorted(MENTOR_ONLY_WRITES)
 
 
 @pytest.mark.django_db

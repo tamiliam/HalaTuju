@@ -31,6 +31,7 @@ import { APPLICATION_STATUSES, statusLabelKey } from '@/lib/applicationStatus'
 import { formatDate } from '@/lib/formatDate'
 import ReturnedByQcMark from '@/components/admin/ReturnedByQcMark'
 import { AiPredictionSection, AiScoreTile } from './AiPredictionSection'
+import { ScholarsSection } from './ScholarsSection'
 import type { SectionProps, Translate } from './sectionTypes'
 import {
   FULL_AXIS_BOX, SMALL_AXIS_BOX, WIDE_AXIS_BOX, bandTone, monthOf, monthTicks, num,
@@ -583,4 +584,5 @@ export const SECTION_RENDERERS: Record<string, (props: SectionProps) => JSX.Elem
   mine: MineSection,
   qc: QcSection,
   ai_prediction: AiPredictionSection,
+  scholars: ScholarsSection,
 }

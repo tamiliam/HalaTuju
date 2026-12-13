@@ -25,6 +25,7 @@ export const DOOR_KEYS = {
   development: ['development.edit'],
   mentoring: ['mentoring.edit'],
   invitations: ['invitations.edit'],
+  invitations_read: ['invitations.view'],
   sponsor_terms: ['sponsors.edit'],
   sponsor_emails: ['sponsors.edit'],
   sources: ['sources.edit'],

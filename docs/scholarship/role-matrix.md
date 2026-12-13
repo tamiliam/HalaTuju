@@ -41,7 +41,7 @@ none.
 | `payments_prepare` | Prepare payment runs | Create, edit, cancel runs; sign as MAKER |
 | `payments_check` | Check payment runs | The optional middle signature. Dormant until somebody holds it; armed PER RUN when an eligible holder exists |
 | `payments_approve` | Approve payment runs | The final signature, which completes the run and releases Vircle → students. Never on a run the person signed OR CREATED (`created_by`; #39 S4 review fix 2) — the organisation admin's fallback excepted |
-| `manage_team` | (not switchable) | Invite, resend, revoke, restore, delete, change role, **change permissions**. Lead tier only in #39 (owner question 3) |
+| `manage_team` | (not switchable) | Revoke, restore, delete, change role, **change permissions** (the Team page; TD-965). Lead tier only in #39 (owner question 3). Since P2 (TD-964, 12 Dec 2026) inviting, re-sending and cancelling an Admin or Reviewer invitation is Invitations Change (`invitations.edit`), within the inviter's ceiling: never into a role whose starting keys they do not hold, and an Admin only by a holder of the organisation-admin powers or a super (`courses/staff_invite_ceiling.py`) |
 
 Reading Payments (list, run, CSV, funding summary) is open to anybody holding any `payments_*` key, or
 the lead tier.
@@ -622,7 +622,11 @@ phone, address, income), so it is a platform decision. No screen yet (TD-387).
 
 **The bursary witness (`AdminBursaryWitnessView`) — `super` ONLY** since sources Sprint C; the witness
 is the override, else the APPLICATION's own source, never the referral partner. Choosing the override
-stays super / admin / org_admin. The cockpit serves the application's source as `source` (the old
+(the cockpit's Witness card, `GET` / `PATCH admin/scholarship/applications/<id>/witness/`) asks the
+Applications page's own Change, `students.edit`, inside that page's case-write scope (`_require_app_write`:
+the organisation fence, then `may_write_case`), since P1 (owner, 12 Dec 2026, TD-967; it asked Sources
+Change before). The `GET` serves the card's choices: the application's own
+organisation's active, switched-on sources. The cockpit serves the application's source as `source` (the old
 `referred_by_org` key left in Sprint D).
 
 ## Source users (`source_partner`, source sign-in 2026-10-30) — access
@@ -631,8 +635,10 @@ A person signed in FOR a source (`PartnerAdmin.source`). Not staff: every existi
 (S1), and it reaches only `api/v1/admin/source/…` (its own students, read only; its Profile; its witness,
 S4). **Menu** (`lib/navigation.ts`): Programme → Overview, Applications, Scholars (the reviewer hrefs; each
 page renders `components/source/*` for the role) and Profile; no Guide / FAQ yet; lands on the Overview.
-**Inviting a source** (Invitations → Source, `POST admin/invitations/` `audience='source_partner'`), Resend
-and Remove: `super` and `org_admin` only — Admin and finance see the tab read-only. Sources page: Edit
+**Inviting a source** (Invitations → Source, `POST admin/invitations/` `audience='source_partner'`) and
+Resend: Invitations Change (`invitations.edit`) plus the organisation fence. **Remove** (on the Sources
+page, `POST admin/source-users/<id>/revoke/`): Sources Change (`sources.edit`) plus the organisation fence,
+since P1 (owner, 12 Dec 2026, TD-964 (ii)); the Admin preset holds it. Sources page: Edit
 locks once the source has joined (409 `managed_by_source`); the Active toggle stays the organisation's.
 The super's witness button stays as the fallback for a source with no sign-in.
 

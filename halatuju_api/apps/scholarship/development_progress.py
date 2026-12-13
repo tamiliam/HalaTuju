@@ -1,7 +1,6 @@
 """Development modules — what the STAFF pages and the MENTOR read (student maintenance Sprint 10, 2026-11-02):
-the list's rows, a module's Progress (per scholar), its CSV, the review, the scholar file's Growth tab and the
-mentor's own-student view. The rules are `development.py`; the fence is `views_admin/development.py` (and
-`mentor_desk.py` for a mentor).
+the list's rows, a module's Progress (per scholar), its CSV, the review and the scholar file's Growth tab. The rules
+are `development.py`; the fence is `views_admin/development.py` (and `mentor_desk.py` for a mentor).
 
 PROGRESS, PER SCHOLAR: lessons read x of y (the CURRENT lessons), the task's date, the current mentor, the
 review, and "Late" — after the due date, when not done (never shown to her; never touches money).
@@ -10,8 +9,9 @@ Who is listed: the audience today (the organisation's scholars in maintenance, i
 started (a closed file keeps its work on the record).
 
 ⚠ WHO READS THIS: super / org_admin / admin of the organisation, and the scholar's CURRENT mentor through the
-mentor's own page (`mentor_rows`, an allowlist). NEVER a sponsor, partner, reviewer, QC, finance, a source or
-another mentor: no module serving them imports this one. ⚠ READS NEVER WRITE (except `review`).
+scholar file's Growth tab (S6e part 1c: My students' own modules view, `mentor_rows`, went with its doors).
+NEVER a sponsor, partner, reviewer, QC, finance, a source or another mentor: no module serving them imports this one.
+⚠ READS NEVER WRITE (except `review`).
 """
 import csv
 import io
@@ -164,16 +164,15 @@ def task_file_path(m, application_id):
             .values_list('task_file_path', flat=True).first() or '')
 
 
-def _work_rows(app, *, staff):
-    """Each module this scholar can see (``staff``: or started), with their work. No file link: a file opens
+def _work_rows(app):
+    """Each module this scholar can see or started, with their work. No file link: a file opens
     through its own door, signed on the tap (S10 review 1 — a link in a payload goes stale)."""
     now, day = timezone.now(), today()
     mods = list(modules_for_file(app, now).prefetch_related('lessons'))
     started = {p.module_id: p for p in ModuleProgress.objects.filter(application=app)
                .prefetch_related('reads')}
-    if staff:
-        for m in DevelopmentModule.objects.filter(pk__in=[k for k in started if k not in {x.id for x in mods}]):
-            mods.append(m)   # started, but the audience moved: staff still see the work
+    for m in DevelopmentModule.objects.filter(pk__in=[k for k in started if k not in {x.id for x in mods}]):
+        mods.append(m)   # started, but the audience moved: staff still see the work
     out = []
     for m in mods:
         ids = [x.id for x in m.lessons.all()]
@@ -195,21 +194,13 @@ def _work_rows(app, *, staff):
 def scholar_file_payload(app):
     """The scholar file's Growth tab (staff): each module this scholar can see or started, with their work.
     A file opens through the Progress page's file door (`<module>/progress/<app>/file/`), on a tap."""
-    return {'modules': _work_rows(app, staff=True)}
-
-
-def mentor_rows(app):
-    """The CURRENT mentor's view of their own student's modules (`mentor_desk.student_payload`): the same
-    allowlist as the staff tab, for the modules the STUDENT can see. Never the author, the audience, other
-    scholars, the email state, who reviewed or a file link (an upload opens through `file_task_path`'s
-    door, `admin/mentor/students/<id>/modules/<module>/file/`, signed on the tap)."""
-    return _work_rows(app, staff=False)
+    return {'modules': _work_rows(app)}
 
 
 def file_task_path(app, module_id):
     """The key of the student's uploaded task for ONE module the student can see (or started), or '' (→ 404).
-    The caller has already fenced the file: the mentor's CURRENT assignment (`views_admin/mentor_students.py`)
-    or the scholar file's own fence (`views_admin/development.AdminScholarGrowthFileView`, S1)."""
+    The caller has already fenced the file: the scholar file's own fence, the mentor path included
+    (`views_admin/development.AdminScholarGrowthFileView`, S1; S6e part 1c)."""
     if modules_for_file(app).filter(pk=module_id).exists():
         return task_file_path(DevelopmentModule(pk=module_id), app.pk)
     return ''

@@ -3,7 +3,7 @@ answers exactly what its T1 rule answered, for every live shape the access matri
 
 Roadmap `docs/plans/2026-11-01-team-tables-roadmap.md` (T5c); decisions.md "Team tables T5c" (lead rulings
 R1-R6 and the door -> key table). P2 adds the Sources door (`_SourcesBase.may_open`, which Sources,
-Partner emails and the witness override all ride) and the credit ledger READ (`_CreditsBase.may_read`). A1.10a
+Partner emails and, until P1 moved it to `students.edit` on 12 Dec 2026 (TD-967), the witness override ride) and the credit ledger READ (`_CreditsBase.may_read`). A1.10a
 (TD-497, TD-498) adds the last union-door callers (roster, Mentors list, Admin emails, credit record / cancel /
 sign) and each page's `.view` read door, every one at its T1 holders. The HTTP proof is the access matrix (`test_team_tables_matrix`), run
 UNCHANGED against its frozen fixture; this file proves each door FUNCTION, so a conversion that happens
@@ -276,11 +276,12 @@ class DoorParity(TestCase):
 
     def test_every_source_surface_rides_the_one_sources_door(self):
         # A1.10a (TD-498): a GET asks `sources_read` (`sources.view`), a write `sources` (`sources.edit`).
-        from apps.scholarship.views_admin.lifecycle import AdminApplicationWitnessView
+        # The Witness card (`AdminApplicationWitnessView`) left this door by owner ruling (P1, TD-967, 12 Dec
+        # 2026): it answers to the Applications page's `students.edit`; `test_perm_p1_gates` proves it.
         from apps.scholarship.views_admin.org_emails import AdminPartnerEmailDetailView, AdminPartnerEmailsView
         from apps.scholarship.views_admin.sources import AdminSourceDetailView, AdminSourcesView
         for view in (AdminSourcesView, AdminSourceDetailView, AdminPartnerEmailsView,
-                     AdminPartnerEmailDetailView, AdminApplicationWitnessView):
+                     AdminPartnerEmailDetailView):
             for method in ('GET', 'POST', 'PATCH', 'DELETE'):
                 with self.subTest(view=view.__name__, method=method):
                     self.assertTrue(issubclass(view, _SourcesBase))

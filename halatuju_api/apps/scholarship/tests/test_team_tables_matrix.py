@@ -49,6 +49,8 @@ from apps.scholarship.tests.source_walk import read_source
 from apps.scholarship.tests.team_matrix_s1 import s1_moved_cells, s1_web_shown   # sprint S1 (SHAPES: post-0095)
 from apps.scholarship.tests.team_matrix_thanks import THANKS_OLD_POST, thanks_cells   # THANKS(-SCHOLARS)
 from apps.scholarship.tests.team_matrix_td851 import TD851_SHUT, td851_moved_cells, td851_shut   # TD-851
+from apps.scholarship.tests.team_matrix_s6e import S6E_RETIRED, s6e_added_cells   # S6e 1a-D review door; 1c retired
+from apps.scholarship.tests.team_matrix_p1 import p1_added_cells, p1_moved_cells   # P1 (TD-967, TD-964 ii)
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_before.json'
 MIXED_FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_mixed_before.json'
@@ -601,8 +603,9 @@ class AccessMatrix(TestCase):
 
 
 #: Cells of the BEFORE fixtures whose ROUTE has since been retired (the fixtures are never regenerated).
-#: TD-496 (owner 2026-11-07, B): the graduation-messages list; THANKS-SCHOLARS: its moderation POST.
-RETIRED_CELLS = ('GET api/v1/admin/graduation-messages/', THANKS_OLD_POST)
+#: TD-496 (owner 2026-11-07, B): the graduation-messages list; THANKS-SCHOLARS: its moderation POST; S6e part 1c:
+#: My students' four routes.
+RETIRED_CELLS = ('GET api/v1/admin/graduation-messages/', THANKS_OLD_POST, *S6E_RETIRED)
 
 
 def _before():
@@ -648,13 +651,15 @@ def _expected_row(shape):
            **a113b_added_cells(shape), **i4_added_cells(shape), **s6d_added_cells(shape),
            **s1_moved_cells(shape, before), **thanks_cells(shape, before),
            **r75_added_cells(shape), **r73_added_cells(shape), **f4_moved_cells(shape, before),
-           **td851_moved_cells(shape, before)}
+           **td851_moved_cells(shape, before), **p1_moved_cells(shape, before)}
     for probe, (_was, now) in EXPECTED_CHANGES.get(shape, {}).items():
         row[probe] = now
     row.update(nudges_added_cells(row))
     row.update(m1a_added_cells(row))
     row.update(crit_added_cells(row))
     row.update(td921_p3_added_cells(row))
+    row.update(s6e_added_cells(row))
+    row.update(p1_added_cells(row))
     return row
 
 
@@ -791,7 +796,6 @@ PAGE_ENDPOINT = {
     '/admin/requests': 'GET api/v1/admin/scholarship/requests/',
     '/admin/billing': 'GET api/v1/admin/scholarship/billing/invoices/',
     '/admin/organisation/settings': 'GET api/v1/admin/scholarship/organisation/configuration/',
-    '/admin/my-students': 'GET api/v1/admin/mentor/students/',
 }
 SOURCE_PAGE_ENDPOINT = {
     '/admin/scholarship': 'GET api/v1/admin/source/applications/',
