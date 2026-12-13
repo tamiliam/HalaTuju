@@ -110,8 +110,10 @@ class InvitationsPageMentorActions(_People):
                 r = authed_client(who).patch(f'{MENTORS}{self.mentor.pk}/', {'name': 'X'}, format='json')
                 self.assertEqual(r.status_code, code)
         self.assertEqual(PartnerAdmin.objects.get(mentor=self.mentor).name, 'Test Mentor')
+        # TD-965 R3 (owner 13 Dec): a never-signed-in mentor is edited only from Invitations; Team Change alone: 404.
         r = authed_client(self.editor).patch(f'{MENTORS}{self.mentor.pk}/', {'name': 'Renamed'}, format='json')
-        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(r.status_code, 404, r.content[:300])
+        self.assertEqual(PartnerAdmin.objects.get(mentor=self.mentor).name, 'Test Mentor')
         # TD-965 R2: a mentor holds a role, so Team Change without org-admin powers may not suspend one
         # (owner: Team Change suspends only members who hold no role); the org admin still may.
         self.assertEqual(self.act(self.editor, 'deactivate').status_code, 404)
