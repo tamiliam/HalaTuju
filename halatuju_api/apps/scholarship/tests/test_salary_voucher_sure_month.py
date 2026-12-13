@@ -82,9 +82,12 @@ class AFullDateAfterTheWageWord(SimpleTestCase):
 
     def test_not_a_wage_paid(self):
         for desc in ('Audit fee for salary 31/07/2026', 'Salary software 31/07/2026', 'Salary 31/07/2026 software',
-                     'Salary 31/07/2026|AUDIT FEE', 'DATE PARTICULARS AMOUNT|Salary 31/07/2026'):
+                     'Salary 31/07/2026|AUDIT FEE'):
             with self.subTest(desc=desc):
                 self.assertEqual(_read(_page(desc)), REFUSED)
+
+    def test_under_a_date_column_it_is_a_wage_paid_with_no_sure_month(self):
+        self.assertEqual(_read(_page('DATE PARTICULARS AMOUNT|Salary 31/07/2026')), NO_MONTH)
 
 
 @on_today

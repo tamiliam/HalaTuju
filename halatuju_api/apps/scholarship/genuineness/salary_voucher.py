@@ -1,12 +1,12 @@
 """The payment-voucher rule of the salary signature model (`salary_doc`, which holds MODEL_VERSION and its history): is a
-page a voucher that pays a wage? Which month it pays is `salary_voucher_dates`. Both were split out of `salary_doc` in
-1.6.0 (request #88 n88a) and are pinned by the same model, so any change here needs a `salary_doc.MODEL_VERSION` bump
+page a voucher that pays a wage? Which month it pays is `salary_voucher_after` and `salary_voucher_dates`. All were split out
+of `salary_doc` in 1.6.0 (request #88 n88a) and are pinned by the same model, so any change here needs a `salary_doc.MODEL_VERSION` bump
 too. Text only, no call of any kind."""
 import re
 
 from .results_doc import _norm_fold_upper_alnum
-from .salary_voucher_dates import (_MONTH_LINK, _MONTH_YEAR, _PAY, _alt, _date_first, _day_after, _voucher_lines,
-                                   _words_re)
+from .salary_voucher_after import _MONTH_YEAR, _VOUCHER_DESC, _alt, _words_re
+from .salary_voucher_dates import _date_first, _day_after, _voucher_lines
 
 # ── 1.4.0 (request #88 Part 2, Rule 1): the payment voucher, an INFORMAL payslip ────────────────────────
 # A small employer often pays a wage against a voucher, not a payslip: "PAYMENT VOUCHER / BAUCAR BAYARAN,
@@ -51,8 +51,6 @@ _VOUCHER_WAGE_TITLE = ['SALARY VOUCHER', 'BAUCAR GAJI', 'BAUCER GAJI']
 _HEADING_LINES = 6
 _VOUCHER_PAYEE = ['PAY TO', 'PAID TO', 'PAYEE', 'BAYAR KEPADA', 'DIBAYAR KEPADA', 'BAYARAN KEPADA',
                   'RECEIVED BY', 'DITERIMA OLEH']
-_DESC_CUES = ['BEING PAYMENT OF', 'BEING PAYMENT FOR', 'PAYMENT OF', 'PAYMENT FOR', 'BAYARAN', 'FOR', 'UNTUK',
-              'BAGI', 'PERKARA', 'BUTIRAN', 'DESCRIPTION', 'PARTICULARS']
 _VOUCHER_NOT = ['PENYATA AHLI', 'MEMBER STATEMENT', 'MEMBER S STATEMENT', 'CARUMAN AHLI', 'I AKAUN',
                 'SUMBANGAN TUNAI RAHMAH', 'BANTUAN KELUARGA MALAYSIA', 'DUITNOW', 'INTERBANK', 'IBG',
                 'FUND TRANSFER', 'PEMINDAHAN DANA', 'TRANSFER SUCCESSFUL', 'TRANSAKSI BERJAYA', 'BANK STATEMENT',
@@ -92,8 +90,6 @@ _VOUCHER_NOT_RE = _words_re(sorted(set(_VOUCHER_NOT + _VOUCHER_AID + _VOUCHER_NO
 _VOUCHER_PAYEE_RE = re.compile(_words_re(_VOUCHER_PAYEE).pattern
                                + r'|\bRECEIVED FROM(?: [A-Z0-9]+){1,10} THE SUM OF\b'
                                + r'|\bTERIMA DARIPADA(?: [A-Z0-9]+){1,10} (?:WANG )?SEBANYAK\b')
-_VOUCHER_DESC = re.compile(r'\b' + _alt(_DESC_CUES) + r'(?: [A-Z]+){0,2} ' + _PAY
-                           + r'|' + _PAY + r'(?: ' + _alt(_MONTH_LINK) + r')? ' + _MONTH_YEAR)
 _VOUCHER_MONTH = re.compile(_MONTH_YEAR)
 _VOUCHER_AMOUNT = re.compile(r'\bRM ?\d|\bRINGGIT\b|\b(?:AMOUNT|JUMLAH|AMAUN)\b(?: [A-Z]+){0,3} \d')
 
@@ -105,7 +101,7 @@ def _wage_described(text) -> bool:
     if _VOUCHER_DESC.search(tn) and _VOUCHER_MONTH.search(tn):
         return True
     rows = _voucher_lines(text)
-    return _day_after(rows) or any(True for _dates in _date_first(rows))
+    return bool(_day_after(rows)) or any(True for _dates in _date_first(rows))
 
 
 def voucher_markers(text) -> bool:

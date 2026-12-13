@@ -86,7 +86,7 @@ class TheWagesOwnMonthIsNeverReplaced(SimpleTestCase):
                      'DATE|PARTICULARS|AMOUNT|5 August 2026|SALARY', 'DATE PARTICULARS AMOUNT|5 August 2026 SALARY',
                      'TARIKH|BUTIRAN|JUMLAH|5 Ogos 2026|GAJI'):
             with self.subTest(desc=desc):
-                self.assertEqual(_read(_page(desc)), REFUSED)
+                self.assertEqual(_read(_page(desc)), NO_MONTH)       # still a wage voucher (review round 3)
         self.assertEqual(_read(_page('PARTICULARS|AMOUNT|31 July 2026 SALARY')), (True, 'July 2026'))
 
     def test_the_page_choice_does_not_use_the_documents_date(self):

@@ -28,7 +28,8 @@ from .declaration_doc import declaration_genuineness, is_declaration_text
 from .results_doc import _any_token, _norm_fold_upper_alnum
 from .salary_voucher import (_VOUCHER_DEDUCTION_RE, _VOUCHER_TITLE_RE, _VOUCHER_TRUE_AID_RE, voucher_markers,
                              voucher_wage_heading)
-from .salary_voucher_dates import _MONTH_NAMES, wage_line_month
+from .salary_voucher_after import _MONTH_NAMES
+from .salary_voucher_dates import wage_line_month
 
 # Version of the salary signature model. History:
 #   1.0.0 (2026-07-09) — initial statutory-grammar cascade; six families.
@@ -70,8 +71,8 @@ from .salary_voucher_dates import _MONTH_NAMES, wage_line_month
 #                        a reference number, never the AI's pick. A single page reads exactly as in 1.4.0.
 #                        v5a (same unreleased version): the month must make sense as a pay month (`_sane_pay_month`).
 #   1.6.0 (2026-12-13) — request #88 n88a (owner): the voucher rule moved to `salary_voucher.py` (its months to
-#                        `salary_voucher_dates.py`) and gained one narrow
-#                        path: the date may stand BEFORE the wage word ("31 July 2026 SALARY"), or right below it when it
+#                        `salary_voucher_after.py` and `salary_voucher_dates.py`) and gained one narrow path:
+#                        the date may stand BEFORE the wage word ("31 July 2026 SALARY"), or right below it when it
 #                        is alone in its cell. Every description 1.5.0 accepted is accepted, and every month it read after
 #                        the wage word is read the same; the words that refuse ("report", "audit" ...) act on the new path
 #                        only. When page 1 is itself a voucher, the NEWEST voucher page decides (`_decide_pages`): there the

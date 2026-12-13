@@ -1,106 +1,16 @@
-"""The wage word and its month on a payment voucher (`salary_voucher` holds the rule itself): the month after the wage
-word on its line (1.5.0's reading), and the date before it or right below it (1.6.0). Part of the salary signature
-model: any change here needs a `salary_doc.MODEL_VERSION` bump. Text only, no call of any kind."""
+"""The wage word and its month on a payment voucher (`salary_voucher` holds the rule itself): the date before the wage word
+or right below it (1.6.0), and the choice between it and the month after the word (`salary_voucher_after`). Part of the
+salary signature model: any change here needs a `salary_doc.MODEL_VERSION` bump. Text only, no call of any kind."""
 import re
-import unicodedata
 from bisect import bisect_left, bisect_right
 
 from django.utils import timezone
 
 from .results_doc import _norm_fold_upper_alnum
+from .salary_voucher_after import (_MONTH_LINK, _MONTH_NUM, _MONTH_WORDS, _NUMERIC_YM_RE, _PAY_RE, _VOUCHER_DESC,
+                                   _WAGE_LINE_STOP, _YEAR, _YEAR_LIKE_AMOUNT_RE, _alt, _months_after, _sane_pay_month,
+                                   _words_re, _ym)
 
-_VOUCHER_PAY = ['SALARY', 'GAJI', 'UPAH', 'WAGE', 'WAGES']
-_MONTH_LINK = ['BULAN', 'FOR', 'OF', 'BAGI', 'UNTUK', 'MONTH', 'MONTH OF', 'FOR THE MONTH OF', 'FOR MONTH']
-_MONTH_WORDS = ['JAN', 'JANUARY', 'JANUARI', 'FEB', 'FEBRUARY', 'FEBRUARI', 'MAR', 'MARCH', 'MAC', 'APR',
-                'APRIL', 'MAY', 'MEI', 'JUN', 'JUNE', 'JUL', 'JULY', 'JULAI', 'AUG', 'AUGUST', 'OGOS', 'SEP',
-                'SEPT', 'SEPTEMBER', 'OCT', 'OCTOBER', 'OKT', 'OKTOBER', 'NOV', 'NOVEMBER', 'DEC', 'DECEMBER',
-                'DIS', 'DISEMBER']
-
-
-def _alt(tokens):
-    return '(?:' + '|'.join(re.escape(_norm_fold_upper_alnum(t)) for t in sorted(tokens, key=len, reverse=True)) + ')'
-
-
-def _words_re(tokens):
-    return re.compile(r'\b' + _alt(tokens) + r'\b')
-
-
-_YEAR = r'(?:19|20)\d{2}'
-#: A month-year: "MAC 2026", "BULAN MAC", "MONTH OF MARCH", or a numeric MM YYYY not preceded by a day number
-#: (the normaliser turns 15/01/2026 into "15 01 2026"; the look-behind keeps that full date out).
-_MONTH_YEAR = (r'(?:\b' + _alt(_MONTH_WORDS) + r' ' + _YEAR + r'\b|\b(?:BULAN|MONTH OF) ' + _alt(_MONTH_WORDS)
-               + r'\b|(?<!\d )\b(?:0?[1-9]|1[0-2]) ' + _YEAR + r'\b)')
-_PAY = r'(?<!\bNO )(?<!NOMBOR )\b' + _alt(_VOUCHER_PAY) + r'\b'
-_PAY_RE = re.compile(_PAY)
-
-
-#: #88 v2a review round 1: the pay month is read only IN a wage line: on one line of the page, after a wage word
-#: (`_PAY`), up to the first stop word (`_WAGE_LINE_STOP`). v3a: ONE rule, the month tied to the wage word.
-#:   * The stop list is a date / reference word, a PAYMENT word (DIBAYAR / BAYAR / PAID / CREDITED, a payment date,
-#:     "PAYMENT ON") or a CONTRACT word (KONTRAK / CONTRACT, an expiry), so "Gaji Mac 2026 dibayar April 2026" and
-#:     "Gaji Mac 2026, kontrak hingga Disember 2027" are March. A payment word followed by FOR / BAGI / UNTUK names
-#:     the wage itself ("Wages paid for March 2026") and does not stop. BAYARAN is not BAYAR ("Bayaran gaji").
-#:   * Inside that span a month name with its own year counts (Malay, English, abbreviated); a numeric MM YYYY only
-#:     right after the wage word (and its link word). A day number, an ordinal, "hb", a day range or an amount is not a
-#:     month and never blocks one ("Gaji 1hb hingga 31hb Mac 2026", "Gaji RM1,200.00 April 2026").
-#:   * v4a: two months in the span are a pay PERIOD only when a range word JOINS them on the RAW line (before the
-#:     normaliser strips the signs): the raw text strictly between the end of the first month-year and the start of
-#:     the last month is ONLY a join (`income_engine.utilities._RANGE_JOIN_RE`: - and its dashes, /, ~, to, until,
-#:     till, hingga, sehingga, sampai, ke; or `_LIST_JOIN_RE`: dan, &), with at most one day number or ordinal
-#:     after it, and that day only when the first month carries a day of its own ("21 Dec 2025 to 20 Feb 2026",
-#:     "1hb Dis 2025 hingga 31hb Jan 2026"). So "Gaji Mac 2026 pada 5 April 2026", "Gaji Mac 2026 dimasukkan ke
-#:     akaun pada 5 April 2026" and "Gaji Mac 2026 - 5 April 2026" (a month, then a full payment date) are March.
-#:     Otherwise the FIRST month, the wage word's own. A joined period follows the house rule for a period written
-#:     across months (TD-807, `income_engine.utilities._RANGE_MAX_SPAN`): the END month when it is at most that many
-#:     months after the first ("Dis 2025 - Jan 2026" is January 2026), and the FIRST month when the span is wider or
-#:     runs backwards (so a far contract end never becomes the pay month). A first month with no year of its own
-#:     ("21 March - 20 April 2026") is not a month of the span, so the year-bearing end is read. Several wage words:
-#:     the latest of their months.
-#:   * No month with its 4-digit year in the span: no month, and the AI's period stays.
-#:   * v5a: a month must make sense: not after the current month, nor more than 5 years before it
-#:     (`_sane_pay_month`), and an amount is never its year (`_YEAR_LIKE_AMOUNT_RE`: "Gaji Mac 2000.00", "1950/-").
-#:     A month that fails is dropped BEFORE any choice above, so a sane month on the line or page still counts.
-#:     v5b: a page whose only month is TOO OLD ranks as the oldest page, not as undated; that month is never served.
-#:   * 1.6.0 (n88a): only when no wage word on the page has a readable month AFTER it is the date BEFORE a wage word read
-#:     ("31 July 2026 SALARY"), or the date right below it (`_month_before`). So every month 1.5.0 read is read the same.
-_MONTH_NUM = {'JAN': 1, 'FEB': 2, 'MAR': 3, 'MAC': 3, 'APR': 4, 'MAY': 5, 'MEI': 5, 'JUN': 6, 'JUL': 7, 'AUG': 8,
-              'OGO': 8, 'SEP': 9, 'OCT': 10, 'OKT': 10, 'NOV': 11, 'DEC': 12, 'DIS': 12}
-_WAGE_LINE_STOP = re.compile(
-    r'\b(?:TARIKH|DATE|DATED|NO|NOMBOR|REF|REFERENCE|RUJUKAN|PV|VOUCHER|BAUCAR|BAUCER'
-    r'|(?:DIBAYAR|BAYAR|PAID|CREDITED|DIKREDITKAN)\b(?! (?:FOR|BAGI|UNTUK)\b)'
-    r'|(?:PAYMENT|PEMBAYARAN) (?:DATE|ON|MADE|PADA|\d)|PAY ?DATE'
-    r'|KONTRAK|CONTRACT|PERJANJIAN|AGREEMENT|TAMAT|EXPIRES?|EXPIRY|VALID|SAH (?:SE)?HINGGA|BERKUAT KUASA)\b')
-_NAMED_YM_RE = re.compile(r'\b(' + _alt(_MONTH_WORDS) + r') (' + _YEAR + r')\b')
-_NUMERIC_YM_RE = re.compile(r' (?:' + _alt(_MONTH_LINK) + r' )?(1[0-2]|0?[1-9]) (' + _YEAR + r')\b')
-_MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
-                'November', 'December')
-
-
-#: v5a: a number shaped like a year but written as an amount on the RAW line: with cents ("2000.00") or "/-" ("1950/-",
-#: "1950 /-"). A day and month after the dot ("Mac 2026.05/04/2026") are a date, not cents. v5b: "00" is never a day, so
-#: it is cents after a dot, comma or dash with any spaces ("2025 .00", "2025,00"), unless a clock time ("00:30").
-_YEAR_LIKE_AMOUNT_RE = re.compile(
-    r'(?<!\d)' + _YEAR + r'(?:\.\d{2}(?!\d|[./-]\d{1,2}\b)|\s*[.,-]\s*00(?![\d:])|(?=\s*/-))')
-_PAY_MONTH_MAX_AGE = 60       # months: 5 years
-
-
-def _sane_pay_month(ym, today, too_old=False):
-    """v5a (owner, 12 Dec 2026): does ``(year, month)`` make sense as a pay month on ``today``? ``too_old``: is it past
-    the 5 years instead? Pure."""
-    age = (today.year - ym[0]) * 12 + today.month - ym[1]
-    return age > _PAY_MONTH_MAX_AGE if too_old else 0 <= age <= _PAY_MONTH_MAX_AGE
-
-
-def _ym(match):
-    word, year = match.group(1), int(match.group(2))
-    month = int(word) if word.isdigit() else _MONTH_NUM[word[:3]]
-    return year, month
-
-
-_LIST_JOIN_RE = re.compile(r'[\s,.]*(?:\bdan\b|&)\s*(?:\d{1,2}[\s.]*)?')   # v4a: the joins utilities reads apart
-_DAY_TOKEN_RE = re.compile(r'(?:0?[1-9]|[12]\d|3[01])(?:HB|ST|ND|RD|TH)?')
-_ORDINAL_RE = re.compile(r'(?<=\d)\s*(?:hb|st|nd|rd|th)\b')
-_JOIN_MAX = 40                # 1.6.0: longer than any range join with its day and ordinal, on the normalised line
 #: 1.6.0 (`_own_month_unread`, `_month_before`): the wage's own month written without a year, or beside a label.
 _OWN_MONTH_RE = re.compile(r'\b(?:' + _alt(_MONTH_WORDS) + r'|(?:BULAN|MONTH|MONTH OF) (?:1[0-2]|0?[1-9])'
                            r'|(?:LAST|PREVIOUS) MONTH|BULAN (?:LEPAS|LALU))\b')
@@ -129,14 +39,17 @@ _LABELLED_MONTH_RE = re.compile(r'\b(?:BULAN|MONTH|MONTH OF|PERIOD|TEMPOH) (?:(?
 #     voucher title (SALARY VOUCHER; BAUCAR GAJI never has the date right before GAJI), "salary payroll software" and
 #     "gaji caruman" never match;
 #   * the date is not labelled, on its line or the line above, as a document, payment or signing date, a reference, a
-#     contract's end, an account or a report (`_not_its_date`), and the table has no DATE column (`_date_column`).
+#     contract's end, an account or a report (`_not_its_date`).
 # A day may also stand between the wage word and its month on ONE line ("Salary 31 July 2026": `_DAY_AFTER_RE`), and a full
 # numeric date right after the wage word counts ("GAJI 31/07/2026": `_full_date_after`).
 # To COUNT as a wage voucher is one question; which MONTH to serve is a stricter one (review round 2). A date-first month is
 # served only when it is SURE, else none is, and the AI's period stays:
 #   * the date has no day, or a day from `_MONTH_END_FROM` on: "5 August 2026 SALARY" is most likely the day July was paid;
-#   * no label, and no DATE column in any heading above, says it is another date (`_doubtful_above`);
-#   * no other month stands on its line or the 3 lines below (`_other_month_near`).
+#   * nothing says it may be another date: no date word or verb of paying before it (`_label_doubt`), no DATE column in a
+#     heading above (`_date_heading`, `_date_column`). Under a DATE column the row's date cell may also be a full numeric
+#     date after a cheque number, or on the line above or below the wage word: it counts, and no month is served (round 3);
+#   * no other month stands on its line, the 3 lines below or the dates right above (`_other_month_near`), and no pay
+#     period written anywhere on the page has another month (`_period_months`).
 # Pages are RANKED (`wage_line_month(ranking=True)`) without the first two, so vouchers of 5 Aug and 5 Sep keep their order.
 _DAY = r'(?:0?[1-9]|[12]\d|3[01])(?: ?(?:HB|ST|ND|RD|TH|HARIBULAN))?'
 _DAYS = r'(?:' + _DAY + r' (?:(?:HINGGA|SEHINGGA|SAMPAI|TO|UNTIL) )?)'
@@ -177,10 +90,31 @@ _SHORT_YEAR_RE = re.compile(r'(?<![\w/.-])((?:0?[1-9]|[12]\d|3[01])([/.-])(?:0?[
 _ANY_NAMED_RE = re.compile(r'\b(?:(?P<d>' + _DAY + r') )?(?P<m>' + _NAME + r')\b(?: (?P<y>' + _YEAR + r')\b)?')
 _ANY_NUMERIC_RE = re.compile(r'(?<![\w/.,-])(?P<m>1[0-2]|0?[1-9])(?:\s*[/.-]\s*(?P<y>' + _YEAR + r')(?!\d)'
                              r'|/(?P<yy>\d\d)(?![\w/.,-]))')
+#: The short ways to write a period or a month, on the raw line: "1-31/7/2026", "1/7/26-31/7/26", "1/7-31/7"; "07-26".
+_D, _M, _Y2 = r'(?:[12]\d|3[01]|0?[1-9])', r'(?:1[0-2]|0?[1-9])', r'(?:(?:19|20)\d\d|\d\d)'
+_SHORT_RANGE_RE = re.compile(
+    r'(?<![\w/.,-])' + _D + r'(?:\s?hb)?(?:(?P<s>[/.-])(?P<m1>' + _M + r')(?:(?P=s)(?P<y1>' + _Y2 + r'))?)?'
+    r'\s?(?:[-\u2010-\u2014\u2212~]|\b(?:to|until|till|hingga|sehingga|sampai)\b)\s?'
+    + _D + r'(?:\s?hb)?(?P<t>[/.-])(?P<m2>' + _M + r')(?:(?P=t)(?P<y2>' + _Y2 + r'))?(?![\w/-]|[.,]\d)', re.I)
+_DASH_MONTH_RE = re.compile(r'(?<![\w/.,-])(?P<m>' + _M + r')\s?-\s?(?P<y>\d\d)(?![\w/-]|[.,]\d)(?!\s?(?:hb\s?)?' + _NAME
+                            + r')', re.I)
+#: A line that holds only a month or a period (for the line above), and a labelled period (read on the raw line).
+_MONTH_ONLY_RE = re.compile(r'(?:(?:' + _DAY + r'|' + _NAME + r'|' + _YEAR + r'|\d\d|BULAN|MONTH|PERIOD|TEMPOH|FOR|OF|THE|BAGI|UNTUK'
+                            r'|TO|UNTIL|TILL|HINGGA|SEHINGGA|SAMPAI)(?: |$))+')
+_PERIOD_RE = re.compile(r'\b(?:period|tempoh|bulan|month)\b(?:\W{1,3}(?:of|from|dari|gaji|salary|bayaran|pay|for|bagi|untuk)\b)*', re.I)
 _MONTH_END_FROM = 16
-_DATE_WORD_RE = re.compile(r'\b(?:DATE|DATED|TARIKH)\b')
+_DATE_WORDS = r'(?:DATE|DATED|DTE|TARIKH|TKH|TRKH|TKHL)'
+_DATE_WORD_RE = re.compile(r'\b' + _DATE_WORDS + r'\b')
 _COLUMN_WORD_RE = re.compile(r'\b(?:PARTICULARS?|DESCRIPTIONS?|DETAILS?|BUTIR|BUTIRAN|PERKARA|KETERANGAN|AMOUNT|AMT|JUMLAH|AMAUN'
-                             r'|BAYARAN|ITEMS?|ACCOUNT|DEBIT|CREDIT|BALANCE|RM|CHQ)\b')
+                             r'|BAYARAN|ITEMS?|ACCOUNT|DEBIT|CREDIT|BALANCE|RM|CHQ|PURPOSE|TUJUAN|REMARKS?|CATATAN|VALUE|NILAI'
+                             r'|HARGA|PRICE|TOTAL)\b')
+#: Words of the voucher's own form, not of its table, and a line that is only a reference label (`_date_column`).
+_FORM_WORD_RE = re.compile(r'\b(?:PAY TO|PAID|PAYEE|KEPADA|NAME|NAMA|VOUCHER|BAUCAR|BAUCER|COMPANY|SDN|BHD|ENTERPRISE|ADDRESS|ALAMAT'
+                           r'|RINGGIT|SIGNATURE|TANDATANGAN|RECEIVED|APPROVED|PREPARED|CHECKED|DITERIMA|DILULUSKAN|DISEDIAKAN'
+                           r'|DISEMAK)\b')
+_REF_LINE_RE = re.compile(r'(?:[A-Z]+ ){0,2}(?:NO|NOMBOR|NUMBER|REF|RUJUKAN|PV)')
+#: "20/08/2026" as the cell before the wage word, with any cheque number or reference before it.
+_DATE_CELL_RE = re.compile(r'(?:^| )(?P<nday>0?[1-9]|[12]\d|3[01]) (?P<num>1[0-2]|0?[1-9]) (?P<y2>' + _YEAR + r')$')
 #: How far the date-first path reads on one line, on each side of the wage word (a bound on the work, M3).
 _REACH = 120
 #: Words that make it something other than a wage paid. Date-first path only.
@@ -194,6 +128,14 @@ _ACCOUNT_LABEL = ['ACCOUNT', 'ACC', 'AKAUN', 'KOD', 'CODE', 'LEDGER', 'LEJAR']
 _NOT_WAGE_RE = _words_re(_NOT_WAGE)
 #: Such a word, an account label or a voucher title right before the wage word or its date ("Audit fee for July 2026 salary").
 _NOT_WAGE_LEFT_RE = re.compile(r'\b' + _alt(_NOT_WAGE + _ACCOUNT_LABEL) + r'(?: (?:FOR|BAGI|UNTUK|OF|BULAN|NAME))*$')
+#: The short names of the refused kinds and of the statutory payments, read only on the date's or wage word's OWN line: an
+#: "EPF" or "Less EPF" beside or above a wage refuses nothing.
+_SHORT_KIND_LEFT_RE = re.compile(
+    r'(?:\b(?:ADV|ADVANCES|ADVANS|WANG MUKA|DEPOSITS?|CENGKERAM|SAGUHATI|HUTANG|OT|COMM|REIMB)|(?<!\bLESS )(?<!\bTOLAK )(?<!\bAFTER )'
+    r'(?<!\bSELEPAS )(?<!\bNET OF )\b(?:EPF|KWSP|SOCSO|PERKESO|EIS|SIP|PCB))'
+    r'(?: (?:FOR|BAGI|UNTUK|OF|ON|THE|MONTH|BULAN|PAYMENT|BAYARAN|PAID|STAFF|PEKERJA))*$')
+#: "50% ADV" on the next line, on the raw line: the per cent sign keeps "2 Deposit", the voucher's next item, out.
+_PER_CENT_RE = re.compile(r'\W*\d{1,3}(?:\.\d+)?\s*%\s*')
 _TITLE_ABOVE_RE = re.compile(r'\b(?:VOUCHER|BAUCAR|BAUCER)(?: (?:BAYARAN|PEMBAYARAN|TUNAI))?$')
 #: What may follow the wage word. ``more``: after a link word or a month; it may not hold a `_NOT_WAGE` word before an RM.
 _FOLLOW_RE = re.compile(r'(?: ' + _STAFF + r')*(?:$| RM(?:\d|\b)| \d+(?: \d{3})* \d{2}\b|(?: \d+)+$'
@@ -212,6 +154,17 @@ _NAMES_THE_MONTH_RE = re.compile(r'\b(?:FOR|BAGI|UNTUK|BULAN|MONTH|MONTH OF)$')
 _EVENT_RE = re.compile(r'\b(?:RECEIVED|DITERIMA|TERIMA|PAID|DIBAYAR|BAYAR|CREDITED|DIKREDITKAN|ISSUED|DIKELUARKAN|APPROVED'
                        r'|DILULUSKAN|PREPARED|DISEDIAKAN|SIGNED|PRINTED|DICETAK|CHECKED|DISEMAK|VERIFIED|DISAHKAN|HIRED)'
                        r'(?! (?:TO|KEPADA|FROM|DARIPADA)\b)(?: [A-Z]+){0,3}$')
+#: The same for the month only, and wider: any English or Malay word for what was done that day ("Banked in", "Posted",
+#: "Dimasukkan pada"). Names and company words that end in ED are left out.
+_DONE_RE = re.compile(
+    r'\b(?:[A-Z]{2,}(?<!AM)(?<!HM)(?<!MM)(?<!SY)(?<!LIMIT)(?<!UNIT)ED|DI(?:MASUK|PINDAH|POS|KELUAR|DEPOSIT|REKOD|SAH|HANTAR|TUNAI'
+    r'|PROSES|BANK|SERAH|JELAS|KREDIT|BAYAR|TERIMA)[A-Z]*)'
+    r'(?: (?:IN|ON|BY|OUT|INTO|VIA|AT|DATE|PADA|OLEH|KE|DALAM|MELALUI)(?: [A-Z]+){0,3})?$')
+#: A date word with no year after it, so its date may be the one that follows.
+_OPEN_DATE_RE = re.compile(_DATE_WORD_RE.pattern + r'(?!.*\b' + _YEAR + r'\b)')
+#: A date word with what it dates ("Date of payment", "Tarikh Baucar", "Date (DD/MM/YYYY)"): taken off a heading.
+_DATE_LABEL_RE = re.compile(r'(?:\b(?:' + _EVENT + r') )?\b' + _DATE_WORDS + r'\b(?: (?:OF|' + _EVENT
+                            + r'|DD MM YY(?:YY)?|HH BB TTTT)\b)*')
 _REFERENCE_RE = re.compile(r'\b(?:NO|NOMBOR|REF|REFERENCE|RUJUKAN|PV|VOUCHER|BAUCAR|BAUCER|CHEQUE|CEK|DUE|FROM|MULAI|SEJAK'
                            r'|SINCE|EFFECTIVE|COMMENCING|AS AT)$')
 #: One line that is only table headings; with a DATE heading, the date of the first row is the document's, not the wage's.
@@ -246,12 +199,43 @@ def _not_its_date(left, has_day):
     return bool(_EVENT_RE.search(left)) and not _NAMES_THE_MONTH_RE.search(left)
 
 
-def _date_column(rows, i):
-    """Do the heading lines right above line ``i`` hold a DATE column ("DATE | PARTICULARS | AMOUNT")? Pure."""
+def _not_wage_left(left):
+    """Is what is paid, named right before the wage word or its date, something else ("Audit fee for", "Adv for")? Pure."""
+    return bool(_NOT_WAGE_LEFT_RE.search(left) or (_SHORT_KIND_LEFT_RE.search(left) and not _PAY_RE.search(left)))
+
+
+def _date_heading(rows, i):
+    """Do the heading lines right above line ``i`` hold a DATE column ("DATE | PARTICULARS | AMOUNT")? For the month only,
+    never to refuse. Pure."""
     for _raw, line in reversed(rows[max(0, i - 6):i]):
         if len(line) > _REACH or not _TABLE_HEAD_RE.fullmatch(line):
             return False
         if re.search(r'\b(?:DATE|TARIKH)\b', line):
+            return True
+    return False
+
+
+def _heads(rows, i):
+    """The 12 lines above line ``i``; one with a digit, or too long for a heading, is ''. Pure."""
+    return ['' if re.search(r'\d', ln) or len(ln) > _REACH else ln for _raw, ln in rows[max(0, i - 12):i]]
+
+
+def _date_column(rows, i):
+    """Is line ``i`` a row of a table with a DATE column? A date word is a column's when a column word is beside it, on its
+    line or the next, or when two more cells are, whatever they are called; a word of the voucher's form ("Pay to"), a
+    colon, or a date word alone with its own date makes it a label. Pure."""
+    heads = _heads(rows, i)
+    for k, line in enumerate(heads):
+        if not _DATE_WORD_RE.search(line):
+            continue
+        rest = _DATE_LABEL_RE.sub(' ', line).strip()
+        run = heads[k + 1:heads.index('', k + 1) if '' in heads[k + 1:] else None]
+        if any(_COLUMN_WORD_RE.search(cell) for cell in [rest] + heads[max(0, k - 1):k] + run[:1]):
+            return True
+        cells = rest.split() if ' ' in rest else [c for c in heads[max(0, k - 1):k] + run if c and not _REF_LINE_RE.fullmatch(c)
+                                                  and not _FORM_WORD_RE.search(c)]
+        if len(cells) > 1 and not rows[max(0, i - 12) + k][0].rstrip().endswith(':') \
+                and not _FORM_WORD_RE.search(' / '.join([rest] + run)):
             return True
     return False
 
@@ -270,33 +254,78 @@ def _at_month_end(day):
     return not day or int(re.match(r'\d+', day).group()) >= _MONTH_END_FROM
 
 
+def _label_doubt(text):
+    """May this text right before a date be its label: a date word with no date of its own, or what was done that day? Pure."""
+    return bool(_OPEN_DATE_RE.search(text) or _DONE_RE.search(text))
+
+
+def _doubtful_column(rows, i):
+    """Is there a DATE column in a heading of the 12 lines above, in the widest reading? For a date with a day. Pure."""
+    heads = _heads(rows, i)
+    return any(_DATE_WORD_RE.search(ln) and _COLUMN_WORD_RE.search(' '.join(heads[max(0, k - 1):k + 2]))
+               for k, ln in enumerate(heads)) or _date_column(rows, i)
+
+
 def _doubtful_above(rows, i, has_day):
-    """May the date that starts line ``i`` be another date than the wage's: a label or a DATE word right above it, or (a
-    date with a day) a DATE column in a heading of the 12 lines above? For the month only, never to refuse. Pure."""
+    """May the date that starts line ``i`` be another date than the wage's: a label or a date word right above it, or a DATE
+    column? For the month only, never to refuse. Pure."""
     above = _above(rows, i)
-    if _not_its_date(above, has_day) or (_DATE_WORD_RE.search(above) and not re.search(r'20\d\d', above)):
-        return True
-    heads = ['' if re.search(r'\d', ln) or len(ln) > _REACH else ln for _raw, ln in rows[max(0, i - 12):i]]
-    return has_day and any(_DATE_WORD_RE.search(ln) and _COLUMN_WORD_RE.search(' '.join(heads[max(0, k - 1):k + 2]))
-                           for k, ln in enumerate(heads))
+    return _not_its_date(above, has_day) or _label_doubt(above) or _date_heading(rows, i) \
+        or (has_day and _doubtful_column(rows, i))
+
+
+def _months_written(raw, line):
+    """The months a line names, however short: ``[(text before, has a day, year or None, month, part of a range)]``, ``raw``
+    with single spaces. Pure."""
+    hits = [(line[:m.start()].strip(), bool(m['d']), m['y'], _MONTH_NUM[m['m'][:3]], bool(re.search(r'\d(?: TO| HINGGA)? $',
+             line[:m.start()]) and m['d'])) for m in _ANY_NAMED_RE.finditer(line)]
+    found = [(m, True, m['y'], m['m'], False) for m in _FULL_DATE_RE.finditer(raw)]
+    found += [(m, False, m['y'] or m['yy'], m['m'], False) for m in _ANY_NUMERIC_RE.finditer(raw)]
+    for m in _SHORT_RANGE_RE.finditer(raw):
+        if m['y2'] or (m['m1'] and m['s'] == m['t'] == '/'):                # "1-31/7" may be anything
+            found += [(m, True, year or m['y2'], month, True) for month, year in ((m['m1'], m['y1']), (m['m2'], m['y2'])) if month]
+    return hits + [(_norm_fold_upper_alnum(raw[:m.start()]), day, '20' + y if y and len(y) == 2 else y, int(month), ranged)
+                   for m, day, y, month, ranged in found]
 
 
 def _other_month_near(rows, i, months):
-    """Does line ``i`` or one of the 3 lines below name a month that is not in ``months`` (the page's own wage dates), and
-    that no label gives to another date ("Approved by 5/8/2026")? A very long line is not looked through: yes. Pure."""
-    if len(rows[i][1]) > 2 * _REACH:
-        return True
-    for at in range(i, min(len(rows), i + 4)):
+    """Does line ``i``, one of the 3 lines below, or a line of only a month or a period right above, name a month that is not
+    in ``months`` (the page's own wage dates), and that no label gives to another date ("Approved by 5/8/2026")? A very
+    long line is not looked through: yes. Pure."""
+    def other(at, above):
         raw, line = ' '.join(rows[at][0].split())[:2 * _REACH], rows[at][1][:2 * _REACH]
-        hits = [(line[:m.start()].strip(), bool(m['d']), m['y'], _MONTH_NUM[m['m'][:3]]) for m in _ANY_NAMED_RE.finditer(line)]
-        hits += [(_norm_fold_upper_alnum(raw[:m.start()]), True, m['y'], int(m['m'])) for m in _FULL_DATE_RE.finditer(raw)]
-        hits += [(_norm_fold_upper_alnum(raw[:m.start()]), False, m['y'] or '20' + m['yy'], int(m['m']))
-                 for m in _ANY_NUMERIC_RE.finditer(raw)]
-        for left, has_day, year, month in hits:
-            if not any(month == mm and (not year or int(year) == yy) for yy, mm in months) \
-                    and not _not_its_date(left or (_above(rows, at) if at > i else ''), has_day):
-                return True
+        hits = _months_written(raw, line)
+        if above and len(hits) == 1 and hits[0][1] and not hits[0][4]:
+            return False                                                    # "05/08/2026" alone: a date cell, not a month
+        hits += [(_norm_fold_upper_alnum(raw[:m.start()]), False, '20' + m['y'], int(m['m']), False)
+                 for m in _DASH_MONTH_RE.finditer(raw) if any(abs(2000 + int(m['y']) - yy) < 2 for yy, _mm in months)]
+        return any(not any(month == mm and (not year or int(year) == yy) for yy, mm in months)
+                   and not _not_its_date(left or (_above(rows, at) if at != i else ''), has_day)
+                   for left, has_day, year, month, _ranged in hits)
+    if len(rows[i][1]) > 2 * _REACH or any(other(at, False) for at in range(i, min(len(rows), i + 4))):
+        return True
+    for at in range(i - 1, max(-1, i - 4), -1):
+        if len(rows[at][1]) > _REACH or not _MONTH_ONLY_RE.fullmatch(rows[at][1]):
+            return False
+        if other(at, True):
+            return True
     return False
+
+
+def _period_months(rows):
+    """The months of the pay periods the page labels with their days ("Period: 01/07/2026 - 31/07/2026", "Tempoh 1-31 Julai
+    2026"), at most `_RANGE_MAX_SPAN` months long, so a contract's term is not one. Pure."""
+    from ..income_engine.utilities import _RANGE_MAX_SPAN     # TD-807: the house rule's cap, one home
+    found = set()
+    for raw, _line in rows:
+        for m in _PERIOD_RE.finditer(raw):
+            tail = ' '.join(raw[m.end():m.end() + 60].split()).lstrip(' :.-(')
+            hits = [h for h in _months_written(tail, _norm_fold_upper_alnum(tail)) if h[1] and h[2]
+                    and not re.search(r'[A-Z]{4}', re.sub(_NAME + '|HINGGA|SAMPAI|UNTIL', '', h[0]))]
+            spans = sorted(int(h[2]) * 12 + h[3] for h in hits)
+            if spans and (len(hits) > 1 or hits[0][4]) and spans[-1] - spans[0] <= _RANGE_MAX_SPAN:
+                found |= {h[3] for h in hits}
+    return found
 
 
 def _row_number(m, raw):
@@ -314,16 +343,19 @@ def _date_before(rows, i, start, dates, ends, written):
         left = _left_of(line, m.start())
         unsigned = (m['nday'], m['num'], m['y2']) not in written if m['nday'] else _row_number(m, raw)  # "1 07/2026 SALARY"
         day = m['day'] or m['nday']
-        if unsigned or _not_its_date(left, bool(day)):
+        if unsigned or _not_its_date(left, bool(day)) or _not_wage_left(left):
             return None
-        if not left and i and (_date_column(rows, i) or _DATE_HEAD_RE.search(_above(rows, i))):
+        if not left and i and _DATE_HEAD_RE.search(_above(rows, i)) and not _date_column(rows, i):
             return None                                                 # "Tarikh" / "5 Ogos 2026 Gaji"
-        return _date_ym(m), _at_month_end(day) and (bool(left) or not _doubtful_above(rows, i, bool(day)))
+        doubt = _label_doubt(left) or (bool(day) and _doubtful_column(rows, i)) if left else \
+            _doubtful_above(rows, i, bool(day))
+        return _date_ym(m), _at_month_end(day) and not doubt
     if start > _REACH:
         return None
     head = _FILLER_END_RE.sub('', line[:start].strip())                 # "2026", "", or "STAFF" taken off
-    if not _DATE_PART_RE.fullmatch(head):
-        return None
+    cell = _date_cell(rows, i if head else i - 1, head)
+    if cell or not _DATE_PART_RE.fullmatch(head):
+        return cell
     joined, top, m = head, i, None
     while not m and top and i - top < 2 and len(rows[top - 1][1]) <= _REACH and _DATE_PART_RE.fullmatch(rows[top - 1][1]):
         top -= 1
@@ -334,19 +366,34 @@ def _date_before(rows, i, start, dates, ends, written):
     day = m['day']
     if m['name'] and not day and top and _DAY_RE.fullmatch(rows[top - 1][1]):
         top, day = top - 1, rows[top - 1][1]                            # "31" / "Julai 2026" / "GAJI"
-    if day and not head and not _PAY_RE.fullmatch(line):
+    if day and not head and not _PAY_RE.fullmatch(line) and not _date_column(rows, top):
         return None                                                     # "5 August 2026" / "Staff salary": a date cell
-    if top and (_date_column(rows, top) or _not_its_date(_above(rows, top), bool(day))):
+    if top and _not_its_date(_above(rows, top), bool(day)) \
+            and not (_DATE_WORD_RE.search(_above(rows, top)) and _date_column(rows, top)):
         return None                                                     # "Tarikh Baucar" / "5 Ogos 2026" / "Gaji"
     return _date_ym(m), _at_month_end(day) and not _doubtful_above(rows, top, bool(day))
+
+
+def _date_cell(rows, i, text=''):
+    """``((year, month), False)`` of the full numeric date that ends ``text`` (line ``i`` up to the wage word, or '': all of line
+    ``i``) when it is the DATE cell of a table row ("000123 | 31/07/2026 | SALARY"), or None. Never a sure month. Pure."""
+    text = text or (rows[i][1] if i >= 0 else '')
+    m = _DATE_CELL_RE.search(text) if len(text) <= _REACH else None
+    if not m or (m['nday'], m['num'], m['y2']) not in {(d['d'], d['m'], d['y']) for d in _FULL_DATE_RE.finditer(rows[i][0])}:
+        return None
+    left = text[:m.start()].strip()
+    return None if _not_its_date(left, True) or _not_wage_left(left) or not _date_column(rows, i) else (_date_ym(m), False)
 
 
 def _date_below(rows, i):
     """``((year, month), sure)`` of the date-only line right below line ``i``, when line ``i`` is the wage word alone and an
     amount (or nothing) follows the date; or None. Pure."""
-    m = _DATE_LINE_RE.fullmatch(rows[i + 1][1]) if i + 1 < len(rows) and _PAY_RE.fullmatch(rows[i][1]) else None
-    if not m or _date_column(rows, i) or (i + 2 < len(rows) and not _AMOUNT_LINE_RE.match(rows[i + 2][1])):
+    if i + 1 >= len(rows) or not _PAY_RE.fullmatch(rows[i][1]) \
+            or (i + 2 < len(rows) and not _AMOUNT_LINE_RE.match(rows[i + 2][1])):
         return None
+    m = _DATE_LINE_RE.fullmatch(rows[i + 1][1])
+    if not m:
+        return _date_cell(rows, i + 1) if _DATE_CELL_RE.match(rows[i + 1][1]) else None
     if _NOT_WAGE_LEFT_RE.search(_above(rows, i)) or _TITLE_ABOVE_RE.search(_above(rows, i)):
         return None
     day = re.match(r'\d*', m.group()).group()
@@ -358,10 +405,10 @@ def _full_date_after(rows, i, pay, written):
     31/7/2026": the end), or None. ``written``: see `_date_before`. Pure."""
     line = rows[i][1]
     m = _FULL_AFTER_RE.match(line, pay.end()) if written else None
-    if not m or (m['nday'], m['num'], m['y2']) not in written or _date_column(rows, i) or not _follow_ok(rows, i, m.end()):
+    if not m or (m['nday'], m['num'], m['y2']) not in written or not _follow_ok(rows, i, m.end()):
         return None
     left = _left_of(line, pay.start())
-    if _NOT_WAGE_LEFT_RE.search(left) or (not left and _TITLE_ABOVE_RE.search(_above(rows, i))):
+    if _not_wage_left(left) or (not left and _TITLE_ABOVE_RE.search(_above(rows, i))):
         return None
     return _date_ym(m), _at_month_end(m['nday']) and not _doubtful_above(rows, i, True)
 
@@ -372,7 +419,10 @@ def _follow_ok(rows, i, end):
     m = _FOLLOW_RE.match(line, end, min(len(line), end + _REACH))
     if not m or (m['more'] and _NOT_WAGE_RE.search(m['more'].split(' RM', 1)[0])):
         return False
-    return not (end == len(line) and i + 1 < len(rows) and _NEXT_LINE_NOT_RE.match(rows[i + 1][1]))
+    if end < len(line) or i + 1 >= len(rows):
+        return True
+    per_cent = _PER_CENT_RE.match(rows[i + 1][0])
+    return not _NEXT_LINE_NOT_RE.match(_norm_fold_upper_alnum(rows[i + 1][0][per_cent.end():]) if per_cent else rows[i + 1][1])
 
 
 def _date_first(rows):
@@ -393,70 +443,15 @@ def _date_first(rows):
 
 
 def _day_after(rows):
-    """A wage word and its month on one line with the day between them ("Salary 31 July 2026"), which 1.5.0 refused when no
-    cue word stands before it. Pure."""
+    """Each wage word with its month on one line and the day between them ("Salary 31 July 2026"), which 1.5.0 refused when no
+    cue word stands before it: is its month sure (no DATE heading right above)? Pure."""
+    found = []
     for i, (_raw, line) in enumerate(rows):
         for pay in _PAY_RE.finditer(line):
             m = _DAY_AFTER_RE.match(line, pay.end())
-            if m and not _date_column(rows, i) and not _NOT_WAGE_LEFT_RE.search(_left_of(line, pay.start())) \
+            if m and not _not_wage_left(_left_of(line, pay.start())) \
                     and not _NOT_WAGE_RE.search(line[m.end():m.end() + _REACH].split(' RM', 1)[0]):
-                return True
-    return False
-
-
-def _range_joined(raw, line, first, last, spans):
-    """v4a: True when, on the RAW line, the text strictly between the first month-year (``first``, a match on the
-    normalised ``line``) and the last month (``last``) is only a range join, with at most a day number or ordinal after
-    it, and that day only when the first month carries a day of its own (the rule above). Each word of ``line`` is one
-    alphanumeric run of the folded raw line, so a word's index finds its raw span; ``spans`` keeps them for the line's
-    other wage words. 1.6.0: a gap longer than any join is not looked up. Pure."""
-    if last.start(1) - first.end(2) > _JOIN_MAX:
-        return False
-    from ..income_engine.utilities import _RANGE_JOIN_RE      # TD-807: the house rule's range words, one home
-    if not spans:
-        folded = ''.join(c for c in unicodedata.normalize('NFKD', raw) if not unicodedata.combining(c)).upper()
-        spans.extend((folded, [m.span() for m in re.finditer(r'[A-Z0-9]+', folded)],
-                      [m.start() for m in re.finditer(r'\S+', line)]))
-    folded, runs, words = spans
-    head, year_word, tail = (bisect_right(words, p) - 1 for p in (first.start(1), first.start(2), last.start(1)))
-    gap = _ORDINAL_RE.sub('', folded[runs[year_word][1]:runs[tail][0]].lower())
-    if not (_RANGE_JOIN_RE.fullmatch(gap) or _LIST_JOIN_RE.fullmatch(gap)):
-        return False
-    return not re.search(r'\d', gap) or (head > 0 and bool(
-        _DAY_TOKEN_RE.fullmatch(line, words[head - 1], words[head] - 1)))
-
-
-def _period_month(months, joined):
-    """The pay month of the months written in one wage span, in order (the rule above), or None. ``joined``: a range
-    word joins the first and the last month on the raw line (`_range_joined`). Pure."""
-    if len(months) < 2 or not joined:
-        return months[0] if months else None
-    from ..income_engine.utilities import _RANGE_MAX_SPAN     # TD-807: the house rule's cap, one home
-    (y0, m0), (y1, m1) = months[0], months[-1]
-    return months[-1] if 0 <= (y1 - y0) * 12 + (m1 - m0) <= _RANGE_MAX_SPAN else months[0]
-
-
-def _months_after(rows, today, too_old):
-    """The month after each wage word on its own line: 1.5.0's reading, unchanged. The stop words and the months of a
-    line are found ONCE and looked up per wage word, so the work grows with the line's length, not its square. Pure."""
-    found = []
-    for raw, line in rows:
-        pays = list(_PAY_RE.finditer(line))
-        if not pays:
-            continue
-        stops = [m.start() for m in _WAGE_LINE_STOP.finditer(line)] + [len(line)]
-        named = [m for m in _NAMED_YM_RE.finditer(line) if _sane_pay_month(_ym(m), today, too_old)]
-        starts, spans = [m.start() for m in named], []
-        for pay in pays:
-            stop = stops[bisect_left(stops, pay.end())]
-            lo, hi = bisect_left(starts, pay.end()), bisect_left(starts, stop)
-            numeric = _NUMERIC_YM_RE.match(line, pay.end(), stop)
-            hits = [numeric] if numeric and _sane_pay_month(_ym(numeric), today, too_old) else []
-            hits += [named[lo], named[hi - 1]][:hi - lo] if hi > lo else []       # only the first and the last count
-            joined = len(hits) > 1 and _range_joined(raw, line, hits[0], hits[-1], spans)
-            month = _period_month([_ym(m) for m in hits], joined)
-            if month:
-                found.append(month)
+                found.append(not _date_heading(rows, i))
     return found
 
 
@@ -493,7 +488,7 @@ def _month_before(rows, today, too_old, ranking):
     months = {(a or b)[0] for _i, a, b in found}
     best = max((ym for ym in months if _sane_pay_month(ym, today, too_old)), default=None)
     labelled = {int(m['num']) if m['num'] else _MONTH_NUM[m['name'][:3]]
-                for m in _LABELLED_MONTH_RE.finditer(' '.join(ln for _raw, ln in rows))}
+                for m in _LABELLED_MONTH_RE.finditer(' '.join(ln for _raw, ln in rows))} | _period_months(rows)
     if not best or (labelled and best[1] not in labelled):
         return None
     sure = any((ranking or (a or b)[1]) and not _other_month_near(rows, i, months)
@@ -508,4 +503,6 @@ def wage_line_month(page_text, today=None, too_old=False, ranking=False):
     serve."""
     today, rows = today or timezone.localdate(), _voucher_lines(page_text)
     found = _months_after(rows, today, too_old)
+    if found and not ranking and False in _day_after(rows) and not _VOUCHER_DESC.search(_norm_fold_upper_alnum(page_text)):
+        return None                                 # under a DATE column, and no 1.5.0 description: the date cell
     return max(found) if found else _month_before(rows, today, too_old, ranking)
