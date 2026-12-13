@@ -49,14 +49,18 @@ class AShortNameOnAnIcTests(OneEarnerBase):
         self.assertEqual(_str_holder(app, app.documents.get(doc_type='str')), 'father')
 
 
-class ASiblingNeverRescuesTests(OneEarnerBase):
-    def test_not_while_the_other_parents_ic_waits_on_us_either(self):
-        app = self.household(father=9000, mother='ic ours', brother=1500)
-        self.assertEqual(self.income_codes(app), [IC_SERVICE_DOWN])
+class AnotherEarnerClearsOurHoldTests(OneEarnerBase):
+    """Any one good earner is enough (owner, 2026-12-13), also while another earner's IC waits on our service."""
 
-    def test_another_parent_or_the_guardian_still_clears_the_hold(self):
-        app = self.household(father=9000, mother='ic ours', guardian=1500)
-        self.assertEqual(self.income_codes(app), [])
+    def test_a_parent_a_guardian_or_a_sibling_clears_it(self):
+        for who in ('guardian', 'brother', 'sister'):
+            with self.subTest(who=who):
+                app = self.household(father=9000, mother='ic ours', **{who: 1500})
+                self.assertEqual(self.income_codes(app), [])
+
+    def test_nobody_good_keeps_it(self):
+        app = self.household(father=9000, mother='ic ours', brother=9000)
+        self.assertEqual(self.income_codes(app), [IC_SERVICE_DOWN])
 
 
 class ASiblingsStrTests(OneEarnerBase):

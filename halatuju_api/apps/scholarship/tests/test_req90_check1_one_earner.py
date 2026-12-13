@@ -15,7 +15,8 @@ from apps.scholarship.tests.factories import APPROVED_INFORMAL_FIELDS
 from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase, NOT_MET, UNVERIFIED
 
 WHO = {'father': ('RAMAN A/L SIVA', '000101-14-1111'), 'mother': ('LETCHUMI A/P MANIAM', '000101-14-2222'),
-       'guardian': ('GOPAL A/L MUTHU', '000101-08-5555'), 'brother': ('KUMAR A/L RAMAN', '000101-14-3333')}
+       'guardian': ('GOPAL A/L MUTHU', '000101-08-5555'), 'brother': ('KUMAR A/L RAMAN', '000101-14-3333'),
+       'sister': ('VANI A/P RAMAN', '000101-14-4444')}
 OTHER = ('SELVAM A/L KANNAN', '000101-10-7777')
 
 
@@ -197,24 +198,38 @@ class BestEarnerTests(OneEarnerBase):
 
 class MoreEarnersTests(OneEarnerBase):
     def test_three_earners(self):
-        for good in ('father', 'mother'):
+        for good in ('father', 'mother', 'brother'):
             states = {'father': 'unread', 'mother': 9000, 'brother': ''}
             with self.subTest(good=good):
                 self.assertFollows(self.household(**dict(states, **{good: 1000})), good, CERTAIN)
         self.assertFollows(self.household(father='unread', mother=9000, brother=''), 'father', UNVERIFIABLE, [UNVERIFIED])
 
-    def test_a_sibling_does_not_rescue_a_parent_over_the_limit(self):
-        """Nothing checks that a "brother" is one (his link scores 0), so his payslip cannot lift a parent's
-        over-the-limit card. Another parent's can (ruling n2). He still counts when no parent is over."""
-        for parent in ('father', 'mother', 'guardian'):
-            with self.subTest(parent=parent):
-                self.assertFollows(self.household(**{parent: 9000, 'brother': 1000}), parent, RULE_NOT_MET,
-                                   ['income_rule_not_met'])
-        self.assertFollows(self.household(father='unread', mother=9000, brother=1000), 'father', UNVERIFIABLE,
-                           [UNVERIFIED])
-        self.assertFollows(self.household(father=9000, mother=1000, brother=1000), 'mother', CERTAIN)
-        self.assertFollows(self.household(father='unread', brother=1000), 'brother', CERTAIN)
-        self.assertFollows(self.household(brother=1000), 'brother', CERTAIN)
+    def test_a_sibling_counts_also_when_a_parent_is_over_the_limit(self):
+        """Owner, 2026-12-13: "One good earner is enough. That is the principle." The student could take the
+        parent's payslip out, so holding it against the household stopped only the honest one."""
+        for sibling in ('brother', 'sister'):
+            for parent in ('father', 'mother', 'guardian'):
+                with self.subTest(parent=parent, sibling=sibling):
+                    self.assertFollows(self.household(**{parent: 9000, sibling: 1000}), sibling, CERTAIN)
+                    self.assertFollows(self.household(**{parent: 9000, sibling: 'unread'}), sibling, UNVERIFIABLE,
+                                       [UNVERIFIED])
+            self.assertFollows(self.household(father='unread', mother=9000, **{sibling: 1000}), sibling, CERTAIN)
+        self.assertFollows(self.household(father=9000, brother=9000), 'father', RULE_NOT_MET,
+                           ['income_rule_not_met'])
+
+    def test_a_guardianship_letter_about_other_people_proves_nothing(self):
+        """The guardian's own papers are good, but the letter names another ward, or another guardian."""
+        for other in ({'ward_name': OTHER[0]}, {'guardian_name': OTHER[0], 'guardian_nric': OTHER[1]}):
+            with self.subTest(other=other):
+                app = self.household(guardian=1000)
+                letter = app.documents.get(doc_type='guardianship_letter')
+                letter.vision_fields['fields'].update(other)
+                letter.save()
+                self.assertFollows(type(app).objects.get(pk=app.pk), 'guardian', UNVERIFIABLE, [UNVERIFIED])
+
+    def test_after_submit_every_earner_still_counts(self):
+        app = self.household(submitted=True, father=9000, brother=1000)
+        self.assertEqual(self.fact(app)['band'], RULE_NOT_MET)
 
     def test_the_earners_taken_from_the_family_section(self):
         """The same rule when the earners are not stored but come from the occupations the student gave."""

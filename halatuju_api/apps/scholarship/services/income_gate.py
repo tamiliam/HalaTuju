@@ -127,12 +127,10 @@ def income_gate(application) -> dict:
 
 
 def _another_route_stands(routes) -> bool:
-    """Extra proof can only help: a route that is not red and needs no card of ours clears the hold. The same
-    rule as the card for a sibling's payslip (``no_sibling_rescue``)."""
-    from ..card_points_income import income_card_score, income_route, no_sibling_rescue, route_score
-    kept = no_sibling_rescue([dict(route_score(r), route=r) for r in routes if r and r.get('entries')])
-    return any(income_card_block(income_card_score([s['route']]), submitted=False) is None
-               and not _waits_on_us(income_route([s['route']])) for s in kept)
+    """Extra proof can only help: a route that is not red and needs no card of ours clears the hold."""
+    from ..card_points_income import income_card_score, income_route
+    return any(income_card_block(income_card_score([r]), submitted=False) is None
+               and not _waits_on_us(income_route([r])) for r in routes if r and r.get('entries'))
 
 
 def income_card_blockers(application) -> list:
