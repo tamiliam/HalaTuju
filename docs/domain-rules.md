@@ -465,7 +465,7 @@ re-extract commands, a promoted Re-run copy) or the student removes one, at ever
 STR moves the route to STR (both hold: STR); else complete salary papers for the earners named in Your
 story move it to salary; neither: no change. A stamped (decided-then-reopened) row is judged on its
 frozen list whatever the route (`family_earners.frozen_earners_as_if_salary`, read only here). A
-switch writes the consent switch's log line, never changes the status or un-submits, sends no email
+switch writes the consent switch's log line, never changes the status, sends no email
 about itself (the asks it raises email as usual), takes the row lock, never runs inside itself, does
 nothing on finished cases, at or past award, or on a decided case that is not reopened (`recommended`;
 `interviewed` with no open reopen: the route it was decided on stays), and a failure is logged, never
@@ -505,7 +505,9 @@ household that documented an earner properly.
 
 **⚠ THE FROZEN GATE IS NOT TO BE TIDIED.** `services.application_completeness` keeps its legacy
 document-type arm OR-ed with `any_member_income_evidenced`; it is MORE permissive in four cases and
-replacing it un-submits students and nulls their `requirements_snapshot` (TD-262 F9). Any change to
+replacing it would call submitted students incomplete on their page and at the officer's hand-off
+(TD-262 F9). It no longer moves anyone: a submitted student stays in Awaiting Review (owner ruling,
+13 Dec 2026, `docs/decisions.md`). Any change to
 an income home answers to `tests/test_income_evidence_homes.py`, `tests/test_income_shown.py` and
 `halatuju-web/src/lib/__tests__/incomeEvidenceHomes.test.ts`.
 

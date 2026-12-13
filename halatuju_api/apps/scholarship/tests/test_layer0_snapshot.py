@@ -1,19 +1,19 @@
 """Layer 0 — the submit-time requirements snapshot (2026-08-30).
 
 The scenario this exists for, written as the first test: a student submits; an organisation
-then switches a question ON; the student must stay submitted. Before this column that path
-ended in `revert_if_profile_incomplete` un-submitting them — a configuration change dressed as
-a student's own edit.
+then switches a question ON; the student must stay submitted and complete. Before this column that
+path un-submitted them — a configuration change dressed as a student's own edit. (Since the owner
+ruling of 13 Dec 2026 nothing un-submits a student, her own edit included.)
 
 The seam is `requirements.resolve`, which reads the frozen copy first — so every consumer
 (the completeness gate, the payload, the verdict facts, the ticket queue) inherits the freeze
 without knowing it exists. These tests pin that seam and its two edges: nothing frozen before
-Submit, nothing frozen after a revert.
+Submit, and the frozen copy never thawed after it.
 """
 from io import StringIO
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.courses.models import PartnerOrganisation, StudentProfile
 from apps.scholarship import requirements, services
@@ -21,7 +21,8 @@ from apps.scholarship.models import (
     ApplicationItem, Consent, FundingNeed, Programme,
     ProgrammeApplicationItem, ScholarshipApplication, ScholarshipCohort,
 )
-from apps.scholarship.tests.factories import clean_card_documents, matched_str_pair
+from apps.scholarship.tests.factories import (
+    TEST_JWT_SECRET, authed_client, clean_card_documents, matched_str_pair)
 
 
 class _SnapshotCase(TestCase):
@@ -85,8 +86,6 @@ class TestSubmitFreezesTheRequirements(_SnapshotCase):
         fresh = ScholarshipApplication.objects.get(pk=self.app.pk)
         self.assertEqual(requirements.resolve(fresh, 'question')['justification'], 'optional')
         self.assertTrue(services.application_completeness(fresh)['complete'])
-        self.assertFalse(services.revert_if_profile_incomplete(fresh))
-        fresh.refresh_from_db()
         self.assertEqual(fresh.status, 'profile_complete')
 
     def test_a_student_still_editing_follows_the_live_configuration(self):
@@ -109,24 +108,26 @@ class TestSubmitFreezesTheRequirements(_SnapshotCase):
         fresh = ScholarshipApplication.objects.get(pk=self.app.pk)
         self.assertEqual(requirements.freeze(fresh), first)
 
-    def test_a_revert_thaws_and_the_next_submit_refreezes(self):
-        self._submit()
-        # The student's OWN edit breaks completeness (a required answer blanked)…
-        fresh = ScholarshipApplication.objects.get(pk=self.app.pk)
-        fresh.aspirations = ''
-        fresh.save(update_fields=['aspirations'])
-        self.assertTrue(services.revert_if_profile_incomplete(fresh))
-        fresh.refresh_from_db()
-        self.assertEqual(fresh.status, 'shortlisted')
-        self.assertIsNone(fresh.requirements_snapshot)
-        # …meanwhile the organisation changed the form; the re-submit freezes the NEW form.
+    @override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+    def test_her_own_edit_never_thaws_the_frozen_copy(self):
+        """Owner ruling, 13 Dec 2026: she stays in Awaiting Review, so the copy she submitted under stays too,
+        also when her form has a gap and the organisation has changed it since."""
         self._set('justification', 'required')
-        fresh.aspirations = 'a'
-        fresh.justification = 'j'
-        fresh.save(update_fields=['aspirations', 'justification'])
-        self.assertTrue(services.confirm_profile(fresh))
-        fresh.refresh_from_db()
-        self.assertEqual(fresh.requirements_snapshot['questions']['justification'], 'required')
+        self.app.justification = 'j'
+        self.app.save(update_fields=['justification'])
+        self._submit()
+        stamp, snap = self.app.profile_completed_at, self.app.requirements_snapshot
+        self.assertEqual(snap['questions']['justification'], 'required')
+        self._set('justification', 'optional')
+        self.app.documents.filter(doc_type='str').delete()
+        r = authed_client(self.profile).patch(f'/api/v1/scholarship/applications/{self.app.pk}/', {
+            'justification': '', 'clear_fields': ['justification']}, format='json')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        fresh = ScholarshipApplication.objects.get(pk=self.app.pk)
+        self.assertEqual(fresh.justification, '')
+        self.assertFalse(services.application_completeness(fresh)['complete'])
+        self.assertEqual((fresh.status, fresh.profile_completed_at, fresh.requirements_snapshot),
+                         ('profile_complete', stamp, snap))
 
 
 class TestBackfillForRowsSubmittedBeforeTheColumn(_SnapshotCase):

@@ -114,9 +114,9 @@ def resolve(application, kind: str) -> dict[str, str]:
     # `confirm_profile` freezes both kinds at the Step-4 Submit (see `freeze`). From then on the
     # answer to "what does this programme ask of THIS student" is the answer that was true when
     # they submitted — so an organisation switching a question ON afterwards cannot make a
-    # submitted form incomplete, and `revert_if_profile_incomplete` cannot un-submit it. A
+    # submitted form incomplete. A
     # snapshot with no entry for this kind (never written that way; defensive) or no snapshot at
-    # all (not yet submitted, reverted, or a pre-2026-08-30 row awaiting the backfill) falls
+    # all (not yet submitted, or a pre-2026-08-30 row awaiting the backfill) falls
     # through to the live resolution below. The frozen copy is the STORED value, not re-derived
     # — the same reason the intake snapshot and a published terms version are stored.
     frozen = getattr(application, 'requirements_snapshot', None)
@@ -265,20 +265,6 @@ def freeze(application, *, save: bool = True) -> dict:
     if save:
         application.save(update_fields=['requirements_snapshot'])
     return snapshot
-
-
-def thaw(application) -> None:
-    """Drop the frozen copy — the student is back in the editing wizard (a revert to
-    `shortlisted`), so they must see, and be gated on, the CURRENT configuration and be
-    re-frozen at their next Submit."""
-    if getattr(application, 'requirements_snapshot', None) is None:
-        return
-    application.requirements_snapshot = None
-    try:
-        del application._requirements_memo
-    except AttributeError:
-        pass
-    application.save(update_fields=['requirements_snapshot'])
 
 
 def payload_for(application, kind: str) -> dict[str, list[str]]:

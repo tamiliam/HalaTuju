@@ -12,6 +12,7 @@ from apps.scholarship.models import (
     ApplicantDocument, Consent, FundingNeed, InterviewSession,
     ScholarshipApplication,
 )
+from apps.scholarship.services import application_completeness
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, answered_findings, auth_token as _token, clean_card_documents, make_application,
     make_cohort, make_student, matched_str_pair,
@@ -505,9 +506,9 @@ class TestRoleEndpoint(PhaseCBase):
         self.assertEqual(r.json()['role'], 'super')
 
 
-class TestStickyProfileCompleteRevert(PhaseCBase):
-    """A profile_complete application that's edited back to incomplete (e.g. a
-    compulsory doc removed) must roll back to 'shortlisted' — honest funnel."""
+class TestASubmittedStudentStaysInAwaitingReview(PhaseCBase):
+    """Owner ruling, 13 Dec 2026: a submitted case never goes back to 'shortlisted', whatever an edit
+    leaves open. (The doors one by one: `test_no_send_back_to_shortlisted`.)"""
 
     def _confirmed(self):
         from django.utils import timezone
@@ -516,33 +517,20 @@ class TestStickyProfileCompleteRevert(PhaseCBase):
         app.save(update_fields=['profile_completed_at'])
         return app
 
-    def test_helper_reverts_when_incomplete(self):
-        from apps.scholarship.services import revert_if_profile_incomplete
+    def test_an_edit_on_an_incomplete_case_leaves_it_submitted(self):
         app = self._confirmed()
         ApplicantDocument.objects.filter(application=app, doc_type='results_slip').delete()
-        self.assertTrue(revert_if_profile_incomplete(app))
+        self.assertFalse(application_completeness(app)['complete'])
+        self._auth(STUDENT)
+        r = self.client.patch(f'/api/v1/scholarship/applications/{app.id}/', {'plans': 'Study harder'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        stamp = app.profile_completed_at
         app.refresh_from_db()
-        self.assertEqual(app.status, 'shortlisted')
-        self.assertIsNone(app.profile_completed_at)
-
-    def test_helper_noop_when_still_complete(self):
-        from apps.scholarship.services import revert_if_profile_incomplete
-        app = self._confirmed()
-        self.assertFalse(revert_if_profile_incomplete(app))
-        app.refresh_from_db()
-        self.assertEqual(app.status, 'profile_complete')
-
-    def test_helper_does_not_touch_interviewing(self):
-        from apps.scholarship.services import revert_if_profile_incomplete
-        app = self._make_app(status='interviewing')  # incomplete + past confirm
-        self.assertFalse(revert_if_profile_incomplete(app))
-        app.refresh_from_db()
-        self.assertEqual(app.status, 'interviewing')
+        self.assertEqual((app.plans, app.status, app.profile_completed_at), ('Study harder', 'profile_complete', stamp))
 
     def test_deleting_compulsory_doc_after_submit_is_refused_via_api(self):
-        # Data Safety S3 (F7): a submitted case's IC can be replaced, never removed, so the Remove
-        # that used to un-submit her is refused and she stays submitted. (The revert itself is still
-        # covered above, for an edit that does reach it.)
+        # Data Safety S3 (F7): a submitted case's IC can be replaced, never removed: the Remove is
+        # refused and she stays submitted.
         app = self._confirmed()
         ic = ApplicantDocument.objects.get(application=app, doc_type='ic')
         self._auth(STUDENT)

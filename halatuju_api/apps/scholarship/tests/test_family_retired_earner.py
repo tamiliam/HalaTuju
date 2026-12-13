@@ -39,7 +39,6 @@ from apps.scholarship.income_engine import (
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_unresolved
 from apps.scholarship.services.document_gate import document_codes
-from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.tests.factories import (
     APPROVED_INFORMAL_FIELDS, create_document, make_application, make_student)
 from apps.scholarship.tests.test_family_old_ticks_kept import complete_salary_case
@@ -281,13 +280,12 @@ class TestANewCaseWithAnUntickedRetiredParent(TestCase):
         self.assertNotEqual(before[0], 'gap')
         self.assertTrue(before[1])
 
-    def test_a_submitted_case_reads_as_complete_as_before_and_is_not_sent_back(self):
+    def test_a_submitted_case_reads_as_complete_as_before(self):
         app = complete_salary_case(timezone.now(), father='retired_pension')   # S4: no restore
         self.assertEqual(evidence_roles(app), ['father', 'brother'])
         before, after = self._both(app, services.application_completeness)
         self.assertEqual(after, before)
         self.assertTrue(after['complete'], after)
-        self.assertFalse(revert_if_profile_incomplete(app))
         self.assertEqual(ScholarshipApplication.objects.get(pk=app.pk).status, 'profile_complete')
 
     def test_an_unsubmitted_case_gains_no_blocker_while_the_brother_is_complete(self):

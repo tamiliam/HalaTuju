@@ -324,9 +324,6 @@ class ProfileView(APIView):
         # The open application the roster/pathway copy below writes to, read BEFORE anything is
         # saved: a copy that would empty its filled family list after submit refuses the whole PUT.
         open_app = self._open_application(profile, serializer.validated_data)
-        # Data Safety S2 review round 2 (F10): complete BEFORE anything is saved, so the copy below
-        # un-submits only a case this save took from complete to incomplete, never an old gap.
-        was_complete = open_app is not None and _scholarship_public().is_complete_submission(open_app)
         family_errors = _family_list_errors(profile, serializer.validated_data, open_app)
         if family_errors:
             return Response(family_errors, status=status.HTTP_400_BAD_REQUEST)
@@ -404,11 +401,8 @@ class ProfileView(APIView):
                 if pathway_changed:
                     copy_pathway(profile, open_app, clear); fields += list(PROFILE_PATHWAY_FIELDS)
                 open_app.save(update_fields=fields)
-                # Data Safety S2 (F10): as on the application door, a submitted case the copy left
-                # incomplete goes back to the wizard; only one that was complete before this save
-                # (review round 2: never for a gap that was already there).
-                if was_complete:
-                    scholarship_public.revert_if_profile_incomplete(open_app)
+                # As on the application door, the copy never changes the status: a submitted case stays
+                # submitted (owner ruling, 13 Dec 2026).
 
         trace.flush()
         return Response({'message': 'Profile updated'})

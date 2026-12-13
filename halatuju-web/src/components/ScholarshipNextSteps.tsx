@@ -145,8 +145,8 @@ export default function ScholarshipNextSteps({
       nonEarning: { ...prev.nonEarning, [member]: { ...prev.nonEarning[member], ...patch } },
     }))
 
-  // Refresh status + completeness after a document/consent change (which can flip
-  // status, e.g. deleting a compulsory doc un-confirms a profile_complete app).
+  // Refresh completeness after a document/consent change. (It never moves a submitted
+  // application back: owner ruling, 13 Dec 2026.)
   // Only updates `app` — NOT `form` — so in-progress story/funding edits are kept.
   const refreshApp = async () => {
     if (!token) return
@@ -699,7 +699,7 @@ export default function ScholarshipNextSteps({
           POST-SUBMIT surface: this pre-submit editing wizard only renders for `shortlisted`,
           which is NOT an Action-Centre status, so the same `showsActionCentre` gate the page
           uses keeps it hidden here. Without this guard, a case that carries resolution tickets
-          while at `shortlisted` (e.g. a revert-to-shortlisted, or a manual status move) would
+          while at `shortlisted` (e.g. a row from a past send-back, or a manual status move) would
           leak the Action Centre into the editing view. Tickets always re-surface once the
           student re-submits (→ profile_complete → the page's Action Centre). */}
       {showsActionCentre(app.status) && (

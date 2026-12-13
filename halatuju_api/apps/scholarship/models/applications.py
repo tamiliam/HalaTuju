@@ -283,7 +283,7 @@ class ScholarshipApplication(models.Model):
     # profile (status shortlisted → profile_complete). Completion is NOT a
     # freeze — the student can still add documents afterwards.
     profile_completed_at = models.DateTimeField(null=True, blank=True)
-    # The FIRST submit, kept for ever: a send-back clears profile_completed_at, never this. It decides
+    # The FIRST submit, kept for ever: a re-submit moves profile_completed_at, never this. It decides
     # "old" for owner ruling "old b" (family_earners.submitted_before_cut_off). Empty = never stamped.
     first_submitted_at = models.DateTimeField(null=True, blank=True)
     # B40 Phase E/F (F8a): stamped when the student completes post-award onboarding
@@ -395,7 +395,7 @@ class ScholarshipApplication(models.Model):
     # completed / had been awarded. Stamped by the hourly `send_partner_milestones` sweep, so
     # each milestone reaches a partner exactly once. NULL = not yet told. Same shape as
     # SponsorProfile.realtime_notified_at. The sweep re-checks the status before sending, which
-    # is what stops a reverted transition (revert_if_profile_incomplete / awarded → recommended)
+    # is what stops a reverted transition (awarded → recommended)
     # from ever producing an email.
     partner_awaiting_notified_at = models.DateTimeField(null=True, blank=True)
     partner_awarded_notified_at = models.DateTimeField(null=True, blank=True)
@@ -728,9 +728,8 @@ class ScholarshipApplication(models.Model):
     # (`confirm_profile`). `{'captured_at', 'documents': {code: state}, 'questions': {code: state}}`.
     # `requirements.resolve` reads this FIRST, so a configuration change made after a student
     # submitted can never re-gate them (an organisation switching a question ON would otherwise
-    # make a submitted form "incomplete" and `revert_if_profile_incomplete` would un-submit it).
-    # NULL = never frozen: a not-yet-submitted application follows the live configuration, and a
-    # revert to `shortlisted` clears it so the student re-submits against the current form.
+    # make a submitted form "incomplete").
+    # NULL = never frozen: a not-yet-submitted application follows the live configuration.
     # Distinct from `intake_snapshot`, which is taken at the APPLY submit, an earlier moment.
     requirements_snapshot = models.JSONField(
         null=True, blank=True,

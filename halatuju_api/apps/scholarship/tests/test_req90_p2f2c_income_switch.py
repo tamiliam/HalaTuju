@@ -18,6 +18,7 @@ from apps.scholarship.verdict_engine import build_verdict
 FATHER, FATHER_NRIC = 'RAMAN A/L SIVA', '000101-14-1111'
 STRANGER, STRANGER_NRIC = 'GOPAL A/L MUTHU', '000101-08-5555'
 BROTHER, BROTHER_NRIC = 'KUMAR A/L RAMAN', '000101-14-3333'
+MOTHER, MOTHER_NRIC = 'KAMALA A/P GOPAL', '000101-14-4444'
 LINE = 6336                                            # max(5860, 1584 x 4 people)
 
 
@@ -351,6 +352,18 @@ class GenuinenessLineTests(IncomeSwitchBase):
                 self.str_(app, more=self.SUSPECT)
                 fact = self.assertCard(app, PROBABLE, 2)
                 self.assertEqual(self.codes(fact).count('document_not_genuine'), 1)
+
+    def test_a_suspect_birth_certificate_costs_its_type(self):
+        app = self.app(route='str', earner='mother', members=('mother',))
+        self.ic(app, 'mother', MOTHER, MOTHER_NRIC)
+        self.str_(app, 'mother', MOTHER, MOTHER_NRIC)
+        fields = {'bc_child_name': 'ANIS A/P RAMAN', 'bc_child_nric': '030303-14-0211',
+                  'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC}
+        paper = self.doc(app, 'birth_certificate', '', fields, more={'authenticity': {'status': 'genuine'}})
+        self.assertCard(app, CERTAIN, 0)
+        paper.delete()
+        self.doc(app, 'birth_certificate', '', fields, more=self.SUSPECT)
+        self.assertCard(app, PROBABLE, 2)
 
     def test_no_line_when_the_card_stands_on_the_payslip(self):
         app = self.app()

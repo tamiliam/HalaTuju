@@ -7,8 +7,6 @@ and only when the save names it in ``clear_fields``. The two owner cases (removi
 switching back to SPM) are pinned at the bottom. Plan: `docs/plans/data-safety-s2-plan.md`. All values
 are made up.
 """
-from unittest.mock import patch
-
 from django.http import QueryDict
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
@@ -17,6 +15,7 @@ from apps.courses.models import StudentProfile
 from apps.courses.serializers_profile import ProfileUpdateSerializer
 from apps.courses.views import ProfileSyncView
 from apps.scholarship.models import FundingNeed
+from apps.scholarship.services import application_completeness
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_application, make_cohort, make_student)
 
@@ -149,16 +148,13 @@ class TestTheDoors(TestCase):
         app.refresh_from_db()
         self.assertEqual((app.profile.uncertainty_note, app.uncertainty_note), ('', ''))
 
-    # F10: the PUT copy now runs the honest-funnel guard, as the details door does ------------------
-    def test_put_copy_reverts_an_incomplete_profile_complete_application(self):
-        # Review round 2: only a case that was complete BEFORE this save (the completeness read is
-        # stubbed: complete before the copy, incomplete after; `test_blank_guard_round2` has the rest).
+    # F10, changed by the owner ruling of 13 Dec 2026: the PUT copy never changes the status -----------
+    def test_put_copy_leaves_an_incomplete_submitted_application_submitted(self):
         app = make_application('profile_complete', cohort=self.cohort, status='profile_complete')
-        with patch('apps.scholarship.services.offer_sync.application_completeness',
-                   side_effect=[{'complete': True}, {'complete': False}]):
-            self._put(app.profile, {'uncertainty_note': 'A note'})     # a pathway field: the copy runs
+        self.assertFalse(application_completeness(app)['complete'])
+        self._put(app.profile, {'uncertainty_note': 'A note'})         # a pathway field: the copy runs
         app.refresh_from_db()
-        self.assertEqual((app.uncertainty_note, app.status), ('A note', 'shortlisted'))
+        self.assertEqual((app.uncertainty_note, app.status), ('A note', 'profile_complete'))
 
     # Review round 1 -------------------------------------------------------------------------------
     def test_a_blank_job_keeps_the_other_text_on_both_homes(self):

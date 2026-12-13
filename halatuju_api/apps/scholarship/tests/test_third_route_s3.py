@@ -22,7 +22,6 @@ from apps.scholarship.models import ApplicantDocument, Consent, FundingNeed, Sch
 from apps.scholarship.services.completeness import application_completeness
 from apps.scholarship.services.consent_blockers import consent_blocking_slots, consent_blockers
 from apps.scholarship.services.document_gate import document_codes
-from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.stpm_parse import PARSER_VERSION
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, clean_card_documents, make_application, make_cohort, make_student,
@@ -253,10 +252,9 @@ class TestTheGates(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         app.refresh_from_db()
         self.assertEqual(app.requirements_snapshot['documents']['higher_results'], 'required')
-        # …and once submitted under that frozen requirement, it is NOT un-submitted by the
-        # grandfathered arm, which used to demand an SPM slip (the additive OR).
+        # …and once submitted under that frozen requirement, the grandfathered arm, which used to
+        # demand an SPM slip, still reads her documents as done (the additive OR).
         self.assertTrue(application_completeness(app)['documents_done'])
-        self.assertFalse(revert_if_profile_incomplete(app))
 
     def test_acceptance_post_spm_pathway_stpm_typed_cannot_submit_without_the_spm_slip(self):
         app = self._complete(_app(self._profile_extras(**STPM_HELD), POLY_PATHWAY), results=())

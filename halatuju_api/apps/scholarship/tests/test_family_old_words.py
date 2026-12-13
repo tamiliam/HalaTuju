@@ -19,7 +19,7 @@ from apps.scholarship.income_engine import pension_context
 from apps.scholarship.serializers.application_read import ApplicationReadSerializer
 from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
 from apps.scholarship.services.details import save_application_details
-from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
+from apps.scholarship.tests.factories import historic_send_back
 from apps.scholarship.tests.test_family_old_ticks_kept import NEW, OLD, _CutOff, _case, _fresh
 
 #: The live English words before the split (commit 068754c55), typed out here on purpose: the test
@@ -114,8 +114,7 @@ class TestTheStoredSummary(_CutOff):
 
     def test_an_old_case_sent_back_by_the_students_edit_keeps_the_old_words(self):
         app = _case(OLD)
-        self.assertTrue(revert_if_profile_incomplete(app))      # the real send-back
-        row = _fresh(app)
+        row = _fresh(historic_send_back(app))                    # a row from a past send-back
         self.assertEqual((row.status, row.profile_completed_at, row.first_submitted_at),
                          ('shortlisted', None, OLD))
         self.assertEqual(_save_roster(row).parents_occupation, _OLD_SUMMARY)

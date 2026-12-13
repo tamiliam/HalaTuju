@@ -8,9 +8,9 @@ from django.utils import timezone
 
 from apps.scholarship.serializers_admin.detail_blocks import required_doc_rows
 from apps.scholarship.services.income_gate import income_card_blockers
-from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.tests.factories import APPROVED_INFORMAL_FIELDS, create_document, make_application
 from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase
-from apps.scholarship.tests.test_req90_p2f2c_income_switch import STRANGER, STRANGER_NRIC
+from apps.scholarship.tests.test_req90_p2f2c_income_switch import FATHER, FATHER_NRIC, STRANGER, STRANGER_NRIC
 
 
 def _snapshot(**docs):
@@ -232,13 +232,30 @@ class IncomeRowsFollowTheCardTests(GateBase):
                 self.assertTrue(self.gate(app))
                 self.assertEqual(self.rows(app)[('str', '')], ('missing', reason))
 
+    def test_a_paper_that_is_not_an_str_in_the_str_slot(self):
+        app = self.app(route='str')
+        self.ic(app)
+        self.doc(app, 'str', 'father', {'recipient_name': FATHER, 'recipient_nric': FATHER_NRIC, 'status': 'Lulus',
+                                        'year': str(timezone.localdate().year)},
+                 more={'authenticity': {'status': 'not_str'}})
+        self.assertTrue(self.gate(app))
+        self.assertEqual(self.rows(app)[('str', '')], ('missing', 'str_wrong'))
+
+    def test_a_support_letter_nobody_approved(self):
+        app = self.app()
+        self.ic(app)
+        self.doc(app, 'income_support_doc', 'father', {
+            'name': FATHER, 'nric': FATHER_NRIC, 'amount': 'RM900', **APPROVED_INFORMAL_FIELDS,
+            'approver_name': '', 'has_stamp_or_signature': 'no', 'issuer_header': ''})
+        self.assertTrue(self.gate(app))
+        self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('missing', 'unapproved'))
+
     def test_another_persons_card_is_refused(self):
         app = self.app()
         self.ic(app, name=STRANGER, nric=STRANGER_NRIC)
         self.slip(app)
         self.assertTrue(self.gate(app))
-        self.assertEqual(self.rows(app)[('parent_ic', 'father')][0], 'missing')
-        self.assertIn(self.rows(app)[('parent_ic', 'father')][1], ('wrong_person', 'link'))
+        self.assertEqual(self.rows(app)[('parent_ic', 'father')], ('missing', 'wrong_person'))
 
     def test_a_red_chip_on_a_card_that_is_not_red_is_accepted(self):
         app = self.app()

@@ -554,8 +554,9 @@ class TestIncomeGateV2(TestCase):
         self.assertFalse(application_completeness(app)['documents_done'])
 
     def test_grandfathered_new_arm_can_only_unblock(self):
-        """⚠ THE DANGEROUS DIRECTION. `revert_if_profile_incomplete` UN-SUBMITS on a fail, so a
-        widening that accidentally narrows would eject already-submitted students. Every set the
+        """⚠ THE DANGEROUS DIRECTION. The frozen bar no longer moves a case (owner ruling, 13 Dec 2026),
+        but a fail still reads "incomplete" on the student's page, in the officer lists and at the cockpit
+        hand-off check (`services/handoff.py`), so a widening must not narrow. Every set the
         frozen three-document rule accepted must still pass — here with no working member, no
         declared amount and no letter, i.e. nothing the new arm could ever answer for."""
         from apps.scholarship.services import application_completeness
@@ -675,8 +676,8 @@ class TestOfferValidityGate(TestCase):
 
     def test_offer_validity_not_in_application_completeness(self):
         # Status invariant: the offer-validity check lives ONLY in the submission gate, NOT in
-        # application_completeness — so revert_if_profile_incomplete (which keys on 'complete')
-        # can never roll a submitted student back because their offer became non-genuine.
+        # application_completeness — so a submitted student never reads "incomplete" (on her page, in
+        # the officer lists, at the hand-off check) because their offer became non-genuine.
         from apps.scholarship.services import application_completeness
         app = self._app()
         self._offer(app, 'genuine')

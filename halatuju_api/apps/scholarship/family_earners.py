@@ -269,9 +269,10 @@ def submitted_before_cut_off(app):
     """True on an OLD case for owner ruling "old b": the FIRST submit date (``first_submitted_at``,
     else ``profile_completed_at``) strictly before ``family_asks.FAMILY_TICKS_KEPT_BEFORE`` (read at
     call time), or a legacy row: neither stamp but a status past ``str_route._PRE_SUBMIT_STATUSES``.
-    A draft never sent (no stamp, status submitted or shortlisted) is new. A case sent back by the
-    student's own edit (``revert_if_profile_incomplete``) keeps its first submit date, so it stays
-    old or new as it was first sent, and a re-submit does not move it (``keep_first_submit``)."""
+    A draft never sent (no stamp, status submitted or shortlisted) is new. A case that was
+    sent back by the student's own edit (a rule removed on 13 Dec 2026; a few rows remain) kept its first
+    submit date, so it stays old or new as it was first sent, and a re-submit does not move it
+    (``keep_first_submit``)."""
     from . import family_asks
     from .income_engine.str_route import _PRE_SUBMIT_STATUSES
     submitted = getattr(app, 'first_submitted_at', None) or getattr(app, 'profile_completed_at', None)
@@ -284,8 +285,8 @@ def submitted_before_cut_off(app):
 def keep_first_submit(app):
     """Copy ``profile_completed_at`` into ``first_submitted_at`` when that is empty and the stamp is
     set; return True when it wrote (the caller adds the field to ``update_fields``). The one home of
-    the rule: the submit (``confirmation.confirm_profile``) calls it after stamping, the send-back
-    (``offer_sync.revert_if_profile_incomplete``) before clearing. Nothing ever clears the field."""
+    the rule: the submit (``confirmation.confirm_profile``) calls it after stamping. Nothing ever clears the
+    field."""
     if getattr(app, 'first_submitted_at', None) is not None or app.profile_completed_at is None:
         return False
     app.first_submitted_at = app.profile_completed_at

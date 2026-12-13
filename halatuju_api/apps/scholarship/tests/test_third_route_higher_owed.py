@@ -8,8 +8,7 @@ read Certain on the SPM slip alone.
 
 Pinned here: the missing slot is SERVED (the Academic fact's reason item), Academic scores the
 documents on file with the reason named (lead rulings 6-9, #90 P2b2: no cap), one Check-2 ask is raised (stage rules, once, idempotent), an
-upload of those results closes it, and — above all — no gate reads any of it, so a submitted
-application is NEVER sent back to the wizard by it.
+upload of those results closes it, and — above all — no gate reads any of it.
 """
 from unittest.mock import patch
 
@@ -19,7 +18,7 @@ from apps.scholarship import higher_owed, requirements, results_route
 from apps.scholarship.check2_queries import DOC_SPECS, GOVERNED_BY, sync_check2_queries
 from apps.scholarship.models import ResolutionItem
 from apps.scholarship.resolution import resolve_doc_items_for_upload, sync_resolution_items
-from apps.scholarship.services import application_completeness, revert_if_profile_incomplete
+from apps.scholarship.services import application_completeness
 from apps.scholarship.tests.test_third_route_s4 import (
     DEGREE, HIGHER_FROZEN, POLY, SPM, SPM_HELD, SPM_READ, STPM_CERT_READ, STPM_HELD, UNDECIDED,
     _academic, _app, _doc, _fresh,
@@ -320,8 +319,8 @@ class TestSemesterAskSkipsResultsCompleters(TestCase):
             self.assertFalse(self._gap(app))
 
 
-class TestNeverRevertedByThis(TestCase):
-    """The owner's hard line: no un-submit, ever. No completeness / revert / gate path reads
+class TestNoGateReadsThis(TestCase):
+    """The owner's hard line: no un-submit, ever. No completeness / gate path reads
     `higher_owed`, and an owing application's completeness equals its non-owing twin's."""
 
     def test_no_gate_reads_it(self):
@@ -331,7 +330,6 @@ class TestNeverRevertedByThis(TestCase):
             requirements.resolve(_fresh(app), 'document')
             from apps.scholarship.services import consent_blockers
             consent_blockers(_fresh(app))
-            revert_if_profile_incomplete(_fresh(app))
 
     def test_completeness_is_the_twins(self):
         owing, twin = _submitted(), _submitted(plan=POLY)
@@ -341,11 +339,8 @@ class TestNeverRevertedByThis(TestCase):
 
     def test_a_complete_submitted_application_stays_submitted(self):
         app = _submitted()
-        with patch('apps.scholarship.services.offer_sync.application_completeness',
-                   return_value={'complete': True}):
-            sync_check2_queries(app)
-            _academic(app)
-            self.assertFalse(revert_if_profile_incomplete(_fresh(app)))
+        sync_check2_queries(app)
+        _academic(app)
         app = _fresh(app)
         self.assertEqual((app.status, app.profile_completed_at is not None), ('profile_complete', True))
         self.assertNotIn('higher_results', app.requirements_snapshot['documents'])   # snapshot untouched

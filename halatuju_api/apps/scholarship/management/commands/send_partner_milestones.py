@@ -4,8 +4,7 @@ Cron slug `partner-milestones`. A thin wrapper — every decision lives in `part
 send in `partner_notify`.
 
 Why a sweep rather than an inline call at the transition: the queryset re-checks the CURRENT status
-at send time, so a transition that was reverted (`revert_if_profile_incomplete`, or
-`awarded → recommended`) never produces an email. It also lets several students arriving close
+at send time, so a transition that was reverted (`awarded → recommended`) never produces an email. It also lets several students arriving close
 together share one email.
 
 `--dry-run` prints what would go and sends nothing; it also stamps nothing, so a dry run can be

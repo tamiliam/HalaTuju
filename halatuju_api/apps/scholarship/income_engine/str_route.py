@@ -78,10 +78,8 @@ def str_this_year(application):
       * SUBMITTED → the Malaysian calendar year of the SUBMISSION, ``profile_completed_at`` (owner
         ruling 2026-10-26, second part: "If the STR was current at the point of submission, we let
         it be, even if by the time the student is considered the date has passed 1 Jan"). That
-        stamp is written once, at the student's Submit (``services.confirmation``), and cleared only
-        when the case falls back into the wizard (``revert_if_profile_incomplete``) — so a
-        resubmission re-stamps it and is judged afresh; a reviewer's decision reopen (``reopen``)
-        does not touch it. An STR uploaded AFTER submission (answering a request) is judged against
+        stamp is written once, at the student's Submit (``services.confirmation``), and nothing
+        clears it; a reviewer's decision reopen (``reopen``) does not touch it. An STR uploaded AFTER submission (answering a request) is judged against
         the submission year too: the assessment is for that intake, and a reviewer can still ask
         for a newer one by hand.
       * A row past submission with no stamp (legacy) → its intake (cohort) year, else today.

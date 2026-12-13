@@ -1,5 +1,12 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-13 — A submitted student stays in Awaiting Review (owner ruling, request #90)
+
+- **Owner, 13 Dec 2026, verbatim:** "Students moving back to shortlisted? There is no such thing. A student who clears Check 1 with four green cards reaches Awaiting Review, and now the cards may change colour based on Check 2 matrix. Student remains in the same Awaiting Review stage and is guided by Guna to settle the issues and improve the card colours"
+- **What changed.** Until now a student's own save (the details form, a document Remove, the profile page) that left her form incomplete cleared her submit date and her frozen requirements and moved her to `shortlisted`. That move is removed: `offer_sync.revert_if_profile_incomplete`, `is_complete_submission` and `requirements.thaw` are deleted, with their three callers. Her status, `profile_completed_at` and `requirements_snapshot` never change through a student door. A gap she leaves is settled in Check 2: removing her only income document opens the ask for it in her queue.
+- **What stays.** The IC, parent IC and results of a submitted case still cannot be removed (409 `compulsory_document_kept`). `application_completeness` keeps its older bar for submitted cases, but it only informs (her page, the officer's hand-off check); it moves nobody. `first_submitted_at` stays: live rows from past send-backs carry it. Older entries below that speak of un-submitting describe the code before this date.
+- Pinned by `test_no_send_back_to_shortlisted.py` and `test_td079_resolution_reads_and_deletes.TestRemovingTheOnlyIncomePaper`.
+
 ## 2026-12-10 — A higher result she still owes never costs the Academic card (lead rulings 6-9, request #90 P2b2)
 
 - **Lead, 10 Dec 2026.** The key document (`halatuju_api/docs/card-points-system.html` v1.2) has no "SPM cap when higher results are owed", so the card drops it. Before submit an owed STPM/diploma/degree result never makes the card Can't verify or Rule not met. After submit the Academic card scores only the documents on file (Certain on a clean SPM slip) and keeps the owed reason line (`higher_results_not_on_file` / `higher_results_not_declared`) so the reviewer still sees it. No card block comes from it. Pinned by `test_third_route_higher_owed.test_owed_after_submit_never_costs_the_card_or_blocks`; counted on live by `band_shift_report` (`academic_owed_after_submit`).

@@ -142,7 +142,7 @@ declared door is **never** added to the STR route (owner 2026-09-20); `_stronger
 RAISE a band and asks `salary_evidence_stands_without_the_str` first — that fall-through gate stays;
 `has_valid_str` asks whose STR it is (TD-285) — a mismatch refuses only when COMPLETE on a field the
 STR offers; ⛔ **never "tidy" `application_completeness`** (its legacy arm is more permissive on
-purpose; replacing it un-submits students); `income_engine/` is eligibility and `incomeWizard.ts` is its
+purpose; replacing it reads submitted students as incomplete); `income_engine/` is eligibility and `incomeWizard.ts` is its
 parked mirror until TD-262 is settled. Any change answers to `tests/test_income_evidence_homes.py`,
 `tests/test_income_shown.py` and `src/lib/__tests__/incomeEvidenceHomes.test.ts`.
 

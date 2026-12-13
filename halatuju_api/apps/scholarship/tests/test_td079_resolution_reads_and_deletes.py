@@ -3,8 +3,8 @@
 Two halves, one rule: the ticket queue moves on what the STUDENT does, never on somebody LOOKING.
 
 1. **A deletion re-asks.** The no-re-nag rule kept a RESOLVED system ticket resolved when its gap
-   came back, so a student who removed the IC that had closed ``ic_missing`` left the gap on the
-   officer's verdict and nothing in her own queue. ``resolution.after_document_deleted`` re-opens
+   came back, so a student who removed the letter that had closed ``offer_letter_missing`` left the gap on
+   the officer's verdict and nothing in her own queue. ``resolution.after_document_deleted`` re-opens
    that ticket (resolved only — a WAIVED one is the officer's decision and stays), re-notifies, and
    is gated like a create: past the Completed stage nobody is asked.
 2. **A read in steady state writes nothing.** The officer's detail GET and the student's Action
@@ -22,12 +22,14 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from apps.scholarship import requirements
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.resolution import sync_resolution_items
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
     make_programme, make_student,
 )
+from apps.scholarship.tests.test_req90_p2f2d_income_gate import GateBase
 
 _WRITES = ('INSERT', 'UPDATE', 'DELETE')
 
@@ -59,17 +61,14 @@ class _Case(TestCase):
 
 
 class TestADeletionReAsks(_Case):
-    """The OFFER LETTER, deliberately: it became compulsory after the first cohort submitted, so the
-    grandfathered completeness bar of a SUBMITTED application does not hold it and deleting one
-    leaves her submitted — the "now-compulsory document" of the entry. (Deleting an IC instead
-    un-submits her: `revert_if_profile_incomplete` returns her to the form, whose Documents tab
-    asks for it — pinned last below.)"""
+    """The OFFER LETTER, deliberately: a submitted student may remove it (an IC, a parent IC and the
+    results are refused, pinned last below). No Remove moves her out of Awaiting Review (owner ruling,
+    13 Dec 2026), so the re-opened ask is what tells her. The income documents: the next class."""
 
     def setUp(self):
         super().setUp()
-        # A GENUINELY complete submission (the `test_phase_c._complete` pattern), so a deletion
-        # that the grandfathered bar does not hold leaves her submitted. Its documents are the
-        # bar's own: ic, results slip, parent IC and one income proof.
+        # A GENUINELY complete submission (the `test_phase_c._complete` pattern). Its documents are the
+        # submitted completeness bar's own: ic, results slip, parent IC and one income proof.
         from apps.courses.models import StudentProfile
         from apps.scholarship.models import Consent, FundingNeed, ScholarshipApplication
         from apps.scholarship.tests.factories import SHORTLISTABLE_PROFILE
@@ -188,8 +187,8 @@ class TestADeletionReAsks(_Case):
         self.assertEqual(self._ticket('offer_letter_missing').status, 'resolved')
 
     def test_an_ic_cannot_be_removed_after_submit(self):
-        # Data Safety S3 (F7): this Remove used to un-submit her. An IC is now replaced, not removed,
-        # so the Remove is refused, she stays submitted and the ticket her upload closed stays closed.
+        # Data Safety S3 (F7): a submitted case's IC is replaced, not removed, so the Remove is refused
+        # and the ticket her upload closed stays closed.
         doc = self._closed_by_an_upload('ic', 'ic_missing')
         with patch('apps.scholarship.storage.delete_objects', return_value=True):
             r = self.client.delete(f'/api/v1/scholarship/documents/{doc.id}/')
@@ -197,6 +196,42 @@ class TestADeletionReAsks(_Case):
         self.app.refresh_from_db()
         self.assertEqual(self.app.status, 'profile_complete')
         self.assertEqual(self._ticket('ic_missing').status, 'resolved')
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET,
+                   CHECK2_STUDENT_QUERIES_ENABLED=True)
+class TestRemovingTheOnlyIncomePaper(GateBase):
+    """Owner ruling, 13 Dec 2026: she stays in Awaiting Review and is asked for the paper in her queue."""
+
+    def _remove_the_only_proof(self, route, proof, doc_type):
+        app = self.base(route=route)
+        self.ic(app)
+        getattr(self, proof)(app)
+        self.assertEqual(self.income_codes(app), [])              # a good card before the Remove
+        app.status, app.profile_completed_at = 'profile_complete', timezone.now()
+        app.save()
+        snapshot = requirements.freeze(app)
+        app.refresh_from_db()
+        client = authed_client(app.profile)
+        url = '/api/v1/scholarship/resolution-items/'
+        before = {i['code'] for i in client.get(url).json()['open']}
+        with patch('apps.scholarship.storage.delete_objects', return_value=True):
+            r = client.delete(f'/api/v1/scholarship/documents/{app.documents.get(doc_type=doc_type).id}/')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        row = type(app).objects.get(pk=app.pk)
+        self.assertEqual((row.status, row.profile_completed_at, row.requirements_snapshot),
+                         ('profile_complete', app.profile_completed_at, snapshot))
+        return before, {i['code']: i['doc_type'] for i in client.get(url).json()['open']}
+
+    def test_an_approved_str(self):
+        before, after = self._remove_the_only_proof('str', 'str_', 'str')
+        self.assertNotIn('income_proof_missing', before)
+        self.assertEqual(after.get('income_proof_missing'), 'str', after)
+
+    def test_the_payslip_of_a_salary_case(self):
+        before, after = self._remove_the_only_proof('salary', 'slip', 'salary_slip')
+        self.assertNotIn('father_income_proof_missing', before)
+        self.assertEqual(after.get('father_income_proof_missing'), 'salary_slip', after)
 
 
 class TestAReadInSteadyStateWritesNothing(_Case):

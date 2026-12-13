@@ -4,13 +4,11 @@
 1. The changed-keys web sends the family marker (`family.NEW_CLIENT_KEY`), so a version 2 row takes
    a family edit that carries no "finished" count (PUT /profile/ and the details PATCH).
 2. A new pathway only makes its dependants clearable: they clear when the save names them.
-3. The PUT copy un-submits only a case that was complete before the save.
+3. The PUT copy never un-submits a case (owner ruling, 13 Dec 2026).
 4. The apply-submit write-back (`sync_profile_fields`) keeps a saved answer against a blank.
 6. The details PATCH copies the derived "other job" clear to the profile too.
 7. A map whose every value is blank is a blank.
 """
-from unittest.mock import patch
-
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.courses import blank_guard
@@ -28,7 +26,6 @@ V2 = {'family_roster_version': 2, 'siblings_in_tertiary': 1, 'siblings_finished_
       'siblings_finished_away': 0, 'other_family_members': [BROTHER]}
 PLAN = {'pathway_certainty': 'certain', 'chosen_pathway': 'stpm', 'pre_u_track': 'science',
         'pre_u_institution': 'SMK CONTOH', 'chosen_programme': {'course_id': 'c1', 'course_name': 'A Course'}}
-_COMPLETENESS = 'apps.scholarship.services.offer_sync.application_completeness'
 
 
 class TestTheHelpers(SimpleTestCase):
@@ -120,14 +117,7 @@ class TestTheDoors(TestCase):
         self._put(prof, {'pre_u_track': '', 'clear_fields': ['pre_u_track']})
         self.assertEqual(prof.pre_u_track, 'science')
 
-    # 3. The PUT copy un-submits only a case it took from complete to incomplete ---------------------
-    def test_put_copy_reverts_a_case_this_save_left_incomplete(self):
-        app = make_application('profile_complete', cohort=self.cohort, status='profile_complete')
-        with patch(_COMPLETENESS, side_effect=[{'complete': True}, {'complete': False}]):
-            self._put(app.profile, {'uncertainty_note': 'A note'})
-        app.refresh_from_db()
-        self.assertEqual((app.uncertainty_note, app.status), ('A note', 'shortlisted'))
-
+    # 3. The PUT copy never un-submits a case ------------------------------------------------------
     def test_an_unrelated_edit_never_unsubmits_an_already_gappy_case(self):
         app = make_application('profile_complete', cohort=self.cohort, status='profile_complete')
         self._put(app.profile, {'uncertainty_note': 'A new note'})     # gaps were already there

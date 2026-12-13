@@ -537,11 +537,9 @@ def switch_income_route(application, *, route, earner='', members=None, by='stud
     structured log, and recomputes the resolution queue so the new route's missing-doc
     tickets appear and the old route's gap auto-resolves.
 
-    Deliberately does NOT touch submission status or call ``revert_if_profile_incomplete``:
+    Deliberately does NOT touch submission status:
     a submitted student is NEVER re-blocked (consent-gate-v2) — the new route's missing
-    documents become Check-2 Action-Centre tickets, not a submission block. (Routing the
-    switch through the broad details PATCH would revert profile_complete → shortlisted the
-    moment the salary route's new docs are unmet — the trap this endpoint avoids.)
+    documents become Check-2 Action-Centre tickets, not a submission block.
 
       route='str'    → income_earner set, income_working_members cleared (a stamped row keeps it).
       route='salary' → income_working_members set, income_earner cleared.

@@ -4,7 +4,7 @@ Owner, 12 Dec 2026 (permission "open lock yes"): "The submit button checks the f
 student through. It no longer checks the documents directly." and "Additional documents should not penalise
 the student." The one home of the check is ``services/document_gate.py``. The equality of the two steps over
 the income mixes is in ``test_req90_p2f2d_income_gate.py``; here: each card, the faults, the student who has
-submitted already, every other check, and what the frozen bar does to her after submit.
+submitted already, every other check, and that she stays submitted whatever the older bar says after submit.
 """
 from unittest import mock
 
@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from apps.scholarship import requirements
 from apps.scholarship.models import ApplicantDocument, Consent, FundingNeed, ScholarshipApplication
-from apps.scholarship.services import application_completeness, revert_if_profile_incomplete
+from apps.scholarship.services import application_completeness
 from apps.scholarship.services import document_gate
 from apps.scholarship.services.consent_blockers import consent_blockers
 from apps.scholarship.tests.factories import (
@@ -47,19 +47,20 @@ class SubmitBase(GateBase):
         self.assertEqual(self.done(app), not codes, codes)
         return codes
 
-    def status_after_an_edit(self, app):
-        """She submits (her requirements freeze, as in ``confirm_profile``), then edits anything: is she still
-        submitted?"""
-        requirements.freeze(self.fresh(app))
+    def assertStaysSubmitted(self, app, *, bar_passes):
+        """She submits (her requirements freeze, as in ``confirm_profile``), then edits an answer at the real
+        door: she is still submitted, whatever the older document bar says."""
+        snapshot = requirements.freeze(self.fresh(app))
         ScholarshipApplication.objects.filter(pk=app.pk).update(
             status='profile_complete', profile_completed_at=timezone.now())
+        stamp = self.fresh(app).profile_completed_at
+        self.assertEqual(self.done(app), bar_passes)
+        r = authed_client(app.profile).patch(
+            f'/api/v1/scholarship/applications/{app.pk}/', {'plans': 'A new plan'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content[:200])
         app = self.fresh(app)
-        done = application_completeness(app)['documents_done']
-        # The form steps are not the subject here: only the document answer is the real one.
-        with mock.patch('apps.scholarship.services.offer_sync.application_completeness',
-                        return_value={'complete': done}):
-            self.assertEqual(revert_if_profile_incomplete(app), not done)
-        return self.fresh(app).status
+        self.assertEqual((app.plans, app.status, app.profile_completed_at, app.requirements_snapshot),
+                         ('A new plan', 'profile_complete', stamp, snapshot))
 
 
 class EachCardTests(SubmitBase):
@@ -154,13 +155,14 @@ class NothingElseMovedTests(SubmitBase):
         self.assertFalse(clear['complete'])                              # good cards do not stand in for a form
 
 
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class AfterSubmitTests(SubmitBase):
-    """The frozen bar is older than the cards and stays as it is (the permission ends there). These families
-    can submit now and fail it, so their NEXT edit un-submits them. Reported to the owner; pinned here so the
-    day the frozen bar follows, this test says so."""
+    """The bar after submit is older than the cards and stays as it is (the permission ends there): some of
+    these families submit and then fail it. It no longer moves anyone (owner ruling, 13 Dec 2026), so each of
+    them stays in Awaiting Review after her next edit; ``passes`` pins what the older bar answers."""
 
     def test_a_support_letter_as_the_only_proof_fails_the_frozen_bar(self):
-        for label, unread, typed, stays in (('read', False, None, False), ('read, amount typed', False, 900, True),
+        for label, unread, typed, passes in (('read', False, None, False), ('read, amount typed', False, 900, True),
                                             ('being read', True, None, False),
                                             ('being read, amount typed', True, 900, False)):
             with self.subTest(label):
@@ -173,7 +175,7 @@ class AfterSubmitTests(SubmitBase):
                 if typed:
                     ScholarshipApplication.objects.filter(pk=app.pk).update(income_declared={'father': typed})
                 self.assertEqual(self.steps(app), [])
-                self.assertEqual(self.status_after_an_edit(app), 'profile_complete' if stays else 'shortlisted')
+                self.assertStaysSubmitted(app, bar_passes=passes)
 
     def test_any_payslip_epf_or_str_beside_it_passes_the_frozen_bar(self):
         for label, add in (('payslip', self.slip), ('STR', self.str_)):
@@ -183,7 +185,7 @@ class AfterSubmitTests(SubmitBase):
                 self.letter(app)
                 add(app)
                 self.assertEqual(self.steps(app), [])
-                self.assertEqual(self.status_after_an_edit(app), 'profile_complete')
+                self.assertStaysSubmitted(app, bar_passes=True)
 
     def test_a_cgpa_only_gift_without_an_spm_slip_fails_the_frozen_bar(self):
         """A programme that ranks on the post-SPM CGPA alone: her card is clear without an SPM slip, but the
@@ -201,7 +203,7 @@ class AfterSubmitTests(SubmitBase):
              vision_run_at=timezone.now(), vision_name_match='match')
         matched_str_pair(app, member='father')
         self.assertEqual(self.steps(app), [])
-        self.assertEqual(self.status_after_an_edit(app), 'shortlisted')
+        self.assertStaysSubmitted(app, bar_passes=False)
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)

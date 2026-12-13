@@ -384,10 +384,11 @@ class ASubmittedCaseKeepsItsSubmissionYear(TestCase):
             self.assertEqual(_income_gate(_app), [])
             self.assertEqual(_income_band(_app), ('probable', 3))
 
-    def test_a_case_sent_back_to_the_wizard_reads_today_and_resubmission_restamps(self):
+    def test_a_case_back_in_the_wizard_reads_today_and_resubmission_restamps(self):
+        # No student edit makes this state since 13 Dec 2026; 6 live rows went through it.
         from apps.scholarship.income_engine import str_this_year, student_str_check
         app, str_doc = self._submitted()
-        app.status, app.profile_completed_at = 'shortlisted', None      # revert_if_profile_incomplete
+        app.status, app.profile_completed_at = 'shortlisted', None      # a past send-back
         app.save(update_fields=['status', 'profile_completed_at'])
         with self._at_now():
             self.assertEqual(student_str_check(str_doc)['current_status'], 'stale')

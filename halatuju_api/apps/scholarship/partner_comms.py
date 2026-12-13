@@ -409,7 +409,7 @@ def milestone_queryset(kind):
 
     The state is re-checked here, at send time, rather than trusted from when the transition
     happened — which is what stops a reverted transition
-    (`revert_if_profile_incomplete`, `awarded → recommended`) from producing an email.
+    (`awarded → recommended`) from producing an email.
     """
     if kind == 'awaiting_review':
         return ScholarshipApplication.objects.filter(

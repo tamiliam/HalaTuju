@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - Officer detail: the verdict is built before the completeness block, so the engine runs once. The student payload drops from 36 to 11 queries with seven documents on file.
 - Known, reported to the owner: the bar after submit does not count a support letter as the only income proof (unless read and the amount typed), nor a CGPA-only gift without an SPM slip. Such a student can submit, and her next edit un-submits her.
 - Tests: `test_req90_s3_submit_follows_cards.py`; `SignAndSubmitAgreeTests` replaces the pinned gaps; old-rule tests now use read, clean papers (`factories.clean_card_documents`).
+- Owner ruling 13 Dec 2026: a submitted student stays in Awaiting Review. No edit, document Remove or profile save moves her back to `shortlisted` or clears her submit date or frozen requirements (`revert_if_profile_incomplete`, `is_complete_submission` and `requirements.thaw` deleted). This closes the "Known" line above: the older bar after submit un-submits nobody. Removing the only income document leaves an open ask in her queue. Tests: `test_no_send_back_to_shortlisted.py`, `TestRemovingTheOnlyIncomePaper`; small review gaps closed (suspect birth certificate = 2 points, `unapproved` and `str_wrong` reasons, exact codes). See `docs/decisions.md`.
 
 ### feat: Request #90 Sprint 3 - before submit the Income card follows one earner (2026-12-12, branch feat/req90-s3, not live)
 

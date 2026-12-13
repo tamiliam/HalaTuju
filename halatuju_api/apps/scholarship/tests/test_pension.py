@@ -269,9 +269,8 @@ class TestRetiredPensionIsAnOrdinaryEarner(TestCase):
 
 class TestAnOldCaseSentBackAndResubmittedStaysOld(TestCase):
     """The edge, "first submit date decides old" (9 Dec 2026): an old case keeps its open #117
-    question; when the student's own edit sends it back to the wizard
-    (``revert_if_profile_incomplete``), the first submit date is kept in ``first_submitted_at``, so
-    it is still old, and after it is submitted again (stamped after the cut-off) it is STILL old:
+    question; a past send-back to the wizard (``factories.historic_send_back``; the product makes
+    none since 13 Dec 2026) kept the first submit date in ``first_submitted_at``, so it is still old, and after it is submitted again (stamped after the cut-off) it is STILL old:
     the question stays open and the next sync leaves it open. (Replaces
     ``TestAnOldCaseSentBackAndResubmitted``, which pinned the reverse: draft, then new.)"""
 
@@ -280,7 +279,7 @@ class TestAnOldCaseSentBackAndResubmittedStaysOld(TestCase):
 
     def test_the_question_stays_through_a_send_back_and_a_resubmit(self):
         from apps.scholarship.services import confirmation
-        from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
+        from apps.scholarship.tests.factories import historic_send_back
         app = _case(profile_completed_at=OLD)
         self.assertEqual(pension_members(app), ['father', 'mother'])
         item = ResolutionItem.objects.create(
@@ -290,8 +289,7 @@ class TestAnOldCaseSentBackAndResubmittedStaysOld(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.status, 'open')                 # old case: an open question stays open
 
-        self.assertTrue(revert_if_profile_incomplete(app))    # sent back (the bare fixture is incomplete)
-        app.refresh_from_db()
+        historic_send_back(app)
         self.assertEqual((app.status, app.profile_completed_at, app.first_submitted_at),
                          ('shortlisted', None, OLD))
         self.assertTrue(submitted_before_cut_off(app))

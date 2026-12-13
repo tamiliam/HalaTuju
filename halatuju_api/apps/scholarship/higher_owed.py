@@ -7,8 +7,7 @@ the higher results are the required upload), but uploaded only her SPM slip — 
 showed nothing missing while Academic read Certain on the SPM slip alone.
 
 ⚠ THIS NEVER TOUCHES A GATE. The frozen snapshot stays exactly as it was: `requirements.resolve`,
-`application_completeness`, `revert_if_profile_incomplete`, the blockers and the consent gate are
-not read or changed here, so no submitted application can be sent back to the wizard by this. It
+`application_completeness`, the blockers and the consent gate are not read or changed here. It
 is a display + verdict + ask concern only:
 
 * **Show the gap** — the Academic fact carries ``higher_results_not_on_file`` (the cockpit's

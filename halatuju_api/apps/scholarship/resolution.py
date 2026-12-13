@@ -251,9 +251,10 @@ def after_document_deleted(application, doc_type):
 
     The no-re-nag rule keeps a RESOLVED system ticket resolved when its gap returns, so deleting
     the offer letter that closed ``offer_letter_missing`` left the gap on the officer's verdict and
-    nothing in the student's queue. (A document the submitted bar holds — the IC, say — un-submits
-    her instead, and the form asks: ``revert_if_profile_incomplete``.) A deletion is the student's own act on that very slot, so here — and only
-    here, never on a read — a RESOLVED (not waived, not officer-resolved) student-visible document ticket of that
+    nothing in the student's queue. (A document the submitted bar holds — the IC, say — cannot be
+    removed after Submit: ``views/document_lock.py``.) The case stays in Awaiting Review (owner ruling,
+    13 Dec 2026), so this ask is what tells her. A deletion is the student's own act on that very slot,
+    so here — and only here, never on a read — a RESOLVED (not waived, not officer-resolved) student-visible document ticket of that
     ``doc_type`` whose gap is back is RE-OPENED and re-notified, exactly as Check 2 re-opens a gap
     that re-fires. Gated like a create (``auto_queries_allowed``): past Completed nobody is asked."""
     from .services import auto_queries_allowed

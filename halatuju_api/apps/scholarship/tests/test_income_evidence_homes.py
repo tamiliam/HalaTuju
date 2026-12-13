@@ -8,9 +8,9 @@ asserts what the code *should* do — every expected value was read off the code
 2026-09-19 and is pinned so a later unification cannot move it without saying so.
 
 ⚠ THIS IS AN ELIGIBILITY PATH. "Income evidenced?" decides whether a student may submit
-(the card gate, ``document_codes``), whether an already-submitted student stays submitted
-(``services.application_completeness`` → ``revert_if_profile_incomplete``), what the officer is
-asked to chase (``income_engine.household_status_gaps``), and what the verdict paints
+(the card gate, ``document_codes``), whether an already-submitted student reads complete on her
+page, in the officer lists and at the hand-off check (``services.application_completeness``; it no
+longer moves a case, owner ruling 13 Dec 2026), what the officer is asked to chase (``income_engine.household_status_gaps``), and what the verdict paints
 (``verdict_engine._verdict_income``). No expected value in this file may be EDITED to make a
 refactor green. If a home's answer moves, that is a behaviour change in an eligibility path and
 it stops the sprint.
@@ -425,7 +425,7 @@ class TestFrozenGate(IncomeHomesBase):
         # The 5-June set: any one of str / salary_slip / epf, by TYPE. A blank EPF is not
         # readable and so is NOT the served fourth way — but it IS in the legacy set, so the
         # frozen bar passes it. That is the grandfather working as designed: a student judged
-        # complete in June must not be un-submitted now.
+        # complete in June must not read incomplete now.
         app = self._app(submitted=True)
         self._ic(app)
         _doc(app, 'epf', 'father', fields=_EPF_BLANK)
@@ -436,7 +436,7 @@ class TestFrozenGate(IncomeHomesBase):
         # a document set of {epf-that-reads-nothing}, {salary_slip scored not_salary},
         # {rejected str} and {wrong-type str} — each is in the legacy TYPE set and each fails
         # the modern reading. Replacing the frozen arm with the served answer would NEWLY FAIL
-        # these households, and `revert_if_profile_incomplete` un-submits on a fail. The OR
+        # these households (an "incomplete" page and a held hand-off, never a status move). The OR
         # in `application_completeness` is therefore load-bearing in BOTH directions and
         # must not be "tidied into one call".
 
@@ -1140,8 +1140,8 @@ class TestWhoseStrIsIt(IncomeHomesBase):
     def test_a_submitted_student_on_a_strangers_str_stays_complete(self):
         # ⚠ THE FROZEN GATE (F9). `application_completeness` reads a 5-June-2026 set of DOCUMENT
         # TYPES OR-ed with the served answer, and an STR is an STR by type whoever it names. A
-        # student who already submitted must never be un-submitted by a rule tightened after her
-        # (`revert_if_profile_incomplete` also nulls `requirements_snapshot`).
+        # student who already submitted must never read incomplete (her page, the officer lists, the
+        # hand-off check) by a rule tightened after her.
         app = self._app(submitted=True)
         self._ic(app)
         _str_doc(app, recipient_name=self.STRANGER_NAME, recipient_nric=self.STRANGER_NRIC)

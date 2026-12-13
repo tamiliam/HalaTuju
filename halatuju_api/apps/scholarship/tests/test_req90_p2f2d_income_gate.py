@@ -96,8 +96,8 @@ class RedCardBlocksTests(GateBase):
         red_chip = self.base()
         self.ic(red_chip)
         self.slip(red_chip, years_ago=2)
-        fact = self.fact(red_chip)
-        self.assertEqual(bool(self.income_codes(red_chip)), fact['band'] in (UNVERIFIABLE, RULE_NOT_MET), fact)
+        self.assertCard(red_chip, PROBABLE, 3)
+        self.assertEqual(self.income_codes(red_chip), [])
 
     def test_the_old_per_document_codes_are_gone(self):
         app = self.base()

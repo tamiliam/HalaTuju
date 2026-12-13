@@ -26,7 +26,7 @@ Pure-ish functions kept out of the view (mirrors apps/courses/eligibility_servic
 #
 # ⛔ `application_completeness` lives in `completeness.py` and was moved BYTE-IDENTICALLY.
 # Its legacy document-type arm is deliberately more permissive and may only ever widen;
-# replacing it un-submits students and nulls `requirements_snapshot` (H8).
+# replacing it marks submitted students incomplete (H8).
 #
 # count_spm_a_grades + the A-grade set live with the shortlisting engine (the single
 # place that scores academics). Re-exported here for callers that still import it from
@@ -95,7 +95,7 @@ from .confirmation import (
     confirm_pathway, confirm_profile,
 )
 from .offer_sync import (
-    autofill_pathway_from_offer, revert_if_profile_incomplete,
+    autofill_pathway_from_offer,
     set_reporting_date_by_officer, sync_institution_from_catalogue,
     sync_reporting_date_from_offer,
 )

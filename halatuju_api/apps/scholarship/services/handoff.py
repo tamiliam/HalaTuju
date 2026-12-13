@@ -16,7 +16,7 @@ For those applications the hand-off counts ONLY ``HANDOFF_PARTS_LATE``. Every ot
 ``application_completeness()['complete']`` check, exactly as before.
 
 ⛔ This module READS ``application_completeness`` and never changes it. Its answer still drives
-every other screen and gate (the student's wizard, the consent gate, ``revert_if_profile_incomplete``).
+every other screen and gate (the student's wizard, the consent gate).
 """
 from .completeness import application_completeness
 

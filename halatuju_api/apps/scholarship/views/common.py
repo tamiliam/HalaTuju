@@ -26,8 +26,8 @@ def _get_profile(user_id):
 
 # The funded post-award states. A funded student must still reach the document-upload +
 # Action Centre surface — e.g. to upload their bank statement (post-award bank-details
-# capture). This is SAFE on the shared surface: revert_if_profile_incomplete only acts on
-# 'profile_complete', and switch_income_route never un-submits, so a funded student touching
+# capture). This is SAFE on the shared surface: no student edit changes a submitted
+# status (owner ruling, 13 Dec 2026), so a funded student touching
 # these endpoints can't fall out of their funded status.
 _FUNDED_STATES = ('awarded', 'active', 'maintenance')
 

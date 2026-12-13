@@ -4,8 +4,8 @@ A case is OLD when it was FIRST submitted before the cut-off (``family_asks.FAMI
 ``first_submitted_at`` holds that date for ever:
 
 * ``confirm_profile`` stamps it on the first submit only; a re-submit leaves it alone;
-* ``revert_if_profile_incomplete`` (the send-back to the wizard) copies ``profile_completed_at`` into
-  it before clearing, when it is empty, and never touches an existing value;
+* a past send-back to the wizard kept it (the move itself is gone since 13 Dec 2026, but 6 live rows
+  carry its mark: ``factories.historic_send_back``);
 * ``family_earners.submitted_before_cut_off`` reads ``first_submitted_at or profile_completed_at``,
   so a legacy row (no column value) reads as before.
 
@@ -28,8 +28,7 @@ from apps.scholarship.income_engine import pension_members
 from apps.scholarship.income_engine.freshness import stale_income_proof
 from apps.scholarship.income_engine.household import household_income_reconciliation
 from apps.scholarship.services import confirmation
-from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
-from apps.scholarship.tests.factories import create_document
+from apps.scholarship.tests.factories import create_document, historic_send_back
 from apps.scholarship.tests.test_family_old_ticks_kept import (
     CUT, NEW, OLD, _CutOff, _case, _fresh, _paper, _worker)
 
@@ -39,9 +38,8 @@ STALE = '07/2026'                                 # a pay period five months bef
 
 
 def _send_back(app):
-    """The real send-back: the bare fixture is incomplete, so the revert runs."""
-    assert revert_if_profile_incomplete(app)
-    return _fresh(app)
+    """A row a past send-back left behind (the product no longer makes one)."""
+    return _fresh(historic_send_back(app))
 
 
 def _submit(app, when):
@@ -77,19 +75,21 @@ class TestTheSubmitStampsTheFirstDate(_CutOff):
             self.assertEqual((row.profile_completed_at, row.first_submitted_at), (when, OLD))
 
 
-class TestTheSendBackKeepsTheDate(_CutOff):
-    def test_it_copies_the_submit_date_when_empty(self):
-        app = _case(OLD)                                          # a row from before the column
-        self.assertIsNone(app.first_submitted_at)
-        row = _send_back(app)
-        self.assertEqual((row.status, row.profile_completed_at, row.first_submitted_at),
-                         ('shortlisted', None, OLD))
+class TestARowFromAPastSendBack(_CutOff):
+    def test_it_reads_old_or_new_by_its_first_submit_date(self):
+        for label, when, old in (('old', OLD, True), ('new', NEW, False)):
+            with self.subTest(case=label):
+                row = _send_back(_case(when))
+                self.assertEqual((row.status, row.profile_completed_at, row.first_submitted_at),
+                                 ('shortlisted', None, when))
+                self.assertEqual(submitted_before_cut_off(row), old)
 
-    def test_it_leaves_an_existing_value_alone(self):
+    def test_the_first_of_two_dates_decides(self):
         app = _case(NEW)
         type(app).objects.filter(pk=app.pk).update(first_submitted_at=OLD)
         row = _send_back(_fresh(app))
         self.assertEqual((row.profile_completed_at, row.first_submitted_at), (None, OLD))
+        self.assertTrue(submitted_before_cut_off(row))
 
     def test_the_helper_alone(self):
         app = _case(None, stage='shortlisted')

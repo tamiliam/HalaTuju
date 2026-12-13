@@ -67,7 +67,7 @@ _KEPT_MESSAGE = ('Your application has been submitted and this document is requi
 #: The classes a submitted case rests on: the ones the SUBMITTED completeness bar holds
 #: (`services/completeness.py`, the grandfathered branch): the identity card (the student's and each
 #: family member's, one class), the parent / guardian IC and the results (the SPM slip, or the third
-#: route's upload). Removing one of them used to un-submit the case (`revert_if_profile_incomplete`).
+#: route's upload). Without one of them the case cannot be read.
 #: NOT the offer letter: that bar does not hold it, a removal leaves the case submitted and re-asks
 #: through its ticket (TD-079). NOT the income documents: which of them a case rests on is the route
 #: engine's answer per member, and that is a follow-up for the owner (data-safety-s3-plan.md).

@@ -401,10 +401,10 @@ class TestIncome(_Base):
         self.profile.household_size = size
         self.profile.save()
 
-    def test_wrong_type_str_falls_through_to_salary_unsure(self):
+    def test_wrong_type_str_falls_through_to_salary_certain(self):
         # #13: a payslip in the STR slot (wrong_type) → assess salary. Annualised ~RM7,064 (YTD ÷ 12)
-        # for household 5 sits near the line (thin breach-room) → Unsure (recommend), NOT a blue read
-        # off the verified earner IC. The verdict still says "not an STR" too.
+        # for household 5 is under the line, so the card stands on the payslip: Certain. The verdict still
+        # says "not an STR" too.
         self._str_route_with_ceiling(5)
         _add_doc(self.app, 'str', student_verdict='ok',
                  fields={'recipient_name': 'KUMARAN A/L KANNIAH', 'status': 'approved', 'source_type': 'unknown'})
@@ -414,7 +414,7 @@ class TestIncome(_Base):
         f = _facts(self.app)['income']
         # Key document v1.3, line 477: Within limit is green or red only; the 'near the line' steps are gone.
         # The payslip (named, dated, matching the parent IC) is the cheaper route (principle 7) and the sum
-        # keeps the household under the line: 0 = Certain (was Unsure).
+        # keeps the household under the line: 0 = Certain.
         self.assertEqual(f['status'], 'verified')
         codes = _codes(f['unresolved'])
         self.assertIn('str_not_current', codes)

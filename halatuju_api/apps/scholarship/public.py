@@ -41,7 +41,6 @@ from .family import (
 )
 from .models import ApplicantDocument, Invitation, Programme
 from .reviewer_onboarding import reviewer_profile_complete
-from .services.offer_sync import is_complete_submission, revert_if_profile_incomplete
 
 __all__ = [
     'ApplicantDocument', 'DECIDED_STATUSES', 'GUARDED_ROSTER_FIELDS', 'Invitation',
@@ -51,8 +50,7 @@ __all__ = [
     'copy_family_roster', 'copy_pathway', 'derive_first_in_family', 'emails', 'award_ever_made_q',
     'note_profile_switch',
     'family_save_errors', 'gemini', 'has_structured_roster', 'identity', 'invitations',
-    'is_complete_submission',
-    'mentoring', 'revert_if_profile_incomplete', 'ROSTER_CLEARABLE', 'roster_fields_to_copy',
+    'mentoring', 'ROSTER_CLEARABLE', 'roster_fields_to_copy',
     'StoredTreeRefused', 'reviewer_profile_complete',
     'staff_footprint', 'staff_lifecycle', 'staff_mentor', 'staff_work', 'tidy_member_names', 'usage', 'whatsapp', 'write_trace',
 ]

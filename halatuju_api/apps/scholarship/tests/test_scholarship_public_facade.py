@@ -29,13 +29,10 @@ SCHOLARSHIP_HOMES = {
     'tidy_member_names': 'apps.scholarship.family',
     'StoredTreeRefused': 'apps.scholarship.criteria',
     # Data Safety S2: the profile door's blank guard (which roster / pathway fields it guards and
-    # which a save may clear) and the honest-funnel guard its copy now runs.
+    # which a save may clear).
     'GUARDED_ROSTER_FIELDS': 'apps.scholarship.family_copy',
     'ROSTER_CLEARABLE': 'apps.scholarship.family_copy',
     'PATHWAY_CLEARABLE': 'apps.scholarship.family_copy',
-    'revert_if_profile_incomplete': 'apps.scholarship.services.offer_sync',
-    # Review round 2: the PUT reads it before its copy, so it never un-submits an old gap.
-    'is_complete_submission': 'apps.scholarship.services.offer_sync',
     # Data Safety S3 (owner ruling 11 Dec 2026): the student delete guard's "ever awarded" answer.
     'award_ever_made_q': 'apps.scholarship.closure',
     'note_profile_switch': 'apps.scholarship.results_route',

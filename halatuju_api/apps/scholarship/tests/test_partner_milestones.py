@@ -86,7 +86,7 @@ class TestMilestones(TestCase):
 
     def test_a_reverted_transition_produces_no_email_at_all(self):
         """The sweep re-checks the CURRENT status. This is why milestones are not sent inline at
-        the transition — `revert_if_profile_incomplete` can undo it before the sweep runs."""
+        the transition — a manual status move can undo it before the sweep runs."""
         _org('smc')
         app = _app(self.cohort, 'smc', 'profile_complete', 1)
         app.status = 'shortlisted'

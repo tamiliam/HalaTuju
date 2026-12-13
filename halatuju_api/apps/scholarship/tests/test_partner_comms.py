@@ -269,8 +269,8 @@ class TestMilestoneQueryset(TestCase):
 
     def test_a_reverted_transition_drops_out(self):
         """The state is re-checked at SEND time, not trusted from when it changed — which is what
-        stops `revert_if_profile_incomplete` (and `awarded → recommended`) producing an email for
-        something that is no longer true."""
+        stops a manual status move (and `awarded → recommended`) producing an email for something
+        that is no longer true."""
         app = _app(self.cohort, 'smc', 'profile_complete', 1)
         self.assertIn(app.pk, partner_comms.milestone_queryset('awaiting_review')
                       .values_list('pk', flat=True))

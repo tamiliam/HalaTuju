@@ -24,7 +24,6 @@ from ..services import (
     OnboardingError,
     POST_SHORTLIST_EDITABLE,
     resolve_open_cohort,
-    revert_if_profile_incomplete,
     RoundFinishedError,
     save_application_details,
     score_application,
@@ -192,9 +191,8 @@ class ApplicationDetailView(APIView):
         if refuses_str_route(application, serializer.validated_data.get('income_route')):   # request #88
             return Response(str_route_refusal(), status=status.HTTP_400_BAD_REQUEST)
         save_application_details(application, serializer.validated_data)
-        # If a confirmed profile was edited back to incomplete, un-confirm it so
-        # the funnel stays honest.
-        revert_if_profile_incomplete(application)
+        # A submitted case STAYS submitted, whatever this save left open (owner ruling, 13 Dec 2026):
+        # Check 2 and its asks settle the gap while the case waits in Awaiting Review.
         return Response(ApplicationReadSerializer(application).data)
 
 
@@ -205,8 +203,8 @@ class IncomeRouteSwitchView(APIView):
     Own application; allowed across the whole editable + post-submit funnel
     (POST_SHORTLIST_EDITABLE). Recomputes the resolution queue (the new route's doc
     tickets appear, the old route's gap clears) and returns the refreshed income
-    requirements. Deliberately separate from the broad details PATCH so it NEVER
-    reverts the submission — a submitted student is not re-blocked (consent-gate-v2)."""
+    requirements. It never changes the status: a submitted student is not re-blocked
+    (consent-gate-v2)."""
     permission_classes = [SupabaseIsAuthenticated]
 
     def post(self, request, pk):

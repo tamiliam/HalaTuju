@@ -4520,7 +4520,6 @@
   "apps.scholarship.services.offer_sync": {
    "PICKER_COMPLETE_AT": "",
    "SNAPSHOT_ORDER": "",
-   "application_completeness": "(application)",
    "autofill_pathway_from_offer": "(application)",
    "institution_fill": "(application, offer=None, offer_check=None)",
    "keep_our_town": "(stored: str, letter: str) -> str",
@@ -4529,7 +4528,6 @@
    "realign_after_rescore": "(offer_id, application_id, authenticity, apply)",
    "realign_basis": "(application, course_id)",
    "realign_bumi_only_pick": "(application, offer, chk)",
-   "revert_if_profile_incomplete": "(application)",
    "set_reporting_date_by_officer": "(application, admin, value)",
    "sync_institution_from_catalogue": "(application, offer=None, offer_check=None)",
    "sync_reporting_date_from_offer": "(application, offer=None)"

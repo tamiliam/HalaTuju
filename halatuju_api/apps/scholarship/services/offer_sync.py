@@ -13,7 +13,6 @@ from apps.courses import public as courses_public
 
 from ..document_snapshot import SNAPSHOT_ORDER
 from ..school_names import keep_our_town
-from .completeness import application_completeness
 
 #: ⚠ THE PACKAGE NAME, WRITTEN OUT. Never `__name__`: in a submodule that reads
 #: `apps.scholarship.services.<module>`, and the one `assertLogs('apps.scholarship.services')`
@@ -556,43 +555,3 @@ def realign_after_rescore(offer_id, application_id, authenticity, apply):
     if not apply:
         return not plan_bumi_realign(offer.application, offer, chk)[0]
     return realign_bumi_only_pick(offer.application, offer, chk)
-
-
-def is_complete_submission(application):
-    """True when ``application`` is a submitted (``profile_complete``) case that is complete now.
-    Data Safety S2 review round 2: the profile PUT reads it BEFORE its copy, and runs
-    `revert_if_profile_incomplete` after only when it was True, so an edit never un-submits a case
-    whose gap was already there."""
-    return application.status == 'profile_complete' \
-        and application_completeness(application)['complete']
-
-
-def revert_if_profile_incomplete(application):
-    """Honest-funnel guard: if a ``profile_complete`` application is edited back
-    into an incomplete state (e.g. the student deletes a compulsory document, or
-    clears a required story field), roll the status back to ``shortlisted`` and
-    clear ``profile_completed_at`` so the funnel never shows "complete" on an
-    incomplete profile. Only touches ``profile_complete`` — interviewing /
-    interviewed / accepted are the admin's to own. Returns True if it reverted.
-    """
-    if application.status != 'profile_complete':
-        return False
-    if application_completeness(application)['complete']:
-        return False
-    from ..family_earners import keep_first_submit
-    keep_first_submit(application)    # before clearing: the first submit date is kept for ever
-    application.status = 'shortlisted'
-    application.profile_completed_at = None
-    # Back in the wizard: the frozen requirement set goes with the submission it belonged to.
-    # The student now sees and is gated on the CURRENT configuration, and is re-frozen at
-    # their next Submit. (A student can only reach here through their OWN edit — deleting a
-    # compulsory document, blanking a required answer — never through a configuration change,
-    # because the completeness check above read the frozen copy.)
-    application.requirements_snapshot = None
-    try:
-        del application._requirements_memo
-    except AttributeError:
-        pass
-    application.save(update_fields=['status', 'profile_completed_at', 'first_submitted_at',
-                                    'requirements_snapshot'])
-    return True

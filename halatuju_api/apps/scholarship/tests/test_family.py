@@ -290,11 +290,11 @@ class CardGateInsteadOfDocumentChecksTests(GateBase):
     test protected, asked of the cards."""
 
     def test_a_rejected_str_holds_her(self):
-        # Key doc: a red STR with nothing else behind it is a red Income card (Can't verify / Rule not met).
+        # Key doc: a refused STR (6 points) with nothing else behind it is Can't verify.
         app = self.base(route='str')
         self.ic(app)
         self.str_(app, status='Ditolak')
-        self.assertIn(document_codes(app)[0], {'income_unverifiable', 'income_rule_not_met'})
+        self.assertEqual(document_codes(app), ['income_unverifiable'])
 
     def test_a_good_str_lets_her_through(self):
         app = self.base(route='str')
@@ -311,7 +311,7 @@ class CardGateInsteadOfDocumentChecksTests(GateBase):
         self.slip(app)
         ApplicantDocument.objects.filter(application=app, doc_type='results_slip').update(
             vision_name_match='mismatch')
-        self.assertFalse([c for c in document_codes(app) if c.startswith('income')])
+        self.assertEqual(document_codes(app), [])
 
     def test_a_grade_that_differs_from_the_slip_does_not_hold_her(self):
         # Owner 2026-07-08, kept by the key doc: a typed grade that differs from the slip is soft. The slip is
@@ -331,7 +331,7 @@ class CardGateInsteadOfDocumentChecksTests(GateBase):
         app = self.good_set()
         self.assertEqual(document_codes(app), [])
         app.documents.filter(doc_type='offer_letter').delete()
-        self.assertTrue(any(c.startswith('pathway') for c in document_codes(app)), document_codes(app))
+        self.assertEqual(document_codes(app), ['pathway_unverifiable'])
         ApplicantDocument.objects.create(application=app, doc_type='offer_letter', storage_path='o')
         self.assertFalse([c for c in document_codes(app) if c.startswith(('income', 'identity'))])
 

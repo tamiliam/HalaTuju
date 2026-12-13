@@ -20,7 +20,7 @@ What this file pins (brief items 4a to 4i, and the two additions):
   is archived) and a father with a pension is;
 * 4d, 4e, 4i: new cases, drafts and the boundary follow the current rule; a pension or allowance
   earner on a new case reads as the ticked live path;
-* 4f: the freeze; 4g: a complete case is never sent back, old or new;
+* 4f: the freeze; 4g: a complete case reads complete, old or new;
 * legacy rows (no stamp, status past the drafts) are old; a never-sent draft is new; a sent-back
   case keeps its first submit date (``first_submitted_at``), so an old one stays old.
 
@@ -44,10 +44,9 @@ from apps.scholarship.models import Consent, FundingNeed, ScholarshipApplication
 from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES, _ticketable_unresolved
 from apps.scholarship.services.document_gate import document_codes
 from apps.scholarship.services.income_gate import answered as income_answered
-from apps.scholarship.services.offer_sync import revert_if_profile_incomplete
 from apps.scholarship.tests.factories import (
-    APPROVED_INFORMAL_FIELDS, TEST_JWT_SECRET, authed_client, create_document, make_application,
-    make_shortlistable_student, make_student)
+    APPROVED_INFORMAL_FIELDS, TEST_JWT_SECRET, authed_client, create_document, historic_send_back,
+    make_application, make_shortlistable_student, make_student)
 
 CUT = datetime(2026, 12, 8, 4, 0, 0, tzinfo=_tz.utc)
 OLD = CUT - timedelta(days=3)
@@ -331,13 +330,12 @@ class TestNewCasesAndDraftsKeepTheNewRule(_CutOff):
         self.assertEqual(evidence_roles(ticked_just_before), ['father', 'brother'])   # as on live
 
     def test_a_case_sent_back_to_the_wizard_keeps_its_first_submit_date(self):
-        """Addition 1 (c), reversed by "first submit date decides old" (9 Dec 2026): an old case
-        ``revert_if_profile_incomplete`` sends back (status shortlisted, no ``profile_completed_at``)
-        keeps its first submit date in ``first_submitted_at``, so it still reads OLD (as on live)."""
+        """Addition 1 (c), reversed by "first submit date decides old" (9 Dec 2026): an old case a past
+        send-back left in the wizard (status shortlisted, no ``profile_completed_at``) keeps its first
+        submit date in ``first_submitted_at``, so it still reads OLD (as on live)."""
         app = _case(OLD, ticks=['brother'], others=[('brother', 'factory')])
         self.assertEqual(kept_as_live(app), {'father'})
-        self.assertTrue(revert_if_profile_incomplete(app))      # the bare fixture is incomplete
-        row = _fresh(app)
+        row = _fresh(historic_send_back(app))
         self.assertEqual((row.status, row.profile_completed_at), ('shortlisted', None))
         self.assertEqual(row.first_submitted_at, OLD)
         self.assertTrue(submitted_before_cut_off(row))
@@ -427,7 +425,7 @@ def complete_salary_case(when, stage='profile_complete', father='retired'):
     return _fresh(app)
 
 
-class TestACompleteCaseIsNotSentBack(_CutOff):
+class TestACompleteCaseStaysComplete(_CutOff):
     """4g (S4), on the old path and the new."""
 
     def test_old_and_new(self):
@@ -439,7 +437,6 @@ class TestACompleteCaseIsNotSentBack(_CutOff):
                 self.assertTrue(completeness['complete'], completeness)
                 with derivation_off():
                     self.assertEqual(services.application_completeness(_fresh(app)), completeness)
-                self.assertFalse(revert_if_profile_incomplete(app))
                 row = _fresh(app)
                 self.assertEqual(row.status, 'profile_complete')
                 self.assertEqual(row.profile_completed_at, when)

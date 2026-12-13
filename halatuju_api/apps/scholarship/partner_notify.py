@@ -223,7 +223,7 @@ def send_partner_milestones(dry_run=False, out=None):
 
     Batched per organisation — several students arriving close together share one email, like
     `send_sponsor_realtime`. The queryset re-checks the CURRENT status, so a transition that was
-    reverted (`revert_if_profile_incomplete`, `awarded → recommended`) never produces an email.
+    reverted (`awarded → recommended`) never produces an email.
 
     Stamps only what was actually sent: an organisation with no address keeps its students
     unstamped, so they are told once an address exists.

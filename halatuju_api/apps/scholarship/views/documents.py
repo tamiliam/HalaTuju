@@ -14,7 +14,6 @@ from ..serializers import (
     DocumentCreateSerializer,
     SignUploadSerializer,
 )
-from ..services import revert_if_profile_incomplete
 from .common import _current_application
 from ..document_replace import (
     SlotBook, earner_tag, keep_count_before_remove, record_upload, replace_refusal, request_code_refusal,
@@ -376,9 +375,8 @@ class DocumentDetailView(APIView):
             keep_count_before_remove(application.id, *key)
         # Self-referential FK is SET_NULL, so delete order is safe; one query clears the chain.
         ApplicantDocument.objects.filter(id__in=[d.id for d in chain]).delete()
-        # Removing a compulsory document can drop a confirmed profile below
-        # complete — un-confirm it so the status reflects reality.
-        revert_if_profile_incomplete(application)
+        # A Remove never changes the status: a submitted case stays in Awaiting Review (owner ruling,
+        # 13 Dec 2026) and the line below asks her for the document again.
         # TD-079: re-open the resolved ticket whose gap this deletion brought back, then sync.
         from ..resolution import after_document_deleted
         after_document_deleted(application, doc.doc_type)
