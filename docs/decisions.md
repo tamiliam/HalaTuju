@@ -1,10 +1,15 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-13 — Check 1 income: any one of three options (owner ruling, request #90)
+
+- **Owner, 13 Dec 2026, verbatim:** "For income the student must fulfil one of the following three options. Either one is fine. 1) A complete STR for one parent. 2) A complete formal salary for one earner that clears the hurdle. 3) A complete non-standard/cash payment/support letter for one earner that clears the hurdle. So, if there is only one earner, and that earner's salary fails the salary hurdle, the student would be blocked,"
+- The code already does this (`services/income_gate.py`). Pinned by `test_req90_check1_one_earner.py` and `test_req90_p2f2d_income_gate.py`. After submit all earners count.
+
 ## 2026-12-13 — A submitted student stays in Awaiting Review (owner ruling, request #90)
 
 - **Owner, 13 Dec 2026, verbatim:** "Students moving back to shortlisted? There is no such thing. A student who clears Check 1 with four green cards reaches Awaiting Review, and now the cards may change colour based on Check 2 matrix. Student remains in the same Awaiting Review stage and is guided by Guna to settle the issues and improve the card colours"
 - **What changed.** Until now a student's own save (the details form, a document Remove, the profile page) that left her form incomplete cleared her submit date and her frozen requirements and moved her to `shortlisted`. That move is removed: `offer_sync.revert_if_profile_incomplete`, `is_complete_submission` and `requirements.thaw` are deleted, with their three callers. Her status, `profile_completed_at` and `requirements_snapshot` never change through a student door. A gap she leaves is settled in Check 2: removing her only income document opens the ask for it in her queue.
-- **What stays.** The IC, parent IC and results of a submitted case still cannot be removed (409 `compulsory_document_kept`). `application_completeness` keeps its older bar for submitted cases, but it only informs (her page, the officer's hand-off check); it moves nobody. `first_submitted_at` stays: live rows from past send-backs carry it. Older entries below that speak of un-submitting describe the code before this date.
+- **What stays.** The IC, parent IC and results of a submitted case still cannot be removed (409 `compulsory_document_kept`). `application_completeness` keeps its older bar for submitted cases, but it only informs (her page, the officer's hand-off check); it moves nobody. `first_submitted_at` stays: it is stamped at the first submit. Live check, 13 Dec 2026 (read only): all 6 rows that carry it have the same submit date, so none was sent back since the column went live. Moves before that column were never recorded. Older entries below that speak of un-submitting describe the code before this date.
 - Pinned by `test_no_send_back_to_shortlisted.py` and `test_td079_resolution_reads_and_deletes.TestRemovingTheOnlyIncomePaper`.
 
 ## 2026-12-10 — A higher result she still owes never costs the Academic card (lead rulings 6-9, request #90 P2b2)

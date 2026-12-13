@@ -4,8 +4,8 @@ A case is OLD when it was FIRST submitted before the cut-off (``family_asks.FAMI
 ``first_submitted_at`` holds that date for ever:
 
 * ``confirm_profile`` stamps it on the first submit only; a re-submit leaves it alone;
-* a past send-back to the wizard kept it (the move itself is gone since 13 Dec 2026, but 6 live rows
-  carry its mark: ``factories.historic_send_back``);
+* a past send-back to the wizard kept it (the move itself is gone since 13 Dec 2026, and no live row
+  shows one since the column went live: ``factories.historic_send_back``);
 * ``family_earners.submitted_before_cut_off`` reads ``first_submitted_at or profile_completed_at``,
   so a legacy row (no column value) reads as before.
 
