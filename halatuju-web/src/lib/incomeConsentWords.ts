@@ -8,7 +8,7 @@
  * Pure (no React); every sentence is a key under `documentsTab.consentBlocker`.
  */
 import { tOr } from '@/lib/i18n'
-import type { IncomeReason } from '@/lib/api/documents'
+import type { IncomeReason } from '@/lib/api/cardNotes'
 
 type TFn = (key: string, params?: Record<string, string>) => string
 

@@ -50,3 +50,10 @@ export interface CardNote {
   /** Income only: why a card with nothing left to fix is still not Certain (a declared amount, a check not done). */
   held?: { code: string; params: Record<string, unknown> }[]
 }
+
+/** One served reason beside an income code. `member` and `doc_type` are set for an unreadable amount. */
+export interface IncomeReason {
+  code: string
+  member?: string
+  doc_type?: string
+}

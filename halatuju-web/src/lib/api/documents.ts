@@ -2,7 +2,7 @@
  * Uploading a document, every per-document check the reader returns for it, the document
  * help coach, referees, and the consent record.
  */
-import type { CardNote } from './cardNotes'
+import type { CardNote, IncomeReason } from './cardNotes'
 import { apiRequest } from './client'
 import type { ApiOptions } from './client'
 import { uploadContentType } from '../uploadContentType'
@@ -430,13 +430,6 @@ export interface ConsentStatus {
   /** Request #90 P2f2d1c: why the Income card is red, as codes (an amount that cannot be read, with its earner
    *  and document type; or the limit). Never points or figures. Optional for an older API. */
   income_reasons?: IncomeReason[]
-}
-
-/** One served reason beside an income code. `member` and `doc_type` are set for an unreadable amount. */
-export interface IncomeReason {
-  code: string
-  member?: string
-  doc_type?: string
 }
 
 export async function signUploadDocument(

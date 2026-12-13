@@ -8,9 +8,18 @@
  */
 import { tOr } from '@/lib/i18n'
 import type { CardNote, CardNoteFound } from '@/lib/api/cardNotes'
-import type { NoteRowSegment, NoteRowWords } from '@/lib/cardNoteRows'
 
 type TFn = (key: string, params?: Record<string, string>) => string
+
+/** One piece of a "Found:" line: a sentence (the renderer adds the full stop) and, where the
+ *  sentence names chips that cost points, the points (officer screens only). */
+export interface NoteRowSegment { text: string; points?: string }
+export interface NoteRowWords {
+  found: NoteRowSegment[]
+  /** i18n key of the label before the "needed" lines ("Needed:" / "To make it Certain:"); null = no line. */
+  needLabel: string | null
+  needed: string[]
+}
 
 const UNREADABLE_REASONS = new Set(['not_readable', 'unreadable'])
 /** The chip that says how recent a document is: what is needed is then a recent one, not "the right one". */

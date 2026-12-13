@@ -16,19 +16,10 @@
  */
 import { tOr } from '@/lib/i18n'
 import { incomeNoteWords } from '@/lib/incomeNoteRows'
+import type { NoteRowSegment, NoteRowWords } from '@/lib/incomeNoteRows'
 import type { CardNote, CardNoteFound } from '@/lib/api/cardNotes'
 
 type TFn = (key: string, params?: Record<string, string>) => string
-
-/** One piece of a "Found:" line: a sentence (the renderer adds the full stop) and, where the
- *  sentence names chips that cost points, the points (officer screens only). */
-export interface NoteRowSegment { text: string; points?: string }
-export interface NoteRowWords {
-  found: NoteRowSegment[]
-  /** i18n key of the label before the "needed" lines ("Needed:" / "To make it Certain:"); null = no line. */
-  needLabel: string | null
-  needed: string[]
-}
 
 const UNREADABLE_REASONS = new Set(['not_readable', 'unreadable'])
 /** The value chips of each track: a copy of `cockpitVerdict.READ_CHIPS` (that file holds `admin.*`
