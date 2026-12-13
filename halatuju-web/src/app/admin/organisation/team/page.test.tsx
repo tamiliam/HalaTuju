@@ -7,7 +7,7 @@
  * things that must NOT be on it. A column removed by owner decision comes back the moment somebody
  * adds it "for completeness", and only a rendered test notices.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import AdminReviewersList from './page'
 import * as api from '@/lib/admin-api'
 import { act as actA15 } from '@testing-library/react'
@@ -972,9 +972,20 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     expect(screen.queryByTestId('team-add-mentors-open')).toBeNull()
   })
 
-  it('T3: the Mentors tab is offered only to who read the old Mentors page (not finance)', async () => {
-    viewerRole = { role: 'finance' }
-    await loaded()
+  // TD-965 B2 (owner, 13 Dec 2026): the Mentors list on the Team page follows the Team page's View (the door
+  // `mentors_read` = `team.view`), like every other read on the page. Finance holds Team View since A2.
+  it('T3, TD-965 B2: the Mentors tab shows for a Team View holder and is hidden without Team View', async () => {
+    for (const holder of [{ role: 'finance' }, { role: 'admin', permissions: [], page_keys: ['invitations.view', 'team.view'] }]) {
+      viewerRole = holder
+      await loaded()
+      expect(screen.getByText('admin.team.tabMentors')).toBeTruthy()
+      cleanup()
+    }
+    // Without Team View: `mentoring.view` alone does not bring the tab (the page's own door, `team_read`, asks
+    // Team View too, so the page itself is refused).
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'mentoring.view'] }
+    render(<AdminReviewersList />)
+    await waitFor(() => expect(screen.getByText('apiErrors.superAdminRequired')).toBeTruthy())
     expect(screen.queryByText('admin.team.tabMentors')).toBeNull()
   })
 })

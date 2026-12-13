@@ -120,7 +120,7 @@ export default function AdminReviewersList() {
   // that page's own permission): the tab's reads (Admin emails, the reviewer kinds) ask the Team page's View
   // (`team_view` = `team.view`); was `sources` (`sources.edit`). TD-623: the served keys only, no role list.
   const mayEditEmails = holdsDoor(role, 'team_view')
-  // T3: the Mentors tab — exactly who read the old Mentors page (the server's `mentor_invite.may_read`).
+  // T3, TD-965 B2 (owner 13 Dec 2026): the Mentors tab follows the Team page's View (door `mentors_read`).
   const mayMentors = mayReadMentors(role)
   // TD-965 B1 (owner 12 Dec 2026: a page's actions answer to that page's own permission): every Team action
   // asks the Team page's Change, the door `team_edit` (`team.edit`) — the server's `may_manage_team`
