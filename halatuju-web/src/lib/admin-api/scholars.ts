@@ -59,12 +59,41 @@ export interface ScholarSummary {
   mentor_concerned?: number
 }
 
+/**
+ * S6e 1a-A: a row of the Scholars LIST — a ScholarRow plus the facts the redesigned list draws. A mentor's row
+ * carries no status, sub-state, hold or last activity (the server drops them), so those are optional here.
+ */
+export interface ScholarListRow extends Omit<ScholarRow, 'status' | 'maintenance_substate' | 'is_on_hold' | 'last_activity_at'> {
+  status?: string
+  maintenance_substate?: MaintenanceSubstate
+  is_on_hold?: boolean
+  last_activity_at?: string | null
+  /** The round's year (the Intake filter). */
+  intake?: number | null
+  /** Year of funding and the month it began (`YYYY-MM`); null when never funded. */
+  year?: { number: number; since: string } | null
+  /** The latest meeting day. An admin: under the current mentoring; a mentor: THEIR OWN meetings. */
+  last_met?: string | null
+  /** The day the next meeting is due (the mentor's rhythm). */
+  next_meeting_due?: string | null
+  /** A mentor's row also carries the scholar's phone. */
+  phone?: string
+}
+
 export interface ScholarList {
   summary: ScholarSummary
   count: number
   page: number
   page_size: number
-  results: ScholarRow[]
+  results: ScholarListRow[]
+  /** S6e 1c (d): the scope the list was served in ('mentor': the caller's own current scholars). */
+  scope?: 'all' | 'mentor'
+  /** S6e 1c (e): the round years this caller may filter by, newest first. */
+  intakes?: number[]
+  /** S6e 1c (d): this caller mentors at least one row of the page now. */
+  acts_as_mentor?: boolean
+  /** S6e 1c (d): the page's rows this caller mentors now (every row in the mentor scope). */
+  mentee_ids?: number[]
 }
 
 export interface ScholarListQuery {
@@ -73,10 +102,18 @@ export interface ScholarListQuery {
   substate?: MaintenanceSubstate | ''
   search?: string
   sort?: string
-  /** S4a: 'below_minimum' narrows to the Underperforming filter. */
-  standing?: 'below_minimum' | 'results_overdue' | ''
-  /** S7b: the two Mentoring pills (ignored by the server for a role without the tab). */
+  /** S4a: 'below_minimum' narrows to the Underperforming filter; S6e 1a-A: or one standing word. */
+  standing?: string
+  /** S7b: the Mentoring filter (a mentor's is 'asked_for_help' only; the server ignores the rest). */
   mentoring?: 'no_mentor' | 'asked_for_help' | 'mentor_concerned' | ''
+  /** S6e 1a-A: a hold (the Overview's "On hold" tile: `?on_hold=1`). */
+  on_hold?: boolean
+  /** S6e 1a-A: the round's year. */
+  intake?: string
+  /** S6e 1a-A: the current mentor's id (an admin who reads Mentoring; ignored for a mentor). */
+  mentor?: string
+  /** S6e 1a-A: meeting_due | first_meeting | not_met (the to-do cards and the "Not met" tile). */
+  rhythm?: string
   page?: number
   page_size?: number
 }
@@ -88,13 +125,32 @@ export interface ScholarFile extends Omit<ScholarRow, 'mentor' | 'asked_for_help
   awarded_at: string | null
   vircle_activated_at: string | null
   closed_at: string | null
-  money: {
+  /** ABSENT for a mentor (`MENTOR_FILE_KEYS`): no Sponsorship tab. */
+  money?: {
     award_amount: string | null
     paid_to_date: string
     remaining: string | null
     last_payment: { amount: string; at: string } | null
   }
-  contract: { exists: boolean; status: string | null }
+  contract?: { exists: boolean; status: string | null }
+  /** S6e 1a-B: "About this scholar", the sponsors' anonymised text, ONLY while published (else ''); absent for most. */
+  anon_profile?: string
+  /** S6e 1a-A: the mentor's own last meeting. */
+  last_met?: string | null
+  /** A mentor's contact strip (`mentor_desk.contact_of`). S6e 1c: served only to the CURRENT mentor or the
+   *  case's Applications reader; absent otherwise, and then no Call or Email is drawn. */
+  phone?: string
+  email?: string
+  /** S6e 1c: the intake year (the award's year). */
+  intake?: number | null
+  /** S6e 1c: when the next meeting is due (ISO; the header shows it DD/MM/YYYY via `formatDate`). Served only to a
+   *  Mentoring reader or the current mentor; ABSENT otherwise. */
+  next_meeting_due?: string | null
+  /** S6e 1c: the current mentor flagged a worry. Same readers as `next_meeting_due`. */
+  mentor_concerned?: boolean
+  /** S6e 1c round 2: this seat is the scholar's CURRENT mentor (the list's `mentee_ids` meaning), in either scope.
+   *  The ONE answer the file's mentor controls (Log a meeting, Mark reviewed, the note box) are drawn from. */
+  is_your_mentee?: boolean
   /** S4a: the organisation's thresholds the standing was judged by. */
   thresholds?: { minimum: string; failing: string }
   /** S4b: when her next result is due (null: no open term). */
@@ -104,13 +160,13 @@ export interface ScholarFile extends Omit<ScholarRow, 'mentor' | 'asked_for_help
   /** S7b: what the scholar asked for (absent for a role without the Mentoring tab). */
   asked_for_help?: { university: boolean; scholarship: boolean; flagged: boolean }
   /** S6b: the Overview's letters card — counts and the newest three. */
-  letters: {
+  letters?: {
     count: number
     awaiting: number
     overdue: number
     latest: { kind: string; subject: string; issued_at: string; state: string }[]
   }
-  last_activity_at: string | null
+  last_activity_at?: string | null
   /** Maintenance S3: what the header may OFFER this officer (the server judges every request again). */
   controls?: ScholarControls
   /** Sprint S1 (S1-h): this reader reads the file as its MENTOR — every tab, read-only (the server's
@@ -179,6 +235,10 @@ export function scholarsQuery(q: ScholarListQuery): string {
   if (q.sort) p.set('sort', q.sort)
   if (q.standing) p.set('standing', q.standing)
   if (q.mentoring) p.set('mentoring', q.mentoring)
+  if (q.on_hold) p.set('on_hold', '1')
+  if (q.intake) p.set('intake', q.intake)
+  if (q.mentor) p.set('mentor', q.mentor)
+  if (q.rhythm) p.set('rhythm', q.rhythm)
   if (q.page) p.set('page', String(q.page))
   if (q.page_size) p.set('page_size', String(q.page_size))
   const s = p.toString()
@@ -233,7 +293,10 @@ export interface ScholarMoney {
   award_amount: string | null
   paid_to_date: string
   remaining: string
-  releases: { amount: string; released_on: string | null; label: string; reference: string }[]
+  /** S6e part 1a-E: `reference` only for a reader holding the payment runs read (owner ruling 1, 12 Dec 2026). */
+  releases: { amount: string; released_on: string | null; label: string; reference?: string }[]
+  /** S6e part 1a-E: EVERY tranche. `payment_run` and `reference` are ABSENT without the payment runs read. */
+  disbursements?: ScholarTranche[]
   spending?: {
     /** Her current result term's start (`term`), else the day she was funded (`funded`). */
     since: string | null
@@ -243,6 +306,28 @@ export interface ScholarMoney {
     /** EVERY category (unfolded, as the Spending page lists them), by CODE — translate it. */
     categories: { code: string; total: string }[]
   }
+}
+
+export interface ScholarTranche {
+  date: string | null
+  amount: string
+  status: string
+  payment_run?: { id: number; name: string } | null
+  reference?: string
+}
+
+/** S6e part 1a-E: one sponsor row of `GET admin/sponsorships/?application=<id>` (the Sponsorship tab). */
+export interface ScholarSponsorRow {
+  id: number
+  status: string
+  amount: string
+  offered_at: string | null
+  decided_at: string | null
+  sponsor: { id: number; name: string; email: string }
+}
+
+export async function getScholarSponsors(id: number, options?: ApiOptions) {
+  return adminFetch<{ sponsorships: ScholarSponsorRow[] }>(`/api/v1/admin/sponsorships/?application=${id}`, options)
 }
 
 export interface ScholarContractParty {

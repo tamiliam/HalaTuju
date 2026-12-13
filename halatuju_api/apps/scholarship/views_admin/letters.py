@@ -55,11 +55,12 @@ class AdminScholarLettersView(_LettersBase):
     """GET/POST admin/scholarship/scholars/<pk>/letters/ — the tab; POST issues one letter
     `{kind, language, clause, note, confirm_name, issue_key}` — 201 with the letter, or 200 with the
     SAME letter when `issue_key` was already used on this file (a repeated press; review 3).
-    A mentor (S1-h) reads the tab with nothing to issue or withdraw; their POST is refused."""
+    A mentor-only caller gets 404 (S6e part 1, owner Q1: `mentor_hidden`, as for a scholar not theirs);
+    `mentor_methods` stays so a mentor login gets that same 404 rather than a louder 403."""
     mentor_methods = ('get',)
 
     def get(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         rows = svc.for_file(app)
@@ -69,7 +70,8 @@ class AdminScholarLettersView(_LettersBase):
             # The kinds `svc.resend` refuses on a closed file (409 `file_closed`) are not offered either.
             may_resend = tuple(k for k in may_resend if k not in svc.NO_RESEND_WHEN_CLOSED)
         return Response({
-            'letters': [svc.admin_dict(r, names_only=self._as_mentor(admin)) for r in rows],
+            # S6e part 1: a mentor never reaches this tab (`mentor_hidden`), so no `names_only` here.
+            'letters': [svc.admin_dict(r) for r in rows],
             'can_issue': list(kinds),
             'can_withdraw': self._may_write_file(admin, app),
             # S4: Resend is served (the kinds `svc.resend` lets through on this file), never derived.
@@ -82,7 +84,7 @@ class AdminScholarLettersView(_LettersBase):
         })
 
     def post(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         if not self._kinds_for(admin, app):
@@ -106,7 +108,7 @@ class AdminScholarLetterPreviewView(_LettersBase):
     """POST admin/scholarship/scholars/<pk>/letters/preview/ — the dialog's draft. Writes nothing."""
 
     def post(self, request, pk):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         if not self._kinds_for(admin, app):
@@ -126,7 +128,7 @@ class AdminScholarLetterActionView(_LettersBase):
     .../resend/ (the issuing rights for that kind)."""
 
     def post(self, request, pk, lid, action):
-        app, admin, err = self._file_for(request, pk)
+        app, admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         letter = self._letter(app, lid)
@@ -154,7 +156,7 @@ class AdminScholarLetterPdfView(_LettersBase):
     mentor_methods = ('get',)
 
     def get(self, request, pk, lid):
-        app, _admin, err = self._file_for(request, pk)
+        app, _admin, err = self._file_for(request, pk, mentor_hidden=True)
         if err:
             return err
         letter = self._letter(app, lid)

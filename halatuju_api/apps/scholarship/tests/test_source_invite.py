@@ -620,11 +620,13 @@ class TestTheSourcesPerson(_Base):
                    is_active=False, first_seen_at=timezone.now())
         self.assertIsNone(self.rows()['smc']['person'])
 
-    def test_an_admin_sees_the_person_and_may_not_remove_them(self):
+    def test_an_admin_sees_the_person_and_may_remove_them(self):
+        # P1 (owner, 12 Dec 2026, TD-964 (ii)): the Sources page's Remove answers to that page's own
+        # Sources Change (`sources.edit`, which the admin preset holds), no longer Invitations Change.
         self.invite()
         admin = make_admin('admin', owning_org=self.org)
         person = self.rows(admin)['smc']['person']
-        self.assertEqual((person['email'], person['manageable']), ('devi@smc.example.org', False))
+        self.assertEqual((person['email'], person['manageable']), ('devi@smc.example.org', True))
 
     def test_a_super_may_manage_any_organisations_person(self):
         self.invite(self.super, source_id=self.other_source.pk, email='far@far.example.org')

@@ -179,7 +179,8 @@ DOOR_KEYS = {
     'surveys':        ('surveys.edit',),                        # surveys.may_make
     'development':    ('development.edit',),                    # development.may_make
     'mentoring':      ('mentoring.edit',),                      # mentoring.may_act (so may_assign)
-    'invitations':    ('invitations.edit',),                    # mentor_invite / source_invite.may_invite
+    'invitations':    ('invitations.edit',),                    # mentor_invite / source_invite.may_invite; invitation wording (TD-966)
+    'invitations_read': ('invitations.view',),                  # the invitation wording's read (TD-966)
     'sponsor_terms':  ('sponsors.edit',),                       # _SponsorTermsBase.may_author
     'sponsor_emails': ('sponsors.edit',),                       # _SponsorEmailsBase.may_open
     'sources':        ('sources.edit',),                        # _SourcesBase.may_open (P2)

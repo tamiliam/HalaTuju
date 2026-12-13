@@ -41,7 +41,7 @@ function Preview({ subject, body }: { subject: string; body: string }) {
 }
 
 export default function TemplateEditor<T extends EditableTemplate>({
-  template, prefix, onSave, errorKey, onSaved, onCancel, t,
+  template, prefix, onSave, errorKey, onSaved, onCancel, t, footNote,
 }: {
   template: T
   /** i18n namespace for this family's editor copy, e.g. `admin.sources.emails`. */
@@ -53,6 +53,9 @@ export default function TemplateEditor<T extends EditableTemplate>({
   onSaved: (updated: T) => void
   onCancel: () => void
   t: (key: string, params?: Record<string, string>) => string
+  /** The line beside Save, in place of the family's `sharedNote` (TD-966: the partner family says whose
+   *  wording this is). `null` shows none; left out, the family's `sharedNote` shows as before. */
+  footNote?: string | null
 }) {
   const [subject, setSubject] = useState(template.subject)
   const [body, setBody] = useState(template.body)
@@ -147,7 +150,7 @@ export default function TemplateEditor<T extends EditableTemplate>({
       )}
 
       <div className="flex flex-wrap items-center gap-4 border-t px-4 lg:px-5 py-3">
-        <span className="mr-auto text-xs text-ground-400">{t(`${prefix}.sharedNote`)}</span>
+        <span className="mr-auto text-xs text-ground-400">{footNote === undefined ? t(`${prefix}.sharedNote`) : footNote}</span>
         <button type="button" onClick={onCancel} className="text-sm text-ground-500 hover:text-ground-700">
           {t('admin.sources.cancel')}
         </button>

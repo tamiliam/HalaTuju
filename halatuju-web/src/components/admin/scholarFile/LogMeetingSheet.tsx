@@ -5,9 +5,9 @@ import { useT } from '@/lib/i18n'
 import { dayFirstFromIso, isoFromDayFirst, todayIso } from '@/lib/invoices'
 import Sheet from '@/components/Sheet'
 import Toggle from '@/components/Toggle'
-import { logMyMeeting, type MeetingMode, type MyStudent } from '@/lib/admin-api'
+import { logMentoringMeeting, type MeetingMode, type ScholarMentoring } from '@/lib/admin-api'
 
-const K = 'admin.myStudents.form'
+const K = 'admin.scholars.logMeeting.form'
 const MODES: MeetingMode[] = ['video', 'in_person', 'phone']
 /** The refusal codes 7b's Mentoring tab already words (`admin.scholars.mentoring.error.*`). */
 const REFUSALS = ['bad_date', 'future_date', 'before_assignment', 'bad_mode', 'bad_minutes', 'notes_required',
@@ -20,6 +20,8 @@ const FIELD = 'h-11 w-full rounded-lg border border-ground-300 bg-ground-0 px-3 
  * minutes, notes (required), next step (optional) and the site Toggle "Tell the team I am worried
  * about this student". Every rule is the server's (`mentor_desk.log_own_session`, 7b's validation);
  * a saved meeting is never edited, so there is no edit form anywhere.
+ * S6e part 1c (f): it posts to the Scholars Mentoring sessions door (`scholars/<pk>/mentoring/sessions/`), which
+ * records the CURRENT mentor's entry in either scope (My students' door is gone). Same fields, same checks.
  */
 export default function LogMeetingSheet({ open, studentId, studentName, organisation, token, onClose, onSaved }: {
   open: boolean
@@ -28,8 +30,8 @@ export default function LogMeetingSheet({ open, studentId, studentName, organisa
   organisation: string
   token: string | null
   onClose: () => void
-  /** The student's page after the save — or null when the student is no longer theirs. */
-  onSaved: (page: MyStudent | null, concern: boolean) => void
+  /** The Mentoring tab after the save — or null when the scholar is no longer theirs (`{saved: true}`). */
+  onSaved: (tab: ScholarMentoring | null, concern: boolean) => void
 }) {
   const { t } = useT()
   const [day, setDay] = useState(dayFirstFromIso(todayIso()))
@@ -50,20 +52,20 @@ export default function LogMeetingSheet({ open, studentId, studentName, organisa
     if (!token || !ready || busy) return
     setBusy(true); setError('')
     try {
-      const page = await logMyMeeting(studentId, {
+      const tab = await logMentoringMeeting(studentId, {
         met_on: iso, mode, minutes: mins, notes: notes.trim(), next_step: next.trim(), concern: worried,
       }, { token })
       setNotes(''); setNext(''); setMinutes(''); setWorried(false)
-      onSaved(page && Array.isArray(page.meetings) ? page : null, worried)
+      onSaved(tab && Array.isArray(tab.meetings) ? tab : null, worried)
     } catch (e) {
       const err = e as { status?: number; code?: string }
-      if (err.status === 404) setError(t('admin.myStudents.notYours'))
+      if (err.status === 404) setError(t('admin.scholars.logMeeting.notYours'))
       else setError(t(`admin.scholars.mentoring.error.${REFUSALS.includes(err.code ?? '') ? err.code : 'generic'}`))
     } finally { setBusy(false) }
   }
 
   return (
-    <Sheet open={open} onClose={onClose} busy={busy} title={t('admin.myStudents.log')} description={studentName}
+    <Sheet open={open} onClose={onClose} busy={busy} title={t('admin.scholars.logMeeting.title')} description={studentName}
       testId="log-meeting-sheet"
       onSubmit={(e) => { e.preventDefault(); void save() }}
       footer={(

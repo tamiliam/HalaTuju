@@ -534,7 +534,9 @@ class Command(BaseCommand):
                 self.stderr.write(f'{kind}: conduit phrasing {banned} — fix the seed')
                 return
 
-            tpl = PartnerEmailTemplate.objects.filter(kind=kind).first()
+            # TD-966: the PLATFORM DEFAULT only. An organisation's own copy is never read, created or
+            # reset here, so --reset can never overwrite an organisation's wording.
+            tpl = PartnerEmailTemplate.objects.filter(kind=kind, organisation__isnull=True).first()
             if tpl is None:
                 PartnerEmailTemplate.objects.create(
                     kind=kind, enabled=kind in SEEDED_ON,

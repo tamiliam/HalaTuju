@@ -137,10 +137,10 @@ describe('visibleNav per role', () => {
     // source console (`components/source/*`, `admin/source/` only) — and Profile. NO Guide / FAQ:
     // both are written for staff, and there is no source section in either yet.
     source_partner: ['programmeOverview', 'applications', 'scholars', 'profile'],
-    // Student maintenance S7a (2026-10-31): a mentor has their Profile (the MentorProfile board); S7c
-    // adds My students, their landing. Sprint S1 (S1-h) adds Scholars: their current students, read-only.
+    // Student maintenance S7a (2026-10-31): a mentor has their Profile (the MentorProfile board). Sprint S1
+    // (S1-h) adds Scholars: their current students. S6e part 1c-web removed My students (Scholars is the list).
     // Nothing else. NO Guide / FAQ: both are written for staff.
-    mentor: ['programmes', 'scholars', 'myStudents', 'profile'],
+    mentor: ['programmes', 'scholars', 'profile'],
     // Sprint M1a (2026-11-10, roadmap O6): a team member in NO group ("No group") has their Profile and
     // nothing else; the server opens six views to it (profile, photo, activity, role, set-password).
     member: ['profile'],
@@ -229,38 +229,33 @@ describe('visibleNav per role', () => {
     expect(canAccess('/admin/profile', 'member', [])).toBe(true)
     for (const href of ['/admin', '/admin/organisation', '/admin/organisation/programmes',
       '/admin/organisation/staff', '/admin/programme/overview', '/admin/scholarship', '/admin/scholars',
-      '/admin/my-students', '/admin/payments', '/admin/guide', '/admin/faq']) {
+      '/admin/payments', '/admin/guide', '/admin/faq']) {
       expect(canAccess(href, 'member', [])).toBe(false)
     }
   })
 
   it('a mentor is its own role, never folded into reviewer, and lands on Programmes (T5c P5)', () => {
     expect(effectiveRole({ role: 'mentor' })).toBe('mentor')
-    // T5c P5: Programmes is the landing (S7c had My students; a mentor's card now opens My students narrowed
-    // to that gift). A mentor is never held on Profile (the hold is reviewer-only; the server's
+    // T5c P5: Programmes is the landing (S7c had My students; a mentor's card now opens Scholars narrowed
+    // to that gift, S6e part 1c-web). A mentor is never held on Profile (the hold is reviewer-only; the server's
     // `reviewer_profile_complete` is true for every non-reviewer).
     expect(defaultRoute({ role: 'mentor', permissions: [] })).toBe('/admin/organisation/programmes')
     expect(defaultRoute({ role: 'mentor' }, false)).toBe('/admin/organisation/programmes')
     expect(canAccess('/admin/organisation/programmes', 'mentor', [])).toBe(true)
     expect(canAccess('/admin/profile', 'mentor', [])).toBe(true)
-    expect(canAccess('/admin/my-students', 'mentor', [])).toBe(true)
-    expect(canAccess('/admin/my-students/104', 'mentor', [])).toBe(true)
     // Sprint S1 (S1-h): Scholars, its current students only (the server narrows; 404 for anyone else's).
     expect(canAccess('/admin/scholars', 'mentor', [])).toBe(true)
     expect(canAccess('/admin/scholars/104', 'mentor', [])).toBe(true)
     // No staff role sees or opens it (the server refuses them too).
-    for (const role of ['super', 'admin', 'org_admin', 'partner', 'reviewer', 'source_partner'] as const) {
-      expect(canAccess('/admin/my-students', role, [])).toBe(false)
-    }
     for (const href of ['/admin', '/admin/organisation/team',
       '/admin/programme/overview', '/admin/scholarship', '/admin/scholarship/104', '/admin/guide', '/admin/faq']) {
       expect(canAccess(href, 'mentor', [])).toBe(false)
     }
     expect(visibleNav(ctx('mentor')).map((g) => g.scope))
-      .toEqual(['organisation', 'programme', 'mentoring', 'utility'])
+      .toEqual(['organisation', 'programme', 'utility'])
   })
 
-  it('S7d: a staff member who mentors now gains My students and keeps their own menu and landing', () => {
+  it('S7d: a staff member who mentors now gains Scholars and keeps their own menu and landing', () => {
     for (const role of ['org_admin', 'admin', 'reviewer'] as const) {
       // NAVKEYS: on the keys the server serves the preset (no `permissions` would open no key row at all).
       const plain = visibleNav(ctx(role))
@@ -270,19 +265,13 @@ describe('visibleNav per role', () => {
       const before = ids(plain).filter((id) => !['profile', 'guide', 'faq'].includes(id))
       const withScholars = before.includes('scholars') ? before
         : before.flatMap((id) => (id === 'applications' ? [id, 'scholars'] : [id]))
+      // S6e part 1c-web: no My students row any more (its address forwards to Scholars, next.config.js).
       expect(ids(mentoring)).toEqual([...withScholars,
-        'myStudents', ...ids(plain).filter((id) => ['profile', 'guide', 'faq'].includes(id))])
+        ...ids(plain).filter((id) => ['profile', 'guide', 'faq'].includes(id))])
       expect(canAccess('/admin/scholars', role, ['review'], true)).toBe(true)
-      expect(mentoring.find((g) => g.scope === 'mentoring')?.items.map((i) => i.id)).toEqual(['myStudents'])
-      expect(canAccess('/admin/my-students', role, null, true)).toBe(true)
-      expect(canAccess('/admin/my-students/7', role, null, true)).toBe(true)
-      expect(canAccess('/admin/my-students', role, null, false)).toBe(false)
-      expect(canAccess('/admin/my-students', role, null)).toBe(false)
       // The landing does not change (defaultRoute never reads `mentoring`).
       expect(defaultRoute({ role, mentoring: true } as { role: string })).toBe(defaultRoute({ role }))
     }
-    // Stopped (or never added): the row is gone.
-    expect(visibleNav({ ...ctx('admin'), mentoring: false }).some((g) => g.scope === 'mentoring')).toBe(false)
   })
 
   it('the Programme group of a source user never folds away — it has no door into a gift', () => {
@@ -575,8 +564,8 @@ describe('visibleNav groups', () => {
     expect(visibleNav(ctx('partner')).map((g) => g.scope)).toEqual(['platform', 'utility'])
   })
 
-  it('the sidebar renders four scopes (S7c: a mentor group); utility belongs to the account and help menus', () => {
-    expect(SIDEBAR_SCOPES).toEqual(['platform', 'organisation', 'programme', 'mentoring'])
+  it('the sidebar renders three scopes (the S7c mentor group went in S6e 1c-web); utility is the menus', () => {
+    expect(SIDEBAR_SCOPES).toEqual(['platform', 'organisation', 'programme'])
     expect(SIDEBAR_SCOPES).not.toContain('utility')
   })
 

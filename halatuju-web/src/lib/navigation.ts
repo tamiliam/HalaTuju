@@ -247,7 +247,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // saved set names `scholars` keeps the row. `source_partner` keeps its row: the page renders the
       // source's own `SourceScholars` (`components/source/*`, its own endpoint). S1-h: a MENTOR reads its
       // CURRENT students here, read-only — a mentor login by its role, staff who mentor by the mentor record
-      // (`staffMentors`, the signal My students reads); the server narrows the list and answers 404 for
+      // (`staffMentors`, the served `mentoring`); the server narrows the list and answers 404 for
       // anyone else's (`scholars_scope` 'mentor'). `needsProgramme`: a list of one gift's scholars (a mentor
       // has no gift door, so it never waits on one). 'M' for maintenance — 'S' is Students. No badge yet.
       { id: 'scholars', href: '/admin/scholars', labelKey: 'admin.scholars.nav', chord: 'M',
@@ -295,19 +295,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         chord: 'W', scope: 'programme', door: 'programme_settings',
         gate: { mode: 'always' },
         exact: true, match: ['/admin/programme/years'], needsProgramme: true },
-    ],
-  },
-  {
-    // ⚠ A MENTOR's OWN GROUP (student maintenance S7c, 2026-11-01). A mentor is not staff: its rows
-    // are Programmes, My students, Scholars (sprint S1, read-only) and Profile, and nothing else
-    // (`outsiderMustLeave` sends it back from any other page). The server is the fence —
-    // `admin/mentor/students/` serves the caller's CURRENT students only and refuses every other role. A mentor lands on Programmes (T5c P5, the first row they may open);
-    // this group is reached from the programme card or the menu, and no staff role ever sees it.
-    scope: 'mentoring',
-    headingKey: 'admin.nav.group.mentoring',
-    items: [
-      { id: 'myStudents', href: '/admin/my-students', labelKey: 'admin.nav.myStudents',
-        scope: 'mentoring', roles: ['mentor'], staffMentors: true, gate: { mode: 'always' } },
     ],
   },
   {

@@ -14,7 +14,7 @@ from apps.courses import staff_invitee
 from apps.courses.models import PartnerAdmin
 from apps.scholarship.models import Invitation
 from apps.scholarship.tests.factories import authed_client, make_admin, make_source, unique_suffix
-from apps.scholarship.tests.test_s1b_cancel_archives import _Base
+from apps.scholarship.tests.test_s1b_cancel_archives import NEW_LOGIN, _Base
 
 LIST = '/api/v1/admin/invitations/'
 RESET = 'apps.courses.staff_reinvite.reissue_credential'
@@ -146,42 +146,47 @@ class TestRefusedRows(_Rights):
         self.assertEqual(staff_invitee.resend_refusal(self.colleague, account), 'forbidden')
         self.assertEqual(self.resend(self.colleague, account).status_code, 403)
         viewer = make_admin('admin', owning_org=self.org, permissions=['invitations.view'],
-                            first_seen_at=timezone.now())   # reads the list, holds no manage_team
+                            first_seen_at=timezone.now())   # reads the list, holds no invitations.edit (P2)
         self.assertFalse(viewer.has_perm('manage_team'))
         self.assertEqual(self.flags(viewer, inv, 'reviewers'), (False, False))
         self.assertEqual(self.resend(viewer, account).status_code, 403)
 
     def editor(self):
-        """Owner ruling 8 Dec 2026 (TD-964): a team member holding Invitations View and Change, but NOT the hidden
-        manage_team key (org admin)."""
-        editor = make_admin('admin', owning_org=self.org, permissions=['invitations.view', 'invitations.edit'],
-                            first_seen_at=timezone.now())
+        """Owner rulings 8 and 12 Dec 2026 (TD-964, P2): a team member holding Invitations View and Change, but NOT
+        the hidden manage_team key (org admin). P2 moved the staff invite, re-send and cancel onto Invitations
+        Change, within the inviter's ceiling: a Reviewer is theirs, an Admin is not (`test_perm_p2_staff_invites`).
+        P2 review round 1: they hold `review`, every key a Reviewer starts with, as the ceiling asks."""
+        editor = make_admin('admin', owning_org=self.org, first_seen_at=timezone.now(),
+                            permissions=['review', 'invitations.view', 'invitations.edit'])
         self.assertFalse(editor.has_perm('manage_team'))
         return editor
 
-    def test_invitations_change_without_manage_team_serves_no_cancel_or_resend_on_a_staff_row(self):
+    def test_invitations_change_without_manage_team_serves_cancel_and_resend_on_a_reviewer_row(self):   # P2
         inv, account = self.invite(email='na10@example.test', uid='u-na10')
         editor = self.editor()
-        self.assertEqual(self.flags(editor, inv, 'reviewers'), (False, False))
-        self.assertEqual(self.resend(editor, account).status_code, 403)   # the endpoint itself, not only the flag
+        self.assertEqual(self.flags(editor, inv, 'reviewers'), (True, True))
+        self.assertEqual(self.resend(editor, account).status_code, 200)   # the endpoint itself, not only the flag
 
-    def test_invitations_change_without_manage_team_cannot_invite_an_admin_or_reviewer(self):
+    def test_invitations_change_without_manage_team_invites_a_reviewer_but_never_an_admin(self):   # P2
         editor = self.editor()
-        for role in ('reviewer', 'admin'):
-            with patch(MAIL, return_value=True):
-                r = authed_client(editor).post('/api/v1/admin/invite/', {
-                    'email': f'na12{role}@example.test', 'name': 'N', 'role': role}, format='json')
-            self.assertEqual(r.status_code, 403, r.content[:200])
-        self.assertFalse(PartnerAdmin.objects.filter(email__startswith='na12').exists())
-        self.assertFalse(Invitation.objects.filter(email__startswith='na12').exists())
+        with patch(MAIL, return_value=True), patch(NEW_LOGIN, return_value=('u-na12', False, None)):
+            r = authed_client(editor).post('/api/v1/admin/invite/', {
+                'email': 'na12reviewer@example.test', 'name': 'N', 'role': 'reviewer', 'gift_scope': 'every'},
+                format='json')
+            self.assertEqual(r.status_code, 201, r.content[:200])
+            r = authed_client(editor).post('/api/v1/admin/invite/', {
+                'email': 'na12admin@example.test', 'name': 'N', 'role': 'admin'}, format='json')
+        self.assertEqual((r.status_code, r.json()['code']), (403, 'role_not_allowed'))
+        self.assertTrue(PartnerAdmin.objects.filter(email='na12reviewer@example.test', owning_organisation=self.org)
+                        .exists())
+        self.assertFalse(PartnerAdmin.objects.filter(email='na12admin@example.test').exists())
+        self.assertFalse(Invitation.objects.filter(email='na12admin@example.test').exists())
 
-    def test_invitations_change_without_manage_team_cannot_cancel_a_staff_invitation(self):
+    def test_invitations_change_without_manage_team_cancels_a_reviewer_invitation(self):   # P2
         inv, account = self.invite(email='na11@example.test', uid='u-na11')
         r = self.cancel(self.editor(), inv)
-        self.assertEqual(r.status_code, 404, r.content[:200])
-        self.assertTrue(PartnerAdmin.objects.filter(pk=account.pk).exists())
-        self.assertIsNone(Invitation.objects.get(pk=inv.pk).revoked_at)
-        self.gone.assert_not_called()
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertFalse(Invitation.objects.filter(pk=inv.pk, revoked_at__isnull=True).exists())   # gone or revoked
 
     def test_invitations_change_without_manage_team_still_cancels_a_sponsor_invitation(self):
         inv = Invitation.objects.create(audience='sponsor', email='sp2@example.test', organisation=self.org,

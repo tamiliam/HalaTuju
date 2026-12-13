@@ -20,8 +20,9 @@ that rule, so the card and the page it opens can never disagree:
   Reviewers table holding `review`:   `my_open`, `my_due_soon`, `my_overdue`        <- `programme_overview.mine`
   Reviewers table holding `qc`:       `qc_awaiting` (+ `oldest_days`) <- `qc_queue`, minus the cases
                                       `qc_separation` bars them from (`barred_ids`)
-  mentoring now (`mentor_desk.mentor_of`): `mentees`, `not_met` (no meeting at all — the owner ruled
-                                      there is no "not met recently" threshold), `asked_help`
+  mentoring now (`mentor_desk.mentor_of`) with a current scholar (S6e part 1a-C, plan 3a: these cards
+                                      only): `meeting_due`, `first_meeting`, `asked_help`
+                                      (+ `filter`, the Scholars list query each opens) <- `scholars_filters`
 
 THE FENCE: a super reads the pooled platform (`spend_report.ALL_ORGS`, as on the Overview); everybody
 else their own organisation; a non-super with no organisation gets no application, review or QC card
@@ -32,7 +33,7 @@ from django.utils import timezone
 
 from apps.courses import staff_tables
 
-from . import award_withdrawal_chain, credit_steps, mentor_desk, mentoring_read, payments_chain, surface_gates
+from . import award_withdrawal_chain, credit_steps, mentor_desk, payments_chain, surface_gates
 
 
 def pending_sponsor_count():
@@ -115,12 +116,42 @@ def _requests(admin):
     return qs.filter(queue.needs_action_q(False)).count()
 
 
+#: S6e part 1a-C (plan 3a "mentoring details", owner 11 Dec 2026): the mentor's to-do cards, each with the
+#: Scholars list filter it opens (the list's own query keys, `views_admin/scholars.py`), so card and page agree.
+MENTOR_CARDS = {'meeting_due': {'rhythm': 'meeting_due'}, 'first_meeting': {'rhythm': 'first_meeting'},
+                'asked_help': {'mentoring': 'asked_for_help'}, 'results_overdue': {'standing': 'results_overdue'}}
+#: "Results overdue" (S6e part 1a-C2): `scholars.overdue_q` with the organisation's lines read off the rows
+#: `current_assignments` already loaded (`scholars.lines_of`), so no extra read (`pending-mentor` budget 7).
+
+
 def _mentor_cards(cards, admin):
+    """The mentor's to-do cards (S6e part 1a-C), counted on THEIR current scholars only, through the
+    Scholars list's own rules (`scholars.annotate` with their mentor id, so `last_met` is their own meetings;
+    `scholars_filters.rhythm_q`; `scholars.ASKED_FOR_HELP_Q`; `scholars.overdue_q`) in ONE aggregate. The
+    rhythms are their scholars' cohorts', already loaded by `current_assignments`. No current scholar (every
+    assignment ended): no card at all."""
+    from django.db.models import Count
+    from . import scholars, scholars_filters
+    from .models import ScholarshipApplication
     rows = mentor_desk.current_assignments(admin)
-    counts, _last = mentor_desk._meeting_counts([a.pk for a in rows])
-    cards['mentees'] = {'count': len(rows)}
-    cards['not_met'] = {'count': sum(1 for a in rows if not counts.get(a.pk))}
-    cards['asked_help'] = {'count': sum(1 for a in rows if any(mentoring_read.help_asked(a.application).values()))}
+    if not rows:
+        return
+    every = scholars_filters.rhythms_of(a.application for a in rows)
+    # Every current scholar is the mentor's own organisation's (`current_assignments`): its lines, loaded.
+    lines = scholars.lines_of(rows[0].application.owning_organisation)
+    # org-fence: `current_assignments` is the mentor's own organisation's files only.
+    qs = scholars_filters.with_anchor(scholars.annotate(
+        ScholarshipApplication.objects.filter(pk__in=[a.application_id for a in rows]),
+        with_internal=False, concern_mentor_id=admin.mentor_id))
+    counted = qs.aggregate(
+        meeting_due=Count('id', filter=scholars_filters.rhythm_q('meeting_due', every)),
+        first_meeting=Count('id', filter=scholars_filters.rhythm_q('first_meeting', every)),
+        asked_help=Count('id', filter=scholars.ASKED_FOR_HELP_Q),
+        results_overdue=Count('id', filter=scholars.overdue_q(lines)))
+    for key, params in MENTOR_CARDS.items():
+        # `mentor`: an admin who also mentors opens the WHOLE organisation's list, so it names them; a
+        # mentor-only reader's `?mentor=` is ignored (their list is their own scholars already).
+        cards[key] = {'count': counted[key] or 0, 'filter': {**params, 'mentor': admin.mentor_id}}
 
 
 def pending_for(admin, *, b40_scope, now=None):

@@ -7,7 +7,9 @@ Doors, each driven through the real endpoints where one exists:
   → refused; already a mentor → 409; another
   organisation's staff → 404; an admin (read-only) and a reviewer → 403. No email; no invitation.
 - IN: the staff mentor reaches the 7c desk AND keeps every staff route of their role; a staff member
-  WITHOUT a mentor record is refused the desk; `admin/role/` says `mentoring`.
+  WITHOUT a mentor record is refused the desk; `admin/role/` says `mentoring`. S6e 1c: My students' doors are
+  gone, so "the desk" is the mentor path on the Scholars doors (the list's `mentee_ids`, the file, a meeting as a
+  mentor entry) and "refused the desk" is its one gate shut (`mentor_desk.mentor_of`, My students' own 403).
 - OUT, each ending the open assignments ("Mentor stopped mentoring", no email, a line on each file), the
   staff login exactly as it was unless the staff action itself changes it: Stop mentoring; People →
   Revoke; a staff invitation's Cancel; People → Delete (refused once they have mentored); Admin →
@@ -25,22 +27,28 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.courses.models import PartnerAdmin
-from apps.scholarship import invitations, mentor_invite, mentoring, staff_mentor
+from apps.scholarship import invitations, mentor_desk, mentor_invite, mentoring, staff_mentor
 from apps.scholarship.models import (
-    Invitation, Mentor, MentorAssignment, ReviewerProfile, StudentActivity,
+    Invitation, Mentor, MentorAssignment, MentoringSession, ReviewerProfile, StudentActivity,
 )
 from apps.scholarship.staff_contact import new_profile_defaults, works_with_students
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_org, make_student,
 )
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
+from apps.scholarship.views_admin.base import reads_application
 
 MENTORS = '/api/v1/admin/mentors/'
 STAFF = '/api/v1/admin/mentors/staff/'
-DESK = '/api/v1/admin/mentor/students/'
+SCHOLARS = '/api/v1/admin/scholarship/scholars/'   # S6e 1c: the mentor path (My students removed)
 LOCMEM = override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 SUPABASE = ('apps.courses.supabase_admin.kill_temp_password', 'apps.courses.supabase_admin.set_password',
             'apps.courses.supabase_admin.delete_auth_user', 'apps.courses.supabase_admin.issue_temp_password')
+
+
+def desk_shut(login):
+    """The mentor path's one gate is shut for ``login`` (My students' 403 until S6e 1c)."""
+    return mentor_desk.mentor_of(PartnerAdmin.objects.get(pk=login.pk)) is None
 
 
 def tab(app_id):
@@ -188,13 +196,14 @@ class TestTheDesk(_Base):
         mentor = self.added(self.officer)
         self.assign(mentor)
         client = authed_client(self.officer)
-        r = client.get(DESK)
+        r = client.get(SCHOLARS)
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual([s['id'] for s in r.json()['students']], [self.app.pk])
-        self.assertEqual(client.get(f'{DESK}{self.app.pk}/').status_code, 200)
-        r = client.post(f'{DESK}{self.app.pk}/sessions/', {'met_on': timezone.localdate().isoformat(),
-                                                           'mode': 'video', 'notes': 'Hello.'}, format='json')
+        self.assertEqual(r.json()['mentee_ids'], [self.app.pk])
+        self.assertEqual(client.get(f'{SCHOLARS}{self.app.pk}/').status_code, 200)
+        r = client.post(f'{tab(self.app.pk)}sessions/', {'met_on': timezone.localdate().isoformat(),
+                                                         'mode': 'video', 'notes': 'Hello.'}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(MentoringSession.objects.get(application=self.app).logged_by_mentor)   # the mentor's entry
         # … and every staff page of an admin still answers.
         self.assertEqual(client.get('/api/v1/admin/admins/').status_code, 200)
         self.assertEqual(client.get(MENTORS).status_code, 200)
@@ -205,9 +214,35 @@ class TestTheDesk(_Base):
     def test_staff_without_a_mentor_record_are_refused_the_desk(self):
         for who in (self.lead, self.officer, self.reviewer, self.qc, self.finance):
             client = authed_client(who)
-            self.assertEqual(client.get(DESK).status_code, 403, who.role)
-            self.assertEqual(client.get(f'{DESK}{self.app.pk}/').status_code, 403, who.role)
+            self.assertTrue(desk_shut(who), who.role)
             self.assertFalse(client.get('/api/v1/admin/role/').json()['mentoring'])
+
+    def test_staff_without_a_mentor_record_get_no_mentor_path_over_http(self):
+        """S6e 1c review round 2 (L1): the refusal through the real doors, seat by seat. A seat with the `scholars`
+        key lists no mentee and does not act as a mentor, and its file is not its mentee's; the phone and email
+        come only with the Applications read of the case (`reads_application`). Without the key: 403 on both."""
+        self.assign(self.kavitha)                       # the scholar HAS a mentor, just not any of these seats
+        scholars_only = make_admin('admin', owning_org=self.org, permissions=['scholars'], pre_m2b=True,
+                                   joined=False, first_seen_at=timezone.now())
+        #: `{seat: (list and file status, the contact on the file)}`.
+        expected = {'lead': (200, True), 'officer': (200, True), 'reviewer': (403, False), 'qc': (403, False),
+                    'finance': (403, False), 'scholars_only': (200, False)}
+        seats = {'lead': self.lead, 'officer': self.officer, 'reviewer': self.reviewer, 'qc': self.qc,
+                 'finance': self.finance, 'scholars_only': scholars_only}
+        for name, who in seats.items():
+            with self.subTest(seat=name):
+                code, contact = expected[name]
+                client = authed_client(who)
+                listed, opened = client.get(SCHOLARS), client.get(f'{SCHOLARS}{self.app.pk}/')
+                self.assertEqual((listed.status_code, opened.status_code), (code, code))
+                if code != 200:
+                    continue
+                self.assertEqual((listed.json()['mentee_ids'], listed.json()['acts_as_mentor']), ([], False))
+                self.assertIn(self.app.pk, [r['id'] for r in listed.json()['results']])     # listed, not theirs
+                body = opened.json()
+                self.assertIs(body['is_your_mentee'], False)
+                self.assertEqual(('phone' in body, 'email' in body), (contact, contact))
+                self.assertEqual(contact, reads_application(who, self.app))
 
     def test_a_staff_mentor_never_mentors_themself(self):
         self.officer.email = 'aisyah@example.test'
@@ -222,7 +257,7 @@ class TestTheDesk(_Base):
         PartnerAdmin.objects.filter(pk=self.reviewer.pk).update(paused_at=timezone.now())
         self.reviewer.refresh_from_db()
         self.assertTrue(self.reviewer.mentors_now)
-        self.assertEqual(authed_client(self.reviewer).get(DESK).json()['students'][0]['id'], self.app.pk)
+        self.assertEqual(authed_client(self.reviewer).get(SCHOLARS).json()['mentee_ids'], [self.app.pk])
 
 
 class TestTheWaysOut(_Base):
@@ -237,7 +272,7 @@ class TestTheWaysOut(_Base):
         line = StudentActivity.objects.filter(application=self.app, event='mentor_ended').latest('id')
         self.assertEqual(line.meta['cause'], 'mentor_stopped')
         self.assertEqual(mail.outbox, [])
-        self.assertEqual(authed_client(login).get(DESK).status_code, 403)
+        self.assertTrue(desk_shut(login))
 
     def test_stop_mentoring_never_touches_the_staff_login(self):
         mentor = self.added(self.officer)
@@ -263,7 +298,7 @@ class TestTheWaysOut(_Base):
         self.assertIsNotNone(mentor.deactivated_at)
         self.assertFalse(self.officer.mentors_now)
         self.assertEqual(mail.outbox, [])
-        self.assertEqual(authed_client(self.officer).get(DESK).status_code, 403)
+        self.assertTrue(desk_shut(self.officer))
         self.assertEqual(authed_client(self.officer).get('/api/v1/admin/admins/').status_code, 200)
         self.assertEqual(self.act(mentor, 'stop').json().get('code'), 'not_active')
 
@@ -450,7 +485,7 @@ class TestALeftoverFinanceRowMentorsAsAnAdmin(_Base):
         self.officer.refresh_from_db()
         self.assertFalse(self.officer.mentors_now)
         self.assertFalse(works_with_students(self.officer))
-        self.assertEqual(authed_client(self.officer).get(DESK).status_code, 403)
+        self.assertTrue(desk_shut(self.officer))
         self.assertFalse(authed_client(self.officer).get('/api/v1/admin/role/').json()['mentoring'])
         self.assertNotIn(mentor.pk, [m['id'] for m in mentoring.assignable_mentors(self.app)])
         self.assertEqual(mentoring.refusal_for_mentor(self.app, mentor), 'mentor_inactive')

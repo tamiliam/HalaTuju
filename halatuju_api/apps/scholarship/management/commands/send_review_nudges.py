@@ -142,7 +142,8 @@ class Command(BaseCommand):
                         emails.send_reviewer_verdict_due_email(
                             holder_email(reviewer), reviewer_name=reviewer_name,
                             applicant_name=applicant_name,
-                            ref=ref, due_by=due_by, overdue=False)
+                            ref=ref, due_by=due_by, overdue=False,
+                            org=app.owning_organisation_id)
                     app.review_nudged_soon_at = now
                     updates.append('review_nudged_soon_at')
                     soon.append(app.id)
@@ -153,7 +154,8 @@ class Command(BaseCommand):
                         emails.send_reviewer_verdict_due_email(
                             holder_email(reviewer), reviewer_name=reviewer_name,
                             applicant_name=applicant_name,
-                            ref=ref, due_by=due_by, overdue=True)
+                            ref=ref, due_by=due_by, overdue=True,
+                            org=app.owning_organisation_id)
                     app.review_nudged_overdue_at = now
                     updates.append('review_nudged_overdue_at')
                     overdue.append(app.id)

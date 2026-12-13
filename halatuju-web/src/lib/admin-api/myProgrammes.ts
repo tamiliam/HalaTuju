@@ -11,7 +11,7 @@ import type { ApiOptions } from './client'
  * T5c P5: one row of the Programmes landing (`my_programmes.py`), narrowed to the caller.
  * ⚠ A COUNT IS SHOWN ONLY WHEN SERVED: a missing key means "do not show", never zero. Admin-shaped callers get
  * the three gift counts; a reviewer gets `cases` (every case assigned to them, open or done); a mentor gets
- * `scholars` (current mentees). `opens` says where the card goes: the gift's Overview, or My students.
+ * `scholars` (current mentees). `opens` says where the card goes: the gift's Overview, or (`my_students`) the mentor's own scholars in Scholars.
  */
 export interface MyProgramme {
   id: number

@@ -34,11 +34,14 @@ SHAPES = ('super', 'org_admin', 'org_admin in Reviewers', 'admin', 'finance', 'q
 #: (a) The Overview, per preset: the `sections` served (200), or the status of the refusal.
 #: LL1: the FIXED `ai_prediction` section follows `see_all` / `qc` (F4: never `review`) (B40 scope not 'none'), so
 #: finance (scope none), member, mentor and the partners never get it; it sits after the widgets.
+#: S6e part 1a-C2 (owner 11 Dec 2026, docs/decisions.md "Overview Scholars section", its "Declared move"): the
+#: `scholars` section follows the Scholars key (`SECTION_KEYS['scholars']`), after `ai_prediction`. The four lead
+#: presets hold it; finance, qc and reviewer do not, so their pins stay; a mentor-only reader still gets 403.
 OVERVIEW_PINS = {
-    'super': [*FULL, 'ai_prediction'],
-    'org_admin': [*FULL, 'ai_prediction'],
-    'org_admin in Reviewers': [*FULL, 'ai_prediction'],
-    'admin': [*FULL, 'ai_prediction'],
+    'super': [*FULL, 'ai_prediction', 'scholars'],
+    'org_admin': [*FULL, 'ai_prediction', 'scholars'],
+    'org_admin in Reviewers': [*FULL, 'ai_prediction', 'scholars'],
+    'admin': [*FULL, 'ai_prediction', 'scholars'],
     'finance': ['money', 'money_series'],
     'qc': ['ai_prediction', 'qc'],
     'reviewer': ['mine'],   # F4: a reviewer (`review` alone) gets no AI card

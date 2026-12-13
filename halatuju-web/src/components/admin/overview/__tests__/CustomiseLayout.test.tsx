@@ -107,7 +107,7 @@ describe('the arrows', () => {
     draw()
     fireEvent.click(up('attention'))
     expect(order())
-      .toEqual(['funnel', 'attention', 'money', 'applications_series', 'money_series', 'ai_prediction'])
+      .toEqual(['funnel', 'attention', 'money', 'applications_series', 'money_series', 'ai_prediction', 'scholars'])
   })
 
   /* ⚠⚠ **THE MOVED ROW KEEPS THE KEYBOARD.** Pressing Up three times must move one panel three
@@ -166,22 +166,24 @@ describe('the save bar', () => {
       { key: 'applications_series', on: true },
       { key: 'money_series', on: true },
       { key: 'ai_prediction', on: true },
+      { key: 'scholars', on: true },
     ])
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(onCancel).not.toHaveBeenCalled()
   })
 
   /* e11: the AI prediction row is the sixth and last, and switching it off saves six rows with it off. */
-  it('draws six rows, ai_prediction last, and saves it switched off', async () => {
+  it('draws seven rows, scholars last (ai_prediction sixth), and saves it switched off', async () => {
     draw()
     const cards = document.querySelectorAll('[data-testid^="customise-card-"]')
-    expect(cards.length).toBe(6)
+    expect(cards.length).toBe(7)
+    expect(cards[6].getAttribute('data-testid')).toBe('customise-card-scholars')
     expect(cards[5].getAttribute('data-testid')).toBe('customise-card-ai_prediction')
     fireEvent.click(screen.getByRole('switch', { name: 'admin.programmeOverview.sections.ai_prediction' }))
     fireEvent.click(saveButton())
     await waitFor(() => expect(mockApi.saveOverviewLayout).toHaveBeenCalled())
     const sent = mockApi.saveOverviewLayout.mock.calls[0][0]
-    expect(sent.length).toBe(6)
+    expect(sent.length).toBe(7)
     expect(sent[5]).toEqual({ key: 'ai_prediction', on: false })
   })
 

@@ -433,7 +433,7 @@ class TestPartnerEmailEndpoints(TestCase):
         from django.core.management import call_command
         cls.org = _org('smc', email='smc@example.org')
         call_command('seed_partner_email_templates', verbosity=0)
-        tenant = _tenant()
+        tenant = cls.tenant = _tenant()
         cls.org_admin = PartnerAdmin.objects.create(
             supabase_user_id='pc-oa', role='org_admin', is_active=True,
             owning_organisation=tenant, name='OrgAdmin', email='oa@example.org', first_seen_at=timezone.now())
@@ -560,9 +560,12 @@ class TestPartnerEmailEndpoints(TestCase):
                               {'enabled': True}, format='json')
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()['enabled'])
-        tpl = PartnerEmailTemplate.objects.get(kind='weekly_summary')
+        # TD-966: the organisation admin's save is their ORGANISATION's own copy; the platform
+        # default is left as it was.
+        tpl = PartnerEmailTemplate.objects.get(kind='weekly_summary', organisation=self.tenant)
         self.assertTrue(tpl.enabled)
         self.assertEqual(tpl.updated_by_email, 'oa@example.org')
+        self.assertFalse(PartnerEmailTemplate.objects.get(kind='weekly_summary', organisation=None).enabled)
 
     def test_unknown_placeholder_is_refused(self):
         self._auth('pc-oa')
@@ -598,7 +601,9 @@ class TestPartnerEmailEndpoints(TestCase):
         r = self.client.patch('/api/v1/admin/scholarship/partner-emails/weekly_summary/',
                               {'subject': '{org_name} — this week', 'body': good}, format='json')
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(PartnerEmailTemplate.objects.get(kind='weekly_summary').body, good)
+        self.assertEqual(PartnerEmailTemplate.objects.get(kind='weekly_summary', organisation=self.tenant).body,
+                         good)
+        self.assertNotEqual(PartnerEmailTemplate.objects.get(kind='weekly_summary', organisation=None).body, good)
 
     def test_blank_body_is_refused(self):
         self._auth('pc-oa')

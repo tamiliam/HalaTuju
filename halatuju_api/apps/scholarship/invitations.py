@@ -248,6 +248,8 @@ def may_cancel(admin, inv, invitations=None):
     has since promoted to org_admin is not theirs), AND the ACCOUNT one they may manage
     (`staff_invitee.manageable_as_invited`, Resend's own rule): the organisation fence judges the INVITATION's
     organisation only, and another organisation's account under it must never be erased from here (S6b review).
+    P2 (TD-964, owner 12 Dec 2026): a staff row also needs its role within the caller's ceiling
+    (`staff_invite_ceiling`), on the invitation and the account alike: one cancels only what one could have sent.
     ``invitations``: the account's preloaded staff rows (`intended_role`), so a list asks this with no query per
     row."""
     from apps.courses import public as courses_public
@@ -262,11 +264,11 @@ def may_cancel(admin, inv, invitations=None):
     if admin.is_super or inv.audience != 'staff':
         return True
     invitable = {r for roles in KIND_CANCELLABLE_ROLES.values() for r in roles}
-    if inv.role not in invitable:
+    if inv.role not in invitable or not courses_public.staff_invite_ceiling.within(admin, inv.role):
         return False
     return account is None or (
         (courses_public.intended_role(account, invitations=invitations) or account.role) in (*invitable, 'member')
-        and courses_public.staff_invitee.manageable_as_invited(admin, account, invitations))
+        and courses_public.staff_invitee.manageable_as_invited(admin, account, invitations, as_inviter=True))
 
 
 def row_rights(admin, invs):
@@ -293,6 +295,30 @@ def row_rights(admin, invs):
             resend = surface_gates.may_edit_invitations(admin)
         out[i.id] = (resend, may_cancel(admin, i, own))
     return out
+
+
+def invitable_roles(admin, kind):
+    """The roles ``admin`` may invite on ``kind``'s tab, served as `invitable_roles` (the page draws its choice
+    from it, never from a copy). A STAFF kind (Admins, Reviewers) is cut to what the caller may invite (P2,
+    TD-964: `invitations.edit` and every key the role starts with, `staff_invite_ceiling`); a super keeps all.
+    The Source tab keeps its own rule (`source_users.invite_source`)."""
+    from apps.courses import public as courses_public
+    roles = KIND_INVITABLE_ROLES.get(kind, ())
+    if kind == KIND_SOURCE:
+        return list(roles)
+    return list(courses_public.staff_invite_ceiling.invitable(admin, roles))
+
+
+def refused_roles(admin, kind):
+    """``{role: reason}`` for each role of ``kind``'s tab ``admin`` holds the door for yet may NOT invite, served
+    beside `invitable_roles` (P2 review round 3) so the page says why: 'powers' (not an organisation admin) or
+    'keys' (a key the role starts with is not held), `staff_invite_ceiling.refusal`. Empty without
+    `invitations.edit` (the page is view-only then) and on the Source tab (its own rule)."""
+    from apps.courses import public as courses_public
+    ceiling = courses_public.staff_invite_ceiling
+    if kind == KIND_SOURCE or not ceiling.may_invite_staff(admin):
+        return {}
+    return {r: why for r in KIND_INVITABLE_ROLES.get(kind, ()) if (why := ceiling.refusal(admin, r))}
 
 
 # ── writing ──────────────────────────────────────────────────────────────────────

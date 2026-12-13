@@ -6,7 +6,8 @@
  *   Mentors tab (`mayReadMentors`)            -> `mentors_read`   (`mentor_invite.may_read`)
  *   a scholar's mentor (scholars list + file) -> `mentoring_read` (`mentoring.may_read_mentoring`)
  *   Team -> Emails (`mayEditEmails`)          -> `sources`        (`_SourcesBase`, the partner emails)
- *   the cockpit's witness card                -> `sources`        (`AdminApplicationWitnessView`)
+ *   the cockpit's witness card                -> `students_write` (`AdminApplicationWitnessView`; P1 / TD-967,
+ *                                                                   12 Dec 2026: it was `sources`)
  *
  * The door's KEYS are held to the server by `teamTablesT5cDoors.test.ts`; this pins that each web gate
  * asks the same door its endpoint asks, so a door renamed on one side fails here.
@@ -42,7 +43,9 @@ describe('each web gate asks the door its endpoint asks', () => {
       /def may_read_mentoring\(caller\):[\s\S]*?opens_door\(caller, 'mentoring_read'\)/)
     const sources = read(API, 'views_admin', 'sources.py')
     expect(sources).toMatch(/class _SourcesBase[\s\S]*?def may_open\(admin\):\s*return staff_tables\.opens_door\(admin, 'sources'\)/)
-    expect(read(API, 'views_admin', 'lifecycle.py')).toMatch(/class AdminApplicationWitnessView\(_SourcesBase\)/)
+    expect(read(API, 'surface_gates.py')).toMatch(/def may_work_students\(admin\):[\s\S]*?opens_door\(admin, 'students_write'\)/)
+    expect(read(API, 'views_admin', 'lifecycle.py')).toMatch(
+      /class AdminApplicationWitnessView\(_AdminBase\)[\s\S]*?if not surface_gates\.may_work_students\(admin\)/)
     expect(read(API, 'views_admin', 'org_emails.py')).toMatch(/class AdminPartnerEmailsView\(_SourcesBase\)/)
   })
 
@@ -52,7 +55,7 @@ describe('each web gate asks the door its endpoint asks', () => {
       expect(read(app, ...f)).toContain("holdsDoor(role, 'mentoring_read')")
     }
     expect(read(app, 'organisation', 'team', 'page.tsx')).toContain("mayEditEmails = holdsDoor(role, 'sources')")
-    expect(read(app, 'scholarship', '[id]', 'view.tsx')).toContain("canManageSources = holdsDoor(role, 'sources')")
+    expect(read(app, 'scholarship', '[id]', 'view.tsx')).toContain("canSetWitness = holdsDoor(role, 'students_write')")
   })
 
   it('the served door decides, and nothing else does', () => {
