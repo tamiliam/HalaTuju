@@ -321,7 +321,13 @@ export interface StaffPermissionsView {
   removals_capped?: boolean
   /** S2 / M4a: an organisation admin's card only (null otherwise): does the row hold Organisation admin
    *  powers (`organisation.admin`), and the powers it brings, in the server's order. Only a super edits it. */
-  org_admin_powers?: { held: boolean; powers: string[] } | null
+  org_admin_powers?: {
+    held: boolean
+    powers: string[]
+    /** TD-965: each power -> the key(s) that give it to a team member (`POWER_GIVEN_AS`); empty = the
+     *  organisation admin's alone. Absent from an older api. */
+    given_as?: Record<string, string[]>
+  } | null
 }
 
 /** M2b: one v2 page key. `grantable` false = not tickable here, with `reason`: `never_grantable` (the lead

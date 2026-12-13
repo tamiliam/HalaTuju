@@ -1,20 +1,19 @@
 /**
- * Sprint S1 (TD-618): THE TWO OVERVIEW ROWS on the Permissions tab have no control, only a sentence saying when
- * each Overview opens. The sentences were checked by hand against the server; this pins each fact to the
- * server's own source, so a changed door turns this red instead of leaving the words wrong.
+ * Sprint S1 (TD-618): WHEN EACH OVERVIEW OPENS, pinned to the server's own source, so a changed door turns this
+ * red instead of leaving the words about it wrong. TD-965 B2 (owner, 13 Dec 2026): the Permissions tab has no
+ * Overview rows any more (the organisation Overview is open to every staff login; the programme Overview has
+ * per-section gates), so the row sentences went; the facts below stay pinned for the Guide and FAQ.
  *
- *  * Organisation box, "Overview" (`admin.permLayout.orgOverview.desc`, "Opens with any switch on this tab"):
- *    the landing opens for `my_programmes.lands` = `sees_every_gift` or the Reviewers table or a mentor, and
+ *  * The landing opens for `my_programmes.lands` = `sees_every_gift` or the Reviewers table or a mentor, and
  *    `sees_every_gift` holds for anyone at the Admins table (`staff_tables.in_admins`), which a team member
  *    reaches with any old Admins key (`admin_keys`) or any stored grantable v2 page key (`stored_v2`).
- *  * Programme box, "Overview" (`admin.permLayout.programmeOverview.desc`, "Every gift once any switch in these
- *    two boxes is on; otherwise only the gifts with cases assigned to them"): `may_open_overview` opens every
- *    gift for `sees_every_gift`, and otherwise a named gift only where the caller has review work.
- *  * The link between the two: EVERY key the layout gives a switch is an Admins key or a grantable v2 key,
- *    so switching any one of them on seats the person at Admins and so opens both Overviews in full.
+ *  * `may_open_overview` opens every gift for `sees_every_gift`, and otherwise a named gift only where the
+ *    caller has review work.
+ *  * EVERY key the layout gives a control is an Admins key or a grantable v2 key, so switching any one of
+ *    them on seats the person at Admins and so opens both Overviews in full.
  */
 import { PERMISSION_LAYOUT, LAYOUT_KEYS } from '@/lib/permissionLayout'
-import { pyDictOfSeqs, pySeq, readApi } from '@/test/apiSource'
+import { pyDictOfSeqs, pyNamedDict, pySeq, readApi } from '@/test/apiSource'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
@@ -30,9 +29,10 @@ const CATALOGUE = [...V2_BLOCK.matchAll(/^\s+'([a-z0-9_]+\.[a-z0-9_]+)':/gm)].ma
 const NEVER = pySeq(V2, 'NEVER_GRANTABLE')
 const ALIAS = new Set(Object.values(pyDictOfSeqs(V2, 'ALIASES')).flat())
 /** `staff_permissions_v2.GRANTABLE_V2`, recomputed from its parts (its own definition is pinned below).
- *  S2 / M4a: `payments.view` (`PAYMENTS_VIEW`) is grantable although it is an alias. */
-const PAYMENTS_VIEW = 'payments.view'
-const GRANTABLE = CATALOGUE.filter((k) => k === PAYMENTS_VIEW || (!NEVER.includes(k) && !ALIAS.has(k)))
+ *  S2 / M4a, TD-965 A3: an alias View stored by itself (`VIEW_ALONE`: `payments.view`, `spending.view`) is
+ *  grantable although it is an alias. */
+const VIEW_ALONE = Object.keys(pyNamedDict(V2, 'VIEW_ALONE'))
+const GRANTABLE = CATALOGUE.filter((k) => VIEW_ALONE.includes(k) || (!NEVER.includes(k) && !ALIAS.has(k)))
 const ADMIN_KEYS = pySeq(TABLES, 'ADMIN_KEYS')
 
 /** The body of a top-level `def name(` in `src`, up to the next top-level line. Throws if absent. */
@@ -43,8 +43,6 @@ function pyDef(src: string, name: string): string {
   return src.slice(at + 1, next < 0 ? undefined : at + 1 + next)
 }
 
-const words = (desc: string): unknown => desc.split('.')
-  .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], en)
 const row = (id: string) => PERMISSION_LAYOUT.flatMap((b) => b.rows.map((r) => ({ box: b.id, ...r })))
   .find((r) => r.id === id)
 
@@ -54,24 +52,18 @@ it('reads the api (parse sanity)', () => {
   expect(GRANTABLE.length).toBeGreaterThanOrEqual(20)
   expect(LAYOUT_KEYS.length).toBeGreaterThanOrEqual(30)
   // The recomputed set is the server's: its definition is exactly these three parts.
-  expect(V2).toContain(`PAYMENTS_VIEW = '${PAYMENTS_VIEW}'`)
+  expect(VIEW_ALONE).toEqual(['payments.view', 'spending.view'])
   expect(V2.replace(/\s+/g, ' ')).toContain('GRANTABLE_V2 = tuple(k for k in CATALOGUE_V2 '
-    + 'if k == PAYMENTS_VIEW or (k not in NEVER_GRANTABLE and k not in ALIAS_V2))')
+    + 'if k in VIEW_ALONE or (k not in NEVER_GRANTABLE and k not in ALIAS_V2))')
 })
 
-describe('the two rows say what the server does', () => {
-  it('each is an info row (no control) in its own box, with the pinned sentence', () => {
-    const org = row('orgOverview')
-    const prog = row('programmeOverview')
-    expect([org?.box, org?.control.kind, org?.desc]).toEqual(['organisation', 'info', 'admin.permLayout.orgOverview.desc'])
-    expect([prog?.box, prog?.control.kind, prog?.desc])
-      .toEqual(['programme', 'info', 'admin.permLayout.programmeOverview.desc'])
-    expect(words('admin.permLayout.orgOverview.desc')).toBe('Opens with any switch on this tab.')
-    expect(words('admin.permLayout.programmeOverview.desc')).toBe(
-      'Every gift once any switch in these two boxes is on; otherwise only the gifts with cases assigned to them.')
-    for (const lang of [ms, ta] as const) {
-      expect(typeof lang.admin.permLayout.orgOverview.desc).toBe('string')
-      expect(typeof lang.admin.permLayout.programmeOverview.desc).toBe('string')
+describe('the Overviews open as the server says', () => {
+  it('TD-965 B2: there are no Overview rows, and their sentences are gone in all three languages', () => {
+    expect([row('orgOverview'), row('programmeOverview')]).toEqual([undefined, undefined])
+    expect(PERMISSION_LAYOUT.flatMap((b) => b.rows).filter((r) => r.control.kind === 'info')).toEqual([])
+    for (const lang of [en, ms, ta] as const) {
+      const layout = lang.admin.permLayout as Record<string, unknown>
+      expect([layout.orgOverview, layout.programmeOverview]).toEqual([undefined, undefined])
     }
   })
 

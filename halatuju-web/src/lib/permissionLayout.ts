@@ -50,6 +50,17 @@ const tri = (page: string, view = `${page}.view`, edit = `${page}.edit`): PermCo
 export const PAYMENTS_VIEW = ['payments', 'view'].join('.')
 /** S2 / M4a: the Payments switches that bring View; while one is on, the row is at least View. */
 export const PAYMENTS_BRING_VIEW: readonly string[] = ['payments_prepare', 'payments_check', 'payments_approve']
+/** TD-965 A3 / B2: Spending's View, stored by itself only without today's key `spending`, which stays the
+ *  stored form of "View and change" (the row's Change). */
+export const SPENDING_VIEW = ['spending', 'view'].join('.')
+/** The server's `VIEW_ALONE`: a View stored by itself only when none of today's keys that already mean it is
+ *  held, so while one of them is in the set the row reads at least View. */
+export const VIEW_BROUGHT_BY: Readonly<Record<string, readonly string[]>> = {
+  [PAYMENTS_VIEW]: PAYMENTS_BRING_VIEW, [SPENDING_VIEW]: ['spending'],
+}
+/** The server's `EDIT_ALIAS_OLD`: a Change's v2 spelling -> today's key that stores it. The row draws today's
+ *  key, so the v2 spelling (served as tickable) is never drawn on its own. */
+export const EDIT_STORED_AS: Readonly<Record<string, string>> = { [['spending', 'edit'].join('.')]: 'spending' }
 /** S4: View scholars (today's key `scholars`, the v2 `scholars.view`) and Manage scholar files. */
 export const SCHOLARS_VIEW = 'scholars'
 export const SCHOLARS_MANAGE = 'scholars.approve'
@@ -93,7 +104,9 @@ export const PERMISSION_LAYOUT: readonly PermBox[] = [
     { id: 'payments', name: 'admin.payments.title', desc: `${L}.payments.desc`,
       control: tri('payments', PAYMENTS_VIEW, 'payments_prepare'),
       subs: [oldSub('payments_check'), oldSub('payments_approve')] },
-    { id: 'spending', name: 'admin.spending.nav', desc: `${L}.spending.desc`, control: tri('spending') },
+    // TD-965 A3: View is `spending.view` (stored alone only without `spending`); Change is today's key.
+    { id: 'spending', name: 'admin.spending.nav', desc: `${L}.spending.desc`,
+      control: tri('spending', SPENDING_VIEW, 'spending') },
     { id: 'contracts', name: 'admin.contracts.title', desc: `${L}.contracts.desc`, control: tri('contracts') },
     { id: 'programmeSettings', name: 'admin.programme.config.nav', desc: `${L}.programmeSettings.desc`,
       control: tri('programmes') },
@@ -104,6 +117,17 @@ export const PERMISSION_LAYOUT: readonly PermBox[] = [
 export const SWITCH_ALSO: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   PERMISSION_LAYOUT.flatMap((b) => b.rows.flatMap((r) => (r.subs ?? [])
     .flatMap((s) => (s.also ? [[s.key, s.also] as const] : [])))))
+
+/** TD-965 B2: where the layout places a key — its row, and the three-way's `view` or `edit`, or the row's
+ *  extra switch (`sub`). Null for a key it does not place, or one placed only as a switch's `also`. */
+export type LayoutPlace = { row: PermRow; at: 'view' | 'edit' } | { row: PermRow; at: 'sub'; sub: PermSub }
+const PLACES: ReadonlyMap<string, LayoutPlace> = new Map<string, LayoutPlace>(PERMISSION_LAYOUT
+  .flatMap((b) => b.rows).flatMap((row) => {
+    const at: [string, LayoutPlace][] = row.subs?.map((sub) => [sub.key, { row, at: 'sub', sub }]) ?? []
+    if (row.control.kind === 'tri') at.unshift([row.control.view, { row, at: 'view' }], [row.control.edit, { row, at: 'edit' }])
+    return at
+  }))
+export const layoutPlace = (key: string): LayoutPlace | null => PLACES.get(key) ?? null
 
 /** The keys a row's own control drives (not its sub-items). */
 export function controlKeys(c: PermControl): string[] {
