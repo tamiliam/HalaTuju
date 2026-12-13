@@ -11226,3 +11226,103 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-NEW-req87-vocab-bc-not-own] The replay vocabulary engine does not know the new coach code `bc_not_own` - low
 
 **Raised 2026-12-10 (request #87, kept out of scope by the lead).** `eval/replay/vocab_engine.py` was not regenerated for the new coach code `bc_not_own` (`income_engine/advice.py`, `help_engine.py`), so its hash is behind. A replay or lens run that groups by coach code will list `bc_not_own` as unknown until the file is regenerated. Fix: regenerate `vocab_engine.py` in a lead-owned change, then check that the replay tests still pass.
+
+### [TD-NEW-waiting-cert-edge-cases] Income card: birth-certificate waiting edge cases - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** (F1) Both reads of a birth certificate fail through our error and the name clearly mismatches: the chip goes red and is held until the hourly sweep re-reads; `_v12_waiting` (`doc_chips_income.py:141`) does not see raw OCR text in `vision_error` as a service error. (F2) The process dies between the two certificate reads (`vision_run_at` set, `vision_fields` empty): the card waits for ever. (F3) A certificate marked `not_birth_certificate` with `vision_run_at` empty waits for ever. (F6) `reprocess_failed` / `reprocess_attempted` certificates go red and are never read again; the key document does not say what to do when we stop trying, so an owner rule is needed. (F7) A really blank IC is red and also `waiting=True`. (F8) An unread certificate's Father chip gives reason `no_father`. A mother's link also waits past 72 h. Counted 13 Dec: 336 live certificates, none in F1, F2 or F3. Owner decided 13 Dec: accept, fix at the audit.
+
+### [TD-NEW-ask-new-ic-when-our-read-failed] After submit we ask for a new father IC when our own read failed (F4) - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** After submit we ask for a new father IC (`earner_ic_unreadable`) when OUR read failed, not the student's upload. Live today. 5 live parent ICs have a `vision_error`, 2 of them on open cases. Owner decided 13 Dec: accept, fix at the audit.
+
+### [TD-NEW-coach-says-mismatch-while-cert-waits] Coach advice says mismatch while the certificate is still waiting (F5) - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** The advice `income_relationship_mismatch` is given while the card is waiting for the certificate read. Live today. Owner decided 13 Dec: accept, fix at the audit.
+
+### [TD-NEW-wrong-kind-cert-with-failed-read-waits] A wrong-kind certificate with a failed read lifts a red father link - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** A wrong-kind certificate whose field read failed on our side lifts a red father link for up to 72 h.
+
+### [TD-NEW-bc-father-chip-not-compared-with-father-ic] The certificate's Father chip is not compared with the father's IC when the name has no marker - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** The certificate's Father chip takes only the text after bin, binti, a/l, a/p, anak etc. in the typed student name (`income_engine/doc_checks.py:121`). With no marker nothing is compared and the chip is grey (`no_ref`), even when the father's IC on file has the same name and number (case 484). The Mother chip uses her IC. **Fix:** with no marker, compare with the father's IC, name and IC number. Keep the rule that the father row never blocks. Display only: no points, no block.
+
+### [TD-NEW-flagged-birth-cert-names-still-used] A birth certificate flagged as doubtful still supplies names for the parent link - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** A birth certificate flagged as doubtful still supplies names for the parent link. Live does it too (cases 345, 389, 479, 989).
+
+### [TD-NEW-household-size-card-hides-who-was-counted] The household size ask does not show who was counted (bug) - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Found from case 1047: the household size ask does not show who was counted.
+
+### [TD-NEW-ask-without-upload-button-after-decline] An ask stays open with no upload button after a decline (bug) - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Found from case 1047: after a decline an ask stays open with no upload button.
+
+### [TD-NEW-elder-sibling-words-retired] The words "Elder brother/sister" are still shown - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** "Elder brother" and "Elder sister" are still shown in `services/query_item_titles.py`, `views/help.py` and the message files.
+
+### [TD-NEW-one-ask-two-ics] One ask names two people and has a blank person tag - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** One ask names two people and has a blank person tag; one upload cannot answer it (cases 323, 1225).
+
+### [TD-NEW-ic-pdf-refused-not-its-header] Our PDF safety check refuses some IC PDFs - high
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Our PDF safety check refuses some IC PDFs (cases 548, 724, 995, 1028, 1093, 1225). Owner decided 13 Dec: the case 1225 family IC upload bug is FIRST at the audit.
+
+### [TD-NEW-ic-refused-shown-as-unreadable] A refused IC PDF is shown to the student as unreadable - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** When our PDF safety check refuses an IC PDF, the student is told "unreadable" (cases 548, 724, 995, 1028, 1093, 1225). Goes with TD-NEW-ic-pdf-refused-not-its-header.
+
+### [TD-NEW-wizard-optional-bc-never-drawn] The wizard never draws the optional birth certificate - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** `incomeRequirements` adds an optional birth certificate for an unmarked name, but `IncomeSalaryRoute.tsx` never draws it.
+
+### [TD-NEW-child-parent-link-without-marker] No system links a child to a parent when the name has no marker and there is no certificate - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** No system links a child to a parent when the name has no marker and there is no certificate. Part of the Check 2 renewal (owner 13 Dec).
+
+### [TD-NEW-check2-audit-and-upgrade] Check 2 audit and upgrade - medium
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** The full Check 2 card, all evidence, graded on agreement with reviewers. Audit item (owner).
+
+### [TD-NEW-str-near-miss-name-words] STR name check: near-miss name words - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Raised at the last Income card review; no further facts recorded.
+
+### [TD-NEW-str-many-names-in-one-field] STR name check: many names in one field - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Seen in case 249.
+
+### [TD-NEW-near-miss-ic-one-digit] Near-miss IC number, one digit out - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Seen in case 679.
+
+### [TD-NEW-bc-child-side-unread-not-red] Birth certificate child side unread is not red - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Seen in case 27.
+
+### [TD-NEW-payslip-too-old] A payslip that is too old has no verdict code - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** The payslip-too-old case has no verdict code.
+
+### [TD-NEW-support-letter-period-not-monthly] Support letter period is not monthly - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** A support letter whose period is not monthly is not handled.
+
+### [TD-NEW-typed-figure-against-letter-amount] Typed figure differs from the letter amount - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** The typed figure and the letter amount can differ; nothing compares them.
+
+### [TD-NEW-stale-comments-family-earners-advice] Stale comments in family_earners.py and advice.py - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Stale comments: `family_earners.py:273` and `advice.py:91-95`.
+
+### [TD-NEW-tests-over-600-lines] Two test files are over 600 lines - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** `test_ai_outage.py` and `test_third_route_s3.py` are over 600 lines.
+
+### [TD-NEW-consent-wording-lows] Consent wording lows - low
+
+**Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** `documentsTab.consentBlocker.reason_income_amount_unreadable` starts with a capital letter; the `need.any.check` wording; "bursary's limit" against "programme's limit".
