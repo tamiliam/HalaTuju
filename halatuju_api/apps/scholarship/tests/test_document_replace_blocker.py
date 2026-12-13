@@ -185,6 +185,8 @@ class TestEveryGateCodeOpensASlot(TestCase):
     def test_e_an_unsigned_income_letter_opens_its_own_slot(self, *_):
         app, client = self._app(income_route='salary', income_earner='', income_working_members=['father'],
                                 income_declared={'father': 800})
+        app.profile.name = 'Placeholder Student bin Other Person'   # W1: a name with no father leaves the link grey before submit; a clear mismatch still blocks
+        app.profile.save()
         self._father_ic(app, _FATHER.upper())
         create_document(application=app, doc_type='income_support_doc', household_member='father',
                         storage_path='t/isd', vision_run_at=timezone.now(), vision_fields={

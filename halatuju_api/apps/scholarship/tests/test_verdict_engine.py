@@ -701,7 +701,12 @@ class TestIncomeSalary(_Base):
         # Key document v1.3, lines 483-536: a father with no birth certificate is proved by the name link (one
         # tie, weight 2). A name with no patronymic proves nothing: the Relationship chip is red = 6 = Can't
         # verify, because he can upload a birth certificate instead (was Unsure).
-        self.assertEqual(f['status'], 'gap')
+        # Request #90 W1 (owner 2026-12-13): BEFORE submit nobody can judge a name with no father's name, so the
+        # link is grey, costs nothing and does not stop her. AFTER submit it is red, as above.
+        self.assertEqual(f['status'], 'verified')
+        self.app.profile_completed_at = timezone.now()
+        self.app.save()
+        self.assertEqual(_facts(self.app)['income']['status'], 'gap')
 
 
 # ── Pathway ──────────────────────────────────────────────────────────────────
