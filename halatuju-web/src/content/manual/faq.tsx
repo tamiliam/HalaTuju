@@ -206,11 +206,27 @@ export const FAQ: Record<Audience, QA[]> = {
     {
       q: <>What can an <strong>organisation admin</strong> do, and what stays with the role?</>,
       a: <>Like everyone else, what you can do is your <strong>permissions</strong>, set on your page by the
-        platform team. Three stay with your role and are never given to anyone: changing your team&rsquo;s
-        permissions, paying the platform bill, and approving requests that use paid hours. Payments come with
-        the role until they move to permissions: you start payment runs and approve one when nobody else can,
-        but you never prepare one. You give cases to reviewers and nudge them, never to yourself, and you can
-        only give somebody a permission you hold yourself.</>,
+        platform team. Your powers can be given to other staff (each is tagged <em>Can be given</em> on your
+        card). Only two stay with your role and are never given to anyone: the payment fallback, and inviting an
+        Admin. Payments come with the role until they move to permissions: you start payment runs and approve one
+        when nobody else can, but you never prepare one. You give cases to reviewers and nudge them, never to
+        yourself, and you can only give or take away a permission you hold yourself.</>,
+    },
+    {
+      q: <>What do <strong>No access</strong>, <strong>View</strong> and <strong>View and change</strong> mean on a
+        person&rsquo;s Permissions tab?</>,
+      a: <>Every page row has these three choices. <em>View</em> opens the page to read; <em>View and change</em>
+        lets the person act on it (and brings View with it). A page&rsquo;s actions answer to that page&rsquo;s own
+        permission. <strong>Mentoring</strong> is one switch under Scholars: it lets the person manage mentoring on
+        the scholars&rsquo; files, and needs <em>View scholars</em>.</>,
+    },
+    {
+      q: <>What can somebody do on <strong>Team</strong> with View, and with View and change?</>,
+      a: <>With <strong>View</strong> they open all six tabs (Members, Admins, Reviewers, Mentors, Emails and
+        Terms) and can read everything but change nothing. With <strong>View and change</strong> they can add and
+        remove reviewers and mentors, edit the wording on the Emails tab, and suspend or delete Members who hold no
+        role. Inviting a mentor, or revoking a mentor&rsquo;s invitation, is on <strong>Invitations</strong> (View
+        and change); that page opens with Invitations View and Team View.</>,
     },
     {
       q: <>Why can&rsquo;t I switch off <strong>Review assigned students</strong> for somebody?</>,
@@ -265,7 +281,8 @@ export const FAQ: Record<Audience, QA[]> = {
         the <em>organisation layout</em> &mdash; set it from Customise on the Overview with no gift chosen; it
         is the starting point for every such gift. To send a gift back to the organisation layout, press
         <strong> Use the organisation layout</strong> in Customise (it appears only when the gift has its
-        own). A reviewer&rsquo;s own cases and a QC&rsquo;s queue are not panels &mdash; they cannot be switched off. If you switch off every panel a colleague could see,
+        own). Customise needs <strong>Settings Change</strong>, for the organisation Overview and for a
+        gift&rsquo;s alike. The organisation Overview itself is open to all staff. A reviewer&rsquo;s own cases and a QC&rsquo;s queue are not panels &mdash; they cannot be switched off. If you switch off every panel a colleague could see,
         their Overview says so rather than showing an empty page. (The platform team, looking across every
         organisation, has to open a gift before Customise appears.)</>,
     },
