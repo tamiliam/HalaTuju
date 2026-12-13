@@ -141,7 +141,7 @@ function Words({ name, desc, changed, locked, note }: {
         {changed && <ChangedPill />}
       </div>
       <div className="text-[13px] text-ground-500">{desc}</div>
-      {note && <div className="text-xs text-ground-500" data-testid="perm-brought-note">{note}</div>}
+      {note && <div className="text-xs text-ground-500" data-testid="perm-needs-view-note">{note}</div>}
     </div>
   )
 }

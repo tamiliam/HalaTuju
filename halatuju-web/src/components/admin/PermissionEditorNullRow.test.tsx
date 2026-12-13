@@ -6,7 +6,7 @@
  * says it is not custom (`custom: false`), so Reset has nothing to do, from the whole tab and from the
  * Admins table alike, until somebody changes a switch. (Sprint M2d, D6: there is no "Custom" chip at all.)
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import PermissionEditor from './PermissionEditor'
 import * as api from '@/lib/admin-api/admins'
 
@@ -44,6 +44,11 @@ const NULL_ADMIN: api.StaffPermissionsView = {
   table_presets: { admins: ['see_all', 'scholars', 'spending', 'payments_prepare', ...ADMIN_V2], reviewers: ['review'] },
 }
 
+/** TD-965 B2: a page row's three-way, named by the sidebar's label (Applications), and one of its options. */
+const APPLICATIONS = 'admin.scholarship.nav'
+const radio = (row: string, l: 'none' | 'view' | 'edit') => within(screen.getByRole('radiogroup', { name: row }))
+  .getByRole('radio', { name: `admin.permEditor.level.${l}` }) as HTMLButtonElement
+
 async function open(view: api.StaffPermissionsView, table?: 'admins') {
   mockApi.getStaffPermissions.mockResolvedValue(view)
   render(<PermissionEditor adminId={view.id} name={view.name} token="tok" table={table} />)
@@ -71,7 +76,7 @@ for (const [label, view] of [['a NULL finance row', NULL_FINANCE], ['a NULL admi
 
 it('a NULL finance row has something to reset once a switch is changed, as the server will then say', async () => {
   await open(NULL_FINANCE)
-  fireEvent.click(screen.getByRole('switch', { name: 'admin.scholarship.nav' }))     // M2d: Applications
+  fireEvent.click(radio(APPLICATIONS, 'view'))            // TD-965 B2: Applications, View (today's key `see_all`)
   await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenCalledWith(7,
     ['payments_approve', 'see_all'], true, { token: 'tok' }))
   expect((screen.getByTestId('perm-reset') as HTMLButtonElement).disabled).toBe(false)
