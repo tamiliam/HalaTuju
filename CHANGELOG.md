@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: TD-965 sprint Phase B2c - the Guide and FAQ match the givable powers (2026-12-13, not live)
+
+- Two powers stay with the organisation admin (the payment fallback, Invite an Admin), not three; new Guide and FAQ lines for the three-way rows, the Mentoring switch, the Team page rule and Overview Customise on Settings Change. The permissions section of the organisation admin chapter moved to `orgAdminPermissionsSection.tsx` to hold the 600-line cap. The Guide is English only by design.
+
+### feat: TD-965 sprint review round 1 - Team View opens the Team page; Invitations keeps its own door; the editor keeps View (2026-12-13, not live)
+
+- **Team View alone opens the Team page** and its six tabs, read-only; Team Change acts. The Invitations page keeps its own door (Invitations View + Team View); inviting a mentor and revoking a mentor's invitation stay on Invitations Change.
+- **Editor:** turning off an approval that brings View no longer drops the View level.
+- Tests: Team View door tests both ways, Overview Customise on the Settings door both ways.
+
+### feat: TD-965 sprint Phase B2 (web) - three-way rows, Mentoring switch, Can be given tags, the Spending row (2026-12-13, not live)
+
+- The Permissions editor's page rows are No access / View / View and change (View not sent twice); the Mentoring switch sits under Scholars (needs Scholars View); each power shows "Can be given" or "Organisation admin only", with an Invite an Admin line; Spending has View and View and change; ceiling locks work on the three-way rows. Words and layout rows in `permissionLayout.ts`; Pages and NullRow suites updated.
+
+### feat: TD-965 sprint Phase B2 (server) - the Mentors list on Team View; migration 0108 (2026-12-13, not live)
+
+- The Team page's Mentors list follows Team View. **Migration `0108`** (additive data, reversible) stores `mentoring.edit` for the one staff holder who had `mentoring.view` without it, one audit row per row changed, so nobody loses anything.
+
 ### feat: TD-965 sprint Phase B1 - the web's Spending, Team and Settings gates follow the split doors; Overview money on Spending View (2026-12-13, not live)
 
 - **Spending:** the menu row opens on `spending_read`; the page guard reads the served `page_keys`. Correcting a category and the shop flag's note / Clear / Save show only for `spending_write`; a View holder sees categories as text and the flag log read-only (Close).

@@ -9,14 +9,14 @@ below exactly.
 | Page | View | Change | Extra switches |
 |------|------|--------|----------------|
 | Organisation Overview | none: open to every staff login (owner, 13 Dec 2026) | layout: `settings.edit` | |
-| Team | `team.view` | `team.edit` (new, A1; doors A2) | |
+| Team | `team.view` (opens all six tabs, read-only) | `team.edit` (new, A1; doors A2) | |
 | Usage & Billing | `billing.view` | `billing.edit` (general; no door today) | `billing.approve` (new: pay the bill) |
 | Requests | `requests.view` | `requests.edit` | `requests.approve` (now givable) |
 | Sponsors | `sponsors.view` | `sponsors.edit` | `sponsors.approve`, `sponsors.check`, `sponsors.platform_approve` (new) |
 | Organisation Settings | `settings.view` (new) | `settings.edit` | |
 | Programme Overview | none: per-section gates (owner, 13 Dec 2026) | | |
 | Applications | `see_all` | `students.edit` | `students.approve`, `students.manage` |
-| Scholars | `scholars` | `scholars.approve` | `award_withdraw_request`, `award_withdraw_approve` |
+| Scholars | `scholars` | `scholars.approve` | `award_withdraw_request`, `award_withdraw_approve`, `mentoring.edit` (B2: the one Mentoring switch; brings `mentoring.view`; needs Scholars View) |
 | Payments | `payments.view` | `payments_prepare` | `payments_check`, `payments_approve` |
 | Spending | `spending.view` (A3) | `spending.edit` (A3) | |
 | Programme Settings | `programmes.view` (new) | `programmes.edit` | |
@@ -108,6 +108,24 @@ on Spending View) was answered yes and built in B1.
 - Left on purpose: `profileCards.ts` money / named perms keep the old `spending` key (they mean the money power,
   i.e. Change); `staffPermissions.ts` mirrors the server catalogue, which keeps the old key.
 
+## Phase B2 — the editor's three-way rows, Mentoring, given tags (done, branch perm-powers, 13 Dec 2026, not live)
+
+- **Server (B2):** the Mentors list on the Team page follows Team View (was the mentor switches). Migration
+  `0108` stores `mentoring.edit` for the one staff holder who had `mentoring.view` without it, so nobody loses
+  anything (additive, reversible, one audit row per row changed).
+- **Web (B2):** every page row in the Permissions editor is No access / View / View and change; the Mentoring
+  switch sits under Scholars (stores `mentoring.edit`, which brings `mentoring.view`, and needs Scholars View);
+  the card shows "Can be given" tags per power, "Organisation admin only" for the payment fallback and inviting an
+  Admin, and an Invite an Admin line; Spending has View and View and change (View alone stored as `spending.view`);
+  the ceiling applies both ways (a holder cannot give or take away a key they do not hold).
+- **Review round 1:** Team View alone opens the Team page and its six tabs (Members, Admins, Reviewers, Mentors,
+  Emails, Terms), read-only; Team Change adds and removes existing people at the tables, edits the Emails wording
+  and suspends or deletes Members with no role. Inviting a mentor and revoking a mentor's invitation stay on
+  Invitations Change; the Invitations page keeps its own door (Invitations View + Team View). The editor keeps View
+  when an approval switch that brings it is turned off. Org-admin power keys are stripped from org admins
+  (`staff_permissions_admin.plan_change`), so removing an org admin's powers also removes mentor management.
+- Customising either Overview (organisation, or a programme's) follows Settings Change (`settings.edit`).
+
 ## Phase A4 — docs and the guide
 
 Reviewer Guide / FAQ in the same change as any visible switch; role matrix; the web's `permissionLayout.ts`
@@ -115,8 +133,8 @@ rows (Phase B).
 
 ## Open questions
 
-1. Writing the bill-to moved with paying the bill to `billing.approve`. Is writing where the bill goes a "general
-   change" (`billing.edit`) instead?
+1. (Settled: A2 moved the bill-to back to `billing.edit`; paying the bill, declaring a payment, stays on
+   `billing.approve`.)
 2. `sponsors.platform_approve` lets a team member vet any sponsor ACCOUNT platform-wide (a sponsor belongs to no
    organisation, D6), as an organisation admin can. It still needs `sponsors.approve` beside it.
 3. (Closed 13 Dec 2026: no Overview keys, so no second migration.)
