@@ -112,7 +112,10 @@ class InvitationsPageMentorActions(_People):
         self.assertEqual(PartnerAdmin.objects.get(mentor=self.mentor).name, 'Test Mentor')
         r = authed_client(self.editor).patch(f'{MENTORS}{self.mentor.pk}/', {'name': 'Renamed'}, format='json')
         self.assertEqual(r.status_code, 200, r.content[:300])
-        self.assertNotIn(self.act(self.editor, 'deactivate').status_code, (403, 404))
+        # TD-965 R2: a mentor holds a role, so Team Change without org-admin powers may not suspend one
+        # (owner: Team Change suspends only members who hold no role); the org admin still may.
+        self.assertEqual(self.act(self.editor, 'deactivate').status_code, 404)
+        self.assertNotIn(self.act(self.lead, 'deactivate').status_code, (403, 404))
 
     def test_the_invitations_mentor_tab_says_manageable_by_invitations_change(self):
         for who, may in ((self.inviter, True), (self.lead, True)):

@@ -29,17 +29,39 @@ PROGRAMME_STAFF_ROLES = {'reviewer', 'admin', 'org_admin', 'member', *_LEFTOVER}
 _DELETABLE_ROLES = {'admin', 'org_admin', 'reviewer', 'member', *_LEFTOVER}   # M1a: + member
 
 
-def _deletable_now(caller, target, work=None):
+def holds_no_role(target, invitations=None):
+    """TD-965 review round 2: does ``target`` hold NO role? A `member` ("No group": no `admin` / `reviewer`
+    membership, no Admins or Reviewers seat, not mentoring now; read as if active, `staff_tables.seated`), never a
+    mentor's own login, never a super. A never-signed-in invitee is judged by its INTENDED role (`intended_role`;
+    ``invitations``: its preloaded rows, as `manageable_as_invited`). A retired leftover label (finance, qc) holds one."""
+    if target is None or target.is_super or target.is_mentor:
+        return False
+    if (intended_role(target, invitations=invitations) or staff_tables.BARE_ROLE) != staff_tables.BARE_ROLE:
+        return False
+    return not staff_tables.tables(staff_tables.seated(target))
+
+
+def may_suspend_or_delete(caller, target, invitations=None):
+    """TD-965 review round 2 (owner, 12 Dec: Team Change "should be able to suspend/delete Members who do not hold
+    any role"): the extra limit on Suspend, Restore and Delete, ONLY for a caller acting through `team.edit` alone
+    (`staff_tables.team_edit_only`): the target must hold no role (`holds_no_role`). Organisation admins and supers:
+    True (their fence is unchanged). Asked beside the fence, never inside it, so Team Change's other actions
+    (a table's Add and Remove, a mentor's Remove) keep the plain fence. No query for anyone else."""
+    return not staff_tables.team_edit_only(caller) or holds_no_role(target, invitations)
+
+
+def _deletable_now(caller, target, work=None, invitations=None):
     """Whether ``caller`` may DELETE ``target`` outright, rather than only revoke them.
 
-    Three conditions, all required, and each is refused again by `AdminDeleteView`:
+    Four conditions, all required, and each is refused again by `AdminDeleteView`:
       * the caller may manage them at all (`_staff_target_manageable`);
+      * TD-965 review round 2: a Team Change holder only a target with no role (`may_suspend_or_delete`);
       * the role is a programme-staff one (`_DELETABLE_ROLES`; reviewers and QC since D6, 2026-11-08);
       * they have done NO recorded work (`staff_footprint`).
     """
     from .views_admin import scholarship_staff   # lazy: views_admin re-exports this module
     staff_footprint, _ = scholarship_staff()
-    if not _staff_target_manageable(caller, target):
+    if not _staff_target_manageable(caller, target) or not may_suspend_or_delete(caller, target, invitations):
         return False
     if target.is_super or target.role not in _DELETABLE_ROLES:
         return False

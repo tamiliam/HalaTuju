@@ -214,10 +214,11 @@ def _delete_fields(caller, mentor, login, staff, footprints):
     """Sprint T2 (D6): `work` (the login's footprint, `{}` for none), `deletable` — a PURE mentor this caller
     manages, with no work and (TD-616, sprint S1) in no group, `mentor_invite`'s `in_a_group` — and `delete_never`
     (review N2): never for a staff mentor (deleted from Team, where mentoring is work), no login, or one not managed."""
-    from apps.courses import staff_tables
+    from apps.courses import public as courses_public, staff_tables
     from .. import mentor_invite
     work = footprints.get(login.pk, {}) if login is not None else {}
-    never = login is None or staff or not mentor_invite.team_manageable(caller, mentor)   # TD-965 A2
+    never = (login is None or staff or not mentor_invite.team_manageable(caller, mentor)   # TD-965 A2
+             or not courses_public.may_suspend_or_delete(caller, login))   # R2: Team Change, never a mentor
     in_group = bool(login is not None and staff_tables.groups_to_leave(login))
     return {'work': work, 'deletable': not never and not work and not in_group, 'delete_never': never}
 
@@ -335,6 +336,8 @@ class AdminMentorsView(_MentorsBase):
         # T3: the Team -> Mentors table's own columns ride on the same rows (`team=True`).
         rows = mentor_rows(admin, list(staff_mentor.without_mentored_before_joining(   # S1b, owner 23 Nov
             scope.filter(users__isnull=False)).select_related('organisation').order_by('id')), team=True)
+        from .. import surface_gates   # TD-965 R2: a never-signed-in mentor lives on Invitations, for its readers only
+        rows = rows if surface_gates.may_read_invitations(admin) else [r for r in rows if r['signed_in']]
         rows.sort(key=lambda r: (r['name'] or '').lower())
         counts = {s: 0 for s in mentor_invite.STATUSES}
         for r in rows:
@@ -405,6 +408,8 @@ class AdminMentorView(_MentorsBase):
             return err
         from apps.courses import public as courses_public
         from .. import mentor_archive
+        if not courses_public.may_suspend_or_delete(admin, login):   # TD-965 R2: Team Change never deletes a mentor
+            return _error('not_found', status.HTTP_404_NOT_FOUND)
         try:   # M1a: `{"archive": true}` archives a mentor with records (`mentor_archive`); else today's
             refusal, detail = ((courses_public.archive_asked(request.data) and mentor_archive.archive(admin, mentor, login))
                                or mentor_invite.delete_mentor(admin, mentor, login))

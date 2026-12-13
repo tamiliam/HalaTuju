@@ -5,11 +5,18 @@ import logging
 from rest_framework import status
 from rest_framework.response import Response
 
+from apps.courses import public as courses_public
+
 from .mentors import _MentorsBase, mentor_rows
 from .source_users import _error
 
 # ⚠ THE PACKAGE'S name, never `__name__` — an audit line must stay on the scrape metric (H11).
 logger = logging.getLogger('apps.scholarship.views_admin')
+
+#: TD-965 review round 2 (owner: Team Change suspends and deletes only a member who holds no role): the actions
+#: that switch a mentor login off or back on. A mentor holds a role, so a `team.edit`-alone holder gets 404 on these
+#: (`staff_fence.may_suspend_or_delete`); their Remove (to "No group") and a staff mentor's Stop / Resume stay open.
+ENDS = ('deactivate', 'reactivate')
 
 
 class AdminMentorActionView(_MentorsBase):
@@ -32,6 +39,8 @@ class AdminMentorActionView(_MentorsBase):
         admin, mentor, login, err = self._target(request, pk)
         if err:
             return err
+        if action in ENDS and not courses_public.may_suspend_or_delete(admin, login):
+            return _error('not_found', status.HTTP_404_NOT_FOUND)   # TD-965 R2: Team Change never ends a mentor
         staff = login is not None and login.is_staff_mentor
         if staff != (action in self.STAFF_ACTIONS):
             return _error('staff_mentor' if staff else 'not_staff', status.HTTP_400_BAD_REQUEST)
