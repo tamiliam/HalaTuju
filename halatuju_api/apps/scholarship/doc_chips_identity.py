@@ -223,8 +223,10 @@ def v11_parent_ic_rows(doc, c, officer=False, informal=False):
       red); it is scored once, here.
     - Wrong card: AMBER 'wrong_card', as today.
     - Relationship (officer, as today: no Type chip, not a wrong card, a father / brother / sister): the name
-      link (``_v12_link_row``). For a father with a birth certificate, the certificate's chip is the one the
-      card uses (``doc_chips_relationship``), the better of the two papers."""
+      link (``_v12_link_row``). A father's card with an AMBER Type (``suspect``) whose name was read is judged
+      too: the Type costs its own weight, and the link is never counted as a missing document on top (W1). For
+      a father with a birth certificate, the certificate's chip is the one the card uses
+      (``doc_chips_relationship``), the better of the two papers."""
     gf, cap, rows = _type(doc)
     readable = _truthy(_get(c, 'readable'))
     wrong = wrong_card(c)
@@ -247,6 +249,8 @@ def v11_parent_ic_rows(doc, c, officer=False, informal=False):
         else:
             w = _v12_proof_word(c, display, raw)
             rows.append((key, _PROOF.get(w, 'unknown'), w or '', False))
-    if officer and gf is None and not wrong and _word(_get(c, 'member')) in _PATRONYMIC_MEMBER:
+    member = _word(_get(c, 'member'))
+    doubtful_father = member == 'father' and gf is not None and gf['status'] == 'partial' and _trim(_get(c, 'name'))
+    if officer and (gf is None or doubtful_father) and not wrong and member in _PATRONYMIC_MEMBER:
         rows.append(_v12_link_row(doc, c))
     return rows

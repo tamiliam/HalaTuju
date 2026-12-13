@@ -1,0 +1,118 @@
+"""Request #90 W1: a father's IC that reads as doubtful (``suspect``, amber Type) and no birth certificate.
+
+The IC costs its amber Type (2 points) and nothing more: the father's name link is judged from the names, the
+same way as on a clean card. It used to be counted as a missing document (12 points) on top of the Type, so the
+student was blocked even when the names match. Another kind of document, and a card whose name was not read, keep
+their red result. Synthetic people only."""
+from apps.scholarship.fact_bands import PROBABLE, UNVERIFIABLE
+from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.tests.test_req90_check1_one_earner import WHO
+from apps.scholarship.tests.test_req90_w1_unjudged_father import (GREEN, GREY, MISMATCH, NO_MARKER, RED, ROUTES,
+                                                                  SIBLING, UnjudgedFatherBase)
+
+#: The student's names by what they say about RAMAN A/L SIVA.
+MATCH = ('ANIS A/P RAMAN', 'ARJUN A/L RAMAN', 'AISYAH BINTI RAMAN', 'ARIF BIN RAMAN')
+CLEAR_MISMATCH = 'ANIS A/P GOPAL'
+UNMARKED = (NO_MARKER, 'ANIS ANAK GOPAL', 'ANIS AK GOPAL', 'ANIS BT GOPAL', 'ANIS BTE GOPAL')
+#: Every stored word that gives the amber Type chip on an IC (``genuineness.bands.canonical_status``).
+AMBER = ('suspect', 'low_confidence')
+
+
+class SuspectFatherIcBase(UnjudgedFatherBase):
+    def with_ic(self, status='suspect', member='father', more=None, **kw):
+        """``family`` with this genuineness status stored on the earner's IC."""
+        app = self.family(earner=member, **kw)
+        ApplicantDocument.objects.filter(application=app, doc_type='parent_ic', household_member=member).update(
+            vision_fields={'authenticity': {'status': status}}, **(more or {}))
+        return type(app).objects.get(pk=app.pk)
+
+    def found(self, app):
+        return sorted((i['chip'], i['state']) for i in self.note(app)['found'])
+
+
+class SuspectFatherIcTests(SuspectFatherIcBase):
+    def test_names_that_match_cost_the_type_only(self):
+        for route in ROUTES:
+            for name in MATCH:
+                for submitted in (False, True):
+                    with self.subTest(route=route, name=name, submitted=submitted):
+                        app = self.with_ic(name=name, route=route, submitted=submitted)
+                        self.assertNotIn(MISMATCH, self.codes(self.assertCard(app, PROBABLE, 2)))
+                        self.assertEqual((self.scored(app), self.panel(app)), (('parent_ic', GREEN), [GREEN]))
+                        self.assertEqual(self.found(app), [('type', 'amber')])
+                        if not submitted:
+                            self.assertMayGoOn(app)
+
+    def test_every_amber_word_is_the_same(self):
+        for status in AMBER:
+            with self.subTest(status=status):
+                self.assertCard(self.with_ic(status, name=MATCH[0]), PROBABLE, 2)
+
+    def test_a_clear_mismatch_is_red_and_blocks(self):
+        for route in ROUTES:
+            for submitted in (False, True):
+                with self.subTest(route=route, submitted=submitted):
+                    app = self.with_ic(name=CLEAR_MISMATCH, route=route, submitted=submitted)
+                    self.assertCard(app, UNVERIFIABLE, 8)
+                    self.assertEqual((self.scored(app), self.panel(app)), (('parent_ic', RED), [RED]))
+                    self.assertEqual(self.found(app), [('relationship', 'red'), ('type', 'amber')])
+                    if not submitted:
+                        self.assertHeld(app)
+
+    def test_a_link_nobody_can_judge_is_grey_before_submit(self):
+        for route in ROUTES:
+            for name in UNMARKED:
+                for bc in (None, SIBLING):
+                    with self.subTest(route=route, name=name, bc=bool(bc)):
+                        app = self.with_ic(name=name, route=route, bc=bc)
+                        self.assertNotIn(MISMATCH, self.codes(self.assertCard(app, PROBABLE, 2)))
+                        self.assertEqual((self.scored(app), self.panel(app)), (('parent_ic', GREY), [GREY]))
+                        self.assertEqual(self.found(app), [('type', 'amber')])
+                        self.assertMayGoOn(app)
+
+    def test_a_link_nobody_can_judge_is_red_after_submit(self):
+        for route in ROUTES:
+            for name in UNMARKED:
+                with self.subTest(route=route, name=name):
+                    app = self.with_ic(name=name, route=route, submitted=True)
+                    self.assertCard(app, UNVERIFIABLE, 8)
+                    self.assertEqual((self.scored(app), self.panel(app)), (('parent_ic', RED), [RED]))
+
+    def test_her_own_certificate_still_proves_the_link(self):
+        app = self.with_ic(bc=((NO_MARKER, '030303-14-0211'), WHO['father']))
+        self.assertCard(app, PROBABLE, 2)
+        self.assertEqual(self.scored(app), ('birth_certificate', GREEN))
+
+
+class UnchangedTests(SuspectFatherIcBase):
+    """These had the same result before the fix."""
+
+    def points(self, app):
+        fact = self.fact(app)
+        return fact['band'], fact['points']
+
+    def test_another_kind_of_document_stays_red(self):
+        for status in ('wrong_type', 'not_an_ic', 'not_ic'):
+            for name in (MATCH[0], NO_MARKER):
+                for submitted in (False, True):
+                    with self.subTest(status=status, name=name, submitted=submitted):
+                        app = self.with_ic(status, name=name, submitted=submitted)
+                        self.assertEqual(self.points(app), (UNVERIFIABLE, 24))
+                        self.assertEqual(self.panel(app), [])
+                        if not submitted:
+                            self.assertHeld(app)
+
+    def test_a_card_whose_name_was_not_read_stays_red(self):
+        for submitted in (False, True):
+            with self.subTest(submitted=submitted):
+                app = self.with_ic(name=MATCH[0], submitted=submitted, more={'vision_name': ''})
+                self.assertEqual(self.points(app), (UNVERIFIABLE, 20))
+                self.assertEqual(self.panel(app), [])
+
+    def test_a_brother_and_a_mother_are_as_before(self):
+        """A sibling's link is worth 0; a mother still owes the birth certificate (12) on top of the Type (2)."""
+        for member, want in (('brother', (PROBABLE, 2)), ('mother', (UNVERIFIABLE, 14))):
+            for submitted in (False, True):
+                with self.subTest(member=member, submitted=submitted):
+                    app = self.with_ic(member=member, name=MATCH[0], submitted=submitted)
+                    self.assertEqual(self.points(app), want)
