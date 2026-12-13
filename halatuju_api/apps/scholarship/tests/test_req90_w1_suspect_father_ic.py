@@ -7,12 +7,15 @@ their red result. A card or a birth certificate OUR side has not read yet gives 
 line 95). Synthetic people only."""
 import time
 
-from apps.scholarship.fact_bands import PROBABLE, UNVERIFIABLE
+from apps.scholarship.card_chips_income import income_card_input
+from apps.scholarship.card_points_income import income_route
+from apps.scholarship.doc_chips_identity import v11_parent_ic_rows
+from apps.scholarship.fact_bands import PROBABLE, UNSURE, UNVERIFIABLE
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.read_errors import CASCADE_FAILED, EMPTY_ANSWER, OCR_SERVICE_FAILED, RATE_LIMITED
 from apps.scholarship.resolution import STUDENT_DOC_REQUEST_CODES
 from apps.scholarship.services.consent_blockers import IC_SERVICE_DOWN
-from apps.scholarship.tests.test_req90_check1_one_earner import WHO
+from apps.scholarship.tests.test_req90_check1_one_earner import OTHER, WHO
 from apps.scholarship.tests.test_req90_w1_unjudged_father import (GREEN, GREY, MISMATCH, NO_MARKER, RED, ROUTES,
                                                                   SIBLING, UnjudgedFatherBase)
 
@@ -111,6 +114,33 @@ class SuspectFatherIcTests(SuspectFatherIcBase):
         app = self.with_ic(bc=((NO_MARKER, '030303-14-0211'), WHO['father']))
         self.assertCard(app, PROBABLE, 2)
         self.assertEqual(self.scored(app), ('birth_certificate', GREEN))
+
+    def test_a_father_card_that_is_the_wrong_card_gets_no_link_row(self):
+        """The card's number is far from the father on the student's own certificate: no link is judged on it."""
+        for name in (MATCH[0], CLEAR_MISMATCH, NO_MARKER):
+            for submitted in (False, True):
+                with self.subTest(name=name, submitted=submitted):
+                    app = self.with_ic(name=name, submitted=submitted, bc=((name, '030303-14-0211'), WHO['father']),
+                                    more={'vision_name': OTHER[0], 'vision_nric': OTHER[1]})
+                    papers = [e['doc'] for e in income_route(income_card_input(app))['entries']
+                              for r in e.get('rows') or () if r[0] == 'relationship']
+                    fact = self.fact(app)
+                    self.assertEqual((fact['band'], fact['points']), (UNSURE, 4))
+                    self.assertEqual(self.panel(app), [])
+                    self.assertEqual(papers, ['birth_certificate'])
+
+    def test_a_wrong_card_gets_no_link_row_from_the_chip_rows_either(self):
+        """Down at the rows themselves (the card's best-paper pick hides the row above): a doubtful father card
+        that is the wrong card has no link row; the same card, not the wrong card, has one (the control)."""
+        doc = {'doc_type': 'parent_ic', 'authenticity': {'status': 'suspect'}}
+        for ns in ('match', 'mismatch', 'unknown'):
+            for wrong in (True, False):
+                with self.subTest(name_status=ns, wrong=wrong):
+                    c = {'readable': True, 'nric': WHO['father'][1], 'name': WHO['father'][0], 'member': 'father',
+                         'name_status': ns, 'proof_kind': 'str', 'proof_name_status': 'match',
+                         'proof_nric_status': 'match', 'wrong_card': wrong}
+                    keys = [r[0] for r in v11_parent_ic_rows(doc, c, officer=True)]
+                    self.assertEqual('relationship' in keys, not wrong)
 
 
 class WaitingTests(SuspectFatherIcBase):
