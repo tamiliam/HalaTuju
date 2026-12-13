@@ -300,9 +300,14 @@ class _MentorsBase(_AdminBase):
         from .. import mentor_invite
         return (mentor_invite.team_manageable if self.on_team_page else mentor_invite.manageable)(admin, mentor)
 
-    def _target(self, request, pk):
+    def _target(self, request, pk, *, invitee_change=False):
         """`(caller, mentor, login, error)` for an ACTION: the page's Change (`on_team_page`; else 403), and a
-        mentor this caller may manage on that page (its own organisation's; a super any; else 404)."""
+        mentor this caller may manage on that page (its own organisation's; a super any; else 404).
+
+        TD-965 R3 (owner 13 Dec): on the Team page a never-signed-in mentor is the Invitations page's: 404 (the
+        unknown id's own body) unless the caller reads Invitations (`surface_gates.may_read_invitations`, as the
+        GET) and, for ``invitee_change`` (the PATCH that edits and re-sends the invitation), holds Invitations
+        Change for this mentor (`mentor_invite.manageable`, the Invitations page's Resend / Cancel rule)."""
         from .. import mentor_invite
         admin = self.get_admin(request)
         if not admin:
@@ -316,7 +321,13 @@ class _MentorsBase(_AdminBase):
         mentor = scope.select_related('organisation').filter(pk=pk).first()
         if not self.manageable(admin, mentor):
             return None, None, None, _error('not_found', status.HTTP_404_NOT_FOUND)
-        return admin, mentor, mentor_invite.login_of(mentor), None
+        login = mentor_invite.login_of(mentor)
+        if self.on_team_page and not mentor_invite.has_signed_in(login):
+            from .. import surface_gates
+            if not (surface_gates.may_read_invitations(admin)
+                    and (not invitee_change or mentor_invite.manageable(admin, mentor))):
+                return None, None, None, _error('not_found', status.HTTP_404_NOT_FOUND)
+        return admin, mentor, login, None
 
 
 class AdminMentorsView(_MentorsBase):
@@ -445,7 +456,7 @@ class AdminMentorView(_MentorsBase):
 
     def patch(self, request, pk):
         from .. import mentor_invite
-        admin, mentor, login, err = self._target(request, pk)
+        admin, mentor, login, err = self._target(request, pk, invitee_change=True)   # TD-965 R3: Invitations Change
         if err:
             return err
         if login is not None and login.is_staff_mentor:   # S7d: their details are their staff account's

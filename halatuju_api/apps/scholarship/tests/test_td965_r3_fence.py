@@ -9,8 +9,14 @@ row; invitee pages stay on Invitations. Both ways, through real requests.
 - `staff_fence.holds_no_role`: a never-signed-in member with no invitation is not roleless (Team Change may not
   revoke it).
 - The Staff list's `delete_never`: Team Change on a seated row reads `in_a_group`, not `not_manageable`.
+- `admin/mentors/<id>/` PATCH, gifts and switches on a never-signed-in mentor: Invitations only (see the class).
 example.test addresses only; every Supabase call is mocked.
 """
+from unittest.mock import patch
+
+from django.core import mail
+from django.test import override_settings
+
 from apps.courses import staff_fence
 from apps.courses.models import PartnerAdmin
 from apps.courses.public import staff_gift
@@ -183,3 +189,98 @@ class StaffListNeverOrder(_Fence):
         self.assertEqual(rows[self.seated.pk]['delete_never'], 'in_a_group')
         self.assertEqual(rows[lead_reviewing.pk]['delete_never'], 'not_manageable')   # a fellow org admin
         self.assertIsNone(rows[self.member.pk]['delete_never'])
+
+
+SUPABASE = dict(SUPABASE_SERVICE_ROLE_KEY='svc-key', SUPABASE_URL='https://x.supabase.co')
+NEW_LOGIN = 'apps.courses.staff_reinvite._new_login'
+INVITATIONS_CHANGE = ['review', 'team.view', 'team.edit', 'invitations.view', 'invitations.edit']
+
+
+@override_settings(**SUPABASE)
+class MentorInviteeEditedOnlyFromInvitations(_Fence):
+    """`admin/mentors/<id>/` PATCH, `.../gifts/` POST and `.../switches/` PATCH on a never-signed-in mentor: Team
+    Change alone gets the unknown id's 404 (no row, no 409-against-200 tell, no mail); Team Change + Invitations
+    Change and the organisation admin still act. A signed-in mentor is unchanged."""
+
+    def setUp(self):
+        super().setUp()
+        self.invitee = make_mentor(self.org, 'R4 Invited Mentor', email='td965r4-minv@example.test',
+                                   first_seen_at=None)
+        PartnerAdmin.objects.filter(mentor=self.invitee).update(supabase_user_id=None)   # never used
+        self.signed = make_mentor(self.org, 'R4 Mentor', email='td965r4-mentor@example.test')
+        self.gift = make_programme(organisation=self.org)
+        mail.outbox.clear()
+
+    def doors(self, caller, mentor):
+        c = authed_client(caller)
+        with patch(NEW_LOGIN, return_value=('uid-r4', False, None)) as made:
+            out = {'patch {}': c.patch(f'{MENTORS}{mentor.pk}/', {}, format='json'),
+                   'patch email': c.patch(f'{MENTORS}{mentor.pk}/', {'email': 'td965r4-moved@example.test'},
+                                          format='json'),
+                   'gifts': c.post(f'{MENTORS}{mentor.pk}/gifts/', {'programme_ids': [self.gift.pk]}, format='json'),
+                   'switches': c.patch(f'{MENTORS}{mentor.pk}/switches/', {'mentor_switches': [], 'dry_run': True},
+                                       format='json')}
+        return out, made
+
+    def assert_reached(self, r):
+        """Past the fence: the switches door's own rules answer (the mentor's keys), never the 404."""
+        self.assertNotEqual(r.status_code, 404, r.content[:300])
+        self.assertNotEqual(r.json().get('code'), 'not_found')
+
+    def test_team_change_alone_gets_the_unknown_ids_404(self):
+        unknown = authed_client(self.editor).patch(f'{MENTORS}999999/', {}, format='json')
+        self.assertEqual(unknown.status_code, 404)
+        out, made = self.doors(self.editor, self.invitee)
+        for door, r in out.items():
+            with self.subTest(door=door):
+                self.assertEqual(r.status_code, 404, r.content[:300])
+                self.assertEqual(r.json(), unknown.json())
+                self.assertNotIn(b'td965r4', r.content)
+        made.assert_not_called()
+        self.assertEqual(mail.outbox, [])
+        login = PartnerAdmin.objects.get(mentor=self.invitee)
+        self.assertEqual(login.email, 'td965r4-minv@example.test')
+
+    def test_invitations_view_without_change_may_not_edit_the_invitation(self):
+        _set(self.lead, self.editor, ['review', 'team.view', 'team.edit', 'invitations.view'])
+        out, made = self.doors(self.editor, self.invitee)
+        self.assertEqual(out['patch {}'].status_code, 404)
+        self.assertEqual(out['patch email'].status_code, 404)
+        self.assertEqual(out['gifts'].status_code, 200, out['gifts'].content[:300])   # the read rule
+        made.assert_not_called()
+        self.assertEqual(mail.outbox, [])
+
+    def test_team_change_with_invitations_change_and_the_org_admin_still_act(self):
+        _set(self.lead, self.editor, INVITATIONS_CHANGE)
+        for caller in (self.editor, self.lead):
+            with self.subTest(caller=caller.pk):
+                mail.outbox.clear()
+                PartnerAdmin.objects.filter(mentor=self.invitee).update(email='td965r4-minv@example.test',
+                                                                        supabase_user_id=None)
+                out, made = self.doors(caller, self.invitee)
+                for door in ('patch {}', 'patch email', 'gifts'):
+                    self.assertEqual(out[door].status_code, 200, (door, out[door].content[:300]))
+                self.assert_reached(out['switches'])
+                self.assertEqual(out['patch {}'].json()['status'], 'invited')
+                made.assert_called_once()
+                self.assertEqual([m.to for m in mail.outbox], [['td965r4-moved@example.test']])
+
+    def test_a_signed_in_mentor_is_unchanged_for_team_change(self):
+        out, made = self.doors(self.editor, self.signed)
+        self.assertEqual((out['patch {}'].status_code, out['patch {}'].json()['code']), (409, 'managed_by_mentor'))
+        self.assertEqual(out['patch email'].status_code, 409)
+        self.assertEqual(out['gifts'].status_code, 200, out['gifts'].content[:300])
+        self.assert_reached(out['switches'])
+        made.assert_not_called()
+        self.assertEqual(mail.outbox, [])
+
+    def test_another_organisation_is_refused(self):
+        _set(self.other_lead, self.other_editor, INVITATIONS_CHANGE)
+        for caller in (self.other_editor, self.other_lead):
+            for mentor in (self.invitee, self.signed):
+                with self.subTest(caller=caller.pk, mentor=mentor.pk):
+                    out, made = self.doors(caller, mentor)
+                    for door, r in out.items():
+                        self.assertEqual(r.status_code, 404, (door, r.content[:300]))
+                    made.assert_not_called()
+        self.assertEqual(mail.outbox, [])
