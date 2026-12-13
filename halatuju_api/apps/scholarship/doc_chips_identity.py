@@ -157,6 +157,20 @@ def _v12_link_row(doc, c):
     return ('relationship', 'unknown', ns or '', False)
 
 
+def father_link_rows(doc, c, rows):
+    """A father's IC rows, his Relationship settled when nobody can judge his name link (the student's name
+    carries no father's name). His name link is his proof, so after submit that is no link: RED, 6 points.
+    Before submit (``link_unjudged``, laid on the check by ``card_chips_income``) it is GREY and costs 0: Check 1
+    asks for the minimum papers, and "stranger can be caught by Check 2 or reviewer" (owner ruling W1,
+    2026-12-13). A card still being read stays Waiting; a link the birth certificate proved stays green."""
+    if not _truthy(_get(c, 'link_unjudged')):
+        return [('relationship', 'not', _V12_NO_NAME_LINK, False)
+                if r == ('relationship', 'unknown', 'unknown', False) else r for r in rows]
+    word = _V12_WAITING if _v12_still_reading(doc, c) else 'unknown'
+    return [('relationship', 'unknown', word, False) if r[0] == 'relationship' and r[1] != 'verified' else r
+            for r in rows]
+
+
 def _v12_still_reading(doc, c):
     """True while the card is still being read (review r1 S3, as P2a's ``card_chips.ic_entry``): the read is
     deferred for a second opinion (``deferred``), our read service failed on it

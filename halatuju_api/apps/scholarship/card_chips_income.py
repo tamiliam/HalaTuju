@@ -119,15 +119,21 @@ def _relationship_earners(application) -> list:
 
 
 def _with_marker_place(application, member, ic_payload):
-    """The IC payload with ``marker_out_of_place`` laid on its check (a copy; never served). The served word is
-    only 'pending', the same as a card not read yet, and the two must not look alike: the first is a finding
-    ("please check"), the second is Waiting (``doc_chips_identity._v12_link_row``)."""
-    from .income_engine import marker_out_of_place, student_name_for_link
+    """The IC payload with what the served ``name_status`` cannot say laid on its check (a copy; never served).
+    ``marker_out_of_place``: the served word is only 'pending', the same as a card not read yet, and the two must
+    not look alike (a finding, "please check"; or Waiting: ``doc_chips_identity._v12_link_row``).
+    ``link_unjudged``, before submit only: the student's name carries no father's name, so nobody can judge the
+    father's link. The served word can be the birth certificate's answer instead."""
+    from .income_engine import father_relationship, marker_out_of_place, student_name_for_link
     c = (ic_payload or {}).get('income_ic_check')
-    if not isinstance(c, dict) or not marker_out_of_place(member, student_name_for_link(application),
-                                                          (c.get('name') or '').strip()):
+    if not isinstance(c, dict):
         return ic_payload
-    return dict(ic_payload, income_ic_check=dict(c, marker_out_of_place=True))
+    student, name = student_name_for_link(application), (c.get('name') or '').strip()
+    if marker_out_of_place(member, student, name):
+        return dict(ic_payload, income_ic_check=dict(c, marker_out_of_place=True))
+    if member == 'father' and before_submit(application) and father_relationship(student, name) == 'unknown':
+        return dict(ic_payload, income_ic_check=dict(c, link_unjudged=True))
+    return ic_payload
 
 
 def _name_link_rows(application, member, ic_payload, serializer) -> list:
@@ -313,7 +319,9 @@ def _scored_paper(doc, member, serializer):
 def _relationship_entry(member, ic_payload, bc, gl):
     """The earner's ONE Relationship entry: the better paper (``v11_best_relationship``), on the track of
     the paper it came from. No paper with a Relationship row: a missing document (every chip red); a
-    brother's or sister's link scores 0 even then."""
+    brother's or sister's link scores 0 even then. Before submit a father's link nobody can judge costs nothing
+    (``doc_chips_identity.father_link_rows``), and only a good birth certificate goes before it: an extra
+    document never penalises the student (owner, 2026-12-13)."""
     from . import doc_chips_identity, doc_chips_relationship
     lists = []
     for source, track in _RELATIONSHIP_PAPERS.get(member, ()):
@@ -322,12 +330,12 @@ def _relationship_entry(member, ic_payload, bc, gl):
         elif source == 'gl' and gl is not None and isinstance(gl.get('guardianship_check'), dict):
             lists.append((track, doc_chips_relationship.v11_guardianship_rows(gl, gl['guardianship_check'])))
         elif source == 'link' and ic_payload is not None and isinstance(ic_payload.get('income_ic_check'), dict):
-            rows = doc_chips_identity.v11_parent_ic_rows(ic_payload, ic_payload['income_ic_check'], officer=True)
+            c = ic_payload['income_ic_check']
+            rows = doc_chips_identity.v11_parent_ic_rows(ic_payload, c, officer=True)
             if member == 'father':
-                # His name link is his proof, so a link nobody can judge is no link (red, the same 6 points),
-                # never a free grey. A card still being read keeps its Waiting row.
-                rows = [('relationship', 'not', doc_chips_identity._V12_NO_NAME_LINK, False)
-                        if r == ('relationship', 'unknown', 'unknown', False) else r for r in rows]
+                rows = doc_chips_identity.father_link_rows(ic_payload, c, rows)
+                if c.get('link_unjudged') and any(r[0] == 'relationship' for r in rows):
+                    lists = [(t, rs) for t, rs in lists if ('relationship', 'verified') in [r[:2] for r in rs]]
             lists.append((track, rows))
     best = doc_chips_relationship.v11_best_relationship([rows for _t, rows in lists])
     for track, rows in lists:
