@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### release: the new Scholars page, Permissions P1 to P3 and the later-pages CGPA fix live (2026-12-13, 11:00 train)
+
+- 90501944a on `live` and `main`: api halatuju-api-01365-52f, web halatuju-web-01179-4v6. The push was at 10:56.
+- Live now: the Scholars list and the Scholar file, also for mentors (S6e; `/admin/my-students` and its file pages answer 308 to `/admin/scholars`); Permissions P1 to P3 (TD-964, TD-966, TD-967); the final CGPA is read when it is printed after page 1 (TD-979). The entries below that say "not live" for these parts are live with this release.
+- Migrations, applied by hand before the push (~10:50), each in one transaction with its ledger row:
+  - scholarship 0229: `mentor_assignments.handover_note` (text, default empty, NOT NULL) and `scholarship_cohorts.mentor_meet_every_days` (smallint, default 60, CHECK >= 0).
+  - scholarship 0230, `partner_email_templates`: `ADD COLUMN "organisation_id" bigint NULL` with the foreign key `partner_email_templa_organisation_id_4daf3075_fk_partner_o` to `partner_organisations` (DEFERRABLE INITIALLY DEFERRED); `DROP CONSTRAINT "partner_email_templates_kind_key"`; `CREATE UNIQUE INDEX "partner_email_tpl_org_kind_uniq" ON ("organisation_id", "kind") WHERE "organisation_id" IS NOT NULL`; `CREATE UNIQUE INDEX "partner_email_tpl_default_kind_uniq" ON ("kind") WHERE "organisation_id" IS NULL`; `CREATE INDEX "partner_email_templates_organisation_id_4daf3075" ON ("organisation_id")`.
+- Roll back: api halatuju-api-01364-vpr, web halatuju-web-01178-8g9 (b5bf4179a). For 0230 also: `DELETE FROM partner_email_templates WHERE organisation_id IS NOT NULL`, drop the two unique indexes, add `UNIQUE (kind)` as `partner_email_templates_kind_key`, drop the column, delete the ledger row.
+- Checks: api suite 34,487 passed, the 7 known Windows failures only; web gates passed (jest 10,415); page sizes passed (median 155.1 kB, largest 248.1 kB).
+- Known, not fixed: TD-980, TD-981 (two rare CGPA page orders), TD-984.
+- Owner phone check is still to come.
+
 ### feat: S6e sprint part 1c-web - the mentor file and list on served data, My students removed from the web (2026-12-12, not live)
 
 - **List (d):** the columns follow the served `scope` ('mentor' is the mentor view), never `acts_as_mentor`; the Intake dropdown reads the served `intakes`; a Status sort is offered in scope 'all' only. `mentee_ids` is typed, not yet used.
@@ -45,7 +57,7 @@ Owner Q1 (11 Dec 2026) and the Results answer the same day. Plan `docs/plans/202
 
 - **Doors.** A mentor-only caller (the mentor scope: no `scholars` key, mentoring now, `mentor.assigned` on) reads Overview, Results, Mentoring, Growth and Surveys of their current scholar. Money, Contract, Letters (list, preview, send, resend, PDF) and Activity (read) answer 404, the same answer as a scholar who is not theirs (`_ScholarsBase._file_for(mentor_hidden=True)`, before any lookup). Admins, an admin who also mentors included, are unchanged.
 - **Payload strip.** The file is an allowlist for a mentor (`scholars.MENTOR_FILE_KEYS` + `mentor_desk.contact_of`: id, name, gift, course, institution, in_maintenance, has_file, latest_result, standing, mentor, asked_for_help, email, phone). The list drops status, sub-state, hold, pending review, next due and last activity (`MENTOR_ROW_DROP`), the tiles on hold / probation / ready to close (`MENTOR_SUMMARY_DROP`), ignores the sub-state and hold filters, and adds each row's phone for the Call button (as My students serves it).
-- **Narrow read (TD-NEW-s6e-mentor-scholars-read-narrow).** The Mentoring tab for a mentor: their own meetings in full, every other meeting as date + how (My students' `mentor_desk.meeting_dict`), the concern banner counts their own only, an ended mentoring shows no reason or who ended it, nothing to assign, end or mark handled, plus `can_log_meeting`.
+- **Narrow read (TD-982).** The Mentoring tab for a mentor: their own meetings in full, every other meeting as date + how (My students' `mentor_desk.meeting_dict`), the concern banner counts their own only, an ended mentoring shows no reason or who ended it, nothing to assign, end or mark handled, plus `can_log_meeting`.
 - **Writes.** A meeting with the concern tick from the Scholars Mentoring tab goes through My students' own `mentor_desk.log_own_session` (open to a team member who mentors, and to a mentor LOGIN since review round 1). The activity note keeps S5's path. Assign, change mentor, end and mark handled stay refused (403). `mentor.assigned` off: 403 everywhere.
 - **`/admin/role/`** (`apps/courses/views_admin.py`, `AdminRoleView`): one additive key, `mentor_scholars` (mentors now with the switch on; the same two tests as `mentor_desk.mentor_of`). Nothing else in that file changed.
 - **Pins moved on purpose.** `test_mentor_scholars` (hidden doors 404, writes), `test_s6d3b_mentor_assigned` (Activity and Letters 404 when on), access manifest (`mentor_a` from allow to hide on activity, contract, letters, letter PDF and money GET).
@@ -99,7 +111,7 @@ Owner Q1 (11 Dec 2026) and the Results answer the same day. Plan `docs/plans/202
 - The second call has a time limit and at most two tries (25 s, then 20 s on the next model). If it fails on a re-read, the CGPA a later page gave before is kept (`keep_later_cgpa`).
 - The labels that mean a cumulative CGPA now have one home (`cgpa_labels.py`; `verdict_engine` 2026-12-12.1). The five old words count exactly as before; HPNM, CPA, OVERALL, KESELURUHAN, TERKUMPUL and dotted labels count only when every word of the label is known. For a stored read under one of those labels, a printed figure that differs from the typed one is now a mismatch, not "pending", and the Academic card rule reads the printed figure. No result turns green for a new reason.
 - Adversarial review round 2, findings A to K. One list of conditions (`_doubts`) decides whether the second call's figure may be stored; each failure has a name in the stamp. If any fails, the CGPA is exactly what page 1's read gave, with the officer note. The page reader's label test is now strict and separate from the one for stored labels (`printed_label_kind` / `stored_label_is_cumulative`). A matching IC or student number no longer excuses a page with another name, programme, college, title or page number. Year of study, semester, session, month and page number must agree with the file order (`vision/higher_page_order.py`). A re-read never wipes a figure an earlier read proved. Only a service error is tried twice.
-- Opus review round 3 (last): PASS, two low findings recorded and not fixed: TD-NEW-higher-order-clues-not-comparable and TD-NEW-higher-reread-new-evidence-no-flag.
+- Opus review round 3 (last): PASS, two low findings recorded and not fixed: TD-980 and TD-981.
 
 ### release: Allow more uploads and the #88 salary voucher rule live (2026-12-12, 21:00 train)
 
