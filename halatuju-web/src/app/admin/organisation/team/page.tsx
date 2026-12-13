@@ -101,10 +101,9 @@ export default function AdminReviewersList() {
   const asked = search?.get('tab')
   // Team tables T2 (owner ruling 1): Admins · Reviewers · Mentors · Emails · Terms. M1b: Staff comes first
   // and is the tab you land on (`?tab=staff`); `?tab=` opens any other.
-  // ⚠ M1b review: `GET admin/staff/` is on the server's `team_roster` door (team.view + mentoring.view), which
-  // is NARROWER than this page's `team_read` — `finance` reads the page and would meet a 403 on Staff. So
-  // Staff is offered, and is the default, only to whoever opens that door (the served `page_keys`; TD-623: no
-  // role fallback); anybody else lands on Reviewers, the
+  // M1b review: `GET admin/staff/` is on the server's `team_roster` door. TD-965 review round 1 (owner 13 Dec
+  // 2026): it and this page's `team_read` both ask Team View alone, so every reader of the page gets Staff; the
+  // check stays so a payload without `page_keys` (TD-623: no role fallback) lands on Reviewers, the
   // default before M1b. The choice is derived at render, so a role that arrives after the first paint still
   // gets Staff. Visibility only: the endpoint is the fence.
   const mayStaff = holdsDoor(role, 'team_roster')

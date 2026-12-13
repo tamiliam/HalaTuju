@@ -115,8 +115,12 @@ describe('Team tables T5c P4: no menu, route or page gate moved', () => {
   // Sprint S1's declared move and served payload (the Scholars row asks `scholars`) — see `test/s1Moves.ts`.
   // Sprint M2a's declared move (Team's address is `/team`) — see `test/m2aMoves.ts`.
   // S6e part 1c-web's declared move (My students is gone) — see `test/s6eMoves.ts`.
+  // TD-965 B2's declared move: the Mentors tab asks Team View (`mentors_read`), not `mentoring.view`, so a served
+  // holder of `team.view` gains it. Nothing else moves (the Team row's `team_read` holders all held both keys).
+  const b2Moves = (cells: Record<string, unknown>, shape: string): Record<string, unknown> =>
+    ({ ...cells, mentorsTab: (served(shape).page_keys ?? []).includes('team.view') })
   const after = (shape: string) =>
-    s6eMoves(m2aMoves(s1Moves(t5cP5Moves(before[shape], effectiveRole(SHAPES[shape]), isPlatform), shape)))
+    b2Moves(s6eMoves(m2aMoves(s1Moves(t5cP5Moves(before[shape], effectiveRole(SHAPES[shape]), isPlatform), shape))), shape)
   const served = (shape: string) => s1Served(shape, SHAPES[shape])
 
   it.each(Object.keys(SHAPES))('%s, served today (with page_keys): identical to before', (shape) => {
@@ -186,8 +190,10 @@ describe('Team tables T5c P4: the doors are really read', () => {
   })
 
   it('opensDoor needs EVERY key of the door, and answers undefined with no page_keys', () => {
-    expect(opensDoor({ page_keys: ['team.view'] }, 'team_read')).toBe(false)
-    expect(opensDoor({ page_keys: ['team.view', 'invitations.view'] }, 'team_read')).toBe(true)
+    // TD-965 review round 1 (owner 13 Dec 2026): the Team page on Team View alone; Invitations keeps both keys.
+    expect(opensDoor({ page_keys: ['team.view'] }, 'team_read')).toBe(true)
+    expect(opensDoor({ page_keys: ['team.view'] }, 'invitations_page')).toBe(false)
+    expect(opensDoor({ page_keys: ['team.view', 'invitations.view'] }, 'invitations_page')).toBe(true)
     expect(opensDoor({}, 'team_read')).toBeUndefined()
     expect(opensDoor(null, 'team_read')).toBeUndefined()
   })
@@ -197,7 +203,7 @@ describe('Team tables T5c P4: the doors are really read', () => {
       // NAVKEYS review: Programmes (the landing) keeps its role list AND admits a holder of its page's door.
       // TD-965 B1: on the Programme Settings View door, as its menu row.
       ['programmes', 'programme_settings_read'],
-      ['staff', 'team_read'], ['reviewers', 'team_read'],
+      ['staff', 'invitations_page'], ['reviewers', 'team_read'],   // TD-965 review round 1: Invitations its own door
       ['sources', 'sources'], ['sponsors', 'sponsors_read'],
       // M3c (list W): the organisation admin's pages read their M3b doors.
       // TD-965 B1: Organisation Settings on its View door (`settings.view`).

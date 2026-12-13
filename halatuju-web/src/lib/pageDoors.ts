@@ -19,7 +19,9 @@ export const DOOR_KEYS = {
     'announcements.view', 'announcements.edit', 'surveys.view', 'surveys.edit',
     'development.view', 'development.edit', 'mentoring.view', 'mentoring.edit'],
   sponsors_read: ['sponsors.view'],
-  team_read: ['invitations.view', 'team.view'],
+  // TD-965 review round 1 (owner 13 Dec 2026): Team View alone opens the Team page; Invitations keeps both.
+  team_read: ['team.view'],
+  invitations_page: ['invitations.view', 'team.view'],
   announcements: ['announcements.edit'],
   surveys: ['surveys.edit'],
   development: ['development.edit'],
@@ -31,7 +33,7 @@ export const DOOR_KEYS = {
   sources: ['sources.edit'],
   credits_read: ['sponsors.view'],
   // A1.10a (TD-497, TD-498): the last union-door callers, and each page's read on its `.view`.
-  team_roster: ['team.view', 'mentoring.view'],
+  team_roster: ['team.view'],
   mentors_read: ['team.view'],
   credits_write: ['sponsors.edit'],
   credits_sign: ['sponsors.view'],

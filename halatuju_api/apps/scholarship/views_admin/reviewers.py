@@ -227,13 +227,14 @@ class _ReviewersBase(_AdminBase):
     Same role set as the organisation's other staff-facing screens. **List-fenced**: a `PartnerAdmin`
     carries `owning_organisation`, so a non-super sees only their own organisation's people.
     """
+    read_gate = 'may_read_team'   # TD-965 review round 1: Team View; the Invitations views name their own
 
     def _side(self, request):
         admin = self.get_admin(request)
         if not admin:
             return None, None, self._deny()
         from .. import surface_gates     # the activity list asks the same rule (S4 review M3)
-        if not surface_gates.may_read_team(admin):
+        if not getattr(surface_gates, self.read_gate)(admin):
             return None, None, self._deny_role()
         # S6b fix F1: a non-super of NO organisation is 403 here, as TD-851's picker (TD-627): `org_id None`
         # below means "every organisation", so such a caller would otherwise read and act on all of them.

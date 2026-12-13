@@ -982,7 +982,7 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
       cleanup()
     }
     // Without Team View: `mentoring.view` alone does not bring the tab (the page's own door, `team_read`, asks
-    // Team View too, so the page itself is refused).
+    // Team View, so the page itself is refused).
     viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'mentoring.view'] }
     render(<AdminReviewersList />)
     await waitFor(() => expect(screen.getByText('apiErrors.superAdminRequired')).toBeTruthy())
@@ -1070,28 +1070,28 @@ describe('M1b: Team -> Staff, the first tab and the default', () => {
     expect((await screen.findByTestId('team-staff-screen')).getAttribute('data-manage')).toBe('yes')
   })
 
-  // M1b review: `admin/staff/` is on `team_roster` (team.view + mentoring.view), narrower than the page's
-  // `team_read`. Finance reads Team but not the roster: no Staff tab, the Reviewers default, no 403.
-  it('a finance reader (team_read, not team_roster) gets no Staff tab and lands on Reviewers', async () => {
+  // TD-965 review round 1 (owner 13 Dec 2026): `admin/staff/` (`team_roster`) asks Team View alone, as the page's
+  // `team_read` does (M1b had it narrower). Finance is served Team View: Staff is its default, read only.
+  it('a finance reader (served Team View) lands on Staff, without the manage power', async () => {
     viewerRole = { role: 'finance' }
-    await loaded()
-    expect(screen.queryByRole('tab', { name: 'admin.staff.tab' })).toBeNull()
-    expect(screen.getByRole('tab', { name: 'admin.reviewers.tabReviewers' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.queryByTestId('team-staff-screen')).toBeNull()
-    expect(mockApi.getStaffList).not.toHaveBeenCalled()
+    render(<AdminReviewersList />)
+    expect((await screen.findByTestId('team-staff-screen')).getAttribute('data-manage')).toBe('no')
+    expect(screen.getByRole('tab', { name: 'admin.staff.tab' }).getAttribute('aria-selected')).toBe('true')
+    expect(mockApi.getStaffList).toHaveBeenCalled()
   })
 
-  it('served doors decide: team_read without team_roster gets no Staff, even for `?tab=staff`', async () => {
-    viewerRole = { role: 'org_admin', page_keys: ['invitations.view', 'team.view'] }
+  it('served doors decide: keys without Team View get no page and no Staff, even for `?tab=staff`', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'mentoring.view'] }
     tabParam = 'staff'
-    await loaded()
-    expect(screen.queryByRole('tab', { name: 'admin.staff.tab' })).toBeNull()
+    render(<AdminReviewersList />)
+    await waitFor(() => expect(screen.getByText('apiErrors.superAdminRequired')).toBeTruthy())
     expect(screen.queryByTestId('team-staff-screen')).toBeNull()
     expect(mockApi.getStaffList).not.toHaveBeenCalled()
   })
 
-  it('served doors decide: team_roster opens Staff for a role the label list would not', async () => {
-    viewerRole = { role: 'finance', page_keys: ['invitations.view', 'team.view', 'mentoring.view'] }
+  // TD-965 review round 1 (owner 13 Dec 2026): Team View alone opens Staff, read only (no Team Edit).
+  it('served doors decide: Team View alone opens Staff, without the manage power', async () => {
+    viewerRole = { role: 'finance', page_keys: ['team.view'] }
     render(<AdminReviewersList />)
     expect((await screen.findByTestId('team-staff-screen')).getAttribute('data-manage')).toBe('no')
     expect(mockApi.getStaffList).toHaveBeenCalled()

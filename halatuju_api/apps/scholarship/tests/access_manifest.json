@@ -288,12 +288,13 @@
     "super",
     "org_admin_a",
     "admin_a",
+    "finance_a",
     "org_admin_b"
    ],
    "hide": [],
    "object": null,
    "flags": [],
-   "note": ""
+   "note": "TD-965 B2 + review round 1 (owner 13 Dec 2026): the Team page's reads ask Team View alone, so finance_a (who holds it) reads"
   },
   {
    "route": "api/v1/admin/admins/<int:admin_id>/",
@@ -608,12 +609,13 @@
     "super",
     "org_admin_a",
     "admin_a",
+    "finance_a",
     "org_admin_b"
    ],
    "hide": [],
    "object": null,
    "flags": [],
-   "note": ""
+   "note": "TD-965 B2 + review round 1 (owner 13 Dec 2026): the Team page's reads ask Team View alone, so finance_a (who holds it) reads"
   },
   {
    "route": "api/v1/admin/mentors/<int:pk>/",
@@ -635,14 +637,15 @@
    "allow": [
     "super",
     "org_admin_a",
-    "admin_a"
+    "admin_a",
+    "finance_a"
    ],
    "hide": [
     "org_admin_b"
    ],
    "object": "mentor_obj_a",
    "flags": [],
-   "note": "object mentor_obj_a: reached by super, org_admin_a, admin_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object mentor_obj_a: reached by super, org_admin_a, admin_a, finance_a; refused to reviewer_a2, org_admin_b, student_b, sponsor_b; TD-965 B2 + review round 1 (owner 13 Dec 2026): the Team page's reads ask Team View alone, so finance_a (who holds it) reads"
   },
   {
    "route": "api/v1/admin/mentors/<int:pk>/",
@@ -4659,12 +4662,13 @@
     "super",
     "org_admin_a",
     "admin_a",
+    "finance_a",
     "org_admin_b"
    ],
    "hide": [],
    "object": null,
    "flags": [],
-   "note": ""
+   "note": "TD-965 B2 + review round 1 (owner 13 Dec 2026): the Team page's reads ask Team View alone, so finance_a (who holds it) reads"
   },
   {
    "route": "api/v1/admin/students/",

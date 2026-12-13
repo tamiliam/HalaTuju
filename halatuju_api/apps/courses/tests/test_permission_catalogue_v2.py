@@ -303,7 +303,8 @@ def _doors():
     return {
         'org_read': (staff_tables.may_read_org, _ORG_READ),
         'sponsors_list': (surface_gates.may_read_sponsors, ('sponsors.view',)),
-        'team_read': (surface_gates.may_read_team, ('team.view', 'invitations.view')),
+        'team_read': (surface_gates.may_read_team, ('team.view',)),   # TD-965 review round 1: Team View alone
+        'invitations_page': (surface_gates.may_read_invitations, ('team.view', 'invitations.view')),
         'mentors_read': (mentor_invite.may_read, ('team.view',)),     # TD-965 B2: the Team page's View
         'announcements_read': (announcements.may_read_announcements, ('announcements.view',)),    # A1.10a TD-498
         'surveys_read': (surveys.may_read_surveys, ('surveys.view',)),
@@ -504,7 +505,7 @@ V2_DOOR_MODULES = {
     'scholarship/views_admin/sources.py',    # sources.edit (Sources, Partner emails, witness override)
     'scholarship/views_admin/credits.py',    # sponsors.view (the ledger read); A1.10a: sponsors.edit (record,
                                              # cancel), sponsors.view (sign; the step is credit_steps')
-    # A1.10a (TD-497): the Team roster (team.view + mentoring.view)
+    # A1.10a (TD-497): the Team roster (TD-965 review round 1: team.view alone)
     'courses/views_staff.py',
     # M1a: the Staff list, the SAME team_roster door (parity: test_m1a_staff_list's gate tests)
     'courses/views_staff_list.py',
@@ -610,14 +611,15 @@ class DoorKeysTable(TestCase):
             'admin_work': ('team.view', 'sources.view', 'sources.edit', 'sponsors.view', 'sponsors.edit',
                            'announcements.view', 'announcements.edit', 'surveys.view', 'surveys.edit',
                            'development.view', 'development.edit', 'mentoring.view', 'mentoring.edit'),
-            'sponsors_read': ('sponsors.view',), 'team_read': ('invitations.view', 'team.view'),
+            'sponsors_read': ('sponsors.view',), 'team_read': ('team.view',),
+            'invitations_page': ('invitations.view', 'team.view'),   # TD-965 review round 1: the Invitations page
             'announcements': ('announcements.edit',), 'surveys': ('surveys.edit',),
             'development': ('development.edit',), 'mentoring': ('mentoring.edit',),
             'invitations': ('invitations.edit',), 'sponsor_terms': ('sponsors.edit',),
             'sponsor_emails': ('sponsors.edit',), 'sources': ('sources.edit',),
             'credits_read': ('sponsors.view',),
             # A1.10a (TD-497): the last union-door callers, each on its own keys.
-            'team_roster': ('team.view', 'mentoring.view'), 'mentors_read': ('team.view',),
+            'team_roster': ('team.view',), 'mentors_read': ('team.view',),   # TD-965: on Team View
             'credits_write': ('sponsors.edit',), 'credits_sign': ('sponsors.view',),
             # A1.10a (TD-498): the reads on `.view`.
             'announcements_read': ('announcements.view',), 'surveys_read': ('surveys.view',),

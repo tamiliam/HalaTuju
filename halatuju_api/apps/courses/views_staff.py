@@ -433,8 +433,8 @@ class AdminListView(PartnerAdminMixin, APIView):
 
     def get(self, request):
         admin = self.get_admin(request)
-        # A1.10a (TD-497): its own door, `team.view` + `mentoring.view` (the roster names mentors), the
-        # same holders as T1's admin-work union: super, org_admin, the `admin` label.
+        # A1.10a (TD-497): its own door. TD-965 review round 1 (owner 13 Dec 2026): Team View alone, `team.view`
+        # (was + `mentoring.view`); mentor rows are not filtered. The org fence below is unchanged.
         if not staff_tables.opens_door(admin, 'team_roster'):
             return Response({'error': 'Super admin access required'}, status=403)
 

@@ -52,6 +52,7 @@ from apps.scholarship.tests.team_matrix_td851 import TD851_SHUT, td851_moved_cel
 from apps.scholarship.tests.team_matrix_s6e import S6E_RETIRED, s6e_added_cells   # S6e 1a-D review door; 1c retired
 from apps.scholarship.tests.team_matrix_p1 import p1_added_cells, p1_moved_cells   # P1 (TD-967, TD-964 ii)
 from apps.scholarship.tests.team_matrix_a2 import a2_added_cells, a2_moved_cells   # TD-965 A2 follow-ups
+from apps.scholarship.tests.team_matrix_b2 import b2_moved_cells   # TD-965 B2 + round 1: Team View reads
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_before.json'
 MIXED_FIXTURE = Path(__file__).parent / 'fixtures' / 'team_tables_access_mixed_before.json'
@@ -663,6 +664,7 @@ def _expected_row(shape):
     row.update(p1_added_cells(row))
     row.update(a2_added_cells(shape))
     row.update(a2_moved_cells(row))
+    row.update(b2_moved_cells(row))
     return row
 
 
@@ -772,8 +774,8 @@ class CreditDoors(TestCase):
         from apps.courses import staff_tables
         self.assertEqual(staff_tables.tables(self.rohini), ('admins', 'reviewers'))
         client = authed_client(self.rohini)
+        self.assertEqual([client.get(f'/api/v1/admin/{p}/').status_code for p in ('mentors', 'admins')], [200, 200])
         for url in ('/api/v1/admin/scholarship/announcements/', '/api/v1/admin/scholarship/sources/',
-                    '/api/v1/admin/mentors/', '/api/v1/admin/admins/',
                     '/api/v1/admin/scholarship/payment-runs/', '/api/v1/admin/scholarship/contract-templates/'):
             self.assertEqual(client.get(url).status_code, 403, url)
         role = client.get('/api/v1/admin/role/').json()

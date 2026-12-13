@@ -145,16 +145,15 @@ class TheDetailPage(_Base):
 
     def test_who_may_read_it(self):
         sup = make_admin('super', super_admin=True)
-        for caller in (self.lead, self.officer, sup):
+        finance = make_admin('finance', owning_org=self.org)   # B2 + round 1: these hold Team View, so read
+        keyed = make_admin('reviewer', owning_org=self.org, permissions=['review', 'see_all', 'spending'])
+        for caller in (self.lead, self.officer, sup, finance, keyed):
             self.assertEqual(self.detail(caller).status_code, 200)
         refused = {
             'reviewer': make_admin('reviewer', owning_org=self.org),
             'qc': make_admin('qc', owning_org=self.org),
-            'finance': make_admin('finance', owning_org=self.org),
             'mentor itself': self.kavitha,
             'another mentor': make_admin('mentor', owning_org=self.org, first_seen_at=timezone.now()),
-            'reviewer seated at Admins by keys': make_admin('reviewer', owning_org=self.org,
-                                                            permissions=['review', 'see_all', 'spending']),
             'reviewer who mentors': make_admin('reviewer', owning_org=self.org,
                                                mentor=Mentor.objects.create(organisation=self.org)),
         }

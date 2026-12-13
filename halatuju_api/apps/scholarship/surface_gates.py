@@ -22,10 +22,17 @@ def may_read_sponsors(admin):
 
 
 def may_read_team(admin):
-    """The organisation's People / Reviewers / Invitations screens (`_ReviewersBase._side`): the v2 keys
-    `team.view` AND `invitations.view` (Team tables T5c — one door serves both pages, so it asks both).
-    Holders as T1: super / org_admin / admin / finance, or the ADMINS table by an admin key."""
+    """The Team page's reads (`_ReviewersBase._side`: the Reviewers tab and a reviewer's page): Team View,
+    `team.view`, alone (TD-965 review round 1, owner 13 Dec 2026: Team View opens the six tabs, read-only).
+    Until then one door served Team and Invitations and asked `invitations.view` too."""
     return staff_tables.opens_door(admin, 'team_read')
+
+
+def may_read_invitations(admin):
+    """The Invitations page (`AdminInvitationsView`, its Cancel, its Mentor kind, the Overview card, an
+    invitation's activity label): `invitations.view` AND `team.view`, the keys it asked before the split
+    (TD-965 review round 1), so nobody newly reads it."""
+    return staff_tables.opens_door(admin, 'invitations_page')
 
 
 def billing_live():

@@ -232,13 +232,13 @@ def mentor_kind_extras(caller, mentor_ids):
     come from invitations already fenced to the caller's organisation; the mentors are fenced again
     here (a super: any organisation).
 
-    M3c E5 (owner ruling 2026-11-15): served to whoever opens the Invitations page (`may_read_team`),
+    M3c E5 (owner ruling 2026-11-15): served to whoever opens the Invitations page (`may_read_invitations`),
     no longer only the Mentors page's readers; each row's `manageable` still says who may act. M3c review
     F1: an ALLOWLIST (`MENTOR_TAB_FIELDS`), for every caller — the tab needs no more, so even a Mentors
     reader gets the full record only from the Mentors page."""
     from .. import mentor_invite, surface_gates
     from ..models import Mentor
-    if not surface_gates.may_read_team(caller):
+    if not surface_gates.may_read_invitations(caller):
         return {'mentors': []}
     qs = Mentor.objects.filter(pk__in=list(mentor_ids))
     if not getattr(caller, 'is_super', False):

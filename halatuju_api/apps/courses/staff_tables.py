@@ -174,7 +174,10 @@ DOOR_KEYS = {
                        'announcements.view', 'announcements.edit', 'surveys.view', 'surveys.edit',
                        'development.view', 'development.edit', 'mentoring.view', 'mentoring.edit'),
     'sponsors_read':  ('sponsors.view',),                       # surface_gates.may_read_sponsors
-    'team_read':      ('invitations.view', 'team.view'),        # surface_gates.may_read_team
+    # TD-965 review round 1 (owner 13 Dec 2026: Team View alone opens the Team page's six tabs): Team View only
+    # (was + `invitations.view`; live count: every team.view holder held it). The Invitations page keeps both.
+    'team_read':      ('team.view',),                           # surface_gates.may_read_team
+    'invitations_page': ('invitations.view', 'team.view'),      # surface_gates.may_read_invitations
     'announcements':  ('announcements.edit',),                  # announcements.may_post
     'surveys':        ('surveys.edit',),                        # surveys.may_make
     'development':    ('development.edit',),                    # development.may_make
@@ -186,7 +189,8 @@ DOOR_KEYS = {
     'sources':        ('sources.edit',),                        # _SourcesBase.may_open (P2)
     'credits_read':   ('sponsors.view',),                       # _CreditsBase.may_read (P2)
     # ── A1.10a (TD-497, RD-03): the last union-door callers, each on its own keys, same holders. ──
-    'team_roster':    ('team.view', 'mentoring.view'),          # views_staff admin/admins/ (it names mentors)
+    # TD-965 review round 1 (owner 13 Dec 2026): Team View alone (was + `mentoring.view`; live count: nobody widens).
+    'team_roster':    ('team.view',),                           # admin/admins/ and admin/staff/ (Team page reads)
     # TD-965 B2 (owner 13 Dec 2026, the page rule): the Mentors list lives on the Team page, so it reads on Team
     # View (was `mentoring.view`; live count: nobody newly sees it). Mentoring itself is one switch under Scholars.
     'mentors_read':   ('team.view',),                           # mentor_invite.may_read (the Mentors list)

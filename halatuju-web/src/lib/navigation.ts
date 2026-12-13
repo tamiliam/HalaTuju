@@ -127,7 +127,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // bookmark, the `/admin/invite` redirect and the highlight rules keep working; only the
       // label and the page moved.
       { id: 'staff', href: '/admin/organisation/staff', labelKey: 'admin.nav.invitations', chord: 'T',
-        scope: 'organisation', door: 'team_read', gate: { mode: 'always' }, match: ['/admin/invite'] },
+        scope: 'organisation', door: 'invitations_page', gate: { mode: 'always' }, match: ['/admin/invite'] },
       // Sibling of Invitations, and deliberately next to it. **Invitations asks; People is where
       // everybody who is already in lives** — reviewers and admins, one tab each, and Revoke now
       // sits here rather than on a page about asking (2026-09-09). Same four roles as Invitations.
