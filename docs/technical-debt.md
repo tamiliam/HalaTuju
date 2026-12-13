@@ -10881,7 +10881,7 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-12 (#88 review; known bug, accepted by the owner: "put it as a known bug to be fixed later").** When a wage line gives its month with no year and a full pay date follows, the pay date's month is served: "Gaji bulan Mac pada 5 April 2026" gives April. The same happens with a day range before a pay date: "Gaji 1-31 Mac 2026 - 5 April 2026" gives April. No test states this result as correct. Alias: `TD-NEW-voucher-wage-month-no-year`. Fix idea: a wage month with no year takes its year from the pay date, and the pay date's own month is never the pay month. *(#88)*
 
-### [TD-978] The salary voucher rule refuses a description that puts the date before the wage word - medium ✅ RESOLVED (2026-12-13)
+### [TD-978] The salary voucher rule refuses a description that puts the date before the wage word - medium ✅ RESOLVED (2026-12-13, live 2026-12-13)
 
 **Raised 2026-12-12 (#88, after the release; not fixed, owner freeze and two deploys already used).** The stored voucher that started #88 still reads not_salary. Its description cell reads like "30 Sep 2026 SALARY". `voucher_markers` in `genuineness/salary_doc.py` wants the wage word close after the description heading, or a month and year after the wage word, so this order fails. Title, payee, month and amount all pass. This comes from the owner's picture and synthetic text through the live code; the stored OCR text was not read, so a misread word could be a second cause.
 
@@ -10937,6 +10937,10 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 ### [TD-989] The rhythm strip shows the last meeting of any kind - low
 
 **Raised 2026-12-12 (S6e, Scholar file; found at the landing). (rhythm-strip-last-meeting-any-kind.)** Decide if a staff meeting counts as the mentor's last meeting.
+
+### [TD-990] Previous / Next on a scholar's file stops at the page edge - low
+
+**Raised 2026-12-13 (S6e plan item (h)).** Previous / Next on a scholar's file walks only the Scholars list page the reader came from and stops at the page edge (25 rows). Applications does the same. Low, cosmetic. Source: S6e plan item (h), docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md. (scholar-file-prev-next)
 
 ### [TD-923] The student's copy of a document still carries raw read keys the student page does not use - low
 

@@ -4,7 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-### fix: a salary voucher is accepted when the date stands before the word Gaji or Salary, and its newest page decides (2026-12-13, branch feat/req88-newest-voucher, not live, TD-978)
+### release: the #88 salary voucher rule finish live (2026-12-13, 16:00 train)
+
+- 39ad0b8e89fc265404e3dd03814bf428bced74ac on `live` and `main`: api halatuju-api-01366-tdf (100 % of the traffic since 17:09 MYT, health 200, release-decisions job on the same image), API only (no web files, no migration). The push was at 16:01 MYT.
+- Live now: request #88 finish (TD-978 parts 1, 2 and 3). In a payment voucher's description the word Gaji or Salary counts as the key word, with the date before or after the word; vouchers for aid, loans, claims or bonuses still do not count; the newest voucher page decides the month; `salary_doc` 1.6.0. The entry below that says "not live" is live with this release.
+- Checks: api suite 34,552 passed, the 7 known Windows-only failures only.
+- Known, not fixed: the limits listed under TD-978 stay open.
+
+### fix: a salary voucher is accepted when the date stands before the word Gaji or Salary, and its newest page decides (2026-12-13, branch feat/req88-newest-voucher, live 2026-12-13, TD-978)
 
 - Owner (13 Dec 2026, "Gaji or salary", "n88a"). The voucher that started #88 was still refused after the 12 Dec release: its description is "31 July 2026 SALARY", and the rule wanted the date after the wage word. A free check of the stored text showed that this was the only test page 1 failed.
 - `salary_doc` 1.6.0 has two paths. The MONTH after the wage word is 1.5.0's rule, not changed: what it accepted is accepted, and a month it read after the wage word is read the same (423 fixed samples checked against the 1.5.0 code, and a generated comparison), also beside words such as "account", "service" or "report". The date BEFORE the wage word ("31 July 2026 SALARY", "31/07/2026 GAJI") is new and narrow: the wage word must end its line or be followed by an amount, a month or a short staff or link word. "31 July 2026 salary report", "salary audit", "gaji caruman" and a voucher title are not a wage paid there. Vouchers for aid, loans, advances, claims and bonuses stay refused; before the date, the short forms ("Adv", "Deposit", "EPF", "KWSP", "Saguhati") are refused too, and a "50% ADV" line right below. An EPF or deposit line of its own refuses nothing.
