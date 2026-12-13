@@ -120,7 +120,8 @@ class TeamChangeRefusedOnRoleHolders(_Fence):
                 row = _row(staff, target.pk, 'staff')
                 self.assertFalse(row['revocable'])
                 self.assertFalse(row['deletable'])
-                self.assertEqual(row['delete_never'], 'not_manageable')
+                # Review round 3: a seated row reads `in_a_group` (greyed, with its hint) for Team Change.
+                self.assertEqual(row['delete_never'], 'in_a_group' if target is self.seated else 'not_manageable')
 
     def test_the_rule_itself(self):
         self.assertFalse(staff_fence.holds_no_role(self.admin))
@@ -128,7 +129,7 @@ class TeamChangeRefusedOnRoleHolders(_Fence):
         self.assertFalse(staff_fence.holds_no_role(make_admin('qc', owning_org=self.org, joined=False)))
         self.assertTrue(staff_fence.holds_no_role(self.member))
         bare = make_admin('member', owning_org=self.org, first_seen_at=None, email='td965r2-bare@example.test')
-        self.assertTrue(staff_fence.holds_no_role(bare))     # no invitation: intends nothing
+        self.assertFalse(staff_fence.holds_no_role(bare))    # review round 3: never signed in is never roleless
 
 
 class TeamChangeOnRoleless(_Fence):

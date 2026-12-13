@@ -52,7 +52,10 @@ def _never(caller, a, rules, work):
     if a.pk == caller.pk:
         return 'self'
     if not rules['may_delete']:
-        return 'not_manageable'
+        # TD-965 R3: Team Change alone on a row it manages that still sits in a group (a seated Reviewer) reads
+        # `in_a_group`, greyed with its hint. Organisation admins and supers are unchanged.
+        seated = rules['manageable'] and staff_tables.team_edit_only(caller) and staff_tables.groups_to_leave(a)
+        return 'in_a_group' if seated else 'not_manageable'
     if rules['alone']:
         return 'sole_org_admin'
     if staff_tables.groups_to_leave(a):      # M2c (owner R2): Delete only from "No group"
@@ -67,6 +70,7 @@ def _staff_rules(caller, a, footprint, sole):
     fields = courses_public.delete_fields(caller, a, work=footprint, sole=sole)
     manageable = courses_public.staff_target_manageable(caller, a)
     return manageable, {'may_delete': courses_public.deletable_now(caller, a, work={}), 'alone': manageable and a.pk in sole,
+                        'manageable': manageable,
                         'revocable': fields['revocable'], 'records': bool(footprint)}
 
 
@@ -75,7 +79,7 @@ def _mentor_rules(caller, a, footprint, records):
     manageable = mentor_invite.team_manageable(caller, a.mentor)   # TD-965 A2: Team Change
     # TD-965 review round 2: Team Change alone never suspends or deletes a mentor (a mentor holds a role).
     ends = manageable and courses_public.may_suspend_or_delete(caller, a)
-    return manageable, {'may_delete': ends, 'alone': False,
+    return manageable, {'may_delete': ends, 'alone': False, 'manageable': manageable,
                         'revocable': bool(ends and a.pk != caller.pk),
                         'records': bool(footprint) or a.mentor_id in records}
 

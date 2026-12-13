@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-965 sprint review round 3 - Team Change never pauses an org admin or itself; invitee pages stay on Invitations (2026-12-13, not live)
+
+- **Reviewers tab, Pause and gift coverage:** a Team Change holder without Organisation admin powers can no longer pause, un-pause or change the gifts of an organisation admin or of their own row (404, as the other doors). A plain reviewer is still theirs. Organisation admins and supers are unchanged (an organisation admin still pauses a fellow organisation admin and themselves). Code: `staff_fence.team_change_reaches`, `views_admin/reviewers.py`.
+- **Invitee pages:** a mentor who never signed in (`admin/mentors/<id>/`) and a staff invitee who never signed in (`admin/admins/<id>/permissions/`, GET) open only to someone who can read Invitations (Invitations View + Team View); everyone else gets 404. The organisation admin still opens both.
+- **Roleless:** a member who never signed in is never roleless, invitation or not, so Team Change cannot suspend or delete them (`staff_fence.holds_no_role`).
+- **Staff list:** for Team Change, a seated row it manages but may not delete reads `in_a_group` (greyed Delete with its hint) instead of `not_manageable` (`staff_list._never`). Organisation admins and supers see the same answers as before.
+- Tests: new `test_td965_r3_fence.py`; two intended pins in `test_td965_r2_fence.py` updated (the seated row's `delete_never`, the bare member with no invitation); `test_courses_public_facade.py` pins `team_change_reaches` and the R2 `may_suspend_or_delete`. No migration. Services: api.
+
 ### fix: TD-965 sprint review round 2 - Team Change suspends and deletes only roleless members; invitees stay on Invitations; Overview money on Spending View or Payments View (2026-12-13, commit 396d4a55e, not live)
 
 - **Team Change without Organisation admin powers** suspends, restores and deletes ONLY members who hold no role (role member, no table seat, not a mentor). It cannot act on an Admin, a Reviewer, a table-seated member, a mentor login or a leftover finance / qc row. It still adds and removes reviewers and mentors at the tables; organisation admins are unchanged.

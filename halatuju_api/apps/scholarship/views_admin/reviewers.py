@@ -417,7 +417,7 @@ class AdminReviewerPauseView(_ReviewersBase):
         # ⚠ NO `include_revoked` HERE, deliberately: pausing a closed account is meaningless, so a
         # revoked target 404s exactly as it did before.
         target = self._reviewers(org_id).filter(pk=pk).first()
-        if target is None:
+        if target is None or not courses_public.team_change_reaches(admin, target):   # TD-965 R3: never an org admin / self
             return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
         try:
             set_paused(target, request.data.get('paused'))
@@ -457,7 +457,7 @@ class AdminReviewerProgrammeView(_ReviewersBase):
         # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving. A non-super
         # with NO organisation never gets here: `_side` refuses them (TD-541, closed in S6b).
         target = self._reviewers(org_id).filter(pk=pk).first()
-        if target is None:
+        if target is None or not courses_public.team_change_reaches(admin, target):   # TD-965 R3: never an org admin / self
             return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
         if 'programme_ids' in request.data:
             raw = request.data.get('programme_ids')

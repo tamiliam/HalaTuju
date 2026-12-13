@@ -77,6 +77,15 @@ class AdminStaffRoleView(_AdminBase):
                          'stops_mentoring': plan['stops_mentoring']})
 
 
+def _invitee_hidden(admin, target):
+    """TD-965 review round 3: `AdminListView`'s invitee rule, for the person page's GET. A never-signed-in row with a
+    staff invitation lives on Invitations (O1), so it opens only to whoever opens that page (`invitations_page`)."""
+    from .. import surface_gates
+    if target.first_seen_at is not None or surface_gates.may_read_invitations(admin):
+        return False
+    return target.invitations.filter(audience='staff').exists()
+
+
 class AdminStaffPermissionsView(_AdminBase):
     """GET / PATCH admin/admins/<id>/permissions/ — what one person may do (request #39 Sprint 4).
 
@@ -109,7 +118,7 @@ class AdminStaffPermissionsView(_AdminBase):
         target = (courses_public.staff_membership.annotate(PartnerAdmin.objects)   # S6b: roles, same query
                   .select_related('reviewer_profile', 'mentor').filter(pk=admin_id).first())
         fence = courses_public.staff_target_readable if read else courses_public.staff_target_manageable
-        if target is None or not fence(admin, target):
+        if target is None or not fence(admin, target) or (read and _invitee_hidden(admin, target)):
             return None, None, Response({'error': 'Admin not found', 'code': 'not_found'},
                                         status=status.HTTP_404_NOT_FOUND)
         return admin, target, None

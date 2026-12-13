@@ -32,10 +32,12 @@ _DELETABLE_ROLES = {'admin', 'org_admin', 'reviewer', 'member', *_LEFTOVER}   # 
 def holds_no_role(target, invitations=None):
     """TD-965 review round 2: does ``target`` hold NO role? A `member` ("No group": no `admin` / `reviewer`
     membership, no Admins or Reviewers seat, not mentoring now; read as if active, `staff_tables.seated`), never a
-    mentor's own login, never a super. A never-signed-in invitee is judged by its INTENDED role (`intended_role`;
-    ``invitations``: its preloaded rows, as `manageable_as_invited`). A retired leftover label (finance, qc) holds one."""
+    mentor's own login, never a super. Review round 3: never a never-signed-in row, with or without an invitation
+    (``invitations``: preloaded rows, as `manageable_as_invited`). A retired leftover label (finance, qc) holds one."""
     if target is None or target.is_super or target.is_mentor:
         return False
+    if target.first_seen_at is None:
+        return False    # TD-965 review round 3: a never-signed-in row is never roleless (an invitee is Invitations')
     if (intended_role(target, invitations=invitations) or staff_tables.BARE_ROLE) != staff_tables.BARE_ROLE:
         return False
     return not staff_tables.tables(staff_tables.seated(target))
@@ -48,6 +50,15 @@ def may_suspend_or_delete(caller, target, invitations=None):
     True (their fence is unchanged). Asked beside the fence, never inside it, so Team Change's other actions
     (a table's Add and Remove, a mentor's Remove) keep the plain fence. No query for anyone else."""
     return not staff_tables.team_edit_only(caller) or holds_no_role(target, invitations)
+
+
+def team_change_reaches(caller, target):
+    """TD-965 review round 3: the Reviewers tab's Pause and gift coverage (`AdminReviewerPauseView`,
+    `AdminReviewerProgrammeView`), asked beside their organisation fence. A caller acting through `team.edit`
+    alone (`staff_tables.team_edit_only`) must pass the manage fence (`_staff_target_manageable`: never an
+    organisation admin, a super or their own row). Everyone else: True, so an organisation admin (who may pause
+    a fellow organisation admin and themselves, which that fence refuses) and a super are unchanged."""
+    return not staff_tables.team_edit_only(caller) or _staff_target_manageable(caller, target)
 
 
 def _deletable_now(caller, target, work=None, invitations=None):

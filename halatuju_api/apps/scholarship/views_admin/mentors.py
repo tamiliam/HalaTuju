@@ -381,6 +381,9 @@ class AdminMentorView(_MentorsBase):
         login = (staff_membership.annotate(PartnerAdmin.objects).select_related('reviewer_profile', 'mentor')
                  .filter(mentor=mentor).order_by('id').first())
         row = mentor_rows(admin, [mentor], team=True, logins={mentor.pk: login})[0]
+        from .. import surface_gates   # TD-965 R3: a never-signed-in mentor opens only to Invitations' readers, as the list
+        if not row['signed_in'] and not surface_gates.may_read_invitations(admin):
+            return _error('not_found', status.HTTP_404_NOT_FOUND)
         # T3 review fix 1: background fields only where `staff_person.opens_elsewhere`; S6d: the Mentor box + history.
         extra = {'person': staff_person.person(login, full=staff_person.opens_elsewhere(admin, login)),
                  'may_add': staff_tables_admin.addable_tables(admin, login) if login.is_mentor else [],
