@@ -13,6 +13,8 @@ actions answer to that page's own permission, split per endpoint on the server.
 Each door both ways: the right key passes; another key alone is refused (403); another organisation's object
 404; no key 403.
 """
+from urllib.parse import urlencode
+
 from django.test import TestCase, override_settings
 
 from apps.courses import staff_permissions as sp
@@ -28,6 +30,7 @@ FLAG = SPENDING + 'flag/'
 ORG_CONFIG = '/api/v1/admin/scholarship/organisation/configuration/'
 PROGRAMMES = '/api/v1/admin/scholarship/programmes/'
 MENTORS = '/api/v1/admin/mentors/'
+LAYOUT = '/api/v1/admin/scholarship/organisation/overview-layout/'
 
 
 def _stored(a):
@@ -198,3 +201,56 @@ class MentorSwitchesCapped(TestCase):
         box = authed_client(self.lead).get(f'{MENTORS}{self.mentor.pk}/').json()['switches']
         self.assertEqual(box['locked'], [])
         self.assertTrue(box['may_change'])
+
+
+class OverviewLayoutOnSettings(_People):
+    """The Overview's Customise (`AdminOverviewLayoutView`) on `settings_door`: a GET asks `settings.view`, a PUT or
+    DELETE `settings.edit`. The programme Overview's Customise is the SAME endpoint with `?programme=<gift code>` (no
+    endpoint of its own), on the same door; its DELETE is "Use the organisation layout"."""
+
+    def setUp(self):
+        _set(self.lead, self.viewer, ['review', 'settings.view'])
+        _set(self.lead, self.changer, ['review', 'settings.edit'])
+        _set(self.lead, self.other, ['review', 'programmes.edit'])
+        _set(self.other_lead, self.other_viewer, ['review', 'settings.edit'])
+        self.sections = authed_client(self.lead).get(LAYOUT, {'org': self.org.code}).json()['sections']
+
+    def scopes(self):
+        return ({'org': self.org.code}, {'programme': self.gift.code})
+
+    def put(self, who, q):
+        return authed_client(who).put(f'{LAYOUT}?{urlencode(q)}', {'sections': self.sections}, format='json')
+
+    def delete(self, who):
+        return authed_client(who).delete(f'{LAYOUT}?programme={self.gift.code}')
+
+    def test_settings_view_reads_and_cannot_write(self):
+        for q in self.scopes():
+            with self.subTest(q=q):
+                self.assertEqual(authed_client(self.viewer).get(LAYOUT, q).status_code, 200)
+                self.assertEqual(self.put(self.viewer, q).status_code, 403)
+        self.assertEqual(self.delete(self.viewer).status_code, 403)
+
+    def test_settings_change_writes(self):
+        for q in self.scopes():
+            with self.subTest(q=q):
+                r = self.put(self.changer, q)
+                self.assertEqual(r.status_code, 200, r.content[:300])
+        r = self.delete(self.changer)
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(r.json()['source'], 'organisation')
+
+    def test_another_key_or_none_is_refused(self):
+        for who in (self.other, self.plain):
+            for q in self.scopes():
+                with self.subTest(who=who.pk, q=q):
+                    self.assertEqual(authed_client(who).get(LAYOUT, q).status_code, 403)
+                    self.assertEqual(self.put(who, q).status_code, 403)
+            self.assertEqual(self.delete(who).status_code, 403)
+
+    def test_another_organisation_is_refused(self):
+        for q in self.scopes():
+            with self.subTest(q=q):
+                self.assertEqual(authed_client(self.other_viewer).get(LAYOUT, q).status_code, 404)
+                self.assertEqual(self.put(self.other_viewer, q).status_code, 404)
+        self.assertEqual(self.delete(self.other_viewer).status_code, 404)
