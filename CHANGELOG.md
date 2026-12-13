@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### release: request #90 Sprint 3, the new Income card, live (2026-12-14, owner exception to the release windows)
+
+- SHA 2f9007ec935028eef4be2cf9dd747cb96ec062e1 on `live` and `main`. The owner approved the sha at 05:38 MYT and asked for an exception to the release windows, to let the audit start sooner. Pushed 05:43 MYT. Server live 06:44 (halatuju-api-01368-pbj), website live WEBTIME (WEBREV).
+- Live now: request #90 Sprint 3, the new Income card. The entries below that say "not live" for #90 Sprint 3 are live with this release.
+- Owner rulings of 14 December 2026: an STR with the father's name but the mother's IC number is Probable, with no block (this replaces the 7 July "both must match" ruling); an approved STR of a future year is Probable, with no block.
+- No migrations. Order used: server, then website.
+- Checks: station API suite 35,002 passed, the 7 known Windows failures only; jest 10,524 passed; build and page sizes passed (median 155.18 of 156 kB, worst 249.837 of 250 kB); phone-screen check 806 passed, 30 network timeouts, all pass when run again alone (TD-901).
+- Roll back: api halatuju-api-01367-46q, web halatuju-web-01180-j5h.
+- Known, not fixed: TD-1073 and TD-1074 (the applicant cockpit, found on application 915), and the TD-997 to TD-1072 debt entries, renumbered from their TD-NEW names.
+- Owner phone check is still to come.
+
 ### release: TD-965, staff permissions View and Change for every area, live (2026-12-13, 21:00 train)
 
 - 43ed8b6fd on `live` and `main`, pushed at 21:05 MYT. Server live 22:01 (halatuju-api-01367-46q), website live 22:22 (halatuju-web-01180-j5h).
@@ -380,7 +391,7 @@ Owner Q1 (11 Dec 2026) and the Results answer the same day. Plan `docs/plans/202
 - Review round 2 (fix): a stored PNGK-only intake (`own` with one `post_spm` group, as `criteria.from_legacy` stores it) is post-SPM only too, so ruling 5 applies to real intakes; the waiting-card no-block test now checks an open case.
 - Band-shift report (feat): one run shows the live ladder (old side: `build_verdict` with `verdict_ladder.card_point_scores` patched to nothing for that one call) against the P2b2 cards (new side: `fact_bands(build_verdict)`), plus the QC holds gained and lost (an I/A/P fact on the live QC floor, `fact_bands.floor_facts`: status `gap`, or Rule not met whatever the status; open and submitted apart) and `offer_not_official_rule_not_met_to_cant_verify`, ids only. The consent-gate lines are unchanged (shadow scores from the new verdict).
 - Landing join (2026-12-11, branch land/req90-p2b2-r2, on main d9f1193e2): the branch's unreleased 2026-12-10.3 is renumbered `VERDICT_ENGINE_VERSION` 2026-12-11.2, on top of Request #87 (2026-12-10.2) and Request #88 Part 2 R3 (2026-12-11.1); the digest is recorded with `apps/scholarship/model_registry.py`. 2026-12-10.3 never shipped, so no decided row carries it.
-- 16:00 stack (2026-12-11, land/train-1600, on land/req74-r2 b8e437a0e): P2b2 b26f81b50 and P2f1 2ec6f5ab2 joined. `card_chips.py` keeps both additions (P2b2's served chips, then P2f1's income pass-through). The chip dry run keeps P2b2's adapter pass (ruling 10) and adds P2f1's `doc_chips_income` to the guarded modules and to `_CHIP_MODULES`. `test_chip_dry_run.py` keeps both new tests. The join moved the verdict digest (P2f1's additions to `card_chips.py`, nothing else), so the unreleased 2026-12-11.2 is re-recorded in place: ae8aa975 to 99e38340. `test_model_versions.py` gets a known gap scoped to `card_chips.py` (`_P2F1_REPORT_ONLY`) for the 8 names the income pass-through imports. Review fix: new `test_req90_p2f1_income_report_only.py` fails if anything but `band_shift_report` reaches the income pass-through, or anything outside `income_chip_rows` reaches the v1.2 income helpers (stop-gap until TD-NEW-p2f1-income-own-shadow-module, P2f2).
+- 16:00 stack (2026-12-11, land/train-1600, on land/req74-r2 b8e437a0e): P2b2 b26f81b50 and P2f1 2ec6f5ab2 joined. `card_chips.py` keeps both additions (P2b2's served chips, then P2f1's income pass-through). The chip dry run keeps P2b2's adapter pass (ruling 10) and adds P2f1's `doc_chips_income` to the guarded modules and to `_CHIP_MODULES`. `test_chip_dry_run.py` keeps both new tests. The join moved the verdict digest (P2f1's additions to `card_chips.py`, nothing else), so the unreleased 2026-12-11.2 is re-recorded in place: ae8aa975 to 99e38340. `test_model_versions.py` gets a known gap scoped to `card_chips.py` (`_P2F1_REPORT_ONLY`) for the 8 names the income pass-through imports. Review fix: new `test_req90_p2f1_income_report_only.py` fails if anything but `band_shift_report` reaches the income pass-through, or anything outside `income_chip_rows` reaches the v1.2 income helpers (stop-gap until TD-1045, P2f2).
 - 16:00 stack gate fix (2026-12-11, fix/train1600-gate, no behaviour change): `serializers/documents.py` was 614 lines (limit 600), so the student-copy helpers (`_student_view`, `_without_institution`, `_without_warnings` and their three key lists) moved unchanged to `serializers/documents_student.py` and are imported back (577 lines now). The chip-words AST walk read `status in ('unknown', 'verified')` in `doc_chips_offer.v11_offer_rows` as a chip with reason 'verified'; it is a tone test, so it is allow-listed in `test_chip_words_catalog.NOT_CHIP_WORDS` with its reason (catalog and `chip_words.json` unchanged).
 
 ### feat: Request #90 phase 2 part P2f1 - the key document v1.2 income chips built beside the live chips (2026-12-10, branch req90-p2f1, shadow only, not live, nothing live calls it)
@@ -442,7 +453,7 @@ Owner Q1 (11 Dec 2026) and the Results answer the same day. Plan `docs/plans/202
 - Part (b), the lead's Option A: on the father's IC, the officer's Checks panel shows one extra line, "Name pattern: The last word of the student's name is the first word of the name on this card. A hint only: it does not prove they are father and child." It is served as `display_name_pattern` by `link_display.income_ic_display` (display only, outside the verdict engine's files). It shows only for a father card whose link is not 'match', when the student's name has no connector (`father_relationship` 'unknown') and the card's first word is the student's last word. Officer only: the student serializer drops it. No chip, no tick, no link and no verdict reads it (owner: no green from the name pattern). Strings en / ms / ta (`checks.identity.namePattern`, `namePatternFits`; Sol reviews ms / ta).
 - Review round 1: the not_own claim reads the certificate's child number only when it has 12 digits (a parent's own certificate is decades old, so it has no MyKad number or an old one; the name decides), and skips a half-read parent card (TD-390); the coach hint names the parent only when it knows who; helper renamed to `_pattern_words` (one rule, one home). Officer case page measured at 35 queries with and without this change (cap 38).
 - Review round 2: no not_own claim when the certificate names a parent on file AS a parent (its father row matches the father's card, or its mother row is green against the mother's card), so a misread own certificate or a sibling's never tells the student to upload the certificate they already uploaded. `VERDICT_ENGINE_VERSION` stays 2026-12-10.2 (never live); its digest and note are updated. Three new tests in `test_req87_parent_bc.py`.
-- Logged, not fixed: TD-NEW-req87-father-bc-verdict-wording, TD-NEW-req87-vocab-bc-not-own.
+- Logged, not fixed: TD-1046, TD-1047.
 ### feat: Data Safety sprint S4 (trimmed) - every profile or details write leaves a trace; three commands made safe (2026-12-11, branch s4-trace, LIVE 2026-12-12)
 
 - F17: one `record_written` row on `student_activity` (staff-only) per profile or details write that changed something. It names the field names, the door (`profile_put`, `profile_sync`, `details`) and the source (`page`, `signin`, `unmarked`). Never a value. No row when nothing changed. Reuses the existing table (the `event` column has no choices), so no model and no migration. New module `apps/scholarship/write_trace.py`; wired in `courses/views/profile.py` (PUT and sync) and `services/details.py` (the story and application PATCH, one writer). The staff timeline shows the row's own line (`scholarActivity.ts`).
@@ -788,7 +799,7 @@ ACCESS-BY-SWITCHES S6c. Brief `docs/plans/2026-12-06-s6-membership-brief.md`; de
 - **Web.** The Guide folds the Finance chapter into the Admin chapter's Payments sections, which now follow the Approve payment runs switch; the QC chapter shows for a reviewer holding the QC switch. Team, badges, FAQ and strings drop "Finance" and "view-only".
 - **Migration** `courses/0105_retire_finance_qc_labels` (after Misc P6's `0104_family_sibling_split`): role choices only (no SQL).
 - **Tests.** `test_s6c_retire_legacy_labels`, `test_s6c_d3_nobody_changes`, `test_s6c_leftover_rows`, `test_s6c_invite_retired_label`, `test_s6c_org_admin_invitee_save`, `test_s6c_review_round1`, and `legacyRoleRead.test.ts` and `navkeysPresetPin.test.ts` on the web.
-- **Debt.** TD-663 and TD-632 closed. New: TD-NEW-s6c-mentor-check (narrow the mentor-link CHECK, own train after D3), TD-NEW-laptop-mobile-check (mobile-check cannot run on the Mac laptop), TD-NEW-django-admin-membership (the Django admin can leave an `org_admin` label without its membership).
+- **Debt.** TD-663 and TD-632 closed. New: TD-1018 (narrow the mentor-link CHECK, own train after D3), TD-1019 (mobile-check cannot run on the Mac laptop), TD-1020 (the Django admin can leave an `org_admin` label without its membership).
 - Needs the owner's phone checks before it is published (listed in the deploy order).
 
 ### refactor: S6c part 4 - web retires Finance, the QC role label and view-only admin (2026-12-09, branch access-s6c-web, not live)
@@ -1087,9 +1098,9 @@ Owner rulings of 6 Dec 2026 (Invite > Sign-in > Membership > Role; Q1 to Q8; see
 - **Keys always stored as a list:** every writer of a team member's `permissions` (admin, finance, qc, reviewer) stores an explicit list, the preset too, never NULL. NULL still READS as the preset (`resolve` and `team_holding` unchanged); an org admin NULL is still the fail-safe full set. `is_custom` reads an explicit list equal to the preset as not custom.
 - **D1, `python manage.py seed_role_memberships [--dry-run]`** (`apps/scholarship/management/commands/`): in one transaction, writes each NULL team row as the preset it reads as (an org admin NULL as `ORG_ADMIN_FULL`), with one `staff_permission_changes` row each (`edit_null`, `changed_by_role` 'migration', no actor; the 0098 pattern), archived rows included; a row whose keys are neither NULL nor a list is left alone and counted. Then it seeds the memberships for every signed-in, non-archived row from the derived rule (`joined_at` = `first_seen_at`, `joined_by` NULL) and closes any extra. Idempotent; the dry run writes nothing and prints count 8 (memberships by role, by label). Not run anywhere but the test database: it runs live only after S6a is live, on the owner's yes.
 - **Tests:** `test_s6a_membership_dual_write`, `test_s6a_explicit_lists`, `test_s6a_d1_seed` (dry run, idempotent, NULL rows explicit with audit rows, no key outside today's catalogue, so no TD-921 key; no membership for an archived or never-signed-in row; one transaction; the deploy-order SQL equals the code), `test_s6_nobody_changes` (every kind of person reads the same keys, v2 keys, tables, menu, badge and powers before and after D1, and `team_holding` finds the same people) and `test_s6_membership_drift` (stored membership == derived tables for every row after D1 and after each writer). Archive census and role-label guard entries for the command.
-- **Review fixes (S6a review, 6 Dec):** (F1) the person page's Changes list skips a history row that changed no key (D1's `edit_null` rows), before its 20-row limit, so no blank "by the system update" line appears and no real change is pushed out; the web is unchanged. (F2) D1 writes a row only while it is still NULL (SQL NULL or JSON null), and writes the audit row and counts it only when the write changed it, so a permission edit saved at the same moment is never overwritten; the by-hand SQL in `s6a-deploy-order.md` carries the same condition. (F3) The first sign-in opens the membership row even when the invitation bookkeeping fails (`accept_for_admin` runs the join in a `finally`); `backfill_admin_seen` opens it with its stamp too. (F4) The Django admin syncs the membership on every save, a create included, and a promotion to organisation admin there stores `ORG_ADMIN_FULL`, never NULL; a delete there is refused by the membership's PROTECT with Django's own protected-objects page (TD-NEW-S6-admin-delete). Tests: `test_s6_nobody_changes` (history), `test_s6a_d1_seed` (stale read, JSON null, SQL condition), `test_s6a_membership_dual_write` (bookkeeping fails), `test_s6a_django_admin_membership`.
+- **Review fixes (S6a review, 6 Dec):** (F1) the person page's Changes list skips a history row that changed no key (D1's `edit_null` rows), before its 20-row limit, so no blank "by the system update" line appears and no real change is pushed out; the web is unchanged. (F2) D1 writes a row only while it is still NULL (SQL NULL or JSON null), and writes the audit row and counts it only when the write changed it, so a permission edit saved at the same moment is never overwritten; the by-hand SQL in `s6a-deploy-order.md` carries the same condition. (F3) The first sign-in opens the membership row even when the invitation bookkeeping fails (`accept_for_admin` runs the join in a `finally`); `backfill_admin_seen` opens it with its stamp too. (F4) The Django admin syncs the membership on every save, a create included, and a promotion to organisation admin there stores `ORG_ADMIN_FULL`, never NULL; a delete there is refused by the membership's PROTECT with Django's own protected-objects page (TD-1013). Tests: `test_s6_nobody_changes` (history), `test_s6a_d1_seed` (stale read, JSON null, SQL condition), `test_s6a_membership_dual_write` (bookkeeping fails), `test_s6a_django_admin_membership`.
 - **Known display change (owner's phone check): the Custom badge disappears on rows whose switches equal the role preset.** A row already stored as exactly its role's preset (e.g. finance `['payments_approve']`) showed "Custom" before S6a, because any stored list did. It is an intended correction, not a regression; nobody's keys change (`test_s6a_explicit_lists::IsCustomTest`).
-- **Order (owner):** separate trains. S6a goes live first, then D1 (dry run, then apply), then the read-only check for 0 team NULLs, then S6b. Debt: TD-NEW-S6-flip, TD-NEW-S6-orgadmin-null, TD-NEW-S6-role-column, TD-NEW-S6-member-since.
+- **Order (owner):** separate trains. S6a goes live first, then D1 (dry run, then apply), then the read-only check for 0 team NULLs, then S6b. Debt: TD-1009, TD-1010, TD-1011, TD-1012.
 
 ### merge: S6a's review fixes joined onto S6b (ACCESS-BY-SWITCHES, 2026-12-07)
 
@@ -1126,8 +1137,8 @@ Owner rule of 6 Dec 2026: Invite > Sign-in > Membership > Role. An invitee (neve
 - **Assign** takes a seat lock on the reviewer, and `get_admin` is read once per request (a per-request memo), so the query budget stays at 15 / 14.
 - **Only a member mentors:** `mentors_now` also needs a signed-in, unarchived login. Setting a member to the bare label on the Django admin closes every role and leaves mentoring.
 - **Review fixes.** A1: a second D1 run refuses once a non-seed writer has written a membership row. A2: an invitee holds no keys until first sign-in (the door reads the record: `on_record`, `effective_v2_on_record`). A3: an archived, revoked or expired row joins nothing at sign-in. **Behaviour change:** a labelled row with no open invitation joins nothing, so it needs a Resend or an Add. A4: `admin/role/` re-reads after the arrival. A5: Resend keeps the intended role, or answers 409 `no_intended_role`. A6: the `backfill_admin_seen` report shows each row's invitation and role. Also: the reviewer detail route reads `in_reviewers`.
-- **Tests and debt.** `test_s6b_writers_join` drives each production writer with the test auto-join hook off. Debt: TD-NEW-S6b-picker, TD-NEW-S6b-orgadmin-label, TD-NEW-S6b-autojoin.
-- **S6b-2c (owner Q1, Q2, Q4).** (Q1) The Add list offers members only: `staff_mentor.eligible` and `candidates` need a signed-in login. (Q2) Cancel and Revoke of a never-signed-in invitee with no work now DELETE the row, its unused login, its invitations and its history (`courses/staff_invitee.erase_locked`); a person who has signed in, or an invitee carrying a trace, keeps the old suspend or archive. A failed login clean-up rolls back (502 `login_cleanup_failed`). (Q4) New GET `admin/waiting-to-reply/`: never-signed-in, unarchived invitees with intended role, invitation status and dates; super sees all, an org admin only their own organisation, a super's org-admin invitee is not manageable by an org admin; flat query count. `_record_invitation` is transactional: a failed record rolls the invite back (502 `invite_record_failed`); Resend answers 502 before any email. The People list judges `manageable` and `delete_fields` by intended role from one preload (other callers: TD-NEW-S6b-list-fence). Pinned tests changed to the delete behaviour: `test_m4a_org_admin_powers` (cancel of b, revoke of the invitee), `test_s1b_reinvite_as_new` (reinvited, reinvited after a change, first sign-in, cancelled-invitation-is-gone), `test_td214_cancel_invitation`, `test_staff_lifecycle` (three login-retire tests), `test_s1b_cancel_archives` (cancel deletes, audit line, re-invite), `test_td860_invite_leaks` (record failure now raises). New: `test_s6b2c_invitee_delete`.
+- **Tests and debt.** `test_s6b_writers_join` drives each production writer with the test auto-join hook off. Debt: TD-1014, TD-1015, TD-1016.
+- **S6b-2c (owner Q1, Q2, Q4).** (Q1) The Add list offers members only: `staff_mentor.eligible` and `candidates` need a signed-in login. (Q2) Cancel and Revoke of a never-signed-in invitee with no work now DELETE the row, its unused login, its invitations and its history (`courses/staff_invitee.erase_locked`); a person who has signed in, or an invitee carrying a trace, keeps the old suspend or archive. A failed login clean-up rolls back (502 `login_cleanup_failed`). (Q4) New GET `admin/waiting-to-reply/`: never-signed-in, unarchived invitees with intended role, invitation status and dates; super sees all, an org admin only their own organisation, a super's org-admin invitee is not manageable by an org admin; flat query count. `_record_invitation` is transactional: a failed record rolls the invite back (502 `invite_record_failed`); Resend answers 502 before any email. The People list judges `manageable` and `delete_fields` by intended role from one preload (other callers: TD-1017). Pinned tests changed to the delete behaviour: `test_m4a_org_admin_powers` (cancel of b, revoke of the invitee), `test_s1b_reinvite_as_new` (reinvited, reinvited after a change, first sign-in, cancelled-invitation-is-gone), `test_td214_cancel_invitation`, `test_staff_lifecycle` (three login-retire tests), `test_s1b_cancel_archives` (cancel deletes, audit line, re-invite), `test_td860_invite_leaks` (record failure now raises). New: `test_s6b2c_invitee_delete`.
 - **S6b-2c fix round 1 (review BLOCK).** F1: an empty `first_seen_at` is "not recorded", not "never signed in", so Revoke and Cancel delete ONLY a bare (`member`) row whose Supabase login the same read shows never signed in (`staff_lifecycle.login_plan_and_use`, one read; tightened in round 2: deletion needs positive proof the login was never used); a labelled row (revoked or not), or a bare row whose login has signed in, keeps the old suspend or archive, and Cancel's fallback archive reuses the read. F2: so Revoke never deletes a role Delete refuses (e.g. `partner`). F3: a Revoke erase whose login removal fails says "tell support" in the message, as Delete does. F4: the password is reissued before the record (the record stores whether one was issued), so a failed record after a reissue answers that the old letter no longer works and to press Resend again. F5: Waiting to reply shows nothing to an org admin with no organisation (never `IS NULL`). Pinned tests put back to archive / suspend (their rows are labelled): `test_m4a_org_admin_powers`, `test_td214_cancel_invitation`, `test_staff_lifecycle` (three login-retire tests), `test_team_tables_t2` (cancel). New: `test_s6b2c_fix_r1`.
 - **S6b-2c fix round 2.** G1: an invitee is deleted only with positive proof its login was never used: the row has no UID at all (no login ever existed), or the Supabase read found the account with an empty `last_sign_in_at`. A read that failed (Supabase down), found the account gone (404, removed by hand) or was inert (no Supabase settings) gives `used` unknown, so Revoke suspends and Cancel archives as before S6b-2c; during an outage Revoke of a bare row suspends (200) instead of 502, and Cancel still refuses with 502 `login_cleanup_failed`. `plan_login_retirement` is unchanged. G2: docstrings match; the F5 test asserts 200 with an empty list; `planned_login` coupling commented. New: `test_s6b2c_fix_r2`.
 - **S6b-2c' (tests only).** The access matrix gains three callers (`invitee_pending`, `member_no_role`, `reviewer_all_off`) swept at every door against the self doors; `test_the_declared_changes_are_what_staff_tables_says` now derives from membership, with the two declared flips (all switches off stays in the table; an Admin key alone seats nobody); `test_role_is_display_only` pins every read of `TEAM_ROLES` (counts only fall) and fails on any read of `REVIEWER_ROLES` / `REVIEWERS_TAB_ROLES`; `test_s6_nobody_changes` freezes `effective_v2`, `page_keys` and `tables` as the commit before S6b served them (the only rows that differ are the three never-signed-in ones); `test_s6b2cp_invite_order_gaps` pins a silent second sign-in, a rollback at the accept step, and Resend / second invite / invite after a cancel writing no membership or key. Found, asserted as they stand (no xfail: budget 0): the scopes and staff-notification-count doors admit a never-signed-in invitee's admin label, and the two Reviewer landings (my-pending, my-programmes) admit a Reviewer with every switch off.
@@ -1139,7 +1150,7 @@ Owner rule of 6 Dec 2026: Invite > Sign-in > Membership > Role. An invitee (neve
   - R1: one helper, `staff_fence.manageable_as_invited` (with `intended_role`), judges a bare never-signed-in row by its open (else latest) invitation's role. Revoke, Delete, Resend, the re-invite (`may_reuse`) and Cancel ask it, so an organisation admin can no longer manage a super's org-admin invitee.
   - R2: `backfill_admin_seen`'s report judges each invitation at the stamp through `arrive`'s own `joinable_invitation`, so the report and `--apply` agree.
   - R3: D1 is once only. `seed_role_memberships --apply` refuses whenever any membership row exists; the dry run still reports. `non_seed_rows` is removed.
-  - R4: the lead arm of `in_admins` asks `may_hold_roles`, so an org-admin invitee sits in no table and lists no gifts until first sign-in. TD-NEW-S6b-orgadmin-label is closed.
+  - R4: the lead arm of `in_admins` asks `may_hold_roles`, so an org-admin invitee sits in no table and lists no gifts until first sign-in. TD-1015 is closed.
   - R5: Resend reissues only an OPEN invitation's role; with none open it answers 409 `no_intended_role`.
   - R6: a test pins that the Staff list loads every counted org admin of each organisation it lists (`sole_org_admin_ids(whole=True)`).
   - R7: `docs/plans/s6b-deploy-order.md` is rewritten: the job image first, the report, the apply, the probes by role and for expired org-admin invitees, then the services, then D2.
@@ -2573,7 +2584,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. Lanes stay OFF, 
   or the owner's text samples prints it.
 - **Versions:** offer_parse 2.5.0, digest and note updated in place; offer_reader unchanged.
 - Targeted suite (91 files): 2160 passed. Dry run and owner samples re-run: unchanged, 0 wrong (owner samples: lock counts only, wrong not measured).
-- Debt: TD-NEW-ocr14-unimas-heldout updated. Tests: `test_offer_parse_unimas.py` (UnimasFooterExcuseTest).
+- Debt: TD-998 updated. Tests: `test_offer_parse_unimas.py` (UnimasFooterExcuseTest).
 
 ### fix: OCR-14 review round 1 fixes (2026-11-26)
 
@@ -2604,7 +2615,7 @@ OCR-14 lanes OFF), so no live verdict changes.
   the merge change cannot move it, and the pinned phone run still excuses every real UKM footer. Owner samples
   unchanged: UMK 0/4, UTHM 10/17, UKM 7/20, USM 7/7, UTeM 0/9, UNIMAS 3/4, UniSZA 0/3; 0 locks in asasi,
   confirmation, diploma or fail. Targeted suite (91 files): 2153 passed.
-- Debt: TD-NEW-ocr14-umk-heldout, TD-NEW-ocr14-ukm-heldout and TD-NEW-ocr14-unimas-heldout updated. Tests:
+- Debt: TD-1003, TD-1000 and TD-998 updated. Tests:
   `test_offer_exact.py`, `test_offer_parse_unimas.py`, `test_offer_parse_umk.py`, `test_offer_parse_ukm.py`.
 
 ### feat: OCR-14 phase 8 - the UniSZA page-1 reader (2026-11-26)
@@ -2641,7 +2652,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. The lane stays O
   `unisza_ic_elsewhere`, the once-only rule and the `other`-source guard. (2) The reporting date comes from one
   labelled row only. (3) `is_unisza` is last in the `family_of` chain. (4) The name is accepted only when
   `name_ended` proves it, and a name word that is an address word refuses (strict).
-- Debt: TD-NEW-ocr14-unisza-heldout. Tests: `test_offer_parse_unisza.py` (33 tests).
+- Debt: TD-1004. Tests: `test_offer_parse_unisza.py` (33 tests).
 
 ### feat: OCR-14 phase 7 - the UMK page-1 reader (2026-11-26)
 
@@ -2673,7 +2684,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. The lane stays O
 - **For the reviewer:** (1) the IC is read from a labelled row on a lane where it is identity work: check
   `umk_ic_elsewhere`, the once-only rule and the IC guard. (2) The reporting date comes from one labelled row only.
   (3) `is_umk` is broad but last in the `family_of` chain. (4) The name is accepted only when `name_ended` proves it.
-- Debt: TD-NEW-ocr14-umk-heldout. Tests: `test_offer_parse_umk.py` (31 tests).
+- Debt: TD-1003. Tests: `test_offer_parse_umk.py` (31 tests).
 
 ### feat: OCR-14 phase 6 - the USM page-1 reader (2026-11-26)
 
@@ -2721,7 +2732,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. The lane stays O
   one exact sentence, once. (3) The NAMA-row removal for the glue check (`usm_head_plain`, used only by
   `diagnose_usm`). (4) `is_usm` is broad but last in the `family_of` chain. (5) `offer_date` is stored as printed (in
   capitals). (6) The programme code is cross-checked against the reference.
-- Debt: TD-NEW-ocr14-usm-heldout. Tests: `test_offer_parse_usm.py` (33 tests).
+- Debt: TD-1002. Tests: `test_offer_parse_usm.py` (33 tests).
 
 ### feat: OCR-14 phase 5 - the UTeM page-1 reader (2026-11-26)
 
@@ -2764,7 +2775,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. The lane stays O
   wording gives `not_an_offer`; any later page with text gives `later_page`). Scratch what-if only (not shipped): page
   1 alone locks all 8 variant-A degree letters (the one with a hand-checked answer agrees on name and IC) and refuses
   the other 6 (variant B and the two UTeM diplomas, `no_title`). No excuse was added for either page (owner rule:
-  when unsure, refuse); see TD-NEW-ocr14-utem-heldout. Other lanes unchanged, 0 wrong: held-out UMS 22/33, UiTM 1/9,
+  when unsure, refuse); see TD-1001. Other lanes unchanged, 0 wrong: held-out UMS 22/33, UiTM 1/9,
   UM 0/3, UPSI 2/4, UNIMAS 2/7, UKM 1/1; all UMS 44/62, UiTM 3/18, UM 1/9, UPSI 2/7, UUM 2/4, UNIMAS 3/13, UTHM 1/4,
   UKM 1/2. Owner samples: every folder's lock count is as in phase 4; UTeM locks 0 (utem folder 9 of 9 and the 2
   UTeM diplomas refuse `hidden_page`); 0 UTeM locks outside the utem folder; 0 locks of any lane in asasi,
@@ -2773,7 +2784,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. The lane stays O
   `_utem_head` (line 5 = the IC, line 6 = the name), `utem_ic_copies` / `utem_ic_elsewhere`, and that source `other`
   keeps the IC corroborate-only. (2) The note excuse is one exact sentence, once. (3) The campus is left blank.
   (4) No older test used 'ua:UTeM' as a "lane with no reader"; nothing moved.
-- Debt: TD-NEW-ocr14-utem-heldout. Tests: `test_offer_parse_utem.py` (31 tests).
+- Debt: TD-1001. Tests: `test_offer_parse_utem.py` (31 tests).
 
 ### feat: OCR-14 phase 4 - the UKM page-1 reader (2026-11-26)
 
@@ -2816,7 +2827,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. The lane stays O
   `ic_not_plain` count. (2) The two excuses above are exact-shape and once only. (3) PUSAT PENGAJIAN is optional in
   the table. (4) The campus is left blank. (5) `test_offer_parse_uitm` used 'ua:UKM' as its "lane with no reader"
   example; it now uses 'ua:UMK' (same assertion).
-- Debt: TD-NEW-ocr14-ukm-heldout. Tests: `test_offer_parse_ukm.py` (28 tests).
+- Debt: TD-1000. Tests: `test_offer_parse_ukm.py` (28 tests).
 
 ### feat: OCR-14 phase 3 - the UTHM page-1 reader (2026-11-26)
 
@@ -2858,7 +2869,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. The lane stays O
   does not steer the match. (3) The page-wide DIPLOMA / ASASI / PERSEDIAAN / FOUNDATION / SIJIL word check may refuse
   a degree letter whose footer names one of those words; none of the measured letters does. (4) When no reporting
   date is read, `offer_exact.merge_over` keeps the prior AI read's reporting date (the existing PRESERVED rule).
-- Debt: TD-NEW-ocr14-uthm-heldout. Tests: `test_offer_parse_uthm.py` (28 tests).
+- Debt: TD-999. Tests: `test_offer_parse_uthm.py` (28 tests).
 
 ### feat: OCR-14 phase 2 - the UNIMAS page-1 reader (2026-11-26)
 
@@ -2887,7 +2898,7 @@ Branch ocr-14-unis, not pushed. Migration: none. Services: api. The lane stays O
   "UNTUK SEMAKAN"; these do not refuse (the owner approved this layout as the offer letter). (2) When a lock reads no
   reporting date, `offer_exact.merge_over` keeps the prior AI read's reporting date (the existing PRESERVED rule, not
   changed here). (3) The scratch catalogue holds no UNIMAS courses, so the dry run shows course match "none".
-- Debt: TD-NEW-ocr14-unimas-heldout. Tests: `test_offer_parse_unimas.py` (25 tests, 52 subtests).
+- Debt: TD-998. Tests: `test_offer_parse_unimas.py` (25 tests, 52 subtests).
 
 ### feat: OCR-14 phase 1 - the owner's words for ten more universities; UNIMAS and UTHM print no IC (2026-11-26)
 
@@ -2917,7 +2928,7 @@ dispatches to them yet, so every letter reads as before.
   Unchanged.
 - **Split plan (one reader lane per phase):** 2 UNIMAS, 3 UTHM, 4 UKM, 5 UTeM (degree-only check), 6 USM (reads the
   label itself), 7 UMK and 8 UniSZA (marginal); UMPSA (page 2 needed), UniMAP (one sample, a diploma matches) and UPM
-  (no text letters) are deferred. Debt: TD-NEW-ocr14-readers, TD-NEW-ocr14-diploma.
+  (no text letters) are deferred. Debt: TD-997, TD-1005.
   Tests: `test_offer_owner_words_ocr14.py`, `test_offer_ic_not_printed.py`; version pins updated in four tests.
 
 ### feat: OCR-13 phase 1 - the owner's words for UPSI, UUM, UiTM and UM, and UiTM's Asasi office line (2026-11-26)
