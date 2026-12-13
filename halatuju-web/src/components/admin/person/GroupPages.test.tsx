@@ -106,7 +106,7 @@ describe('one page per group', () => {
     expect(await screen.findByTestId('permission-editor')).toBeTruthy()
   })
 
-  it('an Admin: the Admin chip, no Pause, no reviewer parts; editable switches on Permissions', async () => {
+  it('an Admin: the Admin chip, no Pause, no reviewer parts; editable three-way rows on Permissions', async () => {
     const p = person({ admin_id: 14, name: 'Arun Pillai', email: 'arun@example.org', tables: ['admins'] })
     mA.getStaffPermissions.mockResolvedValue(staffView(p))
     await draw('admins', 14)
@@ -117,7 +117,7 @@ describe('one page per group', () => {
     expect(screen.getByTestId('person-back').getAttribute('href')).toBe('/admin/organisation/team?tab=admins')
     fireEvent.click(screen.getByText('admin.person.tabPermissions'))
     const editor = await screen.findByTestId('permission-editor')
-    expect(within(editor).getAllByRole('switch').some((b) => !(b as HTMLButtonElement).disabled)).toBe(true)
+    expect(within(editor).getAllByRole('radio').some((b) => !(b as HTMLButtonElement).disabled)).toBe(true)
     expect(screen.queryByTestId('perm-fixed')).toBeNull()
     expect(mA.getStaffPermissions).toHaveBeenCalledTimes(1)   // the card is handed the page's GET
   })
@@ -130,7 +130,7 @@ describe('one page per group', () => {
     expect(screen.queryByText('admin.role.finance')).toBeNull()
   })
 
-  it('an organisation admin: the Admin (lead) chip; Permissions shows LOCKED switches under one line (M2)', async () => {
+  it('an organisation admin: the Admin (lead) chip; Permissions shows LOCKED three-way rows under one line (M2)', async () => {
     const p = person({ admin_id: 1, name: 'Sampel Nair', email: 'sampel@example.org', tables: ['admins'], lead: true })
     viewer = { role: 'reviewer', is_super_admin: true }
     mA.getStaffPermissions.mockResolvedValue(staffView(p, { role: 'org_admin', editable: false, permissions: ['see_all', 'spending'] }))
@@ -138,9 +138,9 @@ describe('one page per group', () => {
     expectTheCommonPage(['admin.team.chip.lead'])
     fireEvent.click(screen.getByText('admin.person.tabPermissions'))
     expect((await screen.findByTestId('perm-fixed')).textContent).toContain('admin.permEditor.fixed')
-    const switches = screen.getAllByRole('switch')
-    expect(switches.length).toBeGreaterThan(0)
-    for (const b of switches) expect((b as HTMLButtonElement).disabled).toBe(true)
+    const radios = screen.getAllByRole('radio')
+    expect(radios.length).toBeGreaterThan(0)
+    for (const b of radios) expect((b as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByText('admin.permEditor.save')).toBeNull()
   })
 
@@ -313,7 +313,9 @@ describe('M1b (owner O10, O12): read-only for a fellow organisation admin; one g
     expect(screen.queryByRole('button', { name: /admin\.revoke|admin\.delete|admin\.restore/ })).toBeNull()
     fireEvent.click(screen.getByText('admin.person.tabPermissions'))
     expect(await screen.findByTestId('perm-fixed')).toBeTruthy()
-    for (const b of screen.getAllByRole('switch')) expect((b as HTMLButtonElement).disabled).toBe(true)
+    const radios = screen.getAllByRole('radio')
+    expect(radios.length).toBeGreaterThan(0)
+    for (const b of radios) expect((b as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByText('admin.permEditor.save')).toBeNull()
   })
 

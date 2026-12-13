@@ -161,6 +161,25 @@ def _expand(text, consts):
     return _strip_expr(text)
 
 
+_ACTION_TYPE = re.compile(r"type\s+MentorAction\s*=\s*((?:'[a-z_]+'\s*\|?\s*)+)")
+
+
+def _spell_out_typed_action(src, raw):
+    """`mentorAction(id, action)` builds `.../mentors/${id}/${action}/` with `action: MentorAction`, a
+    closed union. Where the file declares that union, a template whose segment is exactly `${action}`
+    is read once per member, so `.../mentors/X/resend/` counts as spelled. Nothing else is widened:
+    another `${…}` stays a bare placeholder, which never stands for a fixed segment."""
+    m = _ACTION_TYPE.search(src)
+    if not m:
+        return raw
+    members = re.findall(r"'([a-z_]+)'", m.group(1))
+    out = list(raw)
+    for text in raw:
+        if '/${action}/' in text or text.endswith('/${action}'):
+            out += [text.replace('${action}', member) for member in members]
+    return out
+
+
 @lru_cache(maxsize=1)
 def _literals():
     files = []
@@ -179,6 +198,7 @@ def _literals():
     for src, own in zip(files, per_file):
         consts = {**shared, **own}
         raw = [a or b for a, b in _STR.findall(src)] + _template_literals(src)
+        raw = _spell_out_typed_action(src, raw)
         for text in raw:
             text = _expand(text, consts).split('?')[0]
             text = re.sub(r'/{2,}', '/', text)
@@ -266,3 +286,12 @@ class ScannerSelfTest(SimpleTestCase):
         self.assertEqual(lits, {'widgets/X/pdf'})
         self.assertTrue(_called('api/v1/widgets/<int:pk>/pdf/', lits))
         self.assertFalse(_called('api/v1/gadgets/<int:pk>/pdf/', lits))
+
+    def test_a_typed_action_segment_spells_only_its_union_members(self):
+        src = ("export type MentorAction = 'resend' | 'revoke'" + chr(10)
+               + "const u = (id, action) => `/api/v1/admin/mentors/${id}/${action}/`;")
+        raw = _spell_out_typed_action(src, _template_literals(src))
+        lits = {_expand(t, {}).strip('/').replace('api/v1/', '', 1) for t in raw if 'api/v1' in t}
+        self.assertIn('admin/mentors/X/resend', lits)
+        self.assertTrue(_called('api/v1/admin/mentors/<int:pk>/revoke/', lits))
+        self.assertFalse(_called('api/v1/admin/mentors/<int:pk>/bogus/', lits))
