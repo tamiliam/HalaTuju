@@ -1,5 +1,11 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-14 - Two STR rules on the new Income card (owner ruling, request #90 Sprint 3)
+
+- **Given with the owner's publish yes for 2f9007ec9, 14 Dec 2026, 05:38 MYT.** Both rules were put to the owner in plain words in the publish question.
+- **An STR with the father's name but the mother's IC number is Probable and does not block.** This replaces the ruling of 7 July 2026 that both must match.
+- **An approved STR of a future year (for example 2027) is Probable and does not block.** Before this release it stopped the student.
+
 ## 2026-12-13 — Check 1 income: any one of three options (owner ruling, request #90)
 
 - **Owner, 13 Dec 2026, verbatim:** "For income the student must fulfil one of the following three options. Either one is fine. 1) A complete STR for one parent. 2) A complete formal salary for one earner that clears the hurdle. 3) A complete non-standard/cash payment/support letter for one earner that clears the hurdle. So, if there is only one earner, and that earner's salary fails the salary hurdle, the student would be blocked,"

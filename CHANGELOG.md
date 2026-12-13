@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### release: request #90 Sprint 3, the new Income card, live (2026-12-14, owner exception to the release windows)
 
-- SHA 2f9007ec935028eef4be2cf9dd747cb96ec062e1 on `live` and `main`. The owner approved the sha at 05:38 MYT and asked for an exception to the release windows, to let the audit start sooner. Pushed 05:43 MYT. Server live 06:44 (halatuju-api-01368-pbj), website live WEBTIME (WEBREV).
+- SHA 2f9007ec935028eef4be2cf9dd747cb96ec062e1 on `live` and `main`. The owner approved the sha at 05:38 MYT and asked for an exception to the release windows, to let the audit start sooner. Pushed 05:43 MYT. Server live 06:44 (halatuju-api-01368-pbj), website live 07:05 (halatuju-web-01181-42n).
 - Live now: request #90 Sprint 3, the new Income card. The entries below that say "not live" for #90 Sprint 3 are live with this release.
 - Owner rulings of 14 December 2026: an STR with the father's name but the mother's IC number is Probable, with no block (this replaces the 7 July "both must match" ruling); an approved STR of a future year is Probable, with no block.
 - No migrations. Order used: server, then website.
