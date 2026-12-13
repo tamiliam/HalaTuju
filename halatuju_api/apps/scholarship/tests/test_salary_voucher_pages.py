@@ -106,13 +106,26 @@ class MultiPageScannedSalarySlip(_Scanned, SimpleTestCase):
         self.assertEqual(self.kept, out['pages_text'])
 
 
+class AVoucherOnPageOne(_Scanned, SimpleTestCase):
+    def test_its_later_pages_are_read_too(self):
+        """n88a: the newest voucher page decides, so a voucher on page 1 no longer ends the read."""
+        newer = P3.replace('March', 'April')
+        for reader in ('full', 'text'):
+            with self.subTest(reader=reader):
+                out, seam, _c, _r = self._scan(page_reads=[_read(P3), _read(P2), _read(newer)], pages=5, reader=reader)
+                self.assertEqual(seam.call_count, 3)                               # never more than 3 pages
+                self.assertEqual(out['text'], P3)
+                self.assertEqual(out['pages_text'], PAGE_BREAK.join([P3, P2, newer]))
+
+
 class NoExtraCallAnywhereElse(_Scanned, SimpleTestCase):
     """The same Vision calls as before #88 v2a: exactly one, or none for a text layer."""
 
-    def test_a_page_1_that_is_not_not_salary_makes_one_call(self):
-        """v3a: only a not_salary page 1 lets a later page decide, so only then are pages 2 and 3 read."""
+    def test_a_payslip_on_page_1_makes_one_call(self):
+        """v3a: a later page is read only when it may decide: page 1 reads not_salary, or (1.6.0) is a voucher."""
         payslip = 'SLIP GAJI\nGaji Pokok 2,000.00\nKWSP 220.00\nPERKESO 9.75\nGaji Bersih 1,770.25\nBulan: Mac 2026'
-        for page1 in (payslip, P3):                      # a private payslip; a single-page voucher (informal)
+        informal = 'SLIP GAJI\nGaji Pokok 1,500.00\nGaji Bersih 1,500.00\nBulan: Mac 2026'
+        for page1 in (payslip, informal):                # a private payslip; an informal one (not a voucher)
             for reader in ('full', 'text'):
                 with self.subTest(page1=page1[:12], reader=reader):
                     out, seam, count, render = self._scan(page_reads=[_read(page1)], reader=reader)
@@ -210,6 +223,28 @@ class TheReadServesTheLatestVoucherMonth(TestCase):
         r = self._read([P1, feb, mar], ai=gemini)
         self.assertEqual((r['fields']['period'], r['fields']['gross_income']), ('March 2026', '1500'))
         self.assertEqual((self.gemini_text, self.approval_page), (mar, 3))
+
+    def test_a_newer_voucher_behind_a_voucher_page_1_serves_its_own_month_amount_and_approval(self):
+        """n88a (TD-978): page 1 is a voucher too; the NEWEST voucher page is the one Gemini and the approval read."""
+        page = 'PAYMENT VOUCHER\nPay to: Test Payee\n{date} SALARY\nAmount RM{amount}'
+        jul = page.format(date='31 July 2026', amount='900.00')
+        sep = page.format(date='30 September 2026', amount='1,500.00')
+        aug = page.format(date='31 August 2026', amount='1,200.00')
+
+        def gemini(text):
+            amount = '1500' if '1,500.00' in text else '900' if '900.00' in text else '1200'
+            return {'fields': {'name': 'Test Payee', 'period': '', 'gross_income': amount}, 'warnings': [], 'error': None}
+        r = self._read([jul, sep, aug], ai=gemini)
+        self.assertEqual(r['authenticity']['doc_seen'], 'informal')
+        self.assertEqual((r['fields']['period'], r['fields']['gross_income']), ('September 2026', '1500'))
+        self.assertEqual((self.gemini_text, self.approval_text, self.approval_page), (sep, sep, 2))
+
+    def test_a_voucher_page_1_that_is_the_newest_is_read_itself(self):
+        page = 'PAYMENT VOUCHER\nPay to: Test Payee\n{} SALARY\nAmount RM1,000.00'
+        sep, jul = page.format('30 September 2026'), page.format('31 July 2026')
+        r = self._read([sep, jul])
+        self.assertEqual(r['fields']['period'], 'September 2026')
+        self.assertEqual((self.gemini_text, self.approval_page), (sep, None))
 
     def test_the_approval_page_is_the_pdf_page_when_an_earlier_page_failed(self):
         self._read([P1, P3], pages_failed=1, pages_at=[1, 3])

@@ -1,6 +1,6 @@
 """Request #88 v2a (salary_doc 1.5.0), review round 1: a multi-page salary read is decided PAGE BY PAGE. Page 1 decides
-as 1.4.0 did on page 1 alone; only a not_salary page 1 lets a later page decide, and only a page that reads, on its own,
-as an informal payment voucher. The served month is the one named IN the deciding page's wage line. Synthetic text only,
+as 1.4.0 did on page 1 alone, unless it reads not_salary or (1.6.0, n88a) is itself a payment voucher: then the newest
+page that reads, on its own, as an informal payment voucher decides. The served month is the one named IN the deciding page's wage line. Synthetic text only,
 no PII, no call of any kind."""
 import datetime
 from unittest import mock

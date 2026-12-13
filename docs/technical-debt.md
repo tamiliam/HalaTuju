@@ -151,12 +151,10 @@ Each line is the question. Nothing here can be closed by engineering alone.
 ### Now — money, identity, eligibility or security — 8
 Class A at any size, and class B that is small or medium. Schedule these first.
 
-
 - **TD-441** — An admin role (mentor or staff) on a student's or sponsor's own login has side effects: a student's claimed-profile alias stops working, a sponsor-portal sign-in counts as the mentor accepting, and the `get_admin` link is not a compare-and-set. *(B · M · raised 2026-10-31 by the S7a follow-up review; pre-existing for staff)*
 - **TD-444** — Staff invitations never store `invited_by` (`request._inviting_admin` is never set). The activity list is unaffected; S4's back-fill cannot rebuild old staff `invitation_sent` rows. *(B · S · raised 2026-10-31 by the common profile S3 build; pre-existing)*
 - ~~**TD-442**~~ — A QC reject runs `reopen_decision` (its own atomic block) and then `admin_reject`; if the decline raises, the case stays reopened with a 400 and no activity row. *(B · S · raised 2026-10-31 by the common profile S4 review, L3; pre-existing)* **Fixed 2026-11-06 (Sprint A1.5): one transaction; see the detail entry.**
 - **TD-443** — `staff_footprint` ignores most email stamps (assigner, closer, recommender, resolution, permission changer, reopener, credit signers, invoices, receipts, templates, vetting, merchant notes, tranches), so a staff row with real history can be deleted. *(B · M · raised 2026-10-31 by the common profile S4 review, M1; pre-existing)*
-
 
 - ~~**TD-383**~~ — A write that depends on an application's status (or a person's role) checks it on a copy read earlier, or not at all: one choke-point that locks and re-reads, plus a static test over the writers, then close TD-367, TD-365, TD-368, TD-382, TD-348 and TD-351 against it. A sprint. *(A · M · raised 2026-10-18 by the Consolidation Review, promoting a cluster)* **Closed 2026-11-06: part 1 (A1.4, money) and part 2 (A1.5, lifecycle) done; see the detail entry.**
 - **TD-530** — The payment-run page does not mark which students are no longer funded, so a maker who meets `not_payable_in_run` must find them by hand before excluding them. A design change (log only; A1.5 shows the count). *(C · S · raised 2026-11-06 by the A1.4 adversarial review)*
@@ -172,7 +170,6 @@ Class A at any size, and class B that is small or medium. Schedule these first.
 
 ### Next — a student or an officer can see it, and it is small — 25
 Class C, half a day each. Good small-change-lane work; several go together.
-
 
 - **TD-406** — The `needs_officer_eye` hold a "not checked" TVET offer puts on an officer's offer request never clears by itself: if the student later uploads another offer against the same request (e.g. one that reads suspect), they keep seeing "our team is checking this". *(C · S · raised 2026-10-26 by the corpus-gaps C2 final review)*
 
@@ -3248,7 +3245,6 @@ key is pressed. It is noise, not a wrong answer — and no test would ever have 
 **Do not** fix it by dropping the focus chip: keyboard users need it, and that is the whole reason
 the chord hint exists.
 
-
 ### [TD-196] Nobody has taken the sponsor-terms wizard in a browser — the T3 twin of TD-184 — low, but it is the gap
 Every step is covered: 83 backend tests including the 409 re-take over the wire, and 21 jsdom tests
 over the wizard, the rehearsal and the gate. **No human has read the terms, failed a checkpoint on
@@ -3267,7 +3263,6 @@ organisation registration comes close. **This one parks by consequence, not by c
 *is* the go-live sequence, and that sequence is now parked too, so the wizard stays unwitnessed for as
 long as the terms stay dark. Whoever unparks the cluster should do this first — it is five minutes and
 it is the only item here that could invalidate the others' assumptions.
-
 
 ### ✅ [TD-197 — RESOLVED 2026-07-29] The Layer 0 catalogue's `label_key` values point at i18n keys that do not exist — low, until Sprint 5
 All nine document rows and all ten question rows in `application_items` carry a `label_key` of the
@@ -3316,7 +3311,6 @@ question namespace (the exact shape of this bug) fails it.
 
 **The transferable lesson is in `lessons.md`:** a guard that checks the SHAPE of a reference is not
 checking that the reference resolves, and the difference is invisible until something dereferences it.
-
 
 ### [TD-199] The eWallet-ID band has ~55 students of headroom before Vircle's sequence rolls past it — **RESOLVED 2026-09-30 (overtaken: 71665063; the wallet-ID band is 7-9 (about 400 students of room))**
 **Status:** Open · logged 2026-07-30 (Vircle ID band sprint, commit `21d48037`)
@@ -3473,7 +3467,6 @@ management command against production needs the pooler, not the host on the Clou
 
 **⚠ Deferred with a TRIGGER** (owner, 2026-07-31): do it before the next analysis is staged, since
 that is the moment the credential exposure repeats. ~2h.
-
 
 ---
 
@@ -3765,7 +3758,6 @@ invited who would rather read Malay or Tamil.
 **Status 2026-09-30:** partly done — still to do: findings and conclusion share one box, so a conclusion-only rewrite still takes the credit.
 **Status 2026-10-04 (Later-tier batch 4, left OPEN):** what remains is the split of `InterviewSession.overall_note` into findings and conclusion — a new column (a migration), a second box on the Interview Stage with its own label in three languages, Stitch first. Not a plain fix; `_is_authoring` cannot tell the two apart while they share one field.
 **Status 2026-11-07 (Sprint A1.11b, left OPEN; moved to a later sprint):** the owner allowed a fix in A1.11b only if it needed no migration and no new UI. It needs both: the `overall_note` split is a new column (a migration), and the conclusion needs a second labelled box on the Interview Stage (new UI, so Stitch first). Nothing in the stored data tells a conclusion-only rewrite from a findings rewrite until then, so no smaller fix exists. Plan it as its own sprint.
-
 
 **Status:** ✅ RESOLVED 2026-08-13 (commit `01cb0c77`) · **IN-HOUSE, NOT BILLABLE** (owner,
 2026-08-13: *"This is not what the request is about. This is a separate item… Let's fix this
@@ -4213,7 +4205,6 @@ for the tenants who never supply one) rather than a CSS one.
 
 **Status:** Open. Owner's call — it is brand artwork.
 
-
 ---
 
 ### [TD-226] Two cohort settings are stored and read by nothing — low
@@ -4498,7 +4489,6 @@ clearing a mistyped year on a gift with students): the shape in "Shape of the fi
 so does the ⚠ against cascading. Nothing is blocked on it.
 
 _Original entry, kept because the reasoning it records is what the owner corrected:_
-
 
 **Found:** 2026-09-07, reading back the gift-delete refusal after the owner's post-check passed.
 The copy said *"This gift has intake years. **Delete them first**, or keep the gift…"* — advice
@@ -5325,7 +5315,6 @@ change for whoever next opens that file.
 
 ### [TD-262] The income rule has ELEVEN homes and they disagree in sixteen places today — HIGH (eligibility; every fix is the owner's ruling)
 **Status 2026-09-30:** partly done — still to do: W1 (the api has no twin for the web's mononym birth-certificate arm) and option 4 (the supporting letter in the paper slots, if still wanted).
-
 
 **Found:** code health H8 (2026-09-19), which was planned to unify TD-235's "four homes" and
 stopped at its own gate: no home could be unified without changing some household's answer.
@@ -6954,7 +6943,6 @@ over those three. Moves only, no behaviour change. *(D · S)*
 **Trigger:** the next sprint that adds a results route or a results field; or a rename in
 `exam_questions` that breaks another app.
 
-
 **Progress 2026-11-11 (A3.13):** `apps/scholarship/public.py` added and `apps/courses/public.py` gains `StudentProfile` / `FieldTaxonomy`; courses (5 files) and reports (views, prompts) import through them, and a guard fails on a new skip. Still direct: `courses/views_admin.py` (9 names) and `reports/report_engine.py` (3). RD-04 stays open until those two route.
 
 ### [TD-415] A cockpit test raises a query at a stage the server refuses, because the fixture never serves `officer_requests` - low
@@ -7783,7 +7771,6 @@ output count at the output price, wherever the meter reads `usage_metadata`; tes
 thoughts; say how many existing usage rows carry the old count (not repaired - billing history stays as charged
 unless the owner rules otherwise). *(B · S)*
 
-
 ### [TD-463] The award page's payment schedule is served in English - low - **FIXED (2026-11-11, A4.2)**
 
 **Status 2026-11-11 (A4.2, branch a42, not pushed):** `bursary_preview.payment_schedule_parts` (amount, count, first month, total) is served beside the English line (which the signed agreement still freezes); the page composes the sentence from `scholarship.award.bursary.scheduleLine` / `scheduleLineNoStart` in en/ms/ta, month by `Intl`. Test: `test_preview_serves_the_schedule_parts_beside_the_english_line` and `a42Language.test.ts`. The rendered agreement body itself (server HTML) is unchanged.
@@ -8161,7 +8148,6 @@ is submitted the case is `interviewing`) and `interviewing`; a stuck `shortliste
 both probes (QC reopen -> `interviewing` -> `/reject/`; a super's reopen-decision -> `/reject/`), every stage, and
 the road that remains: `test_a111b_decline_and_close_gates.py`.
 
-
 **Raised 2026-11-04 by the TD-481 adversarial review (NOT fixed; proved by a scratch request test, then deleted).**
 TD-481 closed `/reject/ {category: 'interview'}` at `interviewed` only (the owner's ruling). At `shortlisted`,
 `profile_complete` and `interviewing` the door still declines at once under `_require_app_write` — the assignee or
@@ -8185,7 +8171,6 @@ for a super too. `CLOSEABLE_FROM` is now `PRE_AWARD_CLOSEABLE | POST_AWARD_STATU
 the four refused stages (`lib/closeOffer.ts`, drift-tested), and the card carries the owner-approved explainer where
 it shows before an award. Emails unchanged. Tests: `test_close_stalled.py`, `closeOfferDrift.test.ts`,
 `view.close.test.tsx`.
-
 
 **Raised 2026-11-04 by the TD-481 adversarial review (NOT fixed).** `POST .../close/ {closure_reason: 'stalled'}`
 (`views_admin/lifecycle.py` ~155, `closure.close_application` ~228) is open to a super or the organisation admin
@@ -8330,7 +8315,6 @@ It is a permission change: Opus build, adversarial review, owner phone check bef
 **Status (2026-11-06, audit sprint A1.1): web half DONE; the entry stays OPEN for the Python half (A1.2).** `next` and `eslint-config-next` 14.2.35 -> 15.5.29, `react` / `react-dom` 18 -> 19.2.9 (the line Next 15.5 vendors for the App Router), `@types/react` / `@types/react-dom` -> 19.2. `npm audit` now lists no advisory against `next` itself (before: 1 critical, the Next.js advisories of SEC-15; audit CO-15 was merged into SEC-15, so both are cleared for the web). Residue, not a Next advisory: `postcss` 8.4.31 that Next pins inside its own `node_modules` (high, CSS stringify / source-map advisories; build-time only, on our own stylesheets; npm offers only next 16 as the fix), `@tailwindcss/typography`'s `postcss-selector-parser` (moderate), and the jest / typescript-eslint dev-tool chain (glob, minimatch, deepmerge; moderate / low; present before the upgrade). Totals 30 (1 critical, 4 high) -> 28 (0 critical, 1 high). **Bundle budget, owner-approved raise (2026-11-06, option A):** Next 15 + React 19 grew the shared JavaScript under every route from 88.5 to 104 kB, so the first-load lines were raised, not lowered: median 146.5 -> 158.6 (build 156.627), /profile 195 -> 205.5 (203.576), /scholarship/apply 189 -> 199.7 (197.703), /scholarship/application 209 -> 218.6 (216.684). The owner approved build + 3 kB; the ratchet's existing 2 kB slack refuses more than build + 2, and no other rule was changed, so each line is build + 2 rounded down. `scripts/bundle-budget.js` now leaves out Next 15's root metadata route handlers (`/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml`, only with their `/route` entry), which Next 15 prints with the shared figure but are not pages.
 
 **Python half DONE 2026-11-06 (A1.2, branch a12, awaiting push):** Pillow 13.0.0, pillow-heif 1.3.0, pypdf 6.21.4 (the roadmap's 11.3.0 / 0.22.0 / 5.9.0 were already the locked versions and still carry advisories); pip-audit clean; full suite green; mocked HEIC / multi-page PDF / JPEG smoke tests added. The web half (Next 15) is NOT closed here: this entry stays open for A1.1. Still to do before calling the Python half proven live: re-read one digital STPM certificate on the new pypdf (its text-layer layout differs from 5.9.0).
-
 
 **Closed 2026-11-13 (W1, owner ruling: dated re-baseline).** The first-load lines raised for Next 15 / React 19 (A1.1, 9af9d820b) cannot return to pre-Next-15 values: the shared chunk is 104 kB (was 87.2) and the code is at its floor. Re-measured on a production build (Next 15.5.29): /profile 200.3 kB, /scholarship/apply 198.5, /scholarship/application 218.4, median 157.0. Lines now: /profile 202.2 -> 200.8, median 157.6 -> 157.5, /scholarship/apply 198.8 unchanged (never raised), /scholarship/application 218.6 -> 218.7 (owner ruling 2026-11-13, option 1: 0.1 kB, part of this dated re-baseline, so the bundle budget keeps its 0.25 kB room). Reason recorded in `halatuju-web/code-standards.json` (`_first_load_js_note`): "Next 15 / React 19 runtime floor". Residue: /scholarship/application has 0.196 kB of room, under the budget script's 0.25 kB tightness note; fix by taking weight off, never by raising the line.
 
@@ -10166,7 +10150,6 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-28 (case 1048, review round 1, nit 8).** `test_warning_topics` (the guard that only the reader, the display filter and the serializer that drops the key may name `warning_topics`) walks `halatuju_api` only. Since round 1 no serializer serves the key, so the web app cannot receive it today; but a later serializer change plus a web read would not be caught here. **Fix:** a web-side check (a jest or grep gate over `halatuju-web/src`) that no file names `warning_topics`, or one cross-repo guard run by `npm run gates`. *(A-S)*
 
-
 ### [TD-799] An outgoing person transfer would read as money in - low
 
 **Raised 2026-11-28 (spending code fix).** The spending import now reads direction from the DuitNow type alone (docs/decisions.md 2026-11-28), because Vircle swapped its TX Type words around 16 Nov 2026. Every person-type row seen so far is money IN. If a student ever pays a person and Vircle exports it under one of the three person types, the rule files it as RECEIVED, and it drops out of the spend total. A new code would be flagged as an unknown type, not guessed. **Fix:** when the first outgoing person transfer is seen, find the column that tells it apart (amount sign, Entry Type, or a new code) and add it to `spending_types`, with a test. *(A-S)*
@@ -10840,7 +10823,9 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-08 (ACCESS-BY-SWITCHES S6b review).** Deleting a person (People → Delete, or buckets 2 and 3 of `prune_never_signed_in`) first ends their mentor role through `apps/scholarship/staff_mentor.py` `leave`, which writes a history/AUDIT log line. If the delete then fails and rolls back, the database change is undone but the log line stays, so the log says a mentor left when they did not. This is rare and changes no access. Owner: leave it; no fix planned. *(S6b)*
 
-### [TD-964] Admin and Reviewer invitations still need the hidden org-admin power, not Invitations Change - medium
+### [TD-964] Admin and Reviewer invitations still need the hidden org-admin power, not Invitations Change - medium - PART LIVE (2026-12-13)
+
+**Live 2026-12-13 (Permissions P1 and P2, 90501944a):** inviting, re-sending and cancelling an Admin or Reviewer invitation ask Invitations Change, within the inviter's ceiling; the Sources page Remove asks Sources Change. What is left goes with TD-965.
 
 **Raised 2026-12-08 (owner ruling, ACCESS-BY-SWITCHES S6b review).** Owner's model: there are five kinds of invitation, **Admin, Reviewer and Mentor** (members of a team) and **Source and Sponsor**. Every action done on the Invitations page (invite, re-send, cancel) answers to the **Invitations** permission for all five; every action done on the Team page (adding, removing, suspending, deleting members) answers to the **Team** permission (View / View and Change, TD-965). Today Mentor, Source and Sponsor invitations already answer to Invitations Change (`mentor_invite.may_invite`, `source_invite.may_invite`, the sponsor POST), each with the same-organisation fence. **Admin and Reviewer** invitations (code: audience `staff`) still need `manage_team`, a hidden org-admin key that is not a v2 permission (`views_staff.py` invite and resend; Cancel, for a staff invitation that has an account, since S6b through `staff_fence`). Kept as is until the Team permission is built (owner: "We can change this once we build View and Change for Team as well. Then, it'll be comprehensive."). **Fix:** move Admin and Reviewer invite, re-send and cancel onto Invitations Change, and the Team-page actions onto Team Change, in one change. **Design point:** once Invitations Change can invite an Admin or Reviewer, the intended-role check must stop a holder inviting someone into a role whose keys they do not hold themselves (as `not_held` does for grants); the same-organisation fence stays. Pinned meanwhile by `test_s6b_invitation_row_rights.py` (Invite, Resend and Cancel, each through its real endpoint). **Also (rule-break sweep, 8 Dec 2026):** (i) Team -> Mentors management (edit a mentor, deactivate, reactivate, remove, set gifts, add a staff member as mentor) asks Invitations Change through `mentor_invite.may_invite` (`mentors.py` `_MentorsBase._target` and `AdminStaffMentorsView`; `mentor_gifts.py`). Inviting a mentor stays on Invitations; these Team-page actions move to Team Change with the rest. (ii) **OPEN OWNER QUESTION, not decided:** the Sources page's source-user Invite, Resend and Revoke buttons ask Invitations Change (`source_invite.may_invite` / `manageable`; `source_users.py` resend and revoke). Do those buttons move to the Invitations page, or do they answer to Sources Change where they sit? **When (owner, 8 Dec 2026): after the monthly audit and the release.** Not started before then; built with TD-964 to TD-967 as one dedicated piece of work. *(S6b)* **(ii) ✅ RESOLVED (owner, 12 Dec 2026, d72e966ba):** they answer to Sources Change where they sit. In the code the Sources page carries only one source-user action, Remove (Invite and Resend for a source user live only on the Invitations page, where they keep Invitations Change). Remove on the Sources page now asks `sources.edit` plus the same-organisation fence (`source_invite.manageable_on_sources`, a page-specific check; the shared `manageable` keeps its meaning), and its button shows by the `sources` door. Tests: `test_perm_p1_gates.py`, `sources/page.test.tsx`. **Split of what is left (12 Dec 2026):** the Admin and Reviewer invite, re-send and cancel move onto Invitations Change in Part P2 of the pre-audit slice (with the intended-role check above). The Team-page actions (adding, removing, suspending, deleting members) and item (i), mentor management, need Team View and Change, a new key, so they stay with TD-965. **Core ✅ RESOLVED (owner, 12 Dec 2026, Part P2, branch perm-p2-staff-invites):** Admin and Reviewer invite, re-send and cancel ask Invitations Change (`invitations.edit`) plus the same-organisation fence, within the inviter's ceiling (`courses/staff_invite_ceiling.py`, reusing `not_held`: never into a role whose starting keys the inviter does not hold; an Admin only by a holder of the organisation-admin powers or a super; a Reviewer, without those powers, only with every key a Reviewer starts with, `review` included). Re-send and cancel use the same ceiling on the invitation's role, read by its label (a retired `finance` invitation is weighed as Admin). Review round 1 (12 Dec 2026) added the Reviewer rule and the label reading. `manage_team` alone no longer invites, re-sends or cancels. Tests: `test_perm_p2_staff_invites.py` (new), `test_s6b_invitation_row_rights.py` (the old-rule pins replaced), `test_access_matrix.py` (the two granted-member exceptions kept, now because that member lacks `review`), `staff/page.test.tsx`. **Stays for TD-965:** the Team-page actions (remove, suspend, delete, restore, change role) on `manage_team`, and item (i), mentor management, on `mentor_invite.may_invite`.
 
@@ -10848,11 +10833,11 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-08 (owner ruling, ACCESS-BY-SWITCHES S6b review).** Overview, Team, Usage & Billing, Organisation Settings, Programme Overview, Applications, Scholars, Payments, Spending and Programme Settings should each get a plain "No Access | View | View and Change" control. Today: Overview and Programme Overview have no key; Team is view only; Billing is lead-only; Organisation Settings and Programme Settings are edit only, with no view; Applications, Scholars and Payments carry extra tiers. **Open design point:** Payments (prepare, check, approve) and Scholars (manage files) must keep their separation of duties under "View and Change". Needs its own roadmap (`implementation-planning`). Relates to TD-964 and TD-966; the owner wants all three done together as one dedicated piece of work. **Also (rule-break sweep, 8 Dec 2026):** (i) Programme -> Overview "Customise" layout (PUT and DELETE on `AdminOverviewLayoutView`, `views_admin/overview.py`) asks `settings.edit`, because the Overview has no key of its own. (ii) Spending has no view / edit split: the pages ask the legacy `has_perm('spending')`, which `ALIASES` (`staff_permissions_v2.py`) maps to both `spending.view` and `spending.edit`, so nobody can be given view only. (iii) Note: Team reads lean on other keys. Door `team_read` needs `invitations.view` AND `team.view` (`surface_gates.py`), and Team -> Staff needs `team.view` AND `mentoring.view`. The Organisation Settings page's Billing tab answers to `billing.*` on a `settings.edit` page, which looks deliberate. **When (owner, 8 Dec 2026): after the monthly audit and the release.** Not started before then; built with TD-964 to TD-967 as one dedicated piece of work. *(S6b)* **P3 (12 Dec 2026):** the reviewer wording on Team -> Emails is now each organisation's own copy (TD-966), still behind `sources.view` / `sources.edit` until this item gives Team its keys.
 
-### [TD-966] Invitation email wording answers to Sources, not Invitations; and the wording is shared by every organisation - medium ✅ RESOLVED (2026-12-12, branch perm-p3-wording, not live; the reviewer-wording / Team-tab gate stays with TD-965)
+### [TD-966] Invitation email wording answers to Sources, not Invitations; and the wording is shared by every organisation - medium ✅ RESOLVED (2026-12-12, live 2026-12-13; the reviewer-wording / Team-tab gate stays with TD-965)
 
 **Raised 2026-12-08 (owner ruling, ACCESS-BY-SWITCHES S6b review).** Owner: "Those with the change permission should be able to edit the wordings as well", and as a standing rule, "Change permission should cover all changes. If there are maker, checker, approver type of functionalities within the page, then that's extra toggle likely." The Emails tab on Organisation -> Invitations (`InvitationEmailsCard`, also on the Mentors Emails tab for `invite_mentor`) loads and saves through `views_admin/org_emails.py` (`AdminPartnerEmailsView`, `AdminPartnerEmailDetailView`). Those ride `_SourcesBase`, so the wording answers to `sources.view` / `sources.edit`. A holder of Invitations View and Change without Sources cannot even open the tab. **Blocking design point:** `PartnerEmailTemplate` is one platform-wide row per `kind` (no organisation field), and every sender looks it up by kind alone. Moving the edit to `invitations.edit` as it stands would let any organisation's Invitations holder rewrite the letter every organisation sends (the same exposure exists today for any organisation's `sources.edit` holder). **Owner's choice needed:** (a) accept platform-wide wording under Invitations Change; (b) organisations view, only a super edits; or (c) each organisation gets its own copy (migration plus a per-organisation lookup on the send path, falling back to the platform row), then the permission move. **Owner's choice (8 Dec 2026): (c), each organisation gets its own copy.** Owner: "These changes that I proposed are to done on their own -- when we fix the no access|view|view & change work across the board. This will be a dedicated work." So TD-966 is NOT built alone: it is built inside the dedicated permissions work with TD-964 and TD-965, from that work's own roadmap. **⚠ Until that work ships, the cross-organisation gap stays LIVE:** any organisation's holder of Sources View and Change can edit the one platform-wide copy of every invitation, partner and reviewer email, which every organisation sends. The Team -> Emails tab (reviewer wording, also on Sources) is part of TD-964/TD-965. The Team -> Emails -> Admin emails read (`AdminTeamAdminEmailsView`, `org_emails.py`, door `sources_read`) serves the same platform-wide rows to every organisation. **When (owner, 8 Dec 2026): after the monthly audit and the release.** Not started before then; built with TD-964 to TD-967 as one dedicated piece of work. *(S6b)* **Resolved (owner, 12 Dec 2026: pre-audit slice "Core + wording", Part P3, branch perm-p3-wording, migration `scholarship/0230_partner_email_template_per_org`, additive):** `PartnerEmailTemplate` gains a nullable `organisation` (CASCADE); a row with none is the PLATFORM DEFAULT, one per kind, which only a super edits (a super with no `?org=`); each organisation has at most one copy per kind, made on its first save from the text it was reading, and a reset (`{"reset": true}`) deletes the copy. ONE lookup, `apps/scholarship/partner_templates.py` (`template_for`, `templates_for`, `templates_by_org`, one query each): every sender resolves the organisation from the thing being sent (the invitation, the application, the source), never the request user, and reads `enabled` from the row it chose. The invitation wording (Invitations -> Emails) now reads on `invitations.view` (new door `invitations_read`) and writes on `invitations.edit` (door `invitations`) with the same-organisation fence; Sources keys alone no longer open it. The partner wording (Sources -> Emails) and the reviewer wording (Team -> Emails) are per organisation now but keep `sources.view` / `sources.edit`: moving the Team tab waits for Team View and Change (TD-965). The Admin emails read (`AdminTeamAdminEmailsView`) serves a built-in catalogue, not these rows, so it needed no change. Tests: `test_perm_p3_wording.py` (new), `PartnerTemplateEditor.test.tsx` (new).
 
-### [TD-967] The witness-organisation override asks Sources Change, not the Applications page's own Change - medium ✅ RESOLVED (2026-12-12, d72e966ba, branch perm-p1-gates, not live)
+### [TD-967] The witness-organisation override asks Sources Change, not the Applications page's own Change - medium ✅ RESOLVED (2026-12-12, d72e966ba, live 2026-12-13)
 
 **Raised 2026-12-08 (rule-break sweep, ACCESS-BY-SWITCHES S6b review; open, for the dedicated permissions work, not a fix now).** Owner's standing rule: "Change permission should cover all changes. If there are maker, checker, approver type of functionalities within the page, then that's extra toggle likely." The Witness card on the Applications case page (`AssignAndWitness.tsx`) saves through PATCH `admin/scholarship/applications/<pk>/witness/` (`AdminApplicationWitnessView`, `views_admin/lifecycle.py`), which rides `_SourcesBase` and so asks `sources.edit`. By the rule it should ask the page's own `students.edit`. Per-organisation data: it writes `witness_org`, chosen only from the application's own organisation's sources. **Fix:** in the dedicated permissions work (with TD-964, TD-965 and TD-966), move the gate to `students.edit`, with tests both ways. **When (owner, 8 Dec 2026): after the monthly audit and the release.** Not started before then; built with TD-964 to TD-967 as one dedicated piece of work. *(S6b)* **Resolved (owner, 12 Dec 2026: pre-audit slice "Core + wording", Part P1, d72e966ba):** the PATCH now asks `students.edit` plus the same-organisation fence (another organisation answers 404); `witness_org` may only be one of the application's own organisation's sources. The card's source list comes from a new GET on the same route behind the same door, so the card needs no `sources.view` and no Sources read was widened. Web: the card shows by the `students_write` door. Tests both ways: `test_perm_p1_gates.py`, `view.witnessDoor.test.tsx`.
 
@@ -10896,7 +10881,7 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-12 (#88 review; known bug, accepted by the owner: "put it as a known bug to be fixed later").** When a wage line gives its month with no year and a full pay date follows, the pay date's month is served: "Gaji bulan Mac pada 5 April 2026" gives April. The same happens with a day range before a pay date: "Gaji 1-31 Mac 2026 - 5 April 2026" gives April. No test states this result as correct. Alias: `TD-NEW-voucher-wage-month-no-year`. Fix idea: a wage month with no year takes its year from the pay date, and the pay date's own month is never the pay month. *(#88)*
 
-### [TD-978] The salary voucher rule refuses a description that puts the date before the wage word - medium
+### [TD-978] The salary voucher rule refuses a description that puts the date before the wage word - medium ✅ RESOLVED (2026-12-13)
 
 **Raised 2026-12-12 (#88, after the release; not fixed, owner freeze and two deploys already used).** The stored voucher that started #88 still reads not_salary. Its description cell reads like "30 Sep 2026 SALARY". `voucher_markers` in `genuineness/salary_doc.py` wants the wage word close after the description heading, or a month and year after the wage word, so this order fails. Title, payee, month and amount all pass. This comes from the owner's picture and synthetic text through the live code; the stored OCR text was not read, so a misread word could be a second cause.
 
@@ -10906,6 +10891,52 @@ Three parts, to be built together:
 3. `_decide_pages` lets a later page count only when page 1 is not_salary. With part 1 alone, the oldest page becomes a voucher and decides. The newest voucher page must win. **This changes the "page 1 decides" rule, so the owner decides it first.**
 
 Also: `voucher_marker_check` prints only the deciding page, or page 1. It should print every page. *(#88)*
+
+**Closed by `salary_doc` 1.6.0 (owner n88a, 13 Dec 2026; branch feat/req88-newest-voucher).** All three parts and the check command are built. A free read of the stored text on 13 Dec proved that the date order was the only failed test on page 1. A date before the wage word counts for "is it a wage voucher" unless it is labelled as another date (a received, payment or cheque date, a reference, a contract end), a refused kind stands before it ("Adv July 2026 salary"), or other words follow the wage word. A DATE column in the table does not refuse it. A date with a day right AFTER the wage word ("Salary 31 July 2026", "GAJI 31/07/2026") follows the same rules. Its month is served only when it is sure: no day or a day from 16 on, no date label or DATE column found before or above it, and no other month found on its line, the 3 lines below, the month or period lines right above, or in a labelled pay period on the page; else the AI's month stays. Known limits, not built: a full numeric date on the line above or below the wage word (except in a table with a DATE column, where it counts with no month), a year-first date ("2026-07-31 SALARY"), a short year after a month name ("31 Jul 26 SALARY"), a date with no spaces ("31July2026 SALARY"), a clock time, a voucher number or "Being" between the date and the wage word ("31/07/2026 PV12 Salary"), or a numeric month right before the wage word ("Bayaran 07/2026 Gaji") is refused, as in 1.5.0; the wage word alone in its cell, with its date elsewhere on the page, is refused; a date in the voucher's TITLE ("BAUCAR GAJI 5 Ogos 2026") is read as the pay month August, as in 1.5.0; a wage paid late, from the 16th of the next month on ("20 August 2026 SALARY" for July), when no other month, date label or DATE column is found, gives August; the labels and column names are word lists, so an unknown label or a heading the OCR lost can give August too; "Adv salary July 2026" and "Payment of salary July 2026" with "50% ADV" on the next line are still accepted, as in 1.5.0 (the short forms are refused on the date-first path only); "salary for training course" and "salary to supplier" after a date are accepted; "SALARY & EPF" and "SALARIES" are refused; a name or a job right after the wage word on the date-first path ("31 July 2026 SALARY TEST PAYEE", "31 July 2026 salary service crew", "SALARY 31 JULY 2026 TEST PAYEE") is refused; a cash or cheque note after the date ("SALARY 31 JULY 2026 (CASH)", "SALARY 31 JULY 2026 CHQ 000123"), "SALARY PERIOD 1/7/2026 - 31/7/2026", "GAJI 1/7-31/7/2026" and "SALARY MONTH ENDED 31 JULY 2026" are refused; a petty cash list with one dated wage row is accepted (last review, 13 Dec; live refused it); "Wang muka", "ADVANS", "Hutang" or another job on the line after a dated wage line is missed, as 1.5.0 misses it after a month without a day; "Payment for salary report July 2026" is still accepted, as in 1.5.0 (part 1 asked to refuse it; the lead kept the date-after path unchanged, because the same words refused real pay). Page choice: page 1 decides when page 2's month is only on the line below; a newer page with another wage label, such as an Allowance line, does not compete, and on page 1 it decides alone; a newer voucher for another payee decides, because the page choice does not compare payees.
+
+### [TD-979] The AI read of a higher-results PDF saw page 1 only, so a final CGPA on page 2 was missed - medium ✅ RESOLVED (2026-12-12, live 2026-12-13)
+
+**(Was TD-NEW-higher-results-page-1-only.) Raised and resolved 2026-12-12 (branch feat/higher-later-pages).** `higher_results.extract` shows the AI page 1 only. A transcript whose last cumulative CGPA falls on a later page was stored with no CGPA (a red Academic card, consent stopped) or with an older running one. Resolved by `vision/higher_pages.py`: one more call for a PDF of two pages or more, the latest cumulative figure is stored only when every condition in `_doubts` holds, another student's or document's page is refused; with any doubt page 1's read stands and the officer is told. Known limits: pages in the wrong order that print no semester, session or page number cannot be noticed; nor can another student's page that prints nothing of its own, or a figure the AI misreads as another plain one; a name or programme worded differently between pages, and an unusual label (bare OVERALL, GPA/CGPA), are flagged and not stored. Left as they are: a file over 4 pages is read as page 1 and its last three (flagged when page 1's figure stands); subject rows still come from page 1 alone; if both tries of the second call fail, page 1's read stands (or the later page's CGPA already stored) and nothing retries it later; documents already stored change only if they are read again (the lead's decision).
+
+### [TD-980] A newest-first transcript whose order clues cannot be compared can store the older CGPA with no flag - low
+
+**(Was TD-NEW-higher-order-clues-not-comparable.) Raised 2026-12-12 (Opus review round 3 of the later-pages CGPA fix, L1; not fixed).** When the pages run newest first and their printed clues are of different kinds, `contradicts` in `halatuju_api/apps/scholarship/vision/higher_page_order.py` sees no contradiction, so the later page wins. Example: page 1 has CGPA 3.10 and no semester, page 2 has CGPA 3.55 and "SEMESTER 3"; 3.55 is stored with no flag, where the old page-1 read was right. The same happens for "SEMESTER 6" then "JUN 2029", for "SESI 1 2031/2032" then "SEMESTER 4", and when both pages print only the same session. It needs a blank or same title, and no stored document is known to have this shape. Fix idea: for pages with different figures, flag when no clue moves forward and the later page prints any clue; a session's half (SESI 1) is not a semester number.
+
+### [TD-981] A second read of a transcript can ignore new evidence and keep the old CGPA with no flag - low
+
+**(Was TD-NEW-higher-reread-new-evidence-no-flag.) Raised 2026-12-12 (Opus review round 3 of the later-pages CGPA fix, L2; not fixed).** `keep_later_cgpa` in `halatuju_api/apps/scholarship/vision/higher_pages.py` keeps the stored figure with no flag in two cases: a re-read gives a clean figure on a further page but misses the page that proved the stored one; or the first call gives a different figure under a cumulative label and the second call is refused by the service. The figure kept is the proved one; only the "please check" flag is missing. Fix idea: flag whenever the new read holds a different figure that was not proved wrong.
+
+### [TD-982] A mentor on the Scholars page could read more than their own meetings - medium ✅ RESOLVED (2026-12-12, live 2026-12-13)
+
+**Raised 2026-12-12 (S6e, Scholar file; found at the landing). (Was TD-NEW-s6e-mentor-scholars-read-narrow.)** A mentor now sees their own meetings in full and every other meeting as date and kind only.
+
+### [TD-983] The Money door gave the payment run name to every View-scholars reader - medium ✅ RESOLVED (2026-12-12, live 2026-12-13)
+
+**Raised 2026-12-12 (S6e, Scholar file; found at the landing). (Was TD-NEW-money-door-run-name.)** The last releases carried `reference`, which holds the run name. Now only a reader of the payment runs gets it (3af40b19d, c1f7ecac5, bf823990b).
+
+### [TD-984] The applicant cockpit gives payment run fields to seats without the payment runs read - medium
+
+**Raised 2026-12-12 (S6e, Scholar file; found at the landing). (Was TD-NEW-cockpit-disbursement-fields.)** `GET admin/scholarship/applications/<pk>/` serves `disbursements[].reference`, `actioned_by` and `note` to seats without `payments_chain.may_read`. Fix: gate the three fields in `detail_blocks.get_disbursements`, with no added query. At the audit.
+
+### [TD-985] The Scholar file timeline shows thank-yous only - low
+
+**Raised 2026-12-12 (S6e, Scholar file; found at the landing). (scholar-timeline-rest.)** Updates and statements sent, and sponsor notes, are later work. Owner, 12 Dec 2026: "thank-yous now, rest later".
+
+### [TD-986] The Overview round tile cannot be labelled by year until its count matches the year - low
+
+**Raised 2026-12-12 (S6e, Scholar file; found at the landing). (round-tile-by-year.)** The label is a web change; the count is the Overview's cohort scope.
+
+### [TD-987] A sponsor-side edge after a profile is reopened and not published again - low
+
+**Raised 2026-12-12 (S6e, Scholar file; found at the landing). (sponsor-my-student-anon-unpublished.)** See docs/decisions.md, "The one home". Check what the sponsor's own page shows in that gap.
+
+### [TD-988] Two date styles in the admin pages: DD-MM-YYYY and DD/MM/YYYY - low
+
+**Raised 2026-12-12 (S6e, Scholar file; found at the landing). (unify-dates.)** Pick one.
+
+### [TD-989] The rhythm strip shows the last meeting of any kind - low
+
+**Raised 2026-12-12 (S6e, Scholar file; found at the landing). (rhythm-strip-last-meeting-any-kind.)** Decide if a staff meeting counts as the mentor's last meeting.
 
 ### [TD-923] The student's copy of a document still carries raw read keys the student page does not use - low
 
@@ -11191,15 +11222,3 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-NEW-req87-vocab-bc-not-own] The replay vocabulary engine does not know the new coach code `bc_not_own` - low
 
 **Raised 2026-12-10 (request #87, kept out of scope by the lead).** `eval/replay/vocab_engine.py` was not regenerated for the new coach code `bc_not_own` (`income_engine/advice.py`, `help_engine.py`), so its hash is behind. A replay or lens run that groups by coach code will list `bc_not_own` as unknown until the file is regenerated. Fix: regenerate `vocab_engine.py` in a lead-owned change, then check that the replay tests still pass.
-
-### [TD-NEW-higher-results-page-1-only] The AI read of a higher-results PDF saw page 1 only, so a final CGPA on page 2 was missed - medium ✅ RESOLVED 2026-12-12
-
-**Raised and resolved 2026-12-12 (branch feat/higher-later-pages).** `higher_results.extract` shows the AI page 1 only. A transcript whose last cumulative CGPA falls on a later page was stored with no CGPA (a red Academic card, consent stopped) or with an older running one. Resolved by `vision/higher_pages.py`: one more call for a PDF of two pages or more, the latest cumulative figure is stored only when every condition in `_doubts` holds, another student's or document's page is refused; with any doubt page 1's read stands and the officer is told. Known limits: pages in the wrong order that print no semester, session or page number cannot be noticed; nor can another student's page that prints nothing of its own, or a figure the AI misreads as another plain one; a name or programme worded differently between pages, and an unusual label (bare OVERALL, GPA/CGPA), are flagged and not stored. Left as they are: a file over 4 pages is read as page 1 and its last three (flagged when page 1's figure stands); subject rows still come from page 1 alone; if both tries of the second call fail, page 1's read stands (or the later page's CGPA already stored) and nothing retries it later; documents already stored change only if they are read again (the lead's decision).
-
-### [TD-NEW-higher-order-clues-not-comparable] A newest-first transcript whose order clues cannot be compared can store the older CGPA with no flag - low
-
-**Raised 2026-12-12 (Opus review round 3 of the later-pages CGPA fix, L1; not fixed).** When the pages run newest first and their printed clues are of different kinds, `contradicts` in `halatuju_api/apps/scholarship/vision/higher_page_order.py` sees no contradiction, so the later page wins. Example: page 1 has CGPA 3.10 and no semester, page 2 has CGPA 3.55 and "SEMESTER 3"; 3.55 is stored with no flag, where the old page-1 read was right. The same happens for "SEMESTER 6" then "JUN 2029", for "SESI 1 2031/2032" then "SEMESTER 4", and when both pages print only the same session. It needs a blank or same title, and no stored document is known to have this shape. Fix idea: for pages with different figures, flag when no clue moves forward and the later page prints any clue; a session's half (SESI 1) is not a semester number.
-
-### [TD-NEW-higher-reread-new-evidence-no-flag] A second read of a transcript can ignore new evidence and keep the old CGPA with no flag - low
-
-**Raised 2026-12-12 (Opus review round 3 of the later-pages CGPA fix, L2; not fixed).** `keep_later_cgpa` in `halatuju_api/apps/scholarship/vision/higher_pages.py` keeps the stored figure with no flag in two cases: a re-read gives a clean figure on a further page but misses the page that proved the stored one; or the first call gives a different figure under a cumulative label and the second call is refused by the service. The figure kept is the proved one; only the "please check" flag is missing. Fix idea: flag whenever the new read holds a different figure that was not proved wrong.

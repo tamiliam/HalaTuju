@@ -7,6 +7,7 @@ from django.core.management.base import CommandError
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.scholarship.genuineness.salary_doc import PAGE_BREAK
 from apps.scholarship.models import ApplicantDocument, ApplicantDocumentOcrText
 from apps.scholarship.tests.factories import create_document, make_application
 
@@ -67,6 +68,16 @@ class VoucherMarkerCheckTest(TestCase):
         out = self._run(self._doc(_VOUCHER).id)
         for piece in ('Test Payee', '1,000', 'March', 'PAYMENT VOUCHER', 'Pay to'):
             self.assertNotIn(piece, out)
+
+    def test_every_page_is_checked_and_the_deciding_page_named(self):
+        office = _VOUCHER.replace('Salary', 'Office items')
+        out = self._run(self._doc(PAGE_BREAK.join([office, _VOUCHER, 'Surat iringan'])).id)
+        lines = out.splitlines()
+        self.assertIn('page 1: title=True payee=True wage_desc=False', lines[0])
+        self.assertIn('page 2: title=True payee=True wage_desc=True', lines[1])
+        self.assertIn('page 3: title=False', lines[2])
+        self.assertIn('pages=3 decided_by_page=2 status=suspect family=informal', lines[3])
+        self.assertNotIn('Test Payee', out)
 
     def test_missing_text_wrong_type_and_unknown_ids(self):
         out = self._run(self._doc().id, self._doc(_VOUCHER, doc_type='epf').id, 999999)
