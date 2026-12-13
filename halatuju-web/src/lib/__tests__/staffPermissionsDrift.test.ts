@@ -84,9 +84,10 @@ describe('admitsRow — the registry rows that read permissions (#39 S3)', () =>
   const permRows = NAV_ITEMS.filter((i) => i.perms)
 
   // Scholars (maintenance S2) carried Applications' keys until sprint S1; now its own key, `scholars`.
-  // S2 / M4a: Payments left for its door (`payments_read`, `payments.view`).
-  test('exactly Applications, Scholars and Spending carry perms', () => {
-    expect(permRows.map((i) => i.id).sort()).toEqual(['applications', 'scholars', 'spending'])
+  // S2 / M4a: Payments left for its door (`payments_read`, `payments.view`). TD-965 B1: Spending for its View
+  // door (`spending_read`, `spending.view`; the old key `spending` serves it through `ALIASES`).
+  test('exactly Applications and Scholars carry perms', () => {
+    expect(permRows.map((i) => i.id).sort()).toEqual(['applications', 'scholars'])
   })
 
   /** THE PRESET GUARANTEE ON THE WEB: for every role, a row's `perms` asked of the role's preset (read from the
@@ -96,7 +97,6 @@ describe('admitsRow — the registry rows that read permissions (#39 S3)', () =>
   const BEFORE_NAVKEYS: Record<string, readonly string[]> = {
     applications: ['super', 'org_admin', 'admin', 'qc', 'reviewer', 'source_partner'],
     scholars: ['super', 'org_admin', 'admin', 'source_partner', 'mentor'],
-    spending: ['super', 'org_admin', 'admin'],
   }
   test('every preset is admitted exactly as its role was', () => {
     for (const row of permRows) {
@@ -109,13 +109,18 @@ describe('admitsRow — the registry rows that read permissions (#39 S3)', () =>
   })
 
   test('a custom set moves a team member, and only by the served keys', () => {
-    // Rohini: Reviewer + Spending opens Spending, keeps Applications, gets no Payments.
+    // Rohini: Reviewer + Spending opens Spending, keeps Applications, gets no Payments. TD-965 B1: Spending by
+    // the served keys (the old `spending` is served as `spending.view` + `spending.edit`).
     const rohini = ['review', 'spending']
-    expect(canAccess('/admin/spending', 'reviewer', rohini)).toBe(true)
+    const rohiniKeys = ['review', 'students.view', 'spending.view', 'spending.edit']
+    expect(canAccess('/admin/spending', 'reviewer', rohini, false, rohiniKeys)).toBe(true)
+    expect(canAccess('/admin/spending', 'reviewer', rohini)).toBe(false)   // no served keys: no door
     expect(canAccess('/admin/scholarship', 'reviewer', rohini)).toBe(true)
-    expect(canAccess('/admin/payments', 'reviewer', rohini)).toBe(false)
-    // Admin minus Spending; an Admin with Approve + Review; an Admin without Approve.
-    expect(canAccess('/admin/spending', 'admin', ['see_all', 'payments_prepare'])).toBe(false)
+    expect(canAccess('/admin/payments', 'reviewer', rohini, false, rohiniKeys)).toBe(false)
+    // TD-965 B1: Spending View alone opens the page; Admin minus Spending does not.
+    expect(canAccess('/admin/spending', 'reviewer', ['review'], false, ['review', 'spending.view'])).toBe(true)
+    expect(canAccess('/admin/spending', 'admin', ['see_all', 'payments_prepare'], false,
+      ['students.view', 'payments.view'])).toBe(false)
     expect(canAccess('/admin/scholarship', 'admin', ['payments_approve', 'review'])).toBe(true)
     expect(canAccess('/admin/payments', 'admin', [])).toBe(false)
   })

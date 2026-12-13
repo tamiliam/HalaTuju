@@ -218,7 +218,7 @@ def _labels(viewer, rows, view):
         'application': _applications(viewer, _subject_ids(rows, 'application'), view),
         'staff': _staff(viewer, _subject_ids(rows, 'staff')),
         'invitation': _by_org(Invitation, _subject_ids(rows, 'invitation'), viewer,
-                              lambda i: i.name or None, allowed=surface_gates.may_read_team(viewer)),
+                              lambda i: i.name or None, allowed=surface_gates.may_read_invitations(viewer)),
         'payment_run': _by_org(PaymentRun, _subject_ids(rows, 'payment_run'), viewer,
                                lambda r: r.reference, allowed=payments_chain.may_read(viewer)),
         'contract_template': _by_org(ContractTemplate, _subject_ids(rows, 'contract_template'), viewer,

@@ -6,7 +6,7 @@ import { BoxShell, LayoutBox, Padlock, PermSaveBar as SaveBar, PowersRow, Switch
 import { permName } from './permName'
 import { useT } from '@/lib/i18n'
 import {
-  LAYOUT_KEYS, PAYMENTS_BRING_VIEW, PAYMENTS_VIEW, PERMISSION_LAYOUT, SCHOLARS_MANAGE, SCHOLARS_VIEW,
+  EDIT_STORED_AS, LAYOUT_KEYS, PERMISSION_LAYOUT, SWITCH_ALSO, VIEW_BROUGHT_BY, layoutPlace,
 } from '@/lib/permissionLayout'
 import {
   getStaffPermissions, saveStaffPermissions,
@@ -35,12 +35,16 @@ import { teamLabelRole } from '@/lib/staffRole'
  * `never_grantable` or `alias` is not drawn (its old key's row stands in for an alias) and rides along in
  * the saved set untouched. M3c (A12): a key the viewer may not give (`not_held`, or one of today's keys in
  * `keys_not_held`) is drawn disabled with a padlock, on when it opens today, under ONE legend line — unless
- * the person already holds it, when it may be taken away. S2 / M4a (owner Q1): an organisation admin's card
+ * the person already holds it, when it may be taken away (TD-965, owner 12 Dec 2026: not by a viewer the server
+ * marks `removals_capped`, a Team Change holder without Organisation admin powers, who may only take away a
+ * key they hold themselves). S2 / M4a (owner Q1): an organisation admin's card
  * (the server serves `org_admin_powers`) draws the "Organisation admin powers" switch with its served list, and
  * its Payments row says it comes with those powers, with no switches. No "Custom" chip: every admin is set up individually (the server's `custom` still tells
  * Reset whether there is anything to undo). The Engagement pages' need for Scholars is a note from the
- * server (`v2_gaps`, the dry run's), never a refusal. S4 (owner Q3): the Scholars row's four switches;
- * Manage scholar files brings View scholars, so View is on and locked, with one line, while Manage is on.
+ * server (`v2_gaps`, the dry run's), never a refusal. TD-965 B2 (owner, "picture ok" 13 Dec 2026): every page
+ * row is a three-way (some over today's keys); an extra switch needs its row at View (off and disabled with one
+ * line until then), and "No access" clears the row's switches. A three-way option that would add or take away a
+ * locked key is disabled, so the ceiling holds on every new row.
  */
 
 /**
@@ -81,12 +85,11 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
 
 /** S2 / M4a: Organisation admin powers (`organisation.admin`), on an organisation admin's card only. */
 const POWERS_KEY = 'organisation.admin'
-/** S2 / M4a: a Payments switch brings View (the server stores View by itself only without one), so a set
- *  holding one shows View on, locked. */
-const brings = (keys: readonly string[]) => PAYMENTS_BRING_VIEW.some((k) => keys.includes(k))
-/** S4 (owner Q3): Manage scholar files brings View scholars (the server stores the view with it), so a set
- *  holding it shows View on, locked, with one line saying why. */
-const bringsScholars = (keys: readonly string[]) => keys.includes(SCHOLARS_MANAGE)
+/** S2 / M4a, TD-965 A3: one of today's keys brings a View (Payments, Spending: the server stores the View by
+ *  itself only without one), so a set holding one reads that View on. */
+const brings = (view: string, keys: readonly string[]) => (VIEW_BROUGHT_BY[view] ?? []).some((k) => keys.includes(k))
+/** TD-965 B2: why an extra switch is off and disabled — its row is at No access (an i18n key). */
+const NEEDS_VIEW = 'admin.permEditor.needsView'
 /** M2b: the whole set a card starts from — today's keys, then the stored page keys (S2: and the powers key
  *  when the served card says it is held). */
 const heldBy = (v: Pick<StaffPermissionsView, 'permissions' | 'v2_held' | 'org_admin_powers'>) =>
@@ -106,7 +109,15 @@ type Translate = ReturnType<typeof useT>['t']
 function keyStates(view: StaffPermissionsView, served: Map<string, StaffV2Key>, want: string[], held: string[],
   frozen: boolean): (key: string) => KeyState {
   const fixed = !view.editable
-  return (key) => {
+  const state = (key: string): KeyState => {
+    const k = own(key)
+    // TD-965 B2: an extra switch needs its row at View at least; one already on stays free to go off.
+    const place = layoutPlace(key)
+    if (fixed || !k.shown || k.on || k.lock || place?.at !== 'sub' || place.row.control.kind !== 'tri') return k
+    const { view: v, edit: e } = place.row.control
+    return own(v).on || own(e).on ? k : { ...k, disabled: true, note: NEEDS_VIEW }
+  }
+  const own = (key: string): KeyState => {
     if (key === POWERS_KEY) {
       if (!view.org_admin_powers) return OFF
       const on = fixed ? view.org_admin_powers.held : want.includes(key)
@@ -115,27 +126,27 @@ function keyStates(view: StaffPermissionsView, served: Map<string, StaffV2Key>, 
     const v2 = served.get(key)
     if (v2) {
       if (HIDDEN_REASONS.includes(v2.reason)) return OFF
-      // A12: a key the viewer does not hold is locked — unless the person holds it already (it may go).
-      const keep = v2.reason === 'not_held' && held.includes(key)
+      // A12: a key the viewer does not hold is locked — unless the person holds it already (it may go), and
+      // since TD-965 (owner, 12 Dec 2026) not even then for a viewer whose removals are capped too.
+      const keep = v2.reason === 'not_held' && held.includes(key) && !view.removals_capped
       const lock = v2.reason === 'not_held' && !keep
       const tickable = (v2.grantable || keep) && !fixed
-      // S2 / M4a: View is on and locked while another Payments switch is on.
-      const brought = key === PAYMENTS_VIEW && tickable && brings(want)
+      // S2 / M4a: View is on while one of today's keys that means it is on (TD-965 B2: the row's three-way
+      // shows it; No access clears them all, so it is no longer locked).
+      const brought = tickable && brings(key, want)
       // D4: a key nobody here may store shows what opens today; so does a fixed card (its set is the server's).
       const on = tickable ? want.includes(key) || brought : v2.held
-      const wasOn = held.includes(key) || (key === PAYMENTS_VIEW && brings(held))
-      return { shown: true, on, lock, disabled: frozen || lock || brought, changed: tickable && on !== wasOn }
+      const wasOn = held.includes(key) || brings(key, held)
+      return { shown: true, on, lock, disabled: frozen || lock, changed: tickable && on !== wasOn }
     }
     if (!view.keys.includes(key)) return OFF
-    // S4: View scholars is on and locked while Manage scholar files is on.
-    const brought = key === SCHOLARS_VIEW && bringsScholars(fixed ? held : want)
-    const on = want.includes(key) || brought
-    const lock = !!view.keys_not_held?.includes(key) && !held.includes(key)
-    const wasOn = held.includes(key) || (key === SCHOLARS_VIEW && bringsScholars(held))
+    const on = want.includes(key)
+    const lock = !!view.keys_not_held?.includes(key) && (!held.includes(key) || !!view.removals_capped)
     // Applications is locked on while Quality check holds it (TD-499).
-    return { shown: true, on, lock, disabled: frozen || lock || brought || (key === 'see_all' && want.includes('qc')),
-      changed: on !== wasOn, note: brought ? 'admin.permEditor.scholarsBrought' : undefined }
+    return { shown: true, on, lock, disabled: frozen || lock || (key === 'see_all' && want.includes('qc')),
+      changed: on !== held.includes(key) }
   }
+  return state
 }
 
 /** The save bar's line, worded from the server's dry run (`added`, `removed`, `consequences`). */
@@ -219,8 +230,6 @@ function useWorkingSet({ adminId, token, onSaved, initial, table }: Omit<Permiss
   // before (held without Quality check), so turning Quality check off never leaves somebody seated at Admins
   // by a key nobody ticked (T2's rule, kept). In Admins the switch is on screen and stays as it is.
   const seeAllWasAdmin = !!view && view.permissions.includes('see_all') && !view.permissions.includes('qc')
-  // S4 review: View scholars as the person held it before this edit (stored, or brought by a held Manage).
-  const scholarsViewWasHeld = held.includes(SCHOLARS_VIEW) || bringsScholars(held)
   const served = useMemo(() => new Map<string, StaffV2Key>((view?.v2_keys ?? []).flatMap((g) => g.keys)
     .map((k) => [k.key, k])), [view])
   const grantable = useMemo(() => new Set(Array.from(served.values()).filter((k) => k.grantable)
@@ -235,26 +244,37 @@ function useWorkingSet({ adminId, token, onSaved, initial, table }: Omit<Permiss
         next = [...next, `${page}.view`]
       }
       if (page && !on && key.endsWith('.view')) next = next.filter((k) => pageOf(k) !== page)
+      // TD-965 review round 1: a key that brought a row's View (`VIEW_BROUGHT_BY`: Payments' Check) going off
+      // leaves the row at View, so its plain View is stored unless another kept key still brings it — and
+      // only if this editor may give it (the ceiling); otherwise the row falls to No access as the server reads.
+      if (!on) {
+        for (const [v, by] of Object.entries(VIEW_BROUGHT_BY)) {
+          if (by.includes(key) && !by.some((k) => next.includes(k)) && !next.includes(v) && grantable.has(v)) next = [...next, v]
+        }
+      }
       if (key === 'qc' && on && !next.includes('see_all')) next = [...next, 'see_all']
-      // S4: Manage scholar files brings View scholars, and View cannot go while Manage stays.
-      if (key === SCHOLARS_MANAGE && on && !next.includes(SCHOLARS_VIEW)) next = [...next, SCHOLARS_VIEW]
-      if (key === SCHOLARS_VIEW && !on && next.includes(SCHOLARS_MANAGE)) return cur
-      // Switching Manage back off takes away the View it brought, unless the person held View before.
-      if (key === SCHOLARS_MANAGE && !on && !scholarsViewWasHeld) next = next.filter((k) => k !== SCHOLARS_VIEW)
+      // TD-965 B2: a switch's companions go on and off with it (Mentoring and its read).
+      const also = SWITCH_ALSO[key] ?? []
+      next = on ? [...next, ...also.filter((k) => !next.includes(k))] : next.filter((k) => !also.includes(k))
       // By their SEAT, not by what is drawn (O12): opened from Reviewers, an Admin's key stays theirs.
       if (!seatedAdmins && key === 'qc' && !on && !seeAllWasAdmin) next = next.filter((k) => k !== 'see_all')
       return next
     })
-  }, [seatedAdmins, seeAllWasAdmin, scholarsViewWasHeld, grantable])
-  // D2: the three-way writes the page's view and change at once; "No access" clears the whole page.
-  const choose = useCallback((viewKey: string, editKey: string, level: 0 | 1 | 2) => {
+  }, [seatedAdmins, seeAllWasAdmin, grantable])
+  // D2: the three-way writes the page's view and change at once; "No access" clears the whole row (TD-965 B2:
+  // its extra switches too, `subs`) and, for a page key, the whole page.
+  const choose = useCallback((viewKey: string, editKey: string, level: 0 | 1 | 2, subs: readonly string[] = []) => {
     setSaved(false)
     setWant((cur) => {
       const page = pageOf(viewKey)
-      const next = cur.filter((k) => k !== viewKey && k !== editKey && (level > 0 || pageOf(k) !== page))
-      if (level >= 1) next.push(viewKey)
-      if (level === 2) next.push(editKey)
-      return next
+      const gone = (k: string) => k === viewKey || k === editKey
+        || (level === 0 && (subs.includes(k) || (page !== null && pageOf(k) === page)))
+      const next = cur.filter((k) => !gone(k))
+      const edit = level === 2 ? [editKey] : []
+      // A View that one of today's kept keys already means (`VIEW_BROUGHT_BY`: Payments' Prepare, Spending's old
+      // key) is not sent as well: the server would not store it, and the card would read as changed for ever.
+      if (level >= 1 && !(VIEW_BROUGHT_BY[viewKey] ?? []).some((k) => next.includes(k) || edit.includes(k))) next.push(viewKey)
+      return [...next, ...edit]
     })
   }, [])
 
@@ -321,7 +341,7 @@ export default function PermissionEditor({ adminId, name, token, onSaved, initia
   )
   // A key the server serves that the layout does not place (and D3 does not hide) still gets a switch,
   // under the boxes, rather than vanishing. The layout's guard test fails the build until it is placed.
-  const placed: readonly string[] = [...LAYOUT_KEYS, ...TABLE_KEYS.reviewers]
+  const placed: readonly string[] = [...LAYOUT_KEYS, ...Object.keys(EDIT_STORED_AS), ...TABLE_KEYS.reviewers]
   const other = !inAdmins ? [] : [...view.keys, ...Array.from(served.keys())]
     .filter((k) => !placed.includes(k) && ks(k).shown)
   const locks = !fixed && [...(inAdmins ? LAYOUT_KEYS : []), ...(inReviewers ? reviewerKeys : [])]
@@ -361,7 +381,7 @@ export default function PermissionEditor({ adminId, name, token, onSaved, initia
       <div className="mt-3 grid gap-3 pb-4">
         {inAdmins && (
           <div className="grid gap-3" data-testid="perm-section-admins">
-            {powers && <PowersRow powers={powers.powers} k={ks(POWERS_KEY)} onSwitch={(v) => flip(POWERS_KEY, v)} />}
+            {powers && <PowersRow powers={powers.powers} givenAs={powers.given_as} k={ks(POWERS_KEY)} onSwitch={(v) => flip(POWERS_KEY, v)} />}
             {PERMISSION_LAYOUT.map((box) => (
               <LayoutBox key={box.id} box={box} ks={ks} onSwitch={flip} onTri={choose} worded={worded} />
             ))}

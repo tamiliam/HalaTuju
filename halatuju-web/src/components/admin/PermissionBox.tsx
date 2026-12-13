@@ -3,7 +3,8 @@
 import { useId, useState, type ReactNode } from 'react'
 import Toggle from '@/components/Toggle'
 import { useT } from '@/lib/i18n'
-import { controlKeys, type PermBox, type PermRow, type PermSub } from '@/lib/permissionLayout'
+import { controlKeys, layoutPlace, type PermBox, type PermRow, type PermSub } from '@/lib/permissionLayout'
+import { permName } from './permName'
 
 /**
  * Sprint M2d: one BOX of the Permissions tab (D5) and the rows the layout puts in it (D2, D4) — split
@@ -22,8 +23,8 @@ export interface KeyState {
   lock: boolean
   disabled: boolean
   changed: boolean
-  /** S4: an i18n key for one line under the words saying why the switch is held (View scholars while
-   *  Manage scholar files is on). */
+  /** TD-965 B2: an i18n key for one line under the words saying why the switch is disabled (an extra
+   *  switch whose row is at No access: `admin.permEditor.needsView`). */
   note?: string
 }
 
@@ -88,16 +89,22 @@ const segment = (on: boolean) => `inline-flex min-h-11 min-w-0 flex-auto items-c
   on ? 'bg-ground-0 text-ground-900 shadow-sm' : 'text-ground-600 hover:text-ground-900 disabled:text-ground-400 disabled:hover:text-ground-400'}`
 
 /** D2: "No access / View / View and change" over a page's `.view` and `.edit` — the 44 px segmented
- *  pattern of `DisplaySegments` (copied, not imported: that module carries the theme and the toast). In a
- *  partly locked page only the locked option is disabled (Invitations: "View and change"). */
-function Tri({ label, view, edit, onPick }: {
+ *  pattern of `DisplaySegments` (copied, not imported: that module carries the theme and the toast).
+ *  TD-965 B2: an option is disabled when picking it would add or take away a key that is disabled — a locked
+ *  key (the ceiling, `not_held`, also over today's keys), Applications under Quality check — or, for "No
+ *  access", take away one of the row's extra switches that is (`subs`, the ones on screen). */
+function Tri({ label, view, edit, subs, onPick }: {
   label: string
   view: KeyState
   edit: KeyState
+  subs: readonly KeyState[]
   onPick: (level: 0 | 1 | 2) => void
 }) {
   const { t } = useT()
   const value = edit.on ? 2 : view.on ? 1 : 0
+  const blocked = (level: 0 | 1 | 2) => (level === value ? view.disabled && edit.disabled
+    : (((level >= 1) !== view.on) && view.disabled) || (((level === 2) !== edit.on) && edit.disabled)
+      || (level === 0 && subs.some((s) => s.on && s.disabled)))
   const options = [
     { level: 0 as const, text: t('admin.permEditor.level.none'), key: view },
     { level: 1 as const, text: t('admin.permEditor.level.view'), key: view },
@@ -107,7 +114,7 @@ function Tri({ label, view, edit, onPick }: {
     <div role="radiogroup" aria-label={label} className={SEGMENTS}>
       {options.map((o) => (
         <button key={o.level} type="button" role="radio" aria-checked={value === o.level}
-          disabled={o.key.disabled} onClick={() => { if (value !== o.level) onPick(o.level) }}
+          disabled={blocked(o.level)} onClick={() => { if (value !== o.level) onPick(o.level) }}
           className={segment(value === o.level)}>
           {o.level > 0 && o.key.lock && <Padlock />}
           {o.text}
@@ -134,7 +141,7 @@ function Words({ name, desc, changed, locked, note }: {
         {changed && <ChangedPill />}
       </div>
       <div className="text-[13px] text-ground-500">{desc}</div>
-      {note && <div className="text-xs text-ground-500" data-testid="perm-brought-note">{note}</div>}
+      {note && <div className="text-xs text-ground-500" data-testid="perm-needs-view-note">{note}</div>}
     </div>
   )
 }
@@ -161,7 +168,8 @@ export function LayoutBox({ box, ks, onSwitch, onTri, worded }: {
   box: PermBox
   ks: KeyStates
   onSwitch: (key: string, on: boolean) => void
-  onTri: (view: string, edit: string, level: 0 | 1 | 2) => void
+  /** `subs`: the row's extra switches and their companions, which "No access" clears. */
+  onTri: (view: string, edit: string, level: 0 | 1 | 2, subs: readonly string[]) => void
   worded?: RowWords
 }) {
   const { t } = useT()
@@ -180,7 +188,9 @@ export function LayoutBox({ box, ks, onSwitch, onTri, worded }: {
   const control = (r: PermRow) => {
     const c = r.control
     if (c.kind === 'tri' && ks(c.view).shown) {
-      return <Tri label={t(r.name)} view={ks(c.view)} edit={ks(c.edit)} onPick={(level) => onTri(c.view, c.edit, level)} />
+      const subs = r.subs ?? []
+      return <Tri label={t(r.name)} view={ks(c.view)} edit={ks(c.edit)} subs={subs.map((s) => ks(s.key)).filter((k) => k.shown)}
+        onPick={(level) => onTri(c.view, c.edit, level, subs.flatMap((s) => [s.key, ...(s.also ?? [])]))} />
     }
     if (c.kind === 'switch' && ks(c.key).shown) {
       return <Switch label={t(r.name)} k={ks(c.key)} onSwitch={(v) => onSwitch(c.key, v)} />
@@ -217,12 +227,40 @@ export function LayoutBox({ box, ks, onSwitch, onTri, worded }: {
   )
 }
 
+type Translate = ReturnType<typeof useT>['t']
+
+/** TD-965 B2: where a power can be given, worded from the served keys (`given_as`) and the layout's own names:
+ *  "<row>: View", "<row>: View and change" (a row named at both reads once, at the higher) or "<row>: <switch>".
+ *  No keys: the organisation admin's alone. */
+export function givenTag(t: Translate, keys: readonly string[] | undefined): string {
+  if (!keys?.length) return t('admin.permLayout.orgAdminPowers.kept')
+  const places = keys.map(layoutPlace)
+  const where = keys.flatMap((key, i) => {
+    const p = places[i]
+    if (!p) return [permName(t, key)]
+    if (p.at === 'view' && places.some((q) => q?.row === p.row && q.at === 'edit')) return []
+    const what = p.at === 'sub' ? t(p.sub.name) : t(`admin.permEditor.level.${p.at}`)
+    return [t('admin.permLayout.orgAdminPowers.at', { page: t(p.row.name), what })]
+  })
+  return t('admin.permLayout.orgAdminPowers.givable', { where: where.join(', ') })
+}
+
+/** Not a power the server lists (it is a Team door), so not in `given_as`: the organisation admin's alone. */
+const INVITE_ADMIN = 'invite_admin'
+
 /** S2 / M4a (owner Q1): an organisation admin's card — the "Organisation admin powers" switch, with the plain
- *  list of what it brings (the server's `org_admin_powers.powers`, in its order). Only a super edits the card;
- *  on any other it is drawn as held, disabled (the card's own line says why). */
-export function PowersRow({ powers, k, onSwitch }: { powers: readonly string[]; k: KeyState; onSwitch: (on: boolean) => void }) {
+ *  list of what it brings (the server's `org_admin_powers.powers`, in its order, then Invite an Admin). Only a
+ *  super edits the card; on any other it is drawn as held, disabled (the card's own line says why). TD-965 B2:
+ *  each power carries where it can be given (`givenTag`), once the server serves `given_as`. */
+export function PowersRow({ powers, givenAs, k, onSwitch }: {
+  powers: readonly string[]
+  givenAs?: Readonly<Record<string, readonly string[]>>
+  k: KeyState
+  onSwitch: (on: boolean) => void
+}) {
   const { t } = useT()
   const name = t('admin.permLayout.orgAdminPowers.name')
+  const listed = powers.includes(INVITE_ADMIN) ? powers : [...powers, INVITE_ADMIN]
   return (
     <section className="rounded-lg border border-ground-200 bg-ground-0 px-4 py-3" data-testid="perm-org-admin-powers">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -230,7 +268,15 @@ export function PowersRow({ powers, k, onSwitch }: { powers: readonly string[]; 
         <Switch label={name} k={k} onSwitch={onSwitch} />
       </div>
       <ul className="mt-2 ml-3 list-disc pl-4 text-[13px] text-ground-600" data-testid="perm-org-admin-powers-list">
-        {powers.map((p) => <li key={p} data-power={p}>{t(`admin.permLayout.orgAdminPowers.power.${p}`)}</li>)}
+        {listed.map((p) => (
+          <li key={p} data-power={p}>
+            {t(`admin.permLayout.orgAdminPowers.power.${p}`)}
+            {(givenAs || p === INVITE_ADMIN) && (
+              <span className="ml-2 inline-block rounded-full bg-ground-100 px-2 py-px text-[11px] font-semibold text-ground-600"
+                data-testid={`perm-given-${p}`}>{givenTag(t, givenAs?.[p])}</span>
+            )}
+          </li>
+        ))}
       </ul>
     </section>
   )

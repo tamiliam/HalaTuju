@@ -4,10 +4,14 @@
  * (`staff_tables.ADMIN_KEYS` less `manage_team`) and every v2 page key (`staff_permissions_v2.CATALOGUE_V2`) —
  * is placed EXACTLY ONCE or hidden by D3 (`NEVER_GRANTABLE`, or an alias: a v2 key an old key already MEANS,
  * `ALIASES`), never both. Read from the api's own source, so a key added there turns this red.
+ * TD-965 B2: an alias View stored by itself (`VIEW_ALONE`) is drawn; an alias Change stored through today's key
+ * (`EDIT_ALIAS_OLD`) is hidden, and its row draws today's key instead.
  */
-import { PERMISSION_LAYOUT, LAYOUT_KEYS, boxKeys, controlKeys } from '@/lib/permissionLayout'
+import {
+  EDIT_STORED_AS, PERMISSION_LAYOUT, LAYOUT_KEYS, SWITCH_ALSO, VIEW_BROUGHT_BY, boxKeys, controlKeys, layoutPlace,
+} from '@/lib/permissionLayout'
 import { TABLE_KEYS } from '@/components/admin/PermissionEditor'
-import { pyDictOfSeqs, pySeq, readApi } from '@/test/apiSource'
+import { pyDictOfSeqs, pyNamedDict, pySeq, readApi } from '@/test/apiSource'
 import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
@@ -22,9 +26,12 @@ const V2_BLOCK = V2.slice(V2.indexOf('CATALOGUE_V2 = {'), V2.indexOf('\n}', V2.i
 const CATALOGUE_LOOSE = [...V2_BLOCK.matchAll(/^\s+'([a-z0-9_]+\.[a-z0-9_]+)':/gm)].map((m) => m[1])
 const NEVER = pySeq(V2, 'NEVER_GRANTABLE')
 const ALIAS = Object.values(pyDictOfSeqs(V2, 'ALIASES')).flat().filter((k) => CATALOGUE.includes(k))
-// S2 / M4a: `payments.view` is an alias that the editor may also STORE (`GRANTABLE_V2`'s one exception,
-// `PAYMENTS_VIEW`), so it is drawn (the team's Payments View switch), not hidden.
-const GRANTABLE_ALIAS = [...V2.matchAll(/^PAYMENTS_VIEW = '([a-z0-9_.]+)'$/gm)].map((m) => m[1])
+// S2 / M4a, TD-965 A3: an alias View the editor may also STORE by itself (`VIEW_ALONE`: `payments.view`,
+// `spending.view`) is drawn (its row's View), not hidden. An alias Change stored through today's key
+// (`EDIT_ALIAS_OLD`: `spending.edit` -> `spending`) stays hidden: its row draws today's key.
+const VIEW_ALONE = pyNamedDict(V2, 'VIEW_ALONE')
+const EDIT_ALIAS_OLD = pyNamedDict(V2, 'EDIT_ALIAS_OLD')
+const GRANTABLE_ALIAS = Object.keys(VIEW_ALONE)
 const HIDDEN = new Set([...NEVER, ...ALIAS].filter((k) => !GRANTABLE_ALIAS.includes(k)))
 const ADMIN_KEYS = pySeq(readApi('apps/courses/staff_tables.py'), 'ADMIN_KEYS').filter((k) => k !== 'manage_team')
 const SERVED = [...ADMIN_KEYS, ...CATALOGUE]
@@ -32,9 +39,10 @@ const SERVED = [...ADMIN_KEYS, ...CATALOGUE]
 it('reads the api (parse sanity)', () => {
   expect(CATALOGUE.length).toBeGreaterThanOrEqual(36)
   expect([...CATALOGUE].sort()).toEqual([...CATALOGUE_LOOSE].sort())   // no catalogue row escapes the strict read
-  expect(NEVER).toEqual(['billing.edit', 'requests.approve'])
+  expect(NEVER).toEqual([])                                     // TD-965 A1: every power is givable
   expect(ALIAS.length).toBeGreaterThanOrEqual(8)
-  expect(GRANTABLE_ALIAS).toEqual(['payments.view'])
+  expect(GRANTABLE_ALIAS).toEqual(['payments.view', 'spending.view'])
+  expect(EDIT_ALIAS_OLD).toEqual({ 'spending.edit': ['spending'] })
   expect([...TABLE_KEYS.admins]).toEqual(ADMIN_KEYS)            // the editor's Admins keys are the server's
 })
 
@@ -48,24 +56,49 @@ it('places every key the server serves exactly once, or hides it (D3) — never 
 })
 
 it('D3 hides exactly the never-grantable keys and the aliases', () => {
-  expect([...HIDDEN].sort()).toEqual(['billing.edit', 'payments.approve', 'payments.check', 'payments.prepare',
-    'requests.approve', 'scholars.view', 'spending.edit', 'spending.view', 'sponsors.check',
-    'students.view'])
+  expect([...HIDDEN].sort()).toEqual(['payments.approve', 'payments.check', 'payments.prepare', 'scholars.view',
+    'spending.edit', 'sponsors.check', 'students.view'])
+})
+
+it('TD-965 B2: the web mirrors VIEW_ALONE and EDIT_ALIAS_OLD, each on the row that draws them', () => {
+  expect(Object.fromEntries(Object.entries(VIEW_BROUGHT_BY).map(([k, v]) => [k, [...v]]))).toEqual(VIEW_ALONE)
+  expect(Object.fromEntries(Object.entries(EDIT_STORED_AS).map(([k, v]) => [k, [v]]))).toEqual(EDIT_ALIAS_OLD)
+  for (const [view, bringers] of Object.entries(VIEW_BROUGHT_BY)) {
+    const row = layoutPlace(view)
+    expect([view, row?.at]).toEqual([view, 'view'])
+    // Every key that brings the View sits on the same row (its Change or an extra switch).
+    expect(bringers.filter((k) => layoutPlace(k)?.row !== row?.row)).toEqual([])
+  }
+  for (const [v2Edit, old] of Object.entries(EDIT_STORED_AS)) {
+    expect([v2Edit, layoutPlace(old)?.at, LAYOUT_KEYS.includes(v2Edit)]).toEqual([v2Edit, 'edit', false])
+  }
+})
+
+it('TD-965 B2: every extra switch sits under a three-way (it needs its row at View)', () => {
+  const rows = PERMISSION_LAYOUT.flatMap((b) => b.rows)
+  expect(rows.filter((r) => r.control.kind !== 'tri').map((r) => r.id)).toEqual([])   // so every sub is under one
+  // Mentoring is one switch: it stores mentoring.edit, and its read goes on and off with it.
+  expect(SWITCH_ALSO).toEqual({ 'mentoring.edit': ['mentoring.view'] })
+  expect(layoutPlace('mentoring.edit')?.row.id).toBe('scholars')
 })
 
 it('D1/D2: the rows in sidebar order, each with its control', () => {
   const shape = PERMISSION_LAYOUT.map((b) => [b.id, b.rows.map((r) => `${r.id}:${r.control.kind}:${controlKeys(r.control)
     .join('+')}${r.subs ? `>${r.subs.map((s) => s.key).join(',')}` : ''}`)])
+  // TD-965 B2 (owner, "picture ok" 13 Dec 2026): no Overview rows; every row a three-way, some over today's keys.
   expect(shape).toEqual([
-    ['organisation', ['orgOverview:info:', 'invitations:tri:invitations.view+invitations.edit', 'team:switch:team.view',
-      'sources:tri:sources.view+sources.edit', 'sponsors:tri:sponsors.view+sponsors.edit>sponsors.approve',
-      'billing:switch:billing.view', 'requests:tri:requests.view+requests.edit', 'orgSettings:switch:settings.edit']],
-    ['programme', ['programmeOverview:info:', 'applications:switch:see_all>students.edit,students.approve,students.manage',
-      'scholars:info:>scholars,scholars.approve,award_withdraw_request,award_withdraw_approve',
+    ['organisation', ['invitations:tri:invitations.view+invitations.edit', 'team:tri:team.view+team.edit',
+      'sources:tri:sources.view+sources.edit',
+      'sponsors:tri:sponsors.view+sponsors.edit>sponsors.approve,sponsors.platform_approve',
+      'billing:tri:billing.view+billing.edit>billing.approve',
+      'requests:tri:requests.view+requests.edit>requests.approve', 'orgSettings:tri:settings.view+settings.edit']],
+    ['programme', ['applications:tri:see_all+students.edit>students.approve,students.manage',
+      'scholars:tri:scholars+scholars.approve>mentoring.edit,award_withdraw_request,award_withdraw_approve',
       'announcements:tri:announcements.view+announcements.edit', 'surveys:tri:surveys.view+surveys.edit',
-      'development:tri:development.view+development.edit', 'mentoring:tri:mentoring.view+mentoring.edit',
-      'payments:info:>payments.view,payments_prepare,payments_check,payments_approve', 'spending:switch:spending',
-      'contracts:tri:contracts.view+contracts.edit', 'programmeSettings:switch:programmes.edit']],
+      'development:tri:development.view+development.edit',
+      'payments:tri:payments.view+payments_prepare>payments_check,payments_approve',
+      'spending:tri:spending.view+spending', 'contracts:tri:contracts.view+contracts.edit',
+      'programmeSettings:tri:programmes.view+programmes.edit']],
   ])
   expect(PERMISSION_LAYOUT.flatMap(boxKeys)).toEqual([...LAYOUT_KEYS])
 })

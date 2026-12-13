@@ -174,7 +174,10 @@ DOOR_KEYS = {
                        'announcements.view', 'announcements.edit', 'surveys.view', 'surveys.edit',
                        'development.view', 'development.edit', 'mentoring.view', 'mentoring.edit'),
     'sponsors_read':  ('sponsors.view',),                       # surface_gates.may_read_sponsors
-    'team_read':      ('invitations.view', 'team.view'),        # surface_gates.may_read_team
+    # TD-965 review round 1 (owner 13 Dec 2026: Team View alone opens the Team page's six tabs): Team View only
+    # (was + `invitations.view`; live count: every team.view holder held it). The Invitations page keeps both.
+    'team_read':      ('team.view',),                           # surface_gates.may_read_team
+    'invitations_page': ('invitations.view', 'team.view'),      # surface_gates.may_read_invitations
     'announcements':  ('announcements.edit',),                  # announcements.may_post
     'surveys':        ('surveys.edit',),                        # surveys.may_make
     'development':    ('development.edit',),                    # development.may_make
@@ -186,8 +189,11 @@ DOOR_KEYS = {
     'sources':        ('sources.edit',),                        # _SourcesBase.may_open (P2)
     'credits_read':   ('sponsors.view',),                       # _CreditsBase.may_read (P2)
     # ── A1.10a (TD-497, RD-03): the last union-door callers, each on its own keys, same holders. ──
-    'team_roster':    ('team.view', 'mentoring.view'),          # views_staff admin/admins/ (it names mentors)
-    'mentors_read':   ('mentoring.view',),                      # mentor_invite.may_read (the Mentors list)
+    # TD-965 review round 1 (owner 13 Dec 2026): Team View alone (was + `mentoring.view`; live count: nobody widens).
+    'team_roster':    ('team.view',),                           # admin/admins/ and admin/staff/ (Team page reads)
+    # TD-965 B2 (owner 13 Dec 2026, the page rule): the Mentors list lives on the Team page, so it reads on Team
+    # View (was `mentoring.view`; live count: nobody newly sees it). Mentoring itself is one switch under Scholars.
+    'mentors_read':   ('team.view',),                           # mentor_invite.may_read (the Mentors list)
     'credits_write':  ('sponsors.edit',),                       # _CreditsBase record / cancel (money)
     'credits_sign':   ('sponsors.view',),                       # _CreditsBase sign; the step is the service's
     # ── A1.10a (TD-498): each page's READ on its `.view`; its writes stay on the `.edit` door above. ──
@@ -204,8 +210,16 @@ DOOR_KEYS = {
     'decide':             ('students.approve',),                # turn down a shortlisted applicant (TD-921: reject only)
     'manage_applications': ('students.manage',),                # close before / after award, reopen (TD-921)
     'sponsor_vet':        ('sponsors.approve',),                # vet, accept into a gift, publish terms (G6)
+    # TD-965: the platform half of vetting (a sponsor account, the sponsor terms; `may_approve_platform_sponsors`),
+    # beside Organisation admin powers, which bring the key (`effective_v2`).
+    'sponsors_platform':  ('sponsors.platform_approve',),
     'billing_read':       ('billing.view',),                    # usage, build hours, invoices (G7)
-    'billing_write':      ('billing.edit',),                    # declare a payment, write the bill-to (O15, NAVKEYS)
+    # TD-965 (owner 12 Dec): paying the bill is its own switch, "Pay the HalaTuju bill" (was `billing.edit`,
+    # which is now the page's general Change and opens nothing yet). Same holders: both came with the powers.
+    'billing_write':      ('billing.approve',),                 # declare a payment (pay the bill; O15, NAVKEYS)
+    # TD-965 A2 (owner 12 Dec: Change = the page's general changes; approvals are extra switches): writing
+    # where the bill goes (`AdminOrgBillingDetailsView.post`) is the page's Change, not paying the bill.
+    'billing_details':    ('billing.edit',),
     'requests_read':      ('requests.view',),                   # the Requests area's reads (G8)
     'requests_write':     ('requests.edit',),                   # raise, answer, defer, modify, comment (G8)
     'requests_decide':    ('requests.approve',),                # approve / decline a quote (G8, O15)
@@ -222,12 +236,37 @@ DOOR_KEYS = {
     'credits_check':       ('sponsors.check',),                 # credit_steps.holds_checker_seat
     'sponsor_terms_read':  ('sponsors.view',),                  # _SponsorTermsBase GETs
     'sponsor_emails_read': ('sponsors.view',),                  # AdminSponsorEmailsView.get
+    # ── TD-965 A2 (owner 12 Dec): the Team page's View and Change. `team_edit` is every Team action
+    # (`may_manage_team`, beside Organisation admin powers); `team_view` its reads (Team -> Emails). ──
+    'team_view':           ('team.view',),
+    'team_edit':           ('team.edit',),
+    # ── TD-965 A3 (owner 12 Dec: every page is No access / View / View and change, each action on its own
+    # page's key): the Settings pages' reads, and the Spending page split (GETs / writes). ──
+    'settings_read':       ('settings.view',),                  # Organisation Settings GETs (Change implies it)
+    'programme_settings_read': ('programmes.view',),            # Programme Settings GETs (Change implies it)
+    'spending_read':       ('spending.view',),                  # the Spending page and its flag log, GET
+    'spending_write':      ('spending.edit',),                  # correct a category, flag / note / clear a shop
 }
 
 
 def opens_door(admin, door):
     """`opens(admin, *DOOR_KEYS[door])`. ⚠ An unknown door name RAISES (KeyError), never stays shut."""
     return opens(admin, *DOOR_KEYS[door])
+
+
+def may_manage_team(admin):
+    """TD-965 A2: THE TEAM PAGE'S CHANGE, ONE HOME: Organisation admin powers (`manage_team`, `resolve`; a
+    super holds every key) OR the `team_edit` door (`team.edit`, givable since A1). The same-organisation
+    fence stays each caller's (`staff_fence`); a holder WITHOUT the powers is capped by `team_edit_only`."""
+    return bool(admin is not None and (admin.has_perm('manage_team') or opens_door(admin, 'team_edit')))
+
+
+def team_edit_only(admin):
+    """TD-965 A2: may manage the team through `team.edit` ALONE (no super, no Organisation admin powers).
+    Such a caller acts under the ceiling (`staff_permissions_admin.not_held`: gives only what they hold),
+    never on themselves (`staff_fence`), never on an organisation admin or a super."""
+    return bool(admin is not None and not admin.is_super and not admin.has_perm('manage_team')
+                and opens_door(admin, 'team_edit'))
 
 
 def old_keys_open(keys, door):

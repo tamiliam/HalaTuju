@@ -7,7 +7,7 @@
  * things that must NOT be on it. A column removed by owner decision comes back the moment somebody
  * adds it "for completeness", and only a rendered test notices.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import AdminReviewersList from './page'
 import * as api from '@/lib/admin-api'
 import { act as actA15 } from '@testing-library/react'
@@ -320,11 +320,34 @@ describe('the Emails tab', () => {
     expect(mockApi.getPartnerEmails).not.toHaveBeenCalled()
   })
 
-  it('does not offer the tab to finance, which may READ the reviewers list', async () => {
-    // Deciding what every volunteer is told is editorial, not financial.
+  it('offers the tab to anyone who holds Team view, finance included (TD-965 A2, the page rule)', async () => {
+    // Owner, 12 Dec 2026: a page's actions answer to that page's own permission. The Emails tab sits on
+    // the Team page, so Team view opens it (it used to ask for Sources view, another page's key).
     viewerRole = { role: 'finance' }
     await loaded()
-    expect(screen.queryByText('admin.reviewers.tabEmails')).toBeNull()
+    expect(screen.getByText('admin.reviewers.tabEmails')).toBeTruthy()
+  })
+
+  // TD-965 B1: the tab READS on Team View; the reviewer switches and Edit WRITE on Team Change (`team_edit`,
+  // the server's `_FAMILY_DOORS`). Harm: a View holder pressing a live switch into a 403.
+  it('Team View alone: reads the five, the switch shown but not pressable, no Edit', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'team.view'] }
+    await loaded()
+    fireEvent.click(screen.getByText('admin.reviewers.tabEmails'))
+    const sw = await screen.findByRole('switch', { name: 'admin.reviewers.emails.kind.reviewer_assigned' })
+    expect((sw as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByText('admin.reviewers.emails.edit')).toBeNull()
+    fireEvent.click(sw)
+    expect(mockApi.updatePartnerEmail).not.toHaveBeenCalled()
+  })
+
+  it('Team Change: the switch presses and Edit is offered', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'team.view', 'team.edit'] }
+    await loaded()
+    fireEvent.click(screen.getByText('admin.reviewers.tabEmails'))
+    const sw = await screen.findByRole('switch', { name: 'admin.reviewers.emails.kind.reviewer_assigned' })
+    expect((sw as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.getByText('admin.reviewers.emails.edit')).toBeTruthy()
   })
 })
 
@@ -458,13 +481,14 @@ describe('the Admins tab (2026-09-09)', () => {
     expect(screen.queryByText('admin.restore')).toBeNull()
   })
 
-  it('⚠ still offers the tab bar to finance, who may not edit the emails', async () => {
+  it('⚠ still offers the tab bar to finance', async () => {
     // The bar used to render only for the roles that may edit emails. Admins is a READING tab, so
-    // that gate would have hidden it from `finance` entirely.
+    // that gate would have hidden it from `finance` entirely. (Since TD-965 A2 finance's Team view
+    // opens the Emails tab too.)
     viewerRole = { role: 'finance' }
     await loaded()
     expect(screen.getByText('admin.people.tabAdmins')).toBeTruthy()
-    expect(screen.queryByText('admin.reviewers.tabEmails')).toBeNull()
+    expect(screen.getByText('admin.reviewers.tabEmails')).toBeTruthy()
   })
 })
 
@@ -893,8 +917,9 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     expect(await screen.findByTestId('team-mentors-screen')).toBeTruthy()
   })
 
-  // M3c list W: Add Mentor is on the server's door `invitations` (`mentor_invite.may_invite`), read off page_keys.
-  const MENTOR_KEYS = ['invitations.view', 'invitations.edit', 'team.view', 'mentoring.view']
+  // TD-965 B1: Add Mentor (with Add Admin / Add Reviewer) is on the Team page's Change, the door `team_edit`
+  // (`mentor_invite.may_manage` since A2; was `invitations`, M3c list W), read off page_keys.
+  const MENTOR_KEYS = ['invitations.view', 'team.view', 'team.edit', 'mentoring.view']   // the page: `team_read`
   it('Add Mentor sits on the tab row too, and opens the Mentors screen\'s sheet (owner 2026-11-08)', async () => {
     viewerRole = { ...ORG_ADMIN_VIEWER, page_keys: MENTOR_KEYS }
     await loaded()
@@ -910,14 +935,33 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     expect(screen.getByTestId('team-mentors-screen').getAttribute('data-adding')).toBe('no')
   })
 
-  it('M3c: offers Add Mentor to an admin granted Invitations "View and change", without Add Reviewer', async () => {
+  it('TD-965 B1: an admin given Team "View and change" gets Add Mentor and Add Reviewer', async () => {
     viewerRole = { role: 'admin', permissions: [], page_keys: MENTOR_KEYS }
     await loaded()
     fireEvent.click(screen.getByText('admin.team.tabMentors'))
     await screen.findByTestId('team-mentors-screen')
     expect(screen.getByTestId('team-add-mentors-open')).toBeTruthy()
     fireEvent.click(screen.getByText('admin.reviewers.tabReviewers'))
+    expect(screen.getByTestId('team-add-reviewers-open')).toBeTruthy()
+  })
+
+  it('TD-965 B1: Invitations "View and change" is another page — no Add on Team', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'invitations.edit', 'team.view', 'mentoring.view'] }
+    await loaded()
+    fireEvent.click(screen.getByText('admin.team.tabMentors'))
+    await screen.findByTestId('team-mentors-screen')
+    expect(screen.queryByTestId('team-add-mentors-open')).toBeNull()
+    fireEvent.click(screen.getByText('admin.reviewers.tabReviewers'))
     expect(screen.queryByTestId('team-add-reviewers-open')).toBeNull()
+  })
+
+  it('TD-965 B1: Team View alone reads the tables with no Add', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'team.view', 'mentoring.view'] }
+    await loaded()
+    fireEvent.click(screen.getByText('admin.reviewers.tabReviewers'))
+    expect(screen.queryByTestId('team-add-reviewers-open')).toBeNull()
+    fireEvent.click(screen.getByText('admin.people.tabAdmins'))
+    expect(screen.queryByTestId('team-add-admins-open')).toBeNull()
   })
 
   it('⚠ no Add Mentor for a viewer who may not manage (admin)', async () => {
@@ -928,9 +972,20 @@ describe('Team tables T2: Admins · Reviewers, Add and Remove', () => {
     expect(screen.queryByTestId('team-add-mentors-open')).toBeNull()
   })
 
-  it('T3: the Mentors tab is offered only to who read the old Mentors page (not finance)', async () => {
-    viewerRole = { role: 'finance' }
-    await loaded()
+  // TD-965 B2 (owner, 13 Dec 2026): the Mentors list on the Team page follows the Team page's View (the door
+  // `mentors_read` = `team.view`), like every other read on the page. Finance holds Team View since A2.
+  it('T3, TD-965 B2: the Mentors tab shows for a Team View holder and is hidden without Team View', async () => {
+    for (const holder of [{ role: 'finance' }, { role: 'admin', permissions: [], page_keys: ['invitations.view', 'team.view'] }]) {
+      viewerRole = holder
+      await loaded()
+      expect(screen.getByText('admin.team.tabMentors')).toBeTruthy()
+      cleanup()
+    }
+    // Without Team View: `mentoring.view` alone does not bring the tab (the page's own door, `team_read`, asks
+    // Team View, so the page itself is refused).
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'mentoring.view'] }
+    render(<AdminReviewersList />)
+    await waitFor(() => expect(screen.getByText('apiErrors.superAdminRequired')).toBeTruthy())
     expect(screen.queryByText('admin.team.tabMentors')).toBeNull()
   })
 })
@@ -1015,28 +1070,28 @@ describe('M1b: Team -> Staff, the first tab and the default', () => {
     expect((await screen.findByTestId('team-staff-screen')).getAttribute('data-manage')).toBe('yes')
   })
 
-  // M1b review: `admin/staff/` is on `team_roster` (team.view + mentoring.view), narrower than the page's
-  // `team_read`. Finance reads Team but not the roster: no Staff tab, the Reviewers default, no 403.
-  it('a finance reader (team_read, not team_roster) gets no Staff tab and lands on Reviewers', async () => {
+  // TD-965 review round 1 (owner 13 Dec 2026): `admin/staff/` (`team_roster`) asks Team View alone, as the page's
+  // `team_read` does (M1b had it narrower). Finance is served Team View: Staff is its default, read only.
+  it('a finance reader (served Team View) lands on Staff, without the manage power', async () => {
     viewerRole = { role: 'finance' }
-    await loaded()
-    expect(screen.queryByRole('tab', { name: 'admin.staff.tab' })).toBeNull()
-    expect(screen.getByRole('tab', { name: 'admin.reviewers.tabReviewers' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.queryByTestId('team-staff-screen')).toBeNull()
-    expect(mockApi.getStaffList).not.toHaveBeenCalled()
+    render(<AdminReviewersList />)
+    expect((await screen.findByTestId('team-staff-screen')).getAttribute('data-manage')).toBe('no')
+    expect(screen.getByRole('tab', { name: 'admin.staff.tab' }).getAttribute('aria-selected')).toBe('true')
+    expect(mockApi.getStaffList).toHaveBeenCalled()
   })
 
-  it('served doors decide: team_read without team_roster gets no Staff, even for `?tab=staff`', async () => {
-    viewerRole = { role: 'org_admin', page_keys: ['invitations.view', 'team.view'] }
+  it('served doors decide: keys without Team View get no page and no Staff, even for `?tab=staff`', async () => {
+    viewerRole = { role: 'admin', permissions: [], page_keys: ['invitations.view', 'mentoring.view'] }
     tabParam = 'staff'
-    await loaded()
-    expect(screen.queryByRole('tab', { name: 'admin.staff.tab' })).toBeNull()
+    render(<AdminReviewersList />)
+    await waitFor(() => expect(screen.getByText('apiErrors.superAdminRequired')).toBeTruthy())
     expect(screen.queryByTestId('team-staff-screen')).toBeNull()
     expect(mockApi.getStaffList).not.toHaveBeenCalled()
   })
 
-  it('served doors decide: team_roster opens Staff for a role the label list would not', async () => {
-    viewerRole = { role: 'finance', page_keys: ['invitations.view', 'team.view', 'mentoring.view'] }
+  // TD-965 review round 1 (owner 13 Dec 2026): Team View alone opens Staff, read only (no Team Edit).
+  it('served doors decide: Team View alone opens Staff, without the manage power', async () => {
+    viewerRole = { role: 'finance', page_keys: ['team.view'] }
     render(<AdminReviewersList />)
     expect((await screen.findByTestId('team-staff-screen')).getAttribute('data-manage')).toBe('no')
     expect(mockApi.getStaffList).toHaveBeenCalled()

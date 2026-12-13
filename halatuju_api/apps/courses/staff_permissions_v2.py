@@ -32,7 +32,10 @@ VIEW, EDIT, PREPARE, CHECK, APPROVE = 'view', 'edit', 'prepare', 'check', 'appro
 #: TD-921 (owner "921 ok", 6 Dec): a fifth tier for "Manage applications" (`students.manage`): no existing
 #: tier fits, since `approve` is Reject on the Applications page. Appended, so no tier moves.
 MANAGE = 'manage'
-TIERS = (VIEW, EDIT, PREPARE, CHECK, APPROVE, MANAGE)
+#: TD-965 (owner 12 Dec): a sixth tier for "Approve sponsors from the HalaTuju platform"
+#: (`sponsors.platform_approve`): `approve` on the Sponsors page is the credits' approval. Appended.
+PLATFORM_APPROVE = 'platform_approve'
+TIERS = (VIEW, EDIT, PREPARE, CHECK, APPROVE, MANAGE, PLATFORM_APPROVE)
 
 #: Owner ruling 3: the organisation admin's lead-only powers become keys, but NO PRESET GRANTS THEM —
 #: only the org admin ticks them (T5g). Marked per row below. Since M3c (A9) the flag is data only: an
@@ -41,23 +44,32 @@ TIERS = (VIEW, EDIT, PREPARE, CHECK, APPROVE, MANAGE)
 LEAD_ONLY = True
 
 #: key -> (group, page, tier, lead_only). In display order: group, then page, then tier.
-#: ⚠ `team.edit` is NOT offered (ruling: not in T5); `manage_team` stays lead-tier only and is not v2.
+#: TD-965 (owner rulings 12 Dec 2026, decisions.md "TD-965"): the org admin's powers become keys that can be
+#: given (`POWER_KEYS_V2`): `team.edit`, `billing.approve`, `requests.approve`, `sponsors.platform_approve`.
 CATALOGUE_V2 = {
     # ── Organisation ─────────────────────────────────────────────────────────────────────────────
     'invitations.view':      (ORGANISATION, 'invitations', VIEW, False),
     'invitations.edit':      (ORGANISATION, 'invitations', EDIT, LEAD_ONLY),
     'team.view':             (ORGANISATION, 'team', VIEW, False),       # Team tables + Mentors list
+    # TD-965: the Team page's actions (remove, suspend, delete, change role, mentor management) and the
+    # reviewer email wording — today the `manage_team` power. The doors move to it in Phase A2.
+    'team.edit':             (ORGANISATION, 'team', EDIT, LEAD_ONLY),
     'sources.view':          (ORGANISATION, 'sources', VIEW, False),
     'sources.edit':          (ORGANISATION, 'sources', EDIT, False),
     'sponsors.view':         (ORGANISATION, 'sponsors', VIEW, False),
     'sponsors.edit':         (ORGANISATION, 'sponsors', EDIT, False),   # terms, emails, record a credit
     'sponsors.check':        (ORGANISATION, 'sponsors', CHECK, False),  # the credit's middle check
     'sponsors.approve':      (ORGANISATION, 'sponsors', APPROVE, LEAD_ONLY),
+    # TD-965: approve sponsors from the HalaTuju platform (vet a sponsor account, publish sponsor terms) —
+    # today the `platform_sponsors` power (`surface_gates.may_approve_platform_sponsors`).
+    'sponsors.platform_approve': (ORGANISATION, 'sponsors', PLATFORM_APPROVE, LEAD_ONLY),
     'billing.view':          (ORGANISATION, 'billing', VIEW, LEAD_ONLY),
-    'billing.edit':          (ORGANISATION, 'billing', EDIT, LEAD_ONLY),
+    'billing.edit':          (ORGANISATION, 'billing', EDIT, LEAD_ONLY),    # TD-965 A2: the bill-to details (`billing_details`)
+    'billing.approve':       (ORGANISATION, 'billing', APPROVE, LEAD_ONLY),  # TD-965: pay the bill (`pay_bill`)
     'requests.view':         (ORGANISATION, 'requests', VIEW, LEAD_ONLY),
     'requests.edit':         (ORGANISATION, 'requests', EDIT, LEAD_ONLY),
     'requests.approve':      (ORGANISATION, 'requests', APPROVE, LEAD_ONLY),
+    'settings.view':         (ORGANISATION, 'settings', VIEW, LEAD_ONLY),   # TD-965 (courses 0107 data step)
     'settings.edit':         (ORGANISATION, 'settings', EDIT, LEAD_ONLY),
     # ── Programme ────────────────────────────────────────────────────────────────────────────────
     'students.view':         (PROGRAMME, 'students', VIEW, False),      # Applications (S1: not Scholars)
@@ -78,6 +90,7 @@ CATALOGUE_V2 = {
     'contracts.view':        (PROGRAMME, 'contracts', VIEW, LEAD_ONLY),
     'contracts.edit':        (PROGRAMME, 'contracts', EDIT, LEAD_ONLY),
     # Ruling 2: gift configuration stays under Programme, with each gift ("Programme Settings").
+    'programmes.view':       (PROGRAMME, 'programme_settings', VIEW, LEAD_ONLY),   # TD-965 (courses 0107)
     'programmes.edit':       (PROGRAMME, 'programme_settings', EDIT, LEAD_ONLY),
     # ── Engagement (each names every scholar: ruling 7, needs `students.view`) ──────────────────
     'announcements.view':    (ENGAGEMENT, 'announcements', VIEW, False),
@@ -181,7 +194,15 @@ LEGACY_V2_PRESETS = {'finance': ORG_READ_V2}
 
 #: M2b D3: never offered to anyone but the lead tier, not even after M3 (refused with its own code).
 #: `manage_team` (an old key) is lead-tier only already (`staff_permissions.LEAD_TIER_ONLY`).
-NEVER_GRANTABLE = ('billing.edit', 'requests.approve')
+#: TD-965 (owner 12 Dec: "Org Admin by default would have these powers, but he could choose to give them
+#: away"): EMPTY. `billing.edit` and `requests.approve` are givable; what stays with the org admin alone
+#: (the payment fallback, inviting an Admin) is no page key.
+NEVER_GRANTABLE = ()
+
+#: TD-965: the page keys an organisation admin holds THROUGH Organisation admin powers (never stored on
+#: their row: `ORG_ADMIN_V2` leaves them out, `effective_v2_on_record` adds them with the powers) and a team
+#: member holds when given (stored, `GRANTABLE_V2`). Giving one never takes it from the org admin.
+POWER_KEYS_V2 = ('team.edit', 'billing.edit', 'billing.approve', 'requests.approve', 'sponsors.platform_approve')
 
 #: The v2 keys an old key already MEANS (`ALIASES`): money, Applications, Scholars and the credit check.
 #: They are ticked through the old key, so the editor never stores their v2 spelling (M2b): a stored
@@ -193,8 +214,19 @@ ALIAS_V2 = tuple(k for k in CATALOGUE_V2 if any(k in keys for keys in ALIASES.va
 #: Payments View switch (an alias of the three old money keys, stored by itself when none is held), so
 #: this is `ORG_ADMIN_V2` plus `payments.view` (`test_m2b_stored_v2` pins it).
 PAYMENTS_VIEW = 'payments.view'
+#: TD-965 A3 (owner 12 Dec: every page is No access / View / View and change): the Spending page's View,
+#: stored by itself (as `payments.view`) when its old key is not held. The old key `spending` stays the
+#: stored form of "View and change" (`ALIASES`: both keys), so nobody holding it changes and the presets,
+#: the Admins seat and the old image read it as before.
+SPENDING_VIEW, SPENDING_EDIT = 'spending.view', 'spending.edit'
+#: An alias VIEW stored by itself -> the old keys that already mean it (stored only when none is held).
+VIEW_ALONE = {PAYMENTS_VIEW: ('payments_prepare', 'payments_check', 'payments_approve'),
+              SPENDING_VIEW: ('spending',)}
+#: TD-965 A3: an alias CHANGE the editor accepts and stores through the one old key that means it (the web
+#: ticks `spending.edit`; the row stores `spending`, never the v2 spelling).
+EDIT_ALIAS_OLD = {SPENDING_EDIT: 'spending'}
 GRANTABLE_V2 = tuple(k for k in CATALOGUE_V2
-                     if k == PAYMENTS_VIEW or (k not in NEVER_GRANTABLE and k not in ALIAS_V2))
+                     if k in VIEW_ALONE or (k not in NEVER_GRANTABLE and k not in ALIAS_V2))
 
 #: M3c: an alias VIEW and the one old key that means it (`ALIASES`: `students.view` <- `see_all`,
 #: `scholars.view` <- `scholars`). A ticked `students.edit` / `scholars.approve` implies its page's view
@@ -207,7 +239,8 @@ VIEW_ALIAS_OLD = {keys[0]: old for old, keys in ALIASES.items()
 #: neither NEVER_GRANTABLE (held by role, below) nor an alias (held through the old keys they store, or
 #: by role until M4, below). In `CATALOGUE_V2` order. The lead-only keys are among them; since M3c an
 #: org admin may give each one they hold to a team member (A9, A12).
-ORG_ADMIN_V2 = tuple(k for k in CATALOGUE_V2 if k not in NEVER_GRANTABLE and k not in ALIAS_V2)
+ORG_ADMIN_V2 = tuple(k for k in CATALOGUE_V2
+                     if k not in NEVER_GRANTABLE and k not in ALIAS_V2 and k not in POWER_KEYS_V2)
 
 #: The whole list an organisation admin's row stores (`review` comes on top only through Team ->
 #: Reviewers): the old part (`staff_permissions.ORG_ADMIN_KEYS`), then the v2 part. Migration 0098 holds
@@ -223,7 +256,7 @@ ORG_ADMIN_FULL = (*ORG_ADMIN_SET, ORG_ADMIN_KEY)
 #: A2 (owner O15): the two v2 keys an active organisation admin holds — never stored, never assignable
 #: (`NEVER_GRANTABLE`). S2 / M4a: through Organisation admin powers (`holds_org_admin_powers`), no longer
 #: by role. The third of the O15 three is the old key `manage_team` (`staff_permissions.LEAD_BY_ROLE`).
-LEAD_BY_ROLE_V2 = NEVER_GRANTABLE
+LEAD_BY_ROLE_V2 = POWER_KEYS_V2      # TD-965: was NEVER_GRANTABLE (billing.edit, requests.approve)
 
 #: S2 / M4a (owner Q1): what Organisation admin powers grants — the plain list the Permissions card shows
 #: (`v2_editor` serves the codes; the web words them) — and, for each, the gate(s) that read the key
@@ -232,10 +265,13 @@ LEAD_BY_ROLE_V2 = NEVER_GRANTABLE
 #: (owner Q-C, 23 Nov: each also opens to the Payments Approve switch).
 #: (A3's money carry-over by role, `LEAD_MONEY_UNTIL_M4`, is gone: TD-620.)
 ORG_ADMIN_POWERS = (
-    # P2 (TD-964): inviting an Admin (and a Reviewer without `review`) asks the powers in the inviter's ceiling.
-    ('manage_team', ('courses/staff_permissions.py::on_record',   # the door is `resolve` (S6b A2)
-                     'courses/staff_invite_ceiling.py::keys_over',
-                     'courses/staff_invite_ceiling.py::refusal')),
+    # the door is `resolve` (S6b A2); TD-965 A2: every Team action asks `staff_tables.may_manage_team`, which
+    # also opens on `team.edit` (`POWER_GIVEN_AS`); P2 (TD-964): inviting an Admin (and a Reviewer without
+    # `review`) asks the powers in the inviter's ceiling. TD-965 (owner, 12 Dec 2026): without the powers a Team
+    # Change holder also takes away only keys they hold (`removals_capped`).
+    ('manage_team', ('courses/staff_permissions.py::on_record', 'courses/staff_tables.py::may_manage_team',
+                     'courses/staff_invite_ceiling.py::keys_over', 'courses/staff_invite_ceiling.py::refusal',
+                     'scholarship/staff_permissions_admin.py::removals_capped')),
     ('pay_bill', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),   # door: `effective_v2`
     ('approve_requests', ('courses/staff_permissions_v2.py::effective_v2_on_record',)),
     ('payment_runs', ('scholarship/payments_chain.py::may_read', 'scholarship/payments_chain.py::may_prepare')),
@@ -245,6 +281,22 @@ ORG_ADMIN_POWERS = (
     ('vircle_id', ('scholarship/surface_gates.py::may_correct_vircle_id',)),
 )
 
+#: TD-965 (owner 12 Dec): each power -> the key(s) that GIVE it to somebody else (served on the org admin
+#: card, `v2_editor`). The gate reads "Organisation admin powers OR the key" (`effective_v2` adds the
+#: `POWER_KEYS_V2` with the powers; the money gates read the old keys beside the helper). `()` = stays with
+#: the organisation admin alone: the payment fallback (and inviting an Admin, which is no power here).
+#: `test_td965_givable_powers` pins it to `ORG_ADMIN_POWERS`.
+POWER_GIVEN_AS = {
+    'manage_team': ('team.edit',),
+    'pay_bill': ('billing.approve',),
+    'approve_requests': ('requests.approve',),
+    'payment_runs': ('payments.view', 'payments_prepare'),
+    'payment_fallback': (),
+    'platform_sponsors': ('sponsors.platform_approve',),
+    'credit_approve': ('payments_approve',),
+    'vircle_id': ('payments_approve',),
+}
+
 
 def refusal_reason(key):
     """Why the editor may not store the v2 page key `key`: 'never_grantable', 'alias', or None when it
@@ -252,7 +304,7 @@ def refusal_reason(key):
     save (`staff_permissions_admin`, A12 `not_held`)."""
     if key in NEVER_GRANTABLE:
         return 'never_grantable'
-    if key in ALIAS_V2 and key not in GRANTABLE_V2:      # S2: `payments.view` is both
+    if key in ALIAS_V2 and key not in GRANTABLE_V2 and key not in EDIT_ALIAS_OLD:   # S2, A3: both
         return 'alias'
     return None
 
@@ -313,7 +365,8 @@ def org_admin_v2(admin):
     if not isinstance(stored, (list, tuple)):
         return ORG_ADMIN_V2
     held = {k for k in stored if isinstance(k, str)}
-    return tuple(k for k in ORG_ADMIN_V2 if k in held)
+    # TD-965 A3: an organisation admin set to Spending View only stores `spending.view` (no `spending`).
+    return tuple(k for k in (*ORG_ADMIN_V2, SPENDING_VIEW) if k in held)
 
 
 def org_admin_list(admin, *, review):

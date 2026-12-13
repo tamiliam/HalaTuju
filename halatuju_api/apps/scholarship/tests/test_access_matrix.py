@@ -302,6 +302,12 @@ GRANTED_DIFFERS = {
     ('api/v1/admin/scholarship/billing/invoices/<int:pk>/declaration/<str:action>/', 'post'):
         'billing.edit: never grantable (O15)',
     ('api/v1/admin/scholarship/billing/bill-to/', 'post'): 'billing.edit: never grantable (O15)',
+    # TD-965 A2: mentor management on Team is Team Change (`team.edit`), which the granted member does not hold.
+    **{(r, m): 'team.edit: mentor management is a Team Change action (TD-965 A2)' for r, m in (
+        ('api/v1/admin/mentors/staff/', 'get'), ('api/v1/admin/mentors/staff/', 'post'),
+        ('api/v1/admin/mentors/<int:pk>/', 'patch'), ('api/v1/admin/mentors/<int:pk>/', 'delete'),
+        ('api/v1/admin/mentors/<int:pk>/gifts/', 'post'), ('api/v1/admin/mentors/<int:pk>/switches/', 'patch'),
+        ('api/v1/admin/mentors/<int:pk>/<str:action>/', 'post'))},
     ('api/v1/admin/sponsors/<int:pk>/review/', 'post'): 'sponsor ACCOUNT vetting reaches every organisation (M3c fence)',
     ('api/v1/admin/scholarship/sponsor-terms/<int:pk>/publish/', 'post'): 'the sponsor terms bind every organisation (M3c fence)',
 }

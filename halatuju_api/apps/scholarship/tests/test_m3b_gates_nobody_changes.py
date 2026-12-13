@@ -63,7 +63,10 @@ def _old_gate(a):
 #: which stays NEVER_GRANTABLE). No live row had this shape: the editor refused `lead_only` until M3c.
 GRANTED = 'admin storing lead-only v2 keys'
 GRANTED_GATES = {'G3 settings.edit', 'G3 the Overview layout', 'G5 assign (students.edit)', 'G5 students.edit',
-                 'G5 students.approve', 'G7 billing.view', 'G9 contracts.view', 'G9 contracts.edit'}
+                 'G5 students.approve', 'G7 billing.view', 'G9 contracts.view', 'G9 contracts.edit',
+                 # TD-965 (owner 12 Dec 2026): `requests.approve` is givable now, and it implies `requests.view`.
+                 # No live row stored it: `stored_v2` dropped it and the editor refused it until TD-965.
+                 'G8 requests.view', 'G8 requests.approve'}
 
 
 def _old_has_perm(self, key):

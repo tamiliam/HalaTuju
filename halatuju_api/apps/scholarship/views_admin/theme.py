@@ -73,7 +73,7 @@ class AdminOrganisationThemeView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return None, self._deny()
-        if not surface_gates.may_edit_settings(admin):   # settings.edit (M3b G3)
+        if not surface_gates.settings_door(admin, request.method):   # settings.view / .edit (TD-965 A3)
             return None, self._deny_role()
         return admin, None
 

@@ -40,7 +40,7 @@ class AdminStaffRoleView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return self._deny_role()
         target = PartnerAdmin.objects.filter(pk=admin_id).first()
         if target is None or not courses_public.staff_target_manageable(admin, target):
@@ -77,6 +77,15 @@ class AdminStaffRoleView(_AdminBase):
                          'stops_mentoring': plan['stops_mentoring']})
 
 
+def _invitee_hidden(admin, target):
+    """TD-965 review round 3: `AdminListView`'s invitee rule, for the person page's GET. A never-signed-in row with a
+    staff invitation lives on Invitations (O1), so it opens only to whoever opens that page (`invitations_page`)."""
+    from .. import surface_gates
+    if target.first_seen_at is not None or surface_gates.may_read_invitations(admin):
+        return False
+    return target.invitations.filter(audience='staff').exists()
+
+
 class AdminStaffPermissionsView(_AdminBase):
     """GET / PATCH admin/admins/<id>/permissions/ — what one person may do (request #39 Sprint 4).
 
@@ -103,13 +112,13 @@ class AdminStaffPermissionsView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return None, None, self._deny()
-        if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return None, None, self._deny_role()
         # T3: the profile and the mentor link ride on this query (the person page's `person` block).
         target = (courses_public.staff_membership.annotate(PartnerAdmin.objects)   # S6b: roles, same query
                   .select_related('reviewer_profile', 'mentor').filter(pk=admin_id).first())
         fence = courses_public.staff_target_readable if read else courses_public.staff_target_manageable
-        if target is None or not fence(admin, target):
+        if target is None or not fence(admin, target) or (read and _invitee_hidden(admin, target)):
             return None, None, Response({'error': 'Admin not found', 'code': 'not_found'},
                                         status=status.HTTP_404_NOT_FOUND)
         return admin, target, None
@@ -274,12 +283,13 @@ class AdminTeamTableView(_AdminBase):
     answers what the change WOULD do and refuses exactly as the write would."""
 
     def post(self, request, table):
+        from apps.courses import public as courses_public
         from apps.courses.models import PartnerAdmin
         from .. import staff_tables_admin as sta
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return self._deny_role()
         body = request.data if isinstance(request.data, dict) else None
         action = body.get('action') if body else None
@@ -335,7 +345,7 @@ class AdminTeamCandidatesView(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return self._deny()
-        if not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return self._deny_role()
         if table not in sta.TABLES:
             return Response({'error': 'Not found', 'code': 'not_found'}, status=status.HTTP_404_NOT_FOUND)

@@ -207,7 +207,7 @@ class TestTheDetailRead(_Door):
         self.put([])
         self.assertEqual(self.switches(self.org_admin),
                          {'keys': list(sp.MENTOR_KEYS), 'held': [], 'inactive': list(sp.MENTOR_INACTIVE),
-                          'may_change': True})
+                          'locked': [], 'may_change': True})
         self.assertTrue(self.switches(make_admin('super', super_admin=True))['may_change'])
 
     def test_a_reader_without_the_door_gets_no_box(self):
@@ -271,7 +271,7 @@ class TestEveryMentorOnTheOneDoor(_Staff):
                 keys = list(row.permissions)          # as stored (a lead row is written out in full)
                 box = authed_client(by).get(self.detail(mentor)).json()['switches']
                 self.assertEqual(box, {'keys': list(sp.MENTOR_KEYS), 'held': list(sp.MENTOR_DEFAULT_ON),
-                                       'inactive': list(sp.MENTOR_INACTIVE), 'may_change': True})
+                                       'inactive': list(sp.MENTOR_INACTIVE), 'locked': [], 'may_change': True})
                 r = self.put([], dry_run=True, mentor=mentor, by=by)
                 self.assertEqual((r.status_code, r.json()['changed'], r.json()['dry_run']), (200, True, True))
                 self.assertEqual(PartnerAdmin.objects.get(pk=row.pk).permissions, keys)

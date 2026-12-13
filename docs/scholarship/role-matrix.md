@@ -37,7 +37,7 @@ none.
 | `see_all` | Applications *(was "See all students"; relabelled sprint S1, 2026-11-09)* | Reads every application in the organisation (no writes unless assigned). Applications scope "all". **Since S1 it no longer opens Scholars** |
 | `scholars` | Scholars *(sprint S1, 2026-11-09)* | Reads every scholar's file in the organisation — the Scholars list, every per-scholar endpoint and tab — and writes on it: semester-result review (accept / query), letters, activity notes. Admin preset and lead tier; not in the reviewer or qc preset; nothing implies it. An Admins-table key. v2: `scholars.view` |
 | `qc` | Quality check | The QC gate, and working on any case in the organisation. **Needs `see_all`** (the editor holds it back; the server refuses a set without it and reads a stored one fail-closed) |
-| `spending` | Spending | The Spending page: named students' spending, flags, categories |
+| `spending` | Spending | The Spending page: named students' spending, flags, categories v2 (TD-965 A3): `spending.view` (every GET: the page, the flag log, the scholar page's Spending link) / `spending.edit` (every write: correct a category, flag / note / clear a shop); the old key stands for both |
 | `payments_prepare` | Prepare payment runs | Create, edit, cancel runs; sign as MAKER |
 | `payments_check` | Check payment runs | The optional middle signature. Dormant until somebody holds it; armed PER RUN when an eligible holder exists |
 | `payments_approve` | Approve payment runs | The final signature, which completes the run and releases Vircle → students. Never on a run the person signed OR CREATED (`created_by`; #39 S4 review fix 2) — the organisation admin's fallback excepted |
@@ -103,6 +103,42 @@ role: configuration, gifts, contracts, sponsors' acceptance, assigning cases, bi
 parent's contact, creating / editing / cancelling runs (never signing as maker), and approving a run
 **only under the per-run fallback** (nobody eligible holds `payments_approve`). Org admins stay OFF the
 Reviewers tab although the tier holds `qc` (owner, 2026-10-19).
+
+**Givable powers (TD-965 Phase A, owner 12 Dec 2026; API only, not live):** the organisation admin's powers can
+now be GIVEN to a team member, each on its own switch, and giving one never takes it from the organisation admin
+(`staff_permissions_v2.POWER_GIVEN_AS`, `POWER_KEYS_V2`): `manage_team` -> `team.edit`; `pay_bill` -> `billing.approve`
+(declare a payment; was `billing.edit`; the bill-to details went back to `billing.edit` in A2); `approve_requests` -> `requests.approve`;
+`payment_runs` -> `payments.view` + `payments_prepare`; `platform_sponsors` -> `sponsors.platform_approve` (with
+`sponsors.approve`; vetting a sponsor ACCOUNT and publishing sponsor terms reach every organisation, D6);
+`credit_approve` and `vircle_id` -> `payments_approve`. STAYS with the organisation admin: `payment_fallback` and
+inviting an Admin. An organisation admin may give any power key; anybody else gives only what they hold. The
+power keys are never stored on an organisation admin's row (they come with Organisation admin powers). The
+`team.edit` doors (Phase A2): every Team-page action (delete, revoke, change role, the Permissions editor, Team
+table Add / Remove, reviewer pause and gift, mentor management) asks `staff_tables.may_manage_team`, the powers OR
+Team Change, inside the same-organisation fence; Team -> Emails reads on `team.view`. A Team
+Change holder who is not an organisation admin never acts on their own row, an organisation admin or a super, and
+gives on a Team table Add only keys they hold (`not_held`). Invite and Resend of an Admin or Reviewer stay with
+`manage_team`. A2 follow-up (owner, 12 Dec 2026): each page's actions answer to that page's own permission, so a
+mentor's Resend and Revoke on the Invitations page ask Invitations Change (their own routes) while the Team page's
+mentor actions and switches ask Team Change; Team -> Emails -> Admin emails reads on Team View (finance included).
+Removals are capped too: a Team Change holder who is not an organisation admin or a super may add OR take away
+only keys they hold (Permissions editor, Team table Add / Remove, Mentor switches; 403 `not_held` otherwise).
+Team Change without the organisation admin powers suspends, restores and deletes ONLY members who hold no role; it can still add and remove reviewers and mentors at the tables.
+
+**Permissions editor and the Team page (TD-965 Phase B2, owner 13 Dec 2026; not live):** (1) every page row is
+No access / View / View and change; a page's actions answer to that page's own permission; the ceiling applies both
+ways (a holder cannot give or take away a key they do not hold). (2) The organisation admin's powers can be given;
+only the payment fallback and Invite an Admin stay with the role (the editor tags the rest "Can be given" and those
+two "Organisation admin only"). (3) No Overview keys: the organisation Overview is open to all staff, the programme
+Overview money opens on Spending View or Payments View, and customising either Overview follows Settings Change (`settings.edit`).
+(4) Spending: View and View and change; Settings reads on View and writes on Change. (5) Mentoring is one switch under
+Scholars (`mentoring.edit`, bringing `mentoring.view`, needing Scholars View); the Mentors list follows Team View.
+(6) Team View alone opens the six tabs (Members, Admins, Reviewers, Mentors, Emails, Terms), read-only; Team Change adds
+and removes reviewers and mentors, edits the Emails wording and suspends, restores or deletes only Members who hold no role at all (role member, no table seat, not a mentor; never an Admin, a Reviewer, a seated member, a mentor login or a leftover finance / qc row). Invitees (not yet signed in) show on the Team lists only to someone who also reads Invitations (Invitations View + Team View).
+(7) Inviting a mentor and revoking a mentor's invitation stay on Invitations Change; the Invitations page has its
+own door (Invitations View + Team View). Migration `0108` gives `mentoring.edit` to the one staff holder who had
+`mentoring.view` without it. Org-admin power keys are stripped from org admins, so removing an org admin's powers
+also removes mentor management.
 
 **Team tables T1 (owner, 2026-11-03, option B; `apps/courses/staff_tables.py`):** a team member holding an
 ADMIN key (`see_all`, `scholars`, `spending`, `payments_*`; `see_all` beside `qc` does not count) also sits at the Admins table,

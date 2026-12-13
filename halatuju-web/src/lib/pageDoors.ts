@@ -19,7 +19,9 @@ export const DOOR_KEYS = {
     'announcements.view', 'announcements.edit', 'surveys.view', 'surveys.edit',
     'development.view', 'development.edit', 'mentoring.view', 'mentoring.edit'],
   sponsors_read: ['sponsors.view'],
-  team_read: ['invitations.view', 'team.view'],
+  // TD-965 review round 1 (owner 13 Dec 2026): Team View alone opens the Team page; Invitations keeps both.
+  team_read: ['team.view'],
+  invitations_page: ['invitations.view', 'team.view'],
   announcements: ['announcements.edit'],
   surveys: ['surveys.edit'],
   development: ['development.edit'],
@@ -31,8 +33,8 @@ export const DOOR_KEYS = {
   sources: ['sources.edit'],
   credits_read: ['sponsors.view'],
   // A1.10a (TD-497, TD-498): the last union-door callers, and each page's read on its `.view`.
-  team_roster: ['team.view', 'mentoring.view'],
-  mentors_read: ['mentoring.view'],
+  team_roster: ['team.view'],
+  mentors_read: ['team.view'],
   credits_write: ['sponsors.edit'],
   credits_sign: ['sponsors.view'],
   announcements_read: ['announcements.view'],
@@ -50,8 +52,13 @@ export const DOOR_KEYS = {
   // TD-921: Manage applications, the close / reopen switch (API `staff_tables.DOOR_KEYS`).
   manage_applications: ['students.manage'],
   sponsor_vet: ['sponsors.approve'],
+  // TD-965: the platform half of vetting (a sponsor account, the sponsor terms).
+  sponsors_platform: ['sponsors.platform_approve'],
   billing_read: ['billing.view'],
-  billing_write: ['billing.edit'],
+  // TD-965 (owner 12 Dec): paying the bill is "Pay the HalaTuju bill" (`billing.approve`); A2: writing the
+  // bill-to is the Billing page's Change (`billing.edit`, `billing_details`).
+  billing_write: ['billing.approve'],
+  billing_details: ['billing.edit'],
   requests_read: ['requests.view'],
   requests_write: ['requests.edit'],
   requests_decide: ['requests.approve'],
@@ -67,6 +74,14 @@ export const DOOR_KEYS = {
   credits_check: ['sponsors.check'],
   sponsor_terms_read: ['sponsors.view'],
   sponsor_emails_read: ['sponsors.view'],
+  // TD-965 A2 (owner 12 Dec): the Team page's View (its reads, Team -> Emails) and Change (every Team action).
+  team_view: ['team.view'],
+  team_edit: ['team.edit'],
+  // TD-965 A3 (owner 12 Dec): the Settings pages' reads (Change implies View), and the Spending page split.
+  settings_read: [`${'settings'}.view`],
+  programme_settings_read: ['programmes.view'],
+  spending_read: ['spending.view'],
+  spending_write: ['spending.edit'],
 } as const satisfies Record<string, readonly string[]>
 
 export type DoorName = keyof typeof DOOR_KEYS

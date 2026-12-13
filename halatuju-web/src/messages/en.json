@@ -9343,7 +9343,6 @@
         "edit": "View and change"
       },
       "scholarsNote": "{pages} show scholars by name. Switch on View scholars as well, or this person will see those pages without the scholars' files.",
-      "scholarsBrought": "On while Manage scholar files is on.",
       "custom": "Custom",
       "changed": "changed",
       "save": "Save changes",
@@ -9372,21 +9371,19 @@
         "withdraw_last_checker": "Taking this from {name} leaves nobody who can approve award withdrawals: requests in this organisation will wait with nobody to decide them.",
         "withdraw_approve_needs_view": "{name} can approve award withdrawals only if they can also see all cases. Give them that too, or they cannot decide."
       },
-      "qcBrings": "Quality check needs the Admin permission “Applications”, so it is switched on with it."
+      "qcBrings": "Quality check needs the Admin permission “Applications”, so it is switched on with it.",
+      "needsView": "Turn on View for this page first."
     },
     "permLayout": {
       "box": {
         "organisation": "Organisation",
         "programme": "Programme"
       },
-      "orgOverview": {
-        "desc": "Opens with any switch on this tab."
-      },
       "invitations": {
         "desc": "See invitations to join the team. Change sends, resends and cancels them, Reviewer invitations included (only by someone who holds every key a Reviewer starts with, or an organisation admin) and Admin invitations only by an organisation admin, and edits your organisation's own invitation email wording."
       },
       "team": {
-        "desc": "See the team tables and the Mentors list."
+        "desc": "See the team tables, the Mentors list and the Emails tab. Change adds reviewers and mentors, removes, suspends, deletes, changes roles, manages mentors and edits the reviewer email wording. Someone who is not an organisation admin can only give or take away permissions they hold themselves."
       },
       "sources": {
         "desc": "Referral sources and the person who signs in for each."
@@ -9395,19 +9392,16 @@
         "desc": "Sponsor terms, emails and recorded credits."
       },
       "billing": {
-        "desc": "See usage and bills."
+        "desc": "See usage and bills. Change edits who the bill is addressed to."
       },
       "requests": {
         "desc": "Requests to the HalaTuju team."
       },
       "orgSettings": {
-        "desc": "Change organisation details."
-      },
-      "programmeOverview": {
-        "desc": "Every gift once any switch in these two boxes is on; otherwise only the gifts with cases assigned to them."
+        "desc": "See the organisation details (read-only). Change edits them, and opens Customise on both Overview pages."
       },
       "scholars": {
-        "desc": "The Scholars page and every scholar's file."
+        "desc": "The Scholars page and every scholar's file. Change manages scholar files."
       },
       "announcements": {
         "desc": "Messages to scholars."
@@ -9418,16 +9412,9 @@
       "development": {
         "desc": "Modules and each scholar’s progress."
       },
-      "mentoring": {
-        "desc": "The mentoring tab on each scholar."
-      },
       "payments": {
-        "desc": "Opens with any of the four below.",
+        "desc": "See payment runs and their funding. Change prepares new runs.",
         "withPowers": "Comes with Organisation admin powers."
-      },
-      "paymentsView": {
-        "name": "View payment runs",
-        "desc": "See runs and their funding. Cannot change them."
       },
       "orgAdminPowers": {
         "name": "Organisation admin powers",
@@ -9440,25 +9427,25 @@
           "payment_fallback": "Approve a payment run when no one else can (never one they signed as maker)",
           "platform_sponsors": "Approve sponsors from the HalaTuju platform",
           "credit_approve": "Countersign a sponsor's wallet credit (never one they recorded or checked)",
-          "vircle_id": "Correct a student's Vircle ID"
-        }
+          "vircle_id": "Correct a student's Vircle ID",
+          "invite_admin": "Invite an Admin"
+        },
+        "givable": "Can be given: {where}",
+        "kept": "Organisation admin only",
+        "at": "{page}: {what}"
       },
       "spending": {
-        "desc": "See and sort how scholars spend their money."
+        "desc": "See how scholars spend their money, and the money totals on the Programme Overview. Change re-sorts a spend into another category, and flags a shop or clears a flag."
       },
       "contracts": {
         "desc": "Award contract templates."
       },
       "programmeSettings": {
-        "desc": "Gift set-up and intake years."
+        "desc": "Gift set-up and intake years (read-only on View). Change edits them."
       },
       "sponsorsApprove": {
         "name": "Approve sponsor credits",
         "desc": "The final step before a credit counts."
-      },
-      "assign": {
-        "name": "Give cases to reviewers and nudge them",
-        "desc": "Never to yourself. Also chooses the witness organisation for a student with no source."
       },
       "approveAwards": {
         "name": "Reject applications",
@@ -9468,9 +9455,24 @@
         "name": "Manage applications",
         "desc": "Close an application before or after an award, reopen a recorded decision, and let a student upload more copies of a document."
       },
-      "scholarsApprove": {
-        "name": "Manage scholar files",
-        "desc": "Review results, add activity notes, decide thank-you messages, send and withdraw letters (suspension and termination included), and update a scholar's file. Brings View scholars."
+      "applications": {
+        "desc": "See every application. Change gives cases to reviewers and nudges them (never to yourself), and chooses the witness organisation for a student with no source."
+      },
+      "sponsorsPlatformApprove": {
+        "name": "Approve platform sponsors",
+        "desc": "Vet a sponsor account and publish sponsor terms on the HalaTuju platform."
+      },
+      "billingApprove": {
+        "name": "Pay the HalaTuju bill",
+        "desc": "Record a payment of the HalaTuju bill."
+      },
+      "requestsApprove": {
+        "name": "Approve requests",
+        "desc": "Approve or decline a quote from the HalaTuju team."
+      },
+      "mentoringSwitch": {
+        "name": "Mentoring",
+        "desc": "See the Mentoring tab on each scholar's file and log meetings. Works only with Scholars View."
       }
     },
     "permV2": {

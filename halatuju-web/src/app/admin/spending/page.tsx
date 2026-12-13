@@ -44,6 +44,7 @@ import SpendingShops, { rm } from '@/components/admin/SpendingShops'
 import TableFrame from '@/components/admin/TableFrame'
 import { Pagination } from '@/components/Pagination'
 import { canAccess, effectiveRole } from '@/lib/navigation'
+import { holdsDoor } from '@/lib/pageGuard'
 import { useProgrammeParam } from '@/lib/programmeScope'
 import { useGiftGate } from '@/lib/useGiftGate'
 import { ChooseFromScope } from '@/components/admin/ChooseProgramme'
@@ -81,7 +82,13 @@ type Tab = (typeof TABS)[number]['key']
 export default function SpendingPage() {
   const { token, role } = useAdminAuth()
   const { t } = useT()
-  const allowed = canAccess('/admin/spending', effectiveRole(role), role?.permissions)
+  // TD-965 B1 (owner 12 Dec: every page is No access / View / View and change, each action on its own
+  // page's key): the page opens on Spending View (`spending_read`, with the served `page_keys`, as Payments),
+  // and correcting a category or flagging / noting / clearing a shop is Spending Change (`spending_write`),
+  // the server's write door (A3). A View holder reads the same lists, the flag log included, and changes
+  // nothing. Visibility only: every endpoint re-checks.
+  const allowed = canAccess('/admin/spending', effectiveRole(role), role?.permissions, undefined, role?.page_keys)
+  const mayChange = holdsDoor(role, 'spending_write')
   // ⚠ WHICH GIFT — from the breadcrumb, sent as an EXPLICIT value the server re-fences on the
   // caller's own organisation (TD-241). It is not an auth context and never becomes one; a
   // client that sent nothing would reach exactly the rows the organisation fence allows.
@@ -253,7 +260,7 @@ export default function SpendingPage() {
       {tab === 'shops' && (
         <>
           <SpendingShops
-            rows={merchants} categories={categories} onCorrect={correct}
+            rows={merchants} categories={categories} onCorrect={correct} mayChange={mayChange}
             saving={saving} loading={loading}
             emptyKey="admin.spending.empty" labelKey="admin.spending.title"
             testId="merchant" flagGift={dataGift} onFlagChanged={() => loadNow.current()}
@@ -446,7 +453,7 @@ export default function SpendingPage() {
           </h2>
           <p className="mt-1 mb-3 text-sm text-ground-600">{t('admin.spending.unplaced.help')}</p>
           <SpendingShops
-            rows={unplaced} categories={categories} onCorrect={correct}
+            rows={unplaced} categories={categories} onCorrect={correct} mayChange={mayChange}
             saving={saving} loading={loading}
             emptyKey="admin.spending.unplaced.empty"
             labelKey="admin.spending.unplaced.title"

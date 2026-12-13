@@ -47,6 +47,8 @@ _CATALOGUE_HOMES = {
     'gift_not_found': ('staff_gift', '_not_found'),
     'resolve_gifts': ('staff_gift', 'resolve_gifts'),
     'intended_role': ('staff_fence', 'intended_role'),   # S6b review R1: Cancel judges a bare invitee by it
+    'may_suspend_or_delete': ('staff_fence', 'may_suspend_or_delete'),   # TD-965 R2
+    'team_change_reaches': ('staff_fence', 'team_change_reaches'),   # TD-965 R3: Reviewers Pause / gifts
 }
 
 
@@ -82,7 +84,7 @@ class TestStageOneNames(SimpleTestCase):
     def test_every_stage_one_name_is_listed_and_is_the_home_object(self):
         from importlib import import_module
         stage_one = list(_CATALOGUE_HOMES)[list(_CATALOGUE_HOMES).index('PartnerAdminMixin'):]
-        self.assertEqual(len(stage_one), 20)       # S2 / M4a: + lock_org_admins_of, + powers_holder_ids; S6b R1: + intended_role
+        self.assertEqual(len(stage_one), 22)       # S2 / M4a: + lock_org_admins_of, + powers_holder_ids; S6b R1: + intended_role; TD-965 R2/R3: + 2
         for name in stage_one:
             module, home_name = _CATALOGUE_HOMES[name]
             with self.subTest(name=name):

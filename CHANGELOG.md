@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### release: TD-965, staff permissions View and Change for every area, live (2026-12-13, 21:00 train)
+
+- 43ed8b6fd on `live` and `main`, pushed at 21:05 MYT. Server live 22:01 (halatuju-api-01367-46q), website live 22:22 (halatuju-web-01180-j5h).
+- Live now: TD-965, a plain No Access / View / View and Change control for each staff area. The entries below that say "not live" for TD-965 are live with this release.
+- Migrations, run by hand at 22:23, after the code, in one transaction: courses 0107_store_settings_views and 0108_grant_mentoring_edit. After-check 8 of 8 ok (staff rows 4, 21, 22 and 25).
+- Order used: server, website, then SQL, because the new website on the old server hides the settings and Team buttons.
+- Checks: station API suite 34,741 passed, the 7 known Windows failures only; laptop jest 10,467 passed; build and page sizes passed; phone-screen check 823 passed, 13 network timeouts, all 13 pass when run again alone (TD-901).
+- Roll back: api halatuju-api-01366-tdf, web halatuju-web-01179-4v6.
+- Known, not fixed: TD-991 to TD-996.
+- Owner phone check is still to come.
+
 ### release: the #88 salary voucher rule finish live (2026-12-13, 16:00 train)
 
 - 39ad0b8e89fc265404e3dd03814bf428bced74ac on `live` and `main`: api halatuju-api-01366-tdf (100 % of the traffic since 17:09 MYT, health 200, release-decisions job on the same image), API only (no web files, no migration). The push was at 16:01 MYT.
@@ -78,6 +89,79 @@ All notable changes to this project will be documented in this file.
 - P2f2c3: a document still being read, or one our own read service failed on, never reddens another chip and never makes the Income card Can't verify by itself (`read_errors.is_ic_service_error` is the one rule for every IC; mix sweep in `test_req90_p2f2c3_income_waiting.py`). A read kept from before the read stamp existed is judged, not Waiting for ever. A typed wage over the B40 line with no paper is Rule not met again. A Certain card no longer carries an unsure or probable reason. An informal slip whose approval read we gave up on is grey, not red. See `docs/decisions.md`.
 - P2f2d1a: a red Income card blocks consent, the sign step (`services/income_gate.py`); the submit step (`services/completeness.py`, locked) keeps the old income rule `income_doc_blockers`; no income block after submit. The consent page gets `income_reasons` (codes and the earner, no points). The web words and the officer Documents panel follow in d1b and d1c, so this part must not go live alone.
 - P2f2 join: the engine (P2f2c2, P2f2c3) and the sign gate (P2f2d1a) are together on `feat/req90-s3`. A family IC that was read but has its name marker out of place now gives an amber Relationship chip (2 points, Probable), no longer Waiting for ever; a card not read yet still waits. Known gap: the old submit rule still refuses some papers the card passes (an approved support letter, a paper still being read); see `docs/decisions.md`.
+
+### fix: TD-965 sprint review round 3 - Team Change never pauses an org admin or itself; invitee pages stay on Invitations (2026-12-13, not live)
+
+- **Reviewers tab, Pause and gift coverage:** a Team Change holder without Organisation admin powers can no longer pause, un-pause or change the gifts of an organisation admin or of their own row (404, as the other doors). A plain reviewer is still theirs. Organisation admins and supers are unchanged (an organisation admin still pauses a fellow organisation admin and themselves). Code: `staff_fence.team_change_reaches`, `views_admin/reviewers.py`.
+- **Invitee pages:** a mentor who never signed in (`admin/mentors/<id>/`) and a staff invitee who never signed in (`admin/admins/<id>/permissions/`, GET) open only to someone who can read Invitations (Invitations View + Team View); everyone else gets 404. The organisation admin still opens both.
+- **Roleless:** a member who never signed in is never roleless, invitation or not, so Team Change cannot suspend or delete them (`staff_fence.holds_no_role`).
+- **Staff list:** for Team Change, a seated row it manages but may not delete reads `in_a_group` (greyed Delete with its hint) instead of `not_manageable` (`staff_list._never`). Organisation admins and supers see the same answers as before.
+- **Mentor invitee edits (owner ruling):** editing a mentor who never signed in (PATCH `admin/mentors/<id>/` name or email, which moves and re-sends the invitation; POST `.../gifts/`; PATCH `.../switches/`; and the Team-page mentor actions and delete) answers 404, the unknown id's own body, unless the caller reads Invitations; the PATCH also needs Invitations Change (`mentor_invite.manageable`). Team Change alone no longer reads the invitee's row, learns whether a mentor has signed in (409 against 200), or re-sends the invitation. Signed-in mentors, organisation admins and supers are unchanged. Code: `_MentorsBase._target` in `views_admin/mentors.py`. Tests: `test_td965_r3_fence.py` (+5), one intended pin in `test_td965_a2_page_split.py` (Team Change renaming an invitee: now 404).
+- Tests: new `test_td965_r3_fence.py`; two intended pins in `test_td965_r2_fence.py` updated (the seated row's `delete_never`, the bare member with no invitation); `test_courses_public_facade.py` pins `team_change_reaches` and the R2 `may_suspend_or_delete`. No migration. Services: api.
+
+### fix: TD-965 sprint review round 2 - Team Change suspends and deletes only roleless members; invitees stay on Invitations; Overview money on Spending View or Payments View (2026-12-13, commit 396d4a55e, not live)
+
+- **Team Change without Organisation admin powers** suspends, restores and deletes ONLY members who hold no role (role member, no table seat, not a mentor). It cannot act on an Admin, a Reviewer, a table-seated member, a mentor login or a leftover finance / qc row. It still adds and removes reviewers and mentors at the tables; organisation admins are unchanged.
+- **Invitees** (not yet signed in) show on the Team lists only to someone who can also read Invitations (Invitations View + Team View).
+- **Docs:** Programme Overview money opens on Spending View or Payments View (code: `programme_overview.py`); Guide, FAQ, role matrix, decisions and plan corrected to say so, and every Team Change line now says roleless members only. Decisions note: Mentoring needs Scholars View is enforced in the editor only; the server reads `mentoring.edit` alone (follow-up).
+
+### docs: TD-965 sprint Phase B2c - the Guide and FAQ match the givable powers (2026-12-13, not live)
+
+- Two powers stay with the organisation admin (the payment fallback, Invite an Admin), not three; new Guide and FAQ lines for the three-way rows, the Mentoring switch, the Team page rule and Overview Customise on Settings Change. The permissions section of the organisation admin chapter moved to `orgAdminPermissionsSection.tsx` to hold the 600-line cap. The Guide is English only by design.
+
+### feat: TD-965 sprint review round 1 - Team View opens the Team page; Invitations keeps its own door; the editor keeps View (2026-12-13, not live)
+
+- **Team View alone opens the Team page** and its six tabs, read-only; Team Change acts. The Invitations page keeps its own door (Invitations View + Team View); inviting a mentor and revoking a mentor's invitation stay on Invitations Change.
+- **Editor:** turning off an approval that brings View no longer drops the View level.
+- Tests: Team View door tests both ways, Overview Customise on the Settings door both ways.
+
+### feat: TD-965 sprint Phase B2 (web) - three-way rows, Mentoring switch, Can be given tags, the Spending row (2026-12-13, not live)
+
+- The Permissions editor's page rows are No access / View / View and change (View not sent twice); the Mentoring switch sits under Scholars (needs Scholars View); each power shows "Can be given" or "Organisation admin only", with an Invite an Admin line; Spending has View and View and change; ceiling locks work on the three-way rows. Words and layout rows in `permissionLayout.ts`; Pages and NullRow suites updated.
+
+### feat: TD-965 sprint Phase B2 (server) - the Mentors list on Team View; migration 0108 (2026-12-13, not live)
+
+- The Team page's Mentors list follows Team View. **Migration `0108`** (additive data, reversible) stores `mentoring.edit` for the one staff holder who had `mentoring.view` without it, one audit row per row changed, so nobody loses anything.
+
+### feat: TD-965 sprint Phase B1 - the web's Spending, Team and Settings gates follow the split doors; Overview money on Spending View or Payments View (2026-12-13, not live)
+
+- **Spending:** the menu row opens on `spending_read`; the page guard reads the served `page_keys`. Correcting a category and the shop flag's note / Clear / Save show only for `spending_write`; a View holder sees categories as text and the flag log read-only (Close).
+- **Team:** Add, mentor management (`MentorsAdmin`) and the person page's manage actions answer to `team_edit` (Team Change), not the Invitations keys or the old `manage_team` check. The Emails tab reads on `team_view`; its switches are disabled and Edit is hidden without `team_edit`.
+- **Organisation Settings / Programme Settings:** menu rows on `settings_read` / `programme_settings_read`; a View-only holder sees each tab read-only (a disabled fieldset); editing needs `settings.edit` / `programmes.edit`. The apply copy's language tabs stay pressable.
+- **Programme Overview money (server):** the money section also opens on Spending View or Payments View (`surface_gates.may_read_spending`); same-organisation fence unchanged (owner, 13 Dec 2026).
+- **Docs:** decisions entry of 13 Dec 2026 (no Overview keys; money on Spending View or Payments View; non-givable = payment fallback + inviting an Admin); plan Phase A3 Overview keys dropped, Phase B1 recorded.
+- Tests: new `src/app/admin/spending/page.views.test.tsx`, `apps/scholarship/tests/test_td965_b1_overview_money.py`; Team, Emails, Org Settings, Programme Settings, NAVKEYS pin, T5c door and drift tests updated.
+
+### feat: TD-965 sprint Phase A3 - Spending View / Change, Settings reads on View, mentor switches capped (2026-12-12, API only, not live)
+
+- **Spending split:** every Spending GET (the page, the flag log, the scholar page's Spending link) asks the new door `spending_read` (`spending.view`); every write (correct a category, flag / note / clear a shop) asks `spending_write` (`spending.edit`), split by method in `surface_gates.spending_door`. The old key `spending` still stands for both (it sits in the admin preset, the lead tier and the Admins seat), so everyone who holds it keeps reading and flagging: no data step, no migration. The Permissions editor stores Spending View alone like Payments View (`VIEW_ALONE`), and Spending Change stores the old key (`EDIT_ALIAS_OLD`); organisation admins are set to Spending View only.
+- **Settings reads:** Organisation Settings (org config, theme, the Overview layout) and Programme Settings (programmes, intake years, criteria, apply copy) GETs ask `settings_read` (`settings.view`) / `programme_settings_read` (`programmes.view`); writes keep `settings.edit` / `programmes.edit`. Change implies View, so no reader loses access.
+- **Mentor switches (A2 carry-over):** a Team Change holder whose removals are capped cannot turn off a switch they do not hold (403 `not_held`); the switches box serves `locked` and `may_change` is false when every switch is locked (`mentor_switches_admin.switches_not_held`).
+- **Overview keys:** designed only (plan file, Phase A3), with owner questions; nothing built.
+- **Web:** `pageDoors.ts` synced with the four new server doors.
+- Tests: new `apps/scholarship/tests/test_td965_a3_doors.py`; `test_m2b_stored_v2.py`, `test_permission_catalogue_v2.py`, `test_s6d_mentor_switches_door.py`, `test_s6d3c_super_mentor.py`, `test_m3c_granting.py` (taking Change leaves the read on View) updated.
+
+### feat: TD-965 sprint Phase A2 - Team Change gives the Team-page actions; bill-to back on Billing Change (2026-12-12, API only, not live)
+
+- **New door `team_edit` (`team.edit`)** and the helper `staff_tables.may_manage_team` (the Organisation admin powers OR Team Change). Every Team-page action moved onto it, the same-organisation fence unchanged: Delete and Revoke (`views_staff.py`), change role, the Permissions editor, Team table Add / Remove and its candidates (`views_admin/staff.py`), reviewer Pause and gift (`reviewers.py`), the Staff list's work banner and archived rows, the person page's "opens elsewhere", the reviewer prediction metrics, and the Mentors tab (`staff_tables_admin.may_act`). `ORG_ADMIN_POWERS['manage_team']` names the new helper (M4a drift test). Invite and Resend of an Admin or Reviewer stay on `manage_team`.
+- **Mentor management** (edit, deactivate, reactivate, remove, set gifts, add a staff member as mentor: `mentors.py` `_target`, `AdminStaffMentorsView`, `mentor_gifts.py`) moved from Invitations Change to Team Change, the Add sheet included (`mentor_invite.may_manage`, `team_manageable`). Inviting a mentor and the Invitations page rows keep Invitations Change.
+- **Team -> Emails:** the reviewer wording (`org_emails.py`, family `reviewer`) reads on `team.view` (new door `team_view`) and writes on `team.edit`, no longer `sources.*`; the system-emails list reads on Team View.
+- **Ceiling for a Team Change holder who is not an organisation admin** (`staff_tables.team_edit_only`; suspending, restoring and deleting narrowed again in review round 2 to roleless members only): never their own row (`staff_fence`), never an organisation admin or a super, never a fellow organisation admin's page (the read fence keeps the powers); a Team table Add now runs the same `not_held` check as the Permissions editor, so they cannot seat a friend in Admins with keys they do not hold (`staff_permissions_admin.refuse_not_held`).
+- **Billing split:** the bill-to details (`AdminOrgBillingDetailsView.post`) ask `billing.edit` again (new door `billing_details`, `surface_gates.may_edit_billing_details`); declaring a payment stays on `billing.approve` (`billing_write`).
+- Tests: new `apps/scholarship/tests/test_td965_a2_team_edit.py`; `test_td965_givable_powers.py` payers hold both billing keys.
+- **Follow-up: split by page (owner, 12 Dec 2026: a page's actions answer to that page's own permission).** Mentor Resend and Revoke on the Invitations page have their own routes (`admin/mentors/<pk>/resend/`, `revoke/`, `AdminMentorInvitationActionView`) on Invitations Change (`mentor_invite.manageable`); the Team page's mentor actions (`<str:action>/`, edits, switches) ask Team Change (`team_manageable`). The split is by route on the server, never a client flag. `AdminMentorActionView` moved to `views_admin/mentor_actions.py` first (moves only).
+- **Team -> Emails -> Admin emails** (`AdminTeamAdminEmailsView`) reads on Team View (`team_view`), not Sources View (`sources_read`); finance's preset holds Team View, so it now opens the tab (access manifest).
+- **Removals capped (owner, 12 Dec 2026):** a Team Change holder who is not an organisation admin or a super may add OR take away only keys they hold themselves: the Permissions editor (`plan_change`), a Team table Add / Remove (`staff_tables_admin`) and the Mentor switches (`mentor_switches_admin`) answer 403 `not_held` and leave the row unchanged (`staff_permissions_admin.refuse_capped_change`, `removals_capped`). The editor GET serves `removals_capped`.
+- **Web:** `pageDoors.ts` synced with the server's doors (`team_view`, `team_edit`, `billing_details`, `sponsors_platform`; `billing_write` is `billing.approve`); the Team page's Emails tab shows by `team_view`; the bill-to tab edits by `billing_details`; the Permissions editor keeps a held `not_held` key locked when `removals_capped` is served.
+- Tests: new `test_td965_a2_page_split.py`, `team_matrix_a2.py` (the matrix's new cells); the access manifest, `test_org_fence.py`, `test_team_tables_t5c_doors.py`, `test_admin_email_catalogue.py`, `PermissionEditorPages.test.tsx`, `team/page.test.tsx` and `m2bDoorMirrors.test.ts` updated.
+
+### feat: TD-965 sprint Phase A1 - the organisation admin's powers become givable (2026-12-12, API only, not live)
+
+- **New v2 keys** (all lead-only, no preset change): `team.edit`, `billing.approve` (pay the HalaTuju bill), `sponsors.platform_approve` (approve sponsors from the platform), `settings.view`, `programmes.view`. New tier `platform_approve`.
+- **Givable powers.** `NEVER_GRANTABLE` is empty: `billing.edit` and `requests.approve` can be given. Each Organisation admin power maps to the switch that gives it (`POWER_GIVEN_AS`, served on the card's `org_admin_powers.given_as`); `payment_fallback` stays with the organisation admin. The power keys are held through the powers and never stored on an organisation admin's row. Ceiling: an organisation admin gives any power key; anybody else only what they hold.
+- **Doors moved:** paying the bill (`billing_write`: declare a payment, write the bill-to) asks `billing.approve` (was `billing.edit`); approving platform sponsors also opens for `sponsors.platform_approve` (new door `sponsors_platform`). Same-organisation fence unchanged.
+- **Migration `courses/0107_store_settings_views`** (additive data, reversible): stores `settings.view` / `programmes.view` beside `settings.edit` / `programmes.edit` on every staff list holding the Change, one audit row per row changed.
+- Tests: new `apps/scholarship/tests/test_td965_givable_powers.py`; pins updated in the catalogue, stored-v2, save, granting, M4a and migration tests; the fixture factory applies 0107 (`pre_td965=True` stops before it).
 
 ### feat: S6e sprint part 1c-web - the mentor file and list on served data, My students removed from the web (2026-12-12, not live)
 

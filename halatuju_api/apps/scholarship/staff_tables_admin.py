@@ -113,8 +113,8 @@ def may_act(caller, target, table):
         # A pure mentor login: the 7a actors (a super, or its own organisation's admin).
         if caller.is_super:
             return True
-        return (caller.has_perm('manage_team') and caller.owning_organisation_id is not None   # M3b G1
-                and target.owning_organisation_id == caller.owning_organisation_id)
+        own = caller.owning_organisation_id     # TD-965 A2: the powers, or Team Change (`may_manage_team`)
+        return courses_public.staff_tables.may_manage_team(caller) and own is not None and target.owning_organisation_id == own
     return courses_public.staff_target_manageable(caller, target)
 
 
@@ -516,6 +516,7 @@ def change(target_id, table, action, *, by, dry_run=False, to_no_group=False):
         if target is None or not may_act(by, target, table):
             raise Refused('not_found', 404, 'Admin not found')
         p = plan_table_change(target, table, action, to_no_group=to_no_group)
+        spa.refuse_capped_change(p['added'], p['removed'], by)   # TD-965 A2 + owner 12 Dec: add AND remove capped
         if dry_run:
             return target, p
         fields = {'permissions': spa.keep_mentor_part(target.permissions, p['stored'])}   # S6d: Mentor part kept

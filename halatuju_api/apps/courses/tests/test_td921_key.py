@@ -18,7 +18,8 @@ class TheCatalogueRow(TestCase):
     def test_the_row(self):
         self.assertEqual(v2.CATALOGUE_V2[KEY], (v2.PROGRAMME, 'students', v2.MANAGE, v2.LEAD_ONLY))
         self.assertEqual(v2.MANAGE, 'manage')
-        self.assertEqual(v2.TIERS[-1], v2.MANAGE)
+        # TD-965 appended `platform_approve` after it.
+        self.assertEqual(v2.TIERS[-2:], (v2.MANAGE, v2.PLATFORM_APPROVE))
         keys = list(v2.CATALOGUE_V2)
         self.assertEqual(keys.index(KEY), keys.index('students.approve') + 1)   # straight after approve
 

@@ -9343,7 +9343,6 @@
         "edit": "Lihat dan ubah"
       },
       "scholarsNote": "{pages} menunjukkan penerima biasiswa mengikut nama. Hidupkan Lihat penerima biasiswa juga, atau orang ini akan melihat halaman itu tanpa fail penerima biasiswa.",
-      "scholarsBrought": "Hidup selagi Urus fail penerima biasiswa hidup.",
       "custom": "Tersuai",
       "changed": "diubah",
       "save": "Simpan perubahan",
@@ -9372,21 +9371,19 @@
         "withdraw_last_checker": "Jika ini ditarik daripada {name}, tiada sesiapa lagi boleh meluluskan tarik balik anugerah: permintaan dalam organisasi ini akan menunggu tanpa sesiapa untuk memutuskannya.",
         "withdraw_approve_needs_view": "{name} boleh meluluskan tarik balik anugerah hanya jika mereka juga boleh melihat semua kes. Berikan itu juga, atau mereka tidak dapat membuat keputusan."
       },
-      "qcBrings": "Kawalan mutu memerlukan kebenaran Pentadbir “Permohonan”, jadi ia dihidupkan bersamanya."
+      "qcBrings": "Kawalan mutu memerlukan kebenaran Pentadbir “Permohonan”, jadi ia dihidupkan bersamanya.",
+      "needsView": "Hidupkan Lihat untuk halaman ini dahulu."
     },
     "permLayout": {
       "box": {
         "organisation": "Organisasi",
         "programme": "Program"
       },
-      "orgOverview": {
-        "desc": "Dibuka dengan mana-mana suis pada tab ini."
-      },
       "invitations": {
         "desc": "Lihat jemputan untuk menyertai pasukan. Ubah menghantar, menghantar semula dan membatalkannya, termasuk jemputan Penyemak (hanya oleh sesiapa yang memegang setiap kebenaran yang diberikan kepada Penyemak baharu, atau oleh pentadbir organisasi) dan jemputan Pentadbir hanya oleh pentadbir organisasi, serta menyunting kata-kata e-mel jemputan organisasi anda sendiri."
       },
       "team": {
-        "desc": "Lihat jadual pasukan dan senarai Mentor."
+        "desc": "Lihat jadual pasukan, senarai Mentor dan tab E-mel. Ubah menambah penilai dan mentor, mengeluarkan, menggantung, memadam, menukar peranan, mengurus mentor dan menyunting kata-kata e-mel penilai. Seseorang yang bukan pentadbir organisasi hanya boleh memberi atau menarik balik kebenaran yang dipegangnya sendiri."
       },
       "sources": {
         "desc": "Sumber rujukan dan orang yang log masuk bagi setiap sumber."
@@ -9395,19 +9392,16 @@
         "desc": "Terma penaja, e-mel dan kredit yang direkodkan."
       },
       "billing": {
-        "desc": "Lihat penggunaan dan bil."
+        "desc": "Lihat penggunaan dan bil. Ubah menyunting kepada siapa bil dialamatkan."
       },
       "requests": {
         "desc": "Permintaan kepada pasukan HalaTuju."
       },
       "orgSettings": {
-        "desc": "Ubah butiran organisasi."
-      },
-      "programmeOverview": {
-        "desc": "Setiap pemberian sebaik sahaja mana-mana suis dalam dua kotak ini dihidupkan; jika tidak, hanya pemberian yang mempunyai kes yang ditugaskan kepadanya."
+        "desc": "Lihat butiran organisasi (baca sahaja). Ubah menyuntingnya, dan membuka Sesuaikan pada kedua-dua halaman Gambaran Keseluruhan."
       },
       "scholars": {
-        "desc": "Halaman Penerima biasiswa dan fail setiap penerima biasiswa."
+        "desc": "Halaman Penerima biasiswa dan fail setiap penerima biasiswa. Ubah mengurus fail penerima biasiswa."
       },
       "announcements": {
         "desc": "Mesej kepada penerima biasiswa."
@@ -9418,16 +9412,9 @@
       "development": {
         "desc": "Modul dan kemajuan setiap penerima biasiswa."
       },
-      "mentoring": {
-        "desc": "Tab bimbingan mentor pada setiap penerima biasiswa."
-      },
       "payments": {
-        "desc": "Dibuka dengan mana-mana satu daripada empat di bawah.",
+        "desc": "Lihat larian pembayaran dan pembiayaannya. Ubah menyediakan larian baharu.",
         "withPowers": "Datang bersama Kuasa pentadbir organisasi."
-      },
-      "paymentsView": {
-        "name": "Lihat larian pembayaran",
-        "desc": "Lihat larian dan pembiayaannya. Tidak boleh mengubahnya."
       },
       "orgAdminPowers": {
         "name": "Kuasa pentadbir organisasi",
@@ -9440,25 +9427,25 @@
           "payment_fallback": "Meluluskan larian pembayaran apabila tiada orang lain boleh (tidak sekali-kali larian yang ditandatanganinya sebagai penyedia)",
           "platform_sponsors": "Meluluskan penaja daripada platform HalaTuju",
           "credit_approve": "Menandatangani balas kredit dompet penaja (tidak sekali-kali kredit yang direkod atau diperiksanya)",
-          "vircle_id": "Membetulkan ID Vircle pelajar"
-        }
+          "vircle_id": "Membetulkan ID Vircle pelajar",
+          "invite_admin": "Jemput Pentadbir"
+        },
+        "givable": "Boleh diberikan: {where}",
+        "kept": "Pentadbir organisasi sahaja",
+        "at": "{page}: {what}"
       },
       "spending": {
-        "desc": "Lihat dan susun cara penerima biasiswa membelanjakan wang mereka."
+        "desc": "Lihat cara penerima biasiswa membelanjakan wang mereka, dan jumlah wang pada Gambaran Keseluruhan Program. Ubah mengisih semula sesuatu perbelanjaan ke kategori lain, dan menanda kedai atau membuang tanda."
       },
       "contracts": {
         "desc": "Templat kontrak anugerah."
       },
       "programmeSettings": {
-        "desc": "Persediaan pemberian dan tahun pengambilan."
+        "desc": "Persediaan pemberian dan tahun pengambilan (baca sahaja pada Lihat). Ubah menyuntingnya."
       },
       "sponsorsApprove": {
         "name": "Luluskan kredit penaja",
         "desc": "Langkah terakhir sebelum sesuatu kredit dikira."
-      },
-      "assign": {
-        "name": "Berikan kes kepada penilai dan ingatkan mereka",
-        "desc": "Tidak sekali-kali kepada diri sendiri. Juga memilih organisasi saksi bagi pelajar tanpa sumber."
       },
       "approveAwards": {
         "name": "Tolak permohonan",
@@ -9468,9 +9455,24 @@
         "name": "Urus permohonan",
         "desc": "Tutup permohonan sebelum atau selepas anugerah, buka semula keputusan yang telah direkodkan, dan benarkan pelajar memuat naik lebih banyak salinan dokumen."
       },
-      "scholarsApprove": {
-        "name": "Urus fail penerima biasiswa",
-        "desc": "Semak keputusan, tambah nota aktiviti, putuskan mesej terima kasih, hantar dan tarik balik surat (termasuk penggantungan dan penamatan), serta kemas kini fail penerima biasiswa. Termasuk Lihat penerima biasiswa."
+      "applications": {
+        "desc": "Lihat setiap permohonan. Ubah memberikan kes kepada penilai dan mengingatkan mereka (tidak sekali-kali kepada diri sendiri), dan memilih organisasi saksi bagi pelajar tanpa sumber."
+      },
+      "sponsorsPlatformApprove": {
+        "name": "Luluskan penaja platform",
+        "desc": "Menyemak akaun penaja dan menerbitkan terma penaja di platform HalaTuju."
+      },
+      "billingApprove": {
+        "name": "Bayar bil HalaTuju",
+        "desc": "Merekodkan pembayaran bil HalaTuju."
+      },
+      "requestsApprove": {
+        "name": "Luluskan permintaan",
+        "desc": "Meluluskan atau menolak sebut harga daripada pasukan HalaTuju."
+      },
+      "mentoringSwitch": {
+        "name": "Bimbingan mentor",
+        "desc": "Lihat tab Bimbingan mentor pada fail setiap penerima biasiswa dan rekodkan pertemuan. Hanya berfungsi bersama Lihat pada Penerima biasiswa."
       }
     },
     "permV2": {

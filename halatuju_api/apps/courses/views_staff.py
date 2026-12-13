@@ -28,7 +28,7 @@ from rest_framework.views import APIView
 from . import (referral_links, staff_archive, staff_gift, staff_invite_ceiling, staff_invitee, staff_membership,
                staff_reinvite, staff_tables)
 from .staff_delete_rules import delete_fields, is_sole_org_admin, lock_org_admins_of, sole_org_admin_ids
-from .staff_fence import intended_role, manageable_as_invited
+from .staff_fence import intended_role, manageable_as_invited, may_suspend_or_delete
 from .staff_permissions import LEGACY_LABELS, label_of
 from .models import PartnerAdmin, PartnerOrganisation
 from .views_admin import (PROGRAMME_STAFF_ROLES, _DELETABLE_ROLES,
@@ -144,7 +144,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
 
     def delete(self, request, admin_id):
         admin = self.get_admin(request)
-        if not admin or not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: the powers or Team Change
             return Response({'error': 'Super admin access required'}, status=403)
         staff_footprint, staff_lifecycle = scholarship_staff()
 
@@ -164,8 +164,8 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
     def _delete_locked(self, admin, admin_id, staff_footprint, staff_lifecycle):
         with transaction.atomic():
             lock_org_admins_of(admin_id)   # T2 review: two supers, one org's two org admins, at once
-            target = PartnerAdmin.objects.select_for_update().filter(id=admin_id).first()
-            if target is None or not manageable_as_invited(admin, target):
+            target = PartnerAdmin.objects.select_for_update().filter(id=admin_id).first()   # TD-965 R2: + roleless only
+            if target is None or not manageable_as_invited(admin, target) or not may_suspend_or_delete(admin, target):
                 return Response({'error': 'Admin not found'}, status=404)
             if target.is_super:
                 return Response({'error': 'Cannot delete a super admin', 'code': 'not_deletable'},
@@ -433,8 +433,8 @@ class AdminListView(PartnerAdminMixin, APIView):
 
     def get(self, request):
         admin = self.get_admin(request)
-        # A1.10a (TD-497): its own door, `team.view` + `mentoring.view` (the roster names mentors), the
-        # same holders as T1's admin-work union: super, org_admin, the `admin` label.
+        # A1.10a (TD-497): its own door. TD-965 review round 1 (owner 13 Dec 2026): Team View alone, `team.view`
+        # (was + `mentoring.view`); mentor rows are not filtered. The org fence below is unchanged.
         if not staff_tables.opens_door(admin, 'team_roster'):
             return Response({'error': 'Super admin access required'}, status=403)
 
@@ -454,8 +454,11 @@ class AdminListView(PartnerAdminMixin, APIView):
             org = admin.owning_organisation_id   # S6b F2: an org-less non-super lists nobody, never `IS NULL`
             admins = (admins.filter(owning_organisation_id=org, role__in=PROGRAMME_STAFF_ROLES).exclude(role='super')
                       if org is not None else admins.none())
-        admins = list(admins)
-        grouped = _invitations_grouped(admins)   # ONE query
+        grouped = _invitations_grouped(admins := list(admins))   # ONE query
+        # TD-965 R2 (owner: Invitations opens to nobody new): without its keys (`invitations_page`), no row of a
+        # never-signed-in invitee (O1: they live on Invitations) and no `invitation` / `intended_role` field.
+        if not (invites_seen := staff_tables.opens_door(admin, 'invitations_page')):
+            admins = [a for a in admins if a.first_seen_at is not None or not grouped.get(a.id)]
         invites = {pk: invs[0] for pk, invs in grouped.items()}
         # Dormancy threshold per ROW, not per page (Org Config Sprint C): a super's list spans
         # organisations, and each person reads as dormant by THEIR org's `admin_dormant_days`.
@@ -515,14 +518,13 @@ class AdminListView(PartnerAdminMixin, APIView):
                 # the reason instead of hiding a button for no visible cause. T2 review: `delete_never`
                 # (no Delete drawn) and `revocable` (the toggle) by the same rules (`staff_delete_rules`).
                 **delete_fields(admin, a, work=works.get(a.id, {}), sole=sole, invitations=grouped.get(a.id, [])),
-                # Request #39 Sprint 4: People's permission chips. `custom` = a set saved on the
-                # editor; the two lists are what differs from the preset (both empty on it).
+                # Request #39 Sprint 4: People's permission chips (`custom` = a saved set; the diff from the preset).
                 **_permission_chips(a),
-                # The invitation behind this person, and how far it got. Computed server-side so
-                # the screen renders a word rather than re-deriving the rule — the same split
-                # `_reviewer_dict` / `reviewerTable.ts` uses.
-                'invitation': _invitation_dict(invites.get(a.id)),
-                'intended_role': intended_role(a, open_only=True, invitations=grouped.get(a.id, [])) if a.first_seen_at is None else None,
+                # The invitation behind this person, and how far it got, computed server-side (as `_reviewer_dict` /
+                # `reviewerTable.ts`). TD-965 R2: only to a reader of Invitations (`invites_seen`).
+                **({'invitation': _invitation_dict(invites.get(a.id)),
+                    'intended_role': intended_role(a, open_only=True, invitations=grouped.get(a.id, []))
+                    if a.first_seen_at is None else None} if invites_seen else {}),
                 **seats[a.id],
                 'photo_url': cards[a.id]['photo_url'], **({'phone': cards[a.id]['phone']} if phones else {}),
             })
@@ -534,7 +536,7 @@ class AdminRevokeView(PartnerAdminMixin, APIView):
 
     def patch(self, request, admin_id):
         admin = self.get_admin(request)
-        if not admin or not admin.has_perm('manage_team'):   # M3b G1 (a super holds every key)
+        if not staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: the powers or Team Change
             return Response({'error': 'Super admin access required'}, status=403)
         if str(admin_id) == str(admin.pk):   # M1a (O10, owner): no self-suspend
             return Response({'error': 'You cannot suspend your own account.', 'code': 'self'}, status=403)
@@ -553,8 +555,9 @@ class AdminRevokeView(PartnerAdminMixin, APIView):
         return response
 
     def _revoke_locked(self, request, admin, target, erased):
-        if target is None or not manageable_as_invited(admin, target):
-            # 404 for a missing row OR a target outside this caller's remit (cross-org / super).
+        if target is None or not manageable_as_invited(admin, target) or not may_suspend_or_delete(admin, target):
+            # 404 for a missing row OR a target outside this caller's remit (cross-org / super; TD-965 R2: Team Change, a
+            # target holding a role: Suspend and Restore only a roleless member).
             return Response({'error': 'Admin not found'}, status=404)
 
         if target.is_super:

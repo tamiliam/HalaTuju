@@ -353,7 +353,7 @@ class AdminScholarMoneyView(_ScholarsBase):
         if err:
             return err
         from .. import scholar_money
-        return Response(scholar_money.money_payload(app, may_see_spending=admin.has_perm('spending'),
+        return Response(scholar_money.money_payload(app, may_see_spending=surface_gates.may_read_spending(admin),
                                                     may_see_runs=payments_chain.may_read(admin)))
 
 

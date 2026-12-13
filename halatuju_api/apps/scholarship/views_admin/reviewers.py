@@ -227,13 +227,14 @@ class _ReviewersBase(_AdminBase):
     Same role set as the organisation's other staff-facing screens. **List-fenced**: a `PartnerAdmin`
     carries `owning_organisation`, so a non-super sees only their own organisation's people.
     """
+    read_gate = 'may_read_team'   # TD-965 review round 1: Team View; the Invitations views name their own
 
     def _side(self, request):
         admin = self.get_admin(request)
         if not admin:
             return None, None, self._deny()
         from .. import surface_gates     # the activity list asks the same rule (S4 review M3)
-        if not surface_gates.may_read_team(admin):
+        if not getattr(surface_gates, self.read_gate)(admin):
             return None, None, self._deny_role()
         # S6b fix F1: a non-super of NO organisation is 403 here, as TD-851's picker (TD-627): `org_id None`
         # below means "every organisation", so such a caller would otherwise read and act on all of them.
@@ -406,16 +407,17 @@ class AdminReviewerPauseView(_ReviewersBase):
     """
 
     def post(self, request, pk):
+        from apps.courses import public as courses_public
         admin, org_id, err = self._side(request)
         if err:
             return err
-        if not admin.has_perm('manage_team'):   # M3b G1 (who gets work, D4)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2 (who gets work, D4)
             return self._deny_role()
         # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving.
         # ⚠ NO `include_revoked` HERE, deliberately: pausing a closed account is meaningless, so a
         # revoked target 404s exactly as it did before.
         target = self._reviewers(org_id).filter(pk=pk).first()
-        if target is None:
+        if target is None or not courses_public.team_change_reaches(admin, target):   # TD-965 R3: never an org admin / self
             return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
         try:
             set_paused(target, request.data.get('paused'))
@@ -450,12 +452,12 @@ class AdminReviewerProgrammeView(_ReviewersBase):
         admin, org_id, err = self._side(request)
         if err:
             return err
-        if not admin.has_perm('manage_team'):   # M3b G1 (who gets work, D4)
+        if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2 (who gets work, D4)
             return self._deny_role()
         # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving. A non-super
         # with NO organisation never gets here: `_side` refuses them (TD-541, closed in S6b).
         target = self._reviewers(org_id).filter(pk=pk).first()
-        if target is None:
+        if target is None or not courses_public.team_change_reaches(admin, target):   # TD-965 R3: never an org admin / self
             return Response({'error': 'not_found'}, status=status.HTTP_404_NOT_FOUND)
         if 'programme_ids' in request.data:
             raw = request.data.get('programme_ids')
@@ -491,9 +493,14 @@ class AdminReviewerSystemEmailsView(_ReviewersBase):
     """
 
     def get(self, request):
-        admin, org_id, err = self._side(request)
-        if err:
-            return err
+        # TD-965 A2: Team -> Emails reads on Team View (`team.view`; was the reviewers side, which also asks
+        # `invitations.view`). No organisation data, so no fence to narrow.
+        from apps.courses import public as courses_public
+        admin = self.get_admin(request)
+        if not admin:
+            return self._deny()
+        if not courses_public.staff_tables.opens_door(admin, 'team_view'):
+            return self._deny_role()
         from .. import reviewer_system_emails
         return Response({'emails': reviewer_system_emails.rendered()})
 

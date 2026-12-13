@@ -2,8 +2,8 @@
  * @jest-environment jsdom
  *
  * Sprint M2b (D9), laid out BY PAGE in sprint M2d: the v2 PAGE keys sit in the Organisation and Programme
- * boxes (`lib/permissionLayout.ts`) — a three-way choice for a page with a view and a change, a switch for a
- * one-key page — the ones the server lets nobody here store drawn disabled with a padlock under ONE legend
+ * boxes (`lib/permissionLayout.ts`) — TD-965 B2: every page a three-way (No access / View / View and change), extra
+ * switches only for approvals — the ones the server lets nobody here store drawn disabled with a padlock under ONE legend
  * line, the `never_grantable` and `alias` keys not drawn at all but kept in the saved set. The set is one list
  * (today's keys + the stored page keys); Reset weighs the page part against the role's own (`v2_preset`, or
  * the Admins table's `table_presets`). Nothing here re-derives who may hold what: `grantable`, `reason`,
@@ -38,7 +38,10 @@ const GROUPS: api.StaffV2Group[] = [
   { group: 'organisation', keys: [
     k('invitations.view', true, null), k('invitations.edit', false, 'not_held'), k('team.view', true, null),
     k('sponsors.view', true, null), k('sponsors.edit', true, null), k('billing.edit', false, 'never_grantable')] },
-  { group: 'programme', keys: [k('students.view', false, 'alias', true)] },
+  // TD-965 B2: the programme keys the server serves beside today's keys (the aliases are served, never drawn).
+  { group: 'programme', keys: [k('students.view', false, 'alias', true), k('scholars.view', false, 'alias', true),
+    k('students.edit', true, null), k('scholars.approve', true, null), k('payments.view', true, null),
+    k('spending.view', true, null), k('spending.edit', true, null)] },
 ]
 const ADMIN: api.StaffPermissionsView = {
   id: 9, name: 'Staff One', role: 'admin', is_active: true, editable: true,
@@ -52,7 +55,6 @@ const plan = (over: Partial<api.StaffPermissionsPlan>): api.StaffPermissionsPlan
   added: [], removed: [], consequences: [], v2_held: PRESET_V2, ...over,
 })
 const name = (key: string) => permName((x, p) => (p ? `${x}(${Object.entries(p).map(([a, b]) => `${a}=${b}`).join(';')})` : x), key)
-const teamSwitch = () => screen.getByRole('switch', { name: 'admin.nav.reviewers' }) as HTMLButtonElement
 /** A page's three-way (named by the sidebar's label) and one of its options. */
 const radio = (page: string, level: 'none' | 'view' | 'edit') => within(screen.getByRole('radiogroup', { name: page }))
   .getByRole('radio', { name: `admin.permEditor.level.${level}` }) as HTMLButtonElement
@@ -60,6 +62,11 @@ const level = (page: string) => (['none', 'view', 'edit'] as const)
   .find((l) => radio(page, l).getAttribute('aria-checked') === 'true')
 const SPONSORS = 'admin.sponsors.nav'
 const INVITATIONS = 'admin.nav.invitations'
+const TEAM = 'admin.nav.reviewers'
+const APPLICATIONS = 'admin.scholarship.nav'
+const SCHOLARS = 'admin.scholars.nav'
+const PAYMENTS = 'admin.payments.title'
+const SPENDING = 'admin.spending.nav'
 
 async function open(view: api.StaffPermissionsView = ADMIN, table?: 'admins' | 'reviewers') {
   mockApi.getStaffPermissions.mockResolvedValue(view)
@@ -75,8 +82,11 @@ it('draws each page once, in its box; a locked option with a padlock under one l
   const org = screen.getByTestId('perm-box-organisation')
   expect(within(org).getByText('admin.permLayout.box.organisation')).toBeTruthy()
   expect(within(org).getByRole('radiogroup', { name: INVITATIONS })).toBeTruthy()
-  expect(teamSwitch().getAttribute('aria-checked')).toBe('true')
-  expect(teamSwitch().disabled).toBe(false)
+  // Team is a three-way too; `team.edit` is not served, so its "View and change" is disabled.
+  expect(level(TEAM)).toBe('view')
+  expect(radio(TEAM, 'view').disabled).toBe(false)
+  expect(radio(TEAM, 'none').disabled).toBe(false)
+  expect(radio(TEAM, 'edit').disabled).toBe(true)
   expect(level(SPONSORS)).toBe('edit')
   // D4: Invitations' "View and change" is not_held (M3c A12) — that option alone disabled, with a padlock; off (not held).
   expect(level(INVITATIONS)).toBe('view')
@@ -89,7 +99,7 @@ it('draws each page once, in its box; a locked option with a padlock under one l
   // D3: never_grantable and alias keys are not drawn; the old key's row stands in (Applications is see_all).
   for (const key of ['billing.edit', 'students.view']) expect(screen.queryByRole('switch', { name: name(key) })).toBeNull()
   expect(screen.queryByText('admin.billing.title')).toBeNull()                 // the row has nothing served
-  expect(screen.getByRole('switch', { name: 'admin.scholarship.nav' }).getAttribute('aria-checked')).toBe('true')
+  expect(level(APPLICATIONS)).toBe('view')
   // D6: no Pages heading, no group headings, no reasons, no "Custom".
   for (const gone of [/admin\.permV2\.(title|intro|group|reason)/, /admin\.permEditor\.custom/]) {
     expect(screen.queryAllByText(gone)).toHaveLength(0)
@@ -128,7 +138,7 @@ it('"No access" clears the whole page, and the locked option never moves', async
 it('hidden keys are never drawn yet still saved as held', async () => {
   await open({ ...ADMIN, v2_held: [...PRESET_V2, 'billing.edit'] })
   expect(screen.queryByRole('switch', { name: name('billing.edit') })).toBeNull()
-  fireEvent.click(teamSwitch())
+  fireEvent.click(radio(TEAM, 'none'))
   await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
     [...ADMIN.permissions, 'invitations.view', 'sponsors.view', 'sponsors.edit', 'billing.edit'], true, { token: 'tok' }))
 })
@@ -136,11 +146,11 @@ it('hidden keys are never drawn yet still saved as held', async () => {
 it('Reset weighs the page part against the role\'s own', async () => {
   await open()
   const reset = () => screen.getByTestId('perm-reset') as HTMLButtonElement
-  fireEvent.click(teamSwitch())
+  fireEvent.click(radio(TEAM, 'none'))
   await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenCalled())
   expect(reset().disabled).toBe(false)
   fireEvent.click(reset())
-  expect(teamSwitch().getAttribute('aria-checked')).toBe('true')
+  expect(level(TEAM)).toBe('view')
   expect(screen.getByText('admin.permEditor.reset(preset=admin.role.admin)')).toBeTruthy()
 })
 
@@ -161,30 +171,33 @@ it('opened from the Reviewers table, no page keys are drawn', async () => {
 it('a save keeps the page keys the server answers with', async () => {
   mockApi.saveStaffPermissions.mockResolvedValue(plan({ dry_run: false, v2_held: ['invitations.view', 'sponsors.view'] }))
   await open()
-  fireEvent.click(teamSwitch())
+  fireEvent.click(radio(TEAM, 'none'))
   await waitFor(() => expect((screen.getByText('admin.permEditor.save') as HTMLButtonElement).disabled).toBe(false))
   fireEvent.click(screen.getByText('admin.permEditor.save'))
   await waitFor(() => expect(level(SPONSORS)).toBe('view'))
-  expect(teamSwitch().getAttribute('aria-checked')).toBe('false')
+  expect(level(TEAM)).toBe('none')
 })
 
-it('an older api with no page keys draws no page control and sends today\'s keys as before', async () => {
+it('an older api with no page keys draws only the rows over today\'s keys and sends today\'s keys as before', async () => {
   await open({ ...ADMIN, v2_keys: undefined, v2_held: undefined, v2_preset: undefined })
-  expect(screen.queryByRole('radiogroup')).toBeNull()
+  // TD-965 B2: Applications and Scholars stand on today's keys alone; Payments and Spending need a served View.
+  expect(screen.getAllByRole('radiogroup').map((g) => g.getAttribute('aria-label'))).toEqual([APPLICATIONS, SCHOLARS])
   expect(screen.queryByTestId('perm-legend')).toBeNull()
-  fireEvent.click(screen.getByRole('switch', { name: 'admin.spending.nav' }))
+  expect(level(APPLICATIONS)).toBe('view')
+  expect(radio(APPLICATIONS, 'edit').disabled).toBe(true)          // `students.edit` is not served
+  fireEvent.click(radio(APPLICATIONS, 'none'))
   await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
-    ['see_all', 'scholars', 'payments_prepare'], true, { token: 'tok' }))
+    ['scholars', 'spending', 'payments_prepare'], true, { token: 'tok' }))
 })
 
 describe('D5: the boxes count and collapse', () => {
   it('"N of M on" moves with the working set; a locked control is not counted', async () => {
     await open()
-    // Invitations (a three-way, once), Team, Sponsors: three enabled controls, all on.
+    // Invitations, Team, Sponsors: a three-way each, counted once, all on (Team's change is not served).
     expect(screen.getByTestId('perm-box-organisation-count').textContent).toBe('admin.permEditor.boxCount(n=3;m=3)')
     // Applications, Scholars + 2, Payments' 3, Spending: eight; Applications, Scholars, Prepare, Spending on.
     expect(screen.getByTestId('perm-box-programme-count').textContent).toBe('admin.permEditor.boxCount(n=4;m=8)')
-    fireEvent.click(teamSwitch())
+    fireEvent.click(radio(TEAM, 'none'))
     fireEvent.click(radio(SPONSORS, 'view'))                  // still on: a three-way is on unless "No access"
     expect(screen.getByTestId('perm-box-organisation-count').textContent).toBe('admin.permEditor.boxCount(n=2;m=3)')
     fireEvent.click(radio(INVITATIONS, 'none'))
@@ -195,13 +208,13 @@ describe('D5: the boxes count and collapse', () => {
     await open()
     const box = screen.getByTestId('perm-box-organisation')
     const head = within(box).getByRole('button', { expanded: true })
-    fireEvent.click(teamSwitch())
+    fireEvent.click(radio(TEAM, 'none'))
     fireEvent.click(head)
     expect(head.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByRole('switch', { name: 'admin.nav.reviewers' })).toBeNull()   // hidden rows leave the tree
+    expect(screen.queryByRole('radiogroup', { name: TEAM })).toBeNull()   // hidden rows leave the tree
     expect(screen.getByTestId('perm-box-programme').querySelector('[aria-expanded="true"]')).toBeTruthy()
     fireEvent.click(head)
-    expect(teamSwitch().getAttribute('aria-checked')).toBe('false')
+    expect(level(TEAM)).toBe('none')
     expect(screen.getAllByText('admin.permEditor.changed').length).toBeGreaterThan(0)
   })
 })
@@ -214,7 +227,7 @@ describe('D7: the Scholars note, as the server tells it', () => {
       consequences: ['scholars_needed'] }))
     await open({ ...ADMIN, v2_gaps: ['surveys'] })
     expect(note()?.textContent).toBe('admin.permEditor.scholarsNote(pages=admin.permV2.page.surveys)')
-    fireEvent.click(teamSwitch())
+    fireEvent.click(radio(TEAM, 'none'))
     await waitFor(() => expect(note()?.textContent).toBe(
       'admin.permEditor.scholarsNote(pages=admin.permV2.page.announcements, admin.permV2.page.surveys)'))
     // Said once, by the note: the save bar's line does not repeat it (M2d review fix).
@@ -226,7 +239,7 @@ describe('D7: the Scholars note, as the server tells it', () => {
   it('a change that closes the gap clears it; none served, none shown', async () => {
     mockApi.saveStaffPermissions.mockResolvedValue(plan({ v2_gaps: [] }))
     await open({ ...ADMIN, v2_gaps: ['surveys'] })
-    fireEvent.click(teamSwitch())
+    fireEvent.click(radio(TEAM, 'none'))
     await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenCalled())
     await waitFor(() => expect(note()).toBeNull())
     cleanup()
@@ -243,6 +256,7 @@ describe('D7: the Scholars note, as the server tells it', () => {
     expect(screen.queryByTestId('perm-save-bar')).toBeNull()
     expect(radio(SPONSORS, 'view').disabled).toBe(true)
     expect(level(SPONSORS)).toBe('edit')                    // D4: shows what it holds
+    expect(screen.getAllByRole('radio').every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
   })
 })
 
@@ -278,30 +292,28 @@ describe('permName: a v2 page key reads "<page>: <level>"', () => {
   })
 })
 
-describe('S2 / M4a: Organisation admin powers and the Payments switches', () => {
+describe('S2 / M4a: Organisation admin powers and the Payments row', () => {
   const POWERS = ['manage_team', 'pay_bill', 'approve_requests', 'payment_runs', 'payment_fallback', 'platform_sponsors',
     'credit_approve', 'vircle_id']
   const KEY = ['organisation', 'admin'].join('.')
   const VIEW = ['payments', 'view'].join('.')
   const powersSwitch = () => screen.getByRole('switch', { name: 'admin.permLayout.orgAdminPowers.name' }) as HTMLButtonElement
-  const viewSwitch = () => screen.getByRole('switch', { name: 'admin.permLayout.paymentsView.name' }) as HTMLButtonElement
-  const prepareSwitch = () => screen.getByRole('switch', { name: 'admin.perm.payments_prepare.name' }) as HTMLButtonElement
   const LEAD: api.StaffPermissionsView = { ...ADMIN, role: 'org_admin', permissions: ['see_all', 'scholars', 'manage_team'],
     preset: ['see_all', 'scholars', 'manage_team'], org_admin_powers: { held: true, powers: POWERS } }
-  const withView = (held = false): api.StaffV2Group[] => [GROUPS[0],
-    { group: 'programme', keys: [...GROUPS[1].keys, k(VIEW, true, null, held)] }]
 
-  it('an organisation admin\'s card: the powers switch with its six-line list; Payments worded, no switches', async () => {
+  it('an organisation admin\'s card: the powers switch with its served list, then Invite an Admin; Payments worded, no controls', async () => {
     await open(LEAD)
     expect(powersSwitch().getAttribute('aria-checked')).toBe('true')
     expect(powersSwitch().disabled).toBe(false)
     const list = screen.getByTestId('perm-org-admin-powers-list')
-    expect(Array.from(list.querySelectorAll('[data-power]')).map((li) => li.getAttribute('data-power'))).toEqual(POWERS)
+    expect(Array.from(list.querySelectorAll('[data-power]')).map((li) => li.getAttribute('data-power'))).toEqual([...POWERS, 'invite_admin'])    // the card adds the Team door's power last
     expect(list.querySelectorAll('li')[0].textContent).toBe('admin.permLayout.orgAdminPowers.power.manage_team')
     const row = screen.getByTestId('perm-box-programme').querySelector('[data-row="payments"]') as HTMLElement
     expect(row.getAttribute('data-worded')).toBe('true')
     expect(within(row).getByText('admin.permLayout.payments.withPowers')).toBeTruthy()
     expect(within(row).queryByRole('switch')).toBeNull()
+    expect(within(row).queryByRole('radiogroup')).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: PAYMENTS })).toBeNull()
     expect(screen.queryByRole('switch', { name: 'admin.perm.payments_prepare.name' })).toBeNull()
     expect(mockApi.saveStaffPermissions).not.toHaveBeenCalled()
   })
@@ -327,94 +339,145 @@ describe('S2 / M4a: Organisation admin powers and the Payments switches', () => 
     expect(screen.getByTestId('perm-box-programme').querySelector('[data-worded]')).toBeNull()
   })
 
-  it('View is on and locked while Prepare is on, and not counted as changed', async () => {
-    await open({ ...ADMIN, v2_keys: withView() })
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
-    expect(viewSwitch().disabled).toBe(true)
+  // Rewritten (was "View is on and locked while Prepare is on"): B2 removed that lock by design. Prepare is the
+  // row's "View and change" and the three-way reads it; picking View takes Prepare away and stores View alone.
+  it('Payments reads View and change while Prepare is held; View drops Prepare and stores payments.view', async () => {
+    await open()
+    expect(level(PAYMENTS)).toBe('edit')
+    expect(radio(PAYMENTS, 'view').disabled).toBe(false)            // no longer locked while Prepare is on
     expect(screen.queryAllByText('admin.permEditor.changed')).toHaveLength(0)
-    fireEvent.click(prepareSwitch())                       // Prepare off: View no longer brought, and free
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('false')
-    expect(viewSwitch().disabled).toBe(false)
-    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
-      ['see_all', 'scholars', 'spending', ...PRESET_V2], true, { token: 'tok' }))
-    fireEvent.click(viewSwitch())                          // View by itself is stored as its own key
+    fireEvent.click(radio(PAYMENTS, 'view'))
+    expect(level(PAYMENTS)).toBe('view')
     await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
       ['see_all', 'scholars', 'spending', ...PRESET_V2, VIEW], true, { token: 'tok' }))
+    fireEvent.click(radio(PAYMENTS, 'none'))
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
+      ['see_all', 'scholars', 'spending', ...PRESET_V2], true, { token: 'tok' }))
     expect(mockApi.saveStaffPermissions.mock.calls.every(([, set]) => !set.includes(KEY))).toBe(true)
   })
 })
 
-describe('S4: the Scholars row — View scholars, Manage scholar files and the two withdrawal switches', () => {
+describe('S4: the Scholars row — No access / View scholars / Manage scholar files, and the withdrawal switches', () => {
   const MANAGE = 'scholars.approve'
-  const viewSwitch = () => screen.getByRole('switch', { name: 'admin.perm.scholars.name' }) as HTMLButtonElement
-  const manageSwitch = () => screen.getByRole('switch', { name: 'admin.permLayout.scholarsApprove.name' }) as HTMLButtonElement
-  const withManage = (held = false): api.StaffV2Group[] => [GROUPS[0],
-    { group: 'programme', keys: [...GROUPS[1].keys, k(MANAGE, true, null, held)] }]
+  const withHeld = (held: boolean): api.StaffV2Group[] => GROUPS.map((g) => ({ ...g,
+    keys: g.keys.map((x) => (x.key === MANAGE ? { ...x, held } : x)) }))
   const row = () => screen.getByTestId('perm-box-programme').querySelector('[data-row="scholars"]') as HTMLElement
+  const NO_VIEW = ['see_all', 'spending', 'payments_prepare']
+  const manageOnly = { ...ADMIN, permissions: NO_VIEW, v2_keys: withHeld(true), v2_held: [...PRESET_V2, MANAGE] }
 
-  it('four switches in order, under a row with no control of its own', async () => {
-    await open({ ...ADMIN, v2_keys: withManage() })
+  it('the three-way, then the two withdrawal switches in order, drawn once', async () => {
+    await open()
     expect(Array.from(row().querySelectorAll('[data-key]')).map((n) => n.getAttribute('data-key')))
-      .toEqual(['scholars', MANAGE, 'award_withdraw_request', 'award_withdraw_approve'])
-    expect(within(row()).getAllByRole('switch')).toHaveLength(4)
+      .toEqual(['award_withdraw_request', 'award_withdraw_approve'])
+    expect(within(row()).getAllByRole('radiogroup')).toHaveLength(1)
+    expect(within(row()).getAllByRole('switch')).toHaveLength(2)
   })
 
-  it('View alone: on and free, Manage off; no "held" line', async () => {
-    await open({ ...ADMIN, v2_keys: withManage() })
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
-    expect(viewSwitch().disabled).toBe(false)
-    expect(manageSwitch().getAttribute('aria-checked')).toBe('false')
-    expect(screen.queryByTestId('perm-brought-note')).toBeNull()
+  it('View alone: reads View, the options free, no "needs View" line', async () => {
+    await open({ ...ADMIN, v2_keys: withHeld(false) })
+    expect(level(SCHOLARS)).toBe('view')
+    for (const l of ['none', 'view', 'edit'] as const) expect(radio(SCHOLARS, l).disabled).toBe(false)
+    expect(screen.queryByTestId('perm-needs-view-note')).toBeNull()
   })
 
-  it('a row holding Manage: View is on and locked with one line, and unticking it does nothing', async () => {
-    await open({ ...ADMIN, v2_keys: withManage(true), v2_held: [...PRESET_V2, MANAGE] })
-    expect(manageSwitch().getAttribute('aria-checked')).toBe('true')
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
-    expect(viewSwitch().disabled).toBe(true)
-    expect(screen.getByTestId('perm-brought-note').textContent).toBe('admin.permEditor.scholarsBrought')
-    fireEvent.click(viewSwitch())
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
+  // Rewritten (was "a row holding Manage: View is on and locked with the scholarsBrought line"): that line no
+  // longer exists. Holding Manage now reads View and change; View drops Manage, No access drops both.
+  it('holding Manage reads View and change; View drops Manage, and No access drops both', async () => {
+    await open({ ...ADMIN, v2_keys: withHeld(true), v2_held: [...PRESET_V2, MANAGE] })
+    expect(level(SCHOLARS)).toBe('edit')
+    expect(radio(SCHOLARS, 'view').disabled).toBe(false)           // no longer locked on beside Manage
     expect(screen.queryAllByText('admin.permEditor.changed')).toHaveLength(0)
+    fireEvent.click(radio(SCHOLARS, 'view'))
+    expect(level(SCHOLARS)).toBe('view')
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
+      ['see_all', 'spending', 'payments_prepare', ...PRESET_V2, 'scholars'], true, { token: 'tok' }))
+    fireEvent.click(radio(SCHOLARS, 'none'))
+    expect(level(SCHOLARS)).toBe('none')
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
+      [...NO_VIEW, ...PRESET_V2], true, { token: 'tok' }))
+  })
+
+  it('View and change brings View; going back to View keeps it; No access takes both away', async () => {
+    await open({ ...ADMIN, permissions: NO_VIEW, v2_keys: withHeld(false) })
+    expect(level(SCHOLARS)).toBe('none')
+    fireEvent.click(radio(SCHOLARS, 'edit'))
+    expect(level(SCHOLARS)).toBe('edit')
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
+      [...NO_VIEW, ...PRESET_V2, 'scholars', MANAGE], true, { token: 'tok' }))
+    fireEvent.click(radio(SCHOLARS, 'view'))
+    expect(level(SCHOLARS)).toBe('view')
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
+      [...NO_VIEW, ...PRESET_V2, 'scholars'], true, { token: 'tok' }))
+    fireEvent.click(radio(SCHOLARS, 'none'))
+    expect(screen.getByText('admin.permEditor.noChange(name=Staff One)')).toBeTruthy()
+  })
+
+  it('a withdrawal switch is off, disabled and says why while Scholars is at No access', async () => {
+    await open({ ...ADMIN, permissions: NO_VIEW, v2_keys: withHeld(false) })
+    expect((screen.getByRole('switch', { name: 'admin.perm.award_withdraw_request.name' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(within(row()).getAllByTestId('perm-needs-view-note').map((n) => n.textContent))
+      .toEqual(['admin.permEditor.needsView', 'admin.permEditor.needsView'])
+    fireEvent.click(radio(SCHOLARS, 'view'))
+    expect(within(row()).queryByTestId('perm-needs-view-note')).toBeNull()
+    expect((screen.getByRole('switch', { name: 'admin.perm.award_withdraw_request.name' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('a hand-made Manage-only row reads View and change (as the server does), and is not marked changed', async () => {
+    await open(manageOnly)
+    expect(level(SCHOLARS)).toBe('edit')
+    expect(screen.queryAllByText('admin.permEditor.changed')).toHaveLength(0)
+  })
+
+  it('a fixed card draws View and change held, with every option disabled', async () => {
+    await open({ ...manageOnly, editable: false })
+    expect(level(SCHOLARS)).toBe('edit')
+    for (const l of ['none', 'view', 'edit'] as const) expect(radio(SCHOLARS, l).disabled).toBe(true)
+  })
+})
+
+describe('TD-965 (owner, 12 Dec 2026): a viewer whose removals are capped may not take away a key they lack', () => {
+  // Team is held by the person but not by the viewer: served `not_held`, held true.
+  const teamNotHeld = (): api.StaffV2Group[] => [
+    { group: 'organisation', keys: [
+      k('invitations.view', true, null), k('invitations.edit', false, 'not_held'),
+      k('team.view', false, 'not_held', true), k('sponsors.view', true, null), k('sponsors.edit', true, null)] },
+  ]
+
+  it('uncapped: the held not_held key may still be taken away', async () => {
+    await open({ ...ADMIN, v2_keys: teamNotHeld() })
+    expect(level(TEAM)).toBe('view')
+    expect(radio(TEAM, 'none').disabled).toBe(false)
+    fireEvent.click(radio(TEAM, 'none'))
+    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
+      [...ADMIN.permissions, 'invitations.view', 'sponsors.view', 'sponsors.edit'], true, { token: 'tok' }))
+  })
+
+  it('capped: Team View is padlocked and No access is blocked, and nothing is asked', async () => {
+    await open({ ...ADMIN, v2_keys: teamNotHeld(), removals_capped: true })
+    expect(level(TEAM)).toBe('view')
+    expect(within(radio(TEAM, 'view')).getByTestId('perm-padlock')).toBeTruthy()
+    expect(radio(TEAM, 'view').disabled).toBe(true)
+    expect(radio(TEAM, 'none').disabled).toBe(true)
+    fireEvent.click(radio(TEAM, 'none'))
+    expect(level(TEAM)).toBe('view')
     expect(mockApi.saveStaffPermissions).not.toHaveBeenCalled()
   })
 
-  it('switching Manage on brings View; switching it off takes back the View it brought', async () => {
-    const noView = { ...ADMIN, permissions: ['see_all', 'spending', 'payments_prepare'], v2_keys: withManage() }
-    await open(noView)
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('false')
-    fireEvent.click(manageSwitch())
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
-    expect(viewSwitch().disabled).toBe(true)
-    await waitFor(() => expect(mockApi.saveStaffPermissions).toHaveBeenLastCalledWith(9,
-      ['see_all', 'spending', 'payments_prepare', ...PRESET_V2, MANAGE, 'scholars'], true, { token: 'tok' }))
-    fireEvent.click(manageSwitch())
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('false')
-    expect(viewSwitch().disabled).toBe(false)
-    expect(screen.queryByTestId('perm-brought-note')).toBeNull()
+  it('capped: one of today\'s keys in keys_not_held blocks View and No access even when the person holds it', async () => {
+    await open({ ...ADMIN, keys_not_held: ['spending'], removals_capped: true })
+    expect(level(SPENDING)).toBe('edit')
+    expect(within(radio(SPENDING, 'edit')).getByTestId('perm-padlock')).toBeTruthy()
+    expect(radio(SPENDING, 'view').disabled).toBe(true)
+    expect(radio(SPENDING, 'none').disabled).toBe(true)
+    fireEvent.click(radio(SPENDING, 'none'))
+    expect(level(SPENDING)).toBe('edit')
+    expect(mockApi.saveStaffPermissions).not.toHaveBeenCalled()
   })
 
-  it('switching Manage on and off again leaves a View the person already held', async () => {
-    await open({ ...ADMIN, v2_keys: withManage() })
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(manageSwitch())
-    fireEvent.click(manageSwitch())
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
-    expect(viewSwitch().disabled).toBe(false)
-  })
-
-  it('a hand-made Manage-only row reads View on (as the server does), and it is not counted as changed', async () => {
-    await open({ ...ADMIN, permissions: ['see_all', 'spending', 'payments_prepare'], v2_keys: withManage(true),
-      v2_held: [...PRESET_V2, MANAGE] })
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
-    expect(viewSwitch().disabled).toBe(true)
-    expect(screen.queryAllByText('admin.permEditor.changed')).toHaveLength(0)
-  })
-
-  it('a fixed card draws View locked on beside a held Manage', async () => {
-    await open({ ...ADMIN, editable: false, v2_keys: withManage(true), v2_held: [...PRESET_V2, MANAGE] })
-    expect(viewSwitch().getAttribute('aria-checked')).toBe('true')
-    expect(viewSwitch().disabled).toBe(true)
-    expect(manageSwitch().disabled).toBe(true)
+  it('uncapped: the same held key in keys_not_held may be taken away', async () => {
+    await open({ ...ADMIN, keys_not_held: ['spending'] })
+    expect(level(SPENDING)).toBe('edit')
+    expect(radio(SPENDING, 'view').disabled).toBe(false)
+    expect(radio(SPENDING, 'none').disabled).toBe(false)
   })
 })

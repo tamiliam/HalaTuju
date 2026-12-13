@@ -73,7 +73,7 @@ export const roleAdminGeneral: ManualChapter = {
         with nobody in it is not shown. An <strong>intake year</strong> picker at the top narrows every figure
         to one round. Your organisation admin may have switched some panels off for the whole organisation;
         a panel you expected and cannot see is that, not a fault. It is a read, like the rest of your remit — there is nothing on it to
-        click that changes anything. Everyone on the team can open it, and each of them sees the part that
+        click that changes anything. Everyone on the team can open it (the money on it opens with <em>Spending View</em> or <em>Payments View</em>; Customise needs <em>Settings Change</em>), and each of them sees the part that
         belongs to their job, so your colleague&rsquo;s Overview will not look like yours.</>
       ),
     },
@@ -88,7 +88,8 @@ export const roleAdminGeneral: ManualChapter = {
         organisation&rsquo;s own working note and never changes any money or total. Like the rest of your
         remit it is about the students&rsquo; spending, not their applications: it opens no application file.
         On the Students tab, the <strong>DuitNow</strong> column shows the money a student received from other
-        people by DuitNow transfer. Bursary top-ups are not counted in it.</>
+        people by DuitNow transfer. Bursary top-ups are not counted in it. Someone given Spending
+        <em> View</em> only sees the same page, categories and flags, but cannot change a category or a flag.</>
       ),
     },
     {

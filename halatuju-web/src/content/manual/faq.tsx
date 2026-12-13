@@ -1,5 +1,6 @@
 import type { Audience, ManualRole, QA } from './types'
 import { REVIEWER_FAQ } from './faq-reviewer'
+import { PERMISSIONS_FAQ } from './faq-permissions'
 
 export type { QA }
 
@@ -194,47 +195,7 @@ export const FAQ: Record<Audience, QA[]> = {
         for the quality control hold, and until it goes you can press <strong>Cancel decline</strong> to put the
         student back at Awaiting review. See <em>Rejecting before interview</em> in your chapter of the Guide.</>,
     },
-    {
-      q: <>How do I let somebody do more (or less) than their role?</>,
-      a: <>On <strong>Team</strong>, click the person&rsquo;s name (on the Admins, Reviewers or Mentors tab) and open
-        the <strong>Permissions</strong> tab on their page &mdash; the only place permissions are set. It has a
-        section for each table they sit in (Admin permissions, Reviewer permissions; a mentor has one, Mentor permissions). Switch permissions on or off, read the line underneath
-        &mdash; it says what saving would do &mdash; and press <strong>Save changes</strong>. <strong>Reset</strong>
-        returns them to their role&rsquo;s usual set, and <strong>Changes</strong> underneath lists who changed
-        what, and when. See <em>Changing what someone can do</em> in your chapter of the Guide.</>,
-    },
-    {
-      q: <>What can an <strong>organisation admin</strong> do, and what stays with the role?</>,
-      a: <>Like everyone else, what you can do is your <strong>permissions</strong>, set on your page by the
-        platform team. Three stay with your role and are never given to anyone: changing your team&rsquo;s
-        permissions, paying the platform bill, and approving requests that use paid hours. Payments come with
-        the role until they move to permissions: you start payment runs and approve one when nobody else can,
-        but you never prepare one. You give cases to reviewers and nudge them, never to yourself, and you can
-        only give somebody a permission you hold yourself.</>,
-    },
-    {
-      q: <>Why can&rsquo;t I switch off <strong>Review assigned students</strong> for somebody?</>,
-      a: <>Because they still have cases assigned to them, and without it they could not open those cases.
-        Hand the cases to someone else first (open each applicant&rsquo;s page and change the reviewer there), then try
-        again. The same holds for <strong>Applications</strong> on an admin who is holding a case.</>,
-    },
-    {
-      q: <>Why can&rsquo;t I switch off <strong>Mentor assigned students</strong> for a mentor?</>,
-      a: <>It is the mentor&rsquo;s version of <em>Review assigned students</em>, and the same rule holds: they still
-        have current scholars assigned to them, and without it they could not support those scholars. The red box
-        under the switches says how many. Hand the scholars to another mentor first, then try again. Every mentor
-        has the same two switches, <strong>Mentor assigned students</strong> (on by default) and <strong>Super
-        mentor</strong> (off by default, and marked <em>Not active yet</em>: it does nothing until that feature is
-        built). Open the <strong>Permissions</strong> tab on their page under <strong>Team</strong>, on the Mentors tab.</>,
-    },
-    {
-      q: <>What does <strong>Remove from Admins</strong> (or Reviewers) do?</>,
-      a: <>It takes away that table&rsquo;s permissions only; their other tables, their sign-in and their cases
-        stay as they are, and it asks first. It is not offered on somebody&rsquo;s only table (revoke them
-        instead) or while they still have cases assigned (hand them on first). Somebody removed from Reviewers
-        who is still in Admins becomes an Admin and will open the admin work pages (Announcements, Surveys and
-        the like); the question says so first.</>,
-    },
+    ...PERMISSIONS_FAQ,
     {
       q: <>An applicant shows <strong>&ldquo;Shared phone: call parent&rdquo;</strong>. What do I do?</>,
       a: <>The parent phone they gave is also their own number. That is often a genuine family phone, so it is
@@ -265,7 +226,8 @@ export const FAQ: Record<Audience, QA[]> = {
         the <em>organisation layout</em> &mdash; set it from Customise on the Overview with no gift chosen; it
         is the starting point for every such gift. To send a gift back to the organisation layout, press
         <strong> Use the organisation layout</strong> in Customise (it appears only when the gift has its
-        own). A reviewer&rsquo;s own cases and a QC&rsquo;s queue are not panels &mdash; they cannot be switched off. If you switch off every panel a colleague could see,
+        own). Customise needs <strong>Settings Change</strong>, for the organisation Overview and for a
+        gift&rsquo;s alike. The organisation Overview itself is open to all staff. A reviewer&rsquo;s own cases and a QC&rsquo;s queue are not panels &mdash; they cannot be switched off. If you switch off every panel a colleague could see,
         their Overview says so rather than showing an empty page. (The platform team, looking across every
         organisation, has to open a gift before Customise appears.)</>,
     },
@@ -379,7 +341,8 @@ export const FAQ: Record<Audience, QA[]> = {
       q: <>Which emails does my team receive?</>,
       a: <>Open <strong>Team &rarr; Emails</strong>. <strong>Admin emails</strong> lists what your admins are sent
         today, when, and to whom (by role, never an address); the wording cannot be edited yet.
-        <strong> Reviewer emails</strong> are the five you can edit and switch off. <strong>Mentor emails</strong>
+        <strong> Reviewer emails</strong> are the five you can edit and switch off (with Team <em>View and
+        change</em>; Team <em>View</em> only reads them). <strong>Mentor emails</strong>
         is the mentor&rsquo;s invitation &mdash; mentors receive no other email from HalaTuju (a password reset
         they ask for when signing in comes from the sign-in service).</>,
     },

@@ -132,8 +132,9 @@ export default function TeamMentors({ AlsoIn, adding = false, onAddClose }: {
 }) {
   const { token, role } = useAdminAuth()
   const { t } = useT()
-  // M3c list W: the server's door `invitations` (`mentor_invite.may_invite` / `manageable`), not the role.
-  const mayManage = opensDoor(role, 'invitations') === true
+  // TD-965 B1: the Team page's Change, the door `team_edit` — the server's `mentor_invite.may_manage` /
+  // `team_manageable` since A2 (was `invitations`, `mentor_invite.may_invite`). Not the role.
+  const mayManage = opensDoor(role, 'team_edit') === true
   const [data, setData] = useState<MentorsPayload | null>(null)
   const [failed, setFailed] = useState(false)
   const [banner, setBanner] = useState<Banner>(null)

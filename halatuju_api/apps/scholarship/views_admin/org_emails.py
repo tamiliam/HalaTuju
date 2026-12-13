@@ -50,19 +50,27 @@ def _partner_email_dict(tpl, last=None, platform=False):
     }
 
 
-def _wording_admin(view, request, invite):
+#: The page each non-Sources email family answers to: (read gate, write gate), each door named as a literal.
+_FAMILY_DOORS = {
+    'invite': (lambda a: staff_tables.opens_door(a, 'invitations_read'),
+               lambda a: staff_tables.opens_door(a, 'invitations')),
+    'reviewer': (lambda a: staff_tables.opens_door(a, 'team_view'),
+                 lambda a: staff_tables.opens_door(a, 'team_edit')),
+}
+
+
+def _wording_admin(view, request, family):
     """`(admin, error)` — the gate for the email wording (TD-966, owner 8 Dec 2026). The INVITATION
-    kinds live on Organisation -> Invitations -> Emails, so they answer to that page: a read asks `invitations.view`, a write `invitations.edit`. Every other kind keeps the
-    Sources doors (`_SourcesBase`) until Team View and Change exists (TD-965)."""
-    if not invite:
+    kinds live on Organisation -> Invitations -> Emails, so they answer to that page: a read asks `invitations.view`,
+    a write `invitations.edit`. TD-965 A2: the REVIEWER kinds live on Team -> Emails: a read asks `team.view`, a
+    write `team.edit` (Organisation admin powers bring it). Every other kind keeps the
+    Sources doors (`_SourcesBase`)."""
+    if family not in _FAMILY_DOORS:
         return view._sources_admin(request)
     admin = view.get_admin(request)
     if not admin:
         return None, view._deny()
-    if request.method in SAFE_METHODS:
-        allowed = staff_tables.opens_door(admin, 'invitations_read')
-    else:
-        allowed = staff_tables.opens_door(admin, 'invitations')
+    allowed = _FAMILY_DOORS[family][request.method not in SAFE_METHODS](admin)   # powers bring `team.edit`
     if not allowed:
         return None, view._deny_role()
     return admin, None
@@ -102,7 +110,7 @@ class AdminPartnerEmailsView(_SourcesBase):
     """
     def get(self, request):
         family = (request.GET.get('family') or '').strip()
-        admin, err = _wording_admin(self, request, family == 'invite')
+        admin, err = _wording_admin(self, request, family)
         if err:
             return err
         from django.conf import settings as _settings
@@ -117,7 +125,7 @@ class AdminPartnerEmailsView(_SourcesBase):
         # Sources Sprint B (2026-10-18): the sources, their counts and the send log are the
         # CALLER'S ORGANISATION'S only (a super: every organisation's, or `?org=`'s). The
         # Invitations tab is not a Sources surface: it is served no source and no send log.
-        if family == 'invite':
+        if family in _FAMILY_DOORS:      # TD-965 A2: nor is Team -> Emails (the reviewer kinds)
             sources = None
         else:
             sources, err = self._sources_in_scope(request, admin)
@@ -185,7 +193,8 @@ class AdminPartnerEmailDetailView(_SourcesBase):
     def patch(self, request, kind):
         from .. import partner_comms, partner_templates
         from ..models import PartnerEmailTemplate
-        admin, err = _wording_admin(self, request, kind in PartnerEmailTemplate.INVITE_KINDS)
+        admin, err = _wording_admin(self, request, 'invite' if kind in PartnerEmailTemplate.INVITE_KINDS else
+                                    'reviewer' if kind in PartnerEmailTemplate.REVIEWER_KINDS else None)
         if err:
             return err
         org_id, err = _wording_org(self, request, admin)
@@ -427,12 +436,14 @@ class AdminTeamAdminEmailsView(_SponsorEmailsBase):
     gated to the people who read the partner emails beside it, never wider.
 
     A1.10a (TD-497): it does NOT take the sponsor-email key above (finance and Admins-by-key hold
-    `sponsors.view`). It asks `sources_read` = `sources.view`, the very door the partner emails' READ asks
-    (`_SourcesBase`, TD-498), so the two stay in lockstep. Same holders as T1's admin-work union door.
+    `sponsors.view`). TD-965 A2 follow-up (owner, 12 Dec 2026: a page's reads answer to that page's own
+    permission): it asks `team_view` = `team.view`, the Team page's View, as the reviewer kinds beside it on
+    Team -> Emails do (`_FAMILY_DOORS`); it asked `sources_read` (`sources.view`) before. Organisation admin
+    powers bring `team.view`.
     """
     @staticmethod
     def may_open(admin):
-        return staff_tables.opens_door(admin, 'sources_read')
+        return staff_tables.opens_door(admin, 'team_view')
 
     def get(self, request):
         admin, err = self._emails_admin(request)

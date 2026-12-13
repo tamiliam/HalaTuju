@@ -1,4 +1,5 @@
 import type { ManualChapter } from './types'
+import { orgAdminPermissionsSection } from './orgAdminPermissionsSection'
 
 /** Org admin chapter — running the programme. Every power traces to role-matrix.md. */
 export const roleOrgAdmin: ManualChapter = {
@@ -148,7 +149,7 @@ export const roleOrgAdmin: ManualChapter = {
           the payment instruction to Vircle, questions and quotes on your requests, a badly overdue verdict,
           agreements waiting for countersignature and fully signed, invoices and receipts &mdash; with when each is
           sent and who receives it; their wording cannot be edited yet. <strong>Reviewer emails</strong> are the
-          five you can edit and switch off, with the six we maintain. <strong>Mentor emails</strong> is the
+          five you can edit and switch off (with Team <em>View and change</em>), with the six we maintain. <strong>Mentor emails</strong> is the
           mentor&rsquo;s invitation, the same letter Invitations &rarr; Emails edits. <strong>Team &rarr;
           Terms</strong> has the same three sections, each marked Soon: nobody signs terms on Team yet.</span>
           <span className="mt-2 block">On Team you can <strong>Revoke</strong> (and later restore) access &mdash; it asks
@@ -168,54 +169,7 @@ export const roleOrgAdmin: ManualChapter = {
       img: '/manual/org-admin-team.png',
       alt: 'The Invitations page with invite and revoke controls (placeholder)',
     },
-    {
-      anchor: 'org-admin-permissions',
-      title: 'Changing what someone can do',
-      body: (
-        <>What somebody can do is their <strong>permissions</strong>, and you can change them. On
-        <strong> Team</strong>, click the person&rsquo;s name and open the <strong>Permissions</strong> tab on their
-        page (the Team tables themselves show no permissions). The card <strong>What &hellip; can do</strong> has one
-        section for each table they sit in &mdash; <strong>Admin permissions</strong> (Applications, Scholars, Spending,
-        Prepare, Check and Approve payment runs) if they are in Admins, <strong>Reviewer permissions</strong> (Review
-        assigned students and Quality check) if they are in Reviewers, <strong>Mentor permissions</strong> (Mentor assigned
-        students, and Super mentor, which is <em>Not active yet</em>) for every mentor. Switch one on or off and the line underneath says what saving would do
-        &mdash; for example that giving someone <em>Approve payment runs</em> makes them the approver, so you
-        stop approving runs. Nothing changes until you press <strong>Save changes</strong>; <strong>Reset</strong>
-        puts the role&rsquo;s usual set back. A person whose set differs from their role shows a
-        <strong> Custom</strong> chip on Team, with what was added or taken away.
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li><strong>Quality check</strong> needs the Admin permission <em>Applications</em>: a checker
-            reads every decision. For somebody who is only a Reviewer, it is switched on with Quality check.</li>
-            <li>Somebody who still has cases assigned keeps <em>Review assigned students</em> (and an admin
-            holding cases keeps <em>Applications</em>) until the cases are handed to someone else.</li>
-            <li>Nobody signs a payment run twice: a person may prepare <em>and</em> approve runs, never both on the
-            same run &mdash; and nobody checks or approves a run they created.</li>
-            <li>Somebody who is only a Reviewer keeps <em>Review assigned students</em> or <em>Quality
-            check</em>; to take both away, use <strong>Remove from Reviewers</strong> (or revoke them).</li>
-            <li>A mentor who still has current scholars keeps <em>Mentor assigned students</em>: a red box says how many,
-            and Save stays off until the scholars are handed to another mentor.</li>
-            <li>A revoked person&rsquo;s permissions can&rsquo;t be changed until you restore them.</li>
-            <li>You cannot change your own permissions, another organisation admin&rsquo;s, or give anyone
-            <em> Manage the team</em> &mdash; that stays with you.</li>
-            <li>You can only give a permission you hold yourself. One you do not hold shows a padlock.</li>
-            <li>Your own permissions are set the same way, by the platform team. Three stay with your role and are
-            never given to anyone: changing your team&rsquo;s permissions, paying the platform bill, and approving
-            requests that use paid hours.</li>
-            <li>Payments come with your role until payments move to permissions: you start payment runs and
-            approve one when nobody else can, but you never prepare one. Your card says so on the Payments row.</li>
-            <li>Scholars has four switches. <em>View scholars</em> opens the Scholars page and every
-            scholar&rsquo;s file, read only. <em>Manage scholar files</em> changes them: results, activity notes,
-            thank-you messages, every letter (suspension and termination included) and updating or closing the file.
-            It brings <em>View scholars</em>, which stays on while it is on. The other two ask for and approve an
-            award&rsquo;s withdrawal. Team members who could already change scholar files were given
-            <em> Manage scholar files</em> on 25 November 2026, so Team shows them as <strong>Custom</strong>, with
-            &ldquo;+ Manage scholar files&rdquo;.</li>
-          </ul>
-          <span className="mt-2 block">The change takes effect on the person&rsquo;s next page. Every change is
-          recorded &mdash; who changed what, from what to what, and when &mdash; and the latest changes are listed
-          under <strong>Changes</strong>, below the card.</span></>
-      ),
-    },
+    orgAdminPermissionsSection,
     {
       anchor: 'org-admin-assigning',
       title: 'Assigning applicants',
@@ -386,7 +340,8 @@ export const roleOrgAdmin: ManualChapter = {
         applying to every gift you run), your <strong>configuration</strong>, and your <strong>billing</strong>
         &mdash; the name printed on your invoices, the address under it, and the inboxes each invoice is sent
         to. Billing applies to your <em>next</em> invoice; one already sent keeps what it was sent with. What
-        you are charged for, and at what rate, stays with us.
+        you are charged for, and at what rate, stays with us. A team member given Settings (or Programme
+        Settings) <em>View</em> only sees those pages read-only; <em>View and change</em> lets them edit.
         <br /><br />
         Your programme&rsquo;s own group — <strong>Overview</strong>, <strong>Applications</strong>,
         <strong> Programme Settings</strong> (everything you set about one gift — its rules, what it asks applicants

@@ -529,11 +529,11 @@ class AdminOrgBillingDetailsView(_InvoiceBase):
         admin, org, err = self._org(request)
         if err:
             return err
-        # The READ above is `billing.view`; WRITING where the bill goes is `billing.edit` (O15), held
-        # by an organisation admin by role and by a super. Asked after `_org`, so another tenant's
-        # code still answers the fence's 404, never a 403 that confirms it exists.
+        # The READ above is `billing.view`; WRITING where the bill goes is the page's Change, `billing.edit`
+        # (TD-965 A2), held by an organisation admin through the powers and by a super. Asked after `_org`, so
+        # another tenant's code still answers the fence's 404, never a 403 that confirms it exists.
         from .. import surface_gates
-        if not surface_gates.may_write_billing(admin):
+        if not surface_gates.may_edit_billing_details(admin):
             return self._deny_role()
         from django.core.exceptions import ValidationError
         from django.core.validators import validate_email

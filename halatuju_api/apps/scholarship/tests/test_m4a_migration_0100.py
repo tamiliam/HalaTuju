@@ -38,7 +38,8 @@ class FrozenConstants(TestCase):
         self.assertEqual(tuple(FULL), ORG_ADMIN_PRE_TD921)   # TD-921: 0106 appends its key after this
         # What an invitation stores from M4a: the same keys (catalogue order; 0099 appended its key), ours last.
         # TD-921 ("921 ok"): `students.manage` joined the live set after 0100; migration 0106 adds it.
-        live_full = [k for k in v2.ORG_ADMIN_FULL if k != 'students.manage']
+        # TD-965: `settings.view` and `programmes.view` joined after it too; migration 0107 adds them.
+        live_full = [k for k in v2.ORG_ADMIN_FULL if k not in ('students.manage', 'settings.view', 'programmes.view')]
         self.assertEqual(set(FULL), set(live_full))
         self.assertEqual(len(FULL), len(live_full))
         self.assertEqual(v2.ORG_ADMIN_FULL[-1], M.KEY)

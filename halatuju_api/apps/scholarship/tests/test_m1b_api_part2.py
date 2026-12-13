@@ -23,7 +23,7 @@ from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, mak
 from apps.scholarship.tests.test_m1a_remove_rules import _run
 from apps.scholarship.tests.test_m1a_review_fixes import _first, _queries
 from apps.scholarship.tests.test_mentoring import _scholar, make_mentor
-from apps.scholarship.views_admin.mentors import _has_scholars
+from apps.scholarship.views_admin.mentor_actions import _has_scholars
 
 ADMINS = '/api/v1/admin/admins/'
 RUNS_COUNTS = 'apps.scholarship.staff_work.runs_counts'

@@ -10,7 +10,8 @@ HTTP shapes:
 - `AdminMentorView` — `PATCH admin/mentors/<id>/` `{name?, email?}`: staff correct a name or an address until the
   first sign-in (409 `managed_by_mentor` after it). S6d: every mentor's switches are `mentor_switches.py`;
 - `AdminMentorView.delete` — Sprint T2 (D6): `DELETE admin/mentors/<id>/` a pure mentor with no work;
-- `AdminMentorActionView` — `POST admin/mentors/<id>/<resend|revoke|deactivate|reactivate|stop|resume>/`;
+- `AdminMentorActionView` — `POST admin/mentors/<id>/<resend|revoke|deactivate|reactivate|stop|resume>/`
+  (`mentor_actions.py`);
 - `AdminStaffMentorsView` — S7d (2026-11-01): `GET admin/mentors/staff/` the staff the "Add a staff member
   as mentor" sheet may offer; `POST admin/mentors/staff/` `{admin_id}` adds one (`staff_mentor.py`).
 
@@ -190,7 +191,7 @@ def mentor_rows(caller, mentors, *, team=False, logins=None):
             'signed_in': mentor_invite.has_signed_in(login, issued),
             'last_seen_at': _iso(login.last_seen_at) if login else None,
             'deactivated_at': _iso(m.deactivated_at),
-            'manageable': mentor_invite.manageable(caller, m),
+            'manageable': mentor_invite.team_manageable(caller, m),   # TD-965 A2: Team Change
             'scholars_now': now.get(m.pk, 0),   # S7b
             'gifts': gifts.get(m.pk, []),        # I4: none = every gift
             'every_gift': m.pk not in gifts,
@@ -213,10 +214,11 @@ def _delete_fields(caller, mentor, login, staff, footprints):
     """Sprint T2 (D6): `work` (the login's footprint, `{}` for none), `deletable` — a PURE mentor this caller
     manages, with no work and (TD-616, sprint S1) in no group, `mentor_invite`'s `in_a_group` — and `delete_never`
     (review N2): never for a staff mentor (deleted from Team, where mentoring is work), no login, or one not managed."""
-    from apps.courses import staff_tables
+    from apps.courses import public as courses_public, staff_tables
     from .. import mentor_invite
     work = footprints.get(login.pk, {}) if login is not None else {}
-    never = login is None or staff or not mentor_invite.manageable(caller, mentor)
+    never = (login is None or staff or not mentor_invite.team_manageable(caller, mentor)   # TD-965 A2
+             or not courses_public.may_suspend_or_delete(caller, login))   # R2: Team Change, never a mentor
     in_group = bool(login is not None and staff_tables.groups_to_leave(login))
     return {'work': work, 'deletable': not never and not work and not in_group, 'delete_never': never}
 
@@ -231,19 +233,23 @@ def mentor_kind_extras(caller, mentor_ids):
     come from invitations already fenced to the caller's organisation; the mentors are fenced again
     here (a super: any organisation).
 
-    M3c E5 (owner ruling 2026-11-15): served to whoever opens the Invitations page (`may_read_team`),
+    M3c E5 (owner ruling 2026-11-15): served to whoever opens the Invitations page (`may_read_invitations`),
     no longer only the Mentors page's readers; each row's `manageable` still says who may act. M3c review
     F1: an ALLOWLIST (`MENTOR_TAB_FIELDS`), for every caller — the tab needs no more, so even a Mentors
     reader gets the full record only from the Mentors page."""
-    from .. import surface_gates
+    from .. import mentor_invite, surface_gates
     from ..models import Mentor
-    if not surface_gates.may_read_team(caller):
+    if not surface_gates.may_read_invitations(caller):
         return {'mentors': []}
     qs = Mentor.objects.filter(pk__in=list(mentor_ids))
     if not getattr(caller, 'is_super', False):
         qs = qs.filter(organisation_id=caller.owning_organisation_id)
-    rows = mentor_rows(caller, list(qs.order_by('id')))
-    return {'mentors': [{k: r[k] for k in MENTOR_TAB_FIELDS} for r in rows]}
+    mentors = list(qs.order_by('id'))
+    # TD-965 A2 follow-up: this tab's Resend and Cancel are the Invitations page's (`invitations.edit`), so its
+    # `manageable` is `mentor_invite.manageable`, never the Team page's (`team_manageable`).
+    by_id = {m.pk: mentor_invite.manageable(caller, m) for m in mentors}
+    rows = mentor_rows(caller, mentors)
+    return {'mentors': [{**{k: r[k] for k in MENTOR_TAB_FIELDS}, 'manageable': by_id[r['id']]} for r in rows]}
 
 
 class _MentorsBase(_AdminBase):
@@ -283,22 +289,45 @@ class _MentorsBase(_AdminBase):
         qs = live
         return (qs.filter(organisation=org) if org is not None else qs), None
 
-    def _target(self, request, pk):
-        """`(caller, mentor, login, error)` for an ACTION: super / org_admin (else 403), and a mentor
-        this caller may manage (else 404)."""
+    #: Which page this endpoint's actions sit on, fixed HERE per endpoint on the server, never by a client flag
+    #: (owner, 12 Dec 2026: a page's actions answer to that page's own permission; `_SourceUserBase`'s pattern).
+    #: True: the Team page (Team Change, `mentor_invite.may_manage` / `team_manageable`). False: the Invitations
+    #: page's Mentor tab (Invitations Change, `mentor_invite.may_invite` / `manageable`).
+    on_team_page = True
+
+    def manageable(self, admin, mentor):
+        """This endpoint's page's `manageable` (`on_team_page`), served as the row's flag after an action."""
+        from .. import mentor_invite
+        return (mentor_invite.team_manageable if self.on_team_page else mentor_invite.manageable)(admin, mentor)
+
+    def _target(self, request, pk, *, invitee_change=False):
+        """`(caller, mentor, login, error)` for an ACTION: the page's Change (`on_team_page`; else 403), and a
+        mentor this caller may manage on that page (its own organisation's; a super any; else 404).
+
+        TD-965 R3 (owner 13 Dec): on the Team page a never-signed-in mentor is the Invitations page's: 404 (the
+        unknown id's own body) unless the caller reads Invitations (`surface_gates.may_read_invitations`, as the
+        GET) and, for ``invitee_change`` (the PATCH that edits and re-sends the invitation), holds Invitations
+        Change for this mentor (`mentor_invite.manageable`, the Invitations page's Resend / Cancel rule)."""
         from .. import mentor_invite
         admin = self.get_admin(request)
         if not admin:
             return None, None, None, self._deny()
-        if not mentor_invite.may_invite(admin):
+        may_act = mentor_invite.may_manage if self.on_team_page else mentor_invite.may_invite   # TD-965 A2
+        if not may_act(admin):
             return None, None, None, self._deny_role()
         scope, err = self._in_scope(request, admin)
         if err:
             return None, None, None, err
         mentor = scope.select_related('organisation').filter(pk=pk).first()
-        if not mentor_invite.manageable(admin, mentor):
+        if not self.manageable(admin, mentor):
             return None, None, None, _error('not_found', status.HTTP_404_NOT_FOUND)
-        return admin, mentor, mentor_invite.login_of(mentor), None
+        login = mentor_invite.login_of(mentor)
+        if self.on_team_page and not mentor_invite.has_signed_in(login):
+            from .. import surface_gates
+            if not (surface_gates.may_read_invitations(admin)
+                    and (not invitee_change or mentor_invite.manageable(admin, mentor))):
+                return None, None, None, _error('not_found', status.HTTP_404_NOT_FOUND)
+        return admin, mentor, login, None
 
 
 class AdminMentorsView(_MentorsBase):
@@ -318,6 +347,8 @@ class AdminMentorsView(_MentorsBase):
         # T3: the Team -> Mentors table's own columns ride on the same rows (`team=True`).
         rows = mentor_rows(admin, list(staff_mentor.without_mentored_before_joining(   # S1b, owner 23 Nov
             scope.filter(users__isnull=False)).select_related('organisation').order_by('id')), team=True)
+        from .. import surface_gates   # TD-965 R2: a never-signed-in mentor lives on Invitations, for its readers only
+        rows = rows if surface_gates.may_read_invitations(admin) else [r for r in rows if r['signed_in']]
         rows.sort(key=lambda r: (r['name'] or '').lower())
         counts = {s: 0 for s in mentor_invite.STATUSES}
         for r in rows:
@@ -361,6 +392,9 @@ class AdminMentorView(_MentorsBase):
         login = (staff_membership.annotate(PartnerAdmin.objects).select_related('reviewer_profile', 'mentor')
                  .filter(mentor=mentor).order_by('id').first())
         row = mentor_rows(admin, [mentor], team=True, logins={mentor.pk: login})[0]
+        from .. import surface_gates   # TD-965 R3: a never-signed-in mentor opens only to Invitations' readers, as the list
+        if not row['signed_in'] and not surface_gates.may_read_invitations(admin):
+            return _error('not_found', status.HTTP_404_NOT_FOUND)
         # T3 review fix 1: background fields only where `staff_person.opens_elsewhere`; S6d: the Mentor box + history.
         extra = {'person': staff_person.person(login, full=staff_person.opens_elsewhere(admin, login)),
                  'may_add': staff_tables_admin.addable_tables(admin, login) if login.is_mentor else [],
@@ -388,6 +422,8 @@ class AdminMentorView(_MentorsBase):
             return err
         from apps.courses import public as courses_public
         from .. import mentor_archive
+        if not courses_public.may_suspend_or_delete(admin, login):   # TD-965 R2: Team Change never deletes a mentor
+            return _error('not_found', status.HTTP_404_NOT_FOUND)
         try:   # M1a: `{"archive": true}` archives a mentor with records (`mentor_archive`); else today's
             refusal, detail = ((courses_public.archive_asked(request.data) and mentor_archive.archive(admin, mentor, login))
                                or mentor_invite.delete_mentor(admin, mentor, login))
@@ -420,7 +456,7 @@ class AdminMentorView(_MentorsBase):
 
     def patch(self, request, pk):
         from .. import mentor_invite
-        admin, mentor, login, err = self._target(request, pk)
+        admin, mentor, login, err = self._target(request, pk, invitee_change=True)   # TD-965 R3: Invitations Change
         if err:
             return err
         if login is not None and login.is_staff_mentor:   # S7d: their details are their staff account's
@@ -449,96 +485,6 @@ class AdminMentorView(_MentorsBase):
         return Response({**mentor_rows(admin, [mentor])[0], 'emailed': emailed})
 
 
-class AdminMentorActionView(_MentorsBase):
-    """POST admin/mentors/<id>/<action>/ — `resend` (invited only: 400 `already_joined` /
-    `not_active`), `revoke` (invited only: withdraws the invitation, switches the login off, kills
-    the emailed password, stamps the mentor inactive), `deactivate` (any not-inactive mentor; never a
-    delete; 409 `has_scholars` with `scholars_now` while they mentor anybody — owner O18, TD-606, the
-    staff Revoke's body) and `reactivate` (inactive only: 400 `active`; a never-signed-in mentor is sent the
-    invitation again). 200 the row + `emailed`; 404 an unknown action or another organisation's
-    mentor; 500 `not_configured`; 502 `reset_failed` / `send_failed`."""
-    ACTIONS = ('resend', 'revoke', 'deactivate', 'reactivate', 'stop', 'resume', 'remove')   # M1a: + remove
-    STAFF_ACTIONS = ('stop', 'resume')   # S7d: the only two that act on a staff mentor
-
-    def post(self, request, pk, action):
-        from .. import mentor_invite
-        if action not in self.ACTIONS:
-            return _error('not_found', status.HTTP_404_NOT_FOUND)
-        admin, mentor, login, err = self._target(request, pk)
-        if err:
-            return err
-        staff = login is not None and login.is_staff_mentor
-        if staff != (action in self.STAFF_ACTIONS):
-            return _error('staff_mentor' if staff else 'not_staff', status.HTTP_400_BAD_REQUEST)
-        if staff:
-            return self._staff_action(admin, mentor, login, action)
-        if action == 'remove':
-            return self._remove_login(request, admin, mentor, login)
-        emailed = None
-        if action == 'resend':
-            emailed, refusal = mentor_invite.resend_invite(admin, mentor, login)
-        elif action == 'reactivate':
-            _, emailed, refusal = mentor_invite.reactivate(admin, mentor, login)
-        elif action == 'revoke':
-            _, refusal = mentor_invite.revoke_invite(admin, mentor, login)
-        else:
-            n, refusal = mentor_invite.deactivate(admin, mentor, login)
-            if refusal == 'has_scholars':                 # O18: nothing ended, nothing switched off
-                return _has_scholars(login, n)
-        if refusal in ('already_joined', 'not_active', 'active', 'no_login', 'not_arrived',
-                       'staff_mentor'):   # M1b review: made staff after the read above
-            return _error(refusal, status.HTTP_400_BAD_REQUEST)
-        if refusal == 'not_configured':
-            return _error('not_configured', status.HTTP_500_INTERNAL_SERVER_ERROR,
-                          'Supabase service role key not configured')
-        if refusal:
-            return _error('reset_failed', status.HTTP_502_BAD_GATEWAY, 'Failed to reset the password')
-        logger.info('AUDIT mentor_%s mentor=%s account=%s emailed=%s by=%s', action, mentor.pk,
-                    login.pk if login else '-', emailed, admin.email or '')
-        row = mentor_rows(admin, [mentor])[0]
-        if action == 'resend' and not emailed:
-            return Response({**row, 'emailed': False, 'error': 'Failed to send the email',
-                             'code': 'send_failed'}, status=status.HTTP_502_BAD_GATEWAY)
-        return Response({**row, 'emailed': emailed})
-
-    def _staff_action(self, admin, mentor, login, action):
-        """S7d: "Stop mentoring" / "Mentor again" for a staff member — no email, their login untouched.
-        400 `not_active` (already stopped), `active` (not stopped), `not_eligible` (Mentor again for a
-        revoked login or a role that may not mentor)."""
-        from .. import staff_mentor
-        if action == 'stop':
-            ended, refusal = staff_mentor.stop(admin, mentor, login)
-        else:
-            ended, refusal = 0, staff_mentor.resume(admin, mentor, login)
-        if refusal == staff_mentor.HAS_SCHOLARS:      # M1a (owner O5): nothing ended
-            return _has_scholars(login, ended)
-        if refusal:
-            return _error(refusal, status.HTTP_400_BAD_REQUEST)
-        return Response({**mentor_rows(admin, [mentor])[0], 'emailed': None, 'ended': ended})
-
-    def _remove_login(self, request, admin, mentor, login):
-        """M1a: Remove a MENTOR LOGIN from Mentors, its only group — so only with ``{to_no_group: true}``
-        (400 `last_table` without it), and it stays on as "No group" (`staff_mentor.remove_mentor_login`)."""
-        from .. import staff_mentor
-        body = request.data if isinstance(request.data, dict) else {}
-        if body.get('to_no_group') is not True:
-            return _error('last_table', status.HTTP_400_BAD_REQUEST)
-        n, refusal = staff_mentor.remove_mentor_login(admin, mentor, login)
-        if refusal == staff_mentor.HAS_SCHOLARS:
-            return _has_scholars(login, n)
-        if refusal:
-            return _error(refusal, status.HTTP_400_BAD_REQUEST)
-        return Response({**mentor_rows(admin, [mentor])[0], 'emailed': None, 'becomes_member': True})
-
-
-def _has_scholars(login, n):
-    from .. import staff_mentor
-    # M1b review: a Mentor has no name of its own (`mentoring.mentor_name` reads this same login), so a
-    # missing login or a blank name reads "This mentor", never a sentence that starts with a space.
-    name = (login.name if login is not None else '') or 'This mentor'
-    return Response(staff_mentor.has_scholars_body(name, n), status=status.HTTP_409_CONFLICT)
-
-
 class AdminStaffMentorsView(_MentorsBase):
     """S7d — "Add a staff member as mentor" (super / org_admin; an organisation admin within its OWN
     organisation, a super any, narrowed by `?org=`). No email is sent.
@@ -555,7 +501,7 @@ class AdminStaffMentorsView(_MentorsBase):
         admin = self.get_admin(request)
         if not admin:
             return None, None, self._deny()
-        if not mentor_invite.may_invite(admin):
+        if not mentor_invite.may_manage(admin):   # TD-965 A2: Team Change (the Add sheet, as Team candidates)
             return None, None, self._deny_role()
         if not admin.is_super:
             org_id = admin.owning_organisation_id

@@ -526,7 +526,8 @@ class TestFenceCoverageCompleteness(TestCase):
         '_MentorsBase': 'base — mentor scope by organisation + mentor_invite.manageable',
         'AdminMentorsView': 'mentor-scope-org-fenced (_in_scope)',
         'AdminMentorView': 'mentor-fenced (_in_scope + mentor_invite.manageable)',
-        'AdminMentorActionView': 'mentor-fenced (_in_scope + mentor_invite.manageable)',
+        'AdminMentorActionView': 'mentor-fenced (_in_scope + mentor_invite.team_manageable; Team page)',
+        'AdminMentorInvitationActionView': 'mentor-fenced (_in_scope + mentor_invite.manageable; Invitations page)',
         # Invitations I4 (2026-11-08): a mentor's gifts, through the same `_MentorsBase._target`; every
         # gift must be the MENTOR's organisation's (`mentor_gift.choose`), else 404
         # (`test_mentor_gifts.TestTheEdit`).

@@ -20,7 +20,9 @@ logger = logging.getLogger('apps.scholarship.views_admin')
 
 # ── the officer's spending screen (sponsor spending S4) ──────────────────────
 #
-# ⚠ READ AND WRITE ARE BOTH THE `spending` PERMISSION (request #39 Sprint 3; was the roles
+# TD-965 A3 (owner 12 Dec 2026): a READ asks `spending.view`, a WRITE `spending.edit` (`surface_gates.spending_door`);
+# the old key `spending` means both, so everyone who held it keeps flagging.
+# ⚠ READ AND WRITE WERE BOTH THE `spending` PERMISSION (request #39 Sprint 3; was the roles
 # admin / org_admin, which are exactly the presets holding it — plus a super, who holds every key),
 # AND THE `finance` PRESET IS DELIBERATELY WITHOUT IT. `_b40_scope` states that a finance admin
 # never sees an applicant file, document, income figure or verdict, and that its ONLY student data
@@ -65,7 +67,8 @@ class _SpendingBase(_AdminBase):
         admin = self.get_admin(request)
         if not admin:
             return None, None, None, self._deny()
-        if not admin.has_perm('spending'):
+        from .. import surface_gates
+        if not surface_gates.spending_door(admin, request.method):   # TD-965 A3: spending.view / .edit
             return None, None, None, self._deny_role()
         programme, err = self._gift_narrowing(request, admin)
         err = err or self._gift_required_for_orgless_super(admin, programme)  # TD-334

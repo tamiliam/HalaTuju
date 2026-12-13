@@ -60,6 +60,8 @@ class _TwoOrganisations(TestCase):
         cls.inv_view_a = exact(cls.org_a, ['invitations.view'])
         cls.inv_edit_a = exact(cls.org_a, ['invitations.edit'])
         cls.src_a = exact(cls.org_a, ['sources.view', 'sources.edit'])
+        cls.team_a = exact(cls.org_a, ['team.view', 'team.edit'])      # TD-965 A2: the reviewer wording
+        cls.team_view_a = exact(cls.org_a, ['team.view'])
         cls.no_key_a = exact(cls.org_a, [])
         cls.inv_view_b = exact(cls.org_b, ['invitations.view'])
         cls.inv_edit_b = exact(cls.org_b, ['invitations.edit'])
@@ -199,13 +201,17 @@ class TestTheInvitationWordingGates(_TwoOrganisations):
         r = self.patch(self.no_key_a, 'invite_admin', {'body': edited('invite_admin', 'NO')})
         self.assertEqual(r.status_code, 403)
 
-    def test_the_partner_and_reviewer_wording_keep_the_sources_keys(self):
-        # Invitations Change opens no partner or reviewer wording (those stay with TD-965).
+    def test_the_partner_wording_keeps_the_sources_keys_and_the_reviewer_wording_is_on_team(self):
+        # Invitations Change opens neither. TD-965 A2: the reviewer wording (Team -> Emails) reads on Team View
+        # and writes on Team Change; Sources keys alone no longer open it.
         T.objects.filter(kind__in=('weekly_summary', 'reviewer_assigned'), organisation=None).update(enabled=True)
-        for kind in ('weekly_summary', 'reviewer_assigned'):
+        for kind, writer, refused in (('weekly_summary', self.src_a, (self.inv_edit_a, self.team_a)),
+                                      ('reviewer_assigned', self.team_a,
+                                       (self.inv_edit_a, self.src_a, self.team_view_a))):
             with self.subTest(kind=kind):
-                self.assertEqual(self.patch(self.inv_edit_a, kind, {'enabled': False}).status_code, 403)
-                r = self.patch(self.src_a, kind, {'enabled': False})
+                for who in refused:
+                    self.assertEqual(self.patch(who, kind, {'enabled': False}).status_code, 403, who.pk)
+                r = self.patch(writer, kind, {'enabled': False})
                 self.assertEqual(r.status_code, 200)
                 self.assertEqual(r.json()['wording'], 'own')
                 self.assertTrue(T.objects.filter(kind=kind, organisation=self.org_a).exists())
@@ -214,7 +220,7 @@ class TestTheInvitationWordingGates(_TwoOrganisations):
 class TestEnabledComesFromTheChosenRow(_TwoOrganisations):
     def test_a_reviewer_email_switched_off_by_one_organisation_still_goes_for_another(self):
         T.objects.filter(kind='reviewer_assigned', organisation=None).update(enabled=True)
-        self.patch(self.src_a, 'reviewer_assigned', {'enabled': False})
+        self.patch(self.team_a, 'reviewer_assigned', {'enabled': False})
         self.assertIs(reviewer_mail._reviewer_render('reviewer_assigned', 'r@example.test', {}, org=self.org_a.pk),
                       reviewer_mail._REVIEWER_STOPPED)
         self.assertIsNot(reviewer_mail._reviewer_render('reviewer_assigned', 'r@example.test', {},

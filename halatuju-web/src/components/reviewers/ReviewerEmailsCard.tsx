@@ -22,9 +22,13 @@ import { Toggle } from '@/components/sources/shared'
 // reviewer email is the reviewer the case belongs to, so there is no reachability question to
 // answer — everyone on the Reviewers table has an email or they could not have signed in.
 
-export default function ReviewerEmailsCard({ token, t }: {
+// TD-965 B1 (owner 12 Dec 2026: a page's actions answer to that page's own permission): the switches and Edit
+// write on the Team page's Change (`team_edit`, the server's `org_emails._FAMILY_DOORS`); a Team View holder
+// reads the five as they are, the switch shown but not pressable.
+export default function ReviewerEmailsCard({ token, t, mayEdit }: {
   token: string | null
   t: (key: string, params?: Record<string, string>) => string
+  mayEdit: boolean
 }) {
   const [data, setData] = useState<PartnerEmailsPayload | null>(null)
   const [system, setSystem] = useState<ReviewerSystemEmail[]>([])
@@ -99,7 +103,7 @@ export default function ReviewerEmailsCard({ token, t }: {
                 one way of doing this, and this card was the odd one out. */}
             <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
               <div className="pt-0.5 shrink-0">
-                <Toggle on={tpl.enabled} disabled={busyKind === tpl.kind}
+                <Toggle on={tpl.enabled} disabled={!mayEdit || busyKind === tpl.kind}
                   label={t(`admin.reviewers.emails.kind.${tpl.kind}`)}
                   onClick={() => { void toggle(tpl) }} />
               </div>
@@ -116,12 +120,14 @@ export default function ReviewerEmailsCard({ token, t }: {
                     : t('admin.reviewers.emails.neverSent')}
                 </p>
               </div>
-              <button type="button" onClick={() => setOpenKind(openKind === tpl.kind ? null : tpl.kind)}
-                className="text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0">
-                {t(openKind === tpl.kind ? 'common.cancel' : 'admin.reviewers.emails.edit')}
-              </button>
+              {mayEdit && (
+                <button type="button" onClick={() => setOpenKind(openKind === tpl.kind ? null : tpl.kind)}
+                  className="text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline shrink-0">
+                  {t(openKind === tpl.kind ? 'common.cancel' : 'admin.reviewers.emails.edit')}
+                </button>
+              )}
             </div>
-            {openKind === tpl.kind && (
+            {mayEdit && openKind === tpl.kind && (
               <div className="mt-4">
                 <PartnerTemplateEditor
                   template={tpl} token={token} t={t}

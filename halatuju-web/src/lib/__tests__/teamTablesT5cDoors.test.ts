@@ -37,6 +37,8 @@ import { s1Moves, s1Served } from '@/test/s1Moves'
 import { m2aMoves } from '@/test/m2aMoves'
 import { s6eMoves } from '@/test/s6eMoves'
 
+// TD-965 B1: the payloads now carry `settings.view` / `programmes.view` beside each `settings.edit` /
+// `programmes.edit` — the views the server serves with them today (`with_implied_views`, A3).
 const PAYLOADS = path.join(__dirname, 'fixtures', 't5cServedPayloads.json')
 const BEFORE = path.join(__dirname, 'fixtures', 't5cDoorsMenusBefore.json')
 const WRITE = !!process.env.T5C_WRITE_MATRIX
@@ -113,8 +115,12 @@ describe('Team tables T5c P4: no menu, route or page gate moved', () => {
   // Sprint S1's declared move and served payload (the Scholars row asks `scholars`) — see `test/s1Moves.ts`.
   // Sprint M2a's declared move (Team's address is `/team`) — see `test/m2aMoves.ts`.
   // S6e part 1c-web's declared move (My students is gone) — see `test/s6eMoves.ts`.
+  // TD-965 B2's declared move: the Mentors tab asks Team View (`mentors_read`), not `mentoring.view`, so a served
+  // holder of `team.view` gains it. Nothing else moves (the Team row's `team_read` holders all held both keys).
+  const b2Moves = (cells: Record<string, unknown>, shape: string): Record<string, unknown> =>
+    ({ ...cells, mentorsTab: (served(shape).page_keys ?? []).includes('team.view') })
   const after = (shape: string) =>
-    s6eMoves(m2aMoves(s1Moves(t5cP5Moves(before[shape], effectiveRole(SHAPES[shape]), isPlatform), shape)))
+    b2Moves(s6eMoves(m2aMoves(s1Moves(t5cP5Moves(before[shape], effectiveRole(SHAPES[shape]), isPlatform), shape))), shape)
   const served = (shape: string) => s1Served(shape, SHAPES[shape])
 
   it.each(Object.keys(SHAPES))('%s, served today (with page_keys): identical to before', (shape) => {
@@ -184,8 +190,10 @@ describe('Team tables T5c P4: the doors are really read', () => {
   })
 
   it('opensDoor needs EVERY key of the door, and answers undefined with no page_keys', () => {
-    expect(opensDoor({ page_keys: ['team.view'] }, 'team_read')).toBe(false)
-    expect(opensDoor({ page_keys: ['team.view', 'invitations.view'] }, 'team_read')).toBe(true)
+    // TD-965 review round 1 (owner 13 Dec 2026): the Team page on Team View alone; Invitations keeps both keys.
+    expect(opensDoor({ page_keys: ['team.view'] }, 'team_read')).toBe(true)
+    expect(opensDoor({ page_keys: ['team.view'] }, 'invitations_page')).toBe(false)
+    expect(opensDoor({ page_keys: ['team.view', 'invitations.view'] }, 'invitations_page')).toBe(true)
     expect(opensDoor({}, 'team_read')).toBeUndefined()
     expect(opensDoor(null, 'team_read')).toBeUndefined()
   })
@@ -193,16 +201,20 @@ describe('Team tables T5c P4: the doors are really read', () => {
   it('exactly the P1/P2 rows ride a door; everything else keeps its own rule', () => {
     expect(NAV_ITEMS.filter((i) => i.door).map((i) => [i.id, i.door])).toEqual([
       // NAVKEYS review: Programmes (the landing) keeps its role list AND admits a holder of its page's door.
-      ['programmes', 'programme_settings'],
-      ['staff', 'team_read'], ['reviewers', 'team_read'],
+      // TD-965 B1: on the Programme Settings View door, as its menu row.
+      ['programmes', 'programme_settings_read'],
+      ['staff', 'invitations_page'], ['reviewers', 'team_read'],   // TD-965 review round 1: Invitations its own door
       ['sources', 'sources'], ['sponsors', 'sponsors_read'],
       // M3c (list W): the organisation admin's pages read their M3b doors.
-      ['billing', 'billing_read'], ['requests', 'requests_read'], ['orgSettings', 'settings'],
+      // TD-965 B1: Organisation Settings on its View door (`settings.view`).
+      ['billing', 'billing_read'], ['requests', 'requests_read'], ['orgSettings', 'settings_read'],
       // TD-631: the engagement rows read their READ doors (`.view`); the writes stay on the `.edit` door.
       ['announcements', 'announcements_read'], ['surveys', 'surveys_read'], ['development', 'development_read'],
       // S2 / M4a: Payments reads its door (`payments.view`); the role no longer opens it.
       ['payments', 'payments_read'],
-      ['contracts', 'contracts_read'], ['programmeConfig', 'programme_settings'],
+      // TD-965 B1: Spending and Programme Settings on their View doors (`spending.view`, `programmes.view`).
+      ['spending', 'spending_read'],
+      ['contracts', 'contracts_read'], ['programmeConfig', 'programme_settings_read'],
     ])
   })
 })

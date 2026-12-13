@@ -101,9 +101,9 @@ describe('NAVKEYS: a key granted by hand opens its row; a key unticked shuts it'
   it.each([
     ['billing.view', 'billing', '/admin/billing'],
     ['contracts.view', 'contracts', '/admin/contracts'],
-    ['programmes.edit', 'programmeConfig', '/admin/programme'],
+    ['programmes.view', 'programmeConfig', '/admin/programme'],   // TD-965 B1: the row opens on View
     ['requests.view', 'requests', '/admin/requests'],
-    ['settings.edit', 'orgSettings', '/admin/organisation/settings'],
+    ['settings.view', 'orgSettings', '/admin/organisation/settings'],   // TD-965 B1: the row opens on View
   ])('an admin granted %s gets %s, and its page opens', (key, id, href) => {
     expect(menu(admin)).not.toContain(id)
     expect(mayOpen(href, admin)).toBe(false)
@@ -121,12 +121,19 @@ describe('NAVKEYS: a key granted by hand opens its row; a key unticked shuts it'
   it.each([
     [['see_all', 'qc', 'review'], 'applications', '/admin/scholarship'],
     [['scholars'], 'scholars', '/admin/scholars'],
-    [['spending'], 'spending', '/admin/spending'],
   ])('an organisation admin with %j unticked loses %s (the key the server asks)', (drop, id, href) => {
     expect(menu(lead)).toContain(id)
     const shut = { ...lead, permissions: without(lead.permissions, drop) }
     expect(menu(lead).filter((row) => !menu(shut).includes(row))).toEqual([id])
     expect(mayOpen(href, shut)).toBe(false)
+  })
+
+  // TD-965 B1: Spending opens on its served door (`spending_read`, `spending.view`), not the old permission.
+  it('an organisation admin with spending.view unticked loses Spending', () => {
+    expect(lead.page_keys).toContain('spending.view')
+    const shut = { ...lead, page_keys: without(lead.page_keys, ['spending.view']) }
+    expect(menu(lead).filter((id) => !menu(shut).includes(id))).toEqual(['spending'])
+    expect(mayOpen('/admin/spending', shut)).toBe(false)
   })
 
   it('an organisation admin with billing.view unticked loses Billing', () => {
@@ -155,7 +162,7 @@ describe('NAVKEYS: a key granted by hand opens its row; a key unticked shuts it'
       expect(NAV_ITEMS.filter((i) => i.door && !i.roles?.includes(p.role as never) && noDoors.includes(i.id))
         .map((i) => i.id)).toEqual([])
       const noKeys = menu({ ...p, permissions: undefined })
-      expect(['applications', 'scholars', 'spending'].filter((id) => noKeys.includes(id))).toEqual([])
+      expect(['applications', 'scholars'].filter((id) => noKeys.includes(id))).toEqual([])   // Spending: a door (B1)
       expect(noKeys).toContain('programmes')
     }
     // A source login reads its own Applications and Scholars by its KIND, with no key at all.

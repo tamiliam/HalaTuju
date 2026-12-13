@@ -94,10 +94,9 @@ def may_invite(caller):
 def may_read(caller):
     """Who may open the Mentors page: a super, an organisation admin, an admin (read-only).
 
-    A1.10a (TD-497, lead's call): the door `mentors_read` = `mentoring.view`. NOT `team.view` (ruling 2's
-    filing): finance and a person at Admins by a key hold `team.view`, so it would OPEN the page to them.
-    `mentoring.view` is held by exactly T1's admin-work holders (super, org_admin, the `admin` label), so
-    nobody gains or loses the page."""
+    TD-965 B2 (owner 13 Dec 2026, the page rule: each page's reads answer to its own page's View): the door
+    `mentors_read` = `team.view`, the Team page's View (was `mentoring.view` since A1.10a). The live count
+    before the move showed nobody newly sees the list."""
     from apps.courses import staff_tables
     return staff_tables.opens_door(caller, 'mentors_read')
 
@@ -110,6 +109,25 @@ def manageable(caller, mentor):
     if caller.is_super:
         return True
     return (may_invite(caller) and caller.owning_organisation_id is not None   # M3b G2: invitations.edit
+            and mentor.organisation_id == caller.owning_organisation_id)
+
+
+def may_manage(caller):
+    """TD-965 A2 (owner 12 Dec): managing mentors on Team (the Mentors actions, a mentor's gifts, "Add a staff
+    member as mentor") is the Team page's Change (`staff_tables.may_manage_team`: Organisation admin powers or
+    `team.edit`; was `invitations.edit`)."""
+    from apps.courses import staff_tables
+    return staff_tables.may_manage_team(caller)
+
+
+def team_manageable(caller, mentor):
+    """TD-965 A2: `manageable` for the Team actions (`may_manage`): a super any mentor; Team Change only its
+    OWN organisation's. The Invitations page's mentor rows keep `manageable` (`invitations.edit`)."""
+    if caller is None or mentor is None:
+        return False
+    if caller.is_super:
+        return True
+    return (may_manage(caller) and caller.owning_organisation_id is not None
             and mentor.organisation_id == caller.owning_organisation_id)
 
 

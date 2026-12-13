@@ -34,7 +34,7 @@ import { MessageBanner, StaffTable, useStaffAdmin } from '@/components/admin/Sta
 import { AlsoIn, RemoveControl, TeamAddSheet, TeamRemoveSheet } from '@/components/admin/TeamTables'
 import type { TeamTableName } from '@/lib/admin-api'
 import StaffAvatar from '@/components/admin/StaffAvatar'
-import { TEAM_ROLES, hasPerm } from '@/lib/staffPermissions'
+import { TEAM_ROLES } from '@/lib/staffPermissions'
 
 // Organisation → **People**: the directory of everybody who is already in.
 //
@@ -101,10 +101,9 @@ export default function AdminReviewersList() {
   const asked = search?.get('tab')
   // Team tables T2 (owner ruling 1): Admins · Reviewers · Mentors · Emails · Terms. M1b: Staff comes first
   // and is the tab you land on (`?tab=staff`); `?tab=` opens any other.
-  // ⚠ M1b review: `GET admin/staff/` is on the server's `team_roster` door (team.view + mentoring.view), which
-  // is NARROWER than this page's `team_read` — `finance` reads the page and would meet a 403 on Staff. So
-  // Staff is offered, and is the default, only to whoever opens that door (the served `page_keys`; TD-623: no
-  // role fallback); anybody else lands on Reviewers, the
+  // M1b review: `GET admin/staff/` is on the server's `team_roster` door. TD-965 review round 1 (owner 13 Dec
+  // 2026): it and this page's `team_read` both ask Team View alone, so every reader of the page gets Staff; the
+  // check stays so a payload without `page_keys` (TD-623: no role fallback) lands on Reviewers, the
   // default before M1b. The choice is derived at render, so a role that arrives after the first paint still
   // gets Staff. Visibility only: the endpoint is the fence.
   const mayStaff = holdsDoor(role, 'team_roster')
@@ -116,17 +115,20 @@ export default function AdminReviewersList() {
   // Editing what every reviewer is told is an editorial power, not a reading one — so the tab is
   // offered to the roles the endpoint admits and not to `finance`, which may read the list. The
   // endpoint is the authority; this only avoids offering a 403.
-  // Sprint M2b (D11): on the server's door — the tab's cards save through the partner-email endpoints
-  // (`_SourcesBase`, door `sources` = `sources.edit`). TD-623: the served keys only, no role list.
-  const mayEditEmails = holdsDoor(role, 'sources')
-  // T3: the Mentors tab — exactly who read the old Mentors page (the server's `mentor_invite.may_read`).
+  // Sprint M2b (D11): on the server's door. TD-965 A2 follow-up (owner, 12 Dec 2026: a page's reads answer to
+  // that page's own permission): the tab's reads (Admin emails, the reviewer kinds) ask the Team page's View
+  // (`team_view` = `team.view`); was `sources` (`sources.edit`). TD-623: the served keys only, no role list.
+  const mayEditEmails = holdsDoor(role, 'team_view')
+  // T3, TD-965 B2 (owner 13 Dec 2026): the Mentors tab follows the Team page's View (door `mentors_read`).
   const mayMentors = mayReadMentors(role)
-  // ⚠ THE SAME GATE REVOKE HAD ON INVITATIONS, moved with the control and not widened. M3c list W: the
-  // key the server reads (`manage_team`: a super, or an organisation admin by role). `admin` and
-  // `finance` still READ the tab — the endpoint is the authority, and `soleOrgAdmin` keeps the last
-  // org_admin's Revoke off the screen because the backend refuses it anyway.
-  const canManage = hasPerm(role, 'manage_team')
-  const mayAddMentor = mayMentors && holdsDoor(role, 'invitations')   // `mentor_invite.may_invite`
+  // TD-965 B1 (owner 12 Dec 2026: a page's actions answer to that page's own permission): every Team action
+  // asks the Team page's Change, the door `team_edit` (`team.edit`) — the server's `may_manage_team`
+  // (Organisation admin powers, which serve `team.edit`, or `team.edit` given alone) and, for the Mentors
+  // tab, `mentor_invite.may_manage` (A2: was `invitations.edit`). Was `manage_team` / `invitations`; nobody
+  // who acted loses it (a super and an organisation admin both hold `team.edit`). Readers still READ the
+  // tabs — the endpoint is the authority, and `soleOrgAdmin` keeps the last org_admin's Revoke off the screen.
+  const canManage = holdsDoor(role, 'team_edit')
+  const mayAddMentor = mayMentors && canManage   // `mentor_invite.may_manage`
   const { admins, message: staffMessage, setMessage: setStaffMessage, busyId: staffBusyId,
           resend, soleOrgAdmin, reload: reloadStaff } = useStaffAdmin(token)
   const viewerSuper = effectiveRole(role) === 'super'
@@ -218,7 +220,7 @@ export default function AdminReviewersList() {
         ]} />
       </div>
       {/* T2: Add Admin / Add Reviewer / Add Mentor — an EXISTING member only; new people are invited on
-          Invitations. Admins / Reviewers on `manage_team`, Mentors on the door `invitations` (M3c); the
+          Invitations. All three on Team Change, the door `team_edit` (TD-965 B1); the
           endpoint re-checks. */}
       {(panel === 'mentors' ? mayAddMentor : canManage && (panel === 'admins' || panel === 'reviewers')) && (
         <button type="button" data-testid={`team-add-${panel}-open`}
@@ -232,7 +234,7 @@ export default function AdminReviewersList() {
       {/* Mounted only while its tab is selected, so each reveal re-reads the templates and an
           emails hiccup can never take the reviewers table down with it. T4: three sections — Admin
           (read-only list), Reviewer (the five, moved whole), Mentor (the invitation, Invitations' card). */}
-      {panel === 'emails' && mayEditEmails && <TeamEmails token={token} t={t} />}
+      {panel === 'emails' && mayEditEmails && <TeamEmails token={token} t={t} mayEdit={canManage} />}
       {panel === 'terms' && <TeamTerms t={t} />}
 
       <TeamAddSheet open={adding !== null} table={adding ?? 'admins'} token={token}

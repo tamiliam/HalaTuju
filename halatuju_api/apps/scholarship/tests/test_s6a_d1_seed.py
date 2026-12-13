@@ -286,7 +286,9 @@ class DeployOrderSqlTest(TestCase):
         # (`LEGACY_PRESETS`, what D1 wrote for them), never edited out of the history.
         want.update({role: list(keys) for role, keys in sp.LEGACY_PRESETS.items()})
         # TD-921 ("921 ok"): `students.manage` joined the lead set after D1 ran; D1's history is never edited.
-        want[sp.LEAD_ROLE] = [k for k in v2.ORG_ADMIN_FULL if k != 'students.manage']
+        # TD-965: nor `settings.view` / `programmes.view` (migration 0107).
+        want[sp.LEAD_ROLE] = [k for k in v2.ORG_ADMIN_FULL
+                              if k not in ('students.manage', 'settings.view', 'programmes.view')]
         self.assertEqual({role: json.loads(keys) for role, keys in found.items()}, want)
         self.assertIn("'edit_null'", text)
         self.assertIn("'migration'", text)

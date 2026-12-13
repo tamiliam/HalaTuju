@@ -43,6 +43,7 @@ class AdminInvitationsView(_ReviewersBase):
     `KIND_INVITABLE_ROLES`: an organisation admin is an admin and belongs in the table, but
     appointing one is a platform act a super performs, never something an org_admin does here.
     """
+    read_gate = 'may_read_invitations'   # TD-965 review round 1: the Invitations page's own door
 
     def get(self, request):
         admin, org_id, err = self._side(request)
@@ -65,7 +66,7 @@ class AdminInvitationsView(_ReviewersBase):
         if kind not in inv_service.KINDS:
             kind = inv_service.KIND_ADMINS
         # M3c E5 (owner ruling 2026-11-15, decisions.md "M3c"): whoever may open this page (`_side`,
-        # `may_read_team`: `invitations.view` + `team.view`) reads its Mentor kind too — rows, counts
+        # `may_read_invitations`: `invitations.view` + `team.view`) reads its Mentor kind too — rows, counts
         # and the roster rows — whatever their other keys. This replaces S7b's review fix 1 ("a
         # mentor's name never reaches finance"). The ACTIONS stay on `invitations.edit`
         # (`mentor_invite.manageable`, served per roster row); the Mentors page keeps `mentoring.view`.
@@ -295,6 +296,7 @@ class AdminInvitationCancelView(_ReviewersBase):
     (`staff_fence.manageable_if_restored` refuses source logins), so its address would stay taken.
     Audited: the AUDIT line names who cancelled what.
     """
+    read_gate = 'may_read_invitations'   # TD-965 review round 1: the Invitations page's own door
 
     def post(self, request, pk):
         admin, org_id, err = self._side(request)

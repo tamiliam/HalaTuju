@@ -22,10 +22,17 @@ def may_read_sponsors(admin):
 
 
 def may_read_team(admin):
-    """The organisation's People / Reviewers / Invitations screens (`_ReviewersBase._side`): the v2 keys
-    `team.view` AND `invitations.view` (Team tables T5c — one door serves both pages, so it asks both).
-    Holders as T1: super / org_admin / admin / finance, or the ADMINS table by an admin key."""
+    """The Team page's reads (`_ReviewersBase._side`: the Reviewers tab and a reviewer's page): Team View,
+    `team.view`, alone (TD-965 review round 1, owner 13 Dec 2026: Team View opens the six tabs, read-only).
+    Until then one door served Team and Invitations and asked `invitations.view` too."""
     return staff_tables.opens_door(admin, 'team_read')
+
+
+def may_read_invitations(admin):
+    """The Invitations page (`AdminInvitationsView`, its Cancel, its Mentor kind, the Overview card, an
+    invitation's activity label): `invitations.view` AND `team.view`, the keys it asked before the split
+    (TD-965 review round 1), so nobody newly reads it."""
+    return staff_tables.opens_door(admin, 'invitations_page')
 
 
 def billing_live():
@@ -43,15 +50,23 @@ def may_read_invoices(admin):
 
 def may_read_billing(admin):
     """The usage and build-hours reads (`AdminBillingUsageView`, `AdminOrgBuildHoursView.get`):
-    `billing.view` (M3b G7). Paying the bill is `billing.edit` (O15): `may_write_billing`."""
+    `billing.view` (M3b G7). Paying the bill is `billing.approve` (O15; TD-965): `may_write_billing`."""
     return staff_tables.opens_door(admin, 'billing_read')
 
 
+def may_edit_billing_details(admin):
+    """TD-965 A2 (owner 12 Dec: Change = the page's general changes; approvals are extra switches): write the
+    bill-to (`AdminOrgBillingDetailsView.post`) on the Usage & Billing page's Change, `billing.edit`. An
+    organisation admin holds it through Organisation admin powers (`POWER_KEYS_V2`); a super holds every key."""
+    return staff_tables.opens_door(admin, 'billing_details')
+
+
 def may_write_billing(admin):
-    """Act on the bill (O15): declare a payment against an invoice (`AdminInvoiceDeclarationView`
-    'declare') and write the bill-to (`AdminOrgBillingDetailsView.post`): `billing.edit`. The key is
-    NEVER_GRANTABLE: an organisation admin holds it by role (`LEAD_BY_ROLE_V2`) and a super holds every
-    key, so a team member given `billing.view` reads the bill but cannot act on it (NAVKEYS review).
+    """Pay the bill (O15): declare a payment against an invoice (`AdminInvoiceDeclarationView`
+    'declare'): `billing.approve` (TD-965; the bill-to is `may_edit_billing_details` since A2). An organisation
+    admin holds it through Organisation admin powers (`LEAD_BY_ROLE_V2`), a super holds every key, and since
+    TD-965 a team member holds it when given "Pay the HalaTuju bill"; `billing.view` alone reads the bill but
+    cannot act on it (NAVKEYS review).
     The reads stay on `billing.view` (`may_read_invoices`, `may_read_billing`)."""
     return staff_tables.opens_door(admin, 'billing_write')
 
@@ -75,6 +90,38 @@ def may_edit_settings(admin):
 def may_edit_programmes(admin):
     """A gift's settings (programme configuration, the gift-scoped pages): `programmes.edit` (M3b G4)."""
     return staff_tables.opens_door(admin, 'programme_settings')
+
+
+#: The methods that only READ (the page's View door); any other asks the page's Change.
+READS = ('GET', 'HEAD', 'OPTIONS')
+
+
+def settings_door(admin, method):
+    """TD-965 A3: an Organisation Settings endpoint (settings, theme, Overview layout): a read asks
+    `settings.view` (`settings_read`), a write `settings.edit`. A Change implies its View."""
+    if method in READS:
+        return staff_tables.opens_door(admin, 'settings_read')
+    return may_edit_settings(admin)
+
+
+def programmes_door(admin, method):
+    """TD-965 A3: a Programme Settings endpoint (a gift's configuration, intake years, criteria): a read asks
+    `programmes.view` (`programme_settings_read`), a write `programmes.edit`."""
+    if method in READS:
+        return staff_tables.opens_door(admin, 'programme_settings_read')
+    return may_edit_programmes(admin)
+
+
+def may_read_spending(admin):
+    """TD-965 A3: the Spending page and a shop's flag log, and the scholar file's Spending link:
+    `spending.view` (the old key `spending` means it, and Change implies it)."""
+    return staff_tables.opens_door(admin, 'spending_read')
+
+
+def spending_door(admin, method):
+    """TD-965 A3: a Spending endpoint: a read `spending.view`, a write (correct a category, flag, note or
+    clear a shop) `spending.edit`."""
+    return may_read_spending(admin) if method in READS else staff_tables.opens_door(admin, 'spending_write')
 
 
 def may_edit_invitations(admin):
@@ -128,9 +175,13 @@ def may_approve_platform_sponsors(admin):
     are platform-level — a `Sponsor` and a `SponsorTermsVersion` belong to no organisation — so they reach
     every one (D6). A team member GRANTED the key accepts sponsors into their own organisation's gifts
     (`AdminSponsorMembershipView`, fenced by gift) and nothing platform-wide. Every organisation admin
-    keeps exactly what they had."""
+    keeps exactly what they had.
+
+    TD-965 (owner 12 Dec): the power can be GIVEN — "Approve sponsors from the HalaTuju platform"
+    (`sponsors.platform_approve`, door `sponsors_platform`). Giving it never takes it from the org admin."""
     from apps.courses import staff_permissions as sp
-    return may_vet_sponsors(admin) and bool(admin.is_super or sp.holds_org_admin_powers(admin))
+    return may_vet_sponsors(admin) and bool(
+        admin.is_super or sp.holds_org_admin_powers(admin) or staff_tables.opens_door(admin, 'sponsors_platform'))
 
 
 def may_correct_vircle_id(admin):

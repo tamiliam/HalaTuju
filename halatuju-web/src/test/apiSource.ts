@@ -191,3 +191,33 @@ export function pyTransitionTable(src: string, name: string): Record<string, str
   for (const m of text.matchAll(row)) out[m[2]] = literalsIn(m[3])
   return out
 }
+
+/**
+ * A module-level string constant: `NAME = 'x'`, or one name of `A, B = 'x', 'y'` (how
+ * `staff_permissions_v2` spells `SPENDING_VIEW, SPENDING_EDIT`). Throws if it has moved.
+ */
+export function pyStr(src: string, name: string): string {
+  const one = src.match(new RegExp(`^${name}\\s*=\\s*'([^']*)'\\s*(?:#.*)?$`, 'm'))
+  if (one) return one[1]
+  for (const m of src.matchAll(/^((?:[A-Z][A-Z0-9_]*,\s*)+[A-Z][A-Z0-9_]*)\s*=\s*(.+)$/gm)) {
+    const names = m[1].split(',').map((n) => n.trim())
+    const values = literalsIn(stripComment(m[2]))
+    if (names.includes(name) && values.length === names.length) return values[names.indexOf(name)]
+  }
+  throw new Error(`drift test: no module-level string \`${name} = '…'\` found. Follow it and fix this path.`)
+}
+
+/**
+ * A module-level dict keyed by NAMED string constants, `{PAYMENTS_VIEW: ('a', 'b'), SPENDING_EDIT: 'c'}`
+ * (TD-965: `VIEW_ALONE`, `EDIT_ALIAS_OLD`), as key value -> its strings (a single string reads as one).
+ * Throws on an entry it cannot read, so a changed shape turns the guard red.
+ */
+export function pyNamedDict(src: string, name: string): Record<string, string[]> {
+  const body = assignment(src, name, false).trim().replace(/^\{/, '').replace(/\}$/, '')
+  const row = /([A-Z][A-Z0-9_]*)\s*:\s*(\([^)]*\)|'[^']*')\s*,?/g
+  const leftover = body.replace(row, '').trim()
+  if (leftover) throw new Error(`drift test: ${name} has an entry this reader cannot read: ${leftover.slice(0, 80)}`)
+  const out: Record<string, string[]> = {}
+  for (const m of body.matchAll(row)) out[pyStr(src, m[1])] = literalsIn(m[2])
+  return out
+}

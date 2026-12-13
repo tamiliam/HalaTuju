@@ -18,7 +18,7 @@ only and `affected_scholars` counts for that key alone.
 """
 from django.db import transaction
 
-from .staff_permissions_admin import PermissionChangeRefused, _refuse_target, record
+from .staff_permissions_admin import PermissionChangeRefused, _refuse_target, record, removals_capped
 
 MENTOR_NOT_ON_MENTORS = 'not_a_mentor'   # S6d: Mentor switches sent for a person not on Mentors
 #: S6d review 2: a STAFF row whose keys are NULL (its full preset) or not a list: no Mentor switch is stored there
@@ -44,7 +44,7 @@ def mentor_editor(target):
 
 def _refuse_mentor_target(target, by):
     """Who may change a person's Mentor switch, behind the Mentors door's own fence (`_MentorsBase._target`:
-    `invitations.edit` and a mentor this caller manages). Never your own, never a revoked login, only a person on
+    Team Change, TD-965 A2, and a mentor this caller manages). Never your own, never a revoked login, only a person on
     Mentors. S6d 3b (the reviewer mirror): a target that is NOT a mentor-only login (also on Admins or Reviewers)
     also passes the Team editor's own rule (`_refuse_target`), exactly as for their `review` key — so an
     organisation admin is refused `not_editable` changing a fellow organisation admin's switch; a super is not."""
@@ -79,6 +79,31 @@ def _refuse_mentor_stranding(target, before, after):
     return 0
 
 
+def switches_not_held(by):
+    """TD-965 (owner, 12 Dec 2026): the Mentor switches ``by`` may NOT move, on or off: none for an organisation
+    admin or a super; for anybody else (a Team Change holder, `removals_capped`) every switch that is not on for
+    themselves (they are on Mentors and it reads on, `mentor_switches_on_record`). In `MENTOR_KEYS` order. The
+    write's refusal and the served box's ``locked`` / ``may_change`` (A3) both read it."""
+    from apps.courses.public import staff_permissions as sp
+    from apps.courses.public import staff_tables
+    if not removals_capped(by):
+        return []
+    held = set(sp.mentor_switches_on_record(by)) if staff_tables.in_mentors(by) else set()
+    return [k for k in sp.MENTOR_KEYS if k not in held]
+
+
+def _refuse_capped_switches(before, after, by):
+    """TD-965 (owner, 12 Dec 2026): a Team Change holder without Organisation admin powers turns a Mentor switch
+    on OR off only when it is on for themselves (`switches_not_held`). 403 'not_held', a dry run too; nothing
+    moves."""
+    from apps.courses.public import staff_permissions as sp
+    locked = set(switches_not_held(by))
+    moved = [k for k in sp.MENTOR_KEYS if (k in before) != (k in after) and k in locked]
+    if moved:
+        raise PermissionChangeRefused(
+            'not_held', 403, 'You can only change a Mentor switch that is on for you.', keys=moved)
+
+
 def change_mentor_switches(target_id, asked, *, by, dry_run=False):
     """S6d: save ``asked`` (the Mentor switches to be ON, a list drawn from `MENTOR_KEYS`) for a person on Mentors.
     Every key not asked is stored OFF; a missing key is never read as its default once saved (the marker).
@@ -103,6 +128,7 @@ def change_mentor_switches(target_id, asked, *, by, dry_run=False):
         _refuse_mentor_target(target, by)
         before = sp.mentor_switches_on_record(target)
         after = tuple(k for k in sp.MENTOR_KEYS if k in set(asked))
+        _refuse_capped_switches(before, after, by)
         plan = {'before': list(before), 'after': list(after), 'changed': before != after,
                 'affected_scholars': _refuse_mentor_stranding(target, before, after)}
         if not plan['changed']:

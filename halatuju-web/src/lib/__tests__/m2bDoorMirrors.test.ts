@@ -5,7 +5,8 @@
  *
  *   Mentors tab (`mayReadMentors`)            -> `mentors_read`   (`mentor_invite.may_read`)
  *   a scholar's mentor (scholars list + file) -> `mentoring_read` (`mentoring.may_read_mentoring`)
- *   Team -> Emails (`mayEditEmails`)          -> `sources`        (`_SourcesBase`, the partner emails)
+ *   Team -> Emails (`mayEditEmails`)          -> `team_view`      (`AdminTeamAdminEmailsView` and the reviewer
+ *                                                                   kinds; TD-965 A2, 12 Dec 2026: it was `sources`)
  *   the cockpit's witness card                -> `students_write` (`AdminApplicationWitnessView`; P1 / TD-967,
  *                                                                   12 Dec 2026: it was `sources`)
  *
@@ -22,10 +23,11 @@ const API = path.join(WEB, '..', '..', 'halatuju_api', 'apps', 'scholarship')
 const read = (...p: string[]) => fs.readFileSync(path.join(...p), 'utf8')
 
 describe('mayReadMentors reads the served door', () => {
-  it('a served payload answers by `mentoring.view`, whatever the label', () => {
-    expect(mayReadMentors({ role: 'reviewer', page_keys: ['mentoring.view'] })).toBe(true)
-    expect(mayReadMentors({ role: 'admin', page_keys: ['team.view', 'sponsors.view'] })).toBe(false)
-    expect(mayReadMentors({ role: 'finance', page_keys: ['invitations.view', 'team.view'] })).toBe(false)
+  // TD-965 B2 (owner 13 Dec 2026, the page rule): the Mentors list reads on Team View (was `mentoring.view`).
+  it('a served payload answers by `team.view`, whatever the label', () => {
+    expect(mayReadMentors({ role: 'reviewer', page_keys: ['team.view'] })).toBe(true)
+    expect(mayReadMentors({ role: 'admin', page_keys: ['mentoring.view', 'mentoring.edit'] })).toBe(false)
+    expect(mayReadMentors({ role: 'finance', page_keys: ['invitations.view', 'sponsors.view'] })).toBe(false)
   })
 
   it('TD-623: a payload without keys opens nothing, whatever the label', () => {
@@ -54,7 +56,7 @@ describe('each web gate asks the door its endpoint asks', () => {
     for (const f of [['scholars', 'page.tsx'], ['scholars', '[id]', 'page.tsx']]) {
       expect(read(app, ...f)).toContain("holdsDoor(role, 'mentoring_read')")
     }
-    expect(read(app, 'organisation', 'team', 'page.tsx')).toContain("mayEditEmails = holdsDoor(role, 'sources')")
+    expect(read(app, 'organisation', 'team', 'page.tsx')).toContain("mayEditEmails = holdsDoor(role, 'team_view')")
     expect(read(app, 'scholarship', '[id]', 'view.tsx')).toContain("canSetWitness = holdsDoor(role, 'students_write')")
   })
 

@@ -116,9 +116,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // NAVKEYS review: ALSO admitted on `programme_settings`, the door the Programme pages ask, so a login
       // given `programmes.edit` outside this list still reaches its gift (this row is the only way in).
       // The role list is the landing (`defaultRoute`); no preset moves (every key holder is listed today).
+      // TD-965 B1: on the Programme Settings View door (`programmes.view`), as its menu row below.
       { id: 'programmes', href: '/admin/organisation/programmes', labelKey: 'admin.orgPage.nav', chord: 'V',
         scope: 'organisation', roles: ['super', 'org_admin', 'admin', 'reviewer', 'mentor'],
-        door: 'programme_settings',
+        door: 'programme_settings_read',
         gate: { mode: 'always' }, exact: true,
         match: ['/admin/organisation', '/admin/administration'] },
       // Renamed "Staff" → "Invitations" on 2026-08-03: reviewers moved to their own page in
@@ -126,7 +127,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // bookmark, the `/admin/invite` redirect and the highlight rules keep working; only the
       // label and the page moved.
       { id: 'staff', href: '/admin/organisation/staff', labelKey: 'admin.nav.invitations', chord: 'T',
-        scope: 'organisation', door: 'team_read', gate: { mode: 'always' }, match: ['/admin/invite'] },
+        scope: 'organisation', door: 'invitations_page', gate: { mode: 'always' }, match: ['/admin/invite'] },
       // Sibling of Invitations, and deliberately next to it. **Invitations asks; People is where
       // everybody who is already in lives** — reviewers and admins, one tab each, and Revoke now
       // sits here rather than on a page about asking (2026-09-09). Same four roles as Invitations.
@@ -169,8 +170,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // the thing you touch least, so it sits at the bottom rather than second from the top; the
       // longer label says whose settings, now that a programme has settings of its own. The route
       // and the `id` are unchanged — only the position and the word moved.
+      // TD-965 B1: on the page's View door (`settings_read`, `settings.view`; Change implies it), as the
+      // server's GETs (A3); the page draws read-only without `settings.edit`.
       { id: 'orgSettings', href: '/admin/organisation/settings', labelKey: 'admin.orgSettings.nav',
-        scope: 'organisation', door: 'settings', gate: { mode: 'always' } },
+        scope: 'organisation', door: 'settings_read', gate: { mode: 'always' } },
     ],
   },
   {
@@ -280,11 +283,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // ⚠ `finance` is DELIBERATELY ABSENT, unlike its neighbour. The backend refuses it for
       // the same reason: `_b40_scope` promises a finance admin never sees student data beyond
       // the Payments allowlist, and this screen carries names beside purchases. This row and
-      // `_SpendingBase` (the `spending` key since #39 S3) must agree; the page's test pins the pair.
+      // `_SpendingBase` must agree; the page's test pins the pair. TD-965 B1 (owner 12 Dec: every page is No
+      // access / View / View and change): the row reads the page's View door `spending_read` (`spending.view`;
+      // the old key `spending` and Spending Change both bring it), as the server's GETs do (A3).
       // ⚠ NOT 'G' — that is CHORD_PREFIX, the key that ARMS a chord, so it can never be one.
       // 'X' for expenses; 'S' is Students and 'P' is Sponsors.
       { id: 'spending', href: '/admin/spending', labelKey: 'admin.spending.nav', chord: 'X',
-        scope: 'programme', perms: ['spending'],
+        scope: 'programme', door: 'spending_read',
         gate: { mode: 'always' }, needsProgramme: true },
       // ⚠ MOVED HERE FROM ORGANISATION (TD-229, 2026-10-03): the agreement is PER GIFT (owner,
       // 2026-09-04). Same roles. No `needsProgramme` — with no gift chosen it lists every gift's.
@@ -292,7 +297,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { id: 'contracts', href: '/admin/contracts', labelKey: 'admin.contracts.title', chord: 'K',
         scope: 'programme', door: 'contracts_read', gate: { mode: 'always' } },
       { id: 'programmeConfig', href: '/admin/programme', labelKey: 'admin.programme.config.nav',
-        chord: 'W', scope: 'programme', door: 'programme_settings',
+        // TD-965 B1: the page's View door (`programmes.view`; Change implies it); read-only without Change.
+        chord: 'W', scope: 'programme', door: 'programme_settings_read',
         gate: { mode: 'always' },
         exact: true, match: ['/admin/programme/years'], needsProgramme: true },
     ],

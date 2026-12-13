@@ -231,7 +231,16 @@ class TestTheMentorsPage(_Base):
             self.assertEqual([m['id'] for m in body['mentors']], [self.mentor.pk], caller.role)
             self.assertEqual(body['can_invite'], can)
             self.assertEqual(body['mentors'][0]['manageable'], can)
-        for role in ('finance', 'reviewer', 'qc'):
+        # TD-965 B2 (owner ruling, 13 Dec 2026): the Mentors list follows Team View. The finance
+        # preset holds `team.view`, so it reads the list; without Invitations Change it still may
+        # neither invite nor manage, and its Invite is refused.
+        finance = make_admin('finance', owning_org=self.org)
+        body = authed_client(finance).get(MENTORS).json()
+        self.assertEqual([m['id'] for m in body['mentors']], [self.mentor.pk])
+        self.assertEqual((body['can_invite'], body['mentors'][0]['manageable']), (False, False))
+        self.assertEqual(self.invite(caller=finance, email='f@example.org').status_code, 403)
+        # A caller without Team View is refused the list.
+        for role in ('reviewer', 'qc'):
             r = authed_client(make_admin(role, owning_org=self.org)).get(MENTORS)
             self.assertEqual(r.status_code, 403, role)
 
