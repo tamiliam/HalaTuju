@@ -319,24 +319,6 @@ class TestCheckedByTheQcNumbers(TestCase):
         rows = ScholarshipApplication.objects.filter(cohort=self.cohort, verdict_decided_at__isnull=False)
         return list(rows.values_list('ai_verdict_snapshot', 'officer_verdict'))
 
-    def test_the_counts(self):
-        # F4: the card no longer shows the "Checked by the QC" table; the pure counts stay tested here
-        # on the organisation's rows (TD-738: the counter has no caller outside tests).
-        body = sl.qc_checked_counts(self._in_org_records())
-        total = body['total']
-        self.assertEqual({k: total[k] for k in ('in_doubt', 'checked', 'not_checked', 'agreed', 'disagreed',
-                                                 'ai_green_checked', 'ai_wrong_checked',
-                                                 'ai_right_reviewer_wrong_checked')},
-                         {'in_doubt': 4, 'checked': 3, 'not_checked': 1, 'agreed': 1, 'disagreed': 2,
-                          'ai_green_checked': 2, 'ai_wrong_checked': 1, 'ai_right_reviewer_wrong_checked': 1})
-        self.assertTrue(total['few'])
-        self.assertTrue(total['few_ai_green'])
-        self.assertEqual(body['facts']['income']['in_doubt'], 3)       # not 4: the other tenant's is fenced out
-        self.assertEqual(body['facts']['income']['checked'], 2)
-        self.assertEqual(body['facts']['academic']['disagreed'], 1)
-        self.assertEqual(body['facts']['academic']['ai_green_checked'], 0)
-        self.assertEqual(set(body['facts']), set(audit.FACTS))
-
     def test_the_card_no_longer_carries_the_qc_checked_table(self):
         page = authed_client(self.lead).get(OVERVIEW).json()['ai_prediction']
         self.assertNotIn('qc_checked', page)
@@ -356,12 +338,8 @@ class TestCheckedByTheQcNumbers(TestCase):
             self.assertNotIn('ai_prediction', page.json())
 
     def test_old_rows_and_bad_stored_values_count_as_not_checked(self):
-        m = sl.qc_checked_counts([(snap(), officer(income='fail')),
-                       (snap(), officer(income='fail', qc_fact_checks='garbage')),
-                       (snap(), officer(income='fail', qc_fact_checks={'income': 'bogus'}))])
-        self.assertEqual((m['total']['in_doubt'], m['total']['not_checked'], m['total']['checked']), (3, 3, 0))
-        self.assertEqual(sl.qc_checked_counts([])['total']['checked'], 0)
+        for stored_answers in (None, 'garbage', {'income': 'bogus'}):
+            kw = {} if stored_answers is None else {'qc_fact_checks': stored_answers}
+            self.assertEqual(sl.reviewer_counts(snap(), officer(income='fail', **kw)), (0, 0))
         # an answer for a fact that is not in doubt on its own row is never counted
-        m = sl.qc_checked_counts([(snap(), officer(qc_fact_checks={'income': 'disagreed'}))])
-        self.assertEqual(m['total']['in_doubt'], 0)
-        self.assertEqual(m['total']['checked'], 0)
+        self.assertEqual(sl.reviewer_counts(snap(), officer(qc_fact_checks={'income': 'disagreed'})), (0, 0))
