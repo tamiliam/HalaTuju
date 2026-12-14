@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### fix: TD-1073, a sign-in renewal no longer wipes what staff have typed on the case page
 
 - The staff case page reloaded the case every time the sign-in token was renewed (about hourly), which cleared unsaved interview findings, marks, the note and the decision boxes. It now reloads only when the case changes or staff sign in. New test: view.tokenRenewal.test.tsx.
+- The student's /profile page had the same fault, and it also fired each time the student came back to the browser tab: the page reloaded the saved profile and wiped whatever was typed in an open edit panel. It now reloads only on first load, a sign-in, or a different person signing in. New test: page.tabReturn.test.tsx.
 
 ### release: request #90 Sprint 3, the new Income card, live (2026-12-14, owner exception to the release windows)
 
