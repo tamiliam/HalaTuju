@@ -9744,6 +9744,8 @@ serve a per-type `replaceable` / `open` flag.
 **Raised 2026-11-17 at the Batch B rebase. No money effect.** H6 consent-blocker source-walk test reads only blockers.py and consent_blockers.py; a document code raised in another module relies on the runtime safety net only. (`test_document_replace_blocker.py` `_gate_codes` walks `services/blockers.py` and `services/consent_blockers.py`; a gate code added in a third module is not listed by the walk, so the test cannot prove it maps to a slot, and only the safety net in `consent_blocking_slots` (an unmapped code adds `EVERY_SLOT`, opening every slot) keeps the student from being stuck.) Fix: follow calls into any module the gate reaches, or assert the walk covers every module `consent_blockers` imports from.
 *(A - S)*
 
+**Checked 2026-12-15 (batch 6), still open.** The walk now reads three modules (`document_gate.py` too). Two that the gate reaches are still not read: `services/income_gate.py` and `card_blocks.py`; the test makes up for them with a list kept by hand. **Left:** follow the codes the gate returns into those modules, so a code from a new module turns the test red.
+
 ### [TD-661] Postgraduate level words on an offer letter read as a bachelor's level - medium
 
 **Raised 2026-11-18 by the offer-course-proof final review. Eligibility-adjacent: a Master's or PhD letter can pass as a degree match.** `offer_course_match.letter_level` maps "ijazah" and "degree" to the bachelor level before any postgraduate check, so "IJAZAH SARJANA ..." (the Malay for a Master's), "IJAZAH DOKTOR FALSAFAH ...", "MASTER'S DEGREE IN ...", "MASTER DEGREE ..." and "DOCTOR OF PHILOSOPHY ..." are accepted against a Sarjana Muda course. This affects both the strict pin (`pinned_match`) and the autofill's loose match (`states_another_level` never runs for them). It predates the offer-course-proof branch. Bare "SARJANA", "MASTER OF" and the diploma words are already refused. Fix: test the postgraduate words first inside `letter_level` ("ijazah sarjana" not followed by "muda", "master", "doktor falsafah", "doctor of philosophy", "phd") and return a postgraduate level.
@@ -10561,9 +10563,11 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-28 (editor fixes, Opus review round 2, item e).** `criteriaTree.treeToState` keeps the join a stored one-item section carries. When the admin switches a second item on, the editor shows (and would save) that left-over join rather than the standard one, so the gift may get a join the admin never chose. **Fix:** on loading a one-item section, set the join to its standard value in the state (as `stateToTree` now saves it), with a jest test that switching a second item on shows the standard join. *(W - S)*
 
-### [TD-795] No test pins "decided cases never change" under ruling A - low
+### [TD-795] No test pins "decided cases never change" under ruling A - low - FIXED (2026-12-15)
 
 **Raised 2026-11-28 (editor fixes, Opus review round 2, item f).** The decisions entry says a decided (released) case keeps its verdict under ruling A, and `TestRescoreAppliesRulingAOnTheLine` pins the pending side, but no test shows a decided case exactly on the per-person line keeping its stored verdict after `rescore_pending_decisions`. **Fix:** add that test beside `TestRescoreAppliesRulingAOnTheLine` in `test_criteria_storage.py`. *(A - S)*
+
+**Fixed 2026-12-15 (batch 6).** New `test_a_decided_case_on_the_line_keeps_its_stored_verdict` in that class. Four households sit exactly on the line, stored as rejected by the old rule: one told "no" by the real `release_decision`, one with only the release stamp, one with only the status `rejected`, one pending. Today's rule would shortlist each of them; `rescore_pending_decisions` changes the pending one only, and no stored field of the other three moves. Proved it can fail: with the filter in `services/intake.py` changed to all rows, to the status alone, or to the release stamp alone, the test fails each time; restored, green.
 
 ### [TD-796] Topic codes are matched to warnings by position only - low
 
@@ -11679,9 +11683,11 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-declined-ask-then-letter-removed.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** Steps, after submit: the father is paid by cash, with his IC and a support letter; she answers the payslip ask with "I don't have this"; she then removes the letter. The Income card is red, the only reason is for the officer, and nothing in her queue asks for a paper, because a declined ask is never asked again. The officer can raise one by hand. An STR or a payslip is not affected. Fix idea: refuse to remove the last income proof after submit, or ask for a support letter when it goes. Add the test to `TestRemovingTheOnlyIncomePaper`.
 
-### [TD-1030] The guard against a move back to `shortlisted` scans listed doors and fixed patterns only - low
+### [TD-1030] The guard against a move back to `shortlisted` scans listed doors and fixed patterns only - low - FIXED (2026-12-15)
 
 (Was TD-NEW-no-send-back-scan-narrow.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** A `.update(profile_completed_at=None)` in another service would pass `test_no_send_back_to_shortlisted.py`.
+
+**Fixed 2026-12-15 (batch 6).** New class `NoModuleMovesHerBack` in that file reads every API module outside tests and migrations (floor 850 files) as code, not as text patterns. It reports each place that sets, deletes or names in quotes `profile_completed_at` or `requirements_snapshot`, each write of the status `shortlisted` to an existing row, and each status set on an application from a value the source does not spell out. The places found must equal a closed list, `KNOWN_WRITES`, each with its reason; none of them undoes a submission. Proved it can fail: `.update(profile_completed_at=None)`, `.update(status='shortlisted')` and `application.status = SENT_BACK`, each planted in `services/decline.py`, turned it red; so did a scan that finds no file, and one blind to assignments. Limit: a computed status is seen only on the names in `APPLICATION_NAMES` or in an `.update(...)`.
 
 ### [TD-1031] The Academic card reads the newest higher result, not the one that counts - medium
 

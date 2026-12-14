@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: debt batch 6, two tests that were missing or too narrow (2026-12-15, branch td/batch-6, not live)
+
+- Tests only, no product code. TD-795: a case already decided, exactly on the income line, keeps its stored verdict when pending cases are scored again. TD-1030: the guard against a move back to `shortlisted` now reads every API module as code and holds every write of the submission fields to a closed list. Both closed in the register with proof. TD-660 is not done and stays open.
+
 ### test: debt batch 5, five weak tests made strong (2026-12-15, branch td/batch-5, not live)
 
 - Tests and the phone check only, no product code. TD-798: new `test_warning_topics_web.py` fails if any file under `halatuju-web/src` names `warning_topics`. TD-951: the replay link and FIFO tests now run on Windows without a skip, four long test ids are short, and one more Windows-only failure (the `nul` path case) is fixed. TD-791: the criteria editor layout tests check order, role and label, not class names. TD-904: the sandbox index check waits for the first link before reading the list. TD-609: the account menu check (A48) now runs in English, Malay and Tamil, after waiting for the language to arrive. All five closed in the register with proof; no layout fault found.
