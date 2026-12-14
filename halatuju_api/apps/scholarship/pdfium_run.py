@@ -40,6 +40,7 @@ from typing import Optional
 
 from . import pdfium_worker
 from .pdf_doubled_file import pdfium_bytes
+from .pdf_render_reason import PDF_RENDER_BUSY
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +108,14 @@ class _Transient(Exception):
     """A failure that says nothing about the bytes (no slot, no process, a signal we did not send): not kept."""
 
 
+class _Crashed(_Transient):
+    """Ended by a signal that the instance or pdfium's own crash on the bytes may have sent: nobody's clear fault."""
+
+
+#: SIGKILL (not in Windows' ``signal``): no crash sends it, only the instance (out of memory) or a CPU limit.
+_SIGKILL = 9
+
+
 def memo_clear() -> None:
     with _MEMO_LOCK:
         _MEMO.clear()
@@ -131,14 +140,17 @@ def _account(digest: bytes) -> list:
     return row
 
 
-def ask(data: bytes, ops: list, account: Optional[bytes] = None) -> Optional[list]:
+def ask(data: bytes, ops: list, account: Optional[bytes] = None, failed: Optional[list] = None) -> Optional[list]:
     """The answers to ``ops`` (one dict per operation, PNG blob indices replaced by the bytes), or None when the
     child timed out, crashed, exited non-zero or wrote anything that does not parse, or the document has spent its
     budget, or no slot came free within its wait budget. ``account``: the upload whose budget pays when ``data`` is
     pdfium's own copy of it (TD-REBUILD-HIDDEN, `pdf_rebuild_text`); the memo stays keyed on ``data``.
     TD-827 r2: one byte-order mark before '%PDF-' is cut (`cut_bom`), nothing moved, so pdfium reads the bytes as a
     viewer reads the stored file. ``account`` is cut the same way, so the upload and its copy share ONE budget.
-    Item 4 batch 3: a file written twice that `pdf_doubled_file.first_half` reads is handed over as its first half."""
+    Item 4 batch 3: a file written twice that `pdf_doubled_file.first_half` reads is handed over as its first half.
+    ``failed``: a list of the caller's own that receives `PDF_RENDER_BUSY` when None is OUR fault (no slot, no
+    process, out of time); nothing when the child failed on the bytes or either may be to blame."""
+    failed = [] if failed is None else failed
     data = pdfium_bytes(data)
     own = hashlib.sha256(data).digest()
     digest = own if account is None else hashlib.sha256(pdfium_bytes(account)).digest()
@@ -146,6 +158,7 @@ def ask(data: bytes, ops: list, account: Optional[bytes] = None) -> Optional[lis
     with _MEMO_LOCK:
         while True:
             if digest in _SPENT:
+                failed.append(PDF_RENDER_BUSY)
                 return None
             hits = [_MEMO.get(k) for k in keys]
             for k, hit in zip(keys, hits):
@@ -168,6 +181,7 @@ def ask(data: bytes, ops: list, account: Optional[bytes] = None) -> Optional[lis
     if time_left <= 0:
         logger.warning('pdfium budget %s: %.0f s of child time for this document',
                        'held by a running child past the wait budget' if held else 'spent', DOC_BUDGET_S)
+        failed.append(PDF_RENDER_BUSY)
         return None
     used = [0.0]
     try:
@@ -178,8 +192,12 @@ def ask(data: bytes, ops: list, account: Optional[bytes] = None) -> Optional[lis
                 _SPENT[digest] = None
                 while len(_SPENT) > _SPENT_SIZE:
                     _SPENT.popitem(last=False)
+        failed.append(PDF_RENDER_BUSY)
+        return None
+    except _Crashed:
         return None
     except _Transient:
+        failed.append(PDF_RENDER_BUSY)
         return None
     finally:
         with _MEMO_LOCK:
@@ -348,7 +366,7 @@ def _watch(proc, payload: bytes, timeout: float, n_ops: int, max_blobs: int) -> 
         # Round 10: checked FIRST. A signal we did not send (the instance's OOM killer) says nothing about the
         # bytes, whatever the child wrote before it (usually nothing: its output then does not parse).
         logger.warning('pdfium child killed by signal %s', -proc.returncode)
-        raise _Transient
+        raise _Transient if proc.returncode == -_SIGKILL else _Crashed
     if proc.returncode == pdfium_worker.OUT_OF_MEMORY:
         logger.warning('pdfium child out of memory (address space capped at its size + %d MiB)',
                        MEMORY_LIMIT_BYTES >> 20)

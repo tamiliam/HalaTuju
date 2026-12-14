@@ -15,6 +15,7 @@ import logging
 from typing import Optional
 
 from . import pdf_render_check, pdfium_run, pdfium_worker
+from .pdf_render_reason import refusal_code
 
 #: The renders log under ``pdf_pages``' logger, as before the move (log filters and tests name it).
 logger = logging.getLogger(f'{__package__}.pdf_pages')
@@ -39,19 +40,26 @@ def _scale_args() -> list:
     return [RASTER_DPI, MAX_RASTER_SIDE_PX, MAX_PAGE_SIDE_PT]
 
 
-def _checked(data: bytes, pick) -> 'pdf_render_check.Route':
+def _checked(data: bytes, pick, reason_out: Optional[list] = None) -> 'pdf_render_check.Route':
     """The route of the pages ``pick(count)`` names to pdfium (`pdf_render_check.render_route`; fix round 7, since
     round 8 a cheap pre-filter, the child's timeout is the safety line): the upload as it is, pdfium's own copy of a
-    file refused only for being saved again (TD-952; the copy passed the whole gate), or refused (logged)."""
-    route = pdf_render_check.render_route(data, pick)
+    file refused only for being saved again (TD-952; the copy passed the whole gate), or refused (logged; its
+    closed code, if any, put in ``reason_out``: `pdf_render_reason`)."""
+    if reason_out is None:
+        route = pdf_render_check.render_route(data, pick)
+    else:
+        route = pdf_render_check.render_route(data, pick, reason_out)
     if route.kind == pdf_render_check.REFUSED:
         logger.warning('PDF render refused: %s', route.reason)
+        code = refusal_code(route.reason)
+        if reason_out is not None and code:
+            reason_out.append(code)
     elif route.kind == pdf_render_check.COPY:
         logger.warning('PDF rendered from pdfium copy (saved again, TD-952): %s', route.reason)
     return route
 
 
-def _render(data: bytes, pages: list, n: int, account=None) -> list:
+def _render(data: bytes, pages: list, n: int, account=None, reason_out: Optional[list] = None) -> list:
     """The PNGs of ``pages``, in order, each page rendered by its OWN pdfium child (2026-11-21), ending at the first
     page that fails or whose box is out of bounds (logged); [] when page 1 of ``pages`` fails.
 
@@ -61,8 +69,11 @@ def _render(data: bytes, pages: list, n: int, account=None) -> list:
     (`pdfium_run.DOC_BUDGET_S`), so N pages never get N x `pdfium_run.TIMEOUT_S`. The first call also asks the page
     count (`pdf_page_count` then spawns nothing), and page 1's call is the same question `pdf_first_page_png` asks,
     so the two readers share one child through `pdfium_run`'s memo. ``account``: the upload, when ``data`` is
-    pdfium's copy of it (TD-952): the copy's children are charged to the upload's one budget."""
+    pdfium's copy of it (TD-952): the copy's children are charged to the upload's one budget. ``reason_out``: as
+    `pdfium_run.ask`'s ``failed``."""
     out, pay = [], ({} if account is None else {'account': account})
+    if reason_out is not None:
+        pay['failed'] = reason_out
     for k, i in enumerate(pages):
         ops = [{'op': 'render', 'pages': [i], 'count': n, 'scale': _scale_args()}]
         answer = pdfium_run.ask(data, ops + [{'op': 'count'}] if k == 0 else ops, **pay)
@@ -74,14 +85,16 @@ def _render(data: bytes, pages: list, n: int, account=None) -> list:
     return out
 
 
-def pdf_first_page_png(data: bytes) -> Optional[bytes]:
+def pdf_first_page_png(data: bytes, reason_out: Optional[list] = None) -> Optional[bytes]:
     """Rasterise page 1 of a PDF to PNG bytes (~200 DPI, within the pixel budget above). None on
     failure / an absurd page box / a page `pdf_render_check` refuses / a pdfium child that fails or runs
-    past its time limit (the caller's "cannot read" path). Page 1 only — bounds the Vision cost to 1 unit per doc."""
-    route = _checked(data, lambda n: [0])
+    past its time limit (the caller's "cannot read" path). Page 1 only — bounds the Vision cost to 1 unit per doc.
+    ``reason_out``: an empty list of the caller's own that receives at most one closed code saying why the answer is
+    None (`pdf_render_reason.CODES`); still empty when no code fits."""
+    route = _checked(data, lambda n: [0], reason_out)
     if route.count <= 0:
         return None
-    pngs = _render(route.source, [0], route.count, route.account)
+    pngs = _render(route.source, [0], route.count, route.account, reason_out)
     return pngs[0] if pngs else None
 
 
