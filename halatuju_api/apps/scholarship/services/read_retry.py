@@ -140,7 +140,8 @@ def _kept_out_busy_ics(now, limit):
     """Audit fix 1.1b: in the room left, second ICs judged against an older live one while our renderer was too busy to
     open them, and so kept out: still busy, or begun busy and failed on our side since (`BEGAN_BUSY`), or read but for
     the second opinion we owe. Uploaded within the window, least recently tried first. The rules are those of
-    `_kept_out_documents`: the older copy still holds the slot, no newer upload was decided, the case is not decided.
+    `_kept_out_documents`: the older copy still holds the slot, no newer upload was decided (for that person, whatever
+    request it answered), the case is not decided.
     No other replaced copy is picked, nor one the upload's sample check marked."""
     if limit <= 0:
         return []
@@ -152,8 +153,7 @@ def _kept_out_busy_ics(now, limit):
         rows = (ApplicantDocument.objects
                 .filter(Q(vision_error=PDF_RENDER_BUSY) | Q(vision_fields__has_key=BEGAN_BUSY),
                         ~Exists(newer_decided_uploads(OuterRef('application_id'), OuterRef('doc_type'),
-                                                      OuterRef('household_member'), OuterRef('request_code'),
-                                                      OuterRef('id'))),
+                                                      OuterRef('household_member'), None, OuterRef('id'))),
                         doc_type__in=('ic', 'parent_ic'), uploaded_at__gte=now - SERVICE_RETRY_WINDOW,
                         superseded_at__isnull=False, superseded_by_id__lt=F('id'),
                         superseded_by__superseded_at__isnull=True, read_plan__staged=True)
@@ -357,11 +357,17 @@ def approval_cursor_save(reached, stopped):
         logger.exception('approval cursor not saved; the next run restarts at the oldest')
 
 
+def _stamp(doc, fields) -> bool:
+    """Write ``fields`` of ``doc`` before its paid read. False when the row is gone: the student removed the document
+    after the sweep picked it, so it must not be read. An UPDATE, so the check and the write are one step."""
+    return bool(ApplicantDocument.objects.filter(pk=doc.pk).update(**{f: getattr(doc, f) for f in fields}))
+
+
 def _reread_ic(doc):
     """TD-390: re-run the MyKad read (Vision OCR + the second opinion). Stamps the run time BEFORE
     reading so a killed read moves to the back of the queue; `vision.run_vision_for_document` never
     lets a failed second opinion replace a read one already completed. Returns the second opinion's
-    error while it is still owed, else the read's own error ('' when it recovered).
+    error while it is still owed, else the read's own error ('' when it recovered), or None for a removed row.
 
     An IC that read NOTHING also carries the marker of ``reprocess_sweep`` while it is read: a read that kills
     the process leaves it there, and ``_unread_ics`` does not pick it again. ``BEGAN_BUSY`` is stamped with it, or
@@ -385,7 +391,8 @@ def _reread_ic(doc):
     if busy != (BEGAN_BUSY in held):
         doc.vision_fields = {k: v for k, v in held.items() if k != BEGAN_BUSY} | ({BEGAN_BUSY: True} if busy else {})
         stamped.append('vision_fields')
-    doc.save(update_fields=stamped)
+    if not _stamp(doc, stamped):
+        return None
     try:
         result = run_vision_for_document(doc)
     except Exception:
@@ -398,7 +405,7 @@ def _reread_ic(doc):
 
 def _reread(doc):
     """Re-read one document through the Re-run core; return the error the new read stored ('' when
-    it recovered). Stamps the window and the read time BEFORE reading."""
+    it recovered), or None when the row is gone. Stamps the window and the read time BEFORE reading."""
     if doc.doc_type in ('ic', 'parent_ic'):
         return _reread_ic(doc)
     from ..reextract import reextract_document
@@ -406,7 +413,8 @@ def _reread(doc):
     until = doc.vision_fields.get(RETRY_UNTIL) or int((now + SERVICE_RETRY_WINDOW).timestamp())
     doc.vision_fields = {**doc.vision_fields, RETRY_UNTIL: until, APPROVAL_TRIED: int(now.timestamp())}
     doc.vision_fields_run_at = now
-    doc.save(update_fields=['vision_fields', 'vision_fields_run_at'])
+    if not _stamp(doc, ['vision_fields', 'vision_fields_run_at']):
+        return None
     # A2.8a review: a kept-out copy's re-read runs the upload read's reslot step too; a live deferred copy
     # and an approval re-read are not reslotted (re-check), as before.
     reextract_document(doc, reslot=doc.superseded_at is not None)
@@ -446,6 +454,8 @@ def run_service_retries(docs, deadline=None, out=None):
         except Exception:               # one document must not stop the sweep
             logger.exception('service-error re-read failed for document %s', doc.id)
             err = 'reprocess_failed'
+        if err is None:                 # removed since it was picked: nothing was read
+            continue
         _judge_if_kept_out(doc, err)
         if err:
             errored += 1

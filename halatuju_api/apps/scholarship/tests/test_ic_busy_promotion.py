@@ -57,13 +57,20 @@ class _Slot(BusyUpload):
             application=app, doc_type=kind, household_member=member if kind == 'parent_ic' else '',
             superseded_at__isnull=True).values_list('pk', flat=True))
 
-    def _kept_out(self, kind='parent_ic', app=None, **kw):
-        """A good live card and the busy copy it kept out."""
+    def _kept_out(self, kind='parent_ic', app=None, asked=False, **kw):
+        """A good live card and the busy copy it kept out. ``asked``: an officer asked for a new card in between, and
+        the busy copy answers that request."""
         app = app or self._app()
         good = self._upload(app, kind, **self._good(kind))
+        if asked:
+            self._ask(app, kind)
+            kw['request_code'] = 'officer_1'
         busy = self._upload(app, kind, **BUSY, **kw)
         self.assertEqual((self._live(app, kind), busy.superseded_by_id), ([good.pk], good.pk))
         return app, good, busy
+
+    def _questions(self, app):
+        return sorted(app.resolution_items.values_list('code', 'status', 'params'), key=lambda row: row[0])
 
     def _ask(self, app, kind, code='officer_1', **kw):
         return ResolutionItem.objects.create(application=app, code=code, kind='doc', doc_type=kind,
@@ -129,11 +136,9 @@ class TheSweep(_Slot):
     def test_a_good_read_takes_the_slot_and_answers_the_question(self):
         for kind in KINDS:
             with self.subTest(kind):
-                app = self._app()
-                ask = self._ask(app, kind)
-                app, good, busy = self._kept_out(kind, app, request_code='officer_1')
-                ask.refresh_from_db()
-                self.assertEqual(ask.status, 'open')
+                app, good, busy = self._kept_out(kind, asked=True)
+                ask = app.resolution_items.get(code='officer_1')
+                self.assertEqual(ask.status, 'open')                        # a busy copy answers nothing
                 self._sweep(**self._good(kind))
                 for row in (good, busy, ask):
                     row.refresh_from_db()
@@ -146,15 +151,29 @@ class TheSweep(_Slot):
         for kind in KINDS:
             for how in (BLANK, {'code': PDF_GATE_REFUSED}):
                 with self.subTest(kind=kind, how=sorted(how)):
-                    app = self._app()
-                    self._ask(app, kind)
-                    app, good, busy = self._kept_out(kind, app, request_code='officer_1')
-                    before = set(app.resolution_items.values_list('code', 'status'))
+                    app, good, busy = self._kept_out(kind, asked=True)
+                    before = self._questions(app)
                     self._sweep(**how)
+                    busy.refresh_from_db()
+                    self.assertNotEqual(busy.vision_error, PDF_RENDER_BUSY)     # it was read
                     self.assertEqual(self._live(app, kind), [good.pk])
-                    self.assertEqual(set(app.resolution_items.values_list('code', 'status')), before)
-                    self.assertIn(('officer_1', 'open'), before)
+                    self.assertEqual(self._questions(app), before)
+                    self.assertIn(('officer_1', 'open'), {(code, status) for code, status, _params in before})
                     self.assertEqual(self._picked(), [])
+
+    def test_a_good_read_that_is_not_better_leaves_the_question(self):
+        """It reads well, but the live card ranks higher."""
+        for kind in KINDS:
+            with self.subTest(kind):
+                app, good, busy = self._kept_out(kind, asked=True)
+                before = self._questions(app)
+                with mock.patch('apps.scholarship.promotion.doc_quality', side_effect=lambda d: int(d.pk == good.pk)):
+                    self._sweep(**self._good(kind))
+                busy.refresh_from_db()
+                self.assertEqual(busy.vision_name, good.vision_name)
+                self.assertEqual(self._live(app, kind), [good.pk])
+                self.assertEqual(self._questions(app), before)
+                self.assertIn(('officer_1', 'open'), {(code, status) for code, status, _params in before})
 
     def test_after_72_hours_it_is_settled_and_stays_out(self):
         for kind in KINDS:
@@ -184,6 +203,24 @@ class TheSweep(_Slot):
                     self.assertEqual(self._live(app, kind), [newer.pk])
                     ApplicantDocument.objects.all().delete()
 
+    def test_a_newer_upload_for_another_request_counts_too(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                app = self._app()
+                good = self._upload(app, kind, request_code='officer_1', **self._good(kind))
+                busy = self._upload(app, kind, request_code='officer_1', **BUSY)
+                self.assertEqual(self._picked(), [busy.pk])
+                newer = self._upload(app, kind, **self._good(kind))         # sent without a request: a slot of its own
+                self.assertEqual(self._picked(), [])
+                self._reread(busy, **self._good(kind))
+                self.assertEqual(set(self._live(app, kind)), {good.pk, newer.pk})
+
+    def test_a_case_decided_while_the_sweep_read_is_left_alone(self):
+        app, good, busy = self._kept_out()
+        type(app).objects.filter(pk=app.pk).update(status='recommended')
+        self._reread(busy, **self._good('parent_ic'))
+        self.assertEqual(self._live(app), [good.pk])
+
     def test_an_ordinary_replaced_document_is_not_picked(self):
         for kind in KINDS:
             with self.subTest(kind):
@@ -208,9 +245,13 @@ class TheSweep(_Slot):
 
     def test_a_removed_copy_is_never_touched(self):
         app, good, busy = self._kept_out()
+        before = self._questions(app)
         ApplicantDocument.objects.filter(pk=busy.pk).delete()
-        self._reread(busy, **self._good('parent_ic'))
+        with mock.patch(V + 'run_vision_for_document') as read:
+            self._reread(busy, **self._good('parent_ic'))
+        read.assert_not_called()                                            # and it costs nothing
         self.assertEqual(self._live(app), [good.pk])
+        self.assertEqual(self._questions(app), before)
         self.assertFalse(ApplicantDocument.objects.filter(~Q(doc_type='salary_slip'), application=app)
                          .exclude(pk=good.pk).exists())
 
@@ -258,15 +299,23 @@ class AnotherPerson(_Slot):
         ask.refresh_from_db()
         self.assertEqual((self._live(app), self._live(app, member='mother'), ask.status), ([busy.pk], [hers.pk], 'open'))
 
-    def test_a_copy_that_turns_out_to_be_hers_goes_to_her_slot_only(self):
+    def test_a_copy_that_turns_out_to_be_hers_stays_kept_out(self):
+        """Lead ruling: it is not moved to her. It takes nobody's slot and answers nobody's question."""
         for when in ('none', 'older', 'newer'):
             with self.subTest(when):
                 app = self._app()
-                hers = self._upload(app, 'parent_ic', member='mother', **MOTHERS_CARD) if when == 'older' else None
-                app, good, busy = self._kept_out(app=app)
+                hers = []
+                if when == 'older':
+                    hers = [self._upload(app, 'parent_ic', member='mother', **MOTHERS_CARD).pk]
+                app, good, busy = self._kept_out(app=app, asked=True)
+                self._ask(app, 'parent_ic', UNREADABLE, source='system', params={'members': ['mother']})
+                before = self._questions(app)
                 if when == 'newer':
-                    hers = self._upload(app, 'parent_ic', member='mother', **MOTHERS_CARD)
-                    self._half_read(hers)
+                    hers = [self._upload(app, 'parent_ic', member='mother', **MOTHERS_CARD).pk]
+                    before = self._questions(app)
                 self._reread(busy, **MOTHERS_CARD)
-                self.assertEqual(self._live(app), [good.pk])
-                self.assertEqual(self._live(app, member='mother'), [hers.pk if when == 'newer' else busy.pk])
+                busy.refresh_from_db()
+                self.assertEqual((busy.vision_name, busy.household_member), (MOTHER, 'father'))     # read, not moved
+                self.assertEqual((busy.superseded_by_id, self._live(app)), (good.pk, [good.pk]))
+                self.assertEqual(self._live(app, member='mother'), hers)
+                self.assertEqual(self._questions(app), before)

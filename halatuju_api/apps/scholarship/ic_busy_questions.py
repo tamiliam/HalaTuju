@@ -76,8 +76,8 @@ def after_busy_read(doc_id):
     (``upload_read.judge``), on the row as it is now. A good read closes the open questions about that person; a bad
     one leaves her asked. A Google failure closes them, as it does on an upload: the busy mark is gone, so nothing
     would come back to an officer's question. Nothing for a replaced or removed copy, or one still busy: a copy that was
-    kept out takes these two steps in ``upload_read.judge``, after it has taken the slot. The caller
-    has checked that it was busy. Never raises: the read is already stored."""
+    kept out comes here once it has taken the slot (``upload_read._judge_late_ic``). The caller has checked that it was
+    busy. Never raises: the read is already stored."""
     from django.db import transaction
     from .models import ApplicantDocument
     from .resolution import resolve_doc_items_for_upload, sync_resolution_items

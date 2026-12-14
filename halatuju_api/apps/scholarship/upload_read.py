@@ -215,10 +215,9 @@ def _tag_guard_member(app, doc):
     return derived if derived and derived != tag else ''
 
 
-def judge(app, doc, *, staged, stale_ids, existing_live, this_person_only=False):
+def judge(app, doc, *, staged, stale_ids, existing_live):
     """Decide the slot of a document that HAS been read: the tag guard, JUDGE → PROMOTE, the dedupe,
-    the resolution sync, the offer autofill and the re-ask notes. Returns the upload's response body.
-    ``this_person_only``: an IC read late answers no question that names another person (1.1b)."""
+    the resolution sync, the offer autofill and the re-ask notes. Returns the upload's response body."""
     from django.conf import settings as _settings
     from . import slot_writes
     from .serializers import ApplicantDocumentSerializer
@@ -329,7 +328,7 @@ def judge(app, doc, *, staged, stale_ids, existing_live, this_person_only=False)
     # Action Centre (post-submit): a clean upload also clears its OFFICER doc task,
     # and the returned verdict tells the frontend whether to surface Cikgu Gopal's
     # advice (mismatch/unreadable) or treat the task as done (ok).
-    match_verdict = resolve_doc_items_for_upload(app, doc, this_person_only=this_person_only)
+    match_verdict = resolve_doc_items_for_upload(app, doc)
     # Human-aware re-ask (#83, owner 2026-07-08): students routinely re-send the SAME file, or a
     # different-but-still-wrong one, without following the request's instruction. When this
     # upload leaves its doc-request OPEN, stamp the attempt on the item so the Action Centre
@@ -366,10 +365,11 @@ def _finish_read(doc_id, token, state=''):
 def newer_decided_uploads(application_id, doc_type, household_member, request_code, after_id):
     """The NEWER uploads in a slot whose read has already finished — the one definition
     `_newer_upload_decided` asks of a row and the sweep's kept-out query asks with ``OuterRef``s
-    (A2.8a re-check), so the two can never disagree."""
-    return ApplicantDocument.objects.filter(
+    (A2.8a re-check), so the two can never disagree. ``request_code`` None: whatever request it answered (1.1b)."""
+    rows = ApplicantDocument.objects.filter(
         application_id=application_id, doc_type=doc_type, household_member=household_member,
-        request_code=request_code, id__gt=after_id).exclude(read_state=PENDING)
+        id__gt=after_id).exclude(read_state=PENDING)
+    return rows if request_code is None else rows.filter(request_code=request_code)
 
 
 def _newer_upload_decided(doc, doc_type=None):
@@ -430,27 +430,49 @@ def judge_reread_copy(doc):
     was reading, or the older live copy no longer holding the slot, means the copy is not kept out by
     our outage any more: it is left as it is, so it can never push a newer decision out. A copy the
     re-read reslotted (salary_slip → epf) is asked of BOTH slots: its new one and its keeper's.
-    Audit fix 1.1b: an IC too (``read_retry._kept_out_busy_ics``). One whose name turns out to be ANOTHER member's is
-    filed under that member and judged in that slot only, so the card it was sent against is not touched."""
-    doc = ApplicantDocument.objects.select_related('application', 'superseded_by').get(pk=doc.pk)
+    Audit fix 1.1b: an IC (``read_retry._kept_out_busy_ics``) takes the slot or changes nothing (``_judge_late_ic``)."""
+    doc = ApplicantDocument.objects.select_related('application', 'superseded_by').filter(pk=doc.pk).first()
+    if doc is None:                                   # removed since the sweep picked it
+        return None
     keeper = doc.superseded_by
     if (doc.superseded_at is None or keeper is None or keeper.id > doc.id or keeper.superseded_at is not None
             or _newer_upload_decided_in_either_slot(doc, keeper)):
         logger.info('AUDIT upload_rejudge_skipped doc=%s app=%s', doc.id, doc.application_id)
         return None
-    plan_ids = (doc.read_plan or {}).get('stale_ids') or []
-    member = _tag_guard_member(doc.application, doc) if doc.doc_type == 'parent_ic' else ''
-    if member:
-        if newer_decided_uploads(doc.application_id, doc.doc_type, member, doc.request_code, doc.id).exists():
-            logger.info('AUDIT upload_rejudge_skipped doc=%s app=%s', doc.id, doc.application_id)
-            return None
-        if (doc.household_member or '').strip():      # a blank tag is filled by ``judge``, as on an upload
-            doc.household_member, plan_ids = member, []
-            doc.save(update_fields=['household_member'])
-    stale_ids, existing_live = _slot_now(doc, plan_ids)
+    if doc.doc_type in ('ic', 'parent_ic'):
+        return _judge_late_ic(doc)
+    plan = doc.read_plan or {}
+    stale_ids, existing_live = _slot_now(doc, plan.get('stale_ids') or [])
     logger.info('AUDIT upload_rejudged doc=%s app=%s', doc.id, doc.application_id)
-    return judge(doc.application, doc, staged=True, stale_ids=stale_ids, existing_live=existing_live,
-                 this_person_only=doc.doc_type in ('ic', 'parent_ic'))
+    return judge(doc.application, doc, staged=True, stale_ids=stale_ids, existing_live=existing_live)
+
+
+def _judge_late_ic(doc):
+    """Audit fix 1.1b: a kept-out IC our renderer was too busy to open has now been read. The upload's own rule
+    (``_usable``, ``promotion.should_promote``) and its own swap. When it takes the slot, the open questions about that
+    person are answered. When it does not, nothing changes: the live card stays, and no question is closed, counted as
+    a failed try or flagged, since the student sent nothing new. Also left kept out: a copy the tag guard would file
+    under ANOTHER member (lead ruling: it is not moved), one with ANY newer decided upload for that person, whatever
+    request it answered, and one on a case decided since. Returns None, as a skipped copy does."""
+    from . import promotion, slot_writes
+    from .family import DECIDED_STATUSES
+    from .ic_busy_questions import after_busy_read
+    from .income_route_follow import follow_documents
+    app = doc.application
+    stale_ids, live = _slot_now(doc, (doc.read_plan or {}).get('stale_ids') or [])
+    if (app.status in DECIDED_STATUSES or _tag_guard_member(app, doc)
+            or newer_decided_uploads(app.pk, doc.doc_type, doc.household_member, None, doc.id).exists()
+            or not promotion.should_promote(doc, live, usable=_usable(doc))
+            or not slot_writes.promote_into_slot(app, doc, stale_ids)):
+        logger.info('AUDIT late_ic_kept_out doc=%s app=%s', doc.id, app.id)
+        return None
+    logger.info('AUDIT late_ic_promoted doc=%s app=%s', doc.id, app.id)
+    doc.refresh_from_db()
+    if doc.doc_type == 'ic':
+        _align_name_after_promotion(doc)
+    follow_documents(app, doc.doc_type)
+    after_busy_read(doc.pk)
+    return None
 
 
 def _str_names_a_stranger(doc):
