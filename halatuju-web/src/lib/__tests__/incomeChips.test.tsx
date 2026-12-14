@@ -6,7 +6,7 @@
  * - `close` reads amber in factStatus;
  * - every income reason word exists in en, ms and ta, and carries no B40;
  * - the drawer draws the SERVED chips (Chip Sprint 9 B1: it has no fallback rules left), and the plain values;
- * - the slip's Date follows the engine's limit and is never red;
+ * - the slip's served Date chip is drawn as served (the date rule itself is the server's);
  * - every student action line has words (the chips themselves are served: student-chip-parity). All values are invented.
  */
 import { render } from '@testing-library/react'
@@ -14,7 +14,7 @@ import en from '@/messages/en.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
 import { factStatus } from '@/lib/cockpitDocFacts'
-import { INCOME_DOC_CURRENT_MONTHS, parseBillingMonth, slipDateStatus } from '@/lib/incomeChecks'
+import { INCOME_DOC_CURRENT_MONTHS } from '@/lib/incomeChecks'
 import { incomeActionKey } from '@/lib/incomeStudentChips'
 import { IncomeProofChecklist } from '@/components/ScholarshipDocuments/checklists'
 import type { ApplicantDocument } from '@/lib/api'
@@ -88,26 +88,9 @@ describe('the income chip line in the drawer', () => {
 })
 
 describe('the slip Date', () => {
-  const today = new Date(2030, 5, 15)
-  test('follows the engine limit and is never red', () => {
-    expect(slipDateStatus('06/2030', today)[0]).toBe('verified')
-    expect(slipDateStatus('Mac 2030', today)[0]).toBe('verified')
-    expect(slipDateStatus('Feb 2030', today)).toEqual(['partial', 'older'])
-    expect(slipDateStatus('2030-07', today)[0]).toBe('verified')
-    for (const p of ['Jan 2001', '', 'bulan lepas', '13/2030']) expect(slipDateStatus(p, today)[0]).toBe('partial')
-  })
-  test('TD-806: more than a month after the upload is amber future; no upload stamp = age alone', () => {
+  test('TD-806: a future-dated slip is drawn from the served chip (amber, we-check line)', () => {
+    // The date rule is the server's (`slip_date_status`, reason 'future'; pinned by the Python student chip tests).
     const up = '2030-06-10T09:00:00+08:00'
-    expect(slipDateStatus('Ogo 2030', today, up)).toEqual(['partial', 'future'])
-    expect(slipDateStatus('Okt 2099', today, up)).toEqual(['partial', 'future'])
-    expect(slipDateStatus('Jul 2030', today, up)).toEqual(['verified', 'current'])
-    expect(slipDateStatus('Feb 2031', today, '2030-12-01')).toEqual(['partial', 'future'])
-    expect(slipDateStatus('Jan 2001', today, up)).toEqual(['partial', 'older'])
-    for (const u of [undefined, null, '', 'yesterday', 20300610, '2030-13-01']) {
-      expect(slipDateStatus('Okt 2099', today, u)).toEqual(['verified', 'current'])
-    }
-    // The student screen draws the served future-date chip (amber, we-check line); the server rule is
-    // pinned by the Python student chip tests (`slip_date_status`, reason 'future').
     const d = { id: 3, doc_type: 'salary_slip', uploaded_at: up, income_proof_check: { name_status: 'match', nric_status: 'no_ref',
       points: [{ key: 'period', value: 'Okt 2099' }] },
       chips: [{ key: 'date', status: 'partial', state: 'amber', student_action: 'we_check', reason: 'future', kind: 'fact',
@@ -115,12 +98,6 @@ describe('the slip Date', () => {
     const { container } = render(<IncomeProofChecklist doc={d as unknown as ApplicantDocument} t={t} />)
     expect(container.querySelector('[data-chip="amber"]')).not.toBeNull()
     expect(container.querySelector('[data-chip-action="we_check"]')).not.toBeNull()
-  })
-  test('the month parser follows the engine', () => {
-    expect(parseBillingMonth('Okt 2026')).toEqual([2026, 10])
-    expect(parseBillingMonth('5/2026')).toEqual([2026, 5])
-    expect(parseBillingMonth('2026.11')).toEqual([2026, 11])
-    expect(parseBillingMonth('2026')).toBeNull()
   })
 })
 

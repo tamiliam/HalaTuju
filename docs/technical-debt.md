@@ -10170,9 +10170,11 @@ Repro (local scratchpad, not in git): `scratchpad/td702_review/attack.py <shortl
 **Closed 2026-12-15.** Checked: no caller in the api, the web, the management commands or any string. Deleted `qc_checked_counts` and its two helpers `_block` and `_finish_checked` from `apps/scholarship/second_look.py`, and `test_the_counts` from `tests/test_second_look.py`. The test that proved a garbage or unknown stored answer counts as not checked (`test_old_rows_and_bad_stored_values_count_as_not_checked`) was kept and now runs against `reviewer_counts`, which uses the same `walk()`.
 **Raised in the F4 sprint (see CHANGELOG).** After the card dropped the "Checked by the QC" table, the counter is used only by `test_second_look.py`. **Fix:** remove it with its test, or reuse it. *(A - S)*
 
-### [TD-739] Web: `verdictReliability` and `OverrideSummary` have no live caller - low
+### [TD-739] Web: `verdictReliability` and `OverrideSummary` have no live caller - low - FIXED (2026-12-15)
 
 **Raised in the F4b sprint (see CHANGELOG).** Once the card was rewritten, only `officerCockpit.test.ts` uses `verdictReliability` and the override summary type. **Fix:** delete them with their tests, or bring them back into a card. *(A - S)*
+
+**Fixed 2026-12-15 (batch 3).** Searched `src/`, `mobile-check/`, `scripts/`, `e2e/` and the barrels (`officerCockpit.ts`, `admin-api.ts`): the only users were `officerCockpit.test.ts` and the type re-export. Deleted `verdictReliability`, `Reliability`, `FactReliability`, `RELIABILITY_FACTS`, `OverrideSummary` (and its re-export) and the six tests for them; the rest of `cockpitVerdict.ts` is untouched.
 
 ### [TD-758] OCR-13: the UPSI, UUM, UiTM and UM lanes have owner words but no page-1 reader - medium
 
@@ -10606,9 +10608,11 @@ Sol's Malay and Tamil read. *(C - S)*
 **Raised 2026-11-29 (chip standard S4 review, r3).** The STR name can match one parent while the IC No matches the other. The panel shows the name-matched parent's IC, so the IC No on screen differs from the STR while the IC No chip is green. The engine does not serve which member the number matched. Display only; no verdict moves. **Fix:** serve the number-matched member from the engine (OCR track, engine change), or show both cards in the panel. *(A-S)*
 - **FIXED (2026-12-01, chip-fu-api)** Web display only (`lib/strPanel.ts`, no engine change): when the IC No chip is green but the checked member's card does not carry the page's number, the Checks panel lists the other members' cards after it (the number-matched one alone when exactly one carries it); jest in strChecksPanel.test.tsx.
 
-### [TD-810] officerCockpit.test.ts is 1769 lines - low
+### [TD-810] officerCockpit.test.ts is 1769 lines - low - FIXED (2026-12-15)
 
 **Raised 2026-11-29 (chip standard S4 review, builder).** `halatuju-web/src/lib/__tests__/officerCockpit.test.ts` is far over the 600-line rule, and each chip sprint adds to it. **Fix:** split it by document family (bills, income, STR, academic, pathway, identity) with no test change. *(W-S)*
+
+**Fixed 2026-12-15 (batch 3).** After TD-908 and TD-739 had removed their tests (1,441 lines left), the file was split by topic into `officerCockpit.test.ts` (205), `officerCockpitDocumentFacts.test.ts` (386), `officerCockpitIncome.test.ts` (367) and `officerCockpitGates.test.ts` (452), with the shared builders in `src/test/officerCockpitFixtures.ts`. Moves only: the sorted list of 144 full test names from `jest --json` is identical before and after, and a line-by-line comparison shows only import and `export` lines differ. No ledger, guard or doc named the old file.
 
 ### [TD-811] The STR and income Checks panels share income-named lazy blocks - low - FIXED (2026-12-01)
 
@@ -11163,13 +11167,19 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-04 (chip arc close, after the profile ticks switched to the served chips, 602e4e5de).** In `halatuju-web/src/lib/cockpitDocFacts.ts`, `documentFacts` is read in production code only by the old-rule helper in `fieldVerification.ts` that the `parentName` tick uses (line 86), plus `strFact` (a test) and `utilityBillValues` (used by `billChecks.ts`, which stays). Everything else in the file (the per-type fact builders and their small helpers) has no other reader. **Fix:** keep what `parentName`, `billChecks.ts` and the tests need; delete the rest in one change with its tests; or move `parentName` onto the served chips (an owner decision, Doc 7 tick (c)) and delete the whole fact layer. *(Chip arc close)*
 
-### [TD-909] `supportFacts` (income_support_doc) is read by no profile tick - low
+**Part done (2026-12-15, batch 3).** Deleted the branches no tick and no test helper reaches: `offer_letter`, `birth_certificate` / `guardianship_letter`, `semester_result` and `income_support_doc` (with `semesterCgpaFact`, and `supportFacts` / TD-909 in `incomeChecks.ts`), plus the tests that existed only for them in `officerCockpit.test.ts`. Proof: `documentFacts` has one product caller, `factVerifiedOldRule` in `fieldVerification.ts`, which asks `parent_ic` for `name`; `fieldVerification.test.ts` and `doc-chip-parity-ticks.test.ts` build chips from `documentFacts` only for ic, results_slip, higher_results, parent_ic, str, bills and school_leaving_cert. **Still open:** those seven branches stay while those two tests use them as a helper; they go when `parentName` moves onto the served chips (owner decision, Doc 7 tick (c)) or the two tests get their own helper. `offerFacts.ts` now has no caller at all and `relationshipChips.ts` only tests (other owner, left alone).
+
+### [TD-909] `supportFacts` (income_support_doc) is read by no profile tick - low - FIXED (2026-12-15)
 
 **Raised 2026-12-04 (chip arc close).** `supportFacts` in `halatuju-web/src/lib/incomeChecks.ts` is called only from `documentFacts` (`cockpitDocFacts.ts:272`), and no tick reads an income-support document. It goes with TD-908: delete it when `documentFacts` is shrunk. *(Chip arc close)*
 
-### [TD-910] `slipDateStatus` and the date helpers in `incomeChecks.ts` are read only by tests - low
+**Fixed 2026-12-15 (batch 3).** `f64777307` deleted `supportFacts` from `incomeChecks.ts` and the `income_support_doc` branch from `documentFacts`. Proof: a search of the web app, the API and the docs for `supportFacts` finds only this register and the changelog; `cockpitDocFacts.ts` and `officerCockpit.ts` no longer name `income_support_doc`; `documentFacts` has one product caller (`factVerifiedOldRule`, which asks `parent_ic` for `name`), so no tick read an income-support document. The income-support document still shows its served chips in the drawer (`CARD_CHIP_DOC_TYPES`), which do not use `documentFacts`.
+
+### [TD-910] `slipDateStatus` and the date helpers in `incomeChecks.ts` are read only by tests - low - FIXED (2026-12-15)
 
 **Raised 2026-12-04 (chip arc close, after Clean 2).** `slipDateStatus`, `parseBillingMonth` and `INCOME_DOC_CURRENT_MONTHS` have no screen caller; the file's own header says it is kept for its pinned tests (`lib/__tests__/incomeChips.test.tsx`). The server owns the date rule. **Fix:** delete them with those tests, after a check that nothing else imports them. Can go with TD-908. *(Chip arc close)*
+
+**Fixed 2026-12-15 (batch 3).** Searched `src/`, `mobile-check/`, `scripts/`, `e2e/` and the docs: `slipDateStatus` and `parseBillingMonth` were read only by `incomeChips.test.tsx`. Deleted both with their helpers (`SLIP_FUTURE_MONTHS`, `uploadMonth`, the month tables) and their three tests; the live part of that file (the student screen draws the served future-date chip) stays. `INCOME_DOC_CURRENT_MONTHS` stays (the manual, `incomePanel.ts` and two tests read it).
 
 ### [TD-911] The read-only tick dry run lives only on an unlanded branch - low (record only) - CLOSED (accepted 2026-12-14, owner)
 

@@ -7,9 +7,6 @@
  */
 
 import { higherResultsFacts, slipHigherFacts } from '@/lib/higherResultsFacts'
-import { offerFacts } from '@/lib/offerFacts'
-import { relationshipChips } from '@/lib/relationshipChips'
-import { supportFacts } from '@/lib/incomeChecks'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 
 // ── Per-document verification facts (Sprint 2 redesign) ──────────────────────
@@ -76,17 +73,6 @@ const STR_YEAR: Record<string, FactStatus> = {
 export const strFact = (table: 'status' | 'year', s: unknown): FactStatus => {
   const t = table === 'status' ? STR_STATUS : STR_YEAR
   return typeof s === 'string' && Object.hasOwn(t, s) ? t[s] : 'unknown'
-}
-
-/**
- * The semester result's CGPA chip. A semester-reader read serves `cgpa_status`, and the chip follows it:
- * green only for 'read'; amber for 'check_latest' (the CGPA may not be the latest semester's, review r4/r5);
- * grey for anything else, so a stored "0" from an older read is never green (review r5, Finding 3). A payload
- * with no `cgpa_status` (an old read) keeps the old rule: green when a value is stored, grey when none.
- */
-function semesterCgpaFact(c: { cgpa?: string | null; cgpa_status?: string }): FactStatus {
-  if (c.cgpa_status === undefined) return (c.cgpa || '').trim() ? 'verified' : 'unknown'
-  return c.cgpa_status === 'read' ? 'verified' : c.cgpa_status === 'check_latest' ? 'partial' : 'unknown'
 }
 
 /**
@@ -220,7 +206,6 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
     return facts
   }
   if (dt === 'higher_results') return higherResultsFacts(doc.higher_check, factStatus, gf)   // S3b; + Genuine chip (STPM S3)
-  if (dt === 'offer_letter') return offerFacts(doc)   // offer exact-read S6: its own leaf
   if (dt === 'str') {
     // Chip Sprint 4: Type (the genuineness chip) · Name · IC No (only when a number was read) · Status ·
     // Year (keys recipient / ic_no / status / current). A wrong type caps all but the Year red.
@@ -233,34 +218,6 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       ...(nric ? [{ key: 'ic_no', status: cap ? 'not' : factStatus(c.display_nric_status ?? c.nric_status) }] : []),
       { key: 'status', status: cap ? 'not' : strFact('status', c.current_status) },
       { key: 'current', status: strFact('year', c.current_status) },
-    ]
-  }
-  if (dt === 'birth_certificate' || dt === 'guardianship_letter') {
-    // Chip S6 (rules: `@/lib/relationshipChips`, twin of `doc_chips_relationship.py`): Type first (birth
-    // certificate only), then the name chips, each the field name only. Nothing read = every name chip
-    // amber; a wrong type caps Child, Mother and Father red (TD-158); no father named = Father grey.
-    return relationshipChips(doc, factStatus).map((c) => ({ key: c.key, status: c.status }))
-  }
-  if (dt === 'semester_result') {
-    // Owner 2026-07-05: read a semester slip for exactly three things — Name + IC No (matched
-    // against the student: green on a match, red otherwise incl. not-found) and CGPA (never red). A read
-    // that carries `cgpa_status` (semester method): green 'read', amber 'check_latest' (it may not be the latest
-    // semester's: off page 1 of a 2+ page file, or off the later pages of a file not shown in full), grey otherwise.
-    // An older read without it: green on a cumulative figure, grey on a semester-only slip. Rule: `semesterCgpaFact`.
-    const c = doc.semester_check
-    if (!c) return []   // not read yet → the row shows "Unread"
-    // Semester method (study 3.3 / 3.4): a semester-reader read says WHY a name / IC is blank. Not legible and
-    // not on the page are amber; an IC the issuer never prints is grey; a wrong document is a red Type, capped.
-    const idMatch = (s: string): FactStatus => (s === 'match' || s === 'partial' ? 'verified'
-      : s === 'not_legible' || s === 'not_on_page' ? 'partial' : s === 'not_printed' ? 'unknown' : 'not')
-    const wrong = c.kind_status === 'not_semester_result'
-    const inst = c.institution_status
-    return [
-      ...(wrong ? [{ key: 'type', status: 'not' as FactStatus }] : []),
-      { key: 'name', status: wrong ? 'not' : idMatch(c.name_status) },
-      { key: 'ic_no', status: wrong ? 'not' : idMatch(c.nric_status) },
-      ...(!wrong && (inst === 'not_shown' || inst === 'untied') ? [{ key: 'institution', status: 'partial' as FactStatus }] : []),
-      { key: 'cgpa', status: semesterCgpaFact(c) },
     ]
   }
   if (dt === 'school_leaving_cert') {
@@ -284,12 +241,6 @@ export function documentFacts(doc: AdminApplicantDocument): DocumentFactLabel[] 
       { key: 'ic_no', status: st(c.nric_status) },
       { key: 'behaviour', status: cap ? 'not' : behaviour },
     ]
-  }
-  if (dt === 'income_support_doc') {
-    // V1: the declared-income supporting doc. It NAMES THE EARNER, not the student, so there is no
-    // student name-match: the READ is the signal. Chip Sprint 3: Evidence amber when not read (a
-    // person looks); the amount is a plain value in the drawer.
-    return supportFacts(doc)
   }
   if (dt === 'water_bill' || dt === 'electricity_bill') {
     const c = doc.utility_check

@@ -15,17 +15,6 @@ import type { CardNote } from '@/lib/api'
  *  (`ai_card_notes`). The SAME shape the consent GET serves the student (`card_notes`). */
 export type AiCardNote = CardNote
 
-/** The old override roll-up `verdictReliability` reads (no endpoint has served it since F4). */
-export interface OverrideSummary {
-  applications: number
-  fact_decisions: number
-  overrides: number
-  override_rate: number
-  per_fact: Record<string, { decided: number; overrides: number }>
-  /** Which verdict_engine generations this roll-up averaged, {version: applications}. */
-  engine_versions?: Record<string, number>
-}
-
 /** F4: the five outcomes a marked fact lands in (`ai_score.OUTCOMES`). */
 export type AiOutcome = 'right_sure' | 'right_leaning' | 'unsure' | 'wrong_leaning' | 'wrong_sure'
 

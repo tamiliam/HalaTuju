@@ -162,7 +162,7 @@ export type {
   VerdictMetrics, VerdictCaseSummary, AdminAnomaly, AdminAgendaEntry, AdminVerdictItem,
   AdminVerdictFact, AdminLedgerRow, AdminSubmissionReview, AdminFundingEstimate, AdminQuerySla,
   RecordVerdictPayload, RecordVerdictResult,
-  PredictionCounts, DoubtRow, ReviewerRow, OverrideSummary,
+  PredictionCounts, DoubtRow, ReviewerRow,
   AiScore, AiOutcome, MonthScore, FactScore, ScoreBlock, ScoreReason, VersionScore,
   SecondLook, SecondLookFact, QcDecisionPayload, AiCardNote,
 } from './admin-api/verdict'

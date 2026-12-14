@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
 
 - Log lines and printed job output in the scholarship, reports and courses apps now carry the row id and the error class name only: no `exc_info`, no raw error text, no address (TD-869, TD-871, TD-873, TD-893, TD-894, part of TD-842). The staff-archive AUDIT line logs the staff row id. The report engine's per-model error text (log line and 503 body) now holds the error class name, status code and fixed outage words only (`_safe_reason`); the outage alert is unchanged. Tests added for this and for the `audit_pathway_ticks` print (TD-842). `purge_expired` also blanks `last_send_error` (TD-895 part 2; cleaning old rows is a live write and is not done). No migration.
 
+### refactor: debt batch 3, four low items (2026-12-15, branch td/batch-3, not live)
+
+- TD-908 (part): five unused branches of the web `documentFacts` layer deleted (offer letter, birth certificate, guardianship letter, semester result, income support) with `supportFacts` (TD-909); the rest stays while two tests use it, so TD-908 stays open. TD-739: `verdictReliability` and `OverrideSummary` deleted. TD-910: `slipDateStatus` and `parseBillingMonth` deleted. TD-810: `officerCockpit.test.ts` split into four files plus one shared fixtures file, moves only (144 test names identical before and after). No change in what anyone sees. Not live.
+- TD-909 closed in the register. New test `docChipRow.labels.test.ts` restores the guard lost with the old officerCockpit tests: every chip label the drawer code names exists in en, ms and ta. Not live.
+
 ### refactor: debt batch 2, five low items (2026-12-15, branch td/batch-2, not live)
 
 - TD-738 and TD-777: the unused `qc_checked_counts` is deleted and the `answers` docstring is corrected. TD-789: `RESULTS_FIELDS` is typed to the draft's fields, with a type-only check that fails the build on a misspelt name. TD-914: `ACADEMIC_DOC_TYPES` moved from a page file to `src/lib/docCategory.ts`. TD-1071: two over-long test files split, moves only (130 test ids unchanged). No change in what anyone sees.
