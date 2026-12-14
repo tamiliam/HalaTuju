@@ -11988,6 +11988,10 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 15 Dec 2026 (audit fix sprint 2, part 2.1a; older than the branch; not changed).** `doc_type_open` (`views/document_lock.py`) reads the raw status, so when QC accepts a decline the late higher-results types leave `lock.open_doc_types` and their upload answers `documents_locked`, while the student is still shown her old stage until the email goes. Someone comparing the page before and after could guess. A paper we asked for is not affected (`open_asks.py` answers as before the decline). **Fix:** let that rule read the stage the student is shown, for her doors only, not for staff grants.
 
+### [TD-NEW-read-after-qc-decision-promotes] A paper recorded just before QC decides can be promoted after the decision - low
+
+**Raised 15 Dec 2026 (audit fix sprint 2; old fault, not made by this branch; not changed).** `run_read` does not check the application status again, so a paper recorded just before QC decides can be read and promoted to live after the decision. **Fix:** check the status again at the start of the read and keep the paper out when the door has shut.
+
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
 One line each. These touch neither money nor identity. The entries above carry the full text; they are closed, not forgotten.

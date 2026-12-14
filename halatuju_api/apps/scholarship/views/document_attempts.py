@@ -24,7 +24,13 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
             and ApplicantDocument.objects.filter(
                 id__in=stale_ids, original_filename=doc.original_filename,
                 size=doc.size or 0).exists())
-        for item in _open_doc_request_items(app, doc.doc_type):   # the circuit-breaker's own set
+        # The circuit-breaker's own set, plus the reviewer's asks (officer_N): their code names no type, so
+        # they are stamped here only, never in `_open_doc_request_items` (that would also hold them for an officer).
+        officer_asks = app.resolution_items.filter(
+            source='officer', kind='doc', doc_type=doc.doc_type, status='open', code__startswith='officer_')
+        items = {i.pk: i for i in _open_doc_request_items(app, doc.doc_type)}
+        items.update({i.pk: i for i in officer_asks if not (i.params or {}).get('needs_officer_eye')})
+        for item in items.values():
             p = dict(item.params or {})
             p['attempts'] = int(p.get('attempts') or 0) + 1
             p['attempt_same_file'] = same_file

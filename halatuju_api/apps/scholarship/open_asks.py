@@ -21,7 +21,7 @@ def _before_qc_decides(app):
     return app.status in BEFORE_QC_DECIDES
 
 
-def _people(item):
+def _household_members_named(item):
     """The household members the ask names: the picked or stored member, the stored list
     (`earner_ic_missing` / `earner_ic_unreadable`), else the one its Check 2 code names. `['']` when it names
     nobody and the paper is the student's own, `[]` when it names nobody and we cannot tell whose it is."""
@@ -57,4 +57,4 @@ def open_asks(app):
              .exclude(doc_type='').order_by('created_at', 'id'))
     return [{'doc_type': item.doc_type, 'household_member': member, 'code': item.code}
             for item in items if item_student_visible(item, queries_live) and not is_declined(item)
-            for member in _people(item)]
+            for member in _household_members_named(item)]

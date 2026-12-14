@@ -343,6 +343,21 @@ class TestAsBefore(NoRefilingBase):
         ask.refresh_from_db()
         self.assertEqual(ask.status, 'resolved')
 
+    def test_d_a_wrong_paper_stamps_the_reviewers_ask_but_the_right_one_does_not(self):
+        app, client = self._household()
+        ask = self._ask(app, 'salary_slip', 'father')
+        doc, answer = self._send(app, client, 'salary_slip', 'father', 'officer_1', _slip(MOTHER, MOTHER_NRIC))
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+        self.assertEqual(ask.params.get('attempts'), 1)
+        self.assertFalse(ask.params.get('needs_officer_eye'))
+        app2, client2 = self._household()
+        ask2 = self._ask(app2, 'salary_slip', 'father')
+        doc2, answer2 = self._send(app2, client2, 'salary_slip', 'father', 'officer_1', _slip(FATHER, FATHER_NRIC))
+        self.assertEqual(answer2['match_verdict'], 'ok')
+        ask2.refresh_from_db()
+        self.assertEqual(ask2.status, 'resolved')
+        self.assertIsNone(ask2.params.get('attempts'))
+
     def test_d_an_str_ask_that_names_nobody_still_takes_the_recipients_name(self):
         # An STR may be asked for without naming a person. Writing the recipient on it is no move.
         app, client = self._household()
