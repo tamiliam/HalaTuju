@@ -3,15 +3,16 @@
 1. An EPF whose name is the asked person's and whose IC number was misread goes to that person's EPF slot.
 2. A KWSP paper sent for the pension ask goes there too.
 3. A failed try counts on the asks for the paper's own person, never on another member's ask.
+4. A stranger's genuine payslip or EPF never pushes out the family's own copy that reads as suspect.
 Before the lock nothing changes. All reads are mocked; people and numbers are made up.
 """
 from unittest.mock import patch
 
 from apps.scholarship.check2_queries import sync_check2_queries
-from apps.scholarship.models import ScholarshipApplication
+from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.tests.test_ask_open_no_refiling import (
     FATHER, FATHER_NRIC, MOTHER, MOTHER_NRIC, ProofAskBase, _epf, _slip)
-from apps.scholarship.tests.test_ask_open_wrong_paper import AFTER, BEFORE, STRANGER, STRANGER_NRIC
+from apps.scholarship.tests.test_ask_open_wrong_paper import AFTER, BEFORE, STRANGER, STRANGER_NRIC, WrongPaperBase
 from apps.scholarship.views.document_attempts import _note_unresolved_attempts
 
 FATHER_ONE_DIGIT_OFF = '030303-10-5117'
@@ -149,3 +150,33 @@ class TestTriesCountOnThePapersOwnPerson(FairBase):
     def test_a_paper_that_names_nobody_still_counts_on_every_ask(self):
         marked, every = self._marked_by('')
         self.assertEqual(marked, every)
+
+
+class TestAStrangersGenuineCopy(WrongPaperBase):
+    READ = {'salary_slip': _slip, 'epf': _epf}
+
+    def _send_over(self, stage, doc_type, on_file, new):
+        read = self.READ[doc_type]
+        return self._sent_over_a_good_one(stage, doc_type, _judged(read(*on_file[0]), on_file[1]),
+                                          _judged(read(*new[0]), new[1]), good_code='officer_9')
+
+    def test_it_does_not_push_out_his_suspect_copy(self):
+        for doc_type in self.READ:
+            with self.subTest(doc_type):
+                self.assertHeld(*self._send_over(AFTER, doc_type, ((FATHER, FATHER_NRIC), 'suspect'),
+                                                 ((STRANGER, STRANGER_NRIC), 'genuine')))
+
+    def test_before_the_lock_genuineness_still_leads(self):
+        for doc_type in self.READ:
+            with self.subTest(doc_type):
+                self.assertReplaced(*self._send_over(BEFORE, doc_type, ((FATHER, FATHER_NRIC), 'suspect'),
+                                                     ((STRANGER, STRANGER_NRIC), 'genuine')), 'open')
+
+    def test_his_own_genuine_copy_with_a_misread_number_still_beats_a_fake(self):
+        # Application 73: a photo that names nobody must not win because one digit of his number was misread.
+        for doc_type in self.READ:
+            with self.subTest(doc_type):
+                good, doc, _ = self._send_over(AFTER, doc_type, ((FATHER, FATHER_ONE_DIGIT_OFF), 'genuine'),
+                                               (('', ''), 'suspect'))
+                self.assertLive(good)
+                self.assertIsNotNone(ApplicantDocument.objects.get(pk=doc.pk).superseded_at)

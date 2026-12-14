@@ -261,12 +261,21 @@ def _dedup_str_rank(doc):
     return _STR_DEDUP_TIER.get(state, 0)
 
 
+def _dedup_person_rank(doc):
+    """Audit fix 2.1a: after the interview lock, 0 for a payslip or EPF that is another person's, so it ranks below
+    every copy that is not, however genuine it is. 1 for every other doc. A number that is off under the person's own
+    name is a misread, not another person (application 73, below)."""
+    from ..refile_lock import strangers_proof
+    return 0 if strangers_proof(doc) else 1
+
+
 def income_dedup_rank(doc):
-    """Which live copy of an income proof KEEPS the slot — HIGHER wins. Pure; reads stored fields.
+    """Which live copy of an income proof KEEPS the slot — HIGHER wins. Reads stored fields, and
+    for a paper that clashes with its person also whether the case is locked (``_dedup_person_rank``).
 
     ⚠ GENUINENESS LEADS, and that is the whole point: a non-genuine copy may never supersede a
-    genuine one. It is deliberately a DIFFERENT order from ``promotion.doc_quality``, which leads
-    with ``usable`` — and the difference is not academic. Application 73 holds a genuine payslip
+    genuine one (but for another person's paper after the lock, ``_dedup_person_rank``). It is
+    deliberately a DIFFERENT order from ``promotion.doc_quality``, which leads with ``usable`` — and the difference is not academic. Application 73 holds a genuine payslip
     whose OCR misread one digit of the earner's IC (so it reads NOT usable) beside a WhatsApp photo
     scored ``not_salary`` that read no identity at all (so nothing contradicts, and it reads
     usable). By ``doc_quality`` the photo wins; by this rank the payslip does. At upload both run —
@@ -281,7 +290,7 @@ def income_dedup_rank(doc):
     matched only through the birth-certificate chain (which reads the newest live STR, not this page) —
     competes with the family's own pages by the usual date and upload order.
     """
-    return (_doc_genuine_rank(doc), _dedup_str_rank(doc), _dedup_clean_rank(doc),
+    return (_dedup_person_rank(doc), _doc_genuine_rank(doc), _dedup_str_rank(doc), _dedup_clean_rank(doc),
             1 if _income_doc_recency(doc) else 0,
             _income_doc_recency(doc) or (0, 0), doc.id)
 
