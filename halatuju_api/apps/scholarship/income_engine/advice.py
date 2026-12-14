@@ -55,7 +55,9 @@ def income_cluster_advice(application, member):
         if icc['name_status'] == 'mismatch':
             return _bc_not_own(application, member, ic) or 'income_relationship_mismatch'
         if getattr(ic, 'vision_run_at', None) and not icc['readable'] and not icc.get('deferred'):
-            return 'unreadable'                  # (TD-390: never for a read our outage left half-done)
+            from ..help_verdict import ic_pdf_verdict    # lazy: help_verdict imports help_engine
+            return ic_pdf_verdict(ic)            # (TD-390: never for a read our outage left half-done)
+            # audit fix 1.1c: 'unreadable' unless the IC is a PDF we could not draw (locked, refused, busy)
     if str_doc is not None:
         sc = student_str_check(str_doc)
         if sc and sc['current_status'] in STR_COACH_STATES:

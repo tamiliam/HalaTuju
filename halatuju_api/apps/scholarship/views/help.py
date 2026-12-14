@@ -102,10 +102,6 @@ class IncomeClusterHelpView(APIView):
         from .. import help_engine
         from ..income_engine import income_cluster_advice
         verdict = income_cluster_advice(app, member)
-        if verdict == 'unreadable':      # audit fix 1.1c: the true reason a PDF IC could not be drawn
-            from ..help_verdict import ic_pdf_verdict
-            from ..income_engine import _member_ic_doc as _ic_of
-            verdict = ic_pdf_verdict(_ic_of(app, member))
         if not verdict:
             _log_coach_serve('income_cluster', app.id, 'none', '')
             return Response({'message': '', 'source': 'none'})

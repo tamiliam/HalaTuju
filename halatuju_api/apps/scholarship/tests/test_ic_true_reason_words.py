@@ -38,13 +38,17 @@ class TheCoachVerdict(SimpleTestCase):
                 self.assertEqual(verdict_for_document(_ic(error)), 'unreadable')
                 self.assertEqual(ic_pdf_verdict(_ic(error)), 'unreadable')
 
-    def test_an_earners_cluster_verdict_unreadable_gets_the_true_reason(self):
-        doc = _ic(PDF_PASSWORD, 'parent_ic')
-        doc.household_member = 'father'
-        with mock.patch('apps.scholarship.income_engine.income_cluster_advice', return_value='unreadable'):
-            self.assertEqual(verdict_for_document(doc), 'ic_pdf_locked')
-        with mock.patch('apps.scholarship.income_engine.income_cluster_advice', return_value='income_ic_needed'):
-            self.assertEqual(verdict_for_document(doc), 'income_ic_needed')     # no other verdict moves
+    def test_an_earners_cluster_advice_gives_the_true_reason(self):
+        from apps.scholarship.income_engine import income_cluster_advice
+        for code, verdict in (*zip(CODES, ('ic_pdf_locked', 'ic_pdf_refused', 'ic_pdf_busy')), ('Bad image data.', 'unreadable')):
+            with self.subTest(code=code):
+                ic = _ic(code, 'parent_ic')
+                with mock.patch('apps.scholarship.income_engine.advice._member_ic_doc', return_value=ic), \
+                        mock.patch('apps.scholarship.income_engine.advice.student_income_ic_check',
+                                   return_value={'name_status': 'pending', 'readable': False}), \
+                        mock.patch('apps.scholarship.income_engine.advice.latest_doc', return_value=None):
+                    app = SimpleNamespace(income_route='salary')
+                    self.assertEqual(income_cluster_advice(app, 'father'), verdict)
 
     def test_the_words_never_blame_the_photo_and_say_what_to_do(self):
         for verdict in IC_PDF_VERDICTS.values():

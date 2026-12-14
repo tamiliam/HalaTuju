@@ -64,8 +64,7 @@ def _help_parent_ic(doc):
         or (getattr(doc.application, 'income_earner', '') or '').strip()
     from .income_engine import income_cluster_advice
     if member:
-        verdict = income_cluster_advice(doc.application, member)
-        return ic_pdf_verdict(doc) if verdict == 'unreadable' else verdict
+        return income_cluster_advice(doc.application, member)    # says the true reason itself (1.1c)
     # A non-income parent_ic (e.g. minor consent) — just flag an unreadable card.
     if ic_second_opinion_deferred(doc):
         return 'review_manually'     # TD-390, as for the student's own IC above
