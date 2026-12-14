@@ -27,6 +27,7 @@ from .card_points import CARDS
 from .card_points_income import income_route
 from .document_snapshot import snapshot_unless_open
 from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
+from .income_paper_words import income_paper_words
 
 NEEDED = 'needed'
 TO_CERTAIN = 'toCertain'
@@ -45,6 +46,9 @@ UNREADABLE_REASONS = frozenset({'not_readable', 'unreadable'})
 UPLOAD = 'upload'      # not on file
 CLEARER = 'clearer'    # on file, cannot be read: a clearer copy of the same document
 CHECK = 'check'        # on file, a chip does not match: the right document, or the entry fixed
+SHOW_AMOUNT = 'show_amount'    # on file and read, but no monthly amount on it: a paper that shows the amount
+#: The Within limit item's reason when every amount the sum waits for is on a paper that was read without one.
+NO_AMOUNT = 'no_amount'
 ACADEMIC_RULE = 'academic_rule_not_met'
 INCOME_RULE = 'income_over_limit'      # the household sum read is over the B40 line
 
@@ -140,30 +144,43 @@ def _unscored_route(answer) -> dict:
     return {'kind': 'str', 'entries': [{'track': 'str', 'doc': 'str', 'member': earner, 'missing': True}]}
 
 
-def income_note(score, routes, *, submitted, answer=('', '')) -> dict | None:
+def income_note(score, routes, *, submitted, answer=('', ''), papers=None) -> dict | None:
     """The Income card's note row (officer only), or None for a Certain card. Same shape as ``card_note``;
     an item and a needed line also name the earner (``member``). ``route`` '' = the income question is not
-    answered yet (mock v2, Case 1)."""
+    answered yet (mock v2, Case 1). ``papers`` = ``{(doc, member): (read_without_amount, is_declaration)}``
+    (``income_paper_words``): words only, the score is already made."""
     if not score or score.get('band') == CERTAIN:
         return None
     route = income_route(routes) or _unscored_route(answer)
     ruled = score.get('band') == RULE_NOT_MET
     found, needed = [], []
 
+    def words(doc, member):
+        return (papers or {}).get((doc, member), (False, False))
+
     def need(doc, action, member):
-        if not any(n['doc'] == doc and n.get('member') == member for n in needed):
+        named = next((n for n in needed if n['doc'] == doc and n.get('member') == member), None)
+        if named is not None:
+            if action == SHOW_AMOUNT:       # says more than "check this paper": it takes that line's place
+                named['action'] = action
+        else:
             needed.append(dict({'doc': doc, 'action': action}, **({'member': member} if member else {})))
 
     for entry in route['entries']:
         items = entry_found(entry, card_points_income)
+        if entry.get('doc') == 'salary_slip' and words('salary_slip', entry.get('member'))[1]:
+            items = [i for i in items if i['chip'] != 'date']       # a declaration is no payslip: no pay month
+        unread = entry.get('unread') or ()      # the documents whose amount the sum needs
+        if unread and all(words(u['doc'], u['member'])[0] for u in unread):
+            items = [dict(i, reason=NO_AMOUNT) if i['reason'] == 'unreadable' else i for i in items]
         found += items
         if not items:
             continue
         if entry['track'] != 'within_limit':
             need(items[0]['doc'], _action(items), entry.get('member'))
         elif not ruled:
-            for u in entry.get('unread') or ():     # the documents whose amount the sum needs
-                need(u['doc'], CLEARER, u['member'])
+            for u in unread:
+                need(u['doc'], SHOW_AMOUNT if words(u['doc'], u['member'])[0] else CLEARER, u['member'])
     if ruled:       # the documents that show the sum over the line
         for entry in route['entries']:
             if entry['track'] in ('income_proof', 'support_doc') and not entry.get('missing'):
@@ -176,6 +193,13 @@ def income_note(score, routes, *, submitted, answer=('', '')) -> dict | None:
         'kind': NEEDED if code is not None else TO_CERTAIN, 'needed': needed, 'route': route['kind'],
         'held': _held(score, route, found),
     }
+
+
+def _paper_words(application, routes) -> dict:
+    """``income_note``'s ``papers``, for every earner the routes name."""
+    members = {e['member'] for r in routes for e in card_points_income.scored_entries(r) if e.get('member')}
+    return {(doc, m): income_paper_words(application, m, doc)
+            for m in members for doc in ('salary_slip', 'income_support_doc')}
 
 
 def _held(score, route, found) -> list:
@@ -211,6 +235,7 @@ def card_notes(application, verdict=None, *, with_income=False) -> list:
         income = income_score_of(verdict) if with_income else None
         income_routes = (card_chips_income.income_card_input(application)
                          if income and income['band'] != CERTAIN else None)
+        papers = _paper_words(application, income_routes or ())
         if not scores and income_routes is None:
             return []
         rule_codes = card_chips.verdict_rule_codes(verdict)
@@ -223,5 +248,6 @@ def card_notes(application, verdict=None, *, with_income=False) -> list:
             out.append(row)
     if income_routes is not None:
         answer = tuple((getattr(application, f, '') or '').strip() for f in ('income_route', 'income_earner'))
-        out.append(income_note(income, income_routes, submitted=submitted, answer=answer))
+        out.append(income_note(income, income_routes, submitted=submitted, answer=answer,
+                               papers=papers))
     return out
