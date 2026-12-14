@@ -1,8 +1,8 @@
 """Audit fix sprint 1, part 1.1b step 3: a parent's IC our PDF renderer was too busy to open.
 
 It is "not yet read" on both income routes, never "unreadable, send another"; it proves nothing and holds the sign
-and submit steps as a card waiting for its second opinion does. When it settles as a fault of the file, the student
-is asked again. A busy re-run never wipes a good read. Made-up files and people only.
+and submit steps as a card waiting for its second opinion does. An open question waits for it, and is still open when
+it settles as a fault of the file. A busy re-run never wipes a good read. Made-up files and people only.
 """
 from datetime import timedelta
 from unittest import mock
@@ -130,13 +130,13 @@ class TheIncomeVerdict(_Base):
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=False,
                    CHECK2_STUDENT_QUERIES_ENABLED=True)
-class AskedAgain(_Base):
-    """3a: a busy IC answers an open question. Judged bad later, the question is open again."""
+class BusyUpload(_Base):
+    """One student with an open question about an IC, who then sends a file our renderer is too busy to open."""
+    SYSTEM = {'ic': 'ic_unreadable', 'parent_ic': UNREADABLE}
 
     def _busy_upload(self, kind, *, system, officer, status='profile_complete'):
         app = self._case('payslip', ic='missing')
-        type(app).objects.filter(pk=app.pk).update(status=status, profile_completed_at=timezone.now(),
-                                                   query_raised_notified_at=timezone.now())
+        type(app).objects.filter(pk=app.pk).update(status=status, profile_completed_at=timezone.now())
         app.refresh_from_db()
         bad = self._doc(app, kind, 'Bad image data.')
         if system:
@@ -145,6 +145,7 @@ class AskedAgain(_Base):
             ResolutionItem.objects.create(application=app, code='officer_1', kind='doc', source='officer',
                                           prompt='Made up', doc_type=kind)
         ApplicantDocument.objects.filter(pk=bad.pk).update(superseded_at=timezone.now())
+        type(app).objects.filter(pk=app.pk).update(query_raised_notified_at=timezone.now())     # she has been emailed
         doc = self._doc(app, kind, PDF_RENDER_BUSY)
         app = type(app).objects.get(pk=app.pk)
         sync_resolution_items(app)
@@ -168,48 +169,59 @@ class AskedAgain(_Base):
                 mock.patch('apps.scholarship.services.outage.gemini_reads_down', return_value=False):
             reprocess_unread_ic_documents()
 
-    SYSTEM = {'ic': 'ic_unreadable', 'parent_ic': UNREADABLE}
 
-    def test_a_settled_ic_opens_the_questions_again(self):
+class TheQuestionWaits(BusyUpload):
+    """3a: a busy IC answers nothing, so the question stays open; judged bad later, it is still open. The read that
+    answers it is in ``test_ic_busy_questions``."""
+
+    def test_a_settled_ic_leaves_the_questions_open_and_asks_what_was_not_asked(self):
         for kind in KINDS:
             for system, officer in ((True, False), (False, True), (True, True), (False, False)):
                 with self.subTest(kind=kind, system=system, officer=officer):
                     app, doc = self._busy_upload(kind, system=system, officer=officer)
-                    self.assertEqual(self._open(app, kind), set())
+                    asked = {'officer_1'} if officer else set()
+                    self.assertEqual(self._open(app, kind), asked | ({self.SYSTEM[kind]} if system else set()))
                     self._settle(doc)
-                    self.assertEqual(self._open(app, kind), {self.SYSTEM[kind]} | ({'officer_1'} if officer else set()))
-                    app.refresh_from_db()
-                    self.assertIsNone(app.query_raised_notified_at)             # so the hourly email tells her
+                    self.assertEqual(self._open(app, kind), asked | {self.SYSTEM[kind]})
+                    app.refresh_from_db()                       # a new ask is emailed; one still open was told before
+                    self.assertIs(app.query_raised_notified_at is None, not system)
 
-    def test_a_bad_answer_inside_the_window_does_too_and_a_good_or_busy_one_does_not(self):
+    def test_a_bad_or_busy_answer_inside_the_window_leaves_them_open(self):
         for kind in KINDS:
-            for how, asked in (({'code': PDF_GATE_REFUSED}, True), ({'code': PDF_PASSWORD}, True),
-                               ({'code': PDF_RENDER_BUSY}, False)):
-                with self.subTest(kind=kind, how=how):
+            for code in (PDF_GATE_REFUSED, PDF_PASSWORD, PDF_RENDER_BUSY):
+                with self.subTest(kind=kind, code=code):
                     app, doc = self._busy_upload(kind, system=True, officer=True)
-                    self._sweep(**how)
-                    self.assertEqual(self._open(app, kind), {self.SYSTEM[kind], 'officer_1'} if asked else set())
+                    self._sweep(code)
+                    doc.refresh_from_db()
+                    self.assertEqual(doc.vision_error, code)
+                    self.assertEqual(self._open(app, kind), {self.SYSTEM[kind], 'officer_1'})
                     ApplicantDocument.objects.filter(pk=doc.pk).delete()
 
     def test_a_human_stage(self):
-        """In the interview the machine asks nothing, but the officer's own question is open again. After it, nobody asks."""
-        for status, back in (('interviewing', {'officer_1'}), ('interviewed', set())):
+        """From the interview on the machine asks nothing; the officer's own question was never closed."""
+        for status in ('interviewing', 'interviewed'):
             with self.subTest(status):
                 app, doc = self._busy_upload('parent_ic', system=False, officer=True, status=status)
                 self._settle(doc)
-                self.assertEqual(self._open(app, 'parent_ic'), back)
+                self.assertEqual(self._open(app, 'parent_ic'), {'officer_1'})
 
-    def test_a_question_this_file_did_not_close_stays_closed(self):
+    def test_a_question_an_officer_closed_by_hand_stays_closed(self):
         app, doc = self._busy_upload('parent_ic', system=False, officer=True)
-        app.resolution_items.filter(code='officer_1').update(resolved_by='officer@example.test')
+        app.resolution_items.filter(code='officer_1').update(status='resolved', resolved_by='officer@example.test')
         self._settle(doc)
         self.assertEqual(self._open(app, 'parent_ic'), {UNREADABLE})
 
-    def test_a_failure_to_ask_never_stops_the_sweep(self):
-        app, doc = self._busy_upload('ic', system=True, officer=False)
-        with mock.patch('apps.scholarship.resolution.after_document_deleted', side_effect=RuntimeError), \
-                self.assertLogs('apps.scholarship.services', 'ERROR'):
-            self._settle(doc)
+    def test_a_failure_to_answer_never_stops_the_sweep(self):
+        docs = [self._busy_upload(kind, system=True, officer=False)[1] for kind in KINDS]
+        ApplicantDocument.objects.filter(pk__in=[d.pk for d in docs]).update(
+            uploaded_at=timezone.now() - timedelta(hours=73))
+        with mock.patch('apps.scholarship.resolution.sync_resolution_items', side_effect=RuntimeError) as sync, \
+                self.assertLogs('apps.scholarship.ic_busy_questions', 'ERROR'):
+            self.assertEqual(read_retry.settle_busy_ics(), 2)
+        self.assertEqual(sync.call_count, 2)                    # the first failure does not skip the second card
+        for doc in docs:
+            doc.refresh_from_db()
+            self.assertEqual(doc.vision_error, PDF_GATE_REFUSED)
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=False)

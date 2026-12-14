@@ -29,6 +29,7 @@ from django.utils import timezone
 from .family_asks import family_raise_is_silent   # family list P2: an old case's family ask is quiet
 from .genuineness.offer_issuers import hold_for_officer, officer_must_close, release_not_checked_holds
 from .income_open_reason import CARD_ONLY     # request #90: a reason for the officer's card, never an ask
+from .ic_busy_questions import held_open, names_another, without_busy     # 1.1b: an IC we were too busy to open
 from .income_str_ownership import hold_if_str_unmatched, str_upload_unmatched
 from .higher_results import TICKETS as _HIGHER_TICKETS, match_verdict as _higher_match_verdict  # S3a
 from . import recent_letter
@@ -164,7 +165,7 @@ def _ticketable_unresolved(application):
     from .higher_owed import ask_owns_higher_tickets
     if any(CODE_TO_TICKET[c].get('doc_type') == 'higher_results' for c in out)             and ask_owns_higher_tickets(application):
         out = {c: v for c, v in out.items() if CODE_TO_TICKET[c].get('doc_type') != 'higher_results'}
-    return out
+    return without_busy(application, out, CODE_TO_TICKET)
 
 
 def open_items(application):
@@ -179,6 +180,7 @@ def sync_resolution_items(application):
       - OPEN system item whose code has cleared   → auto-resolve it
       - already-resolved system items             → left as-is (no re-nag; a document
         DELETION re-opens its own ticket — ``after_document_deleted``, TD-079)
+      - an IC question of a person whose IC we were too busy to open → neither asked nor closed (1.1b)
       - officer items                             → untouched
 
     **Check 2 gate:** student-facing queries only exist AFTER the student submits
@@ -230,6 +232,7 @@ def sync_resolution_items(application):
         # swept here, or every Action-Centre reload would silently mark the bank task "done"
         # (it isn't in `wanted`, which only holds CODE_TO_TICKET codes). (Bug fix 2026-06-29.)
         if item.status == 'open' and code in CODE_TO_TICKET and code not in wanted \
+                and not held_open(application, item, CODE_TO_TICKET) \
                 and not hold_if_str_unmatched(application, item):    # TD-409, ruling A
             item.status = 'resolved'
             item.resolved_by = 'system'
@@ -345,7 +348,8 @@ def doc_match_verdict(doc):
     only persists on a genuine read failure — where holding the task (reviewer is the
     backstop) is safer than greenlighting an unverified doc. A true OCR-service outage
     on an IC (ran-but-errored) still accepts, so we don't trap a student behind our
-    own broken scanner. Everything else — 'uncertain', soft signals, utilities — is
+    own broken scanner; one our PDF renderer was too busy to draw is ``'pending'`` until
+    it is read again (1.1b). Everything else — 'uncertain', soft signals, utilities — is
     accepted (D1). Reads the SAME stored verification the student sees in Documents;
     runs no new OCR.
 
@@ -368,13 +372,14 @@ def doc_match_verdict(doc):
     return verdict or 'ok'
 
 
-def resolve_doc_items_for_upload(application, doc):
+def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
     """A student uploaded ``doc`` via the Action Centre — clear any OPEN ``doc``-kind task for that
     ``doc_type`` IF the file scans clean (``doc_match_verdict == 'ok'``). This is what resolves
     **officer** document requests on upload (system items clear via ``sync_resolution_items``; here
     it is idempotent). On a mismatch/unreadable the task stays open for a re-upload. Returns the
     verdict for the frontend. An officer's offer request a NOT CHECKED offer cannot close is held
     for the officer (`hold_for_officer`: the "our team is checking" card), the upload still 'ok' (C2).
+    ``this_person_only`` (a late read of a busy IC, 1.1b) leaves a system ask that names another member.
     """
     # The bank-details task is upload-THEN-CONFIRM: the upload only pre-fills the three
     # fields (account numbers are high-stakes — the student reviews/corrects before saving),
@@ -407,6 +412,8 @@ def resolve_doc_items_for_upload(application, doc):
             # An untagged request (no member) or an untagged upload keeps the old doc_type match.
             item_member = ((item.params or {}).get('household_member') or '').strip()
             if item_member and upload_member and item_member != upload_member:
+                continue
+            if this_person_only and names_another(application, item, doc):
                 continue
             # V2 (#4): CRITERION-AWARE for income_doc_stale — re-check recency before clearing, so a fresh
             # but STILL-stale salary slip can't silence the "send a current one" ask (the gap persists).

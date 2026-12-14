@@ -154,6 +154,22 @@ def ic_render_busy(doc) -> bool:
     return (getattr(doc, 'vision_error', '') or '') == PDF_RENDER_BUSY
 
 
+#: In an IC's `vision_fields`: it was `pdf_render_busy` when its re-read began (`services.read_retry` stamps it).
+IC_REREAD_BEGAN_BUSY = 'ic_reread_began_busy'
+
+
+def ic_busy_read_owed(doc) -> bool:
+    """`ic_render_busy`, or a busy IC whose re-read was killed or crashed: the read is still owed by us. For an open
+    question and the count of failed tries; the income verdicts keep the narrower test. A row that holds a name or a
+    number was read, so it is never owed, whatever mark it still carries."""
+    if getattr(doc, 'vision_name', '') or getattr(doc, 'vision_nric', ''):
+        return False
+    vf = getattr(doc, 'vision_fields', None)
+    return ic_render_busy(doc) or (
+        getattr(doc, 'vision_error', '') in ('reprocess_attempted', 'reprocess_failed')
+        and isinstance(vf, dict) and bool(vf.get(IC_REREAD_BEGAN_BUSY)))
+
+
 #: The hourly sweep's window on a deferred read (`services.read_retry`): epoch seconds, stamped on the row
 #: the first time the sweep tries it. Once it has passed only an officer's Re-run reads the document again.
 SERVICE_RETRY_UNTIL = 'service_retry_until'

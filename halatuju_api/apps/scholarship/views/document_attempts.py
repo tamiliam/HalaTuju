@@ -2,7 +2,7 @@
 import logging
 
 from ..models import ApplicantDocument
-from ..read_errors import is_ai_service_error
+from ..read_errors import ic_busy_read_owed, is_ai_service_error
 
 
 def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
@@ -15,8 +15,8 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
       attempt_same_file   — the latest one was byte-identical-looking (same name + size) to a copy
                             already superseded in this slot
       attempt_rejected    — the STR keep-better guard kept the previous proof live
-    Best-effort; never blocks the upload response. OUR outage deferring the read is no attempt."""
-    if is_ai_service_error((doc.vision_fields or {}).get('error')):
+    Best-effort; never blocks the upload response. A read OUR side still owes is no attempt."""
+    if is_ai_service_error((doc.vision_fields or {}).get('error')) or ic_busy_read_owed(doc):
         return
     try:
         same_file = bool(
@@ -56,7 +56,7 @@ def _stage_attempts_exhausted(app, doc, settings):
     `settings` argument is kept — callers pass it and it still carries the doc-assist knobs —
     but it is no longer where this number comes from.
     """
-    if is_ai_service_error((doc.vision_fields or {}).get('error')):
+    if is_ai_service_error((doc.vision_fields or {}).get('error')) or ic_busy_read_owed(doc):
         return False                    # OUR outage deferred the read — not the student's attempt
     from apps.courses import org_config
     k = org_config.value(app.owning_organisation, 'doc_stage_max_attempts')

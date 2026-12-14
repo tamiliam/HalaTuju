@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from ..genuineness.bands import keep_stored_authenticity
 from ..pdf_render_reason import PDF_RENDER_BUSY
-from ..read_errors import IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL, is_ai_service_error
+from ..read_errors import (IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL, ic_busy_read_owed,
+                           is_ai_service_error)
 from .names import canonical_name_tokens, name_match, nric_match, same_raw_words
 from .ocr import _doc_usage_ctx
 from . import parent_ic_checks   # OCR-15 phase 2: the free checks on a parent's card
@@ -254,6 +255,7 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
     ``vision_fields['authenticity']`` (no migration). Never blocks.
     """
     from .. import usage
+    was_busy = ic_busy_read_owed(doc)      # 1.1b: an open question may be waiting for this read
     _ctx = _doc_usage_ctx(doc)
     image = _v._fetch_image_bytes(doc.storage_path)
     used_gemini = False
@@ -375,6 +377,9 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
         _lock_nric_if_confirmed(doc)
     except Exception:               # noqa: BLE001 — an upload must survive a failed lock
         logger.exception('ic lock failed for document %s', getattr(doc, 'id', None))
+    if was_busy:
+        from ..ic_busy_questions import after_busy_read
+        after_busy_read(doc.pk)     # never raises
     return result
 
 

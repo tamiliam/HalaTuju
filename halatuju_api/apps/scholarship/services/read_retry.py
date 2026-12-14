@@ -34,7 +34,10 @@ again by the sweep; and a Vision failure of our own stops the batch, as a Gemini
 
 Audit fix 1.1b step 2: an IC our PDF renderer was too busy to draw (`pdf_render_busy`) is one of those ICs, with two
 differences. It does not stop the batch (it says nothing about Google, and no paid call was made), and once its 72
-hours are over `settle_busy_ics` ends the wait: the file itself may be what the renderer cannot finish.
+hours are over `settle_busy_ics` ends the wait: the file itself may be what the renderer cannot finish. That holds
+too when its re-read was killed or crashed: the row keeps a mark that it began as busy (`BEGAN_BUSY`).
+A second IC that was busy on upload and so was kept out of its slot is read again and settled the same way
+(`_kept_out_busy_ics`); once its read lands, the upload's own rule decides whether it takes the slot.
 """
 import logging
 from datetime import timedelta
@@ -42,14 +45,15 @@ from functools import reduce
 from operator import or_
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from ..income_declaration import APPROVAL_TRIED
 from ..models import ApplicantDocument
 from ..pdf_render_reason import PDF_GATE_REFUSED, PDF_RENDER_BUSY
-from ..read_errors import (IC_SECOND_OPINION_ERROR, RATE_LIMITED, SERVICE_ERROR_PREFIXES,
-                           SERVICE_RETRY_UNTIL, is_ai_service_error, is_ocr_service_error)
+from ..read_errors import (IC_REREAD_BEGAN_BUSY, IC_SECOND_OPINION_ERROR, RATE_LIMITED, SERVICE_ERROR_PREFIXES,
+                           SERVICE_RETRY_UNTIL, ic_second_opinion_deferred, is_ai_service_error,
+                           is_ocr_service_error)
 from .blockers import _SELF_HEAL_READ_TYPES
 
 logger = logging.getLogger('apps.scholarship.services')   # the package's name: the log metric counts by it
@@ -65,6 +69,14 @@ SERVICE_RETRY_WINDOW = timedelta(hours=72)
 #: Epoch seconds (a number, so the database compares it as one on SQLite and Postgres alike). Defined in
 #: `read_errors` (A2.8a) so Check 2's hold reads the same window.
 RETRY_UNTIL = SERVICE_RETRY_UNTIL
+#: In an IC's `vision_fields`, stamped with the sweep's marker before a re-read: the IC was `pdf_render_busy`. The
+#: marker replaces that code, and only an IC that began so may settle. It means something only beside a marker; a row
+#: stamped before this was kept has none, and is left alone.
+#: A KEPT-OUT IC keeps the mark through every later failure of ours: it is how the sweep tells that copy from any
+#: other replaced one (`_kept_out_busy_ics`).
+BEGAN_BUSY = IC_REREAD_BEGAN_BUSY
+#: How long after its stamp a marked read may still be running. One sweep request lives 300 seconds at most.
+REREAD_MARGIN = timedelta(hours=1)
 
 
 def service_error_documents(limit):
@@ -101,7 +113,8 @@ def service_error_documents(limit):
                .order_by('vision_run_at')[:max(limit - len(fields), 0)])
         picked = fields + list(ics)
         picked += _unread_ics(now, limit - len(picked), {d.pk for d in picked})
-        return picked + _kept_out_documents(errs, now, max(limit - len(picked), 0))
+        picked += _kept_out_documents(errs, now, max(limit - len(picked), 0))
+        return picked + _kept_out_busy_ics(now, limit - len(picked))
     except Exception:                   # the never-read sweep must still run
         logger.exception('service-error retry selection failed; the never-read sweep continues')
         return []
@@ -123,51 +136,75 @@ def _unread_ics(now, limit, taken):
     return [d for d in rows if d.vision_error == 'reprocess_failed' or is_ocr_service_error(d.vision_error)][:limit]
 
 
+def _kept_out_busy_ics(now, limit):
+    """Audit fix 1.1b: in the room left, second ICs judged against an older live one while our renderer was too busy to
+    open them, and so kept out: still busy, or begun busy and failed on our side since (`BEGAN_BUSY`), or read but for
+    the second opinion we owe. Uploaded within the window, least recently tried first. The rules are those of
+    `_kept_out_documents`: the older copy still holds the slot, no newer upload was decided (for that person, whatever
+    request it answered), the case is not decided.
+    No other replaced copy is picked, nor one the upload's sample check marked."""
+    if limit <= 0:
+        return []
+    try:
+        from django.db.models import Exists, OuterRef
+        from ..family import DECIDED_STATUSES
+        from ..genuineness.sample_stamp import is_sample_flagged
+        from ..upload_read import PENDING, newer_decided_uploads
+        rows = (ApplicantDocument.objects
+                .filter(Q(vision_error=PDF_RENDER_BUSY) | Q(vision_fields__has_key=BEGAN_BUSY),
+                        ~Exists(newer_decided_uploads(OuterRef('application_id'), OuterRef('doc_type'),
+                                                      OuterRef('household_member'), None, OuterRef('id'))),
+                        doc_type__in=('ic', 'parent_ic'), uploaded_at__gte=now - SERVICE_RETRY_WINDOW,
+                        superseded_at__isnull=False, superseded_by_id__lt=F('id'),
+                        superseded_by__superseded_at__isnull=True, read_plan__staged=True)
+                .exclude(read_state=PENDING)
+                .exclude(application__status__in=DECIDED_STATUSES)
+                .order_by('vision_run_at'))
+        return [d for d in rows if not is_sample_flagged(d) and (
+            ic_second_opinion_deferred(d) if d.vision_name or d.vision_nric
+            else d.vision_error == 'reprocess_failed' or is_ocr_service_error(d.vision_error))][:limit]
+    except Exception:                   # the live re-reads must still run
+        logger.exception('kept-out IC selection failed; the rest of the sweep continues')
+        return []
+
+
 def settle_busy_ics() -> int:
     """End the wait of live ICs of open cases still `pdf_render_busy` after the window `_unread_ics` gives them: the
     row becomes `pdf_gate_refused`, a fault of the file, so the student is asked for another. Returns how many.
+    So does one that BEGAN busy (`BEGAN_BUSY`) and whose re-read crashed, or was killed over `REREAD_MARGIN` ago:
+    it is settled, never read again. PDFs only: nothing else can be busy. A kept-out copy (`_kept_out_busy_ics`) is
+    settled too: it stays kept out, and nothing is asked about it.
 
     The last word is one UPDATE on the document's own columns, with no join: a read, a marker or a replacement that
     lands after the look is checked again by the database and keeps its row. Any other error, a Google outage above
     all, is never touched. The card and the blockers are worked out from the row each time they are asked for; a
-    question the busy upload closed is asked again (`_ask_again`). Never raises: the sweep must still run."""
+    question that waited for the read stays open (`after_busy_read`). Never raises: the sweep must still run."""
     try:
+        from ..ic_busy_questions import after_busy_read
         from .decline import CASE_CLOSED_STATES
+        from .reprocess_sweep import REPROCESS_ATTEMPTED
+        now = timezone.now()
+        kept_out = Q(superseded_at__isnull=False, superseded_by_id__lt=F('id'), read_plan__staged=True)
+        unfinished = Q(vision_fields__has_key=BEGAN_BUSY) & (
+            Q(vision_error='reprocess_failed')
+            | Q(vision_error=REPROCESS_ATTEMPTED, vision_run_at__lt=now - REREAD_MARGIN))
         busy = (ApplicantDocument.objects
-                .filter(doc_type__in=('ic', 'parent_ic'), superseded_at__isnull=True, vision_error=PDF_RENDER_BUSY,
-                        vision_nric='', vision_name='', uploaded_at__lt=timezone.now() - SERVICE_RETRY_WINDOW)
+                .filter(Q(vision_error=PDF_RENDER_BUSY) | unfinished, Q(superseded_at__isnull=True) | kept_out,
+                        doc_type__in=('ic', 'parent_ic'),
+                        content_type__istartswith='application/pdf',
+                        vision_nric='', vision_name='', uploaded_at__lt=now - SERVICE_RETRY_WINDOW)
                 .exclude(read_state='pending'))        # the read queue still owns it
         ids = list(busy.exclude(application__status__in=CASE_CLOSED_STATES).values_list('pk', flat=True))
         settled = busy.filter(pk__in=ids).update(vision_error=PDF_GATE_REFUSED) if ids else 0
-        for doc in ApplicantDocument.objects.filter(pk__in=ids, vision_error=PDF_GATE_REFUSED) if settled else ():
-            _ask_again(doc)
         if settled:
+            for pk in ApplicantDocument.objects.filter(
+                    pk__in=ids, vision_error=PDF_GATE_REFUSED).values_list('pk', flat=True):
+                after_busy_read(pk)
             logger.info('reprocess_unread_ic: %s busy IC(s) settled as refused after the retry window', settled)
         return settled
     except Exception:
         logger.exception('settling busy ICs failed; the sweep continues')
         return 0
-
-
-def _ask_again(doc):
-    """Audit fix 1.1b: a busy IC is taken as the answer to an open question, because we could not judge it. Once it is
-    judged, and is not good enough by the upload door's own rule, the student is asked again, or she would hold a red
-    IC with nothing to do: the officer's question THIS file closed, while an officer may still ask, and the system's
-    own ticket by the rule of a removed document (Completed stage only). Never raises."""
-    try:
-        from ..resolution import after_document_deleted, doc_match_verdict
-        from .query_emails import bump_query_notify_on_new_item
-        from .querying import officer_queries_allowed
-        app = doc.application
-        if doc.superseded_at is not None or doc_match_verdict(doc) in ('ok', 'pending'):
-            return
-        if officer_queries_allowed(app) and app.resolution_items.filter(
-                source='officer', status='resolved', resolved_by='student', resolution_doc=doc).update(
-                status='open', resolved_by='', resolved_at=None, resolution_doc=None):
-            bump_query_notify_on_new_item(app)
-        after_document_deleted(app, doc.doc_type)
-    except Exception:
-        logger.exception('asking again for IC %s failed; the sweep continues', doc.pk)
 
 
 def _kept_out_documents(errs, now, limit):
@@ -185,7 +222,7 @@ def _kept_out_documents(errs, now, limit):
     if limit <= 0:
         return []
     try:
-        from django.db.models import Exists, F, OuterRef
+        from django.db.models import Exists, OuterRef
         from ..family import DECIDED_STATUSES
         from ..results_review import SLIP_REQUEST_CODE
         from ..upload_read import PENDING, kept_out_by_outage, newer_decided_uploads
@@ -215,8 +252,11 @@ def _kept_out_documents(errs, now, limit):
 
 def _judge_if_kept_out(doc, err):
     """TD-393: a STAGED copy whose re-read is no longer ours to finish (it read, or the read now
-    says something about the file) is judged as the upload would have judged it. Never raises."""
+    says something about the file) is judged as the upload would have judged it. Never raises.
+    An IC's error is Google's own free text or our busy renderer: while that is our side, it waits too."""
     if doc.superseded_at is None or err == 'reprocess_failed' or is_ai_service_error(err):
+        return
+    if doc.doc_type in ('ic', 'parent_ic') and is_ocr_service_error(err):
         return
     try:
         from ..upload_read import judge_reread_copy
@@ -317,17 +357,28 @@ def approval_cursor_save(reached, stopped):
         logger.exception('approval cursor not saved; the next run restarts at the oldest')
 
 
+def _stamp(doc, fields) -> bool:
+    """Write ``fields`` of ``doc`` before its paid read. False when the row is gone: the student removed the document
+    after the sweep picked it, so it must not be read. An UPDATE, so the check and the write are one step."""
+    return bool(ApplicantDocument.objects.filter(pk=doc.pk).update(**{f: getattr(doc, f) for f in fields}))
+
+
 def _reread_ic(doc):
     """TD-390: re-run the MyKad read (Vision OCR + the second opinion). Stamps the run time BEFORE
     reading so a killed read moves to the back of the queue; `vision.run_vision_for_document` never
     lets a failed second opinion replace a read one already completed. Returns the second opinion's
-    error while it is still owed, else the read's own error ('' when it recovered).
+    error while it is still owed, else the read's own error ('' when it recovered), or None for a removed row.
 
     An IC that read NOTHING also carries the marker of ``reprocess_sweep`` while it is read: a read that kills
-    the process leaves it there, and ``_unread_ics`` does not pick it again."""
+    the process leaves it there, and ``_unread_ics`` does not pick it again. ``BEGAN_BUSY`` is stamped with it, or
+    taken off: a crashed re-read of a busy IC is still one; an IC that failed at Google since is not, unless it is
+    a kept-out copy, which the sweep finds by that mark."""
     from ..vision import run_vision_for_document
     from .reprocess_sweep import REPROCESS_ATTEMPTED
     before = doc.vision_error if not (doc.vision_name or doc.vision_nric) else ''
+    held = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
+    busy = before == PDF_RENDER_BUSY or (
+        BEGAN_BUSY in held and (before == 'reprocess_failed' or doc.superseded_at is not None))
 
     def unmark(error):
         if before and ApplicantDocument.objects.filter(
@@ -336,22 +387,25 @@ def _reread_ic(doc):
     doc.vision_run_at = timezone.now()
     if before:
         doc.vision_error = REPROCESS_ATTEMPTED
-    doc.save(update_fields=['vision_run_at', 'vision_error'] if before else ['vision_run_at'])
+    stamped = ['vision_run_at', 'vision_error'] if before else ['vision_run_at']
+    if busy != (BEGAN_BUSY in held):
+        doc.vision_fields = {k: v for k, v in held.items() if k != BEGAN_BUSY} | ({BEGAN_BUSY: True} if busy else {})
+        stamped.append('vision_fields')
+    if not _stamp(doc, stamped):
+        return None
     try:
         result = run_vision_for_document(doc)
     except Exception:
         unmark('reprocess_failed')
         raise
     unmark(before)
-    if before == PDF_RENDER_BUSY and doc.vision_error != PDF_RENDER_BUSY:
-        _ask_again(doc)
     vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     return vf.get(IC_SECOND_OPINION_ERROR) or result.get('error') or ''
 
 
 def _reread(doc):
     """Re-read one document through the Re-run core; return the error the new read stored ('' when
-    it recovered). Stamps the window and the read time BEFORE reading."""
+    it recovered), or None when the row is gone. Stamps the window and the read time BEFORE reading."""
     if doc.doc_type in ('ic', 'parent_ic'):
         return _reread_ic(doc)
     from ..reextract import reextract_document
@@ -359,7 +413,8 @@ def _reread(doc):
     until = doc.vision_fields.get(RETRY_UNTIL) or int((now + SERVICE_RETRY_WINDOW).timestamp())
     doc.vision_fields = {**doc.vision_fields, RETRY_UNTIL: until, APPROVAL_TRIED: int(now.timestamp())}
     doc.vision_fields_run_at = now
-    doc.save(update_fields=['vision_fields', 'vision_fields_run_at'])
+    if not _stamp(doc, ['vision_fields', 'vision_fields_run_at']):
+        return None
     # A2.8a review: a kept-out copy's re-read runs the upload read's reslot step too; a live deferred copy
     # and an approval re-read are not reslotted (re-check), as before.
     reextract_document(doc, reslot=doc.superseded_at is not None)
@@ -399,6 +454,8 @@ def run_service_retries(docs, deadline=None, out=None):
         except Exception:               # one document must not stop the sweep
             logger.exception('service-error re-read failed for document %s', doc.id)
             err = 'reprocess_failed'
+        if err is None:                 # removed since it was picked: nothing was read
+            continue
         _judge_if_kept_out(doc, err)
         if err:
             errored += 1

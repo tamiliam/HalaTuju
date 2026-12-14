@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.scholarship import card_chips
 from apps.scholarship.fact_bands import UNVERIFIABLE
+from apps.scholarship.ic_busy_questions import after_busy_read
 from apps.scholarship.models import ApplicantDocument, ResolutionItem, ScholarshipApplication
 from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_PASSWORD, PDF_RENDER_BUSY
 from apps.scholarship.resolution import doc_match_verdict, resolve_doc_items_for_upload
@@ -18,6 +19,7 @@ from apps.scholarship.services import ic_identity_blockers, read_retry, reproces
 from apps.scholarship.tests.factories import create_document, make_application, make_student
 from apps.scholarship.tests.test_ic_render_codes import GOOGLE, V, _render
 from apps.scholarship.tests.test_ocr15_parent_ic_text import CARD_TEXT, FAKE_NRIC, _Base, _vision
+from apps.scholarship.views import _note_unresolved_attempts, _stage_attempts_exhausted
 
 KINDS = ('ic', 'parent_ic')
 
@@ -107,8 +109,9 @@ class TheWaitEnds(_Busy):
     def test_what_it_leaves_alone(self):
         now = timezone.now()
         for name, kw in (
-                ('a Google outage', {'vision_error': GOOGLE}), ('a crash', {'vision_error': 'reprocess_failed'}),
-                ('a read in flight', {'vision_error': 'reprocess_attempted'}),
+                ('a Google outage', {'vision_error': GOOGLE}), ('a crash, not known busy', {'vision_error': 'reprocess_failed'}),
+                ('a killed read, not known busy', {'vision_error': 'reprocess_attempted',
+                                                   'vision_run_at': now - timedelta(hours=9)}),
                 ('a locked file', {'vision_error': PDF_PASSWORD}),
                 ('a good read', {'vision_error': '', 'vision_nric': FAKE_NRIC, 'vision_name': 'MADE UP'}),
                 ('a number kept beside the code', {'vision_nric': FAKE_NRIC}),
@@ -148,22 +151,174 @@ class TheWaitEnds(_Busy):
             self.assertEqual(read_retry.settle_busy_ics(), 0)
 
 
-class AnOpenQuestion(_Busy):
-    """A re-uploaded IC our side could not read is accepted, so a student is not trapped behind our own broken
-    scanner (the rule since 2026-06-12): a busy renderer is the same. Once settled, the file is unreadable."""
+class AReReadThatNeverFinished(_Busy):
+    """A re-read stamps the row before it reads. If the process dies there, or the read crashes, the row no longer
+    says "busy": it must still settle when the 72 hours are over, and no other row may."""
 
-    def _after(self, kind, error):
+    def reread(self, doc, ends):
+        """One hourly run whose read of the card ends in ``ends``. SystemExit passes every handler: a killed process."""
+        with mock.patch(V + 'run_vision_for_document', side_effect=ends) as read, \
+                mock.patch('apps.scholarship.services.outage.gemini_reads_down', return_value=False):
+            try:
+                reprocess_unread_ic_documents()
+            except SystemExit:
+                pass
+        doc.refresh_from_db()
+        return read.call_count
+
+    def age(self, doc, hours, tried=2):
+        now = timezone.now()
+        ApplicantDocument.objects.filter(pk=doc.pk).update(uploaded_at=now - timedelta(hours=hours),
+                                                           vision_run_at=now - timedelta(hours=tried))
+
+    def test_killed_or_crashed_it_settles_after_the_window_and_is_not_read_again(self):
+        for kind in KINDS:
+            for ends, marker in ((SystemExit, 'reprocess_attempted'), (RuntimeError, 'reprocess_failed')):
+                with self.subTest(kind=kind, marker=marker):
+                    doc = self.busy(kind)
+                    self.assertEqual(self.reread(doc, ends), 1)
+                    self.assertEqual(doc.vision_error, marker)
+                    self.age(doc, 71)
+                    self.assertEqual(read_retry.settle_busy_ics(), 0)             # the window is still open
+                    self.age(doc, 73)
+                    self.assertEqual(self.reread(doc, SystemExit), 0)             # settled by the run, never read
+                    self.assertEqual(doc.vision_error, PDF_GATE_REFUSED)
+                    doc.delete()
+
+    def test_a_killed_read_is_never_tried_again_inside_the_window(self):
+        doc = self.busy()
+        self.reread(doc, SystemExit)
+        self.assertEqual(self.reread(doc, SystemExit), 0)
+        self.assertEqual(doc.vision_error, 'reprocess_attempted')
+
+    def test_a_read_that_crashed_twice_still_settles(self):
+        doc = self.busy()
+        for _run in range(2):
+            self.assertEqual(self.reread(doc, RuntimeError), 1)
+        self.age(doc, 73)
+        self.assertEqual(read_retry.settle_busy_ics(), 1)
+
+    def test_a_read_in_progress_is_left_to_finish(self):
+        doc = self.busy()
+        self.reread(doc, SystemExit)                                              # stamped a moment ago
+        ApplicantDocument.objects.filter(pk=doc.pk).update(uploaded_at=timezone.now() - timedelta(hours=73))
+        self.assertEqual(read_retry.settle_busy_ics(), 0)
+        self.age(doc, 73, tried=0.9)
+        self.assertEqual(read_retry.settle_busy_ics(), 0)
+        self.age(doc, 73, tried=1.1)
+        self.assertEqual(read_retry.settle_busy_ics(), 1)
+
+    def test_a_read_that_starts_after_the_look_wins(self):
+        doc = self.busy()
+        self.reread(doc, SystemExit)
+        self.age(doc, 73)
+        real = ApplicantDocument.objects.none().__class__.update
+
+        def late(qs, **kw):
+            real(ApplicantDocument.objects.filter(pk=doc.pk), vision_run_at=timezone.now())
+            return real(qs, **kw)
+        with mock.patch('django.db.models.query.QuerySet.update', late):
+            self.assertEqual(read_retry.settle_busy_ics(), 0)
+        self.assertEqual(self.error(doc), 'reprocess_attempted')
+
+    def test_a_row_that_began_as_a_google_error_never_settles(self):
+        for ends in (SystemExit, RuntimeError):
+            for first in (GOOGLE, PDF_RENDER_BUSY):             # the second was busy once, then Google failed on it
+                with self.subTest(ends=ends.__name__, first=first):
+                    doc = self.busy(vision_error=first)
+                    if first == PDF_RENDER_BUSY:
+                        self.sweep(page=b'PNG', error=GOOGLE)
+                        self.assertEqual(self.error(doc), GOOGLE)
+                    self.assertEqual(self.reread(doc, ends), 1)
+                    self.age(doc, 73)
+                    self.assertEqual(read_retry.settle_busy_ics(), 0)
+                    self.assertNotEqual(self.error(doc), PDF_GATE_REFUSED)
+                    doc.delete()
+
+    def test_a_photo_is_never_refused_as_a_pdf(self):
+        doc = self.busy()
+        self.reread(doc, RuntimeError)
+        self.age(doc, 73)
+        ApplicantDocument.objects.filter(pk=doc.pk).update(content_type='image/jpeg')
+        self.assertEqual(read_retry.settle_busy_ics(), 0)
+        self.assertEqual(self.error(doc), 'reprocess_failed')
+
+    def test_a_question_waits_through_a_crash_and_a_bad_file_leaves_it_open(self):
+        """A good read after the crash closes it: ``test_ic_busy_questions``."""
+        for kind in KINDS:
+            with self.subTest(kind):
+                doc = self.busy(kind)
+                item = ResolutionItem.objects.create(application=self.app, code='officer_1', kind='doc',
+                                                     source='officer', prompt='Made up', doc_type=kind)
+                self.assertEqual(self.reread(doc, RuntimeError), 1)
+                with mock.patch('apps.scholarship.ic_busy_questions.after_busy_read', wraps=after_busy_read) as asked:
+                    self.sweep(PDF_PASSWORD)
+                self.assertEqual((self.error(doc), asked.call_count), (PDF_PASSWORD, 1))
+                item.refresh_from_db()
+                self.assertEqual((item.status, item.resolution_doc), ('open', None))
+                item.delete()
+                doc.delete()
+
+    def test_what_the_row_already_held_is_kept(self):
+        doc = self.busy(vision_fields={'authenticity': {'made': 'up'}})
+        self.reread(doc, SystemExit)
+        self.assertEqual(doc.vision_fields['authenticity'], {'made': 'up'})
+
+
+class AnOpenQuestion(_Busy):
+    """A question waits for a busy IC; until 2026-12-14 the upload closed it at once, as a Google outage still does
+    (the rule since 2026-06-12). A busy read is ours, short, and ends by itself, so nothing is gained by closing a
+    question on a card nobody has read, and the wait is not a failed try. Once settled, the file is unreadable."""
+    BEGAN = {read_retry.BEGAN_BUSY: True}
+
+    def _ask(self, kind, error, fields=None, **kw):
         app = make_application(student=make_student(name='MADE UP STUDENT'))      # one case, one question, one upload
         item = ResolutionItem.objects.create(application=app, code='officer_1', kind='doc', source='officer',
                                              prompt='Made up', doc_type=kind)
-        doc = create_document(application=app, doc_type=kind, vision_error=error, vision_run_at=timezone.now())
-        answer = resolve_doc_items_for_upload(app, doc)
+        return item, create_document(application=app, doc_type=kind, vision_error=error, vision_fields=fields or {},
+                                     vision_run_at=timezone.now(), **kw)
+
+    def _after(self, *args, **kw):
+        item, doc = self._ask(*args, **kw)
+        answer = resolve_doc_items_for_upload(item.application, doc)
         item.refresh_from_db()
         return doc_match_verdict(doc), answer, item.status
 
-    def test_a_busy_ic_acts_exactly_as_a_google_outage_does(self):
+    def test_a_busy_ic_leaves_the_question_open_and_a_google_outage_closes_it(self):
         for kind in KINDS:
             with self.subTest(kind):
+                self.assertEqual(self._after(kind, PDF_RENDER_BUSY), ('pending', 'pending', 'open'))
                 self.assertEqual(self._after(kind, GOOGLE), ('ok', 'ok', 'resolved'))
-                self.assertEqual(self._after(kind, PDF_RENDER_BUSY), ('ok', 'ok', 'resolved'))
                 self.assertEqual(self._after(kind, PDF_GATE_REFUSED), ('unreadable', 'unreadable', 'open'))
+
+    def test_so_does_one_whose_reread_was_killed_or_crashed(self):
+        for kind in KINDS:
+            for marker in ('reprocess_attempted', 'reprocess_failed'):
+                with self.subTest(kind=kind, marker=marker):
+                    self.assertEqual(self._after(kind, marker, self.BEGAN), ('pending', 'pending', 'open'))
+                    self.assertEqual(self._after(kind, marker), ('ok', 'ok', 'resolved'))     # no mark: as before
+
+    def test_the_mark_means_nothing_beside_another_answer(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                self.assertEqual(self._after(kind, GOOGLE, self.BEGAN), ('ok', 'ok', 'resolved'))
+                self.assertEqual(self._after(kind, PDF_GATE_REFUSED, self.BEGAN)[0], 'unreadable')
+                for error in ('', 'reprocess_failed'):                            # a good read is judged on what it says
+                    read = self._after(kind, error, self.BEGAN, vision_name='MADE UP STUDENT', vision_nric=FAKE_NRIC)
+                    self.assertNotEqual(read[0], 'pending')
+
+    def test_a_busy_upload_is_not_a_failed_try(self):
+        for kind in KINDS:
+            for error, fields, counted in ((PDF_RENDER_BUSY, {}, False), ('reprocess_attempted', self.BEGAN, False),
+                                           ('reprocess_failed', self.BEGAN, False), (PDF_GATE_REFUSED, {}, True),
+                                           ('reprocess_failed', {}, True), (GOOGLE, {}, True)):
+                with self.subTest(kind=kind, error=error, fields=fields):
+                    item, doc = self._ask(kind, error, fields)
+                    app = item.application
+                    with mock.patch('apps.scholarship.views.document_attempts._open_doc_request_items',
+                                    return_value=[item]), \
+                            mock.patch('apps.courses.org_config.value', return_value=1):       # the first try is the last
+                        self.assertIs(_stage_attempts_exhausted(app, doc, None), counted)
+                        _note_unresolved_attempts(app, doc, [], False)
+                    item.refresh_from_db()
+                    self.assertEqual((item.params or {}).get('attempts', 0), int(counted))
