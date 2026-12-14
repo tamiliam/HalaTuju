@@ -11911,7 +11911,7 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 ### [TD-NEW-outage-parent-ic-unreadable] A Google outage on a parent's IC is still called unreadable in the income verdict - low
 
-**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1b step 3).** When Google Vision fails on our side while reading a parent's IC, `vision_error` holds the service error and no name is stored. Both income verdicts (`verdict_income_salary._salary_member_scan`, `verdict_income_str._earner_ic`) then give `earner_ic_unreadable`, so after submit the student is asked for another IC although the file may be good. The card points, the sign and submit steps and the student's own IC all treat the same row as our fault (`read_errors.is_ic_service_error`). A busy PDF renderer was the same and is fixed (`read_errors.ic_render_busy`); the outage was left as it is on purpose (lead, 14 Dec). A second half of the same gap: an IC sent during an outage closes an open question, and when the hourly sweep later reads it as a bad file nothing opens that question again (`read_retry._ask_again` runs for the busy code only). **Fix:** ask `is_ic_service_error` in both verdicts, with a verdict engine version step, and run `_ask_again` for an outage too; first decide what ends the wait, because the sweep stops after 72 hours and only a busy row is settled then.
+**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1b step 3).** When Google Vision fails on our side while reading a parent's IC, `vision_error` holds the service error and no name is stored. Both income verdicts (`verdict_income_salary._salary_member_scan`, `verdict_income_str._earner_ic`) then give `earner_ic_unreadable`, so after submit the student is asked for another IC although the file may be good. The card points, the sign and submit steps and the student's own IC all treat the same row as our fault (`read_errors.is_ic_service_error`). A busy PDF renderer was the same and is fixed (`read_errors.ic_render_busy`); the outage was left as it is on purpose (lead, 14 Dec). A second half of the same gap: an IC sent during an outage closes an open question, and when the hourly sweep later reads it as a bad file nothing opens that question again (the busy code has its own step, `ic_busy_questions.after_busy_read`, which only closes or leaves open questions for a busy IC; an outage has none). **Fix:** ask `is_ic_service_error` in both verdicts, with a verdict engine version step, and give an outage the same step as a busy IC (`after_busy_read`); first decide what ends the wait, because the sweep stops after 72 hours and only a busy row is settled then.
 
 ### [TD-NEW-parent-born-1926-reads-2026] A parent or guardian born in 1926 is read as born in 2026 - low
 
@@ -11924,6 +11924,30 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-NEW-django-admin-ic-unchecked] The Django admin saves any IC number with no age or date check - low
 
 **Raised 14 Dec 2026 (audit Sprint 1, age rule review; not changed).** `courses/admin.py:70` (the student profile admin) lets staff save any IC number with no age or date check, so the rule in `ic_age.py` does not reach it. Staff only; low. **Fix:** run the same `validate_nric` on that form.
+
+### [TD-NEW-minor-consent-unread-guardian-ic] A minor's consent can pass with the guardian's IC unread - medium
+
+**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** `views/consent.py` (about lines 156-174) skips a parent IC that has any `vision_error`, so a typed guardian name and number are not compared with a card. The consent gate normally holds an unread card, but another income route that stands can lift that hold, and so can a programme that asks no income proof. A minor's guardian might then sign with details nobody checked. Live check 14 Dec: 0 programmes ask no income proof, 0 of 565 frozen snapshots; the other-route door was not checked. **Fix:** a minor's consent waits while the guardian's IC is unread.
+
+### [TD-NEW-unread-ic-replaces-good-ic] An unread IC can take the place of a good one - medium
+
+**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** A new IC that fails at Google (our fault) can replace a good live one. The busy case is fixed (`promotion.py`); this one is not. Also: a parent IC uploaded under the wrong member can supersede that member's good card; a good IC sent for an officer's request sits in another request slot, so it does not protect against a later unread copy sent without one; a kept-out IC that waits for its second opinion is never re-read. **Fix:** one rule, "an unread or wrong-person IC never takes the place of a good one".
+
+### [TD-NEW-ic-ask-one-per-case] The unreadable-IC question is one per case, not one per person - low
+
+**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** `earner_ic_unreadable` is one question per case. If it names the mother and the father's IC later proves bad, the father is not added, and the mother's good card closes it. On upload the matcher ignores `params.members`, so one parent's good IC can close the other's question. A late untagged card of the STR earner can replace a decline about the other parent (`optional_asks.supersede_on_upload` has no such check). **Fix:** one question per person.
+
+### [TD-NEW-busy-ic-loose-words] Some words still call a busy IC unreadable or missing - low
+
+**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** After a re-read that crashed or was killed, the chips, the coach and the officer's income verdict still say "unreadable" until the next hourly read. An open `ic_missing` or `earner_ic_missing` question still says "upload" while the file waits. `bursary.py` (about lines 183-208, `guarantor_identity_check`) calls a busy parent IC missing. **Fix:** use `read_errors.ic_busy_read_owed` there.
+
+### [TD-NEW-late-ic-read-skips-route] A late IC read does not move the income route - low
+
+**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** The upload and Re-run paths call `follow_documents`; the hourly IC re-read does not, so a late good read of a parent's IC may not move the income route. Old behaviour for Google failures too. **Fix:** call `follow_documents` after a late good read in `read_retry`.
+
+### [TD-NEW-late-ic-read-rare-orders] Rare orders of events around a late IC read - low
+
+**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** None of these loses a good card. A live sample flag set while Google was failing is overwritten by the next re-read. An officer's good Re-run made during a sweep is overwritten by that sweep's busy result until the next hour (`read_retry._stamp`). A process killed between a good late read and its judging leaves the copy kept out. A kept-out copy linked to a card that was itself replaced is never re-read. An untagged payslip, EPF or STR kept out by an AI outage has no link either. A document deleted during its read logs one false error. **Fix:** close each in turn when the late-read path is next touched; none needs the owner.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
