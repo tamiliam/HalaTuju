@@ -225,6 +225,17 @@ describe('rejecting a stuck applicant outright', () => {
       .value).toBe('No documents after four reminders.')
   })
 
+  it('the reject panel loads late: it opens after the click and keeps typed text', async () => {
+    renderCockpit({ role: 'org_admin', writes: true, stage: 'shortlisted' })
+    await loaded()
+    fireEvent.click(await screen.findByRole('button', { name: 'admin.scholarship.orgReject.start' }))
+    fireEvent.change(screen.getByLabelText('admin.scholarship.orgReject.whyLabel'), { target: { value: 'Dummy reason' } })
+    fireEvent.click(screen.getByRole('button', { name: 'admin.scholarship.orgReject.submit' }))
+    expect(screen.getByText('admin.scholarship.orgReject.confirmTitle')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'admin.scholarship.orgReject.back' }))
+    expect((screen.getByLabelText('admin.scholarship.orgReject.whyLabel') as HTMLTextAreaElement).value).toBe('Dummy reason')
+  })
+
   it('a reason of spaces only is no reason — Continue stays disabled (TD-165)', async () => {
     // The endpoint refuses a blank reason (400 comments_required) after `.strip()`; the button
     // must refuse the same thing, or the officer reaches the confirm step with nothing to send.
