@@ -234,7 +234,11 @@
   "2026-12-14.1": {
     "digest": "8c0b08fafcc155c904153196f66f82e9b58ce58ce2a3757ed5bb5ab5bfc54dec",
     "note": "Audit fix sprint 1, part 1.1b step 3 (lead approved, 2026-12-14). A parent's IC that our own PDF renderer was too busy to open (vision_error pdf_render_busy, read_errors.ic_render_busy) is 'not yet read' on the STR route and the salary route: the income fact says ic_service_down, as for a card waiting for its second opinion, where it said earner_ic_unreadable, so no ticket asks for another card while the wait lasts. Only that reason moves. The band comes from the card points, which already waited on this card; the card still proves no name, number or relationship, and a clash read off another paper still shows. A password, a file our safety gate refuses, a damaged file and a Google outage stay earner_ic_unreadable.",
-    "also_ok": [{"digest": "3ef66d9340af72ef5249b0d0d977028ff79ee41397f9362d218169ac35b8e513", "note": "Audit fix 1.1c: income_engine/advice.income_cluster_advice returns the true PDF reason (ic_pdf_verdict: locked, refused or busy) instead of the plain word unreadable for a parent IC that is a PDF we could not open. Its callers are the coach and help words (help_verdict, views/help, serializers/documents); no band, fact or block of the verdict reads it, so no verdict answer moves."},
-      {"digest": "3769656d50291d9926e02f56651bc2d3f4330a66e3a089df0012334e81e01af1", "note": "Audit fix 2.1a: income_engine/freshness._dedup_clean_rank ranks a payslip or EPF judged mismatch last, so a wrong paper never replaces a good one filed under another request. Only income_dedup_rank reads it, and only the upload (dedupe_income_proof) and the backfill command call that: it decides which copy stays live, never how a set of live papers is judged, so the same papers give the same verdict."}]
+    "also_ok": [{"digest": "3ef66d9340af72ef5249b0d0d977028ff79ee41397f9362d218169ac35b8e513", "note": "Audit fix 1.1c: income_engine/advice.income_cluster_advice returns the true PDF reason (ic_pdf_verdict: locked, refused or busy) instead of the plain word unreadable for a parent IC that is a PDF we could not open. Its callers are the coach and help words (help_verdict, views/help, serializers/documents); no band, fact or block of the verdict reads it, so no verdict answer moves."}]
+  },
+  "2026-12-15.3": {
+    "digest": "45d83eaad6f41462115c10c8433703e32b423229213283bef7e920a194675bbf",
+    "note": "Audit fix 2.1a (ask-open lock): after Submit, a payslip or EPF that names another person ranks below every other copy (income_engine/freshness._dedup_clean_rank, via refile_lock.strangers_proof), so it never counts as the current paper; before Submit nothing changes.",
+    "also_ok": []
   }
 }

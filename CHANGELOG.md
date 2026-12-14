@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - After the lock a stranger's STR, approved or rejected, never replaces the family's own STR; and at any time a stranger's payslip or EPF never pushes out a good one filed under another request.
 - After the lock a new IC for a family member replaces that person's good IC only when it was really read, has a number that is not the student's, and its name does not clash with the name we hold. Otherwise the good one stays and the ask stays open; a card Google could not read is not a failed try. Before the lock nothing changes. New debt entry: TD-NEW-held-503-ic-not-reread.
 - After the lock a family's own paper is taken fairly: an EPF under the right name with a misread IC number goes to that person's EPF slot, and so does a KWSP paper sent for a parent's pension ask; a wrong paper counts as a try only on the asks for its own person; a stranger's genuine payslip or EPF never pushes out the family's own suspect copy. Before the lock nothing changes.
+- Model register: verdict engine 2026-12-15.3. After Submit a payslip or EPF that names another person ranks below every other copy, so it is never the current one; before Submit nothing changes. `refile_lock.strangers_proof` (with person_clash, closed and person_red) is now pinned on the verdict engine, and the earlier "answers unchanged" line for the 2.1a ranking was removed as no longer true.
 
 ### fix: the hourly sweep reads a document's stamp field once, not every hour (2026-12-15, branch fix/reread-loop, not live)
 

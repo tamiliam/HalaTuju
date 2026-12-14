@@ -153,8 +153,10 @@ _TICKS_CUT_OFF = (
 _INCOME_ROWS_REPORT_ONLY = ('Report only: card_chips_income.income_chip_rows (the OLD chips beside the new ones) is called '
                             'by band_shift_report alone, never by the verdict.')
 
-_DEDUPE_ONLY = ('Upload filing only: freshness._dedup_clean_rank asks it which live payslip or EPF copy keeps the '
-                'slot (dedupe_income_proof, the backfill command). The verdict never runs that ranking.')
+_DEDUPE_ONLY = ('KNOWN GAP. Upload filing: freshness._dedup_clean_rank asks it which live payslip or EPF copy keeps the '
+                'slot (dedupe_income_proof, the backfill command). The ranking decides which paper is current, so after '
+                'Submit it can move a verdict (verdict 2026-12-15.3); its own pin is refile_lock.strangers_proof, '
+                'and this match helper is second-level.')
 
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
