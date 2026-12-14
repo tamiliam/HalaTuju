@@ -262,13 +262,17 @@ def income_note(score, routes, *, submitted, answer=('', ''), papers=None, amoun
     def name_of(doc, member):
         return 'income_support_doc' if (doc, member) in letters | unsigned else doc
 
-    def need(doc, action, member):
+    def need(doc, action, member) -> dict:
+        """The needed line of this paper, added when it is new. A paper with no earner named (``member`` '' or
+        None: an untagged STR) has no 'member' key, so the look-up goes by the line, not by ``member``."""
         line = dict({'doc': doc, 'action': action}, **({'member': member} if member else {}))
-        named = next((n for n in needed if n['doc'] == doc and n.get('member') == member), None)
+        named = next((n for n in needed if n['doc'] == doc and n.get('member') == line.get('member')), None)
         if named is None or (action == SHOW_AMOUNT and doc == 'income_support_doc' and named != line):
             needed.append(line)             # a letter keeps both lines: get it approved, and show the amount
-        elif action == SHOW_AMOUNT:         # says more than "check this paper": it takes that line's place
+            return line
+        if action == SHOW_AMOUNT:           # says more than "check this paper": it takes that line's place
             named['action'] = action
+        return named
 
     summed = {(u['doc'], u['member']) for e in route['entries'] if _sum_unread(e) for u in e.get('unread') or ()}
     for entry in route['entries']:
@@ -284,8 +288,7 @@ def income_note(score, routes, *, submitted, answer=('', ''), papers=None, amoun
         found += items
         own = [i for i in items if i['chip'] != 'withinLimit']
         for doc in dict.fromkeys(i['doc'] for i in own):
-            need(doc, _action([i for i in own if i['doc'] == doc]), member)
-            named = next(n for n in needed if n['doc'] == doc and n.get('member') == member)
+            named = need(doc, _action([i for i in own if i['doc'] == doc]), member)
             if doc == pay.get('doc') and named['action'] == CHECK and _clearer_cures(pay):
                 named['action'] = CLEARER
         if paper in letters and paper not in summed and not ruled and len(own) < len(items):

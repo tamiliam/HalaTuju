@@ -11,7 +11,7 @@ from apps.scholarship.income_paper_words import income_paper_words
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests.factories import make_application, make_student
 
-EARNERS = {'father': ('RAMAN A/L SIVA', '700101-14-1111'), 'mother': ('MALA A/P KUMAR', '720202-14-2222')}
+EARNERS = {'father': ('RAMAN A/L SIVA', '030303-14-1111'), 'mother': ('MALA A/P KUMAR', '030303-14-2222')}
 WORDS = ('found', 'needed')       # the only keys the new answer may change
 
 

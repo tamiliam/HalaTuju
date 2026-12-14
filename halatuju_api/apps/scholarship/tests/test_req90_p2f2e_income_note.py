@@ -49,6 +49,15 @@ class IncomeNoteTests(SimpleTestCase):
                                        'reason': 'stale', 'points': 3, 'member': 'father'}])
         self.assertEqual(n['needed'], [{'doc': 'str', 'action': 'check', 'member': 'father'}])
 
+    def test_an_str_with_no_earner_named_still_gets_its_line(self):
+        # An untagged STR on a salary case: the line has no 'member' key, and looking it up by '' found nothing,
+        # so the officer's whole case page failed (StopIteration; the full suite of 2026-12-14).
+        for member in ('', None):
+            with self.subTest(member=member):
+                r = {'kind': 'str', 'entries': [entry('str', 'str', member=member, type=G, status=(R, 'rejected'),
+                                                      current=(R, 'stale')), IC, BC]}
+                self.assertEqual(note(r)['needed'], [{'doc': 'str', 'action': 'check'}])
+
     def test_old_year_and_unsure_type_biggest_first(self):
         n = note(str_route(current=(R, 'stale'), type=(A, 'suspect')))
         self.assertEqual([(i['chip'], i['points']) for i in n['found']], [('current', 3), ('type', 2)])

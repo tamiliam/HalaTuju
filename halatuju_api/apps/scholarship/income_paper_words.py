@@ -20,19 +20,19 @@ def is_income_declaration(doc) -> bool:
     return getattr(doc, 'doc_type', '') in _AMOUNT_FIELDS and is_declaration(doc)
 
 
-def _latest(application, member, doc_type):
+def _slot_doc(application, member, doc_type):
     """The paper the card scores in this slot (the adapter's own lookup), or None."""
     from .income_engine import _cluster_docs
     return _cluster_docs(application, member, doc_type).first() if doc_type in _AMOUNT_FIELDS else None
 
 
 def _paper(application, member, doc_type) -> tuple[bool, bool, bool]:
-    """``(was_read, shows_amount, is_declaration)`` of the paper in this slot (``_latest``). An amount that was
+    """``(was_read, shows_amount, is_declaration)`` of the paper in this slot (``_slot_doc``). An amount that was
     printed but refused is an amount. A declaration stored as 'wrong_doc' was still read (its title was); one still
     waiting, or whose read failed, was not."""
     from .read_errors import read_deferred
     from .vision.judge import _any_field_filled
-    doc = _latest(application, member, doc_type)
+    doc = _slot_doc(application, member, doc_type)
     if doc is None:
         return False, False, False
     declaration = is_income_declaration(doc)
@@ -62,7 +62,7 @@ def amount_read_on(application, member, doc_type) -> str:
     read, amount, _declaration = _paper(application, member, doc_type)
     if not (read and amount):
         return ''
-    doc = _latest(application, member, doc_type)
+    doc = _slot_doc(application, member, doc_type)
     support = doc_type == 'income_support_doc'
     if not (printed_monthly_amount if support else _salary_monthly_amount)(_doc_fields(doc)):
         return ''
