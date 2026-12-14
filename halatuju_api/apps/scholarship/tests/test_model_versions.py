@@ -39,6 +39,9 @@ _NOT_LOGIC = {
         'Decides only whether the reviewer banner and offer chip say "Course switched" '
         '(pathway_engine.offer_pathway_switch). That note is deliberately NOT a verdict item '
         '(verdict_pathway.py NB), so it can never move a verdict answer.',
+    'apps/scholarship/help_verdict.py:ic_pdf_verdict':
+        'Words only: maps a stored PDF error code to a coach word (locked, refused, busy), else the plain '
+        'word unreadable. Read by income_engine/advice for coach and help text, never by a band, fact or block.',
 }
 
 #: Listed files whose OWN imports the walk does not follow, each for a reason.

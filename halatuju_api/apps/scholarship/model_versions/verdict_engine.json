@@ -234,6 +234,6 @@
   "2026-12-14.1": {
     "digest": "8c0b08fafcc155c904153196f66f82e9b58ce58ce2a3757ed5bb5ab5bfc54dec",
     "note": "Audit fix sprint 1, part 1.1b step 3 (lead approved, 2026-12-14). A parent's IC that our own PDF renderer was too busy to open (vision_error pdf_render_busy, read_errors.ic_render_busy) is 'not yet read' on the STR route and the salary route: the income fact says ic_service_down, as for a card waiting for its second opinion, where it said earner_ic_unreadable, so no ticket asks for another card while the wait lasts. Only that reason moves. The band comes from the card points, which already waited on this card; the card still proves no name, number or relationship, and a clash read off another paper still shows. A password, a file our safety gate refuses, a damaged file and a Google outage stay earner_ic_unreadable.",
-    "also_ok": []
+    "also_ok": [{"digest": "3ef66d9340af72ef5249b0d0d977028ff79ee41397f9362d218169ac35b8e513", "note": "Audit fix 1.1c: income_engine/advice.income_cluster_advice returns the true PDF reason (ic_pdf_verdict: locked, refused or busy) instead of the plain word unreadable for a parent IC that is a PDF we could not open. Its callers are the coach and help words (help_verdict, views/help, serializers/documents); no band, fact or block of the verdict reads it, so no verdict answer moves."}]
   }
 }
