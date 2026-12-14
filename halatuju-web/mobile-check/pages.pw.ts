@@ -232,7 +232,11 @@ if (SANDBOX_ON) {
     // The slug list is read from surfaces.tsx source (targets.ts says why). This is its
     // cross-check against the running app: a surface the reader missed would show up here.
     await page.goto(`${BASE}/sandbox`, { waitUntil: 'networkidle', timeout: 90_000 })
-    const linked = await page.locator('main a[href^="/sandbox/"]')
+    const links = page.locator('main a[href^="/sandbox/"]')
+    // `evaluateAll` does not wait: on a slow start the page still shows its loading state and reads 0 links
+    // (TD-904). Wait for the first link, the real sign that the list is drawn.
+    await expect(links.first(), 'the sandbox index never drew its list of links').toBeVisible({ timeout: 60_000 })
+    const linked = await links
       .evaluateAll((as) => as.map((a) => (a.getAttribute('href') ?? '').replace('/sandbox/', '')))
     expect([...linked].sort()).toEqual([...sandboxSlugs()].sort())
   })
@@ -244,53 +248,57 @@ if (SANDBOX_ON) {
  * then with the language row's parent squeezed to 256 px (the desktop AccountPanel: w-72 less mx-2 and
  * px-2). Before the fix "தமிழ்" ran past the right edge (nowrap + flex items that could not shrink).
  */
-test('A48: the menu theme and language rows fit their box, at phone width and at 256 px', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 375, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true })
-  try {
-    const page = await context.newPage()
-    await readOnly(page)
-    await page.addInitScript(([key, value]) => {
-      try { window.localStorage.setItem(key, value) } catch { /* ignore */ }
-    }, [LOCALE_KEY, 'ta'])
-    // The sandbox surface that opens the signed-out phone menu on mount (`defaultMenuOpen`).
-    await step('load the signed-out menu surface', () => page.goto(`${BASE}/sandbox/header-signed-out-menu`, { waitUntil: 'networkidle', timeout: 90_000 }))
+for (const locale of LOCALES) {
+  test(`A48: the menu theme and language rows fit their box, at phone width and at 256 px (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 375, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true })
+    try {
+      const page = await context.newPage()
+      await readOnly(page)
+      await page.addInitScript(([key, value]) => {
+        try { window.localStorage.setItem(key, value) } catch { /* ignore */ }
+      }, [LOCALE_KEY, locale])
+      // The sandbox surface that opens the signed-out phone menu on mount (`defaultMenuOpen`).
+      await step('load the signed-out menu surface', () => page.goto(`${BASE}/sandbox/header-signed-out-menu`, { waitUntil: 'networkidle', timeout: 90_000 }))
+      await step(`wait for <html lang="${EXPECTED_LANG[locale]}">`, () => page.waitForFunction(
+      (lang) => document.documentElement.lang === lang, EXPECTED_LANG[locale], { timeout: 30_000, polling: 200 }))
     await step('wait for the phone menu', async () => {
-      await page.locator('[role="radiogroup"]').first().waitFor({ timeout: 60_000 })
-    })
-    const measure = () => page.evaluate(() => Array.from(document.querySelectorAll('[role="radiogroup"]')).map((g) => {
-      const box = g.getBoundingClientRect()
-      return {
-        label: g.getAttribute('aria-label') ?? '', scroll: g.scrollWidth, client: g.clientWidth, right: box.right,
-        buttons: Array.from(g.querySelectorAll('button[role="radio"]')).map((b) => {
-          const r = b.getBoundingClientRect()
-          const lh = parseFloat(getComputedStyle(b).lineHeight) || 20
-          const range = document.createRange()
-          range.selectNodeContents(b)
-          const textH = Array.from(range.getClientRects()).reduce((m, q) => Math.max(m, q.height), 0)
-          return { text: b.textContent ?? '', right: r.right, height: r.height, textH, lh }
-        }),
-      }
-    }))
-    const check = (groups: Awaited<ReturnType<typeof measure>>, where: string) => {
-      expect(groups.length, `${where}: theme and language radiogroups`).toBeGreaterThanOrEqual(2)
-      for (const g of groups) {
-        expect(g.scroll, `${where}: ${g.label} scrollWidth ${g.scroll} > clientWidth ${g.client}`).toBeLessThanOrEqual(g.client)
-        for (const b of g.buttons) {
-          expect(b.right, `${where}: "${b.text}" right ${b.right} past the box edge ${g.right}`).toBeLessThanOrEqual(g.right + 0.5)
-          expect(b.height, `${where}: "${b.text}" is ${b.height} px tall`).toBeGreaterThanOrEqual(44)
-          expect(b.textH, `${where}: "${b.text}" text is ${b.textH} px tall (line ${b.lh}) - it wrapped`).toBeLessThan(b.lh * 1.5)
+        await page.locator('[role="radiogroup"]').first().waitFor({ timeout: 60_000 })
+      })
+      const measure = () => page.evaluate(() => Array.from(document.querySelectorAll('[role="radiogroup"]')).map((g) => {
+        const box = g.getBoundingClientRect()
+        return {
+          label: g.getAttribute('aria-label') ?? '', scroll: g.scrollWidth, client: g.clientWidth, right: box.right,
+          buttons: Array.from(g.querySelectorAll('button[role="radio"]')).map((b) => {
+            const r = b.getBoundingClientRect()
+            const lh = parseFloat(getComputedStyle(b).lineHeight) || 20
+            const range = document.createRange()
+            range.selectNodeContents(b)
+            const textH = Array.from(range.getClientRects()).reduce((m, q) => Math.max(m, q.height), 0)
+            return { text: b.textContent ?? '', right: r.right, height: r.height, textH, lh }
+          }),
+        }
+      }))
+      const check = (groups: Awaited<ReturnType<typeof measure>>, where: string) => {
+        expect(groups.length, `${where}: theme and language radiogroups`).toBeGreaterThanOrEqual(2)
+        for (const g of groups) {
+          expect(g.scroll, `${where}: ${g.label} scrollWidth ${g.scroll} > clientWidth ${g.client}`).toBeLessThanOrEqual(g.client)
+          for (const b of g.buttons) {
+            expect(b.right, `${where}: "${b.text}" right ${b.right} past the box edge ${g.right}`).toBeLessThanOrEqual(g.right + 0.5)
+            expect(b.height, `${where}: "${b.text}" is ${b.height} px tall`).toBeGreaterThanOrEqual(44)
+            expect(b.textH, `${where}: "${b.text}" text is ${b.textH} px tall (line ${b.lh}) - it wrapped`).toBeLessThan(b.lh * 1.5)
+          }
         }
       }
+      check(await measure(), `phone 375 ${locale}`)
+      await page.evaluate(() => {
+        const groups = document.querySelectorAll('[role="radiogroup"]')
+        for (const g of Array.from(groups)) (g.parentElement as HTMLElement).style.width = '256px'
+      })
+      const squeezed = await measure()
+      console.log(`A48 widths at 256 (${locale}):`, JSON.stringify(squeezed.map((g) => ({ l: g.label, s: g.scroll, c: g.client }))))
+      check(squeezed, `squeezed 256 ${locale}`)
+    } finally {
+      await context.close()
     }
-    check(await measure(), 'phone 375')
-    await page.evaluate(() => {
-      const groups = document.querySelectorAll('[role="radiogroup"]')
-      for (const g of Array.from(groups)) (g.parentElement as HTMLElement).style.width = '256px'
-    })
-    const squeezed = await measure()
-    console.log('A48 widths at 256:', JSON.stringify(squeezed.map((g) => ({ l: g.label, s: g.scroll, c: g.client }))))
-    check(squeezed, 'squeezed 256')
-  } finally {
-    await context.close()
-  }
-})
+  })
+}
