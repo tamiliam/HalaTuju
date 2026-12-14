@@ -2,6 +2,7 @@
 stops with an error, never in silence, at a line it cannot read. The functions are read, never run."""
 import contextlib
 import contextvars
+import logging
 
 import pytest
 
@@ -11,8 +12,24 @@ _BY_BAND = {'red': 'made_up_red', 'grey': 'made_up_grey', 'green': None}
 _KEPT = contextvars.ContextVar('made_up_kept', default=None)
 
 
+_LOG = logging.getLogger(__name__)
+_SHARED = ['made_up_shared']
+
+
 def _made_up_add(codes):
     codes.append('made_up_added_by_helper')
+
+
+def _made_up_add_in_place(app, codes):
+    codes += ['made_up_plus_equals_by_helper']
+
+
+def _made_up_result(app):
+    result = _made_up_dict(app)
+    _made_up_add_in_place(app, result['codes'])
+    if result['reasons']:
+        _LOG.info('made up %s', result['codes'])
+    return result['codes']
 
 
 def _made_up_dict(app):
@@ -42,6 +59,9 @@ def _made_up_gate(app):
         codes += [c for c in _made_up_dict(app)['codes'] if c]
         codes.insert(0, f'made_up_f_string:{app}')
         _made_up_add(codes)
+        code = _BY_BAND[app.band]
+        codes.append(code)
+        codes.extend([code])
     return sorted(set(codes)) + _made_up_kept(app)
 
 
@@ -49,6 +69,11 @@ def test_it_finds_a_code_however_it_is_handed_on():
     assert returned_codes(_made_up_gate) == {code: {__name__} for code in (
         'made_up_appended', 'made_up_held', 'made_up_one', 'made_up_red', 'made_up_grey', 'made_up_f_string',
         'made_up_added_by_helper')}
+
+
+def test_it_reads_what_a_helper_adds_to_an_item_or_with_plus_equals():
+    assert set(returned_codes(_made_up_result)) == {
+        'made_up_one', 'made_up_red', 'made_up_grey', 'made_up_plus_equals_by_helper'}
 
 
 def _bad_argument(code):
@@ -110,6 +135,124 @@ def _bad_added_inside_a_dict(app):
     return gate['codes']
 
 
+def _bad_item_second_name(app):
+    result = _made_up_dict(app)
+    held = result['codes']
+    held.append('made_up_two')
+    return result['codes']
+
+
+def _bad_item_by_get(app):
+    result = _made_up_dict(app)
+    result.get('codes').append('made_up_two')
+    return result['codes']
+
+
+def _bad_item_by_values(app):
+    result = _made_up_dict(app)
+    for part in result.values():
+        part.append('made_up_two')
+    return result['codes']
+
+
+def _bad_item_by_shallow_copy(app):
+    result = _made_up_dict(app)
+    twin = dict(result)
+    twin['codes'].append('made_up_two')
+    return result['codes']
+
+
+def _bad_item_by_unknown_key(app):
+    result = _made_up_dict(app)
+    result[app.key].append('made_up_two')
+    return result['codes']
+
+
+def _bad_second_name_in_a_branch(app):
+    codes = ['made_up_one']
+    bucket = codes if app else []
+    bucket.append('made_up_two')
+    return codes
+
+
+def _bad_second_name_with_or(app):
+    codes = ['made_up_one']
+    bucket = codes or []
+    bucket.append('made_up_two')
+    return codes
+
+
+def _bad_second_name_in_a_pair(app):
+    codes = ['made_up_one']
+    system, _other = codes, []
+    system.append('made_up_two')
+    return codes
+
+
+def _bad_second_name_in_a_loop(app):
+    codes = ['made_up_one']
+    for bucket in (codes,):
+        bucket.append('made_up_two')
+    return codes
+
+
+def _bad_second_name_in_a_list(app):
+    codes, box = ['made_up_one'], []
+    box.append(codes)
+    box[0].append('made_up_two')
+    return codes
+
+
+def _bad_list_in_a_list(app):
+    codes = []
+    for bucket in [['made_up_one'], []]:
+        bucket.append('made_up_two')
+        codes.extend(bucket)
+    return codes
+
+
+def _bad_second_name_by_walrus(app):
+    other = (codes := ['made_up_one'])
+    other.append('made_up_two')
+    return codes
+
+
+def _bad_second_name_with(app):
+    codes = ['made_up_one']
+    with contextlib.nullcontext(codes) as other:
+        other.append('made_up_two')
+    return codes
+
+
+def _bad_second_name_on_an_object(app):
+    codes = ['made_up_one']
+    app.codes = codes
+    app.codes.append('made_up_two')
+    return codes
+
+
+def _bad_handed_back(codes):
+    return codes
+
+
+def _made_up_uses_handed_back(app):
+    codes = ['made_up_one']
+    other = _bad_handed_back(codes)
+    other.append('made_up_two')
+    return codes
+
+
+def _bad_changed_constant(app):
+    _SHARED.append('made_up_two')
+    return _SHARED
+
+
+def _bad_changed_constant_by_second_name(app):
+    other = _SHARED
+    other.append('made_up_two')
+    return _SHARED
+
+
 def _bad_inner_function(app):
     def inner():
         return ['made_up_two']
@@ -125,3 +268,8 @@ def _bad_no_answer(app):
 def test_it_stops_at_a_line_it_cannot_read(func):
     with pytest.raises(GateWalkError, match=func.__name__):
         returned_codes(func)
+
+
+def test_it_stops_at_a_helper_that_hands_the_list_back():
+    with pytest.raises(GateWalkError, match='_bad_handed_back'):
+        returned_codes(_made_up_uses_handed_back)
