@@ -147,9 +147,9 @@ export const sandboxCockpitApplication: AdminScholarshipDetail = {
     { code: 'motivation', kind: 'motivation', params: {} },
   ],
   verdict: [
-    // #90 P2d1: Identity, Academic and Pathway carry their card band, points and waiting flag.
-    { fact: 'identity', status: 'verified', evidence: [{ code: 'ic_name_match', params: {} }], unresolved: [], band: 'certain', points: 0, waiting: false },
-    { fact: 'academic', status: 'verified', evidence: [{ code: 'slip_read', params: { aCount: 7 } }], unresolved: [], band: 'certain', points: 0, waiting: false },
+    // #90 P2d1: Identity, Academic and Pathway carry their card band and waiting flag.
+    { fact: 'identity', status: 'verified', evidence: [{ code: 'ic_name_match', params: {} }], unresolved: [], band: 'certain', waiting: false },
+    { fact: 'academic', status: 'verified', evidence: [{ code: 'slip_read', params: { aCount: 7 } }], unresolved: [], band: 'certain', waiting: false },
     {
       fact: 'income',
       status: 'review',
@@ -162,7 +162,6 @@ export const sandboxCockpitApplication: AdminScholarshipDetail = {
       evidence: [{ code: 'pathway_declared', params: { pathway: 'Bachelor of Chemical Engineering — Universiti Malaya' } }],
       unresolved: [{ code: 'offer_letter_missing', params: {} }],
       band: 'unverifiable',
-      points: 18,
       waiting: false,
     },
   ],
@@ -307,8 +306,8 @@ export const sandboxCockpitApplication: AdminScholarshipDetail = {
   ai_fact_bands: { identity: 'certain', academic: 'certain', income: 'probable', pathway: 'unverifiable' },
   ai_card_notes: [
     {
-      card: 'pathway', band: 'unverifiable', points: 18, waiting: false, blocks: false, blockCode: null,
-      found: [{ doc: 'offer_letter', track: 'offer', chip: null, state: 'missing', reason: '', points: 18 }],
+      card: 'pathway', band: 'unverifiable', waiting: false, blocks: false, blockCode: null,
+      found: [{ doc: 'offer_letter', track: 'offer', chip: null, state: 'missing', reason: '' }],
       rules: [], kind: 'toCertain', needed: [{ doc: 'offer_letter', action: 'upload' }],
     },
   ],

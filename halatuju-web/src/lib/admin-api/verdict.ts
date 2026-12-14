@@ -232,10 +232,10 @@ export interface AdminVerdictFact {
   status: 'verified' | 'review' | 'recommend' | 'gap'
   evidence: AdminVerdictItem[]
   unresolved: AdminVerdictItem[]
-  /** Request #90 P2b2: the card points' band, points and Waiting flag (Identity, Academic and Pathway;
-   *  absent on Income and on a verdict built before the switch). `waiting` is display only, never a band. */
+  /** Request #90 P2b2: the card points' band and Waiting flag (Identity, Academic and Pathway; absent on
+   *  Income and on a verdict built before the switch). `waiting` is display only, never a band. The points
+   *  themselves are internal and never served (owner ruling). */
   band?: string
-  points?: number
   waiting?: boolean
 }
 

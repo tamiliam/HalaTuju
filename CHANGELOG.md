@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: request #90, the verdict and the stored snapshot no longer serve card points (2026-12-14, branch feat/req90-points-doors)
+
+- Officer detail: get_verdict and ai_verdict_snapshot are served through without_points, on a copy; the cached verdict and the stored snapshot keep their points. income_proof_check.points is a display value and stays. Web: the unused points field is gone from AdminVerdictFact and the sandbox cockpit fixture. New test: test_req90_verdict_points_door.py.
+
 ### feat: request #90, every red chip in the opened document says what is wrong (2026-12-14, web only, branch feat/req90-rednotes)
 
 - Admin case page, opened document, Checks panel: a red Subjects or Results chip names the subjects or grades that differ, a red CGPA chip gives both figures, a red Name, IC No or relationship chip says which two things disagree (never an IC number), and a red chip with no other text gets a last-resort line, so none is bare. Words only: no colour, weight, badge, band or API change; amber, grey and green chips are as before; the reasons still show only inside the opened document, never in the drawer rows.
