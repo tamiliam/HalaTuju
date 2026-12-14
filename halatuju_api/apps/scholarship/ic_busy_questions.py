@@ -75,7 +75,8 @@ def after_busy_read(doc_id):
     """An IC that WAS busy has been read again, or settled as a fault of the file: the two steps an upload takes
     (``upload_read.judge``), on the row as it is now. A good read closes the open questions about that person; a bad
     one leaves her asked. A Google failure closes them, as it does on an upload: the busy mark is gone, so nothing
-    would come back to an officer's question. Nothing for a replaced or removed copy, or one still busy. The caller
+    would come back to an officer's question. Nothing for a replaced or removed copy, or one still busy: a copy that was
+    kept out takes these two steps in ``upload_read.judge``, after it has taken the slot. The caller
     has checked that it was busy. Never raises: the read is already stored."""
     from django.db import transaction
     from .models import ApplicantDocument

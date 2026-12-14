@@ -215,9 +215,10 @@ def _tag_guard_member(app, doc):
     return derived if derived and derived != tag else ''
 
 
-def judge(app, doc, *, staged, stale_ids, existing_live):
+def judge(app, doc, *, staged, stale_ids, existing_live, this_person_only=False):
     """Decide the slot of a document that HAS been read: the tag guard, JUDGE → PROMOTE, the dedupe,
-    the resolution sync, the offer autofill and the re-ask notes. Returns the upload's response body."""
+    the resolution sync, the offer autofill and the re-ask notes. Returns the upload's response body.
+    ``this_person_only``: an IC read late answers no question that names another person (1.1b)."""
     from django.conf import settings as _settings
     from . import slot_writes
     from .serializers import ApplicantDocumentSerializer
@@ -328,7 +329,7 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
     # Action Centre (post-submit): a clean upload also clears its OFFICER doc task,
     # and the returned verdict tells the frontend whether to surface Cikgu Gopal's
     # advice (mismatch/unreadable) or treat the task as done (ok).
-    match_verdict = resolve_doc_items_for_upload(app, doc)
+    match_verdict = resolve_doc_items_for_upload(app, doc, this_person_only=this_person_only)
     # Human-aware re-ask (#83, owner 2026-07-08): students routinely re-send the SAME file, or a
     # different-but-still-wrong one, without following the request's instruction. When this
     # upload leaves its doc-request OPEN, stamp the attempt on the item so the Action Centre
@@ -428,17 +429,28 @@ def judge_reread_copy(doc):
     A2.8a review: the slot is re-checked on a FRESH row first. A newer upload decided while the sweep
     was reading, or the older live copy no longer holding the slot, means the copy is not kept out by
     our outage any more: it is left as it is, so it can never push a newer decision out. A copy the
-    re-read reslotted (salary_slip → epf) is asked of BOTH slots: its new one and its keeper's."""
+    re-read reslotted (salary_slip → epf) is asked of BOTH slots: its new one and its keeper's.
+    Audit fix 1.1b: an IC too (``read_retry._kept_out_busy_ics``). One whose name turns out to be ANOTHER member's is
+    filed under that member and judged in that slot only, so the card it was sent against is not touched."""
     doc = ApplicantDocument.objects.select_related('application', 'superseded_by').get(pk=doc.pk)
     keeper = doc.superseded_by
     if (doc.superseded_at is None or keeper is None or keeper.id > doc.id or keeper.superseded_at is not None
             or _newer_upload_decided_in_either_slot(doc, keeper)):
         logger.info('AUDIT upload_rejudge_skipped doc=%s app=%s', doc.id, doc.application_id)
         return None
-    plan = doc.read_plan or {}
-    stale_ids, existing_live = _slot_now(doc, plan.get('stale_ids') or [])
+    plan_ids = (doc.read_plan or {}).get('stale_ids') or []
+    member = _tag_guard_member(doc.application, doc) if doc.doc_type == 'parent_ic' else ''
+    if member:
+        if newer_decided_uploads(doc.application_id, doc.doc_type, member, doc.request_code, doc.id).exists():
+            logger.info('AUDIT upload_rejudge_skipped doc=%s app=%s', doc.id, doc.application_id)
+            return None
+        if (doc.household_member or '').strip():      # a blank tag is filled by ``judge``, as on an upload
+            doc.household_member, plan_ids = member, []
+            doc.save(update_fields=['household_member'])
+    stale_ids, existing_live = _slot_now(doc, plan_ids)
     logger.info('AUDIT upload_rejudged doc=%s app=%s', doc.id, doc.application_id)
-    return judge(doc.application, doc, staged=True, stale_ids=stale_ids, existing_live=existing_live)
+    return judge(doc.application, doc, staged=True, stale_ids=stale_ids, existing_live=existing_live,
+                 this_person_only=doc.doc_type in ('ic', 'parent_ic'))
 
 
 def _str_names_a_stranger(doc):

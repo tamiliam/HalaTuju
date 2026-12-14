@@ -6,23 +6,29 @@ with the upload's own rule. Every upload here goes through the read queue's door
 from datetime import timedelta
 from unittest import mock
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.scholarship import upload_read
 from apps.scholarship.models import ApplicantDocument, ResolutionItem
 from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_RENDER_BUSY
 from apps.scholarship.read_errors import ic_second_opinion_deferred
-from apps.scholarship.tests.test_ic_busy_income import KINDS, BusyUpload, _deferred
-from apps.scholarship.tests.test_ic_busy_questions import CARDS
-from apps.scholarship.tests.test_ic_render_codes import V, _render
+from apps.scholarship.services.read_retry import run_service_retries, service_error_documents, settle_busy_ics
+from apps.scholarship.tests.test_ic_busy_income import KINDS, UNREADABLE, BusyUpload, _deferred
+from apps.scholarship.tests.test_ic_busy_questions import CARDS, _card
+from apps.scholarship.tests.test_ic_render_codes import GOOGLE, V, _render
 from apps.scholarship.tests.test_ocr15_parent_ic_text import _vision
+from apps.scholarship.tests.test_req90_p2f2c3_income_waiting import FATHER
 
 BUSY = {'code': PDF_RENDER_BUSY}
+BLANK = {'page': b'PNG', 'text': ''}
+MOTHER, MOTHER_NRIC = 'KAMALA A/P SUPPIAH', '000101-14-5002'
+MOTHERS_CARD = {'page': b'PNG', 'text': _card(MOTHER, MOTHER_NRIC)}
 
 
 class _Slot(BusyUpload):
     def _app(self):
-        app = self._case('payslip', ic='missing')
+        app = self._case('payslip', ic='missing', father_name=FATHER, mother_name=MOTHER)
         type(app).objects.filter(pk=app.pk).update(status='profile_complete', profile_completed_at=timezone.now())
         app.refresh_from_db()
         return app
@@ -51,6 +57,39 @@ class _Slot(BusyUpload):
             application=app, doc_type=kind, household_member=member if kind == 'parent_ic' else '',
             superseded_at__isnull=True).values_list('pk', flat=True))
 
+    def _kept_out(self, kind='parent_ic', app=None, **kw):
+        """A good live card and the busy copy it kept out."""
+        app = app or self._app()
+        good = self._upload(app, kind, **self._good(kind))
+        busy = self._upload(app, kind, **BUSY, **kw)
+        self.assertEqual((self._live(app, kind), busy.superseded_by_id), ([good.pk], good.pk))
+        return app, good, busy
+
+    def _ask(self, app, kind, code='officer_1', **kw):
+        return ResolutionItem.objects.create(application=app, code=code, kind='doc', doc_type=kind,
+                                             **{'source': 'officer', 'prompt': 'Made up', **kw})
+
+    def _reread(self, doc, code=None, page=None, **vision):
+        """The sweep's read of this one document, as it was picked."""
+        drawn = mock.patch(V + '_pdf_first_page_png', return_value=page) if page else _render(code)
+        with mock.patch(V + '_fetch_image_bytes', return_value=b'%PDF-1.7'), drawn, _vision(**vision), \
+                mock.patch('apps.scholarship.services.outage.gemini_reads_down', return_value=False):
+            run_service_retries([doc])
+
+    def _picked(self):
+        return [d.pk for d in service_error_documents(50)]
+
+    def _age(self, *docs):
+        ApplicantDocument.objects.filter(pk__in=[d.pk for d in docs]).update(
+            uploaded_at=timezone.now() - timedelta(hours=73))
+
+    def _half_read(self, doc):
+        """The second opinion on this card is still owed by us."""
+        doc.refresh_from_db()
+        doc.vision_fields = {**doc.vision_fields, **_deferred()}
+        doc.save(update_fields=['vision_fields'])
+        self.assertTrue(ic_second_opinion_deferred(doc))
+
 
 class TheUpload(_Slot):
     def test_a_busy_copy_never_replaces_a_card_we_have_read(self):
@@ -61,9 +100,7 @@ class TheUpload(_Slot):
                     good = self._upload(app, kind, **self._good(kind))
                     self.assertEqual(self._live(app, kind), [good.pk])
                     if half:
-                        ApplicantDocument.objects.filter(pk=good.pk).update(vision_fields=_deferred())
-                        good.refresh_from_db()
-                        self.assertTrue(ic_second_opinion_deferred(good))
+                        self._half_read(good)
                     new = self._upload(app, kind, **BUSY)
                     self.assertEqual(new.vision_error, PDF_RENDER_BUSY)
                     self.assertEqual(self._live(app, kind), [good.pk])
@@ -71,7 +108,7 @@ class TheUpload(_Slot):
 
     def test_a_busy_copy_still_replaces_one_that_was_not_read(self):
         for kind in KINDS:
-            for old in ({'page': b'PNG', 'text': ''}, {'code': PDF_GATE_REFUSED}, BUSY):
+            for old in (BLANK, {'code': PDF_GATE_REFUSED}, BUSY):
                 with self.subTest(kind=kind, old=sorted(old.items(), key=str)):
                     app = self._app()
                     bad = self._upload(app, kind, **old)
@@ -86,3 +123,150 @@ class TheUpload(_Slot):
                 self._upload(app, kind, **BUSY)
                 new = self._upload(app, kind, **self._good(kind))
                 self.assertEqual(self._live(app, kind), [new.pk])
+
+
+class TheSweep(_Slot):
+    def test_a_good_read_takes_the_slot_and_answers_the_question(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                app = self._app()
+                ask = self._ask(app, kind)
+                app, good, busy = self._kept_out(kind, app, request_code='officer_1')
+                ask.refresh_from_db()
+                self.assertEqual(ask.status, 'open')
+                self._sweep(**self._good(kind))
+                for row in (good, busy, ask):
+                    row.refresh_from_db()
+                self.assertIsNone(busy.superseded_at)
+                self.assertEqual(good.superseded_by_id, busy.pk)
+                self.assertEqual((ask.status, ask.resolved_by, ask.resolution_doc_id), ('resolved', 'student', busy.pk))
+                self.assertEqual(self._picked(), [])
+
+    def test_a_bad_read_leaves_the_live_card_and_asks_nothing_new(self):
+        for kind in KINDS:
+            for how in (BLANK, {'code': PDF_GATE_REFUSED}):
+                with self.subTest(kind=kind, how=sorted(how)):
+                    app = self._app()
+                    self._ask(app, kind)
+                    app, good, busy = self._kept_out(kind, app, request_code='officer_1')
+                    before = set(app.resolution_items.values_list('code', 'status'))
+                    self._sweep(**how)
+                    self.assertEqual(self._live(app, kind), [good.pk])
+                    self.assertEqual(set(app.resolution_items.values_list('code', 'status')), before)
+                    self.assertIn(('officer_1', 'open'), before)
+                    self.assertEqual(self._picked(), [])
+
+    def test_after_72_hours_it_is_settled_and_stays_out(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                app, good, busy = self._kept_out(kind)
+                before = set(app.resolution_items.values_list('code', 'status'))
+                self.assertEqual(settle_busy_ics(), 0)
+                self._age(busy)
+                self.assertEqual(self._picked(), [])
+                self.assertEqual(settle_busy_ics(), 1)
+                busy.refresh_from_db()
+                self.assertEqual(busy.vision_error, PDF_GATE_REFUSED)
+                self.assertEqual(self._live(app, kind), [good.pk])
+                self.assertEqual(set(app.resolution_items.values_list('code', 'status')), before)
+
+    def test_a_newer_upload_stays_when_the_old_busy_read_lands(self):
+        for kind in KINDS:
+            for half in (False, True):
+                with self.subTest(kind=kind, half=half):
+                    app, _old, busy = self._kept_out(kind)
+                    self.assertEqual(self._picked(), [busy.pk])             # picked, and then she sends another
+                    newer = self._upload(app, kind, **self._good(kind))
+                    if half:
+                        self._half_read(newer)
+                    self.assertNotIn(busy.pk, self._picked())
+                    self._reread(busy, **self._good(kind))
+                    self.assertEqual(self._live(app, kind), [newer.pk])
+                    ApplicantDocument.objects.all().delete()
+
+    def test_an_ordinary_replaced_document_is_not_picked(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                app = self._app()
+                self._upload(app, kind, **BUSY)                             # was live, and was replaced
+                self._upload(app, kind, **self._good(kind))                 # was good, and was replaced
+                self._upload(app, kind, **self._good(kind))
+                self._upload(app, kind, **BLANK)                            # kept out as a bad file
+                self.assertEqual(len(self._live(app, kind)), 1)
+                self.assertEqual(self._picked(), [])
+                self._age(*ApplicantDocument.objects.filter(application=app))
+                self.assertEqual(settle_busy_ics(), 0)
+
+    def test_a_decided_case_and_a_sample_are_left_alone(self):
+        app, _good, busy = self._kept_out()
+        ApplicantDocument.objects.filter(pk=busy.pk).update(vision_fields={'authenticity': {'sample': True}})
+        self.assertEqual(self._picked(), [])
+        ApplicantDocument.objects.filter(pk=busy.pk).update(vision_fields={})
+        self.assertEqual(self._picked(), [busy.pk])
+        type(app).objects.filter(pk=app.pk).update(status='recommended')
+        self.assertEqual(self._picked(), [])
+
+    def test_a_removed_copy_is_never_touched(self):
+        app, good, busy = self._kept_out()
+        ApplicantDocument.objects.filter(pk=busy.pk).delete()
+        self._reread(busy, **self._good('parent_ic'))
+        self.assertEqual(self._live(app), [good.pk])
+        self.assertFalse(ApplicantDocument.objects.filter(~Q(doc_type='salary_slip'), application=app)
+                         .exclude(pk=good.pk).exists())
+
+
+class OurOwnFailures(_Slot):
+    """A read that failed on our side again decides nothing, and the copy is still found by the next run."""
+
+    def test_google_or_a_crash_and_then_a_good_read(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                app, good, busy = self._kept_out(kind)
+                self._sweep(page=b'PNG', text='', error=GOOGLE)
+                self.assertEqual((self._live(app, kind), self._picked()), ([good.pk], [busy.pk]))
+                with mock.patch(V + 'run_vision_for_document', side_effect=RuntimeError):
+                    self._sweep(PDF_RENDER_BUSY)
+                self.assertEqual((self._live(app, kind), self._picked()), ([good.pk], [busy.pk]))
+                self._sweep(**self._good(kind))
+                self.assertEqual(self._live(app, kind), [busy.pk])
+
+    def test_a_failed_read_never_wipes_the_half_it_had(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                app, good, busy = self._kept_out(kind)
+                self._sweep(PDF_RENDER_BUSY)                                # the mark: it began busy
+                name = good.vision_name
+                ApplicantDocument.objects.filter(pk=busy.pk).update(
+                    vision_error='', vision_name=name, vision_nric=good.vision_nric)
+                self._half_read(busy)
+                for _run in range(2):
+                    self.assertEqual(self._picked(), [busy.pk])
+                    self._sweep(PDF_RENDER_BUSY)
+                    busy.refresh_from_db()
+                    self.assertEqual((busy.vision_name, busy.vision_error), (name, ''))
+                    self.assertEqual(self._live(app, kind), [good.pk])
+                self._sweep(**self._good(kind))
+                self.assertEqual(self._live(app, kind), [busy.pk])
+
+
+class AnotherPerson(_Slot):
+    def test_her_card_and_her_question_are_not_touched(self):
+        app, _good, busy = self._kept_out()
+        hers = self._upload(app, 'parent_ic', member='mother', **BUSY)
+        ask = self._ask(app, 'parent_ic', UNREADABLE, source='system', params={'members': ['mother']})
+        self._reread(busy, **self._good('parent_ic'))
+        ask.refresh_from_db()
+        self.assertEqual((self._live(app), self._live(app, member='mother'), ask.status), ([busy.pk], [hers.pk], 'open'))
+
+    def test_a_copy_that_turns_out_to_be_hers_goes_to_her_slot_only(self):
+        for when in ('none', 'older', 'newer'):
+            with self.subTest(when):
+                app = self._app()
+                hers = self._upload(app, 'parent_ic', member='mother', **MOTHERS_CARD) if when == 'older' else None
+                app, good, busy = self._kept_out(app=app)
+                if when == 'newer':
+                    hers = self._upload(app, 'parent_ic', member='mother', **MOTHERS_CARD)
+                    self._half_read(hers)
+                self._reread(busy, **MOTHERS_CARD)
+                self.assertEqual(self._live(app), [good.pk])
+                self.assertEqual(self._live(app, member='mother'), [hers.pk if when == 'newer' else busy.pk])
