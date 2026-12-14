@@ -14,7 +14,20 @@ NOT BEFORE THE COURSE STARTS. A letter read with a reporting date still to come 
 reporting date that cannot be read to a day and might still be to come, means no ask: a letter
 is naturally months old before she reports. Only a reporting date in the past (or, read only to its
 year, a year before this one) lets the ask fire. A letter with NO reporting date at all (most
-confirmation letters) keeps the plain rule: the letter is older than the window.
+confirmation letters) falls back on the date RECORDED on the application (below); with none, or a past
+one, the plain rule stands: the letter is older than the window.
+
+NUMERIC REPORTING DATES (TD-647 b) are read here, not by the money module's parser: D/M/YYYY
+(``/ . -``) and YYYY-MM-DD, alone or beside that day's own weekday and a clock time. D/M/YYYY with two
+readings (day and month both 12 or less and not equal) is NEVER guessed; nor is a range, a second date
+or any other text. Those are dates "that cannot be read to a day" above.
+
+THE RECORDED DATE (TD-647 a) is ``course_start.recorded_date``. It is NOT the student's own entry: it is
+copied from the live offer-slot letter (``services.offer_sync``) or typed by staff, with no record of
+which, and it stays when a new letter replaces the old one. So it counts only when the newest
+confirmation letter states no date, and never when another letter in the slot states that same day (it
+may be the programme she left). A copy from a letter since deleted cannot be told apart; it can only
+hold the ask back until that day has passed.
 
 NO GUESSING. The letter's issue date is ``vision_fields['fields']['offer_date']``; a date this strict
 reader cannot place exactly (no year, two years, an ambiguous order, no day) means NO ask.
@@ -47,6 +60,12 @@ _YMD = re.compile(r'(20\d{2})-(\d{1,2})-(\d{1,2})')
 _D_MON_Y = re.compile(r'(\d{1,2})[ .-]+([a-z]+)\.?[ .-]+(20\d{2})')
 _MON_D_Y = re.compile(r'([a-z]+)\.? (\d{1,2}) (20\d{2})')
 _YEAR = re.compile(r'\b(20\d{2})\b')
+#: Beside a numeric reporting date only these may stand. A dotted time needs its period word ("17.03"
+#: alone could be a day and month).
+_WEEKDAYS = {'isnin': 0, 'selasa': 1, 'rabu': 2, 'khamis': 3, 'jumaat': 4, 'sabtu': 5, 'ahad': 6,
+             'monday': 0, 'tuesday': 1, 'wednesday': 2, 'thursday': 3, 'friday': 4, 'saturday': 5, 'sunday': 6}
+_TIME = r'(?:\d{1,2}(?:[.:]\d{2})? ?(?:pagi|tengah hari|petang|malam|am|pm)|\d{1,2}:\d{2})'
+_CLOCK = re.compile(rf'(?<!\S){_TIME}(?: ?(?:-|hingga|to) ?{_TIME})?(?!\S)')
 
 
 def _month(word):
@@ -87,19 +106,58 @@ def letter_date(doc):
         return None
 
 
-def course_should_have_started(doc, today) -> bool:
+def _numeric_day(raw):
+    """A numeric reporting date as a ``date``, or None unless it can only mean ONE day (module notes)."""
+    s = ' '.join(re.sub(r'[(),]', ' ', raw.lower()).split())
+    words = _CLOCK.sub(' ', s).split()
+    weekdays = {_WEEKDAYS[w] for w in words if w in _WEEKDAYS}
+    rest = [w for w in words if w not in _WEEKDAYS]
+    if len(rest) != 1:
+        return None
+    if m := _YMD.fullmatch(rest[0]):
+        year, month, day = map(int, m.groups())
+    elif m := _DMY.fullmatch(rest[0]):
+        day, month, year = map(int, m.groups())
+        if day <= 12 and month <= 12 and day != month:
+            return None                                   # two readings: never guessed
+    else:
+        return None
+    try:
+        when = _dt.date(year, month, day)
+    except ValueError:
+        return None
+    return when if weekdays <= {when.weekday()} else None
+
+
+def _reporting_day(raw):
+    """The day a letter's reporting date names, or None: the money module's own
+    ``pathway_engine.parse_reporting_date`` first (imported, not copied), then the numeric forms."""
+    from .pathway_engine import parse_reporting_date
+    return parse_reporting_date(raw) or _numeric_day(raw)
+
+
+def recorded_day(application, newest, slot):
+    """The application's recorded reporting date, or None when it is empty or when another letter of
+    the offer slot than ``newest`` states that same day (it may be that letter's, not hers now)."""
+    from .course_start import recorded_date
+    when = recorded_date(application)
+    others = (_reporting_day(_field(d, 'reporting_date') or '') for d in slot if d is not newest)
+    return None if when is None or when in others else when
+
+
+def course_should_have_started(doc, today, recorded=None) -> bool:
     """May the course on this letter already have started? ``reporting_date`` is the letter's
-    report / registration date (``student_offer_check``), read by the money module's own
-    ``pathway_engine.parse_reporting_date`` (imported, not copied):
-      * no reporting date on the letter at all  -> True (the plain rule: only the letter's age counts);
+    report / registration date (``student_offer_check``), read by ``_reporting_day``:
+      * no reporting date on the letter at all  -> ``recorded`` (``recorded_day``) decides: False when it
+                                                    is today or later, else True (the plain rule: only
+                                                    the letter's age counts);
       * read to a day                            -> True only when that day is BEFORE today;
       * not read to a day                        -> True only when every year it names is before this
                                                     one (else it might still be to come: no ask)."""
-    from .pathway_engine import parse_reporting_date
     raw = (_field(doc, 'reporting_date') or '').strip()
     if not raw:
-        return True
-    when = parse_reporting_date(raw)
+        return recorded is None or recorded < today
+    when = _reporting_day(raw)
     if when is not None:
         return when < today
     years = [int(y) for y in _YEAR.findall(raw)]
@@ -158,7 +216,8 @@ def wanted(application, today=None) -> bool:
     when = letter_date(newest)
     if when is None or offer_fails(newest):
         return False
-    return when < edge and course_should_have_started(newest, today)
+    return when < edge and course_should_have_started(
+        newest, today, recorded_day(application, newest, letters + offers))
 
 
 def offer_asks(application):

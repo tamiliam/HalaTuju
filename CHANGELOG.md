@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: the recent-letter ask reads two more reporting dates (2026-12-15, branch td/647, not live)
+
+- TD-647 (a) and (b), the Check 2 ask for a recent confirmation letter. When the newest confirmation letter states no reporting date, the date recorded on the application is used: today or later means no ask, unless another letter on file states that same day. A numeric reporting date on the letter (15/03/2026, 15-03-2026, 15.03.2026, 2026-03-15) is now read, so a past one asks; a date with two readings, such as 03/04/2026, is never guessed. The money module's date reader is unchanged. Gap (d) is not built; the register entry stays open.
+
 ### docs: debt batch 8, four accepted limits closed, three kept open (2026-12-15, branch td/batch-8, not live)
 
 - Docs only. Owner ruling "a" of 2026-12-15: TD-096, TD-215, TD-225 and TD-857 closed as accepted limits; TD-523, TD-647 and TD-888 stay open with a dated status each. Recorded in `docs/decisions.md`.
