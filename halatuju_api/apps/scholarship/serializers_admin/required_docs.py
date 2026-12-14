@@ -53,6 +53,13 @@ def _refused_reason(items) -> str:
     return _REFUSED_REASON.get((item['track'], item['chip']), 'refused')
 
 
+def _faults(items, read_paper):
+    """The chips the panel may hold against a document. A paper that was read and shows no amount, or is a
+    declaration, is there (``income_paper_words.read_but_no_payslip``): only a red chip other than Date (no
+    stamp, signature or header, the wrong type) still refuses it."""
+    return [i for i in items if i['state'] == 'red' and i['chip'] != 'date'] if read_paper else items
+
+
 def _entry_state(entry, items, red):
     """``(state, reason)`` of one document the card scored. Missing when it is not on file or cannot be read at
     all; 'checking' while a read is not finished; Missing with a reason when the card is red and one of the
@@ -73,19 +80,25 @@ def _income_rows(application, tapped):
     Before the question is answered, with no income paper on file: 'income_proof' waiting (no route tapped) or
     'income_incomplete' missing (a route, no earner). An STR answer with no STR on file owes the STR while the
     card is red. On a card that is red on amber chips alone every document that costs points is refused, so
-    "x of y uploaded" never reads N of N while a document holds the gate. Over the income limit no document is
-    at fault: the rows stay as they are."""
+    "x of y uploaded" does not read N of N while a document that should be replaced holds the gate. Over the
+    income limit no document is at fault: the rows stay as they are.
+
+    An income paper that was read and shows no amount, or is a declaration, is never Missing for that or for its
+    date: the paper is there and the card note says what it lacks. The panel may then read N of N uploaded
+    beside a red card (accepted, 2026-12-14). It is still Missing when it was not read, or when its stamp,
+    signature or header is missing."""
     from .. import card_points_income
     from ..card_blocks import INCOME_UNVERIFIABLE, income_card_block
     from ..card_notes import entry_found
     from ..document_snapshot import latest_doc
     from ..income_engine import _member_ic_doc
+    from ..income_paper_words import read_but_no_payslip
     from ..services.income_gate import answered, scored_card
     _routes, score, route = scored_card(application)
     if not (score or {}).get('has_proof') and not answered(application):
         return [_income_row('income_incomplete', 'missing') if tapped else _income_row('income_proof', 'waiting')]
     block = INCOME_UNVERIFIABLE if score is None else income_card_block(score, submitted=False)
-    rows, costly = {}, {}
+    rows, costly, spared = {}, {}, False      # ``spared``: a read paper is why the card is red, not a document
 
     def put(doc_type, member, state, reason=''):
         row, key = _income_row(doc_type, state, member, reason), (doc_type, member)
@@ -101,16 +114,22 @@ def _income_rows(application, tapped):
         member = entry.get('member') or ''
         if entry['track'] == 'within_limit':
             for u in entry.get('unread') or ():      # the sum needs an amount nobody could read
-                if rows.get(('income_evidence', u['member']), {}).get('state') == 'uploaded':
+                if rows.get(('income_evidence', u['member']), {}).get('state') != 'uploaded':
+                    continue
+                if read_but_no_payslip(application, u['member'], u['doc']):
+                    spared = True
+                else:
                     put('income_evidence', u['member'], 'missing', 'unreadable')
             continue
         doc = entry['doc']
         key = ('income_evidence', member) if doc in _EVIDENCE_TYPES else (doc, member if doc == 'parent_ic' else '')
-        items = entry_found(entry, card_points_income)
+        found = entry_found(entry, card_points_income)
+        items = _faults(found, bool(block and found) and read_but_no_payslip(application, member, doc))
+        spared = spared or any(i['state'] == 'red' for i in found if i not in items)
         put(*key, *_entry_state(entry, items, red=bool(block)))
         if items:
             costly.setdefault(key, []).extend(items)
-    if block == INCOME_UNVERIFIABLE and all(r['state'] == 'uploaded' for r in rows.values()):
+    if block == INCOME_UNVERIFIABLE and not spared and all(r['state'] == 'uploaded' for r in rows.values()):
         for key, items in costly.items():
             put(*key, 'missing', _refused_reason(items))
     return list(rows.values())

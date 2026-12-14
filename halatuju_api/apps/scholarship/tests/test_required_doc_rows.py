@@ -264,12 +264,83 @@ class IncomeRowsFollowTheCardTests(GateBase):
         self.assertEqual(self.gate(app), [])
         self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('uploaded', ''))
 
-    def test_an_unread_amount_is_an_unreadable_income_paper(self):
+    def declaration(self, app, *, approved=True, **kw):
+        """An approved declaration in the payslip slot, with no amount and no pay month unless given."""
+        approval = ({**APPROVED_INFORMAL_FIELDS, 'has_signature': 'yes', 'has_stamp': 'yes'} if approved else
+                    dict.fromkeys(('issuer_header', 'approver_name', 'approver_title'), '')
+                    | dict.fromkeys(('has_stamp_or_signature', 'has_signature', 'has_stamp'), 'no'))
+        more = {'authenticity': {'status': 'suspect', 'doc_seen': 'declaration'}, **kw.pop('more', {})}
+        return self.doc(app, 'salary_slip', 'father',
+                        {'name': FATHER, 'nric': FATHER_NRIC, **approval, **kw}, more=more)
+
+    def test_a_paper_read_without_an_amount_is_uploaded_though_the_card_is_red(self):
+        # Case 845: the paper is there and was read; the card note says it shows no monthly amount.
+        for name, build in (('declaration', self.declaration), ('payslip', lambda a: self.slip(a, gross='')),
+                            ('old payslip', lambda a: self.slip(a, gross='', years_ago=3))):
+            with self.subTest(paper=name):
+                app = self.app()
+                self.ic(app)
+                build(app)
+                self.assertEqual(self.gate(app), ['income_unverifiable'])
+                self.assertEqual(self.rows(app), {('parent_ic', 'father'): ('uploaded', ''),
+                                                  ('income_evidence', 'father'): ('uploaded', '')})
+
+    def test_a_declaration_the_reader_stored_as_a_wrong_document_is_uploaded(self):
         app = self.app()
         self.ic(app)
-        self.slip(app, gross='')
+        self.declaration(app, more={'student_verdict': 'wrong_doc'})
         self.assertTrue(self.gate(app))
-        self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('missing', 'unreadable'))
+        self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('uploaded', ''))
+
+    def test_a_declaration_never_has_a_missing_row_for_its_date(self):
+        # Its amount is shown, and another person's card makes the Income card red: only that card is refused.
+        app = self.app()
+        self.ic(app, name=STRANGER, nric=STRANGER_NRIC)
+        self.declaration(app, gross_income='RM900')
+        self.assertTrue(self.gate(app))
+        self.assertEqual(self.rows(app), {('parent_ic', 'father'): ('missing', 'wrong_person'),
+                                          ('income_evidence', 'father'): ('uploaded', '')})
+
+    def test_an_income_paper_nobody_could_read_is_missing_unreadable(self):
+        for name, build in (
+                ('payslip', lambda a: self.slip(a, gross='', more={'student_verdict': 'unreadable'})),
+                ('declaration', lambda a: self.declaration(a, more={'student_verdict': 'unreadable'}))):
+            with self.subTest(paper=name):
+                app = self.app()
+                self.ic(app)
+                build(app)
+                self.assertTrue(self.gate(app))
+                self.assertEqual(self.rows(app)[('income_evidence', 'father')][0], 'missing')
+
+    def test_a_declaration_nobody_approved_is_still_missing(self):
+        app = self.app()
+        self.ic(app)
+        self.declaration(app, approved=False)
+        self.assertTrue(self.gate(app))
+        self.assertEqual(self.rows(app)[('income_evidence', 'father')], ('missing', 'unapproved'))
+
+    def test_an_informal_letter_with_its_amount_is_unchanged(self):
+        # Case 608's shape: Probable, nothing missing, and the note's words do not change.
+        from apps.scholarship.card_notes import NO_AMOUNT, SHOW_AMOUNT, card_notes
+        app = self.app()
+        self.ic(app)
+        self.letter(app)
+        fact = self.assertCard(app, 'probable')
+        self.assertEqual(self.gate(app), [])
+        self.assertEqual(self.rows(app), {('parent_ic', 'father'): ('uploaded', ''),
+                                          ('income_evidence', 'father'): ('uploaded', '')})
+        note = next(n for n in card_notes(app, [fact], with_income=True) if n['card'] == 'income')
+        self.assertNotIn(NO_AMOUNT, [i['reason'] for i in note['found']])
+        self.assertNotIn(SHOW_AMOUNT, [n['action'] for n in note['needed']])
+
+    def test_the_drawer_never_says_an_approved_declaration_was_flagged(self):
+        # 'suspect' ("its genuineness check flagged it") is for a formal payslip family only.
+        from apps.scholarship.income_shown import income_shown
+        for approved, reasons in ((True, []), (False, ['approval_no_header_approver'])):
+            with self.subTest(approved=approved):
+                app = self.app()
+                self.declaration(app, approved=approved)
+                self.assertEqual([u.reason for u in income_shown(app, 'father').unusable], reasons)
 
     def test_over_the_limit_refuses_no_document(self):
         app = self.app()
@@ -279,6 +350,7 @@ class IncomeRowsFollowTheCardTests(GateBase):
         self.assertEqual({s for s, _r in self.rows(app).values()}, {'uploaded'})
 
     def test_the_panel_never_reads_all_uploaded_while_the_card_is_unverifiable(self):
+        # The one exception is a paper read without an amount (above): no document is missing there.
         builds = {
             'nothing': lambda a: None, 'ic': lambda a: self.ic(a), 'slip': lambda a: self.slip(a),
             'xic+slip': lambda a: (self.ic(a, name=STRANGER, nric=STRANGER_NRIC), self.slip(a)),

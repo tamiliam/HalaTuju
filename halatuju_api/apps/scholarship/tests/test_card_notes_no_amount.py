@@ -94,6 +94,32 @@ class NoAmountNoteTests(TestCase):
         self.assertEqual(self.read, (True, True))
         self._says_no_amount(case, 'father', date=False)
 
+    def test_a_declaration_with_an_amount_and_a_red_date_keeps_its_date(self):
+        """No other item speaks for the paper, so without Date the note of a card that is not Certain is empty."""
+        name, nric = EARNERS['father']
+        case = self._case(seen='declaration', name=name, nric=nric, gross_income='RM 900.00', period='01/2020',
+                          issuer_header='KEDAI CONTOH', approver_name='ALI', approver_title='PENGURUS',
+                          has_stamp_or_signature='both', has_signature='yes', has_stamp='yes')
+        self._as_before(case, (False, True))
+        note = case[1]['note']
+        self.assertNotEqual(note['band'], 'certain')
+        self.assertEqual([(i['doc'], i['chip'], i['state']) for i in note['found'] if i['doc'] == 'salary_slip'],
+                         [('salary_slip', 'date', 'red')])
+        self.assertIn('salary_slip', [n['doc'] for n in note['needed']])
+
+    def test_a_declaration_beside_an_unread_payslip_keeps_its_date(self):
+        """The sum also waits for a paper nobody could read: the item stays 'unreadable', so Date stays too."""
+        self._case(seen='declaration', name=EARNERS['father'][0], nric=EARNERS['father'][1])
+        self.app.income_working_members = ['father', 'mother']
+        self.app.profile_completed_at = timezone.now()      # after submit the card reads the whole household
+        self.app.save()
+        self._doc('parent_ic', 'mother', vision_name=EARNERS['mother'][0], vision_nric=EARNERS['mother'][1])
+        self._doc('salary_slip', 'mother', vision_fields={
+            'fields': {'name': EARNERS['mother'][0]}, 'warnings': [], 'student_verdict': 'unreadable', 'error': ''})
+        note = self._served()['note']
+        self.assertEqual(self._limit(note)['reason'], 'unreadable')
+        self.assertIn(('father', 'date'), [(i.get('member'), i['chip']) for i in note['found']])
+
     def test_a_payslip_shaped_paper_with_no_amount_keeps_its_date(self):
         case = self._case(name=EARNERS['father'][0], nric=EARNERS['father'][1], employer='SYARIKAT CONTOH')
         self.assertEqual(self.read, (True, False))
@@ -133,3 +159,39 @@ class NoAmountNoteTests(TestCase):
         self.assertEqual(self.read, (True, False))
         self._case(doc_type='income_support_doc', name=name, issuer='KEDAI CONTOH', amount='RM 900')
         self.assertEqual(self.read, (False, False))
+
+
+class DeclarationFlagTests(TestCase):
+    """``is_income_declaration`` is on the OFFICER's document payload and on no student one."""
+
+    def _served(self, doc_type, seen):
+        from apps.scholarship.serializers import ApplicantDocumentSerializer
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
+        self.app = make_application('shortlisted')
+        doc = ApplicantDocument.objects.create(
+            application=self.app, doc_type=doc_type, household_member='father', vision_run_at=timezone.now(),
+            storage_path=f'{self.app.id}/{doc_type}/{seen}',
+            vision_fields={'fields': {}, 'authenticity': {'status': 'suspect', 'doc_seen': seen}})
+        self.assertNotIn('is_income_declaration', ApplicantDocumentSerializer(doc).data)
+        return AdminApplicantDocumentSerializer(doc).data['is_income_declaration']
+
+    def test_true_for_a_declaration_in_an_income_slot_only(self):
+        for doc_type, seen, expected in (
+                ('salary_slip', 'declaration', True), ('income_support_doc', 'declaration', True),
+                ('salary_slip', 'informal', False), ('salary_slip', 'private', False), ('salary_slip', '', False),
+                ('epf', 'declaration', False), ('str', 'declaration', False), ('ic', '', False)):
+            with self.subTest(doc_type=doc_type, seen=seen):
+                self.assertIs(self._served(doc_type, seen), expected)
+
+    def test_no_student_payload_carries_it(self):
+        """Her application payload, and every serializer in the student-facing package by its field names."""
+        import json
+        from rest_framework.serializers import BaseSerializer
+        from apps.scholarship import serializers as student
+        self.assertTrue(self._served('salary_slip', 'declaration'))
+        payload = student.ApplicationReadSerializer(self.app).data
+        self.assertNotIn('is_income_declaration', json.dumps(payload, default=str))
+        classes = [c for c in vars(student).values() if isinstance(c, type) and issubclass(c, BaseSerializer)]
+        self.assertIn(student.ApplicantDocumentSerializer, classes)
+        for cls in classes:
+            self.assertNotIn('is_income_declaration', getattr(cls, '_declared_fields', {}), cls.__name__)
