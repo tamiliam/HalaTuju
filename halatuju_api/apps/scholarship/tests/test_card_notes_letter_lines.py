@@ -125,3 +125,192 @@ class NoLimitOnFileTests(_LetterCase):
             note = self._letter()
         self.assertEqual(self._sum_lines(note), [('no_amount', 'father')])
         self.assertIn(('salary_slip', card_notes.SHOW_AMOUNT, 'father'), self._needs(note))
+
+
+class _PaperCase(_LetterCase):
+    """Papers that are no letter without an amount: each note is read off the finished card."""
+
+    def _note(self):
+        """The note served now; the score, the chips and the gate are the same with and without the paper words."""
+        before, after = self._before_after()
+        for key in ('routes', 'score', 'gate'):
+            self.assertEqual(before[key], after[key], key)
+        return after['note']
+
+    def _father(self, doc_type='salary_slip', *, seen='', status='genuine', verdict='ok', **fields):
+        """The father's one income paper, everything else on file and good."""
+        self._case(name=EARNERS['father'][0])
+        self.app.documents.filter(doc_type='salary_slip').delete()
+        self._add(doc_type, seen=seen, status=status, verdict=verdict, **fields)
+
+    def _add(self, doc_type, member='father', *, seen='', status='genuine', verdict='ok', **fields):
+        self._doc(doc_type, member, vision_fields={
+            'fields': fields, 'warnings': [], 'student_verdict': verdict, 'error': '',
+            'authenticity': {'status': status, 'doc_seen': seen or 'payslip'}})
+
+    def _items(self, note, doc):
+        return [(i['chip'], i['state'], i['reason']) for i in note['found'] if i['doc'] == doc]
+
+
+class StillWaitingChoiceTests(_PaperCase):
+    """Item 1: the father's payslip waits to be read beside his letter, which is the paper the card scores."""
+
+    def test_a_waiting_payslip_the_card_does_not_score_is_not_called_unreadable(self):
+        def papers():
+            self._mother()                      # her payslip is missing, so the sum is red and not waiting
+            self.app.documents.filter(doc_type='salary_slip', household_member='father').delete()
+            self._doc('salary_slip', 'father', vision_fields={
+                'fields': {}, 'warnings': [], 'student_verdict': 'review_manually', 'error': 'rate_limited'})
+        self._father()
+        papers()
+        name, nric = EARNERS['father']
+        self._add('income_support_doc', name=name, nric=nric, issuer='KEDAI CONTOH', **self.APPROVED)
+        served = self._served()
+        household = served['routes'][0]['entries']
+        self.assertEqual([c['doc'] for c in household[0]['any_of']], ['salary_slip', 'income_support_doc'])
+        self.assertIn({'doc': 'salary_slip', 'member': 'father'}, household[-1]['unread'])
+        note = self._note()
+        self.assertEqual(self._sum_lines(note), [('', '')])
+        self.assertNotIn(('salary_slip', 'clearer', 'father'), self._needs(note))
+
+
+class AmountWasReadTests(_PaperCase):
+    """Item 2: the amount is on the paper and was read; it is not counted for another reason."""
+
+    def _support(self, approval, **extra):
+        name, nric = EARNERS['father']
+        self._father('income_support_doc', seen='letter', **dict(
+            {'name': name, 'nric': nric, 'amount': 'RM 900', 'issuer': 'KEDAI CONTOH'}, **approval, **extra))
+        return self._note()
+
+    def test_an_unapproved_letter(self):
+        note = self._support(self.UNAPPROVED)
+        self.assertEqual(self._items(note, 'income_support_doc'), [('type', 'red', 'unapproved')])
+        self.assertEqual(self._sum_lines(note), [('', '')])
+        self.assertEqual(self._needs(note), [('income_support_doc', 'check', 'father')])
+
+    def test_a_letter_whose_approval_was_never_read(self):
+        from apps.scholarship import income_declaration
+        for gave_up in (False, True):
+            with self.subTest(gave_up=gave_up):
+                name, nric = EARNERS['father']
+                self._father('income_support_doc', seen='letter', name=name, nric=nric, amount='RM 900',
+                             issuer='KEDAI CONTOH')
+                doc = self.app.documents.get(doc_type='income_support_doc')
+                if gave_up:
+                    doc.vision_fields.update({income_declaration.APPROVAL_ERROR: 'x',
+                                              income_declaration.APPROVAL_UNTIL: 1})
+                    doc.save()
+                self.assertIs(income_declaration.approval_expired(doc), gave_up)
+                self.assertIs(income_declaration.approval_unchecked(doc), not gave_up)
+                note = self._note()
+                self.assertEqual(self._sum_lines(note), [('', '')])
+                self.assertEqual(self._needs(note), [('income_support_doc', 'check', 'father')])
+
+    def test_a_bank_statement_needs_a_letter_with_the_amount(self):
+        note = self._support({}, kind='bank_statement', issuer_header='MAYBANK')
+        self.assertEqual(self._items(note, 'income_support_doc'), [])
+        self.assertEqual(self._sum_lines(note), [('', '')])
+        self.assertEqual(self._needs(note), [('income_support_doc', 'show_amount', 'father')])
+
+    def test_a_figure_that_is_not_clearly_monthly_is_still_unreadable(self):
+        note = self._support(self.APPROVED, period='daily')
+        self.assertEqual(self._sum_lines(note), [('unreadable', '')])
+        self.assertEqual(self._needs(note), [('income_support_doc', 'clearer', 'father')])
+
+    def test_a_refused_payslip_figure_is_still_unreadable(self):
+        name, nric = EARNERS['father']
+        self._father(name=name, nric=nric, gross_income='RM 1,000.00', net_income='RM 9,000.00')
+        self.assertEqual(self._sum_lines(self._note()), [('unreadable', '')])
+
+
+class UnreadablePayPaperNameTests(_PaperCase):
+    """Item 3: the Name or IC No of the pay paper cannot be read. The tie is scored on the parent's IC, but the IC
+    is good: the note names the pay paper."""
+
+    def _slip(self, months_old, **fields):
+        today = timezone.localdate()
+        month = today.year * 12 + today.month - 1 - months_old
+        period = f'{month % 12 + 1:02d}/{month // 12}'
+        return dict({'gross_income': 'RM 1,500.00', 'net_income': 'RM 1,400.00', 'period': period,
+                     'employer': 'SYARIKAT CONTOH'}, **fields)
+
+    def _never_blames_the_ic(self, note, doc):
+        self.assertNotIn('parent_ic', [i['doc'] for i in note['found']] + [n['doc'] for n in note['needed']])
+        blamed = [i for i in note['found'] if i['doc'] == doc and i['chip'] in ('name', 'ic_no')]
+        self.assertTrue(blamed)
+        self.assertEqual({(i['track'], i['reason'], i['member']) for i in blamed},
+                         {('parent_ic', 'unreadable', 'father')})
+
+    def test_a_recent_payslip_needs_a_clearer_copy(self):
+        self._father(**self._slip(0))
+        note = self._note()
+        self._never_blames_the_ic(note, 'salary_slip')
+        self.assertEqual(self._needs(note), [('salary_slip', 'clearer', 'father')])
+
+    def test_clearer_wins_over_check_when_the_date_was_not_read(self):
+        self._father(**dict(self._slip(0), period=''))
+        note = self._note()
+        self.assertIn(('date', 'amber', 'unknown'), self._items(note, 'salary_slip'))
+        self._never_blames_the_ic(note, 'salary_slip')
+        self.assertEqual(self._needs(note), [('salary_slip', 'clearer', 'father')])
+
+    def test_an_old_payslip_keeps_the_recent_payslip_ask(self):
+        """A new recent payslip cures both faults, so a clearer copy of the old one is not asked for."""
+        for months, state, reason in ((6, 'amber', 'older'), (20, 'red', 'stale')):
+            with self.subTest(months=months):
+                self._father(**self._slip(months))
+                note = self._note()
+                self.assertIn(('date', state, reason), self._items(note, 'salary_slip'))
+                self._never_blames_the_ic(note, 'salary_slip')
+                self.assertEqual(self._needs(note), [('salary_slip', 'check', 'father')])
+
+    def test_the_wrong_paper_is_not_asked_for_again_in_a_clearer_copy(self):
+        self._father(status='not_salary_slip', **dict(self._slip(0), period=''))
+        note = self._note()
+        self.assertIn(('type', 'red', 'not_salary_slip'), self._items(note, 'salary_slip'))
+        self.assertEqual(self._needs(note), [('salary_slip', 'check', 'father')])
+
+    def test_an_epf_statement_follows_the_same_rule(self):
+        for date, action in (('', 'clearer'), ('01/2020', 'check')):
+            with self.subTest(date=date):
+                self._father('epf', statement_date=date, latest_contribution='RM 360.00')
+                note = self._note()
+                self._never_blames_the_ic(note, 'epf')
+                self.assertIn(('epf', action, 'father'), self._needs(note))
+                self.assertNotIn('parent_ic', [n[0] for n in self._needs(note)])
+
+    def test_an_ic_that_cannot_be_read_itself_is_still_blamed(self):
+        name, nric = EARNERS['father']
+        self._father(**self._slip(0, name=name, nric=nric))
+        self.app.documents.filter(doc_type='parent_ic').update(vision_nric='')
+        note = self._note()
+        self.assertIn(('ic_no', 'red', 'not_readable'), self._items(note, 'parent_ic'))
+        self.assertIn(('parent_ic', 'clearer', 'father'), self._needs(note))
+
+
+class UnapprovedLetterWithAnAmountTests(_PaperCase):
+    """Item 5: a letter in the payslip slot shows its amount, but nobody signed or stamped it."""
+
+    def _unapproved(self, seen='declaration', **extra):
+        name, nric = EARNERS['father']
+        self._father(seen=seen, status='suspect', name=name, nric=nric, issuer_header='', **dict(
+            {'gross_income': 'RM 900.00', 'period': '01/2020'}, **extra), **self.UNAPPROVED)
+        return self._note()
+
+    def test_it_is_an_income_support_document_with_no_date(self):
+        note = self._unapproved()
+        self.assertEqual([(i['doc'], i['chip'], i['reason']) for i in note['found']],
+                         [('income_support_doc', 'type', 'unapproved')])
+        self.assertEqual(self._needs(note), [('income_support_doc', 'check', 'father')])
+
+    def test_also_when_its_amount_was_refused(self):
+        note = self._unapproved(net_income='RM 9,000.00')
+        self.assertEqual(self._sum_lines(note), [('unreadable', '')])
+        self.assertEqual(self._needs(note), [('income_support_doc', 'check', 'father')])
+        self.assertNotIn('salary_slip', [i['doc'] for i in note['found']])
+
+    def test_an_informal_payslip_stays_a_payslip(self):
+        note = self._unapproved(seen='informal')
+        self.assertEqual({i['doc'] for i in note['found']}, {'salary_slip'})
+        self.assertIn('date', [i['chip'] for i in note['found']])
