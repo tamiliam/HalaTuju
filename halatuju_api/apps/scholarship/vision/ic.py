@@ -9,7 +9,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from ..genuineness.bands import keep_stored_authenticity
-from ..pdf_render_reason import PDF_RENDER_BUSY
+from ..pdf_render_reason import CODES as PDF_NOT_OPENED, PDF_RENDER_BUSY
 from ..read_errors import (IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL, ic_busy_read_owed,
                            is_ai_service_error)
 from .names import canonical_name_tokens, name_match, nric_match, same_raw_words
@@ -378,9 +378,24 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
     except Exception:               # noqa: BLE001 — an upload must survive a failed lock
         logger.exception('ic lock failed for document %s', getattr(doc, 'id', None))
     if was_busy:
+        if image is not None and doc.vision_error not in PDF_NOT_OPENED:
+            _check_sample_at_last(doc)      # before the questions, and before any promotion
         from ..ic_busy_questions import after_busy_read
         after_busy_read(doc.pk)     # never raises
     return result
+
+
+def _check_sample_at_last(doc):
+    """Audit fix sprint 1: the upload's sample check (``upload_read._check_sample``) had no picture while our renderer
+    was too busy to open this IC. The file has opened now, so it is asked here, also when Google then failed to read
+    the text (the busy mark is gone, so there may be no second chance). A read still in the upload's queue is left to
+    the upload, which checks it straight after this read. Never raises: the read is already stored."""
+    try:
+        from .. import upload_read
+        if doc.read_state != upload_read.PENDING:
+            upload_read._check_sample(doc)
+    except Exception:
+        logger.exception('late sample check failed for document %s; its read is kept', getattr(doc, 'id', None))
 
 
 def _lock_nric_if_confirmed(doc):
