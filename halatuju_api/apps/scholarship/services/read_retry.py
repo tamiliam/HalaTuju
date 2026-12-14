@@ -172,7 +172,8 @@ def settle_busy_ics() -> int:
     """End the wait of live ICs of open cases still `pdf_render_busy` after the window `_unread_ics` gives them: the
     row becomes `pdf_gate_refused`, a fault of the file, so the student is asked for another. Returns how many.
     So does one that BEGAN busy (`BEGAN_BUSY`) and whose re-read crashed, or was killed over `REREAD_MARGIN` ago:
-    it is settled, never read again. PDFs only: nothing else can be busy. A kept-out copy (`_kept_out_busy_ics`) is
+    it is settled, never read again. The code or the mark picks it, not the stored file type: the read knows a PDF by
+    its bytes too, and only a PDF can be busy, so a photo has neither. A kept-out copy (`_kept_out_busy_ics`) is
     settled too: it stays kept out, and nothing is asked about it.
 
     The last word is one UPDATE on the document's own columns, with no join: a read, a marker or a replacement that
@@ -191,7 +192,6 @@ def settle_busy_ics() -> int:
         busy = (ApplicantDocument.objects
                 .filter(Q(vision_error=PDF_RENDER_BUSY) | unfinished, Q(superseded_at__isnull=True) | kept_out,
                         doc_type__in=('ic', 'parent_ic'),
-                        content_type__istartswith='application/pdf',
                         vision_nric='', vision_name='', uploaded_at__lt=now - SERVICE_RETRY_WINDOW)
                 .exclude(read_state='pending'))        # the read queue still owns it
         ids = list(busy.exclude(application__status__in=CASE_CLOSED_STATES).values_list('pk', flat=True))

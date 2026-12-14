@@ -27,8 +27,8 @@ MOTHERS_CARD = {'page': b'PNG', 'text': _card(MOTHER, MOTHER_NRIC)}
 
 
 class _Slot(BusyUpload):
-    def _app(self):
-        app = self._case('payslip', ic='missing', father_name=FATHER, mother_name=MOTHER)
+    def _app(self, route='payslip'):
+        app = self._case(route, ic='missing', father_name=FATHER, mother_name=MOTHER)
         type(app).objects.filter(pk=app.pk).update(status='profile_complete', profile_completed_at=timezone.now())
         app.refresh_from_db()
         return app
@@ -254,6 +254,57 @@ class TheSweep(_Slot):
         self.assertEqual(self._questions(app), before)
         self.assertFalse(ApplicantDocument.objects.filter(~Q(doc_type='salary_slip'), application=app)
                          .exclude(pk=good.pk).exists())
+
+
+class SentWithNoTag(_Slot):
+    """On the STR route a parent's IC sent with no member is filed under the declared earner, whose good card stays
+    live. The upload door saw an empty slot, so the copy had no link to the card that kept it out."""
+
+    def _untagged(self, *, asked=False):
+        app = self._app('STR')
+        good = self._upload(app, 'parent_ic', **self._good('parent_ic'))
+        if asked:
+            self._ask(app, 'parent_ic')
+        busy = self._upload(app, 'parent_ic', member='', **BUSY)
+        self.assertEqual((busy.vision_error, busy.household_member, self._live(app)),
+                         (PDF_RENDER_BUSY, 'father', [good.pk]))
+        return app, good, busy
+
+    def test_a_good_read_takes_the_slot_and_answers_the_question(self):
+        app, good, busy = self._untagged(asked=True)
+        self.assertEqual((busy.superseded_by_id, self._picked()), (good.pk, [busy.pk]))
+        self._sweep(**self._good('parent_ic'))
+        good.refresh_from_db()
+        self.assertEqual((self._live(app), good.superseded_by_id), ([busy.pk], busy.pk))
+        self.assertEqual(app.resolution_items.get(code='officer_1').status, 'resolved')
+
+    def test_after_72_hours_it_is_settled_and_stays_out(self):
+        app, good, busy = self._untagged()
+        self._age(busy)
+        self.assertEqual(settle_busy_ics(), 1)
+        busy.refresh_from_db()
+        self.assertEqual((busy.vision_error, self._live(app)), (PDF_GATE_REFUSED, [good.pk]))
+
+    def test_a_copy_kept_out_for_its_own_fault_is_not_linked(self):
+        app, good, _busy = self._untagged()
+        for how in (BLANK, {'code': PDF_GATE_REFUSED}):
+            with self.subTest(how=sorted(how)):
+                bad = self._upload(app, 'parent_ic', member='', **how)
+                self.assertEqual((bad.superseded_by_id, self._live(app)), (None, [good.pk]))
+
+    def test_one_read_after_a_newer_card_is_not_linked_to_it(self):
+        """The newer card was decided first: the older copy is not owed another read."""
+        app = self._app('STR')
+        older = ApplicantDocument.objects.create(
+            application=app, doc_type='parent_ic', storage_path='x/old', content_type='application/pdf',
+            superseded_at=timezone.now(), **upload_read.queue_plan(True, [], None))
+        newer = self._upload(app, 'parent_ic', **self._good('parent_ic'))
+        with mock.patch(V + '_fetch_image_bytes', return_value=b'%PDF-1.7'), _render(PDF_RENDER_BUSY), _vision(text=''):
+            self.assertEqual(upload_read.run_read(older.pk)[0], 'done')
+        older.refresh_from_db()
+        self.assertEqual((older.vision_error, older.household_member, older.superseded_by_id),
+                         (PDF_RENDER_BUSY, 'father', None))
+        self.assertEqual((self._live(app), self._picked()), ([newer.pk], []))
 
 
 class OurOwnFailures(_Slot):

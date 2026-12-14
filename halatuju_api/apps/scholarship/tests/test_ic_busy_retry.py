@@ -29,7 +29,8 @@ class _Busy(_Base):
     def busy(self, doc_type='ic', hours=1, **kw):
         kw.setdefault('vision_error', PDF_RENDER_BUSY)
         kw.setdefault('vision_run_at', timezone.now() - timedelta(minutes=30))
-        doc = self.doc(doc_type, content_type='application/pdf', **kw)
+        kw.setdefault('content_type', 'application/pdf')
+        doc = self.doc(doc_type, **kw)
         ApplicantDocument.objects.filter(pk=doc.pk).update(uploaded_at=timezone.now() - timedelta(hours=hours))
         doc.refresh_from_db()
         return doc
@@ -99,6 +100,20 @@ class TheWaitEnds(_Busy):
         doc = self.busy('parent_ic', hours=73)
         self.assertEqual([read_retry.settle_busy_ics() for _run in range(2)], [1, 0])
         self.assertEqual(self.error(doc), PDF_GATE_REFUSED)
+
+    def test_a_pdf_stored_under_another_type_settles_too(self):
+        """The read knows a PDF by its bytes as well as by its stored type (``vision.ocr._is_pdf``)."""
+        for kind in KINDS:
+            for stored in ('image/jpeg', 'application/octet-stream', ''):
+                with self.subTest(kind=kind, stored=stored):
+                    doc = self.busy(kind, content_type=stored, vision_error=GOOGLE)
+                    self.assertEqual(self.sweep(PDF_RENDER_BUSY)[0]['scanned'], 1)
+                    self.assertEqual(self.error(doc), PDF_RENDER_BUSY)              # the read itself says busy
+                    self.assertEqual(read_retry.settle_busy_ics(), 0)
+                    ApplicantDocument.objects.filter(pk=doc.pk).update(uploaded_at=timezone.now() - timedelta(hours=73))
+                    self.assertEqual(read_retry.settle_busy_ics(), 1)
+                    self.assertEqual(self.error(doc), PDF_GATE_REFUSED)
+                    doc.delete()
 
     def test_it_settles_with_no_time_left_and_while_gemini_is_down(self):
         doc = self.busy(hours=73)
@@ -236,12 +251,24 @@ class AReReadThatNeverFinished(_Busy):
                     doc.delete()
 
     def test_a_photo_is_never_refused_as_a_pdf(self):
-        doc = self.busy()
-        self.reread(doc, RuntimeError)
-        self.age(doc, 73)
-        ApplicantDocument.objects.filter(pk=doc.pk).update(content_type='image/jpeg')
-        self.assertEqual(read_retry.settle_busy_ics(), 0)
-        self.assertEqual(self.error(doc), 'reprocess_failed')
+        """Only a PDF goes to the renderer, so a photo is never busy and never carries the mark: Google fails on it, or
+        its re-read crashes or is killed, and it is left as it is."""
+        for kind in KINDS:
+            for ends, stored in ((None, GOOGLE), (RuntimeError, 'reprocess_failed'), (SystemExit, 'reprocess_attempted')):
+                with self.subTest(kind=kind, stored=stored):
+                    doc = self.busy(kind, content_type='image/jpeg', vision_error=GOOGLE)
+                    if ends:
+                        self.assertEqual(self.reread(doc, ends), 1)
+                    else:
+                        with mock.patch(V + '_fetch_image_bytes', return_value=b'\xff\xd8\xff\xe0 made up'), \
+                                _render(PDF_RENDER_BUSY), _vision(text='', error=GOOGLE), \
+                                mock.patch('apps.scholarship.services.outage.gemini_reads_down', return_value=False):
+                            self.assertEqual(reprocess_unread_ic_documents()['scanned'], 1)
+                    self.age(doc, 73)
+                    self.assertEqual(read_retry.settle_busy_ics(), 0)
+                    self.assertEqual(self.error(doc), stored)
+                    self.assertNotIn(read_retry.BEGAN_BUSY, doc.vision_fields or {})
+                    doc.delete()
 
     def test_a_question_waits_through_a_crash_and_a_bad_file_leaves_it_open(self):
         """A good read after the crash closes it: ``test_ic_busy_questions``."""

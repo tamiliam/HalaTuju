@@ -380,7 +380,7 @@ def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
     verdict for the frontend. An officer's offer request a NOT CHECKED offer cannot close is held
     for the officer (`hold_for_officer`: the "our team is checking" card), the upload still 'ok' (C2).
     ``this_person_only`` (a late read of a busy IC, 1.1b) leaves an ask that names another member,
-    and an officer's that is newer than the file.
+    an officer's that is newer than the file, and a decline the student made after she sent it.
     """
     # The bank-details task is upload-THEN-CONFIRM: the upload only pre-fills the three
     # fields (account numbers are high-stakes — the student reviews/corrects before saving),
@@ -449,7 +449,7 @@ def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
             resolve_item(item, doc=doc, by='student')
         if verdict == 'ok':          # S1b review L3: an upload that answers a declined ask supersedes it
             from .optional_asks import supersede_on_upload
-            supersede_on_upload(application, doc, rc, upload_member)
+            supersede_on_upload(application, doc, rc, upload_member, late_read=this_person_only)
         if str_still_insufficient:
             # A valid-but-still-not-current STR: non-'ok' so the FE surfaces the Action-Centre coach's
             # detail advice, while the task stays open. NOT 'mismatch'/'unreadable' — the scan was fine.

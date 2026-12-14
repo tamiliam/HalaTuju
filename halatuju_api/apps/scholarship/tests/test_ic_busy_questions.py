@@ -9,6 +9,7 @@ from unittest import mock
 from django.test import override_settings
 from django.utils import timezone
 
+from apps.scholarship import optional_asks
 from apps.scholarship.check2_queries import sync_check2_queries
 from apps.scholarship.document_replace import ASKED_AGAIN_AT
 from apps.scholarship.models import ApplicantDocument, ResolutionItem, ScholarshipApplication
@@ -260,6 +261,50 @@ class AskedAfterItWasSent(_Questions):
                     self._sweep(**how)
                     self.assertEqual(self._state(app, doc)['officer_1'][0], status)
                     ApplicantDocument.objects.all().delete()
+
+
+class DeclinedAfterItWasSent(_Questions):
+    """She sent a file, then said "I don't have this" while it was still busy. The older file does not undo that."""
+
+    def _declined(self, kind, hours):
+        """Her decline, ``hours`` after the file was sent (negative: before it)."""
+        app, doc = self._busy_upload(kind, system=False, officer=True)
+        item = app.resolution_items.get(code='officer_1')
+        self.assertIsNone(optional_asks.decline(item, 'cannot_get_now'))
+        app.resolution_items.filter(pk=item.pk).update(resolved_at=doc.uploaded_at + timedelta(hours=hours))
+        item.refresh_from_db()
+        return app, doc, item
+
+    def test_the_late_read_leaves_a_newer_decline(self):
+        for kind in KINDS:
+            for how in (self._good(kind), self._google()):
+                with self.subTest(kind=kind, error=how.get('error')):
+                    _app, doc, item = self._declined(kind, hours=0.5)
+                    before = (item.params, item.resolved_at)
+                    self._sweep(**how)
+                    doc.refresh_from_db()
+                    item.refresh_from_db()
+                    self.assertNotEqual(doc.vision_error, PDF_RENDER_BUSY)
+                    self.assertEqual(((item.params, item.resolved_at), item.resolution_doc), (before, None))
+                    ApplicantDocument.objects.all().delete()           # the sweep stops at a Google failure
+
+    def test_a_decline_made_before_it_was_sent_is_still_answered(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                _app, doc, item = self._declined(kind, hours=-1)
+                self._sweep(**self._good(kind))
+                item.refresh_from_db()
+                self.assertEqual((item.resolution_doc_id, 'declined_reason' in item.params), (doc.pk, False))
+                ApplicantDocument.objects.all().delete()
+
+    def test_an_ordinary_upload_is_not_changed(self):
+        """The read queue may run minutes after the upload: a decline in between is superseded, as it always was."""
+        app, doc, item = self._declined('parent_ic', hours=0.5)
+        ApplicantDocument.objects.filter(pk=doc.pk).update(vision_error='', vision_name=FATHER, vision_nric=FATHER_NRIC)
+        doc.refresh_from_db()
+        self.assertEqual(resolve_doc_items_for_upload(app, doc), 'ok')
+        item.refresh_from_db()
+        self.assertEqual((item.resolution_doc_id, 'declined_reason' in item.params), (doc.pk, False))
 
 
 class WhatClosesNothing(_Questions):
