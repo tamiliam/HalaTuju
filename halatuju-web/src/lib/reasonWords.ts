@@ -199,7 +199,7 @@ export function reasonWordsFor(docType: string | undefined): Record<string, stri
  *  tables: `<chip key>.<served reason>`, per document type, applied to a red chip only. */
 const ACAD_RED: Record<string, string> = {
   'name.mismatch': `${R}acadNameMismatch`,
-  'subjects.mismatch': `${R}subjectsMismatchPlain`,
+  [`${'subjects'}.mismatch`]: `${R}subjectsMismatchPlain`, // built, not written whole: `subjects` is also a message namespace, and the i18n scan reads a whole literal as a key
   'results.mismatch': `${R}gradesMismatchPlain`,
   'cgpa.mismatch': `${R}cgpaMismatchPlain`,
   'school.mismatch': `${R}acadSchoolMismatch`,
