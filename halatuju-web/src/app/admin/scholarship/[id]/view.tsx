@@ -212,6 +212,12 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   // whatever the officer had typed and not yet saved.
   const live = useLatest({ interview, loadInterviewState, loadVerdictState, postAward, t, token })
   const hasToken = !!token
+  // TD-1073: a DIFFERENT staff account signing in from another tab must reload the case (the first
+  // account's case and edit rights would otherwise stay). The id is the last KNOWN one: `role` is null
+  // for a moment at start and when a renewal's role check fails, and that must not count as a change.
+  const lastUserId = useRef<number | null>(null)
+  if (role?.admin_id != null) lastUserId.current = role.admin_id
+  const userId = lastUserId.current
 
   useEffect(() => {
     if (!hasToken || !id) return
@@ -241,7 +247,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
     // Check-2 case summary — fetched lazily (in parallel), server-cached; dark-flag aware.
     getVerdictCaseSummary(id, { token })
       .then((s) => { if (id === liveId.current) setCaseSummary(s) }).catch(() => {})
-  }, [hasToken, id, live, liveId, setApp])
+  }, [hasToken, userId, id, live, liveId, setApp])
   // TD-851: the picker's list sits behind the assign door, so a viewer without it never asks for it.
   useEffect(() => {
     if (!token || !id || !canAssign) return

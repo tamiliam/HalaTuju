@@ -48,3 +48,24 @@ it('keeps typed boxes when the token is renewed, and clears them when the case c
   expect(api.getScholarshipApplication.mock.calls[0][0]).toBe(8)
   expect(screen.queryByPlaceholderText('admin.scholarship.interview.notePlaceholder')).toBeNull()
 })
+
+it('reloads the case when a DIFFERENT staff account signs in, but not for the same one with a new token', async () => {
+  const cell = () => (jest.requireMock('@/lib/admin-auth-context') as
+    { __cockpitAuth: { token: string | null; role: { admin_id?: number } | null } }).__cockpitAuth
+  const { api, rerender } = renderCockpit({ role: 'super', writes: true, stage: 'interviewing',
+    build: { interview_session: buildInterviewSession({ status: 'draft', findings: {} }) } })
+  await screen.findByText('Test Student 07')
+  expect(api.getScholarshipApplication).toHaveBeenCalledTimes(1)
+
+  // Same person, new token: no reload.
+  cell().token = 'renewed-token'
+  await act(async () => { rerender(<AdminScholarshipDetailView />); await new Promise((r) => setTimeout(r, 0)) })
+  expect(api.getScholarshipApplication).toHaveBeenCalledTimes(1)
+
+  // Another person signs in from another tab: the case is read again, with the new token.
+  cell().token = 'second-account-token'
+  cell().role = { ...cell().role, admin_id: 9999 }
+  await act(async () => { rerender(<AdminScholarshipDetailView />); await new Promise((r) => setTimeout(r, 0)) })
+  expect(api.getScholarshipApplication).toHaveBeenCalledTimes(2)
+  expect(api.getScholarshipApplication.mock.calls[1][1]).toEqual({ token: 'second-account-token' })
+})
