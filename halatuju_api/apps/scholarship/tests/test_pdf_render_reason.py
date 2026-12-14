@@ -1,7 +1,7 @@
 """Audit fix sprint 1, part 1.1a: a PDF page that cannot be drawn says why, as a closed code (`pdf_render_reason`).
 
-The answer itself (None) does not change; what an IC stores is pinned in `test_ic_render_codes`. Made-up PDFs only; pdfium's real child runs
-wherever the file reaches it.
+The answer itself (None) does not change; what an IC stores is pinned in `test_ic_render_codes`. Made-up PDFs only;
+pdfium's real child runs wherever the file reaches it.
 """
 import io
 import os
