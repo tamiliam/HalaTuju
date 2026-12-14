@@ -1199,7 +1199,9 @@ Each is an open entry with a defining line in the register body (read it there).
 **File(s):** `halatuju_api/apps/courses/engine.py`, `halatuju_api/apps/courses/apps.py`, `halatuju_api/apps/courses/tests/conftest.py`
 **Resolution:** Engine updated to use `three_m_only` directly (matching the model field). Column rename hack removed from `apps.py` and `conftest.py`.
 
-### [TD-024] Course name field is just 'course'
+### [TD-024] Course name field is just 'course' - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 **File(s):** `halatuju_api/apps/courses/models.py` (line 23)
 **What it is:** The Course model's name field is called `course` — so you get `course.course` to access the name. Every serializer, view, and template that references the course name reads `c.course` which looks like a self-reference.
 **What consistent looks like:** Field should be `name` (yielding `course.name`).
@@ -1302,7 +1304,9 @@ Each is an open entry with a defining line in the register body (read it there).
 
 ## Missing Features / Stubs
 
-### [TD-041] settings/page.tsx is a stub
+### [TD-041] settings/page.tsx is a stub - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Absorbs TD-076 (2026-11-05):** the account-options half of the old Settings stub entry lives here; the version display is done (settings/page.tsx:67).
 **Status 2026-09-30:** partly done — still to do: no account, notification or data-export settings (a scope choice).
@@ -1331,7 +1335,9 @@ Each is an open entry with a defining line in the register body (read it there).
 **Dependencies:** **An owner decision, not a bugfix.** This is a new power over money and over something a student has already been told they have: it moves funds back to a sponsor's balance and pulls a promise back. Who may hold it (super only? org_admin?), whether a reason is mandatory, and what the student is told are all product questions. Deliberately NOT built as part of the 2026-07-30 IC-lock/awarded work.
 **Do not conflate with:** the `awarded` omissions in the cockpit sign-off conditions, which were a genuine bug fixed the same day. `awarded`'s absence from the reject sets is CORRECT and pinned by `test_reject_status_sets.py`.
 
-### [TD-043] Phone/OTP login blocked with "coming soon"
+### [TD-043] Phone/OTP login blocked with "coming soon" - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 **File(s):** `halatuju-web/src/app/login/page.tsx`
 **What it is:** Phone number login shows a "coming soon" message. Only Google OAuth works. This limits accessibility for students who don't have Google accounts.
 **What consistent looks like:** WhatsApp OTP plan exists (`docs/plans/archive/2026-03-09-whatsapp-otp-plan.md`) but not implemented.
@@ -1971,10 +1977,11 @@ Each is an open entry with a defining line in the register body (read it there).
   so already-extracted prod EPFs don't regress. Retired `avg_monthly_contribution` from extraction. +tests.
   *(Minor follow-up: the deterministic `doc_parse` EPF parser doesn't yet emit the split totals → those
   records use the legacy-fallback estimate; image-Gemini EPFs use the precise max() formula.)* (Logged 2026-06-16; done 2026-06-20.)
-- **TD-124**: **Contact-form messages are email-only — no in-app inbox.** `/contact` → `contact_submissions`; the
+- **TD-124**: **Contact-form messages are email-only — no in-app inbox.** `/contact` → `contact_submissions`; the - CLOSED (accepted 2026-12-14, owner)
   `notify-contact-submissions` cron (2026-06-18) emails each unread row to `contact@halatuju.xyz` and marks it read.
   There is no `/admin/messages` UI to browse/triage them. **To resolve:** a small admin inbox reading
   `contact_submissions` with the `read` toggle. Low priority (email covers the need at current volume). (Logged 2026-06-18.)
+  - *Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 - ~~**TD-125**~~ **RESOLVED 2026-10-04 (owner's yes): `GOOGLE_MEET_SA_JSON` removed from Cloud Run (api-01095-ch2), the one user-managed key on `halatuju-meet` deleted in GCP (only Google's two system keys remain), the Vircle sheet sync re-run on the keyless revision: 200, no warning. The TD-329 alert policy "Google Workspace keyless path failed" (channel HalaTuju security alerts) watches the path.** Was: **The Meet service-account JSON key lives in a Cloud Run env var (`GOOGLE_MEET_SA_JSON`), not Secret
   Manager.** Matches the project's existing env-var secret pattern (CRON_SECRET, GEMINI_API_KEY) but a long-lived SA
   key is higher-value. **To resolve:** move to Secret Manager (mounted) or switch `meeting.py` to keyless DWD via the
@@ -2265,7 +2272,9 @@ PII exposure beyond what the role already sees, but both should be tightened.
 (Renumbered from a draft TD-152 that collided with the bursary-donor entry when two branches numbered in parallel —
 see the lesson on checking `max(TD-NNN)` before numbering, mirroring the migration-number rule.)
 
-### [TD-155] Partner Scholarship view (org-scoped bursary students for a HalaTuju partner)
+### [TD-155] Partner Scholarship view (org-scoped bursary students for a HalaTuju partner) - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 **Status:** Open — roadmap/future (owner direction 2026-07-02, not yet built). **Context:** the single unified
 `partner` role (HalaTuju org rep, e.g. CUMIG) today sees Dashboard · Students · Profile (the course-selector
 side). The owner wants to add a **Scholarship** menu for a partner that shows **only the bursary applicants
@@ -2851,7 +2860,9 @@ deliverables. **Do not fold it into a sponsor-module sprint.** (Logged 2026-07-2
 **⏸ PARK CONFIRMED 2026-07-28 (owner)** — the residual now sits in the sponsor-module cluster and is
 deferred until the organisation registration comes close. See the Open Items Index.
 
-### [TD-187] The rail cannot scroll, and the "Go to" chip is why — low, but it has a trigger
+### [TD-187] The rail cannot scroll, and the "Go to" chip is why — low, but it has a trigger - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 **Status:** Open — logged 2026-07-28 at N4's own introduction, with the condition that ends it.
 **What.** `Sidebar` deliberately sets no `overflow` on the rail. The chip is positioned outside the
 element (`left-full`), and CSS gives no "clip vertically, spill horizontally": one non-visible axis
@@ -2912,7 +2923,9 @@ From then on, any student arriving without the organisation's link hits a dead e
 list endpoint + a picker step; if no, the apply page needs honest copy naming the two links instead.
 **Size:** small-to-medium, and mostly a copy/product decision rather than code.
 (Logged 2026-07-28, PF-1.)
-### [TD-190] Sponsor tables sort and page CLIENT-side — move to the server above ~200 rows — low
+### [TD-190] Sponsor tables sort and page CLIENT-side — move to the server above ~200 rows — low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 The sponsors list and the three sponsor-detail tables sort and slice rows the browser already
 holds (`lib/tableView.ts`, 2026-07-28, owner decision after investigation). Correct at today's
 volumes — **9 sponsors, 38 sponsorships at the worst, 8 invitations, 1 credit** — and it has a
@@ -4680,7 +4693,9 @@ test pins the reviewer rail). No backend, no migration, no i18n.
 
 (Logged 2026-09-09 from the apply-copy planning conversation.)
 
-### [TD-238] Nobody is watching how many merchants the model is asked about — low
+### [TD-238] Nobody is watching how many merchants the model is asked about — low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **What.** `sort_spending` reports `merchants asked` and `merchants answered` on stdout. On the
 live service that stdout goes to the cron job's log, which nobody reads on a quiet week. The
@@ -6843,7 +6858,8 @@ depends on, not a defect.
 - **TD-384 (raised 2026-10-18 by the Consolidation Review's code-health reading, `xapp` 44 → 50) - low, hygiene: a private name is imported across the app border.** `apps/scholarship/views_admin/staff.py` (the staff lifecycle's role endpoint) does `from apps.courses.views_admin import _staff_target_manageable` — a leading-underscore helper of another app's VIEW module, so a refactor of `courses/views_admin.py` can break the role switch with nothing on the courses side saying it is used. The other five new edges in that reading are the sanctioned direction (scholarship builds on courses: `staff_lifecycle.py` reads `PartnerAdmin`, `ProfileLoginAlias`, `supabase_admin`, `password_change_flag`; `referral_links.referring_org` is Sprint A's one door) and are accepted in `docs/code-health.md`. **Fix:** move the fence check into a public courses module the staff views already share (e.g. `apps/courses/staff_fence.py`, re-exported from `views_admin` under its old name so its existing callers and patch targets are unchanged) and import that. Moves only, one commit. *(D · S)*
 - **TD-385 (raised 2026-10-18 by the Consolidation Review's code-health reading, `fix%` 45 → 46) - low, tooling: `fix%` counts a sprint's own review-round fixes as field fixes.** Third reading running whose movement is explained the same way (2026-10-06 at `48fda4b`, "dated, not accepted"; again here): at least 18 of the 205 `fix:` commits in the 90-day window are adversarial-review rounds of a sprint landed the same week as its `feat:` (TD-352 review 1 ×8 and 2 ×4, plus `c301220c`, `fa150e29`, `c1da7f4d`, `de158391`, `b991fbf4`, `ffa0983a`); without them the ratio reads ~44, not 46. A reading that rises when the reviews get more thorough is reading the wrong thing. **Fix (in the workspace tool `Settings/_tools/code_health.py`, not this repo):** read the SHAs recorded under `## Sprints since the last review` in `docs/consolidation-log.md` (the sprint-close line added to `sprint-close.md` on 2026-10-18) and count a sprint's own fixes apart from field fixes — or adopt a `review:` commit prefix. Close this entry when the reading can tell the two apart. *(D · S)* ✅ CLOSED 2026-11-12 (C4 sweep): workspace repo commit fc11e13 (code_health fix% skips review-round fixes)
 - **TD-386 (raised 2026-10-18 by the sources-and-referrals Sprint B adversarial review) - low, multi-tenant: three seams still cross organisations once a second one joins.** Sprint B fenced every source surface by its owning organisation (TD-381), but three things it left read or write ACROSS them: **(a)** the witness readers (`referral_links.referring_org` → `bursary._resolve_witness_org`, the witness authority check, the cockpit pill) read the PER-STUDENT `StudentProfile.source`, so a student who applies to organisation A and later names organisation B's source on B's form would have A's witness request routed to B's source; **(b)** the witness bridge pairs a `?ref=cumig` student's referral partner with CUMIG's source TWIN, which is always BrightPath's copy (the Sprint B seed owner) whatever organisation the application belongs to; **(c)** the partner-email TEMPLATES (`PartnerEmailTemplate`, edited on Sources → Partner emails and Organisation → Reviewers / Invitations) are ONE platform-wide set that any organisation's org_admin or admin can rewrite, for every organisation's sources, reviewers and invitees. None crosses a line while BrightPath is the only tenant. **Fix:** (a) and (b) — Sprint C's per-application source (`ScholarshipApplication.source` or the snapshot answer) and the source-only witness (owner: never the referral partner) remove `referring_org` and its twin pairing; (c) — decide: per-organisation template overrides with the platform copy as the default, or super-only editing (owner question). **Trigger:** a second organisation joins (as TD-353 / TD-381), or Sprint C. *(C · M · roadmap `docs/plans/2026-10-09-sources-and-referrals-roadmap.md` Sprint C)* **Status 2026-10-19 (sources-and-referrals Sprint C, built, not yet live): (a) and (b) BUILT** — each application keeps its own source, resolved inside ITS organisation at submit and in the backfill (`gift_sources.submitted_source`), and the witness reads it (never the profile's later source, never the referral partner's twin); `referring_org` / `is_same_organisation` are gone (`source_twin` remains only for the invite refusal). Evidence: `test_sources_c.py` (`test_the_source_is_the_applications_own_organisations`, `test_the_profiles_later_source_is_not_the_witness`, `test_a_referral_partner_alone_is_no_witness_and_is_never_emailed`), bite-checked. **(c) is NOT built and is why this stays open:** the safest small step is super-only editing (`AdminPartnerEmailDetailView.patch` refused below super; the edit controls hidden on Sources → Partner emails and Organisation → Reviewers / Invitations; reading unchanged), but it takes editing away from the only tenant's own org_admins today, where nothing crosses a line — an owner decision, and three screens. Re-scope as (c) only once Sprint C is live. **Added by the Sprint C review (2026-10-19) — (d) a super's duplicate-code view:** an UNNARROWED super's Applications list reads `source-names` for every organisation, so two organisations' sources sharing a code (A's `smc`, B's `smc`) appear as two options with one value, and the Source filter (`?source=<code>`, by `referral_code`) returns both organisations' applications for either; the column and tooltip name whichever arrived last. Harmless with one tenant; fix with (c): filter by source id (fixed choices by code), or have a super narrow by organisation first. **Status 2026-10-19 (sources-and-referrals Sprint D): (a) and (b) are LIVE and DONE** — Sprint C went live 2026-10-19 (`e90179c6`, api `halatuju-api-01123-nbw`), and Sprint D removed the last profile-level source (`StudentProfile.source` left the model; courses 0083 drops the column) and the cockpit's old `referred_by_org` key, so nothing pairs a witness with a profile or a referral partner any more. **Still open: (c)** — an owner question, unchanged (the safest small step remains super-only editing of `PartnerEmailTemplate`; per-organisation overrides of a platform default is the larger one), **and (d)**. Re-scope this entry to (c)+(d) only.
-- **TD-387 (raised 2026-10-19 by sources-and-referrals Sprint D) - low, platform: referral partners have no screen to mark / unmark them.** Roadmap item 1b put "Referral partners get a screen (super only)" in Sprint D. Sprint D built the PATH — `GET /api/v1/admin/referral-partners/` (every non-tenant `partner_organisations` row: marked, switched on, active `partner` logins) and `PATCH /api/v1/admin/referral-partners/<id>/` `{is_referral_partner}` (super only; refuses a tenant `org_is_tenant`, a reserved code `code_reserved`, a switched-off row `org_inactive`, and an unmark while the row has active partner logins `has_partner_logins`; each with a sentence; `AUDIT referral_partner_marked|unmarked` line; rules in `referral_links.mark_refusal`, view `apps/courses/views_referral_partners.py`, tests `test_sources_d.py`) — but not the screen: a new section on Platform → Referral partners (`app/admin/partners/page.tsx`) is a new component, which the workspace rule says is prototyped in Stitch and approved first, and it needs new en/ms/ta strings while en.json sits at its bundle line (TD-360). Until it exists a super can call the PATCH directly; nothing needs it today (CUMIG is the only referral partner, marked since Sprint A). **Fix:** a Stitch prototype of a list with the site Toggle per row (never a tick box) on the Referral partners page, owner approval, then the screen reading the two endpoints and printing the server's sentence on a refusal; take en.json weight off first if the bundle budget asks. *(C · S)* *Looked at 2026-11-11 (A4.5), not built: still a new component that needs a Stitch prototype and owner approval first; the PATCH remains the way to mark a partner.*
+- **TD-387 (raised 2026-10-19 by sources-and-referrals Sprint D) - low, platform: referral partners have no screen to mark / unmark them.** Roadmap item 1b put "Referral partners get a screen (super only)" in Sprint D. Sprint D built the PATH — `GET /api/v1/admin/referral-partners/` (every non-tenant `partner_organisations` row: marked, switched on, active `partner` logins) and `PATCH /api/v1/admin/referral-partners/<id>/` `{is_referral_partner}` (super only; refuses a tenant `org_is_tenant`, a reserved code `code_reserved`, a switched-off row `org_inactive`, and an unmark while the row has active partner logins `has_partner_logins`; each with a sentence; `AUDIT referral_partner_marked|unmarked` line; rules in `referral_links.mark_refusal`, view `apps/courses/views_referral_partners.py`, tests `test_sources_d.py`) — but not the screen: a new section on Platform → Referral partners (`app/admin/partners/page.tsx`) is a new component, which the workspace rule says is prototyped in Stitch and approved first, and it needs new en/ms/ta strings while en.json sits at its bundle line (TD-360). Until it exists a super can call the PATCH directly; nothing needs it today (CUMIG is the only referral partner, marked since Sprint A). **Fix:** a Stitch prototype of a list with the site Toggle per row (never a tick box) on the Referral partners page, owner approval, then the screen reading the two endpoints and printing the server's sentence on a refusal; take en.json weight off first if the bundle budget asks. *(C · S)* *Looked at 2026-11-11 (A4.5), not built: still a new component that needs a Stitch prototype and owner approval first; the PATCH remains the way to mark a partner.* - CLOSED (accepted 2026-12-14, owner)
+  - *Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 - **TD-388 (raised 2026-10-21 by the TD-360 Sprint 1 review; pre-existing) - low, student-visible: three pages hydrate with a mismatch for a reader who has Malay or Tamil stored.** `/onboarding/grades`, `/onboarding/stpm-grades` and `/settings` render the reader's CHOSEN `locale` directly (subject names via `getSubjectName(id, locale)`, the settings switcher), and `I18nProvider`'s state initialiser reads that choice from `localStorage` on the first client render while the server always renders `en` — so the first client render differs from the server HTML and React logs #425 / #422 and re-renders the tree on the client. Not caused by the slices (the review reproduced it with Tamil stored); every other page renders `t()` words, which follow the CATALOGUE (English until the chunk lands) and so match. **Fix:** have these pages render `contentLocale` (the language of the words on screen, already English on the first render), or hold the stored locale out of the first render until after hydration, then prove it with a hydration test that stores `ta` before rendering the server HTML. *(C · S)* ✅ CLOSED 2026-11-12 (C4 sweep): commit dc4655460 (A4.2); settings/page.tsx:15 reads contentLocale
 
 **FIXED 2026-11-11 (A4.2, branch a42):** `/onboarding/stpm-grades` already read `contentLocale` (M4c); `/onboarding/grades` and `/settings` now do too. `settings/page.hydration.test.tsx` renders with `locale: 'ta'` and `contentLocale: 'en'` and holds all three pages off the bare `locale`.
@@ -7330,7 +7346,9 @@ version (drop `is_active=True` from `source_invite.has_joined`, since a revoke k
 as it stands, because `source_witness.has_console` needs the ACTIVE reading, and the lock's call site is in
 `views_admin/sources.py`. Reopen if a source ever reports details changed behind its back.
 
-### [TD-432] Source users have no Guide or FAQ - low
+### [TD-432] Source users have no Guide or FAQ - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised 2026-10-30 by the source sign-in close.** The roadmap's Close asked for Guide / FAQ text for sources; the
 web hides both entries for `source_partner` (`lib/navigation.ts`), because every page of the manual is written for
@@ -7405,7 +7423,9 @@ before the S2 deploy; under the current-password rule, add a "current password" 
 `reauthenticate()` nonce flow); never route this through the service-role endpoint, whose gate is the point of
 TD-207 and TD-322. *(A · S)*
 
-### [TD-437] A source's Organisation card has no Website, because `ReferralSource` has no column for it - low
+### [TD-437] A source's Organisation card has no Website, because `ReferralSource` has no column for it - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised 2026-10-31 by common profile S2.** The roadmap's Organisation card lists "name, contact person, email
 for updates, phone, website"; `ReferralSource` has no website field, and S2's brief forbade a new column. The
@@ -8551,11 +8571,15 @@ after the G4 deploy (TD-550).
 
 **Raised 2026-11-06 (to investigate).** The logs after the deploy show 16 x 401 on `/admin/scholarship/system-health/` (an unauthenticated poller?), 22 x 403 on `requests/count/` and `billing/usage/` (maybe the same class as TD-525), and 4 x 400 on interview-slots. **Fix:** find the caller of each line, then decide whether it is noise or a bug. Fix the bugs; leave the noise with a note here. *(B · S)*
 
-### [TD-527] Process lesson: a node_modules junction gives the wrong bundle sizes - low
+### [TD-527] Process lesson: a node_modules junction gives the wrong bundle sizes - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a lesson about how we work; it goes into a workflow note, the lead writes it.*
 
 **Raised 2026-11-06.** A `node_modules` junction to the main checkout gives the wrong Next version and the wrong bundle sizes. **Rule:** always run a real `npm ci` in the worktree before a bundle or size gate. *(A · S)*
 
-### [TD-528] Process lesson: the local API gate must use the CI flags - low
+### [TD-528] Process lesson: the local API gate must use the CI flags - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a lesson about how we work; it goes into a workflow note, the lead writes it.*
 
 **Raised 2026-11-06.** The local API gate must run `python -m pytest -q -n auto -p no:cacheprovider`, as CI does. A serial run hid an xdist (execnet `DumpError`) subTest failure that broke the G0 build on 2026-11-05. **Rule:** never gate on a serial run alone. *(A · S)*
 
@@ -8741,7 +8765,9 @@ sends none). Closes when (1) and (2) are done and (3) is ruled. *(A · S)*
 
 **Status 2026-11-08 (A1.13 third review, Med 1): the lapse part FIXED.** `lapse_expired_offers` now takes `status_lock.lock_case_of_sponsorship` before it re-reads the offer, and re-reads it with `select_for_update(of=('self',))`. The review found a third writer in the reverse order: `parent_call.record_call` locked the student's armed offers and then inserted the call row, which share-locks the application. It now locks the student's applications in pk order first. Both have lock-order spy tests in `test_a113_third_review.py`. `hold_pending_award` (no lock at all) is still open, so this stays low. *(A · S)*
 
-### [TD-595] The award-email job sends over the network while holding the locks - low
+### [TD-595] The award-email job sends over the network while holding the locks - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: known limit touching neither money nor identity; one line goes in the known-limits note.*
 
 **Raised 2026-11-08 by the A1.13 third review (Low 2), left as it is on the lead's ruling.** Since the A1.13 reviews, `sponsorship.release_award_offer_emails` locks the case (`lock_case_of_sponsorship`) and the sponsorship, then sends the award email and stamps `offer_emailed_at` inside the same transaction, so the stamp cannot be lost after the email has gone. The cost is that the SMTP / provider call runs while the application and sponsorship rows are locked. A slow or hanging send makes every other writer on that case wait (a withdrawal, a cancel, an accept, a payment release), up to the send timeout. It is a daily job and one case at a time, so the wait is short and rare. **Fix:** claim the row under the lock (stamp a claim, commit), send outside the transaction, then confirm or clear the claim in a second short transaction; decide what a crash between send and confirm should mean (a resend or a missed email). *(A · S)*
 
@@ -8779,7 +8805,9 @@ sends none). Closes when (1) and (2) are done and (3) is ruled. *(A · S)*
 
 **A2.6 (branch a26, 2026-11-09):** CLOSED TD-355, TD-358, TD-430, TD-350, TD-370, TD-406; TD-357 CLOSED in a different shape from the one first written: a failing send is retried on a schedule (about six attempts in 72 hours) and a failing EMBARGOED decline is never unmasked without its email (tried on every run for 72 hours after it falls due, then daily; the officer banner shows from the moment it is due); TD-359 PARTLY closed (the stamp is re-saved on rollback; the database-down window stays open); TD-356 was already fixed by TD-486 (a reopen records its origin; a cancel from `interviewing` of a case recorded as reopened from `interviewing` leaves it in place), regression test added in A2.6; TD-363 DEFERRED (no existing field fits, and the freeze forbids a column).
 
-### [TD-596] The Reviewers list still reads each row's work with correlated subqueries - low (performance, owner decision)
+### [TD-596] The Reviewers list still reads each row's work with correlated subqueries - low (performance, owner decision) - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: known limit touching neither money nor identity; one line goes in the known-limits note.*
 
 **Raised 2026-11-09 by the Sprint T2 review, left as it is pending the owner's decision.** Since T2 every Team table and person page shows whether a person has work on record (Delete is live only when they have none). Every table but the Reviewers list reads that work in ONE batched query (`staff_footprint.footprints`, a single `UNION ALL`). The Reviewers list cannot: its query budget is frozen at 6, and the batched read would make it 7 (alias, caller, custom permissions, rows, `_reviewer_workloads`, the footprint, the `programmes` gift choices). So it keeps `staff_footprint.annotations()`, which puts 78 correlated subqueries on each row (16 FK traces, 3 mentor traces, 59 email sources), comparing about 98 fields between them. The one-person reviewer page carries the same. It is one query, and correct (the two paths are held equal source by source in `test_t2_footprint_sources.py`), but its cost grows with every reviewer listed. Folding the workloads into the rows query is not a fix: its two multi-valued counts would multiply each other. **Fix, if the list becomes slow:** option (a), load `programmes` (the gift choices) lazily, when a gift is first opened, so the batched footprint fits inside the budget of 6 without raising it, then move the list to `footprints()`. Option (b), a separate footprint endpoint, would need a new budget key. *(A · S)*
 
@@ -9080,7 +9108,9 @@ after. The same 16 rows disagree on origin/main, so TD-617 did not cause it; the
 `results_route.py:226`. Also: the pismp check at `results_route.py:152` can never run. Eligibility work: owner ruling
 first, then a fix with the Opus adversarial review. *(A - M)*
 
-### [TD-626] The Sources table shows a joined source's contact twice, and a source has no page of its own - low
+### [TD-626] The Sources table shows a joined source's contact twice, and a source has no page of its own - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised 2026-11-14 by the owner's M2d phone check (ruling E9).** A Sources row shows the source's own contact fields
 (`contact_person`, `contact_email`, `phone`) and, under Sign-in, its signed-in person's name, email and phone. The
@@ -9146,7 +9176,9 @@ letter rarely carries a semester, so STPM sizing is seldom touched; a degree est
 The gift's start-year rule does not use this reading (`session_year.gift_reading`). Fix only with an owner
 ruling and a dry run of the money on live letters (`eval/offer_s4_dry_run.py` compares `intake_year`). *(A - S)*
 
-### [TD-642] Start-year reader: synthetic misspellings / glued tokens can still read a wrong year - low
+### [TD-642] Start-year reader: synthetic misspellings / glued tokens can still read a wrong year - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
 
 **Raised 2026-11-16 by the H3a thirteenth review (logged, not fixed: the lead stopped the review loop).**
 Start-year reader: synthetic misspellings / glued tokens beyond the edit-distance and exam rules can still read a
@@ -9328,7 +9360,9 @@ serve a per-type `replaceable` / `open` flag.
 **Raised 2026-11-17 by student-help fix round 2. No money effect.** The counter rides each document (`replaces_left`), so a slot with no copy left has nothing to show it on: the card offers Upload and the server refuses with 409 `replace_limit_reached` and its plain message. Fix: serve the slot's `replaces_left` with the lock block for empty slots too.
 *(A - S)*
 
-### [TD-653] A slot Removed before migration 0213 starts its count from the copies left - low
+### [TD-653] A slot Removed before migration 0213 starts its count from the copies left - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: known limit touching neither money nor identity; one line goes in the known-limits note.*
 
 **Raised 2026-11-17 by student-help fix round 2. No money effect.** A slot with no `document_slot_replaces` row is counted from its stored copies (superseded ones included), so uploads a student Removed before 0213 went live are not counted. One-off, bounded to four more uploads per such slot. Fix: none needed after the first weeks; the rows are seeded on first write.
 *(A - S)*
@@ -9348,7 +9382,9 @@ serve a per-type `replaceable` / `open` flag.
 **Raised 2026-11-17 by the student-help fix round 2 review. No money effect.** `docForItem` finds the live document by type and member, so for an officer request the officer resolved by hand the card can show the counter of the blank-request-code copy while Replace posts to the request's own slot (its own count). The server still refuses at the right count; only the number shown can be off. Fix: serve the request's slot counter on the item, or match the document by `request_code` first.
 *(A - S)*
 
-### [TD-657] The document serializer builds a SlotBook eagerly for a document served alone - low
+### [TD-657] The document serializer builds a SlotBook eagerly for a document served alone - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: tiny speed or tidy point; accepted as it is.*
 
 **Raised 2026-11-17 by the student-help fix round 2 review. No money effect.** `ApplicantDocumentSerializer._slot_answer` calls `self.__dict__.setdefault('_own_slot_book', SlotBook(obj.application))`, which builds the book (and its two queries) on every field read, not once, so a single document served alone costs two extra queries per call. Fix: test for the cached book before building it.
 *(A - S)*
@@ -9358,7 +9394,9 @@ serve a per-type `replaceable` / `open` flag.
 **Raised 2026-11-17 by student-help fix round 4. No money effect.** `SlotBook.blocks_consent` matches the `missing` pairs of `consent_blocking_slots` on (doc type, member) only and ignores `request_code`, so a type the gate asks for opens both the blank slot and any officer-request slot of that type to the pre-consent allowance. Bounded: officer requests are refused before consent, so such a slot is rare then, and each is still capped at eight. Fix: carry the request code ('' for the gate's own asks) in `missing` and match it.
 *(A - S)*
 
-### [TD-659] `consent_blocking_slots` reads the red and unreadable checks twice - low
+### [TD-659] `consent_blocking_slots` reads the red and unreadable checks twice - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: tiny speed or tidy point; accepted as it is.*
 
 **Raised 2026-11-17 by student-help fix round 4. No money effect.** `consent_blocking_slots` calls `consent_blockers` (which runs `document_red_blockers` and `document_unreadable_blockers`) and then runs both again with `per_doc=True` to find the copies. Inside one snapshot the document reads are shared, but the checks themselves are computed twice: a fixed extra cost per upload request or student list read once a slot has used its four, before consent only. Fix: let `consent_blockers` take an optional sink that collects the `(document, code)` pairs on its one pass.
 *(A - S)*
@@ -9507,7 +9545,9 @@ callers already pass the case half, and `maintenance.set_substate` records who m
 application `select_for_update()` inside one transaction, judge from the locked row, then write, with a test that
 holds the row from a second connection. *(A - S)*
 
-### [TD-670] pdfium child: its own crash signals are never remembered, and a refund before the memo write can start a second child - low
+### [TD-670] pdfium child: its own crash signals are never remembered, and a refund before the memo write can start a second child - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
 
 **Raised 2026-11-19 by the S-visible round 10 review (PASS on safety; every answer stays safe and cost stays bounded).** (1) A child that dies by its OWN signal (SIGSEGV, SIGABRT, a pdfium abort under the 256 MiB cap) is treated like an outside kill: transient, never memoised, so the same bytes spawn again on the next question, each time charged to the document's 20 s budget until it is spent. (2) `pdfium_run.ask` refunds the unused reservation and wakes waiters before it writes the memo, so a waiter can start a duplicate child for the same question. Smaller: a budget window that restarts while a child runs; `_SPENT` set only on the first child's full-time kill; the `killed` flag tested only on POSIX; the unbounded `proc.wait` after a kill (pre-existing). Fix: tell our own kill from the child's own signal (remember SIGSEGV / SIGABRT, never SIGKILL from outside); write the memo before the refund under the same lock; add a Linux test for each.
 *(A - S)*
@@ -9527,7 +9567,9 @@ holds the row from a second connection. *(A - S)*
 **Raised 2026-11-19 by the LL2b sprint. Unproven assumption.** The second look and the QC panel's tap reset key on `verdict_decided_at`. `reopen.reopen_decision` refuses when it is empty (`not_decided`) and the LL2b notes say "a reopen keeps the answers", but no test pins what happens to `verdict_decided_at` across Reopen then re-record. Fix: read `reopen.py` end to end, then add a test that runs Reopen, re-record, second QC round and checks both the date and the stored answers. If the behaviour differs from the roadmap note, correct the note, not the code.
 *(A - S)*
 
-### [TD-674] The AI prediction metrics have no query-budget test - low
+### [TD-674] The AI prediction metrics have no query-budget test - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: tiny speed or tidy point; accepted as it is.*
 
 **Raised 2026-11-18 by the LL1 sprint (repeated in LL2 and LL2b, which added counts to the same payload).** `prediction_metrics.metrics()` serves the Programme Overview section and `verdict-metrics/`. Its reads grew with LL2 (reasons) and LL2b (`qc_checked`, activity rows) and no test pins how many queries it makes, so a loop added later would pass every gate. Fix: a budget test with a made-up cohort (same style as the applicant-detail 38-query pin), at the figure measured today.
 *(A - S)*
@@ -9610,7 +9652,9 @@ holds the row from a second connection. *(A - S)*
 
 **Raised 2026-11-20 by the same review.** Each ends in a refusal by the time limit, never a wrong read. (1) Font size is not carried into forms: every content walk starts at size 1.0 (about line 297), but pdfium carries the page's `Tf` into a form XObject; a 3000 pt font set on the page and drawn inside a form passed and took 5.3 s. Fix: pass `size`, `th` and `mode` into `form()`/`walk()` like `ctm`. (2) Glyph count is not charged for normal fonts (about lines 299-300): 180,000 glyphs at 1,499 pt passed and took 11.8 s. Fix: charge visible text as painted pixels (glyphs x size squared, capped at the page) as Type 3 fonts are; re-measure the corpus. (3) Text used as a clip (render modes 4-7) is not counted as a clip (about lines 306-309, 370): 500 nested text clips passed and took 22.7 s. Fix: at `ET`, call `self.clip()` when the block used mode 4-7. *(A - S)*
 
-### [TD-691] Render pre-filter low notes: annotation cap, huge Rect, size in points, render-test margin - low
+### [TD-691] Render pre-filter low notes: annotation cap, huge Rect, size in points, render-test margin - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
 
 **Raised 2026-11-20 by the same review.** (1) `MAX_PAGE_ANNOTS` 500 (about line 80) refuses a cheap fillable form with 501 fields that pdfium draws in 0.01 s; drawings are already charged, so raise it to about 5,000. (2) An annotation with a huge `/Rect` and a normal BBox fails `_numbers`' 1e9 limit (about line 396); one corpus file has such a Rect (with an empty box, skipped correctly). (3) `MAX_FONT_PT` is in points, not pixels; pages up to 20,000 pt get the same 1,500 pt cap as A4, and `max(th, 1)` over-counts vertical size a little; size x render scale would be fairer. (4) The near-cap genuine render test draws 5,000 clips through the real 20 s limit, about 6x margin. *(A - S)*
 
@@ -9638,7 +9682,9 @@ holds the row from a second connection. *(A - S)*
 
 **Full suite fix 2026-12-07 (after review round 2; no change to what the gate allows or refuses).** The full API suite found four project guards this change tripped: the 600-line file standard (`pdf_render_check.py` was 610 lines; its four matrix helpers `_mul`, `_det`, `_stretch` and `_ctm_point` moved, unchanged, to the new `pdf_matrix.py`), the one-rule-one-home guard (`pdf_jbig2._header` was a third home for the name; it is now `_segment_header`), the wall-clock guard of TD-693 (the two "refused fast" tests now pin the work, not the time: the globals inflate is asked for at most `MAX_GLOBALS_BYTES + 1` bytes and never unbounded, and the segment walk reads at most `MAX_SEGMENTS` headers, each under the shared 60 s backstop), and the model version guard (the gate modules match the `pdf*` glob of the offer_parse model, so `PARSER_VERSION` is now 2.10.4 with its entry in `model_versions/offer_parse.json`).
 
-### [TD-698] A [/FlateDecode /JPXDecode] image's Flate layer is inflated by pdfium with no charge - low
+### [TD-698] A [/FlateDecode /JPXDecode] image's Flate layer is inflated by pdfium with no charge - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
 
 **Raised 2026-11-21 by TD-692 review 3.** For an image whose filters are [/FlateDecode /JPXDecode] the render pre-filter inflates at most 64 KB to read the JPX header, and charges the JPX decode work, but not the Flate layer itself: pdfium inflates the whole stream before OpenJPEG sees it. A Flate bomb in front of a small JPX codestream is bounded only by pdfium's own allocation limits and the child's memory cap and time limit. No fixture letter uses this filter pair (their 3 page-level JPX images are bare /JPXDecode). Fix: inflate (or count) the Flate layer up to a byte cap, like `pdf_pdfium_load._inflated`, and refuse past it. *(A - S)*
 
@@ -9817,7 +9863,9 @@ Repro (local scratchpad, not in git): `scratchpad/td702_review/attack.py <shortl
 
 **Phase 5 (26 Nov):** the UPSI reader is built (lane off). All four lanes now have a reader; what stays open is Gate 1 (each lane's held-out letters, see the -heldout items) and the image letters that were never measured.
 
-### [TD-765] Pre-U sprint: the officer Academic box has no slip-read tick for the pre-U institution - low
+### [TD-765] Pre-U sprint: the officer Academic box has no slip-read tick for the pre-U institution - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised in the pre-U sprint (see CHANGELOG).** The "Pre-U college read" row was removed from the Academic box; the
 plan is a tick beside "Pre-U institution" when the results slip's college read matches it. `higher_results.py` and
@@ -9904,7 +9952,9 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 **Raised 27 Nov, at the landing of the case 1048 fix (branch `fix-1048-declaration`, head `f0837cc23`).** In `halatuju_api/apps/scholarship/income_engine/declaration_name.py`, a genuine near-miss name on a handwritten income declaration is NOT read as close when the connector is glued to the name (`-AL`, `-SO`, `-DO`) or misread as "ALL", and a glued "AP" that replaces the last letter is also missed. These err safe: they read as a mismatch. Today this has no effect, because `SHOW_CLOSE = False` until NRIC Sprint 3, so every stored verdict and every consumer still sees `name_mismatch`. **Fix:** close these gaps (with tests and a read-only census of the declaration documents) before NRIC Sprint 3 turns `SHOW_CLOSE` on. *(B - S)*
 
-### [TD-779] UniMAP offer reader: an address line can carry status or second-course words - low
+### [TD-779] UniMAP offer reader: an address line can carry status or second-course words - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: reader built but switched off; re-open when that lane is switched on.*
 
 **Raised 27 Nov, at the landing of the UniMAP offer reader (OCR-14b-3, `offer_parse_unimap.py`; the lane is OFF).** In the UniMAP layout, the address block can pick up a line that is not an address: status words, the words of a second course, or text from a far right column. The address is never read for any decision, so this cannot cause a wrong lock. **Fix:** refuse non-address words in the address block, and cap the gap between address lines at 12. *(A - XS)*
 
@@ -9948,7 +9998,9 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 **Raised in OCR-13 phase 4 (see CHANGELOG).** The corpus holds 9 UM answers (3 held out); 2 of the 8 PDFs lock (1 held out). The rest go to the AI as they should: 1 scan, 2 letters without the Malay title (one Asasi), 2 Asasi letters, 1 English letter, and 1 answer has no PDF. English UM letters never read as the UM family, so a UM English reader would be a new lane. The reporting date is never printed on page 1 ("RUJUK LAMPIRAN"), so a UM lock always leaves it blank. **Fix:** add hand-checked UM degree letters to the held-out split, then re-run the dry run. *(A - M)*
 
-### [TD-761] OCR-13: two UUM hand-checked answers shorten the intake - low (owner question)
+### [TD-761] OCR-13: two UUM hand-checked answers shorten the intake - low (owner question) - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: reader built but switched off; re-open when that lane is switched on.*
 
 **Raised in OCR-13 phase 3 (see CHANGELOG).** All 4 corpus UUM letters print "SEMESTER PERTAMA SESI YYYY/YYYY" and the reader stores it as printed. The hand-checked answers for d1705 and d1746 say only "SESI YYYY/YYYY" (d3502 and d3997 keep SEMESTER PERTAMA), so the dry run scores 2 intakes wrong. Intake is not a guarded field; name, IC, institution and programme are 0 wrong. **Fix:** owner rules which form is right; then either correct the two answers or have the reader drop the semester words. *(A - S)*
 
@@ -9956,7 +10008,9 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 **Raised in OCR-13 phase 3 (see CHANGELOG).** The corpus holds 4 UUM letters, all in dev; Gate 1 needs 20 held-out locks. The owner sample (uum/ 33: 20 lock, 5 English Admission letters, 3 PENGESAHAN letters, 5 scans) has no answers, so its values are not scored. **Fix:** add hand-checked UUM letters to the held-out split, then re-run the dry run. *(A - M)*
 
-### [TD-760] OCR-13: UiTM names that wrap onto two lines are refused - low
+### [TD-760] OCR-13: UiTM names that wrap onto two lines are refused - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: reader built but switched off; re-open when that lane is switched on.*
 
 **Raised in OCR-13 phase 2 (see CHANGELOG).** The UiTM reader refuses a student name printed over two lines: about 5 of the 11 digital UiTM letters in the owner sample. The owner has no rule for two-line names, so they stay refused and go to the AI as before. **Fix:** an owner rule for two-line names, then a reader step with adversarial tests. *(A - S)*
 
@@ -9968,15 +10022,21 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 (Was TD-NEW-ocr14-readers.) **Raised in OCR-14 phase 1 (see CHANGELOG).** The owner's words for UKM, UMK, UMPSA, UniMAP, UNIMAS, UniSZA, UPM, USM, UTeM and UTHM are in; nothing dispatches to them, so every such letter still goes to the AI. Held-out letters per lane (UNIMAS 7, UKM, UMK, UMPSA, UniSZA, UPM and UTeM 1 each, USM, UTHM and UniMAP 0) are far under Gate 1's 20. UPM's 8 samples are all scans or have no text layer, so a UPM reader has nothing to read; UniMAP has 1 degree sample. USM phrase 5 ("PROGRAM PENGAJIAN") is also printed inside phrase 8, so phrase 8 alone shows it: a USM reader must read the label itself. UMK and UMPSA phrases may fall on page 2. **Fix:** one reader per phase, UNIMAS first (split plan in the CHANGELOG), each with its own adversarial tests and versions, lanes off until Gate 1. **Phase 2 (26 Nov):** UNIMAS has its reader (`offer_parse_unimas`, see TD-998); nine lanes still have none. **Phase 3 (26 Nov):** UTHM has its reader (`offer_parse_uthm`, see TD-999); eight lanes still have none. **Phase 4 (26 Nov):** UKM has its reader (`offer_parse_ukm`, the IC read from its labelled row, see TD-1000); seven lanes still have none. **Phase 5 (26 Nov):** UTeM has its reader (`offer_parse_utem`, degree letters only, the unlabelled IC read as corroborate-only, see TD-1001); it locks no letter yet because every UTeM PDF ends in a page that draws no text; six lanes still have none. **Phase 6 (26 Nov):** USM has its reader (`offer_parse_usm`, degree letters only, the unlabelled IC in brackets after the name read as corroborate-only, the programme read only from the upper-case table row, see TD-1002); five lanes (UMK, UMPSA, UniMAP, UniSZA, UPM) still have none. *(A - L)* **Phase 7 (26 Nov):** the UMK half is done: `offer_parse_umk` reads a UMK text-layer degree letter (lane OFF; the corpus's two UMK letters are scans); the printed IC is read from its labelled row, the reporting date only from its labelled row (TD-1003). **Phase 8 (26 Nov):** UniSZA has its reader (`offer_parse_unisza`, one-page degree letters only, the unlabelled IC in brackets after the name read as corroborate-only, see TD-1004); it locks no letter yet because the template's own withdrawal note refuses; three lanes (UMPSA, UniMAP, UPM) still have none.
 
-### [TD-998] OCR-14: the UNIMAS reader is built but far from Gate 1 - low
+### [TD-998] OCR-14: the UNIMAS reader is built but far from Gate 1 - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: reader built but switched off; re-open when that lane is switched on.*
 
 (Was TD-NEW-ocr14-unimas-heldout.) **Raised in OCR-14 phase 2 (see CHANGELOG).** The UNIMAS lane locks 2 of 7 held-out letters (3 of 13 over all splits), 100% agreement, 0 wrong; Gate 1 needs 20 held-out locks. The rest are scans or the old layout (first line not "Pejabat Timbalan Naib Canselor"), which refuse by design. The letters print "bukan merupakan surat tawaran rasmi" and "UNTUK SEMAKAN"; the owner approved this layout, so they do not refuse. Review r1 measured the cost of refusing on that footer: every UNIMAS letter prints it (corpus 12 of 12, owner text letters 4 of 4), so it would lose every lock (held-out 2, all 3, owner 3). **Owner decision 26 Nov:** the footer pair is ALLOWED on UNIMAS, and now explicitly: `offer_parse_unimas._footer_out` takes out ONE exact copy of the sentence "Surat tawaran ini bukan merupakan surat tawaran rasmi dan hanya boleh digunakan sebagai rujukan sahaja." and ONE "UNTUK SEMAKAN" line (as measured: once each, single-spaced) before the withdrawal check; a second copy, one without the other, or any other wording refuses. Every other rules lane (and the government families) refuses a letter that says "bukan (merupakan) surat tawaran rasmi". The scratch catalogue has no UNIMAS courses, so the course match was not exercised in the dry run. **Fix:** keep the lane OFF; re-measure as UNIMAS letters arrive, with the real catalogue, and only then ask the owner to turn it on. *(A - S)*
 
-### [TD-999] OCR-14: the UTHM reader is built but far from Gate 1 - low
+### [TD-999] OCR-14: the UTHM reader is built but far from Gate 1 - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: reader built but switched off; re-open when that lane is switched on.*
 
 (Was TD-NEW-ocr14-uthm-heldout.) **Raised in OCR-14 phase 3 (see CHANGELOG).** The corpus holds 4 UTHM letters, none held out; the reader locks 1 (100% agreement, 0 wrong), the other three are diploma scans. Gate 1 needs 20 held-out locks. The campus is left blank, so a programme the catalogue lists on two UTHM campuses refuses as an ambiguous course match; the scratch catalogue was not checked for UTHM courses. The page-wide DIPLOMA / ASASI word check is strict and may refuse a degree letter whose footer names such a word. **Fix:** keep the lane OFF; re-measure as UTHM letters arrive, with the real catalogue (read the Kampus row if the match is often ambiguous), and only then ask the owner to turn it on. *(A - S)*
 
-### [TD-1000] OCR-14: the UKM reader is built but far from Gate 1 - low
+### [TD-1000] OCR-14: the UKM reader is built but far from Gate 1 - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: reader built but switched off; re-open when that lane is switched on.*
 
 (Was TD-NEW-ocr14-ukm-heldout.) **Raised in OCR-14 phase 4 (see CHANGELOG).** The corpus holds 2 UKM letters, 1 held out; the reader locks the held-out one (0 wrong, after the owner-approved answer correction of 26 Nov: the hand-checked name had dropped the first of the 4 words the letter prints). Gate 1 needs 20 held-out locks. Owner samples: 7 of the 20 text letters in the ukm folder lock; the rest refuse. UKM prints the IC, so the lock carries it and the usual IC guard applies. Two narrow excuses are in the reader: the one "Portal Semakan Kemasukan ke UKM" sentence is taken out once before the portal tell, and the footer phone run is taken out once before the IC-elsewhere check; a second copy of either refuses. Review r1 pinned the phone run to the measured switchboard ("Tel: +603-8911NNNN" with 1-12 extensions 81NN-84NN; all 20 owner runs and both corpus runs), so another phone-shaped number is not excused; if UKM changes its switchboard the lane refuses (safe) and the pattern needs re-measuring. The scratch catalogue was not checked for UKM courses. **Fix:** keep the lane OFF; re-measure as UKM letters arrive, with the real catalogue, and only then ask the owner to turn it on. *(A - S)*
 
@@ -10006,7 +10066,9 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 **Closed 2026-12-09 (S6d part 1, branch access-s6d, not live).** Owner ruling Q6 (6 Dec): reading a mentor's own scholars' files comes with the Mentor role and no switch gates it; two switches, both on by default, act only on top of a current assignment. `mentor.log` ("Log meetings and concerns") gates `mentor_desk.log_own_session` (403 `mentor_switched_off`, after the assignment check) and with it a concern; `mentor.notes` ("Add activity notes") gates a mentor's plain note in `views_admin/note_rights.py`. Both are stored in `PartnerAdmin.permissions` with the marker `mentor.stored` (`staff_permissions.mentor_switches_on_record`, the one reader): no marker reads both on, so nobody changes at deploy or at D4; with the marker a missing key is off and stays off. Writers that rebuild a list (team table Add / Remove, a relabel, a permission save) carry the Mentor part (`keep_mentor_part`); joining or leaving Mentors clears it (`staff_mentor._clear_switches`). D4 `store_mentor_switches` stores both on for every current mentor (`docs/plans/s6d-deploy-order.md`). The editor serves `mentor` on GET and takes `mentor_switches` on PATCH. Evidence: `apps/scholarship/tests/test_s6d_mentor_switches.py` (the gates, an off switch surviving Admins / Reviewers Add and Remove, a relabel, an editor re-save and a D4 re-run; leave then rejoin gives both on; keys without an assignment grant nothing; D4 dry run, apply, mismatch, second run; the editor GET's query pin). Web part (the Mentor box) is S6d part 2. *(S6d)* **Part 3b (10 Dec 2026, owner ruling):** the two switches became ONE, "Mentor assigned students" (`mentor.assigned`), mirroring the reviewer's `review`: off, every mentor door refuses (`mentor_desk.mentor_of`) and no new scholar may be assigned (`mentor_switched_off`); switching it off while scholars are held is refused 409 `has_scholars`, as `has_open_cases` is for a reviewer. Reading the files is now gated by the switch too. Evidence: `test_s6d3b_mentor_assigned.py`, `test_s6d_mentor_switches_door.py` (`TestTheReviewerMirror`); deploy order updated.
 
-### [TD-920] Access S5: a mentor's notes are never "Staff only", so a future student view of the log would show them - low
+### [TD-920] Access S5: a mentor's notes are never "Staff only", so a future student view of the log would show them - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised by sprint S5 (owner ruling Q3, 3 Dec).** A mentor cannot mark a note "Staff only" (400 `staff_only_not_allowed`; the toggle is not drawn), so every mentor note is stored with `internal: false`. Nothing shows the log to a student today. **Fix, only if a student view of the activity log is ever built:** decide then whether mentor notes reach the student, before that view ships.
 
@@ -10055,7 +10117,9 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-25 as STR fix follow-up (5).** The household de-dupe does not run again when an IC card is added, and an STR deferred by an outage sits at the unknown tier 0 until the sweep. Re-run never runs the household de-dupe (by design; recorded here). Logged, not built. **Fix:** re-run the de-dupe on an IC landing, and shorten the wait for deferred reads. *(A - S)*
 
-### [TD-752] STR de-dupe nits: the household match runs twice; a stale round-4 header comment - low
+### [TD-752] STR de-dupe nits: the household match runs twice; a stale round-4 header comment - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: tiny speed or tidy point; accepted as it is.*
 
 **Raised 2026-11-25 as STR fix follow-up (6).** The household match runs twice in `freshness._dedup_str_rank`, and `tests/test_td718_str_household_keep.py` keeps a stale round-4 header comment. **Fix:** compute the match once and correct the comment. *(A - S)*
 
@@ -10094,11 +10158,15 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Status:** CLOSED 2026-12-06. A reopen leaves the case AT `rejected` (the student keeps her status) with `decision_reopened_at` set and an open `DecisionReopen` row (`reopened_from='rejected'`); `review_writes_closed` already lets the reviewer re-record the verdict, and `close_reopen_with_change` closes the row. `review_sla.REOPENED_DECLINE` (status `rejected`, stamp set, an open row reopened from `rejected`) is now admitted into `REVIEWERS_TURN`, so the case is on My open and, through `NUDGEABLE`, on the reopen clock with reminders. The open-row test keeps out a declined case whose QC send-back row is still open (resubmitted, then accepted at QC). Every other terminal status stays out. The "Returned by QC" mark is now QC's alone (review round 1, owner approved): `review_sla.returned_by_qc` excludes a send-back with a `decision_reopened` staff-activity row on the case at or after the reopen row (the super-admin path writes it; QC's path passes `activity=False`), as one `Exists` in the same query, no migration. A super-admin reopen shows no mark. A reopen from before activity rows reads as QC's. Tests: `test_reopened_decline_my_open.py`.
 
-### [TD-931] staff_activity has no index on its subject - low
+### [TD-931] staff_activity has no index on its subject - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: tiny speed or tidy point; accepted as it is.*
 
 **Raised 2026-12-06 (TD-784 review round 2).** `staff_activity` has no index on `(subject_type, subject_id)`, and `review_sla.returned_by_qc` looks rows up by exactly that pair (a correlated `Exists` for a super-admin reopen). Postgres plans it as a semi-join, one scan per query, so it is fine today; as the table grows every My open and admin list read scans more of it. Logged, not built, because it needs a migration. **Fix:** add an index on `(subject_type, subject_id)` in a migration, with the owner's yes. *(A - S)*
 
-### [TD-786] The OCR-16 stored-OCR-text guard has three known gaps - low
+### [TD-786] The OCR-16 stored-OCR-text guard has three known gaps - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
 
 **Raised 2026-11-28 (OCR-16 review).** `test_ocr_keep` checks by AST that each module uses only `keep`, the constants and its own read functions of `ocr_keep`. Three ways past it are known and not closed: (1) `from ..ocr_keep import keep` and then `keep.__globals__[...]` reaches the private read helpers, because a deeper attribute is checked only on the module alias, not on a name imported with `from`; (2) `importlib.import_module(...)` with the module path built from parts escapes both the AST check and the `MODULE_PATTERN` text check; (3) the "constants" rule allows every upper-case name in `vars(ocr_keep)`, so `ocr_keep.Q` (Django's `Q`, imported there) passes as a constant. None is used today; the guard is a tripwire for honest mistakes, and code review is the real gate. **Fix:** check deeper attributes on from-imported names too; fail any `importlib` / `__import__` in a module that names ocr_keep or the OCR text; list the real constants by name instead of the upper-case pattern. Show each fix failing on a synthetic source. *(A - S)*
 
@@ -10126,7 +10194,9 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-28 (editor fixes, Opus review round 2, item c).** The web's `criteriaTree.canonical()` reads a one-item results / income section as its standard join ("own" / "any"); the server's `criteria_write._canonical` (criteria_write.py line 143) does not. A stored older tree with a left-over join and the same tree saved from the editor compare as different on the server, so a save can meet a 409 (stale digest) or skip the hold guard. No verdict effect (a one-item section answers the same under any join). **Fix:** normalise a one-item section's join in `_canonical` exactly as the client does, with a test that the two digests agree. *(A - S)*
 
-### [TD-793] The verdict fingerprint moves on a one-item "all" to "any" normalise - low
+### [TD-793] The verdict fingerprint moves on a one-item "all" to "any" normalise - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: tiny speed or tidy point; accepted as it is.*
 
 **Raised 2026-11-28 (editor fixes, Opus review round 2, item d).** `verdict_context.intake_values` (verdict_context.py line 312) hashes the income section's join as `income_mode` when it is not 'any'. A one-item income section stored as 'all' that the editor re-saves as 'any' moves the fingerprint although no answer can change. No verdict effect; it can only make a case look changed. **Fix:** hash `income_mode` only when the income section has two or more items (or hash the normalised join), with a test. Needs a `VERDICT_ENGINE_VERSION` bump (verdict_context is in the register). *(A - S)*
 
@@ -10364,7 +10434,9 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-02 (Check 2 ask life cycle, branch misc-check2-ask-lifecycle, 8ce233ca0 to 990a19ede; review round 1 and round 2 passed with fixes, round 3 passed; fresh Opus, adversarial each time; all fixes are in the branch).** The branch gives the household size confirm, the pathway confirm and the pathway type switch an honest life cycle: the student's one-tap answer carries what the screen showed (`shown`), a stale tap gets HTTP 409 `params_changed` and the web reloads, a system sync no longer overwrites a student's or officer's close, the offer check runs inside the lock, and the household tick (`household_size_confirmed_now`) accepts an officer's close. Left open, logged, not built (in this order): (a) STRONGEST: `confirm_pathway` still runs after the lock is released (`views/resolution.py`, the end of the resolve view). An offer upload in the same moment as the student's tap can record a programme the student did not see. **Fix:** pass the checked offer in, `confirm_pathway(app, offer=checked)`. (b) The household re-open write in `_sync_household_size_confirm` (`check2_confirms.py`, about lines 267-273) is unconditional: a stale sync can undo an officer's waive or accept. **Fix:** `filter(pk, status=<status read>).update(...)`. (c) A pathway confirm with no `shown` (an old cached web bundle) skips the offer check, because the check lives in `_resolve_as_shown`. **Fix:** run the offer check with or without `shown`. (d) With no live offer, or when the latest document is a confirmation-of-studies letter, the ask closes with no confirmed pathway behind it (note level; nothing is written, as before). (e) PISMP: `offer_moved_from_ask` compares programme and institution only (`check2_confirms.py`, about lines 67-82), so a newer letter at the same IPG with another subject area (bidang) would pass. Not probed. (f) No "Accept" button for officers: decided by the lead, no button; the web calls only waive (`OutstandingPanel.tsx`, about line 216). The API resolve action works, so the officer accept and its tick are reachable only by the API. (g) Other lines: the officer resolve action reads the row without a lock (`views_admin/resolution.py`, the resolve action, about lines 110-144; a window of milliseconds, and it cannot give a tick); the officer save includes the stale `params` it read; the guard is a block list (waived, system, blank), an allow list is safer; an officer reopen-then-resolve on a waived ask gives a tick (deliberate, logged as `query_raised` asked_again and `query_resolved`); the race tests prove the re-read and the re-check on SQLite only, and PostgreSQL row locking and real threads are not tested; the tick ignores `resolution_text` (unchanged behaviour); review round 1 finding 3 (a request with no `shown` is accepted: a known limit, later the server could require `shown`), finding 4 (the tick ignores `resolution_text`) and finding 8 (the grey "numbers changed" note also shows when the over-count is gone, cosmetic); `tests/test_resolution.py` is 1,007 lines (over 1,000); `stpm_asks.py` `sync` re-opens a system-closed ask with an unconditional save and keeps the old text; `views/resolution.py` hard-codes the two pathway codes in two places (about lines 194 and 257) instead of `PATHWAY_CONFIRM_CODES` (`check2_confirms.py`, line 64); older unconditional `ResolutionItem` writes outside this scope: `views_admin/resolution.py`, `check2_queries.py`, `higher_owed.py`, `high_utility_variant.py`, `stpm_asks.py`, `optional_asks.py`. Not checked: PostgreSQL locking, real threads, mobile callers, what the student page shows on a 404 when the ask closed in between, whether a document upload runs the sync in the same request. (h) Live read-only counts by the lead, 2 Dec 2026 07:45 (source check2, joined to the application status): open `household_size_confirm` asks on applications not at profile_complete: 24 (awarded 6, interviewed 1, interviewing 5, recommended 2, rejected 10); 15 more sit on profile_complete. Open pathway asks on applications not at profile_complete: 10 (pathway_confirm 6: awarded 2, recommended 2, rejected 2; pathway_undeclared 4: interviewing 1, recommended 2, rejected 1; pathway_type_switch 0). Open pathway asks in total: 12 (confirm 6, undeclared 5, type_switch 1). Open `household_size_confirm` with a non-empty `resolution_text`: 3. Resolved `household_size_confirm` closed by staff: 0. Resolved by the student: 74; resolved by the system or blank: 16. Also seen: `household_roster_undercount` open 19 (rejected 11). **Fix:** (a) first, then (b) and (c); (d) and (e) when the offer check is next opened; (f) only if the owner asks for a button, and then the sync must re-open an officer-closed ask when the numbers change; (g) as each file is next touched; re-read the counts live before any change to when asks are raised. *(Check 2 ask life cycle)*
 
-### [TD-915] Check 2 answered list: `numbers_changed` may read the application once more for an item - low (performance)
+### [TD-915] Check 2 answered list: `numbers_changed` may read the application once more for an item - low (performance) - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: tiny speed or tidy point; accepted as it is.*
 
 **Raised 2026-12-04 (merge read of the Check 2 ask branch, TD-849, after the join with live; the lead said: log only, not a fix).** `ResolutionItemSerializer.get_numbers_changed` (`serializers/documents.py`) reads `obj.application` when the item is a student-confirmed `household_size_confirm`. Where a caller did not load the application together with the items (`select_related`), that is one more query for each such item. Every other item returns False before the read. The merge reader did not check each caller. No answer is wrong; the cost is at most a slower list. **To do later:** check the callers of the serializer, load the application with the items where it is missing, and pin it with a query-count test.
 
@@ -10496,7 +10568,9 @@ SupportingDocChip still web-computed, only in the IncomeProofCard fallback (card
 
 **Review note from chunk 5:** a pair of numbers that must stay 1 digit apart cannot use both fake dates (030303 and 000101 are 3 digits apart), so the second number keeps 030303 and changes its state digits (030303-14-5678 next to 030303-15-5678). A fullwidth-digit IC literal never matches the guard's fake date, so the test builds it from the ASCII fake with chr().
 
-### [TD-863] Study: why the AI notes say a stamp or signature is missing - logged, not scheduled - low
+### [TD-863] Study: why the AI notes say a stamp or signature is missing - logged, not scheduled - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Logged 2026-12-02. Status: logged, not scheduled. Unassigned.** The salary-slip AI note "missing an approval signature or company stamp" is often a model false positive (the owner saw the stamp on a slip). It is display only; no verdict reads it. Owner decision 2 Dec 2026: this is a study item across all document types, not a display fix. Known so far: the reader prompts give no wording for stamp or signature notes, so the model writes them free-form; the topic code `signature_or_stamp_missing` exists only in the salary-slip topic list. *(Clean 1)*
 
@@ -10739,7 +10813,9 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-04 (chip arc close, after Clean 2).** `slipDateStatus`, `parseBillingMonth` and `INCOME_DOC_CURRENT_MONTHS` have no screen caller; the file's own header says it is kept for its pinned tests (`lib/__tests__/incomeChips.test.tsx`). The server owns the date rule. **Fix:** delete them with those tests, after a check that nothing else imports them. Can go with TD-908. *(Chip arc close)*
 
-### [TD-911] The read-only tick dry run lives only on an unlanded branch - low (record only)
+### [TD-911] The read-only tick dry run lives only on an unlanded branch - low (record only) - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a lesson about how we work; it goes into a workflow note, the lead writes it.*
 
 **Raised 2026-12-04 (chip arc close).** `apps/scholarship/eval/tick_dry_run.py` (commit 03b94ede9) exists only on branch `chip-tickdry7`; it is not in this tree. It was a one-off: it counted, read-only against live, how many officer profile ticks would change under the switch (result on 3 Dec: 1241 applications, 0 ticks change). Not landed on purpose. If a later tick change needs the same count, rebuild it from that commit. Delete the branch when nobody needs it. *(Chip arc close)*
 
@@ -10857,7 +10933,9 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-09 (request #90, review; not fixed).** (1) The reason name and text say the STR is "verified", but the check is a name and NRIC match on a current-year STR, not a check with the issuer. (2) An amber BC link that has a grey row still blocks submit (correct) and keeps the old income wording, so the reviewer is not told that the certificate is only partly read. Fix idea: decide the wording with the owner, then change the en/ms/ta strings together. *(Bug Fix lane, #90)*
 
-### [TD-972] The #90 no-new-block SQL does not model the salary-route fallback roster or the genuineness aliases - low
+### [TD-972] The #90 no-new-block SQL does not model the salary-route fallback roster or the genuineness aliases - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a lesson about how we work; it goes into a workflow note, the lead writes it.*
 
 **Raised 2026-12-09 (request #90; record only).** The read-only proof (Q1 can lose 39, Q2 keep 2, Q3 gain 0, run by the lead on 9 Dec) reads the STR-route earner and the BC link only. It does not model the salary route's fallback earner roster or the genuineness aliases, so its "can lose" count is an upper bound. The code review (three rounds) found no path that adds a block. Fix idea: none needed unless a later change to these routes needs a fresh proof. *(Bug Fix lane, #90)*
 
@@ -10918,11 +10996,15 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-12 (S6e, Scholar file; found at the landing). (Was TD-NEW-cockpit-disbursement-fields.)** `GET admin/scholarship/applications/<pk>/` serves `disbursements[].reference`, `actioned_by` and `note` to seats without `payments_chain.may_read`. Fix: gate the three fields in `detail_blocks.get_disbursements`, with no added query. At the audit.
 
-### [TD-985] The Scholar file timeline shows thank-yous only - low
+### [TD-985] The Scholar file timeline shows thank-yous only - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised 2026-12-12 (S6e, Scholar file; found at the landing). (scholar-timeline-rest.)** Updates and statements sent, and sponsor notes, are later work. Owner, 12 Dec 2026: "thank-yous now, rest later".
 
-### [TD-986] The Overview round tile cannot be labelled by year until its count matches the year - low
+### [TD-986] The Overview round tile cannot be labelled by year until its count matches the year - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised 2026-12-12 (S6e, Scholar file; found at the landing). (round-tile-by-year.)** The label is a web change; the count is the Overview's cohort scope.
 
@@ -10934,11 +11016,15 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-12 (S6e, Scholar file; found at the landing). (unify-dates.)** Pick one.
 
-### [TD-989] The rhythm strip shows the last meeting of any kind - low
+### [TD-989] The rhythm strip shows the last meeting of any kind - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised 2026-12-12 (S6e, Scholar file; found at the landing). (rhythm-strip-last-meeting-any-kind.)** Decide if a staff meeting counts as the mentor's last meeting.
 
-### [TD-990] Previous / Next on a scholar's file stops at the page edge - low
+### [TD-990] Previous / Next on a scholar's file stops at the page edge - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: a wish or future feature; it moves to the roadmap.*
 
 **Raised 2026-12-13 (S6e plan item (h)).** Previous / Next on a scholar's file walks only the Scholars list page the reader came from and stops at the page edge (25 rows). Applications does the same. Low, cosmetic. Source: S6e plan item (h), docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md. (scholar-file-prev-next)
 
@@ -11017,7 +11103,9 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-07 (TD-NEW-gate-genuine-refusals, gate refusal census).** When the render pre-filter refuses a PDF, `pdf_pages._checked()` writes the reason to one log line (`PDF render refused: ...`) and the callers get None or an empty list. The document is then stored with a generic error (the identity reader stores 'Bad image data.'), so a reviewer or the owner cannot see WHY a genuine letter was refused, and finding the guard behind a refusal needs a log search or a local re-run. Fix idea: store the refusal reason with the document (a short safe code plus the reason text, never file contents) so the admin can see it and a census can count refusals by reason from the database. *(Bug Fix lane, item 4)*
 
-### [TD-927] A JPX-heavy letter can pass the gate and still use up the shared render budget - low
+### [TD-927] A JPX-heavy letter can pass the gate and still use up the shared render budget - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
 
 **Raised 2026-12-07 (TD-NEW-gate-genuine-refusals, TD-697 review follow-up).** The gate charges each image on its own, so a 3-page letter with a 300 dpi colour noise JPX (and a 600 dpi JBIG2) on each page passes the gate, yet rendering it stacked takes 14.7 s of the shared 20 s budget (the noise JPX alone, stacked, 6.7 s). A slightly larger letter can run the budget out after the gate let it through, and the read then fails late instead of being refused early. Fix idea: a JPX work charge across the whole document, added to the gate's document budget. *(Bug Fix lane, item 4)*
 
@@ -11037,7 +11125,9 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-07 (TD-938 review round 1, outside its diff; not built, owner freeze).** The render budget check has its own content reader in `pdf_render_check.py` (its white-space set is NUL, tab, LF, FF, CR, space). It treats 0x80 and 0xff as ordinary bytes; pdfium treats them as white space. Hostile page content passes `render_refusal` and the render runs until the 20 s child limit (`TIMEOUT_S` / `DOC_BUDGET_S` in `pdfium_run.py`). Cost: about 20 s of one render child per such upload; no wrong text is read. `content_bytes_check` sees these bytes but only hides the page's text layer, which sends the page to the render. Probe recipe (the scratch probes are temporary, so the recipe is here): (1) a one-page PDF whose content stream is "0 g" + newline, then "0 0 595 842 re" + byte 0x80 + "f" + newline repeated 20,000 times (twin: 0xff): `render_refusal` returns (1, None), pdfium paints 20,000 full-page fills; (2) a page whose resources hold `/XObject << /X#80 8 0 R /X 9 0 R >>` (object 8 a light form, object 9 a heavy form with 20,000 fills) and whose content is "/X" + byte 0x80 + " Do" (twin: 0xff with `/X#FF`): the check charges the light form, pdfium draws the heavy one. Control: the same heavy content with plain bytes refuses at once (OverBudget: past the render paint_px cap). Proven on the production read path (`vision.ocr.extract_text` with the paid call mocked). Fix idea: add 0x80 / 0xff (and handle 0x0b) in the render check's reader, or refuse in `render_refusal` when `content_bytes_check` raises. Session probes (may be gone): `scratchpad/td938-review/test_td938_prod.py` and `test_td938_probe.py` under `C:/Users/tamil/AppData/Local/Temp/claude/eb28b8543bf7d74a/8612fdc5-014c-4913-be3e-badd3a709317/`. *(Bug Fix lane, item 4)*
 
-### [TD-944] The dictionary-guard mark outlives a failed PDF read - low
+### [TD-944] The dictionary-guard mark outlives a failed PDF read - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
 
 **Raised 2026-12-07 (item 4 part 3 review round 2; not built, owner freeze).** After a failed PDF read (for example a trailer that is `trailer` then `12 0 R`), the dictionary-guard mark (`_HERE.trailer`, the thread-local in `pdf_dict_keys.py`, set by `_xref_table`) stays set on the thread and holds the old file's bytes until that thread reads the next PDF. Nothing passes because of it: the stream identity check (`_read_dict` takes the mark only when its stream `is` the stream being read) stops reuse. Tidy only. Fix idea: clear the mark when the table read returns or fails, or when a new gate reader starts; it is a gate logic change, so it needs a version bump and an adversarial review. Also unchecked by the review: hybrid /XRefStm files and linearised files with two cross-reference tables. *(Bug Fix lane, item 4)*
 
@@ -11049,7 +11139,9 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-07 (adversarial probe of item 4 batch 3; urgent).** In a classic cross-reference table, a row written as the 10-digit offset, then a digit '0' at byte 10 where the space belongs, then a tab, was read three ways. pdfium (the renderer) reads the offset on across byte 10, so ten times the number, and keeps the table; pypdf (the gate's reader) cannot split the row and rebuilds the file from its object headers; the gate's own model of pdfium read only bytes 0-9, and its model of pypdf skipped the row. Five built test files of this kind passed the gate while pdfium drew a page from bytes the gate never read. **FIXED 2026-12-07 on branch td948-xref-rows (not live):** one row grammar for every classic table on every route (the main table, each /Prev table, the classic part of a hybrid /XRefStm file, every subsection), checked in `Walk._table` in `pdf_xref_rows.py`. A row is 10 digits, a space, 5 digits, a space, 'n' or 'f', then space + LF, space + CR or CR + LF; between the table's words only spaces, CRs and LFs, with at least one after 'xref' and after each subsection head. Anything else is refused: 'a cross-reference row the gate and the renderer may read differently' or 'a cross-reference table the gate and the renderer may read differently'. Narrower, never looser: some other endings both readers happen to read alike are refused too, and two test-built trailer shapes that passed before (a comment between the last row and 'trailer'; 'trailer' on the last row's line) now stop here; no genuine file has either. Corpus count before the build: no genuine file outside the grammar. offer_parse 2.10.11; tests in `tests/test_pdf_xref_row_grammar.py`. Not checked: production Linux pdfium, cross-reference streams (their own rules apply). *(Bug Fix lane, item 4)*
 
-### [TD-950] Render gate: the gap inside a cross-reference subsection head has no pin test - low
+### [TD-950] Render gate: the gap inside a cross-reference subsection head has no pin test - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
 
 **Raised 2026-12-08 (TD-948 review round 2; not built, owner freeze).** Three notes from the round 2 review of TD-948; none is a hole. (1) In a classic cross-reference table, the gap between the two numbers of a subsection head ('first count') is matched by `_SUBSECTION` in `pdf_xref_rows.py` and is not checked by `Walk._gap`, so it may hold a NUL, a tab or a form feed. In every case built in rounds 1 and 2 the gate and pdfium read such a head the same way, and the text was equal. No test pins this, so a later change could open it with no test failing. Fix idea: a pin test per byte (equal text, or refuse the head; refusing is a gate logic change, so it needs a version bump and an adversarial review). (2) A file whose trailer has `/Prev` as a real number (for example `/Prev 123.0`) is refused only because pypdf raises a TypeError, not for a reason of the walk's own. Safe; the reason shown is less clear. (3) Not yet checked by the review: Flate-compressed cross-reference streams, object streams inside hybrid files, more than one `/XRefStm`, and files with more than one page. *(Bug Fix lane, item 4)*
 
@@ -11121,7 +11213,9 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 2026-12-07 (family list; new saves fixed, stored rows not cleaned).** Before the family build, the profile save door copied the family list but did not work out `first_in_family` again. The family build fixes new saves. Rows saved before go-live can still hold a stale value. A clean-up of stored rows is a live write and needs the owner's yes. *(Misc lane, family list)*
 
-### [TD-937] The sponsor profile prompt reads the old sibling count - low
+### [TD-937] The sponsor profile prompt reads the old sibling count - low - CLOSED (accepted 2026-12-14, owner)
+
+*Accepted 2026-12-14, owner: known limit touching neither money nor identity; one line goes in the known-limits note.*
 
 **Raised 2026-12-07 (family list, plan item D7; the owner chose "leave it").** `halatuju_api/apps/scholarship/profile_prompts.py` (about lines 161 and 163) and `profile_inputs.py` (about lines 98-99) stay on the legacy sibling count. They do not read the new sibling split (school, college now, finished, moved out). *(Misc lane, family list)*
 
