@@ -30,7 +30,8 @@ import { missingHigherKind, type T } from './shared'
 import { AllowMoreRow, slotForDoc, useAllowMoreSlots } from './AllowMoreRow'
 import { LazyAllowMoreDialog } from './LazyAllowMoreDialog'   // #90 bundle trim
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
-import { ACADEMIC_DOC_TYPES, ChipLine, DocTimes, NotesIcon, drawerChips, drawerPill } from './docChipRow'
+import { ACADEMIC_DOC_TYPES } from '@/lib/docCategory'
+import { ChipLine, DocTimes, NotesIcon, drawerChips, drawerPill } from './docChipRow'
 
 /** The AI's free-text warnings for a document (any type), blanks dropped. Counted on the row, read in the Checks panel (TD-817). */
 const warningsOf = (d: AdminApplicantDocument): string[] =>

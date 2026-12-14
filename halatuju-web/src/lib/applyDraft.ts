@@ -39,8 +39,15 @@ export type DraftForm = Omit<ApplyFormState, typeof DRAFT_EXCLUDED[number]>
 /** The answers that belong to ONE results type (My Plans: an SPM pathway, a degree, the leaning, the
  *  top 3; and where she studied). A draft typed under other results comes back WITHOUT them, so the fresh defaults
  *  show (the profile's prefill) and she answers My Plans again; the note and other scholarships are hers whatever she holds. */
-export const RESULTS_FIELDS = ('pathwayCertainty chosenPathway chosenProgramme preUTrack preUInstitution '
-  + 'uncertaintyReasons pathwaysConsidered topChoices upuStatus fieldOfStudy preUStudiedAt').split(' ')
+const RESULTS_NAMES_A = 'pathwayCertainty chosenPathway chosenProgramme preUTrack preUInstitution'
+const RESULTS_NAMES_B = 'uncertaintyReasons pathwaysConsidered topChoices upuStatus fieldOfStudy preUStudiedAt'
+export const RESULTS_FIELDS = `${RESULTS_NAMES_A} ${RESULTS_NAMES_B}`.split(' ') as Array<keyof DraftForm>
+/** TD-789, type-only (erased, no bundle cost): `tsc` fails here if a name in the two strings above is not a
+ *  field of the draft. The `split` result is cast, so a misspelling is caught by THIS check, not by the cast. */
+type SpaceSplit<S extends string> = S extends `${infer H} ${infer T}` ? H | SpaceSplit<T> : S
+type ResultsNamesAreDraftFields = Exclude<SpaceSplit<typeof RESULTS_NAMES_A | typeof RESULTS_NAMES_B>, keyof DraftForm> extends never
+  ? true : false
+export type ResultsNamesCheck<T extends true = ResultsNamesAreDraftFields> = T
 
 interface Envelope { v: number; uid: string; programme: string; savedAt: number; step: string; rt?: string; form: ApplyFormState }
 
