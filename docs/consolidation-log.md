@@ -5,27 +5,7 @@ Consolidation Review (see `Settings/_workflows/small-change-lane.md` Part B).
 
 ## Pending
 
-_(cleared at the 2026-11-12 review - counter reset; the 37 small-lane entries are clustered in that review, and line by line in git at the commit before it)_
-
-- 2026-12-02 TD-842 step 3: mail and alert failure logs (invitation, org-request, referral, partner, student query, payment, invoice, withdrawal, alerts) and the decline release hold the mail kind, a record id or ref and exception class only, no address or traceback - api, emails/*, services/decline.py, three invite senders
-- 2026-12-02 TD-842 step 2: failed-send logs hold the mail kind, application id and exception class only, no address or traceback - api, emails/shared.py, sending.py, student_decisions.py, usage.py
-- 2026-11-28 aa079ffd0 fix: apply draft drops My Plans answered under other results (TD-785) - web, lib/applyDraft.ts
-- 2026-12-01 558bd1efb 915059483 fix: #807 a short SPM slip read for a tertiary holder shows the Subjects chip amber (TD-834) - api, doc_chips_academic.py, academic_engine.py
-- 2026-12-01 fb7e0943d test: the decisionMissing greyed-press test no longer flakes (TD-835) - web, view.decisionMissing.test.tsx
-- 2026-12-01 6d9b146b6 89193b79d aa1663d67 c911f5b51 fix: spm-slip-guard - a short deterministic SPM slip read goes to the AI read (TD-836) - api, slip_guard.py, academic_engine.py, vision/field_extraction.py
-- 2026-12-01 ff93d8339 test: one shared settled-load helper for the cockpit tests (TD-837) - web, cockpit tests
-- 2026-12-01 b7ea39737 a578c6be8 3dd966e41 9ccbb13f2 eb1e83b5b 03461db32 fix: Check 2 asks - the household size ask follows the live numbers; a studying sibling is not asked for a salary slip (requests 913, 864) - api, check2_confirms.py, income_engine/gaps.py, detail_blocks.py
-- 2026-12-01 5d2e380ad 33321f38e cff938c9b fix: Check 2 pick 4a - a sibling whose typed occupation says they study is not chased for a salary slip (TD-838) - api, income_engine/studying.py, gaps.py, informal.py, epf_evidence.py
-- 2026-12-01 1b5862fcc, 1f913eabd (review r1; the r2 nits commit follows) fix: a two-month period such as Dis 2025 - Jan 2026 reads as Jan 2026, not Jan 2025 (TD-807, verdict engine 2026-12-01.1) - api, income_engine/utilities.py, eval/td807_month_range_count.py
-- 2026-12-02 7d0169180 5f5c5bab8 0bf256095 c43e418aa fix: TD-842 step 1 - job logs hold ids, counts and exception class names only, no personal data - api, seven management commands (backfill_admin_seen, backfill_invitations, grandfather_sponsor_terms, import_vircle_csv, send_application_nudges, send_application_reminders, stuck_report)
-- 2026-12-02 e71dd8f1d 031f12e51 0dd198cf7 f4feae24f fix: the assignment email replies go to the admin who assigned the case; the five reviewer mails send the right body in each part; a failed reviewer mail is recorded as failed (TD-845) - api, assign_notify.py, emails/reviewer_mail.py
-- 2026-12-02 93b187fc6 ebdf1ae54 92f7c4952 23040243a b611e4445 35ba3de15 360a000ea 505f91381 1a539b567 0eaf9262b 7468b3e5c fd4cb8631 feat: semester results method - a reader for the slip (page 1 first), honest statuses and words, a re-read job that takes ids; the real re-read not run (TD-846, TD-847, TD-848, TD-842) - api + web, vision/semester_read.py, semester_status.py, doc_chips_academic.py, reextract_documents.py
-
-- 2026-12-02 429b69e05 84d41c6bd 4a27fbcf3 e30fdc6bf 6e88492db cfcf53199 05c1d6a45 b350112b7 990a19ede fix: Check 2 ask life cycle - a one-tap answer carries what the screen showed, a stale tap is refused, a sync never rewrites a close (TD-849) - api + web, check2_confirms.py, views/resolution.py, views_admin/resolution.py, services/confirmation.py, ActionCard.tsx, OutstandingPanel.tsx
-
-- 2026-12-02 b751d980c cffa3243c a9b43eec0 af942ae0d 1047b5472 c406bc9f6 fix: Reviewer Fix A - a never-signed-in invitee is not working staff (rule B: still listed on the Reviewers table and page, labelled Not signed in yet); plain words in the Assigned column (TD-844) - api + web, staff_permissions.py, staff_languages.py, staff_notifications.py, views_admin/reviewers.py, AssignListPicker.tsx, TeamTables.tsx
-- 2026-12-02 bf5d6d6dd 97dad4ba9 af79f4d57 a5498f77f 063afb41e fix: Reviewer Fix B - the Applications Assigned-to filter reads its own list, per gift (TD-850) - api + web, assignee_filter.py, views_admin/lifecycle.py, views_admin/base.py, scholarship/page.tsx
-
+_(cleared at the 2026-12-14 review - counter reset; the 16 small-lane entries are clustered in that review, and line by line in git at the commit before it)_
 
 ## Sprints since the last review
 
@@ -79,6 +59,30 @@ _Logged late on 2026-11-12 by catch-up sprint C1: the audit run (Waves 1-4, depl
 - 2026-12-04 Document chip standard arc, 26 Nov to 4 Dec (feat/fix/refactor commits, all chip sprints and review rounds) — efa5594de 3953f8e89 6796e0aec 4c758e9e8 997b6fb16 b28393af6 1faa51329 20e3b137d 790530b8c 04434d142 421fe77a5 f32864dd0 974bca1c7 f22f96116 551e40736 24e8bfb2f 849a2a7a9 752ecea0c 3df250b9a fd27c787a 5118f2b33 3a9467b9c 66beb19b1 8a3f08abe 841ce3863 ea5a4a2eb b70ef3ba9 652850cd9 71ce02dd8 5bd8392fc 4f9da5971 5e6a3fc91 e1fc94c07 4124875f3 c37325217 744ce4916 a7fdc3cac dee411186 9c9d445f6 f802f1df5 877d72462 544f0ed0a f39be7f56 709760d5f 232caa403 5f3cf060b 5b25f695e 0e663be41 00b746267 2cb0a3f34 e0bc8edd0 1a3fd5bc1 eb1c239bb bd20c7782 61df54f46 689ee27eb f1869a311 0938c2940
 
 ## Reviews
+
+### 2026-12-14 — sixteen small changes, 28 Nov → 2 Dec: personal data kept leaking into log lines, and the Check 2 ask was patched four times
+
+**What was read.** The 16 `## Pending` entries (read by subject and the files each entry names) and the code-commit list since the 12 Nov review (read by pattern, below). Two entries (TD-842 steps 2 and 3) carried no SHA git could find; their commits are `79a5d5c3c`, `13293deef` and `6aae51a26`, `bca43dbe6`, `c3c2e206c`. TD-834, TD-835 and TD-837 are labels used in commit subjects, not entries in `docs/technical-debt.md`.
+
+**Reflect.** Touched: the log lines of mails, alerts and seven jobs (TD-842, 3 entries); the Check 2 ask engine (`check2_confirms.py`, `income_engine/gaps.py`, `studying.py`, `views/resolution.py`; TD-838, TD-849, requests 913 and 864); the reviewers surface (TD-844, TD-845, TD-850); the SPM slip and semester reader (TD-834, TD-836, TD-846 to TD-848); four singles (TD-785 apply draft, TD-807 month range, two test-stability fixes). Real defects: all of them except the two test-stability entries, which are tooling. Not small: the semester results method entry is a `feat:` of 12 commits across `vision/` and the web, and the lint's own WARN on it is right. It was built on a branch with three review rounds and an approved plan, so it is a sprint logged late in the lane; accepted once, not a precedent.
+
+**Cohere. Three clusters.**
+1. **Personal data in log lines, 3 entries (TD-842 steps 1, 2, 3).** Each step removed an address, a name or a traceback from one more family of log lines, found by reading, not by a rule. `git log --grep=TD-842` shows the same class had to be chased three times, and step 3's review still left two sponsor-mail lines (TD-873) and ERROR lines with no stack trace (TD-892). Already registered; no new TD. The three tests (`test_td842_job_log_leaks.py`, `test_td842_step2_log_leaks.py`, `test_td842_step3_log_leaks.py`) pin the emitters they name, so a new emitter is not covered.
+2. **The Check 2 ask, 4 entries (TD-838, TD-849, requests 913 and 864, with the period-reading TD-807 beside it).** One surface (who is asked for what, and what a tap means) patched by sibling-studying, household size, stale taps and sync closes inside two days. TD-849 already holds what stays open (TD-915 and TD-916 followed it). Not promoted to a sprint: each was a different rule on one engine and each carries its test. Watch it: a fifth patch here is the sprint.
+3. **The reviewers surface, 3 entries (TD-844, TD-845, TD-850).** A Fix A and a Fix B on the same page plus the mail path. Closed by their own TD entries; no new cluster.
+Singles: TD-785 (one draft rule), TD-834 and TD-836 (the slip guard, one engine, each with a regression test).
+
+**Anticipate.**
+- *Class: personal data in a log line.* Guardrail proposed, not built (docs-only pass): `TD-NEW-log-line-scan`, one test that walks every `logger.*` call under `apps/` and fails on `exc_info`, an f-string holding a model field named email, name, phone or nric, or an `%s` of an exception, with an allow-list that names TD-873 and TD-892. It folds the three per-step tests into one rule.
+- *Class: flaky web test.* Two entries in two days (TD-835, TD-837). The shared settled-load helper is the guardrail and is landed; no further action.
+- *Class: a one-tap answer or a stale tap.* TD-849 landed the stale-tap refusal; the same rule is not yet tested on the other ask kinds, which is `TD-NEW-ask-kinds-stale-tap` (to be raised with the next Check 2 patch).
+
+**The commits not in this log.** The lint counted 767 code commits (`fix:`/`feat:`/`perf:`/`refactor:`) since 12 Nov with neither the word "sprint" nor a log entry; another 300 name a sprint and 115 were already logged. By pattern the 767 are 137 with a request number, 111 with a TD number, 165 with a sprint or phase code, and 354 with none of those, mostly named arcs (family list, case header, S-visible rounds 3 to 10, EPF reader, OCR-15/16/19, editor fixes, captcha repair, size fixes, IPTS rule, topic-coded warnings, QC Facts, semester review rounds). Almost all are review rounds of those arcs, not small changes; they were classified by subject and file count, not each read. 34 were true small-lane fixes (five files or fewer, one surface, no `feat:`) that were never logged: `478eb8f60 86b96d3a0 bb652c1ca fcc5cabd5 e1c9510a0 0625bdda1 efe6418a9 4f8d2df3e cc327264f f414d9739 c2d9a7e7a 0dab884c3 a731de53c c42300905 80ef8ca1f 6c7cea1c8 67bfa6810 46490da04 0d3142349 a2b846282 8928dae87 6b709847e ead73c7e9 d183eac52 74f8e3f2b b39e70305 fd13d4652 e4d81a8fc d991c39e8 b3b4c6114 c97fec4f0 913eeac99 d387bd799`. Named here so a review can find them; they were not re-verified one by one. The cause is the same as in every review since October: arc work lands as `fix:` without the word "sprint".
+- *Guardrail proposed:* the sprint-close step writes the arc's SHAs under `## Sprints since the last review`; the arcs above never did. That belongs to the lead at close, not to this file.
+
+**Promoted.** `TD-NEW-log-line-scan` (above). Nothing to a sprint. No decision reversed; `decisions.md` untouched.
+
+**Code-health reading and the register index.** Not run in this pass (docs-only, no tool run). Left open for the lead: `code_health.py --project . --write` and the Open Items Index regeneration are still owed before this review counts as closed under Part B.
 
 ### 2026-11-12 — thirty-seven small changes (catch-up), 5 → 12 Nov: one checking engine was patched nineteen times in a week, and the lane carried sprint-sized work for the fourth review running
 
