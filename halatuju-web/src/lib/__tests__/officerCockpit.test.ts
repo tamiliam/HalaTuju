@@ -10,7 +10,6 @@ import {
   docIconFor,
   earnerMemberFor,
   viewerKind,
-  verdictReliability,
   isClearAccept,
   isStuckAfterVerdict,
   verdictSaveOutcome,
@@ -1008,62 +1007,6 @@ describe('viewerKind — how the in-cockpit viewer renders a doc', () => {
   })
   it('unknown types are unsupported', () => {
     expect(viewerKind('application/octet-stream', 'blob')).toBe('unsupported')
-  })
-})
-
-describe('verdictReliability (the scorekeeper)', () => {
-  it('computes per-fact + overall agreement as 1 - override rate', () => {
-    const r = verdictReliability({
-      applications: 12, fact_decisions: 44, overrides: 6, override_rate: 0.1364,
-      per_fact: {
-        identity: { decided: 12, overrides: 1 },
-        academic: { decided: 12, overrides: 3 },
-        pathway: { decided: 8, overrides: 1 },
-        income: { decided: 12, overrides: 1 },
-      },
-    })
-    expect(r.applications).toBe(12)
-    const id = r.perFact.find((f) => f.fact === 'identity')!
-    expect(id.agree).toBe(11)
-    expect(id.pct).toBeCloseTo(11 / 12)
-    expect(r.overall.agree).toBe(38)          // 44 decided - 6 overrides
-    expect(r.overall.pct).toBeCloseTo(38 / 44)
-  })
-
-  it('handles zero decisions without divide-by-zero', () => {
-    const r = verdictReliability({ applications: 0, fact_decisions: 0, overrides: 0, override_rate: 0, per_fact: {} })
-    expect(r.overall.pct).toBe(0)
-    expect(r.perFact).toHaveLength(4)
-    expect(r.perFact.every((f) => f.pct === 0 && f.decided === 0)).toBe(true)
-  })
-
-  // ⚠⚠ THE SCORECARD MUST SAY WHICH PREDICTORS IT AVERAGED. `verdict_engine` changes — it changed
-  // on 2026-09-10 — and until 2026-09-11 nothing recorded which generation produced a prediction,
-  // so this figure blended them invisibly. It still blends them (owner: surface the mix now, split
-  // per version once there is enough under each); `engineVersions` is what makes that legible.
-  const base = { applications: 3, fact_decisions: 12, overrides: 2, override_rate: 0.1667, per_fact: {} }
-
-  it('carries every engine version through, sorted', () => {
-    const r = verdictReliability({ ...base, engine_versions: { '2026-09-11.1': 1, 'pre-versioning': 2 } })
-    expect(r.engineVersions).toEqual(['2026-09-11.1', 'pre-versioning'])
-  })
-
-  it('drops the empty key — an absence of provenance is not a version', () => {
-    // '' means a caller did not say which engine ran. Listing it would invent a generation.
-    const r = verdictReliability({ ...base, engine_versions: { '': 5, '2026-09-11.1': 1 } })
-    expect(r.engineVersions).toEqual(['2026-09-11.1'])
-  })
-
-  it('is empty when the server sends no versions at all', () => {
-    // An older api build: the card must simply say nothing rather than crash or guess.
-    expect(verdictReliability(base).engineVersions).toEqual([])
-  })
-
-  it('a single version is reported, so the card can stay quiet on purpose', () => {
-    // The card only warns when length > 1. One version must still come through as one, not zero —
-    // otherwise "quiet" would mean two different things.
-    const r = verdictReliability({ ...base, engine_versions: { '2026-09-11.1': 3 } })
-    expect(r.engineVersions).toEqual(['2026-09-11.1'])
   })
 })
 

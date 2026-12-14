@@ -10170,9 +10170,11 @@ Repro (local scratchpad, not in git): `scratchpad/td702_review/attack.py <shortl
 **Closed 2026-12-15.** Checked: no caller in the api, the web, the management commands or any string. Deleted `qc_checked_counts` and its two helpers `_block` and `_finish_checked` from `apps/scholarship/second_look.py`, and `test_the_counts` from `tests/test_second_look.py`. The test that proved a garbage or unknown stored answer counts as not checked (`test_old_rows_and_bad_stored_values_count_as_not_checked`) was kept and now runs against `reviewer_counts`, which uses the same `walk()`.
 **Raised in the F4 sprint (see CHANGELOG).** After the card dropped the "Checked by the QC" table, the counter is used only by `test_second_look.py`. **Fix:** remove it with its test, or reuse it. *(A - S)*
 
-### [TD-739] Web: `verdictReliability` and `OverrideSummary` have no live caller - low
+### [TD-739] Web: `verdictReliability` and `OverrideSummary` have no live caller - low - FIXED (2026-12-15)
 
 **Raised in the F4b sprint (see CHANGELOG).** Once the card was rewritten, only `officerCockpit.test.ts` uses `verdictReliability` and the override summary type. **Fix:** delete them with their tests, or bring them back into a card. *(A - S)*
+
+**Fixed 2026-12-15 (batch 3).** Searched `src/`, `mobile-check/`, `scripts/`, `e2e/` and the barrels (`officerCockpit.ts`, `admin-api.ts`): the only users were `officerCockpit.test.ts` and the type re-export. Deleted `verdictReliability`, `Reliability`, `FactReliability`, `RELIABILITY_FACTS`, `OverrideSummary` (and its re-export) and the six tests for them; the rest of `cockpitVerdict.ts` is untouched.
 
 ### [TD-758] OCR-13: the UPSI, UUM, UiTM and UM lanes have owner words but no page-1 reader - medium
 
