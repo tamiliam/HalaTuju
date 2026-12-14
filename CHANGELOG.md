@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: the hourly sweep reads a document's stamp field once, not every hour (2026-12-15, branch fix/reread-loop, not live)
+
+- The sweep marks a document as tried before its paid stamp re-read, but a landed re-read rebuilds `vision_fields` and dropped the mark. For a government payslip, and a known bank's statement in the support-letter slot, `read_approval` returns early and never writes `has_stamp_or_signature`, so the same documents were picked and paid for every hour (about 290 Vision/Gemini calls a day). `_reread` now puts the mark back after a re-read that landed without the stamp field: it refreshes the row, changes only that key, and writes nothing if a newer read landed. A failed read is retried as before (72 hours); a document that gets its stamp field is done; a new upload is a new document. `read_approval`, the sweep's filter and the chip rules are unchanged. Tests: `test_reread_once.py` (the real sweep three times; Vision, Gemini and Storage mocked).
+
 ### fix: audit fix sprint 1, part 1.1 (2026-12-14, branch fix/audit-s1-ic-reason)
 
 - The org reject panel on the staff case page loads as its own piece, only on cases that show it, to keep the page under its size limit. Not live.

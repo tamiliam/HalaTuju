@@ -419,7 +419,24 @@ def _reread(doc):
     if is_ai_service_error(vf.get('error')) and RETRY_UNTIL not in vf:   # still down: keep the window
         doc.vision_fields = {**vf, RETRY_UNTIL: until}
         doc.save(update_fields=['vision_fields'])
+    elif not vf.get('error'):
+        _keep_approval_tried(doc, int(now.timestamp()))
     return vf.get('error') or ''
+
+
+def _keep_approval_tried(doc, stamp):
+    """A landed re-read rebuilds `vision_fields` and drops `APPROVAL_TRIED`. When `read_approval` returned early and
+    wrote no `has_stamp_or_signature` (a government payslip, a known bank's statement in the support slot), the
+    sweep would pick the document every hour, a paid read each time. Put the marker back: refresh the row, change only
+    that key, and only if the row is still the read we saw (a newer read keeps its own vision_fields)."""
+    row = ApplicantDocument.objects.filter(pk=doc.pk).first()
+    vf = row.vision_fields if row is not None and isinstance(row.vision_fields, dict) else None
+    fields = vf.get('fields') if vf else None
+    if (not isinstance(fields, dict) or 'has_stamp_or_signature' in fields or APPROVAL_TRIED in vf
+            or vf.get('error') or 'approval_read_error' in vf):
+        return
+    ApplicantDocument.objects.filter(pk=row.pk, vision_fields_run_at=row.vision_fields_run_at).update(
+        vision_fields={**vf, APPROVAL_TRIED: stamp})
 
 
 def _ocr_is_down(doc, err) -> bool:
