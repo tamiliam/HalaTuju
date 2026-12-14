@@ -378,8 +378,8 @@ def send_due_emails(now=None):
               .select_related('organisation').order_by('id')):
         try:
             sent += _email_one(a)
-        except Exception:   # one announcement's failure must never stop the others (the cron never 500s)
-            logger.exception('announcement %s: emails failed', a.id)
+        except Exception as exc:   # one announcement's failure must never stop the others (the cron never 500s)
+            logger.error('announcement %s: emails failed (%s)', a.id, type(exc).__name__)
     return sent
 
 

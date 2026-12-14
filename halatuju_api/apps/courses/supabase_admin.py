@@ -74,9 +74,9 @@ def _create_supabase_user(supabase_url, service_role_key, email, name, temp_pass
             # Still nothing. The row is stored anyway (the account exists and the email carries
             # its password); the email-match backfill links it on first sign-in. Until then a
             # Resend sends the "sign in as usual" note and rotates nothing — say so loudly.
-            logger.warning('Partner invite: Supabase created %s but no user id could be read '
+            logger.warning('Partner invite: Supabase created the account but no user id could be read '
                            '(TD-160); the admin row is stored WITHOUT supabase_user_id, so Resend '
-                           'will not rotate its password until their first sign-in.', email)
+                           'will not rotate its password until their first sign-in.')
         return user_id, False, None
 
     try:

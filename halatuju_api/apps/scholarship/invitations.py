@@ -509,4 +509,4 @@ def purge_expired(now=None, days=None):
     stale = Invitation.objects.filter(
         accepted_at__isnull=True, pii_purged_at__isnull=True,
         expires_at__lt=cutoff).exclude(audience__in=ACCOUNT_AUDIENCES)
-    return stale.update(email='', name='', pii_purged_at=now)
+    return stale.update(email='', name='', last_send_error='', pii_purged_at=now)

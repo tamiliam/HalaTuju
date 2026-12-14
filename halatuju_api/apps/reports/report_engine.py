@@ -315,6 +315,27 @@ def _format_insights(insights):
     return '\n'.join(parts)
 
 
+_OUTAGE_WORDS = (        # fixed words the outage alert and the System health light look for
+    ('resource_exhausted', 'RESOURCE_EXHAUSTED'), ('unavailable', 'UNAVAILABLE'),
+    ('prepay', 'prepayment credits'), ('credit', 'credit'), ('billing', 'billing'),
+    ('quota', 'quota'), ('spend', 'spend cap'),
+)
+
+
+def _safe_reason(exc) -> str:
+    """TD-869: the text a failed model adds to `errors` (and so to the log and the 503 body). Holds the
+    error class name, the status code and fixed outage words only, never the raw message, which
+    can repeat a person's address. The cascade prefix and the 402/429/quota words stay."""
+    text = str(exc).lower()
+    code = next((c for c in (getattr(exc, 'code', None), getattr(exc, 'status_code', None))
+                 if isinstance(c, int) and 100 <= c <= 599), None)
+    if code is None:
+        head = text.strip().split(' ', 1)[0]
+        code = int(head) if head.isdigit() and len(head) == 3 else None
+    words = [w for k, w in _OUTAGE_WORDS if k in text]
+    return ' '.join([type(exc).__name__] + ([str(code)] if code else []) + words)
+
+
 def generate_report(grades, eligible_courses, insights,
                     student_signals=None, student_name='pelajar',
                     lang='bm', exam_type='spm',
@@ -378,8 +399,8 @@ def generate_report(grades, eligible_courses, insights,
                 insights_summary=insights_summary,
             )
         except (KeyError, IndexError) as e:
-            logger.error(f'Prompt formatting error: {e}')
-            errors.append((model_name, f'prompt formatting: {e}'))
+            logger.error('Prompt formatting error (%s)', type(e).__name__)
+            errors.append((model_name, f'prompt formatting: {type(e).__name__}'))
             continue
 
         try:
@@ -408,8 +429,8 @@ def generate_report(grades, eligible_courses, insights,
             }
 
         except Exception as e:
-            errors.append((model_name, str(e)))
-            logger.warning(f'Generation failed with {model_name}: {e}')
+            errors.append((model_name, _safe_reason(e)))
+            logger.warning('Generation failed with %s (%s)', model_name, type(e).__name__)
             continue
 
     from apps.scholarship import public as scholarship_public
@@ -452,8 +473,8 @@ def generate_report(grades, eligible_courses, insights,
                 'generation_time_ms': elapsed_ms,
             }
         except Exception as e:
-            logger.error(f'OpenAI fallback also failed: {e}')
-            errors.append(('gpt-4o-mini', str(e)))
+            logger.error('OpenAI fallback also failed (%s)', type(e).__name__)
+            errors.append(('gpt-4o-mini', _safe_reason(e)))
 
     logger.error(cascade_failure(errors))
     return {'error': cascade_failure(errors)}

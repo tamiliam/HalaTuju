@@ -80,8 +80,8 @@ def _send_withdrawn_email(application):
     from . import student_comms
     try:
         sent = student_comms.send_student_email(application, 'award_withdrawn')
-    except Exception:   # an email must never undo, or appear to undo, a committed withdrawal
-        logger.exception('award_withdrawal: app %s withdrawn but the email raised', application.id)
+    except Exception as exc:   # an email must never undo, or appear to undo, a committed withdrawal
+        logger.error('award_withdrawal: app %s withdrawn but the email raised (%s)', application.id, type(exc).__name__)
         return False
     if not sent:
         logger.warning('award_withdrawal: app %s is withdrawn but the email did not go (no address, '

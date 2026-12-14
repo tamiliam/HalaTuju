@@ -187,7 +187,7 @@ def draft(programme, locale):
         raise DraftError(_SEAM_CODES.get(e.code, 'ai_failed'))
     except DraftError:
         raise
-    except Exception:                                   # noqa: BLE001 — one refusal for the reader
-        logger.exception('apply-copy draft failed programme=%s locale=%s', programme.pk, locale)
+    except Exception as exc:                                   # noqa: BLE001 — one refusal for the reader
+        logger.error('apply-copy draft failed programme=%s locale=%s (%s)', programme.pk, locale, type(exc).__name__)
         raise DraftError('ai_failed')
     return parse_reply(reply, len(bullets))

@@ -92,7 +92,7 @@ def run_draft(sp_id):
     try:
         _, error = generate_ready_profile(sp.application)
     except Exception as e:  # never raise into the cron: count it as one failed attempt
-        logger.warning('first-assign draft raised app_id=%s', sp.application_id, exc_info=True)
+        logger.warning('first-assign draft raised app_id=%s (%s)', sp.application_id, type(e).__name__)
         error = type(e).__name__
     if error is None:
         _release(sp_id, token, give_up=True)
@@ -130,7 +130,7 @@ def draft_pending(started, limit=BATCH, deadline=DEADLINE_SECONDS, clock=time.mo
             continue
         try:
             counts[run_draft(sp_id)] += 1
-        except Exception:  # one bad row never stops the batch
-            logger.warning('first-assign draft run failed sp_id=%s', sp_id, exc_info=True)
+        except Exception as exc:  # one bad row never stops the batch
+            logger.warning('first-assign draft run failed sp_id=%s (%s)', sp_id, type(exc).__name__)
             counts['error'] += 1
     return {**counts, 'dropped_flag_off': 0, 'skipped_outage': False}

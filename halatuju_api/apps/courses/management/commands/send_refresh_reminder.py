@@ -43,7 +43,7 @@ class Command(BaseCommand):
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or to
         sent = send_mail(SUBJECT, BODY, from_email, [to], fail_silently=True)
         if sent:
-            self.stdout.write(self.style.SUCCESS('Refresh reminder emailed to %s' % to))
+            self.stdout.write(self.style.SUCCESS('Refresh reminder emailed'))
         else:
-            logger.warning('Refresh reminder email did not send (to=%s)', to)
+            logger.warning('Refresh reminder email did not send')
             self.stdout.write(self.style.WARNING('Reminder email did not send (see logs).'))

@@ -18,6 +18,7 @@ import logging
 from . import sponsor_comms
 from . import usage
 from .emails import send_sponsor_email
+from .emails.shared import _log_send_failure
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +91,7 @@ def deliver(kind, sponsor, context=None, *, to_email=None):
             note = 'send_failed'
     except Exception as exc:                       # noqa: BLE001 — logged, never raised on
         note = f'error: {exc.__class__.__name__}'  # a registration or a countersignature
-        logger.warning('Sponsor email %s to %s failed', kind, recipient, exc_info=True)
+        _log_send_failure(f'sponsor {kind}', exc, ref=f'sponsor {getattr(sponsor, "pk", None) or "-"}')
 
     sponsor_comms.log_attempt(kind, sponsor, [recipient], subject=subject, ok=ok, note=note)
     return ok
@@ -100,8 +101,8 @@ def _safe(kind, sponsor, context=None, **kwargs):
     """`deliver`, with the last guard: bookkeeping must never break the caller."""
     try:
         return deliver(kind, sponsor, context, **kwargs)
-    except Exception:  # noqa: BLE001 — notification bookkeeping must never break the caller
-        logger.warning('Sponsor email %s could not be attempted', kind, exc_info=True)
+    except Exception as exc:  # noqa: BLE001 — notification bookkeeping must never break the caller
+        logger.warning('Sponsor email %s could not be attempted (%s)', kind, type(exc).__name__)
         return False
 
 
