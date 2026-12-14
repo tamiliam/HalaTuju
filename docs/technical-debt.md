@@ -11358,3 +11358,7 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-1072] Consent wording lows - low
 
 (Was TD-NEW-consent-wording-lows.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** `documentsTab.consentBlocker.reason_income_amount_unreadable` starts with a capital letter; the `need.any.check` wording; "bursary's limit" against "programme's limit".
+
+### [TD-NEW-ask-open-after-lock] A student cannot upload a document we asked for once the interview is submitted - medium
+
+**First logged 9 Dec 2026; ruled 14 Dec 2026 (owner, see docs/decisions.md): keep the upload open until QC accepts the recommend or the decline. NOT built.** `views/document_lock.py` locks uploads once an interview session is submitted or the status is in QUERYING_LOCKED_STATUSES; `doc_type_open` has no exemption for a type with an open request, so the server answers 409. The web hides the upload buttons and "I don't have this" (`ActionCard.tsx:319-325`). Staff cannot waive or resolve the item at Awaiting QC either (`views_admin/resolution.py`). `views/resolution.py:138` probably blocks typed answers too (not confirmed; the ruling covers uploads). See TD-648: `ScholarshipDocuments.tsx` assumes no income type opens after the lock and needs a per-type check. Scale on 14 Dec: 11 interviewed cases have a stuck officer request, up to 22 with automatic ones (inferred). Example: case 1025, item 4770.

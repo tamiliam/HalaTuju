@@ -1,5 +1,14 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-14 - A document we asked for stays open until QC accepts (owner ruling, given in the Email session)
+
+- Owner, word for word: "Keep open until recommended/decline accepted by QC."
+- The question was: a student in Awaiting QC has an open document request but no upload button.
+- Meaning as read by the Email session: a document we already asked for can still be uploaded after the interview is submitted and in Awaiting QC. It locks when QC accepts the recommend or the decline.
+- This replaces the 16 Nov lock (H4, `views/document_lock.py`) for documents with an open request only. It agrees with the 2026-07-13 ruling in `services/querying.py` (an open item stays answerable).
+- The ruling is about uploads. Typed answers were not asked about.
+- NOT built. See TD-NEW-ask-open-after-lock.
+
 ## 2026-12-14 - Two STR rules on the new Income card (owner ruling, request #90 Sprint 3)
 
 - **Given with the owner's publish yes for 2f9007ec9, 14 Dec 2026, 05:38 MYT.** Both rules were put to the owner in plain words in the publish question.
