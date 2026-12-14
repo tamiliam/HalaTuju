@@ -153,6 +153,9 @@ _TICKS_CUT_OFF = (
 _INCOME_ROWS_REPORT_ONLY = ('Report only: card_chips_income.income_chip_rows (the OLD chips beside the new ones) is called '
                             'by band_shift_report alone, never by the verdict.')
 
+_DEDUPE_ONLY = ('Upload filing only: freshness._dedup_clean_rank asks it which live payslip or EPF copy keeps the '
+                'slot (dedupe_income_proof, the backfill command). The verdict never runs that ranking.')
+
 #: Per model: dependencies that are logic but are not (yet) in the model's files. A key
 #: `<dependency> via <importer>` excuses it only when that one file or pin imports it.
 _KNOWN_GAPS = {
@@ -167,6 +170,7 @@ _KNOWN_GAPS = {
             _TICKS_CUT_OFF,
         'apps/scholarship/semester_status.py:stored_verdict via apps/scholarship/income_engine/occupation.py':
             _SEMESTER_ASK_ONLY,
+        'apps/scholarship/resolution.py:doc_match_verdict via apps/scholarship/income_engine/freshness.py': _DEDUPE_ONLY,
         'apps/courses/public.py:*': _COURSES,
         'apps/scholarship/stpm_parse.py:*': _OWN_MODEL,
         'apps/scholarship/matric_parse.py:*': _OWN_MODEL,

@@ -187,12 +187,16 @@ def _income_doc_recency(doc):
 
 
 def _dedup_clean_rank(doc):
-    """A quality gate used ONLY for utility bills in the dedup sort (owner 2026-07-08): a genuine,
+    """A quality gate in the dedup sort. Utility bills (owner 2026-07-08): a genuine,
     readable bill in a KNOWN holder's name (student / declared parent / roster) outranks a
     stranger-named or unreadable one — so a newer wrong-name / unreadable scan can never bury a
-    clean, verified bill. Returns 1 for every NON-utility doc, so the salary / STR / EPF ordering is
-    unchanged."""
+    clean, verified bill. Payslip / EPF (audit fix 2.1a): one judged 'mismatch' (a stranger's, the wrong
+    paper) ranks 0, so it never buries a good copy filed under another request. Returns 1 for every
+    other doc, so the STR ordering is unchanged."""
     dt = getattr(doc, 'doc_type', '')
+    if dt in ('salary_slip', 'epf'):
+        from ..resolution import doc_match_verdict
+        return 0 if doc_match_verdict(doc) == 'mismatch' else 1
     if dt not in ('water_bill', 'electricity_bill'):
         return 1
     app = getattr(doc, 'application', None)
@@ -235,7 +239,7 @@ def _dedup_clean_rank(doc):
 #:       ``str_route._STR_CURRENCY_RANK`` (unreadable above not_approved / stale / future / wrong_type).
 _STR_APPROVED_STATES = ('current', 'unconfirmed')      # the same pair as promotion._str_matched(counting=True)
 _STR_DEDUP_TIER = {'current': 1, 'unconfirmed': 1, 'rejected': 1, 'unreadable': 1}   # 2: own-card approval
-#: Every NON-STR doc gets this constant, so salary / EPF / bill ordering is unchanged.
+#: Every NON-STR doc gets this constant, so this tier never changes the salary / EPF / bill ordering.
 _NON_STR_DEDUP_TIER = 1
 
 

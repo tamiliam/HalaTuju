@@ -177,11 +177,21 @@ def _unread_over_a_read_ic(new_doc, existing_doc) -> bool:
             and doc_match_verdict(existing_doc) not in ('mismatch', 'unreadable'))
 
 
+def _strangers_str_after_the_lock(new_doc) -> bool:
+    """An STR that positively names a stranger, sent after the interview lock (audit fix 2.1a). A rejected one is
+    'news' and would take the slot unread; the family's own rejected STR names nobody else, so it still does.
+    The lock is asked last: it is the one question here that reads the database (the case's status)."""
+    from .refile_lock import closed
+    from .rerun_rejudge import _str_names_a_stranger
+    return getattr(new_doc, 'doc_type', '') == 'str' and _str_names_a_stranger(new_doc) and closed(new_doc)
+
+
 def should_promote(new_doc, existing_doc, *, usable):
     """Should ``new_doc`` take the live slot from ``existing_doc``?
       * a paper the reader would have moved after the interview lock (``refile_lock``) → never, even
         into an empty slot or as news.
       * empty slot → promote.
+      * a stranger's STR after the interview lock → keep, approved or rejected (``_strangers_str_after_the_lock``).
       * ``doc_quality(new) is None`` (NEWS — e.g. a genuine Ditolak STR) → promote, checked BEFORE
         ``usable`` (a rejected STR reads not-usable via ``doc_match_verdict``, yet a real negative
         status must still replace — load-bearing; see ``test_recognised_new_doc_still_replaces``).
@@ -196,6 +206,8 @@ def should_promote(new_doc, existing_doc, *, usable):
         return False
     if existing_doc is None:
         return True
+    if _strangers_str_after_the_lock(new_doc):
+        return False
     qn = doc_quality(new_doc)
     if qn is None:
         return True

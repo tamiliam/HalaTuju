@@ -208,7 +208,7 @@ class TestAnEpfAnswersTheIncomeProofAsk(ProofAskBase):
 
     def test_e2_another_persons_epf_is_held(self):
         for label, vf in (('the mother, by number', _epf('', MOTHER_NRIC)), ('the mother, by name', _epf(MOTHER)),
-                          ('a stranger', _epf('Suresh A/L Manickam', '020202-10-5333'))):
+                          ('a stranger', _epf('Suresh A/L Manickam', '000101-08-5333'))):
             with self.subTest(label):
                 app, client = self._household()
                 ask = self._proof_ask(app)
@@ -227,7 +227,7 @@ class TestAnEpfAnswersTheIncomeProofAsk(ProofAskBase):
     def test_e2b_a_strangers_epf_is_held_when_his_epf_slot_is_empty(self):
         app, client = self._household()
         ask = self._proof_ask(app)
-        doc, answer = self._send_epf(app, client, 'father', _epf('Suresh A/L Manickam', '020202-10-5333'))
+        doc, answer = self._send_epf(app, client, 'father', _epf('Suresh A/L Manickam', '000101-08-5333'))
         self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
 
     def test_e3_an_epf_for_any_other_ask_is_held(self):
@@ -339,7 +339,7 @@ class TestTheReadStopsMidwayAndRunsAgain(ProofAskBase):
         self.assertLive(slip)
 
     def test_r3_another_persons_epf_is_still_held(self):
-        for vf in (_epf(MOTHER, MOTHER_NRIC), _epf('Suresh A/L Manickam', '020202-10-5333')):
+        for vf in (_epf(MOTHER, MOTHER_NRIC), _epf('Suresh A/L Manickam', '000101-08-5333')):
             for step in (OCR, MATCH, JUDGE, PROMOTE, SYNC):
                 with self.subTest(step, name=vf['fields']['name']):
                     app, client = self._household()
@@ -355,7 +355,7 @@ class TestTheReadStopsMidwayAndRunsAgain(ProofAskBase):
     def test_r3b_a_strangers_epf_never_goes_live_in_an_empty_slot(self):
         app, client = self._household()
         ask = self._proof_ask(app)
-        doc, answer = self._send_epf(app, client, 'father', _epf('Suresh A/L Manickam', '020202-10-5333'), crash=MATCH)
+        doc, answer = self._send_epf(app, client, 'father', _epf('Suresh A/L Manickam', '000101-08-5333'), crash=MATCH)
         self.assertIsNotNone(doc.superseded_at)
         self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
 
