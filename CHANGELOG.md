@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: debt batch 4, missing tests for five items (2026-12-15, branch td/batch-4, not live)
+
+- Tests only, no product code. TD-605: creating and signing a payment run ask for the staff member's locked row before any payment run query. TD-561: signing and voiding a sponsor credit ask for the staff member's locked row, then the credit's. TD-614: a live person's removal names `approver_fallback_on`, a suspended person's names nothing (now in an organisation where that can differ). TD-629: `payments.view` is in the refused keys. TD-512: a document row that holds another organisation's key gets no download link. Each was seen to fail with its rule taken out. The register lines are still open: they close in the next part.
+
 ### refactor: debt batch 3, four low items (2026-12-15, branch td/batch-3, not live)
 
 - TD-908 (part): five unused branches of the web `documentFacts` layer deleted (offer letter, birth certificate, guardianship letter, semester result, income support) with `supportFacts` (TD-909); the rest stays while two tests use it, so TD-908 stays open. TD-739: `verdictReliability` and `OverrideSummary` deleted. TD-910: `slipDateStatus` and `parseBillingMonth` deleted. TD-810: `officerCockpit.test.ts` split into four files plus one shared fixtures file, moves only (144 test names identical before and after). No change in what anyone sees. Not live.
