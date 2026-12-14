@@ -13,11 +13,20 @@ All notable changes to this project will be documented in this file.
 - Code health: three FAILs. The `verdict_engine.py` split and the cross-app imports (TD-414) are promoted. The open list may stay above the ceiling of 150 until the next monthly audit, which must show fewer than 450; the check stays red until the list is at 150. A start note for the session that brings it down: `docs/plans/2026-12-14-td-fix-session-brief.md`. The repair share, 61%, is carried under TD-385. The undecided reading of 25 November is decided too.
 - Consolidation review: the 16 pending small changes are clustered and the counter is reset (`docs/consolidation-log.md`).
 
-### fix: request #90, the verdict and the stored snapshot no longer serve card points (2026-12-14, branch feat/req90-points-doors)
+### release: request #90 Income and red-chip notes, with the TD-1073 typing fix, live (2026-12-14, second release of the day)
+
+- SHA b010c72b77707b728f9b55552f3902b2beb3b1d2 on `live` and `main`, replacing 2f9007ec9. The owner's yes was given on 14 December 2026. Server live (halatuju-api-01369-hhs, build 8e4870d1, 64.7 min) and website live (halatuju-web-01182-vpm, build 52fa28ba, 19.5 min); both answered 200 at 17:31 MYT.
+- Live now: every red chip in the opened document says what is wrong; the Income card notes are written from each line's own papers (letters with no monthly amount, unsigned letters, small EPF figures, an STR with no earner named); no card points are served to the browser or stored in the verdict snapshot (key document `card-points-system.html` 1.4); typing no longer vanishes on the staff case page or the student Profile page (TD-1073). The entries below for these items are live with this release.
+- No migrations. Order used: server, then website.
+- Roll back: api halatuju-api-01368-pbj, web halatuju-web-01181-42n.
+- 45 new officer-side message keys (red-chip reasons, income notes) are tagged in Sol as "Request #90 red notes 2026-12-14", for the owner's Malay and Tamil review.
+- Owner phone check is still to come.
+
+### fix: request #90, the verdict and the stored snapshot no longer serve card points (2026-12-14, branch feat/req90-points-doors, live 2026-12-14)
 
 - Officer detail: get_verdict and ai_verdict_snapshot are served through without_points, on a copy; the cached verdict and the stored snapshot keep their points. income_proof_check.points is a display value and stays. Web: the unused points field is gone from AdminVerdictFact and the sandbox cockpit fixture. New test: test_req90_verdict_points_door.py.
 
-### feat: request #90, every red chip in the opened document says what is wrong (2026-12-14, web only, branch feat/req90-rednotes)
+### feat: request #90, every red chip in the opened document says what is wrong (2026-12-14, web only, branch feat/req90-rednotes, live 2026-12-14)
 
 - Admin case page, opened document, Checks panel: a red Subjects or Results chip names the subjects or grades that differ, a red CGPA chip gives both figures, a red Name, IC No or relationship chip says which two things disagree (never an IC number), and a red chip with no other text gets a last-resort line, so none is bare. Words only: no colour, weight, badge, band or API change; amber, grey and green chips are as before; the reasons still show only inside the opened document, never in the drawer rows.
 - Officer-only keys under admin.scholarship.docsDrawer.reason (en, ms, ta); the student screens use other keys and do not change. The shared relMismatch is back to its old text (amber chips use it); red chips have their own keys. Review round 1: a red Results or CGPA chip says one sentence about the results rule unless the Type chip is red; the parent IC, father, child, mother and guardian sentences say what the server compares. Round 2: a red Results or CGPA mismatch says the results rule first when the card row says rule_not_met; the new red-only words sit in red-only tables, with a reverse baseline check. A baseline fixture proves every amber and grey word equals e2c20095f. New tests: redReasonNotes.test.tsx and a guard (redReasonGuard.test.ts) that fails if any red reason the server can send has no text.
@@ -29,7 +38,7 @@ All notable changes to this project will be documented in this file.
 - Points no longer served (owner ruling: the point system is internal): the officer detail `ai_card_notes` and the consent page `card_notes` strip every `points` key at any depth through one helper, `card_notes.without_points`; the server keeps the points for sorting and rules. Tests: neither door holds a `points` key. Key document `card-points-system.html` is now 1.4 (14 Dec 2026): no points shown to staff or students; a paper read with no monthly amount says so, not that it cannot be read; every red chip has a note in the opened document. No band, chip or weight changed; the verdict engine digest is unchanged.
 - Checked the open point (a letter in the payslip slot, stored as a declaration with authenticity suspect, no amount, signed and stamped): `income_shown` never gives `suspect` for a declaration (the approver rule speaks first), so the staff drawer never prints the genuineness line or anything about a payslip for it. No change needed; regression tests added (`test_req90_declaration_officer_reason.py`).
 
-### fix: TD-1073, a sign-in renewal no longer wipes what staff have typed on the case page
+### fix: TD-1073, a sign-in renewal no longer wipes what staff have typed on the case page (live 2026-12-14)
 
 - The staff case page reloaded the case every time the sign-in token was renewed (about hourly), which cleared unsaved interview findings, marks, the note and the decision boxes. It now reloads only when the case changes or staff sign in. New test: view.tokenRenewal.test.tsx. It also reloads when a different staff account signs in from another tab, so the first account's case and edit rights never carry over.
 - The student's /profile page had the same fault, and it also fired each time the student came back to the browser tab: the page reloaded the saved profile and wiped whatever was typed in an open edit panel. It now reloads only on first load, a sign-in, or a different person signing in. New test: page.tabReturn.test.tsx.
