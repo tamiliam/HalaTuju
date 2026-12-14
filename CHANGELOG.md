@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: monthly audit 14 (2026-12-14, documents only, branch docs/audit-2026-12)
+
+- Two fix sprints are planned from the audit's ranking and the owner's answers: `docs/plans/2026-12-14-audit-fix-sprints.md`. Sprint 1: our own mistake must not stop an honest student (first case 1225, the refused IC PDF; the age rule must be live before 1 January 2027). Sprint 2: an honest answer is never a dead end, and what we hold is counted. Nothing in them is built yet.
+- The owner's rulings of 14 December are in `docs/decisions.md`: the photo inside a refused PDF, the oldest age 25, a payslip with no wage lines, a home where nobody works, and a held paper of a parent listed as not working.
+- Debt register: 532 open before, 441 after by the counter. 48 items accepted by the owner, proven fixes closed, 24 markers mended, severities corrected, the Open Items Index made again. New entries carry TD-NEW names: 19 from the audit, then TD-NEW-nobody-works-dead-end and TD-NEW-utmspace-one-word. With TD-NEW-ask-open-after-lock, logged earlier, that is 22, and the count is about 463 once they get numbers.
+- Nineteen wishes moved to `docs/roadmap.md`; four known limits have one line each at the end of the register.
+- Code health: three FAILs. The `verdict_engine.py` split and the cross-app imports (TD-414) are promoted. The open list may stay above the ceiling of 150 until the next monthly audit, which must show fewer than 450; the check stays red until the list is at 150. A start note for the session that brings it down: `docs/plans/2026-12-14-td-fix-session-brief.md`. The repair share, 61%, is carried under TD-385. The undecided reading of 25 November is decided too.
+- Consolidation review: the 16 pending small changes are clustered and the counter is reset (`docs/consolidation-log.md`).
+
 ### fix: request #90, the verdict and the stored snapshot no longer serve card points (2026-12-14, branch feat/req90-points-doors)
 
 - Officer detail: get_verdict and ai_verdict_snapshot are served through without_points, on a copy; the cached verdict and the stored snapshot keep their points. income_proof_check.points is a display value and stays. Web: the unused points field is gone from AdminVerdictFact and the sandbox cockpit fixture. New test: test_req90_verdict_points_door.py.
