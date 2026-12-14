@@ -3,12 +3,14 @@
 The read gives the file the chance an upload has: the same questions close, with the same fields, and a bad file
 leaves them open. Each person waits for her own card only. Made-up files and people only.
 """
+from datetime import timedelta
 from unittest import mock
 
 from django.test import override_settings
 from django.utils import timezone
 
 from apps.scholarship.check2_queries import sync_check2_queries
+from apps.scholarship.document_replace import ASKED_AGAIN_AT
 from apps.scholarship.models import ApplicantDocument, ResolutionItem, ScholarshipApplication
 from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_PASSWORD, PDF_RENDER_BUSY
 from apps.scholarship.read_errors import ic_busy_read_owed
@@ -182,6 +184,82 @@ class WhoseQuestion(_Questions):
         self.assertEqual(self._item(app)[0], 'open')
         self._read(docs['father'], CARDS['parent_ic'])
         self.assertEqual(self._item(app)[0], 'resolved')
+
+
+class AskedAfterItWasSent(_Questions):
+    """An officer asks for that IC while the file sent before is still busy. That older file never answers her."""
+
+    def _ask(self, app, kind, code='officer_2', **params):
+        return ResolutionItem.objects.create(application=app, code=code, kind='doc', source='officer',
+                                             prompt='Made up', doc_type=kind, params=params)
+
+    def test_a_new_officer_question_stays_open(self):
+        for kind in KINDS:
+            for how in (self._good(kind), self._google()):
+                with self.subTest(kind=kind, error=how.get('error')):
+                    app, doc = self._busy_upload(kind, system=True, officer=True)
+                    self._ask(app, kind)
+                    self._sweep(**how)
+                    doc.refresh_from_db()
+                    self.assertNotEqual(doc.vision_error, PDF_RENDER_BUSY)
+                    after = self._state(app, doc)
+                    self.assertEqual(after['officer_2'], OPEN)
+                    self.assertEqual(after['officer_1'], ('resolved', 'student', True, True))      # asked before
+                    self.assertEqual(after[self.SYSTEM[kind]][0], 'resolved')
+                    ApplicantDocument.objects.all().delete()           # the sweep stops at a Google failure
+
+    def test_a_question_asked_again_stays_open(self):
+        """The officer's "Ask again" button opens the old question again: it keeps the day it was first asked."""
+        for kind in KINDS:
+            with self.subTest(kind):
+                app, doc = self._busy_upload(kind, system=False, officer=True)
+                app.resolution_items.filter(code='officer_1').update(
+                    params={ASKED_AGAIN_AT: timezone.now().isoformat()})
+                self._sweep(**self._good(kind))
+                self.assertEqual(self._state(app, doc)['officer_1'], OPEN)
+                ApplicantDocument.objects.all().delete()
+
+    def test_asked_again_before_it_was_sent_is_answered(self):
+        for stamp in ((timezone.now() - timedelta(days=1)).isoformat(), 'not a time', None):
+            with self.subTest(stamp):
+                app, doc = self._busy_upload('parent_ic', system=False, officer=True)
+                app.resolution_items.filter(code='officer_1').update(params={ASKED_AGAIN_AT: stamp})
+                self._sweep(**self._good('parent_ic'))
+                self.assertEqual(self._state(app, doc)['officer_1'], ('resolved', 'student', True, True))
+
+    def test_an_ordinary_upload_is_not_changed(self):
+        """The read queue may run minutes after the upload: a question asked in between is closed, as it always was."""
+        app, busy = self._busy_upload('parent_ic', system=False, officer=False)
+        ApplicantDocument.objects.filter(pk=busy.pk).update(superseded_at=timezone.now())
+        doc = self._doc(app, 'parent_ic', '')
+        ApplicantDocument.objects.filter(pk=doc.pk).update(vision_name=FATHER, vision_nric=FATHER_NRIC)
+        self._ask(app, 'parent_ic')
+        doc.refresh_from_db()
+        self.assertEqual(resolve_doc_items_for_upload(app, doc), 'ok')
+        self.assertEqual(self._state(app, doc)['officer_2'], ('resolved', 'student', True, True))
+
+    def test_what_the_machine_asks_at_this_very_read_ends_as_on_an_upload(self):
+        """Nothing was open before. A Google failure is not her fault, so it leaves her nothing to do."""
+        for kind in KINDS:
+            with self.subTest(kind):
+                app, doc = self._busy_upload(kind, system=False, officer=False)
+                self._sweep(**self._google())
+                self.assertEqual(self._open(app, kind), set())
+                ApplicantDocument.objects.all().delete()
+
+    def test_the_str_earners_untagged_card_answers_nothing_about_the_other_parent(self):
+        """The officer's question says whose IC it wants; the late card has no member, so it is the earner's own."""
+        for wanted, status in (('mother', 'open'), ('father', 'resolved'), ('', 'resolved')):
+            for how in (self._good('parent_ic'), self._google()):
+                with self.subTest(wanted=wanted, error=how.get('error')):
+                    app, doc = self._busy_upload('parent_ic', system=False, officer=True)
+                    ScholarshipApplication.objects.filter(pk=app.pk).update(income_route='str', income_earner='father')
+                    ApplicantDocument.objects.filter(pk=doc.pk).update(household_member='')
+                    app.resolution_items.filter(code='officer_1').update(
+                        params={'household_member': wanted} if wanted else {})
+                    self._sweep(**how)
+                    self.assertEqual(self._state(app, doc)['officer_1'][0], status)
+                    ApplicantDocument.objects.all().delete()
 
 
 class WhatClosesNothing(_Questions):

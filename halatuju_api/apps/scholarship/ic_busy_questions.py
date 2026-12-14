@@ -68,7 +68,27 @@ def names_another(application, item, doc) -> bool:
     """The question names a person whose IC is not this file (an untagged card is the STR earner's own)."""
     from .income_engine.identity_checks import _member_ic_doc
     cards = [_member_ic_doc(application, m) for m in (item.params or {}).get('members') or ()]
-    return any(card is None or card.pk != doc.pk for card in cards)
+    if any(card is None or card.pk != doc.pk for card in cards):
+        return True
+    wanted = ((item.params or {}).get('household_member') or '').strip()      # an officer's question says it so
+    if not wanted or doc.doc_type != 'parent_ic' or (doc.household_member or '').strip():
+        return False                                     # a tagged card is told apart by its tag (`resolution`)
+    from .income_engine import implied_single_member, resolved_member_for
+    whose = resolved_member_for(application, doc) or implied_single_member(application)
+    return bool(whose) and whose != wanted
+
+
+def asked_since(item, doc) -> bool:
+    """An officer asked this after the file was sent, or asked it again ("Ask again" keeps the first day): she wants
+    another file than this one. A machine's question is not held to the clock: the only one about this person that is
+    younger than the file is raised by the very read that landed, and ends as it would on an upload."""
+    if item.source != 'officer':
+        return False
+    from django.utils.dateparse import parse_datetime
+    from .document_replace import ASKED_AGAIN_AT
+    again = (item.params or {}).get(ASKED_AGAIN_AT)
+    again = parse_datetime(again) if isinstance(again, str) else None
+    return max(item.created_at, again or item.created_at) > doc.uploaded_at
 
 
 def after_busy_read(doc_id):

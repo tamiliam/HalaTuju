@@ -29,7 +29,7 @@ from django.utils import timezone
 from .family_asks import family_raise_is_silent   # family list P2: an old case's family ask is quiet
 from .genuineness.offer_issuers import hold_for_officer, officer_must_close, release_not_checked_holds
 from .income_open_reason import CARD_ONLY     # request #90: a reason for the officer's card, never an ask
-from .ic_busy_questions import held_open, names_another, without_busy     # 1.1b: an IC we were too busy to open
+from .ic_busy_questions import asked_since, held_open, names_another, without_busy     # 1.1b: a busy IC
 from .income_str_ownership import hold_if_str_unmatched, str_upload_unmatched
 from .higher_results import TICKETS as _HIGHER_TICKETS, match_verdict as _higher_match_verdict  # S3a
 from . import recent_letter
@@ -379,7 +379,8 @@ def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
     it is idempotent). On a mismatch/unreadable the task stays open for a re-upload. Returns the
     verdict for the frontend. An officer's offer request a NOT CHECKED offer cannot close is held
     for the officer (`hold_for_officer`: the "our team is checking" card), the upload still 'ok' (C2).
-    ``this_person_only`` (a late read of a busy IC, 1.1b) leaves a system ask that names another member.
+    ``this_person_only`` (a late read of a busy IC, 1.1b) leaves an ask that names another member,
+    and an officer's that is newer than the file.
     """
     # The bank-details task is upload-THEN-CONFIRM: the upload only pre-fills the three
     # fields (account numbers are high-stakes — the student reviews/corrects before saving),
@@ -413,7 +414,7 @@ def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
             item_member = ((item.params or {}).get('household_member') or '').strip()
             if item_member and upload_member and item_member != upload_member:
                 continue
-            if this_person_only and names_another(application, item, doc):
+            if this_person_only and (names_another(application, item, doc) or asked_since(item, doc)):
                 continue
             # V2 (#4): CRITERION-AWARE for income_doc_stale — re-check recency before clearing, so a fresh
             # but STILL-stale salary slip can't silence the "send a current one" ask (the gap persists).
