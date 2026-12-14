@@ -25,6 +25,9 @@ A2.8a (2026-11-09):
 * TD-398 — an income ask's RESOLVE is not held when a live letter in its slots (that member's, for a
   member's ask) READ FINE (`_read_fine`): the income readers count only read documents, so the resolve
   comes from that letter, and the deferred one can only add to it. A raise or re-open is still held.
+
+Audit fix 1.1b: the ask for the IC that would settle whose STR it is waits the same way while that member's IC is
+one our PDF renderer was too busy to open (`ic_busy_questions.busy_ic`).
 """
 from .document_snapshot import live_docs
 from .read_errors import deferred_by_us, service_retry_open
@@ -55,9 +58,12 @@ def held_doc_requests(application, doc_specs, existing, wanted):
             return item is None or item.status == 'resolved'
         return item is not None and item.status == 'open'
     from .income_declaration import approval_unchecked
+    from .ic_busy_questions import busy_ic
+    busy = {c for c, spec in doc_specs.items() if spec['doc_type'] == 'parent_ic' and spec.get('member')
+            and changes(c) and busy_ic(application, spec['member'])}     # 1.1b: "whose STR?" waits for her IC
     codes = [c for c in HELD_WHILE_DEFERRED if changes(c)]
     if not codes:
-        return set()
+        return busy
 
     def slots(code):
         return {doc_specs[code]['doc_type'], *(_INCOME_SLOTS if code in _INCOME_ASKS else ())}
@@ -81,4 +87,4 @@ def held_doc_requests(application, doc_specs, existing, wanted):
     types = tuple(set().union(*(slots(c) for c in codes)))
     docs = list(live_docs(application, doc_types=types))   # snapshot-aware
     deferred = {d.doc_type for d in docs if holds(d)}
-    return {c for c in codes if slots(c) & deferred and not read_letter(c, docs)}
+    return busy | {c for c in codes if slots(c) & deferred and not read_letter(c, docs)}
