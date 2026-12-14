@@ -166,13 +166,20 @@ def income_note(score, routes, *, submitted, answer=('', ''), papers=None) -> di
         else:
             needed.append(dict({'doc': doc, 'action': action}, **({'member': member} if member else {})))
 
+    found_of, no_amount = [], set()     # ``no_amount``: the papers the ``no_amount`` item speaks for
     for entry in route['entries']:
         items = entry_found(entry, card_points_income)
-        if entry.get('doc') == 'salary_slip' and words('salary_slip', entry.get('member'))[1]:
-            items = [i for i in items if i['chip'] != 'date']       # a declaration is no payslip: no pay month
         unread = entry.get('unread') or ()      # the documents whose amount the sum needs
         if unread and all(words(u['doc'], u['member'])[0] for u in unread):
             items = [dict(i, reason=NO_AMOUNT) if i['reason'] == 'unreadable' else i for i in items]
+            if any(i['reason'] == NO_AMOUNT for i in items):
+                no_amount = {(u['doc'], u['member']) for u in unread}
+        found_of.append((entry, unread, items))
+    for entry, unread, items in found_of:
+        slip = ('salary_slip', entry.get('member'))
+        if entry.get('doc') == 'salary_slip' and slip in no_amount and words(*slip)[1]:
+            # A declaration is no payslip: no pay month. Only when the note says what is wrong with it instead.
+            items = [i for i in items if i['chip'] != 'date']
         found += items
         if not items:
             continue
