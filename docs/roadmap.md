@@ -73,6 +73,30 @@ These were on the v2.0 list. Each is kept only if the register still holds it; c
 - TD-047 (all-or-nothing startup data load): resolved 2026-10-01 (`CoursesConfig.ensure_data` retries)
 - TD-076 (Settings stub): merged into TD-041; the version display is done
 
+## Wishes moved from the register, 14 Dec 2026
+
+Closed in `docs/technical-debt.md` as accepted by the owner on 14 Dec 2026 (audit group 4); each is a wish or future feature, not a fault. Each needs the owner's word before work starts.
+
+- TD-024: rename the course field `course` to `name` (cosmetic; needs a migration and a wide update)
+- TD-041: the Settings page is a stub; account options still to build
+- TD-043: phone/OTP sign-in shows "coming soon"
+- TD-155: a partner view of its own bursary students (organisation-scoped)
+- TD-124: contact-form messages are email only; no in-app inbox
+- TD-387: a screen for super admins to mark and unmark referral partners (the API exists)
+- TD-437: a Website field on a source's Organisation card (needs a new column)
+- TD-432: a Guide and FAQ for source users
+- TD-626: show a joined source's contact once, and give a source a page of its own
+- TD-985: the Scholar file timeline shows thank-yous only; add other events
+- TD-986: label the Overview round tile by year once its count matches the year
+- TD-989: the rhythm strip shows the last meeting of any kind; show by kind
+- TD-990: Previous / Next on a scholar's file stops at the page edge
+- TD-765: a slip-read tick in the officer Academic box for the pre-U institution
+- TD-190: sort and page sponsor tables on the server above about 200 rows
+- TD-187: let the rail scroll, and fix the "Go to" chip that stops it
+- TD-920: a future student view of a mentor's log would show notes never marked "Staff only"
+- TD-238: watch how many merchants the model is asked about
+- TD-863: study why the AI notes say a stamp or signature is missing
+
 ## Parked
 
 - Lentera integration: HalaTuju as Beam 1 (Searchlight) within the broader Lentera programme

@@ -11569,3 +11569,12 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-NEW-support-letter-in-payslip-slot] A support letter uploaded in the payslip slot is not moved or explained - low
 
 **Raised 14 Dec 2026 (monthly audit 14, register part 2).** A student can upload a support letter in the payslip slot. Future idea of the owner (not a ruling): offer to move it to the right slot, and for a letter that says the person does not work, ask the student to correct the earner list, without ever leaving the student stuck with no earners (see the Q4 ruling: informal income, Probable at best). *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+## Known limits (accepted by the owner, 14 Dec 2026)
+
+One line each. These touch neither money nor identity. The entries above carry the full text; they are closed, not forgotten.
+
+- TD-937: the sponsor profile prompt reads the old sibling count; it touches neither money nor identity.
+- TD-653: a slot Removed before migration 0213 starts its count from the copies left.
+- TD-595: the award-email job sends over the network while holding the locks.
+- TD-596: the Reviewers list still reads each row's work with correlated subqueries (performance).
