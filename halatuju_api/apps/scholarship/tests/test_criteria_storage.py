@@ -11,10 +11,11 @@ from io import StringIO
 from django.apps import apps as django_apps
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from apps.scholarship import criteria, criteria_new, shortlisting
 from apps.scholarship.models import ScholarshipApplication, ScholarshipCohort
-from apps.scholarship.services import rescore_pending_decisions, score_application
+from apps.scholarship.services import release_decision, rescore_pending_decisions, score_application
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_programme,
     make_student, no_rules,
@@ -260,6 +261,27 @@ class TestRescoreAppliesRulingAOnTheLine(TestCase):
         self.assertEqual((on_line.verdict, on_line.bucket), ('shortlisted', 'B'))
         self.assertIn('<= RM1584 (per-person line)', on_line.shortlist_reason)
         self.assertEqual(above.verdict, 'rejected')
+
+    def test_a_decided_case_on_the_line_keeps_its_stored_verdict(self):
+        """TD-795: the same household, exactly on the line, already told "no". The real reveal sets both the
+        status and the release stamp; the other two rows carry one of them each, so neither half of the
+        "not released yet" filter can be dropped unseen."""
+        released, stamped_only, status_only, pending = (
+            self._pending_rejected_by_the_old_rule(7920) for _i in range(4))
+        released.refresh_from_db()
+        self.assertTrue(release_decision(released))
+        rows = ScholarshipApplication.objects
+        rows.filter(pk=stamped_only.pk).update(decision_released_at=timezone.now())
+        rows.filter(pk=status_only.pk).update(status='rejected')
+        decided = rows.filter(pk__in=[released.pk, stamped_only.pk, status_only.pk]).order_by('pk')
+        before = list(decided.values())
+        self.assertEqual([r['status'] for r in before], ['rejected', 'submitted', 'rejected'])
+        for app in decided:                                     # today's rule would pass every one of them
+            self.assertEqual(shortlisting.evaluate(app, self.cohort).verdict, 'shortlisted')
+        result = rescore_pending_decisions()
+        self.assertEqual([c['id'] for c in result['changed']], [pending.id])    # the run did re-score
+        self.assertEqual((result['rescored'], result['held']), (1, []))
+        self.assertEqual(list(decided.values()), before)        # not one stored field moved
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
