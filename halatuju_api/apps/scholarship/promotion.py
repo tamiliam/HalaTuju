@@ -165,6 +165,18 @@ def _str_matched(doc, *, counting=False) -> bool:
         not counting or sc.get('current_status') in ('current', 'unconfirmed'))
 
 
+def _unread_over_a_read_ic(new_doc, existing_doc) -> bool:
+    """An IC our PDF renderer was too busy to open, against a live one that HAS been read (audit fix 1.1b). The
+    quality proxy ranks both "not ok" when the live card still waits for its second opinion, and the newer id won.
+    A card read as the wrong person's, or as unreadable, is not protected."""
+    if getattr(new_doc, 'doc_type', '') not in ('ic', 'parent_ic'):
+        return False
+    from .read_errors import ic_busy_read_owed
+    from .resolution import doc_match_verdict
+    return (ic_busy_read_owed(new_doc) and bool(existing_doc.vision_name or existing_doc.vision_nric)
+            and doc_match_verdict(existing_doc) not in ('mismatch', 'unreadable'))
+
+
 def should_promote(new_doc, existing_doc, *, usable):
     """Should ``new_doc`` take the live slot from ``existing_doc``?
       * empty slot → promote.
@@ -173,6 +185,7 @@ def should_promote(new_doc, existing_doc, *, usable):
         status must still replace — load-bearing; see ``test_recognised_new_doc_still_replaces``).
       * not usable → keep the existing live doc (the new one stays staged; the circuit-breaker owns
         the escalation after repeated tries).
+      * an IC we were too busy to open, over one we have read → keep (``_unread_over_a_read_ic``).
       * ``doc_quality(existing) is None`` → promote (the live doc is itself 'news' / rejected).
       * else promote iff ``quality(new) >= quality(existing)`` (equal ties promote — the fresher copy).
     """
@@ -182,6 +195,8 @@ def should_promote(new_doc, existing_doc, *, usable):
     if qn is None:
         return True
     if not usable:
+        return False
+    if _unread_over_a_read_ic(new_doc, existing_doc):
         return False
     qe = doc_quality(existing_doc)
     if qe is None:
