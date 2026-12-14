@@ -144,6 +144,14 @@ class TheReadLines(SimpleTestCase):
                 self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', '', line))
                 self.assertTrue(private_arm_letter('Tawaran Diploma Perniagaan', line))
 
+    def test_the_programme_names_the_wing_but_space_alone_is_a_subject(self):
+        """A public university can teach space science (lead, 15 Dec 2026)."""
+        for programme, private in (('Diploma Perniagaan UTMSPACE', True), ('Diploma Perniagaan (UTM SPACE)', True),
+                                   ('Bachelor of Space Engineering', False), ('Faculty of Space Science', False)):
+            with self.subTest(programme):
+                self.assertIs(offer_private.names_private_body(programme, 'Universiti Teknologi Malaysia', 'UTM'),
+                              private)
+
     def test_an_address_names_nothing(self):
         for address in ADDRESSES:
             with self.subTest(address):

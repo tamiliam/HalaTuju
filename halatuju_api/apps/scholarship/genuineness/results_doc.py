@@ -436,8 +436,8 @@ def results_visual_markers(data: bytes, content_type: str = '', *, model=None) -
 # A public university's fee-paying, self-funded continuing-education ARM (UTM SPACE, UM CCE, …) is an
 # IPTS option — disqualifying, like any private college (owner 2026-07-10). It prints the PARENT UA
 # name, so the ua_offer NAME anchor fires and the letter would read 'genuine'. The ARM names itself
-# on the letterhead / "Entiti Pengendali", which is the forge-resistant 'tell'. 'SPACE' is matched as
-# a standalone token (never AEROSPACE); the phrases are safe as substrings.
+# on the letterhead / "Entiti Pengendali", which is the forge-resistant 'tell'. UTM SPACE / UTMSPACE is
+# read by `offer_wing` (TD-1089); the phrases are safe as substrings.
 # Saluran Terbuka (SATU) — a public university's OWN open, self-funded admission channel outside
 # UPU (UM's "SALURAN TERBUKA UNIVERSITI MALAYA (SATU)", #31) — is the same IPTS option: red at once,
 # no question (owner, TD-145, 2026-10-04). Matched as the two-word phrases ONLY: the lone word
@@ -460,7 +460,8 @@ def _private_arm_offer(ocr_text: str) -> bool:
     tn = _norm_fold_upper_alnum(ocr_text)
     if any(p in tn for p in _PRIVATE_ARM_PHRASES):
         return True
-    return ' SPACE ' in f' {tn} '
+    from .offer_wing import page_names_wing
+    return page_names_wing(ocr_text)
 
 
 def signature_genuineness(ocr_text: str, has_qr: bool = False, has_crest: bool = False,
