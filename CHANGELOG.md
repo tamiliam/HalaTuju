@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: TD-1073, a sign-in renewal no longer wipes what staff have typed on the case page
+
+- The staff case page reloaded the case every time the sign-in token was renewed (about hourly), which cleared unsaved interview findings, marks, the note and the decision boxes. It now reloads only when the case changes or staff sign in. New test: view.tokenRenewal.test.tsx.
+
 ### release: request #90 Sprint 3, the new Income card, live (2026-12-14, owner exception to the release windows)
 
 - SHA 2f9007ec935028eef4be2cf9dd747cb96ec062e1 on `live` and `main`. The owner approved the sha at 05:38 MYT and asked for an exception to the release windows, to let the audit start sooner. Pushed 05:43 MYT. Server live 06:44 (halatuju-api-01368-pbj), website live 07:05 (halatuju-web-01181-42n).
