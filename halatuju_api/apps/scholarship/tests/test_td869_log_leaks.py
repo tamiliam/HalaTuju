@@ -181,6 +181,81 @@ class StubbedPlacesTest(SimpleTestCase):
         self.assertTrue(any('BoomError' in r.getMessage() for r in mine))
 
 
+class AuditPathwayTicksPrintTest(TestCase):
+    def test_a_failed_offer_read_prints_the_class_only(self):
+        """TD-842: the old line printed the raw error text; it must not come back."""
+        from apps.scholarship.management.commands import audit_pathway_ticks
+        from apps.scholarship.models import ApplicantDocument
+        app = make_application('profile_complete')
+        ApplicantDocument.objects.create(application=app, doc_type='offer_letter',
+                                         storage_path=f'{app.id}/offer/td842')
+        out = io.StringIO()
+        with mock.patch.object(audit_pathway_ticks, 'student_offer_check', _boom):
+            call_command('audit_pathway_ticks', stdout=out)
+        text = out.getvalue()
+        self.assertIn(f'app {app.id}: could not read (BoomError)', text)
+        self.assertNotIn(EMAIL, text)
+        self.assertNotIn('rejected', text)
+
+
+class ReportEngineErrorTextTest(SimpleTestCase):
+    """TD-869: the report engine's `errors` (log line, 503 body) hold the model, the error class, the
+    status code and fixed outage words only; the cascade prefix the outage alert reads is unchanged."""
+
+    class _Err(Exception):
+        def __init__(self, msg, code=None):
+            super().__init__(msg)
+            self.code = code
+
+    def _run(self, exc):
+        from apps.reports import report_engine
+        client = mock.MagicMock()
+        client.models.generate_content.side_effect = exc
+        lines = []
+
+        class Catch(logging.Handler):
+            def emit(self, rec):
+                lines.append(rec.getMessage())
+        h = Catch()
+        report_engine.logger.addHandler(h)
+        try:
+            with override_settings(GEMINI_API_KEY='k', OPENAI_API_KEY=''), \
+                    mock.patch('google.genai.Client', return_value=client):
+                res = report_engine.generate_report({'BM': 'A'}, [], {}, student_name='ZZ Test')
+        finally:
+            report_engine.logger.removeHandler(h)
+        return res['error'], '\n'.join(lines)
+
+    def test_402_429_and_503_still_read_as_an_ai_service_outage(self):
+        from apps.scholarship.read_errors import is_ai_service_error
+        from apps.scholarship.services.outage import gemini_read_outcome
+        from apps.scholarship.services.system_health import _BILLING_ERROR
+        cases = (
+            (self._Err("402 RESOURCE_EXHAUSTED. Your prepayment credits are depleted.", 402), '402', True),
+            (self._Err("429 RESOURCE_EXHAUSTED. Your project has exceeded its monthly spending cap.", 429), '429', False),
+            (self._Err("503 UNAVAILABLE. The model is overloaded.", 503), '503', False),
+        )
+        for exc, code, billing in cases:
+            with self.subTest(code=code):
+                err, log = self._run(exc)
+                self.assertTrue(is_ai_service_error(err))
+                self.assertEqual(gemini_read_outcome({'capture': 'ai', 'error': err}), 'failed')
+                self.assertIn(code, err)
+                self.assertIn(code, log)
+                self.assertEqual(bool(_BILLING_ERROR.search(err)), billing or code == '402')
+        err, _ = self._run(cases[1][0])
+        self.assertIn('spend cap', err)
+
+    def test_raw_text_with_an_address_does_not_reach_the_log_or_the_error(self):
+        err, log = self._run(self._Err(f'400 rejected {EMAIL} as a recipient', 400))
+        for text in (err, log):
+            self.assertNotIn(EMAIL, text)
+            self.assertNotIn('example.test', text)
+            self.assertNotIn('rejected', text)
+            self.assertIn('_Err', text)
+            self.assertIn('gemini', text)
+
+
 @override_settings(CHECK2_AUTO_GENERATE=True)
 class AssignPlacesTest(TestCase):
     def setUp(self):

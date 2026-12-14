@@ -357,7 +357,8 @@ class TestOpenAIFallback(TestCase):
         )
 
         self.assertIn('error', result)
-        self.assertIn('OpenAI down', result['error'])
+        self.assertIn('All AI models failed', result['error'])
+        self.assertNotIn('OpenAI down', result['error'])      # TD-869: class name only, never the raw text
 
 
 class TestStpmPrompt(TestCase):
