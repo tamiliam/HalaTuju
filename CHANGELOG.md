@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### refactor: debt batch 3, four low items (2026-12-15, branch td/batch-3, not live)
 
 - TD-908 (part): five unused branches of the web `documentFacts` layer deleted (offer letter, birth certificate, guardianship letter, semester result, income support) with `supportFacts` (TD-909); the rest stays while two tests use it, so TD-908 stays open. TD-739: `verdictReliability` and `OverrideSummary` deleted. TD-910: `slipDateStatus` and `parseBillingMonth` deleted. TD-810: `officerCockpit.test.ts` split into four files plus one shared fixtures file, moves only (144 test names identical before and after). No change in what anyone sees. Not live.
+- TD-909 closed in the register. New test `docChipRow.labels.test.ts` restores the guard lost with the old officerCockpit tests: every chip label the drawer code names exists in en, ms and ta. Not live.
 
 ### refactor: debt batch 2, five low items (2026-12-15, branch td/batch-2, not live)
 

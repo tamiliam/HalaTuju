@@ -11155,9 +11155,11 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Part done (2026-12-15, batch 3).** Deleted the branches no tick and no test helper reaches: `offer_letter`, `birth_certificate` / `guardianship_letter`, `semester_result` and `income_support_doc` (with `semesterCgpaFact`, and `supportFacts` / TD-909 in `incomeChecks.ts`), plus the tests that existed only for them in `officerCockpit.test.ts`. Proof: `documentFacts` has one product caller, `factVerifiedOldRule` in `fieldVerification.ts`, which asks `parent_ic` for `name`; `fieldVerification.test.ts` and `doc-chip-parity-ticks.test.ts` build chips from `documentFacts` only for ic, results_slip, higher_results, parent_ic, str, bills and school_leaving_cert. **Still open:** those seven branches stay while those two tests use them as a helper; they go when `parentName` moves onto the served chips (owner decision, Doc 7 tick (c)) or the two tests get their own helper. `offerFacts.ts` now has no caller at all and `relationshipChips.ts` only tests (other owner, left alone).
 
-### [TD-909] `supportFacts` (income_support_doc) is read by no profile tick - low
+### [TD-909] `supportFacts` (income_support_doc) is read by no profile tick - low - FIXED (2026-12-15)
 
 **Raised 2026-12-04 (chip arc close).** `supportFacts` in `halatuju-web/src/lib/incomeChecks.ts` is called only from `documentFacts` (`cockpitDocFacts.ts:272`), and no tick reads an income-support document. It goes with TD-908: delete it when `documentFacts` is shrunk. *(Chip arc close)*
+
+**Fixed 2026-12-15 (batch 3).** `f64777307` deleted `supportFacts` from `incomeChecks.ts` and the `income_support_doc` branch from `documentFacts`. Proof: a search of the web app, the API and the docs for `supportFacts` finds only this register and the changelog; `cockpitDocFacts.ts` and `officerCockpit.ts` no longer name `income_support_doc`; `documentFacts` has one product caller (`factVerifiedOldRule`, which asks `parent_ic` for `name`), so no tick read an income-support document. The income-support document still shows its served chips in the drawer (`CARD_CHIP_DOC_TYPES`), which do not use `documentFacts`.
 
 ### [TD-910] `slipDateStatus` and the date helpers in `incomeChecks.ts` are read only by tests - low - FIXED (2026-12-15)
 
