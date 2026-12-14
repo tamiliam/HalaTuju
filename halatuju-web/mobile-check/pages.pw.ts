@@ -260,8 +260,8 @@ for (const locale of LOCALES) {
       // The sandbox surface that opens the signed-out phone menu on mount (`defaultMenuOpen`).
       await step('load the signed-out menu surface', () => page.goto(`${BASE}/sandbox/header-signed-out-menu`, { waitUntil: 'networkidle', timeout: 90_000 }))
       await step(`wait for <html lang="${EXPECTED_LANG[locale]}">`, () => page.waitForFunction(
-      (lang) => document.documentElement.lang === lang, EXPECTED_LANG[locale], { timeout: 30_000, polling: 200 }))
-    await step('wait for the phone menu', async () => {
+        (lang) => document.documentElement.lang === lang, EXPECTED_LANG[locale], { timeout: 30_000, polling: 200 }))
+      await step('wait for the phone menu', async () => {
         await page.locator('[role="radiogroup"]').first().waitFor({ timeout: 60_000 })
       })
       const measure = () => page.evaluate(() => Array.from(document.querySelectorAll('[role="radiogroup"]')).map((g) => {
