@@ -1,7 +1,7 @@
 # Start note: the register-fixing session (paste this into a NEW session)
 
 You are the **TD-fix session** for HalaTuju. You do one thing: close open items in `docs/technical-debt.md` until **150 or
-fewer** are open. It was 532 on 14 Dec 2026 before the audit clean-up. The next monthly audit must show fewer than 450.
+fewer** are open. It was 532 on 14 Dec 2026 before the audit clean-up, and about 460 after it. The next monthly audit must show fewer than 450.
 The HalaTuju lead session (named "HalaTuju") owns `main`, releases and the two audit sprints. You do not.
 
 **Read first, in this order**
@@ -17,7 +17,8 @@ Sentry; Vircle; `verdict_engine.py`. If an item turns out to be money, eligibili
 
 **How you work**
 - Own worktree from `origin/main`, own branch per batch (`td/batch-1`, `td/batch-2`). 8 to 10 related items per branch.
-- The main tab does not edit code, search or run tests. Helpers do. At most 2 builders at once. Set the model on every helper.
+- The main tab does not edit code, search or run tests. Helpers do. **One builder at a time** (the lead's audit sprints build on this
+  machine too). Set the model on every helper: Haiku searches and runs gates.
 - Sonnet builds and a fresh Sonnet reviews. Opus builds and reviews money, eligibility and identity. At most 3 review rounds.
 - Every build brief ends: "Stop after your first compact. Commit your work. Send back a split plan."
 - **First check if the item is already fixed.** If it is, only correct its marker, with proof (file and line, or the commit). The
@@ -44,4 +45,4 @@ Example: "Batch 1 is ready. Our logs no longer show email addresses. Open items:
    the parent-name tick and `billChecks.ts` read. 810 and 1071 split long test files with no test changed.
 3. **Tests that can miss a fault** (8 items): TD-660, 791, 795, 798, 904, 951, 1030, 609. Tests and the phone check only, no product code.
    For 609, the phone check now runs in 3 languages; what is left is opening the account menu in it.
-Batch 1 and batch 2 do not share files, so they can run side by side. Words on screen come later: the audit sprints hold the message files.
+Words on screen come later: the audit sprints hold the message files.
