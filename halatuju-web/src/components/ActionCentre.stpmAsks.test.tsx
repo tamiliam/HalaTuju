@@ -11,7 +11,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import ActionCentre from './ActionCentre'
 import * as api from '@/lib/api'
 import type { ResolutionItem } from '@/lib/api'
-import { onboardingAskFor } from '@/lib/actionCentre'
+import { onboardingAskFor } from '@/lib/actionCentreTasks'
 import { peekOnboardingReturn } from '@/lib/scholarship'
 import en from '@/messages/en.json'
 

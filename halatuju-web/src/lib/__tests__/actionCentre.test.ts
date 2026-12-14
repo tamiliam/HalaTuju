@@ -1,27 +1,29 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import {
-  iconFor,
-  computeProgress,
   isOfficerItem,
-  attributionFor,
   i18nKeyFor,
   titleSourceFor,
-  confirmTargetFor,
   paramsToStrings,
   localiseParams,
+  KNOWN_CODES,
+  countDigits,
+  isUseful,
+} from '@/lib/actionCentre'
+import {
+  iconFor,
+  computeProgress,
+  attributionFor,
+  confirmTargetFor,
   sortByWeight,
   clusterMemberOf,
   latestDocFor,
   needsOfficerEye,
   profilePickerHref,
-  KNOWN_CODES,
-  countDigits,
   isTypedAnswer,
   splitSections,
   whyKeyFor,
-  isUseful,
-} from '@/lib/actionCentre'
+} from '@/lib/actionCentreTasks'
 import type { ResolutionItem } from '@/lib/api'
 import en from '@/messages/en.json'
 
@@ -545,5 +547,25 @@ describe('Income S2: Important and Useful tiers', () => {
 
   it('only Useful items open: nothing counts, the bar is full', () => {
     expect(computeProgress(fixture().filter(isUseful), [])).toEqual({ done: 0, total: 0, pct: 100 })
+  })
+})
+
+// The staff case page sits on its first-load budget. It needs a ticket's words (`actionCentre`), never the
+// student's task helpers (`actionCentreTasks`): an import or a re-export there brings back about 0.9 kB.
+describe('the student-only helpers stay off the staff case page', () => {
+  const src = path.resolve(__dirname, '../..')
+  const importsTasks = (file: string) => /from\s+['"][^'"]*actionCentreTasks['"]/.test(fs.readFileSync(file, 'utf-8'))
+
+  it('actionCentre.ts does not import or re-export them', () => {
+    expect(importsTasks(path.join(src, 'lib/actionCentre.ts'))).toBe(false)
+    expect(importsTasks(path.join(src, 'components/ActionCentre.tsx'))).toBe(true) // the pattern finds a real import
+  })
+
+  it('no file of the case page imports them', () => {
+    const page = path.join(src, 'app/admin/scholarship/[id]')
+    const files = (fs.readdirSync(page, { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+    expect(files.length).toBeGreaterThan(30)
+    expect(files.filter((f) => importsTasks(path.join(page, f)))).toEqual([])
   })
 })

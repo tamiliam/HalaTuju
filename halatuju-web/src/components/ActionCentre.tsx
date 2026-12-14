@@ -28,18 +28,15 @@ import {
   type DocumentLimits,
 } from '@/lib/api'
 import type { HouseholdEarner, WorkingMemberRole } from '@/lib/api/application'
+import { itemCopy, icPdfCodeFor, titleSourceFor, localiseParams } from '@/lib/actionCentre'
 import {
   computeProgress,
   splitSections,
   whyKeyFor,
   clusterMemberOf,
   attributionFor,
-  itemCopy,
-  icPdfCodeFor,
-  titleSourceFor,
-  localiseParams,
   type ConfirmTarget,
-} from '@/lib/actionCentre'
+} from '@/lib/actionCentreTasks'
 // The two POST-AWARD cards (bank details, Vircle) only an awarded student ever holds: fetched on
 // demand so they stay out of every applicant's first-load JS. See the note in that file.
 import PostAwardTask from '@/components/scholarship/LazyPostAwardTask'

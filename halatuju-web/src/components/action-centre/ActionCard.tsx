@@ -10,14 +10,11 @@ import {
   type ResolutionItem,
   type ApplicantDocument,
 } from '@/lib/api'
+import { icPdfCodeFor, titleSourceFor, localiseParams, itemCopy } from '@/lib/actionCentre'
 import {
   iconFor,
-  icPdfCodeFor,
-  titleSourceFor,
   attributionFor,
   confirmTargetFor,
-  localiseParams,
-  itemCopy,
   clusterMemberOf,
   latestDocFor,
   needsOfficerEye,
@@ -26,7 +23,7 @@ import {
   onboardingAskFor,
   whyKeyFor,
   type ConfirmTarget,
-} from '@/lib/actionCentre'
+} from '@/lib/actionCentreTasks'
 import DocumentHelpCoach, { CoachCard } from '@/components/DocumentHelpCoach'
 import IncomeClusterCoach from '@/components/IncomeClusterCoach'
 import { setOnboardingReturn } from '@/lib/scholarship'

@@ -1,4 +1,4 @@
-import type { ActionIcon } from '@/lib/actionCentre'
+import type { ActionIcon } from '@/lib/actionCentreTasks'
 
 // ── Icons (inline SVG, blue circle bg set by the caller) ──────────────────
 
