@@ -133,7 +133,7 @@ def archive_locked(caller, row):
     PartnerAdmin.objects.filter(pk=row.pk).update(
         is_active=False, archived_at=now, archived_by_email=by, supabase_user_id=None)
     staff_membership.close_all(row, caller)   # S6a: an archived person has every role row closed
-    logger.info('AUDIT staff_archived by=%s target=%s role=%s', caller.email, row.pk, row.role)
+    logger.info('AUDIT staff_archived by=%s target=%s role=%s', caller.pk, row.pk, row.role)
     return Archived(None, None, plan, account, uid)
 
 

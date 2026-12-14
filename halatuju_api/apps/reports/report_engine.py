@@ -378,7 +378,7 @@ def generate_report(grades, eligible_courses, insights,
                 insights_summary=insights_summary,
             )
         except (KeyError, IndexError) as e:
-            logger.error(f'Prompt formatting error: {e}')
+            logger.error('Prompt formatting error (%s)', type(e).__name__)
             errors.append((model_name, f'prompt formatting: {e}'))
             continue
 
@@ -409,7 +409,7 @@ def generate_report(grades, eligible_courses, insights,
 
         except Exception as e:
             errors.append((model_name, str(e)))
-            logger.warning(f'Generation failed with {model_name}: {e}')
+            logger.warning('Generation failed with %s (%s)', model_name, type(e).__name__)
             continue
 
     from apps.scholarship import public as scholarship_public
@@ -452,7 +452,7 @@ def generate_report(grades, eligible_courses, insights,
                 'generation_time_ms': elapsed_ms,
             }
         except Exception as e:
-            logger.error(f'OpenAI fallback also failed: {e}')
+            logger.error('OpenAI fallback also failed (%s)', type(e).__name__)
             errors.append(('gpt-4o-mini', str(e)))
 
     logger.error(cascade_failure(errors))

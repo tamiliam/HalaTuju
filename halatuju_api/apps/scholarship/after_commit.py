@@ -29,7 +29,7 @@ def run_after_commit(application, calls):
             for call in calls:
                 try:
                     call()
-                except Exception:
-                    logger.exception('after-commit call failed: application %s', application.pk)
+                except Exception as exc:
+                    logger.error('after-commit call failed: application %s (%s)', application.pk, type(exc).__name__)
 
     transaction.on_commit(_run)

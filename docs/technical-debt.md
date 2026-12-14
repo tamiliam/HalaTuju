@@ -556,10 +556,10 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-856** - SupportingDocChip still web-computed, in the IncomeProofCard fallback and for any IC drawn by DocChecks - low
 - **TD-857** - PISMP course match does not take the canonical specialism (TD-841 item 2) - accepted limit - low
 - **TD-864** - The opened document panel does not show the red "Not usable as income evidence" line - logged, not scheduled - low
-- **TD-869** - Log and response leaks of the exc_info / raw-error kind in apps other than courses - logged, not scheduled - low
+- **TD-869** - Log and response leaks of the exc_info / raw-error kind in apps other than courses - logged, not scheduled - low - FIXED (2026-12-15)
 - **TD-870** - Web tests on the born-2003 edge fail from 1 January 2027 - logged, not scheduled - high until live - FIXED (2026-12-14)
-- **TD-871** - Courses app log lines that name an email address - logged, not scheduled - low
-- **TD-873** - Two sponsor-mail log lines still hold a traceback, one with the recipient address - low
+- **TD-871** - Courses app log lines that name an email address - logged, not scheduled - low - FIXED (2026-12-15)
+- **TD-873** - Two sponsor-mail log lines still hold a traceback, one with the recipient address - low - FIXED (2026-12-15)
 - **TD-876** - API tests on the claim age edge fail from 1 January 2028 - logged, not scheduled - low - FIXED (2026-12-14)
 - **TD-877** - The too-young claim test really tests too-old - logged, not scheduled - low - FIXED (2026-12-14)
 - **TD-878** - The a38 wrong-person offer IC comes from the same factory counter as the student - logged, not scheduled - low
@@ -572,9 +572,9 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-890** - Further names in tracked files that may belong to real people, found during TD-887 - FIXED 2026-12-03 (current files only; git history NOT decided; see the "Fixed" and "On hold" lines below)
 - **TD-891** - Semester results: always read the later pages of a multi-page file - low
 - **TD-892** - ERROR log lines hold the error class name only, so Sentry gets no stack trace - low
-- **TD-893** - Two old log lines still write an address - low
-- **TD-894** - notify_contact_submissions prints the text of a database error - low
-- **TD-895** - Old stored invitation send errors keep the raw provider text - low
+- **TD-893** - Two old log lines still write an address - low - FIXED (2026-12-15)
+- **TD-894** - notify_contact_submissions prints the text of a database error - low - FIXED (2026-12-15)
+- **TD-895** - Old stored invitation send errors keep the raw provider text - low - part 2 DONE (2026-12-15), part 1 open
 - **TD-897** - TNB format A address: the last-postcode fallback can take extra lines - low
 - **TD-898** - TNB format A address: more state spellings - low
 - **TD-899** - TNB format A address: a house-number line then a state-word line is read as the postcode line - low
@@ -10750,6 +10750,8 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 ### [TD-842] Management commands print personal data or raw exception text to the job log - medium
 
+**Progress 2026-12-15 (batch 1):** `audit_pathway_ticks.py` now prints the error class only (test in `test_td869_log_leaks.py`). Left OPEN: the rest of step 2 (`emails/sending.py` and `student_reminders.py` recipient lines, `near_miss` keys) and step 3 (`reread_academic_ocr.py`, `rescore_unscored_documents.py`) were not part of this batch.
+
 **Raised 2026-12-02 (lead; the job log is read by more people than the database).** Three steps. **Step 1: DONE** on another branch (misc-td842-log-leaks, head db1281e51, item K): `backfill_admin_seen`, `backfill_invitations`, `grandfather_sponsor_terms`, `import_vircle_csv`, `send_application_nudges`, `send_application_reminders` and `stuck_report` now print ids and class names only. **Step 2 (open):** trace the document and profile commands that MAY print a stored value, `audit_pathway_ticks.py` first (it prints the exception text, `could not read ({e})`, about line 60); in `emails/sending.py` the failed-send warnings log the recipient address (`logger.warning(... to_email ...)` at about lines 96, 143 and 225; the 96 line is the interview mail); check the same in `emails/student_reminders.py` (the send path); and confirm that the `near_miss` keys the income engine builds (`income_engine/str_route.py`, `ic_read_members`) are role keys, not names. **Step 3 (open):** the other re-read commands, `reread_academic_ocr.py` and `rescore_unscored_documents.py`. **Fixed on the semester branch, same kind:** `reextract_offers` prints the error class only; `reextract_documents` (the re-read job) prints ids and presence flags only and the error class only, with tests that a fake name and IC never reach the output. **Notes from the item K review:** `import_vircle_csv` can still crash uncaught (an ugly crash, no leak) on a row with extra cells, a UnicodeDecodeError or a csv.Error. **Fix direction:** one shared helper that prints an exception as its class name, and a test that scans the command folders for `{e}` in a write call.
 
 ### [TD-840] Bill ranges: a named range reads its end month, a numeric range its start - low
@@ -10906,7 +10908,9 @@ SupportingDocChip still web-computed, only in the IncomeProofCard fallback (card
 
 **Logged 2026-12-02. Status: logged, not scheduled. Unassigned.** The line (served as `income_shown.unusable`) shows on the document card in the cockpit documents drawer but not inside the opened document panel. Web only. *(Clean 1)*
 
-### [TD-869] Log and response leaks of the exc_info / raw-error kind in apps other than courses - logged, not scheduled - low
+### [TD-869] Log and response leaks of the exc_info / raw-error kind in apps other than courses - logged, not scheduled - low - FIXED (2026-12-15)
+
+**Fixed 2026-12-15 (batch 1, branch td/batch-1).** Every listed place now logs the row id and the error class name only: no `exc_info`, no `logger.exception`, no `{e}`. Places: after_commit.py, announcements.py, apply_copy_draft.py, assign_draft.py (2), assign_notify.py (4), award_withdrawal.py, award_withdrawal_chain.py (2), report_engine.py (3 log lines). Test: `scholarship/tests/test_td869_log_leaks.py`. Not changed: the `errors` list in report_engine.py holds `str(e)` and reaches the log through `cascade_failure` (the outage alert reads its 402/429 text); a deliberate diagnostic, left for its own call.
 
 **Logged 2026-12-02 (found during the TD-862 sweep; not changed).** Sites seen (the list is not complete): `scholarship/after_commit.py:33`; `scholarship/announcements.py:382`; `scholarship/apply_copy_draft.py:191`; `scholarship/assign_draft.py:95` and `:134`; `scholarship/assign_notify.py:142`, `:183`, `:195`, `:228`; `scholarship/award_withdrawal.py:84`; `scholarship/award_withdrawal_chain.py:440` and `:448`; `reports/report_engine.py:396` and `:441`. Some may already be covered by TD-842 step 3. **Status: logged, not scheduled. Unassigned.**
 
@@ -10918,7 +10922,9 @@ SupportingDocChip still web-computed, only in the IncomeProofCard fallback (card
 
 **Logged 2026-12-02 (survey from TD-843 chunk 1).** `validateIc` accepts ages 15 to 23 by calendar year, so a born-2003 fake IC is rejected from 1 January 2027. Web tests that type one through it and expect acceptance: `AuthGateModal.claim.test.tsx` (about 8 cases; the edge was there before chunk 1) is the only file still open here. `ic-utils.test.ts` and the 2 `profile/page.sections.test.tsx` cases (chunk 1 moved them onto the edge from a born-2006 value) pin their clock to 2026 inside TD-843 chunk 1 (Date only, timers real). One fixed clock in `jest.setup.ts` is not advised (it would freeze `waitFor` and `findBy*` timing for the whole suite); a per-file date pin is small. **Status: logged, not scheduled. Unassigned.**
 
-### [TD-871] Courses app log lines that name an email address - logged, not scheduled - low
+### [TD-871] Courses app log lines that name an email address - logged, not scheduled - low - FIXED (2026-12-15)
+
+**Fixed 2026-12-15 (batch 1, branch td/batch-1).** `staff_archive.py` AUDIT line logs the caller's staff row id; `send_refresh_reminder.py` no longer logs or prints the address. `theme_versions.py` lines 130 and 166: `by_email` is only ever the fixed label `set_organisation_theme` (its one caller), so they were left. The AUDIT line in `views_staff.py` stays (owner ruling).
 
 **Logged 2026-12-02 (found during the TD-862 sweep; a different kind from TD-862, not fixed there).** Some log lines in the courses app write an email address. Known sites: `halatuju_api/apps/courses/staff_archive.py` near line 133; `views_staff.py` near line 192; `management/commands/send_refresh_reminder.py` near line 48. Not yet checked: `theme_versions.py` near lines 130 and 166. **Status: logged, not scheduled. Unassigned.**
 
@@ -10956,7 +10962,9 @@ SupportingDocChip still web-computed, only in the IncomeProofCard fallback (card
 
 **Raised 2026-12-02 (project lead, from the TD-860 review). FIXED 2026-12-02 (not yet run).** Rule (TD-842): a log line holds ids, counts, keys and the exception CLASS name only; a response never carries raw exception text. Every site below now logs `type(exc).__name__` and no `exc_info`. **Fixed (file, what it was, what it is now):** (1) `views_admin.py` `course_data_check`: a warning with the raw error and a traceback, and the HTTP response held `str(e)[:300]`; now the log holds the class and the response `error` is the fixed sentence `The check could not run (<ExceptionClass>).` (same key, same 200; the web does not read the key). (2) `views_admin.py` `_fetch_auth_data`: `logger.exception`; now an ERROR line with the purpose and the class. (3) `views_admin.py` set-password: logged the provider's response body; now the status only. (4) `views_staff.py` staff delete: `logger.exception`; now an ERROR line with the admin id and the class (still 503, same body). (5) `supabase_admin.py`: nine `exc_info=True` lines (read-back, read auth user, rotation, kill temp password, delete auth user, password check twice, password change, sign-out of other sessions) now log the class; the read-back line no longer names the address; four lines that logged `resp.text` (create, rotation, kill, delete) now log the status. (6) `staff_activity_hook.py`, `views/verification.py`: `exc_info=True` replaced by the class. (7) `views/quiz.py` quiz-signal persist and `apps.py` (two startup/retry warnings): logged `%s` / f-string of the exception; now the class. (8) `management/commands/expire_temp_passwords.py`: two `exc_info=True` lines and one `pr.text` line; now class and status. (9) `management/commands/map_course_careers.py`: logged and kept `str(e)`; now the class. (10) `views_admin.py` `_mentor_linked`: `logger.exception` (a traceback) on a failed `end_if_self`; now an ERROR line with the admin id and the class (review round 1). **Left alone, why:** `views/quiz.py` line 94 and `views_stpm_quiz.py` line 159 return `str(e)` of a `ValueError` that `quiz_engine` and `stpm_quiz_engine` raise themselves with fixed messages (an unknown question id, a missing option); the UI needs that text, and it holds no personal data. `supabase_admin._create_supabase_user` (about line 77) names the invitee address in the TD-160 "no user id could be read" warning ON PURPOSE (staff must find that row; `test_invite_uid_readback` asserts it): that is an address, not exception text, so it is for the lead to decide. Management-command output to the console (`backfill_admin_seen` prints an address and the error, `refresh_stpm`, `generate_stpm_headlines`, `scrape_uptvet_syarat`, `validate_stpm_urls`, `set_organisation_theme`, `validate_course_urls._error_kind`): a console for the operator, not a log or a response. **Other apps, for the lead (not changed):** `scholarship/after_commit.py:33`, `scholarship/announcements.py:382`, `scholarship/apply_copy_draft.py:191`, `scholarship/assign_draft.py:95` and `:134`, `scholarship/assign_notify.py:142`, `:183`, `:195` and `:228`, `scholarship/award_withdrawal.py:84`; `reports/report_engine.py:396` and `:441` keep `str(e)` too. Tests: `apps/courses/tests/test_td862_courses_leaks.py`; `test_log_severity.py` now expects the class in the auth-lookup message and no traceback. *(TD-860 review)*
 
-### [TD-873] Two sponsor-mail log lines still hold a traceback, one with the recipient address - low
+### [TD-873] Two sponsor-mail log lines still hold a traceback, one with the recipient address - low - FIXED (2026-12-15)
+
+**Fixed 2026-12-15 (batch 1, branch td/batch-1).** `sponsor_notify.deliver` now goes through `emails/shared._log_send_failure` with a sponsor reference; the 'could not be attempted' line logs the class name only. Tests in `test_td869_log_leaks.py`.
 
 **Raised 2026-12-02 (TD-842 step 3 review round 2). OPEN. Logged, not scheduled.** `apps/scholarship/sponsor_notify.py`: the warning at about line 93 ("Sponsor email ... to ... failed") logs the recipient address with `exc_info=True`; the warning at about line 104 ("could not be attempted") logs with `exc_info=True`. Step 3 changed another line in this file and missed these two. **Fix:** send line 93 through `emails/shared._log_send_failure` with a sponsor reference, and log the exception class name only at line 104; one test in the step 3 style. *(TD-842 step 3 review)*
 
@@ -11113,15 +11121,21 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-03 (Opus review of the combined 3 Dec head; logged, not assigned, not scheduled).** TD-842, TD-860 and TD-862 changed every error log line in the mail modules and the courses app to hold an id and the error class name only. That closed the leak of addresses and raw error text. The cost: these ERROR lines no longer carry a traceback, so an operator (and Sentry) sees the class of the error but not where it came from. Examples: `apps/scholarship/services/decline.py:551` and `:568`, `apps/courses/views_staff.py:157`, `apps/courses/views_admin.py:562`, `apps/courses/supabase_admin.py:247`, `:280`, `:298`, `:384`, and the payment-run mails. This is a deliberate trade-off, not a bug. **Option when someone picks it up:** send the traceback to Sentry only (with its own data scrubbing on), and keep the log line as it is. The owner must decide.
 
-### [TD-893] Two old log lines still write an address - low
+### [TD-893] Two old log lines still write an address - low - FIXED (2026-12-15)
+
+**Fixed 2026-12-15 (batch 1, branch td/batch-1).** `supabase_admin.py` no-user-id warning no longer names the address (there is no row id at that point); `sponsor_notify.py` as TD-873.
 
 **Raised 2026-12-03 (Opus review of the combined 3 Dec head; logged, not assigned, not scheduled).** TD-842, TD-860 and TD-862 did not change these lines, so they still write an email address to the log: `apps/courses/supabase_admin.py:77-79` (a warning that names the invitee address) and `apps/scholarship/sponsor_notify.py:93` (the address and a full traceback; `:104` also logs a traceback). The deliberate AUDIT line at `apps/courses/views_staff.py:192` is not part of this entry (the lead ruled that it stays). **Fix when scheduled:** the same pattern as TD-860: log the row id and the error class name only, and add a test that reads the log.
 
-### [TD-894] notify_contact_submissions prints the text of a database error - low
+### [TD-894] notify_contact_submissions prints the text of a database error - low - FIXED (2026-12-15)
+
+**Fixed 2026-12-15 (batch 1, branch td/batch-1).** It prints the error class name only. Test in `test_td869_log_leaks.py`.
 
 **Raised 2026-12-03 (Opus review of the combined 3 Dec head; logged, not assigned, not scheduled).** `apps/scholarship/management/commands/notify_contact_submissions.py:46` prints `str(e)` of a database error to stdout. The text of a database error can repeat the values of a row, and the job output goes to the Cloud Run log. **Fix when scheduled:** print the error class name only, and add a test.
 
-### [TD-895] Old stored invitation send errors keep the raw provider text - low
+### [TD-895] Old stored invitation send errors keep the raw provider text - low - part 2 DONE (2026-12-15), part 1 open
+
+**Part 2 done 2026-12-15 (batch 1, branch td/batch-1).** Part (2) only: `invitations.purge_expired` now blanks `last_send_error` too (test added). Part (1), the counted clean-up of old rows, is a live write and is NOT done: it still needs the owner's yes. So the entry stays open for part (1).
 
 **Raised 2026-12-03 (Opus review of the combined 3 Dec head; logged, not assigned, not scheduled).** From TD-860 on, a failed invitation stores "Mail could not be sent (ErrorClass)" in `last_send_error`. Rows that failed before that change still hold the raw text from the mail provider, and that text can hold an address. No back-fill was made, and the purge of expired invitations blanks the email and the name but not this field. **A fix is a write to live rows, so it needs the owner's yes.** Two parts when scheduled: (1) a one-off, counted clean-up of the old rows; (2) make the purge blank `last_send_error` too.
 

@@ -436,13 +436,13 @@ def _mail_checkers(pk, checker_ids):
     try:
         row = _model().objects.get(pk=pk)
         send_withdrawal_requested_email(row, list(PartnerAdmin.objects.filter(pk__in=checker_ids).order_by('pk')))
-    except Exception:   # an email must never undo, or appear to undo, a committed request
-        wd.logger.exception('award_withdrawal_chain: request %s saved but the checker email raised', pk)
+    except Exception as exc:   # an email must never undo, or appear to undo, a committed request
+        wd.logger.error('award_withdrawal_chain: request %s saved but the checker email raised (%s)', pk, type(exc).__name__)
 
 
 def _mail_maker(pk):
     from .emails import send_withdrawal_outcome_email
     try:
         send_withdrawal_outcome_email(_model().objects.get(pk=pk))
-    except Exception:   # never undoes the committed decision
-        wd.logger.exception('award_withdrawal_chain: request %s decided but the maker email raised', pk)
+    except Exception as exc:   # never undoes the committed decision
+        wd.logger.error('award_withdrawal_chain: request %s decided but the maker email raised (%s)', pk, type(exc).__name__)

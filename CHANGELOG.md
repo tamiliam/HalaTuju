@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: logs and job output hold no address or name (2026-12-15, branch td/batch-1)
+
+- Log lines and printed job output in the scholarship, reports and courses apps now carry the row id and the error class name only: no `exc_info`, no raw error text, no address (TD-869, TD-871, TD-873, TD-893, TD-894, part of TD-842). The staff-archive AUDIT line logs the staff row id. `purge_expired` also blanks `last_send_error` (TD-895 part 2; cleaning old rows is a live write and is not done). No migration.
+
 ### fix: audit fix sprint 1, part 1.1 (2026-12-14, branch fix/audit-s1-ic-reason)
 
 - The org reject panel on the staff case page loads as its own piece, only on cases that show it, to keep the page under its size limit. Not live.

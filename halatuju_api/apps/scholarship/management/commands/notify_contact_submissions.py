@@ -43,6 +43,6 @@ class Command(BaseCommand):
                     else:
                         failed.append(sid)
         except Exception as e:  # table missing / DB hiccup — never crash the scheduler
-            self.stdout.write(f'contact-submissions notify skipped: {e}')
+            self.stdout.write(f'contact-submissions notify skipped: {type(e).__name__}')
             return
         self.stdout.write(f'Contact submissions emailed={sent} failed={failed}')

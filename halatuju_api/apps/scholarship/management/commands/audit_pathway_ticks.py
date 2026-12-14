@@ -57,7 +57,7 @@ class Command(BaseCommand):
             try:
                 chk = student_offer_check(offer)
             except Exception as e:      # noqa: BLE001 — an audit must never die on one row
-                self.stdout.write(self.style.WARNING(f'  app {app.id}: could not read ({e})'))
+                self.stdout.write(self.style.WARNING(f'  app {app.id}: could not read ({type(e).__name__})'))
                 continue
             now_path, now_inst = chk['pathway'], chk['chosen_institution_status']
             was_path = _legacy_pathway(chk, app)

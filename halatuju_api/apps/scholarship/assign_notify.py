@@ -139,8 +139,8 @@ def send_assignment_emails(event):
                     reviewer_name=getattr(reviewer, 'name', ''),
                     english_only=english_only_email(application),
                 )
-        except Exception:
-            logger.warning('student assigned email failed event=%s', event.id, exc_info=True)
+        except Exception as exc:
+            logger.warning('student assigned email failed event=%s (%s)', event.id, type(exc).__name__)
     return reviewer_ok
 
 
@@ -179,9 +179,9 @@ def send_one(event_id):
     from . import staff_notifications
     try:
         staff_notifications.after_assignment(event.application_id)
-    except Exception:
-        logger.warning('new-note housekeeping failed event=%s app=%s', event_id, event.application_id,
-                       exc_info=True)
+    except Exception as exc:
+        logger.warning('new-note housekeeping failed event=%s app=%s (%s)', event_id, event.application_id,
+                       type(exc).__name__)
     if event.application.assigned_to_id != event.to_admin_id:
         # Reassigned or unassigned before the cron ran: this reviewer no longer has the case, so
         # neither "new applicant" to them nor "your interviewer is ..." to the student. Closed as
@@ -191,9 +191,9 @@ def send_one(event_id):
         return 'stale'
     try:
         reviewer_ok = send_assignment_emails(event)
-    except Exception:  # never raise into the cron: one failed attempt
-        logger.warning('assignment emails failed event=%s attempt=%s', event_id,
-                       event.notify_attempts, exc_info=True)
+    except Exception as exc:  # never raise into the cron: one failed attempt
+        logger.warning('assignment emails failed event=%s attempt=%s (%s)', event_id,
+                       event.notify_attempts, type(exc).__name__)
         if event.notify_attempts >= MAX_ATTEMPTS:
             _finish_notify(event_id, now, FAILED)
             return 'failed'
@@ -225,7 +225,7 @@ def send_pending(limit=BATCH):
     for event_id in ids:
         try:
             counts[send_one(event_id)] += 1
-        except Exception:  # one bad row never stops the batch
-            logger.warning('assignment emails run failed event=%s', event_id, exc_info=True)
+        except Exception as exc:  # one bad row never stops the batch
+            logger.warning('assignment emails run failed event=%s (%s)', event_id, type(exc).__name__)
             counts['error'] += 1
     return counts
