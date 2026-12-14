@@ -76,6 +76,14 @@ const DOC_FACT_BY_TYPE: Record<string, DocFact> = {
   other: 'other',
 }
 
+/**
+ * The document types that carry the academic CHECKS (grades read off a slip, the Checks panel's academic
+ * words, the drawer's academic rows). Not the same list as the `academic` bucket above: it adds the
+ * school-leaving certificate (filed under `additional`) because that one is read for the same checks.
+ * TD-914: lived in the drawer's page file; `lib/` files read it from here.
+ */
+export const ACADEMIC_DOC_TYPES = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
+
 /** Which verification-fact section of the officer's document drawer a doc_type belongs to. */
 export function docTypeToFact(docType: string): DocFact {
   return DOC_FACT_BY_TYPE[docType] ?? 'other'

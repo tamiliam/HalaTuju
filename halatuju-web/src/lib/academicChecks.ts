@@ -17,7 +17,7 @@ import type { AdminApplicantDocument, AdminScholarshipDetail } from '@/lib/admin
 import type { DocChipData } from '@/lib/docChips'
 import { shownName } from '@/lib/incomePanel'
 import { formatNric } from '@/lib/scholarship'
-import { ACADEMIC_DOC_TYPES } from '@/app/admin/scholarship/[id]/view/docChipRow'
+import { ACADEMIC_DOC_TYPES } from '@/lib/docCategory'
 
 /** A grade row the engine named: the subject, the grade entered and the grade on the document. */
 export interface GradePair { subject: string; typed: string; slip: string }

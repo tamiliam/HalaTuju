@@ -93,9 +93,9 @@ def validate(raw):
 
 
 def answers(decision: str, sent: dict, doubt: list) -> dict:
-    """What to store. The web sends an answer for EVERY fact its block showed ('agreed' untouched,
-    'disagreed' tapped). Only facts in BOTH ``sent`` and the server's current in-doubt set (``doubt``)
-    get an answer: an in-doubt fact missing from ``sent`` was not seen by the QC (a stale tab) and gets
+    """What to store. The web sends an answer only for a fact the QC tapped ('disagreed' or 'agreed');
+    an untouched fact sends nothing and nothing is stored for it. Only facts in BOTH ``sent`` and the
+    server's current in-doubt set (``doubt``) get an answer: an in-doubt fact missing from ``sent`` was not seen by the QC (a stale tab) and gets
     none; a sent fact not in doubt is dropped. ``accept`` keeps both answers. A send-back (reopen /
     reject) is not a silent yes: only the explicit 'disagreed' answers."""
     shown = [d['fact'] for d in doubt]
@@ -130,45 +130,11 @@ def record_answers(app, decision: str, taps) -> dict:
 
 
 # ── the numbers ("checked by the QC") ───────────────────────────────────────────────────────────
-def _block() -> dict:
-    return {'in_doubt': 0, 'checked': 0, 'not_checked': 0, 'agreed': 0, 'disagreed': 0,
-            'ai_green_checked': 0, 'ai_wrong_checked': 0, 'ai_right_reviewer_wrong_checked': 0}
-
-
-def _finish_checked(block: dict) -> dict:
-    block['few'] = block['checked'] < audit.FEW_BELOW
-    block['few_ai_green'] = block['ai_green_checked'] < audit.FEW_BELOW
-    return block
-
-
 def walk(ai_verdict_snapshot, officer_verdict):
     """(fact, groups, answer or None) for each in-doubt fact of one recorded verdict."""
     given = stored(officer_verdict) or {}
     for d in in_doubt(ai_verdict_snapshot, officer_verdict):
         yield d['fact'], d['groups'], given.get(d['fact'])
-
-
-def qc_checked_counts(decided_records) -> dict:
-    """The "checked by the QC" counts over ``(snapshot, officer_verdict, ...)`` records:
-    ``{total: block, facts: {fact: block}}``. An in-doubt fact with no stored answer (no QC decision
-    yet, a send-back without a tap, or a QC decision from before LL2b) is ``not_checked``.
-    For a group-1 fact (AI green, reviewer fail): QC agreed with the reviewer = ``ai_wrong_checked``;
-    QC disagreed = ``ai_right_reviewer_wrong_checked``."""
-    total, facts = _block(), {f: _block() for f in audit.FACTS}
-    for record_ in decided_records:
-        for fact, groups, answer in walk(record_[0], record_[1]):
-            for block in (total, facts[fact]):
-                block['in_doubt'] += 1
-                if answer is None:
-                    block['not_checked'] += 1
-                    continue
-                block['checked'] += 1
-                block[answer] += 1
-                if AI_GREEN_REVIEWER_FAIL in groups:
-                    block['ai_green_checked'] += 1
-                    block['ai_wrong_checked' if answer == AGREED
-                          else 'ai_right_reviewer_wrong_checked'] += 1
-    return {'total': _finish_checked(total), 'facts': {f: _finish_checked(b) for f, b in facts.items()}}
 
 
 def reviewer_counts(ai_verdict_snapshot, officer_verdict) -> tuple:

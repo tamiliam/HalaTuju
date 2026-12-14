@@ -14,8 +14,6 @@ import { DocChip } from '@/components/DocChip'
 
 import type { T } from './shared'
 
-export const ACADEMIC_DOC_TYPES = ['results_slip', 'higher_results', 'semester_result', 'school_leaving_cert']
-
 /** What a document with no served chip pill shows: a grey "Unread" pill and no chips.
  *  owner pick s9b = a; flip here. */
 export const NO_CHIPS_PILL: ChipPillWord = 'unread'

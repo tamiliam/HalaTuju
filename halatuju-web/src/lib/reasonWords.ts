@@ -7,7 +7,7 @@
  * `/admin/scholarship/[id]` paid for words that only an opened document shows. Import this only from the panel.
  */
 import { INCOME_DOC_TYPES } from '@/lib/incomeChecks'
-import { ACADEMIC_DOC_TYPES } from '@/app/admin/scholarship/[id]/view/docChipRow'
+import { ACADEMIC_DOC_TYPES } from '@/lib/docCategory'
 
 /** FIXED reason words per chip key + served reason code -> i18n key, so a raw engine word is never
  *  shown. Chip Sprint 2 fills the bill words (owner 2026-11-28); the family sprints add theirs. */

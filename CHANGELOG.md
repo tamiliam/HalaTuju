@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 
 - Log lines and printed job output in the scholarship, reports and courses apps now carry the row id and the error class name only: no `exc_info`, no raw error text, no address (TD-869, TD-871, TD-873, TD-893, TD-894, part of TD-842). The staff-archive AUDIT line logs the staff row id. The report engine's per-model error text (log line and 503 body) now holds the error class name, status code and fixed outage words only (`_safe_reason`); the outage alert is unchanged. Tests added for this and for the `audit_pathway_ticks` print (TD-842). `purge_expired` also blanks `last_send_error` (TD-895 part 2; cleaning old rows is a live write and is not done). No migration.
 
+### refactor: debt batch 2, five low items (2026-12-15, branch td/batch-2, not live)
+
+- TD-738 and TD-777: the unused `qc_checked_counts` is deleted and the `answers` docstring is corrected. TD-789: `RESULTS_FIELDS` is typed to the draft's fields, with a type-only check that fails the build on a misspelt name. TD-914: `ACADEMIC_DOC_TYPES` moved from a page file to `src/lib/docCategory.ts`. TD-1071: two over-long test files split, moves only (130 test ids unchanged). No change in what anyone sees.
+
 ### fix: audit fix sprint 1, part 1.1 (2026-12-14, branch fix/audit-s1-ic-reason)
 
 - The org reject panel on the staff case page loads as its own piece, only on cases that show it, to keep the page under its size limit. Not live.
