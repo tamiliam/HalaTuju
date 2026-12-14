@@ -303,9 +303,8 @@ describe('identity section', () => {
   })
 
   describe('with a valid-by-age IC typed in', () => {
-    // TD-870 edge: validateIc takes the age from new Date().getFullYear(). The fake IC below is
-    // born 2003 (age 23 in 2026), so pin the clock to 2026 or these two cases would start to fail
-    // on 1 January 2027. Only Date is faked: every timer stays real, so waitFor and the async
+    // validateIc works the age out from today. The fake IC below is born 2003, so pin the clock or
+    // these two cases would start to fail on 3 March 2029, its 26th birthday. Only Date is faked: every timer stays real, so waitFor and the async
     // save keep working.
     beforeAll(() => {
       jest.useFakeTimers({

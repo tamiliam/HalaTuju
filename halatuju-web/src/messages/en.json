@@ -3330,7 +3330,7 @@
     "nricRequired": "NRIC is required",
     "invalidNricFormat": "Invalid NRIC format",
     "invalidNricDate": "Invalid NRIC: date portion is not valid",
-    "nricAgeRange": "IC number must belong to a student aged 15–23",
+    "nricAgeRange": "IC number must belong to a student aged 15–25",
     "invalidStateCode": "Invalid state code in IC number",
     "emailRequired": "Email is required",
     "profileNotFound": "Profile not found",

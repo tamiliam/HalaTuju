@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: the oldest age to open an account is 25, by the birthday (2026-12-14, branch fix/audit-s1-age, not live)
+
+- A student may open an account, or change the IC number, until the day before the 26th birthday (it was 23, by calendar year); the lower limit stays 15 by calendar year. The century comes from today's date in Malaysia, so a person born in 2012 is never read as born in 1912. The same rule on web and server, held to one table of cases; the message says 15-25 in en, ms and ta; the 25 real-looking IC numbers in the claim tests are fakes now (TD-870, TD-876, TD-877, part of TD-843). An IC with a day that does not exist (30 February) is now refused by the server too, as the web already did. Must be live before 1 January 2027.
+
 ### docs: monthly audit 14 (2026-12-14, documents only, branch docs/audit-2026-12)
 
 - Two fix sprints are planned from the audit's ranking and the owner's answers: `docs/plans/2026-12-14-audit-fix-sprints.md`. Sprint 1: our own mistake must not stop an honest student (first case 1225, the refused IC PDF; the age rule must be live before 1 January 2027). Sprint 2: an honest answer is never a dead end, and what we hold is counted. Nothing in them is built yet.

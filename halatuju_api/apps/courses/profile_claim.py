@@ -40,6 +40,7 @@ from django.utils.dateparse import parse_datetime
 from halatuju.middleware.supabase_auth import is_staff_or_sponsor_sub
 from halatuju.throttling import take_slot
 
+from .ic_age import BAD_DATE, age_refusal
 from .models import ProfileClaimEvent, ProfileLoginAlias, StudentProfile
 
 logger = logging.getLogger(__name__)
@@ -180,24 +181,22 @@ def claim_channels(profile):
     return channels
 
 
-# ── NRIC validation (moved here verbatim from the view) ─────────────────────────────────────
-def validate_nric(nric):
-    """The message to refuse `nric` with, or '' when it is usable. Same rules, same words, as
-    before — `/profile` and `/scholarship/apply` read only the 400."""
+# ── NRIC validation ─────────────────────────────────────────────────────────────────────────
+def validate_nric(nric, today=None):
+    """The message to refuse `nric` with, or '' when it is usable. `/profile` and
+    `/scholarship/apply` read only the 400. The age rule lives in `ic_age.py`; `today` is for
+    tests, and is the Malaysian date when not given."""
     import re
-    from datetime import date
 
     if not nric:
         return 'NRIC is required'
     if not re.match(r'^\d{6}-\d{2}-\d{4}$', nric):
         return 'Invalid NRIC format'
-    yy, mm, dd = int(nric[:2]), int(nric[2:4]), int(nric[4:6])
-    if not (1 <= mm <= 12 and 1 <= dd <= 31):
+    refusal = age_refusal(nric[:6], today)
+    if refusal == BAD_DATE:
         return 'Invalid NRIC: date portion is not valid'
-    year = 2000 + yy if yy <= 11 else 1900 + yy
-    age = date.today().year - year
-    if not (15 <= age <= 23):
-        return 'IC number must belong to a student aged 15-23'
+    if refusal:
+        return 'IC number must belong to a student aged 15-25'
     if nric[7:9] not in VALID_STATE_CODES:
         return 'Invalid state code in IC number'
     return ''

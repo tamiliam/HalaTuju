@@ -63,8 +63,7 @@ jest.mock('@/lib/auth-context', () => ({
 
 const mockApi = api as jest.Mocked<typeof api>
 
-// TD-870: `IC` is born 2003 and validateIc allows ages 15-23 by calendar year, so from 1 Jan 2027
-// it is refused. Fix ONLY the Date (every timer stays real, so waitFor/findBy cannot hang).
+// `IC` is born 2003 and validateIc allows an age up to 25, so from 3 March 2029 it is refused. Fix ONLY the Date (every timer stays real, so waitFor/findBy cannot hang).
 beforeAll(() => {
   jest.useFakeTimers({
     now: new Date('2026-06-15T12:00:00'),
