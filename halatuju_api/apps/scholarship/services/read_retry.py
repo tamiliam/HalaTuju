@@ -34,7 +34,8 @@ again by the sweep; and a Vision failure of our own stops the batch, as a Gemini
 
 Audit fix 1.1b step 2: an IC our PDF renderer was too busy to draw (`pdf_render_busy`) is one of those ICs, with two
 differences. It does not stop the batch (it says nothing about Google, and no paid call was made), and once its 72
-hours are over `settle_busy_ics` ends the wait: the file itself may be what the renderer cannot finish.
+hours are over `settle_busy_ics` ends the wait: the file itself may be what the renderer cannot finish. That holds
+too when its re-read was killed or crashed: the row keeps a mark that it began as busy (`BEGAN_BUSY`).
 """
 import logging
 from datetime import timedelta
@@ -65,6 +66,12 @@ SERVICE_RETRY_WINDOW = timedelta(hours=72)
 #: Epoch seconds (a number, so the database compares it as one on SQLite and Postgres alike). Defined in
 #: `read_errors` (A2.8a) so Check 2's hold reads the same window.
 RETRY_UNTIL = SERVICE_RETRY_UNTIL
+#: In an IC's `vision_fields`, stamped with the sweep's marker before a re-read: the IC was `pdf_render_busy`. The
+#: marker replaces that code, and only an IC that began so may settle. It means something only beside a marker; a row
+#: stamped before this was kept has none, and is left alone.
+BEGAN_BUSY = 'ic_reread_began_busy'
+#: How long after its stamp a marked read may still be running. One sweep request lives 300 seconds at most.
+REREAD_MARGIN = timedelta(hours=1)
 
 
 def service_error_documents(limit):
@@ -126,6 +133,8 @@ def _unread_ics(now, limit, taken):
 def settle_busy_ics() -> int:
     """End the wait of live ICs of open cases still `pdf_render_busy` after the window `_unread_ics` gives them: the
     row becomes `pdf_gate_refused`, a fault of the file, so the student is asked for another. Returns how many.
+    So does one that BEGAN busy (`BEGAN_BUSY`) and whose re-read crashed, or was killed over `REREAD_MARGIN` ago:
+    it is settled, never read again. PDFs only: nothing else can be busy.
 
     The last word is one UPDATE on the document's own columns, with no join: a read, a marker or a replacement that
     lands after the look is checked again by the database and keeps its row. Any other error, a Google outage above
@@ -133,9 +142,16 @@ def settle_busy_ics() -> int:
     question the busy upload closed is asked again (`_ask_again`). Never raises: the sweep must still run."""
     try:
         from .decline import CASE_CLOSED_STATES
+        from .reprocess_sweep import REPROCESS_ATTEMPTED
+        now = timezone.now()
+        unfinished = Q(vision_fields__has_key=BEGAN_BUSY) & (
+            Q(vision_error='reprocess_failed')
+            | Q(vision_error=REPROCESS_ATTEMPTED, vision_run_at__lt=now - REREAD_MARGIN))
         busy = (ApplicantDocument.objects
-                .filter(doc_type__in=('ic', 'parent_ic'), superseded_at__isnull=True, vision_error=PDF_RENDER_BUSY,
-                        vision_nric='', vision_name='', uploaded_at__lt=timezone.now() - SERVICE_RETRY_WINDOW)
+                .filter(Q(vision_error=PDF_RENDER_BUSY) | unfinished,
+                        doc_type__in=('ic', 'parent_ic'), superseded_at__isnull=True,
+                        content_type__istartswith='application/pdf',
+                        vision_nric='', vision_name='', uploaded_at__lt=now - SERVICE_RETRY_WINDOW)
                 .exclude(read_state='pending'))        # the read queue still owns it
         ids = list(busy.exclude(application__status__in=CASE_CLOSED_STATES).values_list('pk', flat=True))
         settled = busy.filter(pk__in=ids).update(vision_error=PDF_GATE_REFUSED) if ids else 0
@@ -324,10 +340,13 @@ def _reread_ic(doc):
     error while it is still owed, else the read's own error ('' when it recovered).
 
     An IC that read NOTHING also carries the marker of ``reprocess_sweep`` while it is read: a read that kills
-    the process leaves it there, and ``_unread_ics`` does not pick it again."""
+    the process leaves it there, and ``_unread_ics`` does not pick it again. ``BEGAN_BUSY`` is stamped with it, or
+    taken off: a crashed re-read of a busy IC is still one; an IC that failed at Google since is not."""
     from ..vision import run_vision_for_document
     from .reprocess_sweep import REPROCESS_ATTEMPTED
     before = doc.vision_error if not (doc.vision_name or doc.vision_nric) else ''
+    held = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
+    busy = before == PDF_RENDER_BUSY or (before == 'reprocess_failed' and BEGAN_BUSY in held)
 
     def unmark(error):
         if before and ApplicantDocument.objects.filter(
@@ -336,14 +355,18 @@ def _reread_ic(doc):
     doc.vision_run_at = timezone.now()
     if before:
         doc.vision_error = REPROCESS_ATTEMPTED
-    doc.save(update_fields=['vision_run_at', 'vision_error'] if before else ['vision_run_at'])
+    stamped = ['vision_run_at', 'vision_error'] if before else ['vision_run_at']
+    if busy != (BEGAN_BUSY in held):
+        doc.vision_fields = {k: v for k, v in held.items() if k != BEGAN_BUSY} | ({BEGAN_BUSY: True} if busy else {})
+        stamped.append('vision_fields')
+    doc.save(update_fields=stamped)
     try:
         result = run_vision_for_document(doc)
     except Exception:
         unmark('reprocess_failed')
         raise
     unmark(before)
-    if before == PDF_RENDER_BUSY and doc.vision_error != PDF_RENDER_BUSY:
+    if busy and doc.vision_error != PDF_RENDER_BUSY:
         _ask_again(doc)
     vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     return vf.get(IC_SECOND_OPINION_ERROR) or result.get('error') or ''
