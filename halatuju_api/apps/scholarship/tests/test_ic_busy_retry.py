@@ -291,6 +291,30 @@ class AReReadThatNeverFinished(_Busy):
         self.reread(doc, SystemExit)
         self.assertEqual(doc.vision_fields['authenticity'], {'made': 'up'})
 
+    def test_the_stamp_writes_only_its_own_columns_and_a_removed_file_is_not_read(self):
+        """The stamp before the read: a column it has nothing to say about keeps what landed after the sweep's look."""
+        good = self.busy(vision_error='', vision_name='ANIS A/P RAMAN')         # read before: only its time is stamped
+        ApplicantDocument.objects.filter(pk=good.pk).update(vision_error='landed since', vision_fields={'landed': 1})
+        seen = []
+
+        def look(_doc):
+            row = ApplicantDocument.objects.get(pk=good.pk)
+            seen.append((row.vision_error, row.vision_fields, row.vision_run_at > timezone.now() - timedelta(minutes=5)))
+            return {}
+        with mock.patch('apps.scholarship.vision.run_vision_for_document', side_effect=look) as read:
+            read_retry._reread(good)
+            self.assertEqual(seen, [('landed since', {'landed': 1}, True)])
+            for kw in ({'doc_type': 'ic'}, {'doc_type': 'parent_ic'}):
+                gone = self.busy(**kw)
+                ApplicantDocument.objects.filter(pk=gone.pk).delete()
+                self.assertIsNone(read_retry._reread(gone))
+            self.assertEqual(read.call_count, 1)
+        slip = create_document(self.app, 'salary_slip', vision_fields={'error': 'x'})
+        ApplicantDocument.objects.filter(pk=slip.pk).delete()
+        with mock.patch('apps.scholarship.reextract.reextract_document') as read:
+            self.assertIsNone(read_retry._reread(slip))
+        read.assert_not_called()
+
 
 class AnOpenQuestion(_Busy):
     """A question waits for a busy IC; until 2026-12-14 the upload closed it at once, as a Google outage still does

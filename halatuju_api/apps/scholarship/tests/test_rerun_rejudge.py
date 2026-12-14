@@ -2,7 +2,7 @@
 
 Before this, Re-run re-read one document (a replaced one too) but never judged the slot again, so a
 replaced copy a reader fix now reads BETTER than the live copy stayed in Old / Replaced. Now
-``AdminRunVisionView`` asks ``upload_read.rejudge_after_rerun`` after a successful read: the upload's
+``AdminRunVisionView`` asks ``rerun_rejudge.rejudge_after_rerun`` after a successful read: the upload's
 own keep-better rule (``promotion.should_promote``), against the live copy of the copy's OWN exact slot
 as it is now, promoted through ``slot_writes.promote_into_slot``. The stored ``read_plan`` stale ids
 are never used (fix round: they can name another member's, request's or application's copy). Fake
@@ -20,12 +20,13 @@ from apps.scholarship import promotion
 from apps.scholarship.family import DECIDED_STATUSES
 from apps.scholarship.income_engine import str_this_year
 from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.rerun_rejudge import _RESLOT_FROM_TYPES, _str_names_a_stranger, rejudge_after_rerun
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, create_document, make_admin, make_application, make_cohort, make_student,
 )
 from apps.scholarship.tests.test_reslot_income_doc import _EPF_TEXT, _PAYSLIP_TEXT
 from apps.scholarship.tests.test_reslot_income_doc import _Doc as _ReslotDoc
-from apps.scholarship.upload_read import _RESLOT_FROM_TYPES, _str_names_a_stranger, _usable, rejudge_after_rerun
+from apps.scholarship.upload_read import _usable
 from apps.scholarship.views import _reslot_income_doc
 
 APPS = '/api/v1/admin/scholarship/applications/'
@@ -893,7 +894,7 @@ class ACopyTheUploadsHeicFixWouldReadIsLeftAlone(_Slot):
 class ALiveCopyAndADecidedCaseAreAnsweredAsBefore(_Slot):
 
     def test_re_run_on_the_live_copy_never_re_judges(self):
-        with patch('apps.scholarship.upload_read.rejudge_after_rerun') as rejudge:
+        with patch('apps.scholarship.rerun_rejudge.rejudge_after_rerun') as rejudge:
             r = self._rerun(self.live, DASHBOARD)
         self.assertEqual(r.status_code, 200)
         rejudge.assert_not_called()
@@ -936,7 +937,7 @@ class NothingStudentFacingBeyondTheSwap(_Slot):
         kept = create_document(self.app, 'ic', storage_path='test/ic/kept', content_type='image/jpeg',
                                superseded_at=timezone.now())
         with patch('apps.scholarship.promotion.should_promote', return_value=True), \
-                patch('apps.scholarship.upload_read._align_name_after_promotion') as align:
+                patch('apps.scholarship.rerun_rejudge._align_name_after_promotion') as align:
             self.assertTrue(rejudge_after_rerun(kept))
         align.assert_called_once()
         self.assertEqual(ApplicantDocument.objects.get(pk=live.pk).superseded_by_id, kept.id)

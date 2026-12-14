@@ -55,7 +55,7 @@ class AdminRunVisionView(_AdminBase):
         # copy is answered exactly as before. The re-judge never raises (a failure is logged and the
         # slot left as it was); only a swap changes the row this answers with.
         if doc.superseded_at is not None:
-            from ..upload_read import rejudge_after_rerun
+            from ..rerun_rejudge import rejudge_after_rerun
             if rejudge_after_rerun(doc):
                 doc.refresh_from_db()
         # Chip standard S1: the OFFICER's payload (officer chips, and the officer-only fields), the same

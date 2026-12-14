@@ -10,7 +10,7 @@ from django.db import transaction
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests import test_ic_busy_end_to_end as walk      # the module: its test classes stay there
 
-STRANGER, STRANGER_NRIC = 'LETCHUMI A/P GOPAL', '000202-14-6004'
+STRANGER, STRANGER_NRIC = 'LETCHUMI A/P GOPAL', '000101-14-6004'
 A_STRANGERS = walk._reads(STRANGER, STRANGER_NRIC)
 
 

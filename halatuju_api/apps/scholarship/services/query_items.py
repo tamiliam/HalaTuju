@@ -18,7 +18,7 @@ A private item (a parent's death or status, guardianship, income, STR, a sibling
 every reviewer-typed item read as the plain `TEAM_QUESTION` title: an email can be read by
 someone else in the family. The full title stays in the Action Centre, behind the sign-in.
 """
-from .query_item_titles import GENERIC, IC_PDF_TITLES, PLACEHOLDER_FREE, SENSITIVE_CODES, TEAM_QUESTION, TITLES
+from .query_item_titles import GENERIC, PLACEHOLDER_FREE, SENSITIVE_CODES, TEAM_QUESTION, TITLES
 
 _LANG_INDEX = {'en': 0, 'ms': 1, 'ta': 2}
 
@@ -52,7 +52,9 @@ def item_title(item, lang='en'):
         return TEAM_QUESTION[idx]
     row = TITLES.get(item.code)
     if item.code == 'ic_unreadable':
-        row = IC_PDF_TITLES.get(_ic_error(item), row)      # audit fix 1.1c: the true reason, never "a clearer IC"
+        # Audit fix 1.1c: the true reason a PDF IC could not be opened, never "a clearer IC". Lazy, as `_ic_error` is.
+        from ..help_verdict import IC_PDF_VERDICTS
+        row = TITLES.get(IC_PDF_VERDICTS.get(_ic_error(item)), row)
     if row is None:
         return GENERIC[idx]
     title = row[idx]

@@ -12,7 +12,7 @@ from apps.scholarship import help_engine
 from apps.scholarship.help_verdict import IC_PDF_VERDICTS, ic_pdf_verdict, verdict_for_document
 from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_PASSWORD, PDF_RENDER_BUSY
 from apps.scholarship.services import query_items
-from apps.scholarship.services.query_item_titles import IC_PDF_TITLES, TITLES
+from apps.scholarship.services.query_item_titles import TITLES
 
 CODES = (PDF_PASSWORD, PDF_GATE_REFUSED, PDF_RENDER_BUSY)
 BLAME = ('blurry', 'unclear', 'clearer', 'dark', 'jelas yang lebih', 'kabur')
@@ -72,13 +72,14 @@ class TheEmailTitle(SimpleTestCase):
             for idx, lang in enumerate(('en', 'ms', 'ta')):
                 with self.subTest(code=code, lang=lang):
                     title = self._title(code, lang)
-                    self.assertEqual(title, IC_PDF_TITLES[code][idx])
+                    self.assertEqual(title, TITLES[IC_PDF_VERDICTS[code]][idx])
                     self.assertNotEqual(title, TITLES['ic_unreadable'][idx])
                     self.assertTrue(title.strip())
         for code in CODES[:2]:
-            self.assertIn('clear photo', IC_PDF_TITLES[code][0])
-        self.assertIn('try again by ourselves', IC_PDF_TITLES[PDF_RENDER_BUSY][0])
-        self.assertFalse([w for w in BLAME if w in ' '.join(IC_PDF_TITLES[PDF_RENDER_BUSY]).lower()])
+            self.assertIn('photo of your IC', self._title(code, 'en'))
+        self.assertIn('read it ourselves', self._title(PDF_RENDER_BUSY, 'en'))
+        for code in CODES:
+            self.assertFalse([w for w in BLAME if w in ' '.join(TITLES[IC_PDF_VERDICTS[code]]).lower()])
 
     def test_every_other_case_keeps_todays_title(self):
         for error in ('Bad image data.', '', 'quota'):

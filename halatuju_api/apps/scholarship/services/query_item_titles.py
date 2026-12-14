@@ -5,8 +5,8 @@ The Action Centre paints these from `halatuju-web/src/messages/{en,ms,ta}.json`
 email reads this copy. `tests/test_query_email_items.py` pins it to the message files (drift fails
 the build). Titles only: no description, no document content.
 
-Four titles carry a household-member / results-kind placeholder in the app. The email has no
-member or kind words in Python, so those four read as the placeholder-free form below.
+A few titles carry a household-member / results-kind placeholder in the app (`PLACEHOLDER_FREE`). The email
+has no member or kind words in Python, so those read as the placeholder-free form below.
 """
 
 TITLES = {
@@ -18,6 +18,19 @@ TITLES = {
         'Re-upload a clearer IC',
         'Muat naik semula IC yang lebih jelas',
         'தெளிவான அடையாள அட்டையை மீண்டும் பதிவேற்றவும்'),
+    # Audit fix 1.1c: what `ic_unreadable` is called when the IC is a PDF we could not open (`query_items.item_title`).
+    'ic_pdf_locked': (
+        'Send a photo of your IC instead',
+        'Hantar gambar IC anda sebagai ganti',
+        'அதற்குப் பதிலாக உங்கள் அடையாள அட்டைப் புகைப்படத்தை அனுப்புங்கள்'),
+    'ic_pdf_refused': (
+        'Send a photo of your IC instead',
+        'Hantar gambar IC anda sebagai ganti',
+        'அதற்குப் பதிலாக உங்கள் அடையாள அட்டைப் புகைப்படத்தை அனுப்புங்கள்'),
+    'ic_pdf_busy': (
+        'We have your IC and will read it ourselves',
+        'Kami ada IC anda dan akan membacanya sendiri',
+        'உங்கள் அடையாள அட்டை எங்களிடம் உள்ளது; நாங்களே படிப்போம்'),
     'nric_mismatch': (
         'Check your IC number',
         'Semak nombor IC anda',
@@ -74,6 +87,19 @@ TITLES = {
         'Upload a clearer IC photo for a family member',
         'Muat naik gambar KP ahli keluarga yang lebih jelas',
         'குடும்ப உறுப்பினரின் அடையாள அட்டையின் தெளிவான படத்தைப் பதிவேற்றவும்'),
+    # The app's words for an earner's IC PDF (it names the member). Private, so an email never shows them.
+    'earner_ic_pdf_locked': (
+        'Send a photo of the IC for a family member',
+        'Hantar gambar IC ahli keluarga',
+        'குடும்ப உறுப்பினரின் அடையாள அட்டைப் புகைப்படத்தை அனுப்புங்கள்'),
+    'earner_ic_pdf_refused': (
+        'Send a photo of the IC for a family member',
+        'Hantar gambar IC ahli keluarga',
+        'குடும்ப உறுப்பினரின் அடையாள அட்டைப் புகைப்படத்தை அனுப்புங்கள்'),
+    'earner_ic_pdf_busy': (
+        "We have a family member's IC and will read it ourselves",
+        'Kami ada IC ahli keluarga dan akan membacanya sendiri',
+        'குடும்ப உறுப்பினரின் அடையாள அட்டை எங்களிடம் உள்ளது; நாங்களே படிப்போம்'),
     'birth_cert_missing': (
         'Upload your birth certificate',
         'Muat naik sijil kelahiran anda',
@@ -404,26 +430,10 @@ TITLES = {
         'உங்கள் STPM, மெட்ரிகுலேஷன், அசாசி அல்லது டிப்ளோமா முடிவுகளைப் பதிவுசெய்து பதிவேற்றவும்'),
 }
 
-# Audit fix 1.1c: the title of `ic_unreadable` when the student's IC is a PDF we could not draw, by the closed code in
-# the IC's `vision_error` (`pdf_render_reason`). Never "a clearer IC": the photo was not the problem. Every other
-# `ic_unreadable` keeps the title in TITLES.
-IC_PDF_TITLES = {
-    'pdf_password': (
-        'Send a clear photo of your IC, or the file without its password',
-        'Hantar gambar IC yang jelas, atau fail tanpa kata laluan',
-        'தெளிவான அடையாள அட்டைப் புகைப்படத்தையோ, கடவுச்சொல் இல்லாத கோப்பையோ பதிவேற்றவும்'),
-    'pdf_gate_refused': (
-        'We could not open your IC file: please send a clear photo of the IC in its place',
-        'Kami tidak dapat membuka fail IC anda: sila hantar gambar IC yang jelas sebagai ganti',
-        'உங்கள் அடையாள அட்டைக் கோப்பை எங்களால் திறக்க முடியவில்லை; அதற்குப் பதிலாக தெளிவான புகைப்படத்தைப் பதிவேற்றவும்'),
-    'pdf_render_busy': (
-        'We have not read your IC yet; we will try again by ourselves',
-        'Kami belum membaca IC anda; kami akan cuba lagi sendiri',
-        'உங்கள் அடையாள அட்டையை நாங்கள் இன்னும் படிக்கவில்லை; நாங்களே மீண்டும் முயல்வோம்'),
-}
-
 # The app title has a {placeholder}: this module holds the placeholder-free form instead.
-PLACEHOLDER_FREE = frozenset(('earner_ic_missing', 'earner_ic_unreadable', 'father_patronymic_mismatch', 'higher_results_requested'))
+PLACEHOLDER_FREE = frozenset((
+    'earner_ic_missing', 'earner_ic_unreadable', 'earner_ic_pdf_locked', 'earner_ic_pdf_refused', 'earner_ic_pdf_busy',
+    'father_patronymic_mismatch', 'higher_results_requested'))
 
 # Any code not above (an unknown or future code): never a raw key, never a blank line.
 GENERIC = (
@@ -455,6 +465,7 @@ SENSITIVE_CODES = frozenset((
     'sibling_tertiary_funding', 'sibling_school_detail',
     # Review round: the same families, closed off (STR, EPF, an earner's IC, household spending).
     'str_needs_recipient_ic', 'earner_ic_missing', 'earner_ic_unreadable',
+    'earner_ic_pdf_locked', 'earner_ic_pdf_refused', 'earner_ic_pdf_busy',
     'epf_statement_missing', 'father_epf_missing', 'mother_epf_missing', 'guardian_epf_missing',
     'brother_epf_missing', 'sister_epf_missing',
     'father_ic_for_str_missing', 'mother_ic_for_str_missing', 'guardian_ic_for_str_missing',

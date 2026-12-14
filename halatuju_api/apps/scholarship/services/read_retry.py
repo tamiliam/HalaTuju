@@ -357,12 +357,6 @@ def approval_cursor_save(reached, stopped):
         logger.exception('approval cursor not saved; the next run restarts at the oldest')
 
 
-def _stamp(doc, fields) -> bool:
-    """Write ``fields`` of ``doc`` before its paid read. False when the row is gone: the student removed the document
-    after the sweep picked it, so it must not be read. An UPDATE, so the check and the write are one step."""
-    return bool(ApplicantDocument.objects.filter(pk=doc.pk).update(**{f: getattr(doc, f) for f in fields}))
-
-
 def _reread_ic(doc):
     """TD-390: re-run the MyKad read (Vision OCR + the second opinion). Stamps the run time BEFORE
     reading so a killed read moves to the back of the queue; `vision.run_vision_for_document` never
@@ -387,11 +381,14 @@ def _reread_ic(doc):
     doc.vision_run_at = timezone.now()
     if before:
         doc.vision_error = REPROCESS_ATTEMPTED
-    stamped = ['vision_run_at', 'vision_error'] if before else ['vision_run_at']
-    if busy != (BEGAN_BUSY in held):
+    remark = busy != (BEGAN_BUSY in held)
+    if remark:
         doc.vision_fields = {k: v for k, v in held.items() if k != BEGAN_BUSY} | ({BEGAN_BUSY: True} if busy else {})
-        stamped.append('vision_fields')
-    if not _stamp(doc, stamped):
+    # One UPDATE, so "is the row still there" and the stamp are one step: no row means the student removed the document
+    # after the sweep picked it, and it must not be read. A column with nothing to stamp keeps its value (``F``).
+    if not ApplicantDocument.objects.filter(pk=doc.pk).update(
+            vision_run_at=doc.vision_run_at, vision_error=doc.vision_error if before else F('vision_error'),
+            vision_fields=doc.vision_fields if remark else F('vision_fields')):
         return None
     try:
         result = run_vision_for_document(doc)
@@ -413,8 +410,8 @@ def _reread(doc):
     until = doc.vision_fields.get(RETRY_UNTIL) or int((now + SERVICE_RETRY_WINDOW).timestamp())
     doc.vision_fields = {**doc.vision_fields, RETRY_UNTIL: until, APPROVAL_TRIED: int(now.timestamp())}
     doc.vision_fields_run_at = now
-    if not _stamp(doc, ['vision_fields', 'vision_fields_run_at']):
-        return None
+    if not ApplicantDocument.objects.filter(pk=doc.pk).update(vision_fields=doc.vision_fields, vision_fields_run_at=now):
+        return None                     # removed since it was picked: not read (as in `_reread_ic`)
     # A2.8a review: a kept-out copy's re-read runs the upload read's reslot step too; a live deferred copy
     # and an approval re-read are not reslotted (re-check), as before.
     reextract_document(doc, reslot=doc.superseded_at is not None)

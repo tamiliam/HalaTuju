@@ -165,7 +165,7 @@ class WhoseQuestion(_Questions):
     def test_a_busy_father_does_not_hold_the_mothers_question(self):
         app, docs = self._parents(mother='Bad image data.', father=PDF_RENDER_BUSY)
         self.assertEqual(self._item(app), ('open', ['mother']))                 # asked, and only about her
-        self._read(docs['mother'], _card('DEVI A/P MANI', '000202-14-2222'))
+        self._read(docs['mother'], _card('DEVI A/P MANI', '000101-14-2222'))
         self._sync(app)
         self.assertEqual(self._item(app), ('resolved', ['mother']))             # and closed, while his is still busy
         docs['father'].refresh_from_db()
@@ -180,7 +180,7 @@ class WhoseQuestion(_Questions):
 
     def test_a_question_about_both_waits_for_the_busy_one(self):
         app, docs = self._parents(mother='Bad image data.', father=PDF_RENDER_BUSY, item=['father', 'mother'])
-        self._read(docs['mother'], _card('DEVI A/P MANI', '000202-14-2222'))
+        self._read(docs['mother'], _card('DEVI A/P MANI', '000101-14-2222'))
         self._sync(app)
         self.assertEqual(self._item(app)[0], 'open')
         self._read(docs['father'], CARDS['parent_ic'])

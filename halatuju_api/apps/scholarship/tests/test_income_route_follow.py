@@ -367,12 +367,12 @@ class TestHookPoints(TestCase):
         hook.assert_called_once_with(app, 'parent_ic')
 
     def test_re_run_promotion(self):
-        from apps.scholarship import upload_read
+        from apps.scholarship import rerun_rejudge
         app = make_application('profile_complete', income_route='str')
         doc = create_document(application=app, doc_type='str', storage_path='p/str.png')
-        with mock.patch.object(upload_read, '_rerun_rejudge_in_slot', return_value=(doc, True)), \
+        with mock.patch.object(rerun_rejudge, '_rerun_rejudge_in_slot', return_value=(doc, True)), \
                 mock.patch('apps.scholarship.income_route_follow.follow_documents') as hook:
-            self.assertTrue(upload_read.rejudge_after_rerun(doc))
+            self.assertTrue(rerun_rejudge.rejudge_after_rerun(doc))
         hook.assert_called_once_with(app, 'str')
 
 
