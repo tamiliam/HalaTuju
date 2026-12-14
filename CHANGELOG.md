@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: debt batch 5, five weak tests made strong (2026-12-15, branch td/batch-5, not live)
+
+- Tests and the phone check only, no product code. TD-798: new `test_warning_topics_web.py` fails if any file under `halatuju-web/src` names `warning_topics`. TD-951: the replay link and FIFO tests now run on Windows without a skip, four long test ids are short, and one more Windows-only failure (the `nul` path case) is fixed. TD-791: the criteria editor layout tests check order, role and label, not class names. TD-904: the sandbox index check waits for the first link before reading the list. TD-609: the account menu check (A48) now runs in English, Malay and Tamil, after waiting for the language to arrive. All five closed in the register with proof; no layout fault found.
+
 ### test: debt batch 4, missing tests for five items (2026-12-15, branch td/batch-4, not live)
 
 - Tests only, no product code. TD-605: creating and signing a payment run ask for the staff member's locked row before any payment run query. TD-561: signing and voiding a sponsor credit ask for the staff member's locked row, then the credit's. TD-614: a live person's removal names `approver_fallback_on`, a suspended person's names nothing (now in an organisation where that can differ). TD-629: `payments.view` is in the refused keys. TD-512: a document row that holds another organisation's key gets no download link. Each was seen to fail with its rule taken out. The register lines are still open: they close in the next part.
