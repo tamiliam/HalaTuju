@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### test: debt batch 6, two tests that were missing or too narrow (2026-12-15, branch td/batch-6, not live)
 
-- Tests only, no product code. TD-795: a case already decided, exactly on the income line, keeps its stored verdict when pending cases are scored again. TD-1030: the guard against a move back to `shortlisted` now reads every API module as code and holds every write of the submission fields to a closed list. Both closed in the register with proof. TD-660 is not done and stays open.
+- Tests only, no product code. TD-795: a case already decided, exactly on the income line, keeps its stored verdict when pending cases are scored again. TD-1030: the guard against a move back to `shortlisted` now reads `apps/`, `halatuju/` and `scripts/` as code (not migrations) and holds each write it finds of the submission fields, of the status `shortlisted` and of a computed status to a closed list. After review it also sees a status in `update(**{...})` and in `defaults`, on a row under another name, and as an SQL parameter, and a change inside the snapshot; what it cannot follow is listed in the register. Both closed in the register with proof. TD-660 is not done and stays open.
 
 ### test: debt batch 5, five weak tests made strong (2026-12-15, branch td/batch-5, not live)
 
