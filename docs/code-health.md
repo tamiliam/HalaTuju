@@ -26,6 +26,7 @@ drift tests are counted as the habit they cure). See TD-284.
 ## Trend
 | date | sha | days | fix% | hot#1 | big | long | dup | xapp | supp | skip | mirror | guard% | td_open | unused | tsc | i18n | std |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-14 | e2c2009 | 90 | 61 | verdict_engine.py 40 | 1 | 1 | 0 | 32 | 21 | 0 | 0 | 11 | 532 | 0 | 0 | ok | ok |
 | 2026-11-25 | bedb73a | 90 | 57 | verdict_engine.py 29.2 | 1 | 1 | 0 | 27 | 21 | 0 | 0 | 9 | 249 | 0 | 0 | ok | ok |
 | 2026-11-19 | 1cc6089 | 90 | 55 | verdict_engine.py 27.9 | 1 | 1 | 1 | 24 | 20 | 0 | 0 | 9 | 234 | 0 | 0 | ok | ok |
 | 2026-11-14 | 67f322d | 90 | 52 | verdict_engine.py 21.1 | 1 | 1 | 1 | 49 | 20 | 0 | 0 | 8 | 181 | 0 | 0 | ok | FAIL |
@@ -134,39 +135,39 @@ drift tests are counted as the habit they cure). See TD-284.
 | 2026-09-18 | 2e3cd2b | 90 | 41 | views_admin.py 290.6 | 25 | 16 | 10 | 133 | 139 | 2 | - | 17 | 83 | 4 | 0 | ok | - |
 | 2026-09-18 | b0c2687 | 90 | 41 | views_admin.py 285.4 | 25 | 16 | 10 | 132 | 139 | 2 | - | 17 | 84 | 4 | 24 | ok | - |
 
-## Latest run (2026-11-25, bedb73a, window 2026-08-27 onward)
+## Latest run (2026-12-14, e2c2009, window 2026-09-15 onward)
 
 ### Hotspots (fixes x KLOC — where the next bug is most likely)
 | file | fixes | lines | score |
 |---|---|---|---|
-| `halatuju_api/apps/scholarship/verdict_engine.py` | 50 | 584 | 29.2 |
-| `halatuju_api/apps/scholarship/genuineness/results_doc.py` | 34 | 564 | 19.2 |
-| `halatuju-web/src/app/admin/scholarship/[id]/view.tsx` | 32 | 486 | 15.6 |
+| `halatuju_api/apps/scholarship/verdict_engine.py` | 74 | 540 | 40 |
+| `halatuju_api/apps/scholarship/genuineness/results_doc.py` | 37 | 575 | 21.3 |
+| `halatuju_api/apps/scholarship/offer_parse.py` | 32 | 600 | 19.2 |
+| `halatuju-web/src/content/manual/faq-reviewer.tsx` | 50 | 318 | 15.9 |
+| `halatuju-web/src/app/admin/scholarship/[id]/view.tsx` | 32 | 493 | 15.8 |
+| `halatuju_api/apps/courses/views_admin.py` | 20 | 774 | 15.5 |
+| `halatuju_api/apps/scholarship/vision/field_extraction.py` | 26 | 577 | 15 |
+| `halatuju_api/apps/scholarship/pdf_pages.py` | 28 | 500 | 14 |
 | `halatuju_api/apps/scholarship/genuineness/offer_rulings.py` | 24 | 571 | 13.7 |
-| `halatuju_api/apps/courses/views_admin.py` | 16 | 768 | 12.3 |
-| `halatuju_api/apps/scholarship/pdf_pages.py` | 20 | 576 | 11.5 |
-| `halatuju-web/src/content/manual/faq-reviewer.tsx` | 25 | 398 | 9.9 |
-| `halatuju-web/src/lib/admin-api/applications.ts` | 16 | 600 | 9.6 |
-| `halatuju_api/apps/scholarship/services/blockers.py` | 19 | 488 | 9.3 |
-| `halatuju-web/src/content/manual/faq.tsx` | 17 | 542 | 9.2 |
+| `halatuju-web/src/content/manual/faq.tsx` | 25 | 545 | 13.6 |
 
 ### Fix ratio
-- 617 fix / 465 feat commits since 2026-08-27; 71 sprint-own review-round fix(es) left out (60 incl. review-round)
+- 977 fix / 628 feat commits since 2026-09-15; 103 sprint-own review-round fix(es) left out (63 incl. review-round)
 
 ### Files over 1000 lines
 - `1371  halatuju_api/apps/courses/stpm_quiz_data.py`
 
 ### Python functions of 150+ lines
-- `159  halatuju_api/apps/courses/views_staff.py:207 post`
+- `159  halatuju_api/apps/courses/views_staff.py:211 post`
 
 ### Function names with 3+ homes in one app
 - none
 
 ### Cross-app imports
-- courses -> scholarship: 1 edges (16 import statements)
+- courses -> scholarship: 2 edges (16 import statements)
 - reports -> courses: 1 edges (3 import statements)
 - reports -> scholarship: 1 edges (3 import statements)
-- scholarship -> courses: 24 edges (348 import statements)
+- scholarship -> courses: 28 edges (408 import statements)
 
 ### Suppressions
 - # noqa: 6
@@ -177,42 +178,59 @@ drift tests are counted as the habit they cure). See TD-284.
 - none
 
 ### Front-end rules mirrored from the backend with no drift test
-- 58 of 58 mirror claims in src/lib name a drift test
+- 61 of 61 mirror claims in src/lib name a drift test
 
 ### Source-text guard tests (web)
-- 45 of 511 web test files read source text (signals: readFileSync, apiSource); drift 45 (*Drift.test.ts, counted apart)
+- 68 of 629 web test files read source text (signals: readFileSync, apiSource); drift 48 (*Drift.test.ts, counted apart)
 
 ### Debt register
-- 672 entries have a defining line; 249 carry no resolution marker on it
+- 999 entries have a defining line; 532 carry no resolution marker on it
 - no TD number defined twice (declared collisions: 151, 152)
-- debt band: ceiling 150, floor 100, enforced from 2026-12-11 (owner 2026-11-16 (docs/decisions.md): hold between 100 and 150; under 150 by the 11 Dec review); 99 ABOVE the ceiling
+- debt band: ceiling 150, floor 100, enforced from 2026-12-11 (owner 2026-11-16 (docs/decisions.md): hold between 100 and 150; under 150 by the 11 Dec review); 382 ABOVE the ceiling
 
 ### Debt register near-misses — read these by eye
-- line 1512: - **TD-058**: The **prod DB has no `django_content_type` / auth tables** (the contenttypes/admin apps' tables were never created on this Supabase inst
-- line 1537: - **TD-068**: **Contractual rejection (bucket 4) has no admin-typed reason or post-award capture flow.** v2.19.0 shipped the `contractual` category + 
-- line 1558: - **TD-075**: **Phase E3 — the money + the rest of the sponsorship flow (deferred; built dark on mocked money in E3a).** v2.26.0 shipped the wallet/ma
-- line 1854: - **TD-115**: **No fixed document-slot model — uploads share slots and the income engine stores docs by a
-- line 6796: - **TD-328 (raised 2026-10-03 by Now sprint 5 part 1, TD-229) - medium, money — RULED 2026-10-04 (owner): the flat RM200 default STAYS until the FIRST
-- line 6831: - **TD-361 (raised 2026-10-06 by the Consolidation Review's code-health reading — the third-consecutive-accept rule) - low, hygiene: `big` has been ac
-- line 6833: - **TD-363 (raised 2026-10-06 by the TD-352 sprint) - low, officer-visible: the status a case was closed FROM has no field, and the Close card cannot 
-- line 6853: - **TD-383 (raised 2026-10-18 by the Consolidation Review, promoting a cluster) - money + eligibility: a write that depends on an application's status
-- line 6856: - **TD-386 (raised 2026-10-18 by the sources-and-referrals Sprint B adversarial review) - low, multi-tenant: three seams still cross organisations onc
-- line 7492: ### [TD-441] An admin role on a student's or sponsor's own login has side effects - medium (item 3 FIXED 2026-11-07, Sprint A1.11a)
-- line 8007: ### [TD-480] Mobile M6b leftovers: the cockpit's native confirms, the hover-only referral name, viewer Prev / Next (the maintenance status on a phone:
-- line 8104: ### [TD-485] A failed activity write leaves the QC guard without its evidence - low (live writes FIXED 2026-11-07, Sprint A1.11a; history gaps open)
-- line 8308: ### [TD-502] Overview cards without a filtered action link - low - PARTLY FIXED 2026-11-11 (A4.4: sponsors_to_vet opens `/admin/sponsors?status=pendin
-- line 8413: ### [TD-492] A confirmation letterhead may carry a two-word non-institution line above a closed-list name - medium
-- line 8501: ### [TD-518] reprocess-ic-vision hourly job runs near the 300 s limit (SP-02) - medium - **FIXED IN CODE 2026-11-07 (A2.2; live proof after G6: p95 un
-- line 9352: ### [TD-656] The Done card for a hand-resolved officer request may show the blank slot's counter - low
-- line 9671: ### [TD-702] PDF gate: pypdf whole-file searches are not counted, so a crafted PDF can hold a web worker for minutes - medium - three named shapes FIX
-- line 9703: ### [TD-710] PDF gate: three more crafted PDF shapes still hold a web worker for 30 s to minutes (short /Length, huge /Length, object-stream misses) -
-- line 9714: ### [TD-711] Cockpit jest tests flake in the cloud build: late async updates land outside act - high - FIXED 2026-11-23
+- line 1509: - **TD-058**: The **prod DB has no `django_content_type` / auth tables** (the contenttypes/admin apps' tables were never created on this Supabase inst
+- line 1534: - **TD-068**: **Contractual rejection (bucket 4) has no admin-typed reason or post-award capture flow.** v2.19.0 shipped the `contractual` category + 
+- line 1555: - **TD-075**: **Phase E3 — the money + the rest of the sponsorship flow (deferred; built dark on mocked money in E3a).** v2.26.0 shipped the wallet/ma
+- line 1851: - **TD-115**: **No fixed document-slot model — uploads share slots and the income engine stores docs by a
+- line 6785: - **TD-328 (raised 2026-10-03 by Now sprint 5 part 1, TD-229) - medium, money — RULED 2026-10-04 (owner): the flat RM200 default STAYS until the FIRST
+- line 6820: - **TD-361 (raised 2026-10-06 by the Consolidation Review's code-health reading — the third-consecutive-accept rule) - low, hygiene: `big` has been ac
+- line 6822: - **TD-363 (raised 2026-10-06 by the TD-352 sprint) - low, officer-visible: the status a case was closed FROM has no field, and the Close card cannot 
+- line 6842: - **TD-383 (raised 2026-10-18 by the Consolidation Review, promoting a cluster) - money + eligibility: a write that depends on an application's status
+- line 6845: - **TD-386 (raised 2026-10-18 by the sources-and-referrals Sprint B adversarial review) - low, multi-tenant: three seams still cross organisations onc
+- line 7480: ### [TD-441] An admin role on a student's or sponsor's own login has side effects - medium (item 3 FIXED 2026-11-07, Sprint A1.11a)
+- line 7994: ### [TD-480] Mobile M6b leftovers: the cockpit's native confirms, the hover-only referral name, viewer Prev / Next (the maintenance status on a phone:
+- line 8091: ### [TD-485] A failed activity write leaves the QC guard without its evidence - low (live writes FIXED 2026-11-07, Sprint A1.11a; history gaps open)
+- line 8293: ### [TD-502] Overview cards without a filtered action link - low - PARTLY FIXED 2026-11-11 (A4.4: sponsors_to_vet opens `/admin/sponsors?status=pendin
+- line 8397: ### [TD-492] A confirmation letterhead may carry a two-word non-institution line above a closed-list name - medium
+- line 8485: ### [TD-518] reprocess-ic-vision hourly job runs near the 300 s limit (SP-02) - medium - **FIXED IN CODE 2026-11-07 (A2.2; live proof after G6: p95 un
+- line 9346: ### [TD-656] The Done card for a hand-resolved officer request may show the blank slot's counter - low
+- line 9697: ### [TD-701] OCR-11 white check: the transparency path builds about four full-size RGBA copies - medium - FIXED 2026-11-26
+- line 9703: ### [TD-702] PDF gate: pypdf whole-file searches are not counted, so a crafted PDF can hold a web worker for minutes - medium - three named shapes FIX
+- line 9735: ### [TD-710] PDF gate: three more crafted PDF shapes still hold a web worker for 30 s to minutes (short /Length, huge /Length, object-stream misses) -
+- line 9746: ### [TD-711] Cockpit jest tests flake in the cloud build: late async updates land outside act - high - FIXED 2026-11-23
+- line 9837: ### [TD-768] Pre-U sprint: a device that never re-loaded the profile can still undo the switch at sign-in - low - FIXED 2026-11-26 (review round 2)
+- line 10013: ### [TD-740] PDF text layer: text placed off the page by a plain cm or Td is still read - medium - FIXED 2026-11-25
+- line 10195: ### [TD-807] A two-month period such as Dis 2025 - Jan 2026 reads as Jan 2025 - medium - **FIXED, on this branch via b342f2ab8 and e21a6a928 (4 Dec ch
+- line 10205: ### [TD-809] A split household match shows the wrong IC in the STR Checks panel - low - FIXED 2026-12-01 (chip-fu-api; the TD-809 test cases moved to 
+- line 10403: ### [TD-881] Income S1, S1b and S2 closed without a green full suite - process - low
+- line 10435: ### ~~[TD-854] Offer letter: name and IC shown on the student screen when the chip is red - low~~ — CLOSED 2026-12-02 by chip Fix 4 v2 (branch chip-fi
+- line 10551: ### [TD-883] Names beside test IC numbers may be the names of real people - FIXED 2026-12-02
+- line 10561: ### [TD-884] More names and addresses in the two test files may belong to real people - FIXED 2026-12-02
+- line 10573: ### [TD-885] The TD-883 and TD-884 people are still named in other tracked files - FIXED 2026-12-03
+- line 10583: ### [TD-887] Other names in tracked files may be the names of real people - FIXED 2026-12-03
+- line 10639: ### [TD-890] Further names in tracked files that may belong to real people, found during TD-887 - FIXED 2026-12-03 (current files only; git history NO
+- line 10722: ### [TD-903] Two personal names in current files - low - FIXED 2026-12-03
+- line 10750: ### [TD-913] The fake-IC guard keeps counted exceptions that a fixed test clock could remove - low
+- line 11060: ### [TD-952] Edited-PDF guard redesign: render to a picture instead of refusing - high - **FIXED on branch td952-render (not live)**
+- line 11090: ### [TD-958] `pdf_render_check.py` is about 690 lines, over the 600-line standard - low - **FIXED on branch td952-render (not live)**
+- line 11190: ### [TD-1030] The guard against a move back to `shortlisted` scans listed doors and fixed patterns only - low
 
 ### Unused npm dependencies
 - none
 
 ### Standards budgets vs the last recorded run
-- budgets no looser than at 1cc6089
+- budgets no looser than at bedb73a
 
 ### tsc
 - 0 errors in 0 files
@@ -220,7 +238,7 @@ drift tests are counted as the habit they cure). See TD-284.
 ### i18n
 - ==================================================
 - ALL PASSED (0 warnings)
-- Total keys per locale: 8539
+- Total keys per locale: 9170
 
 ## Reviews
 
