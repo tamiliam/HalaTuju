@@ -174,3 +174,50 @@ export function academicChecksFor(d: AdminApplicantDocument, app: AdminScholarsh
   }
   return { docType: d.doc_type, groups }
 }
+
+// ── request #90 (14 Dec 2026): the note under a RED Subjects / Results / CGPA chip, from the served lists ─────────
+const RN = 'admin.scholarship.docsDrawer.reason.'
+/** A note: an i18n key and its values. */
+export interface ReasonNote { key: string; params?: Record<string, string> }
+type Tr = (key: string, params?: Record<string, string>) => string
+const SHOWN_MAX = 3
+
+/** Subject names for a short sentence: up to three, then "and N more". */
+function nameList(xs: (string | GradePair)[], t: Tr): string {
+  const names = xs.map((x) => (typeof x === 'string' ? x : x.subject))
+  if (names.length <= SHOWN_MAX) return names.join(', ')
+  return t(`${RN}listMore`, { names: names.slice(0, SHOWN_MAX).join(', '), n: String(names.length - SHOWN_MAX) })
+}
+
+/** The note under a red chip whose reason is a mismatch: names what differs, from the lists the check serves
+ *  (`extra` = entered but not on the slip, `missing` = on the slip but not entered, `mismatched` = grades that differ).
+ *  Never a name or an IC number. null = no dynamic note (the chip's plain word is used). */
+export function mismatchNote(d: AdminApplicantDocument, chipKey: string, t: Tr): ReasonNote | null {
+  const c = (d.doc_type === 'results_slip' ? d.academic_check : d.doc_type === 'higher_results' ? d.higher_check : undefined) as
+    unknown as Record<string, unknown> | undefined
+  if (!c) return null
+  if (chipKey === 'cgpa') {
+    const fig = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : '')
+    const entered = fig(c.cgpa_entered)
+    const slip = fig(c.cgpa_slip)
+    return entered && slip ? { key: `${RN}cgpaDiffers`, params: { entered, slip } } : null
+  }
+  const extra = items(c.extra)
+  const missing = items(c.missing)
+  const grades = items(c.mismatched)
+  const parts: ReasonNote[] = []
+  if (chipKey === 'subjects' || (chipKey === 'results' && !grades.length)) {
+    if (extra.length) parts.push({ key: `${RN}subjEnteredNotOn${extra.length === 1 ? 'One' : 'Many'}`, params: { subjects: nameList(extra, t) } })
+    if (missing.length) parts.push({ key: `${RN}subjOnNotEntered${missing.length === 1 ? 'One' : 'Many'}`, params: { subjects: nameList(missing, t) } })
+  } else if (chipKey === 'results' && grades.length) {
+    const g = grades[0]
+    if (grades.length === 1 && typeof g !== 'string' && g.typed && g.slip) {
+      parts.push({ key: `${RN}gradeDiffersOne`, params: { subject: g.subject, typed: g.typed, slip: g.slip } })
+    } else {
+      parts.push({ key: `${RN}gradeDiffersMany`, params: { subjects: nameList(grades, t) } })
+    }
+  }
+  if (!parts.length) return null
+  // Several sentences at most two (entered-not-on-slip, then on-slip-not-entered): the text is each sentence joined.
+  return parts.length === 1 ? parts[0] : { key: `${RN}noteJoin`, params: { first: t(parts[0].key, parts[0].params), second: t(parts[1].key, parts[1].params) } }
+}

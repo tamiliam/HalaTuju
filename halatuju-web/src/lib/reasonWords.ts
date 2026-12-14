@@ -24,6 +24,11 @@ export const REASON_WORDS: Record<string, string> = {
   'date.ageing': `${R}billDateAgeing`,
   'date.stale': `${R}billDateStale`,
   'date.unknown': `${R}billDateUnknown`,
+  // Request #90 (14 Dec): a red Type word any document can carry (the genuineness check's own words).
+  'type.not_document': `${R}typeNotDocument`,
+  'type.not_official_copy': `${R}typeNotOfficial`,
+  'wrongType.not_document': `${R}typeNotDocument`,
+  'wrongType.not_official_copy': `${R}typeNotOfficial`,
 }
 
 /** Officer reason words for the income chips, keyed `<chip key>.<served reason>` (owner lines). */
@@ -31,6 +36,10 @@ export const INCOME_REASON_WORDS: Record<string, string> = {
   'type.not_salary_slip': `${R}incomeNotSalarySlip`,
   'type.not_epf': `${R}incomeNotEpf`,
   'name.mismatch': `${R}incomeNameMismatch`,
+  'name.not_found': `${R}notFound`,
+  'ic_no.not_found': `${R}notFound`,
+  'withinLimit.unreadable': `${R}incomeLimitUnreadable`,
+  'withinLimit.uncertain': `${R}incomeLimitUncertain`,
   ...Object.fromEntries(['check', 'check_near', 'check_name', 'check_one', 'check_both', 'close']
     .map((w) => [`name.${w}`, `${R}incomeNameNear`])),
   'ic_no.mismatch': `${R}incomeIcMismatch`,
@@ -82,6 +91,8 @@ export const ACADEMIC_REASON_WORDS: Record<string, string> = {
     ...Object.keys(NOT_TYPE).map((w) => [`${k}.${w}`, `${R}acadCapped`])])),
   ...Object.fromEntries(Object.entries(NOT_TYPE).map(([w, v]) => [`type.${w}`, `${R}acad${v}`])),
   'type.higher_kind': `${R}acadHigherKind`,
+  'type.not_stpm_result': `${R}typeNotStpm`,
+  'type.not_matric_result': `${R}typeNotMatric`,
   'type.final_owed': `${R}acadFinalOwed`,
   'type.suspect': `${R}acadSuspect`,
   'kind.different': `${R}acadKindDifferent`,
@@ -117,6 +128,7 @@ export const REL_REASON_WORDS: Record<string, string> = {
   ...Object.fromEntries(REL_KEYS.flatMap((k) => REL_WORDS.map(([w, v]) => [`${k}.${w}`, `${R}${v}`]))),
   'type.not_birth_certificate': `${R}relNotBc`,
   'type.not_guardianship_letter': `${R}relNotGuardianship`,
+  'relationship.not_found': `${R}relNotFound`,
   'type.unreadable': `${R}acadUnreadable`,
   // request #90: the earner's Relationship chip
   'relationship.cannot_verify': `${R}incomeCannotVerify`,
@@ -132,6 +144,8 @@ export const REL_REASON_WORDS: Record<string, string> = {
  *  chip shows one; the IC No of an issuer that prints none (grey) has no reason. */
 export const OFFER_REASON_WORDS: Record<string, string> = {
   'type.not_offer_letter': `${R}offerNotOffer`,
+  'type.not_matric_result': `${R}typeNotMatric`,
+  'pathway.rule_not_met': `${R}rulePathway`,
   'type.suspect': `${R}offerSuspect`,
   'name.mismatch': `${R}offerNameMismatch`,
   'name.partial': `${R}offerNameNear`,
@@ -173,6 +187,8 @@ export const PARENT_IC_REASON_WORDS: Record<string, string> = {
   // the Relationship chip (unchanged by Doc 7) reads the family name against the student's
   'relationship.mismatch': `${R}relMismatch`,
   ...Object.fromEntries(ID_NEAR.map((w) => [`relationship.${w}`, `${R}acadPartial`])),
+  'relationship.unreadable': `${R}acadUnreadable`,
+  'relationship.cannot_verify': `${R}incomeCannotVerify`,
   'relationship.pending': `${R}acadPending`,   // review r1: an amber Relationship chip always has a reason line
 }
 
@@ -192,4 +208,69 @@ export function reasonWordsFor(docType: string | undefined): Record<string, stri
   if (docType === 'birth_certificate' || docType === 'guardianship_letter') return { ...REASON_WORDS, ...REL_REASON_WORDS }
   if (docType && ACADEMIC_DOC_TYPES.includes(docType)) return { ...REASON_WORDS, ...ACADEMIC_REASON_WORDS }
   return docType && INCOME_DOC_TYPES.includes(docType) ? { ...REASON_WORDS, ...INCOME_REASON_WORDS } : REASON_WORDS
+}
+
+/** Request #90 (14 Dec 2026): what a RED chip says, when it is not the plain table word. Words only; the drawer's list
+ *  rows never show a reason (owner rule), and amber, grey and green chips keep their words above. Keyed like the
+ *  tables: `<chip key>.<served reason>`, per document type, applied to a red chip only. */
+const ACAD_RED: Record<string, string> = {
+  'name.mismatch': `${R}acadNameMismatch`,
+  'subjects.mismatch': `${R}subjectsMismatchPlain`,
+  'results.mismatch': `${R}gradesMismatchPlain`,
+  'cgpa.mismatch': `${R}cgpaMismatchPlain`,
+  'school.mismatch': `${R}acadSchoolMismatch`,
+  'ic_no.mismatch': `${R}acadIcNoMismatch`,
+}
+const REL_RED: Record<string, string> = {
+  'child.mismatch': `${R}relMismatchChild`,
+  'mother.mismatch': `${R}relMismatchMother`,
+  'father.mismatch': `${R}relMismatchFather`,
+  'guardian.mismatch': `${R}relMismatchGuardian`,
+  'ward.mismatch': `${R}relMismatchWard`,
+  'relationship.mismatch': `${R}relMismatchPaper`,
+}
+const RED_WORDS_BY_DOC: Record<string, Record<string, string>> = {
+  results_slip: ACAD_RED, higher_results: ACAD_RED, semester_result: ACAD_RED, school_leaving_cert: ACAD_RED,
+  ic: { 'name.mismatch': `${R}icNameMismatch`, 'ic_no.mismatch': `${R}icNoMismatch` },
+  parent_ic: { 'relationship.mismatch': `${R}icFamilyMismatch` },
+  birth_certificate: REL_RED, guardianship_letter: REL_RED,
+}
+
+/** A results or CGPA chip is red under the Academic card's colours when the document breaks the gift's results rule,
+ *  and then keeps the engine's own reason (match, partial ...); only a mismatch or an unreadable one has its own words. */
+const RULE_RED: Record<string, string> = { results: `${R}ruleResults`, cgpa: `${R}ruleCgpa` }
+const RESULTS_DOCS = ['results_slip', 'higher_results']
+const TYPE_NOT: Record<string, string> = { not_stpm_result: 'typeNotStpm', not_matric_result: 'typeNotMatric',
+  not_document: 'typeNotDocument', not_official_copy: 'typeNotOfficial' }
+
+/** The word of a RED chip from the tables and the structure of the served reason; undefined when neither has one.
+ *  A red Type `not_<doc>` says what is wrong with the document; any other chip capped by it says "Not checked:
+ *  wrong document" (the cap carries the Type's reason). */
+export function structuredRedWord(docType: string | undefined, key: string, reason: string): string | undefined {
+  const own = (docType && RED_WORDS_BY_DOC[docType]) || {}
+  if (docType && RESULTS_DOCS.includes(docType) && RULE_RED[key] && reason !== 'mismatch' && reason !== 'unreadable'
+    && !reason.startsWith('not_') && reason !== 'higher_kind') return RULE_RED[key]
+  const w = own[`${key}.${reason}`] ?? reasonWordsFor(docType)[`${key}.${reason}`]
+  if (w) return w
+  if (reason.startsWith('not_') && reason !== 'not_readable' && reason !== 'not_found') {
+    if (key !== 'type' && key !== 'wrongType') return `${R}acadCapped`
+    return `${R}${TYPE_NOT[reason] ?? 'typeNotRight'}`
+  }
+  if (reason === 'rule_not_met') return RULE_RED[key] ?? (key === 'pathway' ? `${R}rulePathway` : undefined)
+  return undefined
+}
+
+/** The last resort, so a red chip is never bare: what the red chip's reason says, else a plain pointer. */
+export function lastResortWord(reason: string): string {
+  if (reason === 'unreadable' || reason === 'not_readable') return `${R}acadUnreadable`
+  if (reason === 'not_found') return `${R}notFound`
+  return `${R}redGeneric`
+}
+
+/** The i18n key of the reason line under a chip, or undefined for none. A red chip always has one. Amber chips use
+ *  the tables as before; grey and green chips have no reason line (a green one's note is `NOTE_WORDS`). */
+export function reasonKeyFor(docType: string | undefined, key: string, state: string, reason: string | undefined): string | undefined {
+  const why = reason ?? ''
+  if (state === 'red') return structuredRedWord(docType, key, why) ?? lastResortWord(why)
+  return state === 'amber' ? reasonWordsFor(docType)[`${key}.${why}`] : undefined
 }

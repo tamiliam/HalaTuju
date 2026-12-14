@@ -138,6 +138,6 @@ test('an opened IC (chip Doc 7) draws the Name and IC No read beside the applica
   expect(container.textContent).toContain('TEST STUDENT ONE')
   expect(container.textContent).toContain('030303-14-0009')
   const words = [...container.querySelectorAll('[data-check-reason]')].map((el) => el.textContent)
-  expect(words).toEqual([t('admin.scholarship.docsDrawer.reason.acadPartial'), t('admin.scholarship.docsDrawer.reason.acadMismatch')])
+  expect(words).toEqual([t('admin.scholarship.docsDrawer.reason.acadPartial'), t('admin.scholarship.docsDrawer.reason.icNoMismatch')])
   for (const w of words) expect(w).not.toMatch(/TEST|\d{6}/)
 })

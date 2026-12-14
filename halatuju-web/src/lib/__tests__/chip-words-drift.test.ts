@@ -106,7 +106,7 @@ const NO_LINE_WORDS = new Set([
  *  here on purpose; a word later mapped must be removed from here. */
 const UNWORDED_BASELINE = new Set([
   'address_mismatch', 'good', 'incomplete', 'name_mismatch', 'review_manually',
-  'not_bank_statement', 'not_document',
+  'not_bank_statement',
   'not_other', 'not_photo', 'not_reference_letter', 'not_spm', 'not_statement_of_intent',
   'off',
 ])
