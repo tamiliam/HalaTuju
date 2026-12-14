@@ -39,7 +39,9 @@ below, which lists all of them in working order and says how the figures were re
 
 ---
 
-## Open Items Index (curated, regenerated 2026-11-05)
+## Open Items Index (curated, regenerated 2026-12-14)
+
+> **Regenerated 2026-12-14 (monthly audit 14, register part 2).** `code_health.count_td` reads **441 open** (it read 532 at the start of the audit, before 24 fixed markers were mended and 48 items accepted; the owner allows the list above the 150 ceiling until the next monthly audit, which must show fewer than 450, and has set one session to fix items until it reaches 150). Method, as the workflow says: the pointer diff both ways. Pointers whose entry is now closed are struck through (not removed); 308 open entries the index never listed are in the new untiered group below; the tier headings above are NOT re-counted and their numbers are the 2026-11-05 ones. The TD-NEW entries (19, raised today under their names, no number taken) are in the register tail and are not counted by the tool until they get numbers. Not checked: that every pointer text still describes its entry.
 
 **207 entries are open** - the figure `code_health.py` reads as `td_open` on 2026-11-05 (Sprint A0.2: the
 audit's per-TD sweep applied, 25 entries closed from 233, each with its file:line evidence on its own defining
@@ -127,7 +129,7 @@ Each line is the question. Nothing here can be closed by engineering alone.
 - **TD-353** — Applications to two organisations at once stay blocked until M2–M4 (stricter than the per-organisation ruling, on purpose). **ON HOLD by owner ruling 2026-10-06 until a second organisation joins the platform.** *(B · L · raised 2026-10-05, same review)*
 
 - **TD-260** — About 600 students could not reclaim a lost account. Widen self-service, build a support relink tool, or both? *(A · M)*
-- **TD-198** — No officer can withdraw an award once the email has gone. Who may, with what reason, and what is the student told? *(A · M)* - **FIXED (2026-11-08, A1.13: owner ruling D3, super-only withdrawal with a required reason; a paid case is TD-591; A1.13b 2026-11-08 replaced it with MAKER and CHECKER: one staff member asks, a different one approves or refuses, no super in either seat)**
+- ~~**TD-198** — No officer can withdraw an award once the email has gone. Who may, with what reason, and what is the student told? *(A · M)* - **FIXED (2026-11-08, A1.13: owner ruling D3, super-only withdrawal with a required reason; a paid case is TD-591; A1.13b 2026-11-08 replaced it with MAKER and CHECKER: one staff member asks, a different one approves or refuses, no super in either seat)**~~
 - **TD-192** — Sponsor vetting is one button. What checks do we require, for whom, and do they block money? *(A · L · parked with the sponsor module; risk accepted D8 2026-11-12 while every sponsor is known to the owner; KYC before the first unknown sponsor's money)*
 - **TD-152** — The agreement's donor is a named person until the Foundation is registered. Confirm the hand-over plan. *(A · L)*
 - **TD-142** — Payments are real but not tied to the signed agreement. This waits on TD-140. *(A · L · partly done)*
@@ -143,7 +145,7 @@ Each line is the question. Nothing here can be closed by engineering alone.
 - **TD-225** — The logo half-disappears in dark mode. Commission a dark version, and let each organisation upload one? *(C · M)*
 - **TD-096** — Sponsor emails go out in one language. Declare English-only, or build per-language wording? *(C · M)*
 - **TD-133** — The Trust hub shows placeholders and example figures until the organisation is formal. *(C · L)*
-- **TD-043** — Phone sign-in says coming soon. Pay for a code service, or hide the box? *(C · L)*
+- ~~**TD-043** — Phone sign-in says coming soon. Pay for a code service, or hide the box? *(C · L)*~~
 - ~~**TD-318**~~ **RESOLVED 2026-11-17** — WhatsApp STOP is built but does nothing until the inbound webhook is set in the Twilio console (an owner action). Owner screenshot 17 Nov: the inbound webhook (POST, /api/v1/scholarship/whatsapp/inbound/) is set on the WhatsApp sender; Cloud Run logs show POST 200 calls since 10 Nov. *(D · S · leftover of TD-135)*
 - **TD-262** — The income rule is almost one rule now. Say yes or no to option 4 so this ticket can close. *(D · S · partly done)*
 - **TD-114** — Old uploads never scored for genuineness can no longer read Certain; re-scoring them costs a paid read per document (the IC scorer is Gemini). Pay for it, or leave them at Probable? *(B · M · verdict half done 2026-10-02)*
@@ -152,9 +154,9 @@ Each line is the question. Nothing here can be closed by engineering alone.
 Class A at any size, and class B that is small or medium. Schedule these first.
 
 - **TD-441** — An admin role (mentor or staff) on a student's or sponsor's own login has side effects: a student's claimed-profile alias stops working, a sponsor-portal sign-in counts as the mentor accepting, and the `get_admin` link is not a compare-and-set. *(B · M · raised 2026-10-31 by the S7a follow-up review; pre-existing for staff)*
-- **TD-444** — Staff invitations never store `invited_by` (`request._inviting_admin` is never set). The activity list is unaffected; S4's back-fill cannot rebuild old staff `invitation_sent` rows. *(B · S · raised 2026-10-31 by the common profile S3 build; pre-existing)*
+- ~~**TD-444** — Staff invitations never store `invited_by` (`request._inviting_admin` is never set). The activity list is unaffected; S4's back-fill cannot rebuild old staff `invitation_sent` rows. *(B · S · raised 2026-10-31 by the common profile S3 build; pre-existing)*~~
 - ~~**TD-442**~~ — A QC reject runs `reopen_decision` (its own atomic block) and then `admin_reject`; if the decline raises, the case stays reopened with a 400 and no activity row. *(B · S · raised 2026-10-31 by the common profile S4 review, L3; pre-existing)* **Fixed 2026-11-06 (Sprint A1.5): one transaction; see the detail entry.**
-- **TD-443** — `staff_footprint` ignores most email stamps (assigner, closer, recommender, resolution, permission changer, reopener, credit signers, invoices, receipts, templates, vetting, merchant notes, tranches), so a staff row with real history can be deleted. *(B · M · raised 2026-10-31 by the common profile S4 review, M1; pre-existing)*
+- ~~**TD-443** — `staff_footprint` ignores most email stamps (assigner, closer, recommender, resolution, permission changer, reopener, credit signers, invoices, receipts, templates, vetting, merchant notes, tranches), so a staff row with real history can be deleted. *(B · M · raised 2026-10-31 by the common profile S4 review, M1; pre-existing)*~~
 
 - ~~**TD-383**~~ — A write that depends on an application's status (or a person's role) checks it on a copy read earlier, or not at all: one choke-point that locks and re-reads, plus a static test over the writers, then close TD-367, TD-365, TD-368, TD-382, TD-348 and TD-351 against it. A sprint. *(A · M · raised 2026-10-18 by the Consolidation Review, promoting a cluster)* **Closed 2026-11-06: part 1 (A1.4, money) and part 2 (A1.5, lifecycle) done; see the detail entry.**
 - **TD-530** — The payment-run page does not mark which students are no longer funded, so a maker who meets `not_payable_in_run` must find them by hand before excluding them. A design change (log only; A1.5 shows the count). *(C · S · raised 2026-11-06 by the A1.4 adversarial review)*
@@ -164,26 +166,26 @@ Class A at any size, and class B that is small or medium. Schedule these first.
 - **TD-545** — The upload door leaves an orphan Storage file when it answers 409 `upload_conflict` (A1.8 / TD-115) — low
 - **TD-580** — Read a SCANNED polytechnic transcript Exact: `poly_diploma_parse` reads only a digital PDF's text layer, so a scanned / merged PDF goes to Gemini (live: app 168, doc 5303). Build a word-box path with the same proofs. **Owner priority: next after the higher-owed fix (2026-11-07).** *(B · M)*
 
-- **TD-356** — `cancel_reopen` turns ANY reopened case at `interviewing` into `interviewed` (AWAITING QC), though only a QC reopen moved it there; a reopen of a decided `interviewing` case then lands in the QC queue it never reached. Pre-existing; since the TD-349 refusal not reachable from a pending decline, and the cockpit offers no Reopen there (the stuck rule), so only a direct API call reaches it. *(B · M · raised 2026-10-06 by the TD-349 fix)*
+- ~~**TD-356** — `cancel_reopen` turns ANY reopened case at `interviewing` into `interviewed` (AWAITING QC), though only a QC reopen moved it there; a reopen of a decided `interviewing` case then lands in the QC queue it never reached. Pre-existing; since the TD-349 refusal not reachable from a pending decline, and the cockpit offers no Reopen there (the stuck rule), so only a direct API call reaches it. *(B · M · raised 2026-10-06 by the TD-349 fix)*~~
 - ~~**TD-347**~~ — A sign-invitation's accept deadline can lapse while the offer waits for a parent call. **MUST FIX BEFORE `BURSARY_AGREEMENT_ENABLED` IS SET.** **RULED 2026-10-06 (option B): when the parent call is recorded, re-arm a FRESH full accept window (not pause-and-extend); the email tells her the new deadline. Ready to build.** *(A · M · raised 2026-10-05 by request #26's final review)* **Fixed 2026-11-06 (Sprint A1.6): a clearing call re-arms the clock; the deadline email is TD-534; see the detail entry.**
-- **TD-421** — An IC typed into an admin list search (`?q=` on Applications, `?search=` on Scholars) travels in the URL, so it lands in Cloud Run request logs; move people-search to a POST body, or hash before logging. *(B · S · raised 2026-10-29 by the maintenance S2 review)* - **FIXED (2026-11-07, A1.9a API + A1.9b web: the X-Search-Term header)**
+- ~~**TD-421** — An IC typed into an admin list search (`?q=` on Applications, `?search=` on Scholars) travels in the URL, so it lands in Cloud Run request logs; move people-search to a POST body, or hash before logging. *(B · S · raised 2026-10-29 by the maintenance S2 review)* - **FIXED (2026-11-07, A1.9a API + A1.9b web: the X-Search-Term header)**~~
 
 ### Next — a student or an officer can see it, and it is small — 25
 Class C, half a day each. Good small-change-lane work; several go together.
 
-- **TD-406** — The `needs_officer_eye` hold a "not checked" TVET offer puts on an officer's offer request never clears by itself: if the student later uploads another offer against the same request (e.g. one that reads suspect), they keep seeing "our team is checking this". *(C · S · raised 2026-10-26 by the corpus-gaps C2 final review)*
+- ~~**TD-406** — The `needs_officer_eye` hold a "not checked" TVET offer puts on an officer's offer request never clears by itself: if the student later uploads another offer against the same request (e.g. one that reads suspect), they keep seeing "our team is checking this". *(C · S · raised 2026-10-26 by the corpus-gaps C2 final review)*~~
 
 - ~~**TD-400**~~ **FIXED 2026-11-09 (Sprint A2.8a: a half-read parent IC answers parent_ic_service_down, "try later")** — At a minor's consent the guardian's typed name/NRIC is still checked against a parent IC our outage left half-read, answering "doesn't match, check both"; a "try later" refusal needs a new code and en/ms/ta copy. *(C · S · raised 2026-10-25 by the TD-390 sprint; pre-existing)*
 - ~~**TD-397**~~ **FIXED 2026-11-09 (Sprint A2.8a: a deferred hold ends with the sweep's window; an unchecked informal copy past it goes to the officer, ruling B)** — A Check-2 request held for a deferred read stays frozen if the hourly sweep gives up (its 72-hour window passes): stop holding once `service_retry_until` has passed. *(C · S · raised 2026-10-25 by the AI-outage sprint's final review)*
 - ~~**TD-398**~~ **FIXED 2026-11-09 (Sprint A2.8a: a resolve another read letter of that member earned is not held)** — One deferred support letter delays resolving a member's request even when another live letter read fine (a delay, not a wrong answer). *(C · S · raised 2026-10-25 by the AI-outage sprint's final review)*
 - ~~**TD-396**~~ **FIXED 2026-11-09 (Sprint A2.8a: the officer-only offer_not_read_yet reason line)** — A deferred offer read shows the officer a Pathway "review" with no reason line; an officer-only `offer_not_read_yet` item needs en/ms/ta strings. *(C · S · raised 2026-10-24 by the AI-outage sprint's review)*
 - **TD-395** — Rows a Vision outage stored as `unreadable` before 2026-10-24 carry Vision's raw message and are not re-read; the register entry carries the query to find them. *(C · S · raised 2026-10-24 by the AI-outage sprint's review)*
-- **TD-358** — A due decline with no email address is released (unmasked) without an email, and the only trace is a WARNING log line; no officer surface says "tell this student another way". *(C · S · raised 2026-10-06 by the TD-349 review, finding 9)*
-- **TD-354** — The closed application card offers "See programmes that are open" even when none is (a detour to the landing); gating it costs 28 gz bytes `/scholarship/application` lacked. **Premise gone 2026-10-06: the TD-352 sprint left the route 0.751 kB of room.** *(C · S · raised 2026-10-05 by the one-application-per-organisation sprint's review)*
-- **TD-350** (closed A2.6: `_current_application` reads `live_q`; with two applications it still refuses, so an embargoed decline plus a live one elsewhere is refused by design) — During the embargo of a decline from `shortlisted` she is shown `profile_complete`, but every upload 403s (`_current_application` reads the raw status). *(C · S · raised 2026-10-05, same review; pre-existing)*
-- **TD-346** — **FIXED 2026-11-11 (A4.2: "applications with us" in en/ms/ta)**. The "more than one application" message says "open" though it now also counts submitted ones. *(C · S · raised 2026-10-05 by the apply-gift-clarity sprint; copy in three languages · since TD-337 only one application can be in play, so "several" is reached only through legacy data or an officer's reopen)*
-- **TD-341** — `ScholarshipBanner.tsx` still reads `applications[0]`. *(C · S · raised 2026-10-05 by the apply-gift-clarity sprint · no longer bites since TD-337: one in play, always the newest; keep for M2)*
-- **TD-339** — `_open_round_choices` drops rounds of an inactive programme but the bare resolver counts them, so ambiguity can offer ONE choice: no chooser, then a 409 at submit. *(C · S · raised 2026-10-05 by the apply-gift-clarity sprint)*
+- ~~**TD-358** — A due decline with no email address is released (unmasked) without an email, and the only trace is a WARNING log line; no officer surface says "tell this student another way". *(C · S · raised 2026-10-06 by the TD-349 review, finding 9)*~~
+- ~~**TD-354** — The closed application card offers "See programmes that are open" even when none is (a detour to the landing); gating it costs 28 gz bytes `/scholarship/application` lacked. **Premise gone 2026-10-06: the TD-352 sprint left the route 0.751 kB of room.** *(C · S · raised 2026-10-05 by the one-application-per-organisation sprint's review)*~~
+- ~~**TD-350** (closed A2.6: `_current_application` reads `live_q`; with two applications it still refuses, so an embargoed decline plus a live one elsewhere is refused by design) — During the embargo of a decline from `shortlisted` she is shown `profile_complete`, but every upload 403s (`_current_application` reads the raw status). *(C · S · raised 2026-10-05, same review; pre-existing)*~~
+- ~~**TD-346** — **FIXED 2026-11-11 (A4.2: "applications with us" in en/ms/ta)**. The "more than one application" message says "open" though it now also counts submitted ones. *(C · S · raised 2026-10-05 by the apply-gift-clarity sprint; copy in three languages · since TD-337 only one application can be in play, so "several" is reached only through legacy data or an officer's reopen)*~~
+- ~~**TD-341** — `ScholarshipBanner.tsx` still reads `applications[0]`. *(C · S · raised 2026-10-05 by the apply-gift-clarity sprint · no longer bites since TD-337: one in play, always the newest; keep for M2)*~~
+- ~~**TD-339** — `_open_round_choices` drops rounds of an inactive programme but the bare resolver counts them, so ambiguity can offer ONE choice: no chooser, then a 409 at submit. *(C · S · raised 2026-10-05 by the apply-gift-clarity sprint)*~~
 - **TD-208** — Sign-up, invite and reset emails land in Gmail's spam folder. *(C · S · DNS checked 2026-10-03: SPF, Brevo DKIM and DMARC all present; what is left is the owner's DMARC tighten + Workspace DKIM)*
 - **TD-183** — Sponsor-screen Malay and Tamil, about 200 strings, are machine drafts. *(C · S · parked with the sponsor module; same sitting)*
 - **TD-156** — Interview video calls can wait for a host who is never there. *(C · S)*
@@ -194,7 +196,7 @@ Class C, half a day each. Good small-change-lane work; several go together.
 - **TD-105** — In-programme and graduation-message Tamil is a first draft. *(C · S · same sitting)*
 - **TD-101** — The sponsor portal has no Donate-more and no Withdraw-offer button. *(C · S · partly done)*
 - **TD-094** — Award and onboarding Tamil is a first draft. *(C · S · same sitting)*
-- ~~**TD-092**~~ **FIXED 2026-11-11 (A4.6: `e2e/td092-sponsor-landing.walk.ts` walks /sponsor in en/ms/ta on a local `next dev`, API answered with made-up data; it found and fixed a Malay hydration mismatch)** — The public sponsor landing page was never walked in three languages. *(C · S)*
+- **TD-092** **FIXED 2026-11-11 (A4.6: `e2e/td092-sponsor-landing.walk.ts` walks /sponsor in en/ms/ta on a local `next dev`, API answered with made-up data; it found and fixed a Malay hydration mismatch)** — The public sponsor landing page was never walked in three languages. *(C · S)*
 - **TD-091** — Sponsor landing Tamil is a first draft, and the page is public. *(C · S · one owner sitting with TD-094, 105, 108, 183)*
 - **TD-070** — Sponsor sign-in, sign-up and the admin vetting buttons were never click-tested in a browser. *(C · S)* **A4.6 2026-11-11: walk script added (`halatuju-web/e2e/td070-sponsor-signin-vetting.walk.ts`), skipped by default: it needs real sign-ins, so it runs only against a LOCAL Supabase + LOCAL API with made-up accounts. Still open (Google round trip stays an owner walk).**
 
@@ -208,19 +210,19 @@ Class C at medium or large size, and class D that is small.
 
 - ~~**TD-393**~~ **FIXED 2026-11-09 (Sprint A2.8a: the hourly sweep re-reads and re-judges a kept-out copy, before QC accept only)** — A re-upload made during an AI outage over a live readable copy stays staged (kept out) and nothing ever re-judges it: the sweep reads live documents only, and promotion lives inline in the upload view. *(C · M · raised 2026-10-24 by the AI-outage sprint's review)*
 - **TD-389** — Once a tab has opened the console, `admin` stays a required slice: a later language switch on a public page also fetches the admin slice, and is refused if that chunk fails. Staff only. *(D · S · raised 2026-10-21 by the TD-360 Sprint 1 review)*
-- **TD-388** — **FIXED 2026-11-11 (A4.2)**. `/onboarding/grades`, `/onboarding/stpm-grades` and `/settings` hydrate with a mismatch (React #425/#422) for a reader with Malay or Tamil stored: they render the stored `locale` directly while the server renders `en`. Pre-existing. *(C · S · raised 2026-10-21 by the TD-360 Sprint 1 review)*
-- **TD-387** — Referral partners have a super-only API to mark / unmark (`/admin/referral-partners/`) but no screen yet: it needs a Stitch prototype and new strings (`admin.*` strings no longer move any budgeted line since TD-360 closed on 2026-10-21). *(C · S · raised 2026-10-19 by sources Sprint D)*
+- ~~**TD-388** — **FIXED 2026-11-11 (A4.2)**. `/onboarding/grades`, `/onboarding/stpm-grades` and `/settings` hydrate with a mismatch (React #425/#422) for a reader with Malay or Tamil stored: they render the stored `locale` directly while the server renders `en`. Pre-existing. *(C · S · raised 2026-10-21 by the TD-360 Sprint 1 review)*~~
+- ~~**TD-387** — Referral partners have a super-only API to mark / unmark (`/admin/referral-partners/`) but no screen yet: it needs a Stitch prototype and new strings (`admin.*` strings no longer move any budgeted line since TD-360 closed on 2026-10-21). *(C · S · raised 2026-10-19 by sources Sprint D)*~~
 - **TD-386** — Two seams still cross organisations once a second one joins: the partner-email templates are one platform-wide set any organisation's admin can rewrite ((c), owner's call), and an unnarrowed super's Source filter merges two organisations' same code ((d)). (a) and (b) are live since 2026-10-19. *(C · M · raised 2026-10-18 by the sources Sprint B review)*
-- ~~**TD-385**~~ **FIXED 2026-11-12 (owner D11 A; workspace commit fc11e13: a `fix:` SHA listed under "Sprints since the last review" in `docs/consolidation-log.md` is left out of `fix%`; the detail line shows the figure with them; no log = old behaviour. HalaTuju 49 → 40, still WARN)** — `fix%` counts a sprint's own review-round fixes as field fixes (≥18 of 205 in the window; ~44 without them, 46 with). The fix is in the workspace tool: read the sprint SHAs `sprint-close.md` now records. *(D · S · raised 2026-10-18 by the Consolidation Review's code-health reading)*
-- **TD-384** — `scholarship/views_admin/staff.py` imports the private `_staff_target_manageable` from `courses/views_admin.py`; move the fence check to a public courses module (moves only). *(D · S · raised 2026-10-18 by the Consolidation Review's code-health reading)*
+- **TD-385** **FIXED 2026-11-12 (owner D11 A; workspace commit fc11e13: a `fix:` SHA listed under "Sprints since the last review" in `docs/consolidation-log.md` is left out of `fix%`; the detail line shows the figure with them; no log = old behaviour. HalaTuju 49 → 40, still WARN)** — `fix%` counts a sprint's own review-round fixes as field fixes (≥18 of 205 in the window; ~44 without them, 46 with). The fix is in the workspace tool: read the sprint SHAs `sprint-close.md` now records. *(D · S · raised 2026-10-18 by the Consolidation Review's code-health reading)*
+- ~~**TD-384** — `scholarship/views_admin/staff.py` imports the private `_staff_target_manageable` from `courses/views_admin.py`; move the fence check to a public courses module (moves only). *(D · S · raised 2026-10-18 by the Consolidation Review's code-health reading)*~~
 
 - ~~**TD-378**~~ **FIXED 2026-11-09 (Sprint A2.8a: a Re-verify IC card at AWAITING QC; the re-lock keeps the reviewer's stamp)** — Re-verifying an IC at AWAITING QC (needed after a super's lock release on a ruled intake) has no direct cockpit button: the only cockpit route is QC reopen → the reviewer's Recommend, which emails her "returned for revision" and counts a false correction against her; a super / org_admin / qc can call verify-accept through the API instead. *(D · S · raised 2026-10-08 by the TD-376/377 review, round 7)*
-- **TD-370** — `send_query_reminders --dry-run` still measures the submit clock while the live sweep measures each question's own clock, so the dry run can report a reminder the live run would not send. *(D · S · raised 2026-10-07 by the org-timing review; pre-existing)*
+- ~~**TD-370** — `send_query_reminders --dry-run` still measures the submit clock while the live sweep measures each question's own clock, so the dry run can report a reminder the live run would not send. *(D · S · raised 2026-10-07 by the org-timing review; pre-existing)*~~
 - **TD-359** — If the database fails after Brevo accepted a decline email but before the claim's transaction commits, the stamp is lost: the next run sends it again, and a cancel in that window reverses a decline the student has already been emailed. *(C · M · raised 2026-10-06 by the TD-349 review, finding 5; decisions.md 2026-10-06)*
-- **TD-357** — A decline whose send fails for good (a refused address, a template error) is retried on every cron run for ever, logs ERROR each time, and `_meter_email()` meters each failed attempt (pre-existing metering). *(D · S · raised 2026-10-06 by the TD-349 review, finding 6)*
-- **TD-355** — Three decision emails are sent AFTER the status they announce is visible, with no retry: the org-admin drop, a decline with the cool-off at 0, and the engine's pre-shortlist reveal (pass or decline). A swallowed mail failure leaves the student a decision on screen and no email. *(C · M · raised 2026-10-06 by the TD-349 fix; pre-existing)*
-- **TD-343** — If the intake request fails, the apply form names no gift and submits no code (the server then resolves or refuses). *(D · S · raised 2026-10-05 by the apply-gift-clarity sprint)*
-- **TD-342** — An abandoned Google sign-in leaves a pending `apply` action that can later return the student to `?p=<old gift>` (named on the form, so not silent). *(D · S · raised 2026-10-05 by the apply-gift-clarity sprint)*
+- ~~**TD-357** — A decline whose send fails for good (a refused address, a template error) is retried on every cron run for ever, logs ERROR each time, and `_meter_email()` meters each failed attempt (pre-existing metering). *(D · S · raised 2026-10-06 by the TD-349 review, finding 6)*~~
+- ~~**TD-355** — Three decision emails are sent AFTER the status they announce is visible, with no retry: the org-admin drop, a decline with the cool-off at 0, and the engine's pre-shortlist reveal (pass or decline). A swallowed mail failure leaves the student a decision on screen and no email. *(C · M · raised 2026-10-06 by the TD-349 fix; pre-existing)*~~
+- ~~**TD-343** — If the intake request fails, the apply form names no gift and submits no code (the server then resolves or refuses). *(D · S · raised 2026-10-05 by the apply-gift-clarity sprint)*~~
+- ~~**TD-342** — An abandoned Google sign-in leaves a pending `apply` action that can later return the student to `?p=<old gift>` (named on the form, so not silent). *(D · S · raised 2026-10-05 by the apply-gift-clarity sprint)*~~
 - **TD-338** — One programme with two cohorts open: the intake is ambiguous even with its code, the chooser lists the same code twice, and submit 409s for ever. *(C · M · raised 2026-10-05 by the apply-gift-clarity sprint)*
 - ~~**TD-336**~~ **FIXED 2026-11-07 (Sprint A1.10a: the money sections wait for a gift; see the detail entry)** — The Programme Overview pools platform-wide money totals for a super with no organisation who names no gift (TD-334's shape, no gift gate). *(C · S · raised 2026-10-05 by Later-tier batch 5's review)*
 - **TD-328** — A gift with no agreement template pays the default schedule (`default_schedule.py`, a copy of contract 10 with its gap months and end, since 2026-10-29) until the first template goes live; then the default is removed and such a gift is not paid (owner ruling 2026-10-04; trigger = the first live template). *(A · S)*
@@ -231,7 +233,7 @@ Class C at medium or large size, and class D that is small.
 - **TD-228** — Picking an organisation in the crumb filters nothing on Sponsors and Sources (Requests narrows since 2026-10-05; Payments and Spending narrow through the gift — TD-246, closed). *(C · M · partly done 2026-10-05: the server door `_org_narrowing` and the `orgScope` context exist; two lists left)*
 - **TD-216** — A conclusion-only rewrite still takes the interview credit. *(C · M · partly done · looked at 2026-10-04 and again 2026-11-07 in A1.11b: needs the box split — a column, a second labelled box, Stitch; moved to a later sprint)*
 - **TD-215** — The donor-pitch email exists only in English. *(C · M)*
-- **TD-155** — Partners have no Scholarship view of the students they referred. *(C · M · a planned feature)*
+- ~~**TD-155** — Partners have no Scholarship view of the students they referred. *(C · M · a planned feature)*~~
 - **TD-132** — Sponsor portal wording, English and Tamil, was never reviewed by the owner. *(C · M)*
 - ~~**TD-119**~~ **FIXED 2026-11-09 (Sprint A2.8b: the STR non-earner rule fixed; every other miss relabelled by owner ruling or explained in labels.json; a16 left as an owner design case)** — Eight genuine family documents are still wrongly flagged in the test set. *(C · M)*
 - ~~**TD-111**~~ **FIXED 2026-11-09 (Sprint A2.8b: a routing critic test fails on any anomaly with no officer line or decision path; widening the student bridge stays an owner ruling)** — Some detected anomalies are never put to the student as questions. *(C · M)*
@@ -239,9 +241,9 @@ Class C at medium or large size, and class D that is small.
 - **TD-068** — A contractual decline sends the generic email. *(C · M · partly done · same ruling as TD-227)*
 - **TD-141** — A parent surety can sign only on the student's device. *(C · L · rides with TD-140)*
 - **TD-103** — The student types their own CGPA; nothing reads it off the slip. *(C · L)*
-- **TD-238** — Nothing shows the AI's cost in ringgit, or on a screen. *(D · S · partly done 2026-10-04: the sort report prints merchants asked, model calls and tokens; a price is the owner's ruling)*
+- ~~**TD-238** — Nothing shows the AI's cost in ringgit, or on a screen. *(D · S · partly done 2026-10-04: the sort report prints merchants asked, model calls and tokens; a price is the owner's ruling)*~~
 - **TD-196** — No person has walked the sponsor-terms wizard. *(D · S · parked with the sponsor module)*
-- **TD-187** — The admin menu cannot scroll; it is 19 rows today. *(D · S)*
+- ~~**TD-187** — The admin menu cannot scroll; it is 19 rows today. *(D · S)*~~
 - **TD-185** — The credit chain reads timestamps, not the credit's status. *(D · S · parked with the sponsor module)*
 - **TD-184** — No person has walked a real sponsor credit through both signatures. *(D · S · parked with the sponsor module)*
 - **TD-180** — Partner-emails screen Malay and Tamil are a first draft. *(D · S · same sitting as the other copy items)*
@@ -249,9 +251,9 @@ Class C at medium or large size, and class D that is small.
 - ~~**TD-173**~~ **FIXED 2026-11-06 (Sprint A1.7: requests_delivery.py AdminOrgRequestAttachmentCreateView runs imaging.convert_heic_to_jpeg)**: iPhone photos attached to a request are not converted. *(D · S)*
 - **TD-170** — Two Malay and Tamil lines use a different name token; the wording needs the owner's sign-off. *(D · S)*
 - **TD-129** — Some Tamil-school PISMP courses list an extra language credit; no result changes. *(D · S · needs a look at production data)*
-- **TD-126** — The Guide's scheduling step lost its screenshots in the July rewrite. *(D · S)*
+- ~~**TD-126** — The Guide's scheduling step lost its screenshots in the July rewrite. *(D · S)*~~
 - **TD-117** — Older EPF uploads never got the wrong-type check. *(D · S · partly done · one paid re-read, with TD-116)*
-- **TD-116** — Older EPF statements use a rougher estimate until re-read. *(D · S · partly done · one paid re-read, with TD-117)*
+- ~~**TD-116** — Older EPF statements use a rougher estimate until re-read. *(D · S · partly done · one paid re-read, with TD-117)*~~
 - **TD-097** — Reviewer-profile Tamil is a first draft. *(D · S · same sitting as the other copy items)*
 
 ### Someday — hygiene that is medium or large — 20
@@ -262,12 +264,12 @@ Do one only when a sprint is already in that file.
 - **TD-361** — `big` (17 files over 1,000 lines) was accepted three readings running; split the two that are also the top hotspots, `scholarship/views.py` and `officerCockpit.ts`. **Part done 2026-11-09:** audit sprint A3.1 split the second hotspot, `scholarship/vision.py` (2,319 lines), into the `vision/` package; views.py and officerCockpit.ts remain. **Also 2026-11-10:** audit sprint A3.4 split verdict_engine.py (941 -> 562) and broke up doc_match_verdict and verdict_for_document. **Also 2026-11-10 (A3.5): `courses/views.py` (2,187 lines) is the `courses/views/` package.** *(D · L · partly done · raised 2026-10-06 by the Consolidation Review's code-health reading)*
 
 - ~~**TD-345**~~ — No local signed-in smoke path for the student apply flow: the live API's CORS refuses a localhost build and no local api + auth recipe exists. *(D · M · raised 2026-10-05 by the apply-gift-clarity sprint)* **FIXED 2026-11-11 (A4.7): documented local student recipe plus a pinning test (docs/testing.md).**
-- **TD-041** — The Settings page has no account options. *(D · S · partly done · same as TD-076)*
+- ~~**TD-041** — The Settings page has no account options. *(D · S · partly done · same as TD-076)*~~
 - **TD-283** — `applications.py` sits exactly at its size limit (the `serializers_admin` half closed by A3.7). *(D · M)*
 - **TD-243** — The AI reliability rate blends engine versions. *(D · M)* **Fixed in code, saved to `main` 2026-11-19 (LL1 + LL3), not published: LL1 shows the rates per engine version (`by_version`); LL3's guard makes a verdict-engine logic change without a version bump fail the tests. Open until both are live; known gaps in the detail entry.**
 - **TD-212** — The email-template table is still named partner. *(D · M)*
-- **TD-190** — Sponsor tables sort and page in the browser. *(D · M · parked with the sponsor module; A2.4 split it to A2.4b, not built)*
-- **TD-124** — Contact-form messages reach staff by email only. *(D · M)*
+- ~~**TD-190** — Sponsor tables sort and page in the browser. *(D · M · parked with the sponsor module; A2.4 split it to A2.4b, not built)*~~
+- ~~**TD-124** — Contact-form messages reach staff by email only. *(D · M)*~~
 - ~~**TD-121**~~ **FIXED 2026-11-09 (Sprint A2.8b: the corpus scorecard reads the stored genuineness score)** — The document test scorecard ignores the genuineness check. *(D · M)*
 - ~~**TD-074**~~ **FIXED 2026-11-11 (A4.6: the pool detail, fund and my-students routes are keyed by the opaque `S-XXXXXX` ref; a raw id is 404)** — Two small sponsor-pool follow-ups remain. *(D · M · partly done)*
 - **TD-065** — Some sponsor screens have no component tests. *(D · M · partly done)*
@@ -275,8 +277,8 @@ Do one only when a sprint is already in that file.
 - **TD-226** — Two intake-year settings are stored and read by nothing. *(D · L)* **Partly fixed in code 2026-11-11 (Sprint A3.17): `bucket_b_margin` retired from the model (migration scholarship 0211). `funding_envelope` is KEPT by owner ruling on 2026-11-11 for the planned Programme budget (docs/plans/2026-07-26-programme-layer-roadmap.md); it is not orphaned debt, and the drop migration drops only the 3 retired columns. Open: STEP 1 SQL by the owner BEFORE the push (CHANGELOG, with its read-only pre-check), then a later migration drops the `bucket_b_margin` column (not 0212: that number went to `allowed_start_years`, H3a, 2026-11-15). See the CHANGELOG.**
 - **TD-115** — The document slot has no database-level guard. *(D · L)* **Fixed in code 2026-11-06 (Sprint A1.8): 4-column partial unique index, migration 0203; open until the owner applies it by hand after the deploy. See the detail entry.**
 - **TD-084** — Two orphaned income fields and their dead copy remain. *(D · L · partly done)* **Fields retired from the model 2026-11-11 (Sprint A3.17), migration scholarship 0211 (same one as TD-226, expand-contract). Open: STEP 1 SQL by the owner BEFORE the push, then a later migration drops the columns (not 0212: that number went to `allowed_start_years`, H3a, 2026-11-15). Dead i18n keys `wizard.{q2,q3,q4,work}` still to delete in en/ms/ta.**
-- ~~**TD-058**~~ — Production lacks Django's bookkeeping tables; managed by hand. *(D · L)* **CLOSED 2026-11-11 (A4.7): decided, "managed by Supabase" is final (TD-058 entry, A4.7 decision).**
-- **TD-024** — The course-name field is called course. *(D · L)*
+- **TD-058** — Production lacks Django's bookkeeping tables; managed by hand. *(D · L)* **CLOSED 2026-11-11 (A4.7): decided, "managed by Supabase" is final (TD-058 entry, A4.7 decision).**
+- ~~**TD-024** — The course-name field is called course. *(D · L)*~~
 
 ### Accepted by the owner — open on the record, no work planned — 1
 
@@ -290,63 +292,63 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-424**~~ **FIXED 2026-11-11 (A4.5)** - Two date formats on one platform: the tenant writes day-first, the owner writes ISO - low
 - **TD-425** - A correction is carried by ONE named month, so a skipped month silently strands it - medium
 - **TD-426** - `hoursAnalysisId` and `closing_report` are one rule in two languages - low
-- **TD-428** - The email-verification mail is a bare `send_mail`: never metered, never billed - low
-- **TD-429** - The student's and the guarantor's signatures record the proxy's address, not theirs - low - **FIXED (2026-11-07, A1.9a)**
-- **TD-430** - The weekly partner email counts a decline still in its cool-off as "Rejected" - medium
+- ~~**TD-428** - The email-verification mail is a bare `send_mail`: never metered, never billed - low~~
+- ~~**TD-429** - The student's and the guarantor's signatures record the proxy's address, not theirs - low - **FIXED (2026-11-07, A1.9a)**~~
+- ~~**TD-430** - The weekly partner email counts a decline still in its cool-off as "Rejected" - medium~~
 - ~~**TD-431**~~ **CLOSED 2026-11-11 (A4.5): accepted risk, reason in the entry** - An org admin can get round the Sources Edit lock by revoking the source user, editing, then re-inviting - low
-- **TD-432** - Source users have no Guide or FAQ - low
+- ~~**TD-432** - Source users have no Guide or FAQ - low~~
 - **TD-434** - The TVET pathway map gives a course the FIRST institution category it meets, and a course with none falls to an unpickable `tvet` - low
 - ~~**TD-435**~~ **FIXED 2026-11-07 (Sprint A1.10a)** - A Reviewer whose `review` was taken away before finishing onboarding is held on a Profile page with nothing to fill - low
-- **TD-437** - A source's Organisation card has no Website, because `ReferralSource` has no column for it - low
-- **TD-438** - The header photo's signed link expires after about an hour in a tab left open - low
-- **TD-447** - Offer confirm can still store a hostel line when the stored course is stale - low
-- **TD-448** - A Bumi-only realign waits for a re-read when genuineness lands after the autofill - low
+- ~~**TD-437** - A source's Organisation card has no Website, because `ReferralSource` has no column for it - low~~
+- ~~**TD-438** - The header photo's signed link expires after about an hour in a tab left open - low~~
+- ~~**TD-447** - Offer confirm can still store a hostel line when the stored course is stale - low~~
+- ~~**TD-448** - A Bumi-only realign waits for a re-read when genuineness lands after the autofill - low~~
 - ~~**TD-449**~~ **FIXED 2026-11-08 (Sprint A2.4: the cockpit detail with a full offer letter is pinned at 51 queries)** - The offer check's catalogue queries sit outside every query budget - low
 - **TD-450** - Mobile M1 close review: overlay and guard loose ends - low
-- **TD-451** - A short campus line can name a campus of another institution type - low
-- **TD-452** - The town-word list decides whether a short campus form counts - low
-- **TD-453** - Adopt `future.hoverOnlyWhenSupported` — after a sweep for other hover-only reveals - low
-- **TD-454** - A Google-signed-in student without a verified NRIC sees the signed-out header - low
-- **TD-455** - Saved courses: the remove / status toasts are English-only - low
+- ~~**TD-451** - A short campus line can name a campus of another institution type - low~~
+- ~~**TD-452** - The town-word list decides whether a short campus form counts - low~~
+- ~~**TD-453** - Adopt `future.hoverOnlyWhenSupported` — after a sweep for other hover-only reveals - low~~
+- ~~**TD-454** - A Google-signed-in student without a verified NRIC sees the signed-out header - low~~
+- ~~**TD-455** - Saved courses: the remove / status toasts are English-only - low~~
 - **TD-456** - Course pages and cards: English-only labels and 9-11 px merit text - low
-- **TD-457** - The phone compare's sticky course-name row assumes the student header's height - low
-- **TD-458** - Shared phone: what a session that ends without the sign-out button still leaves behind - medium - **FIXED (2026-11-07, A1.9b)**
-- **TD-459** - The Gemini usage meter does not count thinking tokens - medium (money)
+- ~~**TD-457** - The phone compare's sticky course-name row assumes the student header's height - low~~
+- ~~**TD-458** - Shared phone: what a session that ends without the sign-out button still leaves behind - medium - **FIXED (2026-11-07, A1.9b)**~~
+- ~~**TD-459** - The Gemini usage meter does not count thinking tokens - medium (money)~~
 - **TD-460** - The income wizard writes on open, and a failed answer save is silent - medium
 - **TD-461** - The post-shortlist step wizard still has the 10 px icon tab bar - low
-- **TD-462** - The bank-statement upload has no early size / format refusal - low
-- **TD-463** - The award page's payment schedule is served in English - low
-- **TD-464** - Mobile M4b leftovers: the shared Language / Theme selects are 36 px; mobile-check names a fixed bar's child as "widest" - low
+- ~~**TD-462** - The bank-statement upload has no early size / format refusal - low~~
+- ~~**TD-463** - The award page's payment schedule is served in English - low~~
+- ~~**TD-464** - Mobile M4b leftovers: the shared Language / Theme selects are 36 px; mobile-check names a fixed bar's child as "widest" - low~~
 - **TD-465** - A course-start year can set the award by itself; QC and payments read reporting_date directly - high (money) - part 2 done 2026-11-08 (A1.13: one read point, no behaviour change); the time-left ruling still open
 - **TD-466** - Mobile M4c leftovers: the quiz step dots are 10 px buttons (done); the sandbox mounts pages inside its own 16 px gutter - low
-- **TD-467** - The private bucket has no allowed_mime_types / file_size_limit; the older upload flows sign with upsert - medium (PART FIXED 2026-11-06 by A1.7: every upload now signs with upsert=False and the browsers no longer send x-upsert; the bucket limits are written in docs/security/2026-11-06-b40-documents-bucket-limits.sql, NOT applied - owner step)
+- ~~**TD-467** - The private bucket has no allowed_mime_types / file_size_limit; the older upload flows sign with upsert - medium (PART FIXED 2026-11-06 by A1.7: every upload now signs with upsert=False and the browsers no longer send x-upsert; the bucket limits are written in docs/security/2026-11-06-b40-documents-bucket-limits.sql, NOT applied - owner step)~~
 - **TD-469** - Mobile M5 leftovers: the sponsor desktop has no language control; admin-side sponsor labels - low - part (1) FIXED 2026-11-11 (owner D10 2026-11-11, option A: `LanguageSelector` in the desktop top row); part (3), the admin-side 10-11 px labels, still open
 - ~~**TD-472**~~ **FIXED 2026-11-11 (owner D10 2026-11-11, option B: `LanguageSegments` on the console Profile page)** - The console has no language control at any width - low
-- **TD-474** - An STPM school name followed by a one-word town line takes the town - low
+- ~~**TD-474** - An STPM school name followed by a one-word town line takes the town - low~~
 - ~~**TD-475**~~ **FIXED 2026-11-07 (Sprint A1.10a: the checker seat is `payments_approve`)** - Wallet credits still read the `finance` ROLE, and Finance is no longer invited (Team tables T2) - medium
 - ~~**TD-476**~~ **FIXED 2026-11-07 (Sprint A1.10a: the reopen refuses)** - A case REOPENED after its reviewer lost `review` can strand them (predates Team tables T2) - low
 - ~~**TD-477**~~ - The Applications cockpit to adopt the shared Previous / Next hook after Mobile M6b - low **Fixed 2026-11-09 (Sprint A3.3).**
 - ~~**TD-478**~~ - A document-snapshot subtest failed once in a full `-n auto` run, then passed twice - low **CLOSED 2026-11-11 (A4.7): no second sighting in the record.**
-- ~~**TD-480**~~ - Mobile M6b leftovers: the cockpit's native confirms, the hover-only referral name, viewer Prev / Next (the maintenance status on a phone: closed) - low **Fixed 2026-11-09 (Sprint A3.3) except item 3, the viewer's own Prev / Next (not built; the viewer still opens one document at a time).**
+- **TD-480** - Mobile M6b leftovers: the cockpit's native confirms, the hover-only referral name, viewer Prev / Next (the maintenance status on a phone: closed) - low **Fixed 2026-11-09 (Sprint A3.3) except item 3, the viewer's own Prev / Next (not built; the viewer still opens one document at a time).**
 - ~~**TD-483**~~ - The cockpit's QC panel shows for a QC the server will refuse (T5b widened guard) - low **Fixed 2026-11-07 (Sprint A1.11a).**
-- **TD-484** - A person deleted and re-invited with the same email escapes the QC separation guard - medium
+- ~~**TD-484** - A person deleted and re-invited with the same email escapes the QC separation guard - medium~~
 - **TD-485** - A failed activity write leaves the QC guard without its evidence - low
-- **TD-486** - A super's Cancel reopen can move a case QC sent back straight to `recommended`, past the QC decision - medium
+- ~~**TD-486** - A super's Cancel reopen can move a case QC sent back straight to `recommended`, past the QC decision - medium~~
 - ~~**TD-487**~~ - A decline at `/reject/` before AWAITING QC has no second check (SEC-19) - medium **Fixed 2026-11-07 (Sprint A1.11b).**
 - ~~**TD-488**~~ - An organisation admin can close a case AWAITING QC, past the QC gate - low **Fixed 2026-11-07 (Sprint A1.11b).**
 - **TD-489** - The mentor screens still draw white cards on a phone (rule 15) - low (owner's call: later)
-- **TD-490** - The Programme Overview charts paint the desktop box first on a phone, then swap - low
+- ~~**TD-490** - The Programme Overview charts paint the desktop box first on a phone, then swap - low~~
 - **TD-491** - A scanned multi-page offer is genuineness-scored on page 1 only - medium
 - **TD-492** - A confirmation letterhead may carry a two-word non-institution line above a closed-list name - medium
 - **TD-493** - The agency-letterhead lift does not catch a private name with no organisation word - medium
 - **TD-494** - The agency lift's descriptor excuse can hide a company name - medium
 - **TD-495** - "Kolej Kediaman" / an IKM1-style line naming another agency's institute stops the agency lift - low
-- **TD-496** - CLOSED 2026-11-07 (owner ruling B): the graduation-messages list was retired; nothing called it
+- ~~**TD-496** - CLOSED 2026-11-07 (owner ruling B): the graduation-messages list was retired; nothing called it~~
 - ~~**TD-497**~~ **FIXED 2026-11-07 (Sprint A1.10a: no door calls a union gate; a guard test refuses a new one)** - Four doors still open through the admin-work / org-read UNION doors, not their own v2 key - medium (lead's call on two)
 - **TD-498** - Each converted Engagement / sponsor door asks the `.edit` key for reading too - low (owner 2026-11-07: fix inside T5g) (partly done 2026-11-07, A1.10a: Announcements, Surveys, Development, scholar Mentoring and Sources split; sponsor terms and sponsor emails left)
 - ~~**TD-499**~~ **FIXED 2026-11-07 (Sprint A1.10b: Quality check brings See all students, which stays locked on while it is held)** - The web permission editor still enforces the retired `qc` → `see_all` dependency - low (before T5g)
 - ~~**TD-500**~~ **FIXED 2026-11-08 (Sprint A2.4: one alias read for the whole list)** - Mentor My students list makes one alias query per mentee - low
-- **TD-501** - Staff invites take no gift; NULL gift means every gift - medium (FIXED 2026-11-06 by A1.3: the reviewer invite asks; the gift blocks assignment; every gift stays NULL by owner ruling; multi-gift tagging is a later sprint)
+- ~~**TD-501** - Staff invites take no gift; NULL gift means every gift - medium (FIXED 2026-11-06 by A1.3: the reviewer invite asks; the gift blocks assignment; every gift stays NULL by owner ruling; multi-gift tagging is a later sprint)~~
 - **TD-502** - Overview cards without a filtered action link - low
 - **TD-503** - Overview wallet_credits and sponsors_to_vet card scope - low (owner's call)
 - ~~**TD-504**~~ **FIXED 2026-11-07 (Sprint A1.10a)** - Overview invitations card needs org_read; the Invitations page needs team_read - low
@@ -356,26 +358,26 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-511** - A student can delete their own locked slip file through a second row (SEC-01 L5) - low
 - **TD-512** - A document record accepts any client storage path (SEC-01) - medium (high once bursary agreements exist)
 - **TD-513** - Staff first-login link trusts user-writable user_metadata.email_verified (SEC-02) - medium (conditional)
-- **TD-514** - Throttle key comes from client-settable headers (SEC-03) - low - **FIXED (2026-11-07, A1.9a)**
-- **TD-515** - Partner student CSV export has no audit line and no formula guard (SEC-04) - medium - **FIXED (2026-11-07, A1.9a)**
-- **TD-516** - Python dependency bumps on the auth path: DRF 3.18.2, pyjwt 2.15.0 (SEC-10) - medium (quick win)
-- **TD-517** - record-verdict calls Gemini twice inside the request (SP-01, org request 61) - medium (live harm)
+- ~~**TD-514** - Throttle key comes from client-settable headers (SEC-03) - low - **FIXED (2026-11-07, A1.9a)**~~
+- ~~**TD-515** - Partner student CSV export has no audit line and no formula guard (SEC-04) - medium - **FIXED (2026-11-07, A1.9a)**~~
+- ~~**TD-516** - Python dependency bumps on the auth path: DRF 3.18.2, pyjwt 2.15.0 (SEC-10) - medium (quick win)~~
+- ~~**TD-517** - record-verdict calls Gemini twice inside the request (SP-01, org request 61) - medium (live harm)~~
 - **TD-518** - reprocess-ic-vision hourly job runs near the 300 s limit (SP-02) - medium
 - **TD-585** - IC / document reprocess reads have no per-read timeout (Vision and Gemini clients use library defaults) - low
 - **TD-519** - Slow synchronous paths: document upload, assign, interview submit, income coach (SP-03 to SP-06) - medium
-- **TD-520** - Low security tidy-ups: claim-code race, email in a log line, public partner contacts, thin headers (SEC-08, 09, 11, 12) - low - **FIXED (2026-11-07, A1.9a + A1.9b; the SEC-11 SQL is the owner's step, TD-550)**
+- ~~**TD-520** - Low security tidy-ups: claim-code race, email in a log line, public partner contacts, thin headers (SEC-08, 09, 11, 12) - low - **FIXED (2026-11-07, A1.9a + A1.9b; the SEC-11 SQL is the owner's step, TD-550)**~~
 - **TD-521** - No real sign-in per role on a local stack (CO-01) - medium
 - **TD-523** - Cold starts and build minutes (SP-08, SP-12) - medium (owner's call)
 - **TD-524** - A hold verdict can reach QC accept with no amount - medium
-- **TD-531** - Multi-gift sprint scope: reviewers made without a gift choice; two readings of the case gift - medium - **FIXED (2026-11-07, multi-gift)**
+- ~~**TD-531** - Multi-gift sprint scope: reviewers made without a gift choice; two readings of the case gift - medium - **FIXED (2026-11-07, multi-gift)**~~
 - **TD-540** - Drop the old `partner_admins.programme_id` column and its write-only mirror - low
-- **TD-541** - A non-super admin with no organisation reads every organisation's reviewers on the other reviewer endpoints - medium ✅ CLOSED 2026-12-07 (S6b)
+- ~~**TD-541** - A non-super admin with no organisation reads every organisation's reviewers on the other reviewer endpoints - medium ✅ CLOSED 2026-12-07 (S6b)~~
 - **TD-542** - The case-assign picker greys by the application's gift only; the server also accepts the cohort's gift - low
 - **TD-543** - Audit gaps: refused set-gifts requests and invite-time gifts write no audit line - low
-- **TD-546** - One shared CRON_SECRET opens every cron job (SEC-05) - low - **FIXED (2026-11-07, A1.9a)**
-- **TD-547** - The Django admin sign-in on the API host has no throttle (SEC-06) - low - **FIXED (2026-11-07, A1.9a)**
-- **TD-548** - Anonymous sign-ins skip the NRIC gate (SEC-13) - low - **CLOSED (2026-11-07, documented, no gate)**
-- **TD-549** - 15 deny-all tables have no service_role policy (SEC-14) - low - **FIXED (2026-11-07, A1.9b: hand-apply SQL written; the owner applies it, TD-550)**
+- ~~**TD-546** - One shared CRON_SECRET opens every cron job (SEC-05) - low - **FIXED (2026-11-07, A1.9a)**~~
+- ~~**TD-547** - The Django admin sign-in on the API host has no throttle (SEC-06) - low - **FIXED (2026-11-07, A1.9a)**~~
+- ~~**TD-548** - Anonymous sign-ins skip the NRIC gate (SEC-13) - low - **CLOSED (2026-11-07, documented, no gate)**~~
+- ~~**TD-549** - 15 deny-all tables have no service_role policy (SEC-14) - low - **FIXED (2026-11-07, A1.9b: hand-apply SQL written; the owner applies it, TD-550)**~~
 - **TD-550** - A1.9b owner steps: apply the SEC-14 and SEC-11 SQL files, check the web's headers live after G4, rule on web HSTS - low
 - **TD-569** - Throttle and admin-login counters live in the database cache (MAX_ENTRIES 300); a cull can wipe them and reset a lock early - low
 
@@ -387,7 +389,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-592** - Payments: a known course start year after the paid month's year still pays on the pathway floor; tightening it is the owner's call - medium (money)
 - **TD-593** - Loose ends after an award withdrawal: the Vircle task stays (the countersign part was fixed by the A1.13 review; the staff_activity verbs came with A1.13b, migration 0206) - low
 - **TD-594** - Two award paths still lock out of order: `hold_pending_award` takes no lock, `lapse_expired_offers` locks the sponsorship before the application - low - **lapse part FIXED (2026-11-08, A1.13 third review); `hold_pending_award` still open**
-- **TD-595** - The award-email job sends the email over the network while it holds the application and sponsorship locks - low
+- ~~**TD-595** - The award-email job sends the email over the network while it holds the application and sponsorship locks - low~~
 - ~~**TD-597**~~ - Development and Surveys name scholars on their own keys - CLOSED 2026-11-25 (accepted, owner Q-A)
 - ~~**TD-598**~~ - Letters' senior kinds gated by the role label - CLOSED 2026-11-25 (M3c + S4a)
 
@@ -397,6 +399,317 @@ Each is an open entry with a defining line in the register body (read it there).
 
 - ~~**TD-586**~~ **FIXED 2026-11-08 (Sprint A2.3b)** - The first assign still writes the Gemini sponsor-profile draft inside the request - low
 - **TD-590** - A queued upload read that fails AFTER its paid call is retried in full, so the retry pays again - low
+
+### Raised or left unlisted since the 2026-11-05 index - listed by the 2026-12-14 regeneration, not tiered - 308
+
+- **TD-526** - Unexplained 401, 403 and 400 lines in the logs after the 2026-11-06 deploy - low
+- **TD-581** - An STPM document listing papers by term is not modelled by the subject comparison - low
+- **TD-582** - Matriculation transcripts read or filed as STPM are compared as STPM subjects - low
+- **TD-600** - A guardian whose letter does not link to the student gets the birth-certificate mismatch code - low (eligibility, wording)
+- **TD-601** - An STR in the unknown state with a matching name shows str_verified evidence on an amber band - low (eligibility, display)
+- **TD-602** - A salary slip, EPF or STR with no member gets the generic name_mismatch help note - low (help copy)
+- **TD-603** - Archive and restore write no staff activity row - low
+- **TD-605** - The payment-run waiting check can race a new run - low~~ — BUILT 2026-11-19 (sprint M4a, branch access-s2-m4a, not pushed; `payments_chain.lock_actor` locks the actor's row first, then the run, re-reading the key: run create `payments.py:391`, the maker sign `payments_chain.py:349`; tests `test_m4a_maker_checker.TD605TheActorsRowFirst` (3))
+- **TD-607** - An apply that names a cohort skips the inactive-programme check - low
+- **TD-608** - A lost connection on an admin write is worded by each caller, not by the choke-point - low
+- **TD-609** - The phone check runs the account menu in English only - low
+- **TD-610** - The small lane keeps carrying sprint-sized work, and `wat_lint` only WARNs - medium (workspace tool, owner decision)
+- **TD-611** - `code_health` forgets a sprint's own fixes when the Consolidation Review clears the sprint section - low (workspace tool)
+- **TD-614** - The Remove confirm for a suspended person can show finance warnings that do nothing - low~~ — BUILT 2026-11-19 (sprint M4a, branch access-s2-m4a, not pushed; the money `consequences` are served only when the person is live, `staff_tables_admin.plan_table_change` (staff_tables_admin.py:369); test `test_m4a_maker_checker.TD614ASuspendedPersonsRemoveNamesNoMoneyConsequence`)
+- **TD-619** - `mobile-check` does not open a person page, so the Permissions tab's sticky save bar is checked by hand only - low
+- **TD-620** - An organisation admin's money keys are still held by role (`LEAD_MONEY_UNTIL_M4`) - medium~~ — BUILT 2026-11-19 (sprint M4a, branch access-s2-m4a, not pushed; `LEAD_MONEY_UNTIL_M4` removed (staff_permissions_v2.py:219); an organisation admin's Payments come through `organisation.admin` (`holds_org_admin_powers`), stored by migration courses 0100; tests `test_m2b_stored_v2`, `test_permission_catalogue_v2`, `test_m3_migration_0098`, `test_m4a_org_admin_powers.EachPowerTurnsOffWithTheKey.test_the_six`)
+- **TD-624** - The apply-form draft test fails now and then on Cloud Build - low
+- **TD-625** - A STPM/matric student with a stpm/matric/blank code and no degree name is asked before submit but not owed after - low
+- **TD-628** - A Documents-page IC upload after an officer-requested IC goes live with no keep-the-better check - low
+- **TD-629** - Unticking a v2 payments key on an organisation admin does nothing until M4 - low~~ — BUILT 2026-11-19 (sprint M4a, branch access-s2-m4a, not pushed; a Payments switch is no longer stored on an organisation admin: `staff_permissions_admin._lead_after` refuses it, `payments.view` included, with 400 `money_through_org_admin` (`LEAD_MONEY_OLD`, staff_permissions_admin.py:410); the powers come off with the key, which a super can untick; tests `test_m3c_granting.test_the_payment_seats_come_with_the_powers`, `test_m4a_org_admin_powers.TheEditor.test_only_a_super_sets_or_clears_it`, `test_the_card_saves_back_what_it_was_served`)
+- **TD-636** - The Malay matric offer does not check that "Kolej :" names a known matriculation college - low
+- **TD-637** - Fully English confirmation-of-studies letters read not_offer_letter without the crest - low
+- **TD-639** - Some synthetic confirmation layouts read genuine with a pick type, on main too - low
+- **TD-641** - The money's start year takes the FIRST year of an academic session - low
+- **TD-644** - Recent-letter ask: date forms the strict reader does not place give no ask - low
+- **TD-645** - Recent-letter ask: a confirmation with a differently read course name takes the live slot as a course switch - medium — ACCEPTED 2026-11-16 (owner: keep as is, a person checks)
+- **TD-646** - Recent-letter ask: go-live wave of asks and query emails - read-only dry-run count owed - medium
+- **TD-647** - Recent-letter ask: known soft limits - low
+- **TD-648** - Two small limits in the student documents pages (H5 / H6) - low
+- **TD-649** - Two parallel uploads into one document slot can both pass the replace cap - low
+- **TD-650** - After the interview lock, a document type stays open by type and stage, not by an open ask - low
+- **TD-652** - A slot emptied by Remove shows Upload even when its four uploads are used - low
+- **TD-654** - An officer ask that names no member gives one more upload to every member's slot of its type - low
+- **TD-655** - Choosing a member multiplies the upload cap - low
+- **TD-656** - The Done card for a hand-resolved officer request may show the blank slot's counter - low
+- **TD-658** - A `<type>_missing` gate code opens every request code's slot of that type - low
+- **TD-660** - The H6 consent-gate source-walk test reads only two modules - low
+- **TD-661** - Postgraduate level words on an offer letter read as a bachelor's level - medium
+- **TD-662** - An education-degree letter does not match an Ijazah Sarjana Muda Pendidikan course level - low
+- **TD-664** - Leftovers after POST-AWARD-CUT: the web works out some write controls itself, and the finalise cron does not re-check the stage - low~~ — (d) BUILT 2026-11-23, so all of (a)-(f) are built (sprint M4b, branch access-s3-m4b, not pushed; closes when live; the `vircle_id` correction asks `surface_gates.may_correct_vircle_id`, a switch: Payments switches or the org admin's `vircle_id` power, `views_admin/applications.py` ~272; test `test_m4b_sponsor_credits.TestVircleIdBySwitch`)
+- **TD-665** - The offer reader has no public / private field, so the IPTS rule infers it from names and saved reasons - medium
+- **TD-666** - The named-IPTS list is short, so most private colleges are caught only by their saved reason - low
+- **TD-667** - Offers scored before MODEL_VERSION 1.8.0, or never scored, are missed by the IPTS rule's reason signal - low
+- **TD-668** - A new source's short code is not checked at the invite door - low
+- **TD-671** - A stale QC tab can save "agreed" after the reviewer re-recorded a verdict with the same facts in doubt - low
+- **TD-672** - A verdict record that is not a dict is skipped by the second-look code with no log line - low
+- **TD-673** - Not confirmed: does `reopen_decision` keep or clear `verdict_decided_at` the way the second look expects? - low
+- **TD-675** - `programme_overview.py` sits at its growth cap (839 lines); the next change must split it - low
+- **TD-678** - The LL4 evidence fingerprint does not cover the course catalogue or the programme catalogue - low
+- **TD-679** - Other LL4 fingerprint gaps: other applications' documents, the clock, the stage at decision, two settings - low
+- **TD-680** - The first-load bundle budget has about 0.3 kB of headroom after the LL sprints - medium
+- **TD-681** - The QC panel does not show the stored second-look answers after the decision, and on Reopen or Reject silence records nothing - low
+- **TD-682** - The warning "One fact failed" uses the same words for two or more failed facts - low
+- **TD-683** - A recorded decline from before LL2 with a failed green fact cannot be re-saved until a reason is picked - low
+- **TD-684** - LL3 guard gaps beyond the helper modules: settings, two decision files, append-only logs, the census, a scratch-file glob, late changes to pinned names - medium
+- **TD-685** - The PDF text-layer modules from OCR-first S-visible are in no model's version fingerprint, so a change there can ship under the old version - medium
+- **TD-686** - The withdraw-award card's lazy mount: the show rule is written in two places and its tests do not prove the "not mounted" case - low
+- **TD-688** - Case page clean-up review notes (73f40d1f5) - medium
+- **TD-689** - The render pre-filter now checks annotation drawings against the page whitelist; an e-signed letter or phone signature with an unusual image or filter could be refused - medium
+- **TD-690** - Three crafted shapes still pass the render pre-filter and are stopped only by the time limit - medium
+- **TD-694** - pypdf text layer and parse_govt_offer have no time limit of their own in the web process - medium
+- **TD-700** - Work-counted timing tests miss a catastrophic regex backtrack inside one re call - low
+- **TD-702** - PDF gate: pypdf whole-file searches are not counted, so a crafted PDF can hold a web worker for minutes - medium - three named shapes FIXED 2026-11-23, three more are TD-710
+- **TD-703** - Tests: two pdfium-child tests fail now and then under `pytest -n auto` ("pdfium child killed after 0.7 s") - low
+- **TD-704** - Reviewer assessment: remove the old LL2 fail-reason mapping after one release - low
+- **TD-707** - Decide which quiz diploma, matriculation and asasi (foundation) scholarship students should take - medium
+- **TD-712** - PDF gate: a predictor decode bomb holds a web worker (decoded before any charge) - medium
+- **TD-713** - PDF gate: known gaps left by OCR-12's one-object-per-number rule - medium
+- **TD-723** - Tests: the multi-page PDF libs smoke test reads empty text under a full parallel run on the Windows venv - low
+- **TD-724** - The sponsor Emails and Terms tabs still show only to editors on the web - low
+- **TD-725** - The credit sign request's `expected_status` is optional on the server - low
+- **TD-726** - A credit does not store who recorded it as a seat, only the signer's email - low
+- **TD-727** - Two staff rows for one person can sign two steps of one credit - low
+- **TD-728** - Editing a run's item and cancelling a run do not lock the actor's row first - low
+- **TD-729** - A person who edits a signed run and did not build it can approve it - low
+- **TD-730** - Re-verify IC card shows a button a QC holder without write cannot use - low
+- **TD-731** - Membership first: reviewer and mentor paths still count an invitee who has not signed in - medium
+- **TD-732** - Invitee-fix review notes (pre-existing, found 25 Nov): admin page bypass, a 500 for a 503, a FAQ aimed at the wrong person, invitee admins still mailed - low
+- **TD-734** - Pre-U institution (Matriculation, Asasi, Diploma) shows the typed value with no tick - medium
+- **TD-735** - Exam year is served only for STPM; the merit line for Matriculation, Asasi and Diploma shows no year - low
+- **TD-736** - An owed higher-results cap can set Unsure while an amber line leads - low
+- **TD-737** - The not-genuine caveat sits last when the genuineness step sets the band - low
+- **TD-738** - `second_look.qc_checked_counts` has no caller outside tests - low
+- **TD-739** - Web: `verdictReliability` and `OverrideSummary` have no live caller - low
+- **TD-743** - A payslip with a read net pay figure but no statutory deduction is still "not a salary slip" - low
+- **TD-744** - A tranche action on another organisation's disbursement answers 403, not 404 - low
+- **TD-745** - The sub-state door reads the current sub-state before it locks the row - low~~ — BUILT 2026-11-25 (sprint S4a review round 2, branch access-s4-scholars, not pushed; closes when live): the door passes the sub-state it judged (`expected=app.maintenance_substate`) to `maintenance.set_substate`, which refuses `changed_meanwhile` with nothing written when the stored value differs; its conditional write is on the same value, so a change landing after the re-read is refused too (no row lock needed: the run locks still come first). Tests `test_s4a_hold_moves.TestTheJudgedSubstateIsReCheckedAtTheWrite` (the race simulated between the judgement and the write)
+- **TD-747** - STR parser: a stray mark on the "Status Pedalaman" label line, and OCR spelling variants, read rejected - low
+- **TD-748** - STR parser: an unknown icon glyph beside the two grid labels reads amber; "berjaya" and a cross-line "tidak layak" - low
+- **TD-749** - Household STR de-dupe: for the same member with a different request code, a newer rejection loses to an older matched approval - low
+- **TD-750** - Same-slot STR guard: an outsider's approval keeps the slot - medium
+- **TD-751** - STR de-dupe is not re-run when an IC lands; an outage-deferred STR stays unknown until the sweep - low
+- **TD-753** - TD-742 Phase 2: `buckets.py` `_name_bucket` counts a partial name as a match, so a one-word STR name goes green - medium
+- **TD-754** - A student's "yes, they work" on a disagreeing tick is not stored - low
+- **TD-755** - #84 follow-ups: the officer's earners line, a role listed twice, the question's wording - low
+- **TD-756** - The PDF safety gate refuses a genuine MySTR print-to-PDF, so Re-run gets no image - medium
+- **TD-757** - A Re-run that fails with "no image" answers 200 and tells the officer nothing - low
+- **TD-758** - OCR-13: the UPSI, UUM, UiTM and UM lanes have owner words but no page-1 reader - medium
+- **TD-759** - OCR-13: UiTM diploma letters show every UiTM owner phrase - high (before the UiTM lane goes on)
+- **TD-762** - OCR-13: no UUM letter is held out, so the UUM lane cannot pass Gate 1 - medium
+- **TD-763** - OCR-13: 3 UM letters are held out and 1 locks, so the UM lane cannot pass Gate 1 - medium
+- **TD-764** - OCR-13: 4 UPSI letters are held out and 2 lock, so the UPSI lane cannot pass Gate 1 - medium
+- **TD-766** - Pre-U sprint: the switch to SPM leaves some STPM residue, and a locked student has no contact path - medium
+- **TD-769** - Pre-U sprint: a wrong "pre-U studied at" can be replaced but never blanked - low
+- **TD-770** - Pre-U sprint: an STPM to Matriculation move keeps the Form 6 school as where Matriculation was done - low
+- **TD-776** - Criteria Sprint 3: the requirement columns' model help_text still describes the old rules - low
+- **TD-777** - Stale docstring in `second_look.answers` (QC facts box) - low
+- **TD-780** - The upload-limit message promises help, but staff have no way to give a student more uploads - medium
+- **TD-781** - Remove deletes the reader's verdict, so support cannot see what the student was told - low
+- **TD-782** - The OCR-20 stream-bound gate refused a genuine IIUM offer letter - medium
+- **TD-787** - A profile-stored pre_u_studied_at is still sent, hidden, after a move to SPM - low
+- **TD-788** - admin-api/applications.ts is at its 600-line cap - low
+- **TD-789** - RESULTS_FIELDS lost its as-const typing - low
+- **TD-790** - The per-person income reasons show no decimals - low
+- **TD-791** - The criteria editor layout tests check class names - low
+- **TD-792** - The server's canonical tree does not treat a one-item join as standard - low
+- **TD-794** - Switching on a second item keeps an old one-item join - low
+- **TD-795** - No test pins "decided cases never change" under ruling A - low
+- **TD-796** - Topic codes are matched to warnings by position only - low
+- **TD-797** - The salary-slip topic prompt and schema are pinned by no register - low
+- **TD-798** - The warning-topics guard does not scan the web app - low
+- **TD-799** - An outgoing person transfer would read as money in - low
+- **TD-800** - A missing-row alert repeats every night until the file changes - low
+- **TD-801** - A wrongly dated export can flood the missing-row alert - low
+- **TD-804** - The en file has no scholarship.docs.pathwayCheck.status.uncertain key - low
+- **TD-810** - officerCockpit.test.ts is 1769 lines - low
+- **TD-816** - An STR page that holds a photo of the MyKad front can corroborate a parent IC by itself - medium
+- **TD-824** - The birth-certificate father row is not position-checked - low
+- **TD-825** - BT / BTE on a card is treated as "cannot place" - low
+- **TD-826** - An IIUM certification letter or CFS higher-results document gets no authenticity by design - medium
+- **TD-828** - A private "CAMPUS" line in IIUM's signature block passes - low
+- **TD-829** - A genuine IIUM "Institute ..." programme near the closing reads not_offer_letter - low
+- **TD-830** - IIUM office line only on the letterhead, no sign-off: a private signatory passes - low
+- **TD-831** - On the office path a private signatory above the closing is not read - medium
+- **TD-832** - An IIUM office line split over two lines gives an empty signature block - medium
+- **TD-833** - On the short layout a "conditional" title after the offer sentence is not read - low
+- **TD-836** - SPM slip guard: what the 1.4.0 under-read guard leaves open - low
+- **TD-838** - Check 2 pick 4a: what the study-word reader leaves open - low
+- **TD-839** - STR Checks panel: the main IC card is not filtered on a half read, the extra cards are - low
+- **TD-840** - Bill ranges: a named range reads its end month, a numeric range its start - low
+- **TD-841** - PISMP lane: what the owed-items build (offer_parse 2.10.0) leaves open - low
+- **TD-842** - Management commands print personal data or raw exception text to the job log - medium
+- **TD-843** - Real-looking IC, account and index numbers still sit in test data - parts 1-3 LANDED (chunks 1-8, checked 2026-12-04); only the guard's counted exceptions remain - low
+- **TD-844** - Reviewer Fix A: what the "never signed in is not working staff" rule leaves open - low
+- **TD-845** - The assignment email reply path: what this fix leaves open - low
+- **TD-846** - Semester results method: what the build and its reviews leave open - low
+- **TD-847** - Semester re-read: the window between the decided-case check and the pass stamp - low
+- **TD-849** - Check 2 ask life cycle: what the stale-tap and sync fixes leave open - low
+- **TD-850** - Reviewer Fix B: what the Assigned-to filter's own list leaves open - low
+- **TD-852** - STR upload sample: two samples (letter and MySTR screen with the payment section open) - done in web, API wording left - low
+- **TD-855** - Three pdfium tests flake under a full-gate load - low
+- **TD-856** - SupportingDocChip still web-computed, in the IncomeProofCard fallback and for any IC drawn by DocChecks - low
+- **TD-857** - PISMP course match does not take the canonical specialism (TD-841 item 2) - accepted limit - low
+- **TD-864** - The opened document panel does not show the red "Not usable as income evidence" line - logged, not scheduled - low
+- **TD-869** - Log and response leaks of the exc_info / raw-error kind in apps other than courses - logged, not scheduled - low
+- **TD-870** - Web tests on the born-2003 edge fail from 1 January 2027 - logged, not scheduled - high until live
+- **TD-871** - Courses app log lines that name an email address - logged, not scheduled - low
+- **TD-873** - Two sponsor-mail log lines still hold a traceback, one with the recipient address - low
+- **TD-876** - API tests on the claim age edge fail from 1 January 2028 - logged, not scheduled - low
+- **TD-877** - The too-young claim test really tests too-old - logged, not scheduled - low
+- **TD-878** - The a38 wrong-person offer IC comes from the same factory counter as the student - logged, not scheduled - low
+- **TD-879** - The nric_dob_agrees order cases need a third agreed fake - logged, not scheduled - low
+- **TD-880** - The access audit no-leak assert checks a date part the IC no longer has - logged, not scheduled - low
+- **TD-881** - Income S1, S1b and S2 closed without a green full suite - process - low
+- **TD-882** - Circular import between the Re-verify IC card and its lazy wrapper; route at 0.013 kB headroom - low
+- **TD-886** - The EPF text capture lets old EPF statements help confirm a parent IC - identity - medium
+- **TD-888** - An Express Payment screen still shows an amber 'suspect' genuineness chip, not red 'Wrong type' - low
+- **TD-890** - Further names in tracked files that may belong to real people, found during TD-887 - FIXED 2026-12-03 (current files only; git history NOT decided; see the "Fixed" and "On hold" lines below)
+- **TD-891** - Semester results: always read the later pages of a multi-page file - low
+- **TD-892** - ERROR log lines hold the error class name only, so Sentry gets no stack trace - low
+- **TD-893** - Two old log lines still write an address - low
+- **TD-894** - notify_contact_submissions prints the text of a database error - low
+- **TD-895** - Old stored invitation send errors keep the raw provider text - low
+- **TD-897** - TNB format A address: the last-postcode fallback can take extra lines - low
+- **TD-898** - TNB format A address: more state spellings - low
+- **TD-899** - TNB format A address: a house-number line then a state-word line is read as the postcode line - low
+- **TD-900** - TNB format A money: a skip-read Baki Terdahulu can be negative - low
+- **TD-901** - Phone test: single Malay and Tamil cells hang for 30 s or more under machine load - low
+- **TD-902** - reread_academic_ocr.py can re-read a decided case - low
+- **TD-904** - Phone test: the sandbox index check reads the link list before it is there - low
+- **TD-905** - A multi-page file of the wrong document kind with a CGPA stays green - low
+- **TD-906** - The student's copy of a semester document still carries free-text warnings and three fields - low
+- **TD-907** - A failed PDF page count means unread later pages are never flagged - low
+- **TD-908** - The web `documentFacts` read is now used only by the parentName tick and by tests - low
+- **TD-909** - `supportFacts` (income_support_doc) is read by no profile tick - low
+- **TD-910** - `slipDateStatus` and the date helpers in `incomeChecks.ts` are read only by tests - low
+- **TD-912** - Malay and Tamil words from the chip arc await Sol's review - low (list)
+- **TD-913** - The fake-IC guard keeps counted exceptions that a fixed test clock could remove - low
+- **TD-914** - lib/reasonWords.ts imports a constant from a page file (docChipRow.tsx) - low
+- **TD-916** - A student-declined ask stays "declined" after an officer accepts it - low
+- **TD-917** - Guide and FAQ: four chapters are not yet checked claim by claim - low (docs)
+- **TD-922** - The partner dashboard's top fields and the admin student page show raw quiz keys - low
+- **TD-923** - The student's copy of a document still carries raw read keys the student page does not use - low
+- **TD-924** - The dashboard hides the Generate report button after an STPM quiz re-take - low
+- **TD-925** - TD-706 follow-ups: return marker, signed-out STPM gate, stale quiz keys across browsers, retired keys in report prompts - low
+- **TD-926** - The gate's refusal reason is not stored with the document - low
+- **TD-928** - The Tamil word for Back is not the same on every screen - low
+- **TD-929** - Route switch Cancel and Confirm are 40 px, minimum is 44 - low
+- **TD-930** - A stale tab's family edit is dropped silently - low
+- **TD-932** - A student who empties the family list gets a general error with no reason - low
+- **TD-933** - A reopened case with a saved earner list still says the list comes from Your story - low
+- **TD-934** - family.py is outside the verdict digest - medium
+- **TD-935** - Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low
+- **TD-936** - Stale first_in_family on rows saved before the family list went live - low
+- **TD-939** - The "Earns" chip goes on every member with an earning role - low
+- **TD-941** - A blank-page test fails one subtest under a parallel full run - low
+- **TD-942** - The render budget check reads 0x80 / 0xff as ordinary bytes - medium
+- **TD-943** - The Guide pictures of the case page can show the old header - low
+- **TD-945** - A NUL byte inside a content-stream name is judged by neither check - medium
+- **TD-947** - A signed-in key holder with no membership still opens some Reviewer doors - low
+- **TD-951** - Seven replay tests fail only on Windows - low
+- **TD-953** - A lower admin can undo a super's removal by inviting the person back - low
+- **TD-954** - A failed delete can leave a mentor history line behind - low
+- **TD-956** - Render gate: a newer row can bring back an object an older xref stream freed, so the text and the picture differ - medium
+- **TD-957** - Render gate: an xref stream /W with more than 3 widths is read differently by the readers - medium
+- **TD-959** - A retired member's EPF statement with no employer reads RM0 and stops the pension question - low
+- **TD-964** - Admin and Reviewer invitations still need the hidden org-admin power, not Invitations Change - medium - PART LIVE (2026-12-13)
+- **TD-965** - Proper No Access / View / View and Change controls for ten pages - medium (live 2026-12-13, owner's phone check pending)
+- **TD-968** - The Gemini birth-certificate fallback read can still take the stamp officer's name as the child's name - medium
+- **TD-969** - The BC stamp guard covers only the child band, and only an exact all-caps anchor inside its box - low
+- **TD-970** - The STR eye-check reason covers the mother and the father's IC-number chain only - low
+- **TD-971** - Two small #90 wording gaps: "STR verified" and an amber link with a grey row - low
+- **TD-975** - The Applications read rule is stated twice in views_admin/base.py - low
+- **TD-977** - A salary voucher's pay month can read one month too new when the wage line gives no year - low
+- **TD-980** - A newest-first transcript whose order clues cannot be compared can store the older CGPA with no flag - low
+- **TD-981** - A second read of a transcript can ignore new evidence and keep the old CGPA with no flag - low
+- **TD-984** - The applicant cockpit gives payment run fields to seats without the payment runs read - medium
+- **TD-987** - A sponsor-side edge after a profile is reopened and not published again - low
+- **TD-988** - Two date styles in the admin pages: DD-MM-YYYY and DD/MM/YYYY - low
+- **TD-991** - The served pausable flag and the page's mayPause ignore who is asking - low
+- **TD-992** - The staff-permissions PATCH on an invitee is not gated by the invitee rule - low
+- **TD-993** - Mentoring needs Scholars View is enforced only in the editor - low
+- **TD-994** - Rows saved before TD-965 are not swept against the new role matrix - low
+- **TD-995** - A sponsor can cancel an offer that has not been checked for payment - low
+- **TD-996** - The Reviewer Guide does not describe salary vouchers - low
+- **TD-997** - OCR-14: ten more university lanes have owner words but no page-1 reader - medium
+- **TD-1001** - OCR-14: the UTeM reader is built but locks no letter - medium
+- **TD-1002** - OCR-14: the USM reader is built but has no held-out letter - medium
+- **TD-1003** - OCR-14: the UMK reader is built but has no held-out letter - medium
+- **TD-1004** - OCR-14: the UniSZA reader is built but locks no letter - medium
+- **TD-1005** - OCR-14: UTeM and UniMAP diploma letters show every owner phrase - high (before either lane goes on)
+- **TD-1006** - The Staff Guide says a panel is switched off "for the whole organisation", but a gift can have its own layout - low
+- **TD-1007** - The manual test bans the words "fallback" and "B40", but its scope and the older "B40" hits in the Guide are not traced - low
+- **TD-1008** - The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low
+- **TD-1009** - S6a-flip: NULL still reads as the preset; make it mean no switches - medium
+- **TD-1010** - An organisation admin's NULL keys are still the fail-safe full set - medium
+- **TD-1011** - The `role` column still carries the label; retire it into an account kind - low
+- **TD-1012** - `first_seen_at` now also means "member since" - low
+- **TD-1013** - The Django admin cannot delete a staff row that has role memberships - low
+- **TD-1014** - The assign picker lists by key; the hand-over needs a Reviewers seat - medium
+- **TD-1016** - The test suite's auto-join hook can hide a writer that forgets to join - low
+- **TD-1017** - Three delete_fields callers still judge by the bare label - low
+- **TD-1018** - The mentor-link database CHECK still allows the retired `finance` and `qc` labels - low
+- **TD-1019** - `mobile-check` cannot run on the Mac laptop - low
+- **TD-1020** - The Django admin can leave an `org_admin` label without its membership - low
+- **TD-1021** - With two live STRs, or two live payslips, of one person, only the newest is scored - low
+- **TD-1022** - A payslip figure printed as "-RM1,000" is read as RM1,000 - low
+- **TD-1023** - A support letter that says "month" or "bulan" with no "per" or "se-" gives no monthly amount - low
+- **TD-1024** - A minor's consent takes the first readable family IC, so a brother can sign as the father - low
+- **TD-1025** - A RM9,000 payslip tagged father is not scored when the story says the father does not work - medium-high
+- **TD-1026** - An approved STR in a stranger's name can lift a card from Can't verify to Probable - low
+- **TD-1027** - An approved STR with no printed year can be Certain and still leave an open `str_not_current` item - low
+- **TD-1028** - An STR with no IC number can go to the wrong parent when one parent's IC shows a single name - low
+- **TD-1029** - A student who declined an income ask and then removes her only support letter has a red card and no ask - medium
+- **TD-1030** - The guard against a move back to `shortlisted` scans listed doors and fixed patterns only - low
+- **TD-1031** - The Academic card reads the newest higher result, not the one that counts - medium
+- **TD-1032** - A stranger's papers in the brother or sister slot can make the Income card Certain before submit - medium
+- **TD-1033** - A student whose name has no A/L, A/P, Bin or Binti is told to check the parent's IC, not to send the birth certificate - low
+- **TD-1034** - The officer's panel says "not approved" when the paper in the STR slot is not an STR - low
+- **TD-1035** - The STR holder falls back to the declared earner while a parent's IC is unread - low
+- **TD-1036** - One IC that keeps failing can stop the hourly second read for the ones behind it - low
+- **TD-1037** - "Try again later" stays on the sign step after the 72 hours of second reads end - low
+- **TD-1038** - `pathway_offer_not_official_stpm` is missing from `CARD_BLOCK_CODES` in `blockers.ts` - low
+- **TD-1039** - A guardianship letter for another child shows the officer `father_patronymic_mismatch` - low
+- **TD-1040** - Comments in `completeness.py` and `income_engine/evidence.py` still speak of un-submitting - low
+- **TD-1041** - A card that turns red after she signs stops Submit, but the signed page does not name the card - medium
+- **TD-1042** - Old income gate helpers are used by tests only - low
+- **TD-1043** - A stranger's IC beside the real parent's own payslip stays Probable - low
+- **TD-1044** - The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium
+- **TD-1046** - The father_patronymic_mismatch verdict item still blames the IC when the parent's own birth certificate caused the mismatch - low
+- **TD-1047** - The replay vocabulary engine does not know the new coach code `bc_not_own` - low
+- **TD-1048** - Income card: birth-certificate waiting edge cases - medium
+- **TD-1049** - After submit we ask for a new father IC when our own read failed (F4) - medium
+- **TD-1050** - Coach advice says mismatch while the certificate is still waiting (F5) - medium
+- **TD-1051** - A wrong-kind certificate with a failed read lifts a red father link - low
+- **TD-1052** - The certificate's Father chip is not compared with the father's IC when the name has no marker - medium
+- **TD-1053** - A birth certificate flagged as doubtful still supplies names for the parent link - medium
+- **TD-1054** - The household size ask does not show who was counted (bug) - low
+- **TD-1055** - An ask stays open with no upload button after a decline (bug) - low
+- **TD-1056** - The words "Elder brother/sister" are still shown - low
+- **TD-1057** - One ask names two people and has a blank person tag - medium
+- **TD-1058** - Our PDF safety check refuses some IC PDFs - high
+- **TD-1059** - A refused IC PDF is shown to the student as unreadable - high
+- **TD-1060** - The wizard never draws the optional birth certificate - low
+- **TD-1061** - No system links a child to a parent when the name has no marker and there is no certificate - medium
+- **TD-1062** - Check 2 audit and upgrade - medium
+- **TD-1063** - STR name check: near-miss name words - low
+- **TD-1064** - STR name check: many names in one field - low
+- **TD-1065** - Near-miss IC number, one digit out - low
+- **TD-1066** - Birth certificate child side unread is not red - low
+- **TD-1067** - A payslip that is too old has no verdict code - low
+- **TD-1068** - Support letter period is not monthly - low
+- **TD-1069** - Typed figure differs from the letter amount - low
+- **TD-1070** - Stale comments in family_earners.py and advice.py - low
+- **TD-1071** - Two test files are over 600 lines - low
+- **TD-1072** - Consent wording lows - low
+- **TD-1073** - In the applicant cockpit, a reviewer's unsaved ratings and reason are lost when the sign-in token refreshes - high
+- **TD-1074** - The reporting-date box shows to staff who can read but not write the case - medium
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
