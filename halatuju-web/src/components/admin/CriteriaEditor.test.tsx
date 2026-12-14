@@ -10,7 +10,7 @@
  *  8. The results join shows ONLY when both results groups are switched on.
  *  9. The joins run strict to loose.
  */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import CriteriaEditor, { INCOME_JOINS, RESULTS_JOINS } from './CriteriaEditor'
 import { EMPTY_STATE, stateToTree, type EditorState } from '@/lib/criteriaTree'
@@ -32,20 +32,29 @@ const FULL: Partial<EditorState> = {
 const crit = (en as unknown as { admin: { criteria: Record<string, Record<string, unknown>> } }).admin.criteria
 
 describe('layout', () => {
-  it('1. the join row is pushed to the right', () => {
-    draw(FULL)
-    expect(screen.getByTestId('ed-results-join').className).toContain('justify-end')
-    expect(screen.getByTestId('ed-income-join').className).toContain('justify-end')
+  it('1. the join row reads "label, then the choice": the choice is its last item, and it works', () => {
+    const onChange = jest.fn()
+    render(<CriteriaEditor state={{ ...EMPTY_STATE, ...FULL }} onChange={onChange} idPrefix="ed" />)
+    for (const id of ['ed-results-join', 'ed-income-join']) {
+      const row = screen.getByTestId(id)
+      expect(row.firstElementChild?.textContent).toBe('admin.criteria.join.label')
+      const choice = row.lastElementChild as HTMLElement
+      expect(choice).toBe(within(row).getByRole('radiogroup', { name: 'admin.criteria.join.label' }))
+      expect(within(choice).getAllByRole('radio').length).toBeGreaterThan(1)
+    }
+    fireEvent.click(screen.getByTestId('ed-income-join-any'))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ incomeJoin: 'any' }))
   })
 
-  it('2. the course-start box is a sibling of its label in one row, not under it', () => {
+  it('2. the course-start box sits in the same row as its label (the last item), not under it', () => {
     draw(FULL)
     const card = screen.getByTestId('ed-start')
     const box = screen.getByTestId('ed-start-years')
     expect(box.parentElement).toBe(card)
-    expect(card.className).not.toContain('flex-wrap')
-    expect(box.className).not.toContain('mt-2')
-    expect(box.className).toContain('w-28')
+    expect(card.lastElementChild).toBe(box)                              // the trailing slot
+    expect(within(card).getByRole('textbox', { name: 'admin.criteria.startYears' })).toBe(box) // named by its label
+    expect(within(card).getByRole('switch', { name: 'admin.criteria.startYears' })).toBeTruthy()
+    expect((box as HTMLInputElement).disabled).toBe(false)
   })
 
   it('3. no "SPM grades" header above the grade rules', () => {
@@ -55,11 +64,12 @@ describe('layout', () => {
     expect('title' in crit.grades).toBe(false)
   })
 
-  it('4. the grade-rule boxes are as wide as the other rows\' boxes', () => {
+  it('4. every value box (tests, grade rules, course start) is drawn the same, so they line up', () => {
     draw(FULL)
-    const other = screen.getByTestId('ed-household-value').className
-    expect(screen.getByTestId('grade-row-0-count').className).toBe(other)
-    expect(screen.getByTestId('grade-row-0-grade').className).toBe(other)
+    const boxes = ['ed-household-value', 'ed-per-person-value', 'ed-pngk-value', 'ed-spm-merit-value',
+      'grade-row-0-count', 'grade-row-0-grade', 'ed-start-years'].map((id) => screen.getByTestId(id))
+    expect(new Set(boxes.map((b) => b.className)).size).toBe(1)
+    expect(boxes[0].className).not.toBe('')                              // a shared style, not a shared nothing
   })
 })
 
