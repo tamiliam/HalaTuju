@@ -3,7 +3,7 @@ import logging
 
 from ..models import ApplicantDocument
 from ..read_errors import ic_busy_read_owed, is_ai_service_error
-from ..refile_lock import why_ic_is_held
+from ..refile_lock import asks_tried, why_ic_is_held
 
 
 def _our_side_failed(doc):
@@ -22,7 +22,8 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
       attempt_same_file   — the latest one was byte-identical-looking (same name + size) to a copy
                             already superseded in this slot
       attempt_rejected    — the STR keep-better guard kept the previous proof live
-    Best-effort; never blocks the upload response. A read OUR side still owes is no attempt."""
+    Best-effort; never blocks the upload response. A read OUR side still owes is no attempt, and after the
+    interview lock a paper is no attempt at another member's ask (``refile_lock.asks_tried``)."""
     if _our_side_failed(doc):
         return
     try:
@@ -37,7 +38,7 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
             source='officer', kind='doc', doc_type=doc.doc_type, status='open', code__startswith='officer_')
         items = {i.pk: i for i in _open_doc_request_items(app, doc.doc_type)}
         items.update({i.pk: i for i in officer_asks if not (i.params or {}).get('needs_officer_eye')})
-        for item in items.values():
+        for item in asks_tried(doc, items.values()):
             p = dict(item.params or {})
             p['attempts'] = int(p.get('attempts') or 0) + 1
             p['attempt_same_file'] = same_file
@@ -74,7 +75,7 @@ def _stage_attempts_exhausted(app, doc, settings):
     from apps.courses import org_config
     k = org_config.value(app.owning_organisation, 'doc_stage_max_attempts')
     prior = max((int((i.params or {}).get('attempts') or 0)
-                 for i in _open_doc_request_items(app, doc.doc_type)), default=0)
+                 for i in asks_tried(doc, _open_doc_request_items(app, doc.doc_type))), default=0)
     return (prior + 1) >= k
 
 
@@ -85,7 +86,7 @@ def _flag_needs_officer_eye(app, doc):
     auto-resolve. Best-effort; never breaks the upload."""
     try:
         from django.utils import timezone as _tz
-        for it in _open_doc_request_items(app, doc.doc_type):
+        for it in asks_tried(doc, _open_doc_request_items(app, doc.doc_type)):
             p = dict(it.params or {})
             p['needs_officer_eye'] = True
             p.setdefault('escalated_at', _tz.now().isoformat())

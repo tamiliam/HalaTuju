@@ -93,9 +93,12 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
 
 
 def _another_persons(app, doc):
-    """The read says this EPF is another family member's (the tag guard) or a stranger's (a person clash)."""
+    """The read says this EPF is another family member's (the tag guard) or a stranger's (a person clash). A number
+    that is off under the person's own name is a misread, not another person; a stamped sample is nobody's."""
+    from .genuineness.sample_stamp import is_sample_flagged
     from .resolution import doc_match_verdict
-    return bool(_tag_guard_member(app, doc)) or doc_match_verdict(doc) == 'mismatch'
+    return bool(_tag_guard_member(app, doc)) or doc_match_verdict(doc) == 'mismatch' and (
+        is_sample_flagged(doc) or refile_lock.person_clash(doc) != 'number')
 
 
 def _against_the_live_epf(doc):
