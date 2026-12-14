@@ -135,6 +135,8 @@ drift tests are counted as the habit they cure). See TD-284.
 | 2026-09-18 | 2e3cd2b | 90 | 41 | views_admin.py 290.6 | 25 | 16 | 10 | 133 | 139 | 2 | - | 17 | 83 | 4 | 0 | ok | - |
 | 2026-09-18 | b0c2687 | 90 | 41 | views_admin.py 285.4 | 25 | 16 | 10 | 132 | 139 | 2 | - | 17 | 84 | 4 | 24 | ok | - |
 
+_The 14 Dec row's `td_open` 532 is the reading as taken. After the register clean-up the counter reads 441; the 23 `TD-NEW` entries now in the register are not in that figure, so the count is 464 once they get numbers. Counted from the register, not a second full reading._
+
 ## Latest run (2026-12-14, e2c2009, window 2026-09-15 onward)
 
 ### Hotspots (fixes x KLOC — where the next bug is most likely)

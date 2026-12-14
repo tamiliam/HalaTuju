@@ -57,6 +57,8 @@ _Logged late on 2026-11-12 by catch-up sprint C1: the audit run (Waves 1-4, depl
 - 2026-11-12 Invitations I1 and I2 (one form per tab; one person per source) — 3bd60f90d ff3c6affa
 - 2026-11-25 LL5 replay human lens and coach grade — e8dc4270a 71bfd6c78 e398b0377 3b0a75e75 91aa0cb8a d84d2c37a 91b20e5f8 a89205c0c 5f12fc40c 5afdc6bba 6fc5c3a38 2650870c0 e598488c2 83c279264 996451c18 9f64020f7 f51501989 75cb1e21f 84a4991b3 8e6b033d2 b552db273 ed7e61b6d bc36d7937
 - 2026-12-04 Document chip standard arc, 26 Nov to 4 Dec (feat/fix/refactor commits, all chip sprints and review rounds) — efa5594de 3953f8e89 6796e0aec 4c758e9e8 997b6fb16 b28393af6 1faa51329 20e3b137d 790530b8c 04434d142 421fe77a5 f32864dd0 974bca1c7 f22f96116 551e40736 24e8bfb2f 849a2a7a9 752ecea0c 3df250b9a fd27c787a 5118f2b33 3a9467b9c 66beb19b1 8a3f08abe 841ce3863 ea5a4a2eb b70ef3ba9 652850cd9 71ce02dd8 5bd8392fc 4f9da5971 5e6a3fc91 e1fc94c07 4124875f3 c37325217 744ce4916 a7fdc3cac dee411186 9c9d445f6 f802f1df5 877d72462 544f0ed0a f39be7f56 709760d5f 232caa403 5f3cf060b 5b25f695e 0e663be41 00b746267 2cb0a3f34 e0bc8edd0 1a3fd5bc1 eb1c239bb bd20c7782 61df54f46 689ee27eb f1869a311 0938c2940
+- 2026-12-14 Request #90 Income and red-chip notes, after the review (Sprint 3 follow-ups: income note words, unsigned letter and small EPF figure, untagged STR, red-chip reason table, own words for an unreadable earner IC) — b010c72b7 28d01e5f5 1b5083972 31a33cefe 1d09b0010 9be6fd75b 08edb4cee
+- 2026-12-14 TD-1073 typing no longer vanishes, staff case page reload for a different account — 79099bd29
 
 ## Reviews
 

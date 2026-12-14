@@ -81,7 +81,7 @@ Release 2 = 1.5 + 1.6. Release 3 = 1.8 + 1.9. One model version step per release
 ## Sprint 2: "An honest answer is never a dead end; what we hold is counted" (rows 4 to 8)
 
 **2.0 Settle the pension clash, and show the plan for awarded students** (Opus, documents and read-only counts). First.
-- The clash: `docs/decisions.md:15183-15188` (July) says a pension is asked for but NOT put into income per person. KEY DOC line 461 says a retiree's pension statement counts as a payslip. One plain question to the owner; the answer goes into both papers. TD-959 (an EPF with no employer reads RM0 and stops the pension question) goes with it.
+- The clash: the `docs/decisions.md` entry "The pension is ask-and-evidence, NOT re-band" (#117, 2026-07-14) says a pension is asked for but NOT put into income per person. KEY DOC line 461 says a retiree's pension statement counts as a payslip. One plain question to the owner; the answer goes into both papers. TD-959 (an EPF with no employer reads RM0 and stops the pension question) goes with it.
 - The plan: a table by case id of what 2.3 to 2.6 would change. Salary route only: 57 cases hold such a paper, 43 readable, 14 not. 6 would go over the limit: 95 awarded, 789 interviewed, 247, 433, 1028 and 1047 rejected.
 - **Nothing changes for an awarded student until the owner has seen this table and said yes.**
 

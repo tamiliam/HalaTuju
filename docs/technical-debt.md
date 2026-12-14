@@ -11819,7 +11819,7 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 ### [TD-NEW-pension-ruling-clash] Two written rules disagree on a pension statement - medium
 
-**Raised 14 Dec 2026 (monthly audit 14, register part 2).** `docs/decisions.md` line 15183 ("The pension is ask-and-evidence, NOT re-band", #117, 2026-07-14) says a pension is asked for and kept as evidence but its amount is not fed into income per person. `halatuju_api/docs/card-points-system.html` line 461 says "A retiree's pension statement counts as a payslip". Both cannot hold. Open point to settle before the TD-1025 build (the owner's Q5 ruling counts a payslip or EPF statement held in a parent's name after Submit). Needs the owner's ruling; then one of the two lines is corrected.
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** the `docs/decisions.md` entry "The pension is ask-and-evidence, NOT re-band" (#117, 2026-07-14) says a pension is asked for and kept as evidence but its amount is not fed into income per person. `halatuju_api/docs/card-points-system.html` line 461 says "A retiree's pension statement counts as a payslip". Both cannot hold. Open point to settle before the TD-1025 build (the owner's Q5 ruling counts a payslip or EPF statement held in a parent's name after Submit). Needs the owner's ruling; then one of the two lines is corrected.
 
 ### [TD-NEW-case-95-no-readable-income] Case 95 has no readable income on file - medium
 
@@ -11890,6 +11890,10 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-NEW-support-letter-in-payslip-slot] A support letter uploaded in the payslip slot is not moved or explained - low
 
 **Raised 14 Dec 2026 (monthly audit 14, register part 2).** A student can upload a support letter in the payslip slot. Future idea of the owner (not a ruling): offer to move it to the right slot, and for a letter that says the person does not work, ask the student to correct the earner list, without ever leaving the student stuck with no earners (see the Q4 ruling: informal income, Probable at best). *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-log-line-scan] One test that walks every logger call for personal data in log lines - low
+
+**Raised 14 Dec 2026 (monthly audit 14, consolidation review of 14 Dec; guardrail proposed, not built).** Personal data in log lines was chased in three steps (TD-842), and the strays left behind are TD-871, TD-873, TD-892 and TD-893, each its own entry. None of them is a rule that holds. **Fix:** one test that walks every `logger.*` call under `apps/` and fails on `exc_info`, an f-string holding a model field named email, name, phone or nric, or an `%s` of an exception, with an allow-list that names TD-873 and TD-892. It folds the three per-step tests into one rule. *Written from the consolidation log of 14 Dec; not read in code by the register helper.*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
