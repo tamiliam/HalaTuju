@@ -155,7 +155,7 @@ def decline(item, reason, note=''):
     return None
 
 
-def supersede_on_upload(application, doc, request_code='', member=''):
+def supersede_on_upload(application, doc, request_code='', member='', *, late_read=False):
     """Review L3: the student declined an ask, then uploaded a document that answers it (the same match
     ``resolution.resolve_doc_items_for_upload`` uses for an open ask: the request code, else the document
     type; the household member; SPM vs a higher result). The decline is superseded: the upload is attached
@@ -163,7 +163,9 @@ def supersede_on_upload(application, doc, request_code='', member=''):
     reviewer no longer reads "Student declined" and no sync re-asks it (not even when the upload is later
     deleted). The item stays closed: no status, verdict or stage moves. #74: the upload is a new answer,
     so each superseded item re-arms its "New document" notice (`staff_notifications.student_answered`:
-    one row per item, the holder only, nothing before the first submit). Returns the count."""
+    one row per item, the holder only, nothing before the first submit). Returns the count.
+    ``late_read`` (a busy IC read again by the sweep, audit fix 1.1b) leaves a decline made after the file was sent:
+    her later word stands."""
     from .results_requests import answers
     qs = application.resolution_items.filter(status='resolved', kind='doc', params__has_key='declined_reason')
     qs = qs.filter(code=request_code) if request_code else qs.filter(doc_type=doc.doc_type)
@@ -173,6 +175,8 @@ def supersede_on_upload(application, doc, request_code='', member=''):
         if item_member and member and item_member != member:
             continue
         if not answers(doc, item):
+            continue
+        if late_read and item.resolved_at and item.resolved_at > doc.uploaded_at:     # `decline` stamps the time
             continue
         params = {k: v for k, v in (item.params or {}).items() if k not in DECLINE_KEYS}
         params[SUPERSEDED] = timezone.now().isoformat()
