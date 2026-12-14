@@ -315,6 +315,36 @@ class TestTheRun(_CommandBase):
         self.assertIn(f'service_error: {2 * cmd.FAIL_FAST - 1}', out)
         self.assertIn('not reached: 0', out)
 
+    def _run_files(self, *files):
+        """One capture of ``files`` in order: 'busy' (the renderer had no room), 'down' (Vision fails) or 'good'."""
+        for f in files:
+            self.doc(storage_path=f, content_type='application/pdf' if f == 'busy' else 'image/jpeg')
+
+        def page(data, reason_out=None):
+            reason_out.append('pdf_render_busy')
+
+        def seam(image):
+            down = image == b'down'
+            return {'text': '' if down else CARD_TEXT, 'words': [], 'error': '429 made up quota' if down else None}
+        with mock.patch(V + '_fetch_image_bytes', side_effect=lambda p: b'%PDF-1.7' if p == 'busy' else p.encode()), \
+                mock.patch(V + '_pdf_first_page_png', side_effect=page) as drawn, \
+                mock.patch(V + '_vision_document_text', side_effect=seam), _now_on_commit():
+            return self.run_cmd('--run', '--limit', '50', '--max-cost-usd', '1'), drawn.call_count
+
+    def test_a_busy_renderer_never_stops_it_and_each_file_is_tried_once(self):
+        n = cmd.FAIL_FAST + 2
+        out, drawn = self._run_files(*['busy'] * n, 'good')
+        self.assertNotIn('STOPPED', out)
+        for line in (f'render_busy: {n}\n', 'service_error: 0\n', 'stored: 1\n', 'not reached: 0\n'):
+            self.assertIn(line, out)
+        self.assertEqual(drawn, n)
+        self.assertEqual(len(cmd.parent_ic_capture_ids()), n)      # the next run tries them again
+
+    def test_a_busy_renderer_does_not_hide_a_vision_outage(self):
+        out, _ = self._run_files(*['down'] * (cmd.FAIL_FAST - 1), 'busy', 'down', 'good')
+        self.assertIn('STOPPED: 5 reads in a row', out)
+        self.assertIn('not reached: 1', out)
+
     def test_it_stops_on_five_failed_fetches_in_a_row(self):
         for _ in range(cmd.FAIL_FAST + 2):
             self.doc()

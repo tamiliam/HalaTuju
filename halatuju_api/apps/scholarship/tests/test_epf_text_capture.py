@@ -285,6 +285,7 @@ class TestEpfCapture(TestCase):
                            '  fetch_failed: 0\n'
                            '  read_failed: 0\n'
                            '  service_error: 0\n'
+                           '  render_busy: 0\n'
                            '  no_text: 0\n'
                            '  write_failed: 0\n'
                            '  error: 0\n'

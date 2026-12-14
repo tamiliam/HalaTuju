@@ -20,7 +20,9 @@ when ``FAIL_FAST`` reads in a row fail with a Vision SERVICE error (``read_error
 key, quota, permission or network, not the file), ``FAIL_FAST`` fetches in a row fail (a Storage outage), or
 ``FAIL_FAST`` saves in a row fail (``write_failed`` or ``error``: a broken private store would otherwise spend
 the whole cap and keep nothing; a stored document resets it, skips and bad files leave it). An ordinary bad
-file (a PDF that will not rasterise, a HEIC, a blank photo) never stops it. Every
+file (a PDF that will not rasterise, a HEIC, a blank photo) never stops it. Nor does a PDF our own renderer was
+too busy to draw (``render_busy``): Vision was never asked, so it neither adds to the service-error count nor
+clears it. Each document is tried once per run, and the next run tries it again. Every
 ``PROGRESS_EVERY`` documents it prints and logs a progress line (counts only), so a killed task leaves a record.
 
 Writes ONLY through ``ocr_keep.keep``, and asks which documents already have text only through
@@ -76,6 +78,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.scholarship import ocr_keep, usage, vision
 from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.pdf_render_reason import PDF_RENDER_BUSY
 from apps.scholarship.read_errors import is_ocr_service_error
 
 logger = logging.getLogger(__name__)
@@ -99,10 +102,11 @@ PROGRESS_EVERY = 50    # a progress line (counts only) every this many documents
 STORED, ALREADY_STORED, GONE = 'stored', 'already_stored', 'gone'
 FETCH_FAILED, READ_FAILED, NO_TEXT = 'fetch_failed', 'read_failed', 'no_text'
 SERVICE_FAILED = 'service_error'   # Vision itself failed (key, quota, permission, network), not the file
+RENDER_BUSY = 'render_busy'        # our PDF renderer had no room or ran out of time: Vision was never asked
 WRITE_FAILED, ERROR = 'write_failed', 'error'
 SAVE_FAILURES = (WRITE_FAILED, ERROR)   # a billed read whose text was not kept; streak key WRITE_FAILED
-OUTCOMES = (STORED, ALREADY_STORED, GONE, FETCH_FAILED, READ_FAILED, SERVICE_FAILED, NO_TEXT, WRITE_FAILED,
-            ERROR)
+OUTCOMES = (STORED, ALREADY_STORED, GONE, FETCH_FAILED, READ_FAILED, SERVICE_FAILED, RENDER_BUSY, NO_TEXT,
+            WRITE_FAILED, ERROR)
 
 
 def live_docs(doc_type=DEFAULT_DOC_TYPE):
@@ -168,6 +172,8 @@ def _capture(doc_id, doc_type=DEFAULT_DOC_TYPE):
                     units = 0   # the PDF's own text layer: no Vision call
                 seen.append(result.get('text') or '')
         err = result.get('error')
+        if err == PDF_RENDER_BUSY:
+            return RENDER_BUSY, units, fetched
         if err:
             return (SERVICE_FAILED if is_ocr_service_error(err) else READ_FAILED), units, fetched
         text = ''.join(seen)
@@ -190,12 +196,14 @@ def _streak_stop(streak, code, fetched):
     toward the Storage streak and a Vision service error toward the service streak; a document that was
     fetched (``fetched``, even a free text-layer read) and read any other way resets the streak it broke. A failed save (``write_failed``
     or ``error``) counts toward the save streak and only a stored document resets it. A skipped document
-    (gone, already stored) moves none, and an ordinary bad file never counts."""
+    (gone, already stored) moves none, an ordinary bad file never counts, and a busy renderer leaves the service
+    streak as it was."""
     if code == FETCH_FAILED:
         streak[FETCH_FAILED] += 1
     elif fetched:
         streak[FETCH_FAILED] = 0
-        streak[SERVICE_FAILED] = streak[SERVICE_FAILED] + 1 if code == SERVICE_FAILED else 0
+        if code != RENDER_BUSY:         # Vision was never asked: no news of it either way
+            streak[SERVICE_FAILED] = streak[SERVICE_FAILED] + 1 if code == SERVICE_FAILED else 0
     if code in SAVE_FAILURES:
         streak[WRITE_FAILED] += 1
     elif code == STORED:
