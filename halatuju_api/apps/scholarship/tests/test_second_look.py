@@ -315,10 +315,6 @@ class TestCheckedByTheQcNumbers(TestCase):
         # the other organisation's QC overturned its reviewer: must never reach this organisation
         cls.f1 = decided(cls.foreign, officer(income='fail', qc_fact_checks={'income': 'disagreed'}))
 
-    def _in_org_records(self):
-        rows = ScholarshipApplication.objects.filter(cohort=self.cohort, verdict_decided_at__isnull=False)
-        return list(rows.values_list('ai_verdict_snapshot', 'officer_verdict'))
-
     def test_the_card_no_longer_carries_the_qc_checked_table(self):
         page = authed_client(self.lead).get(OVERVIEW).json()['ai_prediction']
         self.assertNotIn('qc_checked', page)
