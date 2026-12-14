@@ -137,7 +137,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
               label: docLabel(d), filename: d.original_filename || '', url: d.download_url,
               kind: viewerKind(d.content_type || '', d.original_filename || ''),
               checks: { chips, loadIncome, academic, relationship, offer, identity, pill: drawerPill(d), readAt: d.read_at, uploadedAt: d.uploaded_at ?? null,
-                bill: billChecksFor(d, app), notes: warningsOf(d), docType: d.doc_type },
+                bill: billChecksFor(d, app), notes: warningsOf(d), docType: d.doc_type, visionError: d.vision_error },
             })
           }
           const subLabel = 'text-xs md:text-[10px] font-semibold uppercase tracking-widest text-ground-400 mb-1.5'

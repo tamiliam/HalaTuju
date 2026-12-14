@@ -11,7 +11,7 @@ import { signInResultsFields, syncProfileSafely } from '@/lib/resultsSync'
 import IcInput from './IcInput'
 import IcClaimPanel from './IcClaimPanel'
 import type { ClaimChannel } from '@/lib/profileClaim'
-import { validateIc, formatIc } from '@/lib/ic-utils'
+import { validateIc, formatIc, IC_ERROR_KEYS } from '@/lib/ic-utils'
 import { isAnonymousAuthSuppressed } from '@/lib/sessionPolicy'
 import { applyPagePath } from '@/lib/applyPagePath'   // a leaf: this modal is on every page
 import Sheet from '@/components/Sheet'
@@ -288,7 +288,7 @@ export default function AuthGateModal() {
   const handleIcSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const err = validateIc(ic)
-    if (err) { setError(err); return }
+    if (err) { setError(t(IC_ERROR_KEYS[err])); return }
     if (!token) return
 
     setLoading(true)

@@ -27,6 +27,6 @@ test("Sabah's later codes pass; 00, 17-20 and other foreign codes still do not",
     expect(validateIc(`080505-${code}-1234`)).toBeNull()
   }
   for (const code of ['00', '17', '20', '60', '99']) {
-    expect(validateIc(`080505-${code}-1234`)).toBe('Invalid state code in IC number')
+    expect(validateIc(`080505-${code}-1234`)).toBe('bad_state')
   }
 })

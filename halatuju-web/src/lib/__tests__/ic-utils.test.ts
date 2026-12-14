@@ -1,4 +1,7 @@
-import { formatIc, maskIc, validateIc, stripDashes } from '../ic-utils'
+import { formatIc, maskIc, validateIc, stripDashes, IC_ERROR_KEYS } from '../ic-utils'
+import en from '../../messages/en.json'
+import ms from '../../messages/ms.json'
+import ta from '../../messages/ta.json'
 
 describe('formatIc', () => {
   it('formats 12 digits with dashes', () => {
@@ -52,27 +55,39 @@ describe('validateIc', () => {
     expect(validateIc('030303-14-0124')).toBeNull()
   })
   it('rejects wrong length', () => {
-    expect(validateIc('03030301')).toBe('IC number must be 12 digits')
+    expect(validateIc('03030301')).toBe('bad_length')
   })
   it('rejects invalid month', () => {
-    expect(validateIc('031315-01-0123')).toBe('Invalid date of birth in IC number')
+    expect(validateIc('031315-01-0123')).toBe('bad_date')
   })
   it('rejects invalid day', () => {
-    expect(validateIc('030332-01-0123')).toBe('Invalid date of birth in IC number')
+    expect(validateIc('030332-01-0123')).toBe('bad_date')
   })
   it('rejects too young (born 2003, seen in 2017 = 14 that year)', () => {
     jest.setSystemTime(new Date('2017-06-15T12:00:00'))
     const answer = validateIc('030303-01-0123')
     jest.setSystemTime(new Date('2026-06-15T12:00:00'))
-    expect(answer).toBe('IC number must belong to a student aged 15\u201325')
+    expect(answer).toBe('age_range')
   })
   it('rejects too old (born 2000 = age 26)', () => {
-    expect(validateIc('000101-01-0123')).toBe('IC number must belong to a student aged 15\u201325')
+    expect(validateIc('000101-01-0123')).toBe('age_range')
   })
   it('rejects invalid state code', () => {
-    expect(validateIc('030303-99-0123')).toBe('Invalid state code in IC number')
+    expect(validateIc('030303-99-0123')).toBe('bad_state')
   })
   it('accepts foreign-born code 71', () => {
     expect(validateIc('030303-71-0123')).toBeNull()
+  })
+})
+
+describe('the age and IC messages are words in all three languages', () => {
+  const at = (m: any, key: string) => key.split('.').reduce((o, k) => o?.[k], m) as string
+  it.each(Object.entries(IC_ERROR_KEYS))('%s has words in en, ms and ta', (_code, key) => {
+    for (const m of [en, ms, ta]) expect(at(m, key)).toEqual(expect.any(String))
+    expect(at(ms, key)).not.toBe(at(en, key))
+    expect(at(ta, key)).not.toBe(at(en, key))
+  })
+  it('the age sentence still says 15 to 25', () => {
+    expect(at(en, IC_ERROR_KEYS.age_range)).toMatch(/15.25/)
   })
 })

@@ -43,10 +43,13 @@ export interface DocChecks {
   notes?: string[]
   /** The document's type: the panel picks its reason words from it (`lib/reasonWords.ts`, this lazy chunk); the shared ones when absent. */
   docType?: string
+  /** An IC's stored read error (`vision_error`): a PDF that could not be opened gives its own true reason, not "a clearer photo". */
+  visionError?: string
 }
 
 const P = 'admin.scholarship.docsDrawer.'
 const RULE_KEY = `${P}reason.ruleResult`
+const PDF_WORDS: Record<string, string> = { pdf_password: 'pdfLocked', pdf_gate_refused: 'pdfRefused', pdf_render_busy: 'pdfBusy' }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -202,7 +205,8 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       ) : (
         <ul className="mt-3 space-y-2">
           {checks.chips.map((c, i) => {
-            const word = reasonKeyFor(checks.docType, c.key, c.state, c.reason, typeRed)
+            const pdf = (checks.docType === 'ic' || checks.docType === 'parent_ic') && c.reason === 'unreadable' ? PDF_WORDS[checks.visionError ?? ''] : undefined
+            const word = pdf ? `${P}reason.${pdf}` : reasonKeyFor(checks.docType, c.key, c.state, c.reason, typeRed)
             // Request #90: a red Subjects / Results / CGPA mismatch says what differs, from the served lists.
             const detail = c.state === 'red' && c.reason === 'mismatch' && checks.academic ? mismatchNote(checks.academic.doc, c.key, t) : null
             // Request #90 round 2: the difference alone is amber on the card; a red Results / CGPA mismatch is red because

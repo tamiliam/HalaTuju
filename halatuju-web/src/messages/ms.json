@@ -1506,6 +1506,9 @@
           "wrong_doc": "Ini tidak kelihatan seperti dokumen yang diperlukan di sini. Semak fail yang anda pilih, kemudian muat naik semula.",
           "sample_document": "This looks like a sample, not your real document. Please upload your own.",
           "unreadable": "Kami tidak dapat membaca dokumen ini dengan jelas — mungkin kabur atau gelap. Muat naik gambar yang lebih jelas dan terang, atau imbasan baharu.",
+          "ic_pdf_locked": "Fail IC anda dikunci dengan kata laluan, jadi kami tidak dapat membukanya. Sila ambil gambar IC anda dan hantar gambar itu.",
+          "ic_pdf_refused": "Kami tidak dapat membuka fail ini. Sila ambil gambar IC anda dan hantar gambar itu.",
+          "ic_pdf_busy": "Kami ada IC anda dan akan membacanya sendiri. Tiada apa-apa yang perlu dibuat sekarang.",
           "review_manually": "Kami tidak dapat menyemaknya secara automatik, jadi seorang penyemak akan melihatnya secara manual. Tiada apa lagi yang perlu anda lakukan di sini.",
           "slip_name_mismatch": "Nama pada slip keputusan ini bukan nama anda — ia kelihatan seperti slip orang lain. Muat naik slip keputusan anda sendiri; nama padanya mesti sepadan dengan nama anda.",
           "slip_subjects_missing": "Slip keputusan anda menyenaraikan subjek yang belum anda tambah dalam profil. Tambah subjek yang tertinggal supaya sepadan dengan slip — atau muat naik fail yang betul jika tersilap fail.",
@@ -2113,6 +2116,18 @@
           "title": "Muat naik semula IC yang lebih jelas",
           "desc": "Foto kabur atau terpotong. Sila muat naik yang lebih jelas."
         },
+        "ic_pdf_locked": {
+          "title": "Hantar gambar IC anda sebagai ganti",
+          "desc": "Fail IC anda dikunci dengan kata laluan, jadi kami tidak dapat membukanya. Sila ambil gambar IC anda dan hantar gambar itu."
+        },
+        "ic_pdf_refused": {
+          "title": "Hantar gambar IC anda sebagai ganti",
+          "desc": "Kami tidak dapat membuka fail ini. Sila ambil gambar IC anda dan hantar gambar itu."
+        },
+        "ic_pdf_busy": {
+          "title": "Kami ada IC anda dan akan membacanya sendiri",
+          "desc": "Tiada apa-apa yang perlu dibuat sekarang. Kami akan membacanya sendiri tidak lama lagi."
+        },
         "nric_mismatch": {
           "title": "Semak nombor IC anda",
           "desc": "Nombor pada IC tidak sepadan dengan profil anda. Sila semak semula."
@@ -2168,6 +2183,18 @@
         "earner_ic_unreadable": {
           "title": "Muat naik gambar KP yang lebih jelas untuk {members}",
           "desc": "Kami tidak dapat membacanya. Gambar yang jelas, rata dan terang membantu."
+        },
+        "earner_ic_pdf_locked": {
+          "title": "Hantar gambar IC untuk {members}",
+          "desc": "Fail IC ini dikunci dengan kata laluan, jadi kami tidak dapat membukanya. Sila hantar gambar IC sebagai ganti."
+        },
+        "earner_ic_pdf_refused": {
+          "title": "Hantar gambar IC untuk {members}",
+          "desc": "Kami tidak dapat membuka fail ini. Sila hantar gambar IC sebagai ganti."
+        },
+        "earner_ic_pdf_busy": {
+          "title": "Kami ada IC untuk {members} dan akan membacanya sendiri",
+          "desc": "Tiada apa-apa yang perlu dibuat sekarang. Kami akan membacanya sendiri tidak lama lagi."
         },
         "birth_cert_missing": {
           "title": "Muat naik sijil kelahiran anda",
@@ -5725,6 +5752,9 @@
           "icFamilyMismatch": "Nama bapa dalam nama pelajar tidak sepadan dengan IC ini.",
           "icNameUnreadable": "Nama pada IC ini tidak dapat dibaca. Gambar yang lebih jelas diperlukan.",
           "icNoUnreadable": "No. IC pada IC ini tidak dapat dibaca. Gambar yang lebih jelas diperlukan.",
+          "pdfLocked": "PDF ini dikunci dengan kata laluan, jadi tidak dapat dibuka. Gambar IC diperlukan.",
+          "pdfRefused": "Sistem kami tidak dapat membuka fail ini. Gambar IC diperlukan.",
+          "pdfBusy": "Belum dibaca: sistem kami sibuk. Ia akan cuba lagi sendiri.",
           "relMismatchPaper": "Dokumen ini tidak sepadan dengan IC pelajar atau IC pencari nafkah.",
           "relMismatchChild": "Anak pada sijil tidak sepadan dengan pelajar.",
           "relMismatchMother": "Ibu pada sijil tidak sepadan dengan rekod pelajar.",

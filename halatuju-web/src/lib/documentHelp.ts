@@ -19,6 +19,10 @@ export const HELP_VERDICTS = [
   'address_mismatch',
   'wrong_doc',
   'unreadable',
+  // Audit fix 1.2: the true reason an IC PDF could not be opened (locked / our system could not / busy).
+  'ic_pdf_locked',
+  'ic_pdf_refused',
+  'ic_pdf_busy',
   'review_manually',
   // Results-slip specific (the three academic checks).
   'slip_name_mismatch',

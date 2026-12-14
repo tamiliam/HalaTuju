@@ -1506,6 +1506,9 @@
           "wrong_doc": "This doesn't look like the document expected here. Check you picked the right file, then upload again.",
           "sample_document": "This looks like a sample, not your real document. Please upload your own.",
           "unreadable": "We couldn't read this clearly — it may be blurry or dark. Upload a clearer, well-lit photo or a fresh scan.",
+          "ic_pdf_locked": "Your IC file is locked with a password, so we could not open it. Please take a photo of your IC and send that.",
+          "ic_pdf_refused": "We could not open this file. Please take a photo of your IC and send that.",
+          "ic_pdf_busy": "We have your IC and will read it ourselves. There is nothing to do now.",
           "review_manually": "We couldn't auto-check this one, so a reviewer will look at it by hand. There's nothing more you need to do here.",
           "slip_name_mismatch": "The name on this results slip isn't yours — it looks like someone else's slip. Upload your own results slip; the name on it must match yours.",
           "slip_subjects_missing": "Your results slip lists a subject you haven't added to your profile. Add the missing subject(s) so they match the slip — or upload the right file if this one was a mix-up.",
@@ -2113,6 +2116,18 @@
           "title": "Re-upload a clearer IC",
           "desc": "The photo was blurry or cut off. Please upload a clearer one."
         },
+        "ic_pdf_locked": {
+          "title": "Send a photo of your IC instead",
+          "desc": "Your IC file is locked with a password, so we could not open it. Please take a photo of your IC and send that."
+        },
+        "ic_pdf_refused": {
+          "title": "Send a photo of your IC instead",
+          "desc": "We could not open this file. Please take a photo of your IC and send that."
+        },
+        "ic_pdf_busy": {
+          "title": "We have your IC and will read it ourselves",
+          "desc": "Nothing to do now. We will read it ourselves soon."
+        },
         "nric_mismatch": {
           "title": "Check your IC number",
           "desc": "The number on your IC doesn't match what's on your profile. Please re-check."
@@ -2168,6 +2183,18 @@
         "earner_ic_unreadable": {
           "title": "Upload a clearer IC photo for {members}",
           "desc": "We couldn't read it. A clear, flat, well-lit photo helps."
+        },
+        "earner_ic_pdf_locked": {
+          "title": "Send a photo of the IC for {members}",
+          "desc": "This IC file is locked with a password, so we could not open it. Please send a photo of the IC instead."
+        },
+        "earner_ic_pdf_refused": {
+          "title": "Send a photo of the IC for {members}",
+          "desc": "We could not open this file. Please send a photo of the IC instead."
+        },
+        "earner_ic_pdf_busy": {
+          "title": "We have the IC for {members} and will read it ourselves",
+          "desc": "Nothing to do now. We will read it ourselves soon."
         },
         "birth_cert_missing": {
           "title": "Upload your birth certificate",
@@ -5725,6 +5752,9 @@
           "icFamilyMismatch": "The father's name in the student's name does not match this IC.",
           "icNameUnreadable": "The name on this IC could not be read. A clearer photo is needed.",
           "icNoUnreadable": "The IC No on this IC could not be read. A clearer photo is needed.",
+          "pdfLocked": "This PDF is locked with a password, so it could not be opened. A photo of the IC is needed.",
+          "pdfRefused": "Our system could not open this file. A photo of the IC is needed.",
+          "pdfBusy": "Not read yet: our system was busy. It will try again by itself.",
           "relMismatchPaper": "This paper does not match the student's IC or the earner's IC.",
           "relMismatchChild": "The child on the certificate does not match the student.",
           "relMismatchMother": "The mother on the certificate does not match the student's records.",

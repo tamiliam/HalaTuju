@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { formatIc, validateIc } from '@/lib/ic-utils'
+import { formatIc, validateIc, IC_ERROR_KEYS } from '@/lib/ic-utils'
+import { useT } from '@/lib/i18n'
 
 interface IcInputProps {
   value: string
@@ -22,10 +23,12 @@ export default function IcInput({
   placeholder = 'XXXXXX-XX-XXXX',
   disabled = false,
 }: IcInputProps) {
+  const { t } = useT()
   const [touched, setTouched] = useState(false)
 
   const formatted = formatIc(value)
-  const validationError = touched && value.length > 0 ? validateIc(value) : null
+  const code = touched && value.length > 0 ? validateIc(value) : null
+  const validationError = code ? t(IC_ERROR_KEYS[code]) : null
   const displayError = externalError || validationError
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

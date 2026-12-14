@@ -57,7 +57,7 @@ export type IcAgeRefusal = 'bad_date' | 'too_young' | 'too_old'
  * CALENDAR YEAR, as it always was, so a student who turns 15 later this year is still let in.
  *
  * The same rule as the server's `halatuju_api/apps/courses/ic_age.py`; both are held to one table of
- * cases (`icAgeParity.test.ts`). `today` is a YYYY-MM-DD date in Malaysia.
+ * cases. `today` is a YYYY-MM-DD date in Malaysia. drift-test: halatuju-web/src/lib/__tests__/icAgeParity.test.ts
  */
 export function icAgeRefusal(yymmdd: string, today: string = malaysiaToday()): IcAgeRefusal | null {
   const yy = parseInt(yymmdd.slice(0, 2), 10)
@@ -81,26 +81,36 @@ export function icAgeRefusal(yymmdd: string, today: string = malaysiaToday()): I
   return thisYear - year - (hadBirthday ? 0 : 1) > 25 ? 'too_old' : null
 }
 
-/** Validate NRIC. Returns error message or null if valid. */
-export function validateIc(value: string): string | null {
+export type IcError = 'bad_length' | 'bad_date' | 'age_range' | 'bad_state'
+
+/** The words for each IcError: existing keys, written in English, Malay and Tamil (`apiErrors.*`). */
+export const IC_ERROR_KEYS: Record<IcError, string> = {
+  bad_length: 'apiErrors.invalidNricFormat',
+  bad_date: 'apiErrors.invalidNricDate',
+  age_range: 'apiErrors.nricAgeRange',
+  bad_state: 'apiErrors.invalidStateCode',
+}
+
+/** Validate NRIC. Returns an error CODE (show it with `IC_ERROR_KEYS`) or null if valid. */
+export function validateIc(value: string): IcError | null {
   const digits = stripDashes(value).replace(/\D/g, '')
 
   if (digits.length !== 12) {
-    return 'IC number must be 12 digits'
+    return 'bad_length'
   }
 
   const refusal = icAgeRefusal(digits.slice(0, 6))
   if (refusal === 'bad_date') {
-    return 'Invalid date of birth in IC number'
+    return 'bad_date'
   }
   if (refusal) {
-    return 'IC number must belong to a student aged 15\u201325'
+    return 'age_range'
   }
 
   // State code check
   const stateCode = digits.slice(6, 8)
   if (!VALID_STATE_CODES.has(stateCode)) {
-    return 'Invalid state code in IC number'
+    return 'bad_state'
   }
 
   return null

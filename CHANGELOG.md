@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### fix: audit fix sprint 1, part 1.1 (2026-12-14, branch fix/audit-s1-ic-reason)
 
 - A student whose IC file we cannot open is now told the true reason (locked file, our system could not open it, our system busy) instead of a blurry photo: the stored reason is a closed code in vision_error, a busy parent's IC counts as not read yet, and the email title and the Gopal note give the true words in en, ms and ta. No rule, block or colour changes.
+- Part 1.2 (web): the student, the coach and the staff page give the true reason an IC PDF could not be opened (locked, our system could not open it, busy), in English, Malay and Tamil; a busy IC is "not read yet" on the chips, never red; the sign-in IC step shows translated age and IC messages (`validateIc` returns codes).
 
 ### fix: the oldest age to open an account is 25, by the birthday (2026-12-14, branch fix/audit-s1-age, not live)
 

@@ -35,6 +35,7 @@ import {
   clusterMemberOf,
   attributionFor,
   itemCopy,
+  icPdfCodeFor,
   titleSourceFor,
   localiseParams,
   type ConfirmTarget,
@@ -177,7 +178,7 @@ export default function ActionCentre({
     ? 'scholarship.actionCentre.fromReviewer' : 'scholarship.actionCentre.fromAssistant')
 
   const itemTitle = (item: ResolutionItem) => {
-    const src = titleSourceFor(item)
+    const src = titleSourceFor(item, icPdfCodeFor(item.code, docs))
     return src.kind === 'raw' ? src.text : itemCopy(t, src, localiseParams(item.params, t)).title
   }
 

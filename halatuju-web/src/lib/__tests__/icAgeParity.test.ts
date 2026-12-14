@@ -9,9 +9,9 @@ import { readApi } from '@/test/apiSource'
 interface Case { today: string; birth: string; answer: string; why: string }
 const cases: Case[] = JSON.parse(readApi('apps/courses/tests/fixtures/ic_age_cases.json')).cases
 
-const AGE_MESSAGE = 'IC number must belong to a student aged 15\u201325'
+const AGE_MESSAGE = 'age_range'
 const MESSAGES: Record<string, string | null> = {
-  ok: null, too_young: AGE_MESSAGE, too_old: AGE_MESSAGE, bad_date: 'Invalid date of birth in IC number',
+  ok: null, too_young: AGE_MESSAGE, too_old: AGE_MESSAGE, bad_date: 'bad_date',
 }
 
 beforeAll(() => { jest.useFakeTimers() })

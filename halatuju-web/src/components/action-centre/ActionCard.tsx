@@ -12,6 +12,7 @@ import {
 } from '@/lib/api'
 import {
   iconFor,
+  icPdfCodeFor,
   titleSourceFor,
   attributionFor,
   confirmTargetFor,
@@ -98,7 +99,7 @@ export function ActionCard({
   muted?: boolean
 }) {
   const { t, locale } = useT()
-  const src = titleSourceFor(item)
+  const src = titleSourceFor(item, icPdfCodeFor(item.code, docs))
   const tParams = localiseParams(item.params, t)
   const { title, desc } = src.kind === 'raw' ? { title: src.text, desc: '' } : itemCopy(t, src, tParams)
   // Human-aware re-ask (#83, owner 2026-07-08): the backend stamps `attempts` on a doc-task when

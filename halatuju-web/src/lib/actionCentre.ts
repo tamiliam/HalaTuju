@@ -179,6 +179,13 @@ export function whyKeyFor(item: Pick<ResolutionItem, 'kind' | 'doc_type'>): stri
 export const KNOWN_CODES = [
   'ic_missing',
   'ic_unreadable',
+  // Audit fix 1.2: the words `titleSourceFor` swaps in for an IC PDF that could not be opened (never a server code).
+  'ic_pdf_locked',
+  'ic_pdf_refused',
+  'ic_pdf_busy',
+  'earner_ic_pdf_locked',
+  'earner_ic_pdf_refused',
+  'earner_ic_pdf_busy',
   'nric_mismatch',
   'name_mismatch',
   'address_state_mismatch',
@@ -356,6 +363,19 @@ export function i18nKeyFor(code: string): string {
   return `scholarship.actionCentre.item.${code}`
 }
 
+/** Audit fix 1.2: why an IC PDF could not be opened (the server's `vision_error`). Every other error is not one of these. */
+export type IcPdfCode = 'pdf_password' | 'pdf_gate_refused' | 'pdf_render_busy'
+const IC_PDF_WORD: Record<IcPdfCode, string> = { pdf_password: 'locked', pdf_gate_refused: 'refused', pdf_render_busy: 'busy' }
+export function icPdfCodeOf(error: string | null | undefined): IcPdfCode | undefined {
+  return error && error in IC_PDF_WORD ? (error as IcPdfCode) : undefined
+}
+/** The true reason for an IC ticket, read off the student's own IC documents (a file fault wins over a busy wait). */
+export function icPdfCodeFor(code: string, docs: ReadonlyArray<{ doc_type: string; vision_error?: string | null }>): IcPdfCode | undefined {
+  if (code !== 'ic_unreadable' && code !== 'earner_ic_unreadable') return undefined
+  const found = docs.filter((d) => d.doc_type === (code === 'ic_unreadable' ? 'ic' : 'parent_ic')).map((d) => icPdfCodeOf(d.vision_error))
+  return found.find((c) => c && c !== 'pdf_render_busy') ?? found.find(Boolean)
+}
+
 /**
  * Resolve the display title for a ticket. Officer tickets (and unknown codes)
  * use their own `prompt`; known system codes return the i18n key for the title
@@ -365,6 +385,7 @@ export function i18nKeyFor(code: string): string {
  */
 export function titleSourceFor(
   item: Pick<ResolutionItem, 'source' | 'code' | 'prompt'> & Partial<Pick<ResolutionItem, 'params'>>,
+  pdfCode?: IcPdfCode,
 ):
   | { kind: 'raw'; text: string }
   | { kind: 'i18n'; titleKey: string; descKey: string } {
@@ -391,7 +412,10 @@ export function titleSourceFor(
   }
   // 2026-11-07 (app 278): her higher-results document is already on file (the server's
   // `params.doc_on_file`, kept current by every Check-2 sync), so the ask is only to ENTER them.
-  const base = item.code === 'higher_results_declare_requested' && item.params?.doc_on_file === true
+  const pdfWord = pdfCode && (item.code === 'ic_unreadable' || item.code === 'earner_ic_unreadable')
+    ? item.code.replace('_unreadable', `_pdf_${IC_PDF_WORD[pdfCode]}`) : ''
+  const base = pdfWord ? i18nKeyFor(pdfWord)
+    : item.code === 'higher_results_declare_requested' && item.params?.doc_on_file === true
     ? `${i18nKeyFor(item.code)}.onFile` : i18nKeyFor(item.code)
   return {
     kind: 'i18n',
