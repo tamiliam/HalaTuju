@@ -33,8 +33,31 @@ describe('which reason an IC ticket gets', () => {
     expect(icPdfCodeFor('name_mismatch', ic('pdf_password'))).toBeUndefined()
   })
   it('a file fault is named before a busy wait', () => {
-    const docs = [{ doc_type: 'parent_ic', vision_error: 'pdf_render_busy' }, { doc_type: 'parent_ic', vision_error: 'pdf_password' }]
+    const docs = [{ id: 1, doc_type: 'parent_ic', household_member: 'father', vision_error: 'pdf_render_busy' },
+      { id: 2, doc_type: 'parent_ic', household_member: 'mother', vision_error: 'pdf_password' }]
     expect(icPdfCodeFor('earner_ic_unreadable', docs)).toBe('pdf_password')
+  })
+})
+
+describe('the ticket names the person', () => {
+  const d = (id: number, member: string, err: string, extra = {}) => ({ id, doc_type: 'parent_ic', household_member: member, vision_error: err, uploaded_at: `2026-12-0${id}`, ...extra })
+  const docs = [d(1, 'father', 'pdf_render_busy'), d(2, 'mother', 'pdf_password')]
+  it('the father ticket is not told about the mother file', () => {
+    expect(icPdfCodeFor('earner_ic_unreadable', docs, { members: ['father'] })).toBe('pdf_render_busy')
+    expect(icPdfCodeFor('earner_ic_unreadable', docs, { members: ['mother'] })).toBe('pdf_password')
+  })
+  it('two people with different reasons get the general words, the same reason gets its words', () => {
+    expect(icPdfCodeFor('earner_ic_unreadable', docs, { members: ['father', 'mother'] })).toBeUndefined()
+    expect(icPdfCodeFor('earner_ic_unreadable', [d(1, 'father', 'pdf_password'), d(2, 'mother', 'pdf_password')], { members: ['father', 'mother'] })).toBe('pdf_password')
+  })
+  it('a document with no member never speaks for a named person', () => {
+    expect(icPdfCodeFor('earner_ic_unreadable', [d(1, '', 'pdf_password')], { members: ['father'] })).toBeUndefined()
+  })
+  it('only the latest live document of the person counts', () => {
+    const old = d(1, 'father', 'pdf_password')
+    expect(icPdfCodeFor('earner_ic_unreadable', [old, d(2, 'father', '')], { members: ['father'] })).toBeUndefined()
+    expect(icPdfCodeFor('earner_ic_unreadable', [d(1, 'father', 'pdf_password'), d(3, 'father', 'pdf_gate_refused', { superseded_at: '2026-12-09' })], { members: ['father'] })).toBe('pdf_password')
+    expect(icPdfCodeFor('ic_unreadable', [{ id: 1, doc_type: 'ic', vision_error: 'pdf_password', superseded_at: 'x' }])).toBeUndefined()
   })
 })
 

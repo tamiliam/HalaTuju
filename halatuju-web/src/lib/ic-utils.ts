@@ -85,7 +85,7 @@ export type IcError = 'bad_length' | 'bad_date' | 'age_range' | 'bad_state'
 
 /** The words for each IcError: existing keys, written in English, Malay and Tamil (`apiErrors.*`). */
 export const IC_ERROR_KEYS: Record<IcError, string> = {
-  bad_length: 'apiErrors.invalidNricFormat',
+  bad_length: 'apiErrors.nricLength',
   bad_date: 'apiErrors.invalidNricDate',
   age_range: 'apiErrors.nricAgeRange',
   bad_state: 'apiErrors.invalidStateCode',

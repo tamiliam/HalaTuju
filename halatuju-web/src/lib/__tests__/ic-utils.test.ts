@@ -87,6 +87,13 @@ describe('the age and IC messages are words in all three languages', () => {
     expect(at(ms, key)).not.toBe(at(en, key))
     expect(at(ta, key)).not.toBe(at(en, key))
   })
+  it('each of the four codes has its own key, and the length one says 12 digits', () => {
+    expect(new Set(Object.values(IC_ERROR_KEYS)).size).toBe(4)
+    expect(IC_ERROR_KEYS.bad_length).toBe('apiErrors.nricLength')
+    expect(IC_ERROR_KEYS.bad_length).not.toBe(IC_ERROR_KEYS.bad_date)
+    expect(at(en, IC_ERROR_KEYS.bad_length)).toBe('IC number must be 12 digits')
+    expect(at(en, 'apiErrors.invalidNricFormat')).toBe('Invalid NRIC format')
+  })
   it('the age sentence still says 15 to 25', () => {
     expect(at(en, IC_ERROR_KEYS.age_range)).toMatch(/15.25/)
   })

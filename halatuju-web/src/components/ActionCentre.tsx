@@ -178,7 +178,7 @@ export default function ActionCentre({
     ? 'scholarship.actionCentre.fromReviewer' : 'scholarship.actionCentre.fromAssistant')
 
   const itemTitle = (item: ResolutionItem) => {
-    const src = titleSourceFor(item, icPdfCodeFor(item.code, docs))
+    const src = titleSourceFor(item, icPdfCodeFor(item.code, docs, item.params))
     return src.kind === 'raw' ? src.text : itemCopy(t, src, localiseParams(item.params, t)).title
   }
 

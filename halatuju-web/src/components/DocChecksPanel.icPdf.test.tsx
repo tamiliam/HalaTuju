@@ -17,6 +17,11 @@ const panel = (docType: string, visionError: string) => ({
   pill: 'check', readAt: null, uploadedAt: null, docType, visionError,
 }) as unknown as DocChecks
 
+const one = (docType: string, visionError: string, key: string, reason: string, state = 'amber') => ({
+  chips: [{ key, label: key, state, reason, kind: 'plain', text: 'x', points: 0 }],
+  pill: 'check', readAt: null, uploadedAt: null, docType, visionError,
+}) as unknown as DocChecks
+
 const line = (c: DocChecks) => render(<DocChecksPanel checks={c} />).container.querySelector('[data-check-reason]')?.textContent
 
 describe('staff IC reason', () => {
@@ -28,5 +33,16 @@ describe('staff IC reason', () => {
   test('another error keeps the old words', () => {
     expect(line(panel('ic', 'Bad image data.'))).not.toContain('locked with a password')
     expect(line(panel('ic', ''))).toContain('ould not be read')
+  })
+  // What the server really sends: '' for a busy own IC, 'not_readable' on a parent IC.
+  test.each([['ic', 'name', ''], ['ic', 'ic_no', ''], ['ic', 'name', 'unreadable'], ['parent_ic', 'ic_no', 'not_readable'], ['parent_ic', 'name', '']])(
+    'busy words for %s %s reason "%s"', (docType, key, reason) => {
+      expect(line(one(docType, 'pdf_render_busy', key, reason))).toContain('Not read yet')
+      expect(line(one(docType, 'pdf_password', key, reason))).toContain('locked with a password')
+    })
+  test('other chips and other errors are untouched', () => {
+    expect(line(one('ic', 'pdf_render_busy', 'type', ''))).toBeFalsy()
+    expect((line(one('ic', 'pdf_password', 'type', 'unreadable')) ?? '')).not.toContain('locked with a password')
+    expect(line(one('ic', '', 'name', ''))).toBeFalsy()
   })
 })

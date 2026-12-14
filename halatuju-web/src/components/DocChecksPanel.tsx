@@ -205,7 +205,9 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       ) : (
         <ul className="mt-3 space-y-2">
           {checks.chips.map((c, i) => {
-            const pdf = (checks.docType === 'ic' || checks.docType === 'parent_ic') && c.reason === 'unreadable' ? PDF_WORDS[checks.visionError ?? ''] : undefined
+            // The server sends reason '' for a busy own IC and 'not_readable' on a parent IC: all three mean "could not be read".
+            const pdf = (checks.docType === 'ic' || checks.docType === 'parent_ic') && (c.key === 'name' || c.key === 'ic_no')
+              && (c.reason === '' || c.reason === 'unreadable' || c.reason === 'not_readable') ? PDF_WORDS[checks.visionError ?? ''] : undefined
             const word = pdf ? `${P}reason.${pdf}` : reasonKeyFor(checks.docType, c.key, c.state, c.reason, typeRed)
             // Request #90: a red Subjects / Results / CGPA mismatch says what differs, from the served lists.
             const detail = c.state === 'red' && c.reason === 'mismatch' && checks.academic ? mismatchNote(checks.academic.doc, c.key, t) : null

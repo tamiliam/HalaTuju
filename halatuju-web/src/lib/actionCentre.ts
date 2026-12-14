@@ -369,10 +369,28 @@ const IC_PDF_WORD: Record<IcPdfCode, string> = { pdf_password: 'locked', pdf_gat
 export function icPdfCodeOf(error: string | null | undefined): IcPdfCode | undefined {
   return error && error in IC_PDF_WORD ? (error as IcPdfCode) : undefined
 }
-/** The true reason for an IC ticket, read off the student's own IC documents (a file fault wins over a busy wait). */
-export function icPdfCodeFor(code: string, docs: ReadonlyArray<{ doc_type: string; vision_error?: string | null }>): IcPdfCode | undefined {
+/** A document as the student page and the staff page serve it (only the fields the IC reason reads). */
+type IcReasonDoc = { id?: number; doc_type: string; household_member?: string; vision_error?: string | null; uploaded_at?: string; superseded_at?: string | null }
+function latestLive(docs: ReadonlyArray<IcReasonDoc>, docType: string, member: string): IcReasonDoc | null {
+  const live = docs.filter((d) => d.doc_type === docType && !d.superseded_at && (d.household_member || '') === member)
+  return live.length === 0 ? null : live.reduce((a, b) => {
+    const ta = a.uploaded_at || '', tb = b.uploaded_at || ''
+    return tb > ta || (tb === ta && (b.id ?? 0) > (a.id ?? 0)) ? b : a
+  })
+}
+/** The true reason for an IC ticket, read off the live IC document of the person the ticket names (a file fault wins over a busy wait).
+ *  A ticket naming two people with different reasons gets the general words; a document with no member never speaks for a named one. */
+export function icPdfCodeFor(
+  code: string, docs: ReadonlyArray<IcReasonDoc>, params?: Record<string, unknown> | null,
+): IcPdfCode | undefined {
   if (code !== 'ic_unreadable' && code !== 'earner_ic_unreadable') return undefined
-  const found = docs.filter((d) => d.doc_type === (code === 'ic_unreadable' ? 'ic' : 'parent_ic')).map((d) => icPdfCodeOf(d.vision_error))
+  const docType = code === 'ic_unreadable' ? 'ic' : 'parent_ic'
+  const named = code === 'earner_ic_unreadable' && Array.isArray(params?.members)
+    ? (params!.members as unknown[]).filter((m): m is string => typeof m === 'string' && m !== '') : []
+  const members = named.length > 0 ? named
+    : [...new Set(docs.filter((d) => d.doc_type === docType && !d.superseded_at).map((d) => d.household_member || ''))]
+  const found = members.map((m) => icPdfCodeOf(latestLive(docs, docType, m)?.vision_error))
+  if (named.length > 0) return found.every((c) => c === found[0]) ? found[0] : undefined
   return found.find((c) => c && c !== 'pdf_render_busy') ?? found.find(Boolean)
 }
 

@@ -3356,6 +3356,7 @@
     "profileSynced": "Profile synced",
     "nricRequired": "NRIC is required",
     "invalidNricFormat": "Invalid NRIC format",
+    "nricLength": "IC number must be 12 digits",
     "invalidNricDate": "Invalid NRIC: date portion is not valid",
     "nricAgeRange": "IC number must belong to a student aged 15–25",
     "invalidStateCode": "Invalid state code in IC number",

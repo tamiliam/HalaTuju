@@ -3356,6 +3356,7 @@
     "profileSynced": "Profil diselaraskan",
     "nricRequired": "Nombor IC diperlukan",
     "invalidNricFormat": "Format IC tidak sah",
+    "nricLength": "Nombor IC mestilah 12 digit",
     "invalidNricDate": "IC tidak sah: bahagian tarikh tidak betul",
     "nricAgeRange": "Nombor IC mesti milik pelajar berumur 15–25 tahun",
     "invalidStateCode": "Kod negeri dalam nombor IC tidak sah",

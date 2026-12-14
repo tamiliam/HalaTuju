@@ -8,7 +8,7 @@
  */
 import type { Dispatch, SetStateAction } from 'react'
 import { showsCheck2Box } from '@/lib/officerCockpit'
-import { LATE_HIGHER_ASKS, isUseful, itemCopy, localiseParams, titleSourceFor } from '@/lib/actionCentre'
+import { LATE_HIGHER_ASKS, icPdfCodeFor, isUseful, itemCopy, localiseParams, titleSourceFor } from '@/lib/actionCentre'
 import type { AdminScholarshipDetail, AdminResolutionItem } from '@/lib/admin-api'
 
 import { REQUEST_CATEGORIES, REQ_CAT, type ResolvedReq, type T } from './shared'
@@ -138,7 +138,7 @@ export function OutstandingPanel({
                       const answered = item.status === 'resolved'  // student answered; awaiting officer review
                       // Show the ACTUAL question the student was asked (same source as their
                       // Action Centre), not the internal caveat description.
-                      const src = titleSourceFor(item)
+                      const src = titleSourceFor(item, icPdfCodeFor(item.code, app.documents ?? [], item.params))
                       const copy = src.kind === 'raw' ? null : itemCopy(t, src, localiseParams(item.params, t))
                       const question = copy ? copy.title : (src.kind === 'raw' && src.text) || item.code
                       // The FULL instruction the STUDENT actually saw (auto items carry a detailed
