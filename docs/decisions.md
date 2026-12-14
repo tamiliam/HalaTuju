@@ -1,5 +1,14 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-14 - The countersign moves a scholar straight to Maintenance (owner ruling D12, given in the Permissions session)
+
+- **Owner, 14 Dec 2026, words "yes, go straight to maintenance".** Relayed by the Permissions session. Not built yet: it is part of contract step C8 and lands with the contract module, after the monthly audit.
+- **Decision.** The split between Active and Maintenance is dropped. The countersign that completes the contract moves a case from Awarded to Maintenance. With the gift's contract switched off, the accepted award (`_finalise_award`) does the same. The first payment no longer moves a status.
+- **Both time stamps are written at that moment:** `active_at` (became a scholar; the closed-file rules still read it) and `maintenance_at`.
+- **Trap.** The sealed PDF is sent today when the status is `active` after the countersign. It must follow the complete contract (`is_executed`), or the PDF never goes out.
+- **The value `active` stays readable.** It retires later, after a read-only count shows 0. On 14 Dec 2026 the live count was 0 active, 0 maintenance, 65 awarded.
+- **Contract off (reworded by the owner the same day):** accept, then the Vircle eWallet set-up, then payments.
+
 ## 2026-12-14 - A document we asked for stays open until QC accepts (owner ruling, given in the Email session)
 
 - Owner, word for word: "Keep open until recommended/decline accepted by QC."
