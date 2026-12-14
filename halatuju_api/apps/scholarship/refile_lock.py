@@ -41,6 +41,44 @@ def may_take_member(doc):
     return (doc.doc_type == 'str' and not (doc.household_member or '').strip()) or not closed(doc)
 
 
+def _what_is_wrong_with_ic(doc, live):
+    """Why this new IC is not good enough to go live over ``live``, the read ICs of the same person: 'pending' (the
+    read failed on our side), 'unreadable', 'mismatch', or '' when nothing is wrong."""
+    from .genuineness.bands import stored_status
+    from .income_engine import _roster_candidates
+    from .read_errors import ic_second_opinion_deferred, is_ic_service_error
+    from .vision import nric_match, relationship_name_match
+    if not doc.vision_run_at or is_ic_service_error(doc.vision_error) or ic_second_opinion_deferred(doc):
+        return 'pending'
+    if stored_status(doc.vision_fields) == 'not_ic':
+        return 'mismatch'
+    if doc.vision_error or not doc.vision_name:
+        return 'unreadable'
+    if not doc.vision_nric and any(card.vision_nric for card in live):     # a foreign card may carry no number
+        return 'unreadable'
+    if nric_match(doc.vision_nric, getattr(doc.application.profile, 'nric', '') or ''):
+        return 'mismatch'
+    held = [name for member, name in _roster_candidates(doc.application) if member == doc.household_member]
+    if held and all(relationship_name_match(doc.vision_name, name) == 'mismatch' for name in held):
+        return 'mismatch'
+    return ''
+
+
+def why_ic_is_held(doc):
+    """After the lock, may this new family IC go live while a read IC of the same person is live, under ANY request
+    code? '' = yes, or the rule does not apply (before the lock, an empty place, a card already live). Else the
+    verdict that holds it: the live card and the ask both stay. The lock and the live cards are asked of the database,
+    so last."""
+    if getattr(doc, 'doc_type', '') != 'parent_ic' or getattr(doc, 'superseded_at', None) is None or not closed(doc):
+        return ''
+    from .models import ApplicantDocument
+    others = ApplicantDocument.objects.filter(
+        application_id=doc.application_id, doc_type='parent_ic', household_member=doc.household_member,
+        superseded_at__isnull=True).exclude(pk=doc.pk)
+    live = [card for card in others if card.vision_name or card.vision_nric]
+    return _what_is_wrong_with_ic(doc, live) if live else ''
+
+
 def epf_asked(app, doc):
     """Is this payslip-slot upload for an open income proof ask that names exactly its person? A paper sent
     for an officer's request (``request_code``) answers that request, which asked for one type."""

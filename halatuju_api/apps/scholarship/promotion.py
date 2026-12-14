@@ -190,6 +190,8 @@ def should_promote(new_doc, existing_doc, *, usable):
     """Should ``new_doc`` take the live slot from ``existing_doc``?
       * a paper the reader would have moved after the interview lock (``refile_lock``) → never, even
         into an empty slot or as news.
+      * after the lock, a family IC that is unread, numberless or another person's, while that person has a read
+        IC live under any request code → keep (``refile_lock.why_ic_is_held``).
       * empty slot → promote.
       * a stranger's STR after the interview lock → keep, approved or rejected (``_strangers_str_after_the_lock``).
       * ``doc_quality(new) is None`` (NEWS — e.g. a genuine Ditolak STR) → promote, checked BEFORE
@@ -201,8 +203,8 @@ def should_promote(new_doc, existing_doc, *, usable):
       * ``doc_quality(existing) is None`` → promote (the live doc is itself 'news' / rejected).
       * else promote iff ``quality(new) >= quality(existing)`` (equal ties promote — the fresher copy).
     """
-    from .refile_lock import is_marked
-    if is_marked(new_doc):
+    from .refile_lock import is_marked, why_ic_is_held
+    if is_marked(new_doc) or why_ic_is_held(new_doc):
         return False
     if existing_doc is None:
         return True

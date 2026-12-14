@@ -11992,6 +11992,10 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 15 Dec 2026 (audit fix sprint 2; old fault, not made by this branch; not changed).** `run_read` does not check the application status again, so a paper recorded just before QC decides can be read and promoted to live after the decision. **Fix:** check the status again at the start of the read and keep the paper out when the door has shut.
 
+### [TD-NEW-held-503-ic-not-reread] A family IC held because Google was down is not read again by itself - low
+
+**Raised 15 Dec 2026 (audit fix sprint 2, part 2.1a; accepted by the lead).** After the interview lock, a family IC that Google could not read (a service error) is held while that person's good IC stays live and the ask stays open (`refile_lock.why_ic_is_held`). It is not counted as a failed try. The hourly sweep does not read the held copy again, so it stays held until the student sends it again or staff press Re-run. **Fix:** let the late-read path (`upload_read._judge_late_ic`) take these copies too, as it does for a busy one.
+
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
 One line each. These touch neither money nor identity. The entries above carry the full text; they are closed, not forgotten.
