@@ -9739,12 +9739,14 @@ serve a per-type `replaceable` / `open` flag.
 **Raised 2026-11-17 by student-help fix round 4. No money effect.** `consent_blocking_slots` calls `consent_blockers` (which runs `document_red_blockers` and `document_unreadable_blockers`) and then runs both again with `per_doc=True` to find the copies. Inside one snapshot the document reads are shared, but the checks themselves are computed twice: a fixed extra cost per upload request or student list read once a slot has used its four, before consent only. Fix: let `consent_blockers` take an optional sink that collects the `(document, code)` pairs on its one pass.
 *(A - S)*
 
-### [TD-660] The H6 consent-gate source-walk test reads only two modules - low
+### [TD-660] The H6 consent-gate source-walk test reads only two modules - low - FIXED (2026-12-15)
 
 **Raised 2026-11-17 at the Batch B rebase. No money effect.** H6 consent-blocker source-walk test reads only blockers.py and consent_blockers.py; a document code raised in another module relies on the runtime safety net only. (`test_document_replace_blocker.py` `_gate_codes` walks `services/blockers.py` and `services/consent_blockers.py`; a gate code added in a third module is not listed by the walk, so the test cannot prove it maps to a slot, and only the safety net in `consent_blocking_slots` (an unmapped code adds `EVERY_SLOT`, opening every slot) keeps the student from being stuck.) Fix: follow calls into any module the gate reaches, or assert the walk covers every module `consent_blockers` imports from.
 *(A - S)*
 
 **Checked 2026-12-15 (batch 6), still open.** The walk now reads three modules (`document_gate.py` too). Two that the gate reaches are still not read: `services/income_gate.py` and `card_blocks.py`; the test makes up for them with a list kept by hand. **Left:** follow the codes the gate returns into those modules, so a code from a new module turns the test red.
+
+**Fixed 2026-12-15 (batch 7, tests only, branch td/batch-7).** New helper `tests/gate_code_walk.py` (`returned_codes`) starts at what `consent_blockers` returns and follows only what feeds it, into whichever module makes the code. It finds 16 codes today, in `consent_blockers.py`, `document_gate.py`, `income_gate.py` and `card_blocks.py`, among them every code of the list kept by hand, so that list is gone. `test_every_code_the_gate_returns_has_its_own_slot_or_a_reason` needs each one tied to a slot of its own or listed in `_NO_SLOT_OF_ITS_OWN` with a reason; the `EVERY_SLOT` safety net does not count. Every code today passes. A line the walk cannot read is an error, never skipped (`test_gate_code_walk.py` feeds it made-up bad shapes). The old walk stays: only it finds `ic_unreadable`, `ic_nric_mismatch` and `ic_name_mismatch`, which the gate asks about and does not return. Proof: a made-up code planted in `income_gate.py`, then one in `card_blocks.py`, each turned the test red by name and module; both removed. **Not seen by the walk:** a list changed from outside the functions that feed the answer.
 
 ### [TD-661] Postgraduate level words on an offer letter read as a bachelor's level - medium
 

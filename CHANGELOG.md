@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: debt batch 7, the consent gate's code test follows every module (2026-12-15, branch td/batch-7, not live)
+
+- Tests only, no product code. TD-660: a new walk follows the codes `consent_blockers` returns into any module that makes them (today also `income_gate.py` and `card_blocks.py`). A new code with no document slot of its own and no written reason turns the test red, and a line the walk cannot read is an error. Closed in the register with proof.
+
 ### test: debt batch 6, two tests that were missing or too narrow (2026-12-15, branch td/batch-6, not live)
 
 - Tests only, no product code. TD-795: a case already decided, exactly on the income line, keeps its stored verdict when pending cases are scored again. TD-1030: the guard against a move back to `shortlisted` now reads `apps/`, `halatuju/` and `scripts/` as code (not migrations) and holds each write it finds of the submission fields, of the status `shortlisted` and of a computed status to a closed list. After review it also sees a status in `update(**{...})` and in `defaults`, on a row under another name, and as an SQL parameter, and a change inside the snapshot; what it cannot follow is listed in the register. Both closed in the register with proof. TD-660 is not done and stays open.

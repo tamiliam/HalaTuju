@@ -18,6 +18,8 @@ from apps.scholarship.tests.doc_keys import issued_key as _key
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, create_document, make_application, make_cohort, make_student,
 )
+from apps.scholarship.tests.gate_code_walk import returned_codes
+from apps.scholarship.tests.source_walk import floor_count
 
 DOCS = '/api/v1/scholarship/documents/'
 _UNREADABLE = {'fields': {}, 'warnings': [], 'student_verdict': 'unreadable', 'service_error': False, 'error': ''}
@@ -244,17 +246,9 @@ class TestEveryGateCodeOpensASlot(TestCase):
                       'ic_service_down', 'checks_unavailable'):
             self.assertIn(known, emitted)                    # the walk reads the real gate
         exempt = set(cb_module.NOT_DOCUMENT_CODES) | set(cb_module.OUR_WAIT_CODES)
-        # no stale exemption; income_incomplete comes from the income gate (a card module the walk does not read)
-        self.assertLessEqual(exempt - {'income_incomplete'}, emitted)
+        emitted |= set(returned_codes(consent_blockers))     # the card and income codes (TD-660)
+        self.assertLessEqual(exempt, emitted)                # no stale exemption
         app, _client = self._app()
-        # #90 P2c: the five card codes come from card_blocks (live_card_blocks), not from a literal in the
-        # two blocker modules, so the source walk cannot see them; each must still open its slot.
-        from apps.scholarship.card_blocks import CARD_BLOCK_CODES
-        for code in (*CARD_BLOCK_CODES, 'income_unverifiable', 'income_rule_not_met'):
-            with self.subTest(card_code=code), patch(
-                    'apps.scholarship.services.consent_blockers.consent_blockers', return_value=[code]):
-                slots, missing = consent_blocking_slots(app)
-                self.assertTrue(slots or missing)
         for head in sorted(emitted):
             for code in (head, f'{head}:father'):
                 with self.subTest(code=code), patch(
@@ -264,6 +258,25 @@ class TestEveryGateCodeOpensASlot(TestCase):
                         self.assertEqual((slots, missing), (set(), set()))
                     else:
                         self.assertTrue(slots or missing)    # mapped to a slot, or EVERY_SLOT
+
+    def test_every_code_the_gate_returns_has_its_own_slot_or_a_reason(self, *_):
+        """TD-660: follows what `consent_blockers` RETURNS into any module that makes it (today also
+        `card_blocks.py` and `income_gate.py`). A new code there is red until the map ties it to its own slot,
+        or until it is in `_NO_SLOT_OF_ITS_OWN` with a reason: the `EVERY_SLOT` safety net does not count."""
+        from apps.scholarship.card_blocks import CARD_BLOCK_CODES, INCOME_RULE_NOT_MET, INCOME_UNVERIFIABLE
+        returned = returned_codes(consent_blockers)
+        floor_count(returned, 16, 'codes', 'each code consent_blockers returns must open a slot')
+        self.assertLessEqual({*CARD_BLOCK_CODES, INCOME_UNVERIFIABLE, INCOME_RULE_NOT_MET}, set(returned))
+        both = set(returned) | _gate_codes()
+        self.assertLessEqual(set(_NO_SLOT_OF_ITS_OWN), both)           # no stale reason
+        self.assertFalse(set(_ONLY_ASKED_ABOUT) & set(returned))       # still never returned
+        app, _client = self._app()
+        for code in sorted(both - set(_NO_SLOT_OF_ITS_OWN)):
+            with self.subTest(code=code), patch(
+                    'apps.scholarship.services.consent_blockers.consent_blockers', return_value=[code]):
+                slots, missing = consent_blocking_slots(app)
+                self.assertTrue((slots or missing) and EVERY_SLOT not in missing,
+                                f'{code} (from {sorted(returned.get(code, ()))}) is not mapped to a slot of its own')
 
     def test_before_consent_the_normal_cap_409_sends_her_to_support(self, *_):
         app, client = self._app()
@@ -277,11 +290,27 @@ class TestEveryGateCodeOpensASlot(TestCase):
         self.assertNotIn('reviewer', body['message'])
 
 
+_FORM_STEP = 'she fills in a form step; no upload clears it'
+_ONLY_ASKED_ABOUT = {code: 'the gate asks ic_identity_blockers only about ic_service_down and never returns this one; '
+                           'a bad IC holds her as identity_unverifiable'
+                     for code in ('ic_unreadable', 'ic_nric_mismatch', 'ic_name_mismatch')}
+#: The gate codes with no document slot of their own, each with its reason.
+_NO_SLOT_OF_ITS_OWN = {
+    'quiz_incomplete': _FORM_STEP, 'story_incomplete': _FORM_STEP, 'family_incomplete': _FORM_STEP,
+    'address_incomplete': _FORM_STEP, 'funding_incomplete': _FORM_STEP,
+    'income_incomplete': 'the Household income step answers it, not an upload',
+    'ic_service_down': 'our own IC read is not finished; it opens only the family ICs it waits on',
+    'checks_unavailable': 'our card check failed, so it opens every slot on purpose',
+    **_ONLY_ASKED_ABOUT,
+}
+
+
 def _gate_codes():
     """Every code head (the part before ':') the consent gate can emit, read from its source: the string
     literals and module constants inside each append / add / extend argument and each return value of
     `consent_blockers` and of every function it reaches in `services/consent_blockers.py` and
-    `services/blockers.py`."""
+    `services/blockers.py`. Kept beside `returned_codes` (TD-660): only this one finds the IC codes the gate
+    asks about and does not return."""
     import ast
     import importlib
     import inspect
