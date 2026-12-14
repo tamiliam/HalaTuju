@@ -2,7 +2,8 @@
 
 Before: the PartnerAdmin row was stored with no `supabase_user_id`, so Resend took it for an
 account we did not create and never rotated its password. Now the id is read back by email; if
-that fails too, the row is still stored and a WARNING names the address.
+that fails too, the row is still stored and a WARNING (TD-160) is logged without the address
+(TD-869: logs hold no personal data).
 """
 from unittest.mock import MagicMock, patch
 
@@ -63,12 +64,12 @@ class TestInviteReadsTheUidBack(TestCase):
             status_code=200, json=lambda: {'users': [{'id': 'rb2', 'email': EMAIL}]})})
         self.assertEqual(row.supabase_user_id, 'rb2')
 
-    def test_a_FAILED_read_back_stores_the_row_and_warns_naming_the_email(self):
+    def test_a_FAILED_read_back_stores_the_row_and_warns_without_the_email(self):
         with self.assertLogs('apps.courses.supabase_admin', level='WARNING') as caught:
             row, _ = self._invite(_unparseable(), {'side_effect': ConnectionError('down')})
         self.assertIsNone(row.supabase_user_id)
-        self.assertTrue(any(EMAIL in line and 'TD-160' in line for line in caught.output),
-                        caught.output)
+        self.assertTrue(any('TD-160' in line for line in caught.output), caught.output)
+        self.assertFalse(any(EMAIL in line for line in caught.output), caught.output)
         # The welcome email still carried the temp password the account was created with.
         self.assertIn('temporary password', mail.outbox[-1].body.lower())
         # ACCEPTED behaviour until their first sign-in links the row by verified email: Resend
