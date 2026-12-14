@@ -24,11 +24,6 @@ export const REASON_WORDS: Record<string, string> = {
   'date.ageing': `${R}billDateAgeing`,
   'date.stale': `${R}billDateStale`,
   'date.unknown': `${R}billDateUnknown`,
-  // Request #90 (14 Dec): a red Type word any document can carry (the genuineness check's own words).
-  'type.not_document': `${R}typeNotDocument`,
-  'type.not_official_copy': `${R}typeNotOfficial`,
-  'wrongType.not_document': `${R}typeNotDocument`,
-  'wrongType.not_official_copy': `${R}typeNotOfficial`,
 }
 
 /** Officer reason words for the income chips, keyed `<chip key>.<served reason>` (owner lines). */
@@ -36,10 +31,6 @@ export const INCOME_REASON_WORDS: Record<string, string> = {
   'type.not_salary_slip': `${R}incomeNotSalarySlip`,
   'type.not_epf': `${R}incomeNotEpf`,
   'name.mismatch': `${R}incomeNameMismatch`,
-  'name.not_found': `${R}notFound`,
-  'ic_no.not_found': `${R}notFound`,
-  'withinLimit.unreadable': `${R}incomeLimitUnreadable`,
-  'withinLimit.uncertain': `${R}incomeLimitUncertain`,
   ...Object.fromEntries(['check', 'check_near', 'check_name', 'check_one', 'check_both', 'close']
     .map((w) => [`name.${w}`, `${R}incomeNameNear`])),
   'ic_no.mismatch': `${R}incomeIcMismatch`,
@@ -91,8 +82,6 @@ export const ACADEMIC_REASON_WORDS: Record<string, string> = {
     ...Object.keys(NOT_TYPE).map((w) => [`${k}.${w}`, `${R}acadCapped`])])),
   ...Object.fromEntries(Object.entries(NOT_TYPE).map(([w, v]) => [`type.${w}`, `${R}acad${v}`])),
   'type.higher_kind': `${R}acadHigherKind`,
-  'type.not_stpm_result': `${R}typeNotStpm`,
-  'type.not_matric_result': `${R}typeNotMatric`,
   'type.final_owed': `${R}acadFinalOwed`,
   'type.suspect': `${R}acadSuspect`,
   'kind.different': `${R}acadKindDifferent`,
@@ -128,7 +117,6 @@ export const REL_REASON_WORDS: Record<string, string> = {
   ...Object.fromEntries(REL_KEYS.flatMap((k) => REL_WORDS.map(([w, v]) => [`${k}.${w}`, `${R}${v}`]))),
   'type.not_birth_certificate': `${R}relNotBc`,
   'type.not_guardianship_letter': `${R}relNotGuardianship`,
-  'relationship.not_found': `${R}relNotFound`,
   'type.unreadable': `${R}acadUnreadable`,
   // request #90: the earner's Relationship chip
   'relationship.cannot_verify': `${R}incomeCannotVerify`,
@@ -144,8 +132,6 @@ export const REL_REASON_WORDS: Record<string, string> = {
  *  chip shows one; the IC No of an issuer that prints none (grey) has no reason. */
 export const OFFER_REASON_WORDS: Record<string, string> = {
   'type.not_offer_letter': `${R}offerNotOffer`,
-  'type.not_matric_result': `${R}typeNotMatric`,
-  'pathway.rule_not_met': `${R}rulePathway`,
   'type.suspect': `${R}offerSuspect`,
   'name.mismatch': `${R}offerNameMismatch`,
   'name.partial': `${R}offerNameNear`,
@@ -187,8 +173,6 @@ export const PARENT_IC_REASON_WORDS: Record<string, string> = {
   // the Relationship chip (unchanged by Doc 7) reads the family name against the student's
   'relationship.mismatch': `${R}relMismatch`,
   ...Object.fromEntries(ID_NEAR.map((w) => [`relationship.${w}`, `${R}acadPartial`])),
-  'relationship.unreadable': `${R}acadUnreadable`,
-  'relationship.cannot_verify': `${R}incomeCannotVerify`,
   'relationship.pending': `${R}acadPending`,   // review r1: an amber Relationship chip always has a reason line
 }
 
@@ -228,11 +212,20 @@ const REL_RED: Record<string, string> = {
   'guardian.mismatch': `${R}relMismatchGuardian`,
   'ward.mismatch': `${R}relMismatchWard`,
   'relationship.mismatch': `${R}relMismatchPaper`,
+  'relationship.not_found': `${R}relNotFound`,
+}
+const INCOME_RED: Record<string, string> = {
+  'name.not_found': `${R}notFound`,
+  'ic_no.not_found': `${R}notFound`,
+  'withinLimit.unreadable': `${R}incomeLimitUnreadable`,
+  'withinLimit.uncertain': `${R}incomeLimitUncertain`,
 }
 const RED_WORDS_BY_DOC: Record<string, Record<string, string>> = {
   results_slip: ACAD_RED, higher_results: ACAD_RED, semester_result: ACAD_RED, school_leaving_cert: ACAD_RED,
   ic: { 'name.mismatch': `${R}icNameMismatch`, 'ic_no.mismatch': `${R}icNoMismatch` },
-  parent_ic: { 'relationship.mismatch': `${R}icFamilyMismatch` },
+  parent_ic: { 'relationship.mismatch': `${R}icFamilyMismatch`, 'relationship.unreadable': `${R}acadUnreadable`,
+    'relationship.cannot_verify': `${R}incomeCannotVerify` },
+  salary_slip: INCOME_RED, epf: INCOME_RED, income_support_doc: INCOME_RED,
   birth_certificate: REL_RED, guardianship_letter: REL_RED,
 }
 

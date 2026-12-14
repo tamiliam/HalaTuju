@@ -5722,7 +5722,7 @@
           "icFamilyMismatch": "Nama bapa dalam nama pelajar tidak sepadan dengan IC ini.",
           "relMismatchPaper": "Dokumen ini tidak sepadan dengan IC pelajar atau IC pencari nafkah.",
           "relMismatchChild": "Anak pada sijil tidak sepadan dengan pelajar.",
-          "relMismatchMother": "Ibu pada sijil tidak sepadan dengan IC beliau.",
+          "relMismatchMother": "Ibu pada sijil tidak sepadan dengan rekod pelajar.",
           "relMismatchFather": "Nama bapa pada sijil berbeza daripada nama bapa dalam nama pelajar.",
           "relMismatchGuardian": "Penjaga pada surat tidak sepadan dengan IC mereka.",
           "relMismatchWard": "Nama jagaan pada surat berbeza daripada nama pelajar.",

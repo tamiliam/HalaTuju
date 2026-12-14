@@ -12,7 +12,7 @@ import type { ViewerDoc } from '@/components/DocViewer'
 import type { AdminScholarshipDetail } from '@/lib/admin-api'
 import en from '@/messages/en.json'
 import { mismatchNote } from '@/lib/academicChecks'
-import { reasonKeyFor } from '@/lib/reasonWords'
+import { reasonKeyFor, reasonWordsFor } from '@/lib/reasonWords'
 import baseline from '@/lib/__tests__/reasonWordsBaseline.json'
 import ms from '@/messages/ms.json'
 import ta from '@/messages/ta.json'
@@ -135,7 +135,7 @@ describe('red notes for the other mismatches never print an IC number', () => {
   test('the name sentences say which two things disagree', () => {
     expect(t(reasonKeyFor('ic', 'name', 'red', 'mismatch') as string)).toBe('The name on the IC differs from the name the student entered.')
     expect(t(reasonKeyFor('ic', 'ic_no', 'red', 'mismatch') as string)).toBe('The IC No on the card differs from the IC No the student entered.')
-    expect(t(reasonKeyFor('birth_certificate', 'mother', 'red', 'mismatch') as string)).toBe('The mother on the certificate does not match her IC.')
+    expect(t(reasonKeyFor('birth_certificate', 'mother', 'red', 'mismatch') as string)).toBe("The mother on the certificate does not match the student's records.")
   })
 })
 
@@ -183,9 +183,32 @@ describe('review round 1', () => {
         expect(reasonKeyFor(doc, chipKey, 'amber', rest.join('.'))).toBe(key)
         expect(reasonKeyFor(doc, chipKey, 'grey', rest.join('.'))).toBeUndefined()
       }
+      // the reverse: nothing in the shared tables that the baseline did not have (new words are red-only)
+      const now = reasonWordsFor(doc)
+      for (const [ck, key] of Object.entries(now)) expect([doc, ck, key]).toEqual([doc, ck, words[ck]])
     }
     for (const l of ['en', 'ms', 'ta']) {
       for (const [k, text] of Object.entries((baseline.texts as Record<string, Record<string, string>>)[l])) expect([l, k, look(l, k)]).toEqual([l, k, text])
     }
+  })
+})
+
+describe('review round 2: a red mismatch under a broken results rule', () => {
+  const RULE = "This result does not meet the gift's results rule."
+  const cardRow = (key: string, reason: string) => ({ card_chips: { track: 'academic', missing: false, waiting: false,
+    rows: [{ key, status: 'not', reason }] } })
+  test('the card row says rule_not_met: the rule first, then the difference', () => {
+    const doc = slip([chip('results', 'red', 'mismatch')], { mismatched: [{ subject: 'Fizik', typed: 'A', slip: 'B' }] })
+    expect(reasons({ ...doc, ...cardRow('results', 'rule_not_met') })).toEqual([`${RULE} For Fizik, the student entered A, but the slip shows B.`])
+  })
+  test('no card row (the officer own red): the difference only', () => {
+    const doc = slip([chip('results', 'red', 'mismatch')], { mismatched: [{ subject: 'Fizik', typed: 'A', slip: 'B' }] })
+    expect(reasons(doc)).toEqual(['For Fizik, the student entered A, but the slip shows B.'])
+    expect(reasons({ ...doc, ...cardRow('cgpa', 'rule_not_met') })).toEqual(['For Fizik, the student entered A, but the slip shows B.'])
+    expect(reasons({ ...doc, ...cardRow('results', 'mismatch') })).toEqual(['For Fizik, the student entered A, but the slip shows B.'])
+  })
+  test('CGPA the same way', () => {
+    const doc = higher([chip('cgpa', 'red', 'mismatch')])
+    expect(reasons({ ...doc, ...cardRow('cgpa', 'rule_not_met') })).toEqual([`${RULE} The student entered a CGPA of 3.20, but the document shows 3.50.`])
   })
 })

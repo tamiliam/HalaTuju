@@ -5722,7 +5722,7 @@
           "icFamilyMismatch": "The father's name in the student's name does not match this IC.",
           "relMismatchPaper": "This paper does not match the student's IC or the earner's IC.",
           "relMismatchChild": "The child on the certificate does not match the student.",
-          "relMismatchMother": "The mother on the certificate does not match her IC.",
+          "relMismatchMother": "The mother on the certificate does not match the student's records.",
           "relMismatchFather": "The father's name on the certificate differs from the father's name in the student's name.",
           "relMismatchGuardian": "The guardian on the letter does not match their IC.",
           "relMismatchWard": "The ward's name on the letter differs from the student's name.",
