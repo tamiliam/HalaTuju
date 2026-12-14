@@ -7385,6 +7385,14 @@ of pooling it — Anthropic's SST then falls wholly into development and is abso
 service tax falls wholly into platform. Pro-rata would remain for a source whose own rows straddle
 buckets (GCP's `Invoice/Tax` genuinely does).
 
+**November 2026 (added 15 Dec 2026, owner: "log it").** The line above that says nothing was billed is now out of
+date: invoices for August, September and October 2026 have been sent. November's ledger, worked by hand: tax pool
+110.93 (Anthropic SST 59.61, all other suppliers 51.32) over a cost base of 1,423.50 (metered 440.86 + platform 237.34
++ development 745.30). The tenant's part of the pool is 52.85, against 51.32 of tax from suppliers other than Anthropic.
+So the net over-charge is RM1.53, or **RM1.76** after the 15% margin. It is small because the pooling works both ways:
+development also absorbs part of the Google, Supabase and Workspace tax. The size changes from month to month. The
+owner's rule, said again on 15 Dec 2026: *"We do not charge anthropic cost to brightpath"*. NOT built.
+
 **Trigger:** the owner's decision, or the first invoice where the share is material.
 *(C · M)*
 
@@ -11894,6 +11902,14 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-1097] One test that walks every logger call for personal data in log lines - low
 
 (Was TD-NEW-log-line-scan.) **Raised 14 Dec 2026 (monthly audit 14, consolidation review of 14 Dec; guardrail proposed, not built).** Personal data in log lines was chased in three steps (TD-842), and the strays left behind are TD-871, TD-873, TD-892 and TD-893, each its own entry. None of them is a rule that holds. **Fix:** one test that walks every `logger.*` call under `apps/` and fails on `exc_info`, an f-string holding a model field named email, name, phone or nric, or an `%s` of an exception, with an allow-list that names TD-873 and TD-892. It folds the three per-step tests into one rule. *Written from the consolidation log of 14 Dec; not read in code by the register helper.*
+
+### [TD-1098] The Anthropic bill reader does not know the plan name "Claude Ultra" - low
+
+**Raised 15 Dec 2026 (November billing, owner: "log it").** `invoice_parsers.py` finds the plan and its dates only after the words "Max plan", "Pro plan" or "Team plan" (`_AN_PLAN`, `_AN_WINDOW`). Receipt ZOX36MBZ 0014 (USD 216.00, 28 Nov to 28 Dec 2026) prints "Claude Ultra", so `parse_anthropic` refuses it. The refusal is loud and nothing wrong is saved, but each new Anthropic bill must be entered by hand until this is fixed. BrightPath's charge is not affected, because Anthropic's cost is not billed. The two lines of this receipt are already in the ledger under 2026-12, held with no ringgit value until the closing rate of 31 Dec 2026 is out (`record_platform_cost --convert-held`).
+
+**Fix:** find the plan line by its place (the line above the date window), not by a list of plan names, with a test on the text of this receipt. **Watch the month:** the reader files a bill under the month its window STARTS, so after the fix it would file this receipt under November. The ledger holds it under December, as the owner ruled on 29 Oct 2026 for ZOX36MBZ 0013 (the month that holds most of the days). Both bills now start on the 28th, so the fix must carry that rule for Anthropic, or a later import adds the same bill to a second month.
+
+**Trigger:** the next Anthropic receipt (due about 28 Dec 2026).
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
