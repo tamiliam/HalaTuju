@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### fix: audit fix sprint 1, part 1.1 (2026-12-14, branch fix/audit-s1-ic-reason)
 
+- The org reject panel on the staff case page loads as its own piece, only on cases that show it, to keep the page under its size limit. Not live.
 - A busy IC (our server was too busy to open the PDF) leaves the open question open, per person, and is not a failed try; a late read closes the question when it is good, but never a question or decline newer than the file. A busy copy never replaces a good IC, and is re-read and judged later by the upload's own rule, sample check included. After 72 hours it becomes "our system could not open it". Not live.
 - A student whose IC file we cannot open is now told the true reason (locked file, our system could not open it, our system busy) instead of a blurry photo: the stored reason is a closed code in vision_error, a busy parent's IC counts as not read yet, and the email title and the Gopal note give the true words in en, ms and ta. No rule, block or colour changes.
 - Part 1.2 (web): the student, the coach and the staff page give the true reason an IC PDF could not be opened (locked, our system could not open it, busy), in English, Malay and Tamil; a busy IC is "not read yet" on the chips, never red; the sign-in IC step shows translated age and IC messages (`validateIc` returns codes).
