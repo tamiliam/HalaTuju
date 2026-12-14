@@ -7,14 +7,14 @@ Given by the owner on 14 Dec 2026. Words in quotation marks are the owner's own;
 - **Q1 = A. The photo inside a refused PDF may be read.** When our safety gate refuses a one-page PDF, we take the one photo out of it, under strict limits and marked as made that way, and read it. The student is also told in true words to upload a photo file. First on the fix list (TD-1058, case 1225). Parts 1.1, 1.2, 1.5 to 1.7.
 - **Q2 = B. The oldest age to open an account goes from 23 to 25, by birthday:** allowed until the day before the student turns 26. Same rule on web and server. The fault that reads a 2012 birth year as 1912 is fixed too. Live before 1 Jan 2027 (TD-870). Part 1.3.
 - **Q3. A payslip with a name, a month and net pay but no wage lines is amber and moves to informal income.** Owner: "A the doc should be moved to informal income where the card at best can only be probable." The income limit still applies (TD-743). Part 1.8.
-- **Q4. Nobody works, no STR, one support paper: informal income.** Owner: "Informal. Card, best case, probable." Submit opens and the reviewer checks (TD-NEW-nobody-works-dead-end). Parts 2.2 to 2.4.
+- **Q4. Nobody works, no STR, one support paper: informal income.** Owner: "Informal. Card, best case, probable." Submit opens and the reviewer checks (TD-1088). Parts 2.2 to 2.4.
 - **Q5 = A. A parent listed as not working, but we hold a current payslip or EPF statement in their name (TD-1025).** Salary route only. After Submit the paper is counted, flagged on the Income card, and the student is asked to confirm or correct. Before Submit one good earner still carries the card. Parts 2.0, 2.5 and 2.6.
   - It is counted only when the student filled in the new family list. An old case with an empty list gets the flag only.
   - A brother or sister who lives outside the home does not count. This is the owner's rule already recorded under "Household salary picture" (2026-07-16). The form already asks for siblings who stay with the family ("today we already ask the applicants to list only siblings who stay with the family"), so there is no new question.
   - An EPF average that does not fit the last contribution is not counted (case 95 then has no readable income on file).
   - The read-only count of 14 Dec, salary route only: 57 cases hold such a paper, 43 can be read, 14 cannot, and 6 would go over the limit (95 awarded; 789 interviewed; 247, 433, 1028 and 1047 rejected). For 789 the brother lives away, so he must not count.
   - Before anything changes for an awarded student, the lead shows the owner.
-  - **Still open, not ruled:** "The pension is ask-and-evidence, NOT re-band" (2026-07-14, below) and `halatuju_api/docs/card-points-system.html` ("A retiree's pension statement counts as a payslip") disagree. It is settled before the build (TD-NEW-pension-ruling-clash, part 2.0).
+  - **Still open, not ruled:** "The pension is ask-and-evidence, NOT re-band" (2026-07-14, below) and `halatuju_api/docs/card-points-system.html` ("A retiree's pension statement counts as a payslip") disagree. It is settled before the build (TD-1079, part 2.0).
 - **Accept groups = A.** 48 register items are closed as accepted, with their notes kept: lessons about how we work (they become workflow notes), readers that are built but switched off, bounded probes on made-up files, wishes (moved to `docs/roadmap.md`), known limits (one line each at the end of `docs/technical-debt.md`) and tiny speed or tidy points.
 - **The open list above 150 = A.** Allowed until the next monthly audit, which must show fewer than 450. Owner: "We will set one session dedicated to fixing items until the number comes down to 150." The ceiling of 2026-11-16 stays 150 and the code-health check stays red until the list is there.
 - **The repair share of 61% = A.** Carried to the next audit under TD-385.
@@ -36,7 +36,7 @@ Given by the owner on 14 Dec 2026. Words in quotation marks are the owner's own;
 - Meaning as read by the Email session: a document we already asked for can still be uploaded after the interview is submitted and in Awaiting QC. It locks when QC accepts the recommend or the decline.
 - This replaces the 16 Nov lock (H4, `views/document_lock.py`) for documents with an open request only. It agrees with the 2026-07-13 ruling in `services/querying.py` (an open item stays answerable).
 - The ruling is about uploads. Typed answers were not asked about.
-- NOT built. See TD-NEW-ask-open-after-lock.
+- NOT built. See TD-1075.
 
 ## 2026-12-14 - Two STR rules on the new Income card (owner ruling, request #90 Sprint 3)
 

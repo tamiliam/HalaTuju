@@ -248,12 +248,12 @@ _Decisions per run, newest first. Written by a person or the agent — never by 
 
 ### 2026-12-14 (e2c2009, monthly audit 14) - 3 FAIL: two promoted, one allowed by the owner until the next monthly audit
 
-- **`hot#1` `verdict_engine.py` 29.2 -> 40 (FAIL, +37%; limit +25%) - promoted.** New entry TD-NEW-verdict-engine-split: split the file by route, the first job of the third sprint on the audit's later list. The two audit fix sprints add no branch to it.
+- **`hot#1` `verdict_engine.py` 29.2 -> 40 (FAIL, +37%; limit +25%) - promoted.** New entry TD-1077: split the file by route, the first job of the third sprint on the audit's later list. The two audit fix sprints add no branch to it.
 - **`xapp` 27 -> 32 (FAIL, +5; tolerance +2) - promoted under TD-414,** now medium. Until it is done, no new import between the scholarship and courses apps.
 - **`td_open` 249 -> 532 (FAIL, ceiling 150) - the owner said yes on 14 Dec to stay above the ceiling until the next monthly audit,** which must show fewer than 450. The ceiling stays 150 (`docs/debt-band.json` is not changed), so **this check stays red until the list is at 150**. The owner sets one session aside to fix items until it is there (`docs/plans/2026-12-14-td-fix-session-brief.md`). After the register clean-up the counter reads 441; the 22 TD-NEW entries are not in that figure and bring it to about 463 when they get numbers.
 - **`fix%` 57 -> 61 (WARN, moved) - accepted by the owner on 14 Dec and carried to the next audit.** It stays with TD-385, reopened with today's figure. Target: under 30.
 - **`big` 1 (`stpm_quiz_data.py`) and `long` 1 (`views_staff.py` post):** delta 0, no decision needed.
-- **Near-misses:** 36 at the reading. 24 markers were mended in the register; 20 near-misses are left, and the counter holds them open. TD-NEW-counter-ignores-fixed-markers asks for the tool to read these markers itself.
+- **Near-misses:** 36 at the reading. 24 markers were mended in the register; 20 near-misses are left, and the counter holds them open. TD-1078 asks for the tool to read these markers itself.
 - **The 2026-11-25 reading, left undecided until now, is closed by the entry below.** The Trend row and the Latest run above are the reading of e2c2009 and were not taken again after the clean-up.
 
 ### 2026-11-25 (bedb73a) - decided late, on 2026-12-14: 1 FAIL promoted, nothing accepted
@@ -263,7 +263,7 @@ Compared with 1cc6089 (19 Nov). No decision was written at the time.
 - **`xapp` 24 -> 27 (FAIL, +3; tolerance +2) - promoted under TD-414,** by the same decision as 14 Dec, where it had risen again to 32.
 - **`fix%` 55 -> 57 (WARN, moved) - TD-385,** replaced by the 14 Dec figure of 61.
 - **`td_open` 234 -> 249 (WARN that day; the band became a FAIL on 11 Dec) - not accepted,** replaced by the 14 Dec decision.
-- **`hot#1` 27.9 -> 29.2** was inside the tolerance; the rise after it is TD-NEW-verdict-engine-split. `dup` 1 -> 0 is better. `big` and `long` did not move.
+- **`hot#1` 27.9 -> 29.2** was inside the tolerance; the rise after it is TD-1077. `dup` 1 -> 0 is better. `big` and `long` did not move.
 
 ### 2026-11-19 (0dea7e8 + CH-07) - `dup` 1 -> 0
 

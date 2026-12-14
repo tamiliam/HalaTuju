@@ -75,14 +75,14 @@ _Logged late on 2026-11-12 by catch-up sprint C1: the audit run (Waves 1-4, depl
 Singles: TD-785 (one draft rule), TD-834 and TD-836 (the slip guard, one engine, each with a regression test).
 
 **Anticipate.**
-- *Class: personal data in a log line.* Guardrail proposed, not built (docs-only pass): `TD-NEW-log-line-scan`, one test that walks every `logger.*` call under `apps/` and fails on `exc_info`, an f-string holding a model field named email, name, phone or nric, or an `%s` of an exception, with an allow-list that names TD-873 and TD-892. It folds the three per-step tests into one rule.
+- *Class: personal data in a log line.* Guardrail proposed, not built (docs-only pass): `TD-1097`, one test that walks every `logger.*` call under `apps/` and fails on `exc_info`, an f-string holding a model field named email, name, phone or nric, or an `%s` of an exception, with an allow-list that names TD-873 and TD-892. It folds the three per-step tests into one rule.
 - *Class: flaky web test.* Two entries in two days (TD-835, TD-837). The shared settled-load helper is the guardrail and is landed; no further action.
 - *Class: a one-tap answer or a stale tap.* TD-849 landed the stale-tap refusal; the same rule is not yet tested on the other ask kinds, which is `TD-NEW-ask-kinds-stale-tap` (to be raised with the next Check 2 patch).
 
 **The commits not in this log.** The lint counted 767 code commits (`fix:`/`feat:`/`perf:`/`refactor:`) since 12 Nov with neither the word "sprint" nor a log entry; another 300 name a sprint and 115 were already logged. By pattern the 767 are 137 with a request number, 111 with a TD number, 165 with a sprint or phase code, and 354 with none of those, mostly named arcs (family list, case header, S-visible rounds 3 to 10, EPF reader, OCR-15/16/19, editor fixes, captcha repair, size fixes, IPTS rule, topic-coded warnings, QC Facts, semester review rounds). Almost all are review rounds of those arcs, not small changes; they were classified by subject and file count, not each read. 34 were true small-lane fixes (five files or fewer, one surface, no `feat:`) that were never logged: `478eb8f60 86b96d3a0 bb652c1ca fcc5cabd5 e1c9510a0 0625bdda1 efe6418a9 4f8d2df3e cc327264f f414d9739 c2d9a7e7a 0dab884c3 a731de53c c42300905 80ef8ca1f 6c7cea1c8 67bfa6810 46490da04 0d3142349 a2b846282 8928dae87 6b709847e ead73c7e9 d183eac52 74f8e3f2b b39e70305 fd13d4652 e4d81a8fc d991c39e8 b3b4c6114 c97fec4f0 913eeac99 d387bd799`. Named here so a review can find them; they were not re-verified one by one. The cause is the same as in every review since October: arc work lands as `fix:` without the word "sprint".
 - *Guardrail proposed:* the sprint-close step writes the arc's SHAs under `## Sprints since the last review`; the arcs above never did. That belongs to the lead at close, not to this file.
 
-**Promoted.** `TD-NEW-log-line-scan` (above). Nothing to a sprint. No decision reversed; `decisions.md` untouched.
+**Promoted.** `TD-1097` (above). Nothing to a sprint. No decision reversed; `decisions.md` untouched.
 
 **Code-health reading and the register index.** Not run in this pass (docs-only, no tool run). Left open for the lead: `code_health.py --project . --write` and the Open Items Index regeneration are still owed before this review counts as closed under Part B.
 
