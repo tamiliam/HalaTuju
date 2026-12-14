@@ -7,7 +7,7 @@ never touched. When the read lands, ``after_busy_read`` gives the file the chanc
 """
 import logging
 
-from .read_errors import ic_busy_read_owed, is_ocr_service_error
+from .read_errors import ic_busy_read_owed
 
 logger = logging.getLogger(__name__)
 
@@ -64,11 +64,19 @@ def held_open(application, item, tickets) -> bool:
     return any(ic_busy_read_owed(d) for d in live_docs(application, 'parent_ic'))
 
 
+def names_another(application, item, doc) -> bool:
+    """The question names a person whose IC is not this file (an untagged card is the STR earner's own)."""
+    from .income_engine.identity_checks import _member_ic_doc
+    cards = [_member_ic_doc(application, m) for m in (item.params or {}).get('members') or ()]
+    return any(card is None or card.pk != doc.pk for card in cards)
+
+
 def after_busy_read(doc_id):
     """An IC that WAS busy has been read again, or settled as a fault of the file: the two steps an upload takes
     (``upload_read.judge``), on the row as it is now. A good read closes the open questions about that person; a bad
-    one leaves her asked. Nothing for a replaced or removed copy, one still busy, or one Google failed on (nobody has
-    read that card). The caller has checked that it was busy. Never raises: the read is already stored."""
+    one leaves her asked. A Google failure closes them, as it does on an upload: the busy mark is gone, so nothing
+    would come back to an officer's question. Nothing for a replaced or removed copy, or one still busy. The caller
+    has checked that it was busy. Never raises: the read is already stored."""
     from django.db import transaction
     from .models import ApplicantDocument
     from .resolution import resolve_doc_items_for_upload, sync_resolution_items
@@ -76,7 +84,7 @@ def after_busy_read(doc_id):
         with transaction.atomic():              # a database error here must not spoil the caller's own transaction
             doc = ApplicantDocument.objects.select_related('application').filter(
                 pk=doc_id, doc_type__in=IC_TYPES, superseded_at__isnull=True).first()
-            if doc is None or ic_busy_read_owed(doc) or is_ocr_service_error(doc.vision_error):
+            if doc is None or ic_busy_read_owed(doc):
                 return
             sync_resolution_items(doc.application)
             resolve_doc_items_for_upload(doc.application, doc, this_person_only=True)

@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.scholarship import card_chips
 from apps.scholarship.fact_bands import UNVERIFIABLE
+from apps.scholarship.ic_busy_questions import after_busy_read
 from apps.scholarship.models import ApplicantDocument, ResolutionItem, ScholarshipApplication
 from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_PASSWORD, PDF_RENDER_BUSY
 from apps.scholarship.resolution import doc_match_verdict, resolve_doc_items_for_upload
@@ -223,7 +224,7 @@ class AReReadThatNeverFinished(_Busy):
     def test_a_row_that_began_as_a_google_error_never_settles(self):
         for ends in (SystemExit, RuntimeError):
             for first in (GOOGLE, PDF_RENDER_BUSY):             # the second was busy once, then Google failed on it
-                with self.subTest(ends=ends, first=first):
+                with self.subTest(ends=ends.__name__, first=first):
                     doc = self.busy(vision_error=first)
                     if first == PDF_RENDER_BUSY:
                         self.sweep(page=b'PNG', error=GOOGLE)
@@ -242,12 +243,21 @@ class AReReadThatNeverFinished(_Busy):
         self.assertEqual(read_retry.settle_busy_ics(), 0)
         self.assertEqual(self.error(doc), 'reprocess_failed')
 
-    def test_a_crashed_read_that_then_finds_a_bad_file_asks_the_student_again(self):
-        doc = self.busy()
-        self.reread(doc, RuntimeError)
-        with mock.patch.object(read_retry, '_ask_again') as asked:
-            self.sweep(PDF_PASSWORD)
-        self.assertEqual((self.error(doc), asked.call_count), (PDF_PASSWORD, 1))
+    def test_a_question_waits_through_a_crash_and_a_bad_file_leaves_it_open(self):
+        """A good read after the crash closes it: ``test_ic_busy_questions``."""
+        for kind in KINDS:
+            with self.subTest(kind):
+                doc = self.busy(kind)
+                item = ResolutionItem.objects.create(application=self.app, code='officer_1', kind='doc',
+                                                     source='officer', prompt='Made up', doc_type=kind)
+                self.assertEqual(self.reread(doc, RuntimeError), 1)
+                with mock.patch('apps.scholarship.ic_busy_questions.after_busy_read', wraps=after_busy_read) as asked:
+                    self.sweep(PDF_PASSWORD)
+                self.assertEqual((self.error(doc), asked.call_count), (PDF_PASSWORD, 1))
+                item.refresh_from_db()
+                self.assertEqual((item.status, item.resolution_doc), ('open', None))
+                item.delete()
+                doc.delete()
 
     def test_what_the_row_already_held_is_kept(self):
         doc = self.busy(vision_fields={'authenticity': {'made': 'up'}})
