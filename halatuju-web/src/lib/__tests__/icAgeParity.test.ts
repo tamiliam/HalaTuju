@@ -35,6 +35,25 @@ test('the rule turns at midnight in Malaysia, wherever the phone is', () => {
   expect(validateIc('030303-14-0001')).toBe(AGE_MESSAGE)
 })
 
+test('the Malaysian date is used, not the machine\'s own date', () => {
+  // 00:00 on 3 March in Malaysia is still 2 March (08:00) in Los Angeles (UTC-8). Jest cannot change
+  // the real time zone from inside a test (setting TZ here is ignored), so the machine's local-date
+  // getters are made to read as Los Angeles. Code that read the local date would say "not too old".
+  const la = (d: Date) => new Date(d.getTime() - 8 * 60 * 60 * 1000)
+  const spies = [
+    jest.spyOn(Date.prototype, 'getFullYear').mockImplementation(function (this: Date) { return la(this).getUTCFullYear() }),
+    jest.spyOn(Date.prototype, 'getMonth').mockImplementation(function (this: Date) { return la(this).getUTCMonth() }),
+    jest.spyOn(Date.prototype, 'getDate').mockImplementation(function (this: Date) { return la(this).getUTCDate() }),
+  ]
+  try {
+    jest.setSystemTime(new Date('2029-03-03T00:00:00+08:00'))
+    expect(new Date().getDate()).toBe(2) // the forced zone really differs from Malaysia
+    expect(validateIc('030303-14-0001')).toBe(AGE_MESSAGE)
+  } finally {
+    spies.forEach((s) => s.mockRestore())
+  }
+})
+
 test('the server says the same age range', () => {
   expect(readApi('apps/courses/profile_claim.py')).toContain("'IC number must belong to a student aged 15-25'")
 })

@@ -11907,6 +11907,14 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 14 Dec 2026 (audit Sprint 1, part 1.3, seen while listing every place that reads an age; not changed).** `age_from_nric` in `apps/scholarship/services/consent.py` is right for students, but `anomaly_engine._detect_parent_ic_underage` uses it for a parent's card too. A holder whose birth year has the same two digits as a year from 2000 to today (a grandparent of 100 or more) is read as a child and raises the "guardian is under 18" point for the interview. No gate uses it. The parent IC rules (`vision/parent_ic_checks.py`) are right: they pick the century against the student's own birth date. The same function takes `date.today()` and not `timezone.localdate()`, so its midnight depends on the server's clock zone. **Fix:** give the parent check the century rule of `parent_ic_checks`, and use `timezone.localdate()`.
 
+### [TD-NEW-holder-over-25-cannot-recover] An account holder aged 26 or more who comes back with a new login cannot get back into their own account - needs the owner
+
+**Raised 14 Dec 2026 (audit Sprint 1, age rule review; not changed).** A person aged 26 or more who holds an account, and comes back with a new login, cannot claim it again: they meet the "aged 15-25" refusal before any code is sent (`profile_claim.py:427`, `:473`, `:527`; `AuthGateModal.tsx:290`). The old limit did the same at 24. So the age rule locks out a holder who simply grew older. **Fix:** needs the owner's decision (for example, let the age rule apply to opening an account only, not to claiming one that already exists, or keep the refusal and send the holder to staff).
+
+### [TD-NEW-django-admin-ic-unchecked] The Django admin saves any IC number with no age or date check - low
+
+**Raised 14 Dec 2026 (audit Sprint 1, age rule review; not changed).** `courses/admin.py:70` (the student profile admin) lets staff save any IC number with no age or date check, so the rule in `ic_age.py` does not reach it. Staff only; low. **Fix:** run the same `validate_nric` on that form.
+
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
 One line each. These touch neither money nor identity. The entries above carry the full text; they are closed, not forgotten.

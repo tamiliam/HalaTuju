@@ -20,7 +20,7 @@ proving the sentinel really is on the target profile (docs/lessons.md, the H1 se
 a "must not appear" assertion over a payload is worthless until something proves the value
 exists at all).
 """
-from datetime import timedelta
+from datetime import date, timedelta
 import hashlib
 import json
 import logging
@@ -80,6 +80,12 @@ def _body(response):
 class ClaimBase(TestCase):
     def setUp(self):
         cache.clear()
+        # Fix "today" for the age rule (the seam in courses/ic_age.py), so these tests pass on any
+        # date. The target IC is of a 2003 birth: aged 23 on this day.
+        patcher = unittest.mock.patch(
+            'apps.courses.ic_age.timezone.localdate', return_value=date(2026, 12, 14))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.target = _target()
         self.caller_uid = 'td254-caller-uid'
         self.client = authed_client(self.caller_uid)
