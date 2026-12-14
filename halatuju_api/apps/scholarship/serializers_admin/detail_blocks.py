@@ -179,8 +179,20 @@ class ServesTheDetailBlocks:
     def get_verdict(self, obj):
         """S1 verification verdict: the four-fact rollup the coordinator audits
         (identity / academic / income / pathway). Pure deterministic engine, no
-        LLM calls — mirrors get_anomalies."""
-        return self._verdict(obj)
+        LLM calls — mirrors get_anomalies. Request #90: the card points stay inside the API, so the
+        served copy has none; the cached verdict (shared with the bands, the award, the QC floor) keeps them."""
+        from ..card_notes import without_points
+        return without_points(self._verdict(obj))
+
+    def to_representation(self, instance):
+        """Request #90: the card points are internal. The stored ``ai_verdict_snapshot`` keeps them (the
+        audit and the AI score read them); the copy served to the officer has none. ``without_points``
+        returns a copy, so the stored list is never mutated."""
+        from ..card_notes import without_points
+        data = super().to_representation(instance)
+        if 'ai_verdict_snapshot' in data:
+            data['ai_verdict_snapshot'] = without_points(data['ai_verdict_snapshot'])
+        return data
 
     def get_ai_fact_bands(self, obj):
         """F2: the AI Prediction band per fact ({fact: band key}) from the SAME verdict as `verdict`.
