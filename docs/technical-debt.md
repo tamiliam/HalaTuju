@@ -11755,7 +11755,7 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-ic-refused-shown-as-unreadable.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** When our PDF safety check refuses an IC PDF, the student is told "unreadable" (cases 548, 724, 995, 1028, 1093, 1225). Goes with TD-1058.
 
-*Audit fix 1.1c, 2026-12-14 (branch fix/audit-s1-ic-reason): stays OPEN. The server's own words (the email title, the coach note) now give the true reason for a locked, refused or busy IC PDF instead of unreadable; the web part is 1.2 and the photo reader is parts 1.5 and 1.6.*
+*Audit fix 1.1c, 2026-12-14 (branch fix/audit-s1-ic-reason): stays OPEN. The coach note and the Action Centre now give the true reason for a locked, refused or busy IC PDF instead of unreadable; the query email title gives the action in the Action Centre's own words; the web part is 1.2 and the photo reader is parts 1.5 and 1.6.*
 
 ### [TD-1060] The wizard never draws the optional birth certificate - low
 
@@ -11939,7 +11939,7 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 ### [TD-NEW-busy-ic-loose-words] Some words still call a busy IC unreadable or missing - low
 
-**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** After a re-read that crashed or was killed, the chips, the coach and the officer's income verdict still say "unreadable" until the next hourly read. An open `ic_missing` or `earner_ic_missing` question still says "upload" while the file waits. `bursary.py` (about lines 183-208, `guarantor_identity_check`) calls a busy parent IC missing. **Fix:** use `read_errors.ic_busy_read_owed` there.
+**Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** After a re-read that crashed or was killed, the chips, the coach and the officer's income verdict still say "unreadable" until the next hourly read. An open `ic_missing` or `earner_ic_missing` question still says "upload" while the file waits. `bursary.py` (about lines 183-208, `guarantor_identity_check`) calls a busy parent IC missing. The query email title (`services/query_items.py:57`) falls back to a clearer-IC request after a killed re-read, and an email with only busy items says both that we need more and that nothing is needed. **Fix:** use `read_errors.ic_busy_read_owed` there.
 
 ### [TD-NEW-late-ic-read-skips-route] A late IC read does not move the income route - low
 
