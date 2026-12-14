@@ -31,6 +31,10 @@ Owner ruling 2026-11-03 (#53): that includes a STAMPED support document read bef
 (`_unread_ics`), for 72 hours from its upload: the Income card holds the student on it, so it must not wait for ever.
 Round 2: that IC carries `reprocess_attempted` while it is read, so a read that kills the process is never tried
 again by the sweep; and a Vision failure of our own stops the batch, as a Gemini failure does.
+
+Audit fix 1.1b step 2: an IC our PDF renderer was too busy to draw (`pdf_render_busy`) is one of those ICs, with two
+differences. It does not stop the batch (it says nothing about Google, and no paid call was made), and once its 72
+hours are over `settle_busy_ics` ends the wait: the file itself may be what the renderer cannot finish.
 """
 import logging
 from datetime import timedelta
@@ -43,6 +47,7 @@ from django.utils import timezone
 
 from ..income_declaration import APPROVAL_TRIED
 from ..models import ApplicantDocument
+from ..pdf_render_reason import PDF_GATE_REFUSED, PDF_RENDER_BUSY
 from ..read_errors import (IC_SECOND_OPINION_ERROR, RATE_LIMITED, SERVICE_ERROR_PREFIXES,
                            SERVICE_RETRY_UNTIL, is_ai_service_error, is_ocr_service_error)
 from .blockers import _SELF_HEAL_READ_TYPES
@@ -116,6 +121,30 @@ def _unread_ics(now, limit, taken):
             .exclude(application__status__in=CASE_CLOSED_STATES)
             .order_by('vision_run_at'))
     return [d for d in rows if d.vision_error == 'reprocess_failed' or is_ocr_service_error(d.vision_error)][:limit]
+
+
+def settle_busy_ics() -> int:
+    """End the wait of live ICs of open cases still `pdf_render_busy` after the window `_unread_ics` gives them: the
+    row becomes `pdf_gate_refused`, a fault of the file, so the student is asked for another. Returns how many.
+
+    The last word is one UPDATE on the document's own columns, with no join: a read, a marker or a replacement that
+    lands after the look is checked again by the database and keeps its row. Any other error, a Google outage above
+    all, is never touched. Nothing else needs a refresh: the card and the blockers are worked out from the row each
+    time they are asked for. Never raises: the sweep must still run."""
+    try:
+        from .decline import CASE_CLOSED_STATES
+        busy = (ApplicantDocument.objects
+                .filter(doc_type__in=('ic', 'parent_ic'), superseded_at__isnull=True, vision_error=PDF_RENDER_BUSY,
+                        vision_nric='', vision_name='', uploaded_at__lt=timezone.now() - SERVICE_RETRY_WINDOW)
+                .exclude(read_state='pending'))        # the read queue still owns it
+        ids = list(busy.exclude(application__status__in=CASE_CLOSED_STATES).values_list('pk', flat=True))
+        settled = busy.filter(pk__in=ids).update(vision_error=PDF_GATE_REFUSED) if ids else 0
+        if settled:
+            logger.info('reprocess_unread_ic: %s busy IC(s) settled as refused after the retry window', settled)
+        return settled
+    except Exception:
+        logger.exception('settling busy ICs failed; the sweep continues')
+        return 0
 
 
 def _kept_out_documents(errs, now, limit):
@@ -317,10 +346,11 @@ def _reread(doc):
 
 
 def _ocr_is_down(doc, err) -> bool:
-    """Our own Vision read of this IC failed (not the second opinion, not a fault of the file)."""
+    """Our own Vision read of this IC failed (not the second opinion, not a fault of the file, and not our PDF
+    renderer being busy: Vision was never asked, and one slow file must not hold up the rest for 72 hours)."""
     vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     return (doc.doc_type in ('ic', 'parent_ic') and not vf.get(IC_SECOND_OPINION_ERROR)
-            and is_ocr_service_error(err))
+            and err != PDF_RENDER_BUSY and is_ocr_service_error(err))
 
 
 def run_service_retries(docs, deadline=None, out=None):

@@ -78,13 +78,18 @@ def reprocess_unread_ic_documents(limit=100, dry_run=False, time_budget=None):
     twice. The one pool that could re-pick its own failures (approval reads inside their 72-hour window)
     resumes after the last document it reached (``read_retry.approval_cursor``). A stop adds
     ``stopped_early`` and ``left`` to the result; a full run returns the three counts as before.
+
+    Audit fix 1.1b: a run first settles the ICs whose PDF was still too busy to draw when their 72 hours ended
+    (``read_retry.settle_busy_ics``: no read, no cost, not in the counts). A dry run settles nothing.
     """
     import time
     from ..vision import run_vision_for_document
     from ..reextract import reextract_document
     from .read_retry import (approval_unchecked_documents, run_service_retries, service_error_documents,
-                             approval_cursor_save)
+                             approval_cursor_save, settle_busy_ics)
     deadline = None if time_budget is None else time.monotonic() + time_budget
+    if not dry_run:
+        settle_busy_ics()
     stuck = _stuck_unread_documents(limit)
     retry = service_error_documents(limit - len(stuck))
     n_service = len(retry)
