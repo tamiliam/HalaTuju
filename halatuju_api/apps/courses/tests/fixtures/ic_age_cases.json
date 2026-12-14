@@ -1,0 +1,32 @@
+{
+  "_comment": "ONE table for the age rule of opening an account, read by BOTH sides: halatuju_api apps/courses/tests/test_ic_age.py and halatuju-web src/lib/__tests__/icAgeParity.test.ts. birth is the first six digits of an IC, never a whole number. today is a date in Malaysia.",
+  "cases": [
+    {"today": "2026-12-14", "birth": "030303", "answer": "ok", "why": "born 2003 is 23: was accepted before the ruling, still is"},
+    {"today": "2027-01-01", "birth": "030303", "answer": "ok", "why": "the hard date: born 2003 is no longer refused on 1 January 2027"},
+    {"today": "2029-03-02", "birth": "030303", "answer": "ok", "why": "the day before the 26th birthday"},
+    {"today": "2029-03-03", "birth": "030303", "answer": "too_old", "why": "the 26th birthday"},
+    {"today": "2029-03-04", "birth": "030303", "answer": "too_old", "why": "the day after the 26th birthday"},
+    {"today": "2025-12-31", "birth": "000101", "answer": "ok", "why": "the day before the 26th birthday, on the last day of a year"},
+    {"today": "2026-01-01", "birth": "000101", "answer": "too_old", "why": "the 26th birthday, on the first day of a year"},
+    {"today": "2026-12-14", "birth": "001215", "answer": "ok", "why": "born 2000, 26 tomorrow: counted by the birthday, not by the year"},
+    {"today": "2026-12-14", "birth": "001214", "answer": "too_old", "why": "born 2000, 26 today"},
+    {"today": "2030-02-28", "birth": "040229", "answer": "ok", "why": "born on 29 February, 26 in a common year: still 25 on 28 February"},
+    {"today": "2030-03-01", "birth": "040229", "answer": "too_old", "why": "born on 29 February, 26 in a common year: 26 on 1 March"},
+    {"today": "2026-02-28", "birth": "000229", "answer": "ok", "why": "29 February 2000 is a real day"},
+    {"today": "2026-12-14", "birth": "030229", "answer": "bad_date", "why": "2003 had no 29 February"},
+    {"today": "2026-12-14", "birth": "030230", "answer": "bad_date", "why": "30 February is never a day"},
+    {"today": "2026-12-14", "birth": "030431", "answer": "bad_date", "why": "31 April is never a day"},
+    {"today": "2026-12-14", "birth": "031315", "answer": "bad_date", "why": "month 13"},
+    {"today": "2026-12-14", "birth": "030015", "answer": "bad_date", "why": "month 00"},
+    {"today": "2026-12-14", "birth": "030300", "answer": "bad_date", "why": "day 00"},
+    {"today": "2026-12-14", "birth": "111231", "answer": "ok", "why": "born 2011 turns 15 this year: the lower limit counts by calendar year"},
+    {"today": "2026-12-14", "birth": "120101", "answer": "too_young", "why": "born 2012 in 2026 is 14"},
+    {"today": "2027-01-01", "birth": "120601", "answer": "ok", "why": "born 2012 in 2027 is 2012, never 1912"},
+    {"today": "2027-01-01", "birth": "121231", "answer": "ok", "why": "born at the end of 2012, let in from 1 January 2027"},
+    {"today": "2027-01-01", "birth": "130101", "answer": "too_young", "why": "born 2013 in 2027 is 14"},
+    {"today": "2027-06-15", "birth": "150815", "answer": "too_young", "why": "born 2015 is too YOUNG: it used to be read as 1915, too old"},
+    {"today": "2030-01-01", "birth": "150815", "answer": "ok", "why": "born 2015 turns 15 in 2030"},
+    {"today": "2026-12-14", "birth": "270101", "answer": "too_old", "why": "a year that has not started yet belongs to the 1900s"},
+    {"today": "2026-12-14", "birth": "660101", "answer": "too_old", "why": "a person born in 1966 is never read as 2066"}
+  ]
+}

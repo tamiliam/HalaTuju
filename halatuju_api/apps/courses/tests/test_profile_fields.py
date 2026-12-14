@@ -1,4 +1,7 @@
 """Tests for expanded StudentProfile fields."""
+from datetime import date
+from unittest import mock
+
 import pytest
 from django.test import RequestFactory
 from apps.courses.models import StudentProfile, SavedCourse, Course
@@ -463,7 +466,9 @@ class TestSoftNric:
         req = factory.post('/api/v1/profile/claim-nric/')
         req.user_id = user_id
         req.data = {'nric': nric, 'confirm': confirm}
-        return NricClaimView().post(req)
+        # The claim checks an age, so "today" is fixed: the fake ICs here are born in 2003.
+        with mock.patch('django.utils.timezone.localdate', return_value=date(2026, 6, 15)):
+            return NricClaimView().post(req)
 
     def test_get_returns_nric_verified_false_by_default(self):
         StudentProfile.objects.create(supabase_user_id='snric-1')
@@ -482,22 +487,22 @@ class TestSoftNric:
         assert p.preferred_call_language == 'ta'
 
     def test_claim_overwrites_while_unverified(self):
-        assert self._claim('040815-01-2022', 'snric-edit').data['status'] == 'created'
+        assert self._claim('030303-01-2022', 'snric-edit').data['status'] == 'created'
         # A different NRIC overwrites it while still unverified.
-        assert self._claim('050620-10-3344', 'snric-edit').data['status'] == 'created'
+        assert self._claim('030303-10-3344', 'snric-edit').data['status'] == 'created'
         p = StudentProfile.objects.get(supabase_user_id='snric-edit')
-        assert p.nric == '050620-10-3344'
+        assert p.nric == '030303-10-3344'
 
     def test_claim_blocked_once_verified(self):
-        self._claim('040815-01-2022', 'snric-lock')
+        self._claim('030303-01-2022', 'snric-lock')
         p = StudentProfile.objects.get(supabase_user_id='snric-lock')
         p.nric_verified = True
         p.save()
-        resp = self._claim('050620-10-3344', 'snric-lock')
+        resp = self._claim('030303-10-3344', 'snric-lock')
         assert resp.status_code == 403
         assert resp.data.get('code') == 'nric_locked'
         p.refresh_from_db()
-        assert p.nric == '040815-01-2022'   # unchanged — locked
+        assert p.nric == '030303-01-2022'   # unchanged — locked
 
 
 @pytest.mark.django_db

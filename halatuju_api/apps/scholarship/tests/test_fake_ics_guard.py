@@ -41,15 +41,11 @@ def _guarded_files():
 GUARDED_FILES = _guarded_files()
 
 #: Explicit exceptions: {file: allowed count of non-fake runs}. Chunk 1 has none.
-#: Chunk 2: these ICs go through the claim endpoint's age check (15-23 by calendar year), so a
-#: 2003 fake stops passing on 1 January 2027 and a 2000 fake fails now. They stay until that
-#: check can be given a fixed "today" in tests (TD-843 chunk 2 note).
+#: Chunk 2's 25 went on 2026-12-14 (TD-876): the claim tests now fix "today".
 EXCEPTIONS = {
-    '../../courses/tests/test_nric_claim.py': 19,
-    '../../courses/tests/test_profile_fields.py': 6,
     # Chunk 3: the minor-age cases need a birth year of 2009 or later and no agreed fake has one;
     # the birth-state files and test_criteria_readers.py push the numbers through the claim
-    # endpoint's 15-23 age check.
+    # endpoint's 15-25 age check.
     'test_anomaly_engine.py': 1,
     'test_birth_state.py': 2,
     'test_birth_state_followups.py': 3,
