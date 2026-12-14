@@ -274,7 +274,7 @@ class UnreadablePayPaperNameTests(_PaperCase):
     def test_an_epf_statement_follows_the_same_rule(self):
         for date, action in (('', 'clearer'), ('01/2020', 'check')):
             with self.subTest(date=date):
-                self._father('epf', statement_date=date, latest_contribution='RM 360.00')
+                self._father('epf', statement_date=date, monthly_contribution='RM 360.00')
                 note = self._note()
                 self._never_blames_the_ic(note, 'epf')
                 self.assertIn(('epf', action, 'father'), self._needs(note))
@@ -306,7 +306,7 @@ class UnapprovedLetterWithAnAmountTests(_PaperCase):
 
     def test_also_when_its_amount_was_refused(self):
         note = self._unapproved(net_income='RM 9,000.00')
-        self.assertEqual(self._sum_lines(note), [('unreadable', '')])
+        self.assertEqual(self._sum_lines(note), [('', '')])
         self.assertEqual(self._needs(note), [('income_support_doc', 'check', 'father')])
         self.assertNotIn('salary_slip', [i['doc'] for i in note['found']])
 
@@ -314,3 +314,165 @@ class UnapprovedLetterWithAnAmountTests(_PaperCase):
         note = self._unapproved(seen='informal')
         self.assertEqual({i['doc'] for i in note['found']}, {'salary_slip'})
         self.assertIn('date', [i['chip'] for i in note['found']])
+
+
+class UnapprovedLetterBesideAScoredPaperTests(_PaperCase):
+    """The unapproved letter sits in the payslip slot and the card scores the father's OTHER paper: the sum still
+    waits for the letter, so the note asks for its approval, as it does when the letter is the only paper."""
+
+    ASK = ('income_support_doc', 'check', 'father')
+
+    def _both(self, second=None, **slip):
+        name, nric = EARNERS['father']
+        self._father(seen='declaration', status='suspect', name=name, nric=nric, issuer_header='', **dict(
+            {'gross_income': 'RM 900.00', 'period': '01/2020'}, **slip), **self.UNAPPROVED)
+        self._add('income_support_doc', **(second or dict(
+            seen='letter', name=name, nric=nric, issuer='KEDAI CONTOH', issuer_header='KEDAI CONTOH',
+            **self.APPROVED)))
+
+    def _recently_out_of_work(self):
+        self.app.father_name, self.app.father_occupation = EARNERS['father'][0], 'unemployed_recent'
+        self.app.mother_name, self.app.mother_occupation = EARNERS['mother'][0], 'homemaker'
+        self.app.save()
+
+    def _scored_on_the_other_paper(self):
+        from apps.scholarship.card_points_income import income_route
+        entries = income_route(self._served()['routes'])['entries']
+        self.assertEqual([e['doc'] for e in entries if e['track'] in ('income_proof', 'support_doc')],
+                         ['income_support_doc'])
+        self.assertEqual(entries[-1]['unread'], [{'doc': 'salary_slip', 'member': 'father'}])
+
+    def _asks_for_the_approval(self, *also):
+        self._scored_on_the_other_paper()
+        note = self._note()
+        self.assertEqual(self._sum_lines(note), [('', '')])
+        self.assertCountEqual(self._needs(note), [self.ASK, *also])
+        self.assertNotIn('salary_slip', [i['doc'] for i in note['found']])
+
+    def test_an_old_letter_of_someone_who_lost_the_job(self):
+        self._both()
+        self._recently_out_of_work()
+        self._asks_for_the_approval()
+
+    def test_a_letter_whose_amount_was_refused(self):
+        self._both(net_income='RM 9,000.00')
+        self._asks_for_the_approval()
+
+    def test_the_same_after_submit(self):
+        self._both(net_income='RM 9,000.00')
+        self.app.profile_completed_at = timezone.now()
+        self.app.save()
+        self._asks_for_the_approval()
+
+    def test_beside_a_bank_statement(self):
+        name, nric = EARNERS['father']
+        self._both(dict(seen='letter', kind='bank_statement', issuer='MAYBANK', issuer_header='MAYBANK', name=name,
+                        nric=nric), net_income='RM 9,000.00')
+        self._asks_for_the_approval()
+
+    def test_beside_a_letter_nobody_could_read_both_are_asked_for(self):
+        self._both({'verdict': 'unreadable'}, net_income='RM 9,000.00')
+        self._asks_for_the_approval(('income_support_doc', 'clearer', 'father'))
+
+    def test_an_approved_letter_whose_amount_was_refused_is_still_unreadable(self):
+        name, nric = EARNERS['father']
+        self._father(seen='declaration', status='suspect', name=name, nric=nric, issuer_header='KEDAI CONTOH',
+                     gross_income='RM 900.00', net_income='RM 9,000.00', **self.APPROVED)
+        note = self._note()
+        self.assertEqual(self._sum_lines(note), [('unreadable', '')])
+        self.assertNotIn('income_support_doc', [n[0] for n in self._needs(note)])
+
+
+class EpfFigureTests(_PaperCase):
+    """An EPF statement whose figure was read and is too small to be a wage was read: a clearer copy is no help."""
+
+    REFUSED = {'employer_contribution_total': 'RM 60.00', 'employee_contribution_total': 'RM 50.00',
+               'months_counted': '12'}
+
+    def _epf(self, verdict='ok', **figures):
+        name, nric = EARNERS['father']
+        self._father('epf', verdict=verdict, name=name, nric=nric, employer='SYARIKAT CONTOH',
+                     statement_date=timezone.localdate().strftime('%m/%Y'), **figures)
+        return self._note()
+
+    def test_a_refused_figure_needs_a_paper_that_shows_the_income(self):
+        note = self._epf(**self.REFUSED)
+        self.assertEqual(self._sum_lines(note), [('', '')])
+        self.assertEqual(self._needs(note), [('epf', 'show_amount', 'father')])
+
+    def test_a_figure_that_was_not_read_still_needs_a_clearer_copy(self):
+        for verdict, figures in (('ok', {}), ('unreadable', {}), ('unreadable', self.REFUSED)):
+            with self.subTest(verdict=verdict, figures=figures):
+                note = self._epf(verdict, **figures)
+                self.assertEqual(self._sum_lines(note), [('unreadable', '')])
+                self.assertEqual(self._needs(note), [('epf', 'clearer', 'father')])
+
+    def test_the_documents_panel_reads_an_epf_statement_as_before(self):
+        from apps.scholarship.income_paper_words import income_paper_words, read_but_no_payslip
+        self._epf(**self.REFUSED)
+        self.assertEqual(income_paper_words(self.app, 'father', 'epf'), (False, False))
+        self.assertFalse(read_but_no_payslip(self.app, 'father', 'epf'))
+
+
+class OddInputTests(_PaperCase):
+    """A crash in the note takes the officer's whole case page down, so odd cases must still give a note."""
+
+    def _submit(self, **changes):
+        for key, value in dict(changes, profile_completed_at=timezone.now()).items():
+            setattr(self.app, key, value)
+        self.app.save()
+
+    def _serves_a_note(self):
+        note = self._note()
+        self.assertEqual(note['card'], 'income')
+        self.assertTrue(note['needed'])
+        for line in note['needed']:
+            self.assertTrue(line['doc'] and line['action'])
+            self.assertTrue(line.get('member', 'x'), 'a line with no earner leaves the key out')
+        return note
+
+    def test_the_note_never_crashes(self):
+        name, nric = EARNERS['father']
+        unsigned = dict(seen='declaration', status='suspect', name=name, nric=nric, gross_income='RM 900.00',
+                        net_income='RM 9,000.00', issuer_header='', **self.UNAPPROVED)
+
+        def str_with_no_earner():
+            self._father(**unsigned)
+            self._doc('str', '', vision_fields={'fields': {'status': 'Ditolak', 'year': '2020'}, 'warnings': [],
+                                                'student_verdict': 'ok', 'error': ''})
+            self._submit(income_earner='')
+
+        def earner_with_no_paper():
+            self._father(**unsigned)
+            self._submit(income_working_members=['father', 'mother'])
+
+        def nobody_has_a_paper():
+            self._father(**unsigned)
+            self.app.documents.all().delete()
+            self._submit(income_working_members=['father', 'mother'])
+
+        def two_earners_one_declaration(member):
+            def build():
+                self._father(**unsigned)
+                self.app.documents.filter(doc_type='salary_slip').update(household_member=member)
+                self._submit(income_working_members=['father', 'mother'])
+            return build
+
+        def untagged_on_a_blank_route():
+            two_earners_one_declaration('')()
+            self._submit(income_route='', income_earner='')
+
+        for label, build in (
+                ('STR, no earner', str_with_no_earner), ('earner with no paper', earner_with_no_paper),
+                ('nobody has a paper', nobody_has_a_paper),
+                ('two earners, his declaration', two_earners_one_declaration('father')),
+                ('two earners, an untagged declaration', two_earners_one_declaration('')),
+                ('blank route, an untagged declaration', untagged_on_a_blank_route)):
+            with self.subTest(label):
+                build()
+                self._serves_a_note()
+        with self.subTest('papers with an empty stored read'):
+            self._father(**unsigned)
+            self._doc('epf', 'father', vision_fields={})
+            self._doc('income_support_doc', 'father', vision_fields={'fields': None})
+            self.assertTrue(self._served()['score']['waiting'])     # still being read: nothing is asked for yet

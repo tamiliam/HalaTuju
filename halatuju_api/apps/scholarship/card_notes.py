@@ -27,7 +27,7 @@ from .card_points import CARDS
 from .card_points_income import income_route
 from .document_snapshot import snapshot_unless_open
 from .fact_bands import CERTAIN, PROBABLE, RULE_NOT_MET
-from .income_paper_words import STATEMENT, amount_read_on, income_paper_words
+from .income_paper_words import REFUSED, STATEMENT, amount_read_on, income_paper_words
 
 NEEDED = 'needed'
 TO_CERTAIN = 'toCertain'
@@ -254,9 +254,11 @@ def income_note(score, routes, *, submitted, answer=('', ''), papers=None, amoun
     on_file = _with_choices(routes, route['entries'])
     mute = {paper for paper, (no_amount, _letter) in papers.items() if no_amount}   # read, no monthly amount
     letters = {paper for paper in mute if paper[0] == 'salary_slip' and papers[paper][1]}
-    # A letter in the payslip slot that shows an amount nobody signed for: no payslip either.
-    unsigned = {(e.get('doc'), e.get('member')) for e in route['entries'] if e.get('doc') == 'salary_slip'
+    # A letter in the payslip slot that shows an amount nobody signed for: no payslip either, also when the card
+    # scores another paper of this person. Its refused figure is no fault of the photo: the approval is missing.
+    unsigned = {(e.get('doc'), e.get('member')) for e in on_file if e.get('doc') == 'salary_slip'
                 and _unapproved(e) and papers.get((e['doc'], e.get('member')), (False, False))[1]} - letters
+    amounts = {paper: read for paper, read in amounts.items() if read != REFUSED or paper in unsigned}
     found, needed = [], []
 
     def name_of(doc, member):
@@ -300,6 +302,9 @@ def income_note(score, routes, *, submitted, answer=('', ''), papers=None, amoun
                     continue
                 if paper in mute:
                     need(u['doc'], SHOW_AMOUNT, u['member'])
+                elif paper in unsigned:     # its own line, also beside "a clearer copy" of this person's other letter
+                    line = {'doc': name_of(*paper), 'action': CHECK, 'member': u['member']}
+                    needed += [line] if line not in needed else []
                 elif amounts.get(paper):
                     need(name_of(*paper), SHOW_AMOUNT if amounts[paper] == STATEMENT else CHECK, u['member'])
                 else:
@@ -323,7 +328,7 @@ def _paper_words(application, routes, read) -> dict:
     """``income_note``'s ``papers`` and ``amounts``: what ``read`` says, for every earner the routes name."""
     members = {e['member'] for r in routes for e in card_points_income.scored_entries(r) if e.get('member')}
     return {(doc, m): read(application, m, doc)
-            for m in members for doc in ('salary_slip', 'income_support_doc')}
+            for m in members for doc in ('salary_slip', 'income_support_doc', 'epf')}
 
 
 def _held(score, route, found) -> list:
