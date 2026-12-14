@@ -10165,8 +10165,9 @@ Repro (local scratchpad, not in git): `scratchpad/td702_review/attack.py <shortl
 
 **Raised 2026-11-23 (laptop session; number given at landing, 25 Nov). Recorded in CHANGELOG only until now.** When the genuineness step sets the band, the not-genuine caveat is the last line, not the lead. **Fix:** lead with the caveat that set the band, with a test. *(A - S)*
 
-### [TD-738] `second_look.qc_checked_counts` has no caller outside tests - low
+### [TD-738] `second_look.qc_checked_counts` has no caller outside tests - low - FIXED (2026-12-15)
 
+**Closed 2026-12-15.** Checked: no caller in the api, the web, the management commands or any string. Deleted `qc_checked_counts` and its two helpers `_block` and `_finish_checked` from `apps/scholarship/second_look.py`, and `test_the_counts` from `tests/test_second_look.py`. The test that proved a garbage or unknown stored answer counts as not checked (`test_old_rows_and_bad_stored_values_count_as_not_checked`) was kept and now runs against `reviewer_counts`, which uses the same `walk()`.
 **Raised in the F4 sprint (see CHANGELOG).** After the card dropped the "Checked by the QC" table, the counter is used only by `test_second_look.py`. **Fix:** remove it with its test, or reuse it. *(A - S)*
 
 ### [TD-739] Web: `verdictReliability` and `OverrideSummary` have no live caller - low
@@ -10262,8 +10263,9 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 **Raised in criteria Sprint 3 review R1.** In `models/programmes.py` (`ScholarshipCohort`), the help_text on the requirement columns predates the criteria tree: for example `min_stpm_pngk` says "Minimum STPM PNGK", but the floor binds every post-SPM route (STPM, Matriculation, Asasi, Diploma). `min_merit_score` says "SPM applicants only", but the tree's `min_merit` binds post-SPM holders and `min_upu_merit` binds SPM holders. Since Sprint 3 the columns only mirror the stored tree (`criteria_write.columns_for`); the tree decides. Nothing reads help_text at run time, and Django admin is not used for these rows. **Fix:** rewrite the help_text to say the columns mirror `criteria`. Do it as a state-only migration in a sprint that already carries a migration, so this does not add one on its own. *(A - XS)*
 
-### [TD-777] Stale docstring in `second_look.answers` (QC facts box) - low
+### [TD-777] Stale docstring in `second_look.answers` (QC facts box) - low - FIXED (2026-12-15)
 
+**Closed 2026-12-15.** The docstring of `answers` in `apps/scholarship/second_look.py` now says the web sends an answer only for a fact the QC tapped, and that an untouched fact sends nothing and nothing is stored for it. Comment only; no behaviour changed.
 **Raised 26 Nov, found by the fresh reviewer of the QC facts box change.** In `halatuju_api/apps/scholarship/second_look.py`, the docstring of `answers` (about lines 96-99) says the web sends an answer for every fact shown in the "Facts in doubt" box ('agreed' untouched, 'disagreed' tapped). That stopped being true with commit `06f1794ed` ("Your verdict" Pass / Fail, nothing pre-selected): the web now sends an answer only for a fact the QC tapped. An untouched fact sends nothing, and the server stores nothing for it ("not judged"). The behaviour is correct; only the comment is stale, and a later reader could wrongly think a missing answer means "agreed". **Fix:** correct the docstring in the next change that touches `second_look.py`. *(A - XS)*
 
 ### [TD-778] Case 1048: declaration near-miss names with a glued connector are rejected, not close - medium (must fix BEFORE NRIC Sprint 3) - ✅ RESOLVED (OCR reading sprint 1, 2026-11-29, verdict engine 2026-11-29.1)
@@ -10500,8 +10502,9 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-28 (case 513 hand-off review).** `halatuju-web/src/lib/admin-api/applications.ts` is exactly 600 lines. The cap check in `src/lib/__tests__/codeStandards.test.ts` fails only above 600, and the file is not on the growth list, so the next change that adds a line fails the check. The hand-off change kept the count only by reflowing a comment. Logged, not built. **Fix:** split the file by topic (for example the verdict and hand-off calls into their own module) before it next grows, with no behaviour change. *(A - S)*
 
-### [TD-789] RESULTS_FIELDS lost its as-const typing - low
+### [TD-789] RESULTS_FIELDS lost its as-const typing - low - FIXED (2026-12-15)
 
+**Closed 2026-12-15.** `RESULTS_FIELDS` in `halatuju-web/src/lib/applyDraft.ts` is now `Array<keyof DraftForm>` (the `split()` trick and the exact-list test are kept). A cast alone cannot catch a misspelling inside the string, so a type-only check was added (`ResultsNamesCheck`, erased at build, no bundle cost): `tsc` fails if any name in the two source strings is not a field of the draft. Proven by misspelling one name (tsc error TS2344), then restoring it. What is NOT caught: a draft field that should be on the list but is missing from it; only the exact-list test covers that.
 **Raised 2026-11-28 (apply bundle trim review).** The first-load trim made `RESULTS_FIELDS` in `halatuju-web/src/lib/applyDraft.ts` a plain `string[]` instead of an `as const` tuple, so the type check no longer catches a misspelt field name. The exact-list test in `applyDraft.test.ts` still covers it. Logged, not built. **Fix:** type the list back to the draft's field names (a cast on the split result costs no bundle size), and keep the exact-list test. *(A - S)*
 
 ### [TD-790] The per-person income reasons show no decimals - low
@@ -10734,8 +10737,9 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Logged 2026-12-03, unassigned, not scheduled (found by the last review of r6, outside its diff).** When the PDF page count fails it returns 0; `pages_in_file` then falls back to the count of rendered pages, so unread later pages are never flagged as "check the latest semester". Already so before r6. No fix started.
 
-### [TD-914] lib/reasonWords.ts imports a constant from a page file (docChipRow.tsx) - low
+### [TD-914] lib/reasonWords.ts imports a constant from a page file (docChipRow.tsx) - low - FIXED (2026-12-15)
 
+**Closed 2026-12-15.** `ACADEMIC_DOC_TYPES` moved to `halatuju-web/src/lib/docCategory.ts` (a dependency-free file; `academicChecks.ts` would have pulled the drawer's eager chunk heavier). `docChipRow.tsx` no longer defines it, and no re-export is left: `reasonWords.ts`, `academicChecks.ts` and `DocumentsDrawer.tsx` import it from `@/lib/docCategory`. No other `lib/` file holds the same list (the `academic` bucket in `docCategory.ts` is a different set: it excludes the school-leaving certificate).
 **Logged 2026-12-04, unassigned, not scheduled (found by the merge-fix read of the semester join, outside its diff; already so on live `e518d0b51`).** `halatuju-web/src/lib/reasonWords.ts` imports `ACADEMIC_DOC_TYPES` from `src/app/admin/scholarship/[id]/view/docChipRow.tsx`. A file in `lib/` then depends on a page file, which is the wrong direction. It is one-way today (`docChipRow.tsx` does not import `reasonWords.ts`), so there is no import cycle, but one import the other way would make one. The clean fix is to move the list of academic document types into `lib/` and let both files read it from there. Log only (owner freeze); no code change now.
 
 ### [TD-847] Semester re-read: the window between the decided-case check and the pass stamp - low
@@ -11801,8 +11805,9 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-stale-comments-family-earners-advice.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Stale comments: `family_earners.py:273` and `advice.py:91-95`.
 
-### [TD-1071] Two test files are over 600 lines - low
+### [TD-1071] Two test files are over 600 lines - low - FIXED (2026-12-15)
 
+**Closed 2026-12-15.** `test_ai_outage.py` (884 lines) is now 516 plus `test_ai_outage_sweep.py` (334) and the shared stand-ins in `tests/ai_outage_support.py` (54). `test_third_route_s3.py` (817) is now 565 plus `test_third_route_s3_actions.py` (270); the shared fixtures stay in `test_third_route_s3.py`, where six other test files already import them. Moves only: 130 test ids collected before and after are identical. No budget, floor or ledger was touched (neither file was named in `code-standards.json`).
 (Was TD-NEW-tests-over-600-lines.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** `test_ai_outage.py` and `test_third_route_s3.py` are over 600 lines.
 
 ### [TD-1072] Consent wording lows - low
