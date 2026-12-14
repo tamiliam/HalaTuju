@@ -68,7 +68,10 @@ def _parent_ic(doc, dt):
     """A parent's IC: the person-red keys unless the IC-number chain vouched for the earner."""
     from . import income_engine
     from .doc_red_keys import person_red
+    from .read_errors import ic_busy_read_owed
     from .services import is_ic_decode_error
+    if ic_busy_read_owed(doc):
+        return 'pending'          # 1.1b: our renderer was busy; the question waits for the read we owe
     chk = income_engine.student_income_ic_check(doc) or {}
     # IC-number chain verified the earner from the BC↔proof number match (#9) — a card that's
     # the wrong family member's is then a soft note, not a red block.
@@ -193,10 +196,11 @@ def _bank_statement(doc, dt):
 
 def _ic(doc, dt):
     """The student's own IC: not read, deferred, unreadable, or an NRIC / name clash."""
+    from .read_errors import ic_busy_read_owed
     from .services import is_ic_decode_error
     ran = bool(getattr(doc, 'vision_run_at', None))
-    if not ran:
-        return 'pending'          # not scanned yet — don't greenlight an unread IC
+    if not ran or ic_busy_read_owed(doc):
+        return 'pending'          # not scanned yet, or (1.1b) our renderer was busy — don't greenlight an unread IC
     err = getattr(doc, 'vision_error', '') or ''
     service_down = bool(err) and not is_ic_decode_error(err)
     if not service_down:

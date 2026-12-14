@@ -345,7 +345,8 @@ def doc_match_verdict(doc):
     only persists on a genuine read failure — where holding the task (reviewer is the
     backstop) is safer than greenlighting an unverified doc. A true OCR-service outage
     on an IC (ran-but-errored) still accepts, so we don't trap a student behind our
-    own broken scanner. Everything else — 'uncertain', soft signals, utilities — is
+    own broken scanner; one our PDF renderer was too busy to draw is ``'pending'`` until
+    it is read again (1.1b). Everything else — 'uncertain', soft signals, utilities — is
     accepted (D1). Reads the SAME stored verification the student sees in Documents;
     runs no new OCR.
 

@@ -49,7 +49,7 @@ from django.utils import timezone
 from ..income_declaration import APPROVAL_TRIED
 from ..models import ApplicantDocument
 from ..pdf_render_reason import PDF_GATE_REFUSED, PDF_RENDER_BUSY
-from ..read_errors import (IC_SECOND_OPINION_ERROR, RATE_LIMITED, SERVICE_ERROR_PREFIXES,
+from ..read_errors import (IC_REREAD_BEGAN_BUSY, IC_SECOND_OPINION_ERROR, RATE_LIMITED, SERVICE_ERROR_PREFIXES,
                            SERVICE_RETRY_UNTIL, is_ai_service_error, is_ocr_service_error)
 from .blockers import _SELF_HEAL_READ_TYPES
 
@@ -69,7 +69,7 @@ RETRY_UNTIL = SERVICE_RETRY_UNTIL
 #: In an IC's `vision_fields`, stamped with the sweep's marker before a re-read: the IC was `pdf_render_busy`. The
 #: marker replaces that code, and only an IC that began so may settle. It means something only beside a marker; a row
 #: stamped before this was kept has none, and is left alone.
-BEGAN_BUSY = 'ic_reread_began_busy'
+BEGAN_BUSY = IC_REREAD_BEGAN_BUSY
 #: How long after its stamp a marked read may still be running. One sweep request lives 300 seconds at most.
 REREAD_MARGIN = timedelta(hours=1)
 
