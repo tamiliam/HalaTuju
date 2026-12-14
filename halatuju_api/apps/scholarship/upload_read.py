@@ -34,6 +34,7 @@ from datetime import timedelta
 from django.db.models import F, Q
 from django.utils import timezone
 
+from . import refile_lock
 from .document_snapshot import SNAPSHOT_ORDER
 from .models import ApplicantDocument
 
@@ -79,7 +80,12 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
     ``DocumentListCreateView.post`` (A2.3); only ``self.`` became the view class and the module
     helpers gained their ``views.`` prefix. A2.8a (TD-393): split, moves only, into the read
     (``_read_copy``) and the judging (``judge``), so the hourly sweep can judge a copy it re-read."""
+    sent_as = doc.doc_type
     _read_copy(app, doc)
+    if doc.doc_type != sent_as and refile_lock.closed(doc):   # the lock fell after the read re-typed it
+        doc.doc_type = sent_as
+        doc.save(update_fields=['doc_type'])
+        refile_lock.mark(doc)
     return judge(app, doc, staged=staged, stale_ids=stale_ids, existing_live=existing_live)
 
 
@@ -250,7 +256,11 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
     # the verdict then reads it under the right member. A genuinely-unresolvable name leaves the
     # tag untouched (the cockpit catch-all still shows a blank — never hidden).
     #   (c) the LAST RESORT for a blank tag (``_tag_guard_member``).
+    # After the interview lock the paper is not moved, only marked (``refile_lock``).
     derived = _tag_guard_member(app, doc)
+    if derived and not refile_lock.may_take_member(doc):
+        refile_lock.mark(doc)
+        derived = ''
     if derived:
         doc.household_member = derived
         doc.save(update_fields=['household_member'])
@@ -304,8 +314,9 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
             if doc.doc_type == 'ic' and doc.superseded_at is None:
                 _align_name_after_promotion(doc)
         else:
-            kept_previous = True
-            _link_busy_copy(doc, existing_live)
+            kept_previous = existing_live is not None     # None: a marked paper (``refile_lock``), empty slot
+            if existing_live is not None:
+                _link_busy_copy(doc, existing_live)
             # Circuit-breaker: don't trap a student forever on an unsatisfiable read. After K
             # not-usable attempts, flag the open request for the officer (the existing best doc
             # stays live — a HOLD for human review, never an auto-resolve).
@@ -529,8 +540,10 @@ def answer_for(doc):
     data = ApplicantDocumentSerializer(doc).data
     data['match_verdict'] = 'pending' if reading else doc_match_verdict(doc)
     # Staged and never promoted: the copy it was judged against (an OLDER one) kept the slot.
+    # A marked paper with no such copy never had one: its slot was empty (``refile_lock``).
     data['kept_previous'] = (not reading and doc.superseded_at is not None
-                             and (doc.superseded_by_id is None or doc.superseded_by_id < doc.id))
+                             and (not refile_lock.is_marked(doc) if doc.superseded_by_id is None
+                                  else doc.superseded_by_id < doc.id))
     data['reading'] = reading
     return data
 

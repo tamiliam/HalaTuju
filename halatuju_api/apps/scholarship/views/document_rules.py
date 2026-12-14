@@ -56,6 +56,10 @@ def _reslot_income_doc(doc, ocr) -> bool:
     from ..doc_parse import parse_by_labels
     if parse_by_labels('epf', text) is None:
         return False   # not recognisably a KWSP statement — leave it where the student put it
+    from .. import refile_lock
+    if refile_lock.closed(doc):   # after the interview lock it stays where it was sent, marked
+        refile_lock.mark(doc)
+        return False
     doc.doc_type = 'epf'
     doc.save(update_fields=['doc_type'])
     logger.info('AUDIT reslot app=%s doc=%s salary_slip → epf (KWSP statement in the payslip slot)',
