@@ -44,29 +44,24 @@ const RULE_DOCS: Record<string, readonly string[]> = {
  * message namespace `ns`. Same order as `cardNoteLines`: a broken rule first, then per document a
  * missing or unreadable document, unreadable chips, red chips, amber chips; the declared course when
  * the offer letter is missing; "still being read" when the card waits. Needed: the rule's own line,
- * then one line per document. `points: false` leaves the points out (the student sees no points).
+ * then one line per document.
  */
 export function cardNoteRowWords(
   ns: string, note: CardNote, t: TFn,
-  opts: { declaredCourse?: string | null; points?: boolean } = {},
+  opts: { declaredCourse?: string | null } = {},
 ): NoteRowWords {
-  if (note.card === 'income') return incomeNoteWords(ns, note, t, opts.points !== false)
+  if (note.card === 'income') return incomeNoteWords(ns, note, t)
   const found: NoteRowSegment[] = []
   const rules = note.rules || []
   const ruleChip = rules.length ? RULE_CHIP[note.card] : undefined
   for (const code of rules) found.push({ text: tOr(t, `${ns}.rule.${code}`, code) })
 
-  const withPoints = opts.points !== false
-  const pts = (n: number) => (withPoints
-    ? t(n === 1 ? `${ns}.points_one` : `${ns}.points_other`, { n: String(n) }) : undefined)
   const chipName = (c: string) => tOr(t, `${ns}.chipName.${c}`, c)
   const names = (list: CardNoteFound[]) => {
     const n = list.map((i) => chipName(String(i.chip)))
     return n.length <= 1 ? (n[0] ?? '') : `${n.slice(0, -1).join(', ')}${t(`${ns}.and`)}${n[n.length - 1]}`
   }
-  const sum = (list: CardNoteFound[]) => list.reduce((s, i) => s + (i.points || 0), 0)
   const plural = (list: CardNoteFound[]) => (list.length === 1 ? 'one' : 'other')
-  const seg = (text: string, points?: string): NoteRowSegment => (points ? { text, points } : { text })
 
   // Group by document, in the served order (biggest cost first).
   const byTrack = new Map<string, CardNoteFound[]>()
@@ -94,12 +89,12 @@ export function cardNoteRowWords(
       if (values && values.every((c) => unread.some((x) => x.chip === c))) {
         found.push({ text: tOr(t, `${ns}.cannotRead.${track}`, t(`${ns}.cannotRead.any`, { doc })) })
       }
-      found.push(seg(t(`${ns}.unreadable_${plural(unread)}`, { chips: names(unread) }), pts(sum(unread))))
+      found.push({ text: t(`${ns}.unreadable_${plural(unread)}`, { chips: names(unread) }) })
     }
     for (const state of ['red', 'amber'] as const) {
       const list = chips.filter((x) => x.state === state && !UNREADABLE_REASONS.has(x.reason))
       if (list.length) {
-        found.push(seg(t(`${ns}.${state}_${plural(list)}`, { chips: names(list), doc }), pts(sum(list))))
+        found.push({ text: t(`${ns}.${state}_${plural(list)}`, { chips: names(list), doc }) })
       }
     }
   })

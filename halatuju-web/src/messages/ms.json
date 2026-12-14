@@ -4933,7 +4933,9 @@
                 "withinLimit": {
                   "red": "Pendapatan isi rumah tidak dapat dijumlahkan",
                   "amber": "Satu amaun tidak pasti, tetapi pendapatan isi rumah masih dalam had",
-                  "unreadable": "Pendapatan isi rumah tidak dapat dijumlahkan kerana satu amaun tidak dapat dibaca"
+                  "unreadable": "Pendapatan isi rumah tidak dapat dijumlahkan kerana satu amaun tidak dapat dibaca",
+                  "redNoAmount": "Dokumen {who} tidak menunjukkan jumlah pendapatan bulanan",
+                  "redNoAmountAny": "Dokumen itu tidak menunjukkan jumlah pendapatan bulanan"
                 }
               }
             },
@@ -4957,14 +4959,16 @@
               },
               "salary_slip": {
                 "upload": "Slip gaji terkini {who}.",
-                "recent": "Slip gaji terkini {who}, tidak lebih daripada 3 bulan."
+                "recent": "Slip gaji terkini {who}, tidak lebih daripada 3 bulan.",
+                "show_amount": "Dokumen yang menunjukkan pendapatan bulanan {who}."
               },
               "epf": {
                 "recent": "Penyata KWSP terkini {who}, tidak lebih daripada 3 bulan."
               },
               "income_support_doc": {
                 "upload": "Surat bertandatangan dan bercap yang mengesahkan pendapatan {who}, atau penyata bank.",
-                "check": "Surat bertandatangan dan bercap yang mengesahkan pendapatan {who}, atau penyata bank."
+                "check": "Surat bertandatangan dan bercap yang mengesahkan pendapatan {who}, atau penyata bank.",
+                "show_amount": "Surat yang menunjukkan pendapatan bulanan {who}: surat itu mesti menunjukkan jumlahnya."
               },
               "parent_ic": {
                 "upload": "Gambar IC {who} yang jelas (bahagian hadapan).",
@@ -4983,14 +4987,13 @@
                 "upload": "Dokumen ini: {doc}.",
                 "clearer": "Salinan {doc} yang lebih jelas.",
                 "check": "Dokumen yang betul ({doc}), atau maklumat yang dibetulkan supaya sepadan.",
-                "recent": "Dokumen terkini: {doc}."
+                "recent": "Dokumen terkini: {doc}.",
+                "show_amount": "Dokumen yang menunjukkan pendapatan bulanan."
               }
             }
           },
           "forInterview": "Untuk temu duga:",
           "and": " dan ",
-          "points_one": "1 mata",
-          "points_other": "{n} mata",
           "declared": "Kursus yang dinyatakan: {course}",
           "stillBeingRead": "Satu dokumen masih sedang dibaca",
           "unreadable_one": "{chips} tidak dapat dibaca",
@@ -5698,7 +5701,45 @@
           "offerDateNotShown": "Tarikh lapor diri tidak dinyatakan pada surat.",
           "icNotIc": "Bukan KP.",
           "icProofMismatch": "Tidak sepadan dengan dokumen pendapatan mereka.",
-          "icWrongCard": "Mungkin kad ahli keluarga lain, atau nombor tersalah baca."
+          "icWrongCard": "Mungkin kad ahli keluarga lain, atau nombor tersalah baca.",
+          "typeNotRight": "Ini bukan dokumen yang diminta.",
+          "typeNotStpm": "Bukan keputusan STPM.",
+          "typeNotMatric": "Bukan keputusan Matrikulasi.",
+          "typeNotDocument": "Bukan dokumen yang diminta.",
+          "typeNotOfficial": "Bukan salinan rasmi.",
+          "redGeneric": "Semakan ini gagal. Sila lihat dokumen.",
+          "ruleResult": "Keputusan ini tidak memenuhi syarat keputusan hadiah.",
+          "rulePathway": "Kursus ini melanggar satu syarat.",
+          "notFound": "Tidak ditemui pada dokumen.",
+          "incomeLimitUnreadable": "Satu angka pendapatan tidak dapat dibaca, jadi had tidak dapat disemak.",
+          "incomeLimitUncertain": "Satu angka pendapatan sukar dibaca dan mungkin melebihi had isi rumah.",
+          "relNotFound": "Tiada dokumen yang menunjukkan hubungan ini.",
+          "acadNameMismatch": "Nama pada dokumen berbeza daripada nama yang dimasukkan pelajar.",
+          "subjectsMismatchPlain": "Subjek yang dimasukkan tidak sepadan dengan slip ini.",
+          "gradesMismatchPlain": "Gred yang dimasukkan tidak sepadan dengan slip ini.",
+          "cgpaMismatchPlain": "CGPA yang dimasukkan tidak sepadan dengan dokumen.",
+          "acadSchoolMismatch": "Sekolah pada sijil berbeza daripada sekolah yang dimasukkan pelajar.",
+          "acadIcNoMismatch": "No. IC pada dokumen berbeza daripada No. IC yang dimasukkan pelajar.",
+          "icNameMismatch": "Nama pada IC berbeza daripada nama yang dimasukkan pelajar.",
+          "icNoMismatch": "No. IC pada kad berbeza daripada No. IC yang dimasukkan pelajar.",
+          "icFamilyMismatch": "Nama bapa dalam nama pelajar tidak sepadan dengan IC ini.",
+          "icNameUnreadable": "Nama pada IC ini tidak dapat dibaca. Gambar yang lebih jelas diperlukan.",
+          "icNoUnreadable": "No. IC pada IC ini tidak dapat dibaca. Gambar yang lebih jelas diperlukan.",
+          "relMismatchPaper": "Dokumen ini tidak sepadan dengan IC pelajar atau IC pencari nafkah.",
+          "relMismatchChild": "Anak pada sijil tidak sepadan dengan pelajar.",
+          "relMismatchMother": "Ibu pada sijil tidak sepadan dengan rekod pelajar.",
+          "relMismatchFather": "Nama bapa pada sijil berbeza daripada nama bapa dalam nama pelajar.",
+          "relMismatchGuardian": "Penjaga pada surat tidak sepadan dengan IC mereka.",
+          "relMismatchWard": "Nama jagaan pada surat berbeza daripada nama pelajar.",
+          "listMore": "{names} dan {n} lagi",
+          "noteJoin": "{first} {second}",
+          "subjEnteredNotOnOne": "Pelajar memasukkan {subjects}, tetapi ia tiada pada slip ini.",
+          "subjEnteredNotOnMany": "Pelajar memasukkan {subjects}, tetapi semuanya tiada pada slip ini.",
+          "subjOnNotEnteredOne": "{subjects} ada pada slip ini, tetapi pelajar tidak memasukkannya.",
+          "subjOnNotEnteredMany": "{subjects} ada pada slip ini, tetapi pelajar tidak memasukkannya.",
+          "gradeDiffersOne": "Bagi {subject}, pelajar memasukkan {typed}, tetapi slip menunjukkan {slip}.",
+          "gradeDiffersMany": "Gred yang dimasukkan berbeza daripada slip bagi {subjects}.",
+          "cgpaDiffers": "Pelajar memasukkan CGPA {entered}, tetapi dokumen menunjukkan {slip}."
         },
         "title": "Dokumen",
         "subtitle": "Setiap dokumen yang diperlukan, sama ada telah dimuat naik atau belum. Dikumpulkan mengikut fakta.",
@@ -5891,6 +5932,8 @@
         },
         "parentIcOf": "IC {member}",
         "ofMember": "{doc} {member}",
+        "incomeDeclarationOf": "Akuan atau surat pendapatan {member}",
+        "incomeDeclaration": "Akuan atau surat pendapatan",
         "utilityNote": {
           "unrelated": "Bil atas nama lain: {name}",
           "water_only": "Bil air sahaja — bil elektrik tiada, penggunaan tidak dapat dinilai",

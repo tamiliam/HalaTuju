@@ -119,10 +119,13 @@ describe('the drawer draws the served chips and shows Unread without them', () =
 })
 
 describe('the shells', () => {
-  test('no reason line for a chip with no fixed words', () => {
+  test('no reason line for an amber chip with no fixed words; a red one always has a line (request #90)', () => {
     expect(REASON_WORDS['name.mismatch']).toBeUndefined()      // chip Sprint 2 fills the bill words only
-    render(<DocChecksPanel checks={{ chips: [chip('name', 'red', { reason: 'mismatch' })], pill: 'problem', readAt: null }} />)
+    const { unmount } = render(<DocChecksPanel checks={{ chips: [chip('name', 'amber', { reason: 'mismatch' })], pill: 'check', readAt: null }} />)
     expect(document.querySelector('[data-check-reason]')).toBeNull()
+    unmount()
+    render(<DocChecksPanel checks={{ chips: [chip('name', 'red', { reason: 'mismatch' })], pill: 'problem', readAt: null }} />)
+    expect(document.querySelector('[data-check-reason]')?.textContent).toBeTruthy()
   })
   test('the notes icon is hidden without a count', () => {
     const { container } = render(<NotesIcon count={undefined} t={t} />)

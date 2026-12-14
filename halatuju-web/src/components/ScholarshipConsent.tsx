@@ -358,7 +358,7 @@ export default function ScholarshipConsent({
             {blockers.map((b) => {
               const note = noteFor(b)
               if (note) {
-                const words = cardNoteRowWords(NOTES, note, t, { points: false })
+                const words = cardNoteRowWords(NOTES, note, t)
                 return (
                   <li key={b} data-testid={`consent-note-${note.card}`} className="break-words">
                     <b>{t(`${NOTES}.card.${note.card}`)}</b>

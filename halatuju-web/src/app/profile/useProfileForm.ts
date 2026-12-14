@@ -5,6 +5,7 @@
 import { useState, useCallback } from 'react'
 import { preUStudiedAtPrefill } from '@/lib/preUStudiedAt'
 import { useAuth } from '@/lib/auth-context'
+import { useLatest } from '@/lib/useLatest'
 import { useT } from '@/lib/i18n'
 import { formatIc } from '@/lib/ic-utils'
 import { canEditIc, canEditName } from '@/lib/icLock'
@@ -23,6 +24,10 @@ import type { OtherMember } from '@/lib/familyRoster'
 export function useProfileForm() {
   const { t } = useT()
   const { session, token } = useAuth()
+  // Read through refs so `loadData` keeps one identity: a new session object (every return to the
+  // tab) or a renewed token must not make the page reload and overwrite what the student typed.
+  const tokenRef = useLatest(token)
+  const sessionRef = useLatest(session)
   const { showToast } = useToast()
 
   const [name, setName] = useState('')
@@ -115,6 +120,8 @@ export function useProfileForm() {
   // note, the fixable side) is derived in `sections/edit/IdentityEdit.tsx`, in the lazy chunk.
 
   const loadData = useCallback(async () => {
+    const token = tokenRef.current
+    const session = sessionRef.current
     if (!token) return
     try {
       const [profileData, coursesData] = await Promise.all([
@@ -197,7 +204,7 @@ export function useProfileForm() {
     } finally {
       setLoading(false)
     }
-  }, [token, session])
+  }, [tokenRef, sessionRef])
 
   // Family-roster handlers (shape matches FamilyRosterFields' props).
   const updateFamily = <K extends keyof FamilyRosterForm>(key: K, value: FamilyRosterForm[K]) =>

@@ -48,7 +48,7 @@ test('mock Case 1: the income route is not chosen', () => {
 test('mock Case 2: an old STR does not block; the tile shows the band only', () => {
   const { lines, tile, detail } = draw([note({ found: [item('str', 'str', 'current', 'red', 3, 'stale')],
     needed: [{ doc: 'str', action: 'check', member: 'father' }] })], 'probable', [{ code: 'str_not_current', params: { status: 'stale' } }])
-  expect(lines).toEqual(['Found: The STR is for an old year, not this year (Year, 3 points).', "To make it Certain: This year's STR."])
+  expect(lines).toEqual(['Found: The STR is for an old year, not this year.', "To make it Certain: This year's STR."])
   expect(tile.textContent).toBe('IncomeProbable')
   expect(detail).toBeNull()
 })
@@ -56,7 +56,7 @@ test('mock Case 2: an old STR does not block; the tile shows the band only', () 
 test.each([
   ['an old payslip', note({ route: 'salary', found: [item('salary_slip', 'income_proof', 'date', 'red', 3, 'stale')],
     needed: [{ doc: 'salary_slip', action: 'check', member: 'father' }] }),
-  ["Found: The father's payslip is more than 12 months old (Date, 3 points).",
+  ["Found: The father's payslip is more than 12 months old.",
     "To make it Certain: The father's recent payslip, not more than 3 months old."]],
   ['a missing IC and an unreadable birth certificate, per document and earner', note({ found: [
     item('parent_ic', 'parent_ic', null, 'missing', 5, '', 'mother'),
@@ -68,11 +68,11 @@ test.each([
     item('parent_ic', 'name_link', 'relationship', 'red', 3, 'mismatch'),
     item('income_support_doc', 'support_doc', 'type', 'red', 2, 'unsigned')],
   needed: [{ doc: 'income_support_doc', action: 'check', member: 'father' }] }),
-  ["Found: The father's name is not part of the student's name (Relationship, 3 points). On the father's income support document, Type does not match (2 points).",
+  ["Found: The father's name is not part of the student's name. On the father's income support document, Type does not match.",
     "To make it Certain: A signed and stamped letter that confirms the father's income, or a bank statement."]],
   ['an amount that cannot be read', note({ found: [item('within_limit', 'within_limit', 'withinLimit', 'red', 6, 'unreadable', '')],
     needed: [{ doc: 'salary_slip', action: 'clearer', member: 'father' }] }),
-  ['Found: The household income cannot be added up, because an amount cannot be read (Within limit, 6 points).',
+  ['Found: The household income cannot be added up, because an amount cannot be read.',
     "To make it Certain: A clearer copy of the father's payslip."]],
   ['over the limit: the rule and the documents that show it', note({ band: 'ruleNotMet', kind: 'needed', rules: ['income_over_limit'],
     found: [item('within_limit', 'within_limit', 'withinLimit', 'red', 6, 'over_limit', '')],
@@ -85,7 +85,7 @@ test.each([
     ['Found: One check on the income papers (guardian) is not done yet, so this card is Probable at best. Check it at the interview.']],
   ["a brother's STR: a parent's is needed, not a better copy of it", note({ band: 'unverifiable', kind: 'needed', found: [
     item('str', 'relationship', 'relationship', 'red', 6, 'mismatch', 'brother')], needed: [{ doc: 'str', action: 'check', member: 'brother' }] }),
-  ["Found: The STR does not show that the brother is the student's parent or guardian (Relationship, 6 points).",
+  ["Found: The STR does not show that the brother is the student's parent or guardian.",
     "Needed: This year's approved STR of a parent or guardian, or a parent's or guardian's payslip."]],
 ])('%s', (_name, n, want) => {
   expect(draw([n]).lines).toEqual(want)
@@ -124,7 +124,7 @@ describe('the Blockers box', () => {
 test('#90 P2f2d1c: the father\'s name marker out of place (Relationship, amber, 2 points) has its own sentence', () => {
   const { lines } = draw([note({ route: 'salary', found: [item('parent_ic', 'name_link', 'relationship', 'amber', 2, 'uncertain')],
     needed: [{ doc: 'parent_ic', action: 'check', member: 'father' }] })])
-  expect(lines[0]).toBe("Found: The father's name may not be part of the student's name: the family-name marker is out of place. Please check (Relationship, 2 points).")
+  expect(lines[0]).toBe("Found: The father's name may not be part of the student's name: the family-name marker is out of place. Please check.")
 })
 
 describe('#90 P2f2d1c: the Blockers box labels every code the gate can send', () => {

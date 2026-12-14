@@ -9,14 +9,14 @@ import { useT } from '@/lib/i18n'
 import { formatReadTime, STATE_COLOURS, type ChipPillWord, type DocChipData } from '@/lib/docChips'
 import type { BillChecks } from '@/lib/billChecks'
 import type { IncomeChecks } from '@/lib/incomePanel'
-import type { AcademicSource } from '@/lib/academicChecks'
+import { mismatchNote, type AcademicSource } from '@/lib/academicChecks'
 import { AcademicBlock, AcademicSection } from '@/components/AcademicChecksBlock'
 import { relationshipChecksFor } from '@/lib/relationshipChecks'
 import { offerChecksFor } from '@/lib/offerChecks'
 import { identityChecksFor } from '@/lib/identityChecks'
 import { DocChip, DocPill } from '@/components/DocChip'
 import { chipFieldName, chipText } from '@/app/admin/scholarship/[id]/view/docChipRow'
-import { NOTE_WORDS, reasonWordsFor } from '@/lib/reasonWords'
+import { NOTE_WORDS, reasonKeyFor } from '@/lib/reasonWords'
 
 export interface DocChecks {
   chips: DocChipData[]
@@ -46,6 +46,7 @@ export interface DocChecks {
 }
 
 const P = 'admin.scholarship.docsDrawer.'
+const RULE_KEY = `${P}reason.ruleResult`
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -182,8 +183,8 @@ function IdentitySection({ source, chips }: { source: AcademicSource; chips: Doc
 export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
   const { t, locale } = useT()
   const p = P
-  const words = useMemo(() => reasonWordsFor(checks.docType), [checks.docType])
   const read = formatReadTime(checks.readAt, { full: true, locale })
+  const typeRed = checks.chips.some((x) => (x.key === 'type' || x.key === 'wrongType') && x.state === 'red')
   const up = formatReadTime(checks.uploadedAt, { full: true, locale })
   return (
     <aside className="w-full shrink-0 overflow-auto border-t border-ground-100 bg-ground-0 p-4 max-md:max-h-[40dvh] md:w-72 md:border-l md:border-t-0"
@@ -201,14 +202,20 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       ) : (
         <ul className="mt-3 space-y-2">
           {checks.chips.map((c, i) => {
-            const word = (c.state === 'amber' || c.state === 'red') ? words[`${c.key}.${c.reason}`] : undefined
+            const word = reasonKeyFor(checks.docType, c.key, c.state, c.reason, typeRed)
+            // Request #90: a red Subjects / Results / CGPA mismatch says what differs, from the served lists.
+            const detail = c.state === 'red' && c.reason === 'mismatch' && checks.academic ? mismatchNote(checks.academic.doc, c.key, t) : null
+            // Request #90 round 2: the difference alone is amber on the card; a red Results / CGPA mismatch is red because
+            // the card's own row for this key says the gift's results rule is broken (`rule_not_met`): say the rule first.
+            const ruleFirst = c.state === 'red' && c.reason === 'mismatch' && (c.key === 'results' || c.key === 'cgpa')
+              && !!checks.academic?.doc.card_chips?.rows.some((r) => r.key === c.key && r.reason === 'rule_not_met')
             const note = c.state === 'green' && c.note ? NOTE_WORDS[c.reason] : undefined
             return (
               <li key={`${c.key}-${i}`} className="rounded-lg border border-ground-100 px-2.5 py-2" data-check={c.state}>
                 <DocChip state={c.state} plain={c.kind === 'plain'}>
                   {chipFieldName(c, t) ? `${chipFieldName(c, t)}: ` : null}{chipText(c, t)}
                 </DocChip>
-                {word && <p className={`mt-1 text-[11.5px] leading-snug ${STATE_COLOURS[c.state].line}`} data-check-reason>{t(word)}</p>}
+                {word && <p className={`mt-1 text-[11.5px] leading-snug ${STATE_COLOURS[c.state].line}`} data-check-reason>{ruleFirst ? `${t(RULE_KEY)} ` : ''}{detail ? t(detail.key, detail.params) : t(word)}</p>}
                 {note && <p className={`mt-1 text-[11.5px] leading-snug ${STATE_COLOURS.green.line}`} data-check-note>{t(`${p}noteGreen`, { note: t(note) })}</p>}
               </li>
             )

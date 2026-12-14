@@ -4933,7 +4933,9 @@
                 "withinLimit": {
                   "red": "The household income cannot be added up",
                   "amber": "One amount is not sure, but the household income stays within the limit",
-                  "unreadable": "The household income cannot be added up, because an amount cannot be read"
+                  "unreadable": "The household income cannot be added up, because an amount cannot be read",
+                  "redNoAmount": "The {who}'s document shows no monthly amount",
+                  "redNoAmountAny": "The document shows no monthly amount"
                 }
               }
             },
@@ -4957,14 +4959,16 @@
               },
               "salary_slip": {
                 "upload": "The {who}'s recent payslip.",
-                "recent": "The {who}'s recent payslip, not more than 3 months old."
+                "recent": "The {who}'s recent payslip, not more than 3 months old.",
+                "show_amount": "A paper that shows the {who}'s monthly income."
               },
               "epf": {
                 "recent": "The {who}'s recent EPF statement, not more than 3 months old."
               },
               "income_support_doc": {
                 "upload": "A signed and stamped letter that confirms the {who}'s income, or a bank statement.",
-                "check": "A signed and stamped letter that confirms the {who}'s income, or a bank statement."
+                "check": "A signed and stamped letter that confirms the {who}'s income, or a bank statement.",
+                "show_amount": "A letter that shows the {who}'s monthly income: it must show the amount."
               },
               "parent_ic": {
                 "upload": "A clear photo of the {who}'s IC (front).",
@@ -4983,14 +4987,13 @@
                 "upload": "The {doc}.",
                 "clearer": "A clearer copy of the {doc}.",
                 "check": "The right {doc}, or the entries corrected to match it.",
-                "recent": "A recent {doc}."
+                "recent": "A recent {doc}.",
+                "show_amount": "A paper that shows the monthly income."
               }
             }
           },
           "forInterview": "For the interview:",
           "and": " and ",
-          "points_one": "1 point",
-          "points_other": "{n} points",
           "declared": "Declared course: {course}",
           "stillBeingRead": "A document is still being read",
           "unreadable_one": "{chips} is unreadable",
@@ -5698,7 +5701,45 @@
           "offerDateNotShown": "Reporting date not shown on the letter.",
           "icNotIc": "Not an IC.",
           "icProofMismatch": "Doesn't match their income document.",
-          "icWrongCard": "May be another family member's card, or the number was misread."
+          "icWrongCard": "May be another family member's card, or the number was misread.",
+          "typeNotRight": "This is not the document asked for.",
+          "typeNotStpm": "Not an STPM result.",
+          "typeNotMatric": "Not a Matriculation result.",
+          "typeNotDocument": "Not the document asked for.",
+          "typeNotOfficial": "Not an official copy.",
+          "redGeneric": "This check failed. Look at the document.",
+          "ruleResult": "This result does not meet the gift's results rule.",
+          "rulePathway": "The course breaks a rule.",
+          "notFound": "Not found on the document.",
+          "incomeLimitUnreadable": "An income figure could not be read, so the limit could not be checked.",
+          "incomeLimitUncertain": "An income figure is hard to read and may put the household over the limit.",
+          "relNotFound": "No paper shows this relationship.",
+          "acadNameMismatch": "The name on the document differs from the name the student entered.",
+          "subjectsMismatchPlain": "The subjects entered do not match this slip.",
+          "gradesMismatchPlain": "The grades entered do not match this slip.",
+          "cgpaMismatchPlain": "The CGPA entered does not match the document.",
+          "acadSchoolMismatch": "The school on the certificate differs from the school the student entered.",
+          "acadIcNoMismatch": "The IC No on the document differs from the IC No the student entered.",
+          "icNameMismatch": "The name on the IC differs from the name the student entered.",
+          "icNoMismatch": "The IC No on the card differs from the IC No the student entered.",
+          "icFamilyMismatch": "The father's name in the student's name does not match this IC.",
+          "icNameUnreadable": "The name on this IC could not be read. A clearer photo is needed.",
+          "icNoUnreadable": "The IC No on this IC could not be read. A clearer photo is needed.",
+          "relMismatchPaper": "This paper does not match the student's IC or the earner's IC.",
+          "relMismatchChild": "The child on the certificate does not match the student.",
+          "relMismatchMother": "The mother on the certificate does not match the student's records.",
+          "relMismatchFather": "The father's name on the certificate differs from the father's name in the student's name.",
+          "relMismatchGuardian": "The guardian on the letter does not match their IC.",
+          "relMismatchWard": "The ward's name on the letter differs from the student's name.",
+          "listMore": "{names} and {n} more",
+          "noteJoin": "{first} {second}",
+          "subjEnteredNotOnOne": "The student entered {subjects}, but it is not on this slip.",
+          "subjEnteredNotOnMany": "The student entered {subjects}, but they are not on this slip.",
+          "subjOnNotEnteredOne": "{subjects} is on this slip, but the student did not enter it.",
+          "subjOnNotEnteredMany": "{subjects} are on this slip, but the student did not enter them.",
+          "gradeDiffersOne": "For {subject}, the student entered {typed}, but the slip shows {slip}.",
+          "gradeDiffersMany": "The grades entered differ from the slip for {subjects}.",
+          "cgpaDiffers": "The student entered a CGPA of {entered}, but the document shows {slip}."
         },
         "title": "Documents",
         "subtitle": "Every required document, uploaded or not. Grouped by fact.",
@@ -5891,6 +5932,8 @@
         },
         "parentIcOf": "{member}'s IC",
         "ofMember": "{member}'s {doc}",
+        "incomeDeclarationOf": "{member}'s income declaration or letter",
+        "incomeDeclaration": "Income declaration or letter",
         "utilityNote": {
           "unrelated": "Bill is in another name: {name}",
           "water_only": "Water bill only — electricity not provided, so consumption cannot be judged",

@@ -47,12 +47,12 @@ describe('Academic row - from the card note', () => {
     card: 'academic', band: 'unsure', points: 4, waiting: false, blocks: false, blockCode: null,
     found: [], rules: [], kind: 'toCertain', needed: [], ...over,
   })
-  test('a red Qualification chip on the higher results names the document and the points', () => {
+  test('a red Qualification chip on the higher results names the document', () => {
     const l = cardNoteLines(note({
       found: [{ doc: 'higher_results', track: 'higher', chip: 'kind', state: 'red', reason: '', points: 3 }],
       needed: [{ doc: 'higher_results', action: 'check' }],
     }), tEn)
-    expect(l.found).toEqual([{ text: 'On the results slip, Qualification does not match', points: '3 points' }])
+    expect(l.found).toEqual([{ text: 'On the results slip, Qualification does not match' }])
     expect(l.needLabel).toBe('admin.scholarship.verdict.notes.toCertain')
     expect(l.needed).toEqual(["The final results slip in the student's name, or the entries corrected to match it."])
   })

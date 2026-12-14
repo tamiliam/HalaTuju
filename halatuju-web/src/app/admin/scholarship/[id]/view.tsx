@@ -205,13 +205,24 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
   const showReply = (a: AdminScholarshipDetail) => { setApp(a); loadVerdictState(a) }
   const actions = useCaseActions(ctx, admins, showReply)
   const { findings, loadInterviewState } = interview
-  // The load below needs the CURRENT hooks' handlers and `t`, but must fire on `token`/`id` alone: the
-  // hook objects are new every render, so listing them would re-read the case on every keystroke.
-  const live = useLatest({ interview, loadInterviewState, loadVerdictState, postAward, t })
+  // The load below needs the CURRENT hooks' handlers, `t` and token, but must fire on "signed in" / `id`
+  // alone: the hook objects are new every render, so listing them would re-read the case on every keystroke.
+  // TD-1073: the token itself is read from the box, NOT listed. A sign-in renewal (about hourly) hands
+  // over a new token string; listing it re-ran this load, which clears and refills the boxes and wiped
+  // whatever the officer had typed and not yet saved.
+  const live = useLatest({ interview, loadInterviewState, loadVerdictState, postAward, t, token })
+  const hasToken = !!token
+  // TD-1073: a DIFFERENT staff account signing in from another tab must reload the case (the first
+  // account's case and edit rights would otherwise stay). The id is the last KNOWN one: `role` is null
+  // for a moment at start and when a renewal's role check fails, and that must not count as a change.
+  const lastUserId = useRef<number | null>(null)
+  if (role?.admin_id != null) lastUserId.current = role.admin_id
+  const userId = lastUserId.current
 
   useEffect(() => {
-    if (!token || !id) return
-    const { interview, loadInterviewState, loadVerdictState, postAward, t } = live.current
+    if (!hasToken || !id) return
+    const { interview, loadInterviewState, loadVerdictState, postAward, t, token } = live.current
+    if (!token) return
     // ⚠ CLEAR THE INTERVIEW BOXES BEFORE FETCHING THE NEXT STUDENT (TD-216). The prev/next arrows
     // move between applicants WITHOUT remounting this page, so without this the previous student's
     // typed findings stay in state until their replacement arrives — and a save in that window
@@ -236,7 +247,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
     // Check-2 case summary — fetched lazily (in parallel), server-cached; dark-flag aware.
     getVerdictCaseSummary(id, { token })
       .then((s) => { if (id === liveId.current) setCaseSummary(s) }).catch(() => {})
-  }, [token, id, live, liveId, setApp])
+  }, [hasToken, userId, id, live, liveId, setApp])
   // TD-851: the picker's list sits behind the assign door, so a viewer without it never asks for it.
   useEffect(() => {
     if (!token || !id || !canAssign) return

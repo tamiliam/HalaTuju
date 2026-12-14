@@ -64,16 +64,23 @@ def figure_refused(doc):
 
 class AdminApplicantDocumentSerializer(ApplicantDocumentSerializer):
     """The officer's document payload: every field the student's has, plus ``sgd_conversion`` and
-    ``figure_refused`` (TD-323) — both officer-only, which is why they live here."""
+    ``figure_refused`` (TD-323) and ``is_income_declaration`` (request #90: the income paper is a
+    declaration, not a payslip) — all officer-only, which is why they live here."""
     sgd_conversion = serializers.SerializerMethodField()
     figure_refused = serializers.SerializerMethodField()
+    is_income_declaration = serializers.SerializerMethodField()
     chip_audience = 'officer'   # chip standard S1: the officer's chips (doc_chips), same keys
 
     class Meta(ApplicantDocumentSerializer.Meta):
-        fields = ApplicantDocumentSerializer.Meta.fields + ['sgd_conversion', 'figure_refused']
+        fields = ApplicantDocumentSerializer.Meta.fields + [
+            'sgd_conversion', 'figure_refused', 'is_income_declaration']
 
     def get_sgd_conversion(self, obj):
         return sgd_conversion(obj)
 
     def get_figure_refused(self, obj):
         return figure_refused(obj)
+
+    def get_is_income_declaration(self, obj):
+        from .income_paper_words import is_income_declaration
+        return is_income_declaration(obj)

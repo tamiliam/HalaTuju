@@ -49,6 +49,15 @@ class IncomeNoteTests(SimpleTestCase):
                                        'reason': 'stale', 'points': 3, 'member': 'father'}])
         self.assertEqual(n['needed'], [{'doc': 'str', 'action': 'check', 'member': 'father'}])
 
+    def test_an_str_with_no_earner_named_still_gets_its_line(self):
+        # An untagged STR on a salary case: the line has no 'member' key, and looking it up by '' found nothing,
+        # so the officer's whole case page failed (StopIteration; the full suite of 2026-12-14).
+        for member in ('', None):
+            with self.subTest(member=member):
+                r = {'kind': 'str', 'entries': [entry('str', 'str', member=member, type=G, status=(R, 'rejected'),
+                                                      current=(R, 'stale')), IC, BC]}
+                self.assertEqual(note(r)['needed'], [{'doc': 'str', 'action': 'check'}])
+
     def test_old_year_and_unsure_type_biggest_first(self):
         n = note(str_route(current=(R, 'stale'), type=(A, 'suspect')))
         self.assertEqual([(i['chip'], i['points']) for i in n['found']], [('current', 3), ('type', 2)])
@@ -116,6 +125,38 @@ class ServedNoteTests(TestCase):
         self.assertEqual((rows['income']['route'], rows['income']['band'], rows['income']['needed']),
                          ('', 'unverifiable', []))
         self.assertNotIn('income', [n['card'] for n in card_notes.card_notes(app)])
+
+
+def _has_points(value):
+    if isinstance(value, dict):
+        return 'points' in value or any(_has_points(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_has_points(v) for v in value)
+    return False
+
+
+class PointsAreNotServedTests(TestCase):
+    """Owner ruling (request #90): the point system is internal; neither serving door sends a points key."""
+
+    def test_the_helper_strips_points_at_any_depth_and_keeps_the_rest(self):
+        notes = [{'card': 'income', 'points': 5, 'found': [{'chip': 'x', 'points': 2, 'deep': [{'points': 1, 'k': 'v'}]}]}]
+        out = card_notes.without_points(notes)
+        self.assertFalse(_has_points(out))
+        self.assertEqual(out, [{'card': 'income', 'found': [{'chip': 'x', 'deep': [{'k': 'v'}]}]}])
+        self.assertIn('points', notes[0])    # the input is untouched
+
+    def test_the_officer_detail_notes_hold_no_points_key(self):
+        from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
+        app = make_application('shortlisted', student=make_student(name='ANIS A/P RAMAN'),
+                               income_route='', income_earner='')
+        internal = card_notes.card_notes(app, with_income=True)
+        self.assertTrue(_has_points(internal))    # the server still has them for itself
+        self.assertFalse(_has_points(AdminApplicationDetailSerializer().get_ai_card_notes(app)))
+
+    def test_the_student_notes_hold_no_points_key(self):
+        app = make_application('shortlisted', student=make_student(name='ANIS A/P RAMAN'),
+                               income_route='', income_earner='')
+        self.assertFalse(_has_points(card_notes.student_notes(card_notes.card_notes(app, with_income=True))))
 
 
 class ServedIncomeChipTests(TestCase):

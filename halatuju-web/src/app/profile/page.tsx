@@ -30,7 +30,7 @@ export default function ProfilePage() {
   const router = useRouter()
   const { t } = useT()
   const { ready: onboarded, loading: guardLoading, needsNric } = useOnboardingGuard()
-  const { token, isAuthenticated, isLoading: authLoading, showAuthGate } = useAuth()
+  const { token, session, isAuthenticated, isLoading: authLoading, showAuthGate } = useAuth()
   const { showToast } = useToast()
   const f = useProfileForm()
   const ed = useProfileEditor(f)
@@ -38,13 +38,18 @@ export default function ProfilePage() {
   const { loading, loadData, savedCourses, setSavedCourses } = f
   const { nextUrl, editingSection, cancelEditing } = ed
 
+  const hasToken = !!token
+  const userId = session?.user?.id
+  const anon = !!session?.user?.is_anonymous
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       showAuthGate('profile')
       return
     }
-    if (token) loadData()
-  }, [token, authLoading, isAuthenticated, showAuthGate, loadData])
+    if (hasToken) loadData()
+    // Keyed on whether a token exists and who is signed in, NOT the token or session objects: those
+    // change on every return to the tab and every renewal, and a reload wipes open edit panels.
+  }, [hasToken, userId, anon, authLoading, isAuthenticated, showAuthGate, loadData])
 
   // The edit panels could not be fetched. The first Edit tap after a failure retries the import once;
   // if that fails too, say so (once) and close the section rather than leave it stuck.
