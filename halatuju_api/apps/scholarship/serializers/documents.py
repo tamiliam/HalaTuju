@@ -255,8 +255,10 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         """'match' / 'mismatch' / 'unreadable' — soft signal. Empty when Vision hasn't run."""
         if obj.doc_type != 'ic' or obj.vision_run_at is None:
             return ''
-        from ..read_errors import ic_second_opinion_deferred
+        from ..read_errors import ic_render_busy, ic_second_opinion_deferred
         from ..vision import nric_match
+        if ic_render_busy(obj):
+            return ''     # audit fix 1.2: our renderer was busy, so "not read yet", never a red chip
         v = ('unreadable' if obj.vision_error or not obj.vision_nric else 'match'
              if nric_match(obj.vision_nric, getattr(obj.application.profile, 'nric', '') or '') else 'mismatch')
         # TD-390: a read our outage left half-done shows as not-yet-read, never a red chip.
@@ -266,8 +268,10 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
         """'match' / 'partial' / 'mismatch' / 'unreadable' — soft signal. Empty when Vision hasn't run."""
         if obj.doc_type != 'ic' or obj.vision_run_at is None:
             return ''
-        from ..read_errors import ic_second_opinion_deferred
+        from ..read_errors import ic_render_busy, ic_second_opinion_deferred
         from ..vision import name_match
+        if ic_render_busy(obj):
+            return ''
         v = ('unreadable' if obj.vision_error or not obj.vision_name
              else name_match(obj.vision_name, getattr(obj.application.profile, 'name', '') or ''))
         return '' if v in ('unreadable', 'mismatch') and ic_second_opinion_deferred(obj) else v   # TD-390
