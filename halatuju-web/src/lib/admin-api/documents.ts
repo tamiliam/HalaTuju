@@ -23,6 +23,8 @@ export interface AdminApplicantDocument {
   // from the name on the doc against the family roster. '' for non-income / unresolvable. The
   // cockpit places a doc by `resolved_member || household_member`.
   resolved_member?: string
+  /** A declaration or letter that sits in the payslip slot (the server flags it); its title is not a payslip's. */
+  is_income_declaration?: boolean
   original_filename: string
   uploaded_at?: string
   content_type: string

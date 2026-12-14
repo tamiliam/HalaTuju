@@ -4933,7 +4933,9 @@
                 "withinLimit": {
                   "red": "Pendapatan isi rumah tidak dapat dijumlahkan",
                   "amber": "Satu amaun tidak pasti, tetapi pendapatan isi rumah masih dalam had",
-                  "unreadable": "Pendapatan isi rumah tidak dapat dijumlahkan kerana satu amaun tidak dapat dibaca"
+                  "unreadable": "Pendapatan isi rumah tidak dapat dijumlahkan kerana satu amaun tidak dapat dibaca",
+                  "redNoAmount": "Dokumen {who} tidak menunjukkan jumlah pendapatan bulanan",
+                  "redNoAmountAny": "Dokumen itu tidak menunjukkan jumlah pendapatan bulanan"
                 }
               }
             },
@@ -4957,7 +4959,8 @@
               },
               "salary_slip": {
                 "upload": "Slip gaji terkini {who}.",
-                "recent": "Slip gaji terkini {who}, tidak lebih daripada 3 bulan."
+                "recent": "Slip gaji terkini {who}, tidak lebih daripada 3 bulan.",
+                "show_amount": "Dokumen yang menunjukkan pendapatan bulanan {who}."
               },
               "epf": {
                 "recent": "Penyata KWSP terkini {who}, tidak lebih daripada 3 bulan."
@@ -4983,14 +4986,13 @@
                 "upload": "Dokumen ini: {doc}.",
                 "clearer": "Salinan {doc} yang lebih jelas.",
                 "check": "Dokumen yang betul ({doc}), atau maklumat yang dibetulkan supaya sepadan.",
-                "recent": "Dokumen terkini: {doc}."
+                "recent": "Dokumen terkini: {doc}.",
+                "show_amount": "Dokumen yang menunjukkan pendapatan bulanan."
               }
             }
           },
           "forInterview": "Untuk temu duga:",
           "and": " dan ",
-          "points_one": "1 mata",
-          "points_other": "{n} mata",
           "declared": "Kursus yang dinyatakan: {course}",
           "stillBeingRead": "Satu dokumen masih sedang dibaca",
           "unreadable_one": "{chips} tidak dapat dibaca",
@@ -5927,6 +5929,8 @@
         },
         "parentIcOf": "IC {member}",
         "ofMember": "{doc} {member}",
+        "incomeDeclarationOf": "Akuan atau surat pendapatan {member}",
+        "incomeDeclaration": "Akuan atau surat pendapatan",
         "utilityNote": {
           "unrelated": "Bil atas nama lain: {name}",
           "water_only": "Bil air sahaja — bil elektrik tiada, penggunaan tidak dapat dinilai",

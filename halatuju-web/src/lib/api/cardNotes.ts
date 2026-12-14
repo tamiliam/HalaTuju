@@ -5,7 +5,7 @@
 
 /** Request #90 P2c (key document card-points-system.html v1.2, "The note under the cards"): ONE item of
  *  a card's "Found:" line. A missing document is one item (`chip` null, `state` 'missing'); a document on
- *  file that cannot be read at all is `state` 'unreadable'. `points` = what it cost the card. */
+ *  file that cannot be read at all is `state` 'unreadable'. */
 export interface CardNoteFound {
   /** The document type (ic, results_slip, higher_results, offer_letter). */
   doc: string
@@ -14,10 +14,10 @@ export interface CardNoteFound {
   /** The chip key (type, name, ic_no, ic, subjects, results, kind, cgpa, pathway); null = the whole document. */
   chip: string | null
   state: 'amber' | 'red' | 'missing' | 'unreadable'
+  /** Officers only, served for the record: no screen shows it (the point system is internal). */
+  points?: number
   /** The chip's reason code ('' when none); 'unreadable' / 'not_readable' = it could not be read. */
   reason: string
-  /** Officers only: a student's copy carries no points. */
-  points?: number
   /** Income only: whose document it is (father, mother, guardian, brother, sister). */
   member?: string
   /** Income, the STR's Year chip only: the four-digit year read off the page (absent when none was read). */
@@ -25,13 +25,14 @@ export interface CardNoteFound {
 }
 
 /** What fixes the card: `upload` (not on file), `clearer` (on file, cannot be read), `check` (on file, a
- *  value does not match: the right document, or the entry corrected). */
-export interface CardNoteNeed { doc: string; action: 'upload' | 'clearer' | 'check'; member?: string }
+ *  value does not match: the right document, or the entry corrected), `show_amount` (income: a paper
+ *  that shows the monthly income). */
+export interface CardNoteNeed { doc: string; action: 'upload' | 'clearer' | 'check' | 'show_amount'; member?: string }
 
 /** One card's note row (`apps/scholarship/card_notes.py`). A Certain card has no row. */
 export interface CardNote {
   card: 'identity' | 'academic' | 'pathway' | 'income'
-  /** The card's band (a `FactBand` key). Officers only, like `points`: a student's copy has neither. */
+  /** The card's band (a `FactBand` key). Officers only: a student's copy has none. */
   band?: string
   points?: number | null
   /** A document on the card is still being read (display only, never a band). */

@@ -205,7 +205,7 @@ export function VerificationVerdict({ app, t, caseSummary }: {
                       <p>
                         <b>{t('admin.scholarship.verdict.notes.found')}</b>
                         {lines.found.map((s, i) => (
-                          <span key={i}>{' '}{s.text}{s.points && <span className="text-ground-500"> ({s.points})</span>}.</span>
+                          <span key={i}>{' '}{s.text}.</span>
                         ))}
                       </p>
                     )}

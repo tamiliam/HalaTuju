@@ -4933,7 +4933,9 @@
                 "withinLimit": {
                   "red": "The household income cannot be added up",
                   "amber": "One amount is not sure, but the household income stays within the limit",
-                  "unreadable": "The household income cannot be added up, because an amount cannot be read"
+                  "unreadable": "The household income cannot be added up, because an amount cannot be read",
+                  "redNoAmount": "The {who}'s document shows no monthly amount",
+                  "redNoAmountAny": "The document shows no monthly amount"
                 }
               }
             },
@@ -4957,7 +4959,8 @@
               },
               "salary_slip": {
                 "upload": "The {who}'s recent payslip.",
-                "recent": "The {who}'s recent payslip, not more than 3 months old."
+                "recent": "The {who}'s recent payslip, not more than 3 months old.",
+                "show_amount": "A paper that shows the {who}'s monthly income."
               },
               "epf": {
                 "recent": "The {who}'s recent EPF statement, not more than 3 months old."
@@ -4983,14 +4986,13 @@
                 "upload": "The {doc}.",
                 "clearer": "A clearer copy of the {doc}.",
                 "check": "The right {doc}, or the entries corrected to match it.",
-                "recent": "A recent {doc}."
+                "recent": "A recent {doc}.",
+                "show_amount": "A paper that shows the monthly income."
               }
             }
           },
           "forInterview": "For the interview:",
           "and": " and ",
-          "points_one": "1 point",
-          "points_other": "{n} points",
           "declared": "Declared course: {course}",
           "stillBeingRead": "A document is still being read",
           "unreadable_one": "{chips} is unreadable",
@@ -5927,6 +5929,8 @@
         },
         "parentIcOf": "{member}'s IC",
         "ofMember": "{member}'s {doc}",
+        "incomeDeclarationOf": "{member}'s income declaration or letter",
+        "incomeDeclaration": "Income declaration or letter",
         "utilityNote": {
           "unrelated": "Bill is in another name: {name}",
           "water_only": "Water bill only — electricity not provided, so consumption cannot be judged",

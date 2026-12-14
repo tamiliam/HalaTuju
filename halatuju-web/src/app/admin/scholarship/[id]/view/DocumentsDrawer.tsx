@@ -90,6 +90,14 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           const INCOME_MEMBER_DOCS = new Set(['parent_ic', 'str', 'salary_slip', 'epf',
                                               'income_support_doc'])
           const docLabel = (d: AdminApplicantDocument) => {
+            // A declaration or letter in the payslip slot: named for what it is, never as a payslip.
+            if (d.is_income_declaration) {
+              const m = earnerMemberFor(d.doc_type, d.household_member || '',
+                app.income_route || '', app.income_earner || '')
+              return m
+                ? t('admin.scholarship.docsDrawer.incomeDeclarationOf', { member: t(`scholarship.docs.income.wizard.member.${m}`) })
+                : t('admin.scholarship.docsDrawer.incomeDeclaration')
+            }
             if (INCOME_MEMBER_DOCS.has(d.doc_type)) {
               const m = earnerMemberFor(d.doc_type, d.household_member || '',
                 app.income_route || '', app.income_earner || '')

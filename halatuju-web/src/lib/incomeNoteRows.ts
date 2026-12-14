@@ -3,7 +3,7 @@
  * (`apps/scholarship/card_notes.income_note`, officers only). Income has its own module because its
  * documents belong to an earner ("the father's payslip") and one card can hold several earners.
  *
- * Nothing is scored here: the band, the points and the items are the server's. Pure (no React): every
+ * Nothing is scored here: the band and the items are the server's. Pure (no React): every
  * sentence is an i18n key under `<ns>.income`.
  */
 import { tOr } from '@/lib/i18n'
@@ -11,9 +11,8 @@ import type { CardNote, CardNoteFound } from '@/lib/api/cardNotes'
 
 type TFn = (key: string, params?: Record<string, string>) => string
 
-/** One piece of a "Found:" line: a sentence (the renderer adds the full stop) and, where the
- *  sentence names chips that cost points, the points (officer screens only). */
-export interface NoteRowSegment { text: string; points?: string }
+/** One piece of a "Found:" line: a sentence (the renderer adds the full stop). */
+export interface NoteRowSegment { text: string }
 export interface NoteRowWords {
   found: NoteRowSegment[]
   /** i18n key of the label before the "needed" lines ("Needed:" / "To make it Certain:"); null = no line. */
@@ -33,7 +32,7 @@ export function incomeRouteNotChosen(note: CardNote | null | undefined): boolean
   return note?.card === 'income' && note.route === '' && note.found.length === 0
 }
 
-export function incomeNoteWords(ns: string, note: CardNote, t: TFn, withPoints = true): NoteRowWords {
+export function incomeNoteWords(ns: string, note: CardNote, t: TFn): NoteRowWords {
   const I = `${ns}.income`
   const needLabel = note.kind === 'toCertain' ? `${ns}.toCertain` : `${ns}.needed`
   if (incomeRouteNotChosen(note)) {
@@ -44,13 +43,6 @@ export function incomeNoteWords(ns: string, note: CardNote, t: TFn, withPoints =
   const who = (member?: string) => tOr(t, `${I}.who.${member || 'earner'}`, t(`${I}.who.earner`))
   const docName = (doc: string, member?: string) => tOr(t, `${I}.doc.${doc}`, t(`${I}.doc.any`), { who: who(member) })
   const chipName = (c: string | null) => tOr(t, `${I}.chipName.${c}`, tOr(t, `${ns}.chipName.${c}`, String(c)))
-  const points = (items: CardNoteFound[], named: boolean) => {
-    if (!withPoints) return undefined
-    const n = items.reduce((s, i) => s + (i.points || 0), 0)
-    const p = t(n === 1 ? `${ns}.points_one` : `${ns}.points_other`, { n: String(n) })
-    return named ? `${chipName(items[0].chip)}, ${p}` : p
-  }
-  const seg = (text: string, p?: string): NoteRowSegment => (p ? { text, points: p } : { text })
 
   const ruled = note.rules.length > 0
   const found: NoteRowSegment[] = note.rules.map((code) => ({ text: tOr(t, `${I}.rule.${code}`, code) }))
@@ -77,8 +69,11 @@ export function incomeNoteWords(ns: string, note: CardNote, t: TFn, withPoints =
       const base = `${I}.chip.${track}.${i.chip}.${state}`
       // An out-of-date STR names the year that was read ("for 2025"); none read (or an older api) keeps the plain words.
       const named = i.year && /^20\d{2}$/.test(i.year) ? tOr(t, `${base}Year`, '', { ...vars, year: i.year }) : ''
-      const own = named || tOr(t, base, '', vars)
-      if (own) found.push(seg(own, points([i], true)))
+      // A paper that was read but shows no monthly amount: its own sentence, with the person when one is sent.
+      const noAmount = i.reason === 'no_amount'
+        ? tOr(t, `${base}${member ? 'NoAmount' : 'NoAmountAny'}`, '', vars) : ''
+      const own = named || noAmount || tOr(t, base, '', vars)
+      if (own) found.push({ text: own })
       else rest.push(i)
     }
     for (const state of ['unreadable', 'red', 'amber'] as const) {
@@ -86,7 +81,7 @@ export function incomeNoteWords(ns: string, note: CardNote, t: TFn, withPoints =
       if (!some.length) continue
       const key = `${state}_${some.length === 1 ? 'one' : 'other'}`
       const text = t(state === 'unreadable' ? `${I}.${key}` : `${ns}.${key}`, { chips: list(some.map((i) => chipName(i.chip))), doc })
-      found.push(seg(text, points(some, false)))
+      found.push({ text })
     }
   })
   // Why the card is held below Certain although nothing is left to fix (an informal, declared amount, or a check not done).
@@ -103,6 +98,8 @@ export function incomeNoteWords(ns: string, note: CardNote, t: TFn, withPoints =
     const old = n.action === 'check' && items.some((i) => i.chip !== null && i.chip === FRESH_CHIP[i.track])
     const vars = { doc: docName(n.doc, n.member), who: who(n.member) }
     const action = old ? 'recent' : n.action
+    // "A paper that shows the father's monthly income": person-free when no member is sent.
+    if (action === 'show_amount' && !n.member) return t(`${I}.need.any.show_amount`)
     return tOr(t, `${I}.need.${n.doc}.${action}`, t(`${I}.need.any.${action}`, vars), vars)
   }
   // Over the limit: the income papers are right there, so the rule's one line names them all.

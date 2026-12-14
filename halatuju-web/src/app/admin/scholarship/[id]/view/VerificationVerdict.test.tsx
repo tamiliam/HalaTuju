@@ -114,7 +114,7 @@ describe('mock v2, Case 2: some documents uploaded', () => {
   test('the rows read as in the mock; a Certain card gets no row', () => {
     const { container } = draw(verdict, notes)
     expect(lines(row(container, 'identity')!)).toEqual([
-      'Found: The IC photo cannot be read. Name and IC No are unreadable (6 points).',
+      'Found: The IC photo cannot be read. Name and IC No are unreadable.',
       'Needed: A clearer photo of the same IC: flat, in good light, all four corners showing.',
     ])
     expect(row(container, 'academic')).toBeNull()
@@ -133,7 +133,7 @@ describe('mock v2, Case 2: some documents uploaded', () => {
     }
     const { container } = draw(v, [n])
     expect(lines(row(container, 'academic')!)).toEqual([
-      'Found: On the results slip, CGPA only partly matches (2 points).',
+      'Found: On the results slip, CGPA only partly matches.',
       "To make it Certain: The final results slip in the student's name, or the entries corrected to match it.",
     ])
   })
@@ -152,7 +152,7 @@ describe('Waiting tile', () => {
     const { container } = draw(v, [n])
     expect(tile(container, 'identity').textContent).toBe('IdentityWaiting')
     expect(lines(row(container, 'identity')!)[0]).toBe(
-      'Found: On the IC, Type, Name and IC No only partly match (4 points). A document is still being read.')
+      'Found: On the IC, Type, Name and IC No only partly match. A document is still being read.')
   })
   test('a waiting Certain card shows Waiting, not a tick', () => {
     const { container } = draw([fact('academic', 'certain', { waiting: true })], [])
@@ -245,11 +245,11 @@ describe('review r1 N1: "The IC photo cannot be read" only when the whole IC is 
   })
   test('one unreadable chip: just that chip', () => {
     const { container } = draw(v, [note(['name'])])
-    expect(lines(row(container, 'identity')!)[0]).toBe('Found: Name is unreadable (3 points).')
+    expect(lines(row(container, 'identity')!)[0]).toBe('Found: Name is unreadable.')
   })
   test('Name and IC No unreadable: the whole IC cannot be read', () => {
     const { container } = draw(v, [note(['name', 'ic_no'])])
     expect(lines(row(container, 'identity')!)[0]).toBe(
-      'Found: The IC photo cannot be read. Name and IC No are unreadable (6 points).')
+      'Found: The IC photo cannot be read. Name and IC No are unreadable.')
   })
 })

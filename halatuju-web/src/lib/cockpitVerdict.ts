@@ -156,9 +156,8 @@ export function declaredCourse(
   return tOr(t, `scholarship.actionCentre.pathwayName.${v}`, v)
 }
 
-/** One piece of a "Found:" line: a sentence (the renderer adds the full stop) and, where the
- *  sentence names chips that cost points, the points in grey. */
-export interface NoteSegment { text: string; points?: string }
+/** One piece of a "Found:" line: a sentence (the renderer adds the full stop). */
+export interface NoteSegment { text: string }
 export interface NoteRowLines {
   found: NoteSegment[]
   /** i18n key of the label before the "needed" lines ("Needed:" / "To make it Certain:"); null = no line. */
@@ -202,13 +201,11 @@ export function cardNoteLines(
   const ruleChip = rules.length ? RULE_CHIP[note.card] : undefined
   for (const code of rules) found.push({ text: tOr(t, `${NOTE}.rule.${code}`, code) })
 
-  const pts = (n: number) => t(n === 1 ? `${NOTE}.points_one` : `${NOTE}.points_other`, { n: String(n) })
   const chipName = (c: string) => tOr(t, `${NOTE}.chipName.${c}`, c)
   const names = (list: CardNoteFound[]) => {
     const n = list.map((i) => chipName(String(i.chip)))
     return n.length <= 1 ? (n[0] ?? '') : `${n.slice(0, -1).join(', ')}${t(`${NOTE}.and`)}${n[n.length - 1]}`
   }
-  const sum = (list: CardNoteFound[]) => list.reduce((s, i) => s + (i.points || 0), 0)
   const plural = (list: CardNoteFound[]) => (list.length === 1 ? 'one' : 'other')
 
   // Group by document, in the served order (biggest cost first).
@@ -237,12 +234,12 @@ export function cardNoteLines(
       if (values && values.every((c) => unread.some((x) => x.chip === c))) {
         found.push({ text: tOr(t, `${NOTE}.cannotRead.${track}`, t(`${NOTE}.cannotRead.any`, { doc })) })
       }
-      found.push({ text: t(`${NOTE}.unreadable_${plural(unread)}`, { chips: names(unread) }), points: pts(sum(unread)) })
+      found.push({ text: t(`${NOTE}.unreadable_${plural(unread)}`, { chips: names(unread) }) })
     }
     for (const state of ['red', 'amber'] as const) {
       const list = chips.filter((x) => x.state === state && !UNREADABLE_REASONS.has(x.reason))
       if (list.length) {
-        found.push({ text: t(`${NOTE}.${state}_${plural(list)}`, { chips: names(list), doc }), points: pts(sum(list)) })
+        found.push({ text: t(`${NOTE}.${state}_${plural(list)}`, { chips: names(list), doc }) })
       }
     }
   })
