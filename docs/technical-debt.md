@@ -11485,3 +11485,87 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-NEW-ask-open-after-lock] A student cannot upload a document we asked for once the interview is submitted - medium
 
 **First logged 9 Dec 2026; ruled 14 Dec 2026 (owner, see docs/decisions.md): keep the upload open until QC accepts the recommend or the decline. NOT built.** `views/document_lock.py` locks uploads once an interview session is submitted or the status is in QUERYING_LOCKED_STATUSES; `doc_type_open` has no exemption for a type with an open request, so the server answers 409. The web hides the upload buttons and "I don't have this" (`ActionCard.tsx:319-325`). Staff cannot waive or resolve the item at Awaiting QC either (`views_admin/resolution.py`). `views/resolution.py:138` probably blocks typed answers too (not confirmed; the ruling covers uploads). See TD-648: `ScholarshipDocuments.tsx` assumes no income type opens after the lock and needs a per-type check. Scale on 14 Dec: 11 interviewed cases have a stuck officer request, up to 22 with automatic ones (inferred). Example: case 1025, item 4770.
+
+## Raised 14 Dec 2026 - monthly audit 14, register part 2 (new entries, by severity; TD-NEW names, no number taken)
+
+#### Medium-high
+
+### [TD-NEW-unapproved-declaration-counts] An unapproved declaration's amount still counts as income - medium-high
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** A declaration (a typed or signed statement of an amount) that has not been approved still has its amount counted in household income. Money and eligibility: a figure nobody has accepted can move a student across the income limit. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+#### Medium
+
+### [TD-NEW-verdict-engine-split] verdict_engine.py keeps growing and must be split by route - medium (promoted)
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** Code-health reading of 14 Dec: hot spot 1, `verdict_engine.py`, went 29.2 to 40 (+37%; the limit is +25%), and no earlier accept covers it. Decision: TD entry now, and promote. **Fix:** split the file by route as the first job of later sprint 3. Sprints 1 and 2 of the 14 Dec audit add no branch to it. Also promoted the same day: cross-app imports 27 to 32 (tolerance +2), under TD-414. Figures are the tool's, read at the audit.
+
+### [TD-NEW-counter-ignores-fixed-markers] The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** `code_health.count_td` counts an entry as resolved only when a marker sits on the defining line, in upper case, in a status position. On 14 Dec the open count read 532 against the owner's ceiling of 150, and about 22 entries said FIXED or CLOSED in a form the counter does not read (about 15 whole, 7 part, up to 31 with 9 maybe). Part 1 of the audit mended 24 markers in the register and the count fell to 440. **What it reads (code_health.py line 508):** "FIXED (2026-11-26)" with a bracket counts; "FIXED 2026-11-26" with the date straight after the word, and similar forms, does NOT, so the entry stays open. **Fix (in the workspace tool, not this repo):** count a date straight after the word FIXED, CLOSED or SHIPPED as a marker, or fail the close on near-misses, so the register cannot drift this way again. The open count is a ratchet and the FAIL is enforced since 11 Dec, so a wrong count blocks closes. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-pension-ruling-clash] Two written rules disagree on a pension statement - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** `docs/decisions.md` line 15183 ("The pension is ask-and-evidence, NOT re-band", #117, 2026-07-14) says a pension is asked for and kept as evidence but its amount is not fed into income per person. `halatuju_api/docs/card-points-system.html` line 461 says "A retiree's pension statement counts as a payslip". Both cannot hold. Open point to settle before the TD-1025 build (the owner's Q5 ruling counts a payslip or EPF statement held in a parent's name after Submit). Needs the owner's ruling; then one of the two lines is corrected.
+
+### [TD-NEW-case-95-no-readable-income] Case 95 has no readable income on file - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** Case 95 (awarded) is one of the 6 cases that would go over the limit if a held payslip or EPF paper were counted (TD-1025), but the figure is not believable: the EPF average field does not fit the last contribution. The build must not count an EPF average that does not fit the last contribution, so 95 has no readable income on file. Before anything changes for an awarded student, the lead shows the owner. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-api-build-near-limit] The api build takes about 61 minutes against a 4200 second limit - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** On 14 Dec the api build ran about 61 minutes, close to the 4200 s (70 minute) limit. A slower night fails a release. **Fix:** find what grew (tests run in the build, image layers) and take time off, or ask for a longer limit; do not raise the limit alone. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-epf-refused-figure-asks-nothing] When we refuse an EPF figure, the student is asked nothing - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** When the EPF reader's figure is refused (for example it does not fit the last contribution), the student is not asked for the real figure or a clearer paper, so the income stays unknown. Related: TD-NEW-case-95-no-readable-income. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-stored-number-crashes-chip] A figure stored as a number crashes the shared chip code - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** A stored figure that is a number (not text) crashes the shared chip code. A crash on a card is worse than a wrong chip. **Fix:** read the figure through one helper that accepts both, with a test for a number. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-role-check-fail-closes-admin] A failed role check on a token renewal closes the admin page - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** When the sign-in token renews and the role check fails (for example a network blip), the admin page closes instead of keeping the page and trying again. Same family as TD-1073 (typed work lost on a token renewal). *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-first-load-no-retry] A failed first load on the case page or the Profile page no longer retries - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** If the first load of the case page or the student Profile page fails, it does not try again, and the person sees an empty or stuck page until they reload. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-degree-institution-raw-text] The saved institution name on a confirmed degree is the raw text (17 of 31) - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** On a confirmed degree, the saved institution name is the text as read, not the official name: 17 of 31 on 14 Dec (the lead's count; not re-run). Wrong names reach staff screens and any report built on them. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-phone-change-no-staff-notice] A phone number change gives staff no notice - medium
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** When a student changes their phone number, staff are not told, so a reviewer may call or message the old number. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+#### Low
+
+### [TD-NEW-mobile-check-warmup-silent] The mobile-check warm-up is silent for about 41 minutes and pages hit the 30 second quiet-network timeout - low
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** The warm-up of `mobile-check` prints nothing for about 41 minutes, so a hung run looks the same as a working one, and under load pages hit the 30 second network-quiet timeout. Related: TD-889 (warm-up in three languages) and TD-NEW-laptop-mobile-check. **Fix:** print a line per page and raise or retry the timeout under load. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-epf-line-twice-two-parents] The same EPF line is shown twice for two parents - low
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** When both parents have an EPF paper, the same EPF line is shown twice on the card. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-letter-asks-bank-statement-on-file] A letter request names a bank statement that is already on file - low
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** The wording of a support-letter request names a bank statement the student has already given. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-cardnotes-dead-points-fields] Dead `points` fields in lib/api/cardNotes.ts - low
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** `halatuju-web/src/lib/api/cardNotes.ts` carries `points` fields nothing reads. **Fix:** delete them. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-top-choices-after-settled] Top course choices are still shown after the course is settled - low
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** After a student's course is settled, the top course choices still show. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-mentor-history-cut-before-filter] The mentor note history is cut to its limit before the mentor filter - low
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** The note history keeps only its newest rows first and applies the mentor filter after, so a mentor's own notes can drop out of view. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+### [TD-NEW-support-letter-in-payslip-slot] A support letter uploaded in the payslip slot is not moved or explained - low
+
+**Raised 14 Dec 2026 (monthly audit 14, register part 2).** A student can upload a support letter in the payslip slot. Future idea of the owner (not a ruling): offer to move it to the right slot, and for a letter that says the person does not work, ask the student to correct the earner list, without ever leaving the student stuck with no earners (see the Q4 ruling: informal income, Probable at best). *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
