@@ -19,6 +19,11 @@ All notable changes to this project will be documented in this file.
 - Points no longer served (owner ruling: the point system is internal): the officer detail `ai_card_notes` and the consent page `card_notes` strip every `points` key at any depth through one helper, `card_notes.without_points`; the server keeps the points for sorting and rules. Tests: neither door holds a `points` key. Key document `card-points-system.html` is now 1.4 (14 Dec 2026): no points shown to staff or students; a paper read with no monthly amount says so, not that it cannot be read; every red chip has a note in the opened document. No band, chip or weight changed; the verdict engine digest is unchanged.
 - Checked the open point (a letter in the payslip slot, stored as a declaration with authenticity suspect, no amount, signed and stamped): `income_shown` never gives `suspect` for a declaration (the approver rule speaks first), so the staff drawer never prints the genuineness line or anything about a payslip for it. No change needed; regression tests added (`test_req90_declaration_officer_reason.py`).
 
+### fix: TD-1073, a sign-in renewal no longer wipes what staff have typed on the case page
+
+- The staff case page reloaded the case every time the sign-in token was renewed (about hourly), which cleared unsaved interview findings, marks, the note and the decision boxes. It now reloads only when the case changes or staff sign in. New test: view.tokenRenewal.test.tsx.
+- The student's /profile page had the same fault, and it also fired each time the student came back to the browser tab: the page reloaded the saved profile and wiped whatever was typed in an open edit panel. It now reloads only on first load, a sign-in, or a different person signing in. New test: page.tabReturn.test.tsx.
+
 ### release: request #90 Sprint 3, the new Income card, live (2026-12-14, owner exception to the release windows)
 
 - SHA 2f9007ec935028eef4be2cf9dd747cb96ec062e1 on `live` and `main`. The owner approved the sha at 05:38 MYT and asked for an exception to the release windows, to let the audit start sooner. Pushed 05:43 MYT. Server live 06:44 (halatuju-api-01368-pbj), website live 07:05 (halatuju-web-01181-42n).
