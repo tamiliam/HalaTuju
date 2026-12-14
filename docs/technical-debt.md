@@ -11157,9 +11157,11 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Raised 2026-12-04 (chip arc close).** `supportFacts` in `halatuju-web/src/lib/incomeChecks.ts` is called only from `documentFacts` (`cockpitDocFacts.ts:272`), and no tick reads an income-support document. It goes with TD-908: delete it when `documentFacts` is shrunk. *(Chip arc close)*
 
-### [TD-910] `slipDateStatus` and the date helpers in `incomeChecks.ts` are read only by tests - low
+### [TD-910] `slipDateStatus` and the date helpers in `incomeChecks.ts` are read only by tests - low - FIXED (2026-12-15)
 
 **Raised 2026-12-04 (chip arc close, after Clean 2).** `slipDateStatus`, `parseBillingMonth` and `INCOME_DOC_CURRENT_MONTHS` have no screen caller; the file's own header says it is kept for its pinned tests (`lib/__tests__/incomeChips.test.tsx`). The server owns the date rule. **Fix:** delete them with those tests, after a check that nothing else imports them. Can go with TD-908. *(Chip arc close)*
+
+**Fixed 2026-12-15 (batch 3).** Searched `src/`, `mobile-check/`, `scripts/`, `e2e/` and the docs: `slipDateStatus` and `parseBillingMonth` were read only by `incomeChips.test.tsx`. Deleted both with their helpers (`SLIP_FUTURE_MONTHS`, `uploadMonth`, the month tables) and their three tests; the live part of that file (the student screen draws the served future-date chip) stays. `INCOME_DOC_CURRENT_MONTHS` stays (the manual, `incomePanel.ts` and two tests read it).
 
 ### [TD-911] The read-only tick dry run lives only on an unlanded branch - low (record only) - CLOSED (accepted 2026-12-14, owner)
 
