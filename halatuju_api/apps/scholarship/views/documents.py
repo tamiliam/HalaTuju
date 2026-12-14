@@ -18,7 +18,7 @@ from .common import _current_application
 from ..document_replace import (
     SlotBook, earner_tag, keep_count_before_remove, record_upload, replace_refusal, request_code_refusal,
 )
-from .document_lock import compulsory_remove_refusal, documents_locked_refusal, lock_state
+from .document_lock import compulsory_remove_refusal, documents_locked_refusal, lock_state, upload_locked_refusal
 from .document_rules import _BYPASS_JUDGE_TYPES, _is_allowed_upload, RELATIONSHIP_DOC_TYPES
 
 
@@ -35,7 +35,7 @@ class DocumentSignUploadView(APIView):
         serializer = SignUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         doc_type = serializer.validated_data['doc_type']
-        locked = documents_locked_refusal(app, doc_type)
+        locked = upload_locked_refusal(app, doc_type)
         if locked:
             return locked
         # Org-prefixed key (Sprint 4): <org_id>/<app_id>/<doc_type>/<uuid>.
@@ -182,15 +182,16 @@ class DocumentListCreateView(APIView):
         serializer = DocumentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         new_doc_type = serializer.validated_data['doc_type']
-        refusal = documents_locked_refusal(app, new_doc_type) or self._refuse_bad_file(app, serializer.validated_data)
-        if refusal:
-            return refusal
-        serializer.validated_data.pop('replace', False)   # H6: a UI hint only; the server decides what counts
         new_member = serializer.validated_data.get('household_member', '') or ''
         # A reviewer-requested upload carries the officer ResolutionItem code — it makes this
         # document its OWN single-instance slot, so it can't overwrite the student's route doc
         # or another request. '' = the student's own apply-form/route doc (shared slot).
         new_request_code = serializer.validated_data.get('request_code', '') or ''
+        refusal = (upload_locked_refusal(app, new_doc_type, (new_member, new_request_code))
+                   or self._refuse_bad_file(app, serializer.validated_data))
+        if refusal:
+            return refusal
+        serializer.validated_data.pop('replace', False)   # H6: a UI hint only; the server decides what counts
         str_income, new_member = self._earner_tag(app, new_doc_type, new_member, new_request_code)
         if str_income:
             serializer.validated_data['household_member'] = new_member

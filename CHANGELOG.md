@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### feat: a paper we asked for can be uploaded after the interview lock, server part (2026-12-15, branch fix/audit-s2-ask-open, not live)
+
+- After the interview is submitted and until QC decides, a student can upload or replace a paper we asked for: that document type and that family member only. Remove stays locked, and so does every other paper. New module `open_asks.py` lists the asks that open the door (open, and visible to the student); the sign door checks the type, the record door checks the type, the person and the request code. An ask for a family paper that names nobody opens nothing. While a decline is still hidden from the student the answers do not change. The documents list serves `lock.open_asks` (type, person, code); the web does not use it yet. Staff "Allow more uploads" is unchanged. TD-650 and TD-1075 stay open. New debt entry: TD-NEW-open-doc-types-leaks-embargoed-decline.
+
 ### fix: the hourly sweep reads a document's stamp field once, not every hour (2026-12-15, branch fix/reread-loop, not live)
 
 - The sweep marks a document as tried before its paid stamp re-read, but a landed re-read rebuilds `vision_fields` and dropped the mark. For a government payslip, and a known bank's statement in the support-letter slot, `read_approval` returns early and never writes `has_stamp_or_signature`, so the same documents were picked and paid for every hour (about 290 Vision/Gemini calls a day, worked out from the read times, not measured). `_reread` now puts the mark back after a re-read that landed without the stamp field: it refreshes the row, changes only that key, and writes nothing if a newer read lands between that refresh and the save. A failed read is retried as before (72 hours); a document that gets its stamp field is done; a new upload is a new document. `read_approval`, the sweep's filter and the chip rules are unchanged. Tests: `test_reread_once.py` (the real sweep three times; Vision, Gemini and Storage mocked).

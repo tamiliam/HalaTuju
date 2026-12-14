@@ -11984,6 +11984,10 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-wrong-card-replaces-good-ic.) **Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 review round 3; reproduced by test on 07294f5ee and on the branch; older than the branch; not changed).** The mother has a good live IC and an officer asks for a new copy. The student uploads another person's card in her slot (the father's, the student's own or a stranger's). With no other family papers on the case, that card becomes her live IC, the good one is superseded, and the officer's question closes. With a birth certificate and the father's IC on file, a student's or stranger's card still does this; the father's card is moved to the father, which leaves two live father's ICs and the mother with none (her question stays open). A late read of a busy copy gives the same result, except that the father's card is then kept out. Pinned in `tests/test_ic_busy_wrong_card.py`. Not checked: STR route, untagged cards, the student's own slot. **Fix:** a card that does not name the slot's person never supersedes a good live IC and never closes the question; needs an Opus review (identity).
 
+### [TD-NEW-open-doc-types-leaks-embargoed-decline] The late higher-results upload closes on the day QC accepts a decline, before the student is told - low
+
+**Raised 15 Dec 2026 (audit fix sprint 2, part 2.1a; older than the branch; not changed).** `doc_type_open` (`views/document_lock.py`) reads the raw status, so when QC accepts a decline the late higher-results types leave `lock.open_doc_types` and their upload answers `documents_locked`, while the student is still shown her old stage until the email goes. Someone comparing the page before and after could guess. A paper we asked for is not affected (`open_asks.py` answers as before the decline). **Fix:** let that rule read the stage the student is shown, for her doors only, not for staff grants.
+
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
 One line each. These touch neither money nor identity. The entries above carry the full text; they are closed, not forgotten.
