@@ -104,7 +104,7 @@ def test_results_ask_codes_match_their_homes_and_the_web():
     from apps.scholarship import higher_owed, stpm_asks
     assert rule.RESULTS_ASK_CODES == (stpm_asks.GRADES_CODE, stpm_asks.KOKO_CODE,
                                       higher_owed.DECLARE_ASK_CODE)
-    web = (Path(__file__).resolve().parents[4] / 'halatuju-web/src/lib/actionCentre.ts').read_text()
+    web = (Path(__file__).resolve().parents[4] / 'halatuju-web/src/lib/actionCentreTasks.ts').read_text()
     block = re.search(r'const ONBOARDING_ASKS[^{]*\{(.*?)\n\}', web, re.S).group(1)
     assert set(re.findall(r'^\s+(\w+): \{', block, re.M)) == set(rule.RESULTS_ASK_CODES)
 
