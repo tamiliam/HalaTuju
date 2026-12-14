@@ -9,6 +9,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from ..genuineness.bands import keep_stored_authenticity
+from ..pdf_render_reason import PDF_RENDER_BUSY
 from ..read_errors import IC_SECOND_OPINION_ERROR, IC_SECOND_OPINION_UNTIL, is_ai_service_error
 from .names import canonical_name_tokens, name_match, nric_match, same_raw_words
 from .ocr import _doc_usage_ctx
@@ -302,9 +303,11 @@ def run_vision_for_document(doc, *, fresh=False) -> dict:
     prior = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     had_read = not doc.vision_error and (doc.vision_nric or doc.vision_name)
     if had_read and ((second == 'ours' and prior.get('capture') == 'ai')
-                     or (result.get('error') and prior.get(IC_SECOND_OPINION_ERROR))):
+                     or (result.get('error') and prior.get(IC_SECOND_OPINION_ERROR))
+                     or result.get('error') == PDF_RENDER_BUSY):
         # TD-390: a re-run during an outage never replaces a read the second opinion completed, and
         # a re-run of a half-read card that fails at Vision keeps the half it had (and its mark).
+        # Audit fix 1.1b: a re-run our renderer was too busy to draw says nothing about the card, so the read stays.
         logger.warning('run_vision: kept stored IC read for doc %s (re-run failed: %s)',
                        doc.id, second_error or result.get('error'))
         return {'nric': doc.vision_nric, 'name': doc.vision_name, 'address': doc.vision_address,

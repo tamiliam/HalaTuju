@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-13.1'   # Request #90 Sprint 3 (P2f2c): the Income band comes from the card points.
+VERDICT_ENGINE_VERSION = '2026-12-14.1'   # Audit fix 1.1b: a parent IC our renderer was too busy to open is not yet read.
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.

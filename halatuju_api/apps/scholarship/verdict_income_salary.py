@@ -61,7 +61,7 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
                                 chain_verified_earner, earner_monthly_income,
                                 chain_link_status, marker_out_of_place)
     from .income_shown import income_shown
-    from .read_errors import ic_second_opinion_deferred
+    from .read_errors import ic_render_busy, ic_second_opinion_deferred
     evidence = []
     found = {
         'any_financial': False,   # ≥1 member supplied a payslip/EPF (or an ACCEPTED declared income)
@@ -79,8 +79,9 @@ def _salary_member_scan(application, members, student_name, present, rel_docs):
         if ic_doc is None:
             found['ic_missing'].append(m)
             found['all_confirmed'] = False
-        elif not ic_name:           # TD-390: a card our outage left half-read is not "unreadable"
-            found['ic_deferred' if deferred else 'ic_unreadable'].append(m)
+        elif not ic_name:           # TD-390: a card our outage left half-read is not "unreadable"; nor is
+            unread = deferred or ic_render_busy(ic_doc)     # one our renderer was too busy to draw (1.1b)
+            found['ic_deferred' if unread else 'ic_unreadable'].append(m)
             found['all_confirmed'] = False
         else:
             evidence.append(_item('earner_ic_present', member=m, name=ic_name))

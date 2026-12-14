@@ -22,7 +22,7 @@ edge is one-way at import time (the ``verdict_income_salary`` pattern).
 from __future__ import annotations
 
 from . import verdict_engine as _ve
-from .read_errors import ic_second_opinion_deferred
+from .read_errors import ic_render_busy, ic_second_opinion_deferred
 from .verdict_engine import _fact, _income_open_item, _item, _usable_relationship_fields
 
 
@@ -76,7 +76,7 @@ def _earner_ic(application, earner, evidence, gap, review):
     ic_deferred = ic_doc is not None and ic_second_opinion_deferred(ic_doc)   # TD-390
     if ic_doc is None:
         gap.append(_item('earner_ic_missing', members=[earner]))
-    elif not earner_ic_name and ic_deferred:
+    elif not earner_ic_name and (ic_deferred or ic_render_busy(ic_doc)):     # 1.1b: our renderer was busy
         review.append(_item('ic_service_down', members=[earner]))
     elif not earner_ic_name:
         review.append(_item('earner_ic_unreadable', members=[earner]))

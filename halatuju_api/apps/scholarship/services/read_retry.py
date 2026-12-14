@@ -129,8 +129,8 @@ def settle_busy_ics() -> int:
 
     The last word is one UPDATE on the document's own columns, with no join: a read, a marker or a replacement that
     lands after the look is checked again by the database and keeps its row. Any other error, a Google outage above
-    all, is never touched. Nothing else needs a refresh: the card and the blockers are worked out from the row each
-    time they are asked for. Never raises: the sweep must still run."""
+    all, is never touched. The card and the blockers are worked out from the row each time they are asked for; a
+    question the busy upload closed is asked again (`_ask_again`). Never raises: the sweep must still run."""
     try:
         from .decline import CASE_CLOSED_STATES
         busy = (ApplicantDocument.objects
@@ -139,12 +139,35 @@ def settle_busy_ics() -> int:
                 .exclude(read_state='pending'))        # the read queue still owns it
         ids = list(busy.exclude(application__status__in=CASE_CLOSED_STATES).values_list('pk', flat=True))
         settled = busy.filter(pk__in=ids).update(vision_error=PDF_GATE_REFUSED) if ids else 0
+        for doc in ApplicantDocument.objects.filter(pk__in=ids, vision_error=PDF_GATE_REFUSED) if settled else ():
+            _ask_again(doc)
         if settled:
             logger.info('reprocess_unread_ic: %s busy IC(s) settled as refused after the retry window', settled)
         return settled
     except Exception:
         logger.exception('settling busy ICs failed; the sweep continues')
         return 0
+
+
+def _ask_again(doc):
+    """Audit fix 1.1b: a busy IC is taken as the answer to an open question, because we could not judge it. Once it is
+    judged, and is not good enough by the upload door's own rule, the student is asked again, or she would hold a red
+    IC with nothing to do: the officer's question THIS file closed, while an officer may still ask, and the system's
+    own ticket by the rule of a removed document (Completed stage only). Never raises."""
+    try:
+        from ..resolution import after_document_deleted, doc_match_verdict
+        from .query_emails import bump_query_notify_on_new_item
+        from .querying import officer_queries_allowed
+        app = doc.application
+        if doc.superseded_at is not None or doc_match_verdict(doc) in ('ok', 'pending'):
+            return
+        if officer_queries_allowed(app) and app.resolution_items.filter(
+                source='officer', status='resolved', resolved_by='student', resolution_doc=doc).update(
+                status='open', resolved_by='', resolved_at=None, resolution_doc=None):
+            bump_query_notify_on_new_item(app)
+        after_document_deleted(app, doc.doc_type)
+    except Exception:
+        logger.exception('asking again for IC %s failed; the sweep continues', doc.pk)
 
 
 def _kept_out_documents(errs, now, limit):
@@ -320,6 +343,8 @@ def _reread_ic(doc):
         unmark('reprocess_failed')
         raise
     unmark(before)
+    if before == PDF_RENDER_BUSY and doc.vision_error != PDF_RENDER_BUSY:
+        _ask_again(doc)
     vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     return vf.get(IC_SECOND_OPINION_ERROR) or result.get('error') or ''
 

@@ -11,7 +11,7 @@ failure that IS about the file (no text on it, a corrupt image, a fetch of a mis
 Imports nothing from the app but the closed codes of `pdf_render_reason` (itself a leaf), so `vision` (which must not import `services`) and `services` can
 both read it.
 """
-from .pdf_render_reason import PDF_GATE_REFUSED, PDF_PASSWORD
+from .pdf_render_reason import PDF_GATE_REFUSED, PDF_PASSWORD, PDF_RENDER_BUSY
 
 #: The stored error strings that mean OUR side of a read failed — no key, no client library, every
 #: model in the cascade refused, our own hourly throttle deferred the read, or Google Vision OCR
@@ -144,6 +144,14 @@ def ic_second_opinion_deferred(doc) -> bool:
         return False
     until = vf.get(IC_SECOND_OPINION_UNTIL)
     return isinstance(until, (int, float)) and until > timezone.now().timestamp()
+
+
+def ic_render_busy(doc) -> bool:
+    """True when this IC is not yet read because OUR PDF renderer was too busy to draw it (audit fix 1.1b). The
+    income verdicts say "our check is not finished" for it, never "unreadable, send another". It proves nothing:
+    the row holds no name and no number. The wait ends by itself, since the hourly sweep reads the card again or
+    settles the row as `PDF_GATE_REFUSED` (`read_retry.settle_busy_ics`)."""
+    return (getattr(doc, 'vision_error', '') or '') == PDF_RENDER_BUSY
 
 
 #: The hourly sweep's window on a deferred read (`services.read_retry`): epoch seconds, stamped on the row
