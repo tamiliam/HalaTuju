@@ -215,6 +215,18 @@ def _tag_guard_member(app, doc):
     return derived if derived and derived != tag else ''
 
 
+def _link_busy_copy(doc, live):
+    """Audit fix 1.1b: an IC sent with no member, which our renderer was too busy to open, has just been filed under
+    the STR earner and kept out by that person's older card. The upload door saw an empty slot, so the copy names no
+    card; the hourly sweep reads again or settles only a copy that does (``read_retry._kept_out_busy_ics``). With the
+    link, the student's Remove of the live card takes this copy too, as it does for one sent with the member."""
+    from .read_errors import ic_render_busy
+    if (doc.doc_type in ('ic', 'parent_ic') and ic_render_busy(doc) and doc.superseded_by_id is None
+            and live.id < doc.id):
+        doc.superseded_by = live
+        doc.save(update_fields=['superseded_by'])
+
+
 def judge(app, doc, *, staged, stale_ids, existing_live):
     """Decide the slot of a document that HAS been read: the tag guard, JUDGE → PROMOTE, the dedupe,
     the resolution sync, the offer autofill and the re-ask notes. Returns the upload's response body."""
@@ -293,6 +305,7 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
                 _align_name_after_promotion(doc)
         else:
             kept_previous = True
+            _link_busy_copy(doc, existing_live)
             # Circuit-breaker: don't trap a student forever on an unsatisfiable read. After K
             # not-usable attempts, flag the open request for the officer (the existing best doc
             # stays live — a HOLD for human review, never an auto-resolve).
