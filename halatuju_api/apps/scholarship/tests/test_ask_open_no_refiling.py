@@ -1,7 +1,8 @@
 """After the interview lock a paper we asked for stays where it was sent (audit fix 2.1a): the reader
 does not file it under another person or another document type, so it can never replace a good paper
-nobody asked about. It is marked, reads as a mismatch, and the ask stays open. Before the lock it is
-moved as before. All reads are mocked; the people and numbers are made up.
+nobody asked about. It is marked, reads as a mismatch, and the ask stays open. One exception: an EPF
+sent for an income proof ask, which offers "a payslip or an EPF". Before the lock it is moved as before.
+All reads are mocked; the people and numbers are made up.
 """
 from unittest.mock import patch
 
@@ -23,6 +24,16 @@ def _slip(name, nric='', net='2500'):
     month = timezone.now().strftime('%m/%Y')
     return {'fields': {'name': name, 'nric': nric, 'net_income': net, 'gross_income': net, 'month': month,
                        'period': month}, 'student_verdict': 'ok', 'error': ''}
+
+
+def _epf(name, nric='', *, share='3300', verdict='ok'):
+    """An EPF statement's read: ``share`` is the year's employee total, '' when no figure could be read."""
+    return {'fields': {'name': name, 'nric': nric, 'employee_contribution_total': share, 'months_counted': '12'},
+            'student_verdict': verdict, 'error': ''}
+
+
+def _lock_now(app):
+    return lambda: ScholarshipApplication.objects.filter(pk=app.pk).update(status='interviewed')
 
 
 class NoRefilingBase(AskOpenAfterLockBase):
@@ -143,18 +154,143 @@ class TestAnotherTypeOfPaper(NoRefilingBase):
         self.assertLive(epf_same_ask)
 
 
+class TestAnEpfAnswersTheIncomeProofAsk(NoRefilingBase):
+    """The income proof ask says "a payslip or an EPF statement": an EPF sent for it goes to that person's
+    EPF slot, where the usual promotion guard decides. Every other ask holds it, as above."""
+
+    def _proof_ask(self, app, member='father'):
+        return self._ask(app, 'salary_slip', member, source='check2', code=f'{member}_income_proof_missing')
+
+    def _send_epf(self, app, client, member, vf, code='', **kw):
+        return self._send(app, client, 'salary_slip', member, code, vf, text=_EPF_TEXT, **kw)
+
+    def assertMovedAndSettled(self, app, doc, answer, ask):
+        self.assertEqual((doc.doc_type, doc.household_member), ('epf', 'father'))
+        self.assertLive(doc)
+        self.assertEqual((answer['match_verdict'], answer['kept_previous']), ('ok', False))
+        sync_check2_queries(ScholarshipApplication.objects.get(pk=app.pk))
+        ask.refresh_from_db()
+        self.assertEqual(ask.status, 'resolved')
+
+    def test_e1_his_epf_goes_to_his_epf_slot_and_settles_the_ask(self):
+        app, client = self._household()
+        ask = self._proof_ask(app)
+        doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC))
+        self.assertMovedAndSettled(app, doc, answer, ask)
+
+    def test_e1b_his_live_payslip_is_not_replaced_by_the_epf(self):
+        app, client = self._household()
+        ask = self._proof_ask(app)
+        slip = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC))
+        doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC))
+        self.assertMovedAndSettled(app, doc, answer, ask)
+        self.assertLive(slip)
+
+    def test_e2_another_persons_epf_is_held(self):
+        for label, vf in (('the mother, by number', _epf('', MOTHER_NRIC)), ('the mother, by name', _epf(MOTHER)),
+                          ('a stranger', _epf('Suresh A/L Manickam', '020202-10-5333'))):
+            with self.subTest(label):
+                app, client = self._household()
+                ask = self._proof_ask(app)
+                live = [self._live(app, 'epf', 'mother', _epf(MOTHER, MOTHER_NRIC)),
+                        self._live(app, 'salary_slip', 'mother', _slip(MOTHER, MOTHER_NRIC)),
+                        self._live(app, 'epf', 'father', _epf(FATHER, FATHER_NRIC, share=''))]
+                doc, answer = self._send_epf(app, client, 'father', vf)
+                self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+                self.assertTrue(doc.read_plan['refile_refused'])
+                for paper in live:
+                    self.assertLive(paper)
+                sync_check2_queries(ScholarshipApplication.objects.get(pk=app.pk))
+                ask.refresh_from_db()
+                self.assertEqual(ask.status, 'open')
+
+    def test_e2b_a_strangers_epf_is_held_when_his_epf_slot_is_empty(self):
+        app, client = self._household()
+        ask = self._proof_ask(app)
+        doc, answer = self._send_epf(app, client, 'father', _epf('Suresh A/L Manickam', '020202-10-5333'))
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+
+    def test_e3_an_epf_for_any_other_ask_is_held(self):
+        for source, ask_code, sent_code in (('officer', 'officer_1', 'officer_1'), ('check2', 'income_doc_stale', '')):
+            with self.subTest(ask_code):
+                app, client = self._household()
+                ask = self._ask(app, 'salary_slip', 'father', source=source, code=ask_code)
+                doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC), sent_code)
+                self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+
+    def test_e3b_the_proof_ask_of_one_person_does_not_move_anothers_epf(self):
+        app, client = self._household()
+        self._proof_ask(app, 'father')
+        ask = self._ask(app, 'salary_slip', 'mother', source='check2', code='income_doc_stale')
+        hers = self._live(app, 'epf', 'mother', _epf(MOTHER, MOTHER_NRIC))
+        doc, answer = self._send_epf(app, client, 'mother', _epf(MOTHER, MOTHER_NRIC))
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'mother')
+        self.assertLive(hers)
+
+    def test_e3c_an_epf_sent_for_the_officers_ask_is_held_beside_an_open_proof_ask(self):
+        app, client = self._household()
+        self._proof_ask(app)
+        ask = self._ask(app, 'salary_slip', 'father')
+        doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC), 'officer_1')
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+
+    def test_e4_a_good_epf_replaces_his_live_one_without_a_figure(self):
+        for request_code in ('', 'officer_3'):
+            with self.subTest(request_code=request_code):
+                app, client = self._household()
+                ask = self._proof_ask(app)
+                old = self._live(app, 'epf', 'father', _epf(FATHER, FATHER_NRIC, share=''),
+                                 request_code=request_code)
+                doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC))
+                self.assertMovedAndSettled(app, doc, answer, ask)
+                self.assertEqual(ApplicantDocument.objects.get(pk=old.pk).superseded_by_id, doc.id)
+
+    def test_e5_an_unreadable_epf_does_not_replace_his_live_one(self):
+        for request_code in ('', 'officer_3'):
+            with self.subTest(request_code=request_code):
+                app, client = self._household()
+                ask = self._proof_ask(app)
+                live = self._live(app, 'epf', 'father', _epf(FATHER, FATHER_NRIC, share=''),
+                                  request_code=request_code)
+                doc, answer = self._send_epf(app, client, 'father', _epf('', verdict='unreadable', share=''))
+                self.assertLive(live)
+                self.assertIsNotNone(doc.superseded_at)
+                self.assertEqual((doc.doc_type, doc.superseded_by_id), ('epf', live.id))
+                self.assertEqual((answer['match_verdict'], answer['kept_previous']), ('unreadable', True))
+                again = client.post(f'{DOCS}{doc.id}/read/').json()    # a second call answers the same
+                self.assertEqual((again['match_verdict'], again['kept_previous']), ('unreadable', True))
+                ask.refresh_from_db()
+                self.assertEqual(ask.status, 'open')
+
+    def test_e6_the_lock_falls_during_the_read(self):
+        app, client = self._household('interviewing')
+        ask = self._proof_ask(app)
+        slip = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC))
+        doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC), during=_lock_now(app))
+        self.assertMovedAndSettled(app, doc, answer, ask)
+        self.assertLive(slip)
+
+    def test_e6b_the_ask_closes_during_the_read(self):
+        app, client = self._household()
+        ask = self._proof_ask(app)
+
+        def _close():
+            ask.status = 'resolved'
+            ask.save(update_fields=['status'])
+
+        doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC), during=_close)
+        self.assertMovedAndSettled(app, doc, answer, ask)
+
+
 class TestTheLockFallsDuringTheRead(NoRefilingBase):
     """Sent and started before the lock, judged after it: nothing moves."""
-
-    def _lock_now(self, app):
-        return lambda: ScholarshipApplication.objects.filter(pk=app.pk).update(status='interviewed')
 
     def test_the_person_stays(self):
         app, client = self._household('interviewing')
         ask = self._ask(app, 'salary_slip', 'father')
         hers = self._live(app, 'salary_slip', 'mother', _slip(MOTHER, MOTHER_NRIC), request_code='officer_1')
         doc, answer = self._send(app, client, 'salary_slip', 'father', 'officer_1', _slip(MOTHER, MOTHER_NRIC),
-                                 during=self._lock_now(app))
+                                 during=_lock_now(app))
         self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
         self.assertLive(hers)
 
@@ -163,7 +299,7 @@ class TestTheLockFallsDuringTheRead(NoRefilingBase):
         ask = self._ask(app, 'salary_slip', 'mother')
         epf = self._live(app, 'epf', 'mother', _slip(MOTHER, MOTHER_NRIC), request_code='officer_1')
         doc, answer = self._send(app, client, 'salary_slip', 'mother', 'officer_1', _slip(MOTHER, MOTHER_NRIC),
-                                 text=_EPF_TEXT, during=self._lock_now(app))
+                                 text=_EPF_TEXT, during=_lock_now(app))
         self.assertKeptOut(doc, answer, ask, 'salary_slip', 'mother')
         self.assertLive(epf)
 

@@ -8,6 +8,10 @@ gives it a slot, so the live paper and the ask both stay.
 
 A paper sent with NO person may still be given one when it is an STR: an STR may be asked for without naming
 anybody (`open_asks._ONE_PERSON_TYPES`), so writing the recipient's name on it is not a move.
+
+An EPF sent in the payslip slot may still go to the EPF slot of the SAME person when it answers that person's
+income proof ask, whose words offer "a payslip or an EPF statement" (``epf_asked``). The upload's read alone
+does this (``upload_read.read_and_judge``); it then judges the paper against that person's live EPF.
 """
 import logging
 
@@ -33,6 +37,18 @@ def closed(doc):
 def may_take_member(doc):
     """May the reader write the person it read on this paper? Asked only when it wants to."""
     return (doc.doc_type == 'str' and not (doc.household_member or '').strip()) or not closed(doc)
+
+
+def epf_asked(app, doc):
+    """Is this payslip-slot upload for an open income proof ask that names exactly its person? A paper sent
+    for an officer's request (``request_code``) answers that request, which asked for one type."""
+    from .check2_specs import _MEMBER_PROOF_CODE
+    from .open_asks import open_asks
+    member = (doc.household_member or '').strip()
+    if doc.doc_type != 'salary_slip' or not member or doc.request_code:
+        return False
+    return any(ask['code'] in _MEMBER_PROOF_CODE.values() and ask['household_member'] == member
+               for ask in open_asks(app))
 
 
 def mark(doc):

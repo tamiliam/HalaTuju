@@ -81,15 +81,38 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
     helpers gained their ``views.`` prefix. A2.8a (TD-393): split, moves only, into the read
     (``_read_copy``) and the judging (``judge``), so the hourly sweep can judge a copy it re-read."""
     sent_as = doc.doc_type
-    _read_copy(app, doc)
-    if doc.doc_type != sent_as and refile_lock.closed(doc):   # the lock fell after the read re-typed it
-        doc.doc_type = sent_as
-        doc.save(update_fields=['doc_type'])
-        refile_lock.mark(doc)
+    epf_asked = refile_lock.epf_asked(app, doc)        # asked before the read: the ask may close during it
+    _read_copy(app, doc, epf_asked=epf_asked)
+    if doc.doc_type != sent_as and refile_lock.closed(doc):   # the lock may have fallen after the read re-typed it
+        if epf_asked and not _another_persons(app, doc):
+            stale_ids, existing_live = _against_the_live_epf(doc)
+        else:
+            doc.doc_type = sent_as
+            doc.save(update_fields=['doc_type'])
+            refile_lock.mark(doc)
     return judge(app, doc, staged=staged, stale_ids=stale_ids, existing_live=existing_live)
 
 
-def _read_copy(app, doc):
+def _another_persons(app, doc):
+    """The read says this EPF is another family member's (the tag guard) or a stranger's (a person clash)."""
+    from .resolution import doc_match_verdict
+    return bool(_tag_guard_member(app, doc)) or doc_match_verdict(doc) == 'mismatch'
+
+
+def _against_the_live_epf(doc):
+    """``(stale_ids, existing_live)`` for an EPF that moved from the payslip slot after the interview lock: the
+    person's live EPFs, whatever request they answered (``dedupe_income_proof`` keeps one), never the payslips the
+    upload door saw. Stored on the row too: the hourly sweep and ``answer_for`` read them from there."""
+    stale_ids, live = _slot_now(doc, ApplicantDocument.objects.filter(
+        application_id=doc.application_id, doc_type='epf', household_member=doc.household_member,
+        superseded_at__isnull=True).exclude(id=doc.id).values_list('id', flat=True))
+    doc.superseded_by = live
+    doc.read_plan = {**(doc.read_plan or {}), 'stale_ids': stale_ids, 'existing_live': live.id if live else None}
+    doc.save(update_fields=['superseded_by', 'read_plan'])
+    return stale_ids, live
+
+
+def _read_copy(app, doc, *, epf_asked=False):
     """The upload's reads: the HEIC fix, then the IC / supporting-document / text read by type."""
     from django.conf import settings as _settings
     from .views import (BILL_DOC_TYPES, SUPPORTING_NAME_CHECK_TYPES, TEXT_READ_DOC_TYPES,
@@ -128,7 +151,7 @@ def _read_copy(app, doc):
         # The engine already accepts EITHER doc as income evidence (_parent_has_income_evidence
         # checks salary_slip OR epf). The ONLY broken link was the slot. So: file it where it
         # belongs, keep the member tag, and everything downstream resolves itself.
-        _resloted = _reslot_income_doc(doc, ocr)
+        _resloted = _reslot_income_doc(doc, ocr, epf_asked=epf_asked)
         if _resloted:
             check_address = doc.doc_type in BILL_DOC_TYPES
         match = _vision.run_vision_match_for_document(
