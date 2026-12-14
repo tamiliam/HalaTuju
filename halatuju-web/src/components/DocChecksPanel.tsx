@@ -183,6 +183,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
   const { t, locale } = useT()
   const p = P
   const read = formatReadTime(checks.readAt, { full: true, locale })
+  const typeRed = checks.chips.some((x) => (x.key === 'type' || x.key === 'wrongType') && x.state === 'red')
   const up = formatReadTime(checks.uploadedAt, { full: true, locale })
   return (
     <aside className="w-full shrink-0 overflow-auto border-t border-ground-100 bg-ground-0 p-4 max-md:max-h-[40dvh] md:w-72 md:border-l md:border-t-0"
@@ -200,7 +201,7 @@ export default function DocChecksPanel({ checks }: { checks: DocChecks }) {
       ) : (
         <ul className="mt-3 space-y-2">
           {checks.chips.map((c, i) => {
-            const word = reasonKeyFor(checks.docType, c.key, c.state, c.reason)
+            const word = reasonKeyFor(checks.docType, c.key, c.state, c.reason, typeRed)
             // Request #90: a red Subjects / Results / CGPA mismatch says what differs, from the served lists.
             const detail = c.state === 'red' && c.reason === 'mismatch' && checks.academic ? mismatchNote(checks.academic.doc, c.key, t) : null
             const note = c.state === 'green' && c.note ? NOTE_WORDS[c.reason] : undefined

@@ -13,6 +13,9 @@ import type { AdminScholarshipDetail } from '@/lib/admin-api'
 import en from '@/messages/en.json'
 import { mismatchNote } from '@/lib/academicChecks'
 import { reasonKeyFor } from '@/lib/reasonWords'
+import baseline from '@/lib/__tests__/reasonWordsBaseline.json'
+import ms from '@/messages/ms.json'
+import ta from '@/messages/ta.json'
 
 const t = (key: string, params?: Record<string, string>) => {
   const v = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en)
@@ -132,7 +135,7 @@ describe('red notes for the other mismatches never print an IC number', () => {
   test('the name sentences say which two things disagree', () => {
     expect(t(reasonKeyFor('ic', 'name', 'red', 'mismatch') as string)).toBe('The name on the IC differs from the name the student entered.')
     expect(t(reasonKeyFor('ic', 'ic_no', 'red', 'mismatch') as string)).toBe('The IC No on the card differs from the IC No the student entered.')
-    expect(t(reasonKeyFor('birth_certificate', 'mother', 'red', 'mismatch') as string)).toBe("The mother's name on the certificate differs from the one on her IC.")
+    expect(t(reasonKeyFor('birth_certificate', 'mother', 'red', 'mismatch') as string)).toBe('The mother on the certificate does not match her IC.')
   })
 })
 
@@ -144,5 +147,45 @@ describe('other states are left alone', () => {
   })
   test('an amber results mismatch keeps its old word', () => {
     expect(reasonKeyFor('results_slip', 'results', 'amber', 'mismatch')).toBe('admin.scholarship.docsDrawer.reason.acadMismatch')
+  })
+})
+
+describe('review round 1', () => {
+  const RULE = "This result does not meet the gift's results rule."
+  test('a red Results or CGPA chip that is not a wrong document says the rule, one sentence for both', () => {
+    for (const reason of ['not_compared', 'not_spm', 'match', 'partial']) {
+      expect(t(reasonKeyFor('results_slip', 'results', 'red', reason, false) as string)).toBe(RULE)
+      expect(t(reasonKeyFor('higher_results', 'cgpa', 'red', reason, false) as string)).toBe(RULE)
+    }
+    expect(t(reasonKeyFor('results_slip', 'results', 'red', 'not_compared') as string)).toBe(RULE)
+  })
+  test('a red Results chip capped by a red Type says wrong document; with the Type not red it does not', () => {
+    expect(reasonKeyFor('results_slip', 'results', 'red', 'not_results_slip', true)).toBe('admin.scholarship.docsDrawer.reason.acadCapped')
+    expect(t(reasonKeyFor('results_slip', 'results', 'red', 'not_results_slip', false) as string)).toBe(RULE)
+  })
+  test('in the panel, a red CGPA with a green Type and not_spm says the rule', () => {
+    expect(reasons(higher([chip('type', 'green', 'match'), chip('cgpa', 'red', 'not_spm')]))).toEqual([RULE])
+  })
+  test('the new sentences', () => {
+    const w = (d: string, k: string) => t(reasonKeyFor(d, k, 'red', 'mismatch') as string)
+    expect(w('parent_ic', 'relationship')).toBe("The father's name in the student's name does not match this IC.")
+    expect(w('birth_certificate', 'father')).toBe("The father's name on the certificate differs from the father's name in the student's name.")
+    expect(w('birth_certificate', 'child')).toBe('The child on the certificate does not match the student.')
+    expect(w('birth_certificate', 'relationship')).toBe("This paper does not match the student's IC or the earner's IC.")
+    expect(t(reasonKeyFor('water_bill', 'type', 'red', 'not_document') as string)).toBe('Not the document asked for.')
+  })
+  test('every amber and grey word is the same as at e2c20095f (key, English, Malay, Tamil)', () => {
+    const locales: Record<string, unknown> = { en, ms, ta }
+    const look = (l: string, k: string) => k.split('.').reduce<unknown>((o, x) => (o as Record<string, unknown> | undefined)?.[x], locales[l])
+    for (const [doc, words] of Object.entries(baseline.words as Record<string, Record<string, string>>)) {
+      for (const [ck, key] of Object.entries(words)) {
+        const [chipKey, ...rest] = ck.split('.')
+        expect(reasonKeyFor(doc, chipKey, 'amber', rest.join('.'))).toBe(key)
+        expect(reasonKeyFor(doc, chipKey, 'grey', rest.join('.'))).toBeUndefined()
+      }
+    }
+    for (const l of ['en', 'ms', 'ta']) {
+      for (const [k, text] of Object.entries((baseline.texts as Record<string, Record<string, string>>)[l])) expect([l, k, look(l, k)]).toEqual([l, k, text])
+    }
   })
 })

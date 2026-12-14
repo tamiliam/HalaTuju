@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 ### feat: request #90, every red chip in the opened document says what is wrong (2026-12-14, web only, branch feat/req90-rednotes)
 
 - Admin case page, opened document, Checks panel: a red Subjects or Results chip names the subjects or grades that differ, a red CGPA chip gives both figures, a red Name, IC No or relationship chip says which two things disagree (never an IC number), and a red chip with no other text gets a last-resort line, so none is bare. Words only: no colour, weight, badge, band or API change; amber, grey and green chips are as before; the reasons still show only inside the opened document, never in the drawer rows.
-- Officer-only keys under admin.scholarship.docsDrawer.reason (en, ms, ta); the student screens use other keys and do not change. relMismatch reworded. New tests: redReasonNotes.test.tsx and a guard (redReasonGuard.test.ts) that fails if any red reason the server can send has no text.
+- Officer-only keys under admin.scholarship.docsDrawer.reason (en, ms, ta); the student screens use other keys and do not change. The shared relMismatch is back to its old text (amber chips use it); red chips have their own keys. Review round 1: a red Results or CGPA chip says one sentence about the results rule unless the Type chip is red; the parent IC, father, child, mother and guardian sentences say what the server compares. A baseline fixture proves every amber and grey word equals e2c20095f. New tests: redReasonNotes.test.tsx and a guard (redReasonGuard.test.ts) that fails if any red reason the server can send has no text.
 
 ### release: request #90 Sprint 3, the new Income card, live (2026-12-14, owner exception to the release windows)
 

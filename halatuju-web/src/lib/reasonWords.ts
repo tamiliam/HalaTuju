@@ -237,26 +237,34 @@ const RED_WORDS_BY_DOC: Record<string, Record<string, string>> = {
 }
 
 /** A results or CGPA chip is red under the Academic card's colours when the document breaks the gift's results rule,
- *  and then keeps the engine's own reason (match, partial ...); only a mismatch or an unreadable one has its own words. */
-const RULE_RED: Record<string, string> = { results: `${R}ruleResults`, cgpa: `${R}ruleCgpa` }
+ *  and then keeps the engine's own reason (match, partial, not_compared ...); only a mismatch or an unreadable one has
+ *  its own words. One sentence for both chips: the card cannot say which of the two broke the rule. */
+const RULE_KEYS = ['results', 'cgpa']
+const RULE_WORD = `${R}ruleResult`
 const RESULTS_DOCS = ['results_slip', 'higher_results']
+/** `not_*` words that are not "this is the wrong document" (a comparison not made, a value not read or not found). */
+const NOT_WRONG_DOC = ['not_compared', 'not_spm', 'not_readable', 'not_found']
 const TYPE_NOT: Record<string, string> = { not_stpm_result: 'typeNotStpm', not_matric_result: 'typeNotMatric',
   not_document: 'typeNotDocument', not_official_copy: 'typeNotOfficial' }
 
 /** The word of a RED chip from the tables and the structure of the served reason; undefined when neither has one.
  *  A red Type `not_<doc>` says what is wrong with the document; any other chip capped by it says "Not checked:
- *  wrong document" (the cap carries the Type's reason). */
-export function structuredRedWord(docType: string | undefined, key: string, reason: string): string | undefined {
+ *  wrong document" (the cap carries the Type's reason). `typeRed` = the document's Type chip is red (when known):
+ *  a red Results or CGPA chip with the Type not red is the results rule, never "wrong document". */
+export function structuredRedWord(docType: string | undefined, key: string, reason: string, typeRed?: boolean): string | undefined {
   const own = (docType && RED_WORDS_BY_DOC[docType]) || {}
-  if (docType && RESULTS_DOCS.includes(docType) && RULE_RED[key] && reason !== 'mismatch' && reason !== 'unreadable'
-    && !reason.startsWith('not_') && reason !== 'higher_kind') return RULE_RED[key]
+  if (docType && RESULTS_DOCS.includes(docType) && RULE_KEYS.includes(key) && reason !== 'mismatch' && reason !== 'unreadable'
+    && reason !== 'higher_kind') {
+    const capped = reason.startsWith('not_') && !NOT_WRONG_DOC.includes(reason) && typeRed !== false
+    return capped ? `${R}acadCapped` : RULE_WORD
+  }
   const w = own[`${key}.${reason}`] ?? reasonWordsFor(docType)[`${key}.${reason}`]
   if (w) return w
-  if (reason.startsWith('not_') && reason !== 'not_readable' && reason !== 'not_found') {
+  if (reason.startsWith('not_') && !NOT_WRONG_DOC.includes(reason)) {
     if (key !== 'type' && key !== 'wrongType') return `${R}acadCapped`
     return `${R}${TYPE_NOT[reason] ?? 'typeNotRight'}`
   }
-  if (reason === 'rule_not_met') return RULE_RED[key] ?? (key === 'pathway' ? `${R}rulePathway` : undefined)
+  if (reason === 'rule_not_met') return key === 'pathway' ? `${R}rulePathway` : undefined
   return undefined
 }
 
@@ -269,8 +277,8 @@ export function lastResortWord(reason: string): string {
 
 /** The i18n key of the reason line under a chip, or undefined for none. A red chip always has one. Amber chips use
  *  the tables as before; grey and green chips have no reason line (a green one's note is `NOTE_WORDS`). */
-export function reasonKeyFor(docType: string | undefined, key: string, state: string, reason: string | undefined): string | undefined {
+export function reasonKeyFor(docType: string | undefined, key: string, state: string, reason: string | undefined, typeRed?: boolean): string | undefined {
   const why = reason ?? ''
-  if (state === 'red') return structuredRedWord(docType, key, why) ?? lastResortWord(why)
+  if (state === 'red') return structuredRedWord(docType, key, why, typeRed) ?? lastResortWord(why)
   return state === 'amber' ? reasonWordsFor(docType)[`${key}.${why}`] : undefined
 }
