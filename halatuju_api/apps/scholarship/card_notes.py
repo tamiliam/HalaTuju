@@ -144,6 +144,68 @@ def _unscored_route(answer) -> dict:
     return {'kind': 'str', 'entries': [{'track': 'str', 'doc': 'str', 'member': earner, 'missing': True}]}
 
 
+def _sum_unread(entry) -> bool:
+    """Is this the Within limit entry, red because an amount the sum needs was not read?"""
+    return entry['track'] == 'within_limit' and bool(entry.get('unread')) and any(
+        i['reason'] == 'unreadable' for i in entry_found(entry, card_points_income))
+
+
+def _entry_of(u, entries) -> dict:
+    return next((e for e in entries if (e.get('doc'), e.get('member')) == (u['doc'], u['member'])), {})
+
+
+def _still_read(u, entries) -> bool:
+    """Is this paper still being read? The note says so itself (``waiting``): it is not one nobody could read."""
+    entry = _entry_of(u, entries)
+    return bool(entry) and card_points_income.entry_waiting(entry)
+
+
+def _sum_items(entry, entries, mute) -> list:
+    """The "cannot be added up" item, written from what is true of each paper: one ``no_amount`` item per person
+    whose paper was read without an amount, and one 'unreadable' item when some paper cannot be read. A missing
+    paper has its own item already; when nothing else is wrong the reason is ''. The first item carries the
+    points, the others cost 0."""
+    item = entry_found(entry, card_points_income)[0]
+    out, unreadable = [], False
+    for u in entry['unread']:
+        paper = _entry_of(u, entries)
+        if (u['doc'], u['member']) in mute:
+            out.append(dict(item, reason=NO_AMOUNT, member=u['member']))
+        elif not _still_read(u, entries) and (not paper.get('missing') or paper.get('unreadable')):
+            unreadable = True
+    if unreadable:
+        out.append(item)
+    return [dict(i, points=0 if n else item['points']) for n, i in enumerate(out or [dict(item, reason='')])]
+
+
+def _letter_items(items, *, said) -> list:
+    """The items of a letter in the payslip slot, read without an amount: never called a payslip, and no Date (it
+    has no pay month). When the sum's item does not say "no monthly amount" (``said``), the Date item says it."""
+    out = []
+    for i in items:
+        if i['chip'] != 'date':
+            out.append(dict(i, doc='income_support_doc'))
+        elif not said:
+            out.append(dict(i, doc='within_limit', track='within_limit', chip='withinLimit', state='red',
+                            reason=NO_AMOUNT))
+    return out
+
+
+def _second_papers(routes, scored, mute) -> list:
+    """The other income paper of a person whose paper shows no amount, when nobody could read it: the card is
+    scored on the better one, so this item costs 0."""
+    people = {e.get('member') for e in scored if (e.get('doc'), e.get('member')) in mute}
+    on_card = {(e.get('doc'), e.get('member')) for e in scored}
+    out = {}
+    for choice in (c for r in routes or () if r for e in r.get('entries') or () for c in e.get('any_of') or ()):
+        paper = (choice.get('doc'), choice.get('member'))
+        items = entry_found(choice, card_points_income) if paper[1] in people and paper not in on_card else ()
+        if items and _action(items) == CLEARER:
+            out[paper] = {'doc': paper[0], 'track': choice['track'], 'chip': None, 'state': 'unreadable',
+                          'reason': 'unreadable', 'points': 0, 'member': paper[1]}
+    return list(out.values())
+
+
 def income_note(score, routes, *, submitted, answer=('', ''), papers=None) -> dict | None:
     """The Income card's note row (officer only), or None for a Certain card. Same shape as ``card_note``;
     an item and a needed line also name the earner (``member``). ``route`` '' = the income question is not
@@ -153,45 +215,42 @@ def income_note(score, routes, *, submitted, answer=('', ''), papers=None) -> di
         return None
     route = income_route(routes) or _unscored_route(answer)
     ruled = score.get('band') == RULE_NOT_MET
+    papers = papers or {}
+    mute = {paper for paper, (no_amount, _letter) in papers.items() if no_amount}   # read, no monthly amount
+    letters = {paper for paper in mute if paper[0] == 'salary_slip' and papers[paper][1]}
     found, needed = [], []
 
-    def words(doc, member):
-        return (papers or {}).get((doc, member), (False, False))
-
     def need(doc, action, member):
+        line = dict({'doc': doc, 'action': action}, **({'member': member} if member else {}))
         named = next((n for n in needed if n['doc'] == doc and n.get('member') == member), None)
-        if named is not None:
-            if action == SHOW_AMOUNT:       # says more than "check this paper": it takes that line's place
-                named['action'] = action
-        else:
-            needed.append(dict({'doc': doc, 'action': action}, **({'member': member} if member else {})))
+        if named is None or (action == SHOW_AMOUNT and doc == 'income_support_doc' and named != line):
+            needed.append(line)             # a letter keeps both lines: get it approved, and show the amount
+        elif action == SHOW_AMOUNT:         # says more than "check this paper": it takes that line's place
+            named['action'] = action
 
-    found_of, no_amount = [], set()     # ``no_amount``: the papers the ``no_amount`` item speaks for
+    summed = {(u['doc'], u['member']) for e in route['entries'] if _sum_unread(e) for u in e.get('unread') or ()}
     for entry in route['entries']:
-        items = entry_found(entry, card_points_income)
-        unread = entry.get('unread') or ()      # the documents whose amount the sum needs
-        if unread and all(words(u['doc'], u['member'])[0] for u in unread):
-            items = [dict(i, reason=NO_AMOUNT) if i['reason'] == 'unreadable' else i for i in items]
-            if any(i['reason'] == NO_AMOUNT for i in items):
-                no_amount = {(u['doc'], u['member']) for u in unread}
-        found_of.append((entry, unread, items))
-    for entry, unread, items in found_of:
-        slip = ('salary_slip', entry.get('member'))
-        if entry.get('doc') == 'salary_slip' and slip in no_amount and words(*slip)[1]:
-            # A declaration is no payslip: no pay month. Only when the note says what is wrong with it instead.
-            items = [i for i in items if i['chip'] != 'date']
+        member, paper = entry.get('member'), (entry.get('doc'), entry.get('member'))
+        items = _sum_items(entry, route['entries'], mute) if _sum_unread(entry) else (
+            entry_found(entry, card_points_income))
+        if paper in letters:
+            items = _letter_items(items, said=paper in summed)
         found += items
-        if not items:
-            continue
-        if entry['track'] != 'within_limit':
-            need(items[0]['doc'], _action(items), entry.get('member'))
-        elif not ruled:
-            for u in unread:
-                need(u['doc'], SHOW_AMOUNT if words(u['doc'], u['member'])[0] else CLEARER, u['member'])
+        own = [i for i in items if i['chip'] != 'withinLimit']
+        if own:
+            need(own[0]['doc'], _action(own), member)
+        if paper in letters and paper not in summed and not ruled and len(own) < len(items):
+            need('salary_slip', SHOW_AMOUNT, member)
+        if entry['track'] == 'within_limit' and items and not ruled:
+            for u in entry.get('unread') or ():
+                if not _still_read(u, route['entries']):
+                    need(u['doc'], SHOW_AMOUNT if (u['doc'], u['member']) in mute else CLEARER, u['member'])
+    found += _second_papers(routes, route['entries'], mute)
     if ruled:       # the documents that show the sum over the line
         for entry in route['entries']:
             if entry['track'] in ('income_proof', 'support_doc') and not entry.get('missing'):
-                need(entry['doc'], CHECK, entry.get('member'))
+                paper = (entry['doc'], entry.get('member'))
+                need('income_support_doc' if paper in letters else entry['doc'], CHECK, entry.get('member'))
     code = income_card_block(score, submitted=submitted)
     return {
         'card': 'income', 'band': score['band'], 'points': score.get('points'),

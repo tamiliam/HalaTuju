@@ -15,7 +15,9 @@ EARNERS = {'father': ('RAMAN A/L SIVA', '700101-14-1111'), 'mother': ('MALA A/P 
 WORDS = ('found', 'needed')       # the only keys the new answer may change
 
 
-class NoAmountNoteTests(TestCase):
+class NoteCase(TestCase):
+    """The helpers, shared with ``test_card_notes_letter_lines``."""
+
     def setUp(self):
         patcher = mock.patch('apps.scholarship.criteria_read.income_ceilings', return_value=(5860, 1584, 'any'))
         patcher.start()
@@ -35,11 +37,14 @@ class NoAmountNoteTests(TestCase):
             'fields': fields, 'warnings': [], 'student_verdict': verdict, 'error': error,
             'authenticity': {'status': status, 'doc_seen': seen or 'payslip'}})
         self.read = income_paper_words(self.app, member, doc_type)
-        with mock.patch.object(card_notes, 'income_paper_words', return_value=(False, False)):
-            before = self._served()
-        after = self._served()
+        before, after = self._before_after()
         self._nothing_but_words_moved(before, after)
         return before, after
+
+    def _before_after(self):
+        with mock.patch.object(card_notes, 'income_paper_words', return_value=(False, False)):
+            before = self._served()
+        return before, self._served()
 
     def _doc(self, doc_type, member, **kw):
         ApplicantDocument.objects.create(
@@ -63,14 +68,22 @@ class NoAmountNoteTests(TestCase):
         a, b = before['note'], after['note']
         self.assertEqual({k: v for k, v in a.items() if k not in WORDS},
                          {k: v for k, v in b.items() if k not in WORDS})
-        kept = [(i['doc'], i['chip'], i['state'], i['points']) for i in b['found']]
-        self.assertEqual(kept, [(i['doc'], i['chip'], i['state'], i['points']) for i in a['found']
-                                if i['chip'] != 'date' or i in b['found']])
+        # An added line costs nothing, and every item that costs points is still there, but for a letter's Date
+        # (dropped, or said as "no monthly amount" at the same cost). ``doc`` is a word: a letter is no payslip.
+        def costs(note, skip=()):
+            return sorted((i['track'], i['chip'] or '', i['state'], i['points'], i.get('member', '') if i['chip'] !=
+                           'withinLimit' else '') for i in note['found'] if i['points'] and i['chip'] not in skip)
+        if [i for i in a['found'] if i['chip'] == 'withinLimit']:
+            dates = [i for i in b['found'] if i['chip'] == 'date']
+            self.assertEqual(costs(b, ('date',)), costs(a, ('date',)))
+            self.assertTrue(all(i in a['found'] for i in dates))
+        else:
+            self.assertEqual(sum(i['points'] for i in a['found']), sum(i['points'] for i in b['found']))
 
     def _limit(self, note):
         return next(i for i in note['found'] if i['chip'] == 'withinLimit')
 
-    def _says_no_amount(self, case, member, *, date):
+    def _says_no_amount(self, case, member, *, date, approve=()):
         before, after = case[0]['note'], case[1]['note']
         self.assertEqual(self._limit(before)['reason'], 'unreadable')
         self.assertEqual(self._limit(after)['reason'], card_notes.NO_AMOUNT)
@@ -78,9 +91,11 @@ class NoAmountNoteTests(TestCase):
         self.assertEqual('date' in [i['chip'] for i in after['found']], date)
         slip = {'doc': 'salary_slip', 'action': 'check', 'member': member}
         self.assertIn(slip, before['needed'])
-        self.assertCountEqual(after['needed'], [dict(n, action='show_amount') if n == slip else n
-                                                for n in before['needed']])
+        self.assertCountEqual(after['needed'], [*approve, *(dict(n, action='show_amount') if n == slip else n
+                                                            for n in before['needed'])])
 
+
+class NoAmountNoteTests(NoteCase):
     def test_a_declaration_with_no_amount(self):
         for member in EARNERS:
             with self.subTest(member=member):
@@ -92,7 +107,8 @@ class NoAmountNoteTests(TestCase):
     def test_a_declaration_stored_as_wrong_doc(self):
         case = self._case(seen='declaration', verdict='wrong_doc', has_stamp_or_signature='signature')
         self.assertEqual(self.read, (True, True))
-        self._says_no_amount(case, 'father', date=False)
+        self._says_no_amount(case, 'father', date=False, approve=[      # nobody's name is under the signature
+            {'doc': 'income_support_doc', 'action': 'check', 'member': 'father'}])
 
     def test_a_declaration_with_an_amount_and_a_red_date_keeps_its_date(self):
         """No other item speaks for the paper, so without Date the note of a card that is not Certain is empty."""
@@ -107,8 +123,8 @@ class NoAmountNoteTests(TestCase):
                          [('salary_slip', 'date', 'red')])
         self.assertIn('salary_slip', [n['doc'] for n in note['needed']])
 
-    def test_a_declaration_beside_an_unread_payslip_keeps_its_date(self):
-        """The sum also waits for a paper nobody could read: the item stays 'unreadable', so Date stays too."""
+    def test_a_declaration_beside_an_unread_payslip_has_its_own_line(self):
+        """The sum also waits for a paper nobody could read: that keeps its 'unreadable' item, beside the letter's."""
         self._case(seen='declaration', name=EARNERS['father'][0], nric=EARNERS['father'][1])
         self.app.income_working_members = ['father', 'mother']
         self.app.profile_completed_at = timezone.now()      # after submit the card reads the whole household
@@ -117,8 +133,9 @@ class NoAmountNoteTests(TestCase):
         self._doc('salary_slip', 'mother', vision_fields={
             'fields': {'name': EARNERS['mother'][0]}, 'warnings': [], 'student_verdict': 'unreadable', 'error': ''})
         note = self._served()['note']
-        self.assertEqual(self._limit(note)['reason'], 'unreadable')
-        self.assertIn(('father', 'date'), [(i.get('member'), i['chip']) for i in note['found']])
+        self.assertEqual([i['reason'] for i in note['found'] if i['chip'] == 'withinLimit'],
+                         [card_notes.NO_AMOUNT, 'unreadable'])
+        self.assertNotIn(('father', 'date'), [(i.get('member'), i['chip']) for i in note['found']])
 
     def test_a_payslip_shaped_paper_with_no_amount_keeps_its_date(self):
         case = self._case(name=EARNERS['father'][0], nric=EARNERS['father'][1], employer='SYARIKAT CONTOH')
