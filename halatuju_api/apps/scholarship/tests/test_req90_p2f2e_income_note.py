@@ -118,6 +118,38 @@ class ServedNoteTests(TestCase):
         self.assertNotIn('income', [n['card'] for n in card_notes.card_notes(app)])
 
 
+def _has_points(value):
+    if isinstance(value, dict):
+        return 'points' in value or any(_has_points(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_has_points(v) for v in value)
+    return False
+
+
+class PointsAreNotServedTests(TestCase):
+    """Owner ruling (request #90): the point system is internal; neither serving door sends a points key."""
+
+    def test_the_helper_strips_points_at_any_depth_and_keeps_the_rest(self):
+        notes = [{'card': 'income', 'points': 5, 'found': [{'chip': 'x', 'points': 2, 'deep': [{'points': 1, 'k': 'v'}]}]}]
+        out = card_notes.without_points(notes)
+        self.assertFalse(_has_points(out))
+        self.assertEqual(out, [{'card': 'income', 'found': [{'chip': 'x', 'deep': [{'k': 'v'}]}]}])
+        self.assertIn('points', notes[0])    # the input is untouched
+
+    def test_the_officer_detail_notes_hold_no_points_key(self):
+        from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
+        app = make_application('shortlisted', student=make_student(name='ANIS A/P RAMAN'),
+                               income_route='', income_earner='')
+        internal = card_notes.card_notes(app, with_income=True)
+        self.assertTrue(_has_points(internal))    # the server still has them for itself
+        self.assertFalse(_has_points(AdminApplicationDetailSerializer().get_ai_card_notes(app)))
+
+    def test_the_student_notes_hold_no_points_key(self):
+        app = make_application('shortlisted', student=make_student(name='ANIS A/P RAMAN'),
+                               income_route='', income_earner='')
+        self.assertFalse(_has_points(card_notes.student_notes(card_notes.card_notes(app, with_income=True))))
+
+
 class ServedIncomeChipTests(TestCase):
     def setUp(self):
         self.app = make_application('shortlisted', student=make_student(name='ANIS A/P RAMAN'),

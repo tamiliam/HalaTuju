@@ -223,12 +223,23 @@ def _held(score, route, found) -> list:
     return [{'code': NOT_COMPARED, 'params': {'members': unchecked}}] if unchecked and not found else []
 
 
+def without_points(value):
+    """A copy of ``value`` (notes, rows, any depth) with every ``points`` key removed. The point system is
+    internal (owner ruling, request #90): the two serving doors (the officer detail ``ai_card_notes`` and the
+    consent page ``card_notes``) call this; the functions above keep the points for sorting and the rules."""
+    if isinstance(value, dict):
+        return {k: without_points(v) for k, v in value.items() if k != 'points'}
+    if isinstance(value, (list, tuple)):
+        return [without_points(v) for v in value]
+    return value
+
+
 def student_notes(notes) -> list:
     """The notes as the student's consent page gets them: what was found and what to send, never the officers'
     points or band."""
     def without(row, *keys):
         return {k: v for k, v in row.items() if k not in keys}
-    return [dict(without(n, 'points', 'band'), found=[without(i, 'points') for i in n['found']]) for n in notes]
+    return without_points([without(n, 'band') for n in notes])
 
 
 def card_notes(application, verdict=None, *, with_income=False) -> list:
