@@ -45,6 +45,10 @@ VERDICT_GUIDANCE = {
     'wrong_doc':       "this file did not look like the kind of document expected in this slot",
     'sample_document': "the file uploaded here looks like a SAMPLE document (stamped SAMPLE / CONTOH), not the applicant's own real document",
     'unreadable':      "we could not read this document clearly — it may be blurry, dark, or low-resolution",
+    # Audit fix 1.1c: an IC PDF we could not draw says WHY (vision_error, `pdf_render_reason`), never "blurry".
+    'ic_pdf_locked':   "the IC file is a PDF that is locked with a password, so we could not open it (the photo is not the problem)",
+    'ic_pdf_refused':  "our system could not open this IC file (the file may be fine; it is our system that could not open it)",
+    'ic_pdf_busy':     "our system has not read this IC file yet because it was busy; we will try again by ourselves, so there is nothing for the student to do now",
     'review_manually': "we could not auto-check this one right now; a reviewer will look at it by hand",
     # Results-slip specific (the three academic checks: name / subjects / results).
     'slip_name_mismatch':    "the name on this results slip is not the applicant's — it looks like it may be someone else's slip",
@@ -103,6 +107,18 @@ VERDICT_GUIDANCE = {
 DEFAULT_FIX_HINT = ('Gently suggest the likely fix (for example, check you uploaded the '
                     'right page/details clearly, then upload again).')
 VERDICT_FIX_HINT = {
+    'ic_pdf_locked': (
+        'Say kindly that the file has a password, so we could not open it. Ask them to send a clear photo of the IC, '
+        'or the same file without the password. Never say the photo is blurry or unclear, and never blame them.'
+    ),
+    'ic_pdf_refused': (
+        'Say plainly that OUR system could not open this file. Ask them to send a clear photo of the IC in its place. '
+        'Never say the photo is blurry or unclear, and never blame them.'
+    ),
+    'ic_pdf_busy': (
+        'Say that our system has not read the IC yet, that we will try again by ourselves, and that there is nothing '
+        'to do now. Do NOT ask for a new upload, and never say the photo is blurry or unclear.'
+    ),
     'sample_document': (
         'Kindly say this looks like a sample, not their real document, and ask them to upload '
         'their own. Do not suggest the sample is wrong or accuse them of anything.'

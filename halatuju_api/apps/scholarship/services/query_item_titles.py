@@ -404,6 +404,24 @@ TITLES = {
         'உங்கள் STPM, மெட்ரிகுலேஷன், அசாசி அல்லது டிப்ளோமா முடிவுகளைப் பதிவுசெய்து பதிவேற்றவும்'),
 }
 
+# Audit fix 1.1c: the title of `ic_unreadable` when the student's IC is a PDF we could not draw, by the closed code in
+# the IC's `vision_error` (`pdf_render_reason`). Never "a clearer IC": the photo was not the problem. Every other
+# `ic_unreadable` keeps the title in TITLES.
+IC_PDF_TITLES = {
+    'pdf_password': (
+        'Send a clear photo of your IC, or the file without its password',
+        'Hantar gambar IC yang jelas, atau fail tanpa kata laluan',
+        'தெளிவான அடையாள அட்டைப் புகைப்படத்தையோ, கடவுச்சொல் இல்லாத கோப்பையோ பதிவேற்றவும்'),
+    'pdf_gate_refused': (
+        'We could not open your IC file: please send a clear photo of the IC in its place',
+        'Kami tidak dapat membuka fail IC anda: sila hantar gambar IC yang jelas sebagai ganti',
+        'உங்கள் அடையாள அட்டைக் கோப்பை எங்களால் திறக்க முடியவில்லை; அதற்குப் பதிலாக தெளிவான புகைப்படத்தைப் பதிவேற்றவும்'),
+    'pdf_render_busy': (
+        'We have not read your IC yet; we will try again by ourselves',
+        'Kami belum membaca IC anda; kami akan cuba lagi sendiri',
+        'உங்கள் அடையாள அட்டையை நாங்கள் இன்னும் படிக்கவில்லை; நாங்களே மீண்டும் முயல்வோம்'),
+}
+
 # The app title has a {placeholder}: this module holds the placeholder-free form instead.
 PLACEHOLDER_FREE = frozenset(('earner_ic_missing', 'earner_ic_unreadable', 'father_patronymic_mismatch', 'higher_results_requested'))
 

@@ -14,7 +14,16 @@ Every collaborator a test patches at its source (``income_engine.*``, ``academic
 """
 from .help_engine import VERDICT_GUIDANCE
 from .income_declaration import approval_coach   # #374: an informal income document needs its approver
+from .pdf_render_reason import PDF_GATE_REFUSED, PDF_PASSWORD, PDF_RENDER_BUSY
 from .read_errors import ic_second_opinion_deferred
+
+#: Audit fix 1.1c: the true reason a PDF IC could not be drawn, as the coach's verdict (never "blurry").
+IC_PDF_VERDICTS = {PDF_PASSWORD: 'ic_pdf_locked', PDF_GATE_REFUSED: 'ic_pdf_refused', PDF_RENDER_BUSY: 'ic_pdf_busy'}
+
+
+def ic_pdf_verdict(doc, fallback='unreadable'):
+    """``fallback`` unless this IC's stored error is one of the three closed PDF codes. Words only."""
+    return IC_PDF_VERDICTS.get((getattr(doc, 'vision_error', '') or '').strip(), fallback)
 
 #: The salary-slip / EPF / STR block found no member: carry on to the generic checks.
 _FALLS_THROUGH = object()
@@ -28,7 +37,7 @@ def _help_student_ic(doc):
     if ic_second_opinion_deferred(doc):
         return 'review_manually'     # TD-390: our outage owes this card a second look — no re-upload
     if doc.vision_error or not doc.vision_nric:
-        return 'unreadable'
+        return ic_pdf_verdict(doc)
     from .vision import name_match, nric_match
     profile = getattr(doc.application, 'profile', None)
     if not nric_match(doc.vision_nric, getattr(profile, 'nric', '') or ''):
@@ -55,12 +64,13 @@ def _help_parent_ic(doc):
         or (getattr(doc.application, 'income_earner', '') or '').strip()
     from .income_engine import income_cluster_advice
     if member:
-        return income_cluster_advice(doc.application, member)
+        verdict = income_cluster_advice(doc.application, member)
+        return ic_pdf_verdict(doc) if verdict == 'unreadable' else verdict
     # A non-income parent_ic (e.g. minor consent) — just flag an unreadable card.
     if ic_second_opinion_deferred(doc):
         return 'review_manually'     # TD-390, as for the student's own IC above
     if doc.vision_error or not (doc.vision_name or '').strip():
-        return 'unreadable'
+        return ic_pdf_verdict(doc)
     return ''
 
 

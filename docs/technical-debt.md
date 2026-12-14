@@ -11435,6 +11435,8 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-07 (TD-NEW-gate-genuine-refusals, gate refusal census).** When the render pre-filter refuses a PDF, `pdf_pages._checked()` writes the reason to one log line (`PDF render refused: ...`) and the callers get None or an empty list. The document is then stored with a generic error (the identity reader stores 'Bad image data.'), so a reviewer or the owner cannot see WHY a genuine letter was refused, and finding the guard behind a refusal needs a log search or a local re-run. Fix idea: store the refusal reason with the document (a short safe code plus the reason text, never file contents) so the admin can see it and a census can count refusals by reason from the database. *(Bug Fix lane, item 4)*
 
+*Audit fix 1.1a/1.1c, 2026-12-14 (branch fix/audit-s1-ic-reason): stays OPEN. The reason of a refused IC PDF is now kept as a closed code in vision_error and read by the server's own words; refusals of other documents still keep only the log line, and the photo reader comes in parts 1.5 and 1.6.*
+
 ### [TD-927] A JPX-heavy letter can pass the gate and still use up the shared render budget - low - CLOSED (accepted 2026-12-14, owner)
 
 *Accepted 2026-12-14, owner: attack or odd-layout probe on a made-up file, bounded; accepted as it is.*
@@ -11737,11 +11739,15 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-ic-pdf-refused-not-its-header.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Our PDF safety check refuses some IC PDFs (cases 548, 724, 995, 1028, 1093, 1225). Owner decided 13 Dec: the case 1225 family IC upload bug is FIRST at the audit.
 
+*Audit fix 1.1c, 2026-12-14 (branch fix/audit-s1-ic-reason): stays OPEN. This branch keeps the true reason of a refused or locked IC PDF (vision_error) and says it in the server's own words; the photo reader that opens such a file comes in parts 1.5 and 1.6.*
+
 ### [TD-1059] A refused IC PDF is shown to the student as unreadable - high
 
 **Severity changed 2026-12-14 (monthly audit 14): medium to high, with TD-1058. Owner: the case 1225 IC upload fault is first on the fix list.**
 
 (Was TD-NEW-ic-refused-shown-as-unreadable.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** When our PDF safety check refuses an IC PDF, the student is told "unreadable" (cases 548, 724, 995, 1028, 1093, 1225). Goes with TD-1058.
+
+*Audit fix 1.1c, 2026-12-14 (branch fix/audit-s1-ic-reason): stays OPEN. The server's own words (the email title, the coach note) now give the true reason for a locked, refused or busy IC PDF instead of unreadable; the web part is 1.2 and the photo reader is parts 1.5 and 1.6.*
 
 ### [TD-1060] The wizard never draws the optional birth certificate - low
 

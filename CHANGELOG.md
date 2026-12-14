@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: audit fix sprint 1, part 1.1 (2026-12-14, branch fix/audit-s1-ic-reason)
+
+- A student whose IC file we cannot open is now told the true reason (locked file, our system could not open it, our system busy) instead of a blurry photo: the stored reason is a closed code in vision_error, a busy parent's IC counts as not read yet, and the email title and the Gopal note give the true words in en, ms and ta. No rule, block or colour changes.
+
 ### docs: monthly audit 14 (2026-12-14, documents only, branch docs/audit-2026-12)
 
 - Two fix sprints are planned from the audit's ranking and the owner's answers: `docs/plans/2026-12-14-audit-fix-sprints.md`. Sprint 1: our own mistake must not stop an honest student (first case 1225, the refused IC PDF; the age rule must be live before 1 January 2027). Sprint 2: an honest answer is never a dead end, and what we hold is counted. Nothing in them is built yet.

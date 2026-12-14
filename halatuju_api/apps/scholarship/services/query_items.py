@@ -18,7 +18,7 @@ A private item (a parent's death or status, guardianship, income, STR, a sibling
 every reviewer-typed item read as the plain `TEAM_QUESTION` title: an email can be read by
 someone else in the family. The full title stays in the Action Centre, behind the sign-in.
 """
-from .query_item_titles import GENERIC, PLACEHOLDER_FREE, SENSITIVE_CODES, TEAM_QUESTION, TITLES
+from .query_item_titles import GENERIC, IC_PDF_TITLES, PLACEHOLDER_FREE, SENSITIVE_CODES, TEAM_QUESTION, TITLES
 
 _LANG_INDEX = {'en': 0, 'ms': 1, 'ta': 2}
 
@@ -34,6 +34,16 @@ def open_student_items(application):
                 .filter(wanted, status='open').exclude(kind='human').order_by('created_at', 'id'))
 
 
+def _ic_error(item):
+    """The stored error of the student's current IC ('' when none). Never raises."""
+    try:
+        from ..document_snapshot import latest_doc
+        ic = latest_doc(item.application, 'ic')
+        return (getattr(ic, 'vision_error', '') or '').strip()
+    except Exception:
+        return ''
+
+
 def item_title(item, lang='en'):
     """One item's student-facing title in `lang` (en / ms / ta; anything else reads English)."""
     idx = _LANG_INDEX.get(lang, 0)
@@ -41,6 +51,8 @@ def item_title(item, lang='en'):
         # Never a reviewer's free text, never a private subject, in an email.
         return TEAM_QUESTION[idx]
     row = TITLES.get(item.code)
+    if item.code == 'ic_unreadable':
+        row = IC_PDF_TITLES.get(_ic_error(item), row)      # audit fix 1.1c: the true reason, never "a clearer IC"
     if row is None:
         return GENERIC[idx]
     title = row[idx]
