@@ -62,5 +62,10 @@
     "also_ok": [
       {"digest": "18f7bfca6929629d35424bbcf0860f0fa57e8569b96a87240f8e8edddbcd5e00", "note": "Later-pages CGPA housekeeping (2026-12-12, commit 07ef0cad3, unshipped): four private helpers in vision/higher_pages.py and vision/higher_page_order.py got unique names, and halatuju/ai_registry.py gained the row higher_pages_read. Names only; the code in each helper is the same, so no answer can move."}
     ]
+  },
+  "1.41.0": {
+    "digest": "31e1fba8cc43181f82afe58baafae7ba251a2f3c52cd3162f7bb37694a4d0b85",
+    "note": "TD-1089 (2026-12-15): UTMSPACE written as one word now flags a public university's private wing, as UTM SPACE did, through the one rule in genuineness/offer_wing.py (addresses masked first; a lone SPACE keeps the old result in a programme). Offer letters with the one-word form can now read as a private arm.",
+    "also_ok": []
   }
 }

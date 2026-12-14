@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: UTMSPACE in one word is UTM's private wing (2026-12-15, branch fix/audit-s2-utmspace, not live)
+
+- TD-1089 closed: `genuineness/offer_wing.py` is the one rule behind five readers; results_doc 1.41.0, verdict_engine 2026-12-15.2 (school_leaving_doc answers unchanged, logged under also_ok), `offer_wing.py` listed in the model table.
+
 ### fix: the hourly sweep reads a document's stamp field once, not every hour (2026-12-15, branch fix/reread-loop, not live)
 
 - The sweep marks a document as tried before its paid stamp re-read, but a landed re-read rebuilds `vision_fields` and dropped the mark. For a government payslip, and a known bank's statement in the support-letter slot, `read_approval` returns early and never writes `has_stamp_or_signature`, so the same documents were picked and paid for every hour (about 290 Vision/Gemini calls a day, worked out from the read times, not measured). `_reread` now puts the mark back after a re-read that landed without the stamp field: it refreshes the row, changes only that key, and writes nothing if a newer read lands between that refresh and the save. A failed read is retried as before (72 hours); a document that gets its stamp field is done; a new upload is a new document. `read_approval`, the sweep's filter and the chip rules are unchanged. Tests: `test_reread_once.py` (the real sweep three times; Vision, Gemini and Storage mocked).

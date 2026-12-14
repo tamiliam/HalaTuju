@@ -33,7 +33,7 @@ MODELS = {
             'doc_chips_offer', 'cgpa_labels',
             # Request #90 P2f2c: the Income band's points and the chip rules they read
             'card_points_income', 'card_chips_income', 'income_informal_cap', 'income_open_reason', 'doc_chips_income',
-            'doc_chips_relationship')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
+            'doc_chips_relationship')] + [f'{_G}/bands.py', f'{_G}/offer_wing.py', f'{_APP}/income_engine/*.py'],
         'pins': [(f'{_G}/{mod}.py', n) for mod, names in (  # read by offer_private (IPTS) and pathway_engine
             ('offer_reading', ('_PRIVATE_BODIES', '_PRIVATE_SIGNS', '_TAG', '_TIE_UP', '_public_names')),
             ('offer_signatures', ('_IIUM_EN', '_UA_NAMES')), ('offer_confirmations', ('_NO_PRIVATE_WING',
@@ -55,7 +55,7 @@ MODELS = {
         'files': [f'{_G}/{name}.py' for name in (
             'results_doc', 'stpm_doc', 'matric_poly_doc', 'bands', 'epf_app_doc',
             'offer_signatures', 'offer_rulings', 'offer_issuers', 'offer_reading', 'offer_text',
-            'offer_confirmations', 'offer_confirm_checks', 'offer_agency', 'ai_model')] + [_AI_REGISTRY],
+            'offer_confirmations', 'offer_confirm_checks', 'offer_agency', 'offer_wing', 'ai_model')] + [_AI_REGISTRY],
         'pins': _GEN_AI_PINS + [(f'{_APP}/results_kind.py', n) for n in ('detect', 'prints_polytechnic', '_NOT_ISSUERS')]
         + [(f'{_APP}/{f}.py', n) for f, n in (('vision/judge', '_any_field_filled'), ('read_errors', 'EMPTY_ANSWER'),
            ('vision/field_extraction', '_read_higher_results'), ('income_declaration', 'read_approval'))],
