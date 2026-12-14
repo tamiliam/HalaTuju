@@ -80,8 +80,7 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
     ``DocumentListCreateView.post`` (A2.3); only ``self.`` became the view class and the module
     helpers gained their ``views.`` prefix. A2.8a (TD-393): split, moves only, into the read
     (``_read_copy``) and the judging (``judge``), so the hourly sweep can judge a copy it re-read."""
-    sent_as = doc.doc_type
-    epf_asked = refile_lock.epf_asked(app, doc)        # asked before the read: the ask may close during it
+    sent_as, epf_asked = refile_lock.sent_as(app, doc)        # asked before the read: the ask may close during it
     _read_copy(app, doc, epf_asked=epf_asked)
     if doc.doc_type != sent_as and refile_lock.closed(doc):   # the lock may have fallen after the read re-typed it
         if epf_asked and not _another_persons(app, doc):

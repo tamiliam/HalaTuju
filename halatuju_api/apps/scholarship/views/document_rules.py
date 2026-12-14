@@ -62,8 +62,7 @@ def _reslot_income_doc(doc, ocr, *, epf_asked=False) -> bool:
     if not epf_asked and refile_lock.closed(doc):   # after the interview lock it stays where it was sent, marked
         refile_lock.mark(doc)
         return False
-    doc.doc_type = 'epf'
-    doc.save(update_fields=['doc_type'])
+    refile_lock.move_to_epf(doc, epf_asked)
     logger.info('AUDIT reslot app=%s doc=%s salary_slip → epf (KWSP statement in the payslip slot)',
                 doc.application_id, doc.id)
     return True

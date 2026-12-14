@@ -18,6 +18,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 MARK = 'refile_refused'
+#: In a moved EPF's ``read_plan``: was the move asked for (``epf_asked``)?
+MOVED = 'moved_epf_asked'
 
 
 def is_marked(doc):
@@ -49,6 +51,26 @@ def epf_asked(app, doc):
         return False
     return any(ask['code'] in _MEMBER_PROOF_CODE.values() and ask['household_member'] == member
                for ask in open_asks(app))
+
+
+def move_to_epf(doc, asked):
+    """File a payslip-slot paper as an EPF. While the upload's read is still running, the same write keeps
+    ``asked``, so a read that stops after the move and is run again decides as the first run would have."""
+    doc.doc_type = 'epf'
+    changed = ['doc_type']
+    if getattr(doc, 'read_state', '') == 'pending':
+        doc.read_plan = {**(doc.read_plan or {}), MOVED: asked}
+        changed.append('read_plan')
+    doc.save(update_fields=changed)
+
+
+def sent_as(app, doc):
+    """``(type, epf_asked)`` as the upload came in, also when an earlier run of its read moved it and stopped.
+    A paper already live has been decided, so it is taken as it is."""
+    asked = (doc.read_plan or {}).get(MOVED)
+    if doc.doc_type == 'epf' and asked is not None and doc.superseded_at is not None:
+        return 'salary_slip', asked
+    return doc.doc_type, epf_asked(app, doc)
 
 
 def mark(doc):

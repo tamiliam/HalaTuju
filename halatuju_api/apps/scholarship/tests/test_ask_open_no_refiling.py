@@ -4,8 +4,10 @@ nobody asked about. It is marked, reads as a mismatch, and the ask stays open. O
 sent for an income proof ask, which offers "a payslip or an EPF". Before the lock it is moved as before.
 All reads are mocked; the people and numbers are made up.
 """
+from datetime import timedelta
 from unittest.mock import patch
 
+from django.test import override_settings
 from django.utils import timezone
 
 from apps.scholarship.check2_queries import sync_check2_queries
@@ -14,10 +16,17 @@ from apps.scholarship.resolution import doc_match_verdict, sync_resolution_items
 from apps.scholarship.tests.factories import authed_client, create_document, make_application, make_student
 from apps.scholarship.tests.test_ask_open_after_lock import DOCS, AskOpenAfterLockBase
 from apps.scholarship.tests.test_reslot_income_doc import _EPF_TEXT
+from apps.scholarship.upload_read import run_pending
 
 FATHER, FATHER_NRIC = 'Ravindran A/L Kannappan', '030303-10-5111'
 MOTHER, MOTHER_NRIC = 'Malathi A/P Rajendran', '000101-10-5222'
 VIEW_FIELDS = 'apps.scholarship.views.DocumentListCreateView._maybe_extract_fields'
+# The steps of a read, in order; a crash is the named step raising.
+OCR = 'apps.scholarship.vision.ocr_document_full'                       # before the move
+MATCH = 'apps.scholarship.vision.run_vision_match_for_document'         # after the move, nothing read yet
+JUDGE = 'apps.scholarship.upload_read.judge'                            # after the move or the mark
+PROMOTE = 'apps.scholarship.promotion.should_promote'                   # after the tag guard's mark
+SYNC = 'apps.scholarship.resolution.sync_resolution_items'              # after the promotion
 
 
 def _slip(name, nric='', net='2500'):
@@ -55,8 +64,10 @@ class NoRefilingBase(AskOpenAfterLockBase):
         return create_document(app, doc_type, household_member=member, storage_path=f'test/{doc_type}/{member}',
                                content_type='image/jpeg', vision_fields=vf, vision_run_at=timezone.now(), **kw)
 
-    def _send(self, app, client, doc_type, member, code, vf, *, text='', during=None, name='x'):
-        """Upload through the door, then read. ``during`` runs while the read is under way."""
+    def _send(self, app, client, doc_type, member, code, vf, *, text='', during=None, name='x',
+              crash='', between=None):
+        """Upload through the door, then read. ``during`` runs while the read is under way. ``crash`` names a
+        step that stops the first read; ``between`` runs after it, then the queue's own run reads the paper again."""
         sent = self._record(client, app, doc_type, member, code, name)
         self.assertEqual(sent.status_code, 201, sent.content)
 
@@ -70,6 +81,13 @@ class NoRefilingBase(AskOpenAfterLockBase):
         with patch('apps.scholarship.vision.ocr_document_full', return_value={'text': text, 'error': None}), \
                 patch('apps.scholarship.vision.run_vision_match_for_document', return_value={}), \
                 patch(VIEW_FIELDS, side_effect=_fields):
+            if crash:
+                with patch(crash, side_effect=RuntimeError('the read stopped here')) as stopped:
+                    self.assertTrue(client.post(f"{DOCS}{sent.json()['id']}/read/").json()['reading'])
+                self.assertEqual(stopped.call_count, 1)
+                if between:
+                    between(ApplicantDocument.objects.get(pk=sent.json()['id']))
+                self.assertEqual(run_pending()['done'], 1)
             answer = client.post(f"{DOCS}{sent.json()['id']}/read/")
         self.assertEqual(answer.status_code, 200, answer.content)
         return ApplicantDocument.objects.get(pk=sent.json()['id']), answer.json()
@@ -154,10 +172,7 @@ class TestAnotherTypeOfPaper(NoRefilingBase):
         self.assertLive(epf_same_ask)
 
 
-class TestAnEpfAnswersTheIncomeProofAsk(NoRefilingBase):
-    """The income proof ask says "a payslip or an EPF statement": an EPF sent for it goes to that person's
-    EPF slot, where the usual promotion guard decides. Every other ask holds it, as above."""
-
+class ProofAskBase(NoRefilingBase):
     def _proof_ask(self, app, member='father'):
         return self._ask(app, 'salary_slip', member, source='check2', code=f'{member}_income_proof_missing')
 
@@ -171,6 +186,11 @@ class TestAnEpfAnswersTheIncomeProofAsk(NoRefilingBase):
         sync_check2_queries(ScholarshipApplication.objects.get(pk=app.pk))
         ask.refresh_from_db()
         self.assertEqual(ask.status, 'resolved')
+
+
+class TestAnEpfAnswersTheIncomeProofAsk(ProofAskBase):
+    """The income proof ask says "a payslip or an EPF statement": an EPF sent for it goes to that person's
+    EPF slot, where the usual promotion guard decides. Every other ask holds it, as above."""
 
     def test_e1_his_epf_goes_to_his_epf_slot_and_settles_the_ask(self):
         app, client = self._household()
@@ -280,6 +300,136 @@ class TestAnEpfAnswersTheIncomeProofAsk(NoRefilingBase):
 
         doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC), during=_close)
         self.assertMovedAndSettled(app, doc, answer, ask)
+
+
+class TestTheReadStopsMidwayAndRunsAgain(ProofAskBase):
+    """A read that stopped between the move (or the mark) and the promotion is run again by the queue. The second
+    run decides as the first would have."""
+
+    def test_r1_his_epf_never_replaces_his_live_payslip(self):
+        for step in (OCR, MATCH, JUDGE, PROMOTE, SYNC):
+            with self.subTest(step):
+                app, client = self._household()
+                ask = self._proof_ask(app)
+                slip = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC))
+                old = self._live(app, 'epf', 'father', _epf(FATHER, FATHER_NRIC, share=''), request_code='officer_3')
+                doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC), crash=step)
+                self.assertMovedAndSettled(app, doc, answer, ask)
+                self.assertLive(slip)
+                self.assertEqual(ApplicantDocument.objects.get(pk=old.pk).superseded_by_id, doc.id)
+
+    def test_r1b_not_even_a_payslip_that_reads_worse(self):
+        app, client = self._household()
+        ask = self._proof_ask(app)
+        slip = self._live(app, 'salary_slip', 'father', _epf('', verdict='unreadable', share=''))
+        doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC), crash=MATCH)
+        self.assertLive(slip)
+        self.assertMovedAndSettled(app, doc, answer, ask)
+
+    def test_r2_the_ask_closes_after_the_move(self):
+        app, client = self._household()
+        ask = self._proof_ask(app)
+        slip = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC))
+
+        def _close(_doc):
+            type(ask).objects.filter(pk=ask.pk).update(status='resolved')
+
+        doc, answer = self._send_epf(app, client, 'father', _epf(FATHER, FATHER_NRIC), crash=MATCH, between=_close)
+        self.assertMovedAndSettled(app, doc, answer, ask)
+        self.assertLive(slip)
+
+    def test_r3_another_persons_epf_is_still_held(self):
+        for vf in (_epf(MOTHER, MOTHER_NRIC), _epf('Suresh A/L Manickam', '020202-10-5333')):
+            for step in (OCR, MATCH, JUDGE, PROMOTE, SYNC):
+                with self.subTest(step, name=vf['fields']['name']):
+                    app, client = self._household()
+                    ask = self._proof_ask(app)
+                    live = [self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC)),
+                            self._live(app, 'epf', 'mother', _epf(MOTHER, MOTHER_NRIC))]
+                    doc, answer = self._send_epf(app, client, 'father', vf, crash=step)
+                    self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+                    self.assertTrue(doc.read_plan['refile_refused'])
+                    for paper in live:
+                        self.assertLive(paper)
+
+    def test_r3b_a_strangers_epf_never_goes_live_in_an_empty_slot(self):
+        app, client = self._household()
+        ask = self._proof_ask(app)
+        doc, answer = self._send_epf(app, client, 'father', _epf('Suresh A/L Manickam', '020202-10-5333'), crash=MATCH)
+        self.assertIsNotNone(doc.superseded_at)
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+
+    def test_r4_a_marked_paper_stays_marked(self):
+        for step in (PROMOTE, SYNC):
+            with self.subTest(step):
+                app, client = self._household()
+                ask = self._ask(app, 'salary_slip', 'father')
+                good = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC), request_code='officer_1')
+                doc, answer = self._send(
+                    app, client, 'salary_slip', 'father', 'officer_1', _slip(MOTHER, MOTHER_NRIC), crash=step,
+                    between=lambda d: self.assertTrue(d.read_plan['refile_refused']))
+                self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+                self.assertLive(good)
+
+    def test_r5_the_lock_falls_after_the_move_and_nobody_asked_for_an_epf(self):
+        app, client = self._household('interviewing')
+        ask = self._ask(app, 'salary_slip', 'mother')
+        epf = self._live(app, 'epf', 'mother', _epf(MOTHER, MOTHER_NRIC), request_code='officer_1')
+        doc, answer = self._send(app, client, 'salary_slip', 'mother', 'officer_1', _epf(MOTHER, MOTHER_NRIC),
+                                 text=_EPF_TEXT, crash=MATCH, between=lambda _doc: _lock_now(app)())
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'mother')
+        self.assertLive(epf)
+
+    def test_r6_an_epf_already_live_when_the_lock_falls_stays_live(self):
+        app, client = self._household('interviewing')
+        self._ask(app, 'salary_slip', 'mother')
+        doc, _ = self._send(app, client, 'salary_slip', 'mother', 'officer_1', _epf(MOTHER, MOTHER_NRIC),
+                            text=_EPF_TEXT, crash=SYNC, between=lambda _doc: _lock_now(app)())
+        self.assertEqual(doc.doc_type, 'epf')
+        self.assertLive(doc)
+
+
+@override_settings(GEMINI_API_KEY='test-key', DOC_GENUINENESS_CHECK_ENABLED=False)
+class TestTheHourlySweepReadsItLater(ProofAskBase):
+    """Our outage broke the first read, so the paper was kept out unread; the hourly sweep reads it after the lock."""
+
+    def _swept(self, app, client, code, vf, text):
+        unread = {'fields': {}, 'warnings': [], 'student_verdict': 'review_manually', 'service_error': True,
+                  'error': 'All AI models failed: gemini-2.5-flash: 402 RESOURCE_EXHAUSTED'}
+        doc, _ = self._send(app, client, 'salary_slip', 'father', code, unread)
+        self.assertIsNotNone(doc.superseded_at)
+        ApplicantDocument.objects.filter(pk=doc.pk).update(vision_fields_run_at=timezone.now() - timedelta(hours=3))
+
+        def _fields(d, *a, **k):
+            d.vision_fields = vf
+            d.save(update_fields=['vision_fields'])
+
+        from apps.scholarship.services import reprocess_unread_ic_documents
+        with patch(OCR, return_value={'text': text, 'error': None}), patch(MATCH, return_value={}), \
+                patch('apps.scholarship.vision.run_field_extraction_for_document', side_effect=_fields) as read:
+            reprocess_unread_ic_documents()
+        self.assertIn(doc.pk, [c.args[0].pk for c in read.call_args_list])
+        return ApplicantDocument.objects.get(pk=doc.pk), client.post(f'{DOCS}{doc.id}/read/').json()
+
+    def test_s1_another_persons_paper_is_held(self):
+        app, client = self._household()
+        ask = self._ask(app, 'salary_slip', 'father')
+        good = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC), request_code='officer_1')
+        hers = self._live(app, 'salary_slip', 'mother', _slip(MOTHER, MOTHER_NRIC), request_code='officer_1')
+        doc, answer = self._swept(app, client, 'officer_1', _slip(MOTHER, MOTHER_NRIC), 'Gaji Pokok')
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+        self.assertTrue(doc.read_plan['refile_refused'])
+        self.assertLive(good)
+        self.assertLive(hers)
+
+    def test_s2_an_epf_first_recognised_by_the_sweep_is_held_even_for_the_proof_ask(self):
+        # Held is the safe side: only the upload's own read files an EPF for the proof ask. The ask stays open.
+        app, client = self._household()
+        ask = self._proof_ask(app)
+        slip = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC))
+        doc, answer = self._swept(app, client, '', _epf(FATHER, FATHER_NRIC), _EPF_TEXT)
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+        self.assertLive(slip)
 
 
 class TestTheLockFallsDuringTheRead(NoRefilingBase):
