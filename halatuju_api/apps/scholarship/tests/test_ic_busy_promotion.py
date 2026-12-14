@@ -297,7 +297,8 @@ class AnotherPerson(_Slot):
         ask = self._ask(app, 'parent_ic', UNREADABLE, source='system', params={'members': ['mother']})
         self._reread(busy, **self._good('parent_ic'))
         ask.refresh_from_db()
-        self.assertEqual((self._live(app), self._live(app, member='mother'), ask.status), ([busy.pk], [hers.pk], 'open'))
+        self.assertEqual((self._live(app), self._live(app, member='mother')), ([busy.pk], [hers.pk]))
+        self.assertEqual(ask.status, 'open')
 
     def test_a_copy_that_turns_out_to_be_hers_stays_kept_out(self):
         """Lead ruling: it is not moved to her. It takes nobody's slot and answers nobody's question."""
