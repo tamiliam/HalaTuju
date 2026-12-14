@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from ..models import ApplicantDocument
+from ..pdf_render_reason import CODES as PDF_RENDER_CODES
 from ..read_errors import (IC_SECOND_OPINION_ERROR, OCR_SERVICE_FAILED, RATE_LIMITED,
                            is_ai_service_error, is_ic_decode_error, is_ocr_service_error)
 
@@ -55,8 +56,12 @@ def _vision_ocr_window(since, until):
 def vision_outcome(d):
     """One stamped Vision OCR attempt: 'ok', 'failed' (the SERVICE failed) or None (an attempt that
     proves nothing either way — a poor image, a clean digital PDF). Shared by the window above and
-    the admin System health light (`services/system_health.py`), so both read Vision the same way."""
+    the admin System health light (`services/system_health.py`), so both read Vision the same way.
+    A PDF page that could not be drawn (`pdf_render_reason.CODES`) never reached Vision: it proves nothing
+    about it, even when the fault is our own busy renderer."""
     err = d.vision_error or ''
+    if err in PDF_RENDER_CODES:
+        return None
     if d.doc_type in ('ic', 'parent_ic'):
         ok = not err and (d.vision_nric or d.vision_name)
         failed = bool(err) and not is_ic_decode_error(err)

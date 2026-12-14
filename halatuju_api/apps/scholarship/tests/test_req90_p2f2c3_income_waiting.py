@@ -119,7 +119,8 @@ class MixSweepTests(_Base):
 
 class EarnerIcOurFaultTests(_Base):
     def test_our_error_waits_and_a_bad_file_is_red(self):
-        for error, waits in ((SERVICE, True), ('429 quota exceeded', True), ('Bad image data.', False)):
+        for error, waits in ((SERVICE, True), ('429 quota exceeded', True), ('pdf_render_busy', True),
+                             ('Bad image data.', False), ('pdf_password', False), ('pdf_gate_refused', False)):
             with self.subTest(error=error):
                 app = self._case('payslip', ic='missing')
                 self._ic(app, 'ours', error)

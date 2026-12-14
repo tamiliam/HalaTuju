@@ -198,6 +198,6 @@ class TheRenderCheck(SimpleTestCase):
         with patch.object(vision, '_vision_document_text', side_effect=AssertionError('no Vision call')):
             self.assertEqual(vision.extract_text(pdf, 'application/pdf'), {'text': '', 'error': 'Bad image data.'})
             ic = vision.extract_mykad(pdf, 'application/pdf')
-        self.assertEqual(ic['error'], 'Bad image data.')
+        self.assertEqual(ic['error'], 'pdf_gate_refused')       # the IC says why (audit fix 1.1b)
         self.assertTrue(is_ic_decode_error(ic['error']))
         self.assertEqual(vision._vision_words(pdf, 'application/pdf')['error'], 'no image')

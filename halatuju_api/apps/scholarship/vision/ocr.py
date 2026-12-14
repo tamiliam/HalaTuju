@@ -137,13 +137,17 @@ def extract_mykad(data: bytes, content_type: str = '', *, text_out: Optional[lis
     ``text_out`` (OCR-15): a list the caller passes to receive the Vision text this read saw, so the
     IC read can keep it privately (``ocr_keep``) with no second call. The text is NEVER put in the
     returned dict (that dict reaches callers that answer the client).
+
+    A PDF whose page cannot be drawn answers the closed reason code (``pdf_render_reason.CODES``) as its
+    ``error`` (audit fix 1.1b); with no code, 'Bad image data.' as always. ``read_errors`` sorts the codes.
     """
     if not data:
         return {'nric': '', 'name': '', 'address': '', 'error': 'empty image'}
     if _v._is_pdf(content_type, data):
-        img = _v._pdf_first_page_png(data)
+        why = []
+        img = _v._pdf_first_page_png(data, why)
         if img is None:
-            return {'nric': '', 'name': '', 'address': '', 'error': 'Bad image data.'}
+            return {'nric': '', 'name': '', 'address': '', 'error': why[0] if why else 'Bad image data.'}
         data = img
     r = _v._vision_document_text(data)
     if r['error']:

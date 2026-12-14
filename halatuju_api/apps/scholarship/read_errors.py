@@ -8,9 +8,10 @@ unconfigured or throttled) is a DEFERRED read — `student_verdict='review_manua
 failure that IS about the file (no text on it, a corrupt image, a fetch of a missing blob) stays
 `unreadable`, exactly as before.
 
-Imports nothing from the app, so `vision` (which must not import `services`) and `services` can
+Imports nothing from the app but the closed codes of `pdf_render_reason` (itself a leaf), so `vision` (which must not import `services`) and `services` can
 both read it.
 """
+from .pdf_render_reason import PDF_GATE_REFUSED, PDF_PASSWORD
 
 #: The stored error strings that mean OUR side of a read failed — no key, no client library, every
 #: model in the cascade refused, our own hourly throttle deferred the read, or Google Vision OCR
@@ -72,6 +73,10 @@ def model_rejected_document(exc) -> bool:
 # excluded from the outage detector's service-failure count. (TD-080; moved here from
 # `services/blockers.py` on 2026-10-24 so the supporting-document path can use the same split.)
 _IC_DECODE_ERROR_MARKERS = ('empty image', 'bad image data', 'could not fetch')
+#: An IC PDF whose page could not be drawn stores why (audit fix 1.1b). A locked PDF, and one our safety gate
+#: refuses, are the FILE's problem: the student sends another. The third code, `PDF_RENDER_BUSY`, is
+#: deliberately absent: our renderer had no room, so the card is not yet read (a service error below).
+_IC_FILE_CODES = (PDF_PASSWORD, PDF_GATE_REFUSED)
 #: `vision._vision_words` says this when the bytes could not be turned into an image at all (a PDF
 #: that will not rasterise) — the file's problem, like the decode markers above.
 _OCR_NO_IMAGE = 'no image'
@@ -82,14 +87,15 @@ _OCR_NOT_A_SERVICE_ERROR = (_OCR_NO_IMAGE, 'no text read', 'reprocess_attempted'
 
 def is_ic_decode_error(err: str) -> bool:
     e = (err or '').lower()
-    return any(m in e for m in _IC_DECODE_ERROR_MARKERS)
+    return e.strip() in _IC_FILE_CODES or any(m in e for m in _IC_DECODE_ERROR_MARKERS)
 
 
 def is_ic_service_error(err) -> bool:
     """True when an IC's stored error is OUR read failing, not a file to send again: the IC gate's
     decode-vs-service split (TD-080). The one rule for every IC, the student's own and an earner's
-    (``card_chips.ic_service_down``, ``doc_chips_identity._v12_still_reading``). A PDF our own safety guard
-    refuses stores 'Bad image data.', so it counts as the file's problem here (logged for the audit)."""
+    (``card_chips.ic_service_down``, ``doc_chips_identity._v12_still_reading``). A PDF our own safety gate
+    refuses (`pdf_gate_refused`; 'Bad image data.' on older rows) counts as the file's problem here; a busy
+    renderer (`pdf_render_busy`) is ours."""
     return bool(err) and not is_ic_decode_error(err)
 
 

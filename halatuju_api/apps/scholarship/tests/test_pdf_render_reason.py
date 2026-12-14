@@ -1,6 +1,6 @@
 """Audit fix sprint 1, part 1.1a: a PDF page that cannot be drawn says why, as a closed code (`pdf_render_reason`).
 
-The answer itself (None) and the stored "Bad image data." do not change. Made-up PDFs only; pdfium's real child runs
+The answer itself (None) does not change; what an IC stores is pinned in `test_ic_render_codes`. Made-up PDFs only; pdfium's real child runs
 wherever the file reaches it.
 """
 import io
@@ -9,13 +9,12 @@ import tempfile
 from unittest import mock
 
 import pypdf
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase
 
 from apps.scholarship import pdf_pages, pdf_render_copy, pdfium_run, vision
 from apps.scholarship.pdf_render_reason import (CODES, NO_COPY, PDF_GATE_REFUSED, PDF_PASSWORD, PDF_RENDER_BUSY,
                                                 refusal_code)
 from apps.scholarship.tests import _pdf_generations as gen
-from apps.scholarship.tests.test_ocr15_parent_ic_text import _Base
 
 PNG = b'\x89PNG'
 V = 'apps.scholarship.vision.'
@@ -172,19 +171,6 @@ class NothingIsShared(_Fresh):
         self.assertEqual([_drawn(data)[1] for data, _ in files], [codes for _, codes in files])
 
 
-@override_settings(DOC_GENUINENESS_CHECK_ENABLED=False, IC_GEMINI_FALLBACK_ENABLED=False)
-class TheStoredValueIsUnchanged(_Base):
-    def test_an_ic_that_cannot_be_drawn_still_stores_bad_image_data(self):
-        for name, data in (('gate', _case_1225()), ('password', _locked()), ('corrupt', _corrupt()['cut in half'])):
-            with self.subTest(name):
-                doc = self.doc('ic')
-                with mock.patch(V + '_fetch_image_bytes', return_value=data), \
-                        mock.patch(V + '_vision_document_text') as seam:
-                    answer = vision.run_vision_for_document(doc)
-                seam.assert_not_called()
-                doc.refresh_from_db()
-                self.assertEqual((answer['error'], doc.vision_error), ('Bad image data.', 'Bad image data.'))
-                self.assertFalse(any(code in str(answer) + str(doc.vision_fields) for code in CODES))
-
+class AGenericReadIsUnchanged(_Fresh):
     def test_a_generic_read_still_answers_bad_image_data(self):
         self.assertEqual(vision.extract_text(_case_1225(), 'application/pdf'), {'text': '', 'error': 'Bad image data.'})
