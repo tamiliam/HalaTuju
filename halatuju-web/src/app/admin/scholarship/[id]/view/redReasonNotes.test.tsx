@@ -174,6 +174,11 @@ describe('review round 1', () => {
     expect(w('birth_certificate', 'relationship')).toBe("This paper does not match the student's IC or the earner's IC.")
     expect(t(reasonKeyFor('water_bill', 'type', 'red', 'not_document') as string)).toBe('Not the document asked for.')
   })
+  test('an earner IC with a name or number that could not be read has its own words', () => {
+    const w = (k: string) => t(reasonKeyFor('parent_ic', k, 'red', 'unreadable') as string)
+    expect(w('name')).toBe('The name on this IC could not be read. A clearer photo is needed.')
+    expect(w('ic_no')).toBe('The IC No on this IC could not be read. A clearer photo is needed.')
+  })
   test('every amber and grey word is the same as at e2c20095f (key, English, Malay, Tamil)', () => {
     const locales: Record<string, unknown> = { en, ms, ta }
     const look = (l: string, k: string) => k.split('.').reduce<unknown>((o, x) => (o as Record<string, unknown> | undefined)?.[x], locales[l])

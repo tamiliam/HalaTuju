@@ -4967,7 +4967,8 @@
               },
               "income_support_doc": {
                 "upload": "A signed and stamped letter that confirms the {who}'s income, or a bank statement.",
-                "check": "A signed and stamped letter that confirms the {who}'s income, or a bank statement."
+                "check": "A signed and stamped letter that confirms the {who}'s income, or a bank statement.",
+                "show_amount": "A letter that shows the {who}'s monthly income: it must show the amount."
               },
               "parent_ic": {
                 "upload": "A clear photo of the {who}'s IC (front).",
@@ -5722,6 +5723,8 @@
           "icNameMismatch": "The name on the IC differs from the name the student entered.",
           "icNoMismatch": "The IC No on the card differs from the IC No the student entered.",
           "icFamilyMismatch": "The father's name in the student's name does not match this IC.",
+          "icNameUnreadable": "The name on this IC could not be read. A clearer photo is needed.",
+          "icNoUnreadable": "The IC No on this IC could not be read. A clearer photo is needed.",
           "relMismatchPaper": "This paper does not match the student's IC or the earner's IC.",
           "relMismatchChild": "The child on the certificate does not match the student.",
           "relMismatchMother": "The mother on the certificate does not match the student's records.",

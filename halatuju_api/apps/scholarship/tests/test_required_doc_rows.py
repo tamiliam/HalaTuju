@@ -312,6 +312,30 @@ class IncomeRowsFollowTheCardTests(GateBase):
                 self.assertTrue(self.gate(app))
                 self.assertEqual(self.rows(app)[('income_evidence', 'father')][0], 'missing')
 
+    def test_with_two_earners_the_rows_follow_the_one_the_card_follows(self):
+        mother, mother_nric = 'KAVITHA A/P RAMAN', '030303-10-4444'
+        # Both parents work; the father's papers are good, the mother's IC was never uploaded. The card stands on
+        # the father, so the panel lists the father's papers only.
+        app = self.app(members=('father', 'mother'), occupation='')
+        self.ic(app)
+        self.slip(app)
+        self.slip(app, 'mother', mother, mother_nric)
+        self.assertEqual(self.gate(app), [])
+        self.assertEqual(self.rows(app), {('parent_ic', 'father'): ('uploaded', ''),
+                                          ('income_evidence', 'father'): ('uploaded', '')})
+        # The father is over the line, so the card follows the mother: her missing IC is a missing row, her
+        # payslip is uploaded, and the father's rows are not listed.
+        app = self.app(members=('father', 'mother'), occupation='')
+        self.ic(app)
+        self.slip(app, gross='RM9,000')
+        self.slip(app, 'mother', mother, mother_nric)
+        self.assertTrue(self.gate(app))
+        rows = self.rows(app)
+        self.assertEqual(rows[('parent_ic', 'mother')], ('missing', ''))
+        self.assertEqual(rows[('income_evidence', 'mother')], ('uploaded', ''))
+        self.assertNotIn(('parent_ic', 'father'), rows)
+        self.assertNotIn(('income_evidence', 'father'), rows)
+
     def test_a_declaration_nobody_approved_is_still_missing(self):
         app = self.app()
         self.ic(app)

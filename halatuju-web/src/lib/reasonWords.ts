@@ -224,7 +224,8 @@ const RED_WORDS_BY_DOC: Record<string, Record<string, string>> = {
   results_slip: ACAD_RED, higher_results: ACAD_RED, semester_result: ACAD_RED, school_leaving_cert: ACAD_RED,
   ic: { 'name.mismatch': `${R}icNameMismatch`, 'ic_no.mismatch': `${R}icNoMismatch` },
   parent_ic: { 'relationship.mismatch': `${R}icFamilyMismatch`, 'relationship.unreadable': `${R}acadUnreadable`,
-    'relationship.cannot_verify': `${R}incomeCannotVerify` },
+    'relationship.cannot_verify': `${R}incomeCannotVerify`,
+    'name.unreadable': `${R}icNameUnreadable`, 'ic_no.unreadable': `${R}icNoUnreadable` },
   salary_slip: INCOME_RED, epf: INCOME_RED, income_support_doc: INCOME_RED,
   birth_certificate: REL_RED, guardianship_letter: REL_RED,
 }

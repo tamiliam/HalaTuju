@@ -4967,7 +4967,8 @@
               },
               "income_support_doc": {
                 "upload": "Surat bertandatangan dan bercap yang mengesahkan pendapatan {who}, atau penyata bank.",
-                "check": "Surat bertandatangan dan bercap yang mengesahkan pendapatan {who}, atau penyata bank."
+                "check": "Surat bertandatangan dan bercap yang mengesahkan pendapatan {who}, atau penyata bank.",
+                "show_amount": "Surat yang menunjukkan pendapatan bulanan {who}: surat itu mesti menunjukkan jumlahnya."
               },
               "parent_ic": {
                 "upload": "Gambar IC {who} yang jelas (bahagian hadapan).",
@@ -5722,6 +5723,8 @@
           "icNameMismatch": "Nama pada IC berbeza daripada nama yang dimasukkan pelajar.",
           "icNoMismatch": "No. IC pada kad berbeza daripada No. IC yang dimasukkan pelajar.",
           "icFamilyMismatch": "Nama bapa dalam nama pelajar tidak sepadan dengan IC ini.",
+          "icNameUnreadable": "Nama pada IC ini tidak dapat dibaca. Gambar yang lebih jelas diperlukan.",
+          "icNoUnreadable": "No. IC pada IC ini tidak dapat dibaca. Gambar yang lebih jelas diperlukan.",
           "relMismatchPaper": "Dokumen ini tidak sepadan dengan IC pelajar atau IC pencari nafkah.",
           "relMismatchChild": "Anak pada sijil tidak sepadan dengan pelajar.",
           "relMismatchMother": "Ibu pada sijil tidak sepadan dengan rekod pelajar.",
