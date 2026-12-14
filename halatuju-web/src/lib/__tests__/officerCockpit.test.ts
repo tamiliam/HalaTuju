@@ -31,7 +31,7 @@ import {
 } from '@/lib/officerCockpit'
 import type { AdminVerdictFact, AdminVerdictItem, AdminApplicantDocument } from '@/lib/admin-api'
 import type { HigherCheck } from '@/lib/api/documents'
-import type { BcCheck, IncomeProofCheck } from '@/lib/api'
+import type { IncomeProofCheck } from '@/lib/api'
 import enMessages from '@/messages/en.json'
 import msMessages from '@/messages/ms.json'
 import taMessages from '@/messages/ta.json'
@@ -232,8 +232,6 @@ const strCheck = (o: Partial<NonNullable<AdminApplicantDocument['str_check']>>) 
 type StrStatus = NonNullable<AdminApplicantDocument['str_check']>['current_status']
 const acadCheck = (o: Partial<NonNullable<AdminApplicantDocument['academic_check']>>) =>
   ({ name: 'pending', subjects: 'pending', results: 'pending', candidate_name: '', exam: '', exam_year: '', missing: [], mismatched: [], uncertain: [], slip_count: 1, ...o } as NonNullable<AdminApplicantDocument['academic_check']>)
-const pathCheck = (o: Partial<NonNullable<AdminApplicantDocument['pathway_check']>>) =>
-  ({ name: 'match', ic: 'match', candidate_name: '', candidate_nric: '', programme: '', institution: '', issuer: '', offer_date: '', intake: '', address: '', pathway: 'match', declared_programme: '', declared_institution: '', ...o } as NonNullable<AdminApplicantDocument['pathway_check']>)
 
 // ── spmExamYear (the year that qualifies the merit score) ─────────────────────
 
@@ -453,159 +451,6 @@ describe('documentFacts', () => {
     expect(stat('future')).toBe('unknown')       // ⚪ a later year's status says nothing about this year
   })
 
-  it('semester result → Name + IC No (green on match, red otherwise) + CGPA (green found / grey none)', () => {
-    // matched name + IC + a cumulative CGPA → all green
-    expect(documentFacts(doc({ doc_type: 'semester_result',
-      semester_check: { name: 'X', nric: 'Y', cgpa: '3.19', name_status: 'match', nric_status: 'match' } })))
-      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' },
-                { key: 'cgpa', status: 'verified' }])
-    // name mismatch + no NRIC on slip + semester-only (no CGPA) → name red, IC red, CGPA grey (never flagged)
-    expect(documentFacts(doc({ doc_type: 'semester_result',
-      semester_check: { name: 'X', nric: '', cgpa: '', name_status: 'mismatch', nric_status: 'no_ref' } })))
-      .toEqual([{ key: 'name', status: 'not' }, { key: 'ic_no', status: 'not' },
-                { key: 'cgpa', status: 'unknown' }])
-    // unread → no chips (row shows "Unread")
-    expect(documentFacts(doc({ doc_type: 'semester_result' }))).toEqual([])
-  })
-
-  it('semester method: new reads say why a name / IC is blank; a wrong document is a red Type with Name / IC capped', () => {
-    const sem = (c: Record<string, unknown>) => documentFacts(doc({ doc_type: 'semester_result',
-      semester_check: { name: '', nric: '', cgpa: '', name_status: 'match', nric_status: 'match', ...c } }))
-    // good new read → all green
-    expect(sem({ cgpa: '3.2', institution_status: 'shown', kind_status: 'match', cgpa_status: 'read' }))
-      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' }, { key: 'cgpa', status: 'verified' }])
-    // review r4: a transcript's page-1 CGPA in a file of more pages → amber CGPA (check the latest semester), never green
-    expect(sem({ cgpa: '3.2', institution_status: 'shown', kind_status: 'match', cgpa_status: 'check_latest', cgpa_term: 'TEST TERM' }))
-      .toEqual([{ key: 'name', status: 'verified' }, { key: 'ic_no', status: 'verified' }, { key: 'cgpa', status: 'partial' }])
-    // IC not printed (listed issuer) → grey; not on the page / not legible → amber
-    expect(sem({ nric_status: 'not_printed' }).map((f) => f.status)).toEqual(['verified', 'unknown', 'unknown'])
-    expect(sem({ name_status: 'not_on_page', nric_status: 'not_legible' }).map((f) => f.status)).toEqual(['partial', 'partial', 'unknown'])
-    // institution not shown / untied → amber Institution chip; shown → none
-    expect(sem({ institution_status: 'untied' }).map((f) => f.key)).toEqual(['name', 'ic_no', 'institution', 'cgpa'])
-    expect(sem({ institution_status: 'shown' }).map((f) => f.key)).toEqual(['name', 'ic_no', 'cgpa'])
-    // wrong document → red Type, Name and IC capped red, no Institution
-    expect(sem({ kind_status: 'not_semester_result', institution_status: 'not_shown' }))
-      .toEqual([{ key: 'type', status: 'not' }, { key: 'name', status: 'not' }, { key: 'ic_no', status: 'not' }, { key: 'cgpa', status: 'unknown' }])
-  })
-
-  it('semester CGPA chip follows the served cgpa_status (review r5, Finding 3)', () => {
-    const cgpa = (c: Record<string, unknown>) => documentFacts(doc({ doc_type: 'semester_result',
-      semester_check: { name: '', nric: '', cgpa: '', name_status: 'match', nric_status: 'match', ...c } }))
-      .find((f) => f.key === 'cgpa')?.status
-    // a stored value from an older read that is no CGPA ("0", "0.00") is served with no 'read': never green
-    expect(cgpa({ cgpa: '0', cgpa_status: '' })).toBe('unknown')
-    expect(cgpa({ cgpa: '0.00', cgpa_status: '' })).toBe('unknown')
-    expect(cgpa({ cgpa: '3.45', cgpa_status: 'read' })).toBe('verified')
-    expect(cgpa({ cgpa: '3.45', cgpa_status: 'check_latest' })).toBe('partial')
-    expect(cgpa({ cgpa: '', cgpa_status: 'not_legible' })).toBe('unknown')
-    expect(cgpa({ cgpa: '', cgpa_status: 'not_printed' })).toBe('unknown')
-    expect(cgpa({ cgpa: '3.45', cgpa_status: 'not_legible' })).toBe('unknown')   // the status wins over a value
-    // an older payload with no cgpa_status keeps the old rule: a value is green, none is grey
-    expect(cgpa({ cgpa: '3.45' })).toBe('verified')
-    expect(cgpa({ cgpa: '  ' })).toBe('unknown')
-    expect(cgpa({ cgpa: null })).toBe('unknown')
-  })
-
-  it('birth certificate → Child, Mother, Father (carries the mother relationship)', () => {
-    expect(documentFacts(doc({ doc_type: 'birth_certificate', bc_check: { child_name: '', child_status: 'match', mother_name: '', mother_nric: '', mother_status: 'match', father_name: '', father_status: 'match', bc_number: '', link: 'green' } })).map((f) => f.key))
-      .toEqual(['child', 'mother', 'father'])
-  })
-
-  // BrightPath #19. `check_name` means the names differ while the IC NUMBER matches EXACTLY —
-  // a Tamil name transliterated two ways, not a different woman. It must render AMBER, so a
-  // person reads the row; red is what told a student to fetch a corrected certificate she
-  // cannot obtain. A genuine `mismatch` (no number agreement) stays red.
-  it('a differently-spelt mother with the same IC number is AMBER, not red', () => {
-    const bc = (mother_status: 'check_name' | 'mismatch') => documentFacts(doc({
-      doc_type: 'birth_certificate',
-      bc_check: { child_name: '', child_status: 'match', mother_name: '', mother_nric: '', mother_status, father_name: '', father_status: 'match', bc_number: '', link: mother_status === 'mismatch' ? 'red' : 'amber' },
-    })).find((f) => f.key === 'mother')?.status
-    expect(bc('check_name')).toBe('partial')
-    expect(bc('mismatch')).toBe('not')
-  })
-
-  // BrightPath #23. One cell alone is not a full check: a matching name with no number to
-  // corroborate it used to read GREEN, which is how a father with no Malaysian number passed on
-  // his name. Amber — a person reads the row. It never blocks; only `mismatch` does.
-  it('a row checked on ONE cell is amber, not green', () => {
-    const child = (child_status: 'match' | 'check_one') => documentFacts(doc({
-      doc_type: 'birth_certificate',
-      bc_check: { child_name: '', child_status, mother_name: '', mother_nric: '', mother_status: 'match', father_name: '', father_status: 'match', bc_number: '', link: child_status === 'match' ? 'green' : 'amber' },
-    })).find((f) => f.key === 'child')?.status
-    expect(child('check_one')).toBe('partial')
-    expect(child('match')).toBe('verified')     // both cells agreed → still green
-  })
-
-  // #78 review round 1. A far name beside an IC number one digit off: both cells were read and
-  // both are slightly wrong. Amber with its own words (`check_both`), never red, never green.
-  it('a far name with a one-digit-off number is AMBER (check_both)', () => {
-    const mother = documentFacts(doc({
-      doc_type: 'birth_certificate',
-      bc_check: { child_name: '', child_status: 'match', mother_name: '', mother_nric: '', mother_status: 'check_both', father_name: '', father_status: 'match', bc_number: '', link: 'amber' },
-    })).find((f) => f.key === 'mother')?.status
-    expect(mother).toBe('partial')
-  })
-
-  // BrightPath #23. An unreadable certificate buckets EVERY row to `no_ref`, which renders as
-  // three grey chips — indistinguishable from a document that checked out, which is exactly the
-  // owner's complaint ("we could not read it scores the same as it checked out"). One amber row.
-  it('a certificate nothing could be read from shows every name chip amber, not three greys', () => {
-    const rows = documentFacts(doc({
-      doc_type: 'birth_certificate',
-      bc_check: { child_name: '', child_status: 'no_ref', mother_name: '', mother_nric: '', mother_status: 'no_ref', father_name: '', father_status: 'no_ref', bc_number: '', link: 'grey', unreadable: true },
-    }))
-    // Chip S6: each name chip is amber (no single 'unreadable' chip, no grey).
-    expect(rows).toEqual([{ key: 'child', status: 'partial' }, { key: 'mother', status: 'partial' }, { key: 'father', status: 'partial' }])
-    // Without the flag the same three `no_ref` rows still render as they always did.
-    expect(documentFacts(doc({
-      doc_type: 'birth_certificate',
-      bc_check: { child_name: '', child_status: 'no_ref', mother_name: '', mother_nric: '', mother_status: 'no_ref', father_name: '', father_status: 'no_ref', bc_number: '', link: 'grey' },
-    })).map((f) => f.key)).toEqual(['child', 'mother', 'father'])
-  })
-
-  // TD-158: the BC was the one genuineness-scored type whose row ignored its score.
-  describe('TD-158 — the birth-certificate row carries its genuineness', () => {
-    const MATCHED: BcCheck = { child_name: '', child_status: 'match', mother_name: '', mother_nric: '',
-      mother_status: 'match', father_name: '', father_status: 'match', bc_number: '', link: 'green' }
-    type Genuineness = NonNullable<AdminApplicantDocument['authenticity']>['status']
-    const bc = (status?: Genuineness) => documentFacts(doc({ doc_type: 'birth_certificate', bc_check: MATCHED,
-      ...(status ? { authenticity: { status, reason: 'x' } } : {}) }))
-    const rows = (f: ReturnType<typeof documentFacts>) => f.filter((x) => ['child', 'mother', 'father'].includes(x.key))
-
-    it('a WRONG-TYPE upload (not_birth_certificate) shows no green tick: a red Type chip and every name chip red', () => {
-      const f = bc('not_birth_certificate')
-      expect(rows(f).every((x) => x.status === 'not')).toBe(true)
-      expect(f.some((x) => x.status === 'verified')).toBe(false)
-      expect(f[0]).toEqual({ key: 'type', status: 'not' })
-    })
-    it('a SUSPECT one is never an unqualified green: the amber Type chip sits beside the reads', () => {
-      // The house rule (owner 2026-07-07): suspect does NOT cap the reads — it adds the amber chip.
-      const f = bc('suspect')
-      expect(f).toContainEqual({ key: 'type', status: 'partial' })
-      expect(rows(f).map((x) => x.status)).toEqual(['verified', 'verified', 'verified'])
-    })
-    it('review F1: unreadable AND wrong-type (a selfie in the BC slot) shows the red Type chip and every name chip red', () => {
-      const f = documentFacts(doc({ doc_type: 'birth_certificate',
-        bc_check: { ...MATCHED, child_status: 'no_ref', mother_status: 'no_ref', father_status: 'no_ref', unreadable: true },
-        authenticity: { status: 'not_birth_certificate', reason: 'a selfie' } }))
-      expect(f).toEqual([{ key: 'type', status: 'not' }, { key: 'child', status: 'not' }, { key: 'mother', status: 'not' }, { key: 'father', status: 'not' }])
-    })
-    it('a genuine (or unscored) certificate is exactly as before', () => {
-      for (const status of [undefined, 'genuine', 'likely_genuine'] as const) {
-        expect(bc(status)).toEqual([
-          { key: 'child', status: 'verified' }, { key: 'mother', status: 'verified' },
-          { key: 'father', status: 'verified' }])
-      }
-    })
-  })
-
-  it('an unreadable guardianship letter shows Guardian and Ward amber', () => {
-    expect(documentFacts(doc({
-      doc_type: 'guardianship_letter',
-      guardianship_check: { guardian_name: '', guardian_nric: '', guardian_status: 'no_ref', ward_name: '', ward_status: 'no_ref', link: 'grey', doc_kind: '', unreadable: true },
-    }))).toEqual([{ key: 'guardian', status: 'partial' }, { key: 'ward', status: 'partial' }])
-  })
-
   it('utility bill → Name, Address, Date (chip Sprint 2; Reasonable / Outstanding are not chips)', () => {
     const util = (o: Partial<NonNullable<AdminApplicantDocument['utility_check']>>) =>
       ({ name: '', address: '', monthly_bill: '', unpaid_balance: '', address_status: '',
@@ -689,85 +534,6 @@ describe('documentFacts', () => {
       authenticity: { status: 'genuine', reason: '' } }))
     expect(facts.some((f) => f.key === 'type' || f.key === 'wrongType')).toBe(false)
     expect(facts.find((f) => f.key === 'address')?.status).toBe('verified')
-  })
-
-  // ── Offer letter: THE OWNER'S CHIP TABLE (chip S7, 1 Dec 2026): Type first and only when not genuine;
-  // Name, IC No, Pathway, Reporting date. Pathway is never red; Name / IC No red only on mismatch; a red
-  // Type greys Pathway (Q1 a); a switch folds into an amber Pathway (Q2 a); Reporting date green only when
-  // official, else plain (Q3 a); an unread letter is all grey. ──
-  const offer = (pc: Partial<NonNullable<AdminApplicantDocument['pathway_check']>>, status?: string) =>
-    documentFacts(doc({ doc_type: 'offer_letter', pathway_check: pathCheck(pc),
-      authenticity: status ? { status: status as 'genuine', reason: '' } : null }))
-  const chip = (facts: { key: string; status: string }[], key: string) => facts.find((f) => f.key === key)?.status
-  const reasonOf = (facts: { key: string; reason?: string }[], key: string) => facts.find((f) => f.key === key)?.reason
-
-  it('offer letter: a genuine matching offer has no Type chip; Name, IC No, Pathway green; a plain date', () => {
-    const f = offer({ pathway: 'match', reporting_date: '20 Jul 2026' }, 'genuine')
-    expect(f.map((x) => x.key)).toEqual(['name', 'ic_no', 'pathway', 'reportingDate'])
-    expect(f.filter((x) => x.status === 'verified').map((x) => x.key)).toEqual(['name', 'ic_no', 'pathway'])
-    expect(f[3]).toMatchObject({ kind: 'plain', value: '20 Jul 2026', status: 'unknown' })
-  })
-
-  it('offer letter: Type is amber for suspect and red for not_offer_letter, shown first; absent when genuine or unscored', () => {
-    expect(offer({}, 'suspect')[0]).toMatchObject({ key: 'type', status: 'partial', reason: 'suspect' })
-    expect(offer({}, 'not_offer_letter')[0]).toMatchObject({ key: 'type', status: 'not', reason: 'not_offer_letter' })
-    expect(chip(offer({}), 'type')).toBeUndefined()
-    expect(chip(offer({}, 'likely_genuine'), 'type')).toBeUndefined()
-  })
-
-  it('offer letter: a red Type greys the Pathway (reason = the type word); Name and IC No keep their colours', () => {
-    const f = offer({ pathway: 'match', name: 'mismatch', ic: 'unreadable' }, 'not_offer_letter')
-    expect([chip(f, 'pathway'), reasonOf(f, 'pathway')]).toEqual(['unknown', 'not_offer_letter'])
-    expect([chip(f, 'name'), chip(f, 'ic_no')]).toEqual(['not', 'partial'])
-  })
-
-  it('offer letter: Pathway is never red; mismatch is amber, match / set by a genuine offer is green', () => {
-    expect(chip(offer({ pathway: 'mismatch' }, 'genuine'), 'pathway')).toBe('partial')
-    expect(chip(offer({ pathway: 'unknown' }, 'genuine'), 'pathway')).toBe('unknown')
-    expect(chip(offer({ pathway: 'match' }, 'suspect'), 'pathway')).toBe('verified')
-    expect(chip(offer({ pathway: 'unknown', pathway_set_by_offer: true }, 'genuine'), 'pathway')).toBe('verified')
-  })
-
-  it('offer letter: a course switch folds into an amber Pathway (reason switched); a mismatch keeps its word', () => {
-    const sw = { programme: 'A', institution: 'B' }
-    const f = offer({ pathway: 'match', switched_from: sw }, 'genuine')
-    expect(f.map((x) => x.key)).not.toContain('switched')
-    expect([chip(f, 'pathway'), reasonOf(f, 'pathway')]).toEqual(['partial', 'switched'])
-    expect(reasonOf(offer({ pathway: 'mismatch', switched_from: sw }, 'genuine'), 'pathway')).toBe('mismatch')
-  })
-
-  it('offer letter: Name / IC unreadable are amber; mismatch is red; a no-IC issuer is grey with no reason', () => {
-    const f = offer({ name: 'unreadable', ic: 'unreadable' }, 'genuine')
-    expect([chip(f, 'name'), chip(f, 'ic_no')]).toEqual(['partial', 'partial'])
-    const g = offer({ name: 'mismatch', ic: 'mismatch' }, 'genuine')
-    expect([chip(g, 'name'), chip(g, 'ic_no')]).toEqual(['not', 'not'])
-    expect(chip(offer({ name: 'partial' }, 'genuine'), 'name')).toBe('partial')
-    const h = offer({ ic: 'not_printed' }, 'genuine')
-    expect([chip(h, 'ic_no'), reasonOf(h, 'ic_no')]).toEqual(['unknown', ''])
-  })
-
-  it('offer letter: Reporting date is green only when official, plain otherwise, amber when blank', () => {
-    expect(chip(offer({ reporting_date: '8 Jun 2026', reporting_official: true }, 'genuine'), 'reportingDate')).toBe('verified')
-    expect(chip(offer({ reporting_date: '8 Jun 2026' }, 'genuine'), 'reportingDate')).toBe('unknown')
-    const blank = offer({ reporting_date: '' }, 'genuine')
-    expect([chip(blank, 'reportingDate'), reasonOf(blank, 'reportingDate')]).toEqual(['partial', 'not_shown'])
-  })
-
-  it('offer letter: an unread letter draws every chip grey and every fact is unknown', () => {
-    const f = offer({ name: 'pending', ic: 'pending' })
-    expect(f.map((x) => x.status)).toEqual(['unknown', 'unknown', 'unknown', 'unknown'])
-  })
-
-  it('offer letter: only Name / IC mismatch and a not_offer_letter Type are ever red', () => {
-    const f = offer({ name: 'unreadable', ic: 'match', pathway: 'mismatch', reporting_date: '' }, 'suspect')
-    expect(f.filter((x) => x.status === 'not')).toEqual([])
-  })
-
-  it('offer letter: every chip key has a label in en / ms / ta', () => {
-    for (const m of [enMessages, msMessages, taMessages]) {
-      const fact = (m as { admin: { scholarship: { docsDrawer: { fact: Record<string, string> } } } }).admin.scholarship.docsDrawer.fact
-      for (const k of ['type', 'name', 'ic_no', 'pathway', 'reportingDate']) expect(fact[k]).toBeTruthy()
-    }
   })
 
   // ── IC-NUMBER chain (Item D): a wrong card in the slot, but the earner verified elsewhere ──

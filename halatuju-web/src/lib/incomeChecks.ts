@@ -9,19 +9,12 @@
 import type { DocChipData } from '@/lib/docChips'
 
 export type Status = DocChipData['status']
-type Fact = { key: string; status: Status }
 export type FactStatusFn = (s: string | undefined | null) => Status
 type Point = { key: string; value: string }
 export type IncomeCheck = {
   name_status?: string; display_name_status?: string | null; nric_status?: string; display_nric_status?: string | null
   nric?: string; points?: Point[] | unknown
 }
-type IncomeDoc = {
-  doc_type: string; chips?: DocChipData[]; figure_refused?: unknown; uploaded_at?: unknown
-  authenticity?: { status?: string } | null; vision_fields?: { student_verdict?: string } | null
-  income_proof_check?: IncomeCheck | null; support_doc_check?: { read_status?: string; amount?: string } | null
-}
-
 /** The engine's own limit (`income_engine.freshness._INCOME_DOC_CURRENT_MONTHS`). The server reads it
  *  from the engine; this fallback copy must move with it (the server's tests guard the words). */
 export const INCOME_DOC_CURRENT_MONTHS = 3
@@ -76,12 +69,6 @@ export function incomePoint(c: IncomeCheck, ...keys: string[]): string {
     }
   }
   return ''
-}
-
-/** The support document's fact chip: Evidence green when read, amber when not. */
-export function supportFacts(doc: IncomeDoc): Fact[] {
-  const c = doc.support_doc_check
-  return c ? [{ key: 'evidence', status: c.read_status === 'read' ? 'verified' : 'partial' }] : []
 }
 
 export const plain = (key: string, value: string, label?: string): DocChipData => ({
