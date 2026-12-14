@@ -1,5 +1,12 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-15 - Debt batch 8: four accepted limits, three kept open (owner ruling)
+
+Question put to the owner, word for word: "A: Accept 4 (TD-96, 215, 225 and 857). Keep TD-523, 647 and 888 open. This is my pick." / "B: Send me the other numbers that you want to keep open." The owner's answer on 15 Dec 2026: "a".
+
+- **Accepted as limits, closed in the register:** TD-96 (sponsor emails in English only; today's sponsors are noted as reading English), TD-215 (the donor invitation email is English only), TD-225 (the logo icon is hard to see in dark mode; the name beside it stays readable; a fix needs new artwork from the owner), TD-857 (the student gets the aliran picker in place of an exact course match). Each reopens as written in its entry: a sponsor or donor who prefers another language, artwork existing, students stuck at the picker.
+- **TD-523, TD-647 and TD-888 stay open.** TD-523: the slow-build part can be fixed by the team; the owner has not ruled on paying for an always-running instance. TD-647: "does not block" is not a reason to accept it, because it is a Check 2 ask (the owner's point); build (a) the student's own future reporting date, (b) numeric reporting dates, (d) Resolve must not let the ask come back; (c), (e) and (f) are not planned now. Gaps (a) and (b) are built first on their own branch; (d) waits for the lead's upload work (part 2.1) to be on main. A numeric date that can be read two ways (day/month) is never guessed. TD-888: the chip should say wrong type; it needs a MODEL_VERSION bump, so it is planned with the lead.
+
 ## 2026-12-14 - Monthly audit 14: the owner's rulings (Q1 to Q5, the accept groups, the open list, the repair share)
 
 Given by the owner on 14 Dec 2026. Words in quotation marks are the owner's own; everything else is the option the owner picked by letter. None of Q1 to Q5 is built yet. The build parts are in `docs/plans/2026-12-14-audit-fix-sprints.md`.

@@ -2021,7 +2021,7 @@ Each is an open entry with a defining line in the register body (read it there).
   cron endpoint with `X-Cron-Secret` (mirror `halatuju-application-reminders`): hourly for `sponsor-realtime`, weekly
   for `sponsor-digests` (Asia/KL). Harmless while dark — no sponsor is `realtime`/`weekly`-eligible until the pool flag
   is on and sponsors exist. (Logged 2026-06-09, B40 Phase E/F Sprint 4.)
-- **TD-096**: **Sponsor notification emails default to English.** `Sponsor` has no locale field, so F3 emails send in
+- ~~**TD-096**~~ ✅ CLOSED 2026-12-15 (accepted, owner): **Sponsor notification emails default to English.** `Sponsor` has no locale field, so F3 emails send in
   English (the `send_sponsor_*` templates are trilingual and ready). **To resolve:** add a `locale` to `Sponsor`
   (captured at registration) and pass it through `sponsor_notifications`. Low priority. (Logged 2026-06-09, B40 Phase
   E/F Sprint 4.)
@@ -2036,6 +2036,8 @@ Each is an open entry with a defining line in the register body (read it there).
   otherwise. **(b) is the honest default today** — BrightPath's sponsors are English-reading and the alternative is
   three times the copy nobody has reviewed once. Do NOT add a `Sponsor.locale` field without settling this first: it
   would look like the fix and change nothing.
+  **Accepted 2026-12-15, owner (debt batch 8, option A): sponsor emails stay English only (route (b) above).** Today's
+  sponsors are noted as reading English. Reopen when a sponsor prefers another language. Question put to the owner: "A: Accept 4 (TD-96, 215, 225 and 857). Keep TD-523, 647 and 888 open. This is my pick." / "B: Send me the other numbers that you want to keep open." Owner's answer, 2026-12-15: "a". TD-523, TD-647 and TD-888 stay open.
 - **TD-097**: **The F6 reviewer-credentials Tamil copy is a first-draft.** `admin.reviewer.*` Tamil strings were written
   to ship trilingual but need the owner's refinement (joins the Tamil-refine queue with TD-091/094). English + Malay
   are final. Low risk — the page is staff-only and held local until the batch deploy. **To resolve:** owner Tamil
@@ -4054,7 +4056,9 @@ rediscovered.**
 
 **Trigger:** the first invitation sent to the wrong address.
 
-### [TD-215] The organisation's donor pitch is English-only — low
+### [TD-215] The organisation's donor pitch is English-only — low - CLOSED (accepted 2026-12-15, owner)
+
+*Accepted 2026-12-15, owner (debt batch 8, option A): the donor invitation email stays English only. Reason: no donor has asked for another language, and a Malay or Tamil body is copy nobody has reviewed. Reopen when the owner wants to invite a donor who prefers Malay or Tamil. Question put to the owner: "A: Accept 4 (TD-96, 215, 225 and 857). Keep TD-523, 647 and 888 open. This is my pick." / "B: Send me the other numbers that you want to keep open." Owner's answer, 2026-12-15: "a". TD-523, TD-647 and TD-888 stay open.*
 
 **Status:** Open · raised 2026-08-04 (invitation emails)
 
@@ -4518,7 +4522,9 @@ and is now F7f** (see above).
 
 ---
 
-### [TD-225] The brand logo is drawn for a light ground and half-disappears in dark — low
+### [TD-225] The brand logo is drawn for a light ground and half-disappears in dark — low - CLOSED (accepted 2026-12-15, owner)
+
+*Accepted 2026-12-15, owner (debt batch 8, option A): the logo icon is hard to see in dark mode; the name beside it stays readable. Reason: a fix needs new artwork from the owner, not code. Reopen when artwork exists. Question put to the owner: "A: Accept 4 (TD-96, 215, 225 and 857). Keep TD-523, 647 and 888 open. This is my pick." / "B: Send me the other numbers that you want to keep open." Owner's answer, 2026-12-15: "a". TD-523, TD-647 and TD-888 stay open.*
 
 **Found:** Layer 1 F7d (2026-09-02), the first time the landing page was looked at in dark.
 
@@ -8871,6 +8877,8 @@ after the G4 deploy (TD-550).
 
 **Raised 2026-11-05 by the v3.1.0 project audit (read from Cloud Run and Cloud Build).** The API has no minimum instance, so the first visitor after idle waits for the dataset load; one instance would cost money under the RM10 budget. Builds run 15-27 minutes, about 30 in 2.5 days. **Fix:** owner rules on min-instances; cache image layers and split the gate tests from the build. *(B · M)*
 
+**Status 2026-12-15 (debt batch 8, left OPEN):** the owner kept this open. The slow-build part (cache image layers, split the gate tests from the build) can be fixed by the team. The owner has not ruled on paying for an always-running instance; that part waits for the ruling.
+
 ### [TD-510] A request for an unlinked matching staff row makes a Supabase admin call of up to 15 s each time (SEC-02 L4) - low
 
 **Raised 2026-11-05 by the sec-a review.** When a signed-in user has no linked staff row but a staff row matches their email, the auth middleware asks Supabase's admin API whether the email is confirmed, with a timeout of up to 15 s, on every request until linked. **Fix:** cache the answer briefly or link once and stop asking. *(A · S)*
@@ -9585,6 +9593,8 @@ reporting date. (b) Numeric reporting dates such as 15/03/2026 or 2026-03-15 are
 (`apps/courses/public.py`, H3 rebase fix). The F2b facade test (`test_courses_public_facade.py`) names `org_config` by
 hand beside `_MODULE_DOORS`; it could join `_MODULE_DOORS`. Tidy only, no behaviour.
 *(A - S)*
+
+**Status 2026-12-15 (debt batch 8, left OPEN):** "does not block" is not a reason to accept this, because it is a Check 2 ask (the owner pointed this out). To build: (a) use the student's own future reporting date, (b) read numeric reporting dates, (d) Resolve must not let the ask come back. (c), (e) and (f) are not planned now. Gaps (a) and (b) are built first, on their own branch; gap (d) waits for the lead's upload work (part 2.1) to be on main. A numeric date that can be read two ways (day/month) is never guessed. The owner's answer "a" of 2026-12-15 keeps TD-523, TD-647 and TD-888 open.
 
 ### [TD-635] A Form-6 confirmation reads genuine before any letterhead check - low ✅ CLOSED 2026-11-16 (owner: all confirmations suspect, help H2)
 
@@ -10838,7 +10848,9 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-02 (fake set gate 57be028a9, ink flake 92187ad03).** Under a full gate with other work on the machine, three tests failed and then passed when run alone at -n 1 on live 8ce233ca0, on 57be028a9 and on 92187ad03 (201 passed each): (1) test_td740_offpage AType3GlyphBoxCannotPlaceHiddenText.test_review_probes[d1_lie_5000_big1]; (2) test_ink_attacks TheLaneOn.test_the_controls_lock (mode none, rotate 0, read_no_layout); (3) test_td740_round3 PdfiumReadsTheBlankCodes.test_review_probes[tu_glued_begin]. Cause not proven: most likely the pdfium child time limit under CPU load (the same family TD-INK-FLAKE fixes for the ink lane and gate lookup). Not a behaviour fault: the same tests fail the same way on live. Next step if they recur: give these three the same time-limit treatment as TD-INK-FLAKE, or mark them serial. No owner action.
 
-### [TD-857] PISMP course match does not take the canonical specialism (TD-841 item 2) - accepted limit - low
+### [TD-857] PISMP course match does not take the canonical specialism (TD-841 item 2) - accepted limit - low - CLOSED (accepted 2026-12-15, owner)
+
+*Accepted 2026-12-15, owner (debt batch 8, option A), confirming decision A of 2026-12-02: the student gets the aliran picker in place of an exact course match. Reason: nothing is wrong, only less exact, and the fix touches eligibility. Reopen if students get stuck at the picker. Question put to the owner: "A: Accept 4 (TD-96, 215, 225 and 857). Keep TD-523, 647 and 888 open. This is my pick." / "B: Send me the other numbers that you want to keep open." Owner's answer, 2026-12-15: "a". TD-523, TD-647 and TD-888 stay open.*
 
 **Raised 2026-12-02 (lead decision A on TD-841 item 2).** The closed PISMP specialism list is lane-local. It is not passed into the live course match offer_pathway.pismp_courses_for_bidang (the AI path uses it too). A locked specialism whose words differ from the catalogue name (a bare subject, or TESL) finds no course and falls back to the aliran picker. **Decision: A, known limit.** The student still gets the aliran picker; nothing is wrong, only less exact. **Reopen (option B: pass the canonical subject into the course match)** only if the owner reports students stuck at the picker. B touches eligibility: Opus build plus adversarial review, as its own sprint.
 
@@ -10903,6 +10915,8 @@ SupportingDocChip still web-computed, only in the IncomeProofCard fallback (card
 ### [TD-888] An Express Payment screen still shows an amber 'suspect' genuineness chip, not red 'Wrong type' - low
 
 **Raised 2026-12-03 (S6 item 5, owner decision A).** The reader now treats a myTNB Express Payment screen as not the full bill (wrong-document read, Upload the full bill). The genuineness check (`genuineness/electricity_doc.py`) still calls it suspect (amber). **Lead decision:** keep amber for now; logged, unassigned. Changing it to red Wrong type needs a `MODEL_VERSION` bump, a new digest and a change summary.
+
+**Status 2026-12-15 (debt batch 8, left OPEN):** the chip should say wrong type, since the reader already knows it is not the full bill. It needs a `MODEL_VERSION` bump, so it must be planned with the lead.
 
 ### [TD-897] TNB format A address: the last-postcode fallback can take extra lines - low
 

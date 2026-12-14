@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: debt batch 8, four accepted limits closed, three kept open (2026-12-15, branch td/batch-8, not live)
+
+- Docs only. Owner ruling "a" of 2026-12-15: TD-096, TD-215, TD-225 and TD-857 closed as accepted limits; TD-523, TD-647 and TD-888 stay open with a dated status each. Recorded in `docs/decisions.md`.
+
 ### test: debt batch 7, the consent gate's code test follows every module (2026-12-15, branch td/batch-7, not live)
 
 - Tests only, no product code. TD-660: a new walk follows the codes `consent_blockers` returns into any module that makes them (today also `income_gate.py` and `card_blocks.py`). A new code with no document slot of its own and no written reason turns the test red, and a line the walk cannot read is an error, as is a second name for the list of codes. A code added around the gate in `views/consent.py` is outside the walk. Closed in the register with proof.
