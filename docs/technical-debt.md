@@ -10608,9 +10608,11 @@ Sol's Malay and Tamil read. *(C - S)*
 **Raised 2026-11-29 (chip standard S4 review, r3).** The STR name can match one parent while the IC No matches the other. The panel shows the name-matched parent's IC, so the IC No on screen differs from the STR while the IC No chip is green. The engine does not serve which member the number matched. Display only; no verdict moves. **Fix:** serve the number-matched member from the engine (OCR track, engine change), or show both cards in the panel. *(A-S)*
 - **FIXED (2026-12-01, chip-fu-api)** Web display only (`lib/strPanel.ts`, no engine change): when the IC No chip is green but the checked member's card does not carry the page's number, the Checks panel lists the other members' cards after it (the number-matched one alone when exactly one carries it); jest in strChecksPanel.test.tsx.
 
-### [TD-810] officerCockpit.test.ts is 1769 lines - low
+### [TD-810] officerCockpit.test.ts is 1769 lines - low - FIXED (2026-12-15)
 
 **Raised 2026-11-29 (chip standard S4 review, builder).** `halatuju-web/src/lib/__tests__/officerCockpit.test.ts` is far over the 600-line rule, and each chip sprint adds to it. **Fix:** split it by document family (bills, income, STR, academic, pathway, identity) with no test change. *(W-S)*
+
+**Fixed 2026-12-15 (batch 3).** After TD-908 and TD-739 had removed their tests (1,441 lines left), the file was split by topic into `officerCockpit.test.ts` (205), `officerCockpitDocumentFacts.test.ts` (386), `officerCockpitIncome.test.ts` (367) and `officerCockpitGates.test.ts` (452), with the shared builders in `src/test/officerCockpitFixtures.ts`. Moves only: the sorted list of 144 full test names from `jest --json` is identical before and after, and a line-by-line comparison shows only import and `export` lines differ. No ledger, guard or doc named the old file.
 
 ### [TD-811] The STR and income Checks panels share income-named lazy blocks - low - FIXED (2026-12-01)
 
