@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - Tests only, no product code. TD-605: creating and signing a payment run ask for the staff member's locked row before any payment run query. TD-561: signing and voiding a sponsor credit ask for the staff member's locked row, then the credit's. TD-614: a live person's removal names `approver_fallback_on`, a suspended person's names nothing (now in an organisation where that can differ). TD-629: `payments.view` is in the refused keys. TD-512: a document row that holds another organisation's key gets no download link. Each was seen to fail with its rule taken out. The register lines are still open: they close in the next part.
 - Part 4b, tests only. TD-1073: a Pass rating chosen and not yet saved survives a token renewal. TD-415: the cockpit fixture now serves `officer_requests` by the server's rule, a drift test ties its two stage lists to `services/querying.py`, and the raise-a-query test runs at `interviewing`. Unused helper `_in_org_records` deleted from `test_second_look.py`. Each new check was seen to fail with its rule broken. Register lines still open.
+- Part 4c, register only (docs): closed in `docs/technical-debt.md` with proof: TD-361, 415, 512, 560, 561, 605, 614, 620, 629, 664, 702, 745, 1073 (FIXED) and TD-645, 954 (CLOSED, accepted by the owner, on record in each entry). TD-710 stays open. Register open count 463 to 448.
 
 ### refactor: debt batch 3, four low items (2026-12-15, branch td/batch-3, not live)
 
