@@ -77,14 +77,15 @@ def move_to_epf(doc, asked):
     doc.save(update_fields=['doc_type', 'read_plan'])
 
 
-def settle_move(doc, sent_type, asked):
+def settle_move(doc, sent_type, asked, *, read_failed=False):
     """After a read that filed the paper as another type than ``sent_type``, on a case locked NOW (the lock may fall
     during the read): undo the move the after-lock rule does not allow. An EPF that answers its person's ask (``asked``) stays an EPF unless ``fit`` finds it is not
     that person's paper (or not a right one): then it goes back to the slot it was sent in (``sent_type``) and is held.
     A held answer of any other kind (no figure, not read yet) is judged as an EPF, where the judging and replace-all
     decide. The one step for the upload's read and the sweep's re-read. On a case NOT locked now the move stands and
-    is marked as settled before the lock (``MOVED_BEFORE_LOCK``); a read that began before the lock and ends after it
-    is not."""
+    is marked as settled before the lock (``MOVED_BEFORE_LOCK``), also after a read that failed; a read that began
+    before the lock and ends after it is not. ``read_failed``: the read failed on our side and came back with no
+    result (``read_errors.deferred_by_us``), so it decides nothing and undoes no move (review rounds 2 and 3)."""
     if doc.doc_type == sent_type:
         return
     if not closed(doc):
@@ -92,6 +93,8 @@ def settle_move(doc, sent_type, asked):
         if MOVED in plan and not plan.get(MOVED_BEFORE_LOCK):
             doc.read_plan = {**plan, MOVED_BEFORE_LOCK: True}
             doc.save(update_fields=['read_plan'])
+        return
+    if read_failed:
         return
     answer = fit(doc) if asked else None
     if not asked or (answer is not None and answer[1] == 'mismatch'):
