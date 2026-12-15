@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 - TD-608: a dropped connection on an admin write (`adminMutate`) now reads "No answer came back. The change may already be saved. Reload the page and check before pressing again." in every admin screen that prints the error; HTTP error answers unchanged; `adminFetchStatus.test.ts` updated.
 - TD-587: the admin cockpit profile card shows a note when sponsors see published text that differs from the final text (`admin.scholarship.profileSponsorsSeeOlder`, en/ms/ta); display only.
 - TD-450 parts a and c: the admin phone drawer now holds focus, locks the page scroll and returns focus when it closes (`AppShell.tsx`); the rule 10 guard in `mobileStandard.test.ts` also catches `autoComplete={'tel'}` and expression forms. TD-450 stays open (part 1 on hold, part b later).
+- TD-1097: new test `test_td1097_log_calls_walk.py` walks every logger call in the API: no student email, name, phone or IC may be logged (0 allowed; staff email may appear in any line, lead ruling 15 Dec); `exc_info` calls (117) and exception-as-argument calls (16) can only go down. Also: the Vircle Airtable no-match log line no longer writes the first 6 IC digits (777591c8f).
 
 ### Batch 15 (2026-12-15, branch td/batch-15, not live)
 

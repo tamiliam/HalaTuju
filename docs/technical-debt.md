@@ -12082,9 +12082,15 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-support-letter-in-payslip-slot.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** A student can upload a support letter in the payslip slot. Future idea of the owner (not a ruling): offer to move it to the right slot, and for a letter that says the person does not work, ask the student to correct the earner list, without ever leaving the student stuck with no earners (see the Q4 ruling: informal income, Probable at best). *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
-### [TD-1097] One test that walks every logger call for personal data in log lines - low
+### [TD-1097] One test that walks every logger call for personal data in log lines - low - FIXED (2026-12-15)
 
 (Was TD-NEW-log-line-scan.) **Raised 14 Dec 2026 (monthly audit 14, consolidation review of 14 Dec; guardrail proposed, not built).** Personal data in log lines was chased in three steps (TD-842), and the strays left behind are TD-871, TD-873, TD-892 and TD-893, each its own entry. None of them is a rule that holds. **Fix:** one test that walks every `logger.*` call under `apps/` and fails on `exc_info`, an f-string holding a model field named email, name, phone or nric, or an `%s` of an exception, with an allow-list that names TD-873 and TD-892. It folds the three per-step tests into one rule. *Written from the consolidation log of 14 Dec; not read in code by the register helper.*
+
+**Fixed 2026-12-15 (batch 16, branch td/batch-16).** Proof: `apps/scholarship/tests/test_td1097_log_calls_walk.py` walks every `logger.*` call in the API source (not tests, not migrations) with `ast`. HARD rule, 0 allowed and no pinned list: no student email, name, phone or IC value, by attribute or variable name. Lead ruling 15 Dec 2026: staff email may appear in any log line; student data stays 0. RATCHET (may only go down; the test also fails when the count drops, telling the developer to lower the number): `exc_info=True` / `logger.exception` calls = 117 (the TD-892 trade-off, owner call); calls passing an exception object as an argument = 16. Nothing is allow-listed for TD-873 (fixed). The walk found one real hit, `vircle_airtable.py` no-match line logging the first 6 IC digits; fixed in 777591c8f (the line now logs only `no_match`). Self-tests feed the walker made-up source (student email caught, staff AUDIT email passes).
+
+### [TD-NEW-vircle-old-logs-ic-prefix] Old Cloud Logging lines still hold a 6-digit IC prefix - Low
+
+**Raised 15 Dec 2026 (TD-1097).** Before the TD-1097 fix, `vircle_airtable.py` line 213 logged the first 6 IC digits (the birth date) on a no-match. Old Cloud Logging lines keep them until log retention drops them. No action unless the owner asks.
 
 ### [TD-1098] A Google outage on a parent's IC is still called unreadable in the income verdict - low
 
