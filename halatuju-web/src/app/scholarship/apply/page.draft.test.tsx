@@ -117,7 +117,8 @@ describe('an iOS tab kill (a remount, the tab storage kept)', () => {
     await screen.findByTestId('apply-gift-line')
     expect(stepLine()).toContain('scholarship.apply.section.personal')
     expect(screen.queryByDisplayValue('012-777 8888')).toBeNull()
-    expect(sessionStorage.getItem(APPLY_DRAFT_KEY)).toBeNull()
+    // The draft is deleted in an effect: on a slow build machine it has not surely run yet (TD-624).
+    await waitFor(() => expect(sessionStorage.getItem(APPLY_DRAFT_KEY)).toBeNull())
   })
 
   it('nothing is written before she changes anything', async () => {
