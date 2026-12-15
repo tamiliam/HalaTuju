@@ -20,7 +20,7 @@ from django.test import SimpleTestCase, override_settings
 from apps.scholarship import services
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client
-from apps.scholarship.tests.source_walk import API_ROOT, SKIP_PARTS, walk_sources
+from apps.scholarship.tests.source_walk import API_ROOT, SKIP_PARTS, cached_text, walk_sources
 from apps.scholarship.tests.test_layer0_snapshot import _SnapshotCase
 
 APPS = pathlib.Path(__file__).resolve().parents[2]
@@ -37,7 +37,7 @@ CLEARS_THE_SUBMISSION = re.compile(r'\b(?:profile_completed_at|requirements_snap
 
 def _code(path):
     """``(line number, text)`` of each line, the comment after a ``#`` cut off."""
-    return [(n, line.split('#')[0]) for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1)]
+    return [(n, line.split('#')[0]) for n, line in enumerate(cached_text(path).splitlines(), 1)]
 
 
 def _hits(paths, *patterns):
@@ -269,7 +269,7 @@ class NoModuleMovesHerBack(SimpleTestCase):
             paths += walk_sources(API_ROOT / folder, '*.py', floor, 'the settings and scripts are API code too',
                                   skip_parts=(*SKIP_PARTS, 'tests'))
         found = Counter((p.relative_to(APPS if APPS in p.parents else API_ROOT).as_posix(), move) for p in paths
-                        for move in _moves(p.read_text(encoding='utf-8')))
+                        for move in _moves(cached_text(p)))
         self.assertEqual(sorted((found - KNOWN_WRITES).elements()), [], 'a new write: can it undo a submission?')
         self.assertEqual(sorted((KNOWN_WRITES - found).elements()), [], 'gone, or the scan no longer sees it')
 

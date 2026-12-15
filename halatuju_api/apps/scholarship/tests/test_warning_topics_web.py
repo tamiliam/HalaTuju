@@ -5,7 +5,7 @@ import re
 
 from django.test import SimpleTestCase
 
-from apps.scholarship.tests.source_walk import REPO_ROOT, _relative, walk_sources
+from apps.scholarship.tests.source_walk import REPO_ROOT, _relative, cached_text, walk_sources
 
 WEB_SRC = REPO_ROOT / 'halatuju-web' / 'src'
 #: The key, or a camelCase copy of it.
@@ -21,7 +21,7 @@ def offenders(sources):
 
 class NoWebFileNamesTheTopicsTests(SimpleTestCase):
     def test_no_web_file_names_the_topics(self):
-        sources = [(_relative(path), path.read_text(encoding='utf-8'))
+        sources = [(_relative(path), cached_text(path))
                    for pattern, floor in KINDS for path in walk_sources(WEB_SRC, pattern, floor, WHY)]
         self.assertEqual(offenders(sources), [])
 

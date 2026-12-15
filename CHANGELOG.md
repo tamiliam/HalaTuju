@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: build-time batch, faster API suite with no test weakened (2026-12-15, branch td/buildtime, not live)
+
+- `test_results_review` (the doors list): the whole-`apps/` scan runs once per process and parses each file once, not twice per test; each test gets its own copies of the result.
+- `source_walk.py`: one read-only cached text reader and one directory walk per tree, used by the web guards, the topic guard and the send-back guard. Parsed trees are deliberately not cached (about 300 MB per worker).
+- `test_cross_app_private_imports`: the three whole-tree scans run once and return frozen sets; `test_technical_debt_register`: the register is scanned once, not once per ticket number (9 s to under 1 s).
+- `test_higher_pages_sweep`: the 60,000-case random sweep is four methods over four quarters of the same seeded stream (xdist can spread them), plus a test that the quarters tile the whole stream. Same cases, proved one by one.
+- Measured on the same eight test files: 345.8 s of test time before, 127.4 s after.
+- `cloudbuild.yaml` (separate commit, do not push before the 16:00 release is live): the image build now waits for the tests instead of running beside them.
+- New register entry `TD-NEW-pdfium-child-budget-flaky`; dated note on `TD-NEW-api-build-near-timeout`.
+
 ### fix: debt batch 10, test and Guide wording, two register entries (2026-12-15, branch td/batch-10, not live)
 
 - TD-880: test only: the access-audit no-leak check now reads the IC date part from the IC the test builds; a new test proves it fails when the date part appears.
