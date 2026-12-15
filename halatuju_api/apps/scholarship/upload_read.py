@@ -353,13 +353,16 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
                 _flag_needs_officer_eye(app, doc)
     # copies of THIS doc-type to the single newest (newest pay month / latest-dated STR); the
     # rest drop to Old / Replaced (retained). Runs after the tag guard so the member is final.
+    # After the interview lock a paper the stamp holds sets off neither: it is not live, so it may change nothing
+    # (``refile_lock.held``). One stamped live keeps the normal dedupe: two live copies must never stay.
     from . import income_engine as _ie
-    if doc.doc_type in _ie._DEDUP_DOC_TYPES:
+    held = refile_lock.held(doc)
+    if doc.doc_type in _ie._DEDUP_DOC_TYPES and not held:
         _ie.dedupe_income_proof(app, (doc.household_member or '').strip(), doc.doc_type)
     # Academic single-per-person docs: an officer can request the same cert/slip twice, each
     # request opening its own slot → two live copies survive the slot-scoped supersede. Collapse
     # to the single best live copy across request codes (owner 2026-07-15, app #66).
-    elif doc.doc_type in _ACADEMIC_SINGLE_TYPES:
+    elif doc.doc_type in _ACADEMIC_SINGLE_TYPES and not held:
         _collapse_duplicate_docs(app, doc.doc_type, (doc.household_member or '').strip())
     # S3: a new upload may clear a verdict gap → auto-resolve its ticket
     # (and link the doc), or surface a fresh ticket. Idempotent, never blocks.
