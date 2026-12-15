@@ -24,6 +24,7 @@
 import { act, screen } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
+import { buildInterviewSession } from '@/test/adminApplicationDetail'
 
 installCockpitConsoleGuard()
 
@@ -36,6 +37,9 @@ const loaded = async () => {
 /** The panel headings, which are the honest signal for "is this whole card on the page". */
 const DECISION = 'admin.scholarship.decision.title'
 const INTERVIEW = 'admin.scholarship.interview.title'
+/** TD-1131: the gap-spotter button's real labels (view/InterviewPanels.tsx:132-134). It used to look
+ * for 'gaps.suggest', which is no key, so the absence checks could never fail. */
+const GAPS_KEYS = ['gaps.button', 'gaps.more', 'gaps.running']
 
 describe('an expired case — nothing was ever decided, so there is nothing to decide', () => {
   it('hides the decision and interview cards', async () => {
@@ -52,7 +56,7 @@ describe('an expired case — nothing was ever decided, so there is nothing to d
     renderCockpit({ role: 'super', writes: true, stage: 'expired' })
     await loaded()
     for (const key of ['recordVerdict.approve', 'recordVerdict.decline', 'recordVerdict.save',
-                       'gaps.suggest', 'interview.submit']) {
+                       ...GAPS_KEYS, 'interview.submit']) {
       expect(screen.queryByRole('button', { name: `admin.scholarship.${key}` })).toBeNull()
     }
   })
@@ -180,7 +184,7 @@ describe('a closed case — TD-352: closed joined the off-ramps', () => {
     expect(screen.queryByText(DECISION)).toBeNull()
     expect(screen.queryByText(INTERVIEW)).toBeNull()
     for (const key of ['recordVerdict.approve', 'recordVerdict.decline', 'recordVerdict.save',
-                       'gaps.suggest', 'interview.submit']) {
+                       ...GAPS_KEYS, 'interview.submit']) {
       expect(screen.queryByRole('button', { name: `admin.scholarship.${key}` })).toBeNull()
     }
   })
@@ -220,5 +224,18 @@ describe('closed before it was funded is not post-award (TD-352 review round 1, 
     expect(screen.getByText(RECOMMENDED_BY)).toBeTruthy()
     expect(screen.getByText('admin.scholarship.statuses.active')).toBeTruthy()
     expect(screen.getByText(WITNESS)).toBeTruthy()
+  })
+})
+
+describe('TD-1131: the gap-spotter absence check can fail (positive control)', () => {
+  it('a live interviewing case with an open (draft) interview DOES show the gap-spotter button, under a real key', async () => {
+    // If GAPS_KEYS held a wrong key the absence checks above would pass for the wrong reason;
+    // this shows the button is found, by one of those keys, where it should show.
+    renderCockpit({ role: 'reviewer', writes: true, stage: 'interviewing',
+                   build: { interview_session: buildInterviewSession({ status: 'draft', findings: {} }) } })
+    await loaded()
+    const found = GAPS_KEYS.filter((k) =>
+      screen.queryByRole('button', { name: `admin.scholarship.${k}` }))
+    expect(found.length).toBeGreaterThan(0)
   })
 })

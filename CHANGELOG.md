@@ -46,6 +46,47 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 25 (2026-12-16, branch td/batch-25, not live; api fix and tests)
+
+- TD-1126 part done (reviewer mail only); entry stays open: on an interview reschedule where the Google move and the fallback create both fail, the reviewer mail no longer says a Google invite was sent; it uses the existing "Add to your calendar" wording (`scheduling.py:526`). Three tests in `test_interview_booking.py` (move works, move fails but create works, both fail); the both-fail test failed on the old line.
+
+### Batch 24 (2026-12-16, branch td/batch-24, not live; docs only)
+
+- The Open Items Index in `docs/technical-debt.md` is refreshed from the body status: 67 pointers whose entry is closed in the body are struck through in place (the index's own design), 51 open entries it never listed are added in a new last group, 0 pointers removed outright, 67 changed in text (the same 67). No body entry changed; `count_td` still reads 425 open and `next-td` still gives TD-1132.
+
+### Batch 23 (2026-12-16, branch td/batch-23, not live; tests and docs, plus three stale lines in the reviewer Guide and FAQ)
+
+- TD-065 closed: all 18 surfaces are covered by a named test or removed with evidence (proof table in the register); surface (18), the browser click test of the pool grid, moved to TD-070.
+- TD-700 part done, stays open: new `halatuju_api/apps/scholarship/tests/test_regex_backtrack_wall.py` runs every module-level `pdf_*` regex over bounded adversarial input in a child process under the shared 60 s backstop (about 0.6 s locally). It is a wider net, not the TD-700 target: the offer-letter and session-year reader patterns the entry names are document-reading code, not wall-checked, left for after v3.2.0. Fail proof: a synthetic `(?:x+)+$` made it fail after 60.6 s, then was removed.
+- TD-1113 re-scoped, stays open: new jest pin `src/lib/__tests__/guardianshipLetterDormant.test.ts` holds the dormant guardianship-letter mapping as it is (not changed). Fail proof: 3 of 4 tests failed with the mapping altered, then restored. The open part is the owner's ruling and own red words.
+- TD-804 re-scoped, stays open: the `pathwayCheck.status.uncertain` key is in none of en, ms or ta and no `pathwayStatusLabels` test exists; no keys added (same fix as TD-1121).
+- TD-917 partly done, stays open: three stale lines fixed in the reviewer Guide and FAQ (two interview-scheduling claims and the median wording; `faq-reviewer-later.tsx`, `role-reviewer.tsx`); the reader and chip passages are left.
+
+### Batch 22 (2026-12-16, branch td/batch-22, not live; tests and docs only, no product source changed)
+
+- TD-065 (part, stays open): new jest tests for the SupportingDocChip verdict branch (`components/ScholarshipDocuments/__tests__/supportingDocChip.verdict.test.tsx`) and the DocumentHelpCoach render states and fetch effect (`components/DocumentHelpCoach.states.test.tsx`); surfaces (7) and (11) covered. Only surface (18), the browser click test of the pool grid, is not covered (the TD-070 entry does not name it), so the entry stays open in TD-065. Fail proof: a wrong chip colour and a wrong language each failed their tests, then were restored.
+- Docs: new TD-NEW-help-coach-no-token-shimmer (Low): latent, the coach would show its shimmer for ever with no token; no real caller passes one. Found, not fixed, not locked in.
+
+### Batch 21 (2026-12-16, branch td/batch-21, not live; tests and docs only, no product source changed)
+
+- TD-065 (part, stays open): new jest tests for the sponsor portal gates (`app/sponsor/(portal)/layout.gates.test.tsx`), the sponsor register form (`app/sponsor/register/page.test.tsx`) and the portal complete-details form (`components/SponsorDetailsForm.test.tsx`); surfaces (12) and (13) covered, (7) and (11) still open. Each proven able to fail (wrong payload phone, wrong gate key). No source or existing assertion changed.
+- Docs: new TD-NEW-sponsor-gate-account-null-shows-inactive (Low): a failed account fetch shows the inactive screen. Found, not fixed, not locked in.
+
+### Batch 20 (2026-12-16, branch td/batch-20, not live; tests and docs only, no product source changed)
+
+- Docs: TD-NEW-view-closed-gaps-key-hollow is numbered TD-1131.
+- TD-1131 (fixed): the two absence checks in `view.closed.test.tsx` now look for the real gap-spotter labels (`gaps.button`, `gaps.more`, `gaps.running`) instead of the non-key `gaps.suggest`; a positive control in the same file shows the button is found on a live case with an open interview.
+- TD-1016 (fixed): new `test_s6b_writer_scan.py` walks `apps/` with `ast` and fails when a function that writes a role label is not in its `WRITERS` list (each DRIVEN one names a real test in `test_s6b_writers_join.py`). Proven to bite on synthetic sources and on a scratch file in the tree (deleted). All 15 writers found today are listed (widened after review round 1).
+- TD-065 (part, stays open): new jest tests for the gap-spotter and interview Save draft (`view.gapsAndDraft.test.tsx`), the read-back Submit button (`ScholarshipReview.submit.test.tsx`) and the student's confirm (`ScholarshipNextSteps.confirm.test.tsx`); surfaces (2), (5), (6) covered, (7), (11), (12), (13) still open. No source or existing assertion changed.
+
+### Batch 19 (2026-12-15, branch td/batch-19, not live)
+
+- TD-624: the apply draft jest test now waits (`waitFor`) for the effect that deletes another student's draft before asserting; test file only. Run 20 times in one queued job: 20/20 passed.
+- TD-1090 (part): the mobile-check warm-up prints one line per page and language (`warm ms 7/38 /about 12 s`); pure `warmLine` in `mobile-check/targets.ts`, test in `mobileCheckGuards.test.ts`. No change to waits or timeouts; the quiet-network retry stays open in the entry.
+- TD-450: the full mobile-check ran (824 of 839 passed; the 15 time-outs passed on re-run). Entry stays open: part 1 (Escape stack) and two halves of part 5 remain. `baseline.json` unchanged.
+- TD-1016: read, not closed. The guard is a hand-kept list; the entry now says what is left (a scan test, copying the pattern of `test_role_is_display_only.py`, which scans reads not writes).
+- TD-065: re-checked surface by surface against the original entry and re-scoped, not closed. Uncovered: the student's Confirm & submit, interview Save draft, the gap-spotter, the SupportingDocChip verdict branch, the DocumentHelpCoach render, the sponsor portal state gates and the sponsor register/complete-details form. Removed: the Phase-D Refine button and the Anonymous profile card. The rest has tests (listed in the entry). New register entry TD-NEW-view-closed-gaps-key-hollow.
+
 ### Batch 18 (2026-12-15, branch td/batch-18, not live)
 
 - TD-450: mobile-check starts its dev server with dummy Supabase values when the tree has no `.env.local` and the variables are unset (`mobile-check/supabaseEnv.ts`, never overrides real values, never reads the file); the warm-up now stops with a clear message, plus any page error, when a page renders Next's error shell (`errorShellProblem` in `targets.ts`). Tests in `mobileCheckGuards.test.ts`. Test tooling only.
