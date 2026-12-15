@@ -8,6 +8,14 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 23 (2026-12-16, branch td/batch-23, not live; tests and docs, plus three stale lines in the reviewer Guide and FAQ)
+
+- TD-065 closed: all 18 surfaces are covered by a named test or removed with evidence (proof table in the register); surface (18), the browser click test of the pool grid, moved to TD-070.
+- TD-700 closed: new `halatuju_api/apps/scholarship/tests/test_regex_backtrack_wall.py` runs every module-level `pdf_*` regex over bounded adversarial input in a child process under the shared 60 s backstop. Fail proof: a synthetic `(?:x+)+$` made it fail after 60.7 s, then was removed.
+- TD-1113 re-scoped, stays open: new jest pin `src/lib/__tests__/guardianshipLetterDormant.test.ts` holds the dormant guardianship-letter mapping as it is (not changed). Fail proof: 3 of 4 tests failed with the mapping altered, then restored. The open part is the owner's ruling and own red words.
+- TD-804 re-scoped, stays open: the `pathwayCheck.status.uncertain` key is in none of en, ms or ta and no `pathwayStatusLabels` test exists; no keys added (same fix as TD-1121).
+- TD-917 partly done, stays open: three stale lines fixed in the reviewer Guide and FAQ (two interview-scheduling claims and the median wording; `faq-reviewer-later.tsx`, `role-reviewer.tsx`); the reader and chip passages are left.
+
 ### Batch 22 (2026-12-16, branch td/batch-22, not live; tests and docs only, no product source changed)
 
 - TD-065 (part, stays open): new jest tests for the SupportingDocChip verdict branch (`components/ScholarshipDocuments/__tests__/supportingDocChip.verdict.test.tsx`) and the DocumentHelpCoach render states and fetch effect (`components/DocumentHelpCoach.states.test.tsx`); surfaces (7) and (11) covered. Only surface (18), the browser click test of the pool grid, is not covered (the TD-070 entry does not name it), so the entry stays open in TD-065. Fail proof: a wrong chip colour and a wrong language each failed their tests, then were restored.
