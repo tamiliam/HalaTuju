@@ -11,10 +11,15 @@ gone) fails too, so the list cannot rot.
 What counts as a write (per function, by `ast`):
   * a create / update call on a `PartnerAdmin` queryset or constructor carrying `role=` (or `**fields` where the
     function builds a `'role'` key, or `defaults={'role': ...}`);
-  * an assignment to `<x>.role`;
+  * an assignment to `<x>.role`, in a multi-name or tuple assignment too (`a.role, a.x = ..`), or to `x['role']`;
+  * `.update` / `.create` / `.update_or_create` / `.get_or_create` with `**x` on ANY target, when the same function
+    builds a `'role'` key (a dict literal or an `x['role'] = ..` store), as `rows.update(**fields)` does;
   * a `save(update_fields=[..., 'role', ...])` or `bulk_update(..., ['role'])`;
   * `setattr(x, 'role', ...)`;
   * a `save_model` that handles `'role'` (the Django admin screen).
+NOT SEEN, by design of an `ast` walk: a `**kwargs` helper that holds no `'role'` key itself (the role arrives in
+the dict its caller built; the caller is found, the helper is dropped), `setattr(x, name, v)` with a variable name,
+and a factory such as `make_admin` called from a command. The list was checked against a grep of `apps/` too.
 The scan is deliberately wide: a function that writes the `role` of some OTHER model (an `Invitation`, a
 `StaffPermissionChange` history row) is caught too and listed as OTHER-MODEL. Each entry carries a class:
   DRIVEN       a writer that joins (or deliberately joins nothing); the named test in
@@ -37,7 +42,8 @@ WRITE_METHODS = {'create', 'get_or_create', 'update_or_create', 'update', 'bulk_
 #: (path under apps/, qualified function) -> (class, driving test in test_s6b_writers_join.py or the reason).
 WRITERS = {
     ('courses/admin.py', 'PartnerAdminAdmin.save_model'): (
-        'DRIVEN', 'test_a_django_admin_create_joins_nothing'),
+        'DRIVEN', ('test_a_django_admin_create_joins_nothing',
+                   'test_a_django_admin_role_change_by_a_member_joins_exactly_the_new_role')),
     ('courses/staff_archive.py', 'restore'): (
         'DRIVEN', 'test_restore_writes_a_bare_account_and_joins_nothing_until_sign_in'),
     ('courses/staff_membership.py', 'join_invited'): (
@@ -48,6 +54,8 @@ WRITERS = {
         'DRIVEN', 'test_bring_back_writes_a_bare_account_and_joins_nothing'),
     ('scholarship/staff_lifecycle.py', 'change_role'): (
         'DRIVEN', 'test_change_role_by_a_member_moves_to_exactly_the_new_role'),
+    ('scholarship/staff_tables_admin.py', 'change'): (
+        'DRIVEN', 'test_the_team_add_joins_exactly_that_table_for_a_member_and_refuses_an_invitee'),
     ('scholarship/invitations.py', 'create_or_refresh'): (
         'OTHER-MODEL', 'writes `Invitation.role` (the role a person is invited to), not `PartnerAdmin.role`'),
     ('scholarship/staff_mentor.py', 'add_member'): (
@@ -63,8 +71,13 @@ WRITERS = {
     ('scholarship/management/commands/retire_legacy_labels.py', 'row_refusals'): (
         'EXEMPT', 'a dry run: sets the new label on an in-memory copy to compare keys; nothing is saved'),
     ('scholarship/management/commands/retire_legacy_labels.py', '_relabel'): (
-        'EXEMPT', 'a one-off D3 relabel finance/qc -> admin/reviewer; it refuses the run if the keys held '
-                  'would change and the membership already holds the successor role (S6c)'),
+        'EXEMPT', 'a one-off D3 relabel finance/qc -> admin/reviewer, labels only: it joins nobody and leaves '
+                  'nobody (its docstring: "D3 joins nobody to any table and leaves nobody"); it refuses the whole '
+                  'run, writing nothing, if the keys held would change or the row moved since the plan'),
+    ('scholarship/management/commands/seed_local_console.py', 'Command._super_admin'): (
+        'EXEMPT', 'a local-only seed command making one `super` row (a super holds every key and is never '
+                  'joined). Its line 73 also makes a reviewer through the test factory `make_admin`: a factory '
+                  'path is NOT seen by this scan (it reads production code for role writes, not factory calls)'),
 }
 
 
@@ -93,8 +106,11 @@ def scan_source(source):
                 continue
             if isinstance(child, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
                 targets = child.targets if isinstance(child, ast.Assign) else [child.target]
-                if any(isinstance(t, ast.Attribute) and t.attr == 'role' for t in targets):
-                    add(stack, 'role-store')
+                for t in _flatten(targets):
+                    if isinstance(t, ast.Attribute) and t.attr == 'role':
+                        add(stack, 'role-store')
+                    if isinstance(t, ast.Subscript) and _is_role_const(t.slice):
+                        add(stack, 'subscript-store')
             if isinstance(child, ast.Call):
                 _call(child, stack)
             walk(child, stack)
@@ -106,11 +122,11 @@ def scan_source(source):
         on_pa = _mentions_partneradmin(func)
         if name == 'setattr' and len(call.args) >= 2 and _is_role_const(call.args[1]):
             add(stack, 'setattr')
+        if name in WRITE_METHODS and None in kws:
+            add(stack, 'splat-write')   # any target: `rows.update(**fields)`; kept only if the function builds a 'role' key
         if on_pa and (name == 'PartnerAdmin' or name in WRITE_METHODS):
             if 'role' in kws:
                 add(stack, 'pa-write-role-kw')
-            if None in kws:
-                add(stack, 'pa-write-splat')
             for k in call.keywords:
                 if k.arg == 'defaults' and isinstance(k.value, ast.Dict) and any(_is_role_const(x) for x in k.value.keys):
                     add(stack, 'pa-write-defaults')
@@ -129,8 +145,8 @@ def scan_source(source):
     keyed = _functions_with_role_key(tree)
     for q, sigs in found.items():
         sigs = set(sigs)
-        if 'pa-write-splat' in sigs and q not in keyed:
-            sigs.discard('pa-write-splat')
+        if 'splat-write' in sigs and q not in keyed:
+            sigs.discard('splat-write')
         if sigs:
             out[q] = sigs
     for q in keyed:
@@ -139,8 +155,20 @@ def scan_source(source):
     return out
 
 
+def _flatten(targets):
+    """Every name in an assignment's targets, tuples and lists unpacked (`a.role, a.x = 1, 2`)."""
+    for t in targets:
+        if isinstance(t, (ast.Tuple, ast.List)):
+            yield from _flatten(t.elts)
+        elif isinstance(t, ast.Starred):
+            yield from _flatten([t.value])
+        else:
+            yield t
+
+
 def _functions_with_role_key(tree):
-    """Qualified names of the functions whose own body holds a ``'role'`` dict key or a ``'role'`` constant."""
+    """Qualified names of functions whose own body builds a ``'role'`` key (a dict literal key or a
+    ``x['role'] = ..`` store) or, for `save_model`, holds a ``'role'`` constant at all."""
     names = set()
 
     def walk(node, stack):
@@ -148,8 +176,12 @@ def _functions_with_role_key(tree):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 walk(child, stack + [child.name])
                 continue
-            if stack and _is_role_const(child):
-                names.add('.'.join(stack))
+            if stack:
+                is_key = (isinstance(child, ast.Dict) and any(_is_role_const(k) for k in child.keys if k)) or (
+                    isinstance(child, ast.Subscript) and _is_role_const(child.slice)
+                    and isinstance(child.ctx, ast.Store))
+                if is_key or (stack[-1] == 'save_model' and _is_role_const(child)):
+                    names.add('.'.join(stack))
             walk(child, stack)
 
     walk(tree, [])
@@ -177,6 +209,10 @@ def scan_tree():
     return set(found)
 
 
+def _names(value):
+    return (value,) if isinstance(value, str) else tuple(value)
+
+
 def guard_test_names():
     with open(GUARD_FILE, encoding='utf-8') as fh:
         tree = ast.parse(fh.read())
@@ -198,13 +234,14 @@ class TheWritersOfARoleLabelAreAllListed(SimpleTestCase):
 
     def test_every_driven_entry_names_a_real_guard_test(self):
         guard = guard_test_names()
-        bad = sorted((k, v[1]) for k, v in WRITERS.items() if v[0] == 'DRIVEN' and v[1] not in guard)
+        bad = sorted((k, n) for k, v in WRITERS.items() if v[0] == 'DRIVEN' for n in _names(v[1])
+                     if n not in guard)
         self.assertEqual(bad, [], 'A DRIVEN writer names a test that is not in test_s6b_writers_join.py.')
 
     def test_classes_are_known_and_every_entry_has_a_reason(self):
         for key, (klass, why) in WRITERS.items():
             self.assertIn(klass, {'DRIVEN', 'OTHER-MODEL', 'EXEMPT'}, key)
-            self.assertTrue(why.strip(), key)
+            self.assertTrue(all(n.strip() for n in _names(why)), key)
 
 
 class TheScanBites(SimpleTestCase):
@@ -219,6 +256,10 @@ class TheScanBites(SimpleTestCase):
             'a save with update_fields': "def w(a):\n    a.save(update_fields=['name', 'role'])\n",
             'a defaults dict': "def w(e):\n    PartnerAdmin.objects.update_or_create(email=e, defaults={'role': 'member'})\n",
             'a setattr': "def w(a):\n    setattr(a, 'role', 'admin')\n",
+            'a splat on a plain variable with a role key': "def switch(rows, r):\n    fields = {'role': r}\n    rows.update(**fields)\n",
+            'a subscript store': "def build(r):\n    fields = {}\n    fields['role'] = r\n    return fields\n",
+            'a tuple assignment': "def relabel(admin):\n    admin.role, admin.is_active = 'super', True\n",
+            'a multi-name assignment': "def relabel(a, b):\n    a.role = b.role = 'admin'\n",
             'a method in a class': "class Svc:\n    def go(self, a):\n        a.role = 'admin'\n",
         }.items():
             found = scan_source(source)
@@ -232,6 +273,7 @@ class TheScanBites(SimpleTestCase):
             "def f(pk):\n    return PartnerAdmin.objects.filter(pk=pk, role='admin').first()\n",
             "def g(x):\n    return Thing.objects.create(name=x)\n",
             "def h(a):\n    a.save(update_fields=['name'])\n",
+            "def k(rows, n):\n    f = {'name': n}\n    rows.update(**f)\n",
         ):
             self.assertEqual(scan_source(source), {}, source)
 
@@ -239,6 +281,8 @@ class TheScanBites(SimpleTestCase):
         # The wiring check: if the walk were broken (wrong root, nothing read), "every writer is listed" would
         # pass on an empty set. The known writers must be seen.
         found = scan_tree()
-        for key in (('scholarship/staff_lifecycle.py', 'change_role'), ('courses/staff_reinvite.py', 'provision'),
+        for key in (('scholarship/staff_lifecycle.py', 'change_role'),
+                    ('scholarship/staff_tables_admin.py', 'change'),
+                    ('scholarship/management/commands/seed_local_console.py', 'Command._super_admin'), ('courses/staff_reinvite.py', 'provision'),
                     ('courses/admin.py', 'PartnerAdminAdmin.save_model'), ('courses/staff_archive.py', 'restore')):
             self.assertIn(key, found)
