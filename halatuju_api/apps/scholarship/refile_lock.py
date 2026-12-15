@@ -83,6 +83,17 @@ def sent_as(app, doc):
     return doc.doc_type, epf_asked(app, doc)
 
 
+def sent_types(doc):
+    """The types whose asks this upload was a try at. After the lock an EPF the read moved from the payslip slot
+    (``MOVED`` in its ``read_plan``) answers the payslip-slot ask it was sent for, so its tries count there too:
+    ``('epf', 'salary_slip')``. Any other paper, and every paper before the lock: its own type. The lock is asked
+    last: it reads the database."""
+    plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
+    if doc.doc_type == 'epf' and MOVED in plan and closed(doc):
+        return 'epf', 'salary_slip'
+    return (doc.doc_type,)
+
+
 # ── The rule after the lock (audit fix 2.1a rebuilt) ─────────────────────────────────────────────────────────
 # One function judges a staged paper once (``fit``) and ``stamp`` stores the answer on the row, because the
 # live card it is judged against may be gone once the new paper goes live.

@@ -3,7 +3,7 @@ import logging
 
 from ..models import ApplicantDocument
 from ..read_errors import ic_busy_read_owed, is_ai_service_error
-from ..refile_lock import asks_tried, closed, stamped
+from ..refile_lock import asks_tried, closed, sent_types, stamped
 
 
 def _our_side_failed(doc):
@@ -36,10 +36,10 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
         # The circuit-breaker's own set. After the interview lock also the reviewer's asks (officer_N): their code
         # names no type, so they are stamped here only, never in `_open_doc_request_items` (that would also hold
         # them for an officer). Before the lock nothing changes (audit fix 2.1a, lead ruling a).
-        items = {i.pk: i for i in _open_doc_request_items(app, doc.doc_type)}
+        items = {i.pk: i for i in _asks_for(app, doc)}
         if closed(doc):
             officer_asks = app.resolution_items.filter(
-                source='officer', kind='doc', doc_type=doc.doc_type, status='open', code__startswith='officer_')
+                source='officer', kind='doc', doc_type__in=sent_types(doc), status='open', code__startswith='officer_')
             items.update({i.pk: i for i in officer_asks if not (i.params or {}).get('needs_officer_eye')})
         for item in asks_tried(doc, items.values()):
             p = dict(item.params or {})
@@ -64,6 +64,20 @@ def _open_doc_request_items(app, doc_type):
     return app.resolution_items.filter(code__in=codes, status='open')
 
 
+def _asks_for(app, doc):
+    """The open doc-request items for every type this upload was sent as (``refile_lock.sent_types``): after the
+    lock an EPF the read moved from the payslip slot is a try at the payslip-slot ask it answered, which a lookup
+    under 'epf' alone never finds (audit fix 2.1a, design C). One type, the usual case and every case before the
+    lock: ``_open_doc_request_items`` as it was."""
+    types = sent_types(doc)
+    if len(types) == 1:
+        return _open_doc_request_items(app, types[0])
+    items = {}
+    for doc_type in types:
+        items.update((i.pk, i) for i in _open_doc_request_items(app, doc_type))
+    return list(items.values())
+
+
 def _stage_attempts_exhausted(app, doc, settings):
     """True when THIS not-usable upload is the K-th failed attempt for this doc_type — time to
     stop looping the student. Reads the PRE-increment count (``_note_unresolved_attempts`` stamps
@@ -78,7 +92,7 @@ def _stage_attempts_exhausted(app, doc, settings):
     from apps.courses import org_config
     k = org_config.value(app.owning_organisation, 'doc_stage_max_attempts')
     prior = max((int((i.params or {}).get('attempts') or 0)
-                 for i in asks_tried(doc, _open_doc_request_items(app, doc.doc_type))), default=0)
+                 for i in asks_tried(doc, _asks_for(app, doc))), default=0)
     return (prior + 1) >= k
 
 
@@ -89,7 +103,7 @@ def _flag_needs_officer_eye(app, doc):
     auto-resolve. Best-effort; never breaks the upload."""
     try:
         from django.utils import timezone as _tz
-        for it in asks_tried(doc, _open_doc_request_items(app, doc.doc_type)):
+        for it in asks_tried(doc, _asks_for(app, doc)):
             p = dict(it.params or {})
             p['needs_officer_eye'] = True
             p.setdefault('escalated_at', _tz.now().isoformat())

@@ -340,7 +340,6 @@ class T6Pension(Base):
         self.assertLive(hers)
 
 
-@unittest.skip('step 3')        # tries on the moved EPF and stamped-pending tries (document_attempts.py)
 class T7Tries(Base):
     def _t(self, ask):
         ask.refresh_from_db()
