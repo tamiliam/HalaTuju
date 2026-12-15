@@ -17,7 +17,8 @@ income proof ask, whose words offer "a payslip or an EPF statement", or that par
 KWSP paper answers too (``epf_asked``). The upload's read does this (``upload_read.read_and_judge``), and so does
 the hourly sweep's re-read that stands in for it (``services.read_retry._reread``); both then ask ``settle_move``.
 The moved EPF is judged by ``fit``: one it finds is not that person's (or not a right paper) goes back to the payslip
-slot and is held; any other answer is stamped on it as that person's EPF.
+slot and is held; any other answer is stamped on it as that person's EPF. A move a read settled BEFORE the lock
+stands (``MOVED_BEFORE_LOCK``), and a re-read that comes back with no result undoes nothing (review round 2).
 """
 import logging
 
@@ -25,6 +26,9 @@ logger = logging.getLogger(__name__)
 
 #: In a moved EPF's ``read_plan``: was the move asked for (``epf_asked``)?
 MOVED = 'moved_epf_asked'
+#: In a moved EPF's ``read_plan``: its read settled the move before the lock (``settle_move``). A move decided before
+#: the lock stands (review round 2, F1): ``sent_as`` then takes it as an EPF, so no later read undoes it.
+MOVED_BEFORE_LOCK = 'moved_before_lock'
 
 
 def closed(doc):
@@ -78,8 +82,16 @@ def settle_move(doc, sent_type, asked):
     during the read): undo the move the after-lock rule does not allow. An EPF that answers its person's ask (``asked``) stays an EPF unless ``fit`` finds it is not
     that person's paper (or not a right one): then it goes back to the slot it was sent in (``sent_type``) and is held.
     A held answer of any other kind (no figure, not read yet) is judged as an EPF, where the judging and replace-all
-    decide. The one step for the upload's read and the sweep's re-read."""
-    if doc.doc_type == sent_type or not closed(doc):
+    decide. The one step for the upload's read and the sweep's re-read. On a case NOT locked now the move stands and
+    is marked as settled before the lock (``MOVED_BEFORE_LOCK``); a read that began before the lock and ends after it
+    is not."""
+    if doc.doc_type == sent_type:
+        return
+    if not closed(doc):
+        plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
+        if MOVED in plan and not plan.get(MOVED_BEFORE_LOCK):
+            doc.read_plan = {**plan, MOVED_BEFORE_LOCK: True}
+            doc.save(update_fields=['read_plan'])
         return
     answer = fit(doc) if asked else None
     if not asked or (answer is not None and answer[1] == 'mismatch'):
@@ -89,9 +101,12 @@ def settle_move(doc, sent_type, asked):
 
 def sent_as(app, doc):
     """``(type, epf_asked)`` as the upload came in, also when an earlier run of its read moved it and stopped.
-    A paper already live has been decided, so it is taken as it is."""
-    asked = (doc.read_plan or {}).get(MOVED)
-    if doc.doc_type == 'epf' and asked is not None and doc.superseded_at is not None:
+    A paper already live has been decided, so it is taken as it is; so is a move a read settled before the lock
+    (``MOVED_BEFORE_LOCK``)."""
+    plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
+    asked = plan.get(MOVED)
+    if (doc.doc_type == 'epf' and asked is not None and doc.superseded_at is not None
+            and not plan.get(MOVED_BEFORE_LOCK)):
         return 'salary_slip', asked
     return doc.doc_type, epf_asked(app, doc)
 
