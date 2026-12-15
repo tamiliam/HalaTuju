@@ -8996,7 +8996,9 @@ inside the locked block; the lock rule). *(A · S)*
 
 **Raised 2026-11-07 by the A1.12 delta review (not fixed, on purpose: out of the sprint's scope).** `saveDeclared` in `halatuju-web/src/components/ScholarshipDocuments/IncomeWizard.tsx` builds the WHOLE `income_declared` map from the `ans` of the render it was created in, then saves that map. If two members' figures are saved before the wizard re-renders (two quick blurs), the second save is built from a map that does not yet hold the first figure, so the screen and the server both lose it. **Fix:** build the next map from the newest answers (a functional update, or a ref that `save` keeps current), with a jest test that saves two members back to back and expects both figures. *(B · S)*
 
-### [TD-584] Two course-catalogue commands call Gemini with no usage recorded - low
+### [TD-584] Two course-catalogue commands call Gemini with no usage recorded - low - FIXED (2026-12-15)
+
+- **FIXED (2026-12-15, batch 9)** Both commands now log each Gemini call through the scholarship public door (as the report engine does, so no import cycle): `generate_stpm_headlines._record_usage` (source `stpm_headlines`, once per model tried, including a call whose answer would not parse, since it was billed) and `map_course_careers._record_usage` (source `career_map`); organisation none. `apps/courses/tests/test_td584_usage.py` pins the row, model and tokens with a fake client (no network, no real client built), and that a metering fault never breaks the call.
 
 **Raised 2026-11-07 by the A1.12 delta review (not fixed).** `apps/courses/management/commands/generate_stpm_headlines.py` (the `generate_content` call near line 89) and `apps/courses/management/commands/map_course_careers.py` (near line 88) call Gemini directly and write no `UsageEvent`, so their tokens are missing from the usage page and from any check of metered tokens against the Gemini bill (the same gap TD-459 closed for thinking tokens). These are admin-run, platform-side jobs, so no tenant's invoice is affected. **Fix:** wrap each call in `usage.usage_context(source=...)` and call `usage.record_usage('gemini', model=..., ...)` with the counts from `usage.gemini_tokens(response)` as the other Gemini callers do, with a mocked-client test per command. *(B · S)*
 
@@ -9020,7 +9022,9 @@ inside the locked block; the lock rule). *(A · S)*
 
 **Raised 2026-11-07 by the multi-gift adversarial review.** The picker (`officerCockpit.ts` ~1619, `AssignAndWitness.tsx` ~84) greys a reviewer who does not cover the application's gift, while `services/assignment.py` 91-105 reads the application's AND the cohort's gift as one set. A reviewer covering only the cohort's gift is greyed in the picker but would be accepted by the server. **Fix:** serve the case's full gift set to the picker, or have the picker read the same set. *(A · S)*
 
-### [TD-543] Audit gaps: refused set-gifts requests and invite-time gifts write no audit line - low
+### [TD-543] Audit gaps: refused set-gifts requests and invite-time gifts write no audit line - low - FIXED (2026-12-15)
+
+- **FIXED (2026-12-15, batch 9)** Three new audit lines, the admin's id only (no email, no name): `AUDIT reviewer_programme_refused` (a role refusal and a gift refusal on set-gifts), `AUDIT staff_invite_gifts_refused` (the invite form's gift choice refused) and `AUDIT reviewer_invite_gifts` (the gifts stored at invite time). Tests in `test_multi_gift_reviewers.py`. Not touched: the existing success line `AUDIT reviewer_programme_set` still ends `by=<admin email>`; that is the TD-871/893 matter.
 
 **Raised 2026-11-07 by the multi-gift adversarial review.** A successful set-gifts logs `AUDIT reviewer_programme_set`, but a refused request (foreign gift, wrong role) writes nothing, and gifts chosen on the invite form are stored with no audit line. **Fix:** log both, same shape as the existing line. *(A · S)*
 
@@ -9810,7 +9814,9 @@ Fix: serve a flag for each control from the server's own door (as `can_write` is
 **Raised 2026-11-18 by the IPTS-offer sprint. Eligibility: an old IPTS offer is not flagged.** The private-college reason first appeared in MODEL_VERSION 1.8.0 (the private-arm reason in 1.6.0, the S6 `private_offer` tag in 1.25.0). An offer letter scored earlier, or never scored, has no such opening, so `offer_private` flags it only when the read fields name a private wing or a named private body. Fix: once the lead's count query shows how many live cases this touches, the owner decides between re-scoring those letters on the server (never a local re-extraction) and accepting the gap until the old intakes close.
 *(A - S)*
 
-### [TD-668] A new source's short code is not checked at the invite door - low
+### [TD-668] A new source's short code is not checked at the invite door - low - FIXED (2026-12-15)
+
+- **FIXED (2026-12-15, batch 9)** `new_source_refusal` now refuses a code over 50 characters, or any character outside `[a-z0-9-]`, with 400 `code_invalid` (before the taken/reserved checks). Staff words added in en, ms and ta (`admin.invitations.source.error.code_invalid`) and wired into `SourceInvite.tsx`. Tests: `test_source_invite.py` (51 characters, space, underscore, dot, slash refused; exactly 50 accepted) and the form's refusal table.
 
 **Raised 2026-11-19 by the Add-source-is-back sprint (review finding 3; it was there before it).** The Add-source-is-back sprint (d6814f2ce, 79d00fee7, dbbf1de88) was reverted before it went live (owner, 19 Nov: the invite form's "add a new source" link is enough). What stays true at the one door left (Invitations → Source → add a new source): the server does not check the short code's length (the column holds 50) or its characters, so a long code fails as a 500 `DataError`, not a 400. Fix: refuse a code over 50 characters or outside `[a-z0-9-]` with a 400 code (and its words in en / ms / ta).
 *(A - S)*
@@ -9916,12 +9922,16 @@ holds the row from a second connection. *(A - S)*
 **Raised 2026-11-19 by the LL2b sprint (adversarial review, accepted). Decision flow, no money effect.** The QC accept keeps an answer only for facts in BOTH the tab's payload and the server's current in-doubt set. If the reviewer re-records the verdict and the SAME facts are in doubt again, a QC tab loaded before that re-record still passes the check and saves "agreed" for a verdict the QC did not see. Fix: the QC tab sends `verdict_decided_at`; `AdminQcDecisionView` refuses the answers (409) when it no longer matches the stored value. Add a test that drives a stale tab.
 *(A - S)*
 
-### [TD-672] A verdict record that is not a dict is skipped by the second-look code with no log line - low
+### [TD-672] A verdict record that is not a dict is skipped by the second-look code with no log line - low - FIXED (2026-12-15)
+
+- **FIXED (2026-12-15, batch 9)** `second_look.record_answers` writes one warning at the skip: the application id and the type name only (no content). Tests in `test_second_look.py` (assertLogs: the id and `list`, never the stored text; a dict or empty record writes none). The read-only `in_doubt` / `stored` paths stay silent on purpose: they run on every list and detail read, so a line there would repeat for the same damaged record on every page load.
 
 **Raised 2026-11-19 by the LL2b sprint. Silent failure, no money effect.** `second_look.py` treats an `officer_verdict` that is not a dict (and an odd snapshot or status) as "nothing to do", so the QC decision still saves, by design. But nothing is logged, so a damaged record would be invisible. Fix: one log line with the application id and the type found (no content, no names) at each skip, and a test that the line is written.
 *(A - S)*
 
-### [TD-673] Not confirmed: does `reopen_decision` keep or clear `verdict_decided_at` the way the second look expects? - low
+### [TD-673] Not confirmed: does `reopen_decision` keep or clear `verdict_decided_at` the way the second look expects? - low - FIXED (2026-12-15)
+
+- **FIXED (2026-12-15, batch 9, test only, no code change)** Proven: `reopen_decision` never writes `verdict_decided_at` and never touches the stored second-look answers; only a re-recorded verdict re-stamps the date and, because it writes the whole `officer_verdict` afresh, drops the old answers. The roadmap note ("a reopen keeps the answers") is right. `test_decision_reopen.py::test_reopen_keeps_the_verdict_date_and_the_answers_and_a_rerecord_restamps`.
 
 **Raised 2026-11-19 by the LL2b sprint. Unproven assumption.** The second look and the QC panel's tap reset key on `verdict_decided_at`. `reopen.reopen_decision` refuses when it is empty (`not_decided`) and the LL2b notes say "a reopen keeps the answers", but no test pins what happens to `verdict_decided_at` across Reopen then re-record. Fix: read `reopen.py` end to end, then add a test that runs Reopen, re-record, second QC round and checks both the date and the stored answers. If the behaviour differs from the roadmap note, correct the note, not the code.
 *(A - S)*
@@ -9990,7 +10000,9 @@ holds the row from a second connection. *(A - S)*
 **Raised 2026-11-19 by the LL sprint close (found when the register was brought up to main).** `pdf_pages.py` and the new `pdf_layer_guards.py`, `pdf_pdfium_check.py`, `pdf_pdfium_load.py`, `pdf_render_check.py`, `pdfium_run.py` and `pdfium_worker.py` decide which PDF text each scorer is shown (an invisible text layer is no layer). `results_doc` (1.31.0) and `offer_reader` (2.7.0) both depend on them, and so does every other document scorer, but none of those files is in a model's file list, so the guard cannot see a change there (for example a changed render check or page rule). The register was not widened at the close: `model_registry.py` is at 599 of 600 lines (TD-676) and a shared helper would have to be added to about ten models. Fix: after the registry is split, give the document scorers one shared file list for the PDF reading layer, and seed the digests with a dated note. Related: TD-243, TD-684.
 *(A - S)*
 
-### [TD-686] The withdraw-award card's lazy mount: the show rule is written in two places and its tests do not prove the "not mounted" case - low
+### [TD-686] The withdraw-award card's lazy mount: the show rule is written in two places and its tests do not prove the "not mounted" case - low - FIXED (2026-12-15)
+
+- **FIXED (2026-12-15, batch 9, admin page only)** One helper, `view/withdrawCardShows.ts`, is now the show rule for both `view.tsx` and the card's early return. `view.withdrawLazy.test.tsx` mocks the card module and proves the chunk is never fetched without a request (and is fetched for the entry case, status null with `your_step` request), plus table tests of the rule and a source pin that neither file writes the rule inline.
 
 **Raised 2026-11-19 by the LL sprint close (Opus review of the bundle trim: ship with notes, no blocker; no builder lane was free before the save).** The case page now loads `WithdrawAwardCard` as its own chunk, and mounts it only when the case has a withdraw request (`view.tsx`, through `view/LazyWithdrawAwardCard.tsx`). The reviewer found the mount rule equal to the card's own early return for every value, so nothing is hidden today. Three gaps remain. (1) The rule is written twice (`view.tsx` and `view/WithdrawAwardCard.tsx`) and only a comment ties the two; if one changes alone, a card about award money can go missing. (2) The test for "no request, no card" in `view.withdrawLazy.test.tsx` would still pass with the gate removed, because the lazy import finishes inside the test's wait. (3) No test pins the entry case the server sends for a fresh award: `status` null with `your_step` `request`. Fix: one small `withdrawCardShows(app)` helper in a light shared module, used by both files; mock the loader to prove the card is not mounted; add the entry-case test.
 *(A - S)*
@@ -10774,7 +10786,9 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Logged 2026-12-03, unassigned, not scheduled (semester method review r4 to r6).** Today a multi-page semester file shows amber "check the latest semester" for the officer, because the CGPA came from page 1 (or from pages the reader was not shown). The full fix is to always read the later pages of a multi-page file, so the latest semester's CGPA is read (one more paid AI call per transcript). NOT approved; it needs the owner's yes. Notes: (4) the student number is stored and compared nowhere; (5) the student's `vision_fields` still carry the `semester_*` state fields (the stamp, the institution read and the CGPA term were removed from the student's copy in r4 to r6).
 
-### [TD-902] reread_academic_ocr.py can re-read a decided case - low
+### [TD-902] reread_academic_ocr.py can re-read a decided case - low - CLOSED (already fixed in code; 2026-12-15)
+
+- **CLOSED (2026-12-15, batch 9, already fixed in code; proof)** `reread_academic_ocr.py` skips decided cases by default: docstring "DECIDED CASES ARE SKIPPED BY DEFAULT" (line 31), `_acad_decided` (line 148), planning marks a decided case `decided_record` unless `--include-decided` (lines 316-317), and the write itself re-checks and refuses `decided_record` for a case decided after it was selected (lines 259-263). Tests in `test_reread_academic_ocr.py`: `test_a_decided_application_is_skipped_unless_opted_in`, `test_a_case_decided_after_selection_is_not_written`, `test_a_case_decided_after_selection_is_written_with_include_decided`.
 
 **Logged 2026-12-03, unassigned, not scheduled (semester method review).** `reread_academic_ocr.py` has the same hole the semester re-read job had: a decided case can be re-read (about lines 148, 259 and 316). The semester job now skips decided cases; this one does not. Not part of TD-891.
 
@@ -12094,6 +12108,10 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 ### [TD-NEW-cooloff-optional-uploads-only] Cool-off: only optional uploads skip the wait - medium - FIXED (2026-12-15)
 
 **Raised and fixed 15 Dec 2026 (owner's cool-off ruling, option "a"; branch td/cooloff, not live).** Before: any open officer or Check 2 item held a submitted case from a reviewer for up to 5 days, except the recent-letter ask, so an optional bill or EPF ask held a case while system document requests the student sees did not. Now one rule (`services/queries_sla._holding_q`, used by the per-row and the list forms): an open item holds unless it is staff-only ('human'), and only when it is a reviewer's request, a Check 2 ask that is not a Useful document ask (the 12 Useful codes of `check2_specs.DOC_TIERS`), or a system ticket in `resolution.STUDENT_DOC_REQUEST_CODES`. The recent letter now holds. A system ticket flagged `needs_officer_eye` does not hold either (lead ruling, 15 Dec). The 5-day floor is unchanged. Known effect (lead's ruling 2): an unassigned case inside its 5 days can move from Ready to Not ready; assigned cases are not affected. This settles TD-INCOME-S1B item (4). Proof: `tests/test_cooloff_optional_uploads.py` (fails on the old rule), `test_recent_letter.TestAssignmentHold` flipped; reviewer Guide and FAQ updated. Recorded in `docs/decisions.md`.
+
+### [TD-NEW-pathway-uncertain-key-missing] The key scholarship.docs.pathwayCheck.status.uncertain is not in en.json although TD-804 reads FIXED - low
+
+**Raised 15 Dec 2026 (batch 9 scout; read, not changed).** TD-804 is marked FIXED (2026-12-01, chip-fu-web), but the key `scholarship.docs.pathwayCheck.status.uncertain` is not in `en.json` in this tree, and no `pathwayStatusLabels` test exists. The student words for it wait for a later batch with a proper wording review; none were written here. **Fix:** add the key in en, ms and ta with the owner's review of the wording, plus a test that every pathway status has a label in all three languages; then correct the TD-804 note. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

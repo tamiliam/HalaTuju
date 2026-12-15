@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: debt batch 9, usage logging, audit lines, source code check, withdraw card rule (2026-12-15, branch td/batch-9, not live)
+
+- TD-584: the STPM headline and career-map commands now log each Gemini call as usage (sources `stpm_headlines`, `career_map`); mocked-client tests, no network.
+- TD-668: a new source's short code over 50 characters or outside `[a-z0-9-]` is a 400 `code_invalid`, not a 500; staff words in en, ms and ta.
+- TD-672: the second look writes one warning (application id and type only) when it skips a verdict record that is not a dict.
+- TD-673: test only: Reopen keeps `verdict_decided_at` and the stored answers; a re-record re-stamps and drops them.
+- TD-543: audit lines (admin id only) for a refused set-gifts request, a refused invite gift choice, and the gifts stored at invite time.
+- TD-686: one shared `withdrawCardShows` rule for the cockpit and the withdraw card; the test proves the card chunk is not fetched without a request. Admin page only.
+- TD-902 closed with proof (already fixed in code). New register entry `TD-NEW-pathway-uncertain-key-missing` (TD-804's key is not in en.json); no student words written.
+
 ### fix: cool-off, only optional uploads skip the wait (2026-12-15, branch td/cooloff, not live)
 
 - Owner's cool-off ruling (15 Dec, "a"). A submitted case waits for a reviewer (up to its 5 days) while the student owes any question, any reviewer request (even a bill), any Important Check 2 ask (the recent letter included) or a system document request she sees. An optional (Useful) Check 2 ask, such as a bill or an EPF statement, no longer holds it; system tickets she never sees and staff-only items do not either. One rule in `services/queries_sla.py` for the case and the lists; no migration. Known effect: an unassigned case inside its 5 days can go from Ready to Not ready; assigned cases are untouched. Reviewer Guide and FAQ updated. Tests: `test_cooloff_optional_uploads.py`; `test_recent_letter.py` and `test_ask_tiers.py` updated. Recorded in `docs/decisions.md`; TD-NEW-cooloff-optional-uploads-only fixed, TD-INCOME-S1B (4) settled.
