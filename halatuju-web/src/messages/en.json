@@ -10847,6 +10847,7 @@
     }
   },
   "documentsTab": {
+    "familyEmpty": "We could not save. Your family details cannot be left empty. Add at least one parent or family member.",
     "interviewBooking": {
       "caseClosed": "Interview booking has closed for this application. Please check your email for updates."
     },

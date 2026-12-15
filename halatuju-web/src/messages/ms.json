@@ -10847,6 +10847,7 @@
     }
   },
   "documentsTab": {
+    "familyEmpty": "Kami tidak dapat menyimpan. Butiran keluarga anda tidak boleh dibiarkan kosong. Tambah sekurang-kurangnya seorang ibu bapa atau ahli keluarga.",
     "interviewBooking": {
       "caseClosed": "Tempahan temu duga untuk permohonan ini telah ditutup. Sila semak e-mel anda untuk maklumat terkini."
     },

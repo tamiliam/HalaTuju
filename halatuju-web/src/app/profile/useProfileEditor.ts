@@ -143,7 +143,7 @@ export function useProfileEditor(f: ProfileForm) {
         showToast(t('profile.nameLockedContact'), 'error')
         return false
       }
-      showToast('Failed to save profile. Please try again.', 'error')
+      showToast(t('scholarship.nextSteps.saveError'), 'error')   // TD-932: was hard-coded English; /profile loads the scholarship slice
       return false
     } finally {
       setSaving(false)
