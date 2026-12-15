@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: a birth certificate the system refused is not proof of the parent link (TD-1053, 2026-12-15, branch td/1053, not live)
+
+- The parent and sibling links read the birth certificate through the verdict's own usable-fields reading, so a paper the system refused (type not_birth_certificate, wrong_type or not_an_ic) can make a link neither green nor red; before Submit the mother's link is grey (pending). A suspect or unscored certificate still counts. Verdict engine 2026-12-15.1 (owner t1). The reviewer's red chip now says "The system could not accept this as the student's birth certificate." (new key `reason.relBcRefused`, red only; the guardianship letter and amber chips keep their words). The officer's `birth_cert_not_genuine` item and the student's coach words for `income_rel_doc_unreadable` were rewritten in en, ms and ta (the coach words are shorter than before; no new student key), with Gopal's guidance in `help_engine.py` to match. TD-1053 fixed, TD-143 closed, five TD-NEW follow-ups. Tests: `test_td1053_wrong_paper_parent_link.py`, `redReasonNotes.test.tsx`. Not live.
+
+
 ### fix: the recent-letter ask reads two more reporting dates (2026-12-15, branch td/647, not live)
 
 - TD-647 (a) and (b), the Check 2 ask for a recent confirmation letter. When the newest confirmation letter states no reporting date, the date recorded on the application is used: today or later means no ask, unless another letter on file states that same day. A numeric reporting date on the letter (15/03/2026, 15-03-2026, 15.03.2026, 2026-03-15) is now read, so a past one asks; a date with two readings, such as 03/04/2026, is never guessed. The money module's date reader is unchanged. The reviewer FAQ now lists this case among those where the letter is not asked for, and the limits of the recorded date are written in the module and the register. Gap (d) is not built; the register entry stays open.

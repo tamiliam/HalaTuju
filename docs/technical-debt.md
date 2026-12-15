@@ -2424,13 +2424,14 @@ Each is an open entry with a defining line in the register body (read it there).
   operative. Until then the contract is a binding *instrument* on a mocked-money flow. (Logged 2026-06-26.)
   **Status 2026-09-30:** partly done — still to do: payments are real but not tied to the signed agreement; that gate waits on TD-140.
   **Status 2026-11-08 (Sprint A1.13, audit CO-05):** waits on the lawyer, the entity and TD-140; unchanged in A1.13.
-- **TD-143**: **A birth certificate cropped ABOVE its header scores `not_birth_certificate`, not `suspect`.** The BC
+- **TD-143**: **A birth certificate cropped ABOVE its header scores `not_birth_certificate`, not `suspect`.** - CLOSED (settled by t1, 2026-12-15, owner) The BC
   signature anchors live in the header block (`Sijil Kelahiran` / `Pendaftaran Kelahiran dan Kematian` / `Kerajaan
   Malaysia`); a screenshot cropped to the lower half (particulars only, e.g. corpus a27) loses them and the text score
   falls below 0.35 → `not_birth_certificate` (a harder "wrong type" verdict than the soft `suspect` a genuine-but-cropped
   doc deserves). All 13 unseen held-out BCs pass — this is a narrow header-crop edge. **To resolve (owner's call):** leave
   as-is (acceptable — half a BC isn't clearly a BC), OR floor a header-cropped-but-BC-ish doc at `suspect` rather than
   `not_type`. (Logged 2026-06-27, Layer-1 doc-recognition go-live.)
+  **Closed 15 Dec 2026 (owner t1, TD-1053):** left as is; a refused paper is not used as proof, and the student is now asked for their own certificate with the whole page in the photo.
 
 ### [TD-144] Bursary-agreement panel: derive ticks from the real agreement when the feature goes live — **RESOLVED 2026-09-30 (overtaken: e2f1cf03; the panel reads the real agreement)**
 **Status:** RESOLVED in post-award signing S5 (2026-07-01, commit `5abae484`). `AdminApplicationDetailSerializer`
@@ -11806,9 +11807,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-bc-father-chip-not-compared-with-father-ic.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** The certificate's Father chip takes only the text after bin, binti, a/l, a/p, anak etc. in the typed student name (`income_engine/doc_checks.py:121`). With no marker nothing is compared and the chip is grey (`no_ref`), even when the father's IC on file has the same name and number (case 484). The Mother chip uses her IC. **Fix:** with no marker, compare with the father's IC, name and IC number. Keep the rule that the father row never blocks. Display only: no points, no block.
 
-### [TD-1053] A birth certificate flagged as doubtful still supplies names for the parent link - medium
+### [TD-1053] A birth certificate flagged as doubtful still supplies names for the parent link - medium - FIXED (2026-12-15)
 
 (Was TD-NEW-flagged-birth-cert-names-still-used.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** A birth certificate flagged as doubtful still supplies names for the parent link. Live does it too (cases 345, 389, 479, 989).
+
+**Fixed 15 Dec 2026 (owner t1; branch td/1053, verdict engine 2026-12-15.1).** `income_engine/relationships.py` now reads the birth certificate through the verdict's own `_usable_relationship_fields`, so a paper the system refused (type not_birth_certificate, wrong_type or not_an_ic) names nobody: it can make the parent link neither green nor red. Before Submit the mother's link is grey (pending). A suspect or unscored certificate still counts. The reviewer's red chip, the officer's item and the student's coach words were reworded the same day. Pinned in `tests/test_td1053_wrong_paper_parent_link.py`. Follow-ups: the five TD-NEW entries of 15 Dec at the end of this register.
 
 ### [TD-1054] The household size ask does not show who was counted (bug) - low
 
@@ -12048,6 +12051,28 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 ### [TD-NEW-gate-walk-error-messages-unclear] The consent gate code walk refuses some harmless edits with a message nobody can act on - low
 
 **Raised 15 Dec 2026 (TD-660 review; read, not changed).** The consent gate code walk (`apps/scholarship/tests/gate_code_walk.py`, TD-660) refuses some harmless edits with a message a developer cannot act on. (1) `logger.info('%s', ', '.join(blockers))` says "a name it cannot find" instead of "the list is passed to a call the walk cannot follow". (2) A comprehension variable in `consent_blockers` with the same name as a local there is refused without saying that a rename fixes it. (3) A second `dict(_NO_BLOCK)` copy is reported as "may be changed here". All are loud, never silent. **Fix:** reword the three messages when the walk is next touched.
+
+## Raised 15 Dec 2026 - TD-1053 follow-ups (TD-NEW names, no number taken)
+
+### [TD-NEW-wrong-bc-sends-route-back-to-str] A refused birth certificate sends the income route back to STR - low
+
+**Raised 15 Dec 2026 (TD-1053 fix, trimmed case C).** A student declared STR but has none on file, and sent the mother's IC, her payslip and a refused paper in the birth-certificate slot. After the fix her payslip no longer makes a complete salary set, so the route follows the documents back to STR. Seen in `tests/test_td1053_wrong_paper_parent_link.py` (TestCaseCStrDeclaredButNotOnFile); not pinned. Decide whether the route should stay on salary while the link waits.
+
+### [TD-NEW-guardian-letter-wrong-type] The guardianship letter still shows the old "not a birth certificate" style reason - low
+
+**Raised 15 Dec 2026 (TD-1053 words).** A red guardianship-letter Type chip with the legacy reasons wrong_type or not_an_ic still reads `reason.relNotBc` ("Not a birth certificate."). TD-1053 gave only the birth certificate the new plain words (`reason.relBcRefused`). The letter needs its own plain red words, red only.
+
+### [TD-NEW-refused-bc-never-asked-after-submit] No ask goes to the student for a refused birth certificate after Submit - low
+
+**Raised 15 Dec 2026 (TD-1053 fix).** After Submit the officer sees `birth_cert_not_genuine`, but no ask or mail goes to the student for a refused certificate; the officer must ask by hand while the case is Awaiting review or Interviewing. Any future automatic ask must never go out after a final decision: cases 27, 144 and 989 get none.
+
+### [TD-NEW-income-submit-block-names-no-paper] The income_unverifiable Submit block does not name the missing paper - low
+
+**Raised 15 Dec 2026 (TD-1053 fix).** When Submit is blocked with `income_unverifiable`, the student is not told which paper is missing or refused (for example the birth certificate). The block should name the paper, in words already used by the coach.
+
+### [TD-NEW-officer-bc-ask-closed-by-refused-paper] An officer's birth-certificate ask can close on a second refused paper - medium
+
+**Raised 15 Dec 2026 (TD-1053 fix; seen by reading, not reproduced).** `resolution_doc_match.py` (about lines 120-134, `_birth_certificate`) reads the person rows and the student verdict but never the paper's authenticity, so a second paper the system refuses as a birth certificate can close the officer's ask. For audit fix part 2.1b; TD-1053 did not touch the resolution files.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

@@ -1,5 +1,14 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-15 - A birth certificate the system refused is not proof of the parent link (TD-1053, owner t1)
+
+- **Owner, 15 Dec 2026, answer "t1"** (relayed by the lead) = go on with the fix and correct the message.
+- **What the lead put to the owner, word for word:** "The system does not use these papers as proof. It stops saying 'not a birth certificate'. It asks for the student's own certificate, with the whole page in the photo."
+- **Lead, under t1 (owner may overrule):** before Submit a refused paper makes the mother's link grey (pending), not red.
+- **Meaning.** A paper in the birth-certificate slot that the system refused (type not_birth_certificate, wrong_type or not_an_ic) names nobody, so it can make a parent's link neither green nor red. A suspect or unscored certificate still counts. Verdict engine 2026-12-15.1.
+- **Words.** Reviewer's red chip: "The system could not accept this as the student's birth certificate." The officer's item says the student has not been asked and that the officer can ask while the case is Awaiting review or Interviewing. The student's coach asks for their own birth certificate, or the guardianship letter, with the whole page in the photo.
+- **Also settles TD-143** (a header-cropped certificate stays refused, not floored at suspect). Follow-ups are the five TD-NEW entries of 15 Dec in `docs/technical-debt.md`.
+
 ## 2026-12-15 - Debt batch 8: four accepted limits, three kept open (owner ruling)
 
 Question put to the owner, word for word: "A: Accept 4 (TD-96, 215, 225 and 857). Keep TD-523, 647 and 888 open. This is my pick." / "B: Send me the other numbers that you want to keep open." The owner's answer on 15 Dec 2026: "a".
