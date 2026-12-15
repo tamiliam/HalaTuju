@@ -71,6 +71,7 @@ RESULTS_PAGE = {'stpm': '/onboarding/stpm-grades', 'matric': '/onboarding/higher
 #: A label that names a CUMULATIVE figure — the only one a mismatch may be asserted against. A bare
 #: PNG / GPA is one semester's (review fix 7); an unlabelled number cannot be told apart.
 from .cgpa_labels import stored_label_is_cumulative
+from .slip_ic_match import slip_ic_status   # TD-1044 part B: the IC it prints (stamped reads only)
 #: The STPM subject names a slip prints, and the ONE matcher (typo-tolerant, 2026-11-07): `stpm_names`.
 from .stpm_names import _STPM_BY_NAME, _STPM_NAMES, _squash, stpm_key, stpm_keyed_rows  # re-exported
 
@@ -394,6 +395,7 @@ def student_higher_check(doc) -> dict:
         # The note's two ACTIONS (move it / SPM only) are open only while the door would take them
         # (Data Safety S3 review round 2: the person-level lock, `wrong_slip.actions_locked`).
         'actions_open': _actions_open(getattr(doc, 'application', None)),
+        **slip_ic_status(vf, getattr(profile, 'nric', '')),   # TD-1044 part B: nric_status, nric_reason
     }
 
 

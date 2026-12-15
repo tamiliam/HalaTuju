@@ -96,21 +96,34 @@ def higher_track(doc, check=None) -> str:
     return 'stpm' if kind == 'stpm' else 'higher'
 
 
+def slip_ic_word(c) -> str:
+    """TD-1044 part B: the IC No word of a results check, 'match' / 'mismatch' / '' (grey), worked out by
+    ``slip_ic_match`` from a STAMPED read only (an older read serves '', so its chip stays grey
+    ``slip_ic_not_captured`` and Name carries the tie, as before)."""
+    word = c.get('nric_status') if isinstance(c, dict) else ''
+    return word if word in ('match', 'mismatch') else ''
+
+
 def slip_entry(doc, s, rule_broken=False):
     if doc is None:
         return _missing('spm_slip')
     p = doc_payload(doc, s)
     c = read_check(p)
-    return _entry('spm_slip', [] if c is None else v11_slip_rows(p, c, rule_broken=rule_broken), c is None)
+    rows = [] if c is None else v11_slip_rows(p, c, ic_status=slip_ic_word(c), rule_broken=rule_broken)
+    return _entry('spm_slip', rows, c is None)
 
 
 def higher_entry(doc, s, rule_broken=False):
+    """An STPM result takes its IC No word (``slip_ic_word``); a Matric / Asasi / Diploma result keeps
+    'not_read' (the key document gives it Name 2: TD-1044 part B covers the SPM slip and STPM only)."""
     if doc is None:
         return _missing('higher')
     p = doc_payload(doc, s)
     c = read_check(p)
     track = higher_track(doc, p['higher_check'])
-    rows = [] if c is None else v11_higher_rows(p, c, rule_broken=rule_broken, stpm=track == 'stpm')
+    stpm = track == 'stpm'
+    rows = [] if c is None else v11_higher_rows(p, c, ic_status=slip_ic_word(c) if stpm else '',
+                                                 rule_broken=rule_broken, stpm=stpm)
     return _entry(track, rows, c is None)
 
 

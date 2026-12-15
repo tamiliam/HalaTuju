@@ -240,5 +240,10 @@
     "digest": "0fc8ec125fa40c3548b9e450f6901c0f463f380e2818f39437dbadc2d1ae3154",
     "note": "TD-1053 (owner t1, 2026-12-15). The parent and sibling links now read the birth certificate through the verdict's own usable-fields reading (_usable_relationship_fields): a paper the system refused as a birth certificate (type not_birth_certificate, wrong_type or not_an_ic), or one that told us nothing, names nobody, so it can make a link neither green (matching names) nor red (clashing names). Before submit a refused paper leaves the mother's link pending (grey, 0 points), not a mismatch (red); a suspect or unscored certificate still counts. A clear mismatch on an accepted certificate is unchanged. Stricter effect: a refused birth certificate no longer proves the mother's link, even with the right names; the student is asked for the whole page. For a student with one name, it no longer proves the father's link either; after Submit this can turn a verified case into a gap (father's STR: Income card certain/0 -> unverifiable/6, verdict verified -> gap). A stranger's refused paper makes nothing better.",
     "also_ok": []
+  },
+  "2026-12-16.2": {
+    "digest": "7ea46fd74e579605501e5186e88f6f10f40ebfadb41e45fcb1bd59457558b363",
+    "note": "TD-1044 part B (part 1.9). The SPM results slip and STPM result IC chip now reads the IC number printed on the slip, but only from a read stamped by the slip IC reader (slip_ic 1.0.0, from TD-1044 part A). Labelled source (parser or label): same digits as her IC = green; two or more digits different = red. Source only (the one IC-like number on the page): same = green, any difference = grey. Exactly one digit different = grey on any source (a misread of ours must not punish her). Unstamped reads (all stored reads before part A), a stamped read with no IC, or no IC on her profile stay grey slip_ic_not_captured as before, so the IC weight still moves to Name. Matric, Asasi and Diploma rows are unchanged (not_read). Band effect: IC green + Name red on the slip = 3 Probable instead of 6 Can't verify; IC green + Name amber = 1 Certain; wrong IC red + red Name = 6.",
+    "also_ok": []
   }
 }

@@ -197,11 +197,13 @@ def higher_rows(doc, c):
 # - A typed grade / CGPA that differs is AMBER, reason 'mismatch' (student action fix_entry), while the
 #   document still meets the rule; RED, reason 'rule_not_met', when the caller says the document breaks
 #   the gift's results rule (``rule_broken``). This module reads no rule (P2b brings the helper).
-# - An IC No chip (field 'ic'). No slip or higher-results read stores an IC number today, so the caller
-#   passes the word it has ('' = not read: grey, reason 'not_read'); a red Type caps it red like the rest.
-#   On an SPM slip or an STPM result the IC number IS printed but our read does not keep it: the grey
-#   chip's reason is then 'slip_ic_not_captured' (lead, 9 Dec), so the band-shift report can count it.
-#   Never on a Matriculation / Asasi / Diploma result (an IC not printed there is 'not_printed' / 'not_read').
+# - An IC No chip (field 'ic'). The caller passes the word it has ('' = not read: grey, reason 'not_read');
+#   a red Type caps it red like the rest. On an SPM slip or an STPM result the IC number IS printed: TD-1044
+#   part B, the caller (``card_chips.slip_ic_word``) passes 'match' / 'mismatch' from a STAMPED read only
+#   (``slip_ic_match``); any other case (an older read, no IC kept, one digit apart, an unlabelled number
+#   that differs) is grey with reason 'slip_ic_not_captured' (lead, 9 Dec), as before part B, so the
+#   band-shift report can count it. Never on a Matriculation / Asasi / Diploma result ('not_printed' /
+#   'not_read').
 V11_MISMATCH = 'mismatch'
 V11_RULE_NOT_MET = 'rule_not_met'
 SLIP_IC_NOT_CAPTURED = 'slip_ic_not_captured'
@@ -239,7 +241,7 @@ def _v11(rows, ic_status, rule_broken, not_read='not_read'):
 
 
 def v11_slip_rows(doc, c, ic_status='', rule_broken=False):
-    """The SPM slip's rows under key document v1.1 (see above). No IC word: 'slip_ic_not_captured'."""
+    """The SPM slip's rows under key document v1.1 (see above). No IC word ('', grey): 'slip_ic_not_captured'."""
     return _v11(slip_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED)
 
 
@@ -261,7 +263,7 @@ def _v11_stpm_cgpa_not_worked_out(c) -> bool:
 
 def v11_higher_rows(doc, c, ic_status='', rule_broken=False, stpm=False):
     """The higher results' rows under key document v1.1 (see above). ``stpm``: an STPM result, whose IC
-    number is printed but not kept by our read ('slip_ic_not_captured'); any other kind keeps 'not_read'.
+    number is printed; with no IC word it is grey 'slip_ic_not_captured'; any other kind keeps 'not_read'.
     An STPM CGPA that could not be worked out from her typed grades, with the printed CGPA read, is AMBER,
     reason 'cgpa_not_worked_out' (key document v1.2 line 254, see above)."""
     rows = _v11(higher_rows(doc, c), ic_status, rule_broken, SLIP_IC_NOT_CAPTURED if stpm else 'not_read')

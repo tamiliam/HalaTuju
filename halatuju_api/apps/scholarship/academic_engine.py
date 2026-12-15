@@ -662,6 +662,9 @@ def student_slip_check(doc) -> dict:
     # Three exclusive routes (owner 2026-11-06): tertiary = the SPM prereq only; none = 'not_compared'.
     from .academic_compare import spm_slip_compare
     cmp = spm_slip_compare(profile, data)
+    # TD-1044 part B: the slip's IC against hers, trusted only on a stamped read (``slip_ic_match``).
+    from .slip_ic_match import slip_ic_status
+    ic = slip_ic_status(vf, getattr(profile, 'nric', ''))
     if not data['names']:
         # No subject rows: "extraction hasn't run / was skipped" (PENDING) vs "Gemini ran but
         # couldn't read the subject table" (UNREADABLE — re-upload; a bare candidate-name is this).
@@ -670,7 +673,7 @@ def student_slip_check(doc) -> dict:
         return {'name': name, 'subjects': s, 'results': s,
                 'candidate_name': candidate_name, 'exam': exam, 'exam_year': exam_year,
                 'exam_year_status': exam_year_status, 'was_skewed': was_skewed,
-                'missing': [], 'mismatched': [], 'uncertain': [], 'slip_count': 0, 'extra': []}
+                'missing': [], 'mismatched': [], 'uncertain': [], 'slip_count': 0, 'extra': [], **ic}
 
     subjects = ('not_compared' if not cmp['compared'] else 'mismatch' if cmp['missing'] or cmp['extra']
                 else 'pending' if cmp.get('subjects_open') else 'match')   # #62: extra; F1 Q1: short read
@@ -691,6 +694,7 @@ def student_slip_check(doc) -> dict:
         # #807 (owner 1 Dec): CHIP ONLY. A short read that left a typed subject unchecked. Only
         # ``doc_chips_academic`` reads it (Subjects amber); 'subjects' above and every verdict stay.
         'subjects_short': bool(cmp.get('short_read')) and bool(cmp.get('unchecked')),
+        **ic,
     }
 
 
