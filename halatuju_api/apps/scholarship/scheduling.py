@@ -501,6 +501,7 @@ def book_slot(application, *, slot_id, now=None):
             overtaken = _recheck_booking(application, slot, event)
             if not overtaken:
                 interview_booking.write_booking(application, slot, result, now)
+                # hooks here must never raise: an error after COMMIT would undo a standing booking
                 after_commit.run_after_commit(application, [event.finish])   # never on rollback
     except Exception:
         event.undo()

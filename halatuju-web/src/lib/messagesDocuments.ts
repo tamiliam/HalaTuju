@@ -2,7 +2,7 @@
  * THE STUDENT DOCUMENTS TAB'S OWN WORDS — third results route S3 (2026-10-26), the TD-360 slice
  * pattern (`lib/messagesAdmin.ts`) applied to one student surface.
  *
- * ⚠ IMPORTED FOR ITS SIDE EFFECT ONLY BY THE FIVE COMPONENTS NAMED HERE, never by a page. First,
+ * ⚠ IMPORTED FOR ITS SIDE EFFECT ONLY BY THE SIX COMPONENTS NAMED HERE, never by a page. First,
  * `components/ScholarshipDocuments.tsx`, which is reached
  * through `components/scholarship/LazyScholarshipDocuments.tsx` (an `import()`) on
  * `/scholarship/application` and statically by the design sandbox — so these words travel with the

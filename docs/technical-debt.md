@@ -8953,7 +8953,7 @@ booking overtaken by one that no longer stands (`scheduling.py:529-539` `_rechec
 (en, ms and ta drafts) instead of the generic error (`InterviewBookingPanel.tsx:59`); the words sit
 in the lazy documents slice, which the panel's own chunk loads, so the first load of
 /scholarship/apply and /scholarship/application does not grow. Tests:
-`apps/scholarship/tests/test_interview_booking.py` (13), two new pins in `test_status_lock.py`,
+`apps/scholarship/tests/test_interview_booking.py` (12), two new pins in `test_status_lock.py`,
 `src/components/scholarship/InterviewBookingPanel.test.tsx`.
 
 **Raised 2026-11-06 by the A1.5 adversarial review (log only, not built).** `scheduling.book_slot`
@@ -12175,6 +12175,15 @@ withdrawn meanwhile (a fresh menu, a cancel or a release), the API answers `bad_
 again can never work. **Fix:** for `bad_slot`, say the time is no longer available and reload the
 times (the panel's own schedule fetch), with en, ms and ta words in a slice that is not in the first
 load of /scholarship/apply or /scholarship/application.
+
+### [TD-NEW-interview-move-and-create-failed] A reschedule whose Google move and fallback create both fail still says an invite was sent - Low
+
+**Raised 15 Dec 2026 (TD-532 review, batch 11; not built).** When a reschedule's Google move and the
+fallback create both fail, the row keeps the old event, a live invite at the old time, while the
+student and reviewer mails give the new time and the reviewer mail says an invite was sent
+(`calendar_invite_sent=bool(interview_calendar_event_id)`). Already true on b600348c7 (the row then
+kept a deleted event's id). **Fix idea:** when `prepare` returns None on a reschedule, tell the
+reviewer mail no invite was sent; then retry the move later or say so in the student mail.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

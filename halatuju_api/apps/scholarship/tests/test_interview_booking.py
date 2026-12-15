@@ -161,12 +161,13 @@ class TestABookingOwnsItsEvent(TestCase):
             ScholarshipApplication.objects.filter(pk=self.app.pk).update(status='closed')
             return {'url': MEET + 'evt-new', 'event_id': 'evt-new'}
 
-        with mock.patch('apps.scholarship.meeting.update_event', return_value=False), \
+        with self.captureOnCommitCallbacks(execute=True), \
+                mock.patch('apps.scholarship.meeting.update_event', return_value=False), \
                 mock.patch('apps.scholarship.meeting.create_event', side_effect=create_then_close), \
                 self.assertRaises(scheduling.SchedulingError):
             scheduling.book_slot(app, slot_id=self.slot_b.id)
         # Before TD-532 the held event was deleted BEFORE the lock, so a refused booking lost it.
-        cancel.assert_called_once_with('evt-new')
+        cancel.assert_called_once_with('evt-new')   # and evt-held was never deleted
 
     def test_a_reschedule_whose_move_failed_drops_the_old_event_once_it_commits(self, cancel, _on):
         self._book_a_with('evt-held')
