@@ -421,7 +421,9 @@ def _finish_read(doc_id, token, state=''):
 def newer_decided_uploads(application_id, doc_type, household_member, request_code, after_id):
     """The NEWER uploads in a slot whose read has already finished — the one definition
     `_newer_upload_decided` asks of a row and the sweep's kept-out query asks with ``OuterRef``s
-    (A2.8a re-check), so the two can never disagree. ``request_code`` None: whatever request it answered (1.1b)."""
+    (A2.8a re-check). ``request_code`` None: whatever request it answered (1.1b).
+    Audit fix 2.1a: `_newer_upload_decided` also drops the rows the after-lock stamp holds, in Python; this query
+    does not. See there for why the two may now disagree."""
     rows = ApplicantDocument.objects.filter(
         application_id=application_id, doc_type=doc_type, household_member=household_member,
         id__gt=after_id).exclude(read_state=PENDING)
@@ -432,9 +434,14 @@ def _newer_upload_decided(doc, doc_type=None):
     """A NEWER upload in this slot whose read has already finished. Its decision stands: reading
     this older one now could promote it over the newer (``promote_into_slot`` supersedes every other
     live copy in the slot). A newer one still waiting is read AFTER this one, as inline uploads were.
-    ``doc_type`` asks of another slot type (a copy the re-read reslotted, asked of its old slot)."""
-    return newer_decided_uploads(doc.application_id, doc_type or doc.doc_type, doc.household_member,
-                                 doc.request_code, doc.id).exists()
+    ``doc_type`` asks of another slot type (a copy the re-read reslotted, asked of its old slot).
+    Audit fix 2.1a: a newer row the after-lock stamp HOLDS (``refile_lock.held``) decided nothing, so it is
+    ignored: an earlier right paper read after a later wrong one is still judged. Asked in Python over the rows.
+    The sweep's query (``newer_decided_uploads`` with ``OuterRef``s) still counts a held row, so the two can now
+    disagree. They disagree on the cautious side only: every row this check drops the query drops too, so the
+    sweep never re-judges a copy this check would refuse; it may leave alone one this check would judge."""
+    return any(not refile_lock.held(row) for row in newer_decided_uploads(
+        doc.application_id, doc_type or doc.doc_type, doc.household_member, doc.request_code, doc.id))
 
 
 def _newer_upload_decided_in_either_slot(doc, keeper):
