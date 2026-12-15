@@ -1,6 +1,6 @@
 """A wrong, unread or numberless IC sent for an open ask never pushes out the good one on file (audit fix 2.1a).
 
-After the interview lock only (``refile_lock.why_ic_is_held``). Through the real upload and read doors; only Storage,
+After the interview lock only (``refile_lock.fit``, stored by ``refile_lock.stamp``). Through the real upload and read doors; only Storage,
 the renderer, Google and the model are mocked. People and numbers are made up.
 """
 from contextlib import nullcontext

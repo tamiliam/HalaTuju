@@ -1,6 +1,6 @@
 """After the interview lock a paper we asked for stays where it was sent (audit fix 2.1a): the reader
 does not file it under another person or another document type, so it can never replace a good paper
-nobody asked about. It is marked, reads as a mismatch, and the ask stays open. One exception: an EPF
+nobody asked about. It is held (``refile_lock.stamp``), reads as a mismatch, and the ask stays open. One exception: an EPF
 sent for an income proof ask, which offers "a payslip or an EPF". Before the lock it is moved as before.
 All reads are mocked; the people and numbers are made up.
 """
@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.scholarship.check2_queries import sync_check2_queries
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
+from apps.scholarship.refile_lock import stamped
 from apps.scholarship.resolution import doc_match_verdict, sync_resolution_items
 from apps.scholarship.tests.factories import authed_client, create_document, make_application, make_student
 from apps.scholarship.tests.test_ask_open_after_lock import DOCS, AskOpenAfterLockBase
@@ -24,8 +25,8 @@ VIEW_FIELDS = 'apps.scholarship.views.DocumentListCreateView._maybe_extract_fiel
 # The steps of a read, in order; a crash is the named step raising.
 OCR = 'apps.scholarship.vision.ocr_document_full'                       # before the move
 MATCH = 'apps.scholarship.vision.run_vision_match_for_document'         # after the move, nothing read yet
-JUDGE = 'apps.scholarship.upload_read.judge'                            # after the move or the mark
-PROMOTE = 'apps.scholarship.promotion.should_promote'                   # after the tag guard's mark
+JUDGE = 'apps.scholarship.upload_read.judge'                            # after the move or the refusal
+PROMOTE = 'apps.scholarship.promotion.should_promote'                   # after the stamp
 SYNC = 'apps.scholarship.resolution.sync_resolution_items'              # after the promotion
 
 
@@ -43,6 +44,12 @@ def _epf(name, nric='', *, share='3300', verdict='ok'):
 
 def _lock_now(app):
     return lambda: ScholarshipApplication.objects.filter(pk=app.pk).update(status='interviewed')
+
+
+def _held_as(doc):
+    """The after-lock stamp's ``(live, verdict)``; (False, 'mismatch') is a paper held where it was sent."""
+    answer = stamped(doc) or {}
+    return answer.get('live'), answer.get('verdict')
 
 
 class NoRefilingBase(AskOpenAfterLockBase):
@@ -160,7 +167,7 @@ class TestAnotherPersonsPaper(NoRefilingBase):
             self.assertLive(paper)
 
     def test_a_rejected_str_of_another_person_does_not_take_the_slot(self):
-        # A rejected STR is "news" and takes its slot without being usable; a marked one never does.
+        # A rejected STR is "news" and takes its slot without being usable; a held one never does.
         app, client = self._household()
         ask = self._ask(app, 'str', 'father')
         vf = {'fields': {'recipient_name': MOTHER, 'recipient_nric': MOTHER_NRIC, 'status': 'Ditolak',
@@ -250,7 +257,7 @@ class TestAnEpfAnswersTheIncomeProofAsk(ProofAskBase):
                         self._live(app, 'epf', 'father', _epf(FATHER, FATHER_NRIC, share=''))]
                 doc, answer = self._send_epf(app, client, 'father', vf)
                 self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
-                self.assertTrue(doc.read_plan['refile_refused'])
+                self.assertEqual(_held_as(doc), (False, 'mismatch'))
                 for paper in live:
                     self.assertLive(paper)
                 sync_check2_queries(ScholarshipApplication.objects.get(pk=app.pk))
@@ -336,7 +343,7 @@ class TestAnEpfAnswersTheIncomeProofAsk(ProofAskBase):
 
 
 class TestTheReadStopsMidwayAndRunsAgain(ProofAskBase):
-    """A read that stopped between the move (or the mark) and the promotion is run again by the queue. The second
+    """A read that stopped between the move (or the stamp) and the promotion is run again by the queue. The second
     run decides as the first would have."""
 
     def test_r1_his_epf_never_replaces_his_live_payslip(self):
@@ -381,7 +388,7 @@ class TestTheReadStopsMidwayAndRunsAgain(ProofAskBase):
                             self._live(app, 'epf', 'mother', _epf(MOTHER, MOTHER_NRIC))]
                     doc, answer = self._send_epf(app, client, 'father', vf, crash=step)
                     self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
-                    self.assertTrue(doc.read_plan['refile_refused'])
+                    self.assertEqual(_held_as(doc), (False, 'mismatch'))
                     for paper in live:
                         self.assertLive(paper)
 
@@ -400,7 +407,7 @@ class TestTheReadStopsMidwayAndRunsAgain(ProofAskBase):
                 good = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC), request_code='officer_1')
                 doc, answer = self._send(
                     app, client, 'salary_slip', 'father', 'officer_1', _slip(MOTHER, MOTHER_NRIC), crash=step,
-                    between=lambda d: self.assertTrue(d.read_plan['refile_refused']))
+                    between=lambda d: self.assertEqual(_held_as(d), (False, 'mismatch')))
                 self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
                 self.assertLive(good)
 
@@ -451,7 +458,7 @@ class TestTheHourlySweepReadsItLater(ProofAskBase):
         hers = self._live(app, 'salary_slip', 'mother', _slip(MOTHER, MOTHER_NRIC), request_code='officer_1')
         doc, answer = self._swept(app, client, 'officer_1', _slip(MOTHER, MOTHER_NRIC), 'Gaji Pokok')
         self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
-        self.assertTrue(doc.read_plan['refile_refused'])
+        self.assertEqual(_held_as(doc), (False, 'mismatch'))
         self.assertLive(good)
         self.assertLive(hers)
 

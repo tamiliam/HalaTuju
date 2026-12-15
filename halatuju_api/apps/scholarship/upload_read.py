@@ -88,24 +88,32 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
         else:
             read_type, doc.doc_type = doc.doc_type, sent_as
             refile_lock.read_as_refused(doc, read_type, also=['doc_type'])   # held as a mismatch (``fit``)
-            refile_lock.mark(doc)
     return judge(app, doc, staged=staged, stale_ids=stale_ids, existing_live=existing_live)
 
 
+# Removed in 2.1a 2b part 2 (replace-all).
 def _another_persons(app, doc):
     """The read says this EPF is another family member's (the tag guard) or a stranger's (a person clash). A number
     that is off under the person's own name is a misread, not another person; a stamped sample is nobody's. The
     exact number of the person's live card, under a name that fully matches no other member, is that person's
     (lead ruling 1, ``refile_lock.number_fits``)."""
+    from .doc_red_keys import person_red
     from .genuineness.sample_stamp import is_sample_flagged
-    from .income_engine import _doc_fields
+    from .income_engine import _doc_fields, student_income_proof_check
     from .resolution import doc_match_verdict
+    if _tag_guard_member(app, doc):
+        return True
+    if doc_match_verdict(doc) != 'mismatch' or is_sample_flagged(doc):
+        return doc_match_verdict(doc) == 'mismatch'
+    # The person clash: a red person check under the person's own name is a misread number, not another person.
+    check = student_income_proof_check(doc)
+    if person_red(doc.doc_type, check) and check['name_status'] == 'match':
+        return False
     f = _doc_fields(doc)
-    return bool(_tag_guard_member(app, doc)) or doc_match_verdict(doc) == 'mismatch' and (
-        is_sample_flagged(doc) or refile_lock.person_clash(doc) != 'number'
-        and not refile_lock.number_fits(doc, f.get('name'), f.get('nric')))
+    return not refile_lock.number_fits(doc, f.get('name'), f.get('nric'))
 
 
+# Removed in 2.1a 2b part 2 (replace-all).
 def _against_the_live_epf(doc):
     """``(stale_ids, existing_live)`` for an EPF that moved from the payslip slot after the interview lock: the
     person's live EPFs, whatever request they answered (``dedupe_income_proof`` keeps one), never the payslips the
@@ -286,10 +294,9 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
     # the verdict then reads it under the right member. A genuinely-unresolvable name leaves the
     # tag untouched (the cockpit catch-all still shows a blank — never hidden).
     #   (c) the LAST RESORT for a blank tag (``_tag_guard_member``).
-    # After the interview lock the paper is not moved, only marked (``refile_lock``).
+    # After the interview lock the paper is not moved; the stamp below judges it where it was sent (``refile_lock``).
     derived = _tag_guard_member(app, doc)
     if derived and not refile_lock.may_take_member(doc):
-        refile_lock.mark(doc)
         derived = ''
     if derived:
         doc.household_member = derived
@@ -348,7 +355,7 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
             if doc.doc_type == 'ic' and doc.superseded_at is None:
                 _align_name_after_promotion(doc)
         else:
-            kept_previous = existing_live is not None     # None: a marked paper (``refile_lock``), empty slot
+            kept_previous = existing_live is not None     # None: a held paper (``refile_lock``), empty slot
             if existing_live is not None:
                 _link_busy_copy(doc, existing_live)
             # Circuit-breaker: don't trap a student forever on an unsatisfiable read. After K

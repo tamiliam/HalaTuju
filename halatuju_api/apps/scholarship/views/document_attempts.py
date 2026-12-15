@@ -3,13 +3,14 @@ import logging
 
 from ..models import ApplicantDocument
 from ..read_errors import ic_busy_read_owed, is_ai_service_error
-from ..refile_lock import asks_tried, closed, why_ic_is_held
+from ..refile_lock import asks_tried, closed, stamped
 
 
 def _our_side_failed(doc):
-    """The read failed on our side, so this upload is not the student's failed try."""
+    """The read failed on our side, so this upload is not the student's failed try. After the lock that includes
+    a paper the stamp holds as 'pending' (``refile_lock.fit``: not read on our side, or QC has decided)."""
     return (is_ai_service_error((doc.vision_fields or {}).get('error')) or ic_busy_read_owed(doc)
-            or why_ic_is_held(doc) == 'pending')
+            or (stamped(doc) or {}).get('verdict') == 'pending')
 
 
 def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):

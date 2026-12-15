@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from apps.scholarship.check2_queries import sync_check2_queries
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
+from apps.scholarship.refile_lock import stamped
 from apps.scholarship.tests.test_ask_open_no_refiling import (
     FATHER, FATHER_NRIC, MOTHER, MOTHER_NRIC, ProofAskBase, _epf, _slip)
 from apps.scholarship.tests.test_ask_open_wrong_paper import AFTER, BEFORE, STRANGER, STRANGER_NRIC, WrongPaperBase
@@ -25,7 +26,7 @@ def _judged(vf, status, **more):
 class FairBase(ProofAskBase):
     def assertFiledAsHisEpf(self, doc, *, live=True):
         self.assertEqual((doc.doc_type, doc.household_member), ('epf', 'father'))
-        self.assertNotIn('refile_refused', doc.read_plan or {})
+        self.assertNotEqual((stamped(doc) or {}).get('verdict'), 'mismatch')   # not held as another's paper
         self.assertEqual(doc.superseded_at is None, live)
 
 

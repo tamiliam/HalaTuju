@@ -1,31 +1,28 @@
-"""After the interview lock the reader files nothing elsewhere (audit fix 2.1a, TD-1075).
+"""After the interview lock a paper is judged once, by one rule, and nothing is filed elsewhere (audit fix 2.1a,
+TD-1075).
 
 Before the lock a paper sent under the wrong person or type is moved to the right one (``upload_read.judge``,
 ``views._reslot_income_doc``). After it only a paper we asked for comes in (`open_asks.py`), and a move would
-replace a good live paper nobody asked about. So the paper stays as it was sent, with ``MARK`` in its
-``read_plan``: ``resolution.doc_match_verdict`` then answers 'mismatch' and ``promotion.should_promote`` never
-gives it a slot, so the live paper and the ask both stay.
+replace a good live paper nobody asked about. So the paper stays as it was sent. ``fit`` judges it against its
+person's live card, the roster and the profile, and ``stamp`` stores the answer ``{live, verdict, type, read_at}``
+in its ``read_plan``: ``promotion.should_promote`` reads ``live`` and ``resolution.doc_match_verdict`` reads
+``verdict``. A paper the reader read as another type keeps that type in ``READ_AS`` and is held as a mismatch.
+No stamp, or one a later read or re-file outdated, leaves the base code to decide.
 
 A paper sent with NO person may still be given one when it is an STR: an STR may be asked for without naming
 anybody (`open_asks._ONE_PERSON_TYPES`), so writing the recipient's name on it is not a move.
 
 An EPF sent in the payslip slot may still go to the EPF slot of the SAME person when it answers that person's
 income proof ask, whose words offer "a payslip or an EPF statement", or that parent's pension ask, which a
-KWSP paper answers too (``epf_asked``). The upload's read alone
-does this (``upload_read.read_and_judge``); it then judges the paper against that person's live EPF.
+KWSP paper answers too (``epf_asked``). The upload's read alone does this (``upload_read.read_and_judge``); the
+stamp then judges it as that person's EPF.
 """
 import logging
 
 logger = logging.getLogger(__name__)
 
-MARK = 'refile_refused'
 #: In a moved EPF's ``read_plan``: was the move asked for (``epf_asked``)?
 MOVED = 'moved_epf_asked'
-
-
-def is_marked(doc):
-    plan = getattr(doc, 'read_plan', None)
-    return isinstance(plan, dict) and bool(plan.get(MARK))
 
 
 def closed(doc):
@@ -40,55 +37,6 @@ def closed(doc):
 def may_take_member(doc):
     """May the reader write the person it read on this paper? Asked only when it wants to."""
     return (doc.doc_type == 'str' and not (doc.household_member or '').strip()) or not closed(doc)
-
-
-def _what_is_wrong_with_ic(doc, live):
-    """Why this new IC is not good enough to go live over ``live``, the read ICs of the same person: 'pending' (the
-    read failed on our side), 'unreadable', 'mismatch', or '' when nothing is wrong."""
-    from .genuineness.bands import stored_status
-    from .income_engine import _roster_candidates
-    from .read_errors import ic_second_opinion_deferred, is_ic_service_error
-    from .vision import nric_match, relationship_name_match
-    if not doc.vision_run_at or is_ic_service_error(doc.vision_error) or ic_second_opinion_deferred(doc):
-        return 'pending'
-    if stored_status(doc.vision_fields) == 'not_ic':
-        return 'mismatch'
-    if doc.vision_error or not doc.vision_name:
-        return 'unreadable'
-    if not doc.vision_nric and any(card.vision_nric for card in live):     # a foreign card may carry no number
-        return 'unreadable'
-    if nric_match(doc.vision_nric, getattr(doc.application.profile, 'nric', '') or ''):
-        return 'mismatch'
-    held = [name for member, name in _roster_candidates(doc.application) if member == doc.household_member]
-    if held and all(relationship_name_match(doc.vision_name, name) == 'mismatch' for name in held):
-        return 'mismatch'
-    return ''
-
-
-def why_ic_is_held(doc):
-    """After the lock, may this new family IC go live while a read IC of the same person is live, under ANY request
-    code? '' = yes, or the rule does not apply (before the lock, an empty place, a card already live). Else the
-    verdict that holds it: the live card and the ask both stay. The lock and the live cards are asked of the database,
-    so last."""
-    if getattr(doc, 'doc_type', '') != 'parent_ic' or getattr(doc, 'superseded_at', None) is None or not closed(doc):
-        return ''
-    from .models import ApplicantDocument
-    others = ApplicantDocument.objects.filter(
-        application_id=doc.application_id, doc_type='parent_ic', household_member=doc.household_member,
-        superseded_at__isnull=True).exclude(pk=doc.pk)
-    live = [card for card in others if card.vision_name or card.vision_nric]
-    return _what_is_wrong_with_ic(doc, live) if live else ''
-
-
-def person_clash(doc):
-    """How a payslip or EPF clashes with its person's IC: 'number' (the name is that person's, so the number was
-    most likely misread), 'person' (the name does not say it is theirs), or '' (no clash, or another type)."""
-    from .doc_red_keys import person_red
-    from .income_engine import student_income_proof_check
-    check = student_income_proof_check(doc)
-    if not person_red(doc.doc_type, check):
-        return ''
-    return 'number' if check['name_status'] == 'match' else 'person'
 
 
 def asks_tried(doc, items):
@@ -134,16 +82,9 @@ def sent_as(app, doc):
     return doc.doc_type, epf_asked(app, doc)
 
 
-def mark(doc):
-    """Record that the reader would have moved this paper and did not."""
-    doc.read_plan = {**(doc.read_plan or {}), MARK: True}
-    doc.save(update_fields=['read_plan'])
-    logger.info('AUDIT refile_refused doc=%s app=%s', doc.pk, doc.application_id)
-
-
-# ── The rule after the lock (audit fix 2.1a rebuilt, step 1: written, not yet called) ───────────────────────
+# ── The rule after the lock (audit fix 2.1a rebuilt) ─────────────────────────────────────────────────────────
 # One function judges a staged paper once (``fit``) and ``stamp`` stores the answer on the row, because the
-# live card it is judged against may be gone once the new paper goes live. Nothing calls either yet.
+# live card it is judged against may be gone once the new paper goes live.
 
 #: In ``read_plan``: ``{live, verdict, type, read_at}``, written by ``stamp``.
 AFTER_LOCK = 'after_lock'

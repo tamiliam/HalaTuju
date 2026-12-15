@@ -177,25 +177,12 @@ def _unread_over_a_read_ic(new_doc, existing_doc) -> bool:
             and doc_match_verdict(existing_doc) not in ('mismatch', 'unreadable'))
 
 
-def _strangers_str_after_the_lock(new_doc) -> bool:
-    """An STR that positively names a stranger, sent after the interview lock (audit fix 2.1a). A rejected one is
-    'news' and would take the slot unread; the family's own rejected STR names nobody else, so it still does.
-    The lock is asked last: it is the one question here that reads the database (the case's status)."""
-    from .refile_lock import closed
-    from .rerun_rejudge import _str_names_a_stranger
-    return getattr(new_doc, 'doc_type', '') == 'str' and _str_names_a_stranger(new_doc) and closed(new_doc)
-
-
 def should_promote(new_doc, existing_doc, *, usable):
     """Should ``new_doc`` take the live slot from ``existing_doc``?
       * after the interview lock, a paper the read judged (``refile_lock.stamped``) → its stored ``live``,
-        first and alone. No stamp, or one a later read or re-file outdated → the base rules below.
-      * a paper the reader would have moved after the interview lock (``refile_lock``) → never, even
-        into an empty slot or as news.
-      * after the lock, a family IC that is unread, numberless or another person's, while that person has a read
-        IC live under any request code → keep (``refile_lock.why_ic_is_held``).
+        first and alone: that one rule also holds another person's paper, another type, an unread or wrong IC
+        and a stranger's STR. No stamp, or one a later read or re-file outdated → the base rules below.
       * empty slot → promote.
-      * a stranger's STR after the interview lock → keep, approved or rejected (``_strangers_str_after_the_lock``).
       * ``doc_quality(new) is None`` (NEWS — e.g. a genuine Ditolak STR) → promote, checked BEFORE
         ``usable`` (a rejected STR reads not-usable via ``doc_match_verdict``, yet a real negative
         status must still replace — load-bearing; see ``test_recognised_new_doc_still_replaces``).
@@ -205,16 +192,12 @@ def should_promote(new_doc, existing_doc, *, usable):
       * ``doc_quality(existing) is None`` → promote (the live doc is itself 'news' / rejected).
       * else promote iff ``quality(new) >= quality(existing)`` (equal ties promote — the fresher copy).
     """
-    from .refile_lock import is_marked, stamped, why_ic_is_held
+    from .refile_lock import stamped
     answer = stamped(new_doc)
     if answer is not None:
         return bool(answer['live'])
-    if is_marked(new_doc) or why_ic_is_held(new_doc):
-        return False
     if existing_doc is None:
         return True
-    if _strangers_str_after_the_lock(new_doc):
-        return False
     qn = doc_quality(new_doc)
     if qn is None:
         return True

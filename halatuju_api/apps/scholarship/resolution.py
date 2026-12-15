@@ -361,12 +361,10 @@ def doc_match_verdict(doc):
     from .genuineness.sample_stamp import is_sample_flagged
     if is_sample_flagged(doc):                       # H9: a stamped sample is never accepted
         return 'mismatch'
-    from .refile_lock import is_marked, stamped, why_ic_is_held
+    from .refile_lock import stamped
     answer = stamped(doc)
     if answer is not None:                           # after the lock: the read's own answer (``refile_lock.stamp``)
         return answer['verdict']
-    if is_marked(doc):                             # another person's paper or another type, sent after the lock
-        return 'mismatch'
     if dt == 'higher_results':                       # third route S3a (D13: a note never blocks)
         return _higher_match_verdict(doc)
     check = DOC_MATCH_CHECKS.get(dt)
@@ -375,8 +373,7 @@ def doc_match_verdict(doc):
     # salary_slip / epf / birth_certificate / guardianship_letter / income_support_doc HOLD an unread/blank
     # file (V2 #4 + V1): a Gemini error must not resolve the request unverified; the upload forces the read
     # first (views._maybe_extract_fields force=True). Bills / statement_of_intent / photo / soft → accept.
-    # After the lock a family IC held because a good one is live closes no ask, also when Google was down (2.1a).
-    return verdict or why_ic_is_held(doc) or 'ok'
+    return verdict or 'ok'
 
 
 def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
