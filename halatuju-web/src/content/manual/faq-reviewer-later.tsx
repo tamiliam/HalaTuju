@@ -304,8 +304,9 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         verdict or the amount, and the case does not wait for it &mdash; it can be assigned to a reviewer while
         this request is still open (other open requests still hold the case until her answer window ends).
         It is not asked when the letter&rsquo;s date cannot be read, while the reporting date on the letter is
-        still to come (or cannot be read and may still be to come), or when a recent confirmation letter is already
-        on file (from any institution). It is never asked when she has an offer letter on file: a confirmation letter only stands in for a missing offer letter.
+        still to come (or cannot be read and may still be to come), when the letter gives no reporting date and the
+        date recorded on the case is today or later (unless another letter on file gives that same day), or when a
+        recent confirmation letter is already on file (from any institution). It is never asked when she has an offer letter on file: a confirmation letter only stands in for a missing offer letter.
         Her upload of an offer letter or a recent confirmation letter closes it; an old confirmation letter sent again leaves it open.
         To close it for good without a letter, use Waive, not Resolve: Resolve lets the next sync re-open it
         and email the student again.</>,

@@ -26,8 +26,10 @@ THE RECORDED DATE (TD-647 a) is ``course_start.recorded_date``. It is NOT the st
 copied from the live offer-slot letter (``services.offer_sync``) or typed by staff, with no record of
 which, and it stays when a new letter replaces the old one. So it counts only when the newest
 confirmation letter states no date, and never when another letter in the slot states that same day (it
-may be the programme she left). A copy from a letter since deleted cannot be told apart; it can only
-hold the ask back until that day has passed.
+may be the programme she left). KNOWN LIMIT: if the older letter was removed, its copied date can hold the
+ask back until that day passes, and for good if the case has left Completed by then, because the system
+raises this ask only at Completed. A date that staff type and that equals the day on an older letter counts
+as a copy, so the student is still asked as today; staff can waive the ask.
 
 NO GUESSING. The letter's issue date is ``vision_fields['fields']['offer_date']``; a date this strict
 reader cannot place exactly (no year, two years, an ambiguous order, no day) means NO ask.
