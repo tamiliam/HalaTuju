@@ -9295,9 +9295,11 @@ An explicit `cohort_code` returns the round straight away, though, and the view 
 submit that names an open round under a deactivated programme is accepted. Fix: after the `is_open` re-check, refuse
 the same way when `cohort.programme` is inactive, with a test for the explicit-code path. *(A · S)*
 
-### [TD-608] A lost connection on an admin write is worded by each caller, not by the choke-point - low
+### [TD-608] A lost connection on an admin write is worded by each caller, not by the choke-point - low - FIXED (2026-12-15)
 
 **Raised 2026-11-12 by the Consolidation Review (proposed guardrail, not built).** Request #61 taught `adminMutate` (`halatuju-web/src/lib/admin-api/client.ts`) to mark a fetch that gets no response (`code: 'network_failure'`, `status: 0`), and the cockpit's decision save to show "Your decision may already be saved". The review then found a second caller (Raise query / Request document, `OutstandingPanel.tsx`) still showing "no answer". A fix that every future caller has to remember is a convention (`small-change-lane.md`, the rail on future callers). Fix: make that wording the default message of the error `adminMutate` throws for status 0, so a new caller gets it without writing anything; then add a web test that fails on any `admin-api` helper whose error path shows a raw `err.message` for a status-0 error. Tests exist today only per caller (`view.decision.test.tsx`, `view.requestDoc.test.tsx`). *(A - S)*
+
+**Fixed 2026-12-15 (batch 16).** `adminMutate` now throws status 0 / `network_failure` with one fixed sentence (`NETWORK_FAILURE_MESSAGE`, `halatuju-web/src/lib/admin-api/client.ts:60-62`, used at the catch :80): "No answer came back. The change may already be saved. Reload the page and check before pressing again." HTTP error responses are unchanged. Tests: `adminFetchStatus.test.ts` (all three browser texts and a Safari-equals-Chrome test). The scan test was skipped (backstop only); the sentence is English in ms/ta for the ~28 `e.message` sites, per-caller keys remain where they exist.
 
 ### [TD-609] The phone check runs the account menu in English only - low - FIXED (2026-12-15)
 
