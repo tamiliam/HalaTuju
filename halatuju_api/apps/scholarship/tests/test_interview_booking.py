@@ -251,3 +251,60 @@ class TestABookingOwnsItsEvent(TestCase):
                 self.assertRaises(DatabaseError):
             scheduling.book_slot(self.app, slot_id=self.slot_a.id)
         cancel.assert_called_once_with('evt-new')
+
+
+@override_settings(INTERVIEW_SCHEDULING_ENABLED=True)
+@mock.patch('apps.scholarship.meeting.meet_enabled', return_value=True)
+@mock.patch('apps.scholarship.meeting.cancel_event', return_value=True)
+class TestReviewerMailSaysInviteSentOnlyForThisMove(TestCase):
+    """TD-1126: a reschedule whose move and fallback create both fail keeps the OLD event id on the
+    row, so the reviewer mail must not claim a Google invite was sent. Google is mocked."""
+
+    SENT = 'a Google invite has been sent'
+    ADD = 'Add to your calendar'
+
+    def setUp(self):
+        self.reviewer = make_admin('reviewer')
+        self.app = make_application('interviewing', reviewer=self.reviewer)
+        self.slot_a = InterviewSlot.objects.create(
+            application=self.app, reviewer=self.reviewer, start=_soon(days=3), duration_min=30)
+        self.slot_b = InterviewSlot.objects.create(
+            application=self.app, reviewer=self.reviewer, start=_soon(days=4), duration_min=30)
+        with mock.patch('apps.scholarship.meeting.create_event',
+                        return_value={'url': MEET + 'evt-held', 'event_id': 'evt-held'}):
+            scheduling.book_slot(self.app, slot_id=self.slot_a.id)
+        self.app = ScholarshipApplication.objects.get(pk=self.app.pk)
+        mail.outbox.clear()
+
+    def _reviewer_body(self):
+        sent = [m for m in mail.outbox if self.reviewer.email in m.to]
+        self.assertEqual(len(sent), 1)
+        return sent[0].body
+
+    def test_a_successful_move_says_the_invite_was_sent(self, cancel, _on):
+        with mock.patch('apps.scholarship.meeting.update_event', return_value=True), \
+                mock.patch('apps.scholarship.meeting.create_event') as create:
+            scheduling.book_slot(self.app, slot_id=self.slot_b.id)
+        create.assert_not_called()
+        body = self._reviewer_body()
+        self.assertIn(self.SENT, body)
+        self.assertNotIn(self.ADD, body)
+
+    def test_a_failed_move_with_a_working_fallback_create_says_the_invite_was_sent(self, cancel, _on):
+        with mock.patch('apps.scholarship.meeting.update_event', return_value=False), \
+                mock.patch('apps.scholarship.meeting.create_event',
+                           return_value={'url': MEET + 'evt-new', 'event_id': 'evt-new'}):
+            scheduling.book_slot(self.app, slot_id=self.slot_b.id)
+        body = self._reviewer_body()
+        self.assertIn(self.SENT, body)
+        self.assertNotIn(self.ADD, body)
+
+    def test_a_failed_move_and_failed_create_uses_the_add_to_your_calendar_mail(self, cancel, _on):
+        with mock.patch('apps.scholarship.meeting.update_event', return_value=False), \
+                mock.patch('apps.scholarship.meeting.create_event', return_value=None):
+            scheduling.book_slot(self.app, slot_id=self.slot_b.id)
+        self.assertEqual(ScholarshipApplication.objects.get(pk=self.app.pk)
+                         .interview_calendar_event_id, 'evt-held')   # the old id is still on the row
+        body = self._reviewer_body()
+        self.assertNotIn(self.SENT, body)
+        self.assertIn(self.ADD, body)

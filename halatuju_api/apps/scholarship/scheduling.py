@@ -523,7 +523,7 @@ def book_slot(application, *, slot_id, now=None):
             reviewer_email, reviewer_name=reviewer_name, applicant_name=student_name,
             start=slot.start, meeting_url=application.interview_meeting_url,
             ref=pool.pool_ref(application.id), duration_min=slot.duration_min,
-            calendar_invite_sent=bool(application.interview_calendar_event_id))
+            calendar_invite_sent=bool(result and result.get('event_id')))   # TD-1126: THIS move/create
     return application
 
 

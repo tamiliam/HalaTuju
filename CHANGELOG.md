@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 25 (2026-12-16, branch td/batch-25, not live; api fix and tests)
+
+- TD-1126 closed: on an interview reschedule where the Google move and the fallback create both fail, the reviewer mail no longer says a Google invite was sent; it uses the existing "Add to your calendar" wording (`scheduling.py:526`). Three tests in `test_interview_booking.py` (move works, move fails but create works, both fail); the both-fail test failed on the old line.
+
 ### Batch 24 (2026-12-16, branch td/batch-24, not live; docs only)
 
 - The Open Items Index in `docs/technical-debt.md` is refreshed from the body status: 67 pointers whose entry is closed in the body are struck through in place (the index's own design), 51 open entries it never listed are added in a new last group, 0 pointers removed outright, 67 changed in text (the same 67). No body entry changed; `count_td` still reads 425 open and `next-td` still gives TD-1132.
