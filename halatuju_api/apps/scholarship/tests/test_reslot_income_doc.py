@@ -43,9 +43,10 @@ Gaji Bersih: RM2,424.00
 
 
 class _Doc:
-    """The two fields _reslot_income_doc touches — no DB, no storage."""
+    """The fields _reslot_income_doc touches — no DB, no storage."""
     def __init__(self, doc_type):
         self.doc_type = doc_type
+        self.read_plan = None
         self.id = 1
         self.application_id = 126
         self.saved = []
@@ -59,7 +60,8 @@ class TestReslotIncomeDoc(TestCase):
         doc = _Doc('salary_slip')
         self.assertTrue(_reslot_income_doc(doc, {'text': _EPF_TEXT}))
         self.assertEqual(doc.doc_type, 'epf')
-        self.assertEqual(doc.saved, [('doc_type',)])
+        # Audit fix 2.1 (S2): every move keeps whether it was asked for (``refile_lock.MOVED``).
+        self.assertEqual((doc.saved, doc.read_plan), ([('doc_type', 'read_plan')], {'moved_epf_asked': False}))
 
     def test_a_real_payslip_is_never_moved(self):
         # The whole point: a genuine salary slip must stay exactly where the student put it.

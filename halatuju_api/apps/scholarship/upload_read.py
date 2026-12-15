@@ -82,14 +82,7 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
     (``_read_copy``) and the judging (``judge``), so the hourly sweep can judge a copy it re-read."""
     sent_as, epf_asked = refile_lock.sent_as(app, doc)        # asked before the read: the ask may close during it
     _read_copy(app, doc, epf_asked=epf_asked)
-    if doc.doc_type != sent_as and refile_lock.closed(doc):   # the lock may have fallen after the read re-typed it
-        # An EPF that answers its person's ask stays an EPF unless ``fit`` finds it is not that person's paper (or
-        # not a right one): then it goes back to the slot it was sent in and is held. A held answer of any other
-        # kind (no figure, not read yet) is judged as an EPF, where ``judge`` and replace-all decide.
-        answer = refile_lock.fit(doc) if epf_asked else None
-        if not epf_asked or (answer is not None and answer[1] == 'mismatch'):
-            read_type, doc.doc_type = doc.doc_type, sent_as
-            refile_lock.read_as_refused(doc, read_type, also=['doc_type'])   # held as a mismatch (``fit``)
+    refile_lock.settle_move(doc, sent_as, epf_asked)          # the lock may have fallen after the read re-typed it
     return judge(app, doc, staged=staged, stale_ids=stale_ids, existing_live=existing_live)
 
 
@@ -506,7 +499,7 @@ def judge_reread_copy(doc):
     re-read reslotted (salary_slip → epf) is asked of BOTH slots: its new one and its keeper's.
     Audit fix 1.1b: an IC (``read_retry._kept_out_busy_ics``) takes the slot or changes nothing (``_judge_late_ic``).
     Audit fix 2.1a (D2b): a late IC with a keeper on a locked case goes through the after-lock late-IC path
-    (``_judge_late_ic_after_lock``), and a held IC counts no try."""
+    (``_judge_late_ic_after_lock``); a held IC counts a try only when newly judged another person's (lead ruling S3)."""
     doc = ApplicantDocument.objects.select_related('application', 'superseded_by').filter(pk=doc.pk).first()
     if doc is None:                                   # removed since the sweep picked it
         return None
@@ -574,12 +567,19 @@ def _judge_late_ic_after_lock(doc):
     been read (``held_with_a_keeper``). Judged by the after-lock rule, in this order: stamped afresh on the new read;
     when it fits, judged against every live copy of its person (replace-all) and promoted inside the case lock. When it
     goes live: the name is aligned (own IC), the route follows the papers and the questions that waited are answered.
-    When it is held, nothing changes: the live card stays, and nothing is closed, counted as a try or flagged. A case
-    unlocked since the check changes nothing either. Returns None, as ``_judge_late_ic`` does."""
+    When it is held, the live card stays and nothing is closed. Lead ruling S3 (review round 1): a card now judged
+    another person's ('mismatch', when its stamp before said otherwise) counts one try at its ask, as ``judge`` counts
+    one read at once, and may hand the ask to an officer; once only, since a later judging of a card already stamped
+    'mismatch' counts none. Still unread, or her own card kept out, counts none; a staff Re-run never comes here. A
+    case unlocked since the check changes nothing. Returns None, as ``_judge_late_ic`` does."""
+    from django.conf import settings
     from . import promotion, slot_writes
     from .ic_busy_questions import after_busy_read
     from .income_route_follow import follow_documents
+    from .views import _flag_needs_officer_eye, _note_unresolved_attempts, _stage_attempts_exhausted
     app = doc.application
+    plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
+    before = (plan.get(refile_lock.AFTER_LOCK) or {}).get('verdict')
     answer = refile_lock.stamp(doc)
     live, stale_ids, existing_live, newer = bool(answer and answer[0]), [], None, False
     if live:
@@ -588,6 +588,10 @@ def _judge_late_ic_after_lock(doc):
     if (not live or newer or not promotion.should_promote(doc, existing_live, usable=_usable(doc))
             or not slot_writes.promote_into_slot(app, doc, stale_ids, replace_all=True)):
         logger.info('AUDIT late_ic_held_after_lock doc=%s app=%s answer=%s', doc.id, app.id, answer)
+        if answer is not None and answer[1] == 'mismatch' and before != 'mismatch':
+            if _stage_attempts_exhausted(app, doc, settings):
+                _flag_needs_officer_eye(app, doc)
+            _note_unresolved_attempts(app, doc, list(plan.get('stale_ids') or []), True)
         return None
     logger.info('AUDIT late_ic_promoted_after_lock doc=%s app=%s', doc.id, app.id)
     doc.refresh_from_db()

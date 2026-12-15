@@ -14,8 +14,9 @@ anybody (`open_asks._ONE_PERSON_TYPES`), so writing the recipient's name on it i
 
 An EPF sent in the payslip slot may still go to the EPF slot of the SAME person when it answers that person's
 income proof ask, whose words offer "a payslip or an EPF statement", or that parent's pension ask, which a
-KWSP paper answers too (``epf_asked``). The upload's read alone does this (``upload_read.read_and_judge``), and
-the moved EPF is judged by ``fit``: one it finds is not that person's (or not a right paper) goes back to the payslip
+KWSP paper answers too (``epf_asked``). The upload's read does this (``upload_read.read_and_judge``), and so does
+the hourly sweep's re-read that stands in for it (``services.read_retry._reread``); both then ask ``settle_move``.
+The moved EPF is judged by ``fit``: one it finds is not that person's (or not a right paper) goes back to the payslip
 slot and is held; any other answer is stamped on it as that person's EPF.
 """
 import logging
@@ -64,14 +65,26 @@ def epf_asked(app, doc):
 
 
 def move_to_epf(doc, asked):
-    """File a payslip-slot paper as an EPF. While the upload's read is still running, the same write keeps
-    ``asked``, so a read that stops after the move and is run again decides as the first run would have."""
+    """File a payslip-slot paper as an EPF. The same write keeps ``asked`` (``MOVED``) on every move, the upload's
+    read and the sweep's alike: a read that stops after the move and is run again decides as the first run would
+    have, and after the lock the moved EPF's tries count at the payslip-slot ask it was sent for (``sent_types``)."""
     doc.doc_type = 'epf'
-    changed = ['doc_type']
-    if getattr(doc, 'read_state', '') == 'pending':
-        doc.read_plan = {**(doc.read_plan or {}), MOVED: asked}
-        changed.append('read_plan')
-    doc.save(update_fields=changed)
+    doc.read_plan = {**(doc.read_plan or {}), MOVED: asked}
+    doc.save(update_fields=['doc_type', 'read_plan'])
+
+
+def settle_move(doc, sent_type, asked):
+    """After a read that filed the paper as another type than ``sent_type``, on a case locked NOW (the lock may fall
+    during the read): undo the move the after-lock rule does not allow. An EPF that answers its person's ask (``asked``) stays an EPF unless ``fit`` finds it is not
+    that person's paper (or not a right one): then it goes back to the slot it was sent in (``sent_type``) and is held.
+    A held answer of any other kind (no figure, not read yet) is judged as an EPF, where the judging and replace-all
+    decide. The one step for the upload's read and the sweep's re-read."""
+    if doc.doc_type == sent_type or not closed(doc):
+        return
+    answer = fit(doc) if asked else None
+    if not asked or (answer is not None and answer[1] == 'mismatch'):
+        read_type, doc.doc_type = doc.doc_type, sent_type
+        read_as_refused(doc, read_type, also=['doc_type'])   # held as a mismatch (``fit``)
 
 
 def sent_as(app, doc):
