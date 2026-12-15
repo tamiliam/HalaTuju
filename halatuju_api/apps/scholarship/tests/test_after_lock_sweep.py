@@ -4,20 +4,16 @@ and settles its ask, or it stays held); still failing, nothing changes and its s
 past its window, on an unlocked or decided case, or in place of a paper an earlier part of the sweep picked.
 All reads are mocked; the people and numbers are made up."""
 from datetime import timedelta
-from unittest.mock import patch
 
 from django.utils import timezone
 
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_RENDER_BUSY
 from apps.scholarship.refile_lock import stamped
-from apps.scholarship.services import reprocess_unread_ic_documents
 from apps.scholarship.services.read_retry import service_error_documents
 from apps.scholarship.tests import test_after_lock_ic as ic
 from apps.scholarship.tests import test_ic_busy_end_to_end as walk
 from apps.scholarship.tests.test_after_lock_order import DOWN, RIGHT, SOURCES, WRONG, Base, _fresh
-from apps.scholarship.tests.test_ask_open_no_refiling import FATHER, FATHER_NRIC, MATCH, OCR, _epf
-from apps.scholarship.tests.test_reslot_income_doc import _EPF_TEXT
 
 
 def _verdict(doc):
@@ -90,23 +86,6 @@ class PayslipHeldOnOurOutage(Base):
                 ScholarshipApplication.objects.filter(pk=app.pk).update(**change)
                 self.assertNotIn(held.pk, self._hourly({held.pk: RIGHT}))
                 self.assertEqual(self._live_ids(app), [])
-
-    def test_an_epf_sent_for_the_proof_ask_moves_after_the_lock(self):
-        """D2b (the EPF gap D2a found): the sweep's re-read asks, as the upload does, whether an EPF was asked for. An
-        EPF sent in the payslip slot for the father's proof ask, held on our outage, moves to his EPF slot when read
-        later, goes live and settles the ask. Before, the re-read refused the move and held it as a mismatch."""
-        app, ask, held = self._held('check2', 'father_income_proof_missing', '')
-        ApplicantDocument.objects.filter(pk=held.pk).update(vision_fields_run_at=timezone.now() - timedelta(hours=3))
-
-        def _fields(d, *a, **k):
-            d.vision_fields, d.vision_fields_run_at = _epf(FATHER, FATHER_NRIC), timezone.now()
-            d.save(update_fields=['vision_fields', 'vision_fields_run_at'])
-        with patch(OCR, return_value={'text': _EPF_TEXT, 'error': None}), patch(MATCH, return_value={}), \
-                patch('apps.scholarship.vision.run_field_extraction_for_document', side_effect=_fields):
-            reprocess_unread_ic_documents()
-        self._sync(app)
-        self.assertEqual((_fresh(held).doc_type, self._live_ids(app, 'epf'), self._status(ask)),
-                         ('epf', [held.pk], 'resolved'))
 
     def test_it_never_takes_the_place_of_an_earlier_pick(self):
         app, ask, held = self._held()

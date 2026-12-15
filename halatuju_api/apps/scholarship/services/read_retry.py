@@ -498,10 +498,8 @@ def _reread(doc):
     if not ApplicantDocument.objects.filter(pk=doc.pk).update(vision_fields=doc.vision_fields, vision_fields_run_at=now):
         return None                     # removed since it was picked: not read (as in `_reread_ic`)
     # A2.8a review: a kept-out copy's re-read runs the upload read's reslot step too; a live deferred copy
-    # and an approval re-read are not reslotted (re-check), as before. Audit fix 2.1a (D2b): asked as the upload asks.
-    from ..refile_lock import epf_asked
-    reslot = doc.superseded_at is not None
-    reextract_document(doc, reslot=reslot, epf_asked=reslot and epf_asked(doc.application, doc))
+    # and an approval re-read are not reslotted (re-check), as before.
+    reextract_document(doc, reslot=doc.superseded_at is not None)
     vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     if is_ai_service_error(vf.get('error')) and RETRY_UNTIL not in vf:   # still down: keep the window
         doc.vision_fields = {**vf, RETRY_UNTIL: until}
