@@ -462,13 +462,15 @@ class TestTheHourlySweepReadsItLater(ProofAskBase):
         self.assertLive(good)
         self.assertLive(hers)
 
-    def test_s2_an_epf_first_recognised_by_the_sweep_is_held_even_for_the_proof_ask(self):
-        # Held is the safe side: only the upload's own read files an EPF for the proof ask. The ask stays open.
+    def test_s2_an_epf_first_recognised_by_the_sweep_is_filed_for_the_proof_ask_as_the_upload_would(self):
+        """Lead ruling S2 (review round 1): the sweep's read stands in for the upload's, so it files an EPF sent for
+        the proof ask exactly as the upload would: moved to his EPF slot and live, his payslip still live, the ask
+        resolved. Before, only the upload's own read moved it and the sweep held it."""
         app, client = self._household()
         ask = self._proof_ask(app)
         slip = self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC))
         doc, answer = self._swept(app, client, '', _epf(FATHER, FATHER_NRIC), _EPF_TEXT)
-        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+        self.assertMovedAndSettled(app, doc, answer, ask)
         self.assertLive(slip)
 
 
