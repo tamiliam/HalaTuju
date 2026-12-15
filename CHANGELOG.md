@@ -16,6 +16,12 @@ All notable changes to this project will be documented in this file.
 - After the lock a family's own paper is taken fairly: an EPF under the right name with a misread IC number goes to that person's EPF slot, and so does a KWSP paper sent for a parent's pension ask; a wrong paper counts as a try only on the asks for its own person. Before the lock nothing changes.
 - Model register: verdict engine 2026-12-15.3 is reserved for this fix. `income_engine/freshness.py` is back at its base form: an earlier draft ranked another person's payslip or EPF last in the dedupe, but that also ran before the lock, so it was dropped (step 2b-0). The before-the-lock matrix (`tests/test_before_lock_matrix.py`, 278 cases recorded on the base commit) matches in full.
 
+### fix: audit fix 2.1c, the web side of an ask that stays open after the lock (2026-12-15, branch fix/audit-s2-ask-open, not live)
+
+- After the interview lock, the Action Centre shows the upload for a paper we asked for, for that person only, with one short line saying so. It uses the server's list of open asks and works no rule out itself. Other papers stay locked; "I do not have this" and typed answers stay hidden. An older server that sends no list leaves everything shut. If several people have the same ask open, nothing shows (there is nothing to choose from). The words sit in the lazy documents slice, so the apply and application pages carry no extra weight. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
+- An IC ask that names exactly one family member now sends that member with the upload (it sent a blank person and the server answered 409).
+- Page weight: the application builder on /scholarship/apply loads when the form is sent, and the signed-out, several-applications and received notices on /scholarship/application load as a lazy chunk. No behaviour change, no budget raised.
+
 ### fix: audit fix 2.1a, the after-lock rule is one rule everywhere (2026-12-15, branch fix/audit-s2-ask-open, not live)
 
 - After the lock a key upload is staged and stamped with the after-lock answer, and replace-all keeps the right copy. The hourly sweep judges late reads, with or without a keeper, by the after-lock rule. A paper read as another person's counts one try, once. A staff Re-run counts no try. A held IC counts no try. Wording and docs only in the last step; no behaviour change.
