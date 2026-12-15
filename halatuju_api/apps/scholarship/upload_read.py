@@ -347,7 +347,8 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
     # reads the answer (``refile_lock.stamp``). Before the lock nothing is written. A stamped paper is judged
     # against every live copy of its person and type, whatever request it answered (replace-all).
     newer = False
-    if staged and refile_lock.stamp(doc) is not None:
+    after_lock = staged and refile_lock.stamp(doc) is not None
+    if after_lock:
         stale_ids, existing_live, newer = _against_the_persons_copies(doc, stale_ids)
     # JUDGE → PROMOTE (owner 2026-07-09): the staged doc has now been read. Decide whether it takes
     # the prime slot. USABLE = doc_match_verdict 'ok' (not-fake ∧ right-type ∧ readable ∧ right-
@@ -366,8 +367,9 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
             # Promote: supersede everything this upload replaces — the staged-against set (the
             # slot sweep, incl. any blank-tagged legacy copy) PLUS any other live copy in this
             # doc's exact slot — then unstage this one into the prime slot.
-            # One transaction; a clash with a concurrent live copy keeps that copy (TD-115).
-            if not slot_writes.promote_into_slot(app, doc, stale_ids):
+            # One transaction; a clash with a concurrent live copy keeps that copy (TD-115). After the lock the
+            # person's copies are read again inside it, so a newer one that went live meanwhile stays.
+            if not slot_writes.promote_into_slot(app, doc, stale_ids, replace_all=after_lock):
                 # A clash: another copy went live in this slot first. Only an OLDER live copy
                 # means "we kept your previous one"; a NEWER one is usually the student's own
                 # double tap, so no kept_previous (the newest upload is live, nothing was refused).

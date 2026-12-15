@@ -485,11 +485,14 @@ def held(doc):
 _FAMILY_TYPES = ('parent_ic', 'salary_slip', 'epf', 'income_support_doc')
 
 
-def live_copies(doc):
-    """Every live copy of this paper's person and type, under ANY request code: the copies a live stamp replaces.
-    STR: the household's, whoever it names. A family paper: its tag's and its person's (``_member``). Any other
-    type: its tag's. Never an in-programme results slip (``SLIP_REQUEST_CODE``), and nothing at all for a paper
-    sent under that code: those have their own slots."""
+def live_copies(doc, *, lock=False):
+    """Every live copy of this paper's person and type that a live stamp replaces. Only STR and the family papers
+    (``_FAMILY_TYPES``) reach across request codes, since a person has one of each: STR the household's, whoever it
+    names; a family paper its tag's and its person's (``_member``). Any other type replaces only its tag's copies
+    under its OWN request code, as before replace-all: two offer letters asked for under two requests are two
+    papers. Never an in-programme results slip (``SLIP_REQUEST_CODE``), and nothing at all for a paper sent under
+    that code: those have their own slots. ``lock``: inside the promotion's transaction, row locks on the copies
+    (``slot_writes.promote_into_slot``)."""
     from .models import ApplicantDocument
     from .results_review import SLIP_REQUEST_CODE
     if (doc.request_code or '') == SLIP_REQUEST_CODE:
@@ -501,8 +504,10 @@ def live_copies(doc):
         tags = {(doc.household_member or '').strip()}
         if doc.doc_type in _FAMILY_TYPES:
             tags.add(_member(doc) or '')
+        else:
+            q = q.filter(request_code=doc.request_code or '')
         q = q.filter(household_member__in=tags)
-    return list(q)
+    return list(q.select_for_update() if lock else q)
 
 
 def upload_order(doc):
