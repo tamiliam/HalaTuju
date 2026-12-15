@@ -102,17 +102,25 @@ def _holding_q():
     is open, not a staff-only 'human' item, and one of:
       - source 'officer': anything a reviewer asked, whatever paper it names;
       - source 'check2': any ask except an optional upload (a 'doc' ask with a Useful code);
-      - source 'system': a document request the student sees (``STUDENT_DOC_REQUEST_CODES``).
+      - source 'system': a document request the student sees (``STUDENT_DOC_REQUEST_CODES``),
+        unless it is flagged ``needs_officer_eye`` (she failed it K times; only our team can act).
         System tickets she never sees (``*_not_genuine``, ``*_name_mismatch``, confirms) do not hold.
-    Lead's ruling (1) under the owner's cool-off ruling, 15 Dec 2026."""
+    Lead's ruling (1) under the owner's cool-off ruling, 15 Dec 2026; the flag, lead's ruling of the
+    same day (a case waits only for what the student can still do). Officer and Check 2 items hold
+    even when flagged. The flag is JSON true (``views/document_attempts._flag_needs_officer_eye``);
+    a missing key, false or null holds as before. Spelled out ("missing OR null OR not true")
+    because ``~Q(key=True)`` alone drops a missing key (SQL NULL) on both databases."""
     from django.db.models import Q
 
     from ..resolution import STUDENT_DOC_REQUEST_CODES   # lazy: resolution imports services
     optional_upload = Q(kind='doc', code__in=_OPTIONAL_UPLOAD_CODES)
+    not_held_for_our_team = (Q(params__needs_officer_eye__isnull=True)    # key missing
+                             | Q(params__needs_officer_eye=None)           # JSON null
+                             | ~Q(params__needs_officer_eye=True))
     return (Q(status='open') & ~Q(kind='human')
             & (Q(source='officer')
                | (Q(source='check2') & ~optional_upload)
-               | Q(source='system', code__in=STUDENT_DOC_REQUEST_CODES)))
+               | (Q(source='system', code__in=STUDENT_DOC_REQUEST_CODES) & not_held_for_our_team)))
 
 
 def open_student_tasks(application):

@@ -124,7 +124,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         wording no longer claims we could not use a bill the student never sent. The student may tap <strong>I
         don&rsquo;t have this</strong> and give a reason. A bill left open, or declined, is never a gap against the
         student; read the reason in <strong>Outstanding</strong> and judge it yourself. Because it is optional, an open
-        bill ask never holds the case: it can be assigned. A bill you ask for by hand does hold it, until the student answers or her answer window ends.</>,
+        bill ask never holds the case on its own. A bill you ask for by hand does hold it, until the student answers or her answer window ends.</>,
     },
     {
       q: <>What if the student says they don&rsquo;t have it?</>,
@@ -145,7 +145,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         water or electricity bill) are worded &ldquo;Optional: only if you have one&rdquo;, come after, and are left out
         of her progress bar. Only a Useful ask carries the tag. She may decline it with <strong>I don&rsquo;t have
         this</strong>, like any other. The tier changes wording, order and the wait only: no verdict, stage or score moves.
-        A Useful ask never holds the case; an Important ask, or anything you ask for by hand, holds it until she answers or her answer window ends.</>,
+        A Useful ask, or a system check she cannot act on, never holds the case; other asks hold it until she answers or her answer window ends.</>,
     },
     {
       q: <>What does &ldquo;Save verdict &amp; generate final profile&rdquo; do?</>,
@@ -300,7 +300,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
       q: <>Why was the student asked for a <strong>recent confirmation letter</strong>?</>,
       a: <>Her confirmation-of-studies letter (not an offer letter) is older than your organisation&rsquo;s window (6 months unless
         your organisation admin changed it under Organisation settings) and her course should already have
-        started, so the system asked her for her offer letter or a recent confirmation-of-studies letter. It is only a request: it never blocks the case, never fails a check, never changes the
+        started, so the system asked her for her offer letter or a recent confirmation-of-studies letter. It is only a request: it never fails a check, never changes the
         verdict or the amount. Like other Important requests, it holds the case back from a reviewer until she answers or
         her answer window ends.
         It is not asked when the letter&rsquo;s date cannot be read, while the reporting date on the letter is

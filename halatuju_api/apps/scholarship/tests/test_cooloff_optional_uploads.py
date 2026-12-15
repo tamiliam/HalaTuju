@@ -9,6 +9,8 @@ One option would be all optional uploads need not wait." Then, choosing option A
   student is asked for waits (Important Check 2 asks and the system document requests she sees);
 * system tickets she never sees (``*_not_genuine``, ``*_name_mismatch``, confirms) and staff-only
   'human' items do not hold (lead's ruling 1);
+* a system ticket flagged ``needs_officer_eye`` (failed K times; only our team can act) does not hold;
+  officer and Check 2 items still hold when flagged (lead's ruling, 15 Dec 2026, after review round 1);
 * the 5-day floor stays for every case;
 * an assigned case is not affected (lead's ruling 2);
 * the per-row form and the queryset form agree on every case.
@@ -189,3 +191,77 @@ class TestAssignedCaseNotAffected(TestCase):
         with self.assertRaises(AssignmentError) as ctx:
             assign_reviewer(app, reviewer=reviewer, by_admin=super_admin)
         self.assertEqual(str(ctx.exception), 'not_ready')
+
+
+class TestHeldForOurTeam(TestCase):
+    """Lead's ruling, 15 Dec 2026: a SYSTEM ticket flagged ``needs_officer_eye`` (the student failed it
+    K times, so only our team can act) does not hold the case. A case waits only for what the student
+    can still do; holding it would block the very reviewer who must act. Officer and Check 2 items
+    still hold when flagged. A missing key, false or null holds as before."""
+
+    def _failed_k_times(self, app):
+        """An open ic_unreadable ticket that has failed K times, flagged by the REAL writer."""
+        from types import SimpleNamespace
+
+        from apps.courses import org_config
+        from apps.scholarship.views.document_attempts import _flag_needs_officer_eye
+        k = org_config.value(app.owning_organisation, 'doc_stage_max_attempts')
+        item = _item(app, 'system', 'ic_unreadable', 'doc', 'ic')
+        ResolutionItem.objects.filter(pk=item.pk).update(params={'attempts': k})
+        _flag_needs_officer_eye(app, SimpleNamespace(doc_type='ic', id=0))
+        item.refresh_from_db()
+        self.assertIs(item.params.get('needs_officer_eye'), True)   # the real key, JSON true
+        return item
+
+    def test_ic_unreadable_failed_k_times_and_flagged_leaves_the_case_ready(self):
+        self.assertIn('ic_unreadable', STUDENT_DOC_REQUEST_CODES)
+        app = _submitted()
+        self._failed_k_times(app)
+        self.assertEqual(_both(app), (True, True, True))
+        qs = ScholarshipApplication.objects.filter(pk=app.pk)
+        self.assertTrue(assignable_now(qs).exists())        # in the Unassigned list too
+
+    def test_the_same_ticket_without_the_flag_still_holds(self):
+        for label, params in (('no key', {'attempts': 2}),
+                              ('false', {'attempts': 2, 'needs_officer_eye': False}),
+                              ('null', {'attempts': 2, 'needs_officer_eye': None})):
+            with self.subTest(label):
+                app = _submitted()
+                item = _item(app, 'system', 'ic_unreadable', 'doc', 'ic')
+                ResolutionItem.objects.filter(pk=item.pk).update(params=params)
+                self.assertEqual(_both(app), (False, False, False), label)
+                qs = ScholarshipApplication.objects.filter(pk=app.pk)
+                self.assertFalse(assignable_now(qs).exists(), label)
+
+    def test_a_flagged_officer_or_check2_item_still_holds(self):
+        for label, source, code, kind, doc_type in (
+                ("reviewer's request", 'officer', 'officer_doc_1', 'doc', 'ic'),
+                ("reviewer's question", 'officer', 'officer_1', 'clarify', ''),
+                ('important check2 doc ask', 'check2', 'father_income_proof_missing', 'doc', 'payslip')):
+            with self.subTest(label):
+                app = _submitted()
+                item = _item(app, source, code, kind, doc_type)
+                ResolutionItem.objects.filter(pk=item.pk).update(params={'needs_officer_eye': True})
+                self.assertEqual(_both(app), (False, False, False), label)
+
+    def test_a_flagged_ticket_beside_one_she_can_still_fix_holds(self):
+        app = _submitted()
+        self._failed_k_times(app)
+        _item(app, 'system', 'birth_cert_missing', 'doc', 'birth_certificate')
+        self.assertEqual(_both(app), (False, False, False))
+
+    def test_pooled_per_row_equals_the_list(self):
+        apps = []
+        for params in ({}, {'needs_officer_eye': False}, {'needs_officer_eye': None},
+                       {'needs_officer_eye': True}):
+            for source, code in (('system', 'ic_unreadable'), ('officer', 'officer_doc_1')):
+                app = _submitted()
+                item = _item(app, source, code, 'doc', 'ic')
+                ResolutionItem.objects.filter(pk=item.pk).update(params=params)
+                apps.append(app)
+        now = timezone.now()
+        qs = ScholarshipApplication.objects.filter(pk__in=[a.pk for a in apps])
+        per_row = {a.pk for a in apps if is_ready_for_assignment(a, now)}
+        listed = set(ready_to_assign(qs, now).values_list('pk', flat=True))
+        self.assertEqual(per_row, listed)
+        self.assertEqual(len(per_row), 1)                    # only the flagged system ticket's case
