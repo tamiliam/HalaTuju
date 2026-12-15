@@ -10038,9 +10038,11 @@ holds the row from a second connection. *(A - S)*
 
 **Raised 2026-11-20 by the #75/#73 follow-ups.** The case page's reviewer drop-down uses `listAssignees` with the case's `programme_id` only, while the list and the server also count the cohort's gift, so a moved case can differ. Fix: serve `gift_ids` on the detail payload and pass them. *(A - S)*
 
-### [TD-688] Case page clean-up review notes (73f40d1f5) - medium
+### [TD-688] Case page clean-up review notes (73f40d1f5) - medium - FIXED (2026-12-15)
 
 **Raised 2026-11-20 by the review of the Submitted/Awaiting-review clean-up (ship with notes).** (MED) At profile_complete, after an unassign (`doAssign(null)`), notes written by the earlier holder are hidden until someone is assigned again. Fix: show the notes card when notes exist, or add this case to the `docs/decisions.md` "Revisit if" line. (LOW) `view.submittedCleanup.test.tsx` near line 120: the Check 2 test passes even if the box shows; assert `admin.scholarship.outstanding.title` is absent. (LOW) The comment at `AssignAndWitness.tsx` line 50 says the card is hidden at 'shortlisted' only; it is now hidden at Submitted too. *(A - S)*
+
+**Fixed 2026-12-15 (MED part; branch td/688).** `showsNotesCardIfAny` (`halatuju-web/src/lib/cockpitStages.ts`, after `showsNotesCard`) is true at Awaiting review with nobody assigned and no reopen (not rejected before review); `view.tsx` (the `notesCard=` prop, about line 469) then draws `ReviewerNotesCard` with `hideWhenEmpty`, which returns null when its own fetch finds no notes (`ReviewerNotesCard.tsx`, after the `!data && !loadFailed` line). So an earlier holder's notes show with the add box, and a never-assigned case stays empty as ruled 2026-11-19; no API change (the served detail has no notes count and unassign clears `assigned_at`, so the card's own fetch is the signal). `refreshKey` now includes the assignee so assign/unassign re-reads. Tests: `cockpitCardStages.test.ts` (TD-688 block), `ReviewerNotesCard.test.tsx` (hideWhenEmpty), `view.submittedCleanup.test.tsx` (the waiting test now expects one fetch and no card; new test with notes). The two LOW items are done too: `view.submittedCleanup.test.tsx` Check 2 test now asserts `admin.scholarship.outstanding.title` is absent; the `AssignAndWitness.tsx` line 50 comment now names 'submitted' as well.
 
 ### [TD-689] The render pre-filter now checks annotation drawings against the page whitelist; an e-signed letter or phone signature with an unusual image or filter could be refused - medium
 

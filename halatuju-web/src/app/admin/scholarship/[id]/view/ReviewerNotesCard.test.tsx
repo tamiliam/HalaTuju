@@ -349,3 +349,22 @@ describe('the bell is told', () => {
     }
   })
 })
+
+describe('hideWhenEmpty (TD-688: Awaiting review with no reviewer)', () => {
+  const mountWaiting = () => render(<ReviewerNotesCard appId={7} token="tok" t={t} refreshKey="w" hideWhenEmpty />)
+
+  it('shows the earlier notes and the box when notes exist', async () => {
+    get.mockResolvedValue(payload())
+    mountWaiting()
+    expect(await screen.findByText(NOTE.body)).toBeTruthy()
+    expect(screen.getByLabelText(`${P}.addLabel`)).toBeTruthy()
+  })
+
+  it('draws nothing when there are no notes', async () => {
+    get.mockResolvedValue(payload({ notes: [] }))
+    const view = mountWaiting()
+    await waitFor(() => expect(get).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    expect(view.container.querySelector('[data-reviewer-notes]')).toBeNull()
+  })
+})

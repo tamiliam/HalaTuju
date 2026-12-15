@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
 
 - API: `book_slot` re-reads the slot under the row lock (`bad_slot` if it was withdrawn), a second click whose twin committed first writes nothing and drops its own Meet event, and any failure after the Meet call (refused, overtaken or a database error) deletes the new event or moves a moved one to the time the committed row holds (so a double-clicked reschedule leaves the invite at the winning time); the old event of a failed move is deleted only once the booking commits (`transaction.on_commit`) and only when a new event replaced it; a failing clean-up is logged and never hides the first error (new `interview_booking.py`; tests `test_interview_booking.py`).
 - Web: a booking refused with `case_closed` shows `documentsTab.interviewBooking.caseClosed` in en, with ms and ta drafts (to be tagged in Sol: sol_tag --new once merged), not "Something went wrong". The words sit in the lazy documents slice the panel's chunk loads, not the scholarship slice, so /scholarship/apply and /scholarship/application do not grow. New register entry TD-NEW-interview-bad-slot-message (a withdrawn time still shows the generic error).
+### fix: TD-688 notes card shows after an unassign at Awaiting review (2026-12-15, branch td/688, not live)
+
+- A case at Awaiting review with nobody assigned now draws the Org admin and reviewer notes card when notes already exist (the earlier holder's), with the add box; with no notes it stays hidden, as ruled 2026-11-19. `showsNotesCardIfAny` (cockpitStages.ts), `hideWhenEmpty` on `ReviewerNotesCard`; no API change, no new words.
 
 ### test: build-time batch, faster API suite with no test weakened (2026-12-15, branch td/buildtime, not live)
 
