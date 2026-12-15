@@ -564,7 +564,7 @@ describe('a failed load or save', () => {
     editSection(0)
     updateMock.mockRejectedValueOnce(new Error('boom'))
     await save()
-    await waitFor(() => expect(mockToast.showToast).toHaveBeenCalledWith('Failed to save profile. Please try again.', 'error'))
+    await waitFor(() => expect(mockToast.showToast).toHaveBeenCalledWith('scholarship.nextSteps.saveError', 'error'))
     expect(screen.getByText('profile.save')).toBeTruthy()
   })
 })

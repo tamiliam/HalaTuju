@@ -287,13 +287,25 @@ def test_the_real_repository_is_refused():
     assert not os.path.exists(os.path.join(here, 'exam-old.json'))
 
 
+def _link_to_folder(target, link):
+    """A link to a folder: a symlink; on Windows without the right to make one, a junction (no right needed,
+    and `resolve` follows it the same way)."""
+    try:
+        os.symlink(target, link, target_is_directory=True)
+    except OSError:
+        if sys.platform != 'win32':
+            raise
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+
+
 def test_a_link_is_resolved_first_and_a_missing_folder_is_refused(tmp_path):
     repo = tmp_path / 'repo'
     (repo / '.git').mkdir(parents=True)
     (repo / 'sub').mkdir()
     outside = tmp_path / 'out'
     outside.mkdir()
-    os.symlink(repo / 'sub', outside / 'link')   # only the RESOLVED path has a .git parent
+    _link_to_folder(repo / 'sub', outside / 'link')   # only the RESOLVED path has a .git parent
     assert L.exam_folder_refusal(outside / 'link') == 'inside_git_repo'
     assert L.exam_folder_refusal(tmp_path / 'nowhere') == 'folder_missing'
     (outside / 'f').write_text('x')
@@ -621,7 +633,11 @@ class _PathOf:
         return self.value
 
 
-@pytest.mark.parametrize('bad', ['', b'/tmp', None, 5, _PathOf(b'/tmp'), _PathOf(5), '/a\0b'],
+#: An ABSOLUTE path with a NUL on every system (a bare '/a' has no drive, so it is not absolute on Windows).
+NUL_PATH = os.path.abspath(os.sep) + 'a\0b'
+
+
+@pytest.mark.parametrize('bad', ['', b'/tmp', None, 5, _PathOf(b'/tmp'), _PathOf(5), NUL_PATH],
                          ids=['empty', 'bytes', 'none', 'int', 'bytes-pathlike', 'int-pathlike', 'nul'])
 def test_an_empty_or_non_path_folder_is_refused_not_raised(tmp_path, monkeypatch, bad):
     monkeypatch.chdir(tmp_path)                    # an empty text must never mean "here"

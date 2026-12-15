@@ -402,6 +402,22 @@ function base(): AdminScholarshipDetail {
   }
 }
 
+/** `services/querying.py`: the stages at which an officer may raise a query (drift-tested), and the stages
+ *  that lock querying once the interview is concluded. */
+export const OFFICER_QUERY_STATUSES = ['profile_complete', 'interviewing'] as const
+export const QUERYING_LOCKED_STATUSES = [
+  'interviewed', 'recommended', 'awarded', 'active', 'maintenance', 'closed', 'rejected', 'withdrawn', 'expired',
+] as const
+
+/** What the server serves as `officer_requests` (`querying.officer_requests_state`, TD-415): the
+ *  fixture used to leave it out, so every cockpit test saw the query forms at every stage. */
+function officerRequestsFor(a: AdminScholarshipDetail): 'open' | 'documents_step' | 'closed' {
+  const done = a.profile_completed_at != null
+  if (done && (OFFICER_QUERY_STATUSES as readonly string[]).includes(a.status)) return 'open'
+  const locked = a.decision_reopened_at == null && (QUERYING_LOCKED_STATUSES as readonly string[]).includes(a.status)
+  return !done && !locked ? 'documents_step' : 'closed'
+}
+
 /** Options for the builder — every field of the payload is overridable, plus the road at the two
  *  stages that have one. An override always wins, so a test that needs one odd value says so in
  *  one line instead of rebuilding the object. */
@@ -543,6 +559,7 @@ export function buildApplicationDetail(
   app.case_stage = (['awarded', 'active', 'maintenance', 'closed'] as Stage[]).includes(stage) ? 'past_award'
     : stage === 'rejected' || stage === 'expired' ? 'pre_award_end' : 'open'
   const built = { ...app, ...fieldOverrides }
+  if (!('officer_requests' in fieldOverrides)) built.officer_requests = officerRequestsFor(built)
   if (built.status === 'closed' && !built.awarded_at && !('case_stage' in fieldOverrides)) {
     built.case_stage = 'pre_award_end'
   }

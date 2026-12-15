@@ -214,6 +214,12 @@ const REL_RED: Record<string, string> = {
   'relationship.mismatch': `${R}relMismatchPaper`,
   'relationship.not_found': `${R}relNotFound`,
 }
+/** TD-1053 (owner t1, 15 Dec 2026): a birth certificate the system refused says so plainly, not "Not a birth
+ *  certificate" (it may be a cropped photo or another person's certificate). The guardianship letter keeps REL_RED. */
+const BC_RED: Record<string, string> = {
+  ...REL_RED,
+  ...Object.fromEntries(['not_birth_certificate', 'wrong_type', 'not_an_ic'].map((w) => [`type.${w}`, `${R}relBcRefused`])),
+}
 const INCOME_RED: Record<string, string> = {
   'name.not_found': `${R}notFound`,
   'ic_no.not_found': `${R}notFound`,
@@ -227,7 +233,7 @@ const RED_WORDS_BY_DOC: Record<string, Record<string, string>> = {
     'relationship.cannot_verify': `${R}incomeCannotVerify`,
     'name.unreadable': `${R}icNameUnreadable`, 'ic_no.unreadable': `${R}icNoUnreadable` },
   salary_slip: INCOME_RED, epf: INCOME_RED, income_support_doc: INCOME_RED,
-  birth_certificate: REL_RED, guardianship_letter: REL_RED,
+  birth_certificate: BC_RED, guardianship_letter: REL_RED,
 }
 
 /** A results or CGPA chip is red under the Academic card's colours when the document breaks the gift's results rule,

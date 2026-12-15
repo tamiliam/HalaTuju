@@ -19,7 +19,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded, OTHER_ADMIN_ID } from '@/test/renderCockpit'
-import { buildApplicationDetail, buildDocument } from '@/test/adminApplicationDetail'
+import { buildApplicationDetail, buildDocument, buildInterviewSession } from '@/test/adminApplicationDetail'
 import { AdminScholarshipDetailView } from './view'
 
 installCockpitConsoleGuard()
@@ -207,7 +207,11 @@ describe('assigning a reviewer', () => {
 
 describe('raising a query with the student', () => {
   it('sends what was written, and the question then appears in Outstanding', async () => {
-    const { api } = renderCockpit({ role: 'super', writes: true, stage: 'profile_complete' })
+    // TD-415: `interviewing` is a stage where only the officer may ask; the fixture now serves
+    // `officer_requests` by the server's rule, so the forms are on screen because the server says so.
+    // A draft interview: a SUBMITTED one locks querying on the web side too (`isQueryingLocked`).
+    const { api } = renderCockpit({ role: 'super', writes: true, stage: 'interviewing',
+      build: { interview_session: buildInterviewSession({ status: 'draft', findings: {} }) } })
     await loaded()
     const send = () => screen.getByRole('button',
       { name: 'admin.scholarship.raiseQuerySend' }) as HTMLButtonElement
@@ -217,7 +221,7 @@ describe('raising a query with the student', () => {
                      { target: { value: 'Whose name is on the electricity bill?' } })
     expect(send().disabled).toBe(false)
 
-    api.raiseResolutionItem.mockResolvedValue(buildApplicationDetail('profile_complete', {
+    api.raiseResolutionItem.mockResolvedValue(buildApplicationDetail('interviewing', {
       resolution_items: [{
         id: 901, fact: 'identity', code: 'officer_explanation', params: {},
         prompt: 'Whose name is on the electricity bill?', kind: 'explanation', doc_type: '',

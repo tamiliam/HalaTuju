@@ -2,7 +2,7 @@
  * THE STUDENT DOCUMENTS TAB'S OWN WORDS — third results route S3 (2026-10-26), the TD-360 slice
  * pattern (`lib/messagesAdmin.ts`) applied to one student surface.
  *
- * ⚠ IMPORTED FOR ITS SIDE EFFECT ONLY BY THE FIVE COMPONENTS NAMED HERE, never by a page. First,
+ * ⚠ IMPORTED FOR ITS SIDE EFFECT ONLY BY THE SEVEN COMPONENTS NAMED HERE, never by a page. First,
  * `components/ScholarshipDocuments.tsx`, which is reached
  * through `components/scholarship/LazyScholarshipDocuments.tsx` (an `import()`) on
  * `/scholarship/application` and statically by the design sandbox — so these words travel with the
@@ -18,7 +18,11 @@
  * Also by `components/scholarship/ResultsRouteNote.tsx` (TD-773, `documentsTab.resultsNote.*`, reached
  * through `LazyResultsRouteNote.tsx`) and, since the #90 bundle trim (2026-12-12), by
  * `components/ScholarshipConsent.tsx` (`documentsTab.consent*`, reached through
- * `LazyScholarshipNextSteps.tsx`): the consent form's blocker list alone waits for its words.
+ * `LazyScholarshipNextSteps.tsx`): the consent form's blocker list alone waits for its words. And
+ * (TD-532, 2026-12-15) by `components/scholarship/InterviewBookingPanel.tsx`
+ * (`documentsTab.interviewBooking.*`, reached through `LazyInterviewBookingPanel.tsx`, an `import()`). And (TD-932, 2026-12-15) by
+ * `components/ScholarshipNextSteps.tsx` (`documentsTab.familyEmpty`, shown when a save would empty the
+ * family list; the component is reached through `LazyScholarshipNextSteps.tsx`, an `import()`).
  *
  * What evaluating this module does (exactly what the admin slice does):
  *  1. merges the English `documentsTab` slice INTO the English catalogue, so the tab's first paint

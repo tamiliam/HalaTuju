@@ -234,8 +234,9 @@ def test_the_frozen_at_and_digest_shapes(rich):
 # ── the parent's reader ──────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize('raw', [
     b'{oops', b'', b'[1, 2]', b'"Siti Aminah binti Ahmad"', b'987654321', b'null', b'\xff\xfe{}',
-    b'{"error": "schema", "error": "schema"}', b'{"cases_read": NaN}', b'[' * 100000,
-    b' ' * (S.MAX_RESULT_BYTES + 1)])
+    b'{"error": "schema", "error": "schema"}', b'{"cases_read": NaN}',
+    pytest.param(b'[' * 100000, id='deeply-nested'),                 # a short id: the raw bytes as an id are
+    pytest.param(b' ' * (S.MAX_RESULT_BYTES + 1), id='over-the-cap')])   # too long for Windows (TD-951)
 def test_a_broken_file_is_bad_output_with_no_crash_and_no_echo(tmp_path, capsys, raw):
     target = tmp_path / child.HUMAN_LENS_FILE
     target.write_bytes(raw)

@@ -294,6 +294,34 @@ class TestDecisionReopen(TestCase):
     @patch('apps.scholarship.services.outage.gemini_reads_down', return_value=False)
     @patch('apps.scholarship.profile_finalise.generate_anon_blurb', return_value='')
     @patch('apps.scholarship.profile_finalise.refine_sponsor_profile')
+    def test_reopen_keeps_the_verdict_date_and_the_answers_and_a_rerecord_restamps(self, _r, _b, _d):
+        # TD-673: the second look and the QC panel's tap reset key on `verdict_decided_at`. Pin it:
+        # Reopen NEVER touches the date (nor the stored second-look answers); only re-recording
+        # a verdict writes a new date, and that write drops the answers that judged the old one.
+        InterviewSession.objects.create(application=self.app, status='submitted', submitted_at=timezone.now(),
+                                        findings=answered_findings(self.app))
+        old = timezone.now() - datetime.timedelta(days=30)
+        self.app.verdict_decided_at = old
+        self.app.officer_verdict = {**self.app.officer_verdict, 'qc_fact_checks': {'income': 'agreed'}}
+        self.app.save(update_fields=['verdict_decided_at', 'officer_verdict'])
+        self._auth(SUPER)
+        r = self.client.post(self._reopen_url(), {'reason': 'wrong income verdict'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.verdict_decided_at, old)                       # date kept
+        self.assertEqual(self.app.officer_verdict['qc_fact_checks'], {'income': 'agreed'})   # answers kept
+        r = self.client.post(self._record_url(), {
+            'officer_verdict': {'identity': 'pass', 'academic': 'pass', 'income': 'pass',
+                                'pathway': 'pass', 'overall': 'accept'},
+            'reason': 'corrected'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.app.refresh_from_db()
+        self.assertGreater(self.app.verdict_decided_at, old)                     # re-stamped
+        self.assertNotIn('qc_fact_checks', self.app.officer_verdict)             # old answers dropped
+
+    @patch('apps.scholarship.services.outage.gemini_reads_down', return_value=False)
+    @patch('apps.scholarship.profile_finalise.generate_anon_blurb', return_value='')
+    @patch('apps.scholarship.profile_finalise.refine_sponsor_profile')
     def test_a_profile_queued_during_a_reopen_never_rides_back_on_cancel(self, mock_refine, _b, _d):
         # A2.1 review: a reopen holds the published profile back; cancelling republishes it as it
         # stands. A worker run in between must not swap new, unread text in under it.

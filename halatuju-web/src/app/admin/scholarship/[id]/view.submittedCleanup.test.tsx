@@ -5,7 +5,7 @@
  * (Rate AI Prediction, funding projection, "Assign a reviewer", the notes card) are hidden at
  * submitted and shortlisted; the cards that still work stay.
  */
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import { buildApplicationDetail } from '@/test/adminApplicationDetail'
 import { installCockpitConsoleGuard, renderCockpit, cockpitLoaded } from '@/test/renderCockpit'
@@ -94,8 +94,24 @@ describe('Awaiting review with no reviewer assigned (isWaitingForReviewer)', () 
     api.getReviewerNotes.mockResolvedValue(NOTES_OPEN)
     await loaded()
     hiddenWhileWaiting()
-    expect(api.getReviewerNotes).not.toHaveBeenCalled()
+    // TD-688: the card asks for notes (an earlier holder may have written some) but draws nothing while there are none.
+    await waitFor(() => expect(api.getReviewerNotes).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    hiddenWhileWaiting()
     expect(screen.getByText('admin.scholarship.assignTitle')).toBeTruthy()
+  })
+
+  it('TD-688: notes left by an earlier holder show after an unassign, with the box to add more', async () => {
+    const { api } = renderCockpit({ role: 'org_admin', writes: true, stage: 'profile_complete' })
+    api.getReviewerNotes.mockResolvedValue({
+      ...NOTES_OPEN,
+      notes: [{ id: 1, body: 'Dummy earlier note', author_name: 'Test Reviewer 05', author_role: 'reviewer', is_you: false, created_at: '2026-11-05T10:42:00+08:00' }],
+    })
+    await loaded()
+    expect(await screen.findByText('Dummy earlier note')).toBeTruthy()
+    expect(screen.queryByText(INTERVIEW)).toBeNull()
+    expect(screen.queryByText(ESTIMATE)).toBeNull()
+    expect(decision()).toBeNull()
   })
 
   it('a reviewer assigned: all four show', async () => {
@@ -143,6 +159,7 @@ describe('Check 2 - Outstanding box', () => {
     await loaded()
     expect(screen.queryByText('admin.scholarship.raiseQuerySend')).toBeNull()
     expect(screen.queryByRole('button', { name: 'admin.scholarship.raiseQuerySend' })).toBeNull()
+    expect(screen.queryByText('admin.scholarship.outstanding.title')).toBeNull()
   })
 
   it('is still there at profile_complete', async () => {

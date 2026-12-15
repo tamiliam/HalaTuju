@@ -35,7 +35,7 @@ export { MentorInviteForm, MentorRoster } from '@/components/mentors/MentorInvit
 
 type T = (k: string, vars?: Record<string, string>) => string
 const K = 'admin.invitations.source'
-const REFUSALS = ['already_staff', 'source_has_person', 'code_taken', 'code_reserved', 'code_and_name_required',
+const REFUSALS = ['already_staff', 'source_has_person', 'code_taken', 'code_reserved', 'code_invalid', 'code_and_name_required',
   'source_inactive', 'bad_email', 'name_required', 'not_found', 'organisation_required',
   'not_configured', 'create_failed']
 const refusal = (t: T, err: unknown) => {

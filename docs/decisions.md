@@ -1,5 +1,30 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-15 - Cool-off: only optional uploads skip the wait (owner ruling)
+
+- **Owner, 15 Dec 2026, in order:** "If we are going to make a distinction, it should be based on a principle and not ad hoc. One option would be all optional uploads need not wait." Then: "Optional uploads, right? Requests for info are all important?" (the owner asked; Claude confirmed: yes). Then, choosing option A: "a".
+- **Rule.** An optional upload (a Useful row in the tier table `docs/plans/income/income_s2_tier_table.md`, approved 2 Dec 2026) never makes a submitted case wait before it is ready for a reviewer. Every question waits. Every upload a reviewer asks for waits, even a bill. All other uploads the student is asked for wait. The 5-day limit (submit + `query_answer_days`) stays for every case. Built in `services/queries_sla.py` (`_holding_q`, one rule for the per-row and the list forms).
+- **Lead, under the owner's cool-off ruling (owner may overrule), (1):** open system tickets whose code is in `resolution.STUDENT_DOC_REQUEST_CODES` (the document requests the student sees) hold the case. System tickets the student never sees (`*_not_genuine`, `*_name_mismatch`, confirms) do not, nor does a staff-only 'human' item. The recent-letter ask is no longer an exception: it holds. The 12 Useful codes never hold when they come as Check 2 asks; the same paper asked for by a reviewer still holds.
+- **Lead, under the owner's cool-off ruling (owner may overrule), (2), a known effect:** an UNASSIGNED case inside its 5 days can move from Ready to Not ready (at deploy, or when a sync opens a holding ticket). No stored stamp, no migration. An assigned case is not affected: only the first assignment reads the hold (`services/assignment.py`), and the Unassigned count needs nobody on the case (test `test_cooloff_optional_uploads.TestAssignedCaseNotAffected`).
+- **Lead ruling, 15 Dec 2026:** a SYSTEM ticket flagged `needs_officer_eye` (the student failed the same upload K times, `doc_stage_max_attempts`; set by `views/document_attempts._flag_needs_officer_eye`) does NOT hold the case. Officer and Check 2 items still hold, even when flagged. A missing flag, false or null holds as before. **Reason:** a case waits for what the student can still do. Here only staff can act, and holding the case would block the very reviewer who must act. Same single condition in `_holding_q` for the case and the lists (test `test_cooloff_optional_uploads.TestHeldForOurTeam`).
+- **Settles** TD-INCOME-S1B item (4) (`_NON_HOLDING_CODES`, owner question open): the list is gone. Register: TD-NEW-cooloff-optional-uploads-only.
+
+## 2026-12-15 - A birth certificate the system refused is not proof of the parent link (TD-1053, owner t1)
+
+- **Owner, 15 Dec 2026, answer "t1"** (relayed by the lead) = go on with the fix and correct the message.
+- **What the lead put to the owner, word for word:** "The system does not use these papers as proof. It stops saying 'not a birth certificate'. It asks for the student's own certificate, with the whole page in the photo."
+- **Lead, under t1 (owner may overrule):** before Submit a refused paper makes the mother's link grey (pending), not red.
+- **Meaning.** A paper in the birth-certificate slot that the system refused (type not_birth_certificate, wrong_type or not_an_ic) names nobody, so it can make a parent's link neither green nor red. A suspect or unscored certificate still counts. Verdict engine 2026-12-15.1.
+- **Words.** Reviewer's red chip: "The system could not accept this as the student's birth certificate." The officer's item says the student has not been asked and that the officer can ask while the case is Awaiting review or Interviewing. The student's coach asks for their own birth certificate, or the guardianship letter, with the whole page in the photo.
+- Follow-ups are the six TD-NEW entries of 15 Dec in `docs/technical-debt.md`.
+
+## 2026-12-15 - Debt batch 8: four accepted limits, three kept open (owner ruling)
+
+Question put to the owner, word for word: "A: Accept 4 (TD-96, 215, 225 and 857). Keep TD-523, 647 and 888 open. This is my pick." / "B: Send me the other numbers that you want to keep open." The owner's answer on 15 Dec 2026: "a".
+
+- **Accepted as limits, closed in the register:** TD-96 (sponsor emails in English only; today's sponsors are noted as reading English), TD-215 (the donor invitation email is English only), TD-225 (the logo icon is hard to see in dark mode; the name beside it stays readable; a fix needs new artwork from the owner), TD-857 (the student gets the aliran picker in place of an exact course match). Each reopens as written in its entry: a sponsor or donor who prefers another language, artwork existing, students stuck at the picker.
+- **TD-523, TD-647 and TD-888 stay open.** TD-523: the slow-build part can be fixed by the team; the owner has not ruled on paying for an always-running instance. TD-647: "does not block" is not a reason to accept it, because it is a Check 2 ask (the owner's point); build (a) the student's own future reporting date, (b) numeric reporting dates, (d) Resolve must not let the ask come back; (c), (e) and (f) are not planned now. Gaps (a) and (b) are built first on their own branch; (d) waits for the lead's upload work (part 2.1) to be on main. A numeric date that can be read two ways (day/month) is never guessed. TD-888: the chip should say wrong type; it needs a MODEL_VERSION bump, so it is planned with the lead.
+
 ## 2026-12-14 - Monthly audit 14: the owner's rulings (Q1 to Q5, the accept groups, the open list, the repair share)
 
 Given by the owner on 14 Dec 2026. Words in quotation marks are the owner's own; everything else is the option the owner picked by letter. None of Q1 to Q5 is built yet. The build parts are in `docs/plans/2026-12-14-audit-fix-sprints.md`.

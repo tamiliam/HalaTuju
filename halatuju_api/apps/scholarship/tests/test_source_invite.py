@@ -170,6 +170,19 @@ class TestInviteForANewSource(_Base):
         self.assertEqual(r.json()['code'], 'code_and_name_required')
         self.assertFalse(PartnerAdmin.objects.filter(role='source_partner').exists())
 
+    def test_a_code_that_is_too_long_or_has_odd_characters_is_a_400_never_a_500(self):
+        # TD-668: the column holds 50; a short code is a slug (lower-case letters, digits, hyphens).
+        for code in ('a' * 51, 'kovil seva', 'kovil_seva', 'kovil.seva', 'kovil/seva'):
+            with self.subTest(code=code):
+                r = self.invite(source_name='X', source_code=code)
+                self.assertEqual((r.status_code, r.json()['code']), (400, 'code_invalid'))
+        self.assertFalse(PartnerAdmin.objects.filter(role='source_partner').exists())
+        self.assertFalse(ReferralSource.objects.filter(name='X').exists())
+
+    def test_a_code_of_exactly_50_slug_characters_is_accepted(self):
+        r = self.invite(source_name='Edge', source_code='a-1' * 16 + 'ab')
+        self.assertEqual(r.status_code, 201, r.content)
+
     def test_another_organisations_code_is_not_a_clash(self):
         r = self.invite(source_name='Far', source_code='far')
         self.assertEqual(r.status_code, 201, r.content)

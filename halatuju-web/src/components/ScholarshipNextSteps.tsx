@@ -31,7 +31,10 @@ import FieldLabel from '@/components/FieldLabel'
 import FamilyRosterFields from '@/components/scholarship/LazyFamilyRosterFields'
 import type { ConfirmTarget } from '@/lib/actionCentreTasks'
 import { quizPathFor, resultsEditPath } from '@/lib/qualification'
-import { droppedBySave, memberNameMissing, type OtherMember } from '@/lib/familyRoster'
+import { droppedBySave, memberNameMissing, cleanOtherMembers, type OtherMember } from '@/lib/familyRoster'
+// TD-932: the family-empty message lives in the documentsTab slice, which travels with this lazy chunk
+// (never in the scholarship slice the first load of the two scholarship routes carries).
+import '@/lib/messagesDocuments'
 import StoryDropNote from '@/components/StoryDropNote'
 
 // drift-test: halatuju-web/src/lib/__tests__/appMirrorDrift.test.ts
@@ -95,6 +98,18 @@ function StepIcon({ step, active }: { step: NextStepKey; active: boolean }) {
       <path strokeLinecap="round" strokeLinejoin="round" d={paths[step]} />
     </svg>
   )
+}
+
+/**
+ * TD-932: the API refuses (400 on `other_family_members`) a save that would empty a submitted
+ * application's family list. The 400 also carries the member-name rule, so the web tells the two apart
+ * by what it sent: no parent name or job and no listed member. (The API rule depends on the stored row,
+ * so this is read after the refusal, never as a check before the call.)
+ */
+function familyEmptyRefused(form: DetailsFormState, fieldErrors: unknown): boolean {
+  if (!fieldErrors || typeof fieldErrors !== 'object' || !('other_family_members' in fieldErrors)) return false
+  const parents = [form.fatherName, form.fatherOccupation, form.motherName, form.motherOccupation]
+  return !parents.some((v) => (v || '').trim()) && cleanOtherMembers(form.otherFamilyMembers).length === 0
 }
 
 export default function ScholarshipNextSteps({
@@ -230,6 +245,8 @@ export default function ScholarshipNextSteps({
       const labelKey = key ? STORY_FIELD_LABEL_KEYS[key] : null
       if (labelKey) {
         setError(t('scholarship.nextSteps.tooLong', { field: t(labelKey) }))
+      } else if (familyEmptyRefused(form, fieldErrors)) {
+        setError(t('documentsTab.familyEmpty'))
       } else {
         setError(t('scholarship.nextSteps.saveError'))
       }
