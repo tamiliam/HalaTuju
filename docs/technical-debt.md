@@ -9489,7 +9489,7 @@ f7d8781a (1 of 7,509 tests) and passed 13/13 locally on the same code. The draft
 reads `sessionStorage` before the effect has surely run on a slow build machine. A flaky gate blocks a whole web
 publish. Fix: wait for the delete (`waitFor`) before the assertion, and run the file 20 times to prove it. *(A - S)*
 
-**Fixed 2026-12-15 (batch 19).** `page.draft.test.tsx` now wraps the `sessionStorage.getItem(APPLY_DRAFT_KEY)` null check in `await waitFor(...)`; test file only, the page code is untouched. Proof: the 20-run queued job is pending (queue held by another session); see the batch report.
+**Fixed 2026-12-15 (batch 19).** `page.draft.test.tsx` now wraps the `sessionStorage.getItem(APPLY_DRAFT_KEY)` null check in `await waitFor(...)`; test file only, the page code is untouched. Proof: `page.draft.test.tsx` run 20 times in one queued job, 20/20 passed.
 
 ### [TD-625] A STPM/matric student with a stpm/matric/blank code and no degree name is asked before submit but not owed after - low
 

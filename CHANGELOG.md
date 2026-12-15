@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 19 (2026-12-15, branch td/batch-19, not live)
 
-- TD-624: the apply draft jest test now waits (`waitFor`) for the effect that deletes another student's draft before asserting; test file only. The 20-run proof was still queued when this was committed.
+- TD-624: the apply draft jest test now waits (`waitFor`) for the effect that deletes another student's draft before asserting; test file only. Run 20 times in one queued job: 20/20 passed.
 - TD-1090 (part): the mobile-check warm-up prints one line per page and language (`warm ms 7/38 /about 12 s`); pure `warmLine` in `mobile-check/targets.ts`, test in `mobileCheckGuards.test.ts`. No change to waits or timeouts; the quiet-network retry stays open in the entry.
 - TD-1016: read, not closed. The guard is a hand-kept list; the entry now says what is left (a scan test).
 - TD-065: checked against the tree and re-scoped, not closed. The admin half is covered; the sponsor auth pages, two account parts, the register and complete-details forms and the document-help coach render still have no test.
