@@ -14,6 +14,7 @@ from ..serializers import (
     DocumentCreateSerializer,
     SignUploadSerializer,
 )
+from ..services import querying_locked
 from .common import _current_application
 from ..document_replace import (
     SlotBook, earner_tag, keep_count_before_remove, record_upload, replace_refusal, request_code_refusal,
@@ -251,8 +252,10 @@ class DocumentListCreateView(APIView):
         # STAGE → JUDGE → PROMOTE (owner 2026-07-09): a KEY NAMED doc is created STAGED (not-live) so
         # the existing proof keeps the prime slot until it is read + judged below; only a usable doc
         # that is at least as good is promoted. BYPASS/reviewer docs (bank_statement / income_support
-        # _doc / other — the reviewer eyeballs them) keep the replace-first path.
-        staged = single and (new_doc_type not in _BYPASS_JUDGE_TYPES)
+        # _doc / other — the reviewer eyeballs them) keep the replace-first path. Audit fix 2.1a: after the
+        # interview lock a support letter is staged too, so the after-lock rule judges it before it goes live.
+        staged = single and (new_doc_type not in _BYPASS_JUDGE_TYPES
+                             or (new_doc_type == 'income_support_doc' and querying_locked(app)))
         existing_live = (ApplicantDocument.objects.filter(id__in=stale_ids)
                          .order_by(*SNAPSHOT_ORDER).first() if staged else None)
         if new_doc_type == 'higher_results':   # S3a (D13) the results held; S4 a request's own kind
