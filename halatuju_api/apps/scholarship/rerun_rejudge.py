@@ -33,9 +33,56 @@ def _str_names_a_stranger(doc):
 _RESLOT_FROM_TYPES = ('salary_slip',)
 
 
+def _after_the_lock(doc):
+    """Audit fix 2.1a, step 3: ``(row, promoted)`` for a REPLACED copy after the interview lock whose type the
+    after-lock rule judges (``refile_lock.fit``). None for any other type: the base rules decide, as before.
+
+    The fresh read is judged by the upload's own after-lock rule and stored (``refile_lock.stamp``), so the stamp
+    always belongs to the latest read. A copy that fits (``live``) replaces every live copy of its person and type,
+    as an upload's does (``upload_read._against_the_persons_copies``, ``promote_into_slot(replace_all=True)``), also
+    in an EMPTY slot and for a payslip: the Re-run never moves a paper to another slot or person after the lock, so
+    the two base refusals for those (the empty slot, ``_RESLOT_FROM_TYPES``) do not apply. Still left alone: a copy
+    the rule holds, a read still queued, a sample or HEIC copy, a
+    type the upload never judges, an offer letter, a blank-tagged STR the tag guard would fill (a Re-run never
+    re-tags), an STR naming a stranger, a NEWER upload already decided, and a newer live copy of that person.
+    Never called on a decided case (``family.DECIDED_STATUSES``): the base rules leave it alone and write no stamp."""
+    from . import promotion, refile_lock, slot_writes
+    from .genuineness.sample_stamp import is_sample_flagged
+    from .imaging import is_heic
+    from .upload_read import _against_the_persons_copies
+    from .views.document_rules import _BYPASS_JUDGE_TYPES
+    answer = refile_lock.stamp(doc)
+    if answer is None:
+        return None
+    app, keeper = doc.application, doc.superseded_by
+    if (not answer[0] or doc.read_state == PENDING
+            or (doc.read_plan or {}).get('was_sample') or is_sample_flagged(doc) or is_heic(doc)
+            or doc.doc_type in _BYPASS_JUDGE_TYPES or doc.doc_type == 'offer_letter'
+            or (_tag_guard_member(app, doc) and refile_lock.may_take_member(doc)) or _str_names_a_stranger(doc)
+            or (_newer_upload_decided_in_either_slot(doc, keeper) if keeper else _newer_upload_decided(doc))):
+        return doc, False
+    stale_ids, live, newer = _against_the_persons_copies(doc, _slot_now(doc, [])[0])
+    promoted = (not newer and promotion.should_promote(doc, live, usable=_usable(doc))
+                and slot_writes.promote_into_slot(app, doc, stale_ids, replace_all=True))
+    if promoted:
+        doc.refresh_from_db()
+    return doc, promoted
+
+
+def _settle_after_the_lock(row):
+    """Audit fix 2.1a, step 3: a copy the Re-run let go live after the lock answers the asks it was sent for,
+    by the upload's own settle rule (``resolution.resolve_doc_items_for_upload``: only a live paper that fits
+    settles). Before the lock, and for a type the rule does not judge, a Re-run closes no request, as before."""
+    from . import refile_lock
+    if row.superseded_at is None and refile_lock.stamped(row) is not None:
+        from .resolution import resolve_doc_items_for_upload
+        resolve_doc_items_for_upload(row.application, row)
+
+
 def _rerun_rejudge_in_slot(pk):
-    """``(row, promoted)``: the decision and the swap, on a FRESH row, inside the caller's atomic block."""
-    from . import promotion, slot_writes
+    """``(row, promoted)``: the decision and the swap, on a FRESH row, inside the caller's atomic block.
+    After the interview lock a type the after-lock rule judges is decided there (``_after_the_lock``)."""
+    from . import promotion, refile_lock, slot_writes
     from .family import DECIDED_STATUSES
     from .genuineness.sample_stamp import is_sample_flagged
     from .imaging import is_heic
@@ -43,6 +90,11 @@ def _rerun_rejudge_in_slot(pk):
     doc = ApplicantDocument.objects.select_related('application', 'superseded_by').get(pk=pk)
     if doc.superseded_at is None:
         return doc, False
+    # A decided case stays with the base rules, which leave it alone: no stamp is written there.
+    if doc.application.status not in DECIDED_STATUSES and refile_lock.closed(doc):
+        after_lock = _after_the_lock(doc)
+        if after_lock is not None:
+            return after_lock
     app, keeper = doc.application, doc.superseded_by
     # The EXACT slot only (application, doc type, member, request code): the stored read_plan
     # stale_ids are the upload's and may name another member's, request's or form's copy.
@@ -81,12 +133,19 @@ def rejudge_after_rerun(doc):
     drops the mark), and a copy still in HEIC (the upload's sample check and HEIC fix are read steps a Re-run never runs).
     Only the slot write and the IC name alignment an upload promotion does: no request closing, no
     attempt notes, no circuit-breaker, no dedupe and no ticket sync. Never raises: a failure is one
-    ``AUDIT rerun_rejudge_failed`` line and the slot as it was. Exactly one AUDIT line per call."""
+    ``AUDIT rerun_rejudge_failed`` line and the slot as it was. Exactly one AUDIT line per call.
+
+    Audit fix 2.1a, step 3: after the interview lock a type the after-lock rule judges (``refile_lock.fit``) is
+    judged by that rule instead (``_after_the_lock``): an empty slot and a payslip are judged too, and a copy that
+    goes live settles its asks in the same transaction (``_settle_after_the_lock``). Before the lock nothing
+    changes."""
     from django.db import transaction
     pk, app_id = doc.pk, doc.application_id
     try:
         with transaction.atomic():
             row, promoted = _rerun_rejudge_in_slot(pk)
+            if promoted:
+                _settle_after_the_lock(row)
     except Exception:      # a paid, successful Re-run must never become a 500 over the re-judge
         logger.exception('AUDIT rerun_rejudge_failed doc=%s app=%s', pk, app_id)
         return False

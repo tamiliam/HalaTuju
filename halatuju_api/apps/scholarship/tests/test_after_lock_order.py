@@ -141,7 +141,6 @@ class P1HeldThenRight(Base):
                     self._sync(app)
                     self.assertEqual((self._live_ids(app), self._status(ask)), ([good.pk], 'resolved'))
 
-    @unittest.skip('step 3')    # the hourly re-read and the staff Re-run of a held paper
     def test_sweep_and_rerun_never_bring_the_held_one_back(self):
         for source, ask_code, code in SOURCES:
             for wrong in (WRONG, HERS):
@@ -163,7 +162,6 @@ class P1HeldThenRight(Base):
                         self.assertEqual(self._live_ids(app), [good.pk])
                         self.assertEqual(self._status(ask), 'resolved')
 
-    @unittest.skip('step 3')    # the staff Re-run and the hourly re-read of a held paper
     def test_held_alone_and_a_staff_rerun_leaves_the_ask_open(self):
         app, client = self._household()
         ask = self._ask(app, 'salary_slip', 'father')
@@ -172,6 +170,35 @@ class P1HeldThenRight(Base):
         self._hourly({held.pk: WRONG})
         self._sync(app)
         self.assertEqual((self._live_ids(app), self._status(ask)), ([], 'open'))
+
+
+class P3RerunAfterTheLock(Base):
+    """Audit fix 2.1a, step 3: a payslip held on our outage is judged again by the after-lock rule when staff press
+    Re-run. One that now fits goes live, in an empty slot too and over a copy that does not fit, and settles its ask."""
+
+    def test_held_on_our_outage_then_a_rerun_reads_it_well(self):
+        for label, on_file in (('empty slot', None), ('over a blurry copy', BLURRY)):
+            with self.subTest(label):
+                app, client = self._household()
+                ask = self._ask(app, 'salary_slip', 'father')
+                old = self._live(app, 'salary_slip', 'father', on_file, request_code='officer_9') if on_file else None
+                held, _ = self._send(app, client, 'salary_slip', 'father', 'officer_1', DOWN)
+                self.assertIsNotNone(_fresh(held).superseded_at)
+                self.assertEqual((self._status(ask), self._attempts(ask)), ('open', 0))
+                answer, reads = self._staff_rerun(app, held, RIGHT)
+                self.assertEqual((answer.status_code, reads), (200, 1), answer.content)
+                self._sync(app)
+                self.assertEqual((self._live_ids(app), self._status(ask)), ([held.pk], 'resolved'))
+                if old is not None:
+                    self.assertIsNotNone(_fresh(old).superseded_at)
+
+    def test_a_rerun_that_still_reads_our_outage_changes_nothing(self):
+        app, client = self._household()
+        ask = self._ask(app, 'salary_slip', 'father')
+        held, _ = self._send(app, client, 'salary_slip', 'father', 'officer_1', DOWN)
+        self._staff_rerun(app, held, DOWN)
+        self._sync(app)
+        self.assertEqual((self._live_ids(app), self._status(ask), self._attempts(ask)), ([], 'open', 0))
 
 
 class P4WrongReadFirst(Base):

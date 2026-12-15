@@ -249,7 +249,6 @@ class T5DecidedCases(Base):
                     run_pending()
                 self.assertEqual(before, self._state(app))
 
-    @unittest.skip('step 3')    # rerun_rejudge after the lock
     def test_rerun_on_a_decided_case_moves_nothing(self):
         from apps.scholarship.rerun_rejudge import rejudge_after_rerun
         for stage in ('recommended', 'awarded'):
