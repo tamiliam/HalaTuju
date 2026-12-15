@@ -1,5 +1,28 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-15 - v3.2.0 contents and the next-version list (owner c1)
+
+- **Owner, 15 Dec 2026, reply "c1".** Source: Owner reply, relayed by the lead session.
+- **v3.2.0 (target about 21 Dec 2026)** = Release 1 (72f0f85fe, live 15 Dec) + 1.9 (TD-1044) + 2.1 + 2.5 + 2.7 + 2.8. 2.1 has three parts: 2.1a (the ask stays open after the lock), 2.1b (officer BC ask fault), 2.1c (web part, with the trim of /scholarship/apply and /scholarship/application).
+- **Next version:** 1.8 payslip, the photo tool 1.5 to 1.7, 2.2 to 2.4, 2.6.
+- Plan: `docs/plans/2026-12-14-audit-fix-sprints.md`.
+
+## 2026-12-15 - 1.8 payslip moves to the next version (owner p1)
+
+- **Owner, 15 Dec 2026, reply "p1".** Source: Owner reply, relayed by the lead session.
+- 1.8 (a payslip with no wage lines, TD-743) moves from v3.2.0 to the next version because its review failed (2 must-fix).
+
+## 2026-12-15 - Upload part 2.1a stays in v3.2.0, rebuilt once (owner q1)
+
+- **Owner, 15 Dec 2026, reply "q1".** Source: Owner reply, relayed by the lead session.
+- Upload part 2.1a stays in v3.2.0. It is rebuilt with one positive rule, then gets one last review. If that review fails, 2.1a moves to the next version.
+
+## 2026-12-15 - TD-1053: a refused birth certificate is never proof of the family link; TD-143 reopened (owner t1)
+
+- **Owner, 15 Dec 2026, reply "t1".** Source: Owner reply, relayed by the lead session.
+- TD-1053: a birth certificate the system refused is never proof of the family link. (The words and the engine effect are in the entry "A birth certificate the system refused is not proof of the parent link", above.)
+- TD-143 is reopened. An owner question is pending.
+
 ## 2026-12-15 - Cool-off: only optional uploads skip the wait (owner ruling)
 
 - **Owner, 15 Dec 2026, in order:** "If we are going to make a distinction, it should be based on a principle and not ad hoc. One option would be all optional uploads need not wait." Then: "Optional uploads, right? Requests for info are all important?" (the owner asked; Claude confirmed: yes). Then, choosing option A: "a".

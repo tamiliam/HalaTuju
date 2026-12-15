@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Docs: plan after the 14 Dec audit (2026-12-15, branch td/audit-plan-docs)
+
+- Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
+
 ### Batch 13 (2026-12-15, branch td/batch-13, not live)
 
 - TD-932: a student whose save is refused because the family list is empty now sees `documentsTab.familyEmpty` (web-only detection: 400 on other_family_members and nothing parent or member in the form), not the generic error; the profile save toast is now the translated `scholarship.nextSteps.saveError`. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
