@@ -291,6 +291,7 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
     from .serializers import ApplicantDocumentSerializer
     from .views import (_ACADEMIC_SINGLE_TYPES, _collapse_duplicate_docs, _flag_needs_officer_eye,
                         _note_unresolved_attempts, _stage_attempts_exhausted)
+    from .views.document_attempts import _our_side_failed
     stale_ids, existing_live = _apply_tag_guard(app, doc, stale_ids, existing_live, staged=staged)
     # After the interview lock the paper is judged once, here, while its ask is still open and before anything
     # reads the answer (``refile_lock.stamp``). Before the lock nothing is written. A stamped paper is judged
@@ -302,6 +303,11 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
         return None
     if after_lock:
         stale_ids, existing_live, newer = _against_the_persons_copies(doc, stale_ids)
+    # Review round 2 (F3), lead ruling: after the lock a card counts one try, once, ever. A card our side read is
+    # marked here before its try is counted (``refile_lock.count_try_once``); judged again later (the sweep's re-read
+    # after a staff Re-run found the renderer busy, here or in ``_judge_late_ic_after_lock``), it counts none.
+    counts = not (after_lock and doc.doc_type in ('ic', 'parent_ic') and not _our_side_failed(doc)
+                  and not refile_lock.count_try_once(doc))
     # JUDGE → PROMOTE (owner 2026-07-09): the staged doc has now been read. Decide whether it takes
     # the prime slot. USABLE = doc_match_verdict 'ok' (not-fake ∧ right-type ∧ readable ∧ right-
     # person); promote iff it is at least as good as the existing live doc (promotion.should_promote
@@ -339,8 +345,10 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
                 _link_busy_copy(doc, existing_live)
             # Circuit-breaker: don't trap a student forever on an unsatisfiable read. After K
             # not-usable attempts, flag the open request for the officer (the existing best doc
-            # stays live — a HOLD for human review, never an auto-resolve).
-            if _stage_attempts_exhausted(app, doc, _settings):
+            # stays live — a HOLD for human review, never an auto-resolve). Lead ruling (2.1 review round 2, F4):
+            # an unreadable card read late in an empty place counts one try here, as an upload does; one read late
+            # with a keeper counts none (``after_lock_read._judge_late_ic_after_lock``).
+            if counts and _stage_attempts_exhausted(app, doc, _settings):
                 _flag_needs_officer_eye(app, doc)
     # copies of THIS doc-type to the single newest (newest pay month / latest-dated STR); the
     # rest drop to Old / Replaced (retained). Runs after the tag guard so the member is final.
@@ -381,7 +389,11 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
     # upload leaves its doc-request OPEN, stamp the attempt on the item so the Action Centre
     # acknowledges what happened ("you re-sent the same document" / "we received it, but it
     # isn't what we asked for") instead of repeating the original copy as if nothing arrived.
-    _note_unresolved_attempts(app, doc, stale_ids, kept_previous)
+    # F4 rule (lead ruling, 2.1 review round 2): an unreadable card read late in an empty place (the sweep's
+    # ``after_lock_only`` re-judge) is counted here, one try as an upload's; one read late with a keeper is judged in
+    # ``after_lock_read._judge_late_ic_after_lock`` and counts none. ``counts``: a card once only (F3).
+    if counts:
+        _note_unresolved_attempts(app, doc, stale_ids, kept_previous)
     data = ApplicantDocumentSerializer(doc).data
     data['match_verdict'] = match_verdict
     # The STR keep-better guard fired: the previous (better) proof stays live; this upload is

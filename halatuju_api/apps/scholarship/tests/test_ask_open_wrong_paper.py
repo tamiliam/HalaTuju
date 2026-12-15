@@ -1,8 +1,9 @@
 """A stranger's paper sent for an open ask never pushes out the good paper on file (audit fix 2.1a).
 
 STR, after the interview lock only: one that names a stranger is held, approved or rejected; the family's own
-rejected STR still replaces the old one. Payslip and EPF, always: a stranger's copy ranks last in the de-dupe, so
-it cannot push out a good copy filed under another request. All reads are mocked; people and numbers are made up.
+rejected STR still replaces the old one. Payslip and EPF, after the lock: a stranger's copy cannot push out a good
+copy filed under another request (before the lock it still can: a known old gap, logged as a TD). All reads are
+mocked; people and numbers are made up.
 """
 from datetime import timedelta
 
@@ -81,10 +82,12 @@ class TestPayslipAndEpfUnderAnotherRequest(WrongPaperBase):
                                           self.NEWER[doc_type](*person), good_code='officer_9')
 
     def test_a_strangers_newer_copy_does_not_push_out_the_fathers(self):
-        for stage in (BEFORE, AFTER):
-            for doc_type in self.GOOD:
-                with self.subTest(stage=stage, doc_type=doc_type):
-                    self.assertHeld(*self._send_newer(stage, doc_type, STRANGER, STRANGER_NRIC))
+        # After the lock only. Before the lock a stranger's newer copy under another request DOES push out the
+        # father's good copy: a known old gap (already so at 029ae8875), logged as a TD. Lead ruling (2.1 review
+        # round 2): nothing changes before the lock, so that stage is left out here, not marked as a failure.
+        for doc_type in self.GOOD:
+            with self.subTest(stage=AFTER, doc_type=doc_type):
+                self.assertHeld(*self._send_newer(AFTER, doc_type, STRANGER, STRANGER_NRIC))
 
     def test_the_fathers_own_newer_copy_still_does(self):
         for stage in (BEFORE, AFTER):

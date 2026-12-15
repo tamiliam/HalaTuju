@@ -166,8 +166,8 @@ def _held_after_lock(errs, now, limit, taken):
         found = [d for d in rows if wanted(d)]
         return sorted(found, key=lambda d: (refile_lock._read_time(d) is not None,
                                             refile_lock._read_time(d) or now))[:limit]
-    except Exception:                   # the rest of the sweep must still run
-        logger.exception('held after-lock selection failed; the rest of the sweep continues')
+    except Exception as exc:            # the rest of the sweep must still run; TD-1097: the class only, no trace
+        logger.error('held after-lock selection failed; the rest of the sweep continues: %s', type(exc).__name__)
         return []
 
 
@@ -346,8 +346,9 @@ def _restamp_held(doc):
         if (row is not None and row.superseded_at is not None and plan.get('staged')
                 and refile_lock.AFTER_LOCK in plan and refile_lock.closed(row)):
             refile_lock.stamp(row)
-    except Exception:
-        logger.exception('stamping the held document %s again failed; the sweep continues', doc.id)
+    except Exception as exc:            # TD-1097: a fixed sentence and ids only, the class of the error, no trace
+        logger.error('stamping the held document %s again failed; the sweep continues: %s', doc.id,
+                     type(exc).__name__)
 
 
 #: #374 / ruling 2A: stamped on a row before its approval re-read, so the sweep tries each ONCE (a paid read);
@@ -500,11 +501,14 @@ def _reread(doc):
     # A2.8a review: a kept-out copy's re-read runs the upload read's reslot step too; a live deferred copy
     # and an approval re-read are not reslotted (re-check), as before. Audit fix 2.1 (S2): it files an EPF sent for
     # the proof ask as the upload does, asked before the read, and settles the move after it (``refile_lock``).
+    # Review round 2 (F2): a re-read that failed on our side and came back with no result decides nothing, so it
+    # never settles (undoes) a move: the paper stays as it is, 'pending', and the next hour's sweep reads it again.
     from .. import refile_lock
+    from ..read_errors import deferred_by_us
     reslot = doc.superseded_at is not None
     sent_type, asked = refile_lock.sent_as(doc.application, doc) if reslot else (doc.doc_type, False)
     reextract_document(doc, reslot=reslot, epf_asked=asked)
-    if reslot:
+    if reslot and not deferred_by_us(doc.vision_fields):
         refile_lock.settle_move(doc, sent_type, asked)
     vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     if is_ai_service_error(vf.get('error')) and RETRY_UNTIL not in vf:   # still down: keep the window
