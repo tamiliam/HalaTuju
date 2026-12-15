@@ -48,7 +48,7 @@ export function AssignAndWitness({
 
       {/* ── Assign a reviewer (F7) — SUPER or org_admin + audited. First assignment is gated on
             readiness (no open queries OR the SLA lapsed); reassign is allowed any time.
-            Stage window (`showsReviewerAssignedCard`): hidden at 'shortlisted', where the Reject
+            Stage window (`showsReviewerAssignedCard`): hidden at 'submitted' and 'shortlisted', where the Reject
             card above takes this slot and assignment is impossible anyway (services.is_assignable),
             and hidden again from 'recommended' onward, where the Recommendation box already names
             the reviewer and this would only add a locked, greyed duplicate.

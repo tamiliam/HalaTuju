@@ -52,11 +52,13 @@ export function looksEmpty(text: string): boolean {
 
 const P = 'admin.scholarship.reviewerNotes'
 
-export function ReviewerNotesCard({ appId, token, t, refreshKey }: {
+export function ReviewerNotesCard({ appId, token, t, refreshKey, hideWhenEmpty = false }: {
   appId: number
   token: string | null | undefined
   t: T
   refreshKey: string
+  /** TD-688: drawn for a case waiting for a reviewer; shows only if earlier notes exist. */
+  hideWhenEmpty?: boolean
 }) {
   const [data, setData] = useState<ReviewerNotes | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -82,6 +84,7 @@ export function ReviewerNotesCard({ appId, token, t, refreshKey }: {
   }, [appId, token, refreshKey])
 
   if (!data && !loadFailed) return null
+  if (hideWhenEmpty && (data?.notes ?? []).length === 0) return null
   const max = data?.max_length ?? 2000
   const fmt = (n: number) => n.toLocaleString('en-GB')
   const length = noteLength(draft)

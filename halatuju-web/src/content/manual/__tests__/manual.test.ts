@@ -285,7 +285,9 @@ describe('reviewer guide scheduling screenshots (TD-126)', () => {
 })
 
 describe('chip standard S9 C: the Guide and FAQ describe the served chips', () => {
-  test('both say the server sends the chips, name what the student screen still works out, and a no-chip document is a grey Unread pill on the officer screen', () => {
+  // TD-1007 scope: exactly these two files, no wider. The "fallback" and "B40" bans belong to this chip
+  // passage only. "B40" in basics-programme.tsx is the programme's real name, so the whole Guide must not be banned.
+  test('basics-four-checks.tsx and faq-reviewer.tsx only: the server sends the chips, the student screen still works out three things, a no-chip document is a grey Unread pill; no "fallback", no "B40"', () => {
     for (const f of ['basics-four-checks.tsx', 'faq-reviewer.tsx']) {
       const src = readWeb(`src/content/manual/${f}`, 'the chip pill passage').replace(/\s+/g, ' ')
       expect(src).toContain('Document chips and the pill come from the server. The student screen still works out three things itself: the supporting-document chip, the genuineness note, and when the IC and SPM results cards fold into a green done summary. The officer screen works out none of them. When the server sends no chips, the officer screen shows a grey')

@@ -25,6 +25,7 @@ import time
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.courses import gemini_usage_hook
 from apps.courses.masco_mapping import filter_masco_by_field_key
 
 logger = logging.getLogger(__name__)
@@ -38,6 +39,12 @@ MODEL_CASCADE = [
 
 # Regex to extract MASCO codes like "2141-01" from Gemini response
 MASCO_CODE_RE = re.compile(r'\b(\d{4}-\d{2})\b')
+
+
+def _record_usage(response, model_name):
+    """TD-584: log the call's tokens (platform-side job, no organisation). Best-effort: the hand-over
+    never raises. Goes through `gemini_usage_hook`, which the scholarship app registers at start-up."""
+    gemini_usage_hook.record(response, model_name, 'career_map')
 
 
 def call_gemini(course_name: str, field_key: str, masco_list: list[dict]) -> list[str]:
@@ -89,6 +96,7 @@ def call_gemini(course_name: str, field_key: str, masco_list: list[dict]) -> lis
             response = client.models.generate_content(
                 model=model_name, contents=prompt
             )
+            _record_usage(response, model_name)
             text = response.text
 
             # Parse codes from response

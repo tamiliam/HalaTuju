@@ -60,7 +60,7 @@ questions, and is rewritten into the final version when you save your verdict. Y
 If something's unclear, don't guess. **Raise a query** or **request a document** — the student gets an
 email and replies, and their answer appears in the **Outstanding** box. Best done before the interview
 so your conversation is focused. For an optional document (EPF, a utility bill, a school-leaving certificate)
-the student can tap **I don't have this**; the ask closes and the reason shows in **Outstanding**. While an optional bill ask is still open, the case is held and cannot be assigned. It is released when the student answers or the answer window ends.
+the student can tap **I don't have this**; the ask closes and the reason shows in **Outstanding**. An optional ask never holds the case; a document you ask for by hand does, until the student answers or the answer window ends.
 Since income Sprint 1b every other document request has the same button (a payslip, a letter, anything the
 system, Check 2 or you asked for), with a general reason list: does not have it, cannot get it now, chooses
 not to give it, or Other with a note. **Outstanding** and the fact card show **Student declined** with the reason
@@ -71,8 +71,7 @@ anything you request by hand) are worded firmly and come first; the Check 2 ones
 statement, a newer payslip, a school-leaving certificate, a water or electricity bill) are worded lightly, "Optional:
 only if you have one", come after, and do not count in the student's progress bar. In **Outstanding** a Useful ask
 carries a small **Useful** tag; an Important one has no tag. A Useful ask can be declined like any other. The tier
-changes only wording and order: no verdict, stage or score moves, and an open bill ask still holds the case until
-the student answers or her answer window ends.
+changes wording, order and the wait: a Useful ask never holds the case; one you request by hand does. No verdict, stage or score moves.
 `[SHOT 190317 — Outstanding + Raise a query]` · `[SHOT 190345 / 190404 — Request a document — optional]`
 
 ### 7. The interview stage

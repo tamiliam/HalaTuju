@@ -24,12 +24,13 @@ RENAMED fails here, which a count alone would not catch and which nothing else i
 notices. What it cannot see is a guard file that still exists and still runs but has been hollowed
 out — that is what each guard's own floor is for (`source_walk.py`).
 """
+import functools
 import re
 
 from django.test import SimpleTestCase
 
 from apps.scholarship.tests.source_walk import (
-    API_ROOT, REPO_ROOT, floor_count, walk_sources,
+    API_ROOT, REPO_ROOT, cached_text, floor_count, walk_sources,
 )
 
 WEB_SRC = REPO_ROOT / 'halatuju-web' / 'src'
@@ -97,18 +98,19 @@ def _web_test_files():
     return sorted(files)
 
 
+@functools.lru_cache(maxsize=None)
 def _api_references():
     """(web file, api path) for every reference from the web tree into `halatuju_api/`."""
     out = []
     for path in _web_test_files():
         rel = path.relative_to(WEB_SRC.parent).as_posix()
-        src = path.read_text(encoding='utf-8')
+        src = cached_text(path)
         for m in _API_LITERAL.finditer(src):
             out.append((rel, m.group(1)))
         for m in _API_JOIN.finditer(src):
             parts = re.findall(r"'([^']+)'", m.group(1))
             out.append((rel, '/'.join(parts)))
-    return out
+    return tuple(out)       # once per process, and read-only: two tests read it
 
 
 class TestTheWebSuiteStillPointsAtRealApiFiles(SimpleTestCase):

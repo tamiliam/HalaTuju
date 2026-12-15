@@ -210,9 +210,11 @@ ALLOWLIST = {
     'courses/staff_delete_rules.py::_org_admins': ('GATE-LEFT', 'target rule',
         'T2 review N4: the active org admins of an organisation, counted (and locked) by the sole-org-admin '
         'guard; a TARGET read, list K, M3b'),
-    'courses/staff_gift.py::for_invite': ('DISPLAY', 'account kind',
+    'courses/staff_gift.py::_for_invite': ('DISPLAY', 'account kind',
         'TD-501 A1.3: the invited kind says which fields the invite asks for (a reviewer names a gift); '
         'it grants or refuses no action'),
+    'courses/staff_gift.py::audit_invite_gifts': ('DISPLAY', 'account kind',
+        'TD-543: the audit line is written only for the kind that names gifts (a reviewer); it grants or refuses nothing'),
     'courses/staff_gift.py::unchosen_rows': ('DISPLAY', 'account kind',
         'TD-501 A1.3: a read-only report lists the rows who review with no gift chosen (a super is left out)'),
     'courses/staff_archive.py::restore': ('DISPLAY', 'account kind',

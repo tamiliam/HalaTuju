@@ -139,7 +139,7 @@ describe('the Source invite form', () => {
   })
 
   it.each([
-    'already_staff', 'source_has_person', 'code_taken', 'code_reserved', 'code_and_name_required', 'source_inactive',
+    'already_staff', 'source_has_person', 'code_taken', 'code_reserved', 'code_invalid', 'code_and_name_required', 'source_inactive',
     'bad_email', 'name_required', 'not_found', 'organisation_required', 'not_configured', 'create_failed',
   ])('shows the %s refusal in its own words', async (code) => {
     mockApi.inviteSource.mockRejectedValueOnce(Object.assign(new Error(code), { code }))

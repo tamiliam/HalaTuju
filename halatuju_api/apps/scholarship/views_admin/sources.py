@@ -4,6 +4,8 @@ Moved verbatim from the package root at code health H12. Part of the `views_admi
 package: every name below is re-exported from `views_admin/__init__.py`, so `urls.py`
 and every importer are unchanged.
 """
+import re
+
 from rest_framework import status
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
@@ -172,6 +174,11 @@ def new_source_fields(data, *, code_key='code', name_key='name'):
     return fields, None
 
 
+#: A new source's short code: the column's width, and the slug characters the staff form allows.
+CODE_MAX_LENGTH = 50
+_CODE_RE = re.compile(r'[a-z0-9-]+')
+
+
 def new_source_refusal(owner, fields):
     """None, or the 400 code a NEW source of ``owner`` is refused with. THE rules Add source
     applied (sources Sprint B); since source sign-in S2 the source invite applies them, because a
@@ -180,6 +187,10 @@ def new_source_refusal(owner, fields):
     from ..models import ReferralSource
     if not fields['code'] or not fields['name']:
         return 'code_and_name_required'
+    # TD-668: the column holds 50, and a short code is a slug (the staff form already strips to
+    # these characters). Refused here as a 400, never left to the database as a 500 DataError.
+    if len(fields['code']) > CODE_MAX_LENGTH or not _CODE_RE.fullmatch(fields['code']):
+        return 'code_invalid'
     # ⚠ RESERVED CODES (review, 2026-10-08): the three fixed form choices are referral CHIPS on
     # every student who picked them. A source row named `other` would collect every "Other"
     # student (profile_sync links, partner_notify / partner_comms email on chip == code), and the

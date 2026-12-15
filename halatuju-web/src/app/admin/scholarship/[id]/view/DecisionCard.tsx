@@ -79,6 +79,8 @@ export function DecisionCard({
     if (missing.length > 0) { setAlertForApprove(forApprove); setAlertKey((n) => n + 1) }
   }
   const showListAlert = () => showAlert()   // Decline and the phone bar: the resting list's rule
+  // TD-682: one line for one failed fact, a counted line for two or more.
+  const failedCount = ['identity', 'academic', 'pathway', 'income'].filter((f) => officerVerdict[f] === 'fail').length
   // F3 review fix 4: the reporting date is a Recommend-only item, so once Decline is chosen it leaves the
   // RESTING list. Round 2: an alert raised by a Recommend press keeps it, else that press (with only the date
   // missing) would show nothing and Recommend would be a dead grey button.
@@ -327,8 +329,10 @@ export function DecisionCard({
                 <p className="text-xs md:text-[11px] text-caution-700">{t(amountReasonKey)}</p>
               ) : null}
               {/* LL2: a soft warning only (never blocks): Approve chosen while a fact is marked Fail. */}
-              {officerVerdict.overall === 'accept' && ['identity', 'academic', 'pathway', 'income'].some((f) => officerVerdict[f] === 'fail') && (
-                <p className="text-xs md:text-[11px] text-caution-700">{t('admin.scholarship.recordVerdict.failedAcceptWarn')}</p>
+              {officerVerdict.overall === 'accept' && failedCount > 0 && (
+                <p className="text-xs md:text-[11px] text-caution-700">{failedCount === 1
+                  ? t('admin.scholarship.recordVerdict.failedAcceptWarn')
+                  : t('admin.scholarship.recordVerdict.failedAcceptWarnMany', { count: String(failedCount) })}</p>
               )}
               {/* Save is the final commit of the chosen outcome. */}
               <button onClick={doSave} disabled={!!busy || !canSave}

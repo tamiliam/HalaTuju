@@ -93,7 +93,8 @@ class TestTechnicalDebtRegister(SimpleTestCase):
     def test_the_known_collisions_are_still_there(self):
         """A declared collision that has quietly gone means somebody renumbered history — which is
         what this list exists to prevent — or the scan stopped seeing it. Either way, look."""
-        dupes = {n for n in _defined_ids() if _defined_ids().count(n) > 1}
+        ids = _defined_ids()          # once: it was re-read and re-scanned for every id (26 s on one test)
+        dupes = {n for n in ids if ids.count(n) > 1}
         self.assertEqual(sorted(KNOWN_COLLISIONS - dupes), [], (
             'A declared collision is no longer in the register. If it was renumbered, every '
             'existing citation of that number now points somewhere else — check before removing '

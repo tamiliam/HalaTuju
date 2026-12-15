@@ -42,7 +42,7 @@ import {
 } from '@/lib/admin-api'
 import { PRE_INTERVIEW_CATEGORY } from '@/lib/applicationStatus'
 import { nudgeButton } from '@/lib/blockers'
-import { showsNotesCard, showsDocumentsAndPredictionBoxes } from '@/lib/cockpitStages'
+import { showsNotesCard, showsNotesCardIfAny, showsDocumentsAndPredictionBoxes } from '@/lib/cockpitStages'
 import type { ViewerDoc } from '@/components/DocViewer'
 import { LazyDocViewer } from './view/LazyDocViewer'
 
@@ -65,6 +65,7 @@ import { LazyPreInterviewOption, LazyPreInterviewRecord } from './view/LazyPreIn
 import { ReviewerNotesCard } from './view/ReviewerNotesCard'
 import { LazyPostAwardPanels, postAwardShows } from './view/LazyPostAwardPanels'   // first-load budget, 4 Dec
 import { LazyWithdrawAwardCard } from './view/LazyWithdrawAwardCard'
+import { withdrawCardShows } from './view/withdrawCardShows'   // TD-686: the one show rule
 import { DecisionCard } from './view/DecisionCard'
 import { DecisionBar, decisionBarShows } from './view/DecisionBar'
 import { ConfirmSheet } from './view/ConfirmSheet'
@@ -465,8 +466,13 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
         witnessBusy={witnessBusy} witnessMsg={witnessMsg} setWitnessMsg={setWitnessMsg}
         witnessEditing={witnessEditing} setWitnessEditing={setWitnessEditing}
         doAssignWitness={doAssignWitness}
-        notesCard={!showsNotesCard({ status: app.status, assignedToId: app.assigned_to_id, decisionReopened, rejectionCategory: app.rejection_category }) ? undefined : <ReviewerNotesCard key={app.id} appId={app.id} token={token} t={t}
-          refreshKey={`${app.status}|${app.verdict_decided_at ?? ''}|${app.decision_reopened_at ?? ''}`} />}
+        notesCard={(() => {
+          const gate = { status: app.status, assignedToId: app.assigned_to_id, decisionReopened, rejectionCategory: app.rejection_category }
+          const always = showsNotesCard(gate)
+          if (!always && !showsNotesCardIfAny(gate)) return undefined
+          return <ReviewerNotesCard key={app.id} appId={app.id} token={token} t={t} hideWhenEmpty={!always}
+            refreshKey={`${app.status}|${app.verdict_decided_at ?? ''}|${app.decision_reopened_at ?? ''}|${app.assigned_to_id ?? ''}`} />
+        })()}
         preInterview={<LazyPreInterviewOption key={app.id} app={app} t={t} token={token} busy={busy} canAssign={canAssign}
           box={verdict}
           err={preInterviewErr} setErr={setPreInterviewErr} onDone={showReply} onStale={() => reload(true)} />}
@@ -488,7 +494,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
         closeReason={closeReason} setCloseReason={setCloseReason}
         closeMsg={closeMsg} doClose={doClose}
       />}
-      {(app.withdrawal_request?.status || app.withdrawal_request?.your_step) && <LazyWithdrawAwardCard app={app} t={t} token={token} onChanged={setApp} />}
+      {withdrawCardShows(app) && <LazyWithdrawAwardCard app={app} t={t} token={token} onChanged={setApp} />}
 
       {/* Mobile M6b: a phone's way back to the decision. It jumps; it never saves (see DecisionBar). */}
       {decisionBarShows({ app, decisionReopened, decisionRecorded, decisionLocked, canWrite, caseOpen: served.current.caseOpen }) && (

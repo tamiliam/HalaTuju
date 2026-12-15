@@ -133,8 +133,9 @@ _STR_IC_CODE = {(m, k): f'{m}_ic_for_str_{k}' for m in _MEMBER_PROOF_CODE for k 
 DOC_SPECS.update({c: {'member': m, 'doc_type': 'parent_ic'} for (m, _k), c in _STR_IC_CODE.items()})
 # Income Sprint 2 (owner-approved tier table, 2 Dec 2026, docs/plans/income/income_s2_tier_table.md
 # section A): every Check 2 document ask is Important (firm tone, shown first) or Useful (light tone,
-# muted and folded; left out of the student's progress bar). The tier changes tone, order and fold
-# ONLY: never a verdict, a stage, a score or whether a case is held. A new DOC_SPECS code is
+# muted and folded; left out of the student's progress bar). The tier changes tone, order and fold,
+# and (owner's cool-off ruling, 15 Dec 2026) a Useful ask never holds a case for a reviewer
+# (services/queries_sla.py); never a verdict, a stage or a score. A new DOC_SPECS code is
 # Important until the owner says otherwise; test_ask_tiers pins every approved row and fails on a
 # code the approved table does not name, so a new ask cannot ship untiered. See ask_tiers.py.
 IMPORTANT, USEFUL = 'important', 'useful'

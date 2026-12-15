@@ -19,6 +19,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.scholarship import storage
 from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.serializers import ApplicantDocumentSerializer
 from apps.scholarship.tests.doc_keys import issued_key
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_application, make_cohort, make_student,
@@ -233,3 +234,30 @@ class DeleteKeepsAForeignBlob(TestCase):
         for call in dele.call_args_list:
             self.assertNotIn(foreign, call.args[0] if call.args else call.kwargs.get('paths', []))
         self.assertTrue(any('doc_delete_foreign_path' in w for w in warnings), warnings)
+
+
+class ServeNoLinkForAnotherOrganisationsKey(TestCase):
+    """TD-512: a row that already holds another organisation's key gets no signed download link. The check
+    sits in the serializer's own method (`get_download_url`), behind the upload rule above."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.app = make_application('shortlisted', cohort=make_cohort())
+        cls.cross_org = make_application('shortlisted', cohort=make_cohort())
+
+    def _served(self, path):
+        doc = ApplicantDocument.objects.create(application=self.app, doc_type='ic', storage_path=path)
+        with patch('apps.scholarship.storage.create_signed_download_url', return_value='https://s/dl') as sign:
+            return ApplicantDocumentSerializer(doc).data['download_url'], sign
+
+    def test_another_organisations_key_is_never_signed(self):
+        self.assertNotEqual(self.cross_org.owning_organisation_id, self.app.owning_organisation_id)
+        url, sign = self._served(issued_key(self.cross_org, 'ic', 'theirs'))
+        self.assertIsNone(url)
+        sign.assert_not_called()
+
+    def test_its_own_key_is_signed(self):
+        mine = issued_key(self.app, 'ic', 'mine')
+        url, sign = self._served(mine)
+        self.assertEqual(url, 'https://s/dl')
+        sign.assert_called_once_with(mine)

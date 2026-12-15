@@ -24,6 +24,7 @@ from apps.scholarship import payments, payments_chain
 from apps.scholarship.models import PaymentRun
 from apps.scholarship.staff_tables_admin import plan_table_change
 from apps.scholarship.tests.factories import TEST_JWT_SECRET, authed_client, make_admin, make_org
+from apps.scholarship.tests.test_m1a_review_fixes import _first, _queries
 
 API = dict(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 SEEN = timezone.make_aware(datetime.datetime(2026, 9, 1))
@@ -241,10 +242,31 @@ class TD605TheActorsRowFirst(_Chain):
         stale = PartnerAdmin.objects.get(pk=self.maker.pk)
         PartnerAdmin.objects.filter(pk=self.maker.pk).update(permissions=['see_all'])
         with self.assertRaises(payments.PaymentsError) as caught:
-            payments.create_run(self.org, datetime.date(2026, 12, 1), datetime.date(2026, 12, 1),
-                                _programme(self.org), actor=stale)
+            payments.create_run(self.org, _programme(self.org), datetime.date(2026, 12, 1),
+                                datetime.date(2026, 12, 1), actor=stale)
         self.assertEqual(caught.exception.code, 'wrong_role')
         self.assertEqual(stale.permissions, ['see_all'])        # `lock_actor` re-read the row onto the actor
+
+    def assert_actor_locked_before_any_run_query(self, seen):
+        # SQLite drops FOR UPDATE, so each query is judged as it is ASKED FOR (`_queries`).
+        actor, run = _first(seen, 'partner_admins', locks=True), _first(seen, PaymentRun._meta.db_table)
+        self.assertIsNotNone(actor, 'no locking read of the actor')
+        self.assertIsNotNone(run, 'no read of the payment runs')
+        self.assertLess(actor, run)
+
+    def test_create_asks_for_the_actors_row_lock_before_any_run_query(self):
+        programme = _programme(self.org)
+        seen, run = _queries(lambda: payments.create_run(
+            self.org, programme, timezone.localdate(), timezone.localdate(), actor=self.maker))
+        self.assertEqual(run.status, 'draft')
+        self.assert_actor_locked_before_any_run_query(seen)
+
+    def test_sign_asks_for_the_actors_row_lock_before_any_run_query(self):
+        run = self.run_for(status='draft')
+        seen, _ = _queries(lambda: payments.sign(run, self.maker, self.maker.name))
+        self.assertEqual(run.status, 'admin_signed')
+        self.assert_actor_locked_before_any_run_query(seen)
+        self.assertIsNotNone(_first(seen, PaymentRun._meta.db_table, locks=True), 'the run is locked too')
 
 
 def _programme(org):
@@ -266,7 +288,8 @@ class TD560OnlyASignedInHolderArmsTheChecks(_Chain):
 
 class TD614ASuspendedPersonsRemoveNamesNoMoneyConsequence(_Chain):
     def test_suspended(self):
-        holder = make_admin('admin', owning_org=self.org, first_seen_at=SEEN,
+        # An organisation of their own: `self.org` has other approvers, so there a Remove names nothing anyway.
+        holder = make_admin('admin', owning_org=make_org(), first_seen_at=SEEN,
                             permissions=['review', 'see_all', 'payments_approve'])
         live = plan_table_change(holder, 'admins', 'remove')
         holder.is_active = False
@@ -274,4 +297,5 @@ class TD614ASuspendedPersonsRemoveNamesNoMoneyConsequence(_Chain):
         suspended = plan_table_change(holder, 'admins', 'remove')
         self.assertEqual(suspended['consequences'], [])
         self.assertFalse(suspended['finance_check_off'])
-        self.assertIsInstance(live['consequences'], list)
+        # The same Remove from a live person does name it, so the empty list above is not empty for everybody.
+        self.assertIn('approver_fallback_on', live['consequences'])

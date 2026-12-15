@@ -69,3 +69,19 @@ it('reloads the case when a DIFFERENT staff account signs in, but not for the sa
   expect(api.getScholarshipApplication).toHaveBeenCalledTimes(2)
   expect(api.getScholarshipApplication.mock.calls[1][1]).toEqual({ token: 'second-account-token' })
 })
+
+it('keeps a Pass rating that is chosen and not yet saved when the token is renewed', async () => {
+  const { api, rerender } = renderCockpit({ role: 'super', writes: true, stage: 'interviewing',
+    build: { interview_session: buildInterviewSession({ status: 'draft', findings: {} }) } })
+  await screen.findByText('Test Student 07')
+  const pass = () => document.getElementById('rate-fact-identity-pass') as HTMLButtonElement
+  const chosen = () => pass().className.includes('bg-positive-fill')
+  expect(chosen()).toBe(false)
+  fireEvent.click(pass())
+  expect(chosen()).toBe(true)
+
+  authCell().token = 'renewed-token'
+  await act(async () => { rerender(<AdminScholarshipDetailView />); await new Promise((r) => setTimeout(r, 0)) })
+  expect(chosen()).toBe(true)
+  expect(api.getScholarshipApplication).toHaveBeenCalledTimes(1)
+})

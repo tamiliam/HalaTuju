@@ -236,9 +236,19 @@
     "note": "Audit fix sprint 1, part 1.1b step 3 (lead approved, 2026-12-14). A parent's IC that our own PDF renderer was too busy to open (vision_error pdf_render_busy, read_errors.ic_render_busy) is 'not yet read' on the STR route and the salary route: the income fact says ic_service_down, as for a card waiting for its second opinion, where it said earner_ic_unreadable, so no ticket asks for another card while the wait lasts. Only that reason moves. The band comes from the card points, which already waited on this card; the card still proves no name, number or relationship, and a clash read off another paper still shows. A password, a file our safety gate refuses, a damaged file and a Google outage stay earner_ic_unreadable.",
     "also_ok": [{"digest": "3ef66d9340af72ef5249b0d0d977028ff79ee41397f9362d218169ac35b8e513", "note": "Audit fix 1.1c: income_engine/advice.income_cluster_advice returns the true PDF reason (ic_pdf_verdict: locked, refused or busy) instead of the plain word unreadable for a parent IC that is a PDF we could not open. Its callers are the coach and help words (help_verdict, views/help, serializers/documents); no band, fact or block of the verdict reads it, so no verdict answer moves."}]
   },
+  "2026-12-15.1": {
+    "digest": "0fc8ec125fa40c3548b9e450f6901c0f463f380e2818f39437dbadc2d1ae3154",
+    "note": "TD-1053 (owner t1, 2026-12-15). The parent and sibling links now read the birth certificate through the verdict's own usable-fields reading (_usable_relationship_fields): a paper the system refused as a birth certificate (type not_birth_certificate, wrong_type or not_an_ic), or one that told us nothing, names nobody, so it can make a link neither green (matching names) nor red (clashing names). Before submit a refused paper leaves the mother's link pending (grey, 0 points), not a mismatch (red); a suspect or unscored certificate still counts. A clear mismatch on an accepted certificate is unchanged. Stricter effect: a refused birth certificate no longer proves the mother's link, even with the right names; the student is asked for the whole page. For a student with one name, it no longer proves the father's link either; after Submit this can turn a verified case into a gap (father's STR: Income card certain/0 -> unverifiable/6, verdict verified -> gap). A stranger's refused paper makes nothing better.",
+    "also_ok": []
+  },
   "2026-12-15.3": {
     "digest": "3ef66d9340af72ef5249b0d0d977028ff79ee41397f9362d218169ac35b8e513",
     "note": "Audit fix 2.1a (ask-open lock), reserved for it and not yet released. After the interview lock a paper the student sends is judged against the person asked for and stays staged unless it fits; the live paper and the ask stay. That rule sits outside this model's files: income_engine/freshness.py is back at its base form (the earlier draft ranked another person's payslip or EPF last, and was dropped because it also ran before the lock), so this digest equals the 2026-12-14.1 source. Before the lock nothing changes.",
+    "also_ok": []
+  },
+  "2026-12-15.4": {
+    "digest": "0fc8ec125fa40c3548b9e450f6901c0f463f380e2818f39437dbadc2d1ae3154",
+    "note": "Join (2026-12-15, branch fix/audit-s2-ask-open on main acefc192e): TD-1053 (2026-12-15.1, on main) and audit fix 2.1a/2.1b (2026-12-15.3, on the branch, never released). The branch changes no file in this model's digest set, so the joined source gives the 2026-12-15.1 digest; the join takes a new number because the two sides together are a combination neither number names. The join changed no line of either side.",
     "also_ok": []
   }
 }

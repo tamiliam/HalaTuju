@@ -140,7 +140,7 @@ class TheLeadsOwnCard(_World):
 
     def test_the_payment_seats_come_with_the_powers(self):
         before = _stored(self.lead)
-        for seat in ('payments_prepare', 'payments_check', 'payments_approve'):
+        for seat in ('payments_prepare', 'payments_check', 'payments_approve', 'payments.view'):
             with self.subTest(seat=seat):
                 r = _patch(self.super, self.lead, [*before, seat])
                 self.assertEqual((r.status_code, r.json()['code'], r.json()['keys']), (400, 'money_through_org_admin', [seat]))

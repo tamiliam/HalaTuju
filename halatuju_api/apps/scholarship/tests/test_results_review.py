@@ -11,6 +11,7 @@ ACCEPTED result counts — for standing and for every sponsor reader. The doors 
 """
 import ast
 import pathlib
+import types
 import uuid
 from decimal import Decimal
 from unittest import mock
@@ -28,6 +29,7 @@ from apps.scholarship.storage import build_doc_key
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, record_result,
 )
+from apps.scholarship.tests.source_walk import cached_text
 from apps.scholarship.tests.doc_upload import post_doc   # A2.3: upload, then the read
 
 API = '/api/v1/admin/scholarship/scholars/'
@@ -444,15 +446,28 @@ class TestTheDoorsAreTheListedOnes(TestCase):
     #: Fields only a SemesterResult carries — assigning one is a write wherever it happens.
     WRITE_ATTRS = {'review_status', 'term_index', 'cgpa'}
 
+    #: The scan reads the whole of `apps/` and is the same for every test here, so it runs ONCE per process and
+    #: each test gets its own copies of the result (a test cannot change what another one sees).
+    _scanned = None
+
     def _scan(self):
+        cls = TestTheDoorsAreTheListedOnes
+        if cls._scanned is None:
+            cls._scanned = self._scan_tree()
+        touches, writes, sources = cls._scanned
+        return set(touches), set(writes), dict(sources)
+
+    def _scan_tree(self):
         root = pathlib.Path(in_programme.__file__).parent.parent        # apps/
         touches, writes, sources = set(), set(), {}
         for f in sorted(root.rglob('*.py')):
             rel = f.relative_to(root).as_posix()
             if '/tests/' in rel or '/migrations/' in rel:
                 continue
-            text = f.read_text(encoding='utf-8')
-            for name, node, src in self._functions(rel, ast.parse(text), text):
+            text = cached_text(f)
+            tree = ast.parse(text)                                      # parsed ONCE, for both passes
+            functions = list(self._functions(rel, tree, text))
+            for name, node, src in functions:
                 sources[name] = src
                 for sub in self._own_nodes(node):
                     if self._touches(sub):
@@ -460,12 +475,12 @@ class TestTheDoorsAreTheListedOnes(TestCase):
                     if (isinstance(sub, ast.Assign) and any(
                             isinstance(t, ast.Attribute) and t.attr in self.WRITE_ATTRS for t in sub.targets)):
                         writes.add(name)
-            for name, node, _src in self._functions(rel, ast.parse(text), text):
+            for name, node, _src in functions:
                 if name in touches and any(
                         isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute)
                         and sub.func.attr in self.WRITE_METHODS for sub in self._own_nodes(node)):
                     writes.add(name)
-        return touches, writes, sources
+        return frozenset(touches), frozenset(writes), types.MappingProxyType(sources)
 
     @staticmethod
     def _touches(node):

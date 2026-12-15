@@ -14,9 +14,12 @@ import must be FOUND, so a scanner that goes blind fails), and a self-test that 
 synthetic violation.
 """
 import ast
+import functools
 from pathlib import Path
 
 from django.test import SimpleTestCase
+
+from apps.scholarship.tests.source_walk import cached_text
 
 APPS_DIR = Path(__file__).resolve().parents[2]          # .../halatuju_api/apps
 APP_NAMES = tuple(sorted(p.name for p in APPS_DIR.iterdir() if (p / '__init__.py').exists()))
@@ -90,6 +93,9 @@ def scan_source(rel_path, source):
     return found
 
 
+# Each whole-tree scan reads the same files for every test in its class, so it runs once per process and hands back a
+# frozenset (a test cannot change what another one sees).
+@functools.lru_cache(maxsize=None)
 def scan_tree():
     found = set()
     for app in APP_NAMES:
@@ -97,8 +103,8 @@ def scan_tree():
             if 'migrations' in path.parts:
                 continue
             rel = path.relative_to(APPS_DIR).as_posix()
-            found |= scan_source(rel, path.read_text(encoding='utf-8'))
-    return found
+            found |= scan_source(rel, cached_text(path))
+    return frozenset(found)
 
 
 class TestNoNewPrivateCrossAppImports(SimpleTestCase):
@@ -215,6 +221,7 @@ def scan_doors(rel_path, source):
     return found
 
 
+@functools.lru_cache(maxsize=None)
 def scan_door_tree():
     found = set()
     for app in DOOR_RULES:
@@ -222,8 +229,8 @@ def scan_door_tree():
             if 'migrations' in path.parts or 'tests' in path.parts or path.name.startswith('test_'):
                 continue
             rel = path.relative_to(APPS_DIR).as_posix()
-            found |= scan_doors(rel, path.read_text(encoding='utf-8'))
-    return found
+            found |= scan_doors(rel, cached_text(path))
+    return frozenset(found)
 
 
 class TestBackEdgesGoThroughTheFacade(SimpleTestCase):
@@ -448,6 +455,7 @@ def scan_scholarship_courses(rel_path, source):
         DOOR_RULES = saved
 
 
+@functools.lru_cache(maxsize=None)
 def scan_scholarship_courses_tree():
     found = set()
     for path in (APPS_DIR / 'scholarship').rglob('*.py'):
@@ -457,8 +465,8 @@ def scan_scholarship_courses_tree():
         if rel.startswith('scholarship/eval/replay/'):
             # A5 replay: an offline tool that must pin the exact old and live engine modules, never the facade.
             continue
-        found |= scan_scholarship_courses(rel, path.read_text(encoding='utf-8'))
-    return found
+        found |= scan_scholarship_courses(rel, cached_text(path))
+    return frozenset(found)
 
 
 class TestScholarshipReachesCoursesThroughThePublicDoor(SimpleTestCase):

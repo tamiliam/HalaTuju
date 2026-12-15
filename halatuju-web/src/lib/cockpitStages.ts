@@ -333,6 +333,13 @@ export function showsNotesCard(opts: CardOpts): boolean {
   return showsPostSubmissionCards(opts.status) && !isWaitingForReviewer(opts) && !isRejectedBeforeReview(opts)
 }
 
+/** TD-688: a case at Awaiting review with nobody assigned still shows the notes card, but ONLY when
+ *  notes exist (the earlier holder's, after an unassign). The card hides itself when its own fetch
+ *  returns none, so a never-assigned case keeps the owner's 2026-11-19 empty page. */
+export function showsNotesCardIfAny(opts: CardOpts): boolean {
+  return isWaitingForReviewer(opts) && !isRejectedBeforeReview(opts)
+}
+
 // ── The other end of the lifecycle: a CLOSED case (2026-08-18) ───────────────
 
 /**
