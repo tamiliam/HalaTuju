@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_RENDER_BUSY
-from apps.scholarship.refile_lock import MOVED, READ_AS, stamped
+from apps.scholarship.refile_lock import MOVED, MOVED_BEFORE_LOCK, READ_AS, stamped
 from apps.scholarship.resolution import doc_match_verdict
 from apps.scholarship.services import reprocess_unread_ic_documents
 from apps.scholarship.services.read_retry import service_error_documents
@@ -20,7 +20,7 @@ from apps.scholarship.tests.test_after_lock_order import DOWN, RIGHT, SOURCES, W
 from apps.scholarship.tests.test_ask_open_no_refiling import (
     FATHER, FATHER_NRIC, MATCH, MOTHER, MOTHER_NRIC, OCR, _epf, _lock_now)
 from apps.scholarship.tests.test_reslot_income_doc import _EPF_TEXT
-from apps.scholarship.upload_read import judge_reread_copy
+from apps.scholarship.upload_read import judge_reread_copy, run_pending
 
 
 def _verdict(doc):
@@ -204,6 +204,36 @@ class PayslipHeldOnOurOutage(Base):
             k: v for k, v in plan.items() if k in ('staged', 'stale_ids', 'existing_live', MOVED)})
         self._failed_reads_change_nothing(app, held, slip)
 
+    def test_a_move_the_sweep_made_before_the_lock_on_a_failed_read_stands(self):
+        """Review round 3 (M1), lead ruling F1/F2: before the lock the sweep reads again a payslip-slot copy kept out on
+        our outage. The text reader is back, so the copy is filed as his EPF; the field reader is still down, so the read
+        is deferred. The move was decided before the lock, so it is marked so and stands: the lock falls, the next sweep
+        reads it well, and it stays his EPF and goes live. Before, it went back to the payslip slot, held as a wrong
+        paper."""
+        app, client = self._household('interviewing')
+        slip = self._live(app, 'salary_slip', 'father', RIGHT)
+        held, _ = self._send(app, client, 'salary_slip', 'father', '', DOWN)       # no text read: not moved
+        doc = _fresh(held)
+        self.assertEqual((doc.doc_type, doc.superseded_by_id), ('salary_slip', slip.pk))
+        ApplicantDocument.objects.filter(pk=held.pk).update(vision_fields_run_at=timezone.now() - timedelta(hours=3))
+
+        def _down(d, *a, **k):
+            d.vision_fields, d.vision_fields_run_at = DOWN, timezone.now()
+            d.save(update_fields=['vision_fields', 'vision_fields_run_at'])
+        with patch(OCR, return_value={'text': _EPF_TEXT, 'error': None}), patch(MATCH, return_value={}), \
+                patch('apps.scholarship.vision.run_field_extraction_for_document', side_effect=_down) as read:
+            reprocess_unread_ic_documents()
+        self.assertIn(held.pk, [c.args[0].pk for c in read.call_args_list])
+        doc = _fresh(held)
+        self.assertEqual((doc.doc_type, doc.read_plan.get(MOVED_BEFORE_LOCK), doc_match_verdict(doc)),
+                         ('epf', True, 'pending'))
+        _lock_now(app)()
+        self.assertIn(held.pk, self._hourly({held.pk: _epf(FATHER, FATHER_NRIC)}))
+        self._sync(app)
+        doc = _fresh(held)
+        self.assertEqual((doc.doc_type, READ_AS in doc.read_plan), ('epf', False))
+        self.assertEqual((self._live_ids(app, 'epf'), self._live_ids(app)), ([held.pk], [slip.pk]))
+
     def test_it_never_takes_the_place_of_an_earlier_pick(self):
         app, ask, held = self._held()
         live = self._live(app, 'salary_slip', 'mother', DOWN)       # a live paper our outage left unread
@@ -263,8 +293,10 @@ class CardHeldWithAKeeper(_Cards):
     def test_a_rerun_that_finds_the_renderer_busy_never_lets_the_try_count_again(self):
         """Review round 2 (F3): the try is marked as counted on the paper, not read from its old verdict. A staff
         Re-run that finds our renderer busy keeps the stored read (audit fix 1.1b), so its stamp stays 'mismatch'; one
-        that meets an outage at Google replaces the read and stamps the card 'pending' again. Either way the next
-        sweep reads the stranger again and counts no second try."""
+        that meets an outage at Google replaces the read and stamps the card 'pending' again, and the next sweep reads
+        the stranger again and counts no second try. Only the outage subtest proves the once-only rule (review round 3):
+        a card that holds a name is never owed a busy read, so the busy subtest passed on the old guard too and stays
+        as a guard."""
         for what, how, after in (('renderer busy', walk.BUSY, 'mismatch'), ('outage', ic.DOWN, 'pending')):
             with self.subTest(what):
                 self._wipe()
@@ -330,6 +362,47 @@ class ACardCountedOnceInAnEmptyPlace(_Cards):
         self._sweep(ic.STRANGER)
         self.assertEqual(self._state({'new': self.new}), ([], 'open'))
         self.assertEqual((_verdict(self.new), self._tries()), ('mismatch', 1))
+
+
+class ATryCountedOnceWhenTheReadStops(_Cards):
+    def test_a_read_that_stops_before_the_counting_counts_its_try_once_on_the_retry(self):
+        """Review round 3 (S1): a stranger's card is marked as counted only when its try is noted, so a read that stops
+        before it (here the promotion's own test raises, once) leaves no mark, and the queue's retry counts the try,
+        once. Before, the mark was taken first and the retry counted none."""
+        self.good = self._send(walk.HERS)
+        self.ask = self._ask_for('mother')
+        self._lock()
+        with patch('apps.scholarship.promotion.should_promote', side_effect=RuntimeError('the read stopped')) as stop:
+            self.new = self._send(ic.STRANGER, request_code=self.ask.code)
+        self.assertEqual((stop.call_count, self._tries()), (1, 0))
+        with self._outside(**ic.STRANGER):
+            self.assertEqual(run_pending()['done'], 1)
+        self.assertEqual(self._state({'good': self.good, 'new': self.new}), ic.HELD)
+        self.assertEqual(self._tries(), 1)
+        judge_reread_copy(_fresh(self.new))             # judged again: no second try
+        self.assertEqual(self._tries(), 1)
+
+    def test_a_read_that_stops_after_the_first_counting_step_counts_its_try_once_on_the_retry(self):
+        """Review round 3 (S1, the gap its builder found): the attempts are checked, then a later step raises (here the
+        resolution sync, then the route that follows the papers), once, before the try is noted. The mark is written
+        only with the note, so the queue's retry still counts the try, once. Before, the mark was written at the check
+        and the retry counted none."""
+        for step in ('apps.scholarship.resolution.sync_resolution_items',
+                     'apps.scholarship.income_route_follow.follow_documents'):
+            with self.subTest(step):
+                self._wipe()
+                self.good = self._send(walk.HERS)
+                self.ask = self._ask_for('mother')
+                self._lock()
+                with patch(step, side_effect=RuntimeError('the read stopped')) as stop:
+                    self.new = self._send(ic.STRANGER, request_code=self.ask.code)
+                self.assertEqual((stop.call_count, self._tries()), (1, 0))
+                with self._outside(**ic.STRANGER):
+                    self.assertEqual(run_pending()['done'], 1)
+                self.assertEqual(self._state({'good': self.good, 'new': self.new}), ic.HELD)
+                self.assertEqual(self._tries(), 1)
+                judge_reread_copy(_fresh(self.new))     # judged again: no second try
+                self.assertEqual(self._tries(), 1)
 
 
 class CardHeldInAnEmptyPlace(ic.Base):

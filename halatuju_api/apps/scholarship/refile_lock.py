@@ -77,14 +77,15 @@ def move_to_epf(doc, asked):
     doc.save(update_fields=['doc_type', 'read_plan'])
 
 
-def settle_move(doc, sent_type, asked):
+def settle_move(doc, sent_type, asked, *, read_failed=False):
     """After a read that filed the paper as another type than ``sent_type``, on a case locked NOW (the lock may fall
     during the read): undo the move the after-lock rule does not allow. An EPF that answers its person's ask (``asked``) stays an EPF unless ``fit`` finds it is not
     that person's paper (or not a right one): then it goes back to the slot it was sent in (``sent_type``) and is held.
     A held answer of any other kind (no figure, not read yet) is judged as an EPF, where the judging and replace-all
     decide. The one step for the upload's read and the sweep's re-read. On a case NOT locked now the move stands and
-    is marked as settled before the lock (``MOVED_BEFORE_LOCK``); a read that began before the lock and ends after it
-    is not."""
+    is marked as settled before the lock (``MOVED_BEFORE_LOCK``), also after a read that failed; a read that began
+    before the lock and ends after it is not. ``read_failed``: the read failed on our side and came back with no
+    result (``read_errors.deferred_by_us``), so it decides nothing and undoes no move (review rounds 2 and 3)."""
     if doc.doc_type == sent_type:
         return
     if not closed(doc):
@@ -92,6 +93,8 @@ def settle_move(doc, sent_type, asked):
         if MOVED in plan and not plan.get(MOVED_BEFORE_LOCK):
             doc.read_plan = {**plan, MOVED_BEFORE_LOCK: True}
             doc.save(update_fields=['read_plan'])
+        return
+    if read_failed:
         return
     answer = fit(doc) if asked else None
     if not asked or (answer is not None and answer[1] == 'mismatch'):
@@ -445,15 +448,21 @@ def read_as_refused(doc, read_type, also=()):
     logger.info('AUDIT read_as_refused doc=%s app=%s read_as=%s', doc.pk, doc.application_id, read_type)
 
 
+def try_already_counted(doc):
+    """Has this card's try been counted after the lock (``TRY_COUNTED``)? Reads only, writes nothing: ``judge`` asks
+    it at its first counting step and writes the mark (``count_try_once``) only with the try's note, so a read that
+    stops in between leaves no mark and its retry still counts the try (review round 3, S1)."""
+    return bool((doc.read_plan if isinstance(doc.read_plan, dict) else {}).get(TRY_COUNTED))
+
+
 def count_try_once(doc):
     """May this card's try be counted now? True once only: the first time, the card is marked (``TRY_COUNTED``)
     before the caller counts, in a write that keeps the other ``read_plan`` keys. Never again after that, whatever
     its stamp says since: a staff Re-run that stamps it 'pending' again does not let a later sweep count once more
     (review round 2, F3)."""
-    plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
-    if plan.get(TRY_COUNTED):
+    if try_already_counted(doc):
         return False
-    doc.read_plan = {**plan, TRY_COUNTED: True}
+    doc.read_plan = {**(doc.read_plan if isinstance(doc.read_plan, dict) else {}), TRY_COUNTED: True}
     doc.save(update_fields=['read_plan'])
     return True
 
