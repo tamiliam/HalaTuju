@@ -784,7 +784,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1148** - /scholarship/apply slice rework - low
 - **TD-1149** - The reprocess-ic-vision cron logs no document ids - low
 - **TD-1150** - _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
-- **TD-1151** - No regression test covers M1 on the upload path - low
+- ~~**TD-1151** - No regression test covers M1 on the upload path - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1152** - Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 - **TD-1153** - At the upload limit the Remove button brings the upload button back and each upload then fails silently - high
 - **TD-1154** - The cockpit "Allow more uploads" button is missing on an empty slot - medium
@@ -12508,9 +12508,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** In `_note_unresolved_attempts` the `_our_side_failed(doc)` check runs outside its try/except. A database error after `count_try_once` leaves the card marked as counted with no note written. **Fix idea:** move the check inside the guarded block, or write the mark and the note together; add a test with a failing check. *(A - S)*
 
-### [TD-1151] No regression test covers M1 on the upload path - low
+### [TD-1151] No regression test covers M1 on the upload path - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Review round 3 (M1) says a failed read (`read_failed=True`) after an EPF move undoes nothing. The sweep path has a test; the upload path (`read_and_judge` with `read_failed=True` when the lock falls in the middle of a deferred read) has none. **Fix idea:** add the test. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 26).** Added `apps/scholarship/tests/test_ask_open_no_refiling.py::TestTheLockFallsDuringTheRead::test_a_read_that_fails_as_the_lock_falls_sends_nothing_back` (line ~497): an EPF sent in the payslip slot is filed as an EPF, the lock falls during the read, the field read is deferred by our side; the paper stays an EPF, no read-as mark, verdict pending. Proof: passes on current code; with `read_failed` temporarily forced False in `upload_read.read_and_judge` it fails (`(salary_slip, True) != (epf, False)`); that edit was reverted. Test only, no engine file changed.
 
 ### [TD-1152] Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 

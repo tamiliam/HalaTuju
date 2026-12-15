@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 26 (2026-12-16, branch td/batch-26, not live)
 
 - test: TD-1157 the temp-password expiry test pins the clock (`now=`) so it no longer depends on real time.
+- test: TD-1151 regression test for M1 on the upload path: a read that fails (deferred by our side) as the lock falls mid-read sends no move back (`test_a_read_that_fails_as_the_lock_falls_sends_nothing_back`).
 
 ### Docs: technical-debt numbering (2026-12-16, branch docs/td-1132)
 
