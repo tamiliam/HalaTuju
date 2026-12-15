@@ -790,7 +790,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1154** - The cockpit "Allow more uploads" button is missing on an empty slot - medium
 - **TD-1155** - After Google sign-in started from Apply, the IC popup does not open - medium
 - **TD-1156** - The 15-25 age rule runs only on a typed or changed IC - medium
-- **TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low
+- ~~**TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1158** - Slot #1031 IC raised by hand with no grant log row - low
 
 ### Clusters worth doing as one job
@@ -12532,9 +12532,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (owner, phone check of 16 Dec).** The 15-25 age rule (`ic_age.py`, `profile_claim.validate_nric`) runs only on a typed or changed IC. Profiles saved before 15 Dec 2026 are not re-checked. **Owner to decide** whether that is wanted; if so, a one-off check of saved profiles. *(A - S)*
 
-### [TD-1157] Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low
+### [TD-1157] Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (full run).** `apps/scholarship/tests/test_invitations.py::TestWritingOne::test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it` failed once in a full run on 16 Dec and passed alone; likely time-sensitive. **Fix idea:** freeze the clock in the test. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 26).** The test `apps/scholarship/tests/test_invitations.py::TestWritingOne::test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it` (line 101) now passes a pinned `now` into `create_or_refresh` and asserts the expiry is exactly 3 days after it (was `.days == 2` against the live clock). Test-only; the check is not weakened.
 
 ### [TD-1158] Slot #1031 IC raised by hand with no grant log row - low
 

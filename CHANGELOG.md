@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 26 (2026-12-16, branch td/batch-26, not live)
+
+- test: TD-1157 the temp-password expiry test pins the clock (`now=`) so it no longer depends on real time.
+
 ### Docs: technical-debt numbering (2026-12-16, branch docs/td-1132)
 
 - docs: TD-1116 fixed; TD-1132 to TD-1158 logged (part 2.1 leftovers, 16 Dec phone-check findings)
