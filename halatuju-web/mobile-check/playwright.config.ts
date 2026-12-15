@@ -13,9 +13,11 @@
  * do not run `next build` in this folder while it is up, and stop a second `next dev` in the same
  * folder first — two servers sharing `.next/` corrupt each other's output.
  */
+import * as fs from 'fs'
 import * as path from 'path'
 import { defineConfig } from '@playwright/test'
 import { BASE, isLocal, OUTPUT_DIR, WEB_ROOT } from './targets'
+import { dummySupabaseEnv } from './supabaseEnv'
 
 const port = new URL(BASE).port || '80'
 
@@ -47,7 +49,8 @@ export default defineConfig({
       // server on it is THIS worktree's (sandbox on), opt in with MOBILE_REUSE_SERVER=1.
       reuseExistingServer: process.env.MOBILE_REUSE_SERVER === '1',
       timeout: 240_000,
-      env: { NEXT_PUBLIC_SANDBOX: '1' },
+      // Existence only, never read (supabaseEnv.ts says why the dummies are guarded).
+      env: { NEXT_PUBLIC_SANDBOX: '1', ...dummySupabaseEnv(process.env, fs.existsSync(path.join(WEB_ROOT, '.env.local'))) },
       stdout: 'ignore',
       stderr: 'pipe',
     }

@@ -246,6 +246,17 @@ export function landedProblem(landed: string, target: Pick<Target, 'url' | 'fina
   return null
 }
 
+/**
+ * TD-450 batch 18. Why a page cannot be measured because Next fell back to its error shell
+ * (`<html id="__next_error__">`, no `lang`), or null if it did not. `htmlId` is the `<html>` element's id.
+ * The usual cause is a client crash on mount, so the page errors are named too.
+ */
+export function errorShellProblem(htmlId: string | null | undefined, url: string, pageErrors: string[] = []): string | null {
+  if (htmlId !== '__next_error__') return null
+  const why = pageErrors.length > 0 ? ` Page error(s): ${pageErrors.join(' | ')}` : ' No page error was captured.'
+  return `mobile-check: ${url} rendered Next's error shell (html#__next_error__, no lang), so no cell could be measured.${why}`
+}
+
 /** Every baseline key a full run can measure: each target at each width and language. */
 export function currentCellKeys(targets: Pick<Target, 'id'>[]): string[] {
   return targets.flatMap((t) => WIDTHS.flatMap((w) => LOCALES.map((l) => cellKey(t.id, w, l))))

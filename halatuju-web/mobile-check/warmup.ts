@@ -16,20 +16,22 @@
  * it (`pages.pw.ts` measureCell), waiting until the words have arrived and the network is quiet.
  *
  * Read-only like the spec: every non-GET request, Supabase auth and Turnstile are aborted. A page
- * that fails to load here is not an error — the measured visit will report it properly.
+ * that fails to load here is not an error (but one that renders Next's error shell stops the run) — the measured visit will report it properly.
  * Only a LOCAL base is warmed: a deployed site has nothing to compile.
  */
 import { chromium, type Browser } from '@playwright/test'
 import {
-  BASE, EXPECTED_LANG, isLocal, LOCALE_KEY, LOCALES, publicTargets, PUBLIC_BASE, sandboxTargets,
+  BASE, errorShellProblem, EXPECTED_LANG, isLocal, LOCALE_KEY, LOCALES, publicTargets, PUBLIC_BASE, sandboxTargets,
   type Locale,
 } from './targets'
 
 /** One serial pass over every URL in one language. English is the app's default: nothing is set. */
-async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise<void> {
+async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise<string | null> {
   // A context of its own: localStorage is kept per context, so one language never leaks into the next.
   const context = await browser.newContext()
   const page = await context.newPage()
+  let pageErrors: string[] = []
+  page.on('pageerror', (e) => { pageErrors.push(e.message) })
   await page.route('**/*', (route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -42,7 +44,9 @@ async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise
       try { window.localStorage.setItem(key, value) } catch { /* storage blocked: the measured visit reports it */ }
     }, [LOCALE_KEY, locale])
   }
+  let problem: string | null = null
   for (const url of urls) {
+    pageErrors = []
     try {
       await page.goto(url, { waitUntil: 'load', timeout: 180_000 })
       if (locale !== 'en') {
@@ -55,8 +59,15 @@ async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise
     } catch {
       // The measured visit reports a page that will not load; warming it is best effort.
     }
+    // TD-450 batch 18: a page that fell to Next's error shell (a client crash, e.g. no Supabase env)
+    // cannot be measured and would only fail every cell 30 s later. Stop here, with the reason.
+    // (A timeout above lands here too: the error shell has no lang, so the ms/ta wait never ends.)
+    const htmlId = await page.evaluate(() => document.documentElement.id).catch(() => null)
+    problem = errorShellProblem(htmlId, url, pageErrors)
+    if (problem) break
   }
   await context.close()
+  return problem
 }
 
 export default async function warmUp(): Promise<void> {
@@ -68,7 +79,13 @@ export default async function warmUp(): Promise<void> {
   const started = Date.now()
   const browser = await chromium.launch()
   // English first: it compiles every route. Then Malay and Tamil compile their message slices.
-  for (const locale of LOCALES) await warmIn(browser, urls, locale)
+  for (const locale of LOCALES) {
+    const problem = await warmIn(browser, urls, locale)
+    if (problem) {
+      await browser.close()
+      throw new Error(problem)
+    }
+  }
   await browser.close()
   console.log(`mobile-check: warmed ${urls.length} page(s) in ${LOCALES.length} languages in ${Math.round((Date.now() - started) / 1000)} s`)
 }

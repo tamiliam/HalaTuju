@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 18 (2026-12-15, branch td/batch-18, not live)
+
+- TD-450: mobile-check starts its dev server with dummy Supabase values when the tree has no `.env.local` and the variables are unset (`mobile-check/supabaseEnv.ts`, never overrides real values, never reads the file); the warm-up now stops with a clear message, plus any page error, when a page renders Next's error shell (`errorShellProblem` in `targets.ts`). Tests in `mobileCheckGuards.test.ts`. Test tooling only.
+
 ### Batch 17 (2026-12-15, branch td/batch-17, not live)
 
 - Docs: the three TD-NEW entries are numbered TD-1128 (was vircle-old-logs-ic-prefix), TD-1129 (was pdfium-missing-pages-keyerror) and TD-1130 (was pdfium-kill-booked-short).

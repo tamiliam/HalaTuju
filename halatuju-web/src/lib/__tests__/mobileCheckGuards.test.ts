@@ -2,7 +2,8 @@
  * TD-450 part b: the pure checks behind `npm run mobile-check` that decide whether a cell landed on the
  * page it asked for, and whether the baseline still matches the targets. No browser needed.
  */
-import { currentCellKeys, landedProblem, selectTargets, staleBaselineKeys, type Target } from '../../../mobile-check/targets'
+import { currentCellKeys, errorShellProblem, landedProblem, selectTargets, staleBaselineKeys, type Target } from '../../../mobile-check/targets'
+import { dummySupabaseEnv } from '../../../mobile-check/supabaseEnv'
 
 const target = { url: 'http://localhost:3100/login?next=/x', finalPath: '/' }
 
@@ -65,5 +66,48 @@ describe('selectTargets (MOBILE_ONLY)', () => {
 
   it('fails loudly on an unknown entry, naming it', () => {
     expect(() => selectTargets(all, '/about,/nope')).toThrow(/MOBILE_ONLY names no target for: \/nope/)
+  })
+})
+
+describe('dummySupabaseEnv (TD-450 batch 18)', () => {
+  it('sets both dummies when .env.local is absent and the vars are unset', () => {
+    expect(dummySupabaseEnv({}, false)).toEqual({
+      NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'mobile-check-dummy',
+    })
+  })
+
+  it('treats an empty value as unset', () => {
+    expect(Object.keys(dummySupabaseEnv({ NEXT_PUBLIC_SUPABASE_URL: '' }, false)).sort())
+      .toEqual(['NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_URL'])
+  })
+
+  it('sets nothing when .env.local is present', () => {
+    expect(dummySupabaseEnv({}, true)).toEqual({})
+  })
+
+  it('never overrides a value already in the environment', () => {
+    expect(dummySupabaseEnv({ NEXT_PUBLIC_SUPABASE_URL: 'https://real.invalid' }, false))
+      .toEqual({ NEXT_PUBLIC_SUPABASE_ANON_KEY: 'mobile-check-dummy' })
+    expect(dummySupabaseEnv({ NEXT_PUBLIC_SUPABASE_URL: 'a', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'b' }, false)).toEqual({})
+  })
+})
+
+describe('errorShellProblem (TD-450 batch 18)', () => {
+  it('accepts a normal page', () => {
+    expect(errorShellProblem('', 'http://localhost:3100/about')).toBeNull()
+    expect(errorShellProblem(null, 'http://localhost:3100/about')).toBeNull()
+    expect(errorShellProblem(undefined, 'http://localhost:3100/about')).toBeNull()
+  })
+
+  it('refuses the Next error shell and names the page errors', () => {
+    const msg = errorShellProblem('__next_error__', 'http://localhost:3100/about', ['Supabase credentials not configured'])
+    expect(msg).toMatch(/error shell/)
+    expect(msg).toMatch(/http:\/\/localhost:3100\/about/)
+    expect(msg).toMatch(/Supabase credentials not configured/)
+  })
+
+  it('says so when no page error was captured', () => {
+    expect(errorShellProblem('__next_error__', 'http://localhost:3100/about')).toMatch(/No page error was captured/)
   })
 })
