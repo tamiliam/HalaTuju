@@ -306,10 +306,15 @@ class TestCaseCStrDeclaredButNotOnFile(_Cases):
 
 #: Another family's certificate: the child, the mother and the father are all strangers (made up).
 STRANGER_PAPER = {'bc_child_dob': '12 March 1980', 'bc_child_name': 'ZAINAL BIN OMAR',
-                  'bc_child_nric': '800101-10-1111', 'bc_mother_name': OTHER, 'bc_mother_nric': OTHER_IC,
+                  'bc_child_nric': '000101-10-2222', 'bc_mother_name': OTHER, 'bc_mother_nric': OTHER_IC,
                   'bc_father_name': OTHER_MAN, 'bc_father_nric': OTHER_IC}
+#: The student's OWN certificate: the right child, mother and father (made up). For a one-name student
+#: the father's name can come only from the certificate (#55).
+OWN_PAPER = {'bc_child_name': STUDENT, 'bc_child_nric': STUDENT_IC, 'bc_mother_name': MOTHER,
+             'bc_mother_nric': MOTHER_IC, 'bc_father_name': FATHER, 'bc_father_nric': FATHER_IC}
+OWN_PAPER_ONE_NAME = dict(OWN_PAPER, bc_child_name=ONE_NAME)
 PEOPLE = {'mother': (MOTHER, MOTHER_IC), 'father': (FATHER, FATHER_IC)}
-API = '/api/v1/scholarship/'
+API ='/api/v1/scholarship/'
 CONFIRMATION = "We've received your completed B40 application"
 
 #: The four households measured. ``str_of``: whose STR is on file (None: no STR).
@@ -335,6 +340,24 @@ WANT = {
     'salary_both': dict(_NO_FATHER_STR, advice={'father': '', 'mother': UNREAD}, route='salary',
                         verdict=('gap', ['earner_ic_present', 'income_proof_present'], ['birth_cert_not_genuine'])),
 }
+#: The relationship chips each household shows with a refused paper (the certificate's rows are all red,
+#: the father of a full-name student is green by his child's name). The same before and after Submit.
+_CERT_RED_STR = [('father', 'not'), ('mother', 'not')]
+CHIP = {
+    'father_str': {'certificate': _CERT_RED_STR, 'father': [('', 'verified')], 'mother': []},
+    'mother_str': {'certificate': _CERT_RED_STR[::-1], 'father': [('', 'verified')], 'mother': []},
+    'salary_mother': {'certificate': [('mother', 'not')], 'father': [], 'mother': []},
+    'salary_both': {'certificate': [('mother', 'not')], 'father': [], 'mother': []},
+}
+#: The papers Submit waits on (``consent_blocking_slots``): none once the card is green or the case is
+#: submitted; otherwise the certificate, the mother's IC and her income proof.
+NO_SLOTS = [[], []]
+_HELD = ["('birth_certificate', '', '')", "('parent_ic', 'mother', '')"]
+BLOCKED_SLOTS = {
+    'mother_str': [_HELD + ["('str', '', '')", "('str', 'mother', '')"], []],
+    'salary_mother': [_HELD + ["('salary_slip', 'mother', '')"], []],
+    'salary_both': [_HELD + ["('salary_slip', 'mother', '')"], []],
+}
 
 
 def _income_asks(app):
@@ -345,7 +368,8 @@ def _income_asks(app):
 @override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET, CHECK2_STUDENT_QUERIES_ENABLED=True,
                    VIRCLE_SETUP_ENABLED=True, ROOT_URLCONF='halatuju.urls',
                    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
-class TestARefusedStrangersPaper(TestCase):
+class _RefusedPaper(TestCase):
+    """The households above, made through the real Submit path; no tests of its own."""
 
     @classmethod
     def setUpTestData(cls):
@@ -361,12 +385,12 @@ class TestARefusedStrangersPaper(TestCase):
         mail.outbox.clear()
         self._ids = itertools.count(1)
 
-    def _app(self, shape, stage, *, authenticity=WRONG):
+    def _app(self, shape, stage, *, authenticity=WRONG, student=STUDENT, paper=STRANGER_PAPER):
         s = SHAPES[shape]
         works = s['slips'][0] if s['slips'] else 'mother'
         app = make_application(
             stage, cohort=self.cohort,
-            student=make_shortlistable_student(name=STUDENT, nric=STUDENT_IC,
+            student=make_shortlistable_student(name=student, nric=STUDENT_IC,
                                                supabase_user_id=f'td1053-{shape}-{next(self._ids)}'),
             income_route=s['route'], income_earner=s['earner'], income_working_members=s['members'],
             father_name=FATHER, mother_name=MOTHER, other_family_members=[], siblings_in_school=0,
@@ -377,7 +401,7 @@ class TestARefusedStrangersPaper(TestCase):
         FundingNeed.objects.create(application=app, categories=['living'], programme_months=36)
         for m in ('father', 'mother'):
             _doc(app, 'parent_ic', m, name=PEOPLE[m][0], nric=PEOPLE[m][1])
-        bc = _doc(app, 'birth_certificate', authenticity=authenticity, fields=STRANGER_PAPER)
+        bc = _doc(app, 'birth_certificate', authenticity=authenticity, fields=paper)
         vf = dict(bc.vision_fields, authenticity={'status': authenticity, 'score': 0.318, 'title_found': True})
         ApplicantDocument.objects.filter(pk=bc.pk).update(vision_fields=vf)
         if s['str_of']:
@@ -390,11 +414,13 @@ class TestARefusedStrangersPaper(TestCase):
         ApplicantDocument.objects.filter(application=app).update(vision_fields_run_at=timezone.now())
         return app
 
-    def _pin_record(self, app, shape, *, blockers, asks):
+    def _pin(self, app, want):
         got = record(ScholarshipApplication.objects.get(pk=app.pk))
-        want = dict(WANT[shape], blockers=blockers, asks=asks)
         got['asks'] = [a for a in got['asks'] if a[0].startswith(('income_', 'birth_cert_', 'earner_'))]
         self.assertEqual({k: got[k] for k in want}, want)
+
+    def _pin_record(self, app, shape, *, blockers, asks, slots):
+        self._pin(app, dict(WANT[shape], chip=CHIP[shape], blockers=blockers, asks=asks, slots=slots))
 
     def _pin_staff_view(self, app):
         """The officer's case page: the certificate is fully red as not a birth certificate, and the staff
@@ -419,17 +445,20 @@ class TestARefusedStrangersPaper(TestCase):
         r = c.post(f'{API}applications/{app.pk}/confirm/', {}, format='json')
         return r.status_code, None
 
+
+class TestARefusedStrangersPaper(_RefusedPaper):
+
     def test_before_and_after_submit_with_the_fathers_str(self):
         # His STR proves the household: the card is green (certain, 0 points) before and after Submit, the
         # student can submit, and the only mail is the confirmation.
         app = self._app('father_str', 'shortlisted')
-        self._pin_record(app, 'father_str', blockers=[], asks=[])
+        self._pin_record(app, 'father_str', blockers=[], asks=[], slots=NO_SLOTS)
         self.assertEqual(self._submit(app), (200, None))
         app.refresh_from_db()
         self.assertEqual(app.status, 'profile_complete')
         self.assertEqual([m.subject for m in mail.outbox], [CONFIRMATION])
         self.assertIsNone(app.query_raised_notified_at)
-        self._pin_record(app, 'father_str', blockers=[], asks=[])
+        self._pin_record(app, 'father_str', blockers=[], asks=[], slots=NO_SLOTS)
         self.assertEqual(_income_asks(app), [])
         self._pin_staff_view(app)
 
@@ -439,7 +468,8 @@ class TestARefusedStrangersPaper(TestCase):
             with self.subTest(shape=shape):
                 mail.outbox.clear()
                 app = self._app(shape, 'shortlisted')
-                self._pin_record(app, shape, blockers=['income_unverifiable'], asks=[])
+                self._pin_record(app, shape, blockers=['income_unverifiable'], asks=[],
+                                 slots=BLOCKED_SLOTS[shape])
                 self.assertEqual(self._submit(app),
                                  (400, {'blockers': ['income_unverifiable'], 'error': 'consent_not_ready'}))
                 app.refresh_from_db()
@@ -454,7 +484,7 @@ class TestARefusedStrangersPaper(TestCase):
             with self.subTest(shape=shape):
                 mail.outbox.clear()
                 app = self._app(shape, 'profile_complete')
-                self._pin_record(app, shape, blockers=[], asks=[NOT_GENUINE])
+                self._pin_record(app, shape, blockers=[], asks=[NOT_GENUINE], slots=NO_SLOTS)
                 app.refresh_from_db()
                 self.assertEqual(mail.outbox, [])
                 self.assertIsNone(app.query_raised_notified_at)
@@ -469,3 +499,60 @@ class TestARefusedStrangersPaper(TestCase):
                                                        household_member='mother')
                     self.assertEqual(student_income_ic_check(ic)['name_status'], 'mismatch')
                     self.assertEqual(income_cluster_advice(app, 'mother'), 'income_relationship_mismatch')
+
+
+# ── The student's OWN names on a refused paper (review round 1, 15 Dec 2026) ─────────────────────────
+# The stricter side of t1: a refused paper proves nothing, even when its names are right. The student is
+# asked for the whole page.
+
+#: A one-name student, the father's STR, the own certificate refused. Before Submit the father's link
+#: cannot be made (his name is only on the certificate): his chip is grey, the card stays green on his
+#: STR. After Submit the officer's birth_cert_not_genuine item opens and the card drops to Can't verify.
+ONE_NAME_REFUSED = dict(link={'father': 'unknown', 'mother': 'pending'}, advice={'father': '', 'mother': UNREAD},
+                        route='str', slots=NO_SLOTS, blockers=[])
+#: The same household with the same certificate accepted (unscored): both links green, verified.
+ONE_NAME_ACCEPTED = dict(link={'father': 'match', 'mother': 'match'}, card=('certain', 0), route='str',
+                         chip={'certificate': [('father', 'verified'), ('mother', 'verified')],
+                               'father': [], 'mother': []},
+                         verdict=('verified', ['earner_ic_present', 'relationship_confirmed', 'str_verified'], []),
+                         blockers=[], asks=[], slots=NO_SLOTS)
+
+
+class TestOwnNamesOnARefusedPaper(_RefusedPaper):
+
+    def test_full_name_student_the_paper_changes_nothing(self):
+        # The mother's link is grey (pending); the card, the verdict, the chips, the blockers and the asks
+        # are exactly those of a stranger's refused paper, i.e. those of a household whose certificate
+        # has no effect.
+        for shape in SHAPES:
+            blocked = shape != 'father_str'
+            for stage, blockers, asks, slots in (
+                    ('shortlisted', ['income_unverifiable'] if blocked else [], [],
+                     BLOCKED_SLOTS[shape] if blocked else NO_SLOTS),
+                    ('profile_complete', [], [NOT_GENUINE] if blocked else [], NO_SLOTS)):
+                with self.subTest(shape=shape, stage=stage):
+                    app = self._app(shape, stage, paper=OWN_PAPER)
+                    self._pin_record(app, shape, blockers=blockers, asks=asks, slots=slots)
+                    self.assertEqual(record(app)['link']['mother'], 'pending')
+
+    def test_one_name_student_fathers_str_before_and_after_submit(self):
+        app = self._app('father_str', 'shortlisted', student=ONE_NAME, paper=OWN_PAPER_ONE_NAME)
+        self._pin(app, dict(ONE_NAME_REFUSED, card=('certain', 0), asks=[],
+                            chip={'certificate': _CERT_RED_STR, 'father': [('', 'unknown')], 'mother': []},
+                            verdict=('verified', ['earner_ic_present', 'str_verified'], [])))
+        self.assertEqual(self._submit(app), (200, None))
+        app.refresh_from_db()
+        self.assertEqual(app.status, 'profile_complete')
+        self.assertEqual([m.subject for m in mail.outbox], [CONFIRMATION])
+        self._pin(app, dict(ONE_NAME_REFUSED, card=('unverifiable', 6), asks=[NOT_GENUINE],
+                            chip={'certificate': _CERT_RED_STR, 'father': [('', 'not')], 'mother': []},
+                            verdict=('gap', ['earner_ic_present', 'str_verified'], ['birth_cert_not_genuine'])))
+        self._pin_staff_view(app)
+
+    def test_one_name_student_fathers_str_with_the_paper_accepted(self):
+        # The contrast: the same certificate, unscored, proves both links before and after Submit.
+        app = self._app('father_str', 'shortlisted', student=ONE_NAME, paper=OWN_PAPER_ONE_NAME,
+                        authenticity=None)
+        self._pin(app, ONE_NAME_ACCEPTED)
+        self.assertEqual(self._submit(app), (200, None))
+        self._pin(app, ONE_NAME_ACCEPTED)
