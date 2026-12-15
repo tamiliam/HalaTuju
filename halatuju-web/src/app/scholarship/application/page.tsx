@@ -13,6 +13,7 @@ import ActionCentre from '@/components/LazyActionCentre'
 import { showsActionCentre, isFundedStatus } from '@/lib/scholarship'
 import { applicationScreen } from '@/lib/applicationScreen'
 import InterviewBookingPanel from '@/components/scholarship/LazyInterviewBookingPanel'
+import LazyApplicationNotices from '@/components/scholarship/LazyApplicationNotices'   // signed-out, several and received cards: one chunk (page weight)
 import AwardPanels from '@/components/scholarship/LazyApplicationAwardPanels'
 import AppHeader from '@/components/AppHeader'
 import AppFooter from '@/components/AppFooter'
@@ -169,16 +170,7 @@ export default function ScholarshipApplicationPage() {
   // Signed out: say so, with the apply page's own Google button. `showAuthGate('application')` returns
   // her HERE after sign-in (a fixed path in AuthGateModal and /auth/callback, nothing taken from the URL).
   if (out) {
-    return wrap(
-      <div className={PHONE_SECTION} data-testid="application-signin">
-        <h2 className="mb-2 font-semibold text-ground-900">{t('scholarship.application.signInTitle')}</h2>
-        <p className="text-ground-600 text-sm mb-4">{t('scholarship.application.signInBody')}</p>
-        <button onClick={() => showAuthGate('application')} className="btn-primary w-full flex items-center justify-center gap-2">
-          <svg className="w-5 h-5" viewBox="0 0 24 24"><path fill="currentColor" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.46-1.64 4.28-5.27 4.28-3.17 0-5.76-2.62-5.76-5.85s2.59-5.85 5.76-5.85c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.46 3.6 14.43 2.7 12.17 2.7 6.91 2.7 2.7 6.91 2.7 12.45s4.21 9.75 9.47 9.75c5.47 0 9.09-3.84 9.09-9.26 0-.62-.07-1.1-.16-1.84z"/></svg>
-          {t('scholarship.apply.signInButton')}
-        </button>
-      </div>
-    )
+    return wrap(<LazyApplicationNotices kind="signin" onSignIn={() => showAuthGate('application')} />)
   }
 
   if (status === 'loading' || loading) {
@@ -190,16 +182,7 @@ export default function ScholarshipApplicationPage() {
   // instead. The chooser is M4 of the multi-programme roadmap; until then this is honest rather
   // than convenient, and it is unreachable while one programme runs.
   if (!app && severalCount > 1) {
-    return wrap(
-      <div className={`${PHONE_SECTION} text-center`}>
-        <p className="mb-2 font-semibold text-ground-900">
-          {t('scholarship.application.multiple.title')}
-        </p>
-        <p className="text-ground-700">
-          {t('scholarship.application.multiple.body', { count: String(severalCount) })}
-        </p>
-      </div>
-    )
+    return wrap(<LazyApplicationNotices kind="several" count={severalCount} />)
   }
 
   // Only finished applications (rejected / withdrawn / closed …), none live or submitted. Neutral on
@@ -295,31 +278,7 @@ export default function ScholarshipApplicationPage() {
   // "What happens next" lives HERE (post-submit), where it actually applies.
   return wrap(
     <>
-      <div className="rounded-2xl border border-positive-200 bg-positive-50 p-6">
-        <h2 className="mb-2 font-semibold text-ground-900">{t('scholarship.application.receivedTitle')}</h2>
-        <p className="text-ground-700">{t('scholarship.application.receivedBody')}</p>
-      </div>
-      <div className={`mt-6 ${PHONE_SECTION}`}>
-        <h3 className="mb-3 font-semibold text-ground-900">{t('scholarship.nextSteps.whatNext.title')}</h3>
-        <ol className="space-y-3">
-          {['step1', 'step2', 'step3', 'step4'].map((s, i) => (
-            <li key={s} className="flex gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-100 text-primary-700 text-xs font-semibold">
-                {i + 1}
-              </span>
-              <span className="text-sm text-ground-700">{t(`scholarship.nextSteps.whatNext.${s}`)}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-4 flex items-start gap-2 rounded-lg bg-primary-50 p-3">
-          <span className="shrink-0 text-primary-600" aria-hidden>✉️</span>
-          <p className="text-sm text-ground-700">
-            {t('scholarship.nextSteps.whatNext.emailNote', {
-              email: app.notify_email || t('scholarship.nextSteps.whatNext.yourEmail'),
-            })}
-          </p>
-        </div>
-      </div>
+      <LazyApplicationNotices kind="received" email={app.notify_email || ''} />
       {/* email note suppressed here — the box above already states the address + spam */}
       {nav({ email: false })}
     </>

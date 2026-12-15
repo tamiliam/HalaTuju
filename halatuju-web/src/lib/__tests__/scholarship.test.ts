@@ -2,7 +2,6 @@ import {
   countAGrades,
   profileToApplyDefaults,
   profileAcademicSummary,
-  buildApplicationPayload,
   applyFormError,
   declarationNameMismatch,
   formatNric,
@@ -33,6 +32,7 @@ import {
   liveApplications,
   LIVE_APPLICATION_STATES,
 } from '@/lib/scholarship'
+import { buildApplicationPayload } from '@/lib/applyPayload'
 import { emptyDetailsForm, applicationToDetailsForm, buildDetailsPayload } from '@/lib/scholarshipDetails'
 import {
   documentRequirement,
