@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - Docs: the three TD-NEW entries are numbered TD-1128 (was vircle-old-logs-ic-prefix), TD-1129 (was pdfium-missing-pages-keyerror) and TD-1130 (was pdfium-kill-booked-short).
 - TD-450 part b: mobile-check checks the landed address (origin and path, after the page settles) and HTTP status of each cell, and has a test that the baseline holds no cell for a removed target; pure logic in `mobile-check/targets.ts`, tests in `mobileCheckGuards.test.ts`. A real run was blocked (see the TD-450 note); the entry stays open.
 - mobile-check: new `MOBILE_ONLY` (comma list of target ids or paths) limits both the warm-up and the cells for a short run; unset behaves as before; an unknown entry stops the run; the stale-baseline test always judges the full list. Tests in `mobileCheckGuards.test.ts`.
+- TD-450 part b review: 12 stale `sandbox:m8-my-student(s)` cells pruned from the mobile-check baseline (pages removed in 2497c2a52).
 
 ### Batch 16 (2026-12-15, branch td/batch-16, not live)
 

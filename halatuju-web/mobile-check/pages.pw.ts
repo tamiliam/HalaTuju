@@ -238,8 +238,8 @@ for (const target of targets) {
 }
 
 // TD-450 part b: a baseline cell no target produces any more (a page removed or renamed) would stop being
-// checked without a word. It needs no browser. Fix: remove the page's cells from baseline.json in the same
-// commit as the change that removed the page (the one case the "never edit by hand" note allows).
+// checked without a word. It needs no browser. Fix: prune the stale cells in the same
+// commit that removes the page.
 test('the baseline holds no cell for a target that no longer exists', () => {
   const stale = staleBaselineKeys(Object.keys(BASELINE.cells), allTargets(), SANDBOX_ON)
   expect(stale, `baseline.json holds ${stale.length} cell(s) no target produces:\n  ${stale.join('\n  ')}`).toEqual([])

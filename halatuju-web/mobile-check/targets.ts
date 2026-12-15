@@ -263,7 +263,8 @@ export function staleBaselineKeys(baselineKeys: string[], targets: Pick<Target, 
 
 /**
  * `MOBILE_ONLY`: the targets named by a comma list of ids or paths, in their usual order. Unset or
- * blank returns `all` untouched. An entry matching no target throws.
+ * blank returns `all` untouched. An entry matching no target throws. Matching is by id or END path,
+ * so MOBILE_ONLY=/ also picks /login (it ends on /) and /search also picks /stpm/search.
  */
 export function selectTargets(all: Target[], only: string | undefined): Target[] {
   const wanted = (only ?? '').split(',').map((e) => e.trim()).filter(Boolean)
