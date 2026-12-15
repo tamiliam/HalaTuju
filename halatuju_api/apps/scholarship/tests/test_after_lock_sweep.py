@@ -17,7 +17,7 @@ from apps.scholarship.tests import test_after_lock_ic as ic
 from apps.scholarship.tests import test_ic_busy_end_to_end as walk
 from apps.scholarship.tests.test_after_lock_order import DOWN, RIGHT, SOURCES, WRONG, Base, _fresh
 from apps.scholarship.tests.test_ask_open_no_refiling import (
-    FATHER, FATHER_NRIC, MATCH, MOTHER, MOTHER_NRIC, OCR, _epf)
+    FATHER, FATHER_NRIC, MATCH, MOTHER, MOTHER_NRIC, OCR, _epf, _lock_now)
 from apps.scholarship.tests.test_reslot_income_doc import _EPF_TEXT
 from apps.scholarship.upload_read import judge_reread_copy
 
@@ -143,6 +143,44 @@ class PayslipHeldOnOurOutage(Base):
         self.assertEqual((doc.doc_type, doc.read_plan.get(MOVED), _verdict(held)), ('epf', True, 'unreadable'))
         self.assertEqual((self._live_ids(app, 'epf'), self._status(ask), self._attempts(ask)), ([], 'open', 1))
 
+    def test_an_epf_moved_before_the_lock_stays_an_epf_when_read_after_it(self):
+        """Review round 2 (F1), lead ruling: a move decided before the lock stands. An EPF sent in his payslip slot
+        before the lock is filed as his EPF and held on our outage (his older EPF keeps the place). The sweep reads it
+        after the lock, when no ask is open for it (none was, or the proof ask closed since): it stays an EPF, is not
+        marked as read as another type, and is judged as his EPF, so it goes live. Before, it went back to the payslip
+        slot and was held as a wrong paper."""
+        for label, with_ask in (('no ask', False), ('the proof ask closed since', True)):
+            with self.subTest(label):
+                app, client = self._household('interviewing')
+                ask = self._proof_ask(app) if with_ask else None
+                old = self._live(app, 'epf', 'father', _epf(FATHER, FATHER_NRIC), request_code='officer_3')
+                held, _ = self._send(app, client, 'salary_slip', 'father', '', DOWN, text=_EPF_TEXT)
+                doc = _fresh(held)
+                self.assertEqual((doc.doc_type, doc.superseded_by_id), ('epf', old.pk))
+                if ask is not None:
+                    type(ask).objects.filter(pk=ask.pk).update(status='resolved')
+                _lock_now(app)()
+                self.assertIn(held.pk, self._hourly({held.pk: _epf(FATHER, FATHER_NRIC)}))
+                self._sync(app)
+                doc = _fresh(held)
+                self.assertEqual((doc.doc_type, READ_AS in doc.read_plan), ('epf', False))
+                self.assertEqual(self._live_ids(app, 'epf'), [held.pk])
+
+    def test_a_failed_read_never_sends_a_moved_epf_back(self):
+        """Review round 2 (F2): the lock fell while the paper's first read was under way, after the move. A read that
+        fails on our side decides nothing, so the move is not undone and the paper is not marked as read as another
+        type: it stays held as 'pending' and the sweep reads it again next hour. Before, the failed read sent it back
+        to the payslip slot and stamped it 'mismatch', and the sweep (which takes only 'pending') never read it again."""
+        app, client = self._household('interviewing')
+        held, _ = self._send(app, client, 'salary_slip', 'father', '', DOWN, text=_EPF_TEXT, crash=MATCH,
+                             between=lambda _doc: _lock_now(app)())
+        for hour in (1, 2, 3):
+            doc = _fresh(held)
+            self.assertEqual((doc.doc_type, READ_AS in doc.read_plan, _verdict(held)), ('epf', False, 'pending'),
+                             f'hour {hour}')
+            self.assertIn(held.pk, self._hourly({held.pk: DOWN}))
+        self.assertEqual(self._live_ids(app, 'epf'), [])
+
     def test_it_never_takes_the_place_of_an_earlier_pick(self):
         app, ask, held = self._held()
         live = self._live(app, 'salary_slip', 'mother', DOWN)       # a live paper our outage left unread
@@ -170,11 +208,13 @@ class HeldWithAKeeper(Base):
                                  ('resolved', 'ok') if what == 'right' else ('open', 'mismatch'))
 
 
-class CardHeldWithAKeeper(ic.Base):
+class _Cards(ic.Base):
     def _tries(self):
         self.ask.refresh_from_db()
         return (self.ask.params or {}).get('attempts', 0)
 
+
+class CardHeldWithAKeeper(_Cards):
     def test_a_strangers_card_read_late_is_held_and_counts_one_try(self):
         """D2b, lead ruling S3 (review round 1): the card stays out and its stamp now says mismatch. It counts one try,
         as ``judge`` counts a card read as another person's when it is read at once."""
@@ -197,6 +237,19 @@ class CardHeldWithAKeeper(ic.Base):
         self.assertEqual(self._state({'good': self.good, 'new': self.new}), ic.HELD)
         self.assertEqual(self._tries(), 1)
 
+    def test_a_rerun_that_finds_the_renderer_busy_never_lets_the_try_count_again(self):
+        """Review round 2 (F3): the try is marked as counted on the paper, not read from its old verdict. A staff
+        Re-run that finds our renderer busy stamps the card 'pending' again; the next sweep reads the stranger again
+        and counts no second try."""
+        self.assertEqual(self._go(walk.BUSY, walk.HERS), ic.HELD)
+        self._sweep(ic.STRANGER)
+        self.assertEqual(self._tries(), 1)
+        self._rerun(self.new, walk.BUSY)
+        self.assertEqual(_verdict(self.new), 'pending')
+        self._sweep(ic.STRANGER)
+        self.assertEqual(self._state({'good': self.good, 'new': self.new}), ic.HELD)
+        self.assertEqual((_verdict(self.new), self._tries()), ('mismatch', 1))
+
     def test_a_late_card_that_counts_no_try(self):
         """Lead ruling S3: still busy (pending) and her own card read late count no try."""
         for what, late in (('still busy', walk.BUSY), ('her own card', walk.HERS)):
@@ -205,6 +258,22 @@ class CardHeldWithAKeeper(ic.Base):
                 self.assertEqual(self._go(walk.BUSY, walk.HERS), ic.HELD)
                 self._sweep(late)
                 self.assertEqual(self._tries(), 0)
+
+
+class AnUnreadableLateCard(_Cards):
+    """Review round 2 (F4), lead ruling: the two late-card paths differ on purpose. With a keeper (a good card on
+    file) an unreadable late copy harms nothing: no try. In an empty place it leaves the ask unmet: one try, as an
+    upload would count."""
+
+    def test_with_a_keeper_no_try_in_an_empty_place_one_try(self):
+        for what, good, tries in (('a good card on file', walk.HERS, 0), ('an empty place', None, 1)):
+            with self.subTest(what):
+                self._wipe()
+                self._go(walk.BUSY, good)
+                self.assertEqual(self._tries(), 0)
+                self._sweep(ic.R('', ''))
+                self.assertEqual((_verdict(self.new), self._tries()), ('unreadable', tries))
+                self.assertEqual(self._state({'good': self.good, 'new': self.new})[1], 'open')
 
 
 class CardHeldInAnEmptyPlace(ic.Base):
