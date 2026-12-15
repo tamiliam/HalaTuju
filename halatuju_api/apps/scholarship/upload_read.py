@@ -310,6 +310,10 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
             from django.utils import timezone as _tz2
             ApplicantDocument.objects.filter(id__in=prior).update(
                 superseded_at=_tz2.now(), superseded_by=doc)
+    # After the interview lock the paper is judged once, here, while its ask is still open and before anything
+    # reads the answer (``refile_lock.stamp``). Before the lock nothing is written.
+    if staged:
+        refile_lock.stamp(doc)
     # JUDGE → PROMOTE (owner 2026-07-09): the staged doc has now been read. Decide whether it takes
     # the prime slot. USABLE = doc_match_verdict 'ok' (not-fake ∧ right-type ∧ readable ∧ right-
     # person); promote iff it is at least as good as the existing live doc (promotion.should_promote
