@@ -208,7 +208,9 @@ class TestHeldForOurTeam(TestCase):
         k = org_config.value(app.owning_organisation, 'doc_stage_max_attempts')
         item = _item(app, 'system', 'ic_unreadable', 'doc', 'ic')
         ResolutionItem.objects.filter(pk=item.pk).update(params={'attempts': k})
-        _flag_needs_officer_eye(app, SimpleNamespace(doc_type='ic', id=0))
+        # The fields of a real upload the writer reads since audit fix 2.1a (the lock, the member, the read plan).
+        _flag_needs_officer_eye(app, SimpleNamespace(doc_type='ic', id=0, application_id=app.pk,
+                                                     household_member='', read_plan={}))
         item.refresh_from_db()
         self.assertIs(item.params.get('needs_officer_eye'), True)   # the real key, JSON true
         return item

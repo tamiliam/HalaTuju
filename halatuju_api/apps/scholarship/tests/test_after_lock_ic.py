@@ -14,8 +14,8 @@ STRANGER = R('LETCHUMI A/P GOPAL', '000101-14-6004')
 GUARDIAN, SISTER, BROTHER = 'MUNIANDY A/L KRISHNAN', 'PRIYA A/P RAMAN', 'KUMAR A/L RAMAN'
 PEOPLE = {
     'mother': (walk.MOTHER, walk.MOTHER_NRIC), 'father': (walk.FATHER, walk.FATHER_NRIC),
-    'guardian': (GUARDIAN, '600101-14-5551'), 'sister': (SISTER, '990101-14-5552'),
-    'brother': (BROTHER, '980101-14-5553'),
+    'guardian': (GUARDIAN, '000101-14-7551'), 'sister': (SISTER, '030303-14-7552'),
+    'brother': (BROTHER, '030303-14-7663'),
 }
 HELD, REPLACED = (['good'], 'open'), (['new'], 'resolved')
 
@@ -106,7 +106,7 @@ class T1People(Base):
 
     def test_a_guardian_the_student_is_named_after(self):
         """The wrong sister's card: she shares the father's name with the right one."""
-        self.assertEqual(self._go(R('PRIYANKA A/P RAMAN', '970101-14-5554'), R(*PEOPLE['sister']), 'sister'), HELD)
+        self.assertEqual(self._go(R('PRIYANKA A/P RAMAN', '030303-14-7774'), R(*PEOPLE['sister']), 'sister'), HELD)
 
 
 class T2Rerun(Base):
@@ -397,7 +397,7 @@ class T9SamePersonHeldForEver(Base):
         family member has, and another number): each is taken (201), held and counted as a try; after the try limit
         the ask is handed to an officer (needs_officer_eye) and is still open. A send after that is still taken and
         held; it is no longer counted, as the ask is with an officer."""
-        misfit = R('SUNDARI A/P VELU', '010101-14-5999')
+        misfit = R('SUNDARI A/P VELU', '000101-14-5999')
         limit = 3                               # doc_stage_max_attempts, the default
         self._go(misfit, walk.HERS)
         sends = [self.new]

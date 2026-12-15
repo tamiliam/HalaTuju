@@ -17,7 +17,7 @@ from apps.scholarship.tests.test_ask_open_no_refiling import (
     FATHER, FATHER_NRIC, MOTHER, MOTHER_NRIC, ProofAskBase, _epf, _slip)
 
 STRANGER, STRANGER_NRIC = 'Chong Wei Ming', '000101-08-5333'
-OTHER_NRIC = '010101-14-5999'                 # nothing like the father's number
+OTHER_NRIC = '000101-14-5999'                 # nothing like the father's number
 ONE_OFF = '030303-10-5117'
 BEFORE, AFTER = 'interviewing', 'awaiting_qc'
 

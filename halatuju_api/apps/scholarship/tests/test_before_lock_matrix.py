@@ -21,7 +21,7 @@ from apps.scholarship.tests.test_ask_open_no_refiling import (
 
 BEFORE = 'interviewing'
 STRANGER, STRANGER_NRIC = 'Chong Wei Ming', '000101-08-5333'
-OTHER_NRIC, ONE_OFF = '010101-14-5999', '030303-10-5117'
+OTHER_NRIC, ONE_OFF = '000101-14-5999', '030303-10-5117'
 BLURRY = {'fields': {}, 'student_verdict': 'unreadable', 'error': ''}
 R = walk._reads
 
@@ -162,8 +162,7 @@ class TestMoneyPapersBeforeTheLock(ProofAskBase):
         got = {key: self._run(*case) for key, case in _cases().items()}
         for key, value in got.items():
             print(f'ROW {key!r}: {value!r},')
-        if not TABLE:
-            self.skipTest('table not recorded yet: fill TABLE from the base run (2a)')
+        self.assertTrue(TABLE, 'table not recorded: fill TABLE from the base run (2a)')
         self.assertEqual({k: v for k, v in got.items() if TABLE.get(k) != v},
                          {k: TABLE.get(k) for k, v in got.items() if TABLE.get(k) != v})
 
@@ -179,8 +178,7 @@ class TestFamilyIcsBeforeTheLock(IcBase):
             got[key] = f'{state[0]} {_ask_state(self.ask)}'
         for key, value in got.items():
             print(f'ROW {key!r}: {value!r},')
-        if not TABLE:
-            self.skipTest('table not recorded yet: fill TABLE from the base run (2a)')
+        self.assertTrue(TABLE, 'table not recorded: fill TABLE from the base run (2a)')
         self.assertEqual({k: v for k, v in got.items() if TABLE.get(k) != v},
                          {k: TABLE.get(k) for k, v in got.items() if TABLE.get(k) != v})
 

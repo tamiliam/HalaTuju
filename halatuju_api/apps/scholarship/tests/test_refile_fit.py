@@ -11,12 +11,12 @@ from apps.scholarship import refile_lock
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.tests.factories import create_document, make_application, make_cohort, make_org, make_student
 
-STUDENT, STUDENT_NRIC = 'MEENA A/P RAVI', '050505-00-0002'
-FATHER, FATHER_NRIC = 'RAVI A/L KANNAN', '730303-00-0003'
-MOTHER, MOTHER_NRIC = 'SAROJA A/P MUTHU', '750505-00-0004'
-ONE_OFF = '750505-00-0005'            # her number with one digit misread
-STRANGER, STRANGER_NRIC = 'LALITHA A/P GOVIND', '700707-00-0007'
-GUARDIAN, GUARDIAN_NRIC = 'VIJAYA A/P SELVAM', '680808-00-0008'
+STUDENT, STUDENT_NRIC = 'MEENA A/P RAVI', '030303-00-0002'
+FATHER, FATHER_NRIC = 'RAVI A/L KANNAN', '000101-00-3003'
+MOTHER, MOTHER_NRIC = 'SAROJA A/P MUTHU', '000101-00-4004'
+ONE_OFF = '000101-00-4005'            # her number with one digit misread
+STRANGER, STRANGER_NRIC = 'LALITHA A/P GOVIND', '000101-00-7007'
+GUARDIAN, GUARDIAN_NRIC = 'VIJAYA A/P SELVAM', '000101-00-8008'
 MANGLED = 'XQZW BLORP'
 LIVE, OK = (True, 'ok'), 'ok'
 HELD = (False, 'mismatch')
@@ -120,7 +120,7 @@ class TestFitsPersonRows(_Case):
 
     def test_row_5_her_full_form_name_when_the_card_is_somebody_elses(self):
         self.card(STRANGER, STRANGER_NRIC)
-        self.assertTrue(self.fits(self.slip(), MOTHER, '760606-00-0006'))
+        self.assertTrue(self.fits(self.slip(), MOTHER, '000101-00-6006'))
 
     def test_row_6_her_full_form_name_and_no_number_on_a_paper_that_is_not_an_ic(self):
         self.card()
