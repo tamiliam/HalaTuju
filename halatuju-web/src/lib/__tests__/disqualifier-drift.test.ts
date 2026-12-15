@@ -44,8 +44,8 @@ describe('CONFIDENT_DISQUALIFIERS mirror', () => {
 // (an older api) keeps a subtitle, and there the confident disqualifier still leads.
 describe('Pathway row - the broken rule leads', () => {
   const note = (rules: string[]): AiCardNote => ({
-    card: 'pathway', band: 'ruleNotMet', points: 6, waiting: false, blocks: true, blockCode: 'pathway_rule_not_met',
-    found: [{ doc: 'offer_letter', track: 'offer', chip: 'pathway', state: 'red', reason: 'private', points: 6 }],
+    card: 'pathway', band: 'ruleNotMet', waiting: false, blocks: true, blockCode: 'pathway_rule_not_met',
+    found: [{ doc: 'offer_letter', track: 'offer', chip: 'pathway', state: 'red', reason: 'private' }],
     rules, kind: 'needed', needed: [{ doc: 'offer_letter', action: 'check' }],
   })
   test('#804: the start-year rule is the first thing the row says', () => {

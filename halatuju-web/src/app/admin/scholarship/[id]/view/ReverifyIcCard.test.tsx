@@ -5,7 +5,8 @@
  * "Re-verify IC" card to a QC holder, and its one button calls the existing verify-accept.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { ReverifyIcCard, needsIcReverify } from './ReverifyIcCard'
+import { ReverifyIcCard } from './ReverifyIcCard'
+import { needsIcReverify } from './needsIcReverify'
 import * as adminApi from '@/lib/admin-api'
 import type { AdminScholarshipDetail } from '@/lib/admin-api'
 

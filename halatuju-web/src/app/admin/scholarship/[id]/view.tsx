@@ -58,7 +58,8 @@ import { DocumentsDrawer } from './view/DocumentsDrawer'
 import { RateAndEstimate } from './view/RateAndEstimate'
 import { BlockersPanel } from './view/BlockersPanel'
 import { LazyQcPanel, qcShows } from './view/LazyQcPanel'   // chip S3 bundle trim
-import { LazyReverifyIcCard, needsIcReverify } from './view/LazyReverifyIcCard'   // TD-378, bundle trim
+import { LazyReverifyIcCard } from './view/LazyReverifyIcCard'   // TD-378, bundle trim
+import { needsIcReverify } from './view/needsIcReverify'   // TD-882
 import { LazyOrgRejectPanel, orgRejectShows } from './view/LazyOrgRejectPanel'   // first-load trim, 14 Dec
 import { AssignAndWitness } from './view/AssignAndWitness'
 import { LazyPreInterviewOption, LazyPreInterviewRecord } from './view/LazyPreInterview'   // request #75

@@ -276,9 +276,9 @@ export const sandboxConsentBlocked: ConsentStatus = {
   // Request #90 P2d2: a red Academic card blocks through its card code, and reads its note row.
   blockers: ['academic_unverifiable', 'income_proof_missing'],
   card_notes: [{
-    card: 'academic', band: 'unverifiable', points: 60, waiting: false, blocks: true,
+    card: 'academic', band: 'unverifiable', waiting: false, blocks: true,
     blockCode: 'academic_unverifiable', rules: [], kind: 'needed',
-    found: [{ doc: 'results_slip', track: 'spm_slip', chip: null, state: 'missing', reason: '', points: 60 }],
+    found: [{ doc: 'results_slip', track: 'spm_slip', chip: null, state: 'missing', reason: '' }],
     needed: [{ doc: 'results_slip', action: 'upload' }],
   }],
 }

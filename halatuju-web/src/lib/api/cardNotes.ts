@@ -14,8 +14,6 @@ export interface CardNoteFound {
   /** The chip key (type, name, ic_no, ic, subjects, results, kind, cgpa, pathway); null = the whole document. */
   chip: string | null
   state: 'amber' | 'red' | 'missing' | 'unreadable'
-  /** Officers only, served for the record: no screen shows it (the point system is internal). */
-  points?: number
   /** The chip's reason code ('' when none); 'unreadable' / 'not_readable' = it could not be read. */
   reason: string
   /** Income only: whose document it is (father, mother, guardian, brother, sister). */
@@ -34,7 +32,6 @@ export interface CardNote {
   card: 'identity' | 'academic' | 'pathway' | 'income'
   /** The card's band (a `FactBand` key). Officers only: a student's copy has none. */
   band?: string
-  points?: number | null
   /** A document on the card is still being read (display only, never a band). */
   waiting: boolean
   blocks: boolean

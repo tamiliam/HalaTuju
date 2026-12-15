@@ -10916,9 +10916,11 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-02 (income-train seam fix 52e1fdc7a, its narrow review).** Logged, not scheduled, unassigned. Three tests were already red at income-train head 7cc700c71, before the merge of live c5f17f85c: the A37 serializer pin (S2 added `weight`, 14bb81cd4), the Action Centre emitter guard (S1 step 0 moved the ask catalogue, 85493def9) and the ms/ta decline-reasons equality test (S1b r1, c277f57b2). So those sprints closed on targeted tests only. The seam fix made them green. **Fix (process):** an income sprint does not close until the full API suite and the web jest run are green on its head.
 
-### [TD-882] Circular import between the Re-verify IC card and its lazy wrapper; route at 0.013 kB headroom - low
+### [TD-882] Circular import between the Re-verify IC card and its lazy wrapper; route at 0.013 kB headroom - low - FIXED (2026-12-15)
 
 **Raised 2026-12-02 (income-train seam fix 52e1fdc7a, its narrow review).** Logged, not scheduled, unassigned. `ReverifyIcCard.tsx` (line ~19) imports `needsIcReverify` back from `LazyReverifyIcCard.tsx`, which imports the card. Harmless today (the wrapper is in the page's main bundle), but a loop. **Fix:** move `needsIcReverify` into a small file of its own. Also: `/admin/scholarship/[id]` first-load JS is 249.987 kB against the 250 kB ceiling (0.013 kB headroom), so the next small addition to that page goes over. No budget or ledger change, ever: the next change there must make the route lighter.
+
+**Fixed 2026-12-15 (batch 14), the loop only.** `needsIcReverify` (logic unchanged, byte for byte) moved out of `view/LazyReverifyIcCard.tsx` (was :20) into the new `view/needsIcReverify.ts`. `ReverifyIcCard.tsx` (was :19, with the :22 re-export) now imports it from there; `view.tsx:61-62` imports `LazyReverifyIcCard` from the wrapper and `needsIcReverify` from the new file; `ReverifyIcCard.test.tsx:8-9` imports it from the new file. The wrapper still holds its literal `import('./ReverifyIcCard')` (chunk name unchanged) and no longer imports anything but `lazySource`. `view.reverifyLazy.test.tsx` pin updated to the new path and a new case fails if the card imports the wrapper or the condition file imports either. **Not done:** the headroom note (first-load 249.987 kB against 250): the bundle gate is run by a separate helper; no budget or ledger change. The move costs /admin/scholarship/[id] 0.051 kB (247.922 -> 247.973, one small module, under the 250 kB line); putting the function in view/shared.tsx instead was tried and cost 0.669 kB (248.591), because a module shared with the lazy chunk can no longer be inlined, so it was not kept.
 
 ### [TD-INCOME-S1B] "I don't have this" on every document ask: what Sprint 1b leaves open - low
 
@@ -12056,9 +12058,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-letter-asks-bank-statement-on-file.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** The wording of a support-letter request names a bank statement the student has already given. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
-### [TD-1093] Dead `points` fields in lib/api/cardNotes.ts - low
+### [TD-1093] Dead `points` fields in lib/api/cardNotes.ts - low - FIXED (2026-12-15)
 
 (Was TD-NEW-cardnotes-dead-points-fields.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** `halatuju-web/src/lib/api/cardNotes.ts` carries `points` fields nothing reads. **Fix:** delete them. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+**Fixed 2026-12-15 (batch 14).** Read in code: no non-test code reads a note's `.points` (grep over `halatuju-web/src`, `sandbox`, `scripts`; the other `points` hits are SVG paths, `ScoreReason.points`, `checklists.tsx:120` `chk.points` of a different type). Deleted `points?: number` (was `cardNotes.ts:18`, with its "Officers only" comment) and `points?: number | null` (was `cardNotes.ts:37`) from `CardNoteFound` and `CardNote`; the API still serves them. `AiCardNote` is an alias of `CardNote`, so the typed test fixtures that passed `points` (VerificationVerdict.test.tsx, VerificationVerdict.income.test.tsx, incomeNoAmountWords.test.tsx, disqualifier-drift.test.ts, incomeNoteYear.test.ts, verdictTileHigherResults.test.ts, `sandbox/fixtures/scholarship.ts`) lost the key; no test logic changed.
 
 ### [TD-1094] Top course choices are still shown after the course is settled - low
 

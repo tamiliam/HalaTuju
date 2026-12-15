@@ -8,6 +8,11 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 14 (2026-12-15, branch td/batch-14, not live)
+
+- TD-1093: removed the dead `points` fields from `CardNoteFound` and `CardNote` (`lib/api/cardNotes.ts`); type-only, the API is untouched; typed test fixtures lost the key.
+- TD-882: `needsIcReverify` moved into `view/needsIcReverify.ts`, so the Re-verify IC card no longer imports its lazy wrapper (the import loop is gone; rule and chunk unchanged; new test pins it).
+
 ### Batch 13 (2026-12-15, branch td/batch-13, not live)
 
 - TD-932: a student whose save is refused because the family list is empty now sees `documentsTab.familyEmpty` (web-only detection: 400 on other_family_members and nothing parent or member in the form), not the generic error; the profile save toast is now the translated `scholarship.nextSteps.saveError`. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
