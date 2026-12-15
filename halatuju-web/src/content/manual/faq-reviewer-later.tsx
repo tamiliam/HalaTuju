@@ -123,8 +123,8 @@ export const REVIEWER_FAQ_LATER: QA[] = [
       a: <>A bill says little about need, so it is asked softly: &ldquo;Optional: only if you have one&rdquo;. The
         wording no longer claims we could not use a bill the student never sent. The student may tap <strong>I
         don&rsquo;t have this</strong> and give a reason. A bill left open, or declined, is never a gap against the
-        student; read the reason in <strong>Outstanding</strong> and judge it yourself. Because it is optional, an open
-        bill ask never holds the case on its own. A bill you ask for by hand does hold it, until the student answers or her answer window ends.</>,
+        student; read the reason in <strong>Outstanding</strong> and judge it yourself. An optional
+        bill ask never holds the case; a bill you ask for by hand holds it until the student answers or her answer window ends.</>,
     },
     {
       q: <>What if the student says they don&rsquo;t have it?</>,
@@ -144,8 +144,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         re-asks of a required document do not, because that document is required, not a bonus. Useful asks (an EPF statement, a newer payslip, a school-leaving certificate, a
         water or electricity bill) are worded &ldquo;Optional: only if you have one&rdquo;, come after, and are left out
         of her progress bar. Only a Useful ask carries the tag. She may decline it with <strong>I don&rsquo;t have
-        this</strong>, like any other. The tier changes wording, order and the wait only: no verdict, stage or score moves.
-        A Useful ask, or a system check she cannot act on, never holds the case; other asks hold it until she answers or her answer window ends.</>,
+        this</strong>, like any other. The tier changes wording, order and the wait: a Useful ask never holds the case; most do until she answers or her window ends. No verdict, stage or score moves.</>,
     },
     {
       q: <>What does &ldquo;Save verdict &amp; generate final profile&rdquo; do?</>,
