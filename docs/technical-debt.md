@@ -558,12 +558,12 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-856** - SupportingDocChip still web-computed, in the IncomeProofCard fallback and for any IC drawn by DocChecks - low
 - ~~**TD-857** - PISMP course match does not take the canonical specialism (TD-841 item 2) - accepted limit - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-864** - The opened document panel does not show the red "Not usable as income evidence" line - logged, not scheduled - low
-- **TD-869** - Log and response leaks of the exc_info / raw-error kind in apps other than courses - logged, not scheduled - low - FIXED (2026-12-15)
-- **TD-870** - Web tests on the born-2003 edge fail from 1 January 2027 - logged, not scheduled - high until live - FIXED (2026-12-14)
-- **TD-871** - Courses app log lines that name an email address - logged, not scheduled - low - FIXED (2026-12-15)
-- **TD-873** - Two sponsor-mail log lines still hold a traceback, one with the recipient address - low - FIXED (2026-12-15)
-- **TD-876** - API tests on the claim age edge fail from 1 January 2028 - logged, not scheduled - low - FIXED (2026-12-14)
-- **TD-877** - The too-young claim test really tests too-old - logged, not scheduled - low - FIXED (2026-12-14)
+- ~~**TD-869** - Log and response leaks of the exc_info / raw-error kind in apps other than courses - logged, not scheduled - low - FIXED (2026-12-15)~~
+- ~~**TD-870** - Web tests on the born-2003 edge fail from 1 January 2027 - logged, not scheduled - high until live - FIXED (2026-12-14)~~
+- ~~**TD-871** - Courses app log lines that name an email address - logged, not scheduled - low - FIXED (2026-12-15)~~
+- ~~**TD-873** - Two sponsor-mail log lines still hold a traceback, one with the recipient address - low - FIXED (2026-12-15)~~
+- ~~**TD-876** - API tests on the claim age edge fail from 1 January 2028 - logged, not scheduled - low - FIXED (2026-12-14)~~
+- ~~**TD-877** - The too-young claim test really tests too-old - logged, not scheduled - low - FIXED (2026-12-14)~~
 - **TD-878** - The a38 wrong-person offer IC comes from the same factory counter as the student - logged, not scheduled - low
 - **TD-879** - The nric_dob_agrees order cases need a third agreed fake - logged, not scheduled - low
 - ~~**TD-880** - The access audit no-leak assert checks a date part the IC no longer has - logged, not scheduled - low~~ **Closed per the body (index refreshed 2026-12-16).**
@@ -574,8 +574,8 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-890** - Further names in tracked files that may belong to real people, found during TD-887 - FIXED 2026-12-03 (current files only; git history NOT decided; see the "Fixed" and "On hold" lines below)
 - **TD-891** - Semester results: always read the later pages of a multi-page file - low
 - **TD-892** - ERROR log lines hold the error class name only, so Sentry gets no stack trace - low
-- **TD-893** - Two old log lines still write an address - low - FIXED (2026-12-15)
-- **TD-894** - notify_contact_submissions prints the text of a database error - low - FIXED (2026-12-15)
+- ~~**TD-893** - Two old log lines still write an address - low - FIXED (2026-12-15)~~
+- ~~**TD-894** - notify_contact_submissions prints the text of a database error - low - FIXED (2026-12-15)~~
 - **TD-895** - Old stored invitation send errors keep the raw provider text - low - part 2 DONE (2026-12-15), part 1 open
 - **TD-897** - TNB format A address: the last-postcode fallback can take extra lines - low
 - **TD-898** - TNB format A address: more state spellings - low
