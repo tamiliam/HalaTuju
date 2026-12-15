@@ -5475,6 +5475,7 @@
         "rateTitle": "Penilaian Penyemak",
         "rateHelp": "Anda menilai pelajar: tandakan Lulus jika fakta ini benar bagi mereka, dan Gagal jika tidak benar atau tidak dibuktikan.",
         "failedAcceptWarn": "Satu fakta gagal. Adakah anda mahu menerima?",
+        "failedAcceptWarnMany": "{count} fakta gagal. Adakah anda mahu menerima?",
         "failWhy": "Mengapa?",
         "failReasonLabel": "Sebab",
         "failReason": {

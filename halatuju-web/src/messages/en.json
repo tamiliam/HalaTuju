@@ -5475,6 +5475,7 @@
         "rateTitle": "Reviewer Assessment",
         "rateHelp": "You are assessing the student: mark Pass if this fact is true for them, and Fail if it is not true or not proven.",
         "failedAcceptWarn": "One fact failed. Do you want to accept?",
+        "failedAcceptWarnMany": "{count} facts failed. Do you want to accept?",
         "failWhy": "Why?",
         "failReasonLabel": "Reason",
         "failReason": {

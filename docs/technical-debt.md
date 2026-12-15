@@ -10005,9 +10005,11 @@ holds the row from a second connection. *(A - S)*
 **Raised 2026-11-19 by the LL2b sprint (as built, known limits). Reporting.** The "Facts in doubt" block goes away once the decision is made, so the QC cannot see what was recorded. On Reopen or Reject only a tap ("Disagree") is stored, so silence records nothing. When the reviewer re-records, `qc_fact_checks` is dropped, so a sent-back case's tap survives only in the `qc_decision` activity meta (`qc_disagreed`, `doubt_*`) and the on-screen numbers undercount overturned facts. Fix: a read-only line on the decided case listing the stored answers; LL5 counts overturns from the activity meta.
 *(A - S)*
 
-### [TD-682] The warning "One fact failed" uses the same words for two or more failed facts - low
+### [TD-682] The warning "One fact failed" uses the same words for two or more failed facts - low - FIXED (2026-12-15)
 
 **Raised 2026-11-19 by the LL2 sprint (words approved by the owner as one line). Wording.** With Approve and two or three failed facts the soft warning still says "One fact failed. Do you want to accept?". It warns and never blocks, so no wrong save, but it is untrue. Fix: a count-aware string (one / many) in en, ms and ta, owner to approve the words; sync with Sol for ms and ta.
+
+**Fixed 2026-12-15 (batch 13).** `DecisionCard.tsx:85-86` counts the failed facts; `:333-337` shows `failedAcceptWarn` for one and the new `admin.scholarship.recordVerdict.failedAcceptWarnMany` ("{count} facts failed. Do you want to accept?") for two or more. Key added to en, ms and ta (`messages/*.json:5478`; ms and ta first drafts, to be tagged in Sol). Test: `view.failReasons.test.tsx` (one fact, three facts).
 *(A - S)*
 
 ### [TD-683] A recorded decline from before LL2 with a failed green fact cannot be re-saved until a reason is picked - low

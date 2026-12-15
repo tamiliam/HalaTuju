@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 13 (2026-12-15, branch td/batch-13, not live)
 
+- TD-682: the Approve-with-failed-facts warning now says "{count} facts failed. Do you want to accept?" for two or more (`admin.scholarship.recordVerdict.failedAcceptWarnMany`); one fact keeps the old line. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
 - TD-755: closed as no longer true (docs only): the request #84 tick check was removed on 2026-12-07 (1776fdcd7 API, 770168f7a web); whole-worktree grep finds no live code.
 
 ### Batch 12 (2026-12-15, branch td/batch-12, not live)
