@@ -10921,6 +10921,8 @@ SupportingDocChip still web-computed, only in the IncomeProofCard fallback (card
 
 **Status 2026-12-15 (debt batch 8, left OPEN):** the chip should say wrong type, since the reader already knows it is not the full bill. It needs a `MODEL_VERSION` bump, so it must be planned with the lead.
 
+**Status 15 Dec 2026 (parked):** measured on 82422faff. Today the TNB Express Payment screen scores GENUINE (0.74) in `genuineness/electricity_doc.py`, because "MY AMOUNT DUE" and "Due Date" count as two bill labels; it is suspect only when there is no due date. The reader (`doc_parse_tnb.is_express_payment`) already stores it with empty fields, and `freshness._doc_genuine_rank` gives it 1. The planned fix (copy the Express test into `electricity_doc.py`, return `not_electricity_bill`, `MODEL_VERSION` 1.1.0 -> 1.2.0) would change the kept bill. Case A: an older suspect or wrong-type bill with a date and address, then a newer Express screen. Today the screen is kept and reads empty, so Check 2 asks `electricity_bill_recheck`; after the fix both rank 0 and the older bill is kept, the re-upload ask goes away, and that bill's name, address and amount feed `utility_address_mismatch`, `utility_holder_unknown` and the high-utility clarify (new clarify asks can appear; a water bill filed as electricity could silence the ask). Case B: a genuine bill with no date, then an Express screen. The genuine bill stays; the ask usually stays but can disappear. Case C: a genuine dated bill, or a screen already suspect. The kept bill is the same; only chips change. Parked by the lead on 15 Dec: to be fixed together with TD-NEW-bill-ranking-keeps-suspect-or-wrong-type-bill under one owner question. The comment at `apps/scholarship/vision/authenticity.py:137` ("MODEL_VERSION 1.1.0") goes stale with the bump.
+
 ### [TD-897] TNB format A address: the last-postcode fallback can take extra lines - low
 
 **Raised 2026-12-03 (S6 Opus review round 2, Low 1).** `doc_parse_tnb.py` `pdf_address`: when no postcode line carries a known state, the address stops at the LAST postcode-like line. A later line that looks like a postcode (five digits, a space, a capital letter) can then pull extra lines into the address. Made-up example: `['NO 1 JALAN X', '21000 K TRG', 'TRENGGANU', 'Sila', '99999 RM']` gives all five lines. The 20-doc gate saw no such case (0 wrong addresses on 22 held-out bills). Possible fix: the last postcode line before the first "Sila" or label line. Logged, unassigned; not built (release freeze; a behaviour change needs a new review).
@@ -12077,6 +12079,16 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 ### [TD-NEW-bc-refused-wording-follow-ups] Refused-paper wording follow-ups - low
 
 **Raised 15 Dec 2026 (TD-1053 review round 1).** (1) The coach fallback offers each member a paper that cannot work for them (a guardianship letter to a mother, a birth certificate to a guardian); better wording picks the paper per member. (2) An old `wrong_type` or `not_an_ic` birth certificate shows an amber Type chip "Not a birth certificate." although the engine refuses it: `doc_chips._genuineness_chip` makes only `not_*` statuses red, so those two old statuses fall to amber. (A suspect paper correctly shows "May not be genuine. Check it by eye.") (3) Red name chips say "Not checked: wrong document". (4) Tamil uses two words for the guardianship letter (பாதுகாவலர் கடிதம் and பாதுகாப்புக் கடிதம்). Words only: no points, no block.
+
+## Raised 15 Dec 2026 - TD-888 and cool-off batch (TD-NEW names, no number taken)
+
+### [TD-NEW-bill-ranking-keeps-suspect-or-wrong-type-bill] Bill ranking can keep a suspect or wrong-type bill over an empty one - medium
+
+**Raised 15 Dec 2026 (TD-888 measurement on 82422faff; read, not changed).** At rank 0 in `freshness._doc_genuine_rank`, a dated suspect or wrong-type bill wins over an empty one, and then feeds the utility checks and figures (`utility_address_mismatch`, `utility_holder_unknown`, the high-utility clarify). To be fixed together with TD-888 under one owner question. The comment at `apps/scholarship/vision/authenticity.py:137` ("MODEL_VERSION 1.1.0") goes stale when TD-888 bumps the version.
+
+### [TD-NEW-recent-letter-dates-not-read] Some clear letter dates are still not read; ms/ta FAQ lines drift - low
+
+**Raised 15 Dec 2026 (TD-647 follow-up; read, not changed).** Some clear dates are still not read: 2026/03/15, an ISO time stamp, a date with a time such as "15/03/2026 10.30", and a date followed by "(Sun)". Also, the ms and ta lines for the recent confirmation letter (`halatuju-web/src/messages/ms.json` and `ta.json`: the `recent_letter_needed` finding line, about line 5222, and the `recent_letter_window_months` desc, about line 8785) omit "course should already have started", which the en lines have. Not built.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
