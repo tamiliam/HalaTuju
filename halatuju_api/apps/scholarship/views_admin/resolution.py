@@ -96,6 +96,30 @@ class AdminResolutionItemView(_AdminBase):
             return Response(_detail_payload(app, admin))
 
 
+#: The stages before QC decides in which staff may waive while locked: 'interviewing' (locked once the interview is
+#: submitted or the verdict recorded) and 'interviewed', which IS awaiting QC (`STATUS_CHOICES`).
+_WAIVE_WHILE_LOCKED_STAGES = ('interviewing', 'interviewed')
+
+
+def _waive_while_locked(item, action):
+    """Audit fix 2.1a, lead ruling 2 (15 Dec 2026): after the interview lock a right paper the after-lock rule holds
+    (``refile_lock.fit``) may leave its ask open with nothing the student can send. Staff may WAIVE such an ask:
+    an open document ask the circuit-breaker handed to an officer (``needs_officer_eye``), before QC decides.
+    Resolve and reopen stay refused while locked. The waive writes a staff activity row only, which the student
+    never reads (``staff_activity_read``: own rows, staff only); her Action Centre lists no waived ask.
+
+    Lead ruling on question 2 (15 Dec 2026): the waive works in every stage before QC decides, awaiting QC included.
+    The stage test is local on purpose: ``open_asks._before_qc_decides`` answers for a decline QC has accepted but
+    not yet released as for the stage it came from, which is right for the student's door and wrong here."""
+    from ..family import DECIDED_STATUSES
+    app = item.application
+    params = item.params if isinstance(item.params, dict) else {}
+    qc_has_not_decided = app.status not in DECIDED_STATUSES and not app.pending_rejection_category
+    return (action == 'waive' and item.kind == 'doc' and item.status == 'open'
+            and bool(params.get('needs_officer_eye'))
+            and app.status in _WAIVE_WHILE_LOCKED_STAGES and qc_has_not_decided)
+
+
 class AdminResolutionItemActionView(_AdminBase):
     """POST .../resolution-items/<item_id>/<action>/ — officer waives or resolves
     a ticket by hand, or asks again. action ∈ {waive, resolve, reopen}; resolve is refused
@@ -114,7 +138,7 @@ class AdminResolutionItemActionView(_AdminBase):
         if not self._can_review_app(admin, item.application):
             return self._deny_role()
         from ..services import querying_locked
-        if querying_locked(item.application):
+        if querying_locked(item.application) and not _waive_while_locked(item, action):
             return Response({'error': 'querying_closed'}, status=status.HTTP_400_BAD_REQUEST)
         # Resolve = accept: an open ask, or the student's answer (the cockpit's "Accept"); an
         # officer re-resolve stays an idempotent re-stamp. A waived ask, or one the machine closed
