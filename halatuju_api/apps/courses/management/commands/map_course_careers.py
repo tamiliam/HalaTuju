@@ -40,6 +40,18 @@ MODEL_CASCADE = [
 MASCO_CODE_RE = re.compile(r'\b(\d{4}-\d{2})\b')
 
 
+def _record_usage(response, model_name):
+    """TD-584: log the call's tokens (platform-side job, no organisation). Best-effort: the
+    meter swallows its own faults. Reached through the scholarship public door, as the report
+    engine does, so the courses app takes no direct import of scholarship internals."""
+    from apps.scholarship import public as scholarship_public
+    usage = scholarship_public.usage
+    in_tokens, out_tokens = usage.gemini_tokens(response)
+    usage.record_usage(usage.GEMINI, model=model_name, source='career_map',
+                       input_tokens=in_tokens, output_tokens=out_tokens,
+                       organisation_id=None)
+
+
 def call_gemini(course_name: str, field_key: str, masco_list: list[dict]) -> list[str]:
     """
     Ask Gemini to pick the 3 most relevant MASCO codes for a course.
@@ -89,6 +101,7 @@ def call_gemini(course_name: str, field_key: str, masco_list: list[dict]) -> lis
             response = client.models.generate_content(
                 model=model_name, contents=prompt
             )
+            _record_usage(response, model_name)
             text = response.text
 
             # Parse codes from response

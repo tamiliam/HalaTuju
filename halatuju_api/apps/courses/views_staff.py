@@ -314,6 +314,9 @@ class AdminInviteView(PartnerAdminMixin, APIView):
         # TD-501 (A1.3) + multi-gift: a reviewer invite names its gifts (a list; [] = every gift).
         gifts, refusal = staff_gift.for_invite(request.data, role, owning_org)
         if refusal:
+            # TD-543: a refused invite-time gift choice leaves a line. The admin's id and the code only.
+            logger.info('AUDIT staff_invite_gifts_refused by_id=%s code=%s',
+                        admin.id, (getattr(refusal, 'data', None) or {}).get('code', ''))
             return refusal
 
         service_role_key = getattr(settings, 'SUPABASE_SERVICE_ROLE_KEY', '')
@@ -347,6 +350,10 @@ class AdminInviteView(PartnerAdminMixin, APIView):
                                                  ref=(f'invitation {inv.pk}' if inv else None),
                                                  org=(inv.organisation_id if inv else owning_org))
         _record_invitation_send(inv, emailed, actor=admin)
+        if role in staff_gift.GIFT_SCOPED_ROLES:
+            # TD-543: the gifts chosen on the invite form get the same audit shape as a later set-gifts.
+            logger.info('AUDIT reviewer_invite_gifts by_id=%s invitation=%s new=%s', admin.id,
+                        inv.pk if inv else None, ','.join(g.code for g in gifts) or '(every gift)')
 
         if google:
             message = f'{name} added — they sign in with Google ({email}).'

@@ -23,6 +23,18 @@ def _config(model):
     return {'temperature': 0.9, 'max_output_tokens': 16384}
 
 
+def _record_usage(response, model):
+    """TD-584: log the call's tokens (platform-side job, no organisation). Best-effort: the
+    meter swallows its own faults. Reached through the scholarship public door, as the report
+    engine does, so the courses app takes no direct import of scholarship internals."""
+    from apps.scholarship import public as scholarship_public
+    usage = scholarship_public.usage
+    in_tokens, out_tokens = usage.gemini_tokens(response)
+    usage.record_usage(usage.GEMINI, model=model, source='stpm_headlines',
+                       input_tokens=in_tokens, output_tokens=out_tokens,
+                       organisation_id=None)
+
+
 def _ask(client, prompt_parts):
     """Ask down MODEL_CASCADE and return the parsed ``headlines`` dict. Raises the last error
     when every model fails."""
@@ -31,6 +43,7 @@ def _ask(client, prompt_parts):
         try:
             response = client.models.generate_content(
                 model=model, contents=prompt_parts, config=_config(model))
+            _record_usage(response, model)
             text = response.text.strip()
             # Strip markdown fences if present
             if text.startswith('```'):

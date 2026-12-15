@@ -98,6 +98,25 @@ class TestInDoubt(SimpleTestCase):
                 self.assertEqual(app.officer_verdict, ['income', 'fail'])   # left untouched
         app.save.assert_not_called()
 
+    def test_a_skipped_non_dict_verdict_writes_one_warning_with_the_id_and_the_type_only(self):
+        # TD-672: skipped by design, but never silently. No content of the record in the line.
+        app = mock.Mock(id=4242, officer_verdict=['income', 'secret-looking-text'],
+                        ai_verdict_snapshot=snap(),
+                        verdict_decided_at=datetime.datetime(2026, 5, 10, tzinfo=UTC))
+        with self.assertLogs('apps.scholarship.second_look', level='WARNING') as logs:
+            sl.record_answers(app, 'accept', {'income': 'disagreed'})
+        self.assertEqual(len(logs.records), 1)
+        line = logs.records[0].getMessage()
+        self.assertIn('4242', line)
+        self.assertIn('list', line)
+        self.assertNotIn('secret-looking-text', line)
+
+    def test_a_dict_or_empty_verdict_writes_no_warning(self):
+        app = mock.Mock(id=1, officer_verdict=None, ai_verdict_snapshot=snap(),
+                        verdict_decided_at=datetime.datetime(2026, 5, 10, tzinfo=UTC))
+        with self.assertNoLogs('apps.scholarship.second_look', level='WARNING'):
+            sl.record_answers(app, 'accept', {})
+
     def test_the_activity_meta_is_fact_names_and_group_codes(self):
         doubt = sl.in_doubt(snap({'academic': 'review'}), officer(income='fail', academic='fail'))
         self.assertEqual(sl.activity_meta({'income': 'disagreed', 'academic': 'agreed'}, doubt),
