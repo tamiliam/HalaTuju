@@ -1,5 +1,13 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-15 - Gopal 2.0: what Gopal may see, and unknown documents (owner 1A, 2A)
+
+- **Owner, 15 Dec 2026, reply "1A yes. 2. A."** Source: Owner, in a planning session.
+- **1A:** Gopal may see the student's own uploaded page, what was read from it, and the student's own profile. Gopal never sees card bands, scores or reviewer notes. This replaces the old "structural firewall" (doc type + code + first name only).
+- **2A:** "unknown document" never blocks on its own. The code still decides every card colour; Gopal only advises.
+- **Unknown is still helpful (owner's words):** "Gopal could say it doesn't know what the document is, and suggest what we expect and point to the sample doc we have. Gopal could be helpful even if it doesn't recognise a doc."
+- Plan: `docs/plans/2026-12-15-gopal-2-roadmap.md` (draft, waits for owner yes).
+
 ## 2026-12-15 - v3.2.0 contents and the next-version list (owner c1)
 
 - **Owner, 15 Dec 2026, reply "c1".** Source: Owner reply, relayed by the lead session.
