@@ -782,7 +782,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1146** - stamped() query cost - low
 - **TD-1147** - An unlock mid-read strands the paper - low
 - **TD-1148** - /scholarship/apply slice rework - low
-- **TD-1149** - The reprocess-ic-vision cron logs no document ids - low
+- ~~**TD-1149** - The reprocess-ic-vision cron logs no document ids - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1150** - _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
 - ~~**TD-1151** - No regression test covers M1 on the upload path - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1152** - Replace with a file that is not accepted still uses up an upload try, with no warning - medium
@@ -12500,9 +12500,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The 2.1c web change moved the application builder on `/scholarship/apply` to load when the form is sent and put the notices on `/scholarship/application` in a lazy chunk, to stay inside the page budget without raising it. The slices need a proper rework so the budget is kept by design. **Fix idea:** split the apply page's slices and re-measure with `npm run gates`. *(A - S)*
 
-### [TD-1149] The reprocess-ic-vision cron logs no document ids - low
+### [TD-1149] The reprocess-ic-vision cron logs no document ids - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The hourly `reprocess-ic-vision` job logs counts but not which documents it read, so a stuck or repeated paper cannot be traced from the log. **Fix idea:** log the ids (numbers only, no names or IC numbers) in one fixed-sentence line, keeping the log-walk ratchets. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 26).** One fixed-sentence info line added in `services/reprocess_sweep.py` (`reprocess_unread_ic_documents`, before the read loop): `reprocess sweep picked: stuck_ids=... service_retry_ids=... approval_ids=...`, document ids only. Dry runs log nothing; what the sweep does is unchanged. Tests: `tests/test_reprocess_sweep_log.py` (ids appear; name, IC number, file name, path absent; dry run silent; result unchanged). `test_td1097_log_calls_walk.py` passes with the ratchets as they were (exc_info 124, exc-arg 20, personal 0).
 
 ### [TD-1150] _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
 

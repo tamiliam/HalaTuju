@@ -5,9 +5,13 @@ Moved here VERBATIM from `services/blockers.py` at sprint #78 (2026-11-23), move
 file had room for the owed-line split. `blockers` re-exports every name, so
 `services.blockers.<name>` and `services.<name>` still resolve as before.
 """
+import logging
+
 from django.utils import timezone
 
 from ..models import ApplicantDocument
+
+logger = logging.getLogger(__name__)
 
 
 #: TD-151 (3), 2026-10-02 — the READ documents the submission gates and the verdict depend on, swept
@@ -99,6 +103,10 @@ def reprocess_unread_ic_documents(limit=100, dry_run=False, time_budget=None):
         for doc in stuck + retry:
             by_type[doc.doc_type] = by_type.get(doc.doc_type, 0) + 1
         return {'scanned': len(stuck) + len(retry), 'by_type': by_type}
+    # TD-1149: which documents this run picked, so a stuck or repeated paper can be traced from the log. Numbers
+    # only: the ids of the rows, never a name, an IC number, text read off a paper, a file name or an email.
+    logger.info('reprocess sweep picked: stuck_ids=%s service_retry_ids=%s approval_ids=%s',
+                [d.pk for d in stuck], [d.pk for d in retry[:n_service]], [d.pk for d in retry[n_service:]])
     scanned = processed = errored = 0
     stopped = False
     for doc in stuck:

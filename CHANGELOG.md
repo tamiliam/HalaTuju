@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - test: TD-1157 the temp-password expiry test pins the clock (`now=`) so it no longer depends on real time.
 - test: TD-1151 regression test for M1 on the upload path: a read that fails (deferred by our side) as the lock falls mid-read sends no move back (`test_a_read_that_fails_as_the_lock_falls_sends_nothing_back`).
+- fix: TD-1149 the hourly reprocess sweep logs the ids of the documents it picked (`stuck_ids`, `service_retry_ids`, `approval_ids`), numbers only. Tests in `test_reprocess_sweep_log.py`; td1097 ratchets unchanged (124 / 20 / 0).
 
 ### Docs: technical-debt numbering (2026-12-16, branch docs/td-1132)
 
