@@ -24,6 +24,7 @@ import { formatDate } from '@/lib/formatDate'
 
 import { ReasonBox } from '@/components/admin/ReasonBox'
 import type { T } from './shared'
+import { withdrawCardShows } from './withdrawCardShows'
 import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 
 const K = 'admin.scholarship.withdrawAward'
@@ -140,7 +141,7 @@ export function WithdrawAwardCard({
   const [error, setError] = useState('')
 
   const wr = app.withdrawal_request
-  if (!wr || (!wr.status && !wr.your_step)) return null
+  if (!wr || !withdrawCardShows(app)) return null   // TD-686: the one show rule, shared with the cockpit
 
   const say = (code: string) => setError(t(`${K}.error.${code}`))
   const run = async (which: Exclude<Busy, ''>, call: () => Promise<AdminScholarshipDetail>) => {

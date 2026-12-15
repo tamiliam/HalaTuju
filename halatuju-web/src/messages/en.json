@@ -8520,6 +8520,7 @@
           "source_has_person": "This source already has a person: someone has joined, or an invitation is waiting. Resend or cancel the waiting invitation below, or remove the person on Sources first.",
           "code_taken": "That short code is already in use.",
           "code_reserved": "That short code is reserved. Choose another.",
+          "code_invalid": "That short code can use only lower-case letters, numbers and hyphens, up to 50 characters.",
           "code_and_name_required": "A new source needs a name and a short code.",
           "source_inactive": "This source is switched off. Switch it on in Sources first.",
           "bad_email": "That email address does not look right.",

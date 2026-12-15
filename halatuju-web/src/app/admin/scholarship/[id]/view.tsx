@@ -65,6 +65,7 @@ import { LazyPreInterviewOption, LazyPreInterviewRecord } from './view/LazyPreIn
 import { ReviewerNotesCard } from './view/ReviewerNotesCard'
 import { LazyPostAwardPanels, postAwardShows } from './view/LazyPostAwardPanels'   // first-load budget, 4 Dec
 import { LazyWithdrawAwardCard } from './view/LazyWithdrawAwardCard'
+import { withdrawCardShows } from './view/withdrawCardShows'   // TD-686: the one show rule
 import { DecisionCard } from './view/DecisionCard'
 import { DecisionBar, decisionBarShows } from './view/DecisionBar'
 import { ConfirmSheet } from './view/ConfirmSheet'
@@ -488,7 +489,7 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
         closeReason={closeReason} setCloseReason={setCloseReason}
         closeMsg={closeMsg} doClose={doClose}
       />}
-      {(app.withdrawal_request?.status || app.withdrawal_request?.your_step) && <LazyWithdrawAwardCard app={app} t={t} token={token} onChanged={setApp} />}
+      {withdrawCardShows(app) && <LazyWithdrawAwardCard app={app} t={t} token={token} onChanged={setApp} />}
 
       {/* Mobile M6b: a phone's way back to the decision. It jumps; it never saves (see DecisionBar). */}
       {decisionBarShows({ app, decisionReopened, decisionRecorded, decisionLocked, canWrite, caseOpen: served.current.caseOpen }) && (

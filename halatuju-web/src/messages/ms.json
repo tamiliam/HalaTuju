@@ -8520,6 +8520,7 @@
           "source_has_person": "Sumber ini sudah mempunyai seseorang: seseorang telah menyertai, atau jemputan sedang menunggu. Hantar semula atau batalkan jemputan yang menunggu di bawah, atau buang orang itu di Sumber dahulu.",
           "code_taken": "Kod ringkas itu sudah digunakan.",
           "code_reserved": "Kod ringkas itu dikhaskan. Pilih yang lain.",
+          "code_invalid": "Kod ringkas itu hanya boleh menggunakan huruf kecil, nombor dan sempang, sehingga 50 aksara.",
           "code_and_name_required": "Sumber baharu memerlukan nama dan kod ringkas.",
           "source_inactive": "Sumber ini dimatikan. Hidupkannya di Sumber dahulu.",
           "bad_email": "Alamat e-mel itu nampaknya tidak betul.",
