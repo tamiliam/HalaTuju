@@ -7385,6 +7385,14 @@ of pooling it — Anthropic's SST then falls wholly into development and is abso
 service tax falls wholly into platform. Pro-rata would remain for a source whose own rows straddle
 buckets (GCP's `Invoice/Tax` genuinely does).
 
+**November 2026 (added 15 Dec 2026, owner: "log it").** The line above that says nothing was billed is now out of
+date: invoices for August, September and October 2026 have been sent. November's ledger, worked by hand: tax pool
+110.93 (Anthropic SST 59.61, all other suppliers 51.32) over a cost base of 1,423.50 (metered 440.86 + platform 237.34
++ development 745.30). The tenant's part of the pool is 52.85, against 51.32 of tax from suppliers other than Anthropic.
+So the net over-charge is RM1.53, or **RM1.76** after the 15% margin. It is small because the pooling works both ways:
+development also absorbs part of the Google, Supabase and Workspace tax. The size changes from month to month. The
+owner's rule, said again on 15 Dec 2026: *"We do not charge anthropic cost to brightpath"*. NOT built.
+
 **Trigger:** the owner's decision, or the first invoice where the share is material.
 *(C · M)*
 
@@ -11983,6 +11991,14 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 ### [TD-1108] Another person's IC can take the place of a parent's good IC - medium
 
 (Was TD-NEW-wrong-card-replaces-good-ic.) **Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 review round 3; reproduced by test on 07294f5ee and on the branch; older than the branch; not changed).** The mother has a good live IC and an officer asks for a new copy. The student uploads another person's card in her slot (the father's, the student's own or a stranger's). With no other family papers on the case, that card becomes her live IC, the good one is superseded, and the officer's question closes. With a birth certificate and the father's IC on file, a student's or stranger's card still does this; the father's card is moved to the father, which leaves two live father's ICs and the mother with none (her question stays open). A late read of a busy copy gives the same result, except that the father's card is then kept out. Pinned in `tests/test_ic_busy_wrong_card.py`. Not checked: STR route, untagged cards, the student's own slot. **Fix:** a card that does not name the slot's person never supersedes a good live IC and never closes the question; needs an Opus review (identity).
+
+### [TD-NEW-claude-ultra] The Anthropic bill reader does not know the plan name "Claude Ultra" - Low
+
+**Raised 15 Dec 2026 (November billing, owner: "log it").** `invoice_parsers.py` finds the plan and its dates only after the words "Max plan", "Pro plan" or "Team plan" (`_AN_PLAN`, `_AN_WINDOW`). Receipt ZOX36MBZ 0014 (USD 216.00, 28 Nov to 28 Dec 2026) prints "Claude Ultra", so `parse_anthropic` refuses it. The refusal is loud and nothing wrong is saved, but each new Anthropic bill must be entered by hand until this is fixed. BrightPath's charge is not affected, because Anthropic's cost is not billed. The two lines of this receipt are already in the ledger under 2026-12, held with no ringgit value until the closing rate of 31 Dec 2026 is out (`record_platform_cost --convert-held`).
+
+**Fix:** find the plan line by its place (the line above the date window), not by a list of plan names, with a test on the text of this receipt. **Watch the month:** the reader files a bill under the month its window STARTS, so after the fix it would file this receipt under November. The ledger holds it under December, as the owner ruled on 29 Oct 2026 for ZOX36MBZ 0013 (the month that holds most of the days). Both bills now start on the 28th, so the fix must carry that rule for Anthropic, or a later import adds the same bill to a second month.
+
+**Trigger:** the next Anthropic receipt (due about 28 Dec 2026).
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
