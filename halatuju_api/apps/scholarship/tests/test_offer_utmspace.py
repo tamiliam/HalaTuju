@@ -8,6 +8,7 @@ campus list, a copy line, a course) and no issuer or programme field ever marks 
 public UTM letters that only mention the wing, R2_PUBLIC and R2_WING the round-2 reviewer's inputs (M1, S2, S3).
 """
 import re
+import time
 
 from django.test import SimpleTestCase, TestCase
 
@@ -269,6 +270,20 @@ class TheReadLines(SimpleTestCase):
         for odd in (None, '', '\n\n', 12345, 'UTMSPACE ' * 5000):
             with self.subTest(repr(odd)[:20]):
                 self.assertIs(institution_names_wing(odd), odd == 'UTMSPACE ' * 5000)
+        # Review round 3, S1: two address patterns grew with the square of the length (16 s for 'a.' * 20000).
+        for odd in ('a.' * 20000, 'x' * 40000, 'x-' * 20000):
+            with self.subTest(odd[:6]):
+                start = time.perf_counter()
+                self.assertFalse(offer_private.names_private_body('', odd, ''))
+                self.assertLess(time.perf_counter() - start, 0.5)
+
+    def test_the_campus_counts_as_the_institution(self):
+        """`_letter_lines` joins the campus onto the institution (lead, review round 3: the campus counts, as the
+        two-word form always did), so a campus of UTMSPACE makes the letter private."""
+        offer = type('Offer', (), {'vision_fields': {'fields': {
+            'programme': 'Diploma Perniagaan', 'institution': 'Universiti Teknologi Malaysia', 'campus': 'UTMSPACE'}}})()
+        programme, institution, issuer = offer_private._letter_lines(offer)
+        self.assertTrue(offer_private.names_private_body(programme, institution, issuer))
 
     def test_the_two_word_form_and_space_alone_are_as_before(self):
         for args, private in ((('Diploma', 'UTM SPACE', ''), True), (('Diploma', '', 'UTM SPACE'), True),

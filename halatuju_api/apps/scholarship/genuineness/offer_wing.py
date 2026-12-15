@@ -23,11 +23,14 @@ _ADDRESSES = (
     re.compile(r'@\S+'),                                                 # a handle or a cut e-mail
     re.compile(rf'\b(?:[\w-]+\.)+(?:{_TOP}|my)\b(?:/\S*)?', re.I),       # "space.edu.my", "facebook.com/utmspace"
 )
+#: A read institution is a short line. Two address patterns take time that grows with the square of the length
+#: (review round 3, S1: 16 s for 'a.' * 20000), so only the first _CAP characters are read.
+_CAP = 300
 
 
 def without_addresses(text) -> str:
-    """The raw text with every web and e-mail address taken out."""
-    text = str(text or '')
+    """The raw text's first _CAP characters with every web and e-mail address taken out."""
+    text = str(text or '')[:_CAP]
     for address in _ADDRESSES:
         text = address.sub(' ', text)
     return text

@@ -242,8 +242,8 @@
     "also_ok": []
   },
   "2026-12-16.1": {
-    "digest": "67aeb3f4eeb5bf3e47583ba8ff850295d08eb2d374e669dc3540ed41959474fa",
-    "note": "TD-1089 round 3 (2026-12-16). UTMSPACE written as ONE word now marks an offer as a private wing (IPTS, Rule not met) in one place only: the read institution field (offer_private.names_private_body through genuineness/offer_wing.institution_names_wing; a web or e-mail address in the field is masked first and says nothing). The one word on the page, in the issuer field or in the programme field marks nothing: the genuineness call, pathway_engine gate 3b and catalogue_levels.private_arm_letter answer exactly as main. The two-word form UTM SPACE and the lone SPACE on the institution / issuer answer exactly as before. Stricter effect: an offer whose read institution is UTMSPACE now reads Rule not met where it passed as a public offer.",
+    "digest": "90fb7136cfbeb0bce955caffe5b3fbeca6e013b068413fcd90b2be5da211f741",
+    "note": "TD-1089 round 3 (2026-12-16). UTMSPACE written as ONE word now marks an offer as a private wing (IPTS, Rule not met) in one place only: the read institution or campus field (offer_private.names_private_body through genuineness/offer_wing.institution_names_wing; the campus is joined onto the institution, as the two-word form always was; a web or e-mail address in the field is masked first and says nothing; only the first 300 characters are read). The one word on the page, in the issuer field or in the programme field marks nothing: the genuineness call, pathway_engine gate 3b and catalogue_levels.private_arm_letter answer exactly as main. The two-word form UTM SPACE and the lone SPACE on the institution / issuer answer exactly as before. Stricter effect: an offer whose read institution or campus is UTMSPACE now reads Rule not met where it passed as a public offer.",
     "also_ok": []
   }
 }

@@ -64,8 +64,8 @@
     ]
   },
   "1.41.0": {
-    "digest": "246c7f5a5ebab7fc1bc828c4a84c7c836c8d27263c512f07c725d9bad639e69e",
-    "note": "TD-1089 (2026-12-15, round 3 on 2026-12-16, unshipped): genuineness/offer_wing.py joins this model's files. It holds one rule, read only by offer_private.names_private_body (verdict_engine 2026-12-16.1): UTMSPACE written as one word counts as a private wing ONLY as the read institution field, after web and e-mail addresses are masked. No results_doc answer moves: baseline_genuineness, _private_arm_offer and the offer rulings are 1.40.0's text, so the one word anywhere on the page (heading, signer, footer, address, campus list, copy line) reads exactly as before, and the two-word UTM SPACE is unchanged. No band, weight or threshold moved; no re-score is needed.",
+    "digest": "ba89c83cd8ab0494f3058920f7623026267c6727cde6b2d729cff19f7f954d15",
+    "note": "TD-1089 (2026-12-15, round 3 on 2026-12-16, unshipped): genuineness/offer_wing.py joins this model's files. It holds one rule, read only by offer_private.names_private_body (verdict_engine 2026-12-16.1): UTMSPACE written as one word counts as a private wing ONLY as the read institution or campus field (the campus is joined onto the institution), after web and e-mail addresses are masked; only the first 300 characters are read. No results_doc answer moves: baseline_genuineness, _private_arm_offer and the offer rulings are 1.40.0's text, so the one word anywhere on the page (heading, signer, footer, address, campus list, copy line) reads exactly as before, and the two-word UTM SPACE is unchanged. No band, weight or threshold moved; no re-score is needed.",
     "also_ok": []
   }
 }
