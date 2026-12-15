@@ -41,23 +41,23 @@ def _after_the_lock(doc):
     always belongs to the latest read. A copy that fits (``live``) replaces every live copy of its person and type,
     as an upload's does (``upload_read._against_the_persons_copies``, ``promote_into_slot(replace_all=True)``), also
     in an EMPTY slot and for a payslip: the Re-run never moves a paper to another slot or person after the lock, so
-    the two base refusals for those (the empty slot, ``_RESLOT_FROM_TYPES``) do not apply. Still left alone: a copy
-    the rule holds, a read still queued, a sample or HEIC copy, a type the upload never judges, an offer letter,
-    a blank-tagged STR the tag guard would fill (a Re-run never re-tags), an STR naming a stranger, a NEWER upload
-    already decided, and a newer live copy of that person.
+    the two base refusals for those (the empty slot, ``_RESLOT_FROM_TYPES``) do not apply. A support letter and an
+    offer letter are judged here too, as an upload after the lock stages and judges both (Opus review M1: a Re-run
+    that stamps one live must not leave it held, since the hourly sweep re-judges only 'pending' stamps); an offer
+    letter that goes live fills the pathway (``rejudge_after_rerun``). Still left alone: a copy the rule holds, a read
+    still queued, a sample or HEIC copy, a blank-tagged STR the tag guard would fill (a Re-run never re-tags), an STR
+    naming a stranger, a NEWER upload already decided, and a newer live copy of that person.
     Never called on a decided case (``family.DECIDED_STATUSES``): the base rules leave it alone and write no stamp."""
     from . import promotion, refile_lock, slot_writes
     from .genuineness.sample_stamp import is_sample_flagged
     from .imaging import is_heic
     from .upload_read import _against_the_persons_copies
-    from .views.document_rules import _BYPASS_JUDGE_TYPES
     answer = refile_lock.stamp(doc)
     if answer is None:
         return None
     app, keeper = doc.application, doc.superseded_by
     if (not answer[0] or doc.read_state == PENDING
             or (doc.read_plan or {}).get('was_sample') or is_sample_flagged(doc) or is_heic(doc)
-            or doc.doc_type in _BYPASS_JUDGE_TYPES or doc.doc_type == 'offer_letter'
             or (_tag_guard_member(app, doc) and refile_lock.may_take_member(doc)) or _str_names_a_stranger(doc)
             or (_newer_upload_decided_in_either_slot(doc, keeper) if keeper else _newer_upload_decided(doc))):
         return doc, False
@@ -137,8 +137,10 @@ def rejudge_after_rerun(doc):
 
     Audit fix 2.1a, step 3: after the interview lock a type the after-lock rule judges (``refile_lock.fit``) is
     judged by that rule instead (``_after_the_lock``): an empty slot and a payslip are judged too, and a copy that
-    goes live settles its asks in the same transaction (``_settle_after_the_lock``). Before the lock nothing
-    changes."""
+    goes live settles its asks in the same transaction (``_settle_after_the_lock``). A support letter and an offer
+    letter are judged there too (Opus review M1), and an offer letter that goes live fills the pathway from it
+    (``services.autofill_pathway_from_offer``, as ``upload_read.judge`` does; the read ran it against the old live
+    letter). A staff Re-run still counts no try. Before the lock nothing changes."""
     from django.db import transaction
     pk, app_id = doc.pk, doc.application_id
     try:
@@ -157,4 +159,10 @@ def rejudge_after_rerun(doc):
     follow_documents(row.application, row.doc_type)
     if row.doc_type == 'ic':
         _align_name_after_promotion(row)
+    if row.doc_type == 'offer_letter':                  # only after the lock: before it an offer letter is skipped
+        try:
+            from .services import autofill_pathway_from_offer
+            autofill_pathway_from_offer(row.application)
+        except Exception:
+            logger.warning('autofill_pathway_from_offer failed for app %s', app_id, exc_info=True)
     return True

@@ -25,6 +25,9 @@ All notable changes to this project will be documented in this file.
 ### fix: audit fix 2.1a, the after-lock rule is one rule everywhere (2026-12-15, branch fix/audit-s2-ask-open, not live)
 
 - After the lock a key upload is staged and stamped with the after-lock answer, and replace-all keeps the right copy. The hourly sweep judges late reads, with or without a keeper, by the after-lock rule. A paper read as another person's counts one try, once. A staff Re-run counts no try. A held IC counts no try. Wording and docs only in the last step; no behaviour change.
+- After the lock, one live support letter per person: the newest that fits wins, across request codes (lead ruling S1).
+- After the lock a staff Re-run of a held support letter or offer letter that now fits lets it go live and settles its ask, as an upload of it would; an offer letter then fills the pathway. Before, the Re-run stamped it live but left it held for good (the hourly sweep re-judges only 'pending' stamps). Before the lock nothing changes; a staff Re-run still counts no try (Opus review M1).
+- Tests only: the after-lock test files use the agreed fake IC numbers (TD-843 guard), the before-lock matrix asserts its table instead of a runtime skip, and the cool-off test's stand-in upload carries the fields the officer-eye writer reads since 2.1a.
 
 ### fix: audit fix 2.1b, a refused birth certificate never closes its ask (2026-12-15, branch fix/audit-s2-ask-open, not live)
 

@@ -312,6 +312,8 @@ def _relationship(doc, check, own, parents):
     ``parents`` is a mismatch."""
     if verdict := _base(doc):
         return False, verdict
+    # After the lock a SUSPECT birth certificate or guardianship letter stays held for an officer's eye: it never
+    # goes live on its own, however well its rows match (lead ruling, item 13).
     if _sample(doc) or not _genuine_or_unscored(doc, doc.doc_type):
         return False, 'mismatch'
     chk = check(doc) or {}
