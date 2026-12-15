@@ -24,7 +24,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { measureBars, measurePage, type Measurement } from './measure'
 import {
   APP_API, BASE, EXPECTED_LANG, LOCALE_KEY, LOCALES, PROXY_API, PUBLIC_BASE, RESULTS_DIR, SANDBOX_ON,
-  SHOTS_DIR, WIDTHS, cellKey, fileSafe, landedProblem, liveApi, publicTargets, readBaseline, sandboxSlugs, sandboxTargets, staleBaselineKeys, worseThan,
+  SHOTS_DIR, WIDTHS, allTargets, cellKey, fileSafe, landedProblem, liveApi, publicTargets, readBaseline, sandboxSlugs, sandboxTargets, staleBaselineKeys, worseThan,
   type Locale, type Target,
 } from './targets'
 
@@ -241,7 +241,7 @@ for (const target of targets) {
 // checked without a word. It needs no browser. Fix: remove the page's cells from baseline.json in the same
 // commit as the change that removed the page (the one case the "never edit by hand" note allows).
 test('the baseline holds no cell for a target that no longer exists', () => {
-  const stale = staleBaselineKeys(Object.keys(BASELINE.cells), targets, SANDBOX_ON)
+  const stale = staleBaselineKeys(Object.keys(BASELINE.cells), allTargets(), SANDBOX_ON)
   expect(stale, `baseline.json holds ${stale.length} cell(s) no target produces:\n  ${stale.join('\n  ')}`).toEqual([])
 })
 

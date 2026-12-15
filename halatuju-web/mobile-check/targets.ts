@@ -21,6 +21,12 @@
  * read-only data — the same data the live site shows. If an API call fails or answers with an error
  * status (`apiErrorStatus` in pages.pw.ts: 401/403 are fine for an anonymous visitor), the spec refuses to
  * record the cell rather than measure a page drawn without its data.
+ *   MOBILE_ONLY         optional: a comma list of target ids or paths (`/about,/contact`). Limits BOTH the
+ *                       warm-up and the measured cells to those targets, for a short run. An entry that
+ *                       names no target stops the run (never a silent run of 0 cells). Unset = every
+ *                       target, exactly as before. Meant for checking the tool itself; `--update` from a
+ *                       limited run only touches the cells it measured. The stale-baseline test always
+ *                       judges the FULL target list.
  *   MOBILE_UPDATE=1     rewrite the baseline after the run (`npm run mobile-check -- --update`).
  *   MOBILE_ALLOW_WORSE=1  let that rewrite RAISE numbers. See run.mjs for why it exists.
  */
@@ -107,7 +113,7 @@ export interface Target {
 }
 
 /** Every route with a `visit` URL in mobileClass.ts — the pages a stranger can open. */
-export function publicTargets(): Target[] {
+export function allPublicTargets(): Target[] {
   return Object.entries(MOBILE_CLASS)
     .filter(([, e]) => e.visit)
     .flatMap(([route, e]) => [
@@ -158,7 +164,7 @@ export function sandboxSlugs(): string[] {
   return slugs
 }
 
-export function sandboxTargets(): Target[] {
+export function allSandboxTargets(): Target[] {
   if (!SANDBOX_ON) return []
   return sandboxSlugs().map((slug) => ({
     id: `sandbox:${slug}`, url: `${BASE}/sandbox/${slug}`, kind: 'sandbox' as const, finalPath: `/sandbox/${slug}`,
@@ -253,4 +259,37 @@ export function currentCellKeys(targets: Pick<Target, 'id'>[]): string[] {
 export function staleBaselineKeys(baselineKeys: string[], targets: Pick<Target, 'id'>[], sandboxOn: boolean): string[] {
   const current = new Set(currentCellKeys(targets))
   return baselineKeys.filter((k) => (sandboxOn || !k.startsWith('sandbox:')) && !current.has(k)).sort()
+}
+
+/**
+ * `MOBILE_ONLY`: the targets named by a comma list of ids or paths, in their usual order. Unset or
+ * blank returns `all` untouched. An entry matching no target throws.
+ */
+export function selectTargets(all: Target[], only: string | undefined): Target[] {
+  const wanted = (only ?? '').split(',').map((e) => e.trim()).filter(Boolean)
+  if (wanted.length === 0) return all
+  const unknown = wanted.filter((w) => !all.some((t) => t.id === w || t.finalPath === w))
+  if (unknown.length) {
+    throw new Error(`mobile-check: MOBILE_ONLY names no target for: ${unknown.join(', ')}`)
+  }
+  return all.filter((t) => wanted.some((w) => t.id === w || t.finalPath === w))
+}
+
+/** Every target a full run measures: public pages first, then sandbox surfaces. */
+export function allTargets(): Target[] {
+  return [...allPublicTargets(), ...allSandboxTargets()]
+}
+
+function limited(): Target[] {
+  return selectTargets(allTargets(), process.env.MOBILE_ONLY)
+}
+
+/** The public targets this run measures (all of them unless MOBILE_ONLY limits it). */
+export function publicTargets(): Target[] {
+  return limited().filter((t) => t.kind === 'public')
+}
+
+/** The sandbox targets this run measures (all of them unless MOBILE_ONLY limits it). */
+export function sandboxTargets(): Target[] {
+  return limited().filter((t) => t.kind === 'sandbox')
 }
