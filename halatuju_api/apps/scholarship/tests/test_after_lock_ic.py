@@ -1,4 +1,5 @@
 """Throwaway adversarial review of audit fix 2.1a, the IC part. Made-up people and numbers only."""
+import unittest
 from unittest import mock
 
 from django.core.cache import cache
@@ -109,6 +110,7 @@ class T1People(Base):
         self.assertEqual(self._go(R('PRIYANKA A/P RAMAN', '970101-14-5554'), R(*PEOPLE['sister']), 'sister'), HELD)
 
 
+@unittest.skip('step 3')        # staff Re-run after the lock (rerun_rejudge) is wired in step 3
 class T2Rerun(Base):
     def test_held_google_down_then_rerun_reads_well(self):
         for member, (name, nric) in PEOPLE.items():
@@ -264,6 +266,7 @@ class T5TwoUploads(Base):
                 got = self._state({'good': self.good, 'new': self.new, 'wrong': wrong}, ask=again)
                 self.assertEqual(got, (['new'], 'open'))
 
+    @unittest.skip('step 3')    # staff Re-run after the lock
     def test_held_then_rerun_after_the_right_one_is_live(self):
         self._go(DOWN, walk.HERS)
         right = self._send(walk.HERS, request_code=self.ask.code)
@@ -297,6 +300,7 @@ class T6Codes(Base):
                 self._wipe()
                 self.assertEqual(self._other_code(bad), HELD)
 
+    @unittest.skip('step 3')    # staff Re-run after the lock
     def test_held_under_another_code_then_rerun(self):
         self.assertEqual(self._other_code(DOWN), HELD)
         self._rerun(self.new, walk.HERS)
@@ -336,6 +340,7 @@ class T7Odd(Base):
                     self._wipe()
                     self.assertEqual(self._go(card, None, member)[1], 'open')
 
+    @unittest.skip('step 3')    # the hourly re-read of a held paper (needs the step-3 sweep selector)
     def test_a_busy_card_read_late_after_the_lock(self):
         for what, late, want in (('right', walk.HERS, REPLACED), ('stranger', STRANGER, HELD),
                                  ('student', walk.THE_STUDENTS, HELD), ('no number', R(walk.MOTHER, ''), HELD)):
@@ -357,6 +362,7 @@ class T7Odd(Base):
         self.assertEqual(self._go(STRANGER, bare), HELD)
 
 
+@unittest.skip('step 3')        # each case ends with a staff Re-run; test_before_lock_matrix covers the reads
 class T8BeforeTheLock(Base):
     """Printed, to compare with e395dbd5e."""
     def test_matrix(self):

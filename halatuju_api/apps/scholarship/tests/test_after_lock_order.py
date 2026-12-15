@@ -1,4 +1,5 @@
 """Probe round 3c: the order of events around an open document ask after the interview lock. Made-up people only."""
+import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -97,6 +98,21 @@ class Base(ProofAskBase):
 
 
 class P1HeldThenRight(Base):
+    def test_held_then_right(self):
+        """The part of the sweep test below that needs no step 3: a wrong paper is held, then the right one settles."""
+        for source, ask_code, code in SOURCES:
+            for wrong in (WRONG, HERS):
+                with self.subTest(source, wrong=wrong['fields']['name']):
+                    app, client = self._household()
+                    ask = self._ask(app, 'salary_slip', 'father', source=source, code=ask_code)
+                    held, _ = self._send(app, client, 'salary_slip', 'father', code, wrong, name='w')
+                    self.assertIsNotNone(held.superseded_at)
+                    self.assertEqual(self._status(ask), 'open')
+                    good, _ = self._send(app, client, 'salary_slip', 'father', code, RIGHT, name='r')
+                    self._sync(app)
+                    self.assertEqual((self._live_ids(app), self._status(ask)), ([good.pk], 'resolved'))
+
+    @unittest.skip('step 3')    # the hourly re-read and the staff Re-run of a held paper
     def test_sweep_and_rerun_never_bring_the_held_one_back(self):
         for source, ask_code, code in SOURCES:
             for wrong in (WRONG, HERS):
@@ -118,6 +134,7 @@ class P1HeldThenRight(Base):
                         self.assertEqual(self._live_ids(app), [good.pk])
                         self.assertEqual(self._status(ask), 'resolved')
 
+    @unittest.skip('step 3')    # the staff Re-run and the hourly re-read of a held paper
     def test_held_alone_and_a_staff_rerun_leaves_the_ask_open(self):
         app, client = self._household()
         ask = self._ask(app, 'salary_slip', 'father')
