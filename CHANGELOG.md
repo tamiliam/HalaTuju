@@ -18,7 +18,7 @@ All notable changes to this project will be documented in this file.
 ### fix: Meet booking re-checks the slot under the lock, cleans up a failed event, plain message (TD-532, 2026-12-15, branch td/batch-11, not live)
 
 - API: `book_slot` re-reads the slot under the row lock (`bad_slot` if it was withdrawn), a second click whose twin committed first writes nothing and drops its own Meet event, and any failure after the Meet call (refused, overtaken or a database error) deletes the new event or moves a moved one to the time the committed row holds (so a double-clicked reschedule leaves the invite at the winning time); the old event of a failed move is deleted only once the booking commits (`transaction.on_commit`) and only when a new event replaced it; a failing clean-up is logged and never hides the first error (new `interview_booking.py`; tests `test_interview_booking.py`).
-- Web: a booking refused with `case_closed` shows `documentsTab.interviewBooking.caseClosed` in en, with ms and ta drafts (to be tagged in Sol: sol_tag --new once merged), not "Something went wrong". The words sit in the lazy documents slice the panel's chunk loads, not the scholarship slice, so /scholarship/apply and /scholarship/application do not grow. New register entry TD-NEW-interview-bad-slot-message (a withdrawn time still shows the generic error).
+- Web: a booking refused with `case_closed` shows `documentsTab.interviewBooking.caseClosed` in en, with ms and ta drafts (to be tagged in Sol: sol_tag --new once merged), not "Something went wrong". The words sit in the lazy documents slice the panel's chunk loads, not the scholarship slice, so /scholarship/apply and /scholarship/application do not grow. New register entry TD-1125 (a withdrawn time still shows the generic error).
 
 ### fix: TD-688 notes card shows after an unassign at Awaiting review (2026-12-15, branch td/688, not live)
 
@@ -32,15 +32,15 @@ All notable changes to this project will be documented in this file.
 - `test_cross_app_private_imports`: the three whole-tree scans run once and return frozen sets; `test_technical_debt_register`: the register is scanned once, not once per ticket number (9 s to under 1 s).
 - `test_higher_pages_sweep`: the 60,000-case random sweep is four methods over four quarters of the same seeded stream (xdist can spread them), plus a test that the quarters tile the whole stream. Same cases, proved one by one.
 - Measured on the same eight test files: 345.8 s of test time before, 127.4 s after.
-- `cloudbuild.yaml` is not changed: a `waitFor` change (image build waits for the tests) was built and dropped after review, because step timings showed it makes normal builds longer. See the dated note on `TD-NEW-api-build-near-timeout`.
-- New register entry `TD-NEW-pdfium-child-budget-flaky`; dated note on `TD-NEW-api-build-near-timeout`.
+- `cloudbuild.yaml` is not changed: a `waitFor` change (image build waits for the tests) was built and dropped after review, because step timings showed it makes normal builds longer. See the dated note on `TD-1124`.
+- New register entry `TD-1123`; dated note on `TD-1124`.
 
 ### fix: debt batch 10, test and Guide wording, two register entries (2026-12-15, branch td/batch-10, not live)
 
 - TD-880: test only: the access-audit no-leak check now reads the IC date part from the IC the test builds; a new test proves it fails when the date part appears.
 - TD-1006: the Staff Guide says a panel may be off "for your organisation or for one programme" (`role-admin-general.tsx`).
 - TD-1007: the manual test is renamed to say it covers exactly `basics-four-checks.tsx` and `faq-reviewer.tsx`, with a scope comment; the check is not weakened.
-- Notes only: TD-466 and TD-852 get dated "what is built, what is left" lines. New entries `TD-NEW-staff-activity-backfill-flaky` and `TD-NEW-api-build-near-timeout`. Nothing in `cloudbuild.yaml` changed.
+- Notes only: TD-466 and TD-852 get dated "what is built, what is left" lines. New entries `TD-1122` and `TD-1124`. Nothing in `cloudbuild.yaml` changed.
 
 ### fix: debt batch 9, usage logging, audit lines, source code check, withdraw card rule (2026-12-15, branch td/batch-9, not live)
 
@@ -50,16 +50,16 @@ All notable changes to this project will be documented in this file.
 - TD-673: test only: Reopen keeps `verdict_decided_at` and the stored answers; a re-record re-stamps and drops them.
 - TD-543: audit lines (admin id only) for a refused set-gifts request, a refused invite gift choice, and the gifts stored at invite time.
 - TD-686: one shared `withdrawCardShows` rule for the cockpit and the withdraw card; the test proves the card chunk is not fetched without a request. Admin page only.
-- TD-902 closed with proof (already fixed in code). New register entry `TD-NEW-pathway-uncertain-key-missing` (TD-804's key is not in en.json); no student words written.
+- TD-902 closed with proof (already fixed in code). New register entry `TD-1121` (TD-804's key is not in en.json); no student words written.
 
 ### fix: cool-off, only optional uploads skip the wait (2026-12-15, branch td/cooloff, not live)
 
-- Owner's cool-off ruling (15 Dec, "a"). A submitted case waits for a reviewer (up to its 5 days) while the student owes any question, any reviewer request (even a bill), any Important Check 2 ask (the recent letter included) or a system document request she sees. An optional (Useful) Check 2 ask, such as a bill or an EPF statement, no longer holds it; system tickets she never sees and staff-only items do not either. One rule in `services/queries_sla.py` for the case and the lists; no migration. Known effect: an unassigned case inside its 5 days can go from Ready to Not ready; assigned cases are untouched. Reviewer Guide and FAQ updated. Tests: `test_cooloff_optional_uploads.py`; `test_recent_letter.py` and `test_ask_tiers.py` updated. Recorded in `docs/decisions.md`; TD-NEW-cooloff-optional-uploads-only fixed, TD-INCOME-S1B (4) settled.
+- Owner's cool-off ruling (15 Dec, "a"). A submitted case waits for a reviewer (up to its 5 days) while the student owes any question, any reviewer request (even a bill), any Important Check 2 ask (the recent letter included) or a system document request she sees. An optional (Useful) Check 2 ask, such as a bill or an EPF statement, no longer holds it; system tickets she never sees and staff-only items do not either. One rule in `services/queries_sla.py` for the case and the lists; no migration. Known effect: an unassigned case inside its 5 days can go from Ready to Not ready; assigned cases are untouched. Reviewer Guide and FAQ updated. Tests: `test_cooloff_optional_uploads.py`; `test_recent_letter.py` and `test_ask_tiers.py` updated. Recorded in `docs/decisions.md`; TD-1120 fixed, TD-INCOME-S1B (4) settled.
 - Lead ruling (15 Dec), after review round 1: a system ticket flagged `needs_officer_eye` (the student failed it K times; only our team can act) no longer holds the case; officer and Check 2 items still hold when flagged; a missing or false flag holds as before. Same single condition for the case and the lists. Tests: `TestHeldForOurTeam`. Reviewer Guide, FAQ and the Outstanding panel tip (en, ms, ta) now say a Useful ask never holds the case.
 
 ### docs: TD-888 measured and parked, two follow-ups logged (2026-12-15, branch td/cooloff, not live)
 
-- Docs only. TD-888 gets a dated "parked" status: today the Express Payment screen scores genuine, and the planned fix would change which bill is kept (cases A, B, C written out); to be fixed together with the new TD-NEW-bill-ranking-keeps-suspect-or-wrong-type-bill under one owner question. Also logged: TD-NEW-recent-letter-dates-not-read.
+- Docs only. TD-888 gets a dated "parked" status: today the Express Payment screen scores genuine, and the planned fix would change which bill is kept (cases A, B, C written out); to be fixed together with the new TD-1118 under one owner question. Also logged: TD-1119.
 
 ### fix: a birth certificate the system refused is not proof of the parent link (TD-1053, 2026-12-15, branch td/1053, not live)
 

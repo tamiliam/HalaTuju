@@ -10927,7 +10927,7 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 (2) `higher_owed`: a declined higher-results ask keeps owning the card (no second ask, no S3 ticket beside it); if the student later moves from "declared" back to "undeclared" (not a path the form offers today) the declare ask would be raised fresh. (Review L5) The same ownership keeps the S3 higher-results tickets suppressed after a decline (`higher_owed.py` ~262, `_owning`), by design: a decline stops the asking.
 (3) the admin API's reopen action clears a decline (superseded or not) on any ask; a second decline is then possible and overwrites the first reason (by design since H7). There is no web button for it: the Guide tells a reviewer to raise a new document request instead.
 (4) `queries_sla._NON_HOLDING_CODES` is untouched (owner question open); a decline releases the assignment hold like an upload does, which is intended.
-**Note 15 Dec 2026 on (4):** settled by the owner's cool-off ruling (only optional uploads skip the wait); `_NON_HOLDING_CODES` is gone. See TD-NEW-cooloff-optional-uploads-only and `docs/decisions.md` (2026-12-15).
+**Note 15 Dec 2026 on (4):** settled by the owner's cool-off ruling (only optional uploads skip the wait); `_NON_HOLDING_CODES` is gone. See TD-1120 and `docs/decisions.md` (2026-12-15).
 (5) (review L4) declining an officer's higher-results request loses its `results_kind` for later uploads: `results_requests.requested_kind` reads OPEN items only. Resolved and waived requests already behave the same, so this is not new.
 Guarantees added at review round 1: (M3) a guard test (`test_decline_any_doc_ask.TestTheVerdictNeverReadsTheAsks`) fails if `verdict_engine.py`, any `verdict_*.py` or `anomaly_engine.py` ever imports or queries `ResolutionItem` / `resolution_items` / `resolutionitem_set` (or imports an ask module), so "a decline changes no verdict" cannot silently break. (L2) a decline is refused (`reason_not_allowed`, the view's 400 shape) while the ask carries `needs_officer_eye`. (L3) a later upload that answers a declined ask attaches as `resolution_doc` and drops the reason, note and list (`optional_asks.supersede_on_upload`, stamp `declined_superseded_at`), so the reviewer no longer reads "Student declined"; the item stays closed, nothing re-asks it (not even a deletion of that upload), and no verdict, stage or status moves.
 *(A - S)*
@@ -10977,7 +10977,7 @@ SupportingDocChip still web-computed, only in the IncomeProofCard fallback (card
 
 **Status 2026-12-15 (debt batch 8, left OPEN):** the chip should say wrong type, since the reader already knows it is not the full bill. It needs a `MODEL_VERSION` bump, so it must be planned with the lead.
 
-**Status 15 Dec 2026 (parked):** measured on 82422faff. Today the TNB Express Payment screen scores GENUINE (0.74) in `genuineness/electricity_doc.py`, because "MY AMOUNT DUE" and "Due Date" count as two bill labels; it is suspect only when there is no due date. The reader (`doc_parse_tnb.is_express_payment`) already stores it with empty fields, and `freshness._doc_genuine_rank` gives it 1. The planned fix (copy the Express test into `electricity_doc.py`, return `not_electricity_bill`, `MODEL_VERSION` 1.1.0 -> 1.2.0) would change the kept bill. Case A: an older suspect or wrong-type bill with a date and address, then a newer Express screen. Today the screen is kept and reads empty, so Check 2 asks `electricity_bill_recheck`; after the fix both rank 0 and the older bill is kept, the re-upload ask goes away, and that bill's name, address and amount feed `utility_address_mismatch`, `utility_holder_unknown` and the high-utility clarify (new clarify asks can appear; a water bill filed as electricity could silence the ask). Case B: a genuine bill with no date, then an Express screen. The genuine bill stays; the ask usually stays but can disappear. Case C: a genuine dated bill, or a screen already suspect. The kept bill is the same; only chips change. Parked by the lead on 15 Dec: to be fixed together with TD-NEW-bill-ranking-keeps-suspect-or-wrong-type-bill under one owner question. The comment at `apps/scholarship/vision/authenticity.py:137` ("MODEL_VERSION 1.1.0") goes stale with the bump.
+**Status 15 Dec 2026 (parked):** measured on 82422faff. Today the TNB Express Payment screen scores GENUINE (0.74) in `genuineness/electricity_doc.py`, because "MY AMOUNT DUE" and "Due Date" count as two bill labels; it is suspect only when there is no due date. The reader (`doc_parse_tnb.is_express_payment`) already stores it with empty fields, and `freshness._doc_genuine_rank` gives it 1. The planned fix (copy the Express test into `electricity_doc.py`, return `not_electricity_bill`, `MODEL_VERSION` 1.1.0 -> 1.2.0) would change the kept bill. Case A: an older suspect or wrong-type bill with a date and address, then a newer Express screen. Today the screen is kept and reads empty, so Check 2 asks `electricity_bill_recheck`; after the fix both rank 0 and the older bill is kept, the re-upload ask goes away, and that bill's name, address and amount feed `utility_address_mismatch`, `utility_holder_unknown` and the high-utility clarify (new clarify asks can appear; a water bill filed as electricity could silence the ask). Case B: a genuine bill with no date, then an Express screen. The genuine bill stays; the ask usually stays but can disappear. Case C: a genuine dated bill, or a screen already suspect. The kept bill is the same; only chips change. Parked by the lead on 15 Dec: to be fixed together with TD-1118 under one owner question. The comment at `apps/scholarship/vision/authenticity.py:137` ("MODEL_VERSION 1.1.0") goes stale with the bump.
 
 ### [TD-897] TNB format A address: the last-postcode fallback can take extra lines - low
 
@@ -12122,7 +12122,7 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-wrong-card-replaces-good-ic.) **Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 review round 3; reproduced by test on 07294f5ee and on the branch; older than the branch; not changed).** The mother has a good live IC and an officer asks for a new copy. The student uploads another person's card in her slot (the father's, the student's own or a stranger's). With no other family papers on the case, that card becomes her live IC, the good one is superseded, and the officer's question closes. With a birth certificate and the father's IC on file, a student's or stranger's card still does this; the father's card is moved to the father, which leaves two live father's ICs and the mother with none (her question stays open). A late read of a busy copy gives the same result, except that the father's card is then kept out. Pinned in `tests/test_ic_busy_wrong_card.py`. Not checked: STR route, untagged cards, the student's own slot. **Fix:** a card that does not name the slot's person never supersedes a good live IC and never closes the question; needs an Opus review (identity).
 
-### [TD-NEW-claude-ultra] The Anthropic bill reader does not know the plan name "Claude Ultra" - Low
+### [TD-1109] The Anthropic bill reader does not know the plan name "Claude Ultra" - Low
 
 **Raised 15 Dec 2026 (November billing, owner: "log it").** `invoice_parsers.py` finds the plan and its dates only after the words "Max plan", "Pro plan" or "Team plan" (`_AN_PLAN`, `_AN_WINDOW`). Receipt ZOX36MBZ 0014 (USD 216.00, 28 Nov to 28 Dec 2026) prints "Claude Ultra", so `parse_anthropic` refuses it. The refusal is loud and nothing wrong is saved, but each new Anthropic bill must be entered by hand until this is fixed. BrightPath's charge is not affected, because Anthropic's cost is not billed. The two lines of this receipt are already in the ledger under 2026-12, held with no ringgit value until the closing rate of 31 Dec 2026 is out (`record_platform_cost --convert-held`).
 
@@ -12130,69 +12130,69 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **Trigger:** the next Anthropic receipt (due about 28 Dec 2026).
 
-### [TD-NEW-two-way-reporting-date-guessed-at-read] A two-way reporting date is read day first when it is stored - low
+### [TD-1110] A two-way reporting date is read day first when it is stored - low
 
 **Raised 15 Dec 2026 (TD-647 review, branch td/647; read, not changed).** `_normalise_reporting_date` in `apps/scholarship/vision/sanitize.py` (about line 48) turns a two-way date such as 03/04/2026 into "3 Apr 2026" before it is stored. Malaysian letters write the day first, so 3 Apr is the likely right reading. No ruling to change it. The recent-letter ask (TD-647) never guesses such a date on its own, but this stored form is already a day and month. **Fix:** none planned; decide only if a letter written month first turns up.
 
-### [TD-NEW-gate-walk-error-messages-unclear] The consent gate code walk refuses some harmless edits with a message nobody can act on - low
+### [TD-1111] The consent gate code walk refuses some harmless edits with a message nobody can act on - low
 
 **Raised 15 Dec 2026 (TD-660 review; read, not changed).** The consent gate code walk (`apps/scholarship/tests/gate_code_walk.py`, TD-660) refuses some harmless edits with a message a developer cannot act on. (1) `logger.info('%s', ', '.join(blockers))` says "a name it cannot find" instead of "the list is passed to a call the walk cannot follow". (2) A comprehension variable in `consent_blockers` with the same name as a local there is refused without saying that a rename fixes it. (3) A second `dict(_NO_BLOCK)` copy is reported as "may be changed here". All are loud, never silent. **Fix:** reword the three messages when the walk is next touched.
 
 ## Raised 15 Dec 2026 - TD-1053 follow-ups (TD-NEW names, no number taken)
 
-### [TD-NEW-wrong-bc-sends-route-back-to-str] A refused birth certificate sends the income route back to STR - low
+### [TD-1112] A refused birth certificate sends the income route back to STR - low
 
 **Raised 15 Dec 2026 (TD-1053 fix, trimmed case C).** A student declared STR but has none on file, and sent the mother's IC, her payslip and a refused paper in the birth-certificate slot. After the fix her payslip no longer makes a complete salary set, so the route follows the documents back to STR. Seen in `tests/test_td1053_wrong_paper_parent_link.py` (TestCaseCStrDeclaredButNotOnFile); not pinned. Decide whether the route should stay on salary while the link waits.
 
-### [TD-NEW-guardian-letter-wrong-type] The reasonWords.ts guardianship-letter mapping is dormant and uses the old "not a birth certificate" reason - low
+### [TD-1113] The reasonWords.ts guardianship-letter mapping is dormant and uses the old "not a birth certificate" reason - low
 
 **Raised 15 Dec 2026 (TD-1053 words; corrected in review round 2).** The mapping in `reasonWords.ts` that would turn the legacy reasons wrong_type or not_an_ic on a guardianship-letter Type chip into `reason.relNotBc` ("Not a birth certificate.") is dormant: `doc_chips_relationship.guardianship_rows` gives the letter no Type chip, because no genuineness scorer exists for it, so the chip is never shown today. It only matters if a guardianship scorer is ever added; then the letter needs its own plain red words (TD-1053 gave only the birth certificate `reason.relBcRefused`), red only.
 
-### [TD-NEW-refused-bc-never-asked-after-submit] No ask goes to the student for a refused birth certificate after Submit - low
+### [TD-1114] No ask goes to the student for a refused birth certificate after Submit - low
 
 **Raised 15 Dec 2026 (TD-1053 fix).** After Submit the officer sees `birth_cert_not_genuine`, but no ask or mail goes to the student for a refused certificate; the officer must ask by hand while the case is Awaiting review or Interviewing. Any future automatic ask must never go out after a final decision: cases 27, 144 and 989 get none.
 
-### [TD-NEW-income-submit-block-names-no-paper] The income_unverifiable Submit block does not name the missing paper - low
+### [TD-1115] The income_unverifiable Submit block does not name the missing paper - low
 
 **Raised 15 Dec 2026 (TD-1053 fix).** When Submit is blocked with `income_unverifiable`, the student is not told which paper is missing or refused (for example the birth certificate). The block should name the paper, in words already used by the coach.
 
-### [TD-NEW-officer-bc-ask-closed-by-refused-paper] An officer's birth-certificate ask can close on a second refused paper - medium
+### [TD-1116] An officer's birth-certificate ask can close on a second refused paper - medium
 
 **Raised 15 Dec 2026 (TD-1053 fix; seen by reading, not reproduced).** `resolution_doc_match.py` (about lines 120-134, `_birth_certificate`) reads the person rows and the student verdict but never the paper's authenticity, so a second paper the system refuses as a birth certificate can close the officer's ask. For audit fix part 2.1b; TD-1053 did not touch the resolution files.
 
-### [TD-NEW-bc-refused-wording-follow-ups] Refused-paper wording follow-ups - low
+### [TD-1117] Refused-paper wording follow-ups - low
 
 **Raised 15 Dec 2026 (TD-1053 review round 1).** (1) The coach fallback offers each member a paper that cannot work for them (a guardianship letter to a mother, a birth certificate to a guardian); better wording picks the paper per member. (2) An old `wrong_type` or `not_an_ic` birth certificate shows an amber Type chip "Not a birth certificate." although the engine refuses it: `doc_chips._genuineness_chip` makes only `not_*` statuses red, so those two old statuses fall to amber. (A suspect paper correctly shows "May not be genuine. Check it by eye.") (3) Red name chips say "Not checked: wrong document". (4) Tamil uses two words for the guardianship letter (பாதுகாவலர் கடிதம் and பாதுகாப்புக் கடிதம்). Words only: no points, no block.
 
 ## Raised 15 Dec 2026 - TD-888 and cool-off batch (TD-NEW names, no number taken)
 
-### [TD-NEW-bill-ranking-keeps-suspect-or-wrong-type-bill] Bill ranking can keep a suspect or wrong-type bill over an empty one - medium
+### [TD-1118] Bill ranking can keep a suspect or wrong-type bill over an empty one - medium
 
 **Raised 15 Dec 2026 (TD-888 measurement on 82422faff; read, not changed).** At rank 0 in `freshness._doc_genuine_rank`, a dated suspect or wrong-type bill wins over an empty one, and then feeds the utility checks and figures (`utility_address_mismatch`, `utility_holder_unknown`, the high-utility clarify). To be fixed together with TD-888 under one owner question. The comment at `apps/scholarship/vision/authenticity.py:137` ("MODEL_VERSION 1.1.0") goes stale when TD-888 bumps the version.
 
-### [TD-NEW-recent-letter-dates-not-read] Some clear letter dates are still not read; ms/ta FAQ lines drift - low
+### [TD-1119] Some clear letter dates are still not read; ms/ta FAQ lines drift - low
 
 **Raised 15 Dec 2026 (TD-647 follow-up; read, not changed).** Some clear dates are still not read: 2026/03/15, an ISO time stamp, a date with a time such as "15/03/2026 10.30", and a date followed by "(Sun)". Also, the ms and ta lines for the recent confirmation letter (`halatuju-web/src/messages/ms.json` and `ta.json`: the `recent_letter_needed` finding line, about line 5222, and the `recent_letter_window_months` desc, about line 8785) omit "course should already have started", which the en lines have. Not built.
 
-### [TD-NEW-cooloff-optional-uploads-only] Cool-off: only optional uploads skip the wait - medium - FIXED (2026-12-15)
+### [TD-1120] Cool-off: only optional uploads skip the wait - medium - FIXED (2026-12-15)
 
 **Raised and fixed 15 Dec 2026 (owner's cool-off ruling, option "a"; branch td/cooloff, not live).** Before: any open officer or Check 2 item held a submitted case from a reviewer for up to 5 days, except the recent-letter ask, so an optional bill or EPF ask held a case while system document requests the student sees did not. Now one rule (`services/queries_sla._holding_q`, used by the per-row and the list forms): an open item holds unless it is staff-only ('human'), and only when it is a reviewer's request, a Check 2 ask that is not a Useful document ask (the 12 Useful codes of `check2_specs.DOC_TIERS`), or a system ticket in `resolution.STUDENT_DOC_REQUEST_CODES`. The recent letter now holds. A system ticket flagged `needs_officer_eye` does not hold either (lead ruling, 15 Dec). The 5-day floor is unchanged. Known effect (lead's ruling 2): an unassigned case inside its 5 days can move from Ready to Not ready; assigned cases are not affected. This settles TD-INCOME-S1B item (4). Proof: `tests/test_cooloff_optional_uploads.py` (fails on the old rule), `test_recent_letter.TestAssignmentHold` flipped; reviewer Guide and FAQ updated. Recorded in `docs/decisions.md`.
 
-### [TD-NEW-pathway-uncertain-key-missing] The key scholarship.docs.pathwayCheck.status.uncertain is not in en.json although TD-804 reads FIXED - low
+### [TD-1121] The key scholarship.docs.pathwayCheck.status.uncertain is not in en.json although TD-804 reads FIXED - low
 
 **Raised 15 Dec 2026 (batch 9 scout; read, not changed).** TD-804 is marked FIXED (2026-12-01, chip-fu-web), but the key `scholarship.docs.pathwayCheck.status.uncertain` is not in `en.json` in this tree, and no `pathwayStatusLabels` test exists. The student words for it wait for a later batch with a proper wording review; none were written here. **Fix:** add the key in en, ms and ta with the owner's review of the wording, plus a test that every pathway status has a label in all three languages; then correct the TD-804 note. *(A - S)*
 
 ## Raised 15 Dec 2026 - batch 10 (TD-NEW names, no number taken)
 
-### [TD-NEW-staff-activity-backfill-flaky] test_staff_activity_backfill failed once in a serial full run - Low
+### [TD-1122] test_staff_activity_backfill failed once in a serial full run - Low
 
 **Raised 15 Dec 2026 (batch 10; read, not changed).** In a serial full API run on td/batch-9, while the tree was being edited, `test_staff_activity_backfill` failed once; it passed on a re-run. The cause is unproven, and the tree was changing at the time, so it may not be flaky at all. **Next step:** run it repeatedly on a clean tree (for example 20 runs, and with `-p randomly` if available) before any fix.
 
-### [TD-NEW-pdfium-child-budget-flaky] test_pdfium_child ThePerDocumentBudget real-child budget test failed once under load - Low
+### [TD-1123] test_pdfium_child ThePerDocumentBudget real-child budget test failed once under load - Low
 
 **Raised 15 Dec 2026 (batch 10 build-time study; read, not changed).** `test_pdfium_child.py::ThePerDocumentBudget::test_a_real_child_tuned_to_finish_just_under_the_limit_pays_once` failed once with `KeyError: 'pages'` at `pdfium_run.py:262` in a full `-n 4` run on 15 Dec under load; it passed in the run before. The test is timing-tuned: a real child process is made to finish just under the limit, so a busy machine can push it over. **Do not loosen the budget test** (that would weaken what it proves). **Next step:** reproduce under deliberate CPU load, then make the child finish by work counted (as TD-693 did for the wall-clock guards), not by a tuned sleep.
 
-### [TD-NEW-api-build-near-timeout] The api Cloud Build took about 62 of its 70 minutes - Medium
+### [TD-1124] The api Cloud Build took about 62 of its 70 minutes - Medium
 
 **Raised 15 Dec 2026 (batch 10; read, not changed).** The api Cloud Build took about 62 of its 70-minute limit for Release 1 (the last three builds took 52, 58 and 62 minutes), almost all in the test step. Facts: the test step in `halatuju_api/cloudbuild.yaml` runs `pytest -q -n auto`; `options` has no `machineType`, so it runs on the default small worker (about 2 shared vCPU); the docker build step runs at the same time and shares that CPU; tests use SQLite, one database per worker. **Options:** (A) `machineType: E2_HIGHCPU_8`, about 18-22 minutes and about $0.35 per build (price not verified); it also leaves the 120 free build-minutes a day, so it needs the owner's yes (money) and is parked. (B) Free: stop the tests running in parallel with the docker build (`waitFor`), and fix the slowest tests found by a `--durations` study; the lead's choice, built after the 16:00 release on a td/ branch. (C) Raise the timeout: free, but it only hides the growth; not recommended. `cloudbuild.yaml` was not edited in this batch.
 
@@ -12208,7 +12208,7 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 ## Raised 15 Dec 2026 - batch 11 (TD-NEW names, no number taken)
 
-### [TD-NEW-interview-bad-slot-message] A withdrawn interview time shows the generic error - Low
+### [TD-1125] A withdrawn interview time shows the generic error - Low
 
 **Raised 15 Dec 2026 (TD-532 review, batch 11; not built).** When a student books a time that was
 withdrawn meanwhile (a fresh menu, a cancel or a release), the API answers `bad_slot`
@@ -12218,7 +12218,7 @@ again can never work. **Fix:** for `bad_slot`, say the time is no longer availab
 times (the panel's own schedule fetch), with en, ms and ta words in a slice that is not in the first
 load of /scholarship/apply or /scholarship/application.
 
-### [TD-NEW-interview-move-and-create-failed] A reschedule whose Google move and fallback create both fail still says an invite was sent - Low
+### [TD-1126] A reschedule whose Google move and fallback create both fail still says an invite was sent - Low
 
 **Raised 15 Dec 2026 (TD-532 review, batch 11; not built).** When a reschedule's Google move and the
 fallback create both fail, the row keeps the old event, a live invite at the old time, while the
@@ -12227,7 +12227,7 @@ student and reviewer mails give the new time and the reviewer mail says an invit
 kept a deleted event's id). **Fix idea:** when `prepare` returns None on a reschedule, tell the
 reviewer mail no invite was sent; then retry the move later or say so in the student mail.
 
-### [TD-NEW-profile-family-empty-generic] /profile shows the generic error when the family list is emptied - Low
+### [TD-1127] /profile shows the generic error when the family list is emptied - Low
 
 **Raised 15 Dec 2026 (join).** The student pages show `documentsTab.familyEmpty` (TD-932), but `/profile` does not load `documentsTab`, so `useProfileEditor.ts` shows `scholarship.nextSteps.saveError` instead.
 

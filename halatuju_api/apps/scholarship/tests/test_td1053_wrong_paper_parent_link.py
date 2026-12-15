@@ -271,7 +271,7 @@ class TestCaseCStrDeclaredButNotOnFile(_Cases):
     """STR declared, none on file; the mother's IC and payslip, a wrong paper: the mother's link is
     pending at every stage. Only the link is pinned here. That the wrong paper now sends the route
     back to 'str' (her payslip no longer counts as a complete salary cluster) is logged as
-    TD-NEW-wrong-bc-sends-route-back-to-str, not pinned."""
+    TD-1112, not pinned."""
 
     def _check(self, stage, clash):
         self._pin(self.case_c(clash=clash, stage=stage), link={'mother': 'pending'})
