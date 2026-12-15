@@ -8,16 +8,18 @@ campus list, a copy line, a course) and no issuer or programme field ever marks 
 public UTM letters that only mention the wing, R2_PUBLIC and R2_WING the round-2 reviewer's inputs (M1, S2, S3).
 """
 import re
-import time
+from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
 from apps.scholarship import offer_private
 from apps.scholarship.catalogue_levels import private_arm_letter
+from apps.scholarship.genuineness import offer_wing
 from apps.scholarship.genuineness.offer_rulings import _vetoed
 from apps.scholarship.genuineness.offer_wing import institution_names_wing
 from apps.scholarship.genuineness.results_doc import (
     _PRIVATE_ARM_PHRASES, _norm_fold_upper_alnum, _private_arm_offer, signature_genuineness)
+from apps.scholarship.tests._timing import wall_backstop
 from apps.scholarship.tests.test_offer_private_rule import CODE, _Base
 from apps.scholarship.verdict_engine import build_verdict
 
@@ -177,6 +179,17 @@ TWO_WORD = (
 )
 
 
+class _SeeLength:
+    """Wraps an address pattern and records the length of every text its sub() is given."""
+
+    def __init__(self, pattern, seen):
+        self._pattern, self._seen = pattern, seen
+
+    def sub(self, repl, text, *args, **kwargs):
+        self._seen.append(len(text))
+        return self._pattern.sub(repl, text, *args, **kwargs)
+
+
 class ThePage(SimpleTestCase):
     """No page result moves: the one word on a page is read exactly as base 881566452 read it (not at all)."""
 
@@ -271,11 +284,15 @@ class TheReadLines(SimpleTestCase):
             with self.subTest(repr(odd)[:20]):
                 self.assertIs(institution_names_wing(odd), odd == 'UTMSPACE ' * 5000)
         # Review round 3, S1: two address patterns grew with the square of the length (16 s for 'a.' * 20000).
+        # The pin is the work done, not the time: the address patterns only ever see the first _CAP characters.
         for odd in ('a.' * 20000, 'x' * 40000, 'x-' * 20000):
             with self.subTest(odd[:6]):
-                start = time.perf_counter()
-                self.assertFalse(offer_private.names_private_body('', odd, ''))
-                self.assertLess(time.perf_counter() - start, 0.5)
+                seen = []
+                spies = tuple(_SeeLength(pattern, seen) for pattern in offer_wing._ADDRESSES)
+                with mock.patch.object(offer_wing, '_ADDRESSES', spies), wall_backstop(self):
+                    self.assertFalse(offer_private.names_private_body('', odd, ''))
+                self.assertTrue(seen)
+                self.assertLessEqual(max(seen), offer_wing._CAP)
 
     def test_the_campus_counts_as_the_institution(self):
         """`_letter_lines` joins the campus onto the institution (lead, review round 3: the campus counts, as the
