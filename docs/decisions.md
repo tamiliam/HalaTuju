@@ -8,6 +8,9 @@
 - **Unknown is still helpful (owner's words):** "Gopal could say it doesn't know what the document is, and suggest what we expect and point to the sample doc we have. Gopal could be helpful even if it doesn't recognise a doc."
 - Plan: `docs/plans/2026-12-15-gopal-2-roadmap.md` (draft, waits for owner yes).
 - **Owner, 16 Dec 2026, reply "1b".** No hotfix for the MyKad back-of-card bug (card print read as a name, Gopal says "edit your name"; 13 live cases). It waits for Gopal 2.0 phase G1, after v3.2.0.
+- **Owner, 16 Dec 2026, reply "1b".** Gopal's wrong STR advice ("a screenshot showing Lulus is ENOUGH", against the web copy and the code, which need Maklumat Pembayaran open with this year's dates) is not hotfixed. It is fixed in Gopal 2.0 phase G2.
+- **Owner, 16 Dec 2026, reply "2A"** (corrects an earlier "2b"). The slot cards come first (G0). The student FAQ plan is then written from them, so the FAQ and Gopal share one source.
+- **Owner, 16 Dec 2026, Gopal's role.** "help the student pass check 1 and submit. It has the answer sheet and also what the student answers, and give the student right advice so the student uploads the right document. It will not in any way encourage cheating, as that would be discovered and that would fail." Gopal knows which slots have samples, and says where a page worked and where it failed.
 
 ## 2026-12-15 - v3.2.0 contents and the next-version list (owner c1)
 
