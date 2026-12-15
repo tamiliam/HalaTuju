@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 12 (2026-12-15, branch td/batch-12, not live)
 
 - TD-929: the income-route switch Cancel and Confirm buttons now carry `min-h-11` (44 px); tap size only, no logic or word change; new test `IncomeRouteSwitch.tapSize.test.tsx`.
+- TD-908 left-over: deleted `halatuju-web/src/lib/offerFacts.ts` (no importer anywhere, proven by a whole-worktree grep); `relationshipChips.ts` kept; the entry stays open for the seven `documentFacts` branches.
 
 ### fix: Meet booking re-checks the slot under the lock, cleans up a failed event, plain message (TD-532, 2026-12-15, branch td/batch-11, not live)
 
