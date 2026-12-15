@@ -5,6 +5,7 @@ import time
 from google import genai
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from apps.courses import gemini_usage_hook
 from apps.courses.models import StpmCourse
 
 
@@ -24,15 +25,9 @@ def _config(model):
 
 
 def _record_usage(response, model):
-    """TD-584: log the call's tokens (platform-side job, no organisation). Best-effort: the
-    meter swallows its own faults. Reached through the scholarship public door, as the report
-    engine does, so the courses app takes no direct import of scholarship internals."""
-    from apps.scholarship import public as scholarship_public
-    usage = scholarship_public.usage
-    in_tokens, out_tokens = usage.gemini_tokens(response)
-    usage.record_usage(usage.GEMINI, model=model, source='stpm_headlines',
-                       input_tokens=in_tokens, output_tokens=out_tokens,
-                       organisation_id=None)
+    """TD-584: log the call's tokens (platform-side job, no organisation). Best-effort: the hand-over
+    never raises. Goes through `gemini_usage_hook`, which the scholarship app registers at start-up."""
+    gemini_usage_hook.record(response, model, 'stpm_headlines')
 
 
 def _ask(client, prompt_parts):

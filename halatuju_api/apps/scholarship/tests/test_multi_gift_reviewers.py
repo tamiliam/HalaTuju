@@ -261,7 +261,7 @@ class TestAnInviteNamesSeveralGifts(_Base):
         self.assertFalse(PartnerAdmin.objects.filter(email='multi.reviewer@example.org').exists())
 
     def test_the_gifts_chosen_on_the_invite_leave_an_audit_line_with_ids_only(self):
-        with self.assertLogs('apps.courses.views_admin', level='INFO') as logs:
+        with self.assertLogs('apps.courses.staff_gift', level='INFO') as logs:
             r = self._invite({'programme_ids': [self.gift_a.id, self.gift_c.id]})
         self.assertEqual(r.status_code, 201, r.content)
         lines = [x for x in logs.output if 'AUDIT reviewer_invite_gifts' in x]
@@ -272,7 +272,7 @@ class TestAnInviteNamesSeveralGifts(_Base):
         self.assertNotIn(self.oa.email, lines[0])
 
     def test_a_refused_invite_gift_choice_leaves_an_audit_line(self):
-        with self.assertLogs('apps.courses.views_admin', level='INFO') as logs:
+        with self.assertLogs('apps.courses.staff_gift', level='INFO') as logs:
             r = self._invite({'programme_ids': [self.foreign_gift.id]})
         self.assertEqual(r.status_code, 404)
         lines = [x for x in logs.output if 'AUDIT staff_invite_gifts_refused' in x]

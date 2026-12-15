@@ -25,6 +25,7 @@ import time
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.courses import gemini_usage_hook
 from apps.courses.masco_mapping import filter_masco_by_field_key
 
 logger = logging.getLogger(__name__)
@@ -41,15 +42,9 @@ MASCO_CODE_RE = re.compile(r'\b(\d{4}-\d{2})\b')
 
 
 def _record_usage(response, model_name):
-    """TD-584: log the call's tokens (platform-side job, no organisation). Best-effort: the
-    meter swallows its own faults. Reached through the scholarship public door, as the report
-    engine does, so the courses app takes no direct import of scholarship internals."""
-    from apps.scholarship import public as scholarship_public
-    usage = scholarship_public.usage
-    in_tokens, out_tokens = usage.gemini_tokens(response)
-    usage.record_usage(usage.GEMINI, model=model_name, source='career_map',
-                       input_tokens=in_tokens, output_tokens=out_tokens,
-                       organisation_id=None)
+    """TD-584: log the call's tokens (platform-side job, no organisation). Best-effort: the hand-over
+    never raises. Goes through `gemini_usage_hook`, which the scholarship app registers at start-up."""
+    gemini_usage_hook.record(response, model_name, 'career_map')
 
 
 def call_gemini(course_name: str, field_key: str, masco_list: list[dict]) -> list[str]:

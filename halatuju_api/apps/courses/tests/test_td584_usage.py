@@ -69,3 +69,11 @@ class CareerMapUsageTests(TestCase):
         self.assertIsNone(row.organisation_id)
         self.assertEqual((row.input_tokens, row.output_tokens), (120, 40))
 
+
+
+class HookTests(TestCase):
+    def test_with_no_writer_registered_nothing_is_recorded_and_nothing_raises(self):
+        from apps.courses import gemini_usage_hook
+        with patch.object(gemini_usage_hook, 'RECORDER', None):
+            gemini_usage_hook.record(MagicMock(), 'model-x', 'career_map')
+        self.assertEqual(UsageEvent.objects.count(), 0)

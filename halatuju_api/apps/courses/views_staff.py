@@ -307,16 +307,12 @@ class AdminInviteView(PartnerAdminMixin, APIView):
                 owning_org.module_scholarship = True
                 owning_org.save(update_fields=['module_scholarship'])
         else:
-            # A super inviting a B40 staff role (admin/reviewer/qc) → bind to org #1 (BrightPath)
-            # for the access fence. super stays global (NULL). (Per-org staff picker is future.)
+            # A super inviting a B40 staff role (admin/reviewer/qc) → bind to org #1 (BrightPath); super stays global.
             # A1.3 review: one home with the gift picker (`staff_gift.reviewer_gift_choices`).
             owning_org = staff_gift.staff_invite_org(admin)
         # TD-501 (A1.3) + multi-gift: a reviewer invite names its gifts (a list; [] = every gift).
-        gifts, refusal = staff_gift.for_invite(request.data, role, owning_org)
+        gifts, refusal = staff_gift.for_invite(request.data, role, owning_org, admin)
         if refusal:
-            # TD-543: a refused invite-time gift choice leaves a line. The admin's id and the code only.
-            logger.info('AUDIT staff_invite_gifts_refused by_id=%s code=%s',
-                        admin.id, (getattr(refusal, 'data', None) or {}).get('code', ''))
             return refusal
 
         service_role_key = getattr(settings, 'SUPABASE_SERVICE_ROLE_KEY', '')
@@ -350,10 +346,7 @@ class AdminInviteView(PartnerAdminMixin, APIView):
                                                  ref=(f'invitation {inv.pk}' if inv else None),
                                                  org=(inv.organisation_id if inv else owning_org))
         _record_invitation_send(inv, emailed, actor=admin)
-        if role in staff_gift.GIFT_SCOPED_ROLES:
-            # TD-543: the gifts chosen on the invite form get the same audit shape as a later set-gifts.
-            logger.info('AUDIT reviewer_invite_gifts by_id=%s invitation=%s new=%s', admin.id,
-                        inv.pk if inv else None, ','.join(g.code for g in gifts) or '(every gift)')
+        staff_gift.audit_invite_gifts(admin, role, inv, gifts)   # TD-543
 
         if google:
             message = f'{name} added — they sign in with Google ({email}).'

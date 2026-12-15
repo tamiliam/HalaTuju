@@ -34,6 +34,9 @@ class ScholarshipConfig(AppConfig):
         # sign-in through `invitations.arrive`, registered here for the same app-boundary reason.
         from .invitations import arrive
         public.staff_activity_hook.ARRIVER = arrive
+        # TD-584: the courses management commands meter their Gemini calls through this hook.
+        from .usage_hook import record_gemini
+        public.gemini_usage_hook.RECORDER = record_gemini
         # Family list P2, review round 2 (fix 3): production does not start while the go-live date
         # is still the placeholder (docs/deployment.md, "Family list go-live", step 0).
         from .family_asks import refuse_placeholder_in_production

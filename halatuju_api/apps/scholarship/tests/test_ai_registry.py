@@ -28,6 +28,8 @@ _CALLS_AI = re.compile(
 _NOT_A_JOB = {
     # Defines the constants the pattern looks for; meters everything, calls nothing.
     'apps/scholarship/usage.py',
+    # TD-584: the hand-over the courses Gemini commands meter through; it records tokens, calls nothing.
+    'apps/scholarship/usage_hook.py',
     # The seams themselves are named by the jobs that use them, not listed as jobs.
     # (`vision.py` and `profile_engine.py` ARE jobs as well, so they are not excluded.)
     #
