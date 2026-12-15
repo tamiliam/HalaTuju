@@ -24,6 +24,7 @@ from apps.scholarship.models import Donation, Sponsor, SponsorProgrammeMembershi
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_org, make_programme,
 )
+from apps.scholarship.tests.test_m1a_review_fixes import _first, _queries
 
 ADMIN = '/api/v1/admin/scholarship/'
 HTTP = override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
@@ -189,6 +190,20 @@ class TestTD561Lock(_Credits):
         credit = self._record()
         PartnerAdmin.objects.filter(pk=self.maker.pk).update(permissions=['see_all'])
         self.assertEqual(self._refusal(self._sign, credit, self.maker), 'wrong_role')   # in-memory copy stale
+
+    def test_sign_and_void_ask_for_the_actors_lock_then_the_credits(self):
+        # SQLite drops FOR UPDATE, so each query is judged as it is ASKED FOR (`_queries`).
+        table = Donation._meta.db_table
+        for name, act in (('sign', lambda c: self._sign(c, self.maker)),
+                          ('void', lambda c: svc.cancel_admin_credit(c, self.maker))):
+            with self.subTest(act=name):
+                credit = self._record()
+                seen, _ = _queries(lambda: act(credit))
+                actor, row = _first(seen, 'partner_admins', locks=True), _first(seen, table, locks=True)
+                self.assertIsNotNone(actor, 'no locking read of the actor')
+                self.assertIsNotNone(row, 'no locking read of the credit')
+                self.assertLess(actor, row)
+                self.assertEqual(_first(seen, table), row, 'the credit was read before its lock')
 
 
 @HTTP

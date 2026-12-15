@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { useT } from '@/lib/i18n'
+// TD-532: its `documentsTab.interviewBooking.*` words ride in this lazy chunk (LazyInterviewBookingPanel),
+// never in the scholarship slice the first load of /scholarship/apply and /scholarship/application carries.
+import '@/lib/messagesDocuments'
 import { formatMyt, withinCutoff, interviewGracePassed, INTERVIEW_GRACE_HOURS } from '@/lib/interviewTime'
 import {
   getInterview, bookInterviewSlot, cancelInterview, requestInterviewAlternatives,
@@ -53,6 +56,7 @@ export default function InterviewBookingPanel({
       setError(
         code === 'too_late' ? t('scholarship.application.interview.tooLateNote')
         : code === 'past_slot' ? t('scholarship.application.interview.slotPassed')
+        : code === 'case_closed' ? t('documentsTab.interviewBooking.caseClosed')  // TD-532
         : t('scholarship.application.interview.error'))
     } finally { setBusy(false) }
   }

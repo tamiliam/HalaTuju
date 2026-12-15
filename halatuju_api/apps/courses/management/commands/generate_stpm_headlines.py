@@ -5,6 +5,7 @@ import time
 from google import genai
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from apps.courses import gemini_usage_hook
 from apps.courses.models import StpmCourse
 
 
@@ -23,6 +24,12 @@ def _config(model):
     return {'temperature': 0.9, 'max_output_tokens': 16384}
 
 
+def _record_usage(response, model):
+    """TD-584: log the call's tokens (platform-side job, no organisation). Best-effort: the hand-over
+    never raises. Goes through `gemini_usage_hook`, which the scholarship app registers at start-up."""
+    gemini_usage_hook.record(response, model, 'stpm_headlines')
+
+
 def _ask(client, prompt_parts):
     """Ask down MODEL_CASCADE and return the parsed ``headlines`` dict. Raises the last error
     when every model fails."""
@@ -31,6 +38,7 @@ def _ask(client, prompt_parts):
         try:
             response = client.models.generate_content(
                 model=model, contents=prompt_parts, config=_config(model))
+            _record_usage(response, model)
             text = response.text.strip()
             # Strip markdown fences if present
             if text.startswith('```'):

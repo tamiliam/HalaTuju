@@ -35,6 +35,7 @@ rather than an `ENOENT`/`FileNotFoundError` traceback into a stdlib frame. Never
 these into a `skipTest`: a skipped drift test is how the 64-subject drift shipped
 (`test_subject_drift.py`).
 """
+import functools
 import pathlib
 
 #: `halatuju_api/` — three levels up from `apps/scholarship/tests/`.
@@ -73,6 +74,33 @@ def read_source(path, why):
     return path.read_text(encoding='utf-8')
 
 
+@functools.lru_cache(maxsize=None)
+def _rglob(root, pattern):
+    """Every FILE under `root` matching `pattern`, as a tuple: one directory walk per (root, pattern) per process.
+
+    The filtering by `skip_parts`, the sort, the floor and the loud errors stay in `walk_sources`, per call."""
+    return tuple(p for p in root.rglob(pattern) if p.is_file())
+
+
+@functools.lru_cache(maxsize=None)
+def _text(key):
+    return pathlib.Path(key).read_text(encoding='utf-8')
+
+
+def _key(path):
+    return str(pathlib.Path(path).resolve())
+
+
+def cached_text(path):
+    """The text of `path` (a str, so read-only), read once per process. For the whole-tree scan guards, which
+    otherwise read the same file again in every test.
+
+    Deliberately NOT a cache of parsed `ast` trees: the 990 non-test files of `apps/` alone hold about 300 MB once
+    parsed, per xdist worker, for the life of the run, on a build machine that also runs pdfium. A scan caches its
+    RESULT (a frozenset), not the trees it walked."""
+    return _text(_key(path))
+
+
 def walk_sources(root, pattern, floor, why, skip_parts=SKIP_PARTS):
     """Every file under `root` matching `pattern`, sorted — with a FLOOR under the count.
 
@@ -94,8 +122,8 @@ def walk_sources(root, pattern, floor, why, skip_parts=SKIP_PARTS):
             '  The tree it watches has MOVED or been renamed. Follow it and re-point this walk - '
             'never delete the assertion, and never convert this into a skip.')
     found = sorted(
-        p for p in root.rglob(pattern)
-        if p.is_file() and not any(part in skip_parts for part in p.parts))
+        p for p in _rglob(root, pattern)
+        if not any(part in skip_parts for part in p.parts))
     if len(found) < floor:
         raise AssertionError(
             f'THE FLOOR: walking {_relative(root)} for {pattern!r} found only {len(found)} '

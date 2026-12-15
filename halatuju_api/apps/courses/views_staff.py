@@ -185,7 +185,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
             if plan == 'failed':
                 return Response({'error': 'Could not check their sign-in. Nothing was deleted; '
                                  'try again.', 'code': 'login_cleanup_failed'}, status=502)
-            name, email, uid = target.name, target.email, target.supabase_user_id
+            name, staff_email, uid = target.name, target.email, target.supabase_user_id
             # S7d: a staff member who also mentors but never had a scholar (one who did has
             # `scholars_mentored` work above) — their mentor record is stamped deactivated first.
             staff_mentor_leaves(target, by=admin.email or '')
@@ -193,7 +193,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
             target.delete()
         login = staff_lifecycle.retire_login(uid, plan, account)
         logger.info('AUDIT staff_deleted by=%s target=%s email=%s login=%s',
-                    admin.email, admin_id, email, login)
+                    admin.email, admin_id, staff_email, login)
         # ⚠ SAID HONESTLY (review round 2, N3): the row is gone either way, but a login we meant to
         # remove or close may still be there. `retire_login` has logged it at ERROR with the UID.
         if login == 'failed':
@@ -307,12 +307,11 @@ class AdminInviteView(PartnerAdminMixin, APIView):
                 owning_org.module_scholarship = True
                 owning_org.save(update_fields=['module_scholarship'])
         else:
-            # A super inviting a B40 staff role (admin/reviewer/qc) → bind to org #1 (BrightPath)
-            # for the access fence. super stays global (NULL). (Per-org staff picker is future.)
+            # A super inviting a B40 staff role (admin/reviewer/qc) → bind to org #1 (BrightPath); super stays global.
             # A1.3 review: one home with the gift picker (`staff_gift.reviewer_gift_choices`).
             owning_org = staff_gift.staff_invite_org(admin)
         # TD-501 (A1.3) + multi-gift: a reviewer invite names its gifts (a list; [] = every gift).
-        gifts, refusal = staff_gift.for_invite(request.data, role, owning_org)
+        gifts, refusal = staff_gift.for_invite(request.data, role, owning_org, admin)
         if refusal:
             return refusal
 
@@ -347,6 +346,7 @@ class AdminInviteView(PartnerAdminMixin, APIView):
                                                  ref=(f'invitation {inv.pk}' if inv else None),
                                                  org=(inv.organisation_id if inv else owning_org))
         _record_invitation_send(inv, emailed, actor=admin)
+        staff_gift.audit_invite_gifts(admin, role, inv, gifts)   # TD-543
 
         if google:
             message = f'{name} added — they sign in with Google ({email}).'

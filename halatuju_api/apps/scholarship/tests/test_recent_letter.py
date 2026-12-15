@@ -4,7 +4,8 @@ letters never raise or close it.
 Pins: the window edge (exactly N months ago is still recent; one day more is old), an unreadable date
 (no ask - never guess), a recent CONFIRMATION letter already on file (no ask: any institution, live
 or kept out of the live slot; an offer letter never counts either way), no ask before the course should have started, the
-organisation tunable, a failing letter (left to its own ask), the upload resolution (a recent letter
+organisation tunable, numeric reporting dates and the recorded reporting date (TD-647 a, b), a failing
+letter (left to its own ask), the upload resolution (a recent letter
 closes it, an old letter re-sent leaves it open), the one document read for both letter asks, and that
 the ask NEVER blocks: no submission blocker, no verdict change, no status change, no assignment hold.
 """
@@ -250,6 +251,138 @@ class TestCourseStart(_Base):
             self.assertTrue(recent_letter.wanted(self._with_report(f'none{i}', rd), today=TODAY), repr(rd))
 
 
+class TestNumericReportingDate(_Base):
+    """TD-647 (b): a numeric reporting date is read when it can only mean ONE day. Everything else keeps
+    the older rule: no ask while a year it names is this year or later, the ask once every year is past."""
+
+    def _wanted(self, label, reporting_date, today=TODAY):
+        app = self._app(label)
+        doc = self._letter(app, '1 Januari 2025')                    # old on every day used here
+        doc.vision_fields['fields']['reporting_date'] = reporting_date
+        doc.save(update_fields=['vision_fields'])
+        return recent_letter.wanted(app, today=today)
+
+    def test_a_past_day_asks_in_every_form(self):
+        for i, rd in enumerate(('15/03/2026', '15-03-2026', '15.03.2026', '2026-03-15', '2026-03-04')):
+            self.assertTrue(self._wanted(f'n-past{i}', rd), rd)
+
+    def test_the_edge_is_today(self):
+        day = datetime.timedelta(days=1)
+        for i, rd in enumerate(('15/03/2026', '2026-03-15')):
+            on = datetime.date(2026, 3, 15)
+            self.assertFalse(self._wanted(f'n-before{i}', rd, on - day), rd)
+            self.assertFalse(self._wanted(f'n-on{i}', rd, on), rd)
+            self.assertTrue(self._wanted(f'n-after{i}', rd, on + day), rd)
+
+    def test_the_same_day_and_month_is_one_day(self):
+        self.assertTrue(self._wanted('n-same', '05/05/2026'))
+
+    def test_a_date_with_two_readings_is_never_guessed(self):
+        """03/04/2026 is 3 April or 4 March: both past, and still not read. The year rule stays."""
+        for i, rd in enumerate(('03/04/2026', '3-4-2026', '12.01.2026', '03/04/2026 (Jumaat)')):
+            self.assertFalse(self._wanted(f'n-two{i}', rd), rd)
+            self.assertTrue(self._wanted(f'n-two-next{i}', rd, datetime.date(2027, 1, 1)), rd)
+
+    def test_an_impossible_date_is_not_read(self):
+        for i, rd in enumerate(('31/02/2026', '03/15/2026', '2026-15-03', '2026-02-30', '0/0/2026')):
+            self.assertFalse(self._wanted(f'n-bad{i}', rd), rd)
+
+    def test_a_weekday_or_a_clock_time_beside_it_is_read(self):
+        for i, rd in enumerate(('15/03/2026 (Ahad)', 'Sunday, 15/03/2026', '15/03/2026 9.00 PAGI',
+                                '15/03/2026, 08:30', '15/03/2026 (Ahad) 8.00 pagi - 5.00 petang',
+                                '2026-03-15 2:30 PM')):
+            self.assertTrue(self._wanted(f'n-extra{i}', rd), rd)
+
+    def test_any_other_text_is_not_read(self):
+        """A range, a second date, a weekday that is not that day's, a stray word or number."""
+        for i, rd in enumerate(('15/03/2026 - 17/03/2026', '15/03/2026 hingga 17/03/2026', '15-17/03/2026',
+                                '15/03/2026 (Isnin)', '15/03/2026 atau kemudian', 'sebelum 15/03/2026',
+                                '15/03/2026 17.03', '15/03/26', '2026/2027 15/03/2026')):
+            self.assertFalse(self._wanted(f'n-text{i}', rd), rd)
+
+    def test_the_money_reader_is_unchanged(self):
+        from apps.scholarship.pathway_engine import parse_reporting_date
+        for rd in ('15/03/2026', '15-03-2026', '15.03.2026', '2026-03-15'):
+            self.assertIsNone(parse_reporting_date(rd), rd)
+
+
+class TestRecordedReportingDate(_Base):
+    """TD-647 (a): the newest confirmation letter states no reporting date, so the date recorded on the
+    application (``course_start.recorded_date``) is asked, unless another letter in the slot states it."""
+
+    def _case(self, label, recorded, *, letter_says=None, **kw):
+        app = self._app(label, reporting_date=recorded)
+        self._dated(self._letter(app, '1 Januari 2026', **kw), letter_says)
+        return app
+
+    def _dated(self, doc, reporting_date):
+        if reporting_date is not None:
+            doc.vision_fields['fields']['reporting_date'] = reporting_date
+            doc.save(update_fields=['vision_fields'])
+        return doc
+
+    def test_today_or_later_means_no_ask(self):
+        for i, (rd, says) in enumerate(((TODAY, None), (TODAY, ''), (TODAY, '  '),
+                                        (TODAY + datetime.timedelta(days=1), None),
+                                        (datetime.date(2027, 1, 5), None))):
+            app = self._case(f'r-future{i}', rd, letter_says=says)
+            self.assertFalse(recent_letter.wanted(app, today=TODAY), (rd, says))
+
+    def test_past_or_empty_keeps_the_ask(self):
+        for i, rd in enumerate((None, TODAY - datetime.timedelta(days=1), datetime.date(2025, 7, 1))):
+            self.assertTrue(recent_letter.wanted(self._case(f'r-past{i}', rd), today=TODAY), rd)
+
+    def test_the_letters_own_date_decides_when_they_disagree(self):
+        future, past = datetime.date(2026, 9, 1), datetime.date(2026, 2, 1)
+        for i, (recorded, says, ask) in enumerate((
+                (future, '10 Februari 2026', True), (future, '15/03/2026', True), (future, 'SEPT 2025', True),
+                (past, '8 JULAI 2026', False), (past, '15/09/2026', False), (past, 'akan dimaklumkan', False))):
+            app = self._case(f'r-clash{i}', recorded, letter_says=says)
+            self.assertEqual(recent_letter.wanted(app, today=TODAY), ask, (recorded, says))
+
+    def test_a_date_another_letter_states_is_not_used(self):
+        """The recorded date is copied from whichever letter was live (``offer_sync``) and stays when a
+        new letter arrives, so it may belong to the programme she left: the plain rule then."""
+        for i, (says, kw) in enumerate((('1 September 2026', {}), ('15/09/2026', {}),
+                                        ('1 September 2026', dict(seen='ua_offer', status='not_offer_letter')))):
+            recorded = datetime.date(2026, 9, 15 if '/' in says else 1)
+            app = self._app(f'r-stale{i}', reporting_date=recorded)
+            self._dated(self._letter(app, '1 Januari 2025', superseded_at=timezone.now(), **kw), says)
+            self._letter(app, '1 Januari 2026')
+            self.assertTrue(recent_letter.wanted(app, today=TODAY), says)
+
+    def test_another_letter_with_another_date_does_not_stop_it(self):
+        app = self._app('r-other', reporting_date=datetime.date(2026, 9, 1))
+        self._dated(self._letter(app, '1 Januari 2025', superseded_at=timezone.now()), '10 Februari 2025')
+        self._letter(app, '1 Januari 2026')
+        self.assertFalse(recent_letter.wanted(app, today=TODAY))
+
+    def test_check2_closes_the_open_ask_when_a_future_date_is_recorded(self):
+        """Through the real sync: asked, the officer records a future date, the next sync closes it."""
+        from apps.scholarship.services import set_reporting_date_by_officer
+        today = timezone.localdate()
+        app = self._app('r-sync')
+        self._letter(app, _iso(recent_letter.cutoff(today, 3) - datetime.timedelta(days=1)))
+        sync_check2_queries(app)
+        self.assertTrue(app.resolution_items.filter(code=CODE, status='open').exists())
+        set_reporting_date_by_officer(app, None, (today + datetime.timedelta(days=30)).isoformat())
+        sync_check2_queries(app)
+        self.assertFalse(app.resolution_items.filter(code=CODE, status='open').exists())
+
+    def test_it_costs_no_extra_read(self):
+        """With a future recorded date the answer costs exactly what it costs with none."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.scholarship.models import ScholarshipApplication
+        counts = []
+        for i, rd in enumerate((None, datetime.date(2026, 9, 1))):
+            app = ScholarshipApplication.objects.get(pk=self._case(f'r-cost{i}', rd).pk)
+            with CaptureQueriesContext(connection) as ran:
+                recent_letter.wanted(app, today=TODAY)
+            counts.append(len(ran))
+        self.assertEqual(counts[0], counts[1])
+
+
 class TestTunable(_Base):
     def test_registry_spec_and_default(self):
         spec = REGISTRY[recent_letter.WINDOW_KEY]
@@ -416,8 +549,9 @@ class TestOfferAsks(_Base):
 
 
 class TestAssignmentHold(_Base):
-    """Lead's decision (fix round 1): the ask is NON-HOLDING - it never holds reviewer assignment;
-    any other open student request still does."""
+    """Owner's cool-off ruling (15 Dec 2026): only optional (Useful) uploads skip the wait. The
+    recent-letter ask is Important, so it now HOLDS reviewer assignment like any other open
+    student request (it replaced the fix-round-1 exception)."""
 
     def _fresh(self, label):
         app = self._app(label)
@@ -431,17 +565,18 @@ class TestAssignmentHold(_Base):
         annotated = with_open_student_tasks(ScholarshipApplication.objects.filter(pk=app.pk)).get()
         return is_ready_for_assignment(app), is_ready_for_assignment(annotated)
 
-    def test_the_excluded_code_is_this_one(self):
+    def test_no_code_is_excluded_from_the_hold_any_more(self):
         from apps.scholarship.services import queries_sla
-        self.assertEqual(queries_sla._NON_HOLDING_CODES, (CODE,))
+        self.assertFalse(hasattr(queries_sla, '_NON_HOLDING_CODES'))
+        self.assertNotIn(CODE, queries_sla._OPTIONAL_UPLOAD_CODES)
 
-    def test_an_open_recent_letter_ask_alone_does_not_hold(self):
+    def test_an_open_recent_letter_ask_alone_holds(self):
         app = self._fresh('hold-alone')
         self._letter(app, _iso(recent_letter.cutoff(timezone.localdate(), 3) - datetime.timedelta(days=1)))
         sync_check2_queries(app)
         self.assertTrue(app.resolution_items.filter(code=CODE, status='open').exists())
         app.resolution_items.exclude(code=CODE).delete()     # only the recent-letter ask is left open
-        self.assertEqual(self._ready(app), (True, True))
+        self.assertEqual(self._ready(app), (False, False))
 
     def test_another_open_request_still_holds(self):
         from apps.scholarship.models import ResolutionItem

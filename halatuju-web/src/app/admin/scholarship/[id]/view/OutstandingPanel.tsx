@@ -179,7 +179,7 @@ export function OutstandingPanel({
                               {' '}
                               <span className="rounded bg-ground-200 px-1.5 py-0.5 text-[11px] text-ground-500 align-middle">{item.kind}</span>
                               {/* Income S2: a Useful ask (optional, may be declined) is tagged; an
-                                  Important one has no tag. Tone only: the case's hold is unchanged. */}
+                                  Important one has no tag. A Useful ask never holds the case (cool-off ruling, 15 Dec 2026). */}
                               {isUseful(item) && (
                                 <>
                                   {' '}

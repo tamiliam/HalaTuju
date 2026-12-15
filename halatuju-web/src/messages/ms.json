@@ -1523,7 +1523,7 @@
           "income_proof_needed": "IC ahli keluarga ini telah dimuat naik dan sepadan. Langkah seterusnya ialah slip gaji mereka — muat naik slip gaji terkini mereka, yang menunjukkan pendapatan isi rumah (dokumen hubungan seperti sijil kelahiran datang kemudian). Jika ada apa-apa yang masih perlu dilakukan, senarai semak penghantaran anda akan menyenaraikannya.",
           "income_ic_needed": "Anda telah memuat naik dokumen pendapatan untuk ahli keluarga ini, tetapi belum MyKad orang itu. IC diperlukan — sila tambahkannya untuk melengkapkan permohonan anda, supaya kami dapat mengesahkan dokumen pendapatan itu milik mereka.",
           "income_rel_doc_needed": "IC ahli keluarga ini telah dimuat naik dan sepadan dengan dokumen pendapatan. Langkah terakhir yang diperlukan ialah dokumen yang menghubungkan mereka dengan anda — sijil kelahiran untuk ibu, atau surat penjagaan untuk penjaga. Sila muat naik untuk melengkapkan permohonan anda.",
-          "income_rel_doc_unreadable": "Anda telah memuat naik sijil kelahiran (atau surat penjagaan), tetapi kami tidak dapat membaca nama padanya yang menghubungkan ahli keluarga ini dengan anda — mungkin tidak jelas, atau dokumen yang salah. Sila pastikan ia gambar atau PDF yang jelas bagi dokumen sebenar dan muat naik semula untuk melengkapkan permohonan anda.",
+          "income_rel_doc_unreadable": "Kami tidak dapat menggunakan sijil kelahiran (atau surat penjagaan) yang anda hantar sebagai bukti bahawa ahli keluarga ini ada hubungan dengan anda. Sila hantar sijil kelahiran anda sendiri, atau surat penjagaan, dengan seluruh halaman dalam gambar.",
           "bc_not_own": "Ini kelihatan seperti sijil kelahiran ibu bapa anda sendiri, bukan sijil anda. Sila muat naik sijil kelahiran ANDA, iaitu sijil yang menamakan anda sebagai anak.",
           "str_not_current": "Kami tidak dapat mengesahkan STR ini menunjukkan ia telah diluluskan. Untuk membuktikan keluarga anda layak, muat naik STR yang menunjukkan “Lulus” — tangkapan skrin MySTR “Semakan Status” yang menunjukkan status “Lulus” (dengan nama ibu bapa anda dan IC), atau surat kelulusan STR rasmi anda. Tangkapan skrin yang jelas menunjukkan “Lulus” sudah memadai. Pastikan ia STR (Sumbangan Tunai Rahmah) anda — surat SARA ialah bantuan berbeza dan tidak diterima dengan sendirinya. Tiada STR semasa? Anda boleh tunjukkan pendapatan keluarga dengan slip gaji / KWSP sebagai ganti. Jika STR anda bagi tahun ini, mungkin kami tersalah baca — muat naik salinan yang lebih jelas atau halaman Semakan Status.",
           "generic": "Ada sesuatu yang tidak kena dengan muat naik ini. Semak semula, kemudian cuba muat naik lagi."
@@ -4511,6 +4511,7 @@
       "profileFinalHint": "Ini ialah profil akhir, dijana daripada penemuan temu duga dan penilaian anda. Buka semula keputusan untuk menyemaknya.",
       "profileFinalising": "Profil akhir sedang ditulis. Ia akan dipaparkan di sini dalam beberapa minit; muat semula halaman untuk melihatnya.",
       "profileFinaliseFailed": "Profil akhir tidak dapat ditulis selepas tiga kali cubaan. Draf ditunjukkan di bawah. Sila maklumkan kepada pentadbir utama.",
+      "profileSponsorsSeeOlder": "Penaja melihat teks terbitan terdahulu, yang berbeza daripada teks yang ditunjukkan di sini.",
       "profileDrafting": "Draf profil sedang ditulis. Ia akan dipaparkan di sini dalam beberapa minit; muat semula halaman untuk melihatnya.",
       "model": "Model",
       "interviewedRecommendedBy": "Ditemu duga dan disyorkan oleh",
@@ -5146,7 +5147,7 @@
           "earner_ic_missing": "Tiada KP dimuat naik untuk: {members} — kami tidak dapat mengesahkan dokumen pendapatan milik keluarga. Minta KP itu.",
           "earner_ic_unreadable": "KP untuk {members} tidak dapat dibaca — minta gambar yang lebih jelas.",
           "birth_cert_missing": "Salah seorang ahli yang bekerja ialah ibu, tetapi tiada sijil kelahiran mengaitkannya dengan pelajar. Minta sijil itu.",
-          "birth_cert_not_genuine": "Dokumen dalam slot sijil kelahiran tidak dapat dibaca sebagai sijil kelahiran yang lengkap — mungkin terpotong atau dokumen yang salah, jadi kaitan ibu↔pelajar tidak dapat dibaca daripadanya. Pelajar diminta memuat naik sijil penuh tanpa dipotong.",
+          "birth_cert_not_genuine": "Sistem tidak dapat menerima dokumen ini sebagai sijil kelahiran pelajar. Ia mungkin dokumen lain, gambar yang terpotong atau sijil orang lain, jadi ia tidak menunjukkan kaitan antara ibu dengan pelajar. Semak dengan mata. Pelajar belum dihantar permintaan untuknya; anda boleh memintanya semasa kes berstatus Menunggu semakan atau Temu duga.",
           "birth_cert_unreadable": "Tiada apa-apa dapat dibaca daripada sijil kelahiran dalam fail — ia jenis dokumen yang betul, cuma tidak dapat dibaca. Pelajar telah diminta menghantar salinan yang lebih jelas. Jangan anggap ini sebagai 'tiada masalah'.",
           "birth_cert_mismatch": "Sijil kelahiran tidak mengaitkan nama ibu dengan pelajar — semak dengan mata.",
           "father_patronymic_mismatch": "Nama pada KP untuk {members} tidak sepadan dengan nama bapa dalam KP pelajar sendiri — semak hubungan.",
@@ -5475,6 +5476,7 @@
         "rateTitle": "Penilaian Penyemak",
         "rateHelp": "Anda menilai pelajar: tandakan Lulus jika fakta ini benar bagi mereka, dan Gagal jika tidak benar atau tidak dibuktikan.",
         "failedAcceptWarn": "Satu fakta gagal. Adakah anda mahu menerima?",
+        "failedAcceptWarnMany": "{count} fakta gagal. Adakah anda mahu menerima?",
         "failWhy": "Mengapa?",
         "failReasonLabel": "Sebab",
         "failReason": {
@@ -5588,7 +5590,7 @@
         "numbersChanged": "Bilangan isi rumah telah berubah selepas pelajar mengesahkannya.",
         "holdTip": "Pelajar memuat naik beberapa kali tanpa dokumen yang boleh digunakan. Gelung dihentikan dan salinan terbaik mereka dikekalkan — sila semak yang ini secara peribadi.",
         "useful": "Berguna",
-        "usefulTip": "Pilihan bagi pelajar: mereka boleh memuat naiknya atau memberitahu kami mereka tiada. Selagi ia terbuka, ia masih menahan kes seperti permintaan lain."
+        "usefulTip": "Pilihan bagi pelajar: mereka boleh memuat naiknya atau memberitahu kami mereka tiada. Ia tidak pernah menahan kes, walaupun masih terbuka."
       },
       "allowMore": {
         "title": "Benarkan lebih banyak muat naik",
@@ -5762,6 +5764,7 @@
           "relMismatchFather": "Nama bapa pada sijil berbeza daripada nama bapa dalam nama pelajar.",
           "relMismatchGuardian": "Penjaga pada surat tidak sepadan dengan IC mereka.",
           "relMismatchWard": "Nama jagaan pada surat berbeza daripada nama pelajar.",
+          "relBcRefused": "Sistem tidak dapat menerima dokumen ini sebagai sijil kelahiran pelajar.",
           "listMore": "{names} dan {n} lagi",
           "noteJoin": "{first} {second}",
           "subjEnteredNotOnOne": "Pelajar memasukkan {subjects}, tetapi ia tiada pada slip ini.",
@@ -8519,6 +8522,7 @@
           "source_has_person": "Sumber ini sudah mempunyai seseorang: seseorang telah menyertai, atau jemputan sedang menunggu. Hantar semula atau batalkan jemputan yang menunggu di bawah, atau buang orang itu di Sumber dahulu.",
           "code_taken": "Kod ringkas itu sudah digunakan.",
           "code_reserved": "Kod ringkas itu dikhaskan. Pilih yang lain.",
+          "code_invalid": "Kod ringkas itu hanya boleh menggunakan huruf kecil, nombor dan sempang, sehingga 50 aksara.",
           "code_and_name_required": "Sumber baharu memerlukan nama dan kod ringkas.",
           "source_inactive": "Sumber ini dimatikan. Hidupkannya di Sumber dahulu.",
           "bad_email": "Alamat e-mel itu nampaknya tidak betul.",
@@ -10844,6 +10848,10 @@
     }
   },
   "documentsTab": {
+    "familyEmpty": "Kami tidak dapat menyimpan. Butiran keluarga anda tidak boleh dibiarkan kosong. Tambah sekurang-kurangnya seorang ibu bapa atau ahli keluarga.",
+    "interviewBooking": {
+      "caseClosed": "Tempahan temu duga untuk permohonan ini telah ditutup. Sila semak e-mel anda untuk maklumat terkini."
+    },
     "consentBlockersHeading": "Sebelum anda boleh memberi persetujuan, sila lengkapkan yang berikut:",
     "consentPartialMatchNote": "Tanda \"Sepadan sebahagian\" pada IC anda sendiri tidak menghalang anda memberi persetujuan. Hanya item di atas yang menghalang.",
     "consentBlocker": {

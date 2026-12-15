@@ -290,6 +290,8 @@ class TestEveryMoneyWriterUsesTheHelper(TestCase):
         ('scheduling', '_lock_open_case', r'lock_application_for\('),      # TD-368
         ('scheduling', 'propose_slots', r'_lock_open_case\('),
         ('scheduling', 'book_slot', r'_lock_open_case\('),
+        ('scheduling', 'book_slot', r'(?s)_lock_open_case\(.*_recheck_booking\('),  # TD-532
+        ('scheduling', '_recheck_booking', r'select_for_update\(\)'),            # TD-532 (c)
         # All FOUR QC paths (A1.5 review + fix rounds 2 and 3) take the lock before they write, in
         # the class's order: accept-recommend, accept-decline, then post's reopen and reject.
         ('views_admin.verdict', 'AdminQcDecisionView',

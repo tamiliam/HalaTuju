@@ -4,7 +4,8 @@ The suite's autouse hook (`conftest._s6b_fixture_rows_are_joined`, `factories.se
 `PartnerAdmin` a test creates, so a production writer that forgot to join could pass elsewhere. Here the hook is
 OFF (`factories.unjoined()`) around every row a writer creates, and each writer is driven for what it joins:
 an invitee joins nothing, a signed-in member joins exactly their role, and a Restore gives back what was held.
-A NEW writer of a role label needs a case here (TD-NEW-S6b-autojoin).
+A NEW writer of a role label needs a case here: `test_s6b_writer_scan.py` (TD-1016) walks `apps/` and
+fails when a writer is not listed there, naming a test in this file for each one it drives.
 """
 from unittest.mock import patch
 

@@ -256,9 +256,24 @@ class ReassignmentTest(_Base):
         to_reviewer.assert_called_once()
         failed = [r for r in logs.records if 'housekeeping failed' in r.getMessage()]
         self.assertEqual(len(failed), 1)
-        self.assertTrue(issubclass(failed[0].exc_info[0], DatabaseError))   # a real one, not a mock's
+        # TD-862: the log holds the class name only, no traceback. It must be a real database error's name.
+        self.assertFalse(failed[0].exc_info)
+        self.assertIn(_logged_class_name(failed[0].getMessage()), _database_error_names())
         self.assertEqual(StaffNotification.objects.count(), 0)           # the connection still answers
         self.assertEqual(self._post(self.org_admin).status_code, 201)
+
+
+def _database_error_names():
+    names, todo = set(), [DatabaseError]
+    while todo:
+        cls = todo.pop()
+        names.add(cls.__name__)
+        todo.extend(cls.__subclasses__())
+    return names
+
+
+def _logged_class_name(message):
+    return re.search(r'\((\w+)\)$', message).group(1)
 
 
 class MarkAtAssignmentTest(_Base):

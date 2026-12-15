@@ -453,6 +453,7 @@ class AdminReviewerProgrammeView(_ReviewersBase):
         if err:
             return err
         if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2 (who gets work, D4)
+            logger.info('AUDIT reviewer_programme_refused admin=%s by_id=%s code=role_not_allowed', pk, admin.id)
             return self._deny_role()
         # org-fence: `_reviewers` is already narrowed, so a cross-org id 404s rather than resolving. A non-super
         # with NO organisation never gets here: `_side` refuses them (TD-541, closed in S6b).
@@ -466,6 +467,9 @@ class AdminReviewerProgrammeView(_ReviewersBase):
             raw = [] if asked in (None, '') else [asked]
         gifts, refusal = courses_public.staff_gift.resolve_gifts(raw, target.owning_organisation_id)
         if refusal is not None:
+            # TD-543: a refused set-gifts request leaves a line: ids and the refusal code only.
+            logger.info('AUDIT reviewer_programme_refused admin=%s by_id=%s code=%s',
+                        target.id, admin.id, (getattr(refusal, 'data', None) or {}).get('code', ''))
             return refusal
         old = ','.join(g['code'] for g in courses_public.staff_gift.gifts_payload(target))
         courses_public.staff_gift.set_gifts(target, gifts)

@@ -154,4 +154,17 @@ describe('the soft warning', () => {
     await loaded()
     expect(screen.queryByText(`${K}failedAcceptWarn`)).toBeNull()
   })
+
+  it('says "one" for one failed fact and the counted line for two or more (the test t() ignores the {count} value; the message itself carries the {count} slot)', async () => {
+    const a = renderCockpit({ role: 'super', writes: true, stage: 'interviewing', build: approved({ academic: 'fail' }) })
+    await loaded()
+    expect(screen.getByText(`${K}failedAcceptWarn`)).toBeTruthy()
+    expect(screen.queryByText(new RegExp(`${K}failedAcceptWarnMany`))).toBeNull()
+    a.unmount()
+    renderCockpit({ role: 'super', writes: true, stage: 'interviewing',
+      build: approved({ academic: 'fail', income: 'fail', pathway: 'fail' }) })
+    await loaded()
+    expect(screen.getByText(`${K}failedAcceptWarnMany`)).toBeTruthy()
+    expect(screen.queryByText(`${K}failedAcceptWarn`)).toBeNull()
+  })
 })

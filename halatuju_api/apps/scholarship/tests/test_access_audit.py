@@ -63,8 +63,22 @@ class AccessAuditTest(TestCase):
             self.client.get(f'/api/v1/admin/scholarship/applications/{self.app.pk}/')
         line = next(m for m in cm.output if 'applicant_detail_read' in m)
         # Never leak name/NRIC into the access log (it ships to Cloud Logging).
+        self._assert_no_pii(line)
+
+    def _assert_no_pii(self, line):
+        # TD-880: the tokens come from the IC the test builds, so they cannot drift from it.
+        nric = self.app.profile.nric
+        date_part = nric[:6]
+        self.assertEqual(len(date_part), 6, nric)
         self.assertNotIn('Vikram', line)
-        self.assertNotIn('080918', line)
+        self.assertNotIn(nric, line)
+        self.assertNotIn(date_part, line)
+
+    def test_no_pii_check_fails_when_the_date_part_leaks(self):
+        # TD-880 proof: the same check goes red on a line carrying only the IC's date part.
+        date_part = self.app.profile.nric[:6]
+        with self.assertRaises(AssertionError):
+            self._assert_no_pii(f'applicant_detail_read admin_id=1 app_id=2 dob={date_part}')
 
     def test_denied_read_emits_no_audit_line(self):
         # A partner has no B40 access — a 403 must NOT produce a read-audit line.

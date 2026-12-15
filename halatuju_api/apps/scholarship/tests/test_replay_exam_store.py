@@ -9,11 +9,13 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import socket
 import subprocess
 import sys
 import threading
 import traceback
+import types
 import urllib.parse
 
 import pytest
@@ -263,7 +265,7 @@ def test_put_sends_nothing_unless_the_file_is_the_exam_the_lens_froze(tmp_path):
     assert (code, fake.calls, resolver.asked) == (ES.NOT_VERIFIED, [], [])
 
 
-def test_put_refuses_a_corrupt_or_linked_exam_file(tmp_path):
+def test_put_refuses_a_corrupt_or_linked_exam_file(tmp_path, monkeypatch):
     exam = _freeze(tmp_path)
     path = tmp_path / 'exam-old.json'
     good = path.read_bytes()
@@ -275,7 +277,13 @@ def test_put_refuses_a_corrupt_or_linked_exam_file(tmp_path):
     real.mkdir()
     (real / 'exam-old.json').write_bytes(good)
     path.unlink()
-    path.symlink_to(real / 'exam-old.json')
+    try:
+        path.symlink_to(real / 'exam-old.json')
+    except OSError:                       # Windows without the right to link: the good file stays and the
+        if sys.platform != 'win32':       # link check is told it is a link (the same refusal is reached)
+            raise
+        shutil.copyfile(real / 'exam-old.json', path)
+        monkeypatch.setattr(ES.os.path, 'islink', lambda p: os.fspath(p) == str(path))
     code, fake, resolver = _run(_put_argv(tmp_path, exam))
     assert (code, fake.calls, resolver.asked) == (ES.NOT_VERIFIED, [], [])
 
@@ -303,11 +311,15 @@ def test_put_refuses_a_folder_at_the_exam_path_with_no_network(tmp_path):
     assert (code, fake.calls, resolver.asked) == (ES.NOT_VERIFIED, [], [])
 
 
-def test_put_refuses_a_fifo_at_the_exam_path_without_waiting_for_a_writer(tmp_path):
+def test_put_refuses_a_fifo_at_the_exam_path_without_waiting_for_a_writer(tmp_path, monkeypatch):
     exam = _freeze(tmp_path)
     path = tmp_path / 'exam-old.json'
-    path.unlink()
-    os.mkfifo(path)
+    if hasattr(os, 'mkfifo'):
+        path.unlink()
+        os.mkfifo(path)
+    else:                                 # Windows has no FIFO: the good file stays and its type reads as a
+        monkeypatch.setattr(ES, 'stat', types.SimpleNamespace(S_ISREG=lambda mode: False))   # FIFO (the no-wait part
+        # is proved only where a FIFO exists)
     done = []
     worker = threading.Thread(target=lambda: done.append(_run(_put_argv(tmp_path, exam))), daemon=True)
     worker.start()

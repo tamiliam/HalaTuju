@@ -17,8 +17,8 @@
  * render. If the file cannot be found the test FAILS rather than skipping — a drift guard that
  * quietly passes when it cannot see its subject is worse than no guard.
  */
-import { BRANCHES, OUTCOME_STAGES, STAGES } from '@/test/adminApplicationDetail'
-import { readApi } from '@/test/apiSource'
+import { BRANCHES, buildApplicationDetail, OFFICER_QUERY_STATUSES, OUTCOME_STAGES, QUERYING_LOCKED_STATUSES, STAGES } from '@/test/adminApplicationDetail'
+import { pySeq, readApi } from '@/test/apiSource'
 
 // ⚠ `readApi` with a repo-relative literal, not a hand-rolled `path.resolve` (TD-276, code health
 // H16). It throws a NAMED failure when the factory moves, and the api's own
@@ -77,5 +77,24 @@ describe('the fixture mirrors the backend factory', () => {
     const pairs: Record<string, string> = {}
     for (const m of body.matchAll(/'([a-z_]+)'\s*:\s*'([a-z_]+)'/g)) pairs[m[1]] = m[2]
     expect(pairs).toEqual(BRANCHES)
+  })
+})
+
+describe('the fixture serves officer_requests by the server\'s rule (TD-415)', () => {
+  const querying = () => readApi('apps/scholarship/services/querying.py')
+
+  it('lists the same query stages and locked stages as services/querying.py', () => {
+    expect(pySeq(querying(), 'OFFICER_QUERY_STATUSES')).toEqual([...OFFICER_QUERY_STATUSES])
+    expect(pySeq(querying(), 'QUERYING_LOCKED_STATUSES')).toEqual([...QUERYING_LOCKED_STATUSES])
+  })
+
+  it('serves open only where the server lets an officer ask, documents_step before Documents, else closed', () => {
+    const served = (stage: (typeof STAGES)[number]) => buildApplicationDetail(
+      stage, ['verdict_recorded', 'awaiting_qc'].includes(stage) ? { outcome: 'recommend' } : {}).officer_requests
+    expect(served('shortlisted')).toBe('documents_step')
+    expect(served('profile_complete')).toBe('open')
+    expect(served('interviewing')).toBe('open')
+    expect(served('awaiting_qc')).toBe('closed')
+    expect(served('expired')).toBe('closed')
   })
 })

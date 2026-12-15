@@ -22,8 +22,12 @@ The second look never changes a decision or an engine result. It is a record and
 """
 from __future__ import annotations
 
+import logging
+
 from . import audit
 from . import fail_reasons
+
+logger = logging.getLogger(__name__)
 
 FIELD = 'fact_checks'        # the qc-decision request key
 KEY = 'qc_fact_checks'       # the key inside `officer_verdict`
@@ -126,6 +130,10 @@ def record_answers(app, decision: str, taps) -> dict:
     if ov is None or isinstance(ov, dict):
         app.officer_verdict = {**(ov or {}), KEY: given}
         app.save(update_fields=['officer_verdict'])
+    else:
+        # TD-672: skipped by design, but never silently. The id and the type name only: no content.
+        logger.warning('second_look: officer_verdict is not a dict, answers not stored '
+                       '(application=%s, type=%s)', getattr(app, 'id', None), type(ov).__name__)
     return activity_meta(given, doubt)
 
 

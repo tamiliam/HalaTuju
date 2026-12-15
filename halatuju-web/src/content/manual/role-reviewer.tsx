@@ -25,7 +25,7 @@ export const roleReviewer: ManualChapter = {
         time your organisation allows — so the page and the email can never tell you different things.
         <br /><br />
         There is also a short note on your <strong>pace</strong>: how many verdicts you have completed, and how
-        long a student waited for them, on average. It is phrased that way on purpose. It is not a score, there
+        long a student waited for them, as a median. It is phrased that way on purpose. It is not a score, there
         is no ranking, and nobody is being compared with anybody — it is simply the student&rsquo;s side of the
         clock, which is the part worth knowing.
         <br /><br />
@@ -225,12 +225,12 @@ export const roleReviewer: ManualChapter = {
         the STPM, Matriculation, Asasi or Diploma results of a degree-bound student who submitted before those
         could be uploaded and has none on file; her upload closes that request. When she has no offer letter on file and her confirmation
         letter is older than your organisation&rsquo;s window (6 months unless changed) and her course should
-        already have started, it asks her for a recent confirmation letter. The recent-letter request never fails a check, never
-        changes the verdict and never holds the case back from a reviewer. If the household numbers change
+        already have started, it asks her for a recent confirmation letter. That request never fails a check or moves
+        the verdict; it holds the case until she answers or her window ends. If the household numbers change
         after the student confirmed her household size, her answer stays in the box with a grey note and no tick.
         A water or electricity bill is asked for only as an <strong>optional</strong> extra, worded &ldquo;only if you
         have one&rdquo;; the student may decline it, so a bill left open or declined in <strong>Outstanding</strong> is
-        never a gap in itself. While a bill ask is open, the case is held and cannot be assigned to a reviewer. It is released when the student answers or her answer window ends. An EPF statement is asked only for an earner with a payslip on file, never for a parent with no income (a case submitted before the change still asks a retired or unable parent who has one).
+        never a gap in itself. An optional bill ask never holds the case; one you ask for by hand does, until she answers or her window ends. An EPF statement is asked only for an earner with a payslip on file, never for a parent with no income (a case submitted before the change still asks a retired or unable parent who has one).
         Any other document request can be declined too: the student taps <strong>I don&rsquo;t have this</strong> and
         picks a reason (with a note for &ldquo;Other&rdquo;). The request closes and is not asked again;
         <strong> Outstanding</strong> and the fact card show <strong>Student declined</strong> with her reason and note.
@@ -238,8 +238,8 @@ export const roleReviewer: ManualChapter = {
         Every ask is <strong>Important</strong> (worded firmly, shown first) or <strong>Useful</strong> (an EPF
         statement, a newer payslip, a school-leaving certificate or a bill: worded &ldquo;only if you have one&rdquo;,
         shown after, left out of her progress bar). In <strong>Outstanding</strong> a Useful ask carries a small
-        <strong> Useful</strong> tag and can be declined like any other; the tier changes only wording and order, and an
-        open bill ask still holds the case.
+        <strong> Useful</strong> tag and can be declined like any other; the tier changes wording and order; a Useful
+        ask never holds the case.
         <br /><br />
         <strong>Who works in the household</strong> is now read from the student&rsquo;s <strong>Your story</strong> family
         list; there are no &ldquo;who earns&rdquo; tick boxes. A member listed as <strong>Retired, gets a pension</strong>,

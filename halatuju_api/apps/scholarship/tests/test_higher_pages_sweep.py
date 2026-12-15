@@ -106,6 +106,14 @@ class Sweep:
             self.wrong.append((first, entries, got, flag, 'unknown' if truth is UNKNOWN else truth))
 
 
+class _Drawn:
+    """A case out of this test's quarter of the seeded stream: it was drawn (so the stream stays in step) and not run."""
+
+    @staticmethod
+    def case(*_args, **_kwargs):
+        pass
+
+
 class TheInvariant(SimpleTestCase):
     def finish(self, sweep, at_least):
         self.assertGreaterEqual(sweep.cases, at_least)
@@ -201,13 +209,48 @@ class TheInvariant(SimpleTestCase):
         # A foreign page may never be stored, and one that carries a figure is never passed over in silence.
         self.finish(sweep, 30000)
 
-    def test_any_mix_of_all_of_it(self):
+    #: The 60,000 random files are ONE seeded stream, run as four quarters so that xdist can spread them over
+    #: workers (a method is the unit it spreads). Every test draws the whole stream from the same seed, in the same
+    #: order, and runs only the cases whose index falls in its quarter; drawing is cheap (about 2 s for all 60,000),
+    #: running a case is not. The quarters tile 0..60000 with no gap and no overlap
+    #: (`test_the_four_quarters_tile_the_whole_stream`), so together they run exactly the cases the single loop ran.
+    RANDOM_FILES, QUARTERS, SEED = 60000, 4, 20301212
+
+    def quarter(self, part):
+        """The case indexes ``[lo, hi)`` of quarter ``part`` (0 to 3) of the seeded stream."""
+        return part * self.RANDOM_FILES // self.QUARTERS, (part + 1) * self.RANDOM_FILES // self.QUARTERS
+
+    def random_quarter(self, part):
         """Random files of 2 to 4 pages shown (some longer), with every kind of trouble at once. The seed is fixed."""
-        rng = random.Random(20301212)
+        lo, hi = self.quarter(part)
+        rng = random.Random(self.SEED)
         with Sweep() as sweep:
-            for _ in range(60000):
-                self.one_random_file(rng, sweep)
-        self.finish(sweep, 60000)
+            for index in range(self.RANDOM_FILES):
+                self.one_random_file(rng, sweep if lo <= index < hi else _Drawn)
+        self.finish(sweep, hi - lo)
+        self.assertEqual(sweep.cases, hi - lo)
+
+    def test_any_mix_of_all_of_it__quarter_1(self):
+        self.random_quarter(0)
+
+    def test_any_mix_of_all_of_it__quarter_2(self):
+        self.random_quarter(1)
+
+    def test_any_mix_of_all_of_it__quarter_3(self):
+        self.random_quarter(2)
+
+    def test_any_mix_of_all_of_it__quarter_4(self):
+        self.random_quarter(3)
+
+    def test_the_four_quarters_tile_the_whole_stream(self):
+        """No gap, no overlap, and 60,000 in all: the four quarters above are the one sweep this file always ran."""
+        ranges = [self.quarter(part) for part in range(self.QUARTERS)]
+        self.assertEqual(ranges[0][0], 0)
+        self.assertEqual(ranges[-1][1], 60000)
+        self.assertEqual([hi for _lo, hi in ranges[:-1]], [lo for lo, _hi in ranges[1:]])
+        self.assertEqual(sum(hi - lo for lo, hi in ranges), 60000)
+        self.assertEqual(self.QUARTERS, 4)
+        self.assertEqual(self.SEED, 20301212)
 
     def one_random_file(self, rng, sweep):
         n = rng.choice((2, 2, 3, 3, 4))

@@ -203,6 +203,23 @@ class TestTheSetGiftsEndpoint(_Base):
                 self.assertEqual(r.status_code, 404)
                 self.assertEqual(_ids(self.reviewer), [self.gift_a.id])
 
+    def test_a_refused_request_writes_an_audit_line_with_ids_only(self):
+        # TD-543: a refusal leaves a line, with the admin's id and the code; never an email or a name.
+        cases = ((self.oa, [self.foreign_gift.id], 'not_found'),
+                 (self.oa, self.gift_a.id, 'gift_required'),
+                 (self.plain, [self.gift_a.id], 'role_not_allowed'))
+        for caller, body, code in cases:
+            with self.subTest(code=code):
+                with self.assertLogs('apps.scholarship.views_admin', level='INFO') as logs:
+                    self._set(caller, self.reviewer, body)
+                lines = [x for x in logs.output if 'AUDIT reviewer_programme_refused' in x]
+                self.assertEqual(len(lines), 1, logs.output)
+                self.assertIn(f'by_id={caller.id}', lines[0])
+                self.assertIn(f'code={code}', lines[0])
+                self.assertNotIn(caller.email, lines[0])
+                self.assertNotIn(caller.name, lines[0])
+        self.assertEqual(_ids(self.reviewer), [])
+
     def test_a_plain_admin_is_refused(self):
         self.assertEqual(self._set(self.plain, self.reviewer, [self.gift_a.id]).status_code, 403)
 
@@ -242,6 +259,26 @@ class TestAnInviteNamesSeveralGifts(_Base):
         r = self._invite({'programme_ids': [self.gift_a.id, self.foreign_gift.id]})
         self.assertEqual(r.status_code, 404)
         self.assertFalse(PartnerAdmin.objects.filter(email='multi.reviewer@example.org').exists())
+
+    def test_the_gifts_chosen_on_the_invite_leave_an_audit_line_with_ids_only(self):
+        with self.assertLogs('apps.courses.staff_gift', level='INFO') as logs:
+            r = self._invite({'programme_ids': [self.gift_a.id, self.gift_c.id]})
+        self.assertEqual(r.status_code, 201, r.content)
+        lines = [x for x in logs.output if 'AUDIT reviewer_invite_gifts' in x]
+        self.assertEqual(len(lines), 1, logs.output)
+        self.assertIn(f'by_id={self.oa.id}', lines[0])
+        self.assertIn('new=mg-a,mg-c', lines[0])
+        self.assertNotIn('multi.reviewer@example.org', lines[0])
+        self.assertNotIn(self.oa.email, lines[0])
+
+    def test_a_refused_invite_gift_choice_leaves_an_audit_line(self):
+        with self.assertLogs('apps.courses.staff_gift', level='INFO') as logs:
+            r = self._invite({'programme_ids': [self.foreign_gift.id]})
+        self.assertEqual(r.status_code, 404)
+        lines = [x for x in logs.output if 'AUDIT staff_invite_gifts_refused' in x]
+        self.assertEqual(len(lines), 1, logs.output)
+        self.assertIn(f'by_id={self.oa.id}', lines[0])
+        self.assertIn('code=not_found', lines[0])
 
     def test_a_reinvite_replaces_the_gifts(self):
         old = PartnerAdmin.objects.create(

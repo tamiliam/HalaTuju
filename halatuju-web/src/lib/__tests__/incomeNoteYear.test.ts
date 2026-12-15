@@ -20,7 +20,7 @@ const tOf = (m: Msgs) => (key: string, p?: Record<string, string>): string => {
 }
 
 const item = (extra: Partial<CardNoteFound> = {}): CardNoteFound => ({
-  doc: 'str', track: 'str', chip: 'current', state: 'red', reason: 'stale', points: 3, member: 'father', ...extra })
+  doc: 'str', track: 'str', chip: 'current', state: 'red', reason: 'stale', member: 'father', ...extra })
 const note = (found: CardNoteFound[]): CardNote => ({
   card: 'income', band: 'probable', points: 3, waiting: false, blocks: false, blockCode: null, rules: [],
   kind: 'toCertain', found, needed: [], route: 'str' } as CardNote)

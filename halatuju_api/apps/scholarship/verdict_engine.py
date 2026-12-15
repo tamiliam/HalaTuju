@@ -68,7 +68,11 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-15.2'   # TD-1089: UTMSPACE in one word is UTM's private wing (genuineness/offer_wing.py). Before: 2026-12-14.1 - Audit fix 1.1b: a parent IC our renderer was too busy to open is not yet read.
+VERDICT_ENGINE_VERSION = '2026-12-15.1'   # TD-1053: a refused birth certificate no longer counts as a mismatch for a parent's link.
+# Stricter effect: a refused birth certificate no longer proves the mother's link, even with the right
+# names; the student is asked for the whole page. For a student with one name, it no longer proves the
+# father's link either; after Submit this can turn a verified case into a gap (father's STR: Income card
+# certain/0 -> unverifiable/6, verdict verified -> gap). A stranger's refused paper makes nothing better.
 
 #: Stamped on decided rows that predate the version column. NOT a version number — deliberately
 #: unmistakable, so it can never be read as an engine generation.

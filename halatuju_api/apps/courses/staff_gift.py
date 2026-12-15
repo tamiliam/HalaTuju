@@ -24,11 +24,15 @@ never asked, and the source and mentor invites never come here.
 assignment (`views_admin.base._scoped_application`). Since 2026-11-06 (owner ruling) it BLOCKS
 ASSIGNMENT: `assign_reviewer` refuses `gift_mismatch` (`services.assignment.gift_allows`).
 """
+import logging
+
 from django.apps import apps
 from django.db import transaction
 from django.db.models import Aggregate, CharField, OuterRef, Subquery, TextField, Value
 from django.db.models.functions import Cast, Concat
 from rest_framework.response import Response
+
+logger = logging.getLogger(__name__)
 
 #: Roles whose invite must name a gift. Only the reviewer: the gift decides which cases a
 #: reviewer is offered. An admin, QC or finance person is not offered cases by gift.
@@ -106,7 +110,23 @@ def resolve_gifts(raw, organisation_id):
     return gifts, None
 
 
-def for_invite(data, role, owning_org):
+def audit_invite_gifts(admin, role, inv, gifts):
+    """TD-543: the gifts named on an invite form get the same audit shape as a later set-gifts. Ids only."""
+    if role in GIFT_SCOPED_ROLES:
+        logger.info('AUDIT reviewer_invite_gifts by_id=%s invitation=%s new=%s', admin.id,
+                    inv.pk if inv else None, ','.join(g.code for g in gifts) or '(every gift)')
+
+
+def for_invite(data, role, owning_org, admin=None):
+    """``(gifts, refusal Response | None)``; a refusal leaves one audit line (TD-543, ids only) when ``admin`` is given."""
+    gifts, refusal = _for_invite(data, role, owning_org)
+    if refusal is not None and admin is not None:
+        logger.info('AUDIT staff_invite_gifts_refused by_id=%s code=%s', admin.id,
+                    (getattr(refusal, 'data', None) or {}).get('code', ''))
+    return gifts, refusal
+
+
+def _for_invite(data, role, owning_org):
     """``(gifts, refusal Response | None)`` for a staff invite of ``role``; ``[]`` = every gift.
 
     A role outside `GIFT_SCOPED_ROLES` -> ``([], None)``: nothing is asked and nothing changes.

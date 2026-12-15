@@ -390,13 +390,13 @@ def relationship_inputs_and_numbers(application, member, member_ic_name, ic_nric
     bc_child = bc_mother = bc_father = letter_name = letter_ward = ''
     f, letter = {}, None
     if member in ('mother', 'father', 'brother', 'sister'):
-        bc = latest_doc(application, 'birth_certificate')
-        vf = (getattr(bc, 'vision_fields', None) if bc else None) or {}
-        f = vf.get('fields', {}) if isinstance(vf, dict) else {}
-        if isinstance(f, dict):
-            bc_child = f.get('bc_child_name', '')
-            bc_mother = f.get('bc_mother_name', '')
-            bc_father = f.get('bc_father_name', '')
+        # TD-1053: a paper that is not a birth certificate (or that told us nothing) names nobody. The
+        # verdict's own reading blanks its names AND numbers; suspect and unscored ones still count.
+        from ..verdict_engine import _usable_relationship_fields   # lazy: verdict_engine imports us
+        _bc, f, _unusable = _usable_relationship_fields(application, 'birth_certificate')
+        bc_child = f.get('bc_child_name', '')
+        bc_mother = f.get('bc_mother_name', '')
+        bc_father = f.get('bc_father_name', '')
     elif member == 'guardian':
         # TD-089 / review F1: the letter's guardian AND ward, through the one reading.
         letter = latest_doc(application, 'guardianship_letter')

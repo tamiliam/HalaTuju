@@ -57,6 +57,9 @@ export async function adminFetch<T>(path: string, options?: ApiOptions, searchTe
   return res.json()
 }
 
+export const NETWORK_FAILURE_MESSAGE =
+  'No answer came back. The change may already be saved. Reload the page and check before pressing again.'
+
 export async function adminMutate<T>(path: string, method: string, body: unknown, options?: ApiOptions): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (options?.token) headers['Authorization'] = `Bearer ${options.token}`
@@ -71,8 +74,10 @@ export async function adminMutate<T>(path: string, method: string, body: unknown
     // differently (Safari "Load failed", Chrome "Failed to fetch", Firefox "NetworkError…"). The
     // WRITE MAY HAVE LANDED: a finalise that took 50 s did, every time. So it is marked HERE, once,
     // with `code: 'network_failure'` and `status: 0`, and no screen ever matches browser text.
-    // The message is the browser's own, unchanged, for callers that only read `.message`.
-    const err = new Error(cause instanceof Error ? cause.message : String(cause)) as Error
+    // The message is ONE fixed plain sentence (TD-608), so every caller that prints `.message` shows
+    // the same words whichever browser it is; the browser's own text is not shown to staff.
+    void cause
+    const err = new Error(NETWORK_FAILURE_MESSAGE) as Error
       & { status?: number; code?: string }
     err.status = 0
     err.code = 'network_failure'

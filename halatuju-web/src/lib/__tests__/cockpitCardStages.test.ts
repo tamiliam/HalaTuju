@@ -13,6 +13,7 @@ import {
   showsCheck2Box,
   showsEstimateCard,
   showsNotesCard,
+  showsNotesCardIfAny,
   showsRecommendationCard,
   showsDecisionCards,
   showsGeneratedProfileCard,
@@ -408,6 +409,23 @@ describe('isWaitingForReviewer and the four cards it hides (owner 2026-11-19)', 
       expect(showsEstimateCard({ status, assignedToId: null })).toBe(false)
     }
     expect(showsNotesCard({ status: 'interviewed', assignedToId: null })).toBe(true)
+  })
+})
+
+describe('TD-688: notes after an unassign at Awaiting review', () => {
+  const unassigned = { status: 'profile_complete', assignedToId: null }
+  it('is offered (if any notes) at profile_complete with no reviewer, not reopened', () => {
+    expect(showsNotesCard(unassigned)).toBe(false)
+    expect(showsNotesCardIfAny(unassigned)).toBe(true)
+  })
+  it('stays off where it must: assigned, reopened, not told, other stages, early reject', () => {
+    expect(showsNotesCardIfAny({ ...unassigned, assignedToId: 42 })).toBe(false)
+    expect(showsNotesCardIfAny({ ...unassigned, decisionReopened: true })).toBe(false)
+    expect(showsNotesCardIfAny({ status: 'profile_complete' })).toBe(false)
+    for (const status of ['submitted', 'shortlisted', 'interviewing']) {
+      expect(showsNotesCardIfAny({ status, assignedToId: null })).toBe(false)
+    }
+    expect(showsNotesCardIfAny({ status: 'rejected', assignedToId: null, rejectionCategory: 'pre_interview' })).toBe(false)
   })
 })
 

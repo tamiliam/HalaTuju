@@ -8,6 +8,168 @@ All notable changes to this project will be documented in this file.
 
 - TD-1089 closed: `genuineness/offer_wing.py` is the one rule behind five readers; results_doc 1.41.0, verdict_engine 2026-12-15.2 (school_leaving_doc answers unchanged, logged under also_ok), `offer_wing.py` listed in the model table.
 
+### Docs: plan after the 14 Dec audit (2026-12-15, branch td/audit-plan-docs)
+
+- Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
+
+### Batch 25 (2026-12-16, branch td/batch-25, not live; api fix and tests)
+
+- TD-1126 part done (reviewer mail only); entry stays open: on an interview reschedule where the Google move and the fallback create both fail, the reviewer mail no longer says a Google invite was sent; it uses the existing "Add to your calendar" wording (`scheduling.py:526`). Three tests in `test_interview_booking.py` (move works, move fails but create works, both fail); the both-fail test failed on the old line.
+
+### Batch 24 (2026-12-16, branch td/batch-24, not live; docs only)
+
+- The Open Items Index in `docs/technical-debt.md` is refreshed from the body status: 67 pointers whose entry is closed in the body are struck through in place (the index's own design), 51 open entries it never listed are added in a new last group, 0 pointers removed outright, 67 changed in text (the same 67). No body entry changed; `count_td` still reads 425 open and `next-td` still gives TD-1132.
+
+### Batch 23 (2026-12-16, branch td/batch-23, not live; tests and docs, plus three stale lines in the reviewer Guide and FAQ)
+
+- TD-065 closed: all 18 surfaces are covered by a named test or removed with evidence (proof table in the register); surface (18), the browser click test of the pool grid, moved to TD-070.
+- TD-700 part done, stays open: new `halatuju_api/apps/scholarship/tests/test_regex_backtrack_wall.py` runs every module-level `pdf_*` regex over bounded adversarial input in a child process under the shared 60 s backstop (about 0.6 s locally). It is a wider net, not the TD-700 target: the offer-letter and session-year reader patterns the entry names are document-reading code, not wall-checked, left for after v3.2.0. Fail proof: a synthetic `(?:x+)+$` made it fail after 60.6 s, then was removed.
+- TD-1113 re-scoped, stays open: new jest pin `src/lib/__tests__/guardianshipLetterDormant.test.ts` holds the dormant guardianship-letter mapping as it is (not changed). Fail proof: 3 of 4 tests failed with the mapping altered, then restored. The open part is the owner's ruling and own red words.
+- TD-804 re-scoped, stays open: the `pathwayCheck.status.uncertain` key is in none of en, ms or ta and no `pathwayStatusLabels` test exists; no keys added (same fix as TD-1121).
+- TD-917 partly done, stays open: three stale lines fixed in the reviewer Guide and FAQ (two interview-scheduling claims and the median wording; `faq-reviewer-later.tsx`, `role-reviewer.tsx`); the reader and chip passages are left.
+
+### Batch 22 (2026-12-16, branch td/batch-22, not live; tests and docs only, no product source changed)
+
+- TD-065 (part, stays open): new jest tests for the SupportingDocChip verdict branch (`components/ScholarshipDocuments/__tests__/supportingDocChip.verdict.test.tsx`) and the DocumentHelpCoach render states and fetch effect (`components/DocumentHelpCoach.states.test.tsx`); surfaces (7) and (11) covered. Only surface (18), the browser click test of the pool grid, is not covered (the TD-070 entry does not name it), so the entry stays open in TD-065. Fail proof: a wrong chip colour and a wrong language each failed their tests, then were restored.
+- Docs: new TD-NEW-help-coach-no-token-shimmer (Low): latent, the coach would show its shimmer for ever with no token; no real caller passes one. Found, not fixed, not locked in.
+
+### Batch 21 (2026-12-16, branch td/batch-21, not live; tests and docs only, no product source changed)
+
+- TD-065 (part, stays open): new jest tests for the sponsor portal gates (`app/sponsor/(portal)/layout.gates.test.tsx`), the sponsor register form (`app/sponsor/register/page.test.tsx`) and the portal complete-details form (`components/SponsorDetailsForm.test.tsx`); surfaces (12) and (13) covered, (7) and (11) still open. Each proven able to fail (wrong payload phone, wrong gate key). No source or existing assertion changed.
+- Docs: new TD-NEW-sponsor-gate-account-null-shows-inactive (Low): a failed account fetch shows the inactive screen. Found, not fixed, not locked in.
+
+### Batch 20 (2026-12-16, branch td/batch-20, not live; tests and docs only, no product source changed)
+
+- Docs: TD-NEW-view-closed-gaps-key-hollow is numbered TD-1131.
+- TD-1131 (fixed): the two absence checks in `view.closed.test.tsx` now look for the real gap-spotter labels (`gaps.button`, `gaps.more`, `gaps.running`) instead of the non-key `gaps.suggest`; a positive control in the same file shows the button is found on a live case with an open interview.
+- TD-1016 (fixed): new `test_s6b_writer_scan.py` walks `apps/` with `ast` and fails when a function that writes a role label is not in its `WRITERS` list (each DRIVEN one names a real test in `test_s6b_writers_join.py`). Proven to bite on synthetic sources and on a scratch file in the tree (deleted). All 15 writers found today are listed (widened after review round 1).
+- TD-065 (part, stays open): new jest tests for the gap-spotter and interview Save draft (`view.gapsAndDraft.test.tsx`), the read-back Submit button (`ScholarshipReview.submit.test.tsx`) and the student's confirm (`ScholarshipNextSteps.confirm.test.tsx`); surfaces (2), (5), (6) covered, (7), (11), (12), (13) still open. No source or existing assertion changed.
+
+### Batch 19 (2026-12-15, branch td/batch-19, not live)
+
+- TD-624: the apply draft jest test now waits (`waitFor`) for the effect that deletes another student's draft before asserting; test file only. Run 20 times in one queued job: 20/20 passed.
+- TD-1090 (part): the mobile-check warm-up prints one line per page and language (`warm ms 7/38 /about 12 s`); pure `warmLine` in `mobile-check/targets.ts`, test in `mobileCheckGuards.test.ts`. No change to waits or timeouts; the quiet-network retry stays open in the entry.
+- TD-450: the full mobile-check ran (824 of 839 passed; the 15 time-outs passed on re-run). Entry stays open: part 1 (Escape stack) and two halves of part 5 remain. `baseline.json` unchanged.
+- TD-1016: read, not closed. The guard is a hand-kept list; the entry now says what is left (a scan test, copying the pattern of `test_role_is_display_only.py`, which scans reads not writes).
+- TD-065: re-checked surface by surface against the original entry and re-scoped, not closed. Uncovered: the student's Confirm & submit, interview Save draft, the gap-spotter, the SupportingDocChip verdict branch, the DocumentHelpCoach render, the sponsor portal state gates and the sponsor register/complete-details form. Removed: the Phase-D Refine button and the Anonymous profile card. The rest has tests (listed in the entry). New register entry TD-NEW-view-closed-gaps-key-hollow.
+
+### Batch 18 (2026-12-15, branch td/batch-18, not live)
+
+- TD-450: mobile-check starts its dev server with dummy Supabase values when the tree has no `.env.local` and the variables are unset (`mobile-check/supabaseEnv.ts`, never overrides real values, never reads the file); the warm-up now stops with a clear message, plus any page error, when a page renders Next's error shell (`errorShellProblem` in `targets.ts`). Tests in `mobileCheckGuards.test.ts`. Test tooling only.
+- TD-450 batch 18 review fixes: the warm-up waits for a quiet network on the first address before the error-shell check (the Supabase crash lands after hydration); the dummies are skipped when ANY of `.env.development.local`, `.env.local`, `.env.development`, `.env` exists (existence only); the warm-up clears its page-error list after navigation starts. New register entry TD-NEW-mobile-check-envfileapi-reads-env (not fixed).
+
+### Batch 17 (2026-12-15, branch td/batch-17, not live)
+
+- Docs: the three TD-NEW entries are numbered TD-1128 (was vircle-old-logs-ic-prefix), TD-1129 (was pdfium-missing-pages-keyerror) and TD-1130 (was pdfium-kill-booked-short).
+- TD-450 part b: mobile-check checks the landed address (origin and path, after the page settles) and HTTP status of each cell, and has a test that the baseline holds no cell for a removed target; pure logic in `mobile-check/targets.ts`, tests in `mobileCheckGuards.test.ts`. A real run was blocked (see the TD-450 note); the entry stays open.
+- mobile-check: new `MOBILE_ONLY` (comma list of target ids or paths) limits both the warm-up and the cells for a short run; unset behaves as before; an unknown entry stops the run; the stale-baseline test always judges the full list. Tests in `mobileCheckGuards.test.ts`.
+- TD-450 part b review: 12 stale `sandbox:m8-my-student(s)` cells pruned from the mobile-check baseline (pages removed in 2497c2a52).
+
+### Batch 16 (2026-12-15, branch td/batch-16, not live)
+
+- TD-608: a dropped connection on an admin write (`adminMutate`) now reads "No answer came back. The change may already be saved. Reload the page and check before pressing again." in every admin screen that prints the error; HTTP error answers unchanged; `adminFetchStatus.test.ts` updated.
+- TD-587: the admin cockpit profile card shows a note when sponsors see published text that differs from the final text (`admin.scholarship.profileSponsorsSeeOlder`, en/ms/ta); display only.
+- TD-450 parts a and c: the admin phone drawer now holds focus, locks the page scroll and returns focus when it closes (`AppShell.tsx`); the rule 10 guard in `mobileStandard.test.ts` also catches `autoComplete={'tel'}` and expression forms. TD-450 stays open (part 1 on hold, part b later).
+- TD-1097: new test `test_td1097_log_calls_walk.py` walks every logger call in the API: no student email, name, phone or IC may be logged (0 allowed; staff email may appear in any line, lead ruling 15 Dec); `exc_info` calls (117) and exception-as-argument calls (16) can only go down. Also: the Vircle Airtable no-match log line no longer writes the first 6 IC digits (777591c8f).
+
+### Batch 15 (2026-12-15, branch td/batch-15, not live)
+
+- TD-1122: `test_staff_activity_backfill` twin test no longer fails about 1 run in 100 on equal clock stamps; it runs the live action on a strictly rising clock (test only, nothing weakened).
+- TD-1123: the real-child budget test in `test_pdfium_child.py` no longer depends on a tuned sleep or on the clock booking a killed child exactly at its limit (a hair short let a third question spawn a child and raise `KeyError: 'pages'`); the charge-once rule is pinned by the time the child run reported. Test only; the KeyError is logged as TD-1129.
+
+### Batch 14 (2026-12-15, branch td/batch-14, not live)
+
+- TD-1093: removed the dead `points` fields from `CardNoteFound` and `CardNote` (`lib/api/cardNotes.ts`); type-only, the API is untouched; typed test fixtures lost the key.
+- TD-882: `needsIcReverify` moved into `view/needsIcReverify.ts`, so the Re-verify IC card no longer imports its lazy wrapper (the import loop is gone; rule and chunk unchanged; new test pins it).
+
+### Batch 13 (2026-12-15, branch td/batch-13, not live)
+
+- TD-932: a student whose save is refused because the family list is empty now sees `documentsTab.familyEmpty` (web-only detection: 400 on other_family_members and nothing parent or member in the form), not the generic error; the profile save toast is now the translated `scholarship.nextSteps.saveError`. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
+- TD-682: the Approve-with-failed-facts warning now says "{count} facts failed. Do you want to accept?" for two or more (`admin.scholarship.recordVerdict.failedAcceptWarnMany`); one fact keeps the old line. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
+- TD-755: closed as no longer true (docs only): the request #84 tick check was removed on 2026-12-07 (1776fdcd7 API, 770168f7a web); whole-worktree grep finds no live code.
+
+### Batch 12 (2026-12-15, branch td/batch-12, not live)
+
+- TD-929: the income-route switch Cancel and Confirm buttons now carry `min-h-11` (44 px); tap size only, no logic or word change; new test `IncomeRouteSwitch.tapSize.test.tsx`.
+- TD-908 left-over: deleted `halatuju-web/src/lib/offerFacts.ts` (no importer anywhere, proven by a whole-worktree grep); `relationshipChips.ts` kept; the entry stays open for the seven `documentFacts` branches.
+
+### fix: Meet booking re-checks the slot under the lock, cleans up a failed event, plain message (TD-532, 2026-12-15, branch td/batch-11, not live)
+
+- API: `book_slot` re-reads the slot under the row lock (`bad_slot` if it was withdrawn), a second click whose twin committed first writes nothing and drops its own Meet event, and any failure after the Meet call (refused, overtaken or a database error) deletes the new event or moves a moved one to the time the committed row holds (so a double-clicked reschedule leaves the invite at the winning time); the old event of a failed move is deleted only once the booking commits (`transaction.on_commit`) and only when a new event replaced it; a failing clean-up is logged and never hides the first error (new `interview_booking.py`; tests `test_interview_booking.py`).
+- Web: a booking refused with `case_closed` shows `documentsTab.interviewBooking.caseClosed` in en, with ms and ta drafts (to be tagged in Sol: sol_tag --new once merged), not "Something went wrong". The words sit in the lazy documents slice the panel's chunk loads, not the scholarship slice, so /scholarship/apply and /scholarship/application do not grow. New register entry TD-1125 (a withdrawn time still shows the generic error).
+
+### fix: TD-688 notes card shows after an unassign at Awaiting review (2026-12-15, branch td/688, not live)
+
+- A case at Awaiting review with nobody assigned now draws the Org admin and reviewer notes card when notes already exist (the earlier holder's), with the add box; with no notes it stays hidden, as ruled 2026-11-19. `showsNotesCardIfAny` (cockpitStages.ts), `hideWhenEmpty` on `ReviewerNotesCard`; no API change, no new words.
+- Bundle: the admin case page (/admin/scholarship/[id]) first load is now 247.901 kB (was 247.851 kB, +0.050 kB). It has no budget line; the figure is here so the next growth is visible. The student routes are unchanged or lighter (/scholarship/apply 196.854 kB, /scholarship/application 192.755 kB).
+
+### test: build-time batch, faster API suite with no test weakened (2026-12-15, branch td/buildtime, not live)
+
+- `test_results_review` (the doors list): the whole-`apps/` scan runs once per process and parses each file once, not twice per test; each test gets its own copies of the result.
+- `source_walk.py`: one read-only cached text reader and one directory walk per tree, used by the web guards, the topic guard and the send-back guard. Parsed trees are deliberately not cached (about 300 MB per worker).
+- `test_cross_app_private_imports`: the three whole-tree scans run once and return frozen sets; `test_technical_debt_register`: the register is scanned once, not once per ticket number (9 s to under 1 s).
+- `test_higher_pages_sweep`: the 60,000-case random sweep is four methods over four quarters of the same seeded stream (xdist can spread them), plus a test that the quarters tile the whole stream. Same cases, proved one by one.
+- Measured on the same eight test files: 345.8 s of test time before, 127.4 s after.
+- `cloudbuild.yaml` is not changed: a `waitFor` change (image build waits for the tests) was built and dropped after review, because step timings showed it makes normal builds longer. See the dated note on `TD-1124`.
+- New register entry `TD-1123`; dated note on `TD-1124`.
+
+### fix: debt batch 10, test and Guide wording, two register entries (2026-12-15, branch td/batch-10, not live)
+
+- TD-880: test only: the access-audit no-leak check now reads the IC date part from the IC the test builds; a new test proves it fails when the date part appears.
+- TD-1006: the Staff Guide says a panel may be off "for your organisation or for one programme" (`role-admin-general.tsx`).
+- TD-1007: the manual test is renamed to say it covers exactly `basics-four-checks.tsx` and `faq-reviewer.tsx`, with a scope comment; the check is not weakened.
+- Notes only: TD-466 and TD-852 get dated "what is built, what is left" lines. New entries `TD-1122` and `TD-1124`. Nothing in `cloudbuild.yaml` changed.
+
+### fix: debt batch 9, usage logging, audit lines, source code check, withdraw card rule (2026-12-15, branch td/batch-9, not live)
+
+- TD-584: the STPM headline and career-map commands now log each Gemini call as usage (sources `stpm_headlines`, `career_map`); mocked-client tests, no network.
+- TD-668: a new source's short code over 50 characters or outside `[a-z0-9-]` is a 400 `code_invalid`, not a 500; staff words in en, ms and ta.
+- TD-672: the second look writes one warning (application id and type only) when it skips a verdict record that is not a dict.
+- TD-673: test only: Reopen keeps `verdict_decided_at` and the stored answers; a re-record re-stamps and drops them.
+- TD-543: audit lines (admin id only) for a refused set-gifts request, a refused invite gift choice, and the gifts stored at invite time.
+- TD-686: one shared `withdrawCardShows` rule for the cockpit and the withdraw card; the test proves the card chunk is not fetched without a request. Admin page only.
+- TD-902 closed with proof (already fixed in code). New register entry `TD-1121` (TD-804's key is not in en.json); no student words written.
+
+### fix: cool-off, only optional uploads skip the wait (2026-12-15, branch td/cooloff, not live)
+
+- Owner's cool-off ruling (15 Dec, "a"). A submitted case waits for a reviewer (up to its 5 days) while the student owes any question, any reviewer request (even a bill), any Important Check 2 ask (the recent letter included) or a system document request she sees. An optional (Useful) Check 2 ask, such as a bill or an EPF statement, no longer holds it; system tickets she never sees and staff-only items do not either. One rule in `services/queries_sla.py` for the case and the lists; no migration. Known effect: an unassigned case inside its 5 days can go from Ready to Not ready; assigned cases are untouched. Reviewer Guide and FAQ updated. Tests: `test_cooloff_optional_uploads.py`; `test_recent_letter.py` and `test_ask_tiers.py` updated. Recorded in `docs/decisions.md`; TD-1120 fixed, TD-INCOME-S1B (4) settled.
+- Lead ruling (15 Dec), after review round 1: a system ticket flagged `needs_officer_eye` (the student failed it K times; only our team can act) no longer holds the case; officer and Check 2 items still hold when flagged; a missing or false flag holds as before. Same single condition for the case and the lists. Tests: `TestHeldForOurTeam`. Reviewer Guide, FAQ and the Outstanding panel tip (en, ms, ta) now say a Useful ask never holds the case.
+
+### docs: TD-888 measured and parked, two follow-ups logged (2026-12-15, branch td/cooloff, not live)
+
+- Docs only. TD-888 gets a dated "parked" status: today the Express Payment screen scores genuine, and the planned fix would change which bill is kept (cases A, B, C written out); to be fixed together with the new TD-1118 under one owner question. Also logged: TD-1119.
+
+### fix: a birth certificate the system refused is not proof of the parent link (TD-1053, 2026-12-15, branch td/1053, not live)
+
+- The parent and sibling links read the birth certificate through the verdict's own usable-fields reading, so a paper the system refused (type not_birth_certificate, wrong_type or not_an_ic) can make a link neither green nor red; before Submit the mother's link is grey (pending). A suspect or unscored certificate still counts. Verdict engine 2026-12-15.1 (owner t1). The reviewer's red chip now says "The system could not accept this as the student's birth certificate." (new key `reason.relBcRefused`, red only; the guardianship letter and amber chips keep their words). The officer's `birth_cert_not_genuine` item and the student's coach words for `income_rel_doc_unreadable` were rewritten in en, ms and ta (the coach words are shorter than before; no new student key), with Gopal's guidance in `help_engine.py` to match. **Stricter effect:** A refused birth certificate no longer proves the mother's link, even with the right names; the student is asked for the whole page. For a student with one name, it no longer proves the father's link either; after Submit this can turn a verified case into a gap (father's STR: Income card certain/0 -> unverifiable/6, verdict verified -> gap). A stranger's refused paper makes nothing better. TD-1053 fixed; TD-143 stays open (the t1 ruling does not settle how a header-cropped certificate is scored); six TD-NEW follow-ups. Tests: `test_td1053_wrong_paper_parent_link.py`, `redReasonNotes.test.tsx`. Not live.
+
+
+### fix: the recent-letter ask reads two more reporting dates (2026-12-15, branch td/647, not live)
+
+- TD-647 (a) and (b), the Check 2 ask for a recent confirmation letter. When the newest confirmation letter states no reporting date, the date recorded on the application is used: today or later means no ask, unless another letter on file states that same day. A numeric reporting date on the letter (15/03/2026, 15-03-2026, 15.03.2026, 2026-03-15) is now read, so a past one asks; a date with two readings, such as 03/04/2026, is never guessed. The money module's date reader is unchanged. The reviewer FAQ now lists this case among those where the letter is not asked for, and the limits of the recorded date are written in the module and the register. Gap (d) is not built; the register entry stays open.
+
+### docs: debt batch 8, four accepted limits closed, three kept open (2026-12-15, branch td/batch-8, not live)
+
+- Docs only. Owner ruling "a" of 2026-12-15: TD-096, TD-215, TD-225 and TD-857 closed as accepted limits; TD-523, TD-647 and TD-888 stay open with a dated status each. Recorded in `docs/decisions.md`.
+
+### test: debt batch 7, the consent gate's code test follows every module (2026-12-15, branch td/batch-7, not live)
+
+- Tests only, no product code. TD-660: a new walk follows the codes `consent_blockers` returns into any module that makes them (today also `income_gate.py` and `card_blocks.py`). A new code with no document slot of its own and no written reason turns the test red, and a line the walk cannot read is an error, as is a second name for the list of codes. A code added around the gate in `views/consent.py` is outside the walk. Closed in the register with proof.
+
+### test: debt batch 6, two tests that were missing or too narrow (2026-12-15, branch td/batch-6, not live)
+
+- Tests only, no product code. TD-795: a case already decided, exactly on the income line, keeps its stored verdict when pending cases are scored again. TD-1030: the guard against a move back to `shortlisted` now reads `apps/`, `halatuju/` and `scripts/` as code (not migrations) and holds each write it finds of the submission fields, of the status `shortlisted` and of a computed status to a closed list. After review it also sees a status in `update(**{...})` and in `defaults`, on a row under another name, and as an SQL parameter, and a change inside the snapshot; what it cannot follow is listed in the register. Both closed in the register with proof. TD-660 is not done and stays open.
+
+### test: debt batch 5, five weak tests made strong (2026-12-15, branch td/batch-5, not live)
+
+- Tests and the phone check only, no product code. TD-798: new `test_warning_topics_web.py` fails if any file under `halatuju-web/src` names `warning_topics`. TD-951: the replay link and FIFO tests now run on Windows without a skip, four long test ids are short, and one more Windows-only failure (the `nul` path case) is fixed. TD-791: the criteria editor layout tests check order, role and label, not class names. TD-904: the sandbox index check waits for the first link before reading the list. TD-609: the account menu check (A48) now runs in English, Malay and Tamil, after waiting for the language to arrive. All five closed in the register with proof; no layout fault found.
+
+### test: debt batch 4, missing tests for five items (2026-12-15, branch td/batch-4, not live)
+
+- Tests only, no product code. TD-605: creating and signing a payment run ask for the staff member's locked row before any payment run query. TD-561: signing and voiding a sponsor credit ask for the staff member's locked row, then the credit's. TD-614: a live person's removal names `approver_fallback_on`, a suspended person's names nothing (now in an organisation where that can differ). TD-629: `payments.view` is in the refused keys. TD-512: a document row that holds another organisation's key gets no download link. Each was seen to fail with its rule taken out. The register lines were closed in part 4c.
+- Part 4b, tests only. TD-1073: a Pass rating chosen and not yet saved survives a token renewal. TD-415: the cockpit fixture now serves `officer_requests` by the server's rule, a drift test ties its two stage lists to `services/querying.py`, and the raise-a-query test runs at `interviewing`. Unused helper `_in_org_records` deleted from `test_second_look.py`. Each new check was seen to fail with its rule broken. Register lines closed in part 4c.
+- Part 4c, register only (docs): closed in `docs/technical-debt.md` with proof: TD-361, 415, 512, 560, 561, 605, 614, 620, 629, 664, 702, 745, 1073 (FIXED) and TD-645, 954 (CLOSED, accepted by the owner, on record in each entry). TD-710 was already FIXED on 2026-11-23, before this batch. Register open count 463 to 448.
+
 ### fix: the hourly sweep reads a document's stamp field once, not every hour (2026-12-15, branch fix/reread-loop, not live)
 
 - The sweep marks a document as tried before its paid stamp re-read, but a landed re-read rebuilds `vision_fields` and dropped the mark. For a government payslip, and a known bank's statement in the support-letter slot, `read_approval` returns early and never writes `has_stamp_or_signature`, so the same documents were picked and paid for every hour (about 290 Vision/Gemini calls a day, worked out from the read times, not measured). `_reread` now puts the mark back after a re-read that landed without the stamp field: it refreshes the row, changes only that key, and writes nothing if a newer read lands between that refresh and the save. A failed read is retried as before (72 hours); a document that gets its stamp field is done; a new upload is a new document. `read_approval`, the sweep's filter and the chip rules are unchanged. Tests: `test_reread_once.py` (the real sweep three times; Vision, Gemini and Storage mocked).
