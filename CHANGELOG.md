@@ -8,6 +8,13 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 17 (2026-12-15, branch td/batch-17, not live)
+
+- Docs: the three TD-NEW entries are numbered TD-1128 (was vircle-old-logs-ic-prefix), TD-1129 (was pdfium-missing-pages-keyerror) and TD-1130 (was pdfium-kill-booked-short).
+- TD-450 part b: mobile-check checks the landed address (origin and path, after the page settles) and HTTP status of each cell, and has a test that the baseline holds no cell for a removed target; pure logic in `mobile-check/targets.ts`, tests in `mobileCheckGuards.test.ts`. A real run was blocked (see the TD-450 note); the entry stays open.
+- mobile-check: new `MOBILE_ONLY` (comma list of target ids or paths) limits both the warm-up and the cells for a short run; unset behaves as before; an unknown entry stops the run; the stale-baseline test always judges the full list. Tests in `mobileCheckGuards.test.ts`.
+- TD-450 part b review: 12 stale `sandbox:m8-my-student(s)` cells pruned from the mobile-check baseline (pages removed in 2497c2a52).
+
 ### Batch 16 (2026-12-15, branch td/batch-16, not live)
 
 - TD-608: a dropped connection on an admin write (`adminMutate`) now reads "No answer came back. The change may already be saved. Reload the page and check before pressing again." in every admin screen that prints the error; HTTP error answers unchanged; `adminFetchStatus.test.ts` updated.
@@ -18,7 +25,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 15 (2026-12-15, branch td/batch-15, not live)
 
 - TD-1122: `test_staff_activity_backfill` twin test no longer fails about 1 run in 100 on equal clock stamps; it runs the live action on a strictly rising clock (test only, nothing weakened).
-- TD-1123: the real-child budget test in `test_pdfium_child.py` no longer depends on a tuned sleep or on the clock booking a killed child exactly at its limit (a hair short let a third question spawn a child and raise `KeyError: 'pages'`); the charge-once rule is pinned by the time the child run reported. Test only; the KeyError is logged as TD-NEW-pdfium-missing-pages-keyerror.
+- TD-1123: the real-child budget test in `test_pdfium_child.py` no longer depends on a tuned sleep or on the clock booking a killed child exactly at its limit (a hair short let a third question spawn a child and raise `KeyError: 'pages'`); the charge-once rule is pinned by the time the child run reported. Test only; the KeyError is logged as TD-1129.
 
 ### Batch 14 (2026-12-15, branch td/batch-14, not live)
 
