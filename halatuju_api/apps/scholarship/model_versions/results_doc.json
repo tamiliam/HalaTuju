@@ -64,8 +64,8 @@
     ]
   },
   "1.42.0": {
-    "digest": "a2e59b278287fd163b755a313d4c5654c6d227ca57b95697a867a7707b622427",
-    "note": "TD-1044 part A (2026-12-16): a new results_slip or higher_results read keeps the IC its parser read, or picks the one IC the page prints (slip_ic.py), and carries the stamp slip_ic_reader 'slip_ic 1.0.0' and slip_ic_source. Error reads and wrong_doc/unreadable/review_manually verdicts get no stamp. No marker, family, band, weight or threshold of this model moved; the student verdict does not read the IC.",
+    "digest": "de2503d726bd88d13f2c90f3a1357a4237fc916e5df0afbbddf3d36f21f99e11",
+    "note": "TD-1044 part A (2026-12-16): a new results_slip or higher_results read keeps the IC its parser read, or picks the one IC the page prints (slip_ic.py), and carries the stamp slip_ic_reader 'slip_ic 1.0.0' and slip_ic_source. Error reads and wrong_doc/unreadable/review_manually verdicts get no stamp. No marker, family, band, weight or threshold of this model moved; the student verdict does not read the IC. Review 1.9 fixes, re-recorded before ship (same version, never live): the pick reads the slip page only (a digital PDF's text layer is cut to page 1, pinned offer_exact.pdf_layers, pdf_pages.usable_text_layer and pdf_pages.MIN_TEXT_LAYER_CHARS; when the page cannot be told apart nothing is picked), and a label counts only on its own line or the line straight after a label line with no number of its own, never the line before.",
     "also_ok": []
   }
 }

@@ -8,7 +8,8 @@ from unittest import mock
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.scholarship import vision
-from apps.scholarship.slip_ic import SLIP_IC_READER_VERSION, SOURCE_KEY, STAMP_KEY, add_slip_ic
+from apps.scholarship.slip_ic import SLIP_IC_READER_VERSION, SOURCE_KEY, STAMP_KEY, add_slip_ic, slip_page_text
+from apps.scholarship.slip_ic_match import GREEN, GREY, slip_ic_colour
 from apps.scholarship.tests.factories import create_document, make_application
 from apps.scholarship.vision.judge import doc_student_verdict
 
@@ -167,6 +168,10 @@ class TheStoredRead(TestCase):
         self.assertEqual(doc.vision_fields, old)
 
 
+#: A photo's bytes and type: its OCR text is one page (`slip_ic.slip_page_text`).
+PHOTO = {'data': b'img', 'content_type': 'image/jpeg'}
+
+
 class ThePostStep(SimpleTestCase):
     """`add_slip_ic` on a built result, the cases the live read cannot easily reach."""
 
@@ -178,19 +183,19 @@ class ThePostStep(SimpleTestCase):
         for verdict in ('wrong_doc', 'unreadable', 'review_manually'):
             with self.subTest(verdict):
                 r = self._result(verdict)
-                add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234')
+                add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
                 self.assertEqual(r, self._result(verdict))
 
     def test_an_error_read_carries_no_stamp(self):
         r = self._result('ok', error='x')
-        add_slip_ic('higher_results', r, 'KAD PENGENALAN 000101-08-1234')
+        add_slip_ic('higher_results', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
         self.assertEqual(r, self._result('ok', error='x'))
 
     def test_the_other_verdicts_are_stamped(self):
         for verdict in ('ok', 'name_mismatch', 'incomplete'):
             with self.subTest(verdict):
                 r = self._result(verdict)
-                add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234')
+                add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
                 self.assertEqual((r['fields']['nric'], r[SOURCE_KEY], r[STAMP_KEY]),
                                  ('000101-08-1234', 'label', SLIP_IC_READER_VERSION))
 
@@ -198,15 +203,21 @@ class ThePostStep(SimpleTestCase):
         for doc_type in ('offer_letter', 'semester_result', 'school_leaving_cert', 'ic'):
             with self.subTest(doc_type):
                 r = self._result()
-                add_slip_ic(doc_type, r, 'KAD PENGENALAN 000101-08-1234')
+                add_slip_ic(doc_type, r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
                 self.assertEqual(r, self._result())
 
     def test_nothing_to_look_at_is_not_stamped(self):
         for text in (None, '', '  \n '):
             with self.subTest(text=text):
                 r = self._result()
-                add_slip_ic('results_slip', r, text)
+                add_slip_ic('results_slip', r, text, **PHOTO)
                 self.assertEqual(r, self._result())
+
+    def test_no_bytes_no_pick(self):
+        # Review 1.9 S1: with no upload bytes the page's bounds cannot be known (it may be a PDF).
+        r = self._result()
+        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', content_type='image/jpeg')
+        self.assertEqual(r, self._result())
 
     def test_a_parser_ic_is_kept_even_with_nothing_else_to_read(self):
         r = self._result(fields={'candidate_name': NAME, 'nric': '000101081234'})
@@ -215,15 +226,128 @@ class ThePostStep(SimpleTestCase):
 
     def test_rows_come_before_the_text(self):
         r = self._result(fields={'candidate_name': NAME, '_debug_rows': ['NAMA', '030303-10-5678']})
-        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234')
+        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
         self.assertEqual((r['fields']['nric'], r[SOURCE_KEY]), ('030303-10-5678', 'only'))
 
     def test_empty_rows_fall_back_to_the_text(self):
         r = self._result(fields={'candidate_name': NAME, '_debug_rows': []})
-        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234')
+        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
         self.assertEqual((r['fields']['nric'], r[SOURCE_KEY]), ('000101-08-1234', 'label'))
 
     def test_a_blank_parser_ic_is_read_from_the_page(self):
         r = self._result(fields={'candidate_name': NAME, 'nric': ' '})
-        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234')
+        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
         self.assertEqual((r['fields']['nric'], r[SOURCE_KEY]), ('000101-08-1234', 'label'))
+
+
+# --- Review 1.9 S1: a digital PDF's text layer holds every page; only the slip page is read --------
+
+SLIP_PAGE = ['LEMBAGA PEPERIKSAAN', 'SIJIL PELAJARAN MALAYSIA', 'NAMA : ZORBEX A/L QUENTARO',
+             'BAHASA MELAYU A', 'SEJARAH B']
+
+
+def _pdf(pages):
+    """A digital PDF, built by hand: one page per list of lines, each line its own text run (a real layer)."""
+    objs = {1: b'<< /Type /Catalog /Pages 2 0 R >>',
+            3: b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'}
+    kids = []
+    for n, lines in enumerate(pages):
+        page_id, content_id = 4 + 2 * n, 5 + 2 * n
+        kids.append(b'%d 0 R' % page_id)
+        stream = b'BT /F1 12 Tf 72 760 Td ' + b' 0 -24 Td '.join(b'(%s) Tj' % ln.encode() for ln in lines) + b' ET'
+        objs[page_id] = (b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
+                         b'/Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>' % content_id)
+        objs[content_id] = b'<< /Length %d >>\nstream\n' % len(stream) + stream + b'\nendstream'
+    objs[2] = b'<< /Type /Pages /Kids [' + b' '.join(kids) + b'] /Count %d >>' % len(pages)
+    out, offsets = b'%PDF-1.4\n', {}
+    for i in sorted(objs):
+        offsets[i] = len(out)
+        out += b'%d 0 obj\n' % i + objs[i] + b'\nendobj\n'
+    xref, size = len(out), max(objs) + 1
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % size + b''.join(b'%010d 00000 n \n' % offsets[i] for i in range(1, size))
+    return out + b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF' % (size, xref)
+
+
+@override_settings(DOC_GENUINENESS_CHECK_ENABLED=False)
+class TheSlipPageOnly(TestCase):
+    """The live read of a 3-page digital PDF (slip on page 1), its OCR text the real whole text layer."""
+
+    def setUp(self):
+        self.app = make_application('submitted')
+
+    def _read(self, pages, *, text=None, doc_type='results_slip'):
+        from apps.scholarship.pdf_pages import pdf_text_layer, usable_text_layer
+        pdf = _pdf(pages)
+        layer = usable_text_layer(pdf_text_layer(pdf))
+        self.assertIn('BAHASA MELAYU', layer)                 # the fixture IS a digital PDF with a layer
+        doc = create_document(application=self.app, doc_type=doc_type, storage_path='test/slip.pdf',
+                              content_type='application/pdf')
+        ai = {'fields': {'candidate_name': NAME, 'exam': 'SPM', 'cgpa': '3.10', 'results': RESULTS},
+              'warnings': [], 'error': ''}
+        with mock.patch.object(vision, '_call_gemini_json', side_effect=_no_model), \
+             mock.patch.object(vision, '_fetch_image_bytes', return_value=pdf), \
+             mock.patch('apps.scholarship.spm_cert_parse.parse_spm_cert', return_value=None), \
+             mock.patch.object(vision, '_extract_slip_deterministic', return_value=(None, {'reason': 'parse_none'})), \
+             mock.patch.object(vision, 'extract_document_fields', side_effect=lambda *a, **k: dict(ai)), \
+             mock.patch('apps.scholarship.higher_results._exact_read', return_value=(None, '')):
+            vision.run_field_extraction_for_document(
+                doc, names=[NAME], ocr={'text': layer if text is None else text, 'words': None, 'image': pdf,
+                                        'error': None})
+        doc.refresh_from_db()
+        return doc.vision_fields
+
+    def test_a_parent_ic_on_page_two_is_not_picked(self):
+        vf = self._read([SLIP_PAGE, ['KAD PENGENALAN', '030303-10-5678', 'NAMA : QUILLON A/L VARNETH'],
+                         ['LAMPIRAN', 'TANDATANGAN IBU BAPA']])
+        self.assertNotIn('nric', vf['fields'])
+        self.assertEqual(vf[SOURCE_KEY], '')                   # page 1 was read and printed no IC: no pick
+        self.assertEqual(slip_ic_colour(vf, '000101-08-1234'), (GREY, 'no_ic'))
+
+    def test_her_own_ic_on_page_two_only_is_not_picked(self):
+        vf = self._read([SLIP_PAGE, ['KAD PENGENALAN', '000101-08-1234', 'NAMA : ZORBEX A/L QUENTARO'],
+                         ['LAMPIRAN', 'TANDATANGAN IBU BAPA']])
+        self.assertNotIn('nric', vf['fields'])
+        self.assertEqual(slip_ic_colour(vf, '000101-08-1234')[0], GREY)    # never green from page 2
+
+    def test_the_ic_on_the_slip_page_is_still_picked(self):
+        page1 = SLIP_PAGE[:3] + ['NO. KAD PENGENALAN : 000101-08-1234'] + SLIP_PAGE[3:]
+        vf = self._read([page1, ['KAD PENGENALAN', '030303-10-5678'], ['LAMPIRAN', 'TANDATANGAN IBU BAPA']])
+        self.assertEqual((vf['fields']['nric'], vf[SOURCE_KEY], vf[STAMP_KEY]),
+                         ('000101-08-1234', 'label', SLIP_IC_READER_VERSION))
+        self.assertEqual(slip_ic_colour(vf, '000101-08-1234'), (GREEN, 'match'))
+
+    def test_a_higher_result_reads_its_first_page_only(self):
+        vf = self._read([SLIP_PAGE, ['KAD PENGENALAN', '030303-10-5678'], ['LAMPIRAN', 'TANDATANGAN IBU BAPA']],
+                        doc_type='higher_results')
+        self.assertNotIn('nric', vf['fields'])
+        self.assertEqual(vf[SOURCE_KEY], '')                   # its first page was read: no IC there
+        self.assertEqual(slip_ic_colour(vf, '000101-08-1234'), (GREY, 'no_ic'))
+
+    def test_text_that_is_not_the_layer_is_not_picked(self):
+        # The page bounds cannot be known: the read's text is not the PDF's own layer.
+        vf = self._read([SLIP_PAGE, ['LAMPIRAN', 'TANDATANGAN IBU BAPA']],
+                        text='SIJIL PELAJARAN MALAYSIA\nKAD PENGENALAN 000101-08-1234\nBAHASA MELAYU A')
+        self.assertNotIn('nric', vf['fields'])
+        self.assertNotIn(STAMP_KEY, vf)
+
+
+class TheSlipPage(SimpleTestCase):
+    """`slip_page_text` on its own."""
+
+    def test_a_photo_is_one_page(self):
+        self.assertEqual(slip_page_text('A\nB', b'img', 'image/jpeg'), 'A\nB')
+
+    def test_no_bytes_or_no_text_is_unknown(self):
+        self.assertIsNone(slip_page_text('A', None, 'image/jpeg'))
+        self.assertIsNone(slip_page_text(None, b'img', 'image/jpeg'))
+
+    def test_a_digital_pdf_is_cut_to_page_one(self):
+        from apps.scholarship.pdf_pages import pdf_text_layer, usable_text_layer
+        pdf = _pdf([SLIP_PAGE, ['KAD PENGENALAN', '030303-10-5678']])
+        page = slip_page_text(usable_text_layer(pdf_text_layer(pdf)), pdf, 'application/pdf')
+        self.assertIn('BAHASA MELAYU', page)
+        self.assertNotIn('PENGENALAN', page)
+
+    def test_a_pdf_with_no_usable_layer_keeps_the_vision_page(self):
+        pdf = _pdf([['A'], ['B']])                     # too little text: the OCR read page 1 by Vision
+        self.assertEqual(slip_page_text('VISION PAGE 1', pdf, 'application/pdf'), 'VISION PAGE 1')

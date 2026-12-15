@@ -498,7 +498,8 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
     if doc.doc_type == 'salary_slip':
         _serve_voucher_period(result, _o)
     add_read_authenticity(doc, result, ocr=ocr, image=image, image_fn=_image)
-    add_slip_ic(doc.doc_type, result, ex.get('_page_text', _o.get('text')))   # TD-1044: the slip's IC + stamp
+    add_slip_ic(doc.doc_type, result, ex.get('_page_text', _o.get('text')),   # TD-1044: the slip's IC + stamp,
+                image if image is not None else _o.get('image'), doc.content_type)   # its slip page only
     return result
 
 

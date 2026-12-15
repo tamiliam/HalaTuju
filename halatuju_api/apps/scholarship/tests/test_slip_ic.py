@@ -35,12 +35,29 @@ def test_label_any_case():
     assert pick_slip_ic(['pengenalan   diri', '000101081234']) == (ONE, 'label')
 
 
-def test_label_on_line_before():
+def test_label_then_number_on_the_next_line():
     assert pick_slip_ic(['NO. KAD PENGENALAN', '000101-08-1234', 'BAHASA MELAYU A']) == (ONE, 'label')
+    assert pick_slip_ic(['NO. KAD PENGENALAN :', '000101-08-1234']) == (ONE, 'label')
 
 
-def test_label_on_line_after():
-    assert pick_slip_ic(['000101-08-1234', 'NO. KAD PENGENALAN', 'BAHASA MELAYU A']) == (ONE, 'label')
+def test_number_on_the_line_before_the_label_is_only():
+    # Review 1.9 S2: a number printed above a label is not its value.
+    assert pick_slip_ic(['000101-08-1234', 'NO. KAD PENGENALAN', 'BAHASA MELAYU A']) == (ONE, 'only')
+
+
+def test_serial_after_a_label_line_with_a_misread_ic_is_not_label():
+    # Review 1.9 S2: the label's own line holds its (misread) number; the next line's serial is not it.
+    lines = ['NO. KAD PENGENALAN : 0001O1-O8-1234', '030303105678', 'BAHASA MELAYU A']
+    assert pick_slip_ic(lines) == (TWO, 'only')
+
+
+def test_serial_before_a_label_line_with_a_misread_ic_is_not_label():
+    lines = ['NO. SIRI 030303105678', 'NO. KAD PENGENALAN : 0001O1-O8-1234', 'BAHASA MELAYU A']
+    assert pick_slip_ic(lines) == (TWO, 'only')
+
+
+def test_label_and_number_on_the_next_line_with_another_on_the_label_line_no_pick():
+    assert pick_slip_ic(['KAD PENGENALAN 000101-08-1234', '030303-10-5678']) == ('', '')
 
 
 def test_label_two_lines_away_is_only():

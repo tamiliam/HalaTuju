@@ -95,6 +95,7 @@ _MISFILED_AS_UNREACHED = [
 _MISFILED_AS_PIN = f'pin:{_G}/results_doc.py:misfiled_as'
 _APPROVAL_PIN = 'pin:apps/scholarship/income_declaration.py:read_approval'
 _HIGHER_PIN = 'pin:apps/scholarship/vision/field_extraction.py:_read_higher_results'
+_PDF_LAYERS_PIN = 'pin:apps/scholarship/offer_exact.py:pdf_layers'
 _OTHER_MODELS_FILE = (
     "KNOWN GAP. A listed file of ANOTHER registered model (declaration_doc: salary_doc; higher_results: "
     "verdict_engine), so that model's version moves when it changes; this one's does not. The OCR-11 pins "
@@ -196,6 +197,11 @@ _KNOWN_GAPS = {
             'DECLARATION', 'income_doc_genuineness')},
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
         f'apps/scholarship/vision/higher_pages.py:add_later_pages via {_HIGHER_PIN}': _OWN_MODEL,
+        # TD-1044 review 1.9: the slip page cut (slip_ic.slip_page_text) pins pdf_layers, usable_text_layer
+        # and MIN_TEXT_LAYER_CHARS; these only tell a PDF and lift the raw text of the pages (as semester_reader)
+        **{f'{dep} via {_PDF_LAYERS_PIN}': _TRANSPORT for dep in (
+            f'{_VISION}:_is_pdf', 'apps/scholarship/pdf_pages.py:pdf_page_texts',
+            'apps/scholarship/pdf_pages.py:pdf_text_layer')},
         **_GEN_AI_ERRORS,
     },
     'school_leaving_doc': {f'{dep} via {_MISFILED_AS_PIN}': _NOT_REACHED_FROM_MISFILED_AS
