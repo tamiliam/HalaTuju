@@ -8,6 +8,11 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 21 (2026-12-16, branch td/batch-21, not live; tests and docs only, no product source changed)
+
+- TD-065 (part, stays open): new jest tests for the sponsor portal gates (`app/sponsor/(portal)/layout.gates.test.tsx`), the sponsor register form (`app/sponsor/register/page.test.tsx`) and the portal complete-details form (`components/SponsorDetailsForm.test.tsx`); surfaces (12) and (13) covered, (7) and (11) still open. Each proven able to fail (wrong payload phone, wrong gate key). No source or existing assertion changed.
+- Docs: new TD-NEW-sponsor-gate-account-null-shows-inactive (Low): a failed account fetch shows the inactive screen. Found, not fixed, not locked in.
+
 ### Batch 20 (2026-12-16, branch td/batch-20, not live; tests and docs only, no product source changed)
 
 - Docs: TD-NEW-view-closed-gaps-key-hollow is numbered TD-1131.
