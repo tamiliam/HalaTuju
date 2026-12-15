@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Docs: technical-debt numbering (2026-12-16, branch docs/td-1132)
+
+- docs: TD-1116 fixed; TD-1132 to TD-1158 logged (part 2.1 leftovers, 16 Dec phone-check findings)
+
 ### chore: join origin/main into the 2.1 branch (2026-12-15, branch fix/audit-s2-ask-open, not live)
 
 - Merge of main acefc192e (TD-1053, Fixer's batches 4 to 13, the plan after the 14 Dec audit) into audit fix 2.1a/2.1b. Verdict engine 2026-12-15.4 joins TD-1053 (2026-12-15.1) and 2.1a/2.1b (2026-12-15.3). The branch changes no file in the verdict digest set, so the joined digest is the 2026-12-15.1 digest. No line of either side changed.

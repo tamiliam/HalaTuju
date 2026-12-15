@@ -753,7 +753,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1113** - The reasonWords.ts guardianship-letter mapping is dormant and uses the old "not a birth certificate" reason - low
 - **TD-1114** - No ask goes to the student for a refused birth certificate after Submit - low
 - **TD-1115** - The income_unverifiable Submit block does not name the missing paper - low
-- **TD-1116** - An officer's birth-certificate ask can close on a second refused paper - medium
+- ~~**TD-1116**~~ - An officer's birth-certificate ask can close on a second refused paper - medium - **FIXED (2026-12-16)**
 - **TD-1117** - Refused-paper wording follow-ups - low
 - **TD-1118** - Bill ranking can keep a suspect or wrong-type bill over an empty one - medium
 - **TD-1119** - Some clear letter dates are still not read; ms/ta FAQ lines drift - low
@@ -765,6 +765,33 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1128** - Old Cloud Logging lines still hold a 6-digit IC prefix - Low
 - **TD-1129** - `max_output_bytes` raises KeyError for a render op with no pages - Low
 - **TD-1130** - A killed child can be booked a hair under its limit on Windows - Low
+- **TD-1132** - A stranger's newer payslip or EPF sent before the lock can outrank the family's own - low
+- **TD-1133** - A suspect birth certificate or guardianship letter is counted as a try - low
+- **TD-1134** - sent_types checks only MOVED papers - low
+- **TD-1135** - Old EPF moves lack the before-lock marker - low
+- **TD-1136** - S2 lost-update race on TRY_COUNTED - low
+- **TD-1137** - Non-card double count (A2.8a) - low
+- **TD-1138** - A birth certificate or guardianship letter under another tag is not caught by replace-all - low
+- **TD-1139** - Ruling 5: a stranger's card with the same number - medium
+- **TD-1140** - release_not_checked_holds after the lock - low
+- **TD-1141** - Gate-script ERROR-grep noise - low
+- **TD-1142** - A stranger's card is live before the lock - medium
+- **TD-1143** - Unread clear dates, plus ms/ta drift - low
+- **TD-1144** - S4: several people share the same open ask - medium
+- **TD-1145** - The Documents tab shows locked cards - low
+- **TD-1146** - stamped() query cost - low
+- **TD-1147** - An unlock mid-read strands the paper - low
+- **TD-1148** - /scholarship/apply slice rework - low
+- **TD-1149** - The reprocess-ic-vision cron logs no document ids - low
+- **TD-1150** - _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
+- **TD-1151** - No regression test covers M1 on the upload path - low
+- **TD-1152** - Replace with a file that is not accepted still uses up an upload try, with no warning - medium
+- **TD-1153** - At the upload limit the Remove button brings the upload button back and each upload then fails silently - high
+- **TD-1154** - The cockpit "Allow more uploads" button is missing on an empty slot - medium
+- **TD-1155** - After Google sign-in started from Apply, the IC popup does not open - medium
+- **TD-1156** - The 15-25 age rule runs only on a typed or changed IC - medium
+- **TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low
+- **TD-1158** - Slot #1031 IC raised by hand with no grant log row - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12285,9 +12312,11 @@ Numbered 2026-12-15 (was TD-NEW-vircle-old-logs-ic-prefix).
 
 **Raised 15 Dec 2026 (TD-1053 fix).** When Submit is blocked with `income_unverifiable`, the student is not told which paper is missing or refused (for example the birth certificate). The block should name the paper, in words already used by the coach.
 
-### [TD-1116] An officer's birth-certificate ask can close on a second refused paper - medium
+### [TD-1116] An officer's birth-certificate ask can close on a second refused paper - medium - FIXED (2026-12-16)
 
 **Raised 15 Dec 2026 (TD-1053 fix; seen by reading, not reproduced).** `resolution_doc_match.py` (about lines 120-134, `_birth_certificate`) reads the person rows and the student verdict but never the paper's authenticity, so a second paper the system refuses as a birth certificate can close the officer's ask. For audit fix part 2.1b; TD-1053 did not touch the resolution files.
+
+**Fixed 2026-12-16 (audit fix part 2.1b, after-lock re-file; landed on main as 7b97a7de3).** A birth certificate the system refuses (not a birth certificate, or not genuine) no longer answers a birth-certificate ask, before or after the lock. It uses the same test of "refused" as the family-link rule (TD-1053); a suspect or unscored certificate still counts. Such a paper is no longer "usable", so it never pushes out a good one. See CHANGELOG, audit fix 2.1b.
 
 ### [TD-1117] Refused-paper wording follow-ups - low
 
@@ -12400,6 +12429,117 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-NEW-reviewer-mail-invite-sent-wording] The reviewer mail says "a Google invite has been sent", but every Google call uses sendUpdates='none' - Low
 
 **Raised 16 Dec 2026 (batch 25, TD-1126 review; not fixed).** `meeting.py:125`, `:146` and `:163` all pass `sendUpdates='none'`, so Google emails no one; the app sends its own mails. Yet `emails/reviewer_interviews.py:20-30` tells the reviewer "It's on your calendar (a Google invite has been sent)" whenever an event exists. The wording is loose even when an event exists. **Fix idea:** reword the line to say the time is on the calendar without claiming a mail was sent; any wording change needs the owner and the i18n rule. *(A - S)*
+
+## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
+
+### [TD-1132] A stranger's newer payslip or EPF sent before the lock can outrank the family's own - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Before the lock, a payslip or EPF paper that belongs to another person but is newer can still rank above the family's own in the income dedupe (`income_engine/freshness.py`). An earlier 2.1 draft ranked it last, but that also ran before the lock, so it was dropped to keep the before-lock matrix unchanged. **Fix idea:** decide with the owner whether the before-lock ranking may change; if so, rank another person's paper last and re-record the before-lock matrix. *(A - S)*
+
+### [TD-1133] A suspect birth certificate or guardianship letter is counted as a try - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** After the lock, a birth certificate or guardianship letter that is suspect (not refused) is judged as a wrong paper and counts one try against the student, although the engine still lets it stand for the family-link rule (TD-1116 uses the same test). **Fix idea:** settle with the owner whether a suspect paper is a failed try, then make the try count follow the same test of "refused". *(A - S)*
+
+### [TD-1134] sent_types checks only MOVED papers - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The after-lock `sent_types` check looks only at papers the read MOVED to another slot, so a paper that was sent in the right slot but is the wrong kind is not seen by it. **Fix idea:** read the sent type for every paper in the sweep and upload judging, with a test for an unmoved paper. *(A - S)*
+
+### [TD-1135] Old EPF moves lack the before-lock marker - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Review round 2 (F1) made `settle_move` write `MOVED_BEFORE_LOCK` in the paper's `read_plan` so a read after the lock never sends an EPF back to the payslip slot. An EPF moved BEFORE that change has no marker, so a later read after the lock may send it back. **Fix idea:** a one-off backfill of the marker for EPF papers already in the EPF slot, or read the slot as a fallback. Needs a live count first (lead). *(A - S)*
+
+### [TD-1136] S2 lost-update race on TRY_COUNTED - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The after-lock try mark (`after_lock_try_counted`, `TRY_COUNTED`) is read and then written with the try's note; two reads of the same card at the same moment (the upload's and the hourly sweep's) can both see it unset and both count a try. **Fix idea:** write the mark with a row lock or a conditional update so only one counter wins; add a test with two concurrent judgings. *(A - S)*
+
+### [TD-1137] Non-card double count (A2.8a) - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The A2.8a keeper path counts a try for a card read as another person's. A paper that is not a card (a payslip or EPF read as another person's) can reach the same counting step by two routes and count twice. **Fix idea:** make every after-lock try go through the one `count_try_once` step and test a non-card paper through both routes. *(A - S)*
+
+### [TD-1138] A birth certificate or guardianship letter under another tag is not caught by replace-all - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** After the lock, replace-all keeps the right copy by the paper's tag. A birth certificate or guardianship letter filed under another tag (for example a sibling's slot) is not found by that rule, so it can stay live beside the new one. **Fix idea:** match by the read type as well as the tag, with a test for each of the two papers. *(A - S)*
+
+### [TD-1139] Ruling 5: a stranger's card with the same number - medium
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Identity: a card of another person that carries the same IC number as the family member's can pass the after-lock number check, since the check compares numbers and the name rule only clashes when a name is held. **Fix idea:** Opus review (identity); compare the name as well when the numbers match, and never let such a card replace a good live IC. *(A - S)*
+
+### [TD-1140] release_not_checked_holds after the lock - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** `release_not_checked_holds` can release a held paper after the lock without the after-lock rule being asked again, so a held paper may go live that the rule would keep held. **Fix idea:** make the release go through the after-lock judging step and test it with a held paper after the lock. *(A - S)*
+
+### [TD-1141] Gate-script ERROR-grep noise - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The gate script's grep for the word ERROR matches log lines that are expected (handled errors in tests), so a clean run can look failed and a real failure can hide among them. **Fix idea:** grep for the failing-test summary line instead, or filter the known expected lines. *(A - S)*
+
+### [TD-1142] A stranger's card is live before the lock - medium
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Identity: before the lock a card that belongs to another person can be live in a family member's IC slot (the after-lock rule keeps it out, the before-lock rule does not). Seen with TD-1108. **Fix idea:** owner decision on whether the before-lock rule may change; an Opus review (identity) before any change. *(A - S)*
+
+### [TD-1143] Unread clear dates, plus ms/ta drift - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Some clear letter dates are still not read (see TD-1119), and the ms and ta wording of the matching FAQ lines drifts from English. **Fix idea:** add the missing date forms to the reader with a test per form, and re-tag ms/ta in Sol (Guide and FAQ in the same change). *(A - S)*
+
+### [TD-1144] S4: several people share the same open ask - medium
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** When several family members have the same ask open (for example an IC ask for each parent), the after-lock upload shows nothing, because there is nothing to choose from (2.1c). A student in that case cannot send the paper. **Needs design:** a picker for the person, with the server checking the person against the open asks. Prototype first in Claude Design. *(A - S)*
+
+### [TD-1145] The Documents tab shows locked cards - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** After the lock the Documents tab still draws the cards of papers that are locked, beside the one open ask, so it is not clear which can be changed. **Fix idea:** show locked cards as read-only with one line saying why; words need the i18n rule. *(A - S)*
+
+### [TD-1146] stamped() query cost - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** `stamped()` reads the stamp of each document with its own query, so the after-lock listing costs one query per paper. **Fix idea:** read the stamps in one query and test the query count for a case with many papers. *(A - S)*
+
+### [TD-1147] An unlock mid-read strands the paper - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** If staff unlock the case while a read is in progress, the read ends under the old lock state and the paper can stay held with nothing to read it again. **Fix idea:** at the end of the read, check the lock again and put the paper back on the sweep when the state changed. *(A - S)*
+
+### [TD-1148] /scholarship/apply slice rework - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The 2.1c web change moved the application builder on `/scholarship/apply` to load when the form is sent and put the notices on `/scholarship/application` in a lazy chunk, to stay inside the page budget without raising it. The slices need a proper rework so the budget is kept by design. **Fix idea:** split the apply page's slices and re-measure with `npm run gates`. *(A - S)*
+
+### [TD-1149] The reprocess-ic-vision cron logs no document ids - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The hourly `reprocess-ic-vision` job logs counts but not which documents it read, so a stuck or repeated paper cannot be traced from the log. **Fix idea:** log the ids (numbers only, no names or IC numbers) in one fixed-sentence line, keeping the log-walk ratchets. *(A - S)*
+
+### [TD-1150] _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** In `_note_unresolved_attempts` the `_our_side_failed(doc)` check runs outside its try/except. A database error after `count_try_once` leaves the card marked as counted with no note written. **Fix idea:** move the check inside the guarded block, or write the mark and the note together; add a test with a failing check. *(A - S)*
+
+### [TD-1151] No regression test covers M1 on the upload path - low
+
+**Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Review round 3 (M1) says a failed read (`read_failed=True`) after an EPF move undoes nothing. The sweep path has a test; the upload path (`read_and_judge` with `read_failed=True` when the lock falls in the middle of a deferred read) has none. **Fix idea:** add the test. *(A - S)*
+
+### [TD-1152] Replace with a file that is not accepted still uses up an upload try, with no warning - medium
+
+**Raised 16 Dec 2026 (owner, phone check of 16 Dec).** When a student replaces a paper with a file that is not accepted, the attempt still uses one of her upload tries and she is not told. **Fix:** say why the file was not accepted and that it used a try. *(A - S)*
+
+### [TD-1153] At the upload limit the Remove button brings the upload button back and each upload then fails silently - high
+
+**Raised 16 Dec 2026 (owner, phone check of 16 Dec).** (Serious.) At the upload limit, after the student presses Remove, the upload button comes back and each upload fails silently: the 409 `replace_limit_support` is swallowed. **Fix:** the button must stay off and show the help@ remedy every time. Code: `views/documents.py:219-221` and `:360-375`, `document_replace.py:259`. *(A - S)*
+
+### [TD-1154] The cockpit "Allow more uploads" button is missing on an empty slot - medium
+
+**Raised 16 Dec 2026 (owner, phone check of 16 Dec).** The cockpit "Allow more uploads" button is drawn only on a slot that has a document (`DocumentsDrawer.tsx:231-237`, `AllowMoreRow.tsx:41-49`), not on Missing placeholder rows (`DocumentsDrawer.tsx:278-292`). Staff cannot help a student whose slot is empty at the limit. **Fix:** draw the button on Missing rows too. Related: item TD-1158 (a slot raised by hand). *(A - S)*
+
+### [TD-1155] After Google sign-in started from Apply, the IC popup does not open - medium
+
+**Raised 16 Dec 2026 (owner, phone check of 16 Dec).** After Google sign-in started from Apply on a scholarship page, the student returns to the page without the IC popup and must press Apply again. **Fix:** the popup should open at once on return. *(A - S)*
+
+### [TD-1156] The 15-25 age rule runs only on a typed or changed IC - medium
+
+**Raised 16 Dec 2026 (owner, phone check of 16 Dec).** The 15-25 age rule (`ic_age.py`, `profile_claim.validate_nric`) runs only on a typed or changed IC. Profiles saved before 15 Dec 2026 are not re-checked. **Owner to decide** whether that is wanted; if so, a one-off check of saved profiles. *(A - S)*
+
+### [TD-1157] Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low
+
+**Raised 16 Dec 2026 (full run).** `apps/scholarship/tests/test_invitations.py::TestWritingOne::test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it` failed once in a full run on 16 Dec and passed alone; likely time-sensitive. **Fix idea:** freeze the clock in the test. *(A - S)*
+
+### [TD-1158] Slot #1031 IC raised by hand with no grant log row - low
+
+**Raised 16 Dec 2026 (lead fix, note only).** For the owner's testing the lead raised the #1031 IC slot by hand (`document_slot_replaces` id 1196, granted 0 to 8) with no `DocumentSlotGrant` log row. Nothing to fix here; the cause is TD-1154 (no button on an empty slot at the limit). *(A - S)*
+
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
