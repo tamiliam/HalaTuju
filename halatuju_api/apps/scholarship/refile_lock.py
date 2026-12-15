@@ -321,14 +321,11 @@ def _fit_epf(doc):
     return _money(doc, lambda d: _doc_genuine_rank(d) != 1)
 
 
-#: The family's own STR in these states is the one split answer: live (it is news) but 'mismatch' (the ask
-#: stays open). A stranger's never goes live; 'future' / 'stale' / 'wrong_type' are held.
-_STR_NEWS = ('rejected', 'not_approved')
-
-
 def _fit_str(doc):
-    """The asked person's STR, or any one member's when none is named. The family's own REJECTED or NOT APPROVED
-    STR is the one split answer (``_STR_NEWS``)."""
+    """The asked person's STR, or any one member's when none is named. A stranger's is never live. The family's
+    own REJECTED STR is the one split answer: live (it is news) but 'mismatch' (the ask stays open). Its own NOT
+    APPROVED page keeps the base behaviour (TD-718): never over a live STR, into an empty slot as on base, and
+    'mismatch' either way."""
     from .document_snapshot import live_docs
     from .income_engine import _doc_fields, _roster_candidates, student_str_check
     state = (student_str_check(doc) or {}).get('current_status')
@@ -342,8 +339,10 @@ def _fit_str(doc):
     fits = any(fits_person(doc, m, f.get('recipient_name'), f.get('recipient_nric')) for m in members)
     if _sample(doc):
         return False, 'mismatch'
-    if state in _STR_NEWS:
+    if state == 'rejected':
         return fits, 'mismatch'
+    if state == 'not_approved':
+        return fits and not any(c.pk != doc.pk for c in live_docs(doc.application, 'str')), 'mismatch'
     if state not in ('current', 'unconfirmed'):
         return False, 'unreadable' if state == 'unreadable' else 'mismatch'
     return (True, 'ok') if fits else (False, 'mismatch')
@@ -368,30 +367,23 @@ def _relationship(doc, check, own, parents):
     return False, 'mismatch'
 
 
-_PARENTS = ('mother', 'father')
-
-
-def _parents_named(doc):
-    """The parents a birth certificate is for: the paper's own tag, else the ones its ask names (the open ask
-    under its request code), else both."""
+def _father_named(doc):
+    """Does the birth certificate's own tag, or the open ask under its request code, name the father?"""
     from .models import ResolutionItem
     from .open_asks import _household_members_named
     member = (doc.household_member or '').strip()
-    if member in _PARENTS:
-        return (member,)
-    named = set()
-    if doc.request_code:
-        for item in ResolutionItem.objects.filter(application_id=doc.application_id, code=doc.request_code):
-            named.update(m for m in _household_members_named(item) if m in _PARENTS)
-    return tuple(p for p in _PARENTS if p in named) or _PARENTS
+    if member or not doc.request_code:
+        return member == 'father'
+    return any('father' in _household_members_named(item) for item in ResolutionItem.objects.filter(
+        application_id=doc.application_id, code=doc.request_code, status='open'))
 
 
 def _fit_birth_certificate(doc):
-    """The base check (``resolution_doc_match._birth_certificate``) already holds a child or MOTHER row
-    mismatch; it leaves the father row out (#23). Here the father row counts too when the father is named, or
-    nobody is."""
+    """The base check (``resolution_doc_match._birth_certificate``) already holds a child or mother row
+    mismatch, and leaves the father row out (owner ruling #23). The father row counts only when the paper or its
+    open ask names the father."""
     from .income_engine import student_bc_check
-    rows = tuple(f'{p}_status' for p in _parents_named(doc))
+    rows = ('mother_status', 'father_status') if _father_named(doc) else ('mother_status',)
     return _relationship(doc, student_bc_check, 'child_status', rows)
 
 

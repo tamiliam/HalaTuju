@@ -326,11 +326,18 @@ class TestStr(_Case):
     def test_a_strangers_rejected_str_is_held(self):
         self.assertEqual(self.fit(self.strp(STRANGER, STRANGER_NRIC, status='Ditolak')), HELD)
 
-    def test_the_familys_own_not_approved_str_is_live_and_mismatch(self):
+    def test_the_familys_own_not_approved_str_takes_an_empty_slot_as_on_base(self):
         for status in ('Permohonan Diterima', 'Dalam Proses Rayuan'):
             with self.subTest(status):
                 self.assertEqual(self.fit(self.strp(status=status)), (True, 'mismatch'))
         self.assertEqual(self.fit(self.strp(status='Permohonan Diterima', member='')), (True, 'mismatch'))
+
+    def test_a_live_approved_str_stays_live_over_a_later_not_approved_page(self):
+        self.strp(staged=False)
+        for status in ('Permohonan Diterima', 'Dalam Proses'):
+            with self.subTest(status):
+                self.assertEqual(self.fit(self.strp(status=status)), HELD)
+                self.assertEqual(self.fit(self.strp(status=status, member='')), HELD)
 
     def test_a_strangers_not_approved_str_is_held(self):
         self.assertEqual(self.fit(self.strp(STRANGER, STRANGER_NRIC, status='Permohonan Diterima')), HELD)
@@ -363,9 +370,17 @@ class TestBirthCertificateAndGuardianship(_Case):
         self.assertEqual(self.fit(self.bc()), LIVE)
         self.assertEqual(self.fit(self.bc(father=FATHER)), LIVE)
 
-    def test_a_father_row_mismatch_holds_it_when_nobody_is_named(self):
+    def test_the_father_row_does_not_count_when_nobody_is_named(self):
         self.card()
-        self.assertEqual(self.fit(self.bc(father=STRANGER)), HELD)
+        self.assertEqual(self.fit(self.bc(father=STRANGER)), LIVE)
+        self.assertEqual(self.fit(self.bc(father=STRANGER, request_code=self.ask('bc_none'))), LIVE)
+
+    def test_a_closed_ask_naming_the_father_does_not_count(self):
+        from apps.scholarship.models import ResolutionItem
+        code = self.ask('bc_done', household_member='father')
+        ResolutionItem.objects.filter(code=code).update(status='resolved')
+        self.card()
+        self.assertEqual(self.fit(self.bc(father=STRANGER, request_code=code)), LIVE)
 
     def test_a_father_row_mismatch_holds_it_when_the_father_is_named(self):
         self.card()
