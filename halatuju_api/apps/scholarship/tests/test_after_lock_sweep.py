@@ -3,7 +3,6 @@ read service failed on it, also when its slot is empty. Read well, it is judged 
 and settles its ask, or it stays held); still failing, nothing changes and its stamp stays 'pending'. It is never read
 past its window, on an unlocked or decided case, or in place of a paper an earlier part of the sweep picked.
 All reads are mocked; the people and numbers are made up."""
-import unittest
 from datetime import timedelta
 
 from django.utils import timezone
@@ -31,7 +30,6 @@ class PayslipHeldOnOurOutage(Base):
         self.assertEqual((_verdict(held), self._live_ids(app), self._status(ask)), ('pending', [], 'open'))
         return app, ask, held
 
-    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
     def test_read_well_later_it_goes_live_and_settles_the_ask(self):
         for source, ask_code, code in SOURCES:
             with self.subTest(source):
@@ -40,14 +38,28 @@ class PayslipHeldOnOurOutage(Base):
                 self._sync(app)
                 self.assertEqual((self._live_ids(app), self._status(ask)), ([held.pk], 'resolved'))
 
-    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
     def test_read_later_as_another_persons_paper_it_stays_held(self):
         app, ask, held = self._held()
         self.assertIn(held.pk, self._hourly({held.pk: WRONG}))
         self._sync(app)
         self.assertEqual((self._live_ids(app), self._status(ask), _verdict(held)), ([], 'open', 'mismatch'))
 
-    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
+    def test_a_late_wrong_read_counts_one_try_once(self):
+        """Lead ruling: the swept paper that reads as another person's counts as one try (its 'pending' stamp did
+        not); reading the same paper again, by the sweep or by staff Re-run, never counts it again."""
+        app, ask, held = self._held()
+        self._sync(app)
+        self.assertEqual(self._attempts(ask), 0)
+        self._hourly({held.pk: WRONG})
+        self._sync(app)
+        self.assertEqual(self._attempts(ask), 1)
+        self._hourly({held.pk: WRONG})
+        self._sync(app)
+        self.assertEqual(self._attempts(ask), 1)
+        self._staff_rerun(app, _fresh(held), WRONG)
+        self._sync(app)
+        self.assertEqual((self._attempts(ask), self._live_ids(app)), (1, []))
+
     def test_still_down_nothing_changes_and_the_stamp_stays_pending(self):
         app, ask, held = self._held()
         self.assertIn(held.pk, self._hourly({held.pk: DOWN}))
@@ -75,7 +87,6 @@ class PayslipHeldOnOurOutage(Base):
                 self.assertNotIn(held.pk, self._hourly({held.pk: RIGHT}))
                 self.assertEqual(self._live_ids(app), [])
 
-    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
     def test_it_never_takes_the_place_of_an_earlier_pick(self):
         app, ask, held = self._held()
         live = self._live(app, 'salary_slip', 'mother', DOWN)       # a live paper our outage left unread
@@ -87,7 +98,6 @@ class PayslipHeldOnOurOutage(Base):
 class CardHeldInAnEmptyPlace(ic.Base):
     """A card our renderer was too busy to open, sent for an ask about a person with no card on file."""
 
-    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
     def test_read_late_it_is_judged_by_the_after_lock_rule(self):
         for what, late, want in (('right', walk.HERS, (['new'], 'resolved')), ('stranger', ic.STRANGER, ([], 'open')),
                                  ('student', walk.THE_STUDENTS, ([], 'open'))):
@@ -101,7 +111,6 @@ class CardHeldInAnEmptyPlace(ic.Base):
                 self._sweep(late)
                 self.assertEqual(self._state({'new': self.new}), want)
 
-    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
     def test_never_opened_it_is_settled_after_its_window(self):
         self.assertEqual(self._go(walk.BUSY, None), ([], 'open'))
         self._hours_pass(73)

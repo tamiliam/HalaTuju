@@ -502,6 +502,10 @@ def judge_reread_copy(doc):
     doc = ApplicantDocument.objects.select_related('application', 'superseded_by').filter(pk=doc.pk).first()
     if doc is None:                                   # removed since the sweep picked it
         return None
+    if held_in_an_empty_place(doc):
+        logger.info('AUDIT after_lock_rejudged doc=%s app=%s', doc.id, doc.application_id)
+        return judge(doc.application, doc, staged=True, stale_ids=list((doc.read_plan or {}).get('stale_ids') or []),
+                     existing_live=None)
     keeper = doc.superseded_by
     if (doc.superseded_at is None or keeper is None or keeper.id > doc.id or keeper.superseded_at is not None
             or _newer_upload_decided_in_either_slot(doc, keeper)):
@@ -513,6 +517,24 @@ def judge_reread_copy(doc):
     stale_ids, existing_live = _slot_now(doc, plan.get('stale_ids') or [])
     logger.info('AUDIT upload_rejudged doc=%s app=%s', doc.id, doc.application_id)
     return judge(doc.application, doc, staged=True, stale_ids=stale_ids, existing_live=existing_live)
+
+
+def held_in_an_empty_place(doc):
+    """Audit fix 2.1a, step 3 (D2a): a staged paper the after-lock stamp held with NO copy to keep its place
+    (``superseded_by`` None: its person had no live paper of that type), which the hourly sweep may read again and
+    judge (``services.read_retry._held_after_lock``). The kept-out selectors above need a live keeper, so without this
+    such a paper held on our outage would never be read again. All of: a stamp is on the row, its type is one the rule
+    judges (``refile_lock._FIT``), the read is not still queued, the case is locked NOW and QC has not decided it, and
+    no newer upload of that person and type, nor of the slot it was sent for (``refile_lock.sent_types``), was
+    decided. ``judge`` then stamps it afresh and decides by the after-lock rule (replace-all against any copy that went
+    live since). An IC with a keeper is not one: it stays on ``_judge_late_ic``. The lock is asked last."""
+    from .family import DECIDED_STATUSES
+    plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
+    return (doc.superseded_at is not None and doc.superseded_by_id is None and bool(plan.get('staged'))
+            and isinstance(plan.get(refile_lock.AFTER_LOCK), dict) and doc.doc_type in refile_lock._FIT
+            and doc.read_state != PENDING and doc.application.status not in DECIDED_STATUSES
+            and not any(_newer_upload_decided(doc, t) for t in refile_lock.sent_types(doc))
+            and refile_lock.closed(doc))
 
 
 def _judge_late_ic(doc):
