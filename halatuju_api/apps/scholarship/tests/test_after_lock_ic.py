@@ -397,20 +397,29 @@ class T9SamePersonHeldForEver(Base):
                 self._app(mother_name=form)
                 self.assertEqual(self._go(R(card, walk.MOTHER_NRIC), R(card, walk.MOTHER_NRIC)), REPLACED)
 
-    def test_every_try_is_refused_and_the_door_shuts(self):
-        hers = R('LETCHUMY A/P RAJOO', walk.MOTHER_NRIC)
-        self._app(mother_name='LAKSHMI A/P RAJU')
-        self._go(hers, hers)
-        for _ in range(3):
-            last = self._send(hers, request_code=self.ask.code)
-        got = self._state({'good': self.good, 'last': last})
-        with self._outside(**hers):
-            fifth = walk.post_doc(walk.authed_client(self.student.supabase_user_id), {
-                'doc_type': 'parent_ic', 'household_member': 'mother', 'request_code': self.ask.code,
-                'storage_path': walk.issued_key(self.app, 'parent_ic', 99), 'original_filename': 'card.pdf',
-                'content_type': 'application/pdf', 'size': 1000})
-        print('\nFOUR TRIES', got, self.ask.params, 'fifth upload:', fifth.status_code)
-        self.assertEqual(got, (['last'], 'resolved'))
+    def test_every_misfit_is_held_and_counted_then_an_officer_takes_it(self):
+        """Lead ruling, 15 Dec 2026 (audit fix 2.1a): the design is right. A misfit is held, the old card stays live,
+        the ask stays open, and the door shuts only when the ask closes. So every send is a true misfit (a name no
+        family member has, and another number): each is taken (201), held and counted as a try; after the try limit
+        the ask is handed to an officer (needs_officer_eye) and is still open. A send after that is still taken and
+        held; it is no longer counted, as the ask is with an officer."""
+        misfit = R('SUNDARI A/P VELU', '010101-14-5999')
+        limit = 3                               # doc_stage_max_attempts, the default
+        self._go(misfit, walk.HERS)
+        sends = [self.new]
+        for tries in range(1, limit + 1):
+            names = {'good': self.good, **{f'misfit{n}': doc for n, doc in enumerate(sends)}}
+            self.assertEqual(self._state(names), HELD, tries)
+            self.assertEqual(int((self.ask.params or {}).get('attempts') or 0), tries)
+            self.assertEqual(bool((self.ask.params or {}).get('needs_officer_eye')), tries == limit, tries)
+            sends.append(self._send(misfit, request_code=self.ask.code))     # _send asserts the 201
+        names = {'good': self.good, **{f'misfit{n}': doc for n, doc in enumerate(sends)}}
+        self.assertEqual(self._state(names), HELD)
+        for doc in sends:
+            doc.refresh_from_db()
+            self.assertIsNotNone(doc.superseded_at, doc.pk)
+        self.assertEqual(int(self.ask.params.get('attempts') or 0), limit)
+        self.assertTrue(self.ask.params.get('needs_officer_eye'), self.ask.params)
 
     def test_a_nameless_guardian_a_stranger_over_the_good_card(self):
         self._app(other_family_members=[{'role': 'guardian', 'name': '', 'occupation': 'clerk'}])
