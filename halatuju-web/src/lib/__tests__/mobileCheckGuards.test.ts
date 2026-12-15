@@ -3,7 +3,7 @@
  * page it asked for, and whether the baseline still matches the targets. No browser needed.
  */
 import { currentCellKeys, errorShellProblem, landedProblem, selectTargets, staleBaselineKeys, type Target } from '../../../mobile-check/targets'
-import { dummySupabaseEnv } from '../../../mobile-check/supabaseEnv'
+import { DEV_ENV_FILES, dummySupabaseEnv } from '../../../mobile-check/supabaseEnv'
 
 const target = { url: 'http://localhost:3100/login?next=/x', finalPath: '/' }
 
@@ -70,6 +70,10 @@ describe('selectTargets (MOBILE_ONLY)', () => {
 })
 
 describe('dummySupabaseEnv (TD-450 batch 18)', () => {
+  it('lists exactly the four env files Next loads, in its load order', () => {
+    expect([...DEV_ENV_FILES]).toEqual(['.env.development.local', '.env.local', '.env.development', '.env'])
+  })
+
   it('sets both dummies when no dev env file exists and the vars are unset', () => {
     expect(dummySupabaseEnv({}, false)).toEqual({
       NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',

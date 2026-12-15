@@ -48,8 +48,8 @@ async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise
   for (const [index, url] of urls.entries()) {
     try {
       const navigation = page.goto(url, { waitUntil: 'load', timeout: 180_000 })
-      // Cleared once the navigation has started, so a stray error from the PREVIOUS document is not
-      // blamed on this address.
+      // Cleared before the new document can report anything; a late error from the previous document
+      // can still slip in, which only affects the message wording.
       pageErrors = []
       await navigation
       if (locale !== 'en') {

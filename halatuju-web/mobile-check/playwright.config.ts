@@ -17,10 +17,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { defineConfig } from '@playwright/test'
 import { BASE, isLocal, OUTPUT_DIR, WEB_ROOT } from './targets'
-import { dummySupabaseEnv } from './supabaseEnv'
-
-// The files `next dev` loads. Existence is checked, the files are never opened.
-const DEV_ENV_FILES = ['.env.development.local', '.env.local', '.env.development', '.env']
+import { DEV_ENV_FILES, dummySupabaseEnv } from './supabaseEnv'
 
 const port = new URL(BASE).port || '80'
 

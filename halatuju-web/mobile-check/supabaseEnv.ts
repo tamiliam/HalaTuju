@@ -9,6 +9,9 @@
  * any dev env file exists (`.env.development.local`, `.env.local`, `.env.development`, `.env`: they would
  * override the real values), and never replace a value already set. Only existence is checked, never contents.
  */
+/** The env files `next dev` loads, in Next's load order. Existence is checked; they are never opened. */
+export const DEV_ENV_FILES = ['.env.development.local', '.env.local', '.env.development', '.env'] as const
+
 export function dummySupabaseEnv(
   env: NodeJS.ProcessEnv | Record<string, string | undefined>,
   anyDevEnvFileExists: boolean,
