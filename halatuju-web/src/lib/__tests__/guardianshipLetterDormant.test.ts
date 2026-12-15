@@ -2,9 +2,10 @@
  * TD-1113: the guardianship-letter wording stays dormant until the owner rules on the guardianship-letter rule.
  *
  * The legacy Type reasons wrong_type and not_an_ic share one word table with the birth certificate and say "Not a
- * birth certificate." (relNotBc). They are dormant for a guardianship letter because the server gives that letter NO
- * Type chip (`doc_chips_relationship.guardianship_rows`, held on the server by
- * `test_req90_p2f1_income_chips.py::GuardianshipTests::test_live_has_no_type_row`). This file holds the web half:
+ * birth certificate." (relNotBc). They are dormant for a guardianship letter because, on the doc-chip path, the server
+ * gives that letter NO Type chip (`doc_chips_relationship.guardianship_rows`, held on the server by
+ * `test_req90_p2f1_income_chips.py::GuardianshipTests::test_live_has_no_type_row`). The officer card-chip path
+ * (`v11_guardianship_rows` via `card_chips_income.py:78,246`) can serve a Type row; see TD-1113. This file holds the web half:
  * every reason a guardianship letter chip can be served with resolves to something other than the birth-certificate
  * word, the two legacy reasons are the only way to reach it, and the mapping itself is neither changed nor removed.
  * Words only; no personal data.

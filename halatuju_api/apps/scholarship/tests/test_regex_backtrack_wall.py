@@ -29,12 +29,12 @@ data = json.loads(sys.stdin.read())
 size = data["size"]
 runs = [b" ", b"\x00", b"\r\n", b"0", b"9", b"1 0 ", b"0 0 obj ", b"/", b"/A", b"#", b"#4", b"<", b"<<", b"(",
         b"%", b"x", b"A", b"R ", b"0000000000 00000 n \n", b"/A#", b"[", b"1 0 R "]
-tails = [b"", b"Z", b"\x00Z", b"obj"]
+tails = [b"", b"Z", b"\x00Z", b"obj", b"endobj"]
 for pattern, flags, is_bytes in data["patterns"]:
     rx = re.compile(pattern.encode("latin-1") if is_bytes else pattern, flags)
     for run in runs:
         body = (run * (size // len(run) + 1))[:size]
-        for head in (b"", b"xref\n0 1\n"):
+        for head in (b"", b"xref\n0 1\n", b"1 0 obj"):
             for tail in tails:
                 blob = head + body + tail
                 rx.search(blob if is_bytes else blob.decode("latin-1"))
