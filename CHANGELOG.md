@@ -8,6 +8,13 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 20 (2026-12-16, branch td/batch-20, not live; tests and docs only, no product source changed)
+
+- Docs: TD-NEW-view-closed-gaps-key-hollow is numbered TD-1131.
+- TD-1131 (fixed): the two absence checks in `view.closed.test.tsx` now look for the real gap-spotter labels (`gaps.button`, `gaps.more`, `gaps.running`) instead of the non-key `gaps.suggest`; a positive control in the same file shows the button is found on a live case with an open interview.
+- TD-1016 (fixed): new `test_s6b_writer_scan.py` walks `apps/` with `ast` and fails when a function that writes a role label is not in its `WRITERS` list (each DRIVEN one names a real test in `test_s6b_writers_join.py`). Proven to bite on synthetic sources and on a scratch file in the tree (deleted). All 13 writers today pass.
+- TD-065 (part, stays open): new jest tests for the gap-spotter and interview Save draft (`view.gapsAndDraft.test.tsx`), the read-back Submit button (`ScholarshipReview.submit.test.tsx`) and the student's confirm (`ScholarshipNextSteps.confirm.test.tsx`); surfaces (2), (5), (6) covered, (7), (11), (12), (13) still open. No source or existing assertion changed.
+
 ### Batch 19 (2026-12-15, branch td/batch-19, not live)
 
 - TD-624: the apply draft jest test now waits (`waitFor`) for the effect that deletes another student's draft before asserting; test file only. Run 20 times in one queued job: 20/20 passed.
