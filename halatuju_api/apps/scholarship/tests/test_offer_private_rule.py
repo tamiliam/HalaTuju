@@ -272,7 +272,10 @@ class SpaceOnlyOnThePlace(_Base):
 
     def test_space_on_the_institution_or_issuer_still_flags(self):
         self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', 'UTM SPACE', ''))
-        self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', '', 'UTMSPACE'))   # one word, alone (TD-1089)
+        self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', '', 'UTM SPACE'))
+        # TD-1089: each form ALONE. The old "UTMSPACE / SPACE" let the lone SPACE answer for the one word.
+        self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', 'UTMSPACE', ''))
+        self.assertFalse(offer_private.names_private_body('Diploma Perniagaan', '', 'UTMSPACE'))   # institution only
 
     def test_the_wing_phrases_still_read_on_the_programme(self):
         self.assertTrue(offer_private.names_private_body('Diploma Perniagaan (Pendidikan Berterusan)', '', ''))

@@ -196,9 +196,9 @@ def offer_reporting_bonus(doc) -> bool:
     # gate 3b (owner 2026-07-10): a public university's PRIVATE continuing-education arm (UTM SPACE,
     # UM CCE, …) is an IPTS option — the scorer vetoes it to not_offer_letter (1.6.0), and the +1
     # date bonus must never lift it back to amber. Reads the extracted issuer/institution, so it bites
-    # on DEPLOY (before any re-run). The scorer's own phrases and wing rule (`offer_wing`).
-    from .genuineness.offer_wing import read_line_is_private_arm
-    if read_line_is_private_arm(haystack):
+    # on DEPLOY (before any re-run). The scorer's OWN test (one list of tells, Saluran Terbuka too).
+    from .genuineness.results_doc import _private_arm_offer
+    if _private_arm_offer(haystack):
         return False                                    # gate 3b: private continuing-education arm
     return True
 

@@ -436,8 +436,8 @@ def results_visual_markers(data: bytes, content_type: str = '', *, model=None) -
 # A public university's fee-paying, self-funded continuing-education ARM (UTM SPACE, UM CCE, …) is an
 # IPTS option — disqualifying, like any private college (owner 2026-07-10). It prints the PARENT UA
 # name, so the ua_offer NAME anchor fires and the letter would read 'genuine'. The ARM names itself
-# on the letterhead / "Entiti Pengendali", which is the forge-resistant 'tell'. UTM SPACE / UTMSPACE is
-# read by `offer_wing` (TD-1089); the phrases are safe as substrings.
+# on the letterhead / "Entiti Pengendali", which is the forge-resistant 'tell'. 'SPACE' is matched as
+# a standalone token (never AEROSPACE); the phrases are safe as substrings.
 # Saluran Terbuka (SATU) — a public university's OWN open, self-funded admission channel outside
 # UPU (UM's "SALURAN TERBUKA UNIVERSITI MALAYA (SATU)", #31) — is the same IPTS option: red at once,
 # no question (owner, TD-145, 2026-10-04). Matched as the two-word phrases ONLY: the lone word
@@ -460,8 +460,7 @@ def _private_arm_offer(ocr_text: str) -> bool:
     tn = _norm_fold_upper_alnum(ocr_text)
     if any(p in tn for p in _PRIVATE_ARM_PHRASES):
         return True
-    from .offer_wing import page_names_wing
-    return page_names_wing(ocr_text)
+    return ' SPACE ' in f' {tn} '
 
 
 def signature_genuineness(ocr_text: str, has_qr: bool = False, has_crest: bool = False,
@@ -488,8 +487,9 @@ def baseline_genuineness(ocr_text: str, r: dict, doc_type: str = None) -> dict:
     # PRIVATE / continuing-education ARM veto (MODEL_VERSION 1.6.0): a private / IPTS option is
     # disqualifying — force not_offer_letter (fake) so the ladder applies the −2 step, exactly as a
     # private college that misses the UA list. Overrides the UA-name anchor a SPACE letter would
-    # otherwise ride on. Offers only.
-    if doc_type == 'offer_letter' and _private_arm_offer(ocr_text):
+    # otherwise ride on. Offers only. 1.41.0 (TD-1089): or "UTMSPACE" in one word as the letter's own issuer.
+    from .offer_wing import private_arm_veto
+    if doc_type == 'offer_letter' and private_arm_veto(ocr_text):
         return {'status': 'not_offer_letter', 'probability': r['probability'], 'type': r['type'],
                 'present': r['present'], 'missing': r['missing'],
                 'reason': (f'{PRIVATE_ARM_OPENING} (SPACE / Pendidikan Berterusan / '

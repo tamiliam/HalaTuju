@@ -18,7 +18,7 @@ wrong ``course_id`` is worse than none, so an offer that cannot be pinned stays 
 * ``private_arm_letter`` — the letter is from a public university's PRIVATE arm (SPACE, Pendidikan
   Berterusan, Saluran Terbuka (SATU)) or a Sdn. Bhd. operator: an IPTS offer the public catalogue
   does not hold, however closely its words nest (#31, SATU). The phrases are the genuineness check's
-  own (`genuineness.offer_wing.read_line_is_private_arm`, owner-ruled), never a second list.
+  own (`genuineness.results_doc._private_arm_offer`, owner-ruled), never a second list.
 """
 import re
 
@@ -58,5 +58,5 @@ def names_a_specialisation_the_letter_does_not(letter_tokens: set, course_tokens
 
 def private_arm_letter(programme: str, institution: str) -> bool:
     """TD-150: True when the offer is from a private arm or a Sdn. Bhd. operator (see above)."""
-    from .genuineness.offer_wing import read_line_is_private_arm
-    return read_line_is_private_arm(f'{programme or ""} {institution or ""}')
+    from .genuineness.results_doc import _private_arm_offer
+    return _private_arm_offer(f'{programme or ""} {institution or ""}')

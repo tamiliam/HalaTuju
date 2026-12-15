@@ -2,8 +2,6 @@
   "1.0.0": {
     "digest": "921f786b642d155d5d40a5db2dff6718367710b618c05cc49389279e43d87d93",
     "note": "Register began (LL3, 2026-11-18): the version already in use, fingerprinted as the source stood that day. Digest re-seeded 2026-11-19 (LL3 review round, before any merge): the misfiled_as pin now drops results_doc's own version line and also pins GENUINE_MIN and STPM_LISTS. Re-seeded again 2026-11-19: register brought up to main 0dea7e809 before its first merge (IPTS rule 10e1b432f put the private-arm reason opening in an offer_issuers constant with the same text, inside the misfiled_as closure; PRIVATE_ARM_OPENING is now pinned; no version bump by main).",
-    "also_ok": [
-      {"digest": "d0f9d76566d3a2e035b2f446ddf1c32fd056ca70902288ad921abaf5a95bd17b", "note": "TD-1089 (2026-12-15): results_doc._private_arm_offer, inside the pinned closure of misfiled_as, now calls genuineness/offer_wing.py. That check runs only for an offer letter, and misfiled_as scores only the str type, so this model's answers are unchanged."}
-    ]
+    "also_ok": []
   }
 }

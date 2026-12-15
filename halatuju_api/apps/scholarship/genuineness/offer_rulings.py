@@ -68,11 +68,13 @@ def ministry_letter_naming_a_company(ocr_text: str, r: dict, lines=None) -> bool
 
 
 def _veto_only_by_a_company(page: str, ocr_text: str) -> bool:
-    """The pre-S6 veto fired, and only its "Sdn Bhd" arm did (`page`: the folded page of `ocr_text`)."""
-    from .offer_wing import page_names_wing
+    """The pre-S6 veto fired, and only its "Sdn Bhd" arm did (`page`: the folded page of `ocr_text`; TD-1089:
+    nor UTMSPACE in one word as the issuer, `offer_wing`)."""
+    from .offer_wing import wing_issues_page
     from .results_doc import _PRIVATE_ARM_PHRASES
     hits = [p for p in _PRIVATE_ARM_PHRASES if p in page]
-    return bool(hits) and not (set(hits) - {'SDN BHD'}) and not page_names_wing(ocr_text)
+    return (bool(hits) and not (set(hits) - {'SDN BHD'}) and ' SPACE ' not in page
+            and not wing_issues_page(ocr_text))
 
 
 def _company_lines_incidental(lines) -> bool:
@@ -530,9 +532,9 @@ def _soften(ocr_text, r, baseline, lines, page, vetoed, model_version):
 
 
 def _vetoed(ocr_text) -> bool:
-    """The pre-S6 private-arm veto set the baseline."""
-    from .results_doc import _private_arm_offer
-    return _private_arm_offer(ocr_text)
+    """The pre-S6 private-arm veto set the baseline (TD-1089: with UTMSPACE in one word as the issuer)."""
+    from .offer_wing import private_arm_veto
+    return private_arm_veto(ocr_text)
 
 
 # ── The one entry ─────────────────────────────────────────────────────────────────────────
