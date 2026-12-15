@@ -210,7 +210,7 @@ def apply_update(payload: dict) -> dict:
     nric = _first(payload, _NRIC_KEYS)
     app = _match_application(nric)
     if app is None:
-        logger.warning('Vircle Airtable inbound: no_match nric_digits=%s…', digits_only(nric)[:6])
+        logger.warning('Vircle Airtable inbound: no_match')
         return {'ok': False, 'reason': 'no_match'}
 
     result = {'ok': True, 'application': app.id, 'wallet': 'none', 'activated': 'none'}

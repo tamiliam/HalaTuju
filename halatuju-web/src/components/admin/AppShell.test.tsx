@@ -597,3 +597,38 @@ describe('the phone menu (Mobile M6a)', () => {
     expect(where.textContent).toContain('Yayasan Contoh')
   })
 })
+
+// TD-450 part a: the phone drawer says aria-modal, so it holds focus, holds the page still, and gives
+// both back when it closes.
+describe('the phone drawer is a real modal (TD-450 a)', () => {
+  const open = () => {
+    asRole('super')
+    render(<AppShell>content</AppShell>)
+    const opener = screen.getByRole('button', { name: 'common.menu' })
+    opener.focus()
+    fireEvent.click(opener)
+    return { opener, drawer: document.querySelector('[data-admin-drawer]') as HTMLElement }
+  }
+  const items = (drawer: HTMLElement) => Array.from(drawer.querySelectorAll<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'))
+
+  it('moves focus inside, locks the page scroll, and undoes both on close', () => {
+    const { opener, drawer } = open()
+    expect(drawer.contains(document.activeElement)).toBe(true)
+    expect(document.body.style.overflow).toBe('hidden')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.querySelector('[data-admin-drawer]')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('Tab from the last control wraps to the first, Shift+Tab from the first wraps to the last', () => {
+    const { drawer } = open()
+    const list = items(drawer)
+    list[list.length - 1].focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(list[0])
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(list[list.length - 1])
+  })
+})

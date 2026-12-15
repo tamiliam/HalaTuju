@@ -7965,6 +7965,8 @@ rule's text, not that its selector is valid. (6) The 16 px rule's `:is()` drops 
 
 **2026-11-11 (A4.3):** (3) FIXED: the Sheet pads its title row, body and footer by the left/right safe areas. Still open: (1) the Escape stack (trigger not reached: no stacked overlay), (2) the admin drawer focus trap (`AppShell`, another lane), (4)-(6) mobile-check / guard tooling.
 
+**2026-12-15 (batch 16), part by part. The entry stays OPEN (part 1 and part b remain).** Part 3: already fixed, `halatuju-web/src/components/Sheet.tsx:195,201` (`sheet-pad-x`, `src/app/globals.css:538`). Part 2 (the admin phone drawer) FIXED: `halatuju-web/src/components/admin/AppShell.tsx:224-260` moves focus in, keeps Tab inside, locks the page scroll and returns focus to the opener (a small copy of the Sheet pattern; Sheet itself untouched); tests in `AppShell.test.tsx` ("the phone drawer is a real modal"). Part 5, the rule 10 half (part c) FIXED: `mobileStandard.test.ts:198-205` now also catches `autoComplete={'tel'}`, a template and a `'tel'` branch in an expression, with a reader test at the end of the file; the other two halves of part 5 (one overlay per file, the 16 px selector check) are not done. Part 1 (one Escape stack): HOLD, it needs edits to Sheet, which the student sign-in dialog uses; there is no live bug (lead ruling, 15 Dec). Part 6 (`:is()` on old Safari/Chrome): closed as accepted, nothing can be done without dropping those browsers (lead choice, 15 Dec; the owner may overrule). Part 4 (part b, mobile-check landed URL and baseline checks): later, in its own commit with a phone-check run.
+
 ### [TD-451] A short campus line can name a campus of another institution type - low - **FIXED (2026-11-09, A2.7a)**
 
 **Raised 2026-11-01 by the offer date-rule review (round 4), pre-existing.** Word matching either way round lets a
@@ -9155,9 +9157,11 @@ sends none). Closes when (1) and (2) are done and (3) is ruled. *(A · S)*
 
 **Raised 2026-11-10 by the A3.4 golden work (pre-existing, NOT fixed).** `help_verdict._help_income_proof` (~154) returns `_FALLS_THROUGH` when it finds no member (an untagged salary slip or EPF, or an STR on a non-STR route), and the picker then runs `_help_other_document`. That check's soft full-text rule turns a `vision_name_match` of `not_found` into `name_mismatch`, the "your name isn't on this" note, which the block's own comment says is wrong for an earner's document (it is in a parent's name). Golden `h47_payslip_no_member` pins the fall-through on its doc-assist path. **Fix:** return `''` (or an "ask which family member this belongs to" note) instead of falling through, with the owner's yes. *(A · S)*
 
-### [TD-587] On a published profile the finalise worker moves final_markdown only, so staff can read text sponsors do not see - low
+### [TD-587] On a published profile the finalise worker moves final_markdown only, so staff can read text sponsors do not see - low - FIXED (2026-12-15)
 
 **Raised 2026-11-07 by the A2.1 re-review (not fixed).** On a profile that is already published (`anon_published`), `profile_finalise.py` (~160) writes the new text to `final_markdown` only and leaves `anon_markdown` (what sponsors read) as it was, by design. But `GeneratedProfile.tsx` shows `final_markdown || current_markdown`, so staff read the new text while sponsors still see the old one, with nothing on the card saying so. **Fix:** a one-line note on the card when `anon_published` is true and `anon_markdown` differs from `final_markdown` (en / ms / ta). *(A · S)*
+
+**Fixed 2026-12-15 (batch 16).** `GeneratedProfile.tsx:63-70` shows a caution note (`admin.scholarship.profileSponsorsSeeOlder`) when `anon_published` is true and `anon_markdown` differs from `final_markdown` (trimmed). Display only, no API change. Tests: `GeneratedProfile.finalise.test.tsx` (different text: note; same text: none; not published: none). ms/ta are first drafts for the owner to review.
 
 ### [TD-588] A re-record without finalise clears a pending profile but leaves an old failed state on the card - low
 
@@ -9295,9 +9299,11 @@ An explicit `cohort_code` returns the round straight away, though, and the view 
 submit that names an open round under a deactivated programme is accepted. Fix: after the `is_open` re-check, refuse
 the same way when `cohort.programme` is inactive, with a test for the explicit-code path. *(A · S)*
 
-### [TD-608] A lost connection on an admin write is worded by each caller, not by the choke-point - low
+### [TD-608] A lost connection on an admin write is worded by each caller, not by the choke-point - low - FIXED (2026-12-15)
 
 **Raised 2026-11-12 by the Consolidation Review (proposed guardrail, not built).** Request #61 taught `adminMutate` (`halatuju-web/src/lib/admin-api/client.ts`) to mark a fetch that gets no response (`code: 'network_failure'`, `status: 0`), and the cockpit's decision save to show "Your decision may already be saved". The review then found a second caller (Raise query / Request document, `OutstandingPanel.tsx`) still showing "no answer". A fix that every future caller has to remember is a convention (`small-change-lane.md`, the rail on future callers). Fix: make that wording the default message of the error `adminMutate` throws for status 0, so a new caller gets it without writing anything; then add a web test that fails on any `admin-api` helper whose error path shows a raw `err.message` for a status-0 error. Tests exist today only per caller (`view.decision.test.tsx`, `view.requestDoc.test.tsx`). *(A - S)*
+
+**Fixed 2026-12-15 (batch 16).** `adminMutate` now throws status 0 / `network_failure` with one fixed sentence (`NETWORK_FAILURE_MESSAGE`, `halatuju-web/src/lib/admin-api/client.ts:60-62`, used at the catch :80): "No answer came back. The change may already be saved. Reload the page and check before pressing again." HTTP error responses are unchanged. Tests: `adminFetchStatus.test.ts` (all three browser texts and a Safari-equals-Chrome test). The scan test was skipped (backstop only); the sentence is English in ms/ta for the ~28 `e.message` sites, per-caller keys remain where they exist.
 
 ### [TD-609] The phone check runs the account menu in English only - low - FIXED (2026-12-15)
 
@@ -12076,9 +12082,15 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-support-letter-in-payslip-slot.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** A student can upload a support letter in the payslip slot. Future idea of the owner (not a ruling): offer to move it to the right slot, and for a letter that says the person does not work, ask the student to correct the earner list, without ever leaving the student stuck with no earners (see the Q4 ruling: informal income, Probable at best). *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
-### [TD-1097] One test that walks every logger call for personal data in log lines - low
+### [TD-1097] One test that walks every logger call for personal data in log lines - low - FIXED (2026-12-15)
 
 (Was TD-NEW-log-line-scan.) **Raised 14 Dec 2026 (monthly audit 14, consolidation review of 14 Dec; guardrail proposed, not built).** Personal data in log lines was chased in three steps (TD-842), and the strays left behind are TD-871, TD-873, TD-892 and TD-893, each its own entry. None of them is a rule that holds. **Fix:** one test that walks every `logger.*` call under `apps/` and fails on `exc_info`, an f-string holding a model field named email, name, phone or nric, or an `%s` of an exception, with an allow-list that names TD-873 and TD-892. It folds the three per-step tests into one rule. *Written from the consolidation log of 14 Dec; not read in code by the register helper.*
+
+**Fixed 2026-12-15 (batch 16, branch td/batch-16; tightened after Opus review rounds 1 to 3).** Proof: `apps/scholarship/tests/test_td1097_log_calls_walk.py` walks every `logger.*` call in the API source under `apps/` and `halatuju/` (not tests, not migrations) with `ast`. Receiver forms walked: a logger name, an inline `logging.getLogger(...)`, and any chain ending `.logger` / `.log` / `._logger` (so `wd.logger`, `invoicing.logger`). HARD rule, 0 allowed and no pinned list: no student email, name, phone or IC value, by attribute or variable name. Lead ruling 15 Dec 2026: staff email may appear in any log line; student data stays 0. The only allowances: a field hanging directly off a Name `admin`, `caller` or `staff` (`admin.application.profile.email` is caught), and the left side of a comparison (it logs only true or false). No bare variable is excused by its AUDIT event name; the one staff line that needed it, `courses/views_staff.py` `AUDIT staff_deleted`, now names its variable `staff_email` (rename only; same value, same log text). RATCHET (may only go down; the test also fails when the count drops, telling the developer to lower the number): `exc_info=True` / `logger.exception` calls = 124 (the TD-892 trade-off, owner call); calls passing an exception object as an argument (any argument including the message: bare, in a tuple, in an f-string such as `f'... {e}'`, `str(e)` / `repr(e)`, or `e.args`) = 20. Nothing is allow-listed for TD-873 (fixed). The walk found one real hit, `vircle_airtable.py` no-match line logging the first 6 IC digits; fixed in 777591c8f (the line now logs only `no_match`). Self-tests feed the walker made-up source: a student email is caught, an `admin` AUDIT email passes, a bare `email` is caught in any AUDIT event (`staff_deleted`, `mentor_assigned`, `student_mentor_assigned`), bare `nric` / `student_email` are caught, `is not None` passes, the Vircle shape is caught, `actor` / `request_user` are not staff objects, inline and module-level loggers are walked, and an exception in an f-string message is counted.
+
+### [TD-NEW-vircle-old-logs-ic-prefix] Old Cloud Logging lines still hold a 6-digit IC prefix - Low
+
+**Raised 15 Dec 2026 (TD-1097).** Before the TD-1097 fix, `vircle_airtable.py` line 213 logged the first 6 IC digits (the birth date) on a no-match. Old Cloud Logging lines keep them until log retention drops them. No action unless the owner asks.
 
 ### [TD-1098] A Google outage on a parent's IC is still called unreadable in the income verdict - low
 

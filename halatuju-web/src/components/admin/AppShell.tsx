@@ -61,6 +61,10 @@ import { teamLabelRole } from '@/lib/staffRole'
  * `path` is for the design SANDBOX only (Mobile M6a): a surface lives at `/sandbox/[surface]`, and Next's
  * pathname context does not reach it, so it names the console route it stands for. Pages never pass it.
  */
+/** Every focusable thing in the phone drawer, in DOM order (what Tab cycles through). */
+const DRAWER_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), '
+  + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 export function AppShell({ children, path }: { children: ReactNode; path?: string }) {
   const { token: authToken, role } = useAdminAuth()
   // A MENTOR has no gift to scope (S7a): the scope list is a staff endpoint that refuses the role.
@@ -217,11 +221,42 @@ function Chrome(
   useEffect(() => { setMobileNav(false) }, [pathname])
   // Escape closes the phone drawer too (Mobile M1b) — it is a side panel, not a Sheet, but it must
   // answer the key every overlay answers.
+  // TD-450 part a: the drawer also behaves as the modal it says it is (`aria-modal`): focus moves in
+  // when it opens, Tab stays inside, the page behind does not scroll, and focus returns to the
+  // button that opened it. Same pattern as `Sheet.tsx` (FOCUSABLE / lockScroll), copied small
+  // because Sheet is shared with the student sign-in dialog and is not touched here.
+  const drawerRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!mobileNav) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileNav(false) }
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const html = document.documentElement.style.overflow
+    const body = document.body.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    const drawer = drawerRef.current
+    const focusables = () => Array.from(drawer?.querySelectorAll<HTMLElement>(DRAWER_FOCUSABLE) ?? [])
+    focusables()[0]?.focus({ preventScroll: true })
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setMobileNav(false); return }
+      if (e.key !== 'Tab' || !drawer) return
+      const items = focusables()
+      if (items.length === 0) { e.preventDefault(); drawer.focus(); return }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || !drawer.contains(active))) {
+        e.preventDefault(); last.focus()
+      } else if (!e.shiftKey && (active === last || !drawer.contains(active))) {
+        e.preventDefault(); first.focus()
+      }
+    }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.documentElement.style.overflow = html
+      document.body.style.overflow = body
+      if (before && document.contains(before)) before.focus({ preventScroll: true })
+    }
   }, [mobileNav])
 
   // ⌘K / Ctrl-K. Ignored while typing so it cannot steal a keystroke from a form field.
@@ -460,7 +495,7 @@ function Chrome(
             {/* THE PHONE MENU (Mobile M6a, owner-approved mock-up): who you are and a 44 px close, the
                 scope switchers (below `md` they are not in the bar), every destination, then Help, your
                 Profile, the theme and Log out — what the bar holds from `md`, so nothing is out of reach. */}
-            <div data-admin-drawer className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-ground-0 shadow-xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+            <div ref={drawerRef} tabIndex={-1} data-admin-drawer className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-ground-0 shadow-xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
               <div className="flex min-h-14 shrink-0 items-center gap-3 border-b border-ground-100 py-2 pl-4 pr-1">
                 <StaffAvatar name={role?.admin_name} photoUrl={photoUrl} size={36} />
                 <div className="min-w-0 flex-1 leading-tight">
