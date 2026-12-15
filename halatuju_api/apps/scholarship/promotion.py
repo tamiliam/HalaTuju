@@ -188,6 +188,8 @@ def _strangers_str_after_the_lock(new_doc) -> bool:
 
 def should_promote(new_doc, existing_doc, *, usable):
     """Should ``new_doc`` take the live slot from ``existing_doc``?
+      * after the interview lock, a paper the read judged (``refile_lock.stamped``) → its stored ``live``,
+        first and alone. No stamp, or one a later read or re-file outdated → the base rules below.
       * a paper the reader would have moved after the interview lock (``refile_lock``) → never, even
         into an empty slot or as news.
       * after the lock, a family IC that is unread, numberless or another person's, while that person has a read
@@ -203,7 +205,10 @@ def should_promote(new_doc, existing_doc, *, usable):
       * ``doc_quality(existing) is None`` → promote (the live doc is itself 'news' / rejected).
       * else promote iff ``quality(new) >= quality(existing)`` (equal ties promote — the fresher copy).
     """
-    from .refile_lock import is_marked, why_ic_is_held
+    from .refile_lock import is_marked, stamped, why_ic_is_held
+    answer = stamped(new_doc)
+    if answer is not None:
+        return bool(answer['live'])
     if is_marked(new_doc) or why_ic_is_held(new_doc):
         return False
     if existing_doc is None:
