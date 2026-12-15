@@ -12299,9 +12299,9 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 ## Raised 16 Dec 2026 - batch 21 (TD-NEW names, no number taken)
 
-### [TD-NEW-sponsor-gate-account-null-shows-inactive] A signed-in sponsor whose account fetch failed is shown the inactive screen - Low
+### [TD-NEW-sponsor-gate-account-null-shows-inactive] A signed-in sponsor whose account is null is shown the inactive screen - Low
 
-**Raised 16 Dec 2026 (batch 21, TD-065 review; not fixed).** `halatuju-web/src/lib/sponsor-auth-context.tsx:36-41` sets `account` to `null` when `getSponsorMe` throws (any transient error). In `halatuju-web/src/app/sponsor/(portal)/layout.tsx:63` `needsDetails` needs `account != null`, so a null account skips the details, terms, pending and approved branches and falls to the final return at `:107-112`, which prints `sponsorPortal.inactiveTitle` and `inactiveBody` ("your access is inactive"). An approved sponsor with a network blip is told their access is inactive until reload. No test locks this in. **Fix idea:** render a retry or loading line when signed in, not loading and `account` is null. *(A - S)*
+**Raised 16 Dec 2026 (batch 21, TD-065 review; not fixed).** `halatuju-web/src/app/sponsor/(portal)/layout.tsx:63` needs `account != null` for `needsDetails`, so a signed-in, loaded sponsor whose `account` is null skips the details, terms, pending and approved branches and falls to the final return at `:106-113`, which prints `sponsorPortal.inactiveTitle` and `inactiveBody` ("your access is inactive"). Two ways to get there. (1) A transient `getSponsorMe` failure: `loadAccount` (`lib/sponsor-auth-context.tsx:37-43`, the catch at `:40-41`) sets `account` to null; the next token refresh reloads it through the same listener. (2) More common: just after a fresh sign-in the `onAuthStateChange` listener sets the session at `sponsor-auth-context.tsx:63` and only then awaits the account at `:65`; loading is already done, so `account` is null and the inactive screen flashes. This happens on every register-with-session redirect to `/sponsor`. No test locks this in. **Fix idea:** render a loading or retry line when signed in, not loading and `account` is null. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

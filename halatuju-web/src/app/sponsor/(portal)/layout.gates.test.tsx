@@ -20,8 +20,9 @@ jest.mock('@/lib/sessionPolicy', () => ({ wasScopeSuperseded: (...a: unknown[]) 
 jest.mock('@/lib/sponsor-supabase', () => ({ getSponsorSession: jest.fn(), getSponsorSupabase: jest.fn() }))
 
 const getSponsorPool = jest.fn()
+const waitingCount = jest.fn()
 jest.mock('@/lib/api', () => ({
-  getStudentsWaitingCount: jest.fn().mockResolvedValue({ count: 5 }),
+  getStudentsWaitingCount: (...a: unknown[]) => waitingCount(...a),
   getSponsorPool: (...a: unknown[]) => getSponsorPool(...a),
   getSponsorWallet: jest.fn().mockRejectedValue(new Error('x')),
   getSponsorImpact: jest.fn().mockRejectedValue(new Error('x')),
@@ -64,12 +65,15 @@ function renderGate(over: { signedIn?: boolean; isLoading?: boolean; account?: A
 const approved = { id: 1, name: 'Made-up Sponsor', status: 'approved', profile_complete: true }
 
 beforeEach(() => {
+  // Never resolves unless a test asks: a count landing after the test ends would set state outside act().
+  waitingCount.mockReset().mockReturnValue(new Promise(() => {}))
   replace.mockReset(); superseded.mockReset().mockReturnValue(false)
   getSponsorPool.mockReset().mockResolvedValue({ students: [] })
 })
 
 describe('TD-065 (12): sponsor portal gates', () => {
   it('signed out: the public landing with the waiting count, no portal, no chrome', async () => {
+    waitingCount.mockResolvedValue({ count: 5 })
     renderGate({ signedIn: false })
     await waitFor(() => expect(screen.getByText('LANDING 5')).toBeTruthy())
     expect(screen.queryByText('PORTAL CHILD')).toBeNull()
@@ -121,6 +125,7 @@ describe('TD-065 (12): sponsor portal gates', () => {
     renderGate({ account: { ...approved, status } })
     expect(screen.getByText('sponsorPortal.inactiveTitle')).toBeTruthy()
     expect(screen.getByText('sponsorPortal.inactiveBody')).toBeTruthy()
+    expect(screen.getByTestId('chrome').getAttribute('data-nav')).toBe('no')
     expect(screen.queryByText('PORTAL CHILD')).toBeNull()
     expect(getSponsorPool).not.toHaveBeenCalled()
   })
