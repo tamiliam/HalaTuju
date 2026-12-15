@@ -7,6 +7,7 @@
 - **2A:** "unknown document" never blocks on its own. The code still decides every card colour; Gopal only advises.
 - **Unknown is still helpful (owner's words):** "Gopal could say it doesn't know what the document is, and suggest what we expect and point to the sample doc we have. Gopal could be helpful even if it doesn't recognise a doc."
 - Plan: `docs/plans/2026-12-15-gopal-2-roadmap.md` (draft, waits for owner yes).
+- **Owner, 16 Dec 2026, reply "1b".** No hotfix for the MyKad back-of-card bug (card print read as a name, Gopal says "edit your name"; 13 live cases). It waits for Gopal 2.0 phase G1, after v3.2.0.
 
 ## 2026-12-15 - v3.2.0 contents and the next-version list (owner c1)
 
