@@ -38,7 +38,7 @@ jest.mock('@/lib/i18n', () => {
 })
 
 const noAmount = (member?: string): CardNoteFound => ({
-  doc: 'within_limit', track: 'within_limit', chip: 'withinLimit', state: 'red', reason: 'no_amount', points: 6, ...(member ? { member } : {}) })
+  doc: 'within_limit', track: 'within_limit', chip: 'withinLimit', state: 'red', reason: 'no_amount', ...(member ? { member } : {}) })
 const incomeNote = (member?: string): CardNote => ({
   card: 'income', band: 'unverifiable', points: 6, waiting: false, blocks: false, blockCode: null, rules: [],
   kind: 'toCertain', found: [noAmount(member)], route: 'salary',

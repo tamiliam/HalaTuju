@@ -4511,6 +4511,7 @@
       "profileFinalHint": "This is the final profile, generated from the interview findings and your assessment. Reopen the decision to revise it.",
       "profileFinalising": "The final profile is being written. It will appear here in a few minutes; reload the page to see it.",
       "profileFinaliseFailed": "The final profile could not be written after three tries. The draft is shown below. Please tell a super admin.",
+      "profileSponsorsSeeOlder": "Sponsors see the earlier published text, which is different from the text shown here.",
       "profileDrafting": "The profile draft is being written. It will appear here in a few minutes; reload the page to see it.",
       "model": "Model",
       "interviewedRecommendedBy": "Interviewed and recommended by",

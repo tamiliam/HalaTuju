@@ -40,6 +40,23 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 16 (2026-12-15, branch td/batch-16, not live)
+
+- TD-608: a dropped connection on an admin write (`adminMutate`) now reads "No answer came back. The change may already be saved. Reload the page and check before pressing again." in every admin screen that prints the error; HTTP error answers unchanged; `adminFetchStatus.test.ts` updated.
+- TD-587: the admin cockpit profile card shows a note when sponsors see published text that differs from the final text (`admin.scholarship.profileSponsorsSeeOlder`, en/ms/ta); display only.
+- TD-450 parts a and c: the admin phone drawer now holds focus, locks the page scroll and returns focus when it closes (`AppShell.tsx`); the rule 10 guard in `mobileStandard.test.ts` also catches `autoComplete={'tel'}` and expression forms. TD-450 stays open (part 1 on hold, part b later).
+- TD-1097: new test `test_td1097_log_calls_walk.py` walks every logger call in the API: no student email, name, phone or IC may be logged (0 allowed; staff email may appear in any line, lead ruling 15 Dec); `exc_info` calls (117) and exception-as-argument calls (16) can only go down. Also: the Vircle Airtable no-match log line no longer writes the first 6 IC digits (777591c8f).
+
+### Batch 15 (2026-12-15, branch td/batch-15, not live)
+
+- TD-1122: `test_staff_activity_backfill` twin test no longer fails about 1 run in 100 on equal clock stamps; it runs the live action on a strictly rising clock (test only, nothing weakened).
+- TD-1123: the real-child budget test in `test_pdfium_child.py` no longer depends on a tuned sleep or on the clock booking a killed child exactly at its limit (a hair short let a third question spawn a child and raise `KeyError: 'pages'`); the charge-once rule is pinned by the time the child run reported. Test only; the KeyError is logged as TD-NEW-pdfium-missing-pages-keyerror.
+
+### Batch 14 (2026-12-15, branch td/batch-14, not live)
+
+- TD-1093: removed the dead `points` fields from `CardNoteFound` and `CardNote` (`lib/api/cardNotes.ts`); type-only, the API is untouched; typed test fixtures lost the key.
+- TD-882: `needsIcReverify` moved into `view/needsIcReverify.ts`, so the Re-verify IC card no longer imports its lazy wrapper (the import loop is gone; rule and chunk unchanged; new test pins it).
+
 ### Batch 13 (2026-12-15, branch td/batch-13, not live)
 
 - TD-932: a student whose save is refused because the family list is empty now sees `documentsTab.familyEmpty` (web-only detection: 400 on other_family_members and nothing parent or member in the form), not the generic error; the profile save toast is now the translated `scholarship.nextSteps.saveError`. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).

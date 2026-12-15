@@ -18,12 +18,12 @@ const tEn = ((key: string, p?: Record<string, string>) => {
 
 type Found = AiCardNote['found'][number]
 const item = (doc: string, track: string, chip: string | null, state: Found['state'], points: number, reason = '', member = 'father'): Found =>
-  ({ doc, track, chip, state, points, reason, member })
+  ({ doc, track, chip, state, reason, member })
 const note = (over: Partial<AiCardNote>): AiCardNote => ({
-  card: 'income', band: 'probable', points: 3, waiting: false, blocks: false, blockCode: null, found: [], rules: [],
+  card: 'income', band: 'probable', waiting: false, blocks: false, blockCode: null, found: [], rules: [],
   kind: 'toCertain', needed: [], route: 'str', held: [], ...over,
 })
-const NOT_CHOSEN = note({ band: 'unverifiable', points: 5, blocks: true, blockCode: 'income_unverifiable', kind: 'needed', route: '' })
+const NOT_CHOSEN = note({ band: 'unverifiable', blocks: true, blockCode: 'income_unverifiable', kind: 'needed', route: '' })
 
 function draw(notes: AiCardNote[] | undefined, band = 'probable', unresolved: unknown[] = [], evidence: unknown[] = []) {
   const app = {
@@ -79,9 +79,9 @@ test.each([
     needed: [{ doc: 'salary_slip', action: 'check', member: 'father' }, { doc: 'epf', action: 'check', member: 'mother' }] }),
   ["Found: The household income is above this bursary's limit.",
     "Needed: Proof that the household income is within the limit, if an amount was read wrongly. The amounts come from: father's payslip and mother's EPF statement."]],
-  ['held by a declared amount: a reason and no upload line', note({ points: 0, held: [{ code: 'income_declared_probable', params: { members: ['father'] } }] }),
+  ['held by a declared amount: a reason and no upload line', note({ held: [{ code: 'income_declared_probable', params: { members: ['father'] } }] }),
     ['Found: The income (father) is a declared amount, so this card is Probable at best. Confirm it at the interview.']],
-  ['held by a check that is not done: never an empty row', note({ points: 2, held: [{ code: 'income_not_compared', params: { members: ['guardian'] } }] }),
+  ['held by a check that is not done: never an empty row', note({ held: [{ code: 'income_not_compared', params: { members: ['guardian'] } }] }),
     ['Found: One check on the income papers (guardian) is not done yet, so this card is Probable at best. Check it at the interview.']],
   ["a brother's STR: a parent's is needed, not a better copy of it", note({ band: 'unverifiable', kind: 'needed', found: [
     item('str', 'relationship', 'relationship', 'red', 6, 'mismatch', 'brother')], needed: [{ doc: 'str', action: 'check', member: 'brother' }] }),

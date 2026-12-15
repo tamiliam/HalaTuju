@@ -67,6 +67,15 @@ export function GeneratedProfile({
           </p>
         )}
 
+        {/* TD-587: on a published profile the finalise worker moves final_markdown only, so staff can
+            read text sponsors do not see. Display only. */}
+        {profile?.anon_published && profile.final_markdown && profile.anon_markdown
+          && profile.anon_markdown.trim() !== profile.final_markdown.trim() && (
+          <p role="status" className="rounded-lg border border-caution-200 bg-caution-50 p-2 text-xs text-caution-800">
+            {t('admin.scholarship.profileSponsorsSeeOlder')}
+          </p>
+        )}
+
         {/* A2.3b: the first-assign draft is written in the background after the assign is saved. */}
         {!profile || !(profile.final_markdown || profile.current_markdown) ? (
           profile?.finalise_state === 'drafting' ? (

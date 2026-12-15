@@ -196,7 +196,12 @@ describe('rule 10 — a phone field never autofills the international number', (
     const offenders = TSX.flatMap((f) => openTags(f.code, 'input')
       .filter((tag) => {
         const ac = attr(tag.attrs, 'autoComplete')
-        return !!ac && 'literal' in ac && ac.literal === 'tel'
+        // Every spelling: autoComplete="tel", autoComplete={'tel'}, {`tel`}, or a 'tel' branch inside
+        // an expression (a ternary, a constant inlined). A name that merely contains "tel"
+        // ('tel-national') is not a match: the quote must close straight after the word.
+        if (!ac) return false
+        if ('literal' in ac) return ac.literal === 'tel'
+        return /(['"`])tel\1/.test(ac.expr)
       })
       .map((tag) => where(f, tag.start, '<input autoComplete="tel"')))
     ratchet('phone fields that autofill the international number', offenders, 0)
@@ -1402,4 +1407,24 @@ describe('rule 17 — pills on a phone use the shared pill style', () => {
     expect(fs.readFileSync(path.join(WEB_ROOT, '..', 'docs', 'mobile-standard.md'), 'utf8'))
       .toMatch(/### 17\. Pills on a phone use the shared pill style/)
   })
+})
+
+// The rule-10 scan must see the expression spellings too (TD-450 part c): a guard that only read
+// the quoted form would pass `autoComplete={'tel'}`.
+describe('rule 10 — the autoComplete reader sees expression forms', () => {
+  const isTel = (attrs: string) => {
+    const ac = attr(attrs, 'autoComplete')
+    if (!ac) return false
+    if ('literal' in ac) return ac.literal === 'tel'
+    return /(['"`])tel\1/.test(ac.expr)
+  }
+  test.each([
+    ['autoComplete="tel"', true],
+    ["autoComplete={'tel'}", true],
+    ['autoComplete={`tel`}', true],
+    ["autoComplete={own ? 'tel' : 'off'}", true],
+    ['autoComplete="tel-national"', false],
+    ["autoComplete={'tel-national'}", false],
+    ['autoComplete="off"', false],
+  ])('%s -> %s', (attrs, expected) => { expect(isTel(attrs)).toBe(expected) })
 })

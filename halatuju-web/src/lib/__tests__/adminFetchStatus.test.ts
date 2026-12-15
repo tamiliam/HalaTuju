@@ -15,6 +15,7 @@
  * the five GETs this sprint fixed the screen for.
  */
 import { getPartnerStudent, recordVerdict } from '@/lib/admin-api'
+import { NETWORK_FAILURE_MESSAGE } from '@/lib/admin-api/client'
 
 const realFetch = global.fetch
 
@@ -69,14 +70,27 @@ it('still resolves the body on a 200', async () => {
 
 // ── Request #61: the WRITE path marks "no answer came back" once, for every browser ─────────────
 it.each(['Load failed', 'Failed to fetch', 'NetworkError when attempting to fetch resource.'])(
-  'a fetch that rejects (%s) is marked network_failure, status 0, message untouched', async (msg) => {
+  'a fetch that rejects (%s) is marked network_failure, status 0, with the one fixed sentence', async (msg) => {
     global.fetch = jest.fn(async () => { throw new TypeError(msg) }) as unknown as typeof global.fetch
     const err = await recordVerdict(7, { officer_verdict: {}, finalise: true } as never, { token: 'tok' })
       .then(() => null, (e: unknown) => e as Error & { status?: number; code?: string })
     expect(err?.code).toBe('network_failure')
     expect(err?.status).toBe(0)
-    expect(err?.message).toBe(msg)
+    expect(err?.message).toBe(NETWORK_FAILURE_MESSAGE)
+    expect(err?.message).not.toContain(msg)
   })
+
+it('Safari and Chrome wording give the same sentence, in plain British English', async () => {
+  const msgs: string[] = []
+  for (const browser of ['Load failed', 'Failed to fetch']) {
+    global.fetch = jest.fn(async () => { throw new TypeError(browser) }) as unknown as typeof global.fetch
+    const e = await recordVerdict(7, { officer_verdict: {} } as never, { token: 'tok' })
+      .then(() => null, (x: unknown) => x as Error)
+    msgs.push(e?.message ?? '')
+  }
+  expect(msgs[0]).toBe(msgs[1])
+  expect(msgs[0]).toBe('No answer came back. The change may already be saved. Reload the page and check before pressing again.')
+})
 
 it('a refused write is NOT a network failure — it keeps the server code', async () => {
   respond(403, { error: 'Not your applicant.', code: 'not_reviewer' })

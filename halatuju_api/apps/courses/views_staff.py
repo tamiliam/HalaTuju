@@ -185,7 +185,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
             if plan == 'failed':
                 return Response({'error': 'Could not check their sign-in. Nothing was deleted; '
                                  'try again.', 'code': 'login_cleanup_failed'}, status=502)
-            name, email, uid = target.name, target.email, target.supabase_user_id
+            name, staff_email, uid = target.name, target.email, target.supabase_user_id
             # S7d: a staff member who also mentors but never had a scholar (one who did has
             # `scholars_mentored` work above) — their mentor record is stamped deactivated first.
             staff_mentor_leaves(target, by=admin.email or '')
@@ -193,7 +193,7 @@ class AdminDeleteView(PartnerAdminMixin, APIView):
             target.delete()
         login = staff_lifecycle.retire_login(uid, plan, account)
         logger.info('AUDIT staff_deleted by=%s target=%s email=%s login=%s',
-                    admin.email, admin_id, email, login)
+                    admin.email, admin_id, staff_email, login)
         # ⚠ SAID HONESTLY (review round 2, N3): the row is gone either way, but a login we meant to
         # remove or close may still be there. `retire_login` has logged it at ERROR with the UID.
         if login == 'failed':

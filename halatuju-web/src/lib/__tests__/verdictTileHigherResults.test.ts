@@ -44,12 +44,12 @@ describe('Academic tile - band only (#90 P2d1)', () => {
 
 describe('Academic row - from the card note', () => {
   const note = (over: Partial<AiCardNote>): AiCardNote => ({
-    card: 'academic', band: 'unsure', points: 4, waiting: false, blocks: false, blockCode: null,
+    card: 'academic', band: 'unsure', waiting: false, blocks: false, blockCode: null,
     found: [], rules: [], kind: 'toCertain', needed: [], ...over,
   })
   test('a red Qualification chip on the higher results names the document', () => {
     const l = cardNoteLines(note({
-      found: [{ doc: 'higher_results', track: 'higher', chip: 'kind', state: 'red', reason: '', points: 3 }],
+      found: [{ doc: 'higher_results', track: 'higher', chip: 'kind', state: 'red', reason: '' }],
       needed: [{ doc: 'higher_results', action: 'check' }],
     }), tEn)
     expect(l.found).toEqual([{ text: 'On the results slip, Qualification does not match' }])
@@ -59,7 +59,7 @@ describe('Academic row - from the card note', () => {
   test('Rule not met: the results rule leads and its own Grades chip is not repeated', () => {
     const l = cardNoteLines(note({
       band: 'ruleNotMet', blocks: true, blockCode: 'academic_rule_not_met', kind: 'needed', rules: ['academic_rule_not_met'],
-      found: [{ doc: 'results_slip', track: 'spm_slip', chip: 'results', state: 'red', reason: '', points: 6 }],
+      found: [{ doc: 'results_slip', track: 'spm_slip', chip: 'results', state: 'red', reason: '' }],
       needed: [{ doc: 'results_slip', action: 'check' }],
     }), tEn)
     expect(l.found.map((s) => s.text)).toEqual(["The results on file do not meet this bursary's results rule"])

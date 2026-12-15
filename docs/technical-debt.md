@@ -7965,6 +7965,8 @@ rule's text, not that its selector is valid. (6) The 16 px rule's `:is()` drops 
 
 **2026-11-11 (A4.3):** (3) FIXED: the Sheet pads its title row, body and footer by the left/right safe areas. Still open: (1) the Escape stack (trigger not reached: no stacked overlay), (2) the admin drawer focus trap (`AppShell`, another lane), (4)-(6) mobile-check / guard tooling.
 
+**2026-12-15 (batch 16), part by part. The entry stays OPEN (part 1 and part b remain).** Part 3: already fixed, `halatuju-web/src/components/Sheet.tsx:195,201` (`sheet-pad-x`, `src/app/globals.css:538`). Part 2 (the admin phone drawer) FIXED: `halatuju-web/src/components/admin/AppShell.tsx:224-260` moves focus in, keeps Tab inside, locks the page scroll and returns focus to the opener (a small copy of the Sheet pattern; Sheet itself untouched); tests in `AppShell.test.tsx` ("the phone drawer is a real modal"). Part 5, the rule 10 half (part c) FIXED: `mobileStandard.test.ts:198-205` now also catches `autoComplete={'tel'}`, a template and a `'tel'` branch in an expression, with a reader test at the end of the file; the other two halves of part 5 (one overlay per file, the 16 px selector check) are not done. Part 1 (one Escape stack): HOLD, it needs edits to Sheet, which the student sign-in dialog uses; there is no live bug (lead ruling, 15 Dec). Part 6 (`:is()` on old Safari/Chrome): closed as accepted, nothing can be done without dropping those browsers (lead choice, 15 Dec; the owner may overrule). Part 4 (part b, mobile-check landed URL and baseline checks): later, in its own commit with a phone-check run.
+
 ### [TD-451] A short campus line can name a campus of another institution type - low - **FIXED (2026-11-09, A2.7a)**
 
 **Raised 2026-11-01 by the offer date-rule review (round 4), pre-existing.** Word matching either way round lets a
@@ -9155,9 +9157,11 @@ sends none). Closes when (1) and (2) are done and (3) is ruled. *(A · S)*
 
 **Raised 2026-11-10 by the A3.4 golden work (pre-existing, NOT fixed).** `help_verdict._help_income_proof` (~154) returns `_FALLS_THROUGH` when it finds no member (an untagged salary slip or EPF, or an STR on a non-STR route), and the picker then runs `_help_other_document`. That check's soft full-text rule turns a `vision_name_match` of `not_found` into `name_mismatch`, the "your name isn't on this" note, which the block's own comment says is wrong for an earner's document (it is in a parent's name). Golden `h47_payslip_no_member` pins the fall-through on its doc-assist path. **Fix:** return `''` (or an "ask which family member this belongs to" note) instead of falling through, with the owner's yes. *(A · S)*
 
-### [TD-587] On a published profile the finalise worker moves final_markdown only, so staff can read text sponsors do not see - low
+### [TD-587] On a published profile the finalise worker moves final_markdown only, so staff can read text sponsors do not see - low - FIXED (2026-12-15)
 
 **Raised 2026-11-07 by the A2.1 re-review (not fixed).** On a profile that is already published (`anon_published`), `profile_finalise.py` (~160) writes the new text to `final_markdown` only and leaves `anon_markdown` (what sponsors read) as it was, by design. But `GeneratedProfile.tsx` shows `final_markdown || current_markdown`, so staff read the new text while sponsors still see the old one, with nothing on the card saying so. **Fix:** a one-line note on the card when `anon_published` is true and `anon_markdown` differs from `final_markdown` (en / ms / ta). *(A · S)*
+
+**Fixed 2026-12-15 (batch 16).** `GeneratedProfile.tsx:63-70` shows a caution note (`admin.scholarship.profileSponsorsSeeOlder`) when `anon_published` is true and `anon_markdown` differs from `final_markdown` (trimmed). Display only, no API change. Tests: `GeneratedProfile.finalise.test.tsx` (different text: note; same text: none; not published: none). ms/ta are first drafts for the owner to review.
 
 ### [TD-588] A re-record without finalise clears a pending profile but leaves an old failed state on the card - low
 
@@ -9295,9 +9299,11 @@ An explicit `cohort_code` returns the round straight away, though, and the view 
 submit that names an open round under a deactivated programme is accepted. Fix: after the `is_open` re-check, refuse
 the same way when `cohort.programme` is inactive, with a test for the explicit-code path. *(A · S)*
 
-### [TD-608] A lost connection on an admin write is worded by each caller, not by the choke-point - low
+### [TD-608] A lost connection on an admin write is worded by each caller, not by the choke-point - low - FIXED (2026-12-15)
 
 **Raised 2026-11-12 by the Consolidation Review (proposed guardrail, not built).** Request #61 taught `adminMutate` (`halatuju-web/src/lib/admin-api/client.ts`) to mark a fetch that gets no response (`code: 'network_failure'`, `status: 0`), and the cockpit's decision save to show "Your decision may already be saved". The review then found a second caller (Raise query / Request document, `OutstandingPanel.tsx`) still showing "no answer". A fix that every future caller has to remember is a convention (`small-change-lane.md`, the rail on future callers). Fix: make that wording the default message of the error `adminMutate` throws for status 0, so a new caller gets it without writing anything; then add a web test that fails on any `admin-api` helper whose error path shows a raw `err.message` for a status-0 error. Tests exist today only per caller (`view.decision.test.tsx`, `view.requestDoc.test.tsx`). *(A - S)*
+
+**Fixed 2026-12-15 (batch 16).** `adminMutate` now throws status 0 / `network_failure` with one fixed sentence (`NETWORK_FAILURE_MESSAGE`, `halatuju-web/src/lib/admin-api/client.ts:60-62`, used at the catch :80): "No answer came back. The change may already be saved. Reload the page and check before pressing again." HTTP error responses are unchanged. Tests: `adminFetchStatus.test.ts` (all three browser texts and a Safari-equals-Chrome test). The scan test was skipped (backstop only); the sentence is English in ms/ta for the ~28 `e.message` sites, per-caller keys remain where they exist.
 
 ### [TD-609] The phone check runs the account menu in English only - low - FIXED (2026-12-15)
 
@@ -10916,9 +10922,11 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-02 (income-train seam fix 52e1fdc7a, its narrow review).** Logged, not scheduled, unassigned. Three tests were already red at income-train head 7cc700c71, before the merge of live c5f17f85c: the A37 serializer pin (S2 added `weight`, 14bb81cd4), the Action Centre emitter guard (S1 step 0 moved the ask catalogue, 85493def9) and the ms/ta decline-reasons equality test (S1b r1, c277f57b2). So those sprints closed on targeted tests only. The seam fix made them green. **Fix (process):** an income sprint does not close until the full API suite and the web jest run are green on its head.
 
-### [TD-882] Circular import between the Re-verify IC card and its lazy wrapper; route at 0.013 kB headroom - low
+### [TD-882] Circular import between the Re-verify IC card and its lazy wrapper; route at 0.013 kB headroom - low - FIXED (2026-12-15)
 
 **Raised 2026-12-02 (income-train seam fix 52e1fdc7a, its narrow review).** Logged, not scheduled, unassigned. `ReverifyIcCard.tsx` (line ~19) imports `needsIcReverify` back from `LazyReverifyIcCard.tsx`, which imports the card. Harmless today (the wrapper is in the page's main bundle), but a loop. **Fix:** move `needsIcReverify` into a small file of its own. Also: `/admin/scholarship/[id]` first-load JS is 249.987 kB against the 250 kB ceiling (0.013 kB headroom), so the next small addition to that page goes over. No budget or ledger change, ever: the next change there must make the route lighter.
+
+**Fixed 2026-12-15 (batch 14), the loop only.** `needsIcReverify` (logic unchanged, byte for byte) moved out of `view/LazyReverifyIcCard.tsx` (was :20) into the new `view/needsIcReverify.ts`. `ReverifyIcCard.tsx` (was :19, with the :22 re-export) now imports it from there; `view.tsx:61-62` imports `LazyReverifyIcCard` from the wrapper and `needsIcReverify` from the new file; `ReverifyIcCard.test.tsx:8-9` imports it from the new file. The wrapper still holds its literal `import('./ReverifyIcCard')` (chunk name unchanged) and no longer imports anything but `lazySource`. `view.reverifyLazy.test.tsx` pin updated to the new path and a new case fails if the card imports the wrapper or the condition file imports either. **Not done:** the headroom note (first-load 249.987 kB against 250): the bundle gate is run by a separate helper; no budget or ledger change. The move costs /admin/scholarship/[id] 0.051 kB (247.922 -> 247.973, one small module, under the 250 kB line); putting the function in view/shared.tsx instead was tried and cost 0.669 kB (248.591), because a module shared with the lazy chunk can no longer be inlined, so it was not kept.
 
 ### [TD-INCOME-S1B] "I don't have this" on every document ask: what Sprint 1b leaves open - low
 
@@ -12056,9 +12064,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-letter-asks-bank-statement-on-file.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** The wording of a support-letter request names a bank statement the student has already given. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
-### [TD-1093] Dead `points` fields in lib/api/cardNotes.ts - low
+### [TD-1093] Dead `points` fields in lib/api/cardNotes.ts - low - FIXED (2026-12-15)
 
 (Was TD-NEW-cardnotes-dead-points-fields.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** `halatuju-web/src/lib/api/cardNotes.ts` carries `points` fields nothing reads. **Fix:** delete them. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+**Fixed 2026-12-15 (batch 14).** Read in code: no non-test code reads a note's `.points` (grep over `halatuju-web/src`, `sandbox`, `scripts`; the other `points` hits are SVG paths, `ScoreReason.points`, `checklists.tsx:120` `chk.points` of a different type). Deleted `points?: number` (was `cardNotes.ts:18`, with its "Officers only" comment) and `points?: number | null` (was `cardNotes.ts:37`) from `CardNoteFound` and `CardNote`; the API still serves them. `AiCardNote` is an alias of `CardNote`, so the typed test fixtures that passed `points` (VerificationVerdict.test.tsx, VerificationVerdict.income.test.tsx, incomeNoAmountWords.test.tsx, disqualifier-drift.test.ts, incomeNoteYear.test.ts, verdictTileHigherResults.test.ts, `sandbox/fixtures/scholarship.ts`) lost the key; no test logic changed.
 
 ### [TD-1094] Top course choices are still shown after the course is settled - low
 
@@ -12072,9 +12082,15 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-support-letter-in-payslip-slot.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** A student can upload a support letter in the payslip slot. Future idea of the owner (not a ruling): offer to move it to the right slot, and for a letter that says the person does not work, ask the student to correct the earner list, without ever leaving the student stuck with no earners (see the Q4 ruling: informal income, Probable at best). *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
-### [TD-1097] One test that walks every logger call for personal data in log lines - low
+### [TD-1097] One test that walks every logger call for personal data in log lines - low - FIXED (2026-12-15)
 
 (Was TD-NEW-log-line-scan.) **Raised 14 Dec 2026 (monthly audit 14, consolidation review of 14 Dec; guardrail proposed, not built).** Personal data in log lines was chased in three steps (TD-842), and the strays left behind are TD-871, TD-873, TD-892 and TD-893, each its own entry. None of them is a rule that holds. **Fix:** one test that walks every `logger.*` call under `apps/` and fails on `exc_info`, an f-string holding a model field named email, name, phone or nric, or an `%s` of an exception, with an allow-list that names TD-873 and TD-892. It folds the three per-step tests into one rule. *Written from the consolidation log of 14 Dec; not read in code by the register helper.*
+
+**Fixed 2026-12-15 (batch 16, branch td/batch-16; tightened after Opus review rounds 1 to 3).** Proof: `apps/scholarship/tests/test_td1097_log_calls_walk.py` walks every `logger.*` call in the API source under `apps/` and `halatuju/` (not tests, not migrations) with `ast`. Receiver forms walked: a logger name, an inline `logging.getLogger(...)`, and any chain ending `.logger` / `.log` / `._logger` (so `wd.logger`, `invoicing.logger`). HARD rule, 0 allowed and no pinned list: no student email, name, phone or IC value, by attribute or variable name. Lead ruling 15 Dec 2026: staff email may appear in any log line; student data stays 0. The only allowances: a field hanging directly off a Name `admin`, `caller` or `staff` (`admin.application.profile.email` is caught), and the left side of a comparison (it logs only true or false). No bare variable is excused by its AUDIT event name; the one staff line that needed it, `courses/views_staff.py` `AUDIT staff_deleted`, now names its variable `staff_email` (rename only; same value, same log text). RATCHET (may only go down; the test also fails when the count drops, telling the developer to lower the number): `exc_info=True` / `logger.exception` calls = 124 (the TD-892 trade-off, owner call); calls passing an exception object as an argument (any argument including the message: bare, in a tuple, in an f-string such as `f'... {e}'`, `str(e)` / `repr(e)`, or `e.args`) = 20. Nothing is allow-listed for TD-873 (fixed). The walk found one real hit, `vircle_airtable.py` no-match line logging the first 6 IC digits; fixed in 777591c8f (the line now logs only `no_match`). Self-tests feed the walker made-up source: a student email is caught, an `admin` AUDIT email passes, a bare `email` is caught in any AUDIT event (`staff_deleted`, `mentor_assigned`, `student_mentor_assigned`), bare `nric` / `student_email` are caught, `is not None` passes, the Vircle shape is caught, `actor` / `request_user` are not staff objects, inline and module-level loggers are walked, and an exception in an f-string message is counted.
+
+### [TD-NEW-vircle-old-logs-ic-prefix] Old Cloud Logging lines still hold a 6-digit IC prefix - Low
+
+**Raised 15 Dec 2026 (TD-1097).** Before the TD-1097 fix, `vircle_airtable.py` line 213 logged the first 6 IC digits (the birth date) on a no-match. Old Cloud Logging lines keep them until log retention drops them. No action unless the owner asks.
 
 ### [TD-1098] A Google outage on a parent's IC is still called unreadable in the income verdict - low
 
@@ -12196,13 +12212,26 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 ## Raised 15 Dec 2026 - batch 10 (TD-NEW names, no number taken)
 
-### [TD-1122] test_staff_activity_backfill failed once in a serial full run - Low
+### [TD-1122] test_staff_activity_backfill failed once in a serial full run - Low - FIXED (2026-12-15)
+
+**Proof 2026-12-15 (td/td1122).** Cause found: `TestNoTwinOfALiveRow::test_the_first_live_action_gets_no_twin_and_an_older_one_is_rebuilt` asserts the live action's `AssignmentEvent.created_at` is strictly less than its live `StaffActivity` row's `created_at`, but the Windows clock ticks about every 0.5 ms, so the two stamps (a few queries apart) sometimes landed on the same microsecond. Reproduced by running the test 300 times in one process: 3 failures (1%), `X not less than X`. Fix: `apps/scholarship/tests/test_staff_activity_backfill.py` (`_rising_clock`, used around the `assign_reviewer` call in that test, about line 139): the live action runs on a clock that never repeats a stamp; the assertions are unchanged. After the fix: 300 of 300 passed. A plain serial run of the file (15 tests) also passed. Product code untouched.
+
 
 **Raised 15 Dec 2026 (batch 10; read, not changed).** In a serial full API run on td/batch-9, while the tree was being edited, `test_staff_activity_backfill` failed once; it passed on a re-run. The cause is unproven, and the tree was changing at the time, so it may not be flaky at all. **Next step:** run it repeatedly on a clean tree (for example 20 runs, and with `-p randomly` if available) before any fix.
 
-### [TD-1123] test_pdfium_child ThePerDocumentBudget real-child budget test failed once under load - Low
+### [TD-1123] test_pdfium_child ThePerDocumentBudget real-child budget test failed once under load - Low - FIXED (2026-12-15)
 
 **Raised 15 Dec 2026 (batch 10 build-time study; read, not changed).** `test_pdfium_child.py::ThePerDocumentBudget::test_a_real_child_tuned_to_finish_just_under_the_limit_pays_once` failed once with `KeyError: 'pages'` at `pdfium_run.py:262` in a full `-n 4` run on 15 Dec under load; it passed in the run before. The test is timing-tuned: a real child process is made to finish just under the limit, so a busy machine can push it over. **Do not loosen the budget test** (that would weaken what it proves). **Next step:** reproduce under deliberate CPU load, then make the child finish by work counted (as TD-693 did for the wall-clock guards), not by a tuned sleep.
+
+**Fixed 15 Dec 2026 (batch 15).** Cause (read from the code, then shown by a scratch run): the test's third question is `{'op': 'render'}` with no `pages`, safe only while the document's budget is spent so no child is spawned. The budget is spent by the second child's kill, booked as `used` = the clock's reading after `Popen` + `proc.wait(timeout)`; `wait` truncates the limit to whole milliseconds and the Windows clock ticks coarsely, so a kill can be booked a hair short of its limit and leave the budget a hair unspent. The third question then spawns a child and `max_output_bytes` raises `KeyError: 'pages'` (`pdfium_run.py:262`; shown: a budget row at 4.9999 of 5.0 and an op `render` give that KeyError). Fix in `tests/test_pdfium_child.py:289` (test only): no tuned sleep (the first child answers at once and its charge is pinned to the time `_run_child` reported, `spent == times[0]`, so charged once); the kill wrapper books a killed child as having run its whole limit. Nothing is loosened: the second child's limit is still pinned (`5.0 - spent`), the kill still logged, `_SPENT` still untouched, two children spawned. Proof: under a 16-process CPU spin and `-n 4`, 15 of 15 runs pass after; the old test passed 3 of 3 loaded runs here (the failure did not reproduce by load alone), so the mechanism is shown, not the load. Whole `test_pdfium_child.py` plus the register and wall-clock guard tests: 47 passed.
+
+### [TD-NEW-pdfium-missing-pages-keyerror] `max_output_bytes` raises KeyError for a render op with no pages - Low
+
+**Raised 15 Dec 2026 (TD-1123 fix; read, not changed).** `pdfium_run.py:262` reads `op['pages']` for a `render` op, so a render op without `pages` raises `KeyError: 'pages'` out of `ask` (via `_spawn` at `pdfium_run.py:287`) instead of the clean "failed child" answer (None). Only a malformed op does this (every real caller passes `pages`; the one that did not was the TD-1123 test's own third question), and it surfaces only when the budget is not spent, so the risk is low. A one-line `op.get('pages', [])` or an op check at the top of `ask` would make it a clean refusal. The TD-1123 test fix alone makes that test steady. *(A - XS)*
+
+### [TD-NEW-pdfium-kill-booked-short] A killed child can be booked a hair under its limit on Windows - Low
+
+**Raised 15 Dec 2026 (batch 15 review of the TD-1123 fix; read, not changed).** When a child runs past its limit, `ask` books the time read by `_run_child` (`pdfium_run.py:315`). On Windows the clock is coarse and `Popen.wait` cuts the limit to whole milliseconds, so a kill can be booked a little under the limit. The budget is then not quite spent, and one more child can start with a limit near zero. On Linux (Cloud Run) `wait` gives up only after the deadline, so production books at or above the limit; the cost is small and bounded. The TD-1123 test fix books a killed child at its whole limit in a test wrapper (`test_pdfium_child.py:297-304`), so the test no longer checks the product's own kill booking. **Fix:** in the `except _TimedOut` branch of `ask`, book `used[0] = max(used[0], limit)`, then delete the test wrapper so the test checks the real kill booking again. Product code (`pdfium_run.py`), so it waits for the lead's yes. *(A - XS)*
 
 ### [TD-1124] The api Cloud Build took about 62 of its 70 minutes - Medium
 
