@@ -1,18 +1,20 @@
-"""TD-1089: "UTMSPACE" in ONE word is UTM's private wing (`genuineness/offer_wing`), but only where it IS the issuer.
+"""TD-1089: "UTMSPACE" in ONE word is UTM's private wing (`genuineness/offer_wing`), read ONLY as the read institution.
 
-The lead's rule (review round 1, 16 Dec 2026): the one word marks a letter private only (a) as the read
-INSTITUTION, or (b) on the page as a heading line of its own AND as the office of the officer who signs. A mention
-anywhere else (a footer, a web or e-mail address, a postal address, a phone line, a campus list, a copy line, a
-preparatory course) never marks a public letter private: a wrong "private" blocks an honest student. The two-word
-form "UTM SPACE" reads exactly as it did before (`results_doc._private_arm_offer`, untouched). Every letter here is
-invented; PUBLIC is the round-1 reviewer's set of 28 public UTM letters that only mention the wing.
+The lead's rule (review round 2, 16 Dec 2026): the one word marks a letter private only as the read INSTITUTION
+field (`offer_private.names_private_body`). Nothing on the page (a heading, a signer, a footer, an address, a
+campus list, a copy line, a course) and no issuer or programme field ever marks a letter private with it: a wrong
+"private" blocks an honest student. So every page result here equals base 881566452, and the two-word form
+"UTM SPACE" reads exactly as before. Every letter here is invented; PUBLIC is the round-1 reviewer's set of 28
+public UTM letters that only mention the wing, R2_PUBLIC and R2_WING the round-2 reviewer's inputs (M1, S2, S3).
 """
+import re
+
 from django.test import SimpleTestCase, TestCase
 
 from apps.scholarship import offer_private
 from apps.scholarship.catalogue_levels import private_arm_letter
-from apps.scholarship.genuineness.offer_rulings import _folded_lines, _page, _vetoed, _veto_only_by_a_company
-from apps.scholarship.genuineness.offer_wing import institution_names_wing, private_arm_veto, wing_issues_page
+from apps.scholarship.genuineness.offer_rulings import _vetoed
+from apps.scholarship.genuineness.offer_wing import institution_names_wing
 from apps.scholarship.genuineness.results_doc import (
     _PRIVATE_ARM_PHRASES, _norm_fold_upper_alnum, _private_arm_offer, signature_genuineness)
 from apps.scholarship.tests.test_offer_private_rule import CODE, _Base
@@ -23,22 +25,22 @@ TITLE = 'TAWARAN KEMASUKAN KE UNIVERSITI TEKNOLOGI MALAYSIA'
 WING_SIGN = 'DR CONTOH\nPengarah\nUTMSPACE'
 
 
-def letter(head=UTM, title=TITLE, body='', sign='Pendaftar\nUniversiti Teknologi Malaysia', foot=''):
+def letter(head=UTM, title=TITLE, body='', sign='Pendaftar\nUniversiti Teknologi Malaysia', foot='',
+           close='Sekian, terima kasih.\nYang benar,', salute='Tuan/Puan,'):
     """A public UTM offer in the shape a real one has; each part can be swapped."""
     return f"""{head}
 Pejabat Pendaftar
 81310 Johor Bahru, Johor
 Ruj. Kami : CONTOH/600-1/2
 Tarikh : 1 Jun 2026
-Tuan/Puan,
+{salute}
 {title}
 Sukacita dimaklumkan bahawa anda ditawarkan tempat di universiti ini.
 Program Pengajian : Diploma Contoh
 Tarikh Pendaftaran : 5 Julai 2026
 Pertukaran program adalah tidak dibenarkan. Keputusan ini adalah muktamad.
 {body}
-Sekian, terima kasih.
-Yang benar,
+{close}
 {sign}
 {foot}
 """
@@ -59,7 +61,14 @@ def base_veto(text):
     return any(p in tn for p in _PRIVATE_ARM_PHRASES) or ' SPACE ' in f' {tn} '
 
 
-# ── The wing's own letters: a heading line of its own AND the signer's office ─────────────────────────────────────
+def neutral(text):
+    """The same page with the one word made a word nothing knows: base 881566452 reads no UTMSPACE anywhere."""
+    return re.sub('(?i)utmspace', 'UTMXPACE', text)
+
+
+# ── The wing's own letters (a heading line of its own AND the signer's office) ────────────────────────────────────
+# KNOWN GAP (TD-1089, lead's decision 16 Dec 2026): these read as base (the page never marks a letter private by the
+# one word). Only a read institution field of "UTMSPACE" makes such a letter Rule not met (`TheReadLines`, `TheCard`).
 WING = {
     'heading above the university': letter(head=f'UTMSPACE\n{UTM}', sign=WING_SIGN),
     'heading below the university': letter(head=f'{UTM}\nUTMSPACE', sign=WING_SIGN),
@@ -106,29 +115,45 @@ PUBLIC = {
     'loan logo': letter(head=f'UTM  UTMSPACE  UTM Holdings\n{UTM}'),
 }
 
-# ── Only one of the two marks, or a mark that is not the issuer's ──────────────────────────────────────────────────
-ONE_MARK = {
-    'a heading line alone': letter(head=f'UTMSPACE\n{UTM}'),
-    'the signer alone': letter(sign=WING_SIGN),
-    'a heading line, the signer is the university': letter(head=f'UTMSPACE\n{UTM}',
-                                                           sign='Pengarah\nUniversiti Teknologi Malaysia\nUTMSPACE'),
-    'a campus list at the top and in the signature': letter(head=f'{UTM}\nUTM Johor Bahru\nUTM Kuala Lumpur\nUTMSPACE',
-                                                            sign='Pengarah\nBahagian Kemasukan',
-                                                            foot='UTM Johor Bahru\nUTM Kuala Lumpur\nUTMSPACE'),
-    'a heading line and a copy line': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah\nBahagian Kemasukan',
-                                             foot='s.k.\nPengarah UTMSPACE'),
-    'a heading line and a copy list with no marker': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah\nBahagian Kemasukan',
-                                                            foot='Dekan Fakulti Sains\nPengarah UTMSPACE'),
-    'a heading line and a building under the signer': letter(head=f'UTMSPACE\n{UTM}',
-                                                             sign='Pengarah\nAras 2, Bangunan UTMSPACE'),
-    'a heading line and a phone line under the signer': letter(head=f'UTMSPACE\n{UTM}',
-                                                               sign='Pengarah\nTel UTMSPACE : 03-0000 0000'),
-    'a heading line and a course under the signer': letter(head=f'UTMSPACE\n{UTM}',
-                                                           sign='Pengarah\nKursus Persediaan UTMSPACE'),
-    'a heading with more words, and the signer': letter(head=f'UTMSPACE Kuala Lumpur\n{UTM}', sign=WING_SIGN),
-    'the signer, and a contact line at the top': letter(head=f'{UTM}\nPertanyaan : UTMSPACE', sign=WING_SIGN),
-    'a sentence': letter(body='Kursus pendek pula dikendalikan oleh UTMSPACE dan boleh dipohon kemudian.'),
-    'a contact block': letter(foot='Sebarang pertanyaan:\nUTMSPACE\nTel : 03-0000 0000'),
+# ── Review round 2, M1: public letters that round 2's page rule (b) had turned private ────────────────────────────
+R2_PUBLIC = {
+    'campus list with no UTM prefix + footer': letter(
+        head=f'{UTM}\nKampus Johor Bahru\nKampus Kuala Lumpur\nUTMSPACE', sign='Pengarah\nBahagian Kemasukan',
+        foot='UTMSPACE\nTel : 07-000 0000'),
+    'logo strip + logo strip under the officer': letter(
+        head=f'UTM\nUTMSPACE\n{UTM}', sign='Pendaftar\nBahagian Kemasukan', foot='UTMSPACE\nUTM Digital'),
+    'Copy to: UTMSPACE': letter(head=f'UTMSPACE\n{UTM}', sign='Director\nAdmission Office', foot='Copy to: UTMSPACE',
+                                close='Yours sincerely,'),
+    'Copy: Pengarah UTMSPACE': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah\nBahagian Kemasukan',
+                                      foot='Copy: Pengarah UTMSPACE'),
+    'Kepada: UTMSPACE': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah\nBahagian Kemasukan', foot='Kepada: UTMSPACE'),
+    'motto footer after the office': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah\nPejabat Pengurusan Akademik',
+                                            foot='UTMSPACE'),
+    'heading, a UTM line, footer': letter(head=f'UTMSPACE\nUTM\n{UTM}', sign='Pengarah\nPusat Kemasukan', foot='UTMSPACE'),
+    'a UTM campus officer, the wing under him': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah UTM Kuala Lumpur\nUTMSPACE'),
+    'the officer office says Universiti after': letter(head=f'UTMSPACE\n{UTM}',
+                                                      sign='Pengarah\nUTMSPACE Universiti Teknologi Malaysia'),
+    'a programme coordinator': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah\nPenyelaras Program\nUTMSPACE'),
+    'a slip with no salute': 'UNIVERSITI TEKNOLOGI MALAYSIA\nSLIP KEPUTUSAN\nUTMSPACE\nNama : CONTOH\nYang benar,\nPengarah\nUTMSPACE',
+}
+
+# ── Review round 2, S2 (stop words KE / DI / AT / BY in names) and S3 (the first closing words) ────────────────────
+_BODY_SEKIAN = ('Sekian dimaklumkan.\nSila hubungi pejabat kami di talian 03-000.\nYuran : RM 100\nBayaran sebelum 1 Julai\n'
+                'Dokumen: salinan IC\nSalinan sijil\nGambar\nBorang A\nBorang B\nBorang C')
+R2_WING = {
+    'S2 a name with KE': letter(head=f'UTMSPACE\n{UTM}', sign='TAN KE XIN\nPengarah\nUTMSPACE'),
+    'S2 a name with DI': letter(head=f'UTMSPACE\n{UTM}', sign='NUR DI ANA\nPengarah\nUTMSPACE'),
+    'S2 a name with AT': letter(head=f'UTMSPACE\n{UTM}', sign='SITI AT TAHIRAH\nPengarah\nUTMSPACE'),
+    'S2 a name with BY': letter(head=f'UTMSPACE\n{UTM}', sign='ROSE BY ANN\nDirector\nUTMSPACE', close='Yours sincerely,'),
+    'S3 Sekian in the body first': letter(head=f'UTMSPACE\n{UTM}', body=_BODY_SEKIAN, sign='Pengarah\nUTMSPACE'),
+    'S3 Sincerely': letter(head=f'UTMSPACE\n{UTM}', close='Sincerely,', sign='Director\nUTMSPACE',
+                           salute='Dear Candidate,', title='OFFER OF ADMISSION'),
+    'S3 Best regards': letter(head=f'UTMSPACE\n{UTM}', close='Best regards,', sign='Director\nUTMSPACE',
+                              salute='Dear Candidate,', title='OFFER OF ADMISSION'),
+    'S3 Terima kasih only': letter(head=f'UTMSPACE\n{UTM}', close='Terima kasih.', sign='Pengarah\nUTMSPACE'),
+    'b.p. Pengarah': letter(head=f'UTMSPACE\n{UTM}', sign='b.p. Pengarah\nUTMSPACE'),
+    'Pengarah, UTMSPACE on one line': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah, UTMSPACE'),
+    'Pengarah (UTMSPACE)': letter(head=f'UTMSPACE\n{UTM}', sign='Pengarah (UTMSPACE)'),
 }
 
 ADDRESSES_ONE_WORD = (
@@ -152,72 +177,66 @@ TWO_WORD = (
 
 
 class ThePage(SimpleTestCase):
-    """The veto off the whole page (`private_arm_veto`) and the genuineness call."""
+    """No page result moves: the one word on a page is read exactly as base 881566452 read it (not at all)."""
+
+    def _reads_as_base(self, group):
+        for name, text in group.items():
+            with self.subTest(name):
+                self.assertFalse(_private_arm_offer(text))
+                self.assertFalse(_vetoed(text))
+                self.assertIs(_private_arm_offer(text), base_veto(text))
+                self.assertEqual(signature_genuineness(text, doc_type='offer_letter'),
+                                 signature_genuineness(neutral(text), doc_type='offer_letter'))
+                self.assertTrue(not_the_wing(text))
 
     def test_the_plain_public_letter_is_genuine(self):
-        self.assertFalse(private_arm_veto(letter()))
+        self.assertFalse(_private_arm_offer(letter()))
         self.assertEqual(status(letter()), 'genuine')
 
-    def test_the_wings_own_letter_is_private(self):
+    def test_the_reviewers_28_public_letters_read_as_base(self):
+        self.assertEqual(len(PUBLIC), 28)
+        self._reads_as_base(PUBLIC)
+
+    def test_round_2_m1_public_letters_read_as_base(self):
+        """Campus list + footer, logo strip, "Kepada: UTMSPACE", "Copy to: UTMSPACE" and the rest stay public."""
+        self._reads_as_base(R2_PUBLIC)
+        for name in ('campus list with no UTM prefix + footer', 'logo strip + logo strip under the officer',
+                     'Copy to: UTMSPACE', 'Kepada: UTMSPACE'):
+            with self.subTest(name):
+                self.assertEqual(status(R2_PUBLIC[name]), 'genuine')
+
+    def test_round_2_s2_names_and_s3_closing_words_read_as_base(self):
+        self._reads_as_base(R2_WING)
+
+    def test_known_gap_the_wings_own_letter_reads_as_base(self):
+        """KNOWN GAP, not a failure: heading + signer no longer mark the page (lead, 16 Dec 2026). The letter reads
+        genuine, as on base; it turns Rule not met only when the read institution field says UTMSPACE."""
+        self.assertEqual(len(WING), 8)
+        self._reads_as_base(WING)
         for name, text in WING.items():
             with self.subTest(name):
-                self.assertTrue(wing_issues_page(text))
-                self.assertTrue(_vetoed(text))
-                self.assertEqual(status(text), 'not_offer_letter')
+                self.assertEqual(status(text), 'genuine')
 
-    def test_one_word_gives_the_same_call_and_reason_as_two(self):
-        one, two = (signature_genuineness(letter(head=f'{w}\n{UTM}', sign=f'Pengarah\n{w}'), doc_type='offer_letter')
-                    for w in ('UTMSPACE', 'UTM SPACE'))
-        self.assertEqual(one, two)
-        self.assertTrue(one['reason'].startswith(offer_private.IPTS_REASON_OPENINGS))
-
-    def test_the_reviewers_28_public_letters_stay_public(self):
-        self.assertEqual(len(PUBLIC), 28)
-        for name, text in PUBLIC.items():
-            with self.subTest(name):
-                self.assertFalse(wing_issues_page(text))
-                self.assertFalse(private_arm_veto(text))
-                self.assertTrue(not_the_wing(text))
-
-    def test_one_mark_alone_or_a_mark_not_the_issuers_is_public(self):
-        for name, text in ONE_MARK.items():
-            with self.subTest(name):
-                self.assertFalse(wing_issues_page(text))
-                self.assertFalse(private_arm_veto(text))
-                self.assertTrue(not_the_wing(text))
-
-    def test_a_footer_web_address_stays_public(self):
+    def test_a_web_address_reads_as_base(self):
         for address in ADDRESSES_ONE_WORD:
             for at, text in (('foot', letter(foot=address)), ('head', letter(head=f'{UTM}\n{address}')),
                              ('signature', letter(sign=f'Pengarah\n{address}')),
                              ('heading line + signer address', letter(head=f'{address}\n{UTM}', sign=f'Pengarah\n{address}'))):
                 with self.subTest(address=address, at=at):
-                    self.assertFalse(private_arm_veto(text))
+                    self.assertFalse(_private_arm_offer(text))
                     self.assertEqual(status(text), 'genuine')
 
     def test_the_two_word_form_reads_exactly_as_the_base(self):
         for text in TWO_WORD:
             with self.subTest(text[:40] + ' ... ' + text[-40:]):
                 self.assertIs(_private_arm_offer(text), base_veto(text))
-                self.assertIs(private_arm_veto(text), base_veto(text))
                 self.assertIs(_vetoed(text), base_veto(text))
-                self.assertFalse(wing_issues_page(text))
         self.assertEqual([base_veto(t) for t in TWO_WORD], [True] * 13 + [False, False, True, False, True, True, True, False])
 
     def test_space_science_on_the_page_still_flags_as_before(self):
         text = letter(body='Program : Bachelor of Space Science')
-        self.assertTrue(private_arm_veto(text))
+        self.assertTrue(_private_arm_offer(text))
         self.assertEqual(status(text), 'not_offer_letter')
-
-    def test_the_company_excuse_sees_the_wings_own_letter(self):
-        """`_veto_only_by_a_company`: the wing's own letter beside a "Sdn Bhd" line is not the company's veto alone."""
-        bank = 'Bayaran di Contoh Sdn Bhd'
-        for kw, only in (({}, True), ({'head': f'UTMSPACE\n{UTM}', 'sign': WING_SIGN}, False),
-                         ({'head': f'UTM SPACE\n{UTM}'}, False), ({'head': f'{UTM}\nwww.utmspace.edu.my'}, True),
-                         ({'head': f'UTMSPACE\n{UTM}'}, True), ({'sign': WING_SIGN}, True)):
-            with self.subTest(kw):
-                text = letter(body=bank, **kw)
-                self.assertIs(_veto_only_by_a_company(_page(_folded_lines(text)), text), only)
 
 
 class TheReadLines(SimpleTestCase):
@@ -225,17 +244,19 @@ class TheReadLines(SimpleTestCase):
 
     def test_the_institution_names_the_wing_in_one_word(self):
         for line in ('UTMSPACE', 'utmspace', 'UTMSpace Kuala Lumpur', 'Universiti Teknologi Malaysia (UTMSPACE)',
-                     'UTMSPACE, www.utmspace.edu.my'):
+                     'UTMSPACE, www.utmspace.edu.my', 'Universiti Teknologi Malaysia, UTMSPACE'):
             with self.subTest(line):
                 self.assertTrue(institution_names_wing(line))
                 self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', line, ''))
 
     def test_one_word_elsewhere_in_the_read_fields_is_as_before(self):
-        """The lead's rule (a) names the institution only: the issuer and the programme keep the base answer."""
+        """The rule names the institution only: the issuer and the programme keep the base answer (public)."""
         for programme, issuer in (('Diploma Perniagaan', 'UTMSPACE'), ('Diploma Perniagaan UTMSPACE', 'UTM'),
-                                  ('Diploma', 'Pengarah, www.utmspace.edu.my'), ('Diploma', 'UTMSPACE.')):
+                                  ('Diploma', 'Pengarah, www.utmspace.edu.my'), ('Diploma', 'UTMSPACE.'),
+                                  ('Diploma', 'Pengarah, UTMSPACE')):
             with self.subTest((programme, issuer)):
                 self.assertFalse(offer_private.names_private_body(programme, 'Universiti Teknologi Malaysia', issuer))
+        self.assertFalse(offer_private.names_private_body('Diploma Perniagaan', '', 'UTMSPACE'))
 
     def test_an_address_in_the_institution_names_nothing(self):
         for address in ADDRESSES_ONE_WORD:
@@ -243,6 +264,11 @@ class TheReadLines(SimpleTestCase):
                 line = f'Universiti Teknologi Malaysia, {address}'
                 self.assertFalse(institution_names_wing(line))
                 self.assertFalse(offer_private.names_private_body('Diploma Perniagaan', line, line))
+
+    def test_odd_input_does_not_crash(self):
+        for odd in (None, '', '\n\n', 12345, 'UTMSPACE ' * 5000):
+            with self.subTest(repr(odd)[:20]):
+                self.assertIs(institution_names_wing(odd), odd == 'UTMSPACE ' * 5000)
 
     def test_the_two_word_form_and_space_alone_are_as_before(self):
         for args, private in ((('Diploma', 'UTM SPACE', ''), True), (('Diploma', '', 'UTM SPACE'), True),
@@ -269,8 +295,10 @@ class TheCard(_Base, TestCase):
                 self.assertEqual(self._item(app)['code'], CODE)
                 self.assertEqual(self._pathway(app)['status'], 'gap')
 
-    def test_an_address_in_the_issuer_line_is_not_flagged(self):
-        app = self._app('wing-web')
-        self._offer(app, institution='Universiti Teknologi Malaysia', issuer='UTM, www.utmspace.edu.my')
-        self.assertIsNone(self._item(app))
-        self.assertTrue(build_verdict(app))
+    def test_the_one_word_on_the_issuer_alone_is_not_flagged(self):
+        for k, issuer in enumerate(('UTMSPACE', 'UTM, www.utmspace.edu.my')):
+            with self.subTest(issuer):
+                app = self._app(f'wing-issuer{k}')
+                self._offer(app, institution='Universiti Teknologi Malaysia', issuer=issuer)
+                self.assertIsNone(self._item(app))
+                self.assertTrue(build_verdict(app))

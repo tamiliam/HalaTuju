@@ -59,7 +59,7 @@ def ministry_letter_naming_a_company(ocr_text: str, r: dict, lines=None) -> bool
     on it or the line before, and not the letterhead's own name."""
     from .offer_issuers import FAMILY_ISSUER_SIG
     lines = _folded_lines(ocr_text) if lines is None else lines
-    if not _veto_only_by_a_company(_page(lines), ocr_text):
+    if not _veto_only_by_a_company(_page(lines)):
         return False
     scores = r.get('scores') or {}
     if not any(FAMILY_ISSUER_SIG[f] in ((scores.get(f) or {}).get('present') or []) for f in _MINISTRY_FAMILIES):
@@ -67,14 +67,11 @@ def ministry_letter_naming_a_company(ocr_text: str, r: dict, lines=None) -> bool
     return _company_lines_incidental(lines)
 
 
-def _veto_only_by_a_company(page: str, ocr_text: str) -> bool:
-    """The pre-S6 veto fired, and only its "Sdn Bhd" arm did (`page`: the folded page of `ocr_text`; TD-1089:
-    nor UTMSPACE in one word as the issuer, `offer_wing`)."""
-    from .offer_wing import wing_issues_page
+def _veto_only_by_a_company(page: str) -> bool:
+    """The pre-S6 veto fired, and only its "Sdn Bhd" arm did (`page`: the folded page)."""
     from .results_doc import _PRIVATE_ARM_PHRASES
     hits = [p for p in _PRIVATE_ARM_PHRASES if p in page]
-    return (bool(hits) and not (set(hits) - {'SDN BHD'}) and ' SPACE ' not in page
-            and not wing_issues_page(ocr_text))
+    return bool(hits) and not (set(hits) - {'SDN BHD'}) and ' SPACE ' not in page
 
 
 def _company_lines_incidental(lines) -> bool:
@@ -470,7 +467,7 @@ def _lift(ocr_text, r, lines, page, vetoed, model_version, baseline_status=''):
     if baseline_status == 'not_offer_letter' and _loan_amount(lines):
         return None                     # round 10 (M1): a loan / financing beside an RM amount
     if vetoed:
-        if not (_veto_only_by_a_company(page, ocr_text) and _company_lines_incidental(lines)):
+        if not (_veto_only_by_a_company(page) and _company_lines_incidental(lines)):
             return None                 # a SPACE / SATU / letterhead company veto stands
         lifted = _company_lift(ocr_text, r, lines, model_version)
         if lifted:
@@ -519,7 +516,7 @@ def _printout(ocr_text, r, lines) -> bool:
 def _soften(ocr_text, r, baseline, lines, page, vetoed, model_version):
     if baseline.get('status') != 'not_offer_letter' or private_proof(lines):
         return None
-    if vetoed and not _veto_only_by_a_company(page, ocr_text):
+    if vetoed and not _veto_only_by_a_company(page):
         return None
     slip = _tvet_slip(r, lines, model_version) if not _private_marker(lines) else None
     if slip:
@@ -532,9 +529,9 @@ def _soften(ocr_text, r, baseline, lines, page, vetoed, model_version):
 
 
 def _vetoed(ocr_text) -> bool:
-    """The pre-S6 private-arm veto set the baseline (TD-1089: with UTMSPACE in one word as the issuer)."""
-    from .offer_wing import private_arm_veto
-    return private_arm_veto(ocr_text)
+    """The pre-S6 private-arm veto set the baseline."""
+    from .results_doc import _private_arm_offer
+    return _private_arm_offer(ocr_text)
 
 
 # ── The one entry ─────────────────────────────────────────────────────────────────────────

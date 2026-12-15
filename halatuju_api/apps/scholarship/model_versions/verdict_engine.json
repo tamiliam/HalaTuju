@@ -242,8 +242,8 @@
     "also_ok": []
   },
   "2026-12-16.1": {
-    "digest": "871dd6f05d59209b6bdcd2bf93438cb491ae6ef81932b1edc63f477981371360",
-    "note": "TD-1089 round 2 (2026-12-16). UTMSPACE written as ONE word now marks an offer as a private wing (IPTS, Rule not met) in two places only: (a) the read institution field (offer_private.names_private_body through genuineness/offer_wing.institution_names_wing), or (b) on the page, when it is a heading line of its own in the first 12 letterhead lines with no UTM campus line beside it AND the officer who signs names it as his office (offer_wing.wing_issues_page, read by private_arm_veto in results_doc.baseline_genuineness and by offer_rulings._vetoed and _veto_only_by_a_company). The one word in a footer, a web or e-mail address, a postal address, a phone line, a campus list, a copy-to line or a preparatory-course mention marks nothing. The two-word form UTM SPACE answers exactly as before (results_doc._private_arm_offer and the lone SPACE on the institution / issuer are back to main's text; pathway_engine gate 3b and catalogue_levels.private_arm_letter as main). Stricter effect: an offer issued and signed by UTMSPACE in one word, or one whose read institution is UTMSPACE, now reads Rule not met where it passed as a public offer.",
+    "digest": "67aeb3f4eeb5bf3e47583ba8ff850295d08eb2d374e669dc3540ed41959474fa",
+    "note": "TD-1089 round 3 (2026-12-16). UTMSPACE written as ONE word now marks an offer as a private wing (IPTS, Rule not met) in one place only: the read institution field (offer_private.names_private_body through genuineness/offer_wing.institution_names_wing; a web or e-mail address in the field is masked first and says nothing). The one word on the page, in the issuer field or in the programme field marks nothing: the genuineness call, pathway_engine gate 3b and catalogue_levels.private_arm_letter answer exactly as main. The two-word form UTM SPACE and the lone SPACE on the institution / issuer answer exactly as before. Stricter effect: an offer whose read institution is UTMSPACE now reads Rule not met where it passed as a public offer.",
     "also_ok": []
   }
 }

@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-### fix: UTMSPACE in one word is UTM's private wing, only as the issuer (2026-12-16, branch fix/audit-s2-utmspace, not live)
+### fix: UTMSPACE in one word is UTM's private wing, only as the read institution (2026-12-16, branch fix/audit-s2-utmspace, not live)
 
-- TD-1089 closed (review round 2): "UTMSPACE" in one word marks an offer private only (a) as the read institution, or (b) as a heading line of its own in the letterhead, with no UTM campus line beside it, AND as the office of the officer who signs (`genuineness/offer_wing.py`). A footer, web or e-mail address, postal address, phone line, campus list, copy line or preparatory-course mention marks nothing. The two-word "UTM SPACE" answers exactly as before. Versions: results_doc 1.41.0, verdict_engine 2026-12-16.1 (school_leaving_doc answers unchanged, logged under also_ok); `offer_wing.py` listed in the model table.
+- TD-1089 closed (review round 3): "UTMSPACE" in one word marks an offer private (IPTS, "Rule not met") only as the read institution field (`offer_private.names_private_body` through `genuineness/offer_wing.institution_names_wing`; a web or e-mail address in the field says nothing). Nothing on the page (heading, signer, footer, address, campus list, copy line, course) and no issuer or programme field marks a letter private with it: those answer exactly as main. The two-word "UTM SPACE" answers exactly as before. Left open: the one word on the page or the issuer only (no institution field) still reads public; OCR-glued forms (UTMSPACETM, UTMSPACEKL, UTM5PACE). Versions: results_doc 1.41.0 (offer_wing joins its files; no answer moves), verdict_engine 2026-12-16.1.
 
 ### Docs: plan after the 14 Dec audit (2026-12-15, branch td/audit-plan-docs)
 
