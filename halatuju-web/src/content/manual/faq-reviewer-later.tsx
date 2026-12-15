@@ -330,14 +330,14 @@ export const REVIEWER_FAQ_LATER: QA[] = [
     },
     {
       q: <>How do I schedule the interview?</>,
-      a: <>On the applicant&rsquo;s page, use <strong>Interview scheduling</strong> to propose two or three times.
+      a: <>On the applicant&rsquo;s page, use <strong>Interview scheduling</strong> to propose three times.
         The student picks one and a <strong>Google Meet</strong> link is created automatically — you both get a
         confirmation, plus reminders the day before and an hour before. The Guide&rsquo;s <strong>Scheduling the
         interview</strong> steps show each screen.</>,
     },
     {
       q: <>What if the student needs a different time, or doesn&rsquo;t book?</>,
-      a: <>They can <strong>reschedule or cancel</strong> up to a few hours before, and you&rsquo;ll see the
+      a: <>They can <strong>reschedule or cancel</strong> up to 12 hours before (your organisation may set another cut-off), and you&rsquo;ll see the
         change. If they cancel, just propose fresh times.</>,
     },
     {

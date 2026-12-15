@@ -25,7 +25,7 @@ export const roleReviewer: ManualChapter = {
         time your organisation allows — so the page and the email can never tell you different things.
         <br /><br />
         There is also a short note on your <strong>pace</strong>: how many verdicts you have completed, and how
-        long a student waited for them, on average. It is phrased that way on purpose. It is not a score, there
+        long a student waited for them, as a median. It is phrased that way on purpose. It is not a score, there
         is no ranking, and nobody is being compared with anybody — it is simply the student&rsquo;s side of the
         clock, which is the part worth knowing.
         <br /><br />
