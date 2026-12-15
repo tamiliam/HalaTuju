@@ -670,7 +670,7 @@ What this tells us: students get stuck most on **income pages** (STR, payslip, t
 
 ## 16. Owner questions (G0), each with a recommendation
 
-1. **The ids-only design and the charter (section 3a, Appendix A).** Recommend: yes. Card words are kept short: at most three sentences and the action.
+1. **The ids-only design and the charter (section 3a, Appendix A).** Recommend: yes. Card words are kept short: at most three sentences and the action. **ANSWERED, owner 16 Dec 2026: "a" (fixed sentences from approved cards; not the mixed AI-sentence option). The charter words are approved with the card tables (question 2).**
 2. **The card words (Appendix B, English first; Malay and Tamil written after, the Tamil by hand).** Recommend: approve table by table, as with the STR table of 10 Dec.
 3. **An ids-only OCR lookup for older back-of-card pages (section 11).** It returns document ids, never text, like the 29 Nov approval for `vision/ic.py`. Recommend: yes.
 4. **What a MyKad back shows after the read fix (section 12.1).** Today a photo of the back of a MyKad reads card print as the name, so the student sees a red "name does not match" and is told to edit their profile name. After G1b the name is blank. On the document's own row the Name turns amber "could not read". On the Identity card the Name stays red, now "could not read", with the same points and band as today. The "edit your profile name" link goes, and Gopal says "upload the front".
