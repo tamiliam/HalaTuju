@@ -579,9 +579,9 @@ def answer_for(doc):
     data = ApplicantDocumentSerializer(doc).data
     data['match_verdict'] = 'pending' if reading else doc_match_verdict(doc)
     # Staged and never promoted: the copy it was judged against (an OLDER one) kept the slot.
-    # A marked paper with no such copy never had one: its slot was empty (``refile_lock``).
+    # A paper the after-lock stamp judged, with no such copy, never had one: its slot was empty (``refile_lock``).
     data['kept_previous'] = (not reading and doc.superseded_at is not None
-                             and (not refile_lock.is_marked(doc) if doc.superseded_by_id is None
+                             and (refile_lock.stamped(doc) is None if doc.superseded_by_id is None
                                   else doc.superseded_by_id < doc.id))
     data['reading'] = reading
     return data
