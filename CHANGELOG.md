@@ -8,6 +8,11 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 15 (2026-12-15, branch td/batch-15, not live)
+
+- TD-1122: `test_staff_activity_backfill` twin test no longer fails about 1 run in 100 on equal clock stamps; it runs the live action on a strictly rising clock (test only, nothing weakened).
+- TD-1123: the real-child budget test in `test_pdfium_child.py` no longer depends on a tuned sleep or on the clock booking a killed child exactly at its limit (a hair short let a third question spawn a child and raise `KeyError: 'pages'`); the charge-once rule is pinned by the time the child run reported. Test only; the KeyError is logged as TD-NEW-pdfium-missing-pages-keyerror.
+
 ### Batch 14 (2026-12-15, branch td/batch-14, not live)
 
 - TD-1093: removed the dead `points` fields from `CardNoteFound` and `CardNote` (`lib/api/cardNotes.ts`); type-only, the API is untouched; typed test fixtures lost the key.
