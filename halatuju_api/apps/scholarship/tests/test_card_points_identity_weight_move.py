@@ -232,6 +232,95 @@ class RealDiplomaHigherEntryTests(TestCase):
         self.assertEqual(C.entry_points(entry) - C.entry_points(green_name), 6)     # Name red: 3 x 2
 
 
+#: TD-1044 part B: the name a slip read shows. One look-alike letter off hers ('U' read as 'V', on a slip
+#: scored genuine or not at all) is the engine's 'partial', an amber Name; another person's is red.
+AMBER_SLIP_NAME = 'ARVN KUMAR A/L MUTHU'
+#: Synthetic typed results and the slip / STPM rows that match them, so every other chip is green and the
+#: card's points are the identity tie's alone (the grades of test_slip_check_matrix).
+_SPM_TYPED = {'bm': 'A', 'eng': 'A', 'math': 'A', 'hist': 'B', 'phy': 'A'}
+_SPM_ROWS = [{'subject': s, 'grade': g} for s, g in (('BAHASA MELAYU', 'A'), ('BAHASA INGGERIS', 'A'),
+                                                      ('MATEMATIK', 'A'), ('SEJARAH', 'B'), ('FIZIK', 'A'))]
+_STPM_ROWS = [{'subject': s, 'grade': g} for s, g in (('PENGAJIAN AM', 'A'), ('MATEMATIK (T)', 'A-'),
+                                                       ('FIZIK', 'A-'), ('KIMIA', 'B+'))]
+_HELD = {'spm_slip': dict(exam_type='spm', results_exam_type='spm', grades=_SPM_TYPED),
+         'stpm': dict(exam_type='stpm', results_exam_type='stpm', grades=_SPM_TYPED, stpm_cgpa=3.67,
+                      stpm_grades={'PA': 'A', 'MATH_T': 'A-', 'PHYSICS': 'A-', 'CHEMISTRY': 'B+'},
+                      completed_qualifications=['spm', 'stpm'])}
+_READ = {'spm_slip': dict(exam='SIJIL PELAJARAN MALAYSIA 2024', results=_SPM_ROWS),
+         'stpm': dict(exam='SIJIL TINGGI PERSEKOLAHAN MALAYSIA 2025', cgpa='3.67', cgpa_label='PNGK',
+                      results_kind_detected='stpm', results=_STPM_ROWS)}
+
+
+def _stamped_vf(candidate, nric, source='label', stamped=True, **fields):
+    """A stored slip / STPM read; ``stamped``: the slip IC reader (TD-1044 part A) took part in it."""
+    from apps.scholarship.slip_ic import SLIP_IC_READER_VERSION, SOURCE_KEY, STAMP_KEY
+    vf = {'fields': dict({'candidate_name': candidate, 'nric': nric}, **fields), 'warnings': [], 'error': '',
+          'student_verdict': 'ok' if candidate == STUDENT_NAME.upper() else 'name_mismatch',
+          'authenticity': {'status': 'genuine'}}
+    if stamped:
+        vf.update({STAMP_KEY: SLIP_IC_READER_VERSION, SOURCE_KEY: source})
+    return vf
+
+
+class RealSlipIcBandTests(TestCase):
+    """TD-1044 part B on the REAL path, no mocks of the chip path: a stored SPM slip / STPM result read
+    stamped by the slip IC reader, the serializer's ``student_slip_check`` / ``student_higher_check``,
+    ``card_chips.slip_entry`` / ``higher_entry`` and ``card_points``. A green IC No keeps its own weight, so
+    Name red costs 3 (Probable) where it cost 6 (Can't verify) while the IC was not captured; a grey IC No
+    (here an unstamped older read) still moves its weight onto Name, as today. Her typed results match the
+    read, so every other chip is green and the card's points are the Name and IC No chips'."""
+
+    def _entry(self, kind, candidate, nric, **kw):
+        student = make_student(name=STUDENT_NAME, nric=STUDENT_NRIC, **_HELD[kind])
+        app = make_application('shortlisted', student=student)
+        vf = _stamped_vf(candidate, nric, **kw, **_READ[kind])
+        if kind == 'spm_slip':
+            doc = create_document(app, 'results_slip', storage_path='test/slip.jpg',
+                                  vision_run_at=timezone.now(), vision_fields=vf)
+            return card_chips.slip_entry(doc, card_chips._serializer())
+        doc = create_document(app, 'higher_results', results_kind='stpm', storage_path='test/hr.jpg',
+                              vision_run_at=timezone.now(), vision_fields=vf)
+        return card_chips.higher_entry(doc, card_chips._serializer())
+
+    def _tie(self, entry):
+        """``(Name row, IC No row, points, band)`` of the whole card (one document), after checking every
+        chip other than Name and IC No is green."""
+        rows = _rows(entry)
+        others = {f: r[1] for f, r in rows.items() if f not in ('name', 'ic')}
+        self.assertTrue(others and set(others.values()) == {G}, others)
+        score = C.card_score([[entry]])
+        return rows['name'][:2], rows['ic'], score['points'], score['band']
+
+    def test_ic_green_name_red_is_3_probable(self):
+        for kind in ('spm_slip', 'stpm'):
+            with self.subTest(kind=kind):
+                entry = self._entry(kind, OTHER_NAME, STUDENT_NRIC)
+                self.assertEqual(entry['track'], kind)
+                self.assertEqual(self._tie(entry), (('name', RED), ('ic', G, 'match'), 3, PROBABLE))
+
+    def test_ic_green_name_amber_is_1_certain(self):
+        for kind in ('spm_slip', 'stpm'):
+            with self.subTest(kind=kind):
+                entry = self._entry(kind, AMBER_SLIP_NAME, STUDENT_NRIC.replace('-', ''), source='parser')
+                self.assertEqual(self._tie(entry), (('name', A), ('ic', G, 'match'), 1, CERTAIN))
+
+    def test_ic_red_name_red_is_6_cant_verify(self):
+        for kind in ('spm_slip', 'stpm'):
+            with self.subTest(kind=kind):
+                entry = self._entry(kind, OTHER_NAME, OTHER_NRIC)
+                self.assertEqual(self._tie(entry), (('name', RED), ('ic', RED, 'mismatch'), 6, UNVERIFIABLE))
+
+    def test_grey_ic_name_red_is_6_as_today(self):
+        """An unstamped (older) read holding her own IC, and a stamped read with an unlabelled number
+        that differs: grey slip_ic_not_captured, the weight moves onto Name (2 x 3 = 6)."""
+        for kind in ('spm_slip', 'stpm'):
+            for nric, kw in ((STUDENT_NRIC, {'stamped': False}), (OTHER_NRIC, {'source': 'only'})):
+                with self.subTest(kind=kind, **kw):
+                    entry = self._entry(kind, OTHER_NAME, nric, **kw)
+                    self.assertEqual(self._tie(entry),
+                                     (('name', RED), ('ic', N, SLIP_IC_NOT_CAPTURED), 6, UNVERIFIABLE))
+
+
 def _pre_ida_effective_weights(rows, track):
     """A LITERAL copy of card_points.effective_weights before idA (f0ffcb74c^), kept here so the report's
     old-rule patch is checked against the real old code, not against hand-written answers."""
