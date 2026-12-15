@@ -12058,9 +12058,9 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **Raised 15 Dec 2026 (TD-1053 fix, trimmed case C).** A student declared STR but has none on file, and sent the mother's IC, her payslip and a refused paper in the birth-certificate slot. After the fix her payslip no longer makes a complete salary set, so the route follows the documents back to STR. Seen in `tests/test_td1053_wrong_paper_parent_link.py` (TestCaseCStrDeclaredButNotOnFile); not pinned. Decide whether the route should stay on salary while the link waits.
 
-### [TD-NEW-guardian-letter-wrong-type] The guardianship letter still shows the old "not a birth certificate" style reason - low
+### [TD-NEW-guardian-letter-wrong-type] The reasonWords.ts guardianship-letter mapping is dormant and uses the old "not a birth certificate" reason - low
 
-**Raised 15 Dec 2026 (TD-1053 words).** A red guardianship-letter Type chip with the legacy reasons wrong_type or not_an_ic still reads `reason.relNotBc` ("Not a birth certificate."). TD-1053 gave only the birth certificate the new plain words (`reason.relBcRefused`). The letter needs its own plain red words, red only.
+**Raised 15 Dec 2026 (TD-1053 words; corrected in review round 2).** The mapping in `reasonWords.ts` that would turn the legacy reasons wrong_type or not_an_ic on a guardianship-letter Type chip into `reason.relNotBc` ("Not a birth certificate.") is dormant: `doc_chips_relationship.guardianship_rows` gives the letter no Type chip, because no genuineness scorer exists for it, so the chip is never shown today. It only matters if a guardianship scorer is ever added; then the letter needs its own plain red words (TD-1053 gave only the birth certificate `reason.relBcRefused`), red only.
 
 ### [TD-NEW-refused-bc-never-asked-after-submit] No ask goes to the student for a refused birth certificate after Submit - low
 
@@ -12076,7 +12076,7 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 ### [TD-NEW-bc-refused-wording-follow-ups] Refused-paper wording follow-ups - low
 
-**Raised 15 Dec 2026 (TD-1053 review round 1).** (1) The coach fallback offers each member a paper that cannot work for them (a guardianship letter to a mother, a birth certificate to a guardian); better wording picks the paper per member. (2) An amber (suspect) birth-certificate Type chip still says "Not a birth certificate". (3) Red name chips say "Not checked: wrong document". (4) Tamil uses two words for the guardianship letter (பாதுகாவலர் கடிதம் and பாதுகாப்புக் கடிதம்). Words only: no points, no block.
+**Raised 15 Dec 2026 (TD-1053 review round 1).** (1) The coach fallback offers each member a paper that cannot work for them (a guardianship letter to a mother, a birth certificate to a guardian); better wording picks the paper per member. (2) An old `wrong_type` or `not_an_ic` birth certificate shows an amber Type chip "Not a birth certificate." although the engine refuses it: `doc_chips._genuineness_chip` makes only `not_*` statuses red, so those two old statuses fall to amber. (A suspect paper correctly shows "May not be genuine. Check it by eye.") (3) Red name chips say "Not checked: wrong document". (4) Tamil uses two words for the guardianship letter (பாதுகாவலர் கடிதம் and பாதுகாப்புக் கடிதம்). Words only: no points, no block.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
