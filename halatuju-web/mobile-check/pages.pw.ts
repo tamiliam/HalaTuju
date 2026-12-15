@@ -24,7 +24,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { measureBars, measurePage, type Measurement } from './measure'
 import {
   APP_API, BASE, EXPECTED_LANG, LOCALE_KEY, LOCALES, PROXY_API, PUBLIC_BASE, RESULTS_DIR, SANDBOX_ON,
-  SHOTS_DIR, WIDTHS, cellKey, fileSafe, liveApi, publicTargets, readBaseline, sandboxSlugs, sandboxTargets, worseThan,
+  SHOTS_DIR, WIDTHS, allTargets, cellKey, fileSafe, landedProblem, liveApi, publicTargets, readBaseline, sandboxSlugs, sandboxTargets, staleBaselineKeys, worseThan,
   type Locale, type Target,
 } from './targets'
 
@@ -122,7 +122,11 @@ async function measureCell(page: Page, target: Target, locale: Locale): Promise<
     try { window.localStorage.setItem(key, value) } catch { /* storage blocked: the lang wait fails loudly */ }
   }, [LOCALE_KEY, locale])
 
-  await step('load the page', () => page.goto(target.url, { waitUntil: 'networkidle', timeout: 90_000 }))
+  const response = await step('load the page', () => page.goto(target.url, { waitUntil: 'networkidle', timeout: 90_000 }))
+  // TD-450 part b: the page the server finally answered with must not be an error page.
+  if (response && response.status() >= 400) {
+    throw new Error(`mobile-check: ${target.url} answered HTTP ${response.status()}, so the cell would measure an error page`)
+  }
   // A redirect-only route is measured where it lands (targets.ts `finalPath`), never mid-redirect.
   await step(`land on ${target.finalPath}`,
     () => page.waitForURL((u) => u.pathname === target.finalPath, { timeout: 60_000 }))
@@ -159,6 +163,12 @@ async function measureCell(page: Page, target: Target, locale: Locale): Promise<
   }, null, { timeout: 30_000, polling: 200 }))
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+
+  // TD-450 part b: after everything has settled, the page must still be the one asked for. The early
+  // wait only proves it passed through `finalPath`; a late redirect (to /login, an error page) is
+  // caught here, before it is measured and recorded as this target.
+  const landed = landedProblem(page.url(), target)
+  if (landed) throw new Error(`mobile-check: ${landed}, so this cell would measure a different page`)
 
   const failures = apiFailures()
   if (target.kind === 'public' && failures.length) {
@@ -226,6 +236,14 @@ for (const target of targets) {
     }
   }
 }
+
+// TD-450 part b: a baseline cell no target produces any more (a page removed or renamed) would stop being
+// checked without a word. It needs no browser. Fix: prune the stale cells in the same
+// commit that removes the page.
+test('the baseline holds no cell for a target that no longer exists', () => {
+  const stale = staleBaselineKeys(Object.keys(BASELINE.cells), allTargets(), SANDBOX_ON)
+  expect(stale, `baseline.json holds ${stale.length} cell(s) no target produces:\n  ${stale.join('\n  ')}`).toEqual([])
+})
 
 if (SANDBOX_ON) {
   test('the sandbox index links exactly the surfaces this check measures', async ({ page }) => {
