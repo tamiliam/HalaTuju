@@ -478,3 +478,39 @@ def held(doc):
     """A valid stamp that keeps the paper out of its place (``live`` False)."""
     answer = stamped(doc)
     return answer is not None and not answer.get('live')
+
+
+# ── Replace-all (design A, "fits means live, with no ranking") ───────────────────────────────────────────────
+#: Family papers: the person is the paper's tag or, for a blank tag, the STR route's one earner (``_member``).
+_FAMILY_TYPES = ('parent_ic', 'salary_slip', 'epf', 'income_support_doc')
+
+
+def live_copies(doc):
+    """Every live copy of this paper's person and type, under ANY request code: the copies a live stamp replaces.
+    STR: the household's, whoever it names. A family paper: its tag's and its person's (``_member``). Any other
+    type: its tag's. Never an in-programme results slip (``SLIP_REQUEST_CODE``), and nothing at all for a paper
+    sent under that code: those have their own slots."""
+    from .models import ApplicantDocument
+    from .results_review import SLIP_REQUEST_CODE
+    if (doc.request_code or '') == SLIP_REQUEST_CODE:
+        return []
+    q = ApplicantDocument.objects.filter(application_id=doc.application_id, doc_type=doc.doc_type,
+                                         superseded_at__isnull=True).exclude(pk=doc.pk).exclude(
+        request_code=SLIP_REQUEST_CODE)
+    if doc.doc_type != 'str':
+        tags = {(doc.household_member or '').strip()}
+        if doc.doc_type in _FAMILY_TYPES:
+            tags.add(_member(doc) or '')
+        q = q.filter(household_member__in=tags)
+    return list(q)
+
+
+def upload_order(doc):
+    """Upload order, as ``document_snapshot.SNAPSHOT_ORDER`` reads it: the row written last is the newest."""
+    return (doc.uploaded_at, doc.id)
+
+
+def newer_live(doc, copies):
+    """The one exception to replace-all: a copy in ``copies`` uploaded AFTER this paper is already live. It stays,
+    and this older paper does not go live beside it (two live copies of one person and type never stay)."""
+    return any(upload_order(c) > upload_order(doc) for c in copies)

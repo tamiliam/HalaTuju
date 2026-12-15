@@ -271,6 +271,27 @@ def _link_busy_copy(doc, live):
         doc.save(update_fields=['superseded_by'])
 
 
+def _against_the_persons_copies(doc, stale_ids):
+    """``(stale_ids, existing_live, newer)`` for a STAGED paper the after-lock stamp judged (design A, replace-all).
+    The set it replaces when live: every live copy of its person and type under any request code
+    (``refile_lock.live_copies``), plus the upload door's own copies of the same type. Never a copy of another type:
+    an EPF the read moved from the payslip slot leaves that person's payslips alone. ``existing_live`` is the newest
+    of them, and the row points at it, as a staged upload points at the copy it was judged against.
+    ``newer``: one of them was uploaded after this paper, so it stays and this one does not go live
+    (``refile_lock.newer_live``)."""
+    copies = {c.id: c for c in ApplicantDocument.objects.filter(
+        id__in=stale_ids, doc_type=doc.doc_type, superseded_at__isnull=True).exclude(id=doc.id)}
+    copies.update((c.id, c) for c in refile_lock.live_copies(doc))
+    existing_live = max(copies.values(), key=refile_lock.upload_order, default=None)
+    keeper_id = existing_live.id if existing_live is not None else None
+    stale_ids = list(copies)
+    if doc.superseded_by_id != keeper_id:
+        doc.superseded_by = existing_live
+        doc.read_plan = {**(doc.read_plan or {}), 'stale_ids': stale_ids, 'existing_live': keeper_id}
+        doc.save(update_fields=['superseded_by', 'read_plan'])
+    return stale_ids, existing_live, refile_lock.newer_live(doc, copies.values())
+
+
 def judge(app, doc, *, staged, stale_ids, existing_live):
     """Decide the slot of a document that HAS been read: the tag guard, JUDGE → PROMOTE, the dedupe,
     the resolution sync, the offer autofill and the re-ask notes. Returns the upload's response body."""
@@ -323,9 +344,11 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
             ApplicantDocument.objects.filter(id__in=prior).update(
                 superseded_at=_tz2.now(), superseded_by=doc)
     # After the interview lock the paper is judged once, here, while its ask is still open and before anything
-    # reads the answer (``refile_lock.stamp``). Before the lock nothing is written.
-    if staged:
-        refile_lock.stamp(doc)
+    # reads the answer (``refile_lock.stamp``). Before the lock nothing is written. A stamped paper is judged
+    # against every live copy of its person and type, whatever request it answered (replace-all).
+    newer = False
+    if staged and refile_lock.stamp(doc) is not None:
+        stale_ids, existing_live, newer = _against_the_persons_copies(doc, stale_ids)
     # JUDGE → PROMOTE (owner 2026-07-09): the staged doc has now been read. Decide whether it takes
     # the prime slot. USABLE = doc_match_verdict 'ok' (not-fake ∧ right-type ∧ readable ∧ right-
     # person); promote iff it is at least as good as the existing live doc (promotion.should_promote
@@ -339,7 +362,7 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
     kept_previous = False
     if staged:
         from . import promotion
-        if promotion.should_promote(doc, existing_live, usable=_usable(doc)):
+        if not newer and promotion.should_promote(doc, existing_live, usable=_usable(doc)):
             # Promote: supersede everything this upload replaces — the staged-against set (the
             # slot sweep, incl. any blank-tagged legacy copy) PLUS any other live copy in this
             # doc's exact slot — then unstage this one into the prime slot.
@@ -355,7 +378,9 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
             if doc.doc_type == 'ic' and doc.superseded_at is None:
                 _align_name_after_promotion(doc)
         else:
-            kept_previous = existing_live is not None     # None: a held paper (``refile_lock``), empty slot
+            # None: a held paper (``refile_lock``) of a person with no live copy. ``newer``: the copy that stays is
+            # a NEWER upload, so nothing was refused in its favour (as on a clash, below the promotion).
+            kept_previous = existing_live is not None and not newer
             if existing_live is not None:
                 _link_busy_copy(doc, existing_live)
             # Circuit-breaker: don't trap a student forever on an unsatisfiable read. After K
@@ -365,16 +390,16 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
                 _flag_needs_officer_eye(app, doc)
     # copies of THIS doc-type to the single newest (newest pay month / latest-dated STR); the
     # rest drop to Old / Replaced (retained). Runs after the tag guard so the member is final.
-    # After the interview lock a paper the stamp holds sets off neither: it is not live, so it may change nothing
-    # (``refile_lock.held``). One stamped live keeps the normal dedupe: two live copies must never stay.
+    # After the interview lock a stamped paper sets off neither. A held one is not live, so it may change nothing;
+    # a live one has already replaced every live copy of its person and type (replace-all), with no ranking.
     from . import income_engine as _ie
-    held = refile_lock.held(doc)
-    if doc.doc_type in _ie._DEDUP_DOC_TYPES and not held:
+    stamped = refile_lock.stamped(doc) is not None
+    if doc.doc_type in _ie._DEDUP_DOC_TYPES and not stamped:
         _ie.dedupe_income_proof(app, (doc.household_member or '').strip(), doc.doc_type)
     # Academic single-per-person docs: an officer can request the same cert/slip twice, each
     # request opening its own slot → two live copies survive the slot-scoped supersede. Collapse
     # to the single best live copy across request codes (owner 2026-07-15, app #66).
-    elif doc.doc_type in _ACADEMIC_SINGLE_TYPES and not held:
+    elif doc.doc_type in _ACADEMIC_SINGLE_TYPES and not stamped:
         _collapse_duplicate_docs(app, doc.doc_type, (doc.household_member or '').strip())
     # S3: a new upload may clear a verdict gap → auto-resolve its ticket
     # (and link the doc), or surface a fresh ticket. Idempotent, never blocks.
