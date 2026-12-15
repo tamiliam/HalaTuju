@@ -3,7 +3,7 @@ import logging
 
 from ..models import ApplicantDocument
 from ..read_errors import ic_busy_read_owed, is_ai_service_error
-from ..refile_lock import asks_tried, why_ic_is_held
+from ..refile_lock import asks_tried, closed, why_ic_is_held
 
 
 def _our_side_failed(doc):
@@ -32,12 +32,14 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
             and ApplicantDocument.objects.filter(
                 id__in=stale_ids, original_filename=doc.original_filename,
                 size=doc.size or 0).exists())
-        # The circuit-breaker's own set, plus the reviewer's asks (officer_N): their code names no type, so
-        # they are stamped here only, never in `_open_doc_request_items` (that would also hold them for an officer).
-        officer_asks = app.resolution_items.filter(
-            source='officer', kind='doc', doc_type=doc.doc_type, status='open', code__startswith='officer_')
+        # The circuit-breaker's own set. After the interview lock also the reviewer's asks (officer_N): their code
+        # names no type, so they are stamped here only, never in `_open_doc_request_items` (that would also hold
+        # them for an officer). Before the lock nothing changes (audit fix 2.1a, lead ruling a).
         items = {i.pk: i for i in _open_doc_request_items(app, doc.doc_type)}
-        items.update({i.pk: i for i in officer_asks if not (i.params or {}).get('needs_officer_eye')})
+        if closed(doc):
+            officer_asks = app.resolution_items.filter(
+                source='officer', kind='doc', doc_type=doc.doc_type, status='open', code__startswith='officer_')
+            items.update({i.pk: i for i in officer_asks if not (i.params or {}).get('needs_officer_eye')})
         for item in asks_tried(doc, items.values()):
             p = dict(item.params or {})
             p['attempts'] = int(p.get('attempts') or 0) + 1

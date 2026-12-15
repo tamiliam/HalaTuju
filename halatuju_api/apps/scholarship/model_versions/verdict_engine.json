@@ -237,8 +237,8 @@
     "also_ok": [{"digest": "3ef66d9340af72ef5249b0d0d977028ff79ee41397f9362d218169ac35b8e513", "note": "Audit fix 1.1c: income_engine/advice.income_cluster_advice returns the true PDF reason (ic_pdf_verdict: locked, refused or busy) instead of the plain word unreadable for a parent IC that is a PDF we could not open. Its callers are the coach and help words (help_verdict, views/help, serializers/documents); no band, fact or block of the verdict reads it, so no verdict answer moves."}]
   },
   "2026-12-15.3": {
-    "digest": "45d83eaad6f41462115c10c8433703e32b423229213283bef7e920a194675bbf",
-    "note": "Audit fix 2.1a (ask-open lock): after Submit, a payslip or EPF that names another person ranks below every other copy (income_engine/freshness._dedup_clean_rank, via refile_lock.strangers_proof), so it never counts as the current paper; before Submit nothing changes.",
+    "digest": "3ef66d9340af72ef5249b0d0d977028ff79ee41397f9362d218169ac35b8e513",
+    "note": "Audit fix 2.1a (ask-open lock), reserved for it and not yet released. After the interview lock a paper the student sends is judged against the person asked for and stays staged unless it fits; the live paper and the ask stay. That rule sits outside this model's files: income_engine/freshness.py is back at its base form (the earlier draft ranked another person's payslip or EPF last, and was dropped because it also ran before the lock), so this digest equals the 2026-12-14.1 source. Before the lock nothing changes.",
     "also_ok": []
   }
 }

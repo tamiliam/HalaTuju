@@ -187,16 +187,12 @@ def _income_doc_recency(doc):
 
 
 def _dedup_clean_rank(doc):
-    """A quality gate in the dedup sort. Utility bills (owner 2026-07-08): a genuine,
+    """A quality gate used ONLY for utility bills in the dedup sort (owner 2026-07-08): a genuine,
     readable bill in a KNOWN holder's name (student / declared parent / roster) outranks a
     stranger-named or unreadable one — so a newer wrong-name / unreadable scan can never bury a
-    clean, verified bill. Payslip / EPF (audit fix 2.1a): one judged 'mismatch' (a stranger's, the wrong
-    paper) ranks 0, so it never buries a good copy filed under another request. Returns 1 for every
-    other doc, so the STR ordering is unchanged."""
+    clean, verified bill. Returns 1 for every NON-utility doc, so the salary / STR / EPF ordering is
+    unchanged."""
     dt = getattr(doc, 'doc_type', '')
-    if dt in ('salary_slip', 'epf'):
-        from ..resolution import doc_match_verdict
-        return 0 if doc_match_verdict(doc) == 'mismatch' else 1
     if dt not in ('water_bill', 'electricity_bill'):
         return 1
     app = getattr(doc, 'application', None)
@@ -239,7 +235,7 @@ def _dedup_clean_rank(doc):
 #:       ``str_route._STR_CURRENCY_RANK`` (unreadable above not_approved / stale / future / wrong_type).
 _STR_APPROVED_STATES = ('current', 'unconfirmed')      # the same pair as promotion._str_matched(counting=True)
 _STR_DEDUP_TIER = {'current': 1, 'unconfirmed': 1, 'rejected': 1, 'unreadable': 1}   # 2: own-card approval
-#: Every NON-STR doc gets this constant, so this tier never changes the salary / EPF / bill ordering.
+#: Every NON-STR doc gets this constant, so salary / EPF / bill ordering is unchanged.
 _NON_STR_DEDUP_TIER = 1
 
 
@@ -261,21 +257,12 @@ def _dedup_str_rank(doc):
     return _STR_DEDUP_TIER.get(state, 0)
 
 
-def _dedup_person_rank(doc):
-    """Audit fix 2.1a: after the interview lock, 0 for a payslip or EPF that is another person's, so it ranks below
-    every copy that is not, however genuine it is. 1 for every other doc. A number that is off under the person's own
-    name is a misread, not another person (application 73, below)."""
-    from ..refile_lock import strangers_proof
-    return 0 if strangers_proof(doc) else 1
-
-
 def income_dedup_rank(doc):
-    """Which live copy of an income proof KEEPS the slot — HIGHER wins. Reads stored fields, and
-    for a paper that clashes with its person also whether the case is locked (``_dedup_person_rank``).
+    """Which live copy of an income proof KEEPS the slot — HIGHER wins. Pure; reads stored fields.
 
     ⚠ GENUINENESS LEADS, and that is the whole point: a non-genuine copy may never supersede a
-    genuine one (but for another person's paper after the lock, ``_dedup_person_rank``). It is
-    deliberately a DIFFERENT order from ``promotion.doc_quality``, which leads with ``usable`` — and the difference is not academic. Application 73 holds a genuine payslip
+    genuine one. It is deliberately a DIFFERENT order from ``promotion.doc_quality``, which leads
+    with ``usable`` — and the difference is not academic. Application 73 holds a genuine payslip
     whose OCR misread one digit of the earner's IC (so it reads NOT usable) beside a WhatsApp photo
     scored ``not_salary`` that read no identity at all (so nothing contradicts, and it reads
     usable). By ``doc_quality`` the photo wins; by this rank the payslip does. At upload both run —
@@ -290,7 +277,7 @@ def income_dedup_rank(doc):
     matched only through the birth-certificate chain (which reads the newest live STR, not this page) —
     competes with the family's own pages by the usual date and upload order.
     """
-    return (_dedup_person_rank(doc), _doc_genuine_rank(doc), _dedup_str_rank(doc), _dedup_clean_rank(doc),
+    return (_doc_genuine_rank(doc), _dedup_str_rank(doc), _dedup_clean_rank(doc),
             1 if _income_doc_recency(doc) else 0,
             _income_doc_recency(doc) or (0, 0), doc.id)
 

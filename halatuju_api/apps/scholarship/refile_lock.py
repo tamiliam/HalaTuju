@@ -91,12 +91,6 @@ def person_clash(doc):
     return 'number' if check['name_status'] == 'match' else 'person'
 
 
-def strangers_proof(doc):
-    """Is this a payslip or EPF of another person, on a case that is locked? The lock is asked last: it alone reads
-    the database."""
-    return getattr(doc, 'doc_type', '') in ('salary_slip', 'epf') and person_clash(doc) == 'person' and closed(doc)
-
-
 def asks_tried(doc, items):
     """The asks in ``items`` that this upload was a try at. After the lock, one that names only other members is
     left out. An ask that names nobody stays in, and a paper that names nobody is a try at them all."""
