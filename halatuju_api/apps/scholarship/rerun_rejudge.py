@@ -163,6 +163,6 @@ def rejudge_after_rerun(doc):
         try:
             from .services import autofill_pathway_from_offer
             autofill_pathway_from_offer(row.application)
-        except Exception:
-            logger.warning('autofill_pathway_from_offer failed for app %s', app_id, exc_info=True)
+        except Exception as exc:    # TD-1097: a fixed sentence and ids only, the class of the error, no trace
+            logger.warning('autofill_pathway_from_offer failed for app %s: %s', app_id, type(exc).__name__)
     return True
