@@ -16,7 +16,7 @@ const t = (key: string) => {
   const v = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en)
   return typeof v === 'string' ? v : key
 }
-jest.mock('@/lib/i18n', () => ({ useT: () => ({ t, locale: 'en' }) }))
+jest.mock('@/lib/i18n', () => ({ ...jest.requireActual('@/lib/i18n'), useT: () => ({ t, locale: 'en' }) }))
 
 const ic = (over: Partial<ApplicantDocument> = {}) =>
   ({ id: 21, doc_type: 'ic', filename: 'ic2.jpg', size: 1000, chips: [], ...over }) as unknown as ApplicantDocument
@@ -47,6 +47,13 @@ describe('SupportingDocChip: the doc-assist verdict wins', () => {
     const p = pill(container)!
     expect(p.textContent).toBe(t(`scholarship.docs.assist.${v}`))
     expect(p.className).toContain('bg-ground-50')
+  })
+
+  it('a verdict the chip does not list (incomplete) goes amber, with its own words', () => {
+    const { container } = draw(ic({ vision_fields: { student_verdict: 'incomplete' as 'ok' } }))
+    const p = pill(container)!
+    expect(p.textContent).toContain(t('scholarship.docs.assist.incomplete'))
+    expect(p.className).toContain('bg-caution-50')
   })
 
   it('the verdict beats a conflicting name/address read', () => {

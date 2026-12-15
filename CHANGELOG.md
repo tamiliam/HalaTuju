@@ -10,8 +10,8 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 22 (2026-12-16, branch td/batch-22, not live; tests and docs only, no product source changed)
 
-- TD-065 (part, stays open): new jest tests for the SupportingDocChip verdict branch (`components/ScholarshipDocuments/__tests__/supportingDocChip.verdict.test.tsx`) and the DocumentHelpCoach render states and fetch effect (`components/DocumentHelpCoach.states.test.tsx`); surfaces (7) and (11) covered. Only surface (18), the browser click test tracked in TD-070, is not covered, so the entry is not closed. Fail proof: a wrong chip colour and a wrong language each failed their tests, then were restored.
-- Docs: new TD-NEW-help-coach-no-token-shimmer (Low): the coach shows its shimmer for ever with no token. Found, not fixed, not locked in.
+- TD-065 (part, stays open): new jest tests for the SupportingDocChip verdict branch (`components/ScholarshipDocuments/__tests__/supportingDocChip.verdict.test.tsx`) and the DocumentHelpCoach render states and fetch effect (`components/DocumentHelpCoach.states.test.tsx`); surfaces (7) and (11) covered. Only surface (18), the browser click test of the pool grid, is not covered (the TD-070 entry does not name it), so the entry stays open in TD-065. Fail proof: a wrong chip colour and a wrong language each failed their tests, then were restored.
+- Docs: new TD-NEW-help-coach-no-token-shimmer (Low): latent, the coach would show its shimmer for ever with no token; no real caller passes one. Found, not fixed, not locked in.
 
 ### Batch 21 (2026-12-16, branch td/batch-21, not live; tests and docs only, no product source changed)
 

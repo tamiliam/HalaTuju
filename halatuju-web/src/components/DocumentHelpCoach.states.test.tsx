@@ -83,11 +83,28 @@ describe('DocumentHelpCoach: the fetch effect', () => {
   it('asks again for another language (the cache is per language)', async () => {
     const d = doc()
     mockApi.getDocumentHelp.mockResolvedValue(served({ source: 'ai', message: 'English advice.', verdict: 'wrong_doc' }))
-    mount(d, { lang: 'en' }).unmount()
-    await waitFor(() => expect(mockApi.getDocumentHelp).toHaveBeenCalledTimes(1))
+    const first = mount(d, { lang: 'en' })
+    await screen.findByText('English advice.')
+    // the English advice has landed and is stored under the English key
+    expect(window.localStorage.getItem(`halatuju_doc_help_${d.id}_${helpSignal(d)}|en`)).not.toBeNull()
+    first.unmount()
+    expect(mockApi.getDocumentHelp).toHaveBeenCalledTimes(1)
+    mockApi.getDocumentHelp.mockResolvedValue(served({ source: 'ai', message: 'Tamil advice.', verdict: 'wrong_doc' }))
     mount(d, { lang: 'ta' })
-    await waitFor(() => expect(mockApi.getDocumentHelp).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('Tamil advice.')).toBeTruthy()
+    expect(mockApi.getDocumentHelp).toHaveBeenCalledTimes(2)
     expect(mockApi.getDocumentHelp).toHaveBeenLastCalledWith(d.id, 'ta', { token: 'tok' })
+  })
+
+  it('advice stored for English only is never shown for another language', async () => {
+    const d = doc()
+    window.localStorage.setItem(`halatuju_doc_help_${d.id}_${helpSignal(d)}|en`,
+      JSON.stringify({ source: 'ai', message: 'Stored English.', verdict: 'wrong_doc' }))
+    mockApi.getDocumentHelp.mockResolvedValue(served({ source: 'ai', message: 'Fresh Tamil.', verdict: 'wrong_doc' }))
+    mount(d, { lang: 'ta' })
+    expect(await screen.findByText('Fresh Tamil.')).toBeTruthy()
+    expect(screen.queryByText('Stored English.')).toBeNull()
+    expect(mockApi.getDocumentHelp).toHaveBeenCalledWith(d.id, 'ta', { token: 'tok' })
   })
 
   it('a reply that lands after the card is gone is dropped, not stored', async () => {
