@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file.
 - TD-1090 (part): the mobile-check warm-up prints one line per page and language (`warm ms 7/38 /about 12 s`); pure `warmLine` in `mobile-check/targets.ts`, test in `mobileCheckGuards.test.ts`. No change to waits or timeouts; the quiet-network retry stays open in the entry.
 - TD-450: the full mobile-check ran (824 of 839 passed; the 15 time-outs passed on re-run). Entry stays open: part 1 (Escape stack) and two halves of part 5 remain. `baseline.json` unchanged.
 - TD-1016: read, not closed. The guard is a hand-kept list; the entry now says what is left (a scan test, copying the pattern of `test_role_is_display_only.py`, which scans reads not writes).
-- TD-065: re-checked surface by surface against the original entry and re-scoped, not closed. Uncovered: interview Save draft, the gap-spotter, the DocumentHelpCoach render, the sponsor portal state gates and the sponsor register/complete-details form. Removed: the Phase-D Refine button. The rest has tests (listed in the entry). New register entry TD-NEW-view-closed-gaps-key-hollow.
+- TD-065: re-checked surface by surface against the original entry and re-scoped, not closed. Uncovered: the student's Confirm & submit, interview Save draft, the gap-spotter, the SupportingDocChip verdict branch, the DocumentHelpCoach render, the sponsor portal state gates and the sponsor register/complete-details form. Removed: the Phase-D Refine button and the Anonymous profile card. The rest has tests (listed in the entry). New register entry TD-NEW-view-closed-gaps-key-hollow.
 
 ### Batch 18 (2026-12-15, branch td/batch-18, not live)
 
