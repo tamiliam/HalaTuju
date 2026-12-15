@@ -51,7 +51,8 @@ Example for the MyKad back:
 
 ## Phases
 
-The project is in a freeze until v3.2.0 (about 21 Dec 2026). G1 starts after v3.2.0, unless the owner picks the hotfix below.
+The project is in a freeze until v3.2.0 (about 21 Dec 2026). G1 starts after v3.2.0.
+No hotfix for the MyKad back-of-card bug: it is fixed in G1 (owner "1b", 16 Dec 2026).
 
 ### G0: facts and slot cards (no code)
 
