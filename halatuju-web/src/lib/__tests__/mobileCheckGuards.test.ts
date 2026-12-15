@@ -2,7 +2,7 @@
  * TD-450 part b: the pure checks behind `npm run mobile-check` that decide whether a cell landed on the
  * page it asked for, and whether the baseline still matches the targets. No browser needed.
  */
-import { currentCellKeys, errorShellProblem, landedProblem, selectTargets, staleBaselineKeys, type Target } from '../../../mobile-check/targets'
+import { currentCellKeys, errorShellProblem, landedProblem, selectTargets, staleBaselineKeys, warmLine, type Target } from '../../../mobile-check/targets'
 import { DEV_ENV_FILES, dummySupabaseEnv } from '../../../mobile-check/supabaseEnv'
 
 const target = { url: 'http://localhost:3100/login?next=/x', finalPath: '/' }
@@ -113,5 +113,16 @@ describe('errorShellProblem (TD-450 batch 18)', () => {
 
   it('says so when no page error was captured', () => {
     expect(errorShellProblem('__next_error__', 'http://localhost:3100/about')).toMatch(/No page error was captured/)
+  })
+})
+
+describe('warmLine', () => {
+  it('names the language, the position, the path and the seconds', () => {
+    expect(warmLine('ms', 7, 38, '/about', 12_400)).toBe('warm ms 7/38 /about 12 s')
+  })
+
+  it('rounds to whole seconds', () => {
+    expect(warmLine('en', 1, 2, '/', 499)).toBe('warm en 1/2 / 0 s')
+    expect(warmLine('ta', 2, 2, '/x', 1_500)).toBe('warm ta 2/2 /x 2 s')
   })
 })

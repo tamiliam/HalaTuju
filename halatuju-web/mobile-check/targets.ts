@@ -305,3 +305,8 @@ export function publicTargets(): Target[] {
 export function sandboxTargets(): Target[] {
   return limited().filter((t) => t.kind === 'sandbox')
 }
+
+/** TD-1090: one progress line per page and language of the warm-up, so a hung run looks different from a slow one. */
+export function warmLine(locale: Locale, index: number, total: number, pathName: string, ms: number): string {
+  return `warm ${locale} ${index}/${total} ${pathName} ${Math.round(ms / 1000)} s`
+}

@@ -21,7 +21,7 @@
  */
 import { chromium, type Browser } from '@playwright/test'
 import {
-  BASE, errorShellProblem, EXPECTED_LANG, isLocal, LOCALE_KEY, LOCALES, publicTargets, PUBLIC_BASE, sandboxTargets,
+  BASE, errorShellProblem, EXPECTED_LANG, isLocal, LOCALE_KEY, LOCALES, publicTargets, PUBLIC_BASE, sandboxTargets, warmLine,
   type Locale,
 } from './targets'
 
@@ -46,6 +46,7 @@ async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise
   }
   let problem: string | null = null
   for (const [index, url] of urls.entries()) {
+    const pageStarted = Date.now()
     try {
       const navigation = page.goto(url, { waitUntil: 'load', timeout: 180_000 })
       // Cleared before the new document can report anything; a late error from the previous document
@@ -67,6 +68,8 @@ async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise
     } catch {
       // The measured visit reports a page that will not load; warming it is best effort.
     }
+    // TD-1090: one line per page and language, so a hung run no longer looks like a working one.
+    console.log(warmLine(locale, index + 1, urls.length, new URL(url).pathname, Date.now() - pageStarted))
     // TD-450 batch 18: a page that fell to Next's error shell (a client crash, e.g. no Supabase env)
     // cannot be measured and would only fail every cell 30 s later. Stop here, with the reason.
     // (A timeout above lands here too: the error shell has no lang, so the ms/ta wait never ends.)
