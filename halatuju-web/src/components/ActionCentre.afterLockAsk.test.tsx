@@ -43,7 +43,7 @@ async function page() {
   render(<ActionCentre token="tkn" studentName="Aina" applicationId={7} formLocked />)
   await screen.findByText('scholarship.actionCentre.toDo')
 }
-const input = () => screen.queryByText('scholarship.actionCentre.upload')?.closest('label')?.querySelector('input[type=file]') as HTMLInputElement | null
+const input = () => (screen.queryByText('scholarship.actionCentre.upload')?.closest('label')?.querySelector('input[type=file]') ?? null) as HTMLInputElement | null
 async function pick() {
   const el = input()!
   await act(async () => { fireEvent.change(el, { target: { files: [new File(['x'], 'ic.jpg', { type: 'image/jpeg' })] } }) })

@@ -498,8 +498,11 @@ export interface DocumentLimits {
 
 /** H5: the documents stage lock, served with the list. `locked` once the interview has concluded;
  *  `open_doc_types` are the few types still asked for after that (bank statement, funded semester
- *  results, late higher results). drift-test: apps/scholarship/tests/test_documents_stage_lock.py */
-export interface DocumentLock { locked: boolean; open_doc_types: string[] }
+ *  results, late higher results); `open_asks` are the single papers we asked for (type + person). drift-test: apps/scholarship/tests/test_documents_stage_lock.py */
+export interface DocumentLock { locked: boolean; open_doc_types: string[]; open_asks?: OpenAsk[] }
+/** A paper we asked for that may still be uploaded after the lock: that type, for that person (the server's
+ *  `open_asks`; `household_member` is '' for the student's own paper). */
+export interface OpenAsk { doc_type: string; household_member: string; code: string }
 
 export async function listDocuments(
   options?: ApiOptions,

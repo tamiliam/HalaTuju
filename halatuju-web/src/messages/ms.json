@@ -11202,6 +11202,7 @@
       },
       "lockedTitle": "Beberapa perkara yang kami perlukan daripada anda, {name}",
       "lockedIntro": "Kami sedang menyemak permohonan anda dan memerlukan sedikit maklumat tambahan. Sila jawab setiap perkara di bawah — ia hanya mengambil beberapa minit.",
+      "lockedAskOpen": "Temu duga telah bermula, tetapi anda masih boleh menghantar dokumen ini. Muat naik di sini.",
       "awaitTitle": "Semuanya sudah lengkap",
       "awaitBody": "Permohonan anda telah lengkap dan sedang disemak oleh pasukan kami. Tiada apa-apa lagi yang perlu anda lakukan buat masa ini — kami akan menghubungi anda melalui e-mel. Sila semak {email} (termasuk folder spam) dari semasa ke semasa."
     }
