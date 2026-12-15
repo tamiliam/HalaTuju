@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.scholarship import refile_lock
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.refile_lock import stamped
-from apps.scholarship.resolution import resolve_doc_items_for_upload
+from apps.scholarship.resolution import doc_match_verdict, resolve_doc_items_for_upload
 from apps.scholarship.tests.factories import create_document
 from apps.scholarship.tests.test_after_lock_money import AFTER, Base, slip
 from apps.scholarship.tests.test_ask_open_no_refiling import FATHER, FATHER_NRIC
@@ -62,6 +62,39 @@ class SettleOnlyWhenLive(Base):
         self.assertIsNotNone(doc.superseded_at)
         ask.refresh_from_db()
         self.assertEqual((answer['match_verdict'], ask.status), ('ok', 'open'))
+
+    def test_a_stamp_acts_only_while_the_case_is_locked(self):
+        """Lead ruling (15 Dec, Q1): a stamp acts only while the case is locked. Once the case is unlocked (a
+        reopened decision) every reader falls back to the base rules, for the same stamped held paper."""
+        from apps.scholarship import promotion
+        from apps.scholarship.models import ScholarshipApplication
+        from apps.scholarship.upload_read import _newer_upload_decided, answer_for
+        from apps.scholarship.views.document_attempts import _our_side_failed
+        app, _client = self._household(AFTER)
+        ask = self._ask(app, 'salary_slip', 'father')
+        older = create_document(app, 'salary_slip', household_member='father', storage_path='test/staged/older',
+                                content_type='image/jpeg', vision_fields=slip(FATHER, FATHER_NRIC),
+                                vision_run_at=timezone.now(), vision_fields_run_at=timezone.now(),
+                                request_code='officer_1', superseded_at=timezone.now())
+        doc = self._staged(app, 'pending', False)                    # a newer held paper, our side owes its read
+
+        def readers():
+            doc.refresh_from_db()
+            return {'stamped': stamped(doc) is not None, 'held': refile_lock.held(doc),
+                    'verdict': doc_match_verdict(doc), 'promote': promotion.should_promote(doc, None, usable=True),
+                    'newer_decided': _newer_upload_decided(older), 'ours': _our_side_failed(doc),
+                    'kept_previous': answer_for(doc)['kept_previous']}
+
+        self.assertEqual(readers(), {'stamped': True, 'held': True, 'verdict': 'pending', 'promote': False,
+                                     'newer_decided': False, 'ours': True, 'kept_previous': False})
+        ScholarshipApplication.objects.filter(pk=app.pk).update(decision_reopened_at=timezone.now())
+        self.assertFalse(refile_lock.closed(doc))
+        self.assertEqual(readers(), {'stamped': False, 'held': False, 'verdict': 'ok', 'promote': True,
+                                     'newer_decided': True, 'ours': False, 'kept_previous': True})
+        with patch(SUPERSEDE):
+            self.assertEqual(resolve_doc_items_for_upload(ScholarshipApplication.objects.get(pk=app.pk), doc), 'ok')
+        ask.refresh_from_db()
+        self.assertEqual(ask.status, 'resolved')                    # base: an 'ok' paper settles its ask
 
     def test_a_live_ok_paper_settles_the_ask(self):
         app, client = self._household(AFTER)

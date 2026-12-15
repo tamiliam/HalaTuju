@@ -7,7 +7,7 @@ replace a good live paper nobody asked about. So the paper stays as it was sent.
 person's live card, the roster and the profile, and ``stamp`` stores the answer ``{live, verdict, type, read_at}``
 in its ``read_plan``: ``promotion.should_promote`` reads ``live`` and ``resolution.doc_match_verdict`` reads
 ``verdict``. A paper the reader read as another type keeps that type in ``READ_AS`` and is held as a mismatch.
-No stamp, or one a later read or re-file outdated, leaves the base code to decide.
+No stamp, one a later read or re-file outdated, or a case no longer locked leaves the base code to decide.
 
 A paper sent with NO person may still be given one when it is an STR: an STR may be asked for without naming
 anybody (`open_asks._ONE_PERSON_TYPES`), so writing the recipient's name on it is not a move.
@@ -467,12 +467,15 @@ def stamp(doc):
 
 def stamped(doc):
     """The stored answer ``{live, verdict, type, read_at}``, only while it still belongs to the row: its type and
-    its read time are the row's own. Else None (no stamp, or a later Re-run or re-file): the base code decides."""
+    its read time are the row's own, and the case is locked NOW (lead ruling, 15 Dec: a case unlocked again, a
+    reopened decision, falls back to the base rules in every reader). Else None (no stamp, a later Re-run or
+    re-file, or no lock): the base code decides. Every reader asks here or in ``held``. The lock is asked last, and
+    only of a stamp that still belongs to the row: it reads the database."""
     plan = getattr(doc, 'read_plan', None)
     answer = plan.get(AFTER_LOCK) if isinstance(plan, dict) else None
     if not isinstance(answer, dict) or answer.get('type') != doc.doc_type or not _same_read(answer.get('read_at'), doc):
         return None
-    return answer
+    return answer if closed(doc) else None
 
 
 def held(doc):
