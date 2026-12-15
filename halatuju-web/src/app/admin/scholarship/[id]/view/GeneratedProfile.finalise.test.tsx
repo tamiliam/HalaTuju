@@ -52,3 +52,20 @@ it('nothing queued (or an older API that sends no state): no note at all', () =>
     unmount()
   }
 })
+
+// TD-587: on a published profile, staff are told when sponsors see different text.
+describe('sponsors see older text (TD-587)', () => {
+  const PUB = { final_markdown: 'Newer final text.', current_markdown: 'Draft.', anon_published: true }
+  it('published text differs from the final text: the note shows', () => {
+    renderCard(buildSponsorProfile({ ...PUB, anon_markdown: 'Older published text.' }))
+    expect(screen.getByText('admin.scholarship.profileSponsorsSeeOlder')).toBeTruthy()
+  })
+  it('published text is the same (spacing aside): no note', () => {
+    renderCard(buildSponsorProfile({ ...PUB, anon_markdown: '  Newer final text.\n' }))
+    expect(screen.queryByText('admin.scholarship.profileSponsorsSeeOlder')).toBeNull()
+  })
+  it('not published: no note', () => {
+    renderCard(buildSponsorProfile({ ...PUB, anon_published: false, anon_markdown: 'Something else.' }))
+    expect(screen.queryByText('admin.scholarship.profileSponsorsSeeOlder')).toBeNull()
+  })
+})

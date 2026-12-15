@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 16 (2026-12-15, branch td/batch-16, not live)
 
 - TD-608: a dropped connection on an admin write (`adminMutate`) now reads "No answer came back. The change may already be saved. Reload the page and check before pressing again." in every admin screen that prints the error; HTTP error answers unchanged; `adminFetchStatus.test.ts` updated.
+- TD-587: the admin cockpit profile card shows a note when sponsors see published text that differs from the final text (`admin.scholarship.profileSponsorsSeeOlder`, en/ms/ta); display only.
 
 ### Batch 15 (2026-12-15, branch td/batch-15, not live)
 

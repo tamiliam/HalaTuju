@@ -9155,9 +9155,11 @@ sends none). Closes when (1) and (2) are done and (3) is ruled. *(A · S)*
 
 **Raised 2026-11-10 by the A3.4 golden work (pre-existing, NOT fixed).** `help_verdict._help_income_proof` (~154) returns `_FALLS_THROUGH` when it finds no member (an untagged salary slip or EPF, or an STR on a non-STR route), and the picker then runs `_help_other_document`. That check's soft full-text rule turns a `vision_name_match` of `not_found` into `name_mismatch`, the "your name isn't on this" note, which the block's own comment says is wrong for an earner's document (it is in a parent's name). Golden `h47_payslip_no_member` pins the fall-through on its doc-assist path. **Fix:** return `''` (or an "ask which family member this belongs to" note) instead of falling through, with the owner's yes. *(A · S)*
 
-### [TD-587] On a published profile the finalise worker moves final_markdown only, so staff can read text sponsors do not see - low
+### [TD-587] On a published profile the finalise worker moves final_markdown only, so staff can read text sponsors do not see - low - FIXED (2026-12-15)
 
 **Raised 2026-11-07 by the A2.1 re-review (not fixed).** On a profile that is already published (`anon_published`), `profile_finalise.py` (~160) writes the new text to `final_markdown` only and leaves `anon_markdown` (what sponsors read) as it was, by design. But `GeneratedProfile.tsx` shows `final_markdown || current_markdown`, so staff read the new text while sponsors still see the old one, with nothing on the card saying so. **Fix:** a one-line note on the card when `anon_published` is true and `anon_markdown` differs from `final_markdown` (en / ms / ta). *(A · S)*
+
+**Fixed 2026-12-15 (batch 16).** `GeneratedProfile.tsx:63-70` shows a caution note (`admin.scholarship.profileSponsorsSeeOlder`) when `anon_published` is true and `anon_markdown` differs from `final_markdown` (trimmed). Display only, no API change. Tests: `GeneratedProfile.finalise.test.tsx` (different text: note; same text: none; not published: none). ms/ta are first drafts for the owner to review.
 
 ### [TD-588] A re-record without finalise clears a pending profile but leaves an old failed state on the card - low
 
