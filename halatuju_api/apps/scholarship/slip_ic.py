@@ -1,0 +1,64 @@
+"""TD-1044: the student's IC number printed on an SPM results slip or an STPM results page.
+
+`pick_slip_ic` reads the page's lines (the parser's grouped rows, or OCR text split into lines) and
+picks the ONE IC number the page prints, or nothing:
+
+- An IC-shaped number is 12 digits, written ``xxxxxx-xx-xxxx`` or as one run (no digit either side).
+  The same 12 digits written twice (with and without dashes, or on two lines) count as one number.
+- Its first six digits must be a real date (YYMMDD, born in the 1900s or the 2000s); a number that is
+  not is no IC and is ignored.
+- No number: no pick. Two or more different numbers: no pick either, even when one is labelled (the
+  page may carry another person's IC; the reader never guesses which one is the student's).
+- Exactly one number: picked. Its source is ``'label'`` when it sits on, or on a line next to, a line
+  naming the IC ("PENGENALAN DIRI" or "KAD PENGENALAN", any case); otherwise ``'only'``.
+
+The pick is returned as ``xxxxxx-xx-xxxx``. This module never logs: an IC number is personal data.
+"""
+
+import datetime
+import re
+
+#: Version of this reader, stamped on the reads it took part in (``vision_fields['slip_ic_reader']``).
+SLIP_IC_READER_VERSION = 'slip_ic 1.0.0'
+
+#: 12 digits as 6-2-4 with a dash (spaces allowed round it) between the groups, or one 12-digit run.
+_IC_RE = re.compile(r'(?<!\d)(\d{6})(?:\s*[-–]\s*)?(\d{2})(?:\s*[-–]\s*)?(\d{4})(?!\d)')
+_LABEL_RE = re.compile(r'PENGENALAN\s+DIRI|KAD\s+PENGENALAN', re.IGNORECASE)
+
+
+def _real_birth_date(yymmdd):
+    """True when ``yymmdd`` is a real date in the 1900s or the 2000s (29 Feb counts in a leap year of either)."""
+    yy, mm, dd = int(yymmdd[:2]), int(yymmdd[2:4]), int(yymmdd[4:6])
+    for century in (1900, 2000):
+        try:
+            datetime.date(century + yy, mm, dd)
+            return True
+        except ValueError:
+            continue
+    return False
+
+
+def _ics_on(line):
+    """The IC numbers on one line, as 12-digit strings (real birth dates only)."""
+    out = []
+    for m in _IC_RE.finditer(line):
+        digits = ''.join(m.groups())
+        if _real_birth_date(digits[:6]):
+            out.append(digits)
+    return out
+
+
+def pick_slip_ic(lines):
+    """``(nric, source)``: the one IC number ``lines`` print, as ``xxxxxx-xx-xxxx``, with its source
+    (``'label'`` or ``'only'``); ``('', '')`` when the page prints none, or more than one."""
+    rows = [str(ln or '') for ln in (lines or [])]
+    seen = {}                                   # digits -> the line numbers it sits on
+    for i, line in enumerate(rows):
+        for digits in _ics_on(line):
+            seen.setdefault(digits, []).append(i)
+    if len(seen) != 1:
+        return '', ''
+    (digits, at), = seen.items()
+    labelled = {i for i, line in enumerate(rows) if _LABEL_RE.search(line)}
+    near = any(j in labelled for i in at for j in (i - 1, i, i + 1))
+    return f'{digits[:6]}-{digits[6:8]}-{digits[8:]}', ('label' if near else 'only')
