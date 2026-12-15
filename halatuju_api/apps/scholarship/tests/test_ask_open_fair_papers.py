@@ -42,20 +42,24 @@ class TestEpfWithAMisreadNumber(FairBase):
         self.assertFiledAsHisEpf(doc)
 
     def test_one_digit_off_does_not_replace_his_clean_one(self):
+        # 2b-2 ruling R4 (design A "Fits means live, with no ranking", person row 4): his name, one digit off, fits and replaces.
         doc, _, _, live = self._send_his(_epf(FATHER, FATHER_ONE_DIGIT_OFF), _epf(FATHER, FATHER_NRIC, share=''))
-        self.assertFiledAsHisEpf(doc, live=False)
-        self.assertLive(live)
+        self.assertFiledAsHisEpf(doc)
+        self.assertEqual(ApplicantDocument.objects.get(pk=live.pk).superseded_by_id, doc.id)
 
     def test_every_other_clash_is_still_held(self):
         for label, vf in (
                 ('another name, number off', _epf(STRANGER, FATHER_ONE_DIGIT_OFF)),
-                ('another name, his number', _epf(STRANGER, FATHER_NRIC)),
                 ('no name, number off', _epf('', FATHER_ONE_DIGIT_OFF)),
                 ('his name, the mothers number', _epf(FATHER, MOTHER_NRIC)),
                 ('a stamped sample', _judged(_epf(FATHER, FATHER_ONE_DIGIT_OFF), 'suspect', sample=True))):
             with self.subTest(label):
                 doc, answer, ask, _ = self._send_his(vf)
                 self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+        with self.subTest('another name, his number'):
+            # 2b-2 lead ruling 1 (row 2, row 1 first): his card's exact number fits when the name fully matches no family member.
+            doc, answer, ask, _ = self._send_his(_epf(STRANGER, FATHER_NRIC))
+            self.assertMovedAndSettled(doc.application, doc, answer, ask)
 
 
 class TestKwspPaperForThePensionAsk(FairBase):

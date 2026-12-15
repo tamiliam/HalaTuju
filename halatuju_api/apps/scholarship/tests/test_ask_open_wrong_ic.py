@@ -101,13 +101,15 @@ class TestTheNewIcAfterTheLock(walk._Walk):
 
     def test_no_name_held_is_no_clash(self):
         self._app(mother_name='')
-        self.assertEqual(self._result(STRANGER), REPLACED)
+        # 2b-2 ruling R4 (design A, person row 9): another name and another number than her live card is held.
+        self.assertEqual(self._result(STRANGER), HELD)
 
     def test_an_empty_place_is_as_today(self):
         self.assertEqual(self._result(walk.HERS, good=None), REPLACED)
 
     def test_an_empty_place_takes_a_card_google_could_not_read_as_today(self):
-        self.assertEqual(self._result(GOOGLE_DOWN, good=None), REPLACED)
+        # 2b-2 ruling R4 (design A "By type: An empty slot changes nothing", pending row): unread is held, the ask stays open.
+        self.assertEqual(self._result(GOOGLE_DOWN, good=None), ([], 'open'))
 
     def test_a_foreign_parent_without_numbers_is_as_today(self):
         self.assertEqual(self._result(NO_NUMBER, NO_NUMBER), REPLACED)

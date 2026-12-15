@@ -213,6 +213,17 @@ def fits_person(doc, member, name, number):
     return level(c_name) == 'match' and not number and not c_number                     # 8, else 9
 
 
+def number_fits(doc, name, number):
+    """Lead ruling 1 alone: ``number`` is exactly the number on the live card of the paper's person and ``name``
+    fully matches no other family member (row 2, row 1 first). The moved-EPF check
+    (``upload_read._another_persons``) asks it, so it and ``fits_person`` answer as one rule."""
+    from .vision import nric_match
+    member = _member(doc)
+    card = _card_of(doc.application, member)
+    return (doc.doc_type in _NUMBER_IS_ENOUGH and card is not None
+            and nric_match(number or '', card.vision_nric or '') and fits_person(doc, member, name, number))
+
+
 def _person(doc, name, number):
     return (True, 'ok') if fits_person(doc, _member(doc), name, number) else (False, 'mismatch')
 

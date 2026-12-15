@@ -94,11 +94,16 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
 
 def _another_persons(app, doc):
     """The read says this EPF is another family member's (the tag guard) or a stranger's (a person clash). A number
-    that is off under the person's own name is a misread, not another person; a stamped sample is nobody's."""
+    that is off under the person's own name is a misread, not another person; a stamped sample is nobody's. The
+    exact number of the person's live card, under a name that fully matches no other member, is that person's
+    (lead ruling 1, ``refile_lock.number_fits``)."""
     from .genuineness.sample_stamp import is_sample_flagged
+    from .income_engine import _doc_fields
     from .resolution import doc_match_verdict
+    f = _doc_fields(doc)
     return bool(_tag_guard_member(app, doc)) or doc_match_verdict(doc) == 'mismatch' and (
-        is_sample_flagged(doc) or refile_lock.person_clash(doc) != 'number')
+        is_sample_flagged(doc) or refile_lock.person_clash(doc) != 'number'
+        and not refile_lock.number_fits(doc, f.get('name'), f.get('nric')))
 
 
 def _against_the_live_epf(doc):
