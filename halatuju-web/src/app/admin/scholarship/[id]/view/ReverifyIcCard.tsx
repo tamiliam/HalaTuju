@@ -16,10 +16,7 @@ import type { AdminScholarshipDetail } from '@/lib/admin-api'
 import { verifyAcceptApplication } from '@/lib/admin-api'
 
 import type { T } from './shared'
-import { needsIcReverify } from './LazyReverifyIcCard'
-
-// The condition lives in the lazy wrapper (the cockpit tests it without loading this chunk).
-export { needsIcReverify }
+import { needsIcReverify } from './needsIcReverify'
 
 export function ReverifyIcCard({ app, t, token, busy, canQc, onDone }: {
   app: AdminScholarshipDetail

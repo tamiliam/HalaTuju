@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 14 (2026-12-15, branch td/batch-14, not live)
 
 - TD-1093: removed the dead `points` fields from `CardNoteFound` and `CardNote` (`lib/api/cardNotes.ts`); type-only, the API is untouched; typed test fixtures lost the key.
+- TD-882: `needsIcReverify` moved into `view/needsIcReverify.ts`, so the Re-verify IC card no longer imports its lazy wrapper (the import loop is gone; rule and chunk unchanged; new test pins it).
 
 ### Batch 13 (2026-12-15, branch td/batch-13, not live)
 

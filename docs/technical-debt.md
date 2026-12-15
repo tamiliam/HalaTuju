@@ -10916,9 +10916,11 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Raised 2026-12-02 (income-train seam fix 52e1fdc7a, its narrow review).** Logged, not scheduled, unassigned. Three tests were already red at income-train head 7cc700c71, before the merge of live c5f17f85c: the A37 serializer pin (S2 added `weight`, 14bb81cd4), the Action Centre emitter guard (S1 step 0 moved the ask catalogue, 85493def9) and the ms/ta decline-reasons equality test (S1b r1, c277f57b2). So those sprints closed on targeted tests only. The seam fix made them green. **Fix (process):** an income sprint does not close until the full API suite and the web jest run are green on its head.
 
-### [TD-882] Circular import between the Re-verify IC card and its lazy wrapper; route at 0.013 kB headroom - low
+### [TD-882] Circular import between the Re-verify IC card and its lazy wrapper; route at 0.013 kB headroom - low - FIXED (2026-12-15)
 
 **Raised 2026-12-02 (income-train seam fix 52e1fdc7a, its narrow review).** Logged, not scheduled, unassigned. `ReverifyIcCard.tsx` (line ~19) imports `needsIcReverify` back from `LazyReverifyIcCard.tsx`, which imports the card. Harmless today (the wrapper is in the page's main bundle), but a loop. **Fix:** move `needsIcReverify` into a small file of its own. Also: `/admin/scholarship/[id]` first-load JS is 249.987 kB against the 250 kB ceiling (0.013 kB headroom), so the next small addition to that page goes over. No budget or ledger change, ever: the next change there must make the route lighter.
+
+**Fixed 2026-12-15 (batch 14), the loop only.** `needsIcReverify` (logic unchanged, byte for byte) moved out of `view/LazyReverifyIcCard.tsx` (was :20) into the new `view/needsIcReverify.ts`. `ReverifyIcCard.tsx` (was :19, with the :22 re-export) now imports it from there; `view.tsx:61-62` imports `LazyReverifyIcCard` from the wrapper and `needsIcReverify` from the new file; `ReverifyIcCard.test.tsx:8-9` imports it from the new file. The wrapper still holds its literal `import('./ReverifyIcCard')` (chunk name unchanged) and no longer imports anything but `lazySource`. `view.reverifyLazy.test.tsx` pin updated to the new path and a new case fails if the card imports the wrapper or the condition file imports either. **Not done:** the headroom note (first-load 249.987 kB against 250): the bundle gate is run by a separate helper; no budget or ledger change.
 
 ### [TD-INCOME-S1B] "I don't have this" on every document ask: what Sprint 1b leaves open - low
 
