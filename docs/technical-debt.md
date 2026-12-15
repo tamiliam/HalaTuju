@@ -11684,9 +11684,11 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 2026-12-07 (family list, plan item D7; the owner chose "leave it").** `halatuju_api/apps/scholarship/profile_prompts.py` (about lines 161 and 163) and `profile_inputs.py` (about lines 98-99) stay on the legacy sibling count. They do not read the new sibling split (school, college now, finished, moved out). *(Misc lane, family list)*
 
-### [TD-929] Route switch Cancel and Confirm are 40 px, minimum is 44 - low
+### [TD-929] Route switch Cancel and Confirm are 40 px, minimum is 44 - low - FIXED (2026-12-15)
 
 **Raised 2026-12-07 (family list, P4 review; not fixed).** `halatuju-web/src/components/IncomeRouteSwitch.tsx`: the Cancel and Confirm buttons are 40 px tall; the tap-target minimum is 44 px. This is an old problem and not urgent. Deliberately not changed in the family build. *(Misc lane, family list)*
+
+**Fixed 2026-12-15 (batch 12).** `IncomeRouteSwitch.tsx:163` (Cancel) and `:171` (Confirm) now carry `min-h-11` (2.75rem = 44 px), the repo's own class for 44 px targets (`admin/auth/callback/page.tsx:145`). Tap size only. Pinned by `IncomeRouteSwitch.tapSize.test.tsx`; `appMirrorDrift.test.ts` stays green. First load: the switch is not in the first load of `/scholarship/apply` or `/scholarship/application` (`application/page.tsx:12` -> `LazyActionCentre` -> dynamic `import()` of `ActionCentre` -> `LazyIncomeRouteSwitch` -> dynamic `import()` of `IncomeRouteSwitch`; `apply/page.tsx` imports neither).
 
 ### [TD-932] A student who empties the family list gets a general error with no reason - low
 

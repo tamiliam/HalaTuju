@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 12 (2026-12-15, branch td/batch-12, not live)
+
+- TD-929: the income-route switch Cancel and Confirm buttons now carry `min-h-11` (44 px); tap size only, no logic or word change; new test `IncomeRouteSwitch.tapSize.test.tsx`.
+
 ### fix: Meet booking re-checks the slot under the lock, cleans up a failed event, plain message (TD-532, 2026-12-15, branch td/batch-11, not live)
 
 - API: `book_slot` re-reads the slot under the row lock (`bad_slot` if it was withdrawn), a second click whose twin committed first writes nothing and drops its own Meet event, and any failure after the Meet call (refused, overtaken or a database error) deletes the new event or moves a moved one to the time the committed row holds (so a double-clicked reschedule leaves the invite at the winning time); the old event of a failed move is deleted only once the booking commits (`transaction.on_commit`) and only when a new event replaced it; a failing clean-up is logged and never hides the first error (new `interview_booking.py`; tests `test_interview_booking.py`).
