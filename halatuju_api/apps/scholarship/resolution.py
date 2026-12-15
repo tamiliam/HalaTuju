@@ -361,8 +361,11 @@ def doc_match_verdict(doc):
     from .genuineness.sample_stamp import is_sample_flagged
     if is_sample_flagged(doc):                       # H9: a stamped sample is never accepted
         return 'mismatch'
-    from .refile_lock import is_marked, why_ic_is_held
-    if is_marked(doc):                               # another person's paper or another type, sent after the lock
+    from .refile_lock import is_marked, stamped, why_ic_is_held
+    answer = stamped(doc)
+    if answer is not None:                           # after the lock: the read's own answer (``refile_lock.stamp``)
+        return answer['verdict']
+    if is_marked(doc):                             # another person's paper or another type, sent after the lock
         return 'mismatch'
     if dt == 'higher_results':                       # third route S3a (D13: a note never blocks)
         return _higher_match_verdict(doc)
