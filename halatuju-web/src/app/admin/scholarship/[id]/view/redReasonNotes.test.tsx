@@ -198,6 +198,30 @@ describe('review round 1', () => {
   })
 })
 
+describe('TD-1053: a refused birth certificate says so plainly (red only)', () => {
+  const REFUSED = "The system could not accept this as the student's birth certificate."
+  test.each(['not_birth_certificate', 'wrong_type', 'not_an_ic'])('a red birth-certificate Type %s', (reason) => {
+    expect(reasonKeyFor('birth_certificate', 'type', 'red', reason)).toBe('admin.scholarship.docsDrawer.reason.relBcRefused')
+    expect(t(reasonKeyFor('birth_certificate', 'type', 'red', reason) as string)).toBe(REFUSED)
+  })
+  test('the guardianship letter and the amber chip keep the old word', () => {
+    for (const reason of ['wrong_type', 'not_an_ic']) {
+      expect(reasonKeyFor('guardianship_letter', 'type', 'red', reason)).toBe('admin.scholarship.docsDrawer.reason.relNotBc')
+    }
+    expect(reasonKeyFor('birth_certificate', 'type', 'amber', 'not_birth_certificate')).toBe('admin.scholarship.docsDrawer.reason.relNotBc')
+  })
+  test('a name chip capped by the refused Type still says wrong document', () => {
+    expect(reasonKeyFor('birth_certificate', 'mother', 'red', 'not_birth_certificate')).toBe('admin.scholarship.docsDrawer.reason.acadCapped')
+  })
+  test('the Malay and Tamil words exist', () => {
+    for (const m of [ms, ta]) {
+      const words = (m as unknown as { admin: { scholarship: { docsDrawer: { reason: Record<string, string> } } } })
+        .admin.scholarship.docsDrawer.reason
+      expect(words.relBcRefused?.length).toBeGreaterThan(15)
+    }
+  })
+})
+
 describe('review round 2: a red mismatch under a broken results rule', () => {
   const RULE = "This result does not meet the gift's results rule."
   const cardRow = (key: string, reason: string) => ({ card_chips: { track: 'academic', missing: false, waiting: false,
