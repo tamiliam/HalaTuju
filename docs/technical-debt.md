@@ -12056,9 +12056,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-letter-asks-bank-statement-on-file.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** The wording of a support-letter request names a bank statement the student has already given. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
-### [TD-1093] Dead `points` fields in lib/api/cardNotes.ts - low
+### [TD-1093] Dead `points` fields in lib/api/cardNotes.ts - low - FIXED (2026-12-15)
 
 (Was TD-NEW-cardnotes-dead-points-fields.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** `halatuju-web/src/lib/api/cardNotes.ts` carries `points` fields nothing reads. **Fix:** delete them. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+**Fixed 2026-12-15 (batch 14).** Read in code: no non-test code reads a note's `.points` (grep over `halatuju-web/src`, `sandbox`, `scripts`; the other `points` hits are SVG paths, `ScoreReason.points`, `checklists.tsx:120` `chk.points` of a different type). Deleted `points?: number` (was `cardNotes.ts:18`, with its "Officers only" comment) and `points?: number | null` (was `cardNotes.ts:37`) from `CardNoteFound` and `CardNote`; the API still serves them. `AiCardNote` is an alias of `CardNote`, so the typed test fixtures that passed `points` (VerificationVerdict.test.tsx, VerificationVerdict.income.test.tsx, incomeNoAmountWords.test.tsx, disqualifier-drift.test.ts, incomeNoteYear.test.ts, verdictTileHigherResults.test.ts, `sandbox/fixtures/scholarship.ts`) lost the key; no test logic changed.
 
 ### [TD-1094] Top course choices are still shown after the course is settled - low
 

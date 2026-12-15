@@ -33,8 +33,8 @@ const row = (c: HTMLElement, f: string) => c.querySelector(`[data-testid="verdic
 const lines = (r: HTMLElement) => Array.from(r.querySelectorAll('p')).map((p) => p.textContent)
 
 const missing = (card: AiCardNote['card'], doc: string, track: string, points: number): AiCardNote => ({
-  card, band: 'unverifiable', points, waiting: false, blocks: true, blockCode: `${card}_unverifiable`,
-  found: [{ doc, track, chip: null, state: 'missing', reason: '', points }],
+  card, band: 'unverifiable', waiting: false, blocks: true, blockCode: `${card}_unverifiable`,
+  found: [{ doc, track, chip: null, state: 'missing', reason: '' }],
   rules: [], kind: 'needed', needed: [{ doc, action: 'upload' }],
 })
 
@@ -90,16 +90,16 @@ describe('mock v2, Case 2: some documents uploaded', () => {
   ]
   const notes: AiCardNote[] = [
     {
-      card: 'identity', band: 'unverifiable', points: 6, waiting: false, blocks: true, blockCode: 'identity_unverifiable',
+      card: 'identity', band: 'unverifiable', waiting: false, blocks: true, blockCode: 'identity_unverifiable',
       found: [
-        { doc: 'ic', track: 'ic', chip: 'name', state: 'red', reason: 'unreadable', points: 3 },
-        { doc: 'ic', track: 'ic', chip: 'ic_no', state: 'red', reason: 'unreadable', points: 3 },
+        { doc: 'ic', track: 'ic', chip: 'name', state: 'red', reason: 'unreadable' },
+        { doc: 'ic', track: 'ic', chip: 'ic_no', state: 'red', reason: 'unreadable' },
       ],
       rules: [], kind: 'needed', needed: [{ doc: 'ic', action: 'clearer' }],
     },
     {
-      card: 'pathway', band: 'ruleNotMet', points: 6, waiting: false, blocks: true, blockCode: 'pathway_rule_not_met',
-      found: [{ doc: 'offer_letter', track: 'offer', chip: 'pathway', state: 'red', reason: 'private', points: 6 }],
+      card: 'pathway', band: 'ruleNotMet', waiting: false, blocks: true, blockCode: 'pathway_rule_not_met',
+      found: [{ doc: 'offer_letter', track: 'offer', chip: 'pathway', state: 'red', reason: 'private' }],
       rules: ['pathway_offer_private'], kind: 'needed', needed: [{ doc: 'offer_letter', action: 'check' }],
     },
   ]
@@ -127,8 +127,8 @@ describe('mock v2, Case 2: some documents uploaded', () => {
   test('a card that does not block says what would make it Certain', () => {
     const v = [fact('academic', 'probable')]
     const n: AiCardNote = {
-      card: 'academic', band: 'probable', points: 3, waiting: false, blocks: false, blockCode: null,
-      found: [{ doc: 'higher_results', track: 'higher', chip: 'cgpa', state: 'amber', reason: '', points: 2 }],
+      card: 'academic', band: 'probable', waiting: false, blocks: false, blockCode: null,
+      found: [{ doc: 'higher_results', track: 'higher', chip: 'cgpa', state: 'amber', reason: '' }],
       rules: [], kind: 'toCertain', needed: [{ doc: 'higher_results', action: 'check' }],
     }
     const { container } = draw(v, [n])
@@ -143,10 +143,10 @@ describe('Waiting tile', () => {
   test('a card still being read is a grey Waiting tile, and its row says so', () => {
     const v = [fact('identity', 'unsure', { waiting: true })]
     const n: AiCardNote = {
-      card: 'identity', band: 'unsure', points: 4, waiting: true, blocks: false, blockCode: null,
-      found: [{ doc: 'ic', track: 'ic', chip: 'type', state: 'amber', reason: '', points: 2 },
-        { doc: 'ic', track: 'ic', chip: 'name', state: 'amber', reason: '', points: 1 },
-        { doc: 'ic', track: 'ic', chip: 'ic_no', state: 'amber', reason: '', points: 1 }],
+      card: 'identity', band: 'unsure', waiting: true, blocks: false, blockCode: null,
+      found: [{ doc: 'ic', track: 'ic', chip: 'type', state: 'amber', reason: '' },
+        { doc: 'ic', track: 'ic', chip: 'name', state: 'amber', reason: '' },
+        { doc: 'ic', track: 'ic', chip: 'ic_no', state: 'amber', reason: '' }],
       rules: [], kind: 'toCertain', needed: [{ doc: 'ic', action: 'check' }],
     }
     const { container } = draw(v, [n])
@@ -200,8 +200,8 @@ describe('review r1 B1: a card with no served note keeps today\'s subtitle and l
   const declined = [{ code: 'pathway_confirm', doc_type: 'offer_letter',
     params: { declined_reason: 'not_have', declined_list: 'general' } }]
   const identityNote: AiCardNote = {
-    card: 'identity', band: 'unsure', points: 3, waiting: false, blocks: false, blockCode: null,
-    found: [{ doc: 'ic', track: 'ic', chip: 'name', state: 'red', reason: 'unreadable', points: 3 }],
+    card: 'identity', band: 'unsure', waiting: false, blocks: false, blockCode: null,
+    found: [{ doc: 'ic', track: 'ic', chip: 'name', state: 'red', reason: 'unreadable' }],
     rules: [], kind: 'toCertain', needed: [{ doc: 'ic', action: 'clearer' }],
   }
   const legacyPathway = (c: HTMLElement) => {
@@ -239,7 +239,7 @@ describe('review r1 B1: a card with no served note keeps today\'s subtitle and l
 describe('review r1 N1: "The IC photo cannot be read" only when the whole IC is unreadable', () => {
   const v = [fact('identity', 'unverifiable')]
   const note = (chips: string[]): AiCardNote => ({
-    card: 'identity', band: 'unverifiable', points: 3 * chips.length, waiting: false, blocks: true, blockCode: 'identity_unverifiable',
+    card: 'identity', band: 'unverifiable', waiting: false, blocks: true, blockCode: 'identity_unverifiable',
     found: chips.map((chip) => ({ doc: 'ic', track: 'ic', chip, state: 'red' as const, reason: 'unreadable', points: 3 })),
     rules: [], kind: 'needed', needed: [{ doc: 'ic', action: 'clearer' }],
   })

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 14 (2026-12-15, branch td/batch-14, not live)
+
+- TD-1093: removed the dead `points` fields from `CardNoteFound` and `CardNote` (`lib/api/cardNotes.ts`); type-only, the API is untouched; typed test fixtures lost the key.
+
 ### Batch 13 (2026-12-15, branch td/batch-13, not live)
 
 - TD-932: a student whose save is refused because the family list is empty now sees `documentsTab.familyEmpty` (web-only detection: 400 on other_family_members and nothing parent or member in the form), not the generic error; the profile save toast is now the translated `scholarship.nextSteps.saveError`. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
