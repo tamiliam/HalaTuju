@@ -10697,6 +10697,8 @@ Sol's Malay and Tamil read. *(C - S)*
 
 *Checked 2026-12-14, left open: no pathwayStatusLabels test in the tree and no label key found in en.json.*
 
+*Re-checked 2026-12-16 (batch 23), re-scoped, left open.* The key `scholarship.docs.pathwayCheck.status.uncertain` is in NONE of `halatuju-web/src/messages/en.json`, `ms.json` or `ta.json`: under `scholarship.docs.pathwayCheck` each file holds only `declaredNote` (en.json:11010 onward; there is no `status` object at all). No file named `pathwayStatusLabels*` is tracked, and nothing in `halatuju-web/src` reads `pathwayCheck.status`. So the FIXED note below (chip-fu-web, 2026-12-01) does not hold in this tree. Missing: the key in en, ms and ta (the student wording needs the owner's review, so no key was added here) and a test that every pathway status has a label in all three languages. Tracked together with TD-1121, which carries the same fix.
+
 - **FIXED (2026-12-01, chip-fu-web)** added the key in en, ms and ta, plus pathwayStatusLabels.test.ts.
 
 **Raised 2026-11-29 (chip S2 review nit; existed before that branch).** The pathway check can carry the status uncertain, but en.json has no label for it, so the raw key could show. **Fix:** add the en key with ms and ta drafts, and a test that every pathway status has a label in all three languages. *(A-S)*
