@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_RENDER_BUSY
 from apps.scholarship.refile_lock import MOVED, READ_AS, stamped
+from apps.scholarship.resolution import doc_match_verdict
 from apps.scholarship.services import reprocess_unread_ic_documents
 from apps.scholarship.services.read_retry import service_error_documents
 from apps.scholarship.tests import test_after_lock_ic as ic
@@ -151,35 +152,57 @@ class PayslipHeldOnOurOutage(Base):
         slot and was held as a wrong paper."""
         for label, with_ask in (('no ask', False), ('the proof ask closed since', True)):
             with self.subTest(label):
-                app, client = self._household('interviewing')
-                ask = self._proof_ask(app) if with_ask else None
-                old = self._live(app, 'epf', 'father', _epf(FATHER, FATHER_NRIC), request_code='officer_3')
-                held, _ = self._send(app, client, 'salary_slip', 'father', '', DOWN, text=_EPF_TEXT)
-                doc = _fresh(held)
-                self.assertEqual((doc.doc_type, doc.superseded_by_id), ('epf', old.pk))
-                if ask is not None:
-                    type(ask).objects.filter(pk=ask.pk).update(status='resolved')
-                _lock_now(app)()
+                app, held, slip, old = self._moved_before_the_lock(with_ask, old_epf=True)
                 self.assertIn(held.pk, self._hourly({held.pk: _epf(FATHER, FATHER_NRIC)}))
                 self._sync(app)
                 doc = _fresh(held)
                 self.assertEqual((doc.doc_type, READ_AS in doc.read_plan), ('epf', False))
                 self.assertEqual(self._live_ids(app, 'epf'), [held.pk])
+                self.assertEqual((_fresh(old).superseded_by_id, self._live_ids(app)), (held.pk, [slip.pk]))
+
+    def _moved_before_the_lock(self, with_ask=False, old_epf=False):
+        """Before the lock: an EPF sent in his payslip slot (for his proof ask, or for none) is filed as his EPF, and
+        its read, which our outage deferred, settles there: it is kept out by his live payslip, 'pending'. ``old_epf``:
+        his older EPF is live under another request. Then the lock falls, and the proof ask, if any, has closed.
+        Returns ``(app, held, his payslip, his older EPF or None)``."""
+        app, client = self._household('interviewing')
+        ask = self._proof_ask(app) if with_ask else None
+        slip = self._live(app, 'salary_slip', 'father', RIGHT)
+        old = self._live(app, 'epf', 'father', _epf(FATHER, FATHER_NRIC), request_code='officer_3') if old_epf else None
+        held, _ = self._send(app, client, 'salary_slip', 'father', '', DOWN, text=_EPF_TEXT)
+        doc = _fresh(held)
+        self.assertEqual((doc.doc_type, doc.superseded_by_id, doc_match_verdict(doc)), ('epf', slip.pk, 'pending'))
+        self.assertIsNotNone(doc.superseded_at)
+        if ask is not None:
+            type(ask).objects.filter(pk=ask.pk).update(status='resolved')
+        _lock_now(app)()
+        return app, held, slip, old
+
+    def _failed_reads_change_nothing(self, app, held, slip):
+        for hour in (1, 2, 3):
+            self.assertIn(held.pk, self._hourly({held.pk: DOWN}), f'hour {hour}')
+            doc = _fresh(held)
+            self.assertEqual((doc.doc_type, READ_AS in doc.read_plan, doc_match_verdict(doc)),
+                             ('epf', False, 'pending'), f'hour {hour}')
+            self.assertIsNotNone(doc.superseded_at)
+        self.assertEqual((self._live_ids(app, 'epf'), self._live_ids(app)), ([], [slip.pk]))
 
     def test_a_failed_read_never_sends_a_moved_epf_back(self):
-        """Review round 2 (F2): the lock fell while the paper's first read was under way, after the move. A read that
-        fails on our side decides nothing, so the move is not undone and the paper is not marked as read as another
-        type: it stays held as 'pending' and the sweep reads it again next hour. Before, the failed read sent it back
-        to the payslip slot and stamped it 'mismatch', and the sweep (which takes only 'pending') never read it again."""
-        app, client = self._household('interviewing')
-        held, _ = self._send(app, client, 'salary_slip', 'father', '', DOWN, text=_EPF_TEXT, crash=MATCH,
-                             between=lambda _doc: _lock_now(app)())
-        for hour in (1, 2, 3):
-            doc = _fresh(held)
-            self.assertEqual((doc.doc_type, READ_AS in doc.read_plan, _verdict(held)), ('epf', False, 'pending'),
-                             f'hour {hour}')
-            self.assertIn(held.pk, self._hourly({held.pk: DOWN}))
-        self.assertEqual(self._live_ids(app, 'epf'), [])
+        """Review round 2 (F2): an EPF moved before the lock, its read settled there on our outage, is read by the sweep
+        after the lock and our side fails again, with no result. A read that comes back with nothing decides nothing:
+        the move is not undone, the paper is not marked as read as another type, it stays 'pending' and the next
+        hour's sweep picks it again. Before, the sweep sent it back to the payslip slot, held as read as an EPF."""
+        app, held, slip, _ = self._moved_before_the_lock()
+        self._failed_reads_change_nothing(app, held, slip)
+
+    def test_a_failed_read_never_sends_back_a_move_recorded_before_the_mark(self):
+        """Review round 2 (F2): the same for a move recorded before the before-lock mark existed: its ``read_plan``
+        holds only the upload's plan and ``MOVED``, so only the failed read's own rule keeps it an EPF."""
+        app, held, slip, _ = self._moved_before_the_lock()
+        plan = _fresh(held).read_plan
+        ApplicantDocument.objects.filter(pk=held.pk).update(read_plan={
+            k: v for k, v in plan.items() if k in ('staged', 'stale_ids', 'existing_live', MOVED)})
+        self._failed_reads_change_nothing(app, held, slip)
 
     def test_it_never_takes_the_place_of_an_earlier_pick(self):
         app, ask, held = self._held()
