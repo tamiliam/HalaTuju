@@ -64,8 +64,8 @@
     ]
   },
   "1.41.0": {
-    "digest": "31e1fba8cc43181f82afe58baafae7ba251a2f3c52cd3162f7bb37694a4d0b85",
-    "note": "TD-1089 (2026-12-15): UTMSPACE written as one word now flags a public university's private wing, as UTM SPACE did, through the one rule in genuineness/offer_wing.py (addresses masked first; a lone SPACE keeps the old result in a programme). Offer letters with the one-word form can now read as a private arm.",
+    "digest": "9188d4197a9f722a80c8d51212029cf65f75105baa49b590d7ec0390deab304f",
+    "note": "TD-1089 (2026-12-15, round 2 on 2026-12-16, unshipped): the offer letter's private-arm veto in baseline_genuineness is now offer_wing.private_arm_veto: _private_arm_offer exactly as 1.40.0 (its phrases and the lone word SPACE, so the two-word UTM SPACE answers as before), OR UTMSPACE in one word as the letter's own issuer: a heading line of its own in the first 12 letterhead lines with no UTM campus line beside it AND the office of the officer who signs (offer_wing.wing_issues_page). The one word in a footer, a web or e-mail address, a postal address, a phone line, a campus list, a copy-to line or a preparatory-course mention marks nothing. Offers only; no band, weight or threshold moved.",
     "also_ok": []
   }
 }

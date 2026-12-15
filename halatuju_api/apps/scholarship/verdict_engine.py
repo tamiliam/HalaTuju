@@ -68,9 +68,10 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-15.1'   # TD-1053: a refused birth certificate no longer counts as a mismatch for a parent's link.
-# Stricter effect: a refused birth certificate no longer proves the mother's link, even with the right
-# names; the student is asked for the whole page. For a student with one name, it no longer proves the
+VERDICT_ENGINE_VERSION = '2026-12-16.1'   # TD-1089: "UTMSPACE" in one word marks an offer private only as its issuer.
+# 2026-12-16.1: the institution field, or its own heading line signed by a UTMSPACE officer; two words "UTM SPACE" as before.
+# 2026-12-15.1 (TD-1053): a refused birth certificate no longer counts as a mismatch for a parent's link.
+# Stricter effect: a refused birth certificate no longer proves the mother's link, even with the right names; the student is asked for the whole page. For a student with one name, it no longer proves the
 # father's link either; after Submit this can turn a verified case into a gap (father's STR: Income card
 # certain/0 -> unverifiable/6, verdict verified -> gap). A stranger's refused paper makes nothing better.
 

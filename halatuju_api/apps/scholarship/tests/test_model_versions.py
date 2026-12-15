@@ -90,7 +90,7 @@ _NOT_REACHED_FROM_MISFILED_AS = (
 _MISFILED_AS_UNREACHED = [
     f'{_G}/bands.py:band_for', f'{_G}/epf_app_doc.py:epf_app_scores',
     f'{_G}/epf_app_doc.py:screen_at_most_suspect', f'{_G}/offer_issuers.py:unfingerprinted_offer',
-    f'{_G}/offer_rulings.py:apply_rulings', f'{_G}/offer_wing.py:page_names_wing', f'{_G}/offer_signatures.py:english_ua_lists'] + [
+    f'{_G}/offer_rulings.py:apply_rulings', f'{_G}/offer_wing.py:private_arm_veto', f'{_G}/offer_signatures.py:english_ua_lists'] + [
     f'{_G}/offer_signatures.py:{kind}_OFFER_SIGNATURES' for kind in ('MATRIC', 'PISMP', 'POLY', 'STPM', 'UA')]
 _MISFILED_AS_PIN = f'pin:{_G}/results_doc.py:misfiled_as'
 _APPROVAL_PIN = 'pin:apps/scholarship/income_declaration.py:read_approval'
@@ -151,8 +151,8 @@ _TICKS_CUT_OFF = (
     'digest on the deploy commit itself.')
 
 _OFFER_LINE_READERS = (
-    'KNOWN GAP (TD-1089). The offer reader\'s page-line helpers (letterhead, title and salutation lines). '
-    'offer_wing, a listed file, reads a letter\'s heading, title and issuer label through them. A change in how they cut a page into '
+    'KNOWN GAP (TD-1089). The offer reader\'s page-line helpers (folded lines, letterhead lines, the page). '
+    'offer_wing, a listed file, reads a letter\'s heading lines and its signer\'s office through them. A change in how they cut a page into '
     'lines can move a private-arm flag without a bump; pinning them drags the whole offer reader into the digest.')
 
 _INCOME_ROWS_REPORT_ONLY = ('Report only: card_chips_income.income_chip_rows (the OLD chips beside the new ones) is called '
@@ -173,7 +173,7 @@ _KNOWN_GAPS = {
         'apps/scholarship/semester_status.py:stored_verdict via apps/scholarship/income_engine/occupation.py':
             _SEMESTER_ASK_ONLY,
         **{f'{_G}/offer_reading.py:{n} via {_G}/offer_wing.py': _OFFER_LINE_READERS for n in (
-            '_SALUTE', '_TITLE', '_folded_lines', '_letterhead_block', '_letterhead_lines', '_page')},
+            '_folded_lines', '_letterhead_lines', '_page')},
         'apps/courses/public.py:*': _COURSES,
         'apps/scholarship/stpm_parse.py:*': _OWN_MODEL,
         'apps/scholarship/matric_parse.py:*': _OWN_MODEL,
