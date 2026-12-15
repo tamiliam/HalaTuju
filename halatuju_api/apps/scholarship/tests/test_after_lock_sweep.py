@@ -277,18 +277,6 @@ class CardHeldWithAKeeper(_Cards):
                 self.assertEqual(self._state({'good': self.good, 'new': self.new}), ic.HELD)
                 self.assertEqual((_verdict(self.new), self._tries()), ('mismatch', 1))
 
-    def test_a_card_counted_at_its_upload_never_counts_again_on_the_keeper_path(self):
-        """Review round 2 (F3): a stranger's card read at once counts its one try at the upload (``judge``) and is
-        marked. A staff Re-run that meets an outage (stamped 'pending' again), then a sweep that reads the stranger
-        again on the keeper path, count no second try."""
-        self.assertEqual(self._go(ic.STRANGER, walk.HERS), ic.HELD)
-        self.assertEqual(self._tries(), 1)
-        self._rerun(self.new, ic.DOWN)
-        self.assertEqual(_verdict(self.new), 'pending')
-        self._sweep(ic.STRANGER)
-        self.assertEqual(self._state({'good': self.good, 'new': self.new}), ic.HELD)
-        self.assertEqual((_verdict(self.new), self._tries()), ('mismatch', 1))
-
     def test_a_late_card_that_counts_no_try(self):
         """Lead ruling S3: still busy (pending) and her own card read late count no try."""
         for what, late in (('still busy', walk.BUSY), ('her own card', walk.HERS)):
@@ -316,6 +304,19 @@ class AnUnreadableLateCard(_Cards):
 
 
 class ACardCountedOnceInAnEmptyPlace(_Cards):
+    def test_a_card_counted_at_its_upload_never_counts_again_at_the_sweep(self):
+        """Review round 2 (F3): a stranger's card read at once counts its one try at the upload (``judge``) and is
+        marked. A staff Re-run that meets an outage stamps it 'pending' again, so the sweep reads it again and judges
+        it (``judge``, after_lock_only): no second try. (With a keeper on file the sweep never reads such a card again:
+        it re-reads only a card our renderer was once too busy to open.)"""
+        self.assertEqual(self._go(ic.STRANGER, None), ([], 'open'))
+        self.assertEqual(self._tries(), 1)
+        self._rerun(self.new, ic.DOWN)
+        self.assertEqual(_verdict(self.new), 'pending')
+        self._sweep(ic.STRANGER)
+        self.assertEqual(self._state({'new': self.new}), ([], 'open'))
+        self.assertEqual((_verdict(self.new), self._tries()), ('mismatch', 1))
+
     def test_counted_at_the_sweeps_judging_then_a_rerun_in_an_outage_then_a_sweep_still_one_try(self):
         """Review round 2 (F3): a card read late in an empty place counts its one try at the sweep's judging
         (``judge``, after_lock_only) and is marked. A staff Re-run that meets an outage (stamped 'pending' again), then
