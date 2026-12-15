@@ -292,10 +292,13 @@ def _older_than_hers(doc, member):
 
 def _money(doc, wrong_type):
     from .income_engine import _doc_fields
+    from .income_engine.salary_figures import _epf_monthly_salary
     if unread := _verdict_read(doc):
         return False, unread
     f = _doc_fields(doc)
-    if doc.doc_type == 'epf' and not (f.get('avg_monthly_contribution') or f.get('monthly_contribution') or '').strip():
+    # An EPF needs a figure the income engine can read: the contribution totals, the old combined field, or a
+    # No. Majikan of zeros (0.0, no employer). A 0.0 is a fact and fits; only no figure at all is unreadable.
+    if doc.doc_type == 'epf' and _epf_monthly_salary(f) is None:
         return False, 'unreadable'
     if _sample(doc) or wrong_type(doc):
         return False, 'mismatch'

@@ -62,9 +62,12 @@ class _Case(TestCase):
         return self.paper('salary_slip', {'name': name, 'nric': nric, 'period': period, 'gross_income': '2000.00'},
                           **kw)
 
-    def epf(self, name=MOTHER, nric=MOTHER_NRIC, figure='250.00', date='31/10/2026', **kw):
-        return self.paper('epf', {'name': name, 'nric': nric, 'avg_monthly_contribution': figure,
-                                  'statement_date': date}, **kw)
+    def epf(self, name=MOTHER, nric=MOTHER_NRIC, figure='250.00', date='31/10/2026', figures=None, **kw):
+        """An EPF read as the reader stores it today: the two contribution totals (``figure`` in both). ``figures``
+        replaces them, for the old combined field or a No. Majikan of zeros."""
+        if figures is None:
+            figures = {'employee_contribution_total': figure, 'employer_contribution_total': figure}
+        return self.paper('epf', {'name': name, 'nric': nric, 'statement_date': date, **figures}, **kw)
 
     def fit(self, doc):
         return refile_lock.fit(ApplicantDocument.objects.get(pk=doc.pk))
@@ -256,6 +259,23 @@ class TestEpf(_Case):
 
     def test_no_contribution_figure_is_unreadable(self):
         self.assertEqual(self.fit(self.epf(figure='')), (False, 'unreadable'))
+        self.assertEqual(self.fit(self.epf(figures={})), (False, 'unreadable'))
+
+    def test_the_readers_contribution_totals_are_a_figure(self):
+        """The reader stores employee_contribution_total / employer_contribution_total, not the old combined field."""
+        self.assertEqual(self.fit(self.epf(figures={'employee_contribution_total': '330.00'})), LIVE)
+        self.assertEqual(self.fit(self.epf(figures={'employer_contribution_total': '390.00'})), LIVE)
+        self.assertEqual(self.fit(self.epf(figures={'employee_contribution_total': '330.00',
+                                                    'employer_contribution_total': '390.00'})), LIVE)
+
+    def test_the_old_combined_figure_still_fits(self):
+        self.assertEqual(self.fit(self.epf(figures={'avg_monthly_contribution': '250.00'})), LIVE)
+        self.assertEqual(self.fit(self.epf(figures={'monthly_contribution': '250.00'})), LIVE)
+
+    def test_a_zero_figure_is_a_fact_and_fits(self):
+        """No. Majikan 000000000: the statement proves no employer, a salary of 0.0. That is read, not unreadable."""
+        self.assertEqual(self.fit(self.epf(figures={'employer_number': '000000000'})), LIVE)
+        self.assertEqual(self.fit(self.epf(figures={'employer': '000000000'})), LIVE)
 
     def test_not_read_is_pending(self):
         self.assertEqual(self.fit(self.epf(verdict='')), (False, 'pending'))
