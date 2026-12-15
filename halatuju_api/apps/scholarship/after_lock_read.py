@@ -122,9 +122,11 @@ def _judge_late_ic_after_lock(doc):
     goes live: the name is aligned (own IC), the route follows the papers and the questions that waited are answered.
     When it is held, the live card stays and nothing is closed. Lead ruling S3 (review round 1): a card now judged
     another person's ('mismatch', when its stamp before said otherwise) counts one try at its ask, as ``judge`` counts
-    one read at once, and may hand the ask to an officer; once only, since a later judging of a card already stamped
-    'mismatch' counts none. Still unread, or her own card kept out, counts none; a staff Re-run never comes here. A
-    case unlocked since the check changes nothing. Returns None, as ``_judge_late_ic`` does."""
+    one read at once, and may hand the ask to an officer; once only, ever: the card is marked when its try is counted
+    (``refile_lock.count_try_once``, here or in ``judge``), so a later judging counts none, also after a staff Re-run
+    stamped it 'pending' again (review round 2, F3). Still unread, or her own card kept out, counts none; a staff
+    Re-run never comes here. A case unlocked since the check changes nothing. Returns None, as ``_judge_late_ic``
+    does."""
     from django.conf import settings
     from . import promotion, slot_writes
     from .ic_busy_questions import after_busy_read
@@ -133,7 +135,6 @@ def _judge_late_ic_after_lock(doc):
     from .views import _flag_needs_officer_eye, _note_unresolved_attempts, _stage_attempts_exhausted
     app = doc.application
     plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
-    before = (plan.get(refile_lock.AFTER_LOCK) or {}).get('verdict')
     answer = refile_lock.stamp(doc)
     live, stale_ids, existing_live, newer = bool(answer and answer[0]), [], None, False
     if live:
@@ -142,7 +143,9 @@ def _judge_late_ic_after_lock(doc):
     if (not live or newer or not promotion.should_promote(doc, existing_live, usable=_usable(doc))
             or not slot_writes.promote_into_slot(app, doc, stale_ids, replace_all=True)):
         logger.info('AUDIT late_ic_held_after_lock doc=%s app=%s answer=%s', doc.id, app.id, answer)
-        if answer is not None and answer[1] == 'mismatch' and before != 'mismatch':
+        # Only another person's card counts here. Lead ruling (2.1 review round 2, F4): with a keeper (a good card on
+        # file) an unreadable late copy counts no try; in an empty place it counts one, as an upload does (``judge``).
+        if answer is not None and answer[1] == 'mismatch' and refile_lock.count_try_once(doc):
             if _stage_attempts_exhausted(app, doc, settings):
                 _flag_needs_officer_eye(app, doc)
             _note_unresolved_attempts(app, doc, list(plan.get('stale_ids') or []), True)
