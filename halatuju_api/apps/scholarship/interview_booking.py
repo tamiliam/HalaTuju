@@ -9,17 +9,23 @@ the calendar as the database says it is:
     the old event up front: that waits for ``finish``.
   * ``undo`` runs when the booking does NOT commit (refused under the lock, overtaken by another
     booking, or any error, a database one included): it deletes the event this attempt created, or
-    moves the event it moved back to the time the database still holds.
-  * ``finish`` runs once the booking has committed: it deletes the old event a failed move left
-    behind. (The old code deleted it before the lock, so a refused booking lost it.)
+    moves the event it moved to the time the COMMITTED row holds (not the time read before Google:
+    a twin click may have moved the booking meanwhile).
+  * ``finish`` runs once the booking has committed (`transaction.on_commit`): it deletes the old
+    event, but only when a new event really replaced it. (The old code deleted it before the lock,
+    so a refused booking lost it.)
   * ``overtaken`` tells the locked re-read that another booking committed while Google was called
     (two clicks each made a Meet event before either took the lock).
 
 ``write_booking`` is the booking's own row write, moved here from `book_slot` to keep that file
 inside its line budget. Every Google call is best-effort (``meeting`` never raises), so none of this can fail a booking.
 """
+import logging
+
 from . import meeting
-from .models import InterviewSlot
+from .models import ScholarshipApplication
+
+logger = logging.getLogger(__name__)
 
 
 def _booking_of(application):
@@ -33,8 +39,7 @@ class BookingEvent:
         self._seen = _booking_of(application)
         self.prev_event = application.interview_calendar_event_id or ''
         self._prev_url = application.interview_meeting_url
-        self._prev_start = application.interview_start
-        self._prev_slot_id = application.interview_slot_id
+        self._pk = application.pk
         self._moved = False
         self.result = None
 
@@ -60,18 +65,30 @@ class BookingEvent:
         return _booking_of(locked_application) != self._seen
 
     def undo(self):
-        """The booking did not commit: leave no event of this attempt behind."""
-        new_event = self._new_event()
-        if new_event:
-            meeting.cancel_event(new_event)
-        elif self._moved and self._prev_start:
-            duration = (InterviewSlot.objects.filter(pk=self._prev_slot_id)
-                        .values_list('duration_min', flat=True).first())
-            meeting.update_event(self.prev_event, start=self._prev_start, duration_min=duration)
+        """The booking did not commit: leave no event of this attempt behind. A moved event goes
+        where the COMMITTED row says (a twin click may have moved the booking meanwhile); a row
+        that no longer holds it needs nothing. Never raises: a clean-up failure must not hide the
+        first error or turn a standing booking into a 500."""
+        try:
+            new_event = self._new_event()
+            if new_event:
+                meeting.cancel_event(new_event)
+            elif self._moved:
+                row = (ScholarshipApplication.objects.filter(pk=self._pk)
+                       .values('interview_status', 'interview_calendar_event_id',
+                               'interview_start', 'interview_slot__duration_min').first())
+                if (row and row['interview_status'] == 'booked' and row['interview_start']
+                        and row['interview_calendar_event_id'] == self.prev_event):
+                    meeting.update_event(self.prev_event, start=row['interview_start'],
+                                         duration_min=row['interview_slot__duration_min'])
+        except Exception:
+            logger.warning('interview booking: undo failed for application %s', self._pk,
+                           exc_info=True)
 
     def finish(self):
-        """The booking committed: drop the old event a failed move left behind."""
-        if self.prev_event and not self._moved:
+        """The booking committed: drop the old event, but only when a NEW event replaced it (a
+        failed move AND a failed create keep the old one, which the row still points at)."""
+        if self.prev_event and not self._moved and self._new_event():
             meeting.cancel_event(self.prev_event)
 
 

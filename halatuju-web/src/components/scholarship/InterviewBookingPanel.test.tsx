@@ -2,9 +2,12 @@
  * @jest-environment jsdom
  *
  * TD-532: a booking refused because the case has closed answers `case_closed`. The student is
- * told so in plain words (`interview.caseClosed`), never the code and never "Something went
- * wrong. Please try again." (trying again cannot help).
+ * told so in plain words, never the code and never "Something went
+ * wrong. Please try again." (trying again cannot help). The words live in the lazy documents slice
+ * (`documentsTab.interviewBooking.caseClosed`), never in the scholarship slice both big student pages load.
  */
+import * as fs from 'fs'
+import * as path from 'path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import en from '@/messages/en.json'
 import InterviewBookingPanel from './InterviewBookingPanel'
@@ -22,6 +25,7 @@ jest.mock('@/lib/api', () => ({
 }))
 
 const K = 'scholarship.application.interview.'
+const CLOSED = 'documentsTab.interviewBooking.caseClosed'
 
 function refusal(code: string) {
   return Object.assign(new Error(code), { code })
@@ -46,7 +50,7 @@ describe('a refused booking says why, in words', () => {
   it('case_closed shows the caseClosed message, not the code or the generic error', async () => {
     mockBookSlot.mockRejectedValue(refusal('case_closed'))
     await bookTheSlot()
-    expect(await screen.findByText(`${K}caseClosed`)).toBeTruthy()
+    expect(await screen.findByText(CLOSED)).toBeTruthy()
     expect(screen.queryByText(`${K}error`)).toBeNull()
     expect(screen.queryByText(/case_closed/)).toBeNull()
   })
@@ -57,10 +61,20 @@ describe('a refused booking says why, in words', () => {
     expect(await screen.findByText(`${K}error`)).toBeTruthy()
   })
 
-  it('the English words exist for the key', () => {
-    const words = (en as { scholarship: { application: { interview: Record<string, string> } } })
-      .scholarship.application.interview.caseClosed
+  it('the English words exist for the key, outside the scholarship slice', () => {
+    const file = en as unknown as {
+      documentsTab: { interviewBooking: Record<string, string> }
+      scholarship: { application: { interview: Record<string, string> } }
+    }
+    const words = file.documentsTab.interviewBooking.caseClosed
     expect(words).toMatch(/closed/i)
     expect(words).not.toMatch(/case_closed/)
+    // Zero growth on /scholarship/apply and /scholarship/application (their first load holds it).
+    expect(file.scholarship.application.interview).not.toHaveProperty('caseClosed')
+  })
+
+  it('the panel loads the documents slice its words live in', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'InterviewBookingPanel.tsx'), 'utf8')
+    expect(src).toMatch(/^import '@\/lib\/messagesDocuments'$/m)
   })
 })

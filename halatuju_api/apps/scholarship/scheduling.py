@@ -493,21 +493,21 @@ def book_slot(application, *, slot_id, now=None):
     # Meet: move the booked event (reschedule) or create one. TD-532: `BookingEvent` owns it, so a
     # booking that does not commit, for ANY reason, leaves no event behind.
     event = interview_booking.BookingEvent(application)
-    result = event.prepare(slot, summary=f'B40 interview — {student_name or "applicant"}',
-                           attendee_emails=[e for e in (student_email, reviewer_email) if e])
     try:
+        result = event.prepare(slot, summary=f'B40 interview — {student_name or "applicant"}',
+                               attendee_emails=[e for e in (student_email, reviewer_email) if e])
         with transaction.atomic():
             _lock_open_case(application)   # a close that landed during the Meet call wins
             overtaken = _recheck_booking(application, slot, event)
             if not overtaken:
                 interview_booking.write_booking(application, slot, result, now)
+                after_commit.run_after_commit(application, [event.finish])   # never on rollback
     except Exception:
         event.undo()
         raise
     if overtaken:   # TD-532: a second click booked first; its booking stands, ours leaves no trace
         event.undo()
         return application
-    event.finish()
     # Confirmations (best-effort). The cutoff is resolved HERE, where the organisation is in
     # hand, and passed in — `emails` takes an address and a time, never a tenant.
     from apps.courses import org_config
@@ -537,7 +537,6 @@ def _recheck_booking(application, slot, event):
     if overtaken and application.interview_status != 'booked':
         raise SchedulingError('bad_slot')
     return overtaken
-
 
 
 @_bills_to_application

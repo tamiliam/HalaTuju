@@ -5,7 +5,8 @@ Google mock whose side effect commits the rival write while "Google" is being ca
 it lands in production. (SQLite ignores `select_for_update`; as in `test_lifecycle_lock.py`, what is
 proved is the RE-READ under the lock, which is what makes the lock count on PostgreSQL.)
 
-  (a) a RESCHEDULE refused after its event was moved moves the event back;
+  (a) a RESCHEDULE refused after its event was moved moves the event to the time the committed
+      row holds (back, or on to where a twin click put it);
   (b) a second click whose rival committed first writes nothing and drops its own event;
   (c) a slot withdrawn during the Meet call is refused under the lock;
   (d) a database error after `create_event` drops the new event.
@@ -172,9 +173,80 @@ class TestABookingOwnsItsEvent(TestCase):
         app = self._row()
         with mock.patch('apps.scholarship.meeting.update_event', return_value=False), \
                 mock.patch('apps.scholarship.meeting.create_event',
-                           return_value={'url': MEET + 'evt-new', 'event_id': 'evt-new'}):
+                           return_value={'url': MEET + 'evt-new', 'event_id': 'evt-new'}), \
+                self.captureOnCommitCallbacks(execute=False) as on_commit:
             scheduling.book_slot(app, slot_id=self.slot_b.id)
-        cancel.assert_called_once_with('evt-held')
+        cancel.assert_not_called()          # not before the commit ...
+        for callback in on_commit:
+            callback()
+        cancel.assert_called_once_with('evt-held')   # ... but once it lands
         row = self._row()
         self.assertEqual((row.interview_slot_id, row.interview_calendar_event_id),
                          (self.slot_b.id, 'evt-new'))
+
+    def test_a_reschedule_whose_move_and_create_both_failed_keeps_the_old_event(self, cancel, _on):
+        self._book_a_with('evt-held')
+        app = self._row()
+        with mock.patch('apps.scholarship.meeting.update_event', return_value=False), \
+                mock.patch('apps.scholarship.meeting.create_event', return_value=None), \
+                self.captureOnCommitCallbacks(execute=True):
+            scheduling.book_slot(app, slot_id=self.slot_b.id)
+        # Nothing replaced the old event, so it is not deleted: the row still points at it.
+        cancel.assert_not_called()
+        row = self._row()
+        self.assertEqual((row.interview_slot_id, row.interview_calendar_event_id),
+                         (self.slot_b.id, 'evt-held'))
+
+    def test_a_double_clicked_reschedule_leaves_the_event_where_the_winning_click_put_it(
+            self, cancel, _on):
+        self._book_a_with('evt-held')
+        second_click = self._row()        # click 2 read the booking at A, as click 1 did
+        moves = []
+
+        def twin_reschedules_meanwhile(event_id, *, start, duration_min):
+            moves.append((event_id, start, duration_min))
+            if len(moves) == 1:           # click 1 moved evt-held to B too, and committed first
+                ScholarshipApplication.objects.filter(pk=self.app.pk).update(
+                    interview_slot=self.slot_b, interview_start=self.slot_b.start)
+            return True
+
+        with mock.patch('apps.scholarship.meeting.update_event',
+                        side_effect=twin_reschedules_meanwhile), \
+                mock.patch('apps.scholarship.meeting.create_event') as create, \
+                self.captureOnCommitCallbacks(execute=True):
+            scheduling.book_slot(second_click, slot_id=self.slot_b.id)
+        # The DB and the mails say B, so the invite must say B: never back to A.
+        self.assertEqual(moves[-1], ('evt-held', self.slot_b.start, 45))
+        create.assert_not_called()
+        cancel.assert_not_called()
+        row = self._row()
+        self.assertEqual((row.interview_slot_id, row.interview_start,
+                          row.interview_calendar_event_id),
+                         (self.slot_b.id, self.slot_b.start, 'evt-held'))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_overtaken_by_a_booking_that_no_longer_stands_is_refused_as_bad_slot(self, cancel, _on):
+        def twin_booked_then_cancelled(**_kw):   # status moved on, but not to 'booked'
+            ScholarshipApplication.objects.filter(pk=self.app.pk).update(
+                interview_status='cancelled')
+            return {'url': MEET + 'evt-new', 'event_id': 'evt-new'}
+
+        with mock.patch('apps.scholarship.meeting.create_event',
+                        side_effect=twin_booked_then_cancelled), \
+                self.assertRaises(scheduling.SchedulingError) as cm:
+            scheduling.book_slot(self.app, slot_id=self.slot_a.id)
+        self.assertEqual(str(cm.exception), 'bad_slot')
+        cancel.assert_called_once_with('evt-new')
+        row = self._row()
+        self.assertEqual((row.interview_status, row.interview_slot_id), ('cancelled', None))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_a_failing_clean_up_never_hides_the_first_error(self, cancel, _on):
+        cancel.side_effect = RuntimeError('google fell over')
+        with mock.patch('apps.scholarship.meeting.create_event',
+                        return_value={'url': MEET + 'evt-new', 'event_id': 'evt-new'}), \
+                mock.patch.object(ScholarshipApplication, 'save', side_effect=DatabaseError('x')), \
+                self.assertLogs('apps.scholarship.interview_booking', 'WARNING'), \
+                self.assertRaises(DatabaseError):
+            scheduling.book_slot(self.app, slot_id=self.slot_a.id)
+        cancel.assert_called_once_with('evt-new')

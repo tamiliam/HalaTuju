@@ -2015,7 +2015,6 @@
         "cancelledNote": "Your interview was cancelled. Your interviewer will propose new times soon.",
         "tooLateNote": "It's close to your interview time — please contact us if you need to change it.",
         "slotPassed": "That time has already passed — please pick another one.",
-        "caseClosed": "Interview booking has closed for this application. Please check your email for updates.",
         "allPassed": "These proposed times have all passed. Please ask for other times below.",
         "error": "Something went wrong. Please try again.",
         "completedNote": "This interview has taken place — thank you. There's nothing more to do; we'll be in touch by email.",
@@ -10847,6 +10846,9 @@
     }
   },
   "documentsTab": {
+    "interviewBooking": {
+      "caseClosed": "Interview booking has closed for this application. Please check your email for updates."
+    },
     "consentBlockersHeading": "Before you can give consent, please complete the following:",
     "consentPartialMatchNote": "A \"Partial match\" mark on your own IC does not stop you giving consent. Only the items above do.",
     "consentBlocker": {

@@ -18,7 +18,9 @@
  * Also by `components/scholarship/ResultsRouteNote.tsx` (TD-773, `documentsTab.resultsNote.*`, reached
  * through `LazyResultsRouteNote.tsx`) and, since the #90 bundle trim (2026-12-12), by
  * `components/ScholarshipConsent.tsx` (`documentsTab.consent*`, reached through
- * `LazyScholarshipNextSteps.tsx`): the consent form's blocker list alone waits for its words.
+ * `LazyScholarshipNextSteps.tsx`): the consent form's blocker list alone waits for its words. And
+ * (TD-532, 2026-12-15) by `components/scholarship/InterviewBookingPanel.tsx`
+ * (`documentsTab.interviewBooking.*`, reached through `LazyInterviewBookingPanel.tsx`, an `import()`).
  *
  * What evaluating this module does (exactly what the admin slice does):
  *  1. merges the English `documentsTab` slice INTO the English catalogue, so the tab's first paint
