@@ -145,3 +145,335 @@ def mark(doc):
     doc.read_plan = {**(doc.read_plan or {}), MARK: True}
     doc.save(update_fields=['read_plan'])
     logger.info('AUDIT refile_refused doc=%s app=%s', doc.pk, doc.application_id)
+
+
+# ── The rule after the lock (audit fix 2.1a rebuilt, step 1: written, not yet called) ───────────────────────
+# One function judges a staged paper once (``fit``) and ``stamp`` stores the answer on the row, because the
+# live card it is judged against may be gone once the new paper goes live. Nothing calls either yet.
+
+#: In ``read_plan``: ``{live, verdict, type, read_at}``, written by ``stamp``.
+AFTER_LOCK = 'after_lock'
+#: Row 2 of the person table: the card's exact number alone fits (lead ruling 1 adds the payslip and EPF).
+_NUMBER_IS_ENOUGH = ('parent_ic', 'salary_slip', 'epf')
+
+
+def _locked_app(doc):
+    """The case as it is NOW when its documents are locked, else None."""
+    from .models import ScholarshipApplication
+    from .services import querying_locked
+    app = ScholarshipApplication.objects.filter(pk=doc.application_id).first()
+    return app if app is not None and querying_locked(app) else None
+
+
+def _member(doc):
+    """The person a family paper is for: its tag, else the STR route's one earner."""
+    from .income_engine import implied_single_member
+    return (doc.household_member or '').strip() or implied_single_member(doc.application)
+
+
+def _card_of(app, member):
+    """That person's live IC that has been read (a name or a number), or None."""
+    from .income_engine import _cluster_docs
+    if not member:
+        return None
+    return next((c for c in _cluster_docs(app, member, 'parent_ic') if c.vision_name or c.vision_nric), None)
+
+
+def fits_person(doc, member, name, number):
+    """Is the person this paper names (``name``, ``number`` as read) ``member``? The person table of design A:
+    the first yes or no wins. "Form" is the roster name, "card" that person's live read IC."""
+    from .income_engine import _roster_candidates
+    from .vision import nric_close, nric_match, relationship_name_match
+    app = doc.application
+    name, number = (name or '').strip(), (number or '').strip()
+    roster = _roster_candidates(app)
+    forms = [n for m, n in roster if member and m == member]
+    card = _card_of(app, member)
+    c_name = (card.vision_name or '').strip() if card else ''
+    c_number = (card.vision_nric or '').strip() if card else ''
+
+    def level(ref):
+        return relationship_name_match(name, ref) if name and ref else 'mismatch'
+
+    full_form = any(level(f) == 'match' for f in forms)
+    others = [n for m, n in roster if m != member] + [getattr(app.profile, 'name', '') or '']
+    if name and not full_form and level(c_name) != 'match' and any(level(o) == 'match' for o in others):
+        return False                                                                    # 1
+    if doc.doc_type in _NUMBER_IS_ENOUGH and nric_match(number, c_number):
+        return True                                                                     # 2
+    if not name or not (forms or card):
+        return False                                                                    # 3
+    near = nric_match(number, c_number) or nric_close(number, c_number)
+    if near and any(level(f) in ('match', 'partial') for f in forms):
+        return True                                                                     # 4
+    if full_form and (not card or not c_number
+                      or all(relationship_name_match(c_name, f) == 'mismatch' for f in forms)):
+        return True                                                                     # 5
+    if full_form and not number and doc.doc_type != 'parent_ic':
+        return True                                                                     # 6
+    if near and level(c_name) in ('match', 'partial'):
+        return True                                                                     # 7
+    return level(c_name) == 'match' and not number and not c_number                     # 8, else 9
+
+
+def _person(doc, name, number):
+    return (True, 'ok') if fits_person(doc, _member(doc), name, number) else (False, 'mismatch')
+
+
+def _sample(doc):
+    from .genuineness.sample_stamp import is_sample_flagged
+    return is_sample_flagged(doc)
+
+
+def _genuine_or_unscored(doc, doc_type):
+    """Not scored suspect and not scored as another kind of paper."""
+    from .genuineness.bands import canonical_status, stored_status
+    return canonical_status(stored_status(doc.vision_fields), doc_type) in ('', 'genuine')
+
+
+def _verdict_read(doc):
+    """The field read's verdict: '' when read, else 'pending' (not read, ours) or 'unreadable'."""
+    sv = (doc.vision_fields or {}).get('student_verdict', '') if isinstance(doc.vision_fields, dict) else ''
+    if sv in ('', 'review_manually'):
+        return 'pending'
+    return 'unreadable' if sv in ('wrong_doc', 'unreadable', 'incomplete') else ''
+
+
+def _ic_unread(doc):
+    """'pending' (not read, or our side failed), 'unreadable' (no name), or '' for a read card."""
+    from .read_errors import ic_second_opinion_deferred, is_ic_service_error
+    if not doc.vision_run_at or is_ic_service_error(doc.vision_error) or ic_second_opinion_deferred(doc):
+        return 'pending'
+    return '' if doc.vision_name else 'unreadable'
+
+
+def _not_an_ic(doc):
+    from .genuineness.bands import canonical_status, stored_status
+    return _sample(doc) or canonical_status(stored_status(doc.vision_fields), 'ic').startswith('not_')
+
+
+def _fit_family_ic(doc):
+    from .vision import nric_match
+    if unread := _ic_unread(doc):
+        return False, unread
+    if _not_an_ic(doc) or nric_match(doc.vision_nric, getattr(doc.application.profile, 'nric', '') or ''):
+        return False, 'mismatch'
+    return _person(doc, doc.vision_name, doc.vision_nric)
+
+
+def _fit_own_ic(doc):
+    from .vision import name_match, nric_match
+    if unread := _ic_unread(doc):
+        return False, unread
+    if _not_an_ic(doc):
+        return False, 'mismatch'
+    if not doc.vision_nric:
+        return False, 'unreadable'
+    prof = doc.application.profile
+    if not nric_match(doc.vision_nric, getattr(prof, 'nric', '') or '') or name_match(
+            doc.vision_name, getattr(prof, 'name', '') or '') == 'mismatch':
+        return False, 'mismatch'
+    return True, 'ok'
+
+
+def _older_than_hers(doc, member):
+    """Lead ruling 3: a live payslip / EPF of the same person that fits her has a LATER pay month than this one,
+    both months read. Same month, or a month not read on either paper: no date test."""
+    from .income_engine import _doc_fields
+    from .income_engine.freshness import _income_doc_recency
+    from .models import ApplicantDocument
+    mine = _income_doc_recency(doc)
+    if not mine or not mine[1]:
+        return False
+    live = ApplicantDocument.objects.filter(
+        application_id=doc.application_id, doc_type=doc.doc_type, superseded_at__isnull=True,
+        household_member__in={doc.household_member or '', member}).exclude(pk=doc.pk)
+    for other in live:
+        theirs = _income_doc_recency(other)
+        f = _doc_fields(other)
+        if theirs and theirs[1] and theirs > mine and fits_person(other, member, f.get('name'), f.get('nric')):
+            return True
+    return False
+
+
+def _money(doc, wrong_type):
+    from .income_engine import _doc_fields
+    if unread := _verdict_read(doc):
+        return False, unread
+    f = _doc_fields(doc)
+    if doc.doc_type == 'epf' and not (f.get('avg_monthly_contribution') or f.get('monthly_contribution') or '').strip():
+        return False, 'unreadable'
+    if _sample(doc) or wrong_type(doc):
+        return False, 'mismatch'
+    live, verdict = _person(doc, f.get('name'), f.get('nric'))
+    if live and _older_than_hers(doc, _member(doc)):
+        return False, 'mismatch'
+    return live, verdict
+
+
+def _fit_payslip(doc):
+    from .income_shown import proof_flagged
+    return _money(doc, lambda d: proof_flagged(d, 'salary_slip'))
+
+
+def _fit_epf(doc):
+    from .income_engine.freshness import _doc_genuine_rank
+    return _money(doc, lambda d: _doc_genuine_rank(d) != 1)
+
+
+#: The family's own STR in these states is the one split answer: live (it is news) but 'mismatch' (the ask
+#: stays open). A stranger's never goes live; 'future' / 'stale' / 'wrong_type' are held.
+_STR_NEWS = ('rejected', 'not_approved')
+
+
+def _fit_str(doc):
+    """The asked person's STR, or any one member's when none is named. The family's own REJECTED or NOT APPROVED
+    STR is the one split answer (``_STR_NEWS``)."""
+    from .document_snapshot import live_docs
+    from .income_engine import _doc_fields, _roster_candidates, student_str_check
+    state = (student_str_check(doc) or {}).get('current_status')
+    if state in (None, 'unknown'):
+        return False, 'pending'
+    f = _doc_fields(doc)
+    member = (doc.household_member or '').strip()
+    members = [member] if member else list(dict.fromkeys(
+        [m for m, _ in _roster_candidates(doc.application)]
+        + [c.household_member for c in live_docs(doc.application, 'parent_ic') if c.household_member]))
+    fits = any(fits_person(doc, m, f.get('recipient_name'), f.get('recipient_nric')) for m in members)
+    if _sample(doc):
+        return False, 'mismatch'
+    if state in _STR_NEWS:
+        return fits, 'mismatch'
+    if state not in ('current', 'unconfirmed'):
+        return False, 'unreadable' if state == 'unreadable' else 'mismatch'
+    return (True, 'ok') if fits else (False, 'mismatch')
+
+
+def _base(doc):
+    """The base per-type check (``resolution_doc_match``): '' when it accepts."""
+    from .resolution_doc_match import DOC_MATCH_CHECKS
+    return DOC_MATCH_CHECKS[doc.doc_type](doc, doc.doc_type) or ''
+
+
+def _relationship(doc, check, own, parents):
+    """Birth certificate / guardianship letter: the child or ward row is a positive match and no parent row in
+    ``parents`` is a mismatch."""
+    if verdict := _base(doc):
+        return False, verdict
+    if _sample(doc) or not _genuine_or_unscored(doc, doc.doc_type):
+        return False, 'mismatch'
+    chk = check(doc) or {}
+    if chk.get(own) == 'match' and all(chk.get(p) != 'mismatch' for p in parents):
+        return True, 'ok'
+    return False, 'mismatch'
+
+
+_PARENTS = ('mother', 'father')
+
+
+def _parents_named(doc):
+    """The parents a birth certificate is for: the paper's own tag, else the ones its ask names (the open ask
+    under its request code), else both."""
+    from .models import ResolutionItem
+    from .open_asks import _household_members_named
+    member = (doc.household_member or '').strip()
+    if member in _PARENTS:
+        return (member,)
+    named = set()
+    if doc.request_code:
+        for item in ResolutionItem.objects.filter(application_id=doc.application_id, code=doc.request_code):
+            named.update(m for m in _household_members_named(item) if m in _PARENTS)
+    return tuple(p for p in _PARENTS if p in named) or _PARENTS
+
+
+def _fit_birth_certificate(doc):
+    """The base check (``resolution_doc_match._birth_certificate``) already holds a child or MOTHER row
+    mismatch; it leaves the father row out (#23). Here the father row counts too when the father is named, or
+    nobody is."""
+    from .income_engine import student_bc_check
+    rows = tuple(f'{p}_status' for p in _parents_named(doc))
+    return _relationship(doc, student_bc_check, 'child_status', rows)
+
+
+def _fit_guardianship_letter(doc):
+    """One parent row, the guardian's; the base check already holds a guardian or ward mismatch."""
+    from .income_engine import student_guardianship_check
+    return _relationship(doc, student_guardianship_check, 'ward_status', ('guardian_status',))
+
+
+def _fit_results_slip(doc):
+    from .academic_engine import student_slip_check
+    from .wrong_slip import fills_spm_slot
+    if verdict := _base(doc):
+        return False, verdict
+    if _sample(doc) or not fills_spm_slot(doc) or not _genuine_or_unscored(doc, 'results_slip'):
+        return False, 'mismatch'
+    return (True, 'ok') if (student_slip_check(doc) or {}).get('name') == 'match' else (False, 'mismatch')
+
+
+def _fit_offer_letter(doc):
+    from .pathway_engine import offer_official_status, student_offer_check
+    if verdict := _base(doc):
+        return False, verdict
+    if _sample(doc) or offer_official_status(doc) == 'not_genuine':
+        return False, 'mismatch'
+    chk = student_offer_check(doc) or {}
+    return (True, 'ok') if chk.get('name') == 'match' and chk.get('ic') != 'mismatch' else (False, 'mismatch')
+
+
+def _fit_support_letter(doc):
+    """Lead ruling 4: the read stores ``name`` and ``nric`` (``vision/schemas.py``), so the person is
+    ``fits_person``."""
+    from .income_engine import _doc_fields
+    if unread := _verdict_read(doc):
+        return False, unread
+    if _sample(doc):
+        return False, 'mismatch'
+    f = _doc_fields(doc)
+    return _person(doc, f.get('name'), f.get('nric'))
+
+
+_FIT = {'parent_ic': _fit_family_ic, 'ic': _fit_own_ic, 'salary_slip': _fit_payslip, 'epf': _fit_epf,
+        'str': _fit_str, 'birth_certificate': _fit_birth_certificate,
+        'guardianship_letter': _fit_guardianship_letter, 'results_slip': _fit_results_slip,
+        'offer_letter': _fit_offer_letter, 'income_support_doc': _fit_support_letter}
+
+
+def fit(doc):
+    """After the lock, ``(live, verdict)`` for a staged paper: ``live`` = it may take its place, ``verdict`` one
+    of 'ok' | 'mismatch' | 'unreadable' | 'pending'. None when the rule does not apply (before the lock, a row
+    already live, a type outside the table): the base code then decides. Once QC has decided, always
+    ``(False, 'pending')``: nothing moves or counts. The lock is asked last: it reads the database."""
+    from .family import DECIDED_STATUSES
+    check = _FIT.get(getattr(doc, 'doc_type', ''))
+    if check is None or getattr(doc, 'superseded_at', None) is None:
+        return None
+    app = _locked_app(doc)
+    if app is None:
+        return None
+    if app.status in DECIDED_STATUSES:
+        return False, 'pending'
+    return check(doc)
+
+
+def read_at(doc):
+    """When the row's read ran, as stored in its stamp: a later read no longer matches it."""
+    when = doc.vision_run_at if doc.doc_type in ('ic', 'parent_ic') else doc.vision_fields_run_at
+    return when.isoformat() if when else ''
+
+
+def stamp(doc):
+    """Write ``fit``'s answer into ``read_plan[AFTER_LOCK]``, or clear an old one when the rule does not apply.
+    Returns the answer."""
+    answer = fit(doc)
+    plan = dict(doc.read_plan) if isinstance(doc.read_plan, dict) else {}
+    if answer is None:
+        if AFTER_LOCK not in plan:
+            return None
+        plan.pop(AFTER_LOCK)
+    else:
+        plan[AFTER_LOCK] = {'live': answer[0], 'verdict': answer[1], 'type': doc.doc_type, 'read_at': read_at(doc)}
+    doc.read_plan = plan
+    doc.save(update_fields=['read_plan'])
+    logger.info('AUDIT after_lock doc=%s app=%s answer=%s', doc.pk, doc.application_id, answer)
+    return answer

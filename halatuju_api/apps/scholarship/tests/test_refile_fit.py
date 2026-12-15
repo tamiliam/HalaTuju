@@ -302,9 +302,9 @@ class TestStr(_Case):
         super().setUp()
         self.card()
 
-    def strp(self, name=MOTHER, nric=MOTHER_NRIC, status='Lulus', member='mother', **kw):
-        return self.paper('str', {'recipient_name': name, 'recipient_nric': nric, 'status': status, 'year': '',
-                                  'source_type': 'letter'}, member=member, **kw)
+    def strp(self, name=MOTHER, nric=MOTHER_NRIC, status='Lulus', member='mother', year='', source='letter', **kw):
+        return self.paper('str', {'recipient_name': name, 'recipient_nric': nric, 'status': status, 'year': year,
+                                  'source_type': source}, member=member, **kw)
 
     def test_her_approved_str_is_live(self):
         self.assertEqual(self.fit(self.strp()), LIVE)
@@ -326,19 +326,64 @@ class TestStr(_Case):
     def test_a_strangers_rejected_str_is_held(self):
         self.assertEqual(self.fit(self.strp(STRANGER, STRANGER_NRIC, status='Ditolak')), HELD)
 
+    def test_the_familys_own_not_approved_str_is_live_and_mismatch(self):
+        for status in ('Permohonan Diterima', 'Dalam Proses Rayuan'):
+            with self.subTest(status):
+                self.assertEqual(self.fit(self.strp(status=status)), (True, 'mismatch'))
+        self.assertEqual(self.fit(self.strp(status='Permohonan Diterima', member='')), (True, 'mismatch'))
+
+    def test_a_strangers_not_approved_str_is_held(self):
+        self.assertEqual(self.fit(self.strp(STRANGER, STRANGER_NRIC, status='Permohonan Diterima')), HELD)
+        self.assertEqual(self.fit(self.strp(STRANGER, STRANGER_NRIC, status='Dalam Proses', member='')), HELD)
+
+    def test_another_years_page_or_a_wrong_type_is_held_even_if_hers(self):
+        for kw in ({'year': '2020'}, {'year': '2020', 'status': 'Ditolak'}, {'year': '2099'},
+                   {'source': 'unknown'}):
+            with self.subTest(**kw):
+                self.assertEqual(self.fit(self.strp(**kw)), HELD)
+
     def test_an_unread_status_is_held_unreadable(self):
         self.assertEqual(self.fit(self.strp(status='')), (False, 'unreadable'))
 
 
 class TestBirthCertificateAndGuardianship(_Case):
-    def bc(self, child=STUDENT, **kw):
+    def bc(self, child=STUDENT, *, mother=MOTHER, mother_nric=MOTHER_NRIC, father='', member='', **kw):
         return self.paper('birth_certificate', {'bc_child_name': child, 'bc_child_nric': STUDENT_NRIC,
-                                                'bc_mother_name': MOTHER, 'bc_mother_nric': MOTHER_NRIC},
-                          member='', **kw)
+                                                'bc_mother_name': mother, 'bc_mother_nric': mother_nric,
+                                                'bc_father_name': father}, member=member, **kw)
+
+    def ask(self, code, **params):
+        from apps.scholarship.models import ResolutionItem
+        ResolutionItem.objects.create(application=self.app, code=code, kind='doc', doc_type='birth_certificate',
+                                      source='officer', status='open', params=params)
+        return code
 
     def test_her_birth_certificate_is_live(self):
         self.card()
         self.assertEqual(self.fit(self.bc()), LIVE)
+        self.assertEqual(self.fit(self.bc(father=FATHER)), LIVE)
+
+    def test_a_father_row_mismatch_holds_it_when_nobody_is_named(self):
+        self.card()
+        self.assertEqual(self.fit(self.bc(father=STRANGER)), HELD)
+
+    def test_a_father_row_mismatch_holds_it_when_the_father_is_named(self):
+        self.card()
+        self.assertEqual(self.fit(self.bc(father=STRANGER, member='father')), HELD)
+        self.assertEqual(self.fit(self.bc(father=STRANGER, request_code=self.ask('bc_f', household_member='father'))),
+                         HELD)
+
+    def test_the_father_row_does_not_count_when_only_the_mother_is_named(self):
+        self.card()
+        self.assertEqual(self.fit(self.bc(father=STRANGER, member='mother')), LIVE)
+        self.assertEqual(self.fit(self.bc(father=STRANGER, request_code=self.ask('bc_m', household_member='mother'))),
+                         LIVE)
+
+    def test_a_mother_row_mismatch_holds_it_whoever_is_named(self):
+        self.card()
+        for member in ('', 'mother', 'father'):
+            with self.subTest(member=member):
+                self.assertFalse(self.fit(self.bc(mother=STRANGER, mother_nric=STRANGER_NRIC, member=member))[0])
 
     def test_another_childs_certificate_is_held(self):
         self.card()
