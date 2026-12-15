@@ -504,7 +504,9 @@ def judge_reread_copy(doc):
     was reading, or the older live copy no longer holding the slot, means the copy is not kept out by
     our outage any more: it is left as it is, so it can never push a newer decision out. A copy the
     re-read reslotted (salary_slip → epf) is asked of BOTH slots: its new one and its keeper's.
-    Audit fix 1.1b: an IC (``read_retry._kept_out_busy_ics``) takes the slot or changes nothing (``_judge_late_ic``)."""
+    Audit fix 1.1b: an IC (``read_retry._kept_out_busy_ics``) takes the slot or changes nothing (``_judge_late_ic``).
+    Audit fix 2.1a (D2b): a late IC with a keeper on a locked case goes through the after-lock late-IC path
+    (``_judge_late_ic_after_lock``), and a held IC counts no try."""
     doc = ApplicantDocument.objects.select_related('application', 'superseded_by').filter(pk=doc.pk).first()
     if doc is None:                                   # removed since the sweep picked it
         return None

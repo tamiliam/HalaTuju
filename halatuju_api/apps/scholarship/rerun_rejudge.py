@@ -42,9 +42,9 @@ def _after_the_lock(doc):
     as an upload's does (``upload_read._against_the_persons_copies``, ``promote_into_slot(replace_all=True)``), also
     in an EMPTY slot and for a payslip: the Re-run never moves a paper to another slot or person after the lock, so
     the two base refusals for those (the empty slot, ``_RESLOT_FROM_TYPES``) do not apply. Still left alone: a copy
-    the rule holds, a read still queued, a sample or HEIC copy, a
-    type the upload never judges, an offer letter, a blank-tagged STR the tag guard would fill (a Re-run never
-    re-tags), an STR naming a stranger, a NEWER upload already decided, and a newer live copy of that person.
+    the rule holds, a read still queued, a sample or HEIC copy, a type the upload never judges, an offer letter,
+    a blank-tagged STR the tag guard would fill (a Re-run never re-tags), an STR naming a stranger, a NEWER upload
+    already decided, and a newer live copy of that person.
     Never called on a decided case (``family.DECIDED_STATUSES``): the base rules leave it alone and write no stamp."""
     from . import promotion, refile_lock, slot_writes
     from .genuineness.sample_stamp import is_sample_flagged
