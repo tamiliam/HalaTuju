@@ -34,6 +34,34 @@ and it links to the sample. It stays helpful. The page goes to a staff list so t
 Example for the MyKad back:
 > "This is the back of your MyKad. I need the front: the side with your photo and your name. The number on the back matches your profile, so you have the right card. Turn the card over, lay it flat, take the photo with no glare, and upload it again."
 
+## Gopal's role (owner, 16 Dec 2026)
+
+Owner's words: Gopal's job "is to help the student pass check 1 and submit. It has the answer sheet and also what the student answers, and give the student right advice so the student uploads the right document. It will not in any way encourage cheating, as that would be discovered and that would fail."
+
+Today's prompt does not say this (survey, 16 Dec): it says only "helping a student fix a document". It has no honesty line, and it does not know which slots have a sample. G1 puts a role charter at the top of the prompt. The owner approves its words in G0:
+- **Goal:** help this student pass the document check and submit.
+- **Answer sheet:** the slot card (what a good page shows). **The student's answer:** their own page, what was read, their own profile.
+- **Say what worked and what failed:** for each must-show item on the slot card, Gopal says "seen" or "not seen". Then it gives one action for the first item that failed.
+- **Honest only:** Gopal never suggests editing, borrowing, making up or re-typing a document. If asked, it says every page is checked, and a changed or borrowed page is found and fails the application.
+- **Samples:** Gopal knows which slots have a sample and what the sample shows, and points to it ("look at the sample: ...").
+
+Example, an STR page with Maklumat Pembayaran closed:
+> "Your STR page shows your name, your IC and the status Lulus. Good. But the Maklumat Pembayaran part is closed, so I cannot see this year's payment dates. Tap Maklumat Pembayaran to open it, then take the screenshot again. Look at the sample: the payment dates show at the bottom."
+
+## Must-show checklists in the read
+
+To say what worked and what failed, the read must keep a yes/no for each must-show item.
+Today the STR read keeps only name, IC, status, year, amount and page type. It does not keep whether the payment section was open or the latest payment date.
+So from G2 on, each slot's read stores its checklist (for example STR: name, IC, Lulus, payment section open, a payment date this year).
+A read change bumps `MODEL_VERSION`. Old pages are re-read only by a job, on the owner's word.
+
+## The student FAQ (separate plan)
+
+No student FAQ exists today. There is only a short "Questions" list on the landing page (`en.json` about line 1939). The reviewer manual (`halatuju-web/src/content/manual/`) is the pattern to copy.
+- A student FAQ covers the whole bursary life cycle. Its "Uploading documents" section is made from the same slot cards, so the FAQ and Gopal never disagree.
+- Gopal gets only the FAQ part for the slot in hand, not the whole FAQ, to keep each call small and on topic.
+- It is its own plan, with a Claude Design prototype first. It is written in en, ms and ta, with the Tamil written by hand.
+
 ## Fixed rules (from the owner's rulings)
 
 - **What Gopal may see (1A):** the student's own uploaded page, what was read from it (fields and the stored OCR text), and the student's own profile.
@@ -60,6 +88,7 @@ No hotfix for the MyKad back-of-card bug: it is fixed in G1 (owner "1b", 16 Dec 
 - **Scope:**
   - Slot inventory (done 15 Dec, see "Facts" below): 19 slots, their readers, codes and samples.
   - Read-only live counts of the most common problems per slot (see "Facts").
+  - The role charter words (see "Gopal's role").
   - Slot cards for the first slots, by where students get stuck: IC and parent IC (one card), STR, payslip, water bill, electricity bill. Each card is a short table: kinds, must-show items, causes, one action each, sample.
 - **Acceptance:** the owner approves each card's table, as with the STR table of 10 Dec.
 - **Complexity:** small. Lead session plus one read-only helper.
@@ -132,6 +161,7 @@ Most students get stuck here (see "Facts"), so this phase comes first after the 
 - The closest thing to a kind list today is `semester_doc_kind` (`vision/schemas.py:112-138`) and the STR `source_type`.
 - No front/back detection for the MyKad. The name filter `_MYKAD_HEADER_TOKENS` (`vision/mykad.py:23-26`) lacks PENDAFTARAN, NEGARA, KETUA and PENGARAH.
 - Raw OCR text is stored (`ApplicantDocumentOcrText`), but best effort: not every document is sure to have a row.
+- **STR advice contradicts the page (16 Dec).** Gopal's STR hint (`help_engine.py` VERDICT_FIX_HINT `str_not_current`) says a plain screenshot that shows "Lulus" is ENOUGH, and that no date is needed. The web copy (`en.json` `str_not_current` desc and the `str_portal` sample checklist) says Maklumat Pembayaran must be open, with this year's payment dates. The code agrees with the web copy (`income_engine/str_route.py:98-177`: no payment date means `unconfirmed`). Every STR problem state gets the one code `str_not_current`, so Gopal cannot tell them apart.
 - No staff list of unrecognised uploads exists. `needs_officer_eye` is set after repeated failed tries on a request item (`views/document_attempts.py:68-83`).
 
 ### Live problem counts (read-only, 15 Dec 2026)
