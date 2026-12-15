@@ -83,48 +83,14 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
     sent_as, epf_asked = refile_lock.sent_as(app, doc)        # asked before the read: the ask may close during it
     _read_copy(app, doc, epf_asked=epf_asked)
     if doc.doc_type != sent_as and refile_lock.closed(doc):   # the lock may have fallen after the read re-typed it
-        if epf_asked and not _another_persons(app, doc):
-            stale_ids, existing_live = _against_the_live_epf(doc)
-        else:
+        # An EPF that answers its person's ask stays an EPF unless ``fit`` finds it is not that person's paper (or
+        # not a right one): then it goes back to the slot it was sent in and is held. A held answer of any other
+        # kind (no figure, not read yet) is judged as an EPF, where ``judge`` and replace-all decide.
+        answer = refile_lock.fit(doc) if epf_asked else None
+        if not epf_asked or (answer is not None and answer[1] == 'mismatch'):
             read_type, doc.doc_type = doc.doc_type, sent_as
             refile_lock.read_as_refused(doc, read_type, also=['doc_type'])   # held as a mismatch (``fit``)
     return judge(app, doc, staged=staged, stale_ids=stale_ids, existing_live=existing_live)
-
-
-# Removed in 2.1a 2b part 2 (replace-all).
-def _another_persons(app, doc):
-    """The read says this EPF is another family member's (the tag guard) or a stranger's (a person clash). A number
-    that is off under the person's own name is a misread, not another person; a stamped sample is nobody's. The
-    exact number of the person's live card, under a name that fully matches no other member, is that person's
-    (lead ruling 1, ``refile_lock.number_fits``)."""
-    from .doc_red_keys import person_red
-    from .genuineness.sample_stamp import is_sample_flagged
-    from .income_engine import _doc_fields, student_income_proof_check
-    from .resolution import doc_match_verdict
-    if _tag_guard_member(app, doc):
-        return True
-    if doc_match_verdict(doc) != 'mismatch' or is_sample_flagged(doc):
-        return doc_match_verdict(doc) == 'mismatch'
-    # The person clash: a red person check under the person's own name is a misread number, not another person.
-    check = student_income_proof_check(doc)
-    if person_red(doc.doc_type, check) and check['name_status'] == 'match':
-        return False
-    f = _doc_fields(doc)
-    return not refile_lock.number_fits(doc, f.get('name'), f.get('nric'))
-
-
-# Removed in 2.1a 2b part 2 (replace-all).
-def _against_the_live_epf(doc):
-    """``(stale_ids, existing_live)`` for an EPF that moved from the payslip slot after the interview lock: the
-    person's live EPFs, whatever request they answered (``dedupe_income_proof`` keeps one), never the payslips the
-    upload door saw. Stored on the row too: the hourly sweep and ``answer_for`` read them from there."""
-    stale_ids, live = _slot_now(doc, ApplicantDocument.objects.filter(
-        application_id=doc.application_id, doc_type='epf', household_member=doc.household_member,
-        superseded_at__isnull=True).exclude(id=doc.id).values_list('id', flat=True))
-    doc.superseded_by = live
-    doc.read_plan = {**(doc.read_plan or {}), 'stale_ids': stale_ids, 'existing_live': live.id if live else None}
-    doc.save(update_fields=['superseded_by', 'read_plan'])
-    return stale_ids, live
 
 
 def _read_copy(app, doc, *, epf_asked=False):

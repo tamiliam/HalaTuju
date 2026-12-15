@@ -14,8 +14,9 @@ anybody (`open_asks._ONE_PERSON_TYPES`), so writing the recipient's name on it i
 
 An EPF sent in the payslip slot may still go to the EPF slot of the SAME person when it answers that person's
 income proof ask, whose words offer "a payslip or an EPF statement", or that parent's pension ask, which a
-KWSP paper answers too (``epf_asked``). The upload's read alone does this (``upload_read.read_and_judge``); the
-stamp then judges it as that person's EPF.
+KWSP paper answers too (``epf_asked``). The upload's read alone does this (``upload_read.read_and_judge``), and
+the moved EPF is judged by ``fit``: one it finds is not that person's (or not a right paper) goes back to the payslip
+slot and is held; any other answer is stamped on it as that person's EPF.
 """
 import logging
 
@@ -152,17 +153,6 @@ def fits_person(doc, member, name, number):
     if near and level(c_name) in ('match', 'partial'):
         return True                                                                     # 7
     return level(c_name) == 'match' and not number and not c_number                     # 8, else 9
-
-
-def number_fits(doc, name, number):
-    """Lead ruling 1 alone: ``number`` is exactly the number on the live card of the paper's person and ``name``
-    fully matches no other family member (row 2, row 1 first). The moved-EPF check
-    (``upload_read._another_persons``) asks it, so it and ``fits_person`` answer as one rule."""
-    from .vision import nric_match
-    member = _member(doc)
-    card = _card_of(doc.application, member)
-    return (doc.doc_type in _NUMBER_IS_ENOUGH and card is not None
-            and nric_match(number or '', card.vision_nric or '') and fits_person(doc, member, name, number))
 
 
 def _person(doc, name, number):
