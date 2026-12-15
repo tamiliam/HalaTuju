@@ -459,10 +459,40 @@ def read_as_refused(doc, read_type, also=()):
     logger.info('AUDIT read_as_refused doc=%s app=%s read_as=%s', doc.pk, doc.application_id, read_type)
 
 
+def _read_time(doc):
+    return doc.vision_run_at if doc.doc_type in ('ic', 'parent_ic') else doc.vision_fields_run_at
+
+
 def read_at(doc):
     """When the row's read ran, as stored in its stamp: a later read no longer matches it."""
-    when = doc.vision_run_at if doc.doc_type in ('ic', 'parent_ic') else doc.vision_fields_run_at
+    when = _read_time(doc)
     return when.isoformat() if when else ''
+
+
+def _instant(value):
+    """A stored or column time as a timezone-aware datetime; a naive one is in the site's time zone, as Django
+    reads it. None for no time; '' never equals a time. ``False`` for a stored value that is not a time."""
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+    if value in (None, ''):
+        return None
+    if isinstance(value, str):
+        try:
+            value = parse_datetime(value)
+        except ValueError:
+            value = None
+    if not hasattr(value, 'tzinfo'):
+        return False
+    return timezone.make_aware(value) if timezone.is_naive(value) else value
+
+
+def _same_read(stored, doc):
+    """Is ``stored``, a stamp's ``read_at``, the row's own read time? Compared as instants, not as text: the same
+    time written naive, in another zone or with other digits is the same read."""
+    if stored is None:                                  # no read_at written: not a stamp of ours
+        return False
+    then = _instant(stored)
+    return then is not False and then == _instant(_read_time(doc))
 
 
 def stamp(doc):
@@ -487,7 +517,7 @@ def stamped(doc):
     its read time are the row's own. Else None (no stamp, or a later Re-run or re-file): the base code decides."""
     plan = getattr(doc, 'read_plan', None)
     answer = plan.get(AFTER_LOCK) if isinstance(plan, dict) else None
-    if not isinstance(answer, dict) or answer.get('type') != doc.doc_type or answer.get('read_at') != read_at(doc):
+    if not isinstance(answer, dict) or answer.get('type') != doc.doc_type or not _same_read(answer.get('read_at'), doc):
         return None
     return answer
 

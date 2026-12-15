@@ -508,6 +508,34 @@ class TestStamp(_Case):
         doc.refresh_from_db()
         self.assertEqual(doc.read_plan, {'staged': True})
 
+    def test_the_read_time_is_compared_as_a_time_not_as_text(self):
+        # 2b-2 ruling R2: the same read written naive (the site's zone) or in another zone is the same read.
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+        self.card()
+        doc = self.slip()
+        refile_lock.stamp(doc)
+        doc.refresh_from_db()
+        when = doc.vision_fields_run_at
+        local = timezone.localtime(when)
+        for label, stored, valid in (
+                ('as written', when.isoformat(), True),
+                ('naive, in the site zone', local.replace(tzinfo=None).isoformat(), True),
+                ('aware, another zone', when.astimezone(ZoneInfo('America/New_York')).isoformat(), True),
+                ('a second later', (when + timedelta(seconds=1)).isoformat(), False),
+                ('naive, a second later', (local + timedelta(seconds=1)).replace(tzinfo=None).isoformat(), False),
+                ('not a time', 'yesterday', False),
+                ('empty', '', False),
+                ('missing', None, False)):
+            with self.subTest(label):
+                plan = dict(doc.read_plan)
+                plan[refile_lock.AFTER_LOCK] = {**plan[refile_lock.AFTER_LOCK], 'read_at': stored}
+                if stored is None:
+                    plan[refile_lock.AFTER_LOCK].pop('read_at')
+                ApplicantDocument.objects.filter(pk=doc.pk).update(read_plan=plan)
+                answer = refile_lock.stamped(ApplicantDocument.objects.get(pk=doc.pk))
+                self.assertEqual(answer is not None, valid)
+
     def test_no_answer_and_no_stamp_writes_nothing(self):
         self._status('interviewing')
         doc = self.slip()

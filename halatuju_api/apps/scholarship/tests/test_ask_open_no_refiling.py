@@ -146,6 +146,19 @@ class TestAnotherPersonsPaper(NoRefilingBase):
         self.assertFalse(ApplicantDocument.objects.filter(
             application=app, doc_type='salary_slip', superseded_at__isnull=True).exists())
 
+    def test_b5_a_held_paper_sets_off_no_dedupe(self):
+        # 2b-2 ruling R3: a held paper is not live, so it may not collapse that person's live copies of its type.
+        from apps.scholarship.refile_lock import held
+        app, client = self._household()
+        ask = self._ask(app, 'salary_slip', 'father')
+        his = [self._live(app, 'salary_slip', 'father', _slip(FATHER, FATHER_NRIC), request_code=code)
+               for code in ('', 'officer_7')]
+        doc, answer = self._send(app, client, 'salary_slip', 'father', 'officer_1', _slip(MOTHER, MOTHER_NRIC))
+        self.assertTrue(held(doc))
+        self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+        for paper in his:
+            self.assertLive(paper)
+
     def test_a_rejected_str_of_another_person_does_not_take_the_slot(self):
         # A rejected STR is "news" and takes its slot without being usable; a marked one never does.
         app, client = self._household()
