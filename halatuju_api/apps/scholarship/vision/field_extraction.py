@@ -11,6 +11,7 @@ from django.utils import timezone
 from ..genuineness.bands import keep_stored_authenticity
 from ..higher_results import extract as _higher_extract
 from ..income_declaration import read_approval as _read_approval
+from ..slip_ic import add_slip_ic
 from ..read_errors import EMPTY_ANSWER, OCR_SERVICE_FAILED, is_ai_service_error, is_ocr_service_error, read_deferred
 from .authenticity import add_read_authenticity
 from .higher_pages import STAMP_KEY as _HIGHER_PAGES_KEY
@@ -239,6 +240,7 @@ def _read_results_slip(doc, ocr, _o, image_fn, pre_words):
                 ex['fields']['exam'] = ensure_exam_year(ex['fields'].get('exam', ''), _text)
         else:
             ex['capture'] = 'deterministic'
+    ex['_page_text'] = _text    # TD-1044: the IC post-step reads it (`slip_ic.add_slip_ic`); never stored
     return ex, image
 
 
@@ -496,6 +498,7 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
     if doc.doc_type == 'salary_slip':
         _serve_voucher_period(result, _o)
     add_read_authenticity(doc, result, ocr=ocr, image=image, image_fn=_image)
+    add_slip_ic(doc.doc_type, result, ex.get('_page_text', _o.get('text')))   # TD-1044: the slip's IC + stamp
     return result
 
 

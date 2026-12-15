@@ -13,6 +13,10 @@ picks the ONE IC number the page prints, or nothing:
   naming the IC ("PENGENALAN DIRI" or "KAD PENGENALAN", any case); otherwise ``'only'``.
 
 The pick is returned as ``xxxxxx-xx-xxxx``. This module never logs: an IC number is personal data.
+
+`add_slip_ic` is the read's post-step (part A2): it keeps a parser's own IC, else stores the pick, and
+stamps the read with this reader's version. No chip or verdict reads the pick yet (part B will, and
+trusts only stamped reads). Pinned in the ``results_doc`` model (`model_table`).
 """
 
 import datetime
@@ -62,3 +66,44 @@ def pick_slip_ic(lines):
     labelled = {i for i, line in enumerate(rows) if _LABEL_RE.search(line)}
     near = any(j in labelled for i in at for j in (i - 1, i, i + 1))
     return f'{digits[:6]}-{digits[6:8]}-{digits[8:]}', ('label' if near else 'only')
+
+
+# --- The read's post-step (part A2) -------------------------------------------------------------
+
+#: The document types this reader looks at.
+DOC_TYPES = frozenset({'results_slip', 'higher_results'})
+
+#: Where the stored read keeps the stamp and the pick's source (beside ``fields``, never in them).
+STAMP_KEY = 'slip_ic_reader'
+SOURCE_KEY = 'slip_ic_source'
+
+#: Verdicts of a read that found nothing usable: no pick, no stamp.
+_NOT_READ = frozenset({'wrong_doc', 'unreadable', 'review_manually'})
+
+
+def add_slip_ic(doc_type, result, text=None):
+    """Part A2, IN PLACE on a read's ``result`` (after its verdict). A parser's own ``fields['nric']``
+    (the SPM certificate, STPM, Matriculation, polytechnic readers) is kept, source ``'parser'``.
+    Otherwise the page is read with `pick_slip_ic`: the parser's grouped rows (``fields['_debug_rows']``)
+    when kept, else ``text`` (the page's OCR text). A pick goes to ``fields['nric']``; its source
+    (``'label'`` / ``'only'``, ``''`` for no pick) to ``result[SOURCE_KEY]``; the reader's version to
+    ``result[STAMP_KEY]``. Nothing is done for another document type, an error read, a read whose verdict
+    is in ``_NOT_READ``, or a read with no rows and no text to look at (it was not read for an IC).
+    Only a read with a field already filled gets here, so the pick never changes the verdict."""
+    if doc_type not in DOC_TYPES or result.get('error') or result.get('student_verdict') in _NOT_READ:
+        return
+    fields = result.get('fields')
+    if not isinstance(fields, dict):
+        return
+    if str(fields.get('nric') or '').strip():
+        source = 'parser'
+    else:
+        rows = fields.get('_debug_rows')
+        lines = [str(r) for r in rows] if isinstance(rows, list) and rows else str(text or '').splitlines()
+        if not any(ln.strip() for ln in lines):
+            return
+        nric, source = pick_slip_ic(lines)
+        if nric:
+            fields['nric'] = nric
+    result[SOURCE_KEY] = source
+    result[STAMP_KEY] = SLIP_IC_READER_VERSION

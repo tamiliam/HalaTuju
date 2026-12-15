@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Audit fix part 1.9 (2026-12-16, branch fix/audit-s1-results-ic, not live; api)
+
+- TD-1044 part A (stays open; part B wires the chips): new `halatuju_api/apps/scholarship/slip_ic.py` reads the one IC number an SPM results slip or a higher-results page prints (12 digits, a real birth date, one number only; source `label` when on or next to a "PENGENALAN DIRI" / "KAD PENGENALAN" line, else `only`). The live read keeps a parser's own IC (certificate, STPM, Matriculation, polytechnic; source `parser`), else stores the pick in `fields['nric']`, and stamps the read `slip_ic_reader = slip_ic 1.0.0` with `slip_ic_source` beside it. No stamp on an error, wrong_doc, unreadable or review_manually read. No chip or verdict reads it yet. `results_doc` 1.40.0 to 1.42.0 (1.41.0 is part 2.7's); verdict engine unchanged.
+
 ### Docs: plan after the 14 Dec audit (2026-12-15, branch td/audit-plan-docs)
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).

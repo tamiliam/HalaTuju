@@ -275,6 +275,9 @@ _NOT_A_MODEL_VERSION = {
         'A hash of the IC second-opinion READ prompt (NRIC / name / address): it keys the reuse of '
         'a stored second reading. A field reader, not a scorer; IC genuineness is its own '
         "registered model ('ic', genuineness/ic.py MODEL_VERSION).",
+    'apps/scholarship/slip_ic.py:SLIP_IC_READER_VERSION':
+        'TD-1044: the stamp on a results slip / higher result read that says its IC was looked '
+        'for. A field reader, not a scorer; the file is pinned by the registered results_doc model.',
     'apps/scholarship/vision/parent_ic_checks.py:PARENT_IC_RULES_VERSION':
         'The free checks on a parent IC read (OCR-15 phase 2): they only decide whether the '
         'card is sent to the AI for a second reading, and are stamped into vision_fields. A '

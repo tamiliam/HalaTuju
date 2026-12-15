@@ -62,5 +62,10 @@
     "also_ok": [
       {"digest": "18f7bfca6929629d35424bbcf0860f0fa57e8569b96a87240f8e8edddbcd5e00", "note": "Later-pages CGPA housekeeping (2026-12-12, commit 07ef0cad3, unshipped): four private helpers in vision/higher_pages.py and vision/higher_page_order.py got unique names, and halatuju/ai_registry.py gained the row higher_pages_read. Names only; the code in each helper is the same, so no answer can move."}
     ]
+  },
+  "1.42.0": {
+    "digest": "a2e59b278287fd163b755a313d4c5654c6d227ca57b95697a867a7707b622427",
+    "note": "TD-1044 part A (2026-12-16): a new results_slip or higher_results read keeps the IC its parser read, or picks the one IC the page prints (slip_ic.py), and carries the stamp slip_ic_reader 'slip_ic 1.0.0' and slip_ic_source. Error reads and wrong_doc/unreadable/review_manually verdicts get no stamp. No marker, family, band, weight or threshold of this model moved; the student verdict does not read the IC.",
+    "also_ok": []
   }
 }
