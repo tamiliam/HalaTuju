@@ -19,6 +19,9 @@ import { defineConfig } from '@playwright/test'
 import { BASE, isLocal, OUTPUT_DIR, WEB_ROOT } from './targets'
 import { dummySupabaseEnv } from './supabaseEnv'
 
+// The files `next dev` loads. Existence is checked, the files are never opened.
+const DEV_ENV_FILES = ['.env.development.local', '.env.local', '.env.development', '.env']
+
 const port = new URL(BASE).port || '80'
 
 export default defineConfig({
@@ -49,8 +52,8 @@ export default defineConfig({
       // server on it is THIS worktree's (sandbox on), opt in with MOBILE_REUSE_SERVER=1.
       reuseExistingServer: process.env.MOBILE_REUSE_SERVER === '1',
       timeout: 240_000,
-      // Existence only, never read (supabaseEnv.ts says why the dummies are guarded).
-      env: { NEXT_PUBLIC_SANDBOX: '1', ...dummySupabaseEnv(process.env, fs.existsSync(path.join(WEB_ROOT, '.env.local'))) },
+      // Existence of ANY dev env file only, never read (supabaseEnv.ts says why the dummies are guarded).
+      env: { NEXT_PUBLIC_SANDBOX: '1', ...dummySupabaseEnv(process.env, DEV_ENV_FILES.some((f) => fs.existsSync(path.join(WEB_ROOT, f)))) },
       stdout: 'ignore',
       stderr: 'pipe',
     }

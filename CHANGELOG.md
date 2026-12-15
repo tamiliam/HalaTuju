@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 18 (2026-12-15, branch td/batch-18, not live)
 
 - TD-450: mobile-check starts its dev server with dummy Supabase values when the tree has no `.env.local` and the variables are unset (`mobile-check/supabaseEnv.ts`, never overrides real values, never reads the file); the warm-up now stops with a clear message, plus any page error, when a page renders Next's error shell (`errorShellProblem` in `targets.ts`). Tests in `mobileCheckGuards.test.ts`. Test tooling only.
+- TD-450 batch 18 review fixes: the warm-up waits for a quiet network on the first address before the error-shell check (the Supabase crash lands after hydration); the dummies are skipped when ANY of `.env.development.local`, `.env.local`, `.env.development`, `.env` exists (existence only); the warm-up clears its page-error list after navigation starts. New register entry TD-NEW-mobile-check-envfileapi-reads-env (not fixed).
 
 ### Batch 17 (2026-12-15, branch td/batch-17, not live)
 

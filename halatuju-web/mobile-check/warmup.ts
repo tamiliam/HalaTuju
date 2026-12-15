@@ -45,16 +45,24 @@ async function warmIn(browser: Browser, urls: string[], locale: Locale): Promise
     }, [LOCALE_KEY, locale])
   }
   let problem: string | null = null
-  for (const url of urls) {
-    pageErrors = []
+  for (const [index, url] of urls.entries()) {
     try {
-      await page.goto(url, { waitUntil: 'load', timeout: 180_000 })
+      const navigation = page.goto(url, { waitUntil: 'load', timeout: 180_000 })
+      // Cleared once the navigation has started, so a stray error from the PREVIOUS document is not
+      // blamed on this address.
+      pageErrors = []
+      await navigation
       if (locale !== 'en') {
         // The slices are asked for after hydration, so "load" is too early: wait for the words
         // (`<html lang>` changes when the catalogue is committed), then for the network to go quiet.
         await page.waitForFunction(
           (lang) => document.documentElement.lang === lang, EXPECTED_LANG[locale], { timeout: 90_000, polling: 200 })
         await page.waitForLoadState('networkidle', { timeout: 60_000 })
+      } else if (index === 0) {
+        // The AuthProvider's crash (no Supabase env) lands in a useEffect AFTER hydration, so the
+        // error-shell check straight after "load" would miss it. One quiet-network wait on the first
+        // address is enough: every page shares the same provider.
+        await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => { /* best effort */ })
       }
     } catch {
       // The measured visit reports a page that will not load; warming it is best effort.

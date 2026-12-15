@@ -70,7 +70,7 @@ describe('selectTargets (MOBILE_ONLY)', () => {
 })
 
 describe('dummySupabaseEnv (TD-450 batch 18)', () => {
-  it('sets both dummies when .env.local is absent and the vars are unset', () => {
+  it('sets both dummies when no dev env file exists and the vars are unset', () => {
     expect(dummySupabaseEnv({}, false)).toEqual({
       NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',
       NEXT_PUBLIC_SUPABASE_ANON_KEY: 'mobile-check-dummy',
@@ -82,7 +82,7 @@ describe('dummySupabaseEnv (TD-450 batch 18)', () => {
       .toEqual(['NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_URL'])
   })
 
-  it('sets nothing when .env.local is present', () => {
+  it('sets nothing when any dev env file exists (.env.local, .env.development.local, .env.development or .env)', () => {
     expect(dummySupabaseEnv({}, true)).toEqual({})
   })
 
