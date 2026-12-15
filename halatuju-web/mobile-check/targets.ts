@@ -218,3 +218,39 @@ export function worseThan(now: Numbers, base: Numbers | undefined): string[] {
   if (now.smallTargets > base.smallTargets) out.push(`small tap targets ${base.smallTargets} → ${now.smallTargets}`)
   return out
 }
+
+/**
+ * TD-450 part b. Why a cell's landed page is not the page its target asked for, or null if it is.
+ * `finalPath` is where the target must END (a redirect-only route ends on its destination); the
+ * origin must be the target's own too, so a bounce to another host cannot pass. The query and hash
+ * are not compared. Called after the page has settled, so a redirect that fires late (a client-side
+ * push to /login or an error page) is caught here, not measured as if it were the page.
+ */
+export function landedProblem(landed: string, target: Pick<Target, 'url' | 'finalPath'>): string | null {
+  let got: URL
+  let want: URL
+  try {
+    got = new URL(landed)
+    want = new URL(target.url)
+  } catch {
+    return `the landed address "${landed}" could not be read`
+  }
+  if (got.origin !== want.origin) return `asked for ${want.origin}${target.finalPath} but landed on ${got.origin}${got.pathname}`
+  if (got.pathname !== target.finalPath) return `asked for ${target.finalPath} but landed on ${got.pathname}`
+  return null
+}
+
+/** Every baseline key a full run can measure: each target at each width and language. */
+export function currentCellKeys(targets: Pick<Target, 'id'>[]): string[] {
+  return targets.flatMap((t) => WIDTHS.flatMap((w) => LOCALES.map((l) => cellKey(t.id, w, l))))
+}
+
+/**
+ * TD-450 part b. Baseline cells that no current target produces: a removed or renamed page leaves
+ * its cell behind and it silently stops being checked. A sandbox cell is only judged when the
+ * sandbox is on (a live-site run has no sandbox targets, and `--update` keeps those cells on purpose).
+ */
+export function staleBaselineKeys(baselineKeys: string[], targets: Pick<Target, 'id'>[], sandboxOn: boolean): string[] {
+  const current = new Set(currentCellKeys(targets))
+  return baselineKeys.filter((k) => (sandboxOn || !k.startsWith('sandbox:')) && !current.has(k)).sort()
+}

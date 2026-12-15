@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 17 (2026-12-15, branch td/batch-17, not live)
 
 - Docs: the three TD-NEW entries are numbered TD-1128 (was vircle-old-logs-ic-prefix), TD-1129 (was pdfium-missing-pages-keyerror) and TD-1130 (was pdfium-kill-booked-short).
+- TD-450 part b: mobile-check checks the landed address (origin and path, after the page settles) and HTTP status of each cell, and has a test that the baseline holds no cell for a removed target; pure logic in `mobile-check/targets.ts`, tests in `mobileCheckGuards.test.ts`. A real run was blocked (see the TD-450 note); the entry stays open.
 
 ### Batch 16 (2026-12-15, branch td/batch-16, not live)
 
