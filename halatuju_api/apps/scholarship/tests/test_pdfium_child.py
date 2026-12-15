@@ -287,15 +287,32 @@ class ThePerDocumentBudget(SimpleTestCase):
             self.assertEqual(pdfium_run.ask(DRAWN, [{'op': 'count', 'step': 4}]), [{'count': 1}])   # window over
 
     def test_a_real_child_tuned_to_finish_just_under_the_limit_pays_once(self):
+        # TD-1123: no tuned sleep. The first child answers at once and its charge is pinned by the time `_run_child`
+        # reported for it (counted, whatever the machine); the second child is killed at the budget left, and a
+        # killed child is booked as having run its whole limit (the clock's granularity could book it a hair short
+        # and leave the budget a hair unspent, which let the third question spawn a child on a loaded machine).
+        times = []
+        real = pdfium_run._run_child
+
+        def counted(payload, timeout, n_ops, max_blobs, used):
+            try:
+                return real(payload, timeout, n_ops, max_blobs, used)
+            except pdfium_run._TimedOut:
+                used[0] = max(used[0], timeout)
+                raise
+            finally:
+                times.append(used[0])
+
         with tempfile.TemporaryDirectory() as tmp:
             path = _script(tmp, 'req = json.loads(sys.stdin.buffer.readline())\n'
-                                'time.sleep(0.9 if req["ops"][0]["op"] == "count" else 60)\n'
+                                'time.sleep(0 if req["ops"][0]["op"] == "count" else 60)\n'
                                 'print(json.dumps({"results": [{"count": 1}] * len(req["ops"]), "blobs": []}))')
             with patch.object(pdfium_run, '_WORKER', path), patch.object(pdfium_run, 'DOC_BUDGET_S', 5.0), \
                     patch.object(pdfium_run, '_spawn', wraps=pdfium_run._spawn) as spawned, \
-                    patch.object(pdfium_run, '_run_child', wraps=pdfium_run._run_child) as run:
+                    patch.object(pdfium_run, '_run_child', side_effect=counted) as run:
                 self.assertEqual(pdfium_run.ask(DRAWN, [{'op': 'count'}]), [{'count': 1}])
                 spent = pdfium_run._BUDGET[pdfium_run.hashlib.sha256(DRAWN).digest()][0]
+                self.assertEqual(spent, times[0])                      # charged once: its own time, not the reserve
                 with wall_backstop(self), self.assertLogs('apps.scholarship.pdfium_run', 'WARNING') as logs:
                     self.assertIsNone(pdfium_run.ask(DRAWN, [{'op': 'words'}]))    # killed at the budget left
                 self.assertIsNone(pdfium_run.ask(DRAWN, [{'op': 'render'}]))   # spent: no child
