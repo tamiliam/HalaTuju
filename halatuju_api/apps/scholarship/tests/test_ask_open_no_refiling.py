@@ -171,6 +171,26 @@ class TestAnotherTypeOfPaper(NoRefilingBase):
         self.assertLive(epf)
         self.assertLive(epf_same_ask)
 
+    def test_b4_an_epf_refused_into_an_empty_payslip_slot_stays_held(self):
+        # 2b-2 ruling R1: the reader read it as an EPF and the move was refused, so it is held as a mismatch,
+        # also when its fields would pass as a payslip and no paper is live to keep. It never goes live.
+        from apps.scholarship.refile_lock import stamped
+        for label, vf in (('read like a payslip', _slip(FATHER, FATHER_NRIC)), ('read as an EPF', _epf(FATHER, FATHER_NRIC))):
+            with self.subTest(label):
+                app, client = self._household()
+                ask = self._ask(app, 'salary_slip', 'father')
+                doc, answer = self._send(app, client, 'salary_slip', 'father', 'officer_1', vf, text=_EPF_TEXT)
+                self.assertKeptOut(doc, answer, ask, 'salary_slip', 'father')
+                self.assertFalse(answer['kept_previous'])
+                self.assertEqual(doc.read_plan['read_as'], 'epf')
+                self.assertEqual((stamped(doc)['live'], stamped(doc)['verdict']), (False, 'mismatch'))
+                self.assertFalse(ApplicantDocument.objects.filter(
+                    application=app, doc_type__in=('salary_slip', 'epf'), household_member='father',
+                    superseded_at__isnull=True).exists())
+                again = client.post(f'{DOCS}{doc.id}/read/').json()    # a second call answers the same
+                self.assertEqual((again['match_verdict'], again['kept_previous']), ('mismatch', False))
+                self.assertKeptOut(ApplicantDocument.objects.get(pk=doc.pk), answer, ask, 'salary_slip', 'father')
+
 
 class ProofAskBase(NoRefilingBase):
     def _proof_ask(self, app, member='father'):

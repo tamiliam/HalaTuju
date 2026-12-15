@@ -59,7 +59,8 @@ def _reslot_income_doc(doc, ocr, *, epf_asked=False) -> bool:
     if parse_by_labels('epf', text) is None:
         return False   # not recognisably a KWSP statement — leave it where the student put it
     from .. import refile_lock
-    if not epf_asked and refile_lock.closed(doc):   # after the interview lock it stays where it was sent, marked
+    if not epf_asked and refile_lock.closed(doc):   # after the interview lock it stays where it was sent, held
+        refile_lock.read_as_refused(doc, 'epf')
         refile_lock.mark(doc)
         return False
     refile_lock.move_to_epf(doc, epf_asked)

@@ -147,6 +147,9 @@ def mark(doc):
 
 #: In ``read_plan``: ``{live, verdict, type, read_at}``, written by ``stamp``.
 AFTER_LOCK = 'after_lock'
+#: In ``read_plan``: the type the reader read a paper as, when after the lock it was not filed as that type
+#: (``read_as_refused``). ``fit`` holds such a paper as a mismatch: it is not the paper its slot asks for.
+READ_AS = 'read_as'
 #: Row 2 of the person table: the card's exact number alone fits (lead ruling 1 adds the payslip and EPF).
 _NUMBER_IS_ENOUGH = ('parent_ic', 'salary_slip', 'epf')
 
@@ -442,7 +445,18 @@ def fit(doc):
         return None
     if app.status in DECIDED_STATUSES:
         return False, 'pending'
+    plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
+    if plan.get(READ_AS) and plan[READ_AS] != doc.doc_type:   # read as another type, the move refused
+        return False, 'mismatch'
     return check(doc)
+
+
+def read_as_refused(doc, read_type, also=()):
+    """After the lock the reader read this paper as ``read_type`` and it was not filed as that type: record what it
+    saw (``READ_AS``) so ``fit`` holds the paper. ``also``: other columns already set on ``doc``, saved with it."""
+    doc.read_plan = {**(doc.read_plan if isinstance(doc.read_plan, dict) else {}), READ_AS: read_type}
+    doc.save(update_fields=['read_plan', *also])
+    logger.info('AUDIT read_as_refused doc=%s app=%s read_as=%s', doc.pk, doc.application_id, read_type)
 
 
 def read_at(doc):

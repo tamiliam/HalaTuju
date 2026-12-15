@@ -86,8 +86,8 @@ def read_and_judge(app, doc, *, staged, stale_ids, existing_live):
         if epf_asked and not _another_persons(app, doc):
             stale_ids, existing_live = _against_the_live_epf(doc)
         else:
-            doc.doc_type = sent_as
-            doc.save(update_fields=['doc_type'])
+            read_type, doc.doc_type = doc.doc_type, sent_as
+            refile_lock.read_as_refused(doc, read_type, also=['doc_type'])   # held as a mismatch (``fit``)
             refile_lock.mark(doc)
     return judge(app, doc, staged=staged, stale_ids=stale_ids, existing_live=existing_live)
 
