@@ -66,14 +66,19 @@ def promote_into_slot(app, doc, stale_ids, *, replace_all=False):
     ``replace_all`` (a paper the after-lock stamp let go live, audit fix 2.1a): its person's live copies are
     read again INSIDE the transaction, under a lock on the case row and on the copies, so two reads of one
     person promote one at a time. A copy uploaded after ``doc`` that went live meanwhile keeps its place and
-    ``doc`` is not promoted (False); every other copy is replaced (``refile_lock.live_copies``)."""
+    ``doc`` is not promoted (False); every other copy is replaced (``refile_lock.live_copies``). A case no longer
+    locked when its row is locked here is not promoted either (False): the stamp that let the paper go live is void."""
     from .models import ScholarshipApplication
     from . import refile_lock
     now = timezone.now()
     try:
         with transaction.atomic():
             if replace_all:
-                ScholarshipApplication.objects.select_for_update().filter(pk=app.pk).first()
+                from .services import querying_locked
+                locked = ScholarshipApplication.objects.select_for_update().filter(pk=app.pk).first()
+                if locked is None or not querying_locked(locked):    # unlocked since the stamp: the stamp is void
+                    logger.info('AUDIT upload_promote_unlocked app=%s doc=%s', app.id, doc.id)
+                    return False
                 copies = refile_lock.live_copies(doc, lock=True)
                 if refile_lock.newer_live(doc, copies):
                     logger.info('AUDIT upload_promote_newer_live app=%s doc=%s', app.id, doc.id)

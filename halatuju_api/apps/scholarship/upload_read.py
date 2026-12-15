@@ -258,9 +258,12 @@ def _against_the_persons_copies(doc, stale_ids):
     return stale_ids, existing_live, refile_lock.newer_live(doc, copies.values())
 
 
-def judge(app, doc, *, staged, stale_ids, existing_live):
+def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
     """Decide the slot of a document that HAS been read: the tag guard, JUDGE → PROMOTE, the dedupe,
-    the resolution sync, the offer autofill and the re-ask notes. Returns the upload's response body."""
+    the resolution sync, the offer autofill and the re-ask notes. Returns the upload's response body.
+    ``after_lock_only`` (the sweep's re-judge of a paper held after the lock): when the case is no longer locked at the
+    stamp, nothing is decided and None is returned, so a case unlocked since the sweep's check never takes the base
+    path for a paper the base sweep would not judge."""
     from django.conf import settings as _settings
     from . import slot_writes
     from .serializers import ApplicantDocumentSerializer
@@ -314,6 +317,9 @@ def judge(app, doc, *, staged, stale_ids, existing_live):
     # against every live copy of its person and type, whatever request it answered (replace-all).
     newer = False
     after_lock = staged and refile_lock.stamp(doc) is not None
+    if after_lock_only and not after_lock:
+        logger.info('AUDIT after_lock_rejudge_unlocked doc=%s app=%s', doc.id, app.id)
+        return None
     if after_lock:
         stale_ids, existing_live, newer = _against_the_persons_copies(doc, stale_ids)
     # JUDGE → PROMOTE (owner 2026-07-09): the staged doc has now been read. Decide whether it takes
@@ -505,7 +511,15 @@ def judge_reread_copy(doc):
     if held_in_an_empty_place(doc):
         logger.info('AUDIT after_lock_rejudged doc=%s app=%s', doc.id, doc.application_id)
         return judge(doc.application, doc, staged=True, stale_ids=list((doc.read_plan or {}).get('stale_ids') or []),
-                     existing_live=None)
+                     existing_live=None, after_lock_only=True)
+    if held_with_a_keeper(doc):
+        logger.info('AUDIT after_lock_rejudged doc=%s app=%s keeper=%s', doc.id, doc.application_id,
+                    doc.superseded_by_id)
+        if doc.doc_type in ('ic', 'parent_ic'):
+            return _judge_late_ic_after_lock(doc)
+        stale_ids, existing_live = _slot_now(doc, (doc.read_plan or {}).get('stale_ids') or [])
+        return judge(doc.application, doc, staged=True, stale_ids=stale_ids, existing_live=existing_live,
+                     after_lock_only=True)
     keeper = doc.superseded_by
     if (doc.superseded_at is None or keeper is None or keeper.id > doc.id or keeper.superseded_at is not None
             or _newer_upload_decided_in_either_slot(doc, keeper)):
@@ -527,14 +541,59 @@ def held_in_an_empty_place(doc):
     judges (``refile_lock._FIT``), the read is not still queued, the case is locked NOW and QC has not decided it, and
     no newer upload of that person and type, nor of the slot it was sent for (``refile_lock.sent_types``), was
     decided. ``judge`` then stamps it afresh and decides by the after-lock rule (replace-all against any copy that went
-    live since). An IC with a keeper is not one: it stays on ``_judge_late_ic``. The lock is asked last."""
+    live since). A paper held WITH a keeper is ``held_with_a_keeper``. The lock is asked last."""
+    return doc.superseded_by_id is None and _held_for_the_sweep(doc)
+
+
+def held_with_a_keeper(doc):
+    """Audit fix 2.1a, step 3 (D2b): the same checks (``_held_for_the_sweep``) for a staged paper held after the lock
+    that WAS judged against a live copy (``superseded_by`` set), read again by the sweep. After the re-read its stamp's
+    read time is stale, so without this it would be judged by the base rules: a stranger's card read late would take
+    the place of the person's own. Also asked of its keeper's type (a copy the re-read moved to another slot)."""
+    keeper = doc.superseded_by
+    return keeper is not None and _held_for_the_sweep(doc, keeper.doc_type)
+
+
+def _held_for_the_sweep(doc, *also):
+    """The checks ``held_in_an_empty_place`` and ``held_with_a_keeper`` share: replaced, staged, carrying an after-lock
+    stamp (stale or not), of a type the rule judges, its read not queued, QC not decided, no newer decided upload of its
+    types (``refile_lock.sent_types``, and ``also``), and the case locked NOW. The lock is asked last."""
     from .family import DECIDED_STATUSES
     plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
-    return (doc.superseded_at is not None and doc.superseded_by_id is None and bool(plan.get('staged'))
+    return (doc.superseded_at is not None and bool(plan.get('staged'))
             and isinstance(plan.get(refile_lock.AFTER_LOCK), dict) and doc.doc_type in refile_lock._FIT
             and doc.read_state != PENDING and doc.application.status not in DECIDED_STATUSES
-            and not any(_newer_upload_decided(doc, t) for t in refile_lock.sent_types(doc))
+            and not any(_newer_upload_decided(doc, t) for t in {*refile_lock.sent_types(doc), *also})
             and refile_lock.closed(doc))
+
+
+def _judge_late_ic_after_lock(doc):
+    """Audit fix 2.1a, step 3 (D2b): a card held after the lock with a keeper, which our side could not open, has now
+    been read (``held_with_a_keeper``). Judged by the after-lock rule, in this order: stamped afresh on the new read;
+    when it fits, judged against every live copy of its person (replace-all) and promoted inside the case lock. When it
+    goes live: the name is aligned (own IC), the route follows the papers and the questions that waited are answered.
+    When it is held, nothing changes: the live card stays, and nothing is closed, counted as a try or flagged. A case
+    unlocked since the check changes nothing either. Returns None, as ``_judge_late_ic`` does."""
+    from . import promotion, slot_writes
+    from .ic_busy_questions import after_busy_read
+    from .income_route_follow import follow_documents
+    app = doc.application
+    answer = refile_lock.stamp(doc)
+    live, stale_ids, existing_live, newer = bool(answer and answer[0]), [], None, False
+    if live:
+        stale_ids, existing_live, newer = _against_the_persons_copies(
+            doc, _slot_now(doc, (doc.read_plan or {}).get('stale_ids') or [])[0])
+    if (not live or newer or not promotion.should_promote(doc, existing_live, usable=_usable(doc))
+            or not slot_writes.promote_into_slot(app, doc, stale_ids, replace_all=True)):
+        logger.info('AUDIT late_ic_held_after_lock doc=%s app=%s answer=%s', doc.id, app.id, answer)
+        return None
+    logger.info('AUDIT late_ic_promoted_after_lock doc=%s app=%s', doc.id, app.id)
+    doc.refresh_from_db()
+    if doc.doc_type == 'ic':
+        _align_name_after_promotion(doc)
+    follow_documents(app, doc.doc_type)
+    after_busy_read(doc.pk)
+    return None
 
 
 def _judge_late_ic(doc):

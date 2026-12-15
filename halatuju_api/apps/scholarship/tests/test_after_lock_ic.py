@@ -1,5 +1,4 @@
 """Throwaway adversarial review of audit fix 2.1a, the IC part. Made-up people and numbers only."""
-import unittest
 from unittest import mock
 
 from django.core.cache import cache
@@ -337,7 +336,6 @@ class T7Odd(Base):
                     self._wipe()
                     self.assertEqual(self._go(card, None, member)[1], 'open')
 
-    @unittest.skip('step 3')    # the hourly re-read of a held paper (needs the step-3 sweep selector)
     def test_a_busy_card_read_late_after_the_lock(self):
         for what, late, want in (('right', walk.HERS, REPLACED), ('stranger', STRANGER, HELD),
                                  ('student', walk.THE_STUDENTS, HELD), ('no number', R(walk.MOTHER, ''), HELD)):

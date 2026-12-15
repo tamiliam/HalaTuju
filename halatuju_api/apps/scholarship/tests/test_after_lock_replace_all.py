@@ -116,6 +116,23 @@ class ReplaceAll(Base):
         self.assertIsNotNone(doc.superseded_at)
         self.assertIsNone(newer.superseded_at)
 
+    def test_a_case_unlocked_before_the_promotion_promotes_nothing(self):
+        """D2b race: the stamp let the paper go live while the case was locked, and the case was unlocked before the
+        promotion ran. Asked again under the case row's lock, the paper stays out and the live copy stays. The sweep's
+        re-judge (``after_lock_only``) of a held paper on a case unlocked since its check decides nothing either."""
+        from apps.scholarship.models import ScholarshipApplication
+        from apps.scholarship.upload_read import judge
+        app, _client = self._household(AFTER)
+        doc = self._staged_slip(app, 'officer_1')
+        older = self._live(app, 'salary_slip', 'father', slip(FATHER, FATHER_NRIC, 1), request_code='officer_9')
+        ScholarshipApplication.objects.filter(pk=app.pk).update(decision_reopened_at=timezone.now())
+        self.assertFalse(promote_into_slot(app, doc, [], replace_all=True))
+        self.assertIsNone(judge(ScholarshipApplication.objects.get(pk=app.pk), doc, staged=True, stale_ids=[],
+                                existing_live=None, after_lock_only=True))
+        doc.refresh_from_db()
+        older.refresh_from_db()
+        self.assertEqual((doc.superseded_at is not None, older.superseded_at), (True, None))
+
     def test_a_held_paper_changes_nothing(self):
         app, client = self._household(AFTER)
         self._ask(app, 'salary_slip', 'father')
