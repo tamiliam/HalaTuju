@@ -1,0 +1,113 @@
+"""Audit fix 2.1a, step 3 (part D2a): the hourly sweep reads again a paper held after the interview lock because our
+read service failed on it, also when its slot is empty. Read well, it is judged by the after-lock rule (it goes live
+and settles its ask, or it stays held); still failing, nothing changes and its stamp stays 'pending'. It is never read
+past its window, on an unlocked or decided case, or in place of a paper an earlier part of the sweep picked.
+All reads are mocked; the people and numbers are made up."""
+import unittest
+from datetime import timedelta
+
+from django.utils import timezone
+
+from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
+from apps.scholarship.pdf_render_reason import PDF_GATE_REFUSED, PDF_RENDER_BUSY
+from apps.scholarship.refile_lock import stamped
+from apps.scholarship.services.read_retry import service_error_documents
+from apps.scholarship.tests import test_after_lock_ic as ic
+from apps.scholarship.tests import test_ic_busy_end_to_end as walk
+from apps.scholarship.tests.test_after_lock_order import DOWN, RIGHT, SOURCES, WRONG, Base, _fresh
+
+
+def _verdict(doc):
+    """The stamp's verdict while it still belongs to the row, else None."""
+    return (stamped(_fresh(doc)) or {}).get('verdict')
+
+
+class PayslipHeldOnOurOutage(Base):
+    def _held(self, source='officer', ask_code='officer_1', code='officer_1'):
+        app, client = self._household()
+        ask = self._ask(app, 'salary_slip', 'father', source=source, code=ask_code)
+        held, _ = self._send(app, client, 'salary_slip', 'father', code, DOWN)
+        self.assertIsNotNone(_fresh(held).superseded_at)
+        self.assertEqual((_verdict(held), self._live_ids(app), self._status(ask)), ('pending', [], 'open'))
+        return app, ask, held
+
+    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
+    def test_read_well_later_it_goes_live_and_settles_the_ask(self):
+        for source, ask_code, code in SOURCES:
+            with self.subTest(source):
+                app, ask, held = self._held(source, ask_code, code)
+                self.assertIn(held.pk, self._hourly({held.pk: RIGHT}))
+                self._sync(app)
+                self.assertEqual((self._live_ids(app), self._status(ask)), ([held.pk], 'resolved'))
+
+    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
+    def test_read_later_as_another_persons_paper_it_stays_held(self):
+        app, ask, held = self._held()
+        self.assertIn(held.pk, self._hourly({held.pk: WRONG}))
+        self._sync(app)
+        self.assertEqual((self._live_ids(app), self._status(ask), _verdict(held)), ([], 'open', 'mismatch'))
+
+    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
+    def test_still_down_nothing_changes_and_the_stamp_stays_pending(self):
+        app, ask, held = self._held()
+        self.assertIn(held.pk, self._hourly({held.pk: DOWN}))
+        self._sync(app)
+        self.assertIsNotNone(_fresh(held).superseded_at)
+        self.assertEqual((self._live_ids(app), self._status(ask), self._attempts(ask)), ([], 'open', 0))
+        self.assertEqual(_verdict(held), 'pending')          # valid: its read time is the new read's
+        self.assertIn(held.pk, self._hourly({held.pk: RIGHT}))   # and the next hour reads it again
+        self._sync(app)
+        self.assertEqual((self._live_ids(app), self._status(ask)), ([held.pk], 'resolved'))
+
+    def test_past_its_window_it_is_not_read(self):
+        app, ask, held = self._held()
+        vf = {**_fresh(held).vision_fields, 'service_retry_until': int(timezone.now().timestamp()) - 60}
+        ApplicantDocument.objects.filter(pk=held.pk).update(vision_fields=vf)
+        self.assertNotIn(held.pk, self._hourly({held.pk: RIGHT}))
+        self.assertEqual((self._live_ids(app), self._status(ask)), ([], 'open'))
+
+    def test_an_unlocked_or_decided_case_is_not_read(self):
+        for label, change in (('reopened', {'decision_reopened_at': timezone.now()}),
+                              ('decided', {'status': 'recommended'})):
+            with self.subTest(label):
+                app, ask, held = self._held()
+                ScholarshipApplication.objects.filter(pk=app.pk).update(**change)
+                self.assertNotIn(held.pk, self._hourly({held.pk: RIGHT}))
+                self.assertEqual(self._live_ids(app), [])
+
+    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
+    def test_it_never_takes_the_place_of_an_earlier_pick(self):
+        app, ask, held = self._held()
+        live = self._live(app, 'salary_slip', 'mother', DOWN)       # a live paper our outage left unread
+        ApplicantDocument.objects.filter(pk=held.pk).update(vision_fields_run_at=timezone.now() - timedelta(days=1))
+        self.assertEqual([d.pk for d in service_error_documents(1)], [live.pk])
+        self.assertEqual([d.pk for d in service_error_documents(2)], [live.pk, held.pk])
+
+
+class CardHeldInAnEmptyPlace(ic.Base):
+    """A card our renderer was too busy to open, sent for an ask about a person with no card on file."""
+
+    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
+    def test_read_late_it_is_judged_by_the_after_lock_rule(self):
+        for what, late, want in (('right', walk.HERS, (['new'], 'resolved')), ('stranger', ic.STRANGER, ([], 'open')),
+                                 ('student', walk.THE_STUDENTS, ([], 'open'))):
+            with self.subTest(what):
+                self._wipe()
+                self.assertEqual(self._go(walk.BUSY, None), ([], 'open'))
+                self.assertEqual(_verdict(self.new), 'pending')
+                self._sweep(walk.BUSY)                             # still busy an hour later: nothing moves
+                self.assertEqual(self._state({'new': self.new}), ([], 'open'))
+                self.assertEqual(_verdict(self.new), 'pending')
+                self._sweep(late)
+                self.assertEqual(self._state({'new': self.new}), want)
+
+    @unittest.skip('D2a code not landed yet: selector, empty-slot judge, busy-IC settle')
+    def test_never_opened_it_is_settled_after_its_window(self):
+        self.assertEqual(self._go(walk.BUSY, None), ([], 'open'))
+        self._hours_pass(73)
+        self._sweep(walk.BUSY)
+        self.new.refresh_from_db()
+        self.assertEqual(self.new.vision_error, PDF_GATE_REFUSED)
+        self.assertNotEqual(self.new.vision_error, PDF_RENDER_BUSY)
+        self.assertEqual(_verdict(self.new), 'unreadable')
+        self.assertEqual(self._state({'new': self.new}), ([], 'open'))
