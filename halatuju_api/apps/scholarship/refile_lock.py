@@ -466,3 +466,19 @@ def stamp(doc):
     doc.save(update_fields=['read_plan'])
     logger.info('AUDIT after_lock doc=%s app=%s answer=%s', doc.pk, doc.application_id, answer)
     return answer
+
+
+def stamped(doc):
+    """The stored answer ``{live, verdict, type, read_at}``, only while it still belongs to the row: its type and
+    its read time are the row's own. Else None (no stamp, or a later Re-run or re-file): the base code decides."""
+    plan = getattr(doc, 'read_plan', None)
+    answer = plan.get(AFTER_LOCK) if isinstance(plan, dict) else None
+    if not isinstance(answer, dict) or answer.get('type') != doc.doc_type or answer.get('read_at') != read_at(doc):
+        return None
+    return answer
+
+
+def held(doc):
+    """A valid stamp that keeps the paper out of its place (``live`` False)."""
+    answer = stamped(doc)
+    return answer is not None and not answer.get('live')

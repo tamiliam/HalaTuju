@@ -97,6 +97,35 @@ class Base(ProofAskBase):
         return answer.json()
 
 
+class P0StampFirst(Base):
+    """The after-lock answer is written once, by the read, before anything reads it: while the ask is still open,
+    and before the promotion asks it (step 2b-2)."""
+
+    def test_the_stamp_is_written_before_the_promotion_and_the_settling(self):
+        from apps.scholarship import promotion, refile_lock
+        stamp, should_promote = refile_lock.stamp, promotion.should_promote
+        for label, vf in (('right', RIGHT), ('wrong', WRONG)):
+            with self.subTest(label):
+                app, client = self._household()
+                ask = self._ask(app, 'salary_slip', 'father')
+                seen = []
+
+                def _stamp(doc):
+                    seen.append(('stamp', self._status(ask)))
+                    return stamp(doc)
+
+                def _promote(new_doc, existing_doc, *, usable):
+                    seen.append(('promote', refile_lock.AFTER_LOCK in (new_doc.read_plan or {})))
+                    return should_promote(new_doc, existing_doc, usable=usable)
+
+                with patch('apps.scholarship.refile_lock.stamp', side_effect=_stamp), \
+                        patch('apps.scholarship.promotion.should_promote', side_effect=_promote):
+                    doc, _ = self._send(app, client, 'salary_slip', 'father', 'officer_1', vf)
+                self.assertEqual(seen, [('stamp', 'open'), ('promote', True)])
+                self.assertEqual(refile_lock.stamped(_fresh(doc))['live'], label == 'right')
+                self.assertEqual(self._status(ask), 'resolved' if label == 'right' else 'open')
+
+
 class P1HeldThenRight(Base):
     def test_held_then_right(self):
         """The part of the sweep test below that needs no step 3: a wrong paper is held, then the right one settles."""
