@@ -4,6 +4,7 @@ answered; STR is the household's. An in-programme results slip copy is never tou
 After the lock two live copies of one person and type must never exist.
 """
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.utils import timezone
 
@@ -76,6 +77,41 @@ class ReplaceAll(Base):
         first.refresh_from_db()
         self.assertIsNone(first.superseded_at)
         self.assertEqual(sorted(d.id for d in self._live_of(app, 'offer_letter', [''])), sorted([first.id, doc.id]))
+
+    def test_rerun_of_a_held_offer_letter_that_now_fits_goes_live(self):
+        """Opus review M1: a held offer letter that a staff Re-run now reads as the student's goes live, settles its
+        ask and fills the pathway from it, as an upload of it would. The offer sent for another request stays."""
+        from apps.scholarship.tests.test_after_lock_support_letter import staff_rerun
+        app, client = self._household(AFTER)
+        ask = self._ask(app, 'offer_letter')
+        name, nric = app.profile.name, app.profile.nric
+
+        def offer(who, ic, programme):
+            return J({'fields': {'candidate_name': who, 'candidate_nric': ic, 'institution': 'UNIVERSITI CONTOH',
+                                 'programme': programme, 'is_official_offer': True},
+                      'student_verdict': 'ok', 'error': ''})
+        first = self._live(app, 'offer_letter', '', offer(name, nric, 'DIPLOMA KEJURUTERAAN'), request_code='officer_9')
+        doc, _answer = self._send(app, client, 'offer_letter', '', 'officer_1',
+                                  offer('Chong Wei Ming', '000101-08-5333', 'IJAZAH SARJANA MUDA'))
+        doc.refresh_from_db()
+        self.assertFalse(stamped(doc)['live'])
+        ask.refresh_from_db()
+        self.assertEqual(ask.status, 'open')
+        tries = (ask.params or {}).get('attempts', 0)
+        live_at_fill = []
+
+        def _fill(a):
+            live_at_fill.append(ApplicantDocument.objects.get(pk=doc.pk).superseded_at is None)
+        with patch('apps.scholarship.services.autofill_pathway_from_offer', side_effect=_fill):
+            answer = staff_rerun(app, doc, offer(name, nric, 'IJAZAH SARJANA MUDA'))
+        self.assertEqual(answer.status_code, 200, answer.content)
+        doc.refresh_from_db()
+        self.assertTrue(stamped(doc)['live'])
+        self.assertIsNone(doc.superseded_at)
+        self.assertEqual(sorted(d.id for d in self._live_of(app, 'offer_letter', [''])), sorted([first.id, doc.id]))
+        self.assertEqual(live_at_fill, [True])         # the pathway is filled from the letter once it is live
+        ask.refresh_from_db()
+        self.assertEqual((ask.status, (ask.params or {}).get('attempts', 0)), ('resolved', tries))
 
     def test_a_held_paper_points_at_his_copy_under_another_request(self):
         """Lead ruling, gap 4 (accepted as correct): a held payslip whose own slot is empty is kept out in favour of

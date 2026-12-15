@@ -7,14 +7,31 @@ its ask. Reads are mocked; the people and numbers are made up.
 """
 from unittest.mock import patch
 
+from django.utils import timezone
+
 from apps.scholarship import refile_lock
-from apps.scholarship.models import ApplicantDocument
+from apps.scholarship.models import ApplicantDocument, ScholarshipApplication
 from apps.scholarship.refile_lock import AFTER_LOCK, stamped
 from apps.scholarship.services import querying_locked
+from apps.scholarship.tests.factories import authed_client, make_admin
 from apps.scholarship.tests.test_ask_open_no_refiling import FATHER, FATHER_NRIC, NoRefilingBase
 from apps.scholarship.tests.test_before_lock_matrix import BEFORE, BLURRY, STRANGER, STRANGER_NRIC, support
 
 HIS, THE_STRANGERS = support(FATHER, FATHER_NRIC), support(STRANGER, STRANGER_NRIC)
+APPS = '/api/v1/admin/scholarship/applications/'
+
+
+def staff_rerun(app, doc, vf):
+    """The case holder presses Re-run on ``doc``; the fresh read (mocked) reads ``vf``. Returns the answer."""
+    staff = make_admin('reviewer', owning_org=app.owning_organisation)
+    ScholarshipApplication.objects.filter(pk=app.pk).update(assigned_to=staff)
+
+    def _read(d):
+        d.vision_fields, d.vision_fields_run_at = vf, timezone.now()
+        d.save(update_fields=['vision_fields', 'vision_fields_run_at'])
+        return True
+    with patch('apps.scholarship.reextract.reextract_document', side_effect=_read):
+        return authed_client(staff).post(f'{APPS}{app.id}/documents/{doc.id}/re-run-vision/', {}, format='json')
 
 
 class SupportLetterBase(NoRefilingBase):
@@ -87,6 +104,27 @@ class TestAfterTheLock(SupportLetterBase):
         self.assertStamped(doc, False, 'unreadable')
         self.assertIsNotNone(doc.superseded_at)
         self.assertEqual(ask.status, 'open')
+
+    def test_rerun_of_a_held_support_letter_that_now_fits_goes_live(self):
+        """Opus review M1: a held letter that a staff Re-run now reads as his goes live and settles its ask, as an
+        upload of it would; the hourly sweep never picks it up again. The Re-run counts no try."""
+        for label, sent, on_file in (('a blurry letter, empty slot', BLURRY, None),
+                                     ("a stranger's letter, his on file", THE_STRANGERS, HIS)):
+            with self.subTest(label):
+                doc, _answer, ask, old, _ = self._letter('awaiting_qc', sent, on_file=on_file)
+                self.assertIsNotNone(doc.superseded_at)
+                self.assertEqual(ask.status, 'open')
+                tries = (ask.params or {}).get('attempts', 0)
+                answer = staff_rerun(doc.application, doc, HIS)
+                self.assertEqual(answer.status_code, 200, answer.content)
+                doc.refresh_from_db()
+                self.assertStamped(doc, True, 'ok')
+                self.assertIsNone(doc.superseded_at)
+                if old is not None:
+                    old.refresh_from_db()
+                    self.assertEqual(old.superseded_by_id, doc.id)
+                ask.refresh_from_db()
+                self.assertEqual((ask.status, (ask.params or {}).get('attempts', 0)), ('resolved', tries))
 
 
 class TestBeforeTheLock(SupportLetterBase):
