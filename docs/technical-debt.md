@@ -760,7 +760,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1121** - The key scholarship.docs.pathwayCheck.status.uncertain is not in en.json although TD-804 reads FIXED - low
 - **TD-1124** - The api Cloud Build took about 62 of its 70 minutes - Medium
 - **TD-1125** - A withdrawn interview time shows the generic error - Low
-- ~~**TD-1126** - A reschedule whose Google move and fallback create both fail still says an invite was sent - Low - FIXED (2026-12-16)~~
+- **TD-1126** - A reschedule whose Google move and fallback create both fail leaves the old invite at the old time - Low (reviewer-mail part fixed 2026-12-16)
 - **TD-1127** - /profile shows the generic error when the family list is emptied - Low
 - **TD-1128** - Old Cloud Logging lines still hold a 6-digit IC prefix - Low
 - **TD-1129** - `max_output_bytes` raises KeyError for a render op with no pages - Low
@@ -12352,7 +12352,7 @@ again can never work. **Fix:** for `bad_slot`, say the time is no longer availab
 times (the panel's own schedule fetch), with en, ms and ta words in a slice that is not in the first
 load of /scholarship/apply or /scholarship/application.
 
-### [TD-1126] A reschedule whose Google move and fallback create both fail still says an invite was sent - Low - FIXED (2026-12-16)
+### [TD-1126] A reschedule whose Google move and fallback create both fail still says an invite was sent - Low
 
 **Raised 15 Dec 2026 (TD-532 review, batch 11; not built).** When a reschedule's Google move and the
 fallback create both fail, the row keeps the old event, a live invite at the old time, while the
@@ -12361,7 +12361,7 @@ student and reviewer mails give the new time and the reviewer mail says an invit
 kept a deleted event's id). **Fix idea:** when `prepare` returns None on a reschedule, tell the
 reviewer mail no invite was sent; then retry the move later or say so in the student mail.
 
-  **Closed 2026-12-16 (batch 25).** `scheduling.py:526` now reads `calendar_invite_sent=bool(result and result.get('event_id'))`, so the reviewer mail says a Google invite was sent only when THIS move or create returned an event; when both fail it uses the existing "Add to your calendar" variant. Tests: `TestReviewerMailSaysInviteSentOnlyForThisMove` in `test_interview_booking.py` (`test_a_successful_move_says_the_invite_was_sent`, `test_a_failed_move_with_a_working_fallback_create_says_the_invite_was_sent`, `test_a_failed_move_and_failed_create_uses_the_add_to_your_calendar_mail`); the last failed on the old line and passes now. Not changed: the student mail and the later retry of the move (the old invite at the old time still stands).
+  **Part done 2026-12-16 (batch 25); the entry stays OPEN (re-scoped).** Done: the reviewer mail says an invite was sent only when this move made or moved an event (`scheduling.py:526`, `calendar_invite_sent=bool(result and result.get('event_id'))`); test class `TestReviewerMailSaysInviteSentOnlyForThisMove` in `test_interview_booking.py`. Left: when the move and the fallback create both fail, the old Google event stays at the old time while the student and reviewer mails give the new time. **Fix idea:** retry the move later, or say so in the student mail.
 
 ### [TD-1127] /profile shows the generic error when the family list is emptied - Low
 
@@ -12384,6 +12384,10 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-NEW-help-coach-no-token-shimmer] The document coach would show its loading shimmer for ever when given no token (latent, no real caller today) - Low
 
 **Raised 16 Dec 2026 (batch 22, TD-065 review; not fixed).** `halatuju-web/src/components/DocumentHelpCoach.tsx:74` starts `status` at `loading`, and the fetch effect returns early at `:85` (`if (!show || !token) return`) without changing it. A document that needs coaching, mounted with `token` null, would draw the label and the `bg-primary-100` shimmer (`:45-46`) and never an answer. **Latent: no real caller passes a null token today.** Every caller (`ScholarshipDocuments/cards.tsx:384,390,580`, `action-centre/ActionCard.tsx:343`, `scholarship/PostAwardTasks.tsx:152`) gets its token from `app/scholarship/application/page.tsx:34`; a null token there means no session, which `lib/auth-context.tsx:325-337` reports as `anonymous`, and the page returns the sign-in card before it loads the application. No test locks this in. **Fix idea:** if a caller with no token ever appears, set the status to `fallback` (or `none`) in that early return. *(A - S)*
+
+### [TD-NEW-reviewer-mail-invite-sent-wording] The reviewer mail says "a Google invite has been sent", but every Google call uses sendUpdates='none' - Low
+
+**Raised 16 Dec 2026 (batch 25, TD-1126 review; not fixed).** `meeting.py:125`, `:146` and `:163` all pass `sendUpdates='none'`, so Google emails no one; the app sends its own mails. Yet `emails/reviewer_interviews.py:20-30` tells the reviewer "It's on your calendar (a Google invite has been sent)" whenever an event exists. The wording is loose even when an event exists. **Fix idea:** reword the line to say the time is on the calendar without claiming a mail was sent; any wording change needs the owner and the i18n rule. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

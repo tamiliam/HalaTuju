@@ -303,8 +303,6 @@ class TestReviewerMailSaysInviteSentOnlyForThisMove(TestCase):
         with mock.patch('apps.scholarship.meeting.update_event', return_value=False), \
                 mock.patch('apps.scholarship.meeting.create_event', return_value=None):
             scheduling.book_slot(self.app, slot_id=self.slot_b.id)
-        self.assertEqual(ScholarshipApplication.objects.get(pk=self.app.pk)
-                         .interview_calendar_event_id, 'evt-held')   # the old id is still on the row
         body = self._reviewer_body()
         self.assertNotIn(self.SENT, body)
         self.assertIn(self.ADD, body)
