@@ -8,9 +8,12 @@ from unittest import mock
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.scholarship import vision
-from apps.scholarship.slip_ic import SLIP_IC_READER_VERSION, SOURCE_KEY, STAMP_KEY, add_slip_ic, slip_page_text
+from apps.scholarship.ocr_keep import PDF_TEXT_LAYER, VISION_OCR
+from apps.scholarship.slip_ic import (SLIP_IC_READER_VERSION, SOURCE_KEY, STAMP_KEY, TEXT_LAYER, VISION_READ,
+                                      add_slip_ic, slip_page_text)
 from apps.scholarship.slip_ic_match import GREEN, GREY, slip_ic_colour
 from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.vision.ocr import TEXT_SOURCE
 from apps.scholarship.vision.judge import doc_student_verdict
 
 NAME = 'ZORBEX A/L QUENTARO'
@@ -175,9 +178,9 @@ PHOTO = {'data': b'img', 'content_type': 'image/jpeg'}
 class ThePostStep(SimpleTestCase):
     """`add_slip_ic` on a built result, the cases the live read cannot easily reach."""
 
-    def _result(self, verdict='ok', fields=None, error=''):
+    def _result(self, verdict='ok', fields=None, error='', capture='ai'):
         return {'fields': {'candidate_name': NAME} if fields is None else fields, 'warnings': [],
-                'student_verdict': verdict, 'capture': 'ai', 'error': error}
+                'student_verdict': verdict, 'capture': capture, 'error': error}
 
     def test_the_no_read_verdicts_carry_no_stamp(self):
         for verdict in ('wrong_doc', 'unreadable', 'review_manually'):
@@ -220,7 +223,7 @@ class ThePostStep(SimpleTestCase):
         self.assertEqual(r, self._result())
 
     def test_a_parser_ic_is_kept_even_with_nothing_else_to_read(self):
-        r = self._result(fields={'candidate_name': NAME, 'nric': '000101081234'})
+        r = self._result(fields={'candidate_name': NAME, 'nric': '000101081234'}, capture='deterministic')
         add_slip_ic('higher_results', r, None)
         self.assertEqual((r['fields']['nric'], r[SOURCE_KEY]), ('000101081234', 'parser'))
 
@@ -233,6 +236,24 @@ class ThePostStep(SimpleTestCase):
         r = self._result(fields={'candidate_name': NAME, '_debug_rows': []})
         add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
         self.assertEqual((r['fields']['nric'], r[SOURCE_KEY]), ('000101-08-1234', 'label'))
+
+    def test_an_ai_ic_is_not_a_parser_ic(self):
+        # Review 1.9 round 2: only a deterministic parser's IC is stamped 'parser'; an AI read's page is read.
+        r = self._result(fields={'candidate_name': NAME, 'nric': '030303105678'})
+        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
+        self.assertEqual((r['fields']['nric'], r[SOURCE_KEY]), ('000101-08-1234', 'label'))
+
+    def test_an_ai_ic_with_no_pick_is_left_unstamped(self):
+        r = self._result(fields={'candidate_name': NAME, 'nric': '030303105678'})
+        add_slip_ic('higher_results', r, 'TRANSKRIP\nNAMA ZORBEX', **PHOTO)
+        self.assertEqual(r, self._result(fields={'candidate_name': NAME, 'nric': '030303105678'}))
+        add_slip_ic('higher_results', r, None)              # nothing to read: unstamped too, never 'parser'
+        self.assertNotIn(SOURCE_KEY, r)
+
+    def test_a_deterministic_ic_is_the_parser_s_even_with_a_page(self):
+        r = self._result(fields={'candidate_name': NAME, 'nric': '030303105678'}, capture='deterministic')
+        add_slip_ic('results_slip', r, 'KAD PENGENALAN 000101-08-1234', **PHOTO)
+        self.assertEqual((r['fields']['nric'], r[SOURCE_KEY]), ('030303105678', 'parser'))
 
     def test_a_blank_parser_ic_is_read_from_the_page(self):
         r = self._result(fields={'candidate_name': NAME, 'nric': ' '})
@@ -292,7 +313,7 @@ class TheSlipPageOnly(TestCase):
              mock.patch('apps.scholarship.higher_results._exact_read', return_value=(None, '')):
             vision.run_field_extraction_for_document(
                 doc, names=[NAME], ocr={'text': layer if text is None else text, 'words': None, 'image': pdf,
-                                        'error': None})
+                                        'error': None, TEXT_SOURCE: PDF_TEXT_LAYER})
         doc.refresh_from_db()
         return doc.vision_fields
 
@@ -334,6 +355,9 @@ class TheSlipPageOnly(TestCase):
 class TheSlipPage(SimpleTestCase):
     """`slip_page_text` on its own."""
 
+    def test_the_source_words_are_the_ocr_keeper_s(self):
+        self.assertEqual((TEXT_LAYER, VISION_READ), (PDF_TEXT_LAYER, VISION_OCR))
+
     def test_a_photo_is_one_page(self):
         self.assertEqual(slip_page_text('A\nB', b'img', 'image/jpeg'), 'A\nB')
 
@@ -344,10 +368,33 @@ class TheSlipPage(SimpleTestCase):
     def test_a_digital_pdf_is_cut_to_page_one(self):
         from apps.scholarship.pdf_pages import pdf_text_layer, usable_text_layer
         pdf = _pdf([SLIP_PAGE, ['KAD PENGENALAN', '030303-10-5678']])
-        page = slip_page_text(usable_text_layer(pdf_text_layer(pdf)), pdf, 'application/pdf')
+        page = slip_page_text(usable_text_layer(pdf_text_layer(pdf)), pdf, 'application/pdf', PDF_TEXT_LAYER)
         self.assertIn('BAHASA MELAYU', page)
         self.assertNotIn('PENGENALAN', page)
 
+    def test_a_pdf_of_unknown_text_source_is_not_cut(self):
+        pdf = _pdf([SLIP_PAGE, ['KAD PENGENALAN', '030303-10-5678']])
+        self.assertIsNone(slip_page_text('KAD PENGENALAN 030303-10-5678', pdf, 'application/pdf'))
+
+    def test_a_failed_second_layer_read_is_no_cut(self):
+        # Review 1.9 round 2 (MUST-FIX): the OCR read the whole layer (page 2's parent IC in it); the cut reads
+        # the layer again and the PDF worker answers nothing (its budget spent). Never "no layer, keep it all".
+        from apps.scholarship import pdf_pages
+        from apps.scholarship.offer_exact import pdf_layers
+        pdf = _pdf([SLIP_PAGE, ['KAD PENGENALAN', '030303-10-5678', 'NAMA : QUILLON A/L VARNETH']])
+        whole = pdf_pages.usable_text_layer(pdf_pages.pdf_text_layer(pdf))
+        self.assertIn('030303-10-5678', whole)
+        pdf_pages._layer_memo_clear()
+        with mock.patch('apps.scholarship.pdfium_run.ask', return_value=None):
+            self.assertEqual(pdf_layers(pdf, 'application/pdf'), ('', ''))      # the second read gives nothing
+            self.assertIsNone(slip_page_text(whole, pdf, 'application/pdf', PDF_TEXT_LAYER))
+            r = {'fields': {'candidate_name': NAME}, 'warnings': [], 'student_verdict': 'ok', 'capture': 'ai',
+                 'error': ''}
+            add_slip_ic('results_slip', r, whole, pdf, 'application/pdf', PDF_TEXT_LAYER)
+        pdf_pages._layer_memo_clear()
+        self.assertEqual(r['fields'], {'candidate_name': NAME})               # no pick, no stamp
+        self.assertNotIn(STAMP_KEY, r)
+
     def test_a_pdf_with_no_usable_layer_keeps_the_vision_page(self):
         pdf = _pdf([['A'], ['B']])                     # too little text: the OCR read page 1 by Vision
-        self.assertEqual(slip_page_text('VISION PAGE 1', pdf, 'application/pdf'), 'VISION PAGE 1')
+        self.assertEqual(slip_page_text('VISION PAGE 1', pdf, 'application/pdf', VISION_OCR), 'VISION PAGE 1')

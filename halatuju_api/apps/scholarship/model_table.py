@@ -60,12 +60,14 @@ MODELS = {
             'results_doc', 'stpm_doc', 'matric_poly_doc', 'bands', 'epf_app_doc',
             'offer_signatures', 'offer_rulings', 'offer_issuers', 'offer_reading', 'offer_text',
             'offer_confirmations', 'offer_confirm_checks', 'offer_agency', 'ai_model')] + [_AI_REGISTRY]
-        + [f'{_APP}/slip_ic.py'],   # TD-1044 (1.42.0): the IC a results slip / higher result prints, and its stamp
+        + [f'{_APP}/slip_ic.py']   # TD-1044 (1.42.0): the IC a results slip / higher result prints, and its stamp
+        # TD-1044 review 1.9 round 2: the slip page cut reads the PDF's text layer again (pdf_text_layer,
+        # pdf_page_texts and the PDF worker they ask), so every PDF reader file is listed, as offer_parse does
+        + [f'{_APP}/pdf*.py'],
         'pins': _GEN_AI_PINS + [(f'{_APP}/results_kind.py', n) for n in ('detect', 'prints_polytechnic', '_NOT_ISSUERS')]
         + [(f'{_APP}/{f}.py', n) for f, n in (('vision/judge', '_any_field_filled'), ('read_errors', 'EMPTY_ANSWER'),
            ('vision/field_extraction', '_read_higher_results'), ('income_declaration', 'read_approval'),
-           ('offer_exact', 'pdf_layers'), ('pdf_pages', 'MIN_TEXT_LAYER_CHARS'),
-           ('pdf_pages', 'usable_text_layer'))],   # TD-1044: the slip page only (slip_ic.slip_page_text)
+           ('offer_exact', 'pdf_layers'))],   # TD-1044: the slip page only (slip_ic.slip_page_text)
     },
     'salary_doc': {
         'constant': (f'{_G}/salary_doc.py', 'MODEL_VERSION'),

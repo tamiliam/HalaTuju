@@ -65,7 +65,8 @@ class TestStoredOnARead(_Base):
                 mock.patch(V + '_pdf_text_layer', return_value=LAYER_TEXT), _vision() as words, self.committed():
             r = vision.ocr_document_full(doc)
         words.assert_not_called()
-        self.assertEqual(r, {'text': LAYER_TEXT, 'words': None, 'image': b'%PDF-1.7', 'error': None})
+        self.assertEqual(r, {'text': LAYER_TEXT, 'words': None, 'image': b'%PDF-1.7', 'error': None,
+                             'text_source': 'pdf_text_layer'})
         self.assertEqual((self.kept(doc).text, self.kept(doc).source), (LAYER_TEXT, 'pdf_text_layer'))
 
     def test_ocr_document_keeps_vision_text(self):
@@ -74,7 +75,7 @@ class TestStoredOnARead(_Base):
                 mock.patch(V + '_vision_document_text', return_value={'text': VISION_TEXT, 'error': None}), \
                 self.committed():
             r = vision.ocr_document(doc)
-        self.assertEqual(r, {'text': VISION_TEXT, 'error': None})
+        self.assertEqual(r, {'text': VISION_TEXT, 'error': None, 'text_source': 'vision_ocr'})
         self.assertEqual((self.kept(doc).source, self.kept(doc).reader), ('vision_ocr', 'ocr_document'))
 
     def test_a_newer_read_replaces_the_text(self):
@@ -124,19 +125,19 @@ class TestOcrDocumentReadsAPdfLayerOnce(_Base):
     def test_a_digital_pdf(self):
         doc, r, seam = self._read(LAYER_TEXT)
         seam.assert_not_called()
-        self.assertEqual(r, {'text': LAYER_TEXT, 'error': None})
+        self.assertEqual(r, {'text': LAYER_TEXT, 'error': None, 'text_source': 'pdf_text_layer'})
         self.assertEqual(self.kept(doc).source, 'pdf_text_layer')
 
     def test_a_scanned_pdf_sends_page_one_to_vision(self):
         doc, r, seam = self._read('CamScanner')
         seam.assert_called_once_with(b'PNG')
-        self.assertEqual(r, {'text': VISION_TEXT, 'error': None})
+        self.assertEqual(r, {'text': VISION_TEXT, 'error': None, 'text_source': 'vision_ocr'})
         self.assertEqual(self.kept(doc).source, 'vision_ocr')
 
     def test_a_pdf_that_will_not_rasterise(self):
         doc, r, seam = self._read('', png=None)
         seam.assert_not_called()
-        self.assertEqual(r, {'text': '', 'error': 'Bad image data.'})
+        self.assertEqual(r, {'text': '', 'error': 'Bad image data.', 'text_source': 'vision_ocr'})
         self.assertIsNone(self.kept(doc))
 
 
@@ -211,7 +212,8 @@ class TestAStorageErrorNeverBreaksTheRead(_Base):
         with mock.patch(V + '_fetch_image_bytes', return_value=b'IMG'), _vision(), boom, \
                 self.assertLogs('apps.scholarship.ocr_keep', level='WARNING') as logs, self.committed():
             r = vision.ocr_document_full(doc)
-        self.assertEqual(r, {'text': VISION_TEXT, 'words': [], 'image': b'IMG', 'error': None})
+        self.assertEqual(r, {'text': VISION_TEXT, 'words': [], 'image': b'IMG', 'error': None,
+                             'text_source': 'vision_ocr'})
         self.assertIsNone(self.kept(doc))
         self.assertNotIn('MADE UP', ' '.join(logs.output))   # the log never carries the text
         doc.refresh_from_db()                                  # the read's transaction is still usable

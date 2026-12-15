@@ -192,16 +192,14 @@ _KNOWN_GAPS = {
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
         f'{_VISION}:_is_pdf via {_APPROVAL_PIN}': _TRANSPORT,
         f'{_VISION}:extract_document_fields via {_HIGHER_PIN}': _FIELD_READER,
-        **{f'apps/scholarship/pdf_pages.py:{n} via {_APPROVAL_PIN}': _TRANSPORT for n in ('pdf_pages_png', 'pdf_page_pngs')},
         **{f'{_G}/declaration_doc.py:{n} via {_APPROVAL_PIN}': _OTHER_MODELS_FILE for n in (
             'DECLARATION', 'income_doc_genuineness')},
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
         f'apps/scholarship/vision/higher_pages.py:add_later_pages via {_HIGHER_PIN}': _OWN_MODEL,
-        # TD-1044 review 1.9: the slip page cut (slip_ic.slip_page_text) pins pdf_layers, usable_text_layer
-        # and MIN_TEXT_LAYER_CHARS; these only tell a PDF and lift the raw text of the pages (as semester_reader)
-        **{f'{dep} via {_PDF_LAYERS_PIN}': _TRANSPORT for dep in (
-            f'{_VISION}:_is_pdf', 'apps/scholarship/pdf_pages.py:pdf_page_texts',
-            'apps/scholarship/pdf_pages.py:pdf_text_layer')},
+        # TD-1044 review 1.9: the slip page cut (slip_ic.slip_page_text) tells a PDF (_is_pdf, a transport
+        # check); the PDF readers it asks (pdf_text_layer, pdf_page_texts) are listed files (round 2)
+        f'{_VISION}:_is_pdf via {_PDF_LAYERS_PIN}': _TRANSPORT,
+        f'{_VISION}:_is_pdf': _TRANSPORT,   # slip_ic.slip_page_text's own "is it a PDF" (round 2)
         **_GEN_AI_ERRORS,
     },
     'school_leaving_doc': {f'{dep} via {_MISFILED_AS_PIN}': _NOT_REACHED_FROM_MISFILED_AS

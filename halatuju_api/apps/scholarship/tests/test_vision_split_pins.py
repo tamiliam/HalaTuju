@@ -517,14 +517,15 @@ class TestOcrDocumentPdf(_Base):
                                                               'error': None}) as words:
             r = vision.ocr_document_full(self.doc('epf', content_type='application/pdf'))
         words.assert_called_once_with(b'%PDF-1.7', 'application/pdf')
-        self.assertEqual(r, {'text': 'READ', 'words': [{'t': 1}], 'image': b'%PDF-1.7', 'error': None})
+        self.assertEqual(r, {'text': 'READ', 'words': [{'t': 1}], 'image': b'%PDF-1.7', 'error': None,
+                             'text_source': 'vision_ocr'})
 
     def test_ocr_document_reads_through_extract_text(self):
         with mock.patch(V + '_fetch_image_bytes', return_value=b'IMG'), \
                 mock.patch(V + 'extract_text', return_value={'text': 'X', 'error': None}) as ext:
             r = vision.ocr_document(self.doc('epf'))
         ext.assert_called_once_with(b'IMG', 'image/jpeg')
-        self.assertEqual(r, {'text': 'X', 'error': None})
+        self.assertEqual(r, {'text': 'X', 'error': None, 'text_source': 'vision_ocr'})
 
 
 # ── 5. The judge: the student-facing verdict on extracted fields ───────────────────────────────

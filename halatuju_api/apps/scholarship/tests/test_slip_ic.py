@@ -120,3 +120,15 @@ def test_eleven_digits_is_not_an_ic():
 
 def test_none_lines_are_skipped():
     assert pick_slip_ic([None, 'KAD PENGENALAN', '030303-10-5678']) == (TWO, 'label')
+
+
+def test_the_mykad_header_is_no_label():
+    # Review 1.9 round 2: a MyKad photographed with the slip prints "KAD PENGENALAN MALAYSIA" over its number.
+    assert pick_slip_ic(['KAD PENGENALAN MALAYSIA', '030303-10-5678', 'QUILLON A/L VARNETH']) == (TWO, 'only')
+    assert pick_slip_ic(['Kad Pengenalan  Malaysia 030303-10-5678']) == (TWO, 'only')
+    assert pick_slip_ic(['KAD PENGENALAN - MALAYSIA', '030303105678']) == (TWO, 'only')
+
+
+def test_a_label_beside_the_mykad_header_still_counts():
+    assert pick_slip_ic(['NO. KAD PENGENALAN : 000101-08-1234']) == (ONE, 'label')
+    assert pick_slip_ic(['NO. KAD PENGENALAN', '000101-08-1234', 'MALAYSIA']) == (ONE, 'label')
