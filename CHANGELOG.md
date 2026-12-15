@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - Docs: plan after the 14 Dec audit; decisions c1, p1, q1, t1 (15 Dec).
 
+### Batch 24 (2026-12-16, branch td/batch-24, not live; docs only)
+
+- The Open Items Index in `docs/technical-debt.md` is refreshed from the body status: 59 pointers whose entry is closed in the body are struck through in place (the index's own design), 51 open entries it never listed are added in a new last group, 0 pointers removed outright, 59 changed in text (the same 59). No body entry changed; `count_td` still reads 425 open and `next-td` still gives TD-1132.
+
 ### Batch 23 (2026-12-16, branch td/batch-23, not live; tests and docs, plus three stale lines in the reviewer Guide and FAQ)
 
 - TD-065 closed: all 18 surfaces are covered by a named test or removed with evidence (proof table in the register); surface (18), the browser click test of the pool grid, moved to TD-070.
