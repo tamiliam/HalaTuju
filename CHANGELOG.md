@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
 
 - After the lock a key upload is staged and stamped with the after-lock answer, and replace-all keeps the right copy. The hourly sweep judges late reads, with or without a keeper, by the after-lock rule. A paper read as another person's counts one try, once. A staff Re-run counts no try. A held IC counts no try. Wording and docs only in the last step; no behaviour change.
 
+### fix: audit fix 2.1b, a refused birth certificate never closes its ask (2026-12-15, branch fix/audit-s2-ask-open, not live)
+
+- A birth certificate the system refuses (not a birth certificate, or not genuine) no longer answers a birth certificate ask, before or after the lock. It uses the same test of "refused" as the family-link rule (TD-1053): a suspect or unscored certificate still counts. Such a paper is also no longer "usable", so it never pushes out a good one. The verdict itself does not change, so the verdict engine version stays at 2026-12-15.3. TD-1116.
+
 ### fix: the hourly sweep reads a document's stamp field once, not every hour (2026-12-15, branch fix/reread-loop, not live)
 
 - The sweep marks a document as tried before its paid stamp re-read, but a landed re-read rebuilds `vision_fields` and dropped the mark. For a government payslip, and a known bank's statement in the support-letter slot, `read_approval` returns early and never writes `has_stamp_or_signature`, so the same documents were picked and paid for every hour (about 290 Vision/Gemini calls a day, worked out from the read times, not measured). `_reread` now puts the mark back after a re-read that landed without the stamp field: it refreshes the row, changes only that key, and writes nothing if a newer read lands between that refresh and the save. A failed read is retried as before (72 hours); a document that gets its stamp field is done; a new upload is a new document. `read_approval`, the sweep's filter and the chip rules are unchanged. Tests: `test_reread_once.py` (the real sweep three times; Vision, Gemini and Storage mocked).
