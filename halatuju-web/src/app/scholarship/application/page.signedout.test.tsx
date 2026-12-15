@@ -56,10 +56,10 @@ it('td-new-application-link-signed-out-bounce: a signed-out visitor stays, sees 
   expect(mockApi.getMyScholarshipApplications).not.toHaveBeenCalled()
 })
 
-it('the sign-in button asks for the "application" gate, which returns her to /scholarship/application', () => {
+it('the sign-in button asks for the "application" gate, which returns her to /scholarship/application', async () => {
   authState = { status: 'anonymous', token: null, profile: null }
   render(<ScholarshipApplicationPage />)
-  fireEvent.click(screen.getByText('scholarship.apply.signInButton'))
+  fireEvent.click(await screen.findByText('scholarship.apply.signInButton'))
   expect(showAuthGate).toHaveBeenCalledWith('application')
 })
 

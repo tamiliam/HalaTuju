@@ -216,6 +216,16 @@ class TestThePerStatusAnswer(_Base):
         self.assertEqual(self.answer(self.case('active'), 'bank_statement'), 200)
         self.assertEqual(self.answer(self.case('maintenance'), 'semester_result'), 200)
 
+    def test_after_the_lock_a_grant_follows_the_type_never_an_ask(self):
+        """A grant still goes in for an exempt type nobody asked for, and an open ask for another paper
+        (TD-1075: the student's own upload door) opens no grant."""
+        app = self.case('awaiting_qc', outcome='recommend')
+        self.assertFalse(ResolutionItem.objects.filter(application=app).exists())
+        self.assertEqual(self.answer(app, 'higher_results'), 200)
+        ResolutionItem.objects.create(application=app, source='officer', code='officer_1', kind='doc',
+                                      doc_type='salary_slip', params={'household_member': 'father'})
+        self.assertEqual(self.answer(app), 'documents_locked')
+
     def test_a_reopened_decision_opens_an_ended_case(self):
         self.assertEqual(self.answer(self.case('rejected', decision_reopened_at=timezone.now())), 200)
 

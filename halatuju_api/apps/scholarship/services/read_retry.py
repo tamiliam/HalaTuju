@@ -114,9 +114,60 @@ def service_error_documents(limit):
         picked = fields + list(ics)
         picked += _unread_ics(now, limit - len(picked), {d.pk for d in picked})
         picked += _kept_out_documents(errs, now, max(limit - len(picked), 0))
-        return picked + _kept_out_busy_ics(now, limit - len(picked))
+        picked += _kept_out_busy_ics(now, limit - len(picked))
+        return picked + _held_after_lock(errs, now, limit - len(picked), {d.pk for d in picked})
     except Exception:                   # the never-read sweep must still run
         logger.exception('service-error retry selection failed; the never-read sweep continues')
+        return []
+
+
+def _held_after_lock(errs, now, limit, taken):
+    """Audit fix 2.1a, step 3 (D2a): LAST, in the room left, a paper held after the interview lock because our read
+    failed (``refile_lock`` stamp verdict 'pending') in an EMPTY place: its person had no live copy, so it names no
+    keeper, and the selectors above never reach it (they need a live keeper). It must be one the sweep's judge takes
+    (``upload_read.held_in_an_empty_place``: case locked now, QC not decided, no newer decided upload for its type or
+    the slot it was sent for), so no paid read is spent on a paper that would only be skipped. A paper is read in its
+    window: the field-read types while their ``RETRY_UNTIL`` is open and their read was deferred by us
+    (``deferred_by_us``); an IC for 72 hours from its upload, not a sample, while our side failed it. Least recently
+    tried first. The query is filtered in Python BEFORE the batch is cut, so rows the Python check drops never take
+    the places. Never raises. An IC held with a keeper is not picked here (part D2b)."""
+    if limit <= 0:
+        return []
+    try:
+        from .. import refile_lock
+        from ..family import DECIDED_STATUSES
+        from ..genuineness.sample_stamp import is_sample_flagged
+        from ..read_errors import deferred_by_us
+        from ..results_review import SLIP_REQUEST_CODE
+        from ..upload_read import PENDING, held_in_an_empty_place
+        ics = ('ic', 'parent_ic')
+        fields = [t for t in SERVICE_RETRY_TYPES if t in refile_lock._FIT and t not in ics]
+        in_window = errs & Q(doc_type__in=fields) & (~Q(vision_fields__has_key=RETRY_UNTIL)
+                                                    | Q(vision_fields__service_retry_until__gt=int(now.timestamp())))
+        rows = (ApplicantDocument.objects.select_related('application')
+                .filter(in_window | Q(doc_type__in=ics, uploaded_at__gte=now - SERVICE_RETRY_WINDOW),
+                        superseded_at__isnull=False, superseded_by__isnull=True, read_plan__staged=True,
+                        **{f'read_plan__{refile_lock.AFTER_LOCK}__verdict': 'pending'})
+                .exclude(pk__in=taken).exclude(read_state=PENDING)
+                .exclude(application__status__in=DECIDED_STATUSES)
+                .exclude(request_code=SLIP_REQUEST_CODE))
+
+        def ours(d):
+            if d.doc_type not in ics:
+                return deferred_by_us(d.vision_fields)
+            if is_sample_flagged(d):
+                return False
+            return (ic_second_opinion_deferred(d) if d.vision_name or d.vision_nric
+                    else d.vision_error == 'reprocess_failed' or is_ocr_service_error(d.vision_error))
+
+        def wanted(d):
+            return ((d.read_plan.get(refile_lock.AFTER_LOCK) or {}).get('type') == d.doc_type and ours(d)
+                    and held_in_an_empty_place(d))
+        found = [d for d in rows if wanted(d)]
+        return sorted(found, key=lambda d: (refile_lock._read_time(d) is not None,
+                                            refile_lock._read_time(d) or now))[:limit]
+    except Exception as exc:            # the rest of the sweep must still run; TD-1097: the class only, no trace
+        logger.error('held after-lock selection failed; the rest of the sweep continues: %s', type(exc).__name__)
         return []
 
 
@@ -179,27 +230,40 @@ def settle_busy_ics() -> int:
     The last word is one UPDATE on the document's own columns, with no join: a read, a marker or a replacement that
     lands after the look is checked again by the database and keeps its row. Any other error, a Google outage above
     all, is never touched. The card and the blockers are worked out from the row each time they are asked for; a
-    question that waited for the read stays open (`after_busy_read`). Never raises: the sweep must still run."""
+    question that waited for the read stays open (`after_busy_read`). Never raises: the sweep must still run.
+
+    Audit fix 2.1a, step 3 (D2a): so is a copy held after the interview lock in an EMPTY place (no keeper, stamp
+    'pending', `_held_after_lock`), only while the case is locked now and QC has not decided it. A settled copy that
+    carries an after-lock stamp is stamped again (`_restamp_held`): its verdict becomes 'unreadable', and it stays
+    held. Settling counts no try: the student sent nothing new, as for any kept-out copy."""
     try:
+        from .. import refile_lock
+        from ..family import DECIDED_STATUSES
         from ..ic_busy_questions import after_busy_read
         from .decline import CASE_CLOSED_STATES
         from .reprocess_sweep import REPROCESS_ATTEMPTED
         now = timezone.now()
         kept_out = Q(superseded_at__isnull=False, superseded_by_id__lt=F('id'), read_plan__staged=True)
+        held = Q(superseded_at__isnull=False, superseded_by__isnull=True, read_plan__staged=True,
+                 **{f'read_plan__{refile_lock.AFTER_LOCK}__verdict': 'pending'})
         unfinished = Q(vision_fields__has_key=BEGAN_BUSY) & (
             Q(vision_error='reprocess_failed')
             | Q(vision_error=REPROCESS_ATTEMPTED, vision_run_at__lt=now - REREAD_MARGIN))
         busy = (ApplicantDocument.objects
-                .filter(Q(vision_error=PDF_RENDER_BUSY) | unfinished, Q(superseded_at__isnull=True) | kept_out,
+                .filter(Q(vision_error=PDF_RENDER_BUSY) | unfinished, Q(superseded_at__isnull=True) | kept_out | held,
                         doc_type__in=('ic', 'parent_ic'),
                         vision_nric='', vision_name='', uploaded_at__lt=now - SERVICE_RETRY_WINDOW)
                 .exclude(read_state='pending'))        # the read queue still owns it
         ids = list(busy.exclude(application__status__in=CASE_CLOSED_STATES).values_list('pk', flat=True))
+        unlocked = [d.pk for d in busy.filter(held, pk__in=ids).select_related('application')
+                    if d.application.status in DECIDED_STATUSES or not refile_lock.closed(d)]
+        ids = [pk for pk in ids if pk not in unlocked]
         settled = busy.filter(pk__in=ids).update(vision_error=PDF_GATE_REFUSED) if ids else 0
         if settled:
-            for pk in ApplicantDocument.objects.filter(
-                    pk__in=ids, vision_error=PDF_GATE_REFUSED).values_list('pk', flat=True):
-                after_busy_read(pk)
+            for doc in ApplicantDocument.objects.filter(pk__in=ids, vision_error=PDF_GATE_REFUSED):
+                after_busy_read(doc.pk)
+                if doc.superseded_at is not None:
+                    _restamp_held(doc)
             logger.info('reprocess_unread_ic: %s busy IC(s) settled as refused after the retry window', settled)
         return settled
     except Exception:
@@ -253,16 +317,38 @@ def _kept_out_documents(errs, now, limit):
 def _judge_if_kept_out(doc, err):
     """TD-393: a STAGED copy whose re-read is no longer ours to finish (it read, or the read now
     says something about the file) is judged as the upload would have judged it. Never raises.
-    An IC's error is Google's own free text or our busy renderer: while that is our side, it waits too."""
-    if doc.superseded_at is None or err == 'reprocess_failed' or is_ai_service_error(err):
+    An IC's error is Google's own free text or our busy renderer: while that is our side, it waits too.
+    Audit fix 2.1a, step 3 (D2a): a copy held after the interview lock that still waits is stamped again
+    (``_restamp_held``)."""
+    if doc.superseded_at is None:
         return
-    if doc.doc_type in ('ic', 'parent_ic') and is_ocr_service_error(err):
+    if err == 'reprocess_failed' or is_ai_service_error(err) or (
+            doc.doc_type in ('ic', 'parent_ic') and is_ocr_service_error(err)):
+        _restamp_held(doc)
         return
     try:
         from ..upload_read import judge_reread_copy
         judge_reread_copy(doc)
     except Exception:
         logger.exception('judging the re-read kept-out document %s failed', doc.id)
+
+
+def _restamp_held(doc):
+    """Audit fix 2.1a, step 3 (D2a): a staged copy held after the interview lock (``refile_lock`` stamp) whose re-read
+    still failed on our side. The re-read changed its read time, so the stamp no longer belongs to the row
+    (``refile_lock.stamped``) and every reader would fall back to the base rules. Stamped again on the row as it is
+    now, it stays 'pending': still held, no try counted, read again next hour. Only on a case locked now (a stamp is
+    never written before the lock). Never raises: the sweep must still run."""
+    try:
+        from .. import refile_lock
+        row = ApplicantDocument.objects.select_related('application').filter(pk=doc.pk).first()
+        plan = row.read_plan if row is not None and isinstance(row.read_plan, dict) else {}
+        if (row is not None and row.superseded_at is not None and plan.get('staged')
+                and refile_lock.AFTER_LOCK in plan and refile_lock.closed(row)):
+            refile_lock.stamp(row)
+    except Exception as exc:            # TD-1097: a fixed sentence and ids only, the class of the error, no trace
+        logger.error('stamping the held document %s again failed; the sweep continues: %s', doc.id,
+                     type(exc).__name__)
 
 
 #: #374 / ruling 2A: stamped on a row before its approval re-read, so the sweep tries each ONCE (a paid read);
@@ -413,8 +499,18 @@ def _reread(doc):
     if not ApplicantDocument.objects.filter(pk=doc.pk).update(vision_fields=doc.vision_fields, vision_fields_run_at=now):
         return None                     # removed since it was picked: not read (as in `_reread_ic`)
     # A2.8a review: a kept-out copy's re-read runs the upload read's reslot step too; a live deferred copy
-    # and an approval re-read are not reslotted (re-check), as before.
-    reextract_document(doc, reslot=doc.superseded_at is not None)
+    # and an approval re-read are not reslotted (re-check), as before. Audit fix 2.1 (S2): it files an EPF sent for
+    # the proof ask as the upload does, asked before the read, and settles the move after it (``refile_lock``).
+    # Review rounds 2 (F2) and 3 (M1): a re-read that failed on our side and came back with no result decides nothing,
+    # so it never undoes a move: the paper stays as it is, 'pending', and the next hour's sweep reads it again. A move
+    # it made before the lock is still marked as settled there, so it stands after the lock (``settle_move``).
+    from .. import refile_lock
+    from ..read_errors import deferred_by_us
+    reslot = doc.superseded_at is not None
+    sent_type, asked = refile_lock.sent_as(doc.application, doc) if reslot else (doc.doc_type, False)
+    reextract_document(doc, reslot=reslot, epf_asked=asked)
+    if reslot:
+        refile_lock.settle_move(doc, sent_type, asked, read_failed=deferred_by_us(doc.vision_fields))
     vf = doc.vision_fields if isinstance(doc.vision_fields, dict) else {}
     if is_ai_service_error(vf.get('error')) and RETRY_UNTIL not in vf:   # still down: keep the window
         doc.vision_fields = {**vf, RETRY_UNTIL: until}

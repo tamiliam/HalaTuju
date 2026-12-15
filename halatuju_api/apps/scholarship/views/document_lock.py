@@ -12,13 +12,19 @@ Three uploads stay open after the lock because the case itself asks for them the
 * the two higher-results asks, which Check 2 may raise while interviewing / interviewed
   (`higher_owed.LATE_ASK_STATUSES`, owner 2026-11-07).
 
+Those three are whole types, open for upload and Remove alike. Apart from them, a paper WE asked for can be
+uploaded or replaced, never removed, until QC decides: that type and that person only (`open_asks.py`, TD-650,
+TD-1075). Only the two upload doors ask that, through `upload_locked_refusal`.
+
 Data Safety S3 (F7): from Submit until that lock, a COMPULSORY document can be REPLACED (a re-upload
 soft-supersedes it) but not REMOVED (`compulsory_remove_refusal`). See that function.
 """
 from rest_framework import status
 from rest_framework.response import Response
 
+from ..document_replace import earner_tag
 from ..higher_owed import ASK_SPECS, LATE_ASK_STATUSES
+from ..open_asks import open_asks
 from ..resolution_postaward import BANK_CAPTURE_STATES
 from ..services import querying_locked
 from .common import _FUNDED_STATES
@@ -44,13 +50,14 @@ def doc_type_open(app, doc_type, locked=None):
 
 def lock_state(app):
     """What the student's pages need to know, served with the document list: `locked` (querying is
-    locked) and `open_doc_types` (the exempt types that stay open while locked; empty when unlocked,
-    because then everything is open)."""
+    locked), `open_doc_types` (the exempt types that stay open while locked) and `open_asks` (the papers we
+    asked for that may still be uploaded: type, person, ask code). Both lists are empty when unlocked,
+    because then everything is open."""
     if app is None or not querying_locked(app):
-        return {'locked': False, 'open_doc_types': []}
+        return {'locked': False, 'open_doc_types': [], 'open_asks': []}
     open_types = sorted(t for t in {'bank_statement', 'semester_result'} | _LATE_DOC_TYPES
                         if doc_type_open(app, t))
-    return {'locked': True, 'open_doc_types': open_types}
+    return {'locked': True, 'open_doc_types': open_types, 'open_asks': open_asks(app)}
 
 
 def documents_locked_refusal(app, doc_type):
@@ -59,6 +66,22 @@ def documents_locked_refusal(app, doc_type):
         return None
     return Response({'error': DOCUMENTS_LOCKED, 'code': DOCUMENTS_LOCKED, 'message': _MESSAGE},
                     status=status.HTTP_409_CONFLICT)
+
+
+def upload_locked_refusal(app, doc_type, slot=None):
+    """`documents_locked_refusal` for an UPLOAD, which an open ask for this paper also lets through. Sign
+    knows only the type, so it passes no `slot`. Record passes `(member, request_code)` as sent, and that
+    check is the one that holds: the ask must be for the person the file will be filed under (`earner_tag`,
+    the door's own rule), and a request code must be that open ask's own."""
+    refusal = documents_locked_refusal(app, doc_type)
+    if refusal is None:
+        return None
+    asks = [a for a in open_asks(app) if a['doc_type'] == doc_type]
+    if slot is not None:
+        member, request_code = slot
+        member = earner_tag(app, doc_type, member, request_code)[1]
+        asks = [a for a in asks if a['household_member'] == member and request_code in ('', a['code'])]
+    return None if asks else refusal
 
 
 COMPULSORY_KEPT = 'compulsory_document_kept'

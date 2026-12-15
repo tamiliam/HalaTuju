@@ -19,7 +19,6 @@ import { showsPreUStudiedAt } from '@/lib/preUStudiedAt'
 import {
   profileToApplyDefaults,
   profileAcademicSummary,
-  buildApplicationPayload,
   applyFormError,
   declarationNameMismatch,
   formatNric,
@@ -286,6 +285,7 @@ export default function ScholarshipApplyPage() {
 
     try {
       // #67 scope 3: `checkedForm` — a locked name is the profile's, the one the signature was checked against.
+      const { buildApplicationPayload } = await import(/* webpackChunkName: 'ap' */ '@/lib/applyPayload')
       const payload = buildApplicationPayload(checkedForm) as unknown as Record<string, unknown>
       // PF-1: the code the "You are applying to" line was resolved from (`useApplyGift`).
       if (gift.code) payload.programme_code = gift.code

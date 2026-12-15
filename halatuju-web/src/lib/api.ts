@@ -123,7 +123,7 @@ export type {
   ApplicantDocument, BcCheck, GuardianshipCheck, SupportDocCheck, StrCheck, IncomeIcCheck,
   IncomeProofCheck, UtilityCheck, SlipCheckStatus, AcademicCheck, HigherCheck, SemesterCheck,
   SchoolLeavingCheck, PathwayCheck, ConsentStatus, DocumentLimits, GradeDiff,
-  DocumentHelp,
+  DocumentHelp, OpenAsk,
 } from './api/documents'
 export type { CardNote, CardNoteFound, CardNoteNeed } from './api/cardNotes'
 

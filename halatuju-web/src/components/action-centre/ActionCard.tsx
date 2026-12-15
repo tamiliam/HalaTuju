@@ -27,7 +27,7 @@ import {
 import DocumentHelpCoach, { CoachCard } from '@/components/DocumentHelpCoach'
 import IncomeClusterCoach from '@/components/IncomeClusterCoach'
 import { setOnboardingReturn } from '@/lib/scholarship'
-import type { DocumentLimits } from '@/lib/api'; import { PHONE_SECTION } from '@/lib/phoneSection'; import { PHONE_PILL_SM } from '@/lib/phonePill'
+import type { DocumentLimits, OpenAsk } from '@/lib/api'; import { PHONE_SECTION } from '@/lib/phoneSection'; import { PHONE_PILL_SM } from '@/lib/phonePill'
 import { KindIcon } from './KindIcon'
 import { UploadButtons } from './UploadButtons'
 import { ReplaceDocument } from './ReplaceDocument'
@@ -62,12 +62,15 @@ export function ActionCard({
   limits = null,
   docsLocked = false,
   openDocTypes = [],
+  openAsks = [],
   muted = false,
 }: {
   /** H5: the documents stage lock (served with the list). Locked hides Upload and Take a photo,
    *  unless this item's type is one of `openDocTypes` (the post-lock asks stay uploadable). */
   docsLocked?: boolean
   openDocTypes?: string[]
+  /** After the lock: the single papers we asked for that stay uploadable, for one person each (served). */
+  openAsks?: OpenAsk[]
   item: ResolutionItem
   token: string | null
   onResolved: () => void
@@ -172,6 +175,17 @@ export function ActionCard({
   // doc: refuse a file the server would (too big / not a photo or PDF — Mobile M4), else upload the named
   // doc_type, run its scan, re-fetch the tickets. A clean scan resolves the task server-side (this card
   // unmounts); a mismatch keeps it open and surfaces Gopal's advice for a clean re-upload.
+  // Whose paper this upload is filed under. A named person wins; an IC ask that names exactly one family
+  // member means that member (a blank person made the server answer 409). After the lock the server's own
+  // open ask names the person, and it must be the only one: with several there is nothing to choose from.
+  const named = typeof item.params?.household_member === 'string' ? item.params.household_member : ''
+  const members = Array.isArray(item.params?.members) ? (item.params.members as unknown[]).filter((m): m is string => typeof m === 'string' && m !== '') : []
+  const whose = named ? [named] : members
+  const lockedAsks = docsLocked && !openDocTypes.includes(item.doc_type)
+    ? openAsks.filter((a) => a.doc_type === item.doc_type && a.code === item.code && (whose.length === 0 || whose.includes(a.household_member))) : []
+  const uploadMember = lockedAsks.length === 1 ? lockedAsks[0].household_member : named || (members.length === 1 ? members[0] : '')
+  const askOpenAfterLock = lockedAsks.length === 1
+
   const onFile = async (file: File) => {
     const refusal = await import(/* webpackChunkName: 'mi' */ '@/lib/uploadCheck').then((m) => m.refusalFor(file, limits), () => null)
     if (!token || refusal) { setError(refusal ? t(refusal.key, refusal.params) : null); return }
@@ -183,7 +197,7 @@ export function ActionCard({
       // the target member in params — tag it so the upload lands in the right slot (closes
       // the salary-route Action-Centre tagging gap). STR-route income docs are re-tagged
       // server-side from income_earner regardless, so this only matters on the salary route.
-      const member = typeof item.params?.household_member === 'string' ? item.params.household_member : ''
+      const member = uploadMember
       // A reviewer (officer_N) request gets its own document slot keyed by its code, so
       // multiple "Other" requests — and cross-person income docs — don't overwrite each
       // other. System items (e.g. results_slip_missing) keep the shared slot (no code).
@@ -314,7 +328,8 @@ export function ActionCard({
           <div className="mt-4">
             {item.kind === 'doc' && (
               <>
-                {!declining && !(docsLocked && !openDocTypes.includes(item.doc_type)) && <UploadButtons busy={busy} onFile={onFile} ghost={muted} />}
+                {!declining && (!(docsLocked && !openDocTypes.includes(item.doc_type)) || askOpenAfterLock) && <UploadButtons busy={busy} onFile={onFile} ghost={muted} />}
+                {askOpenAfterLock && <p className="mt-2 text-sm text-ground-600">{t('documentsTab.actionCentre.lockedAskOpen')}</p>}
                 {/* The server refuses "I don't have this" once querying is locked (querying_closed), whatever the
                     type, so it is hidden whenever documents are locked (not only for non-open types). */}
                 {!docsLocked && (

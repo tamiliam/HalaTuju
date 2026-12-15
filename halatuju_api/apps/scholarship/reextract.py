@@ -69,7 +69,7 @@ def supporting_read_context(doc) -> dict:
     }
 
 
-def reextract_document(doc, *, reslot=False, fresh=True) -> bool:
+def reextract_document(doc, *, reslot=False, fresh=True, epf_asked=False) -> bool:
     """Re-run the automatic read for one document, dispatched by type. Returns True when a
     known read ran, False for a type with no automatic check (caller decides what to do).
     ``fresh`` (#67 scope 3, third pass M1): an officer's Re-run and the bulk re-read commands are
@@ -77,7 +77,9 @@ def reextract_document(doc, *, reslot=False, fresh=True) -> bool:
     ``reslot`` (A2.8a review): the hourly sweep's re-read stands in for an upload read our outage
     deferred, so it files an EPF found in the salary-slip slot as an EPF, exactly as the upload's
     read does (the one step, ``views._reslot_income_doc``). An officer's Re-run and the bulk
-    commands leave the slot alone, as before."""
+    commands leave the slot alone, as before. ``epf_asked`` (audit fix 2.1, S2): whether the move was asked for, as
+    the upload works it out (``refile_lock.sent_as``), so after the interview lock the sweep moves what the upload
+    would."""
     from .views import BILL_DOC_TYPES, SUPPORTING_NAME_CHECK_TYPES, TEXT_READ_DOC_TYPES
     app = doc.application
     if doc.doc_type in ('ic', 'parent_ic'):
@@ -91,7 +93,7 @@ def reextract_document(doc, *, reslot=False, fresh=True) -> bool:
         ocr = _vision.ocr_document_full(doc)               # ONE fetch + ONE Vision call, shared
         if reslot:
             from .views import _reslot_income_doc
-            if _reslot_income_doc(doc, ocr):
+            if _reslot_income_doc(doc, ocr, epf_asked=epf_asked):
                 check_address = doc.doc_type in BILL_DOC_TYPES
         _vision.run_vision_match_for_document(
             doc, names=names, postcode=postcode, city=city, street=street,

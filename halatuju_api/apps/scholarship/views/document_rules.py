@@ -28,7 +28,7 @@ _BYPASS_JUDGE_TYPES = frozenset({'bank_statement', 'income_support_doc', 'other'
 RELATIONSHIP_DOC_TYPES = frozenset({'birth_certificate', 'guardianship_letter'})
 
 
-def _reslot_income_doc(doc, ocr) -> bool:
+def _reslot_income_doc(doc, ocr, *, epf_asked=False) -> bool:
     """An EPF statement uploaded into the salary-slip slot is FILED AS AN EPF. Returns True if the
     document was moved. (Owner, 2026-07-14 — #126.)
 
@@ -47,6 +47,8 @@ def _reslot_income_doc(doc, ocr) -> bool:
     matches no EPF labels, so a genuine slip is never moved; an unreadable scan is never moved
     (parse returns None → left alone → the normal not_salary/coach path). We do NOT try the reverse
     (epf → salary_slip): nothing asks for an EPF and offers a payslip, so there is no trap there.
+
+    After the interview lock it moves only when ``epf_asked`` (``refile_lock.epf_asked``).
     """
     if doc.doc_type != 'salary_slip':
         return False
@@ -56,8 +58,11 @@ def _reslot_income_doc(doc, ocr) -> bool:
     from ..doc_parse import parse_by_labels
     if parse_by_labels('epf', text) is None:
         return False   # not recognisably a KWSP statement — leave it where the student put it
-    doc.doc_type = 'epf'
-    doc.save(update_fields=['doc_type'])
+    from .. import refile_lock
+    if not epf_asked and refile_lock.closed(doc):   # after the interview lock it stays where it was sent, held
+        refile_lock.read_as_refused(doc, 'epf')
+        return False
+    refile_lock.move_to_epf(doc, epf_asked)
     logger.info('AUDIT reslot app=%s doc=%s salary_slip → epf (KWSP statement in the payslip slot)',
                 doc.application_id, doc.id)
     return True
