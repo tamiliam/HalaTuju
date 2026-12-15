@@ -12067,11 +12067,13 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **2026-12-15, full run (from the lead):** the full mobile-check at `8a179e142` had 15 failures, all the same step ("wait for the network to go quiet", `page.waitForLoadState` 30000 ms exceeded), all sandbox cells. They are tracked here: a page that never goes quiet within 30 s on a loaded station. A re-run of only those 15 on 2026-12-16 passed 15/15.
 
-### [TD-1131] view.closed test checks a gaps key that does not exist - Low
+### [TD-1131] view.closed test checks a gaps key that does not exist - Low - FIXED (2026-12-16)
 
 **Raised 2026-12-15 (batch 19, TD-065 review).** `halatuju-web/src/app/admin/scholarship/[id]/view.closed.test.tsx:55` and `:183` assert that a button named `admin.scholarship.gaps.suggest` is absent, but the real key is `admin.scholarship.gaps.button` (`view/InterviewPanels.tsx:134`), so the check can never fail. **Fix:** use the real key. The button also shows `admin.scholarship.gaps.more` and `admin.scholarship.gaps.running` (`view/InterviewPanels.tsx:132-133`), so a positive check in a case that shows the panel needs the right label for its state. Not fixed in batch 19. *(A - S)*
 
 Numbered 2026-12-16 (was TD-NEW-view-closed-gaps-key-hollow).
+
+**Fixed 2026-12-16 (batch 20, test only).** Both absence loops in `view.closed.test.tsx` (the expired case and the stalled close) now check the three real labels, `GAPS_KEYS = gaps.button, gaps.more, gaps.running`, in place of the non-key `gaps.suggest`. Positive control in the same file (`TD-1131: the gap-spotter absence check can fail`): a reviewer on a live `interviewing` case with a draft interview DOES show a button under one of those keys, so a wrong key would fail it (the first draft of the control, with a submitted interview, failed and showed that the button is hidden once the interview is locked, `InterviewPanels.tsx:116`). Proof: `view.closed.test.tsx` 16 passed.
 
 ### [TD-1091] The same EPF line is shown twice for two parents - low
 
