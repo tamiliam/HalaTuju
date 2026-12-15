@@ -123,8 +123,8 @@ export const REVIEWER_FAQ_LATER: QA[] = [
       a: <>A bill says little about need, so it is asked softly: &ldquo;Optional: only if you have one&rdquo;. The
         wording no longer claims we could not use a bill the student never sent. The student may tap <strong>I
         don&rsquo;t have this</strong> and give a reason. A bill left open, or declined, is never a gap against the
-        student; read the reason in <strong>Outstanding</strong> and judge it yourself. Like any open request, a
-        bill ask that is still open holds the case, so it cannot be assigned, until the student answers or her answer window ends.</>,
+        student; read the reason in <strong>Outstanding</strong> and judge it yourself. Because it is optional, an open
+        bill ask never holds the case: it can be assigned. A bill you ask for by hand does hold it, until the student answers or her answer window ends.</>,
     },
     {
       q: <>What if the student says they don&rsquo;t have it?</>,
@@ -144,8 +144,8 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         re-asks of a required document do not, because that document is required, not a bonus. Useful asks (an EPF statement, a newer payslip, a school-leaving certificate, a
         water or electricity bill) are worded &ldquo;Optional: only if you have one&rdquo;, come after, and are left out
         of her progress bar. Only a Useful ask carries the tag. She may decline it with <strong>I don&rsquo;t have
-        this</strong>, like any other. The tier changes wording and order only: no verdict, stage or score moves,
-        and an open bill ask still holds the case until she answers or her answer window ends.</>,
+        this</strong>, like any other. The tier changes wording, order and the wait only: no verdict, stage or score moves.
+        A Useful ask never holds the case; an Important ask, or anything you ask for by hand, holds it until she answers or her answer window ends.</>,
     },
     {
       q: <>What does &ldquo;Save verdict &amp; generate final profile&rdquo; do?</>,
@@ -301,8 +301,8 @@ export const REVIEWER_FAQ_LATER: QA[] = [
       a: <>Her confirmation-of-studies letter (not an offer letter) is older than your organisation&rsquo;s window (6 months unless
         your organisation admin changed it under Organisation settings) and her course should already have
         started, so the system asked her for her offer letter or a recent confirmation-of-studies letter. It is only a request: it never blocks the case, never fails a check, never changes the
-        verdict or the amount, and the case does not wait for it &mdash; it can be assigned to a reviewer while
-        this request is still open (other open requests still hold the case until her answer window ends).
+        verdict or the amount. Like other Important requests, it holds the case back from a reviewer until she answers or
+        her answer window ends.
         It is not asked when the letter&rsquo;s date cannot be read, while the reporting date on the letter is
         still to come (or cannot be read and may still be to come), when the letter gives no reporting date and the
         date recorded on the case is today or later (unless another letter on file gives that same day), or when a

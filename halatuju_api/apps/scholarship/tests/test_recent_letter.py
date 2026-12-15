@@ -549,8 +549,9 @@ class TestOfferAsks(_Base):
 
 
 class TestAssignmentHold(_Base):
-    """Lead's decision (fix round 1): the ask is NON-HOLDING - it never holds reviewer assignment;
-    any other open student request still does."""
+    """Owner's cool-off ruling (15 Dec 2026): only optional (Useful) uploads skip the wait. The
+    recent-letter ask is Important, so it now HOLDS reviewer assignment like any other open
+    student request (it replaced the fix-round-1 exception)."""
 
     def _fresh(self, label):
         app = self._app(label)
@@ -564,17 +565,18 @@ class TestAssignmentHold(_Base):
         annotated = with_open_student_tasks(ScholarshipApplication.objects.filter(pk=app.pk)).get()
         return is_ready_for_assignment(app), is_ready_for_assignment(annotated)
 
-    def test_the_excluded_code_is_this_one(self):
+    def test_no_code_is_excluded_from_the_hold_any_more(self):
         from apps.scholarship.services import queries_sla
-        self.assertEqual(queries_sla._NON_HOLDING_CODES, (CODE,))
+        self.assertFalse(hasattr(queries_sla, '_NON_HOLDING_CODES'))
+        self.assertNotIn(CODE, queries_sla._OPTIONAL_UPLOAD_CODES)
 
-    def test_an_open_recent_letter_ask_alone_does_not_hold(self):
+    def test_an_open_recent_letter_ask_alone_holds(self):
         app = self._fresh('hold-alone')
         self._letter(app, _iso(recent_letter.cutoff(timezone.localdate(), 3) - datetime.timedelta(days=1)))
         sync_check2_queries(app)
         self.assertTrue(app.resolution_items.filter(code=CODE, status='open').exists())
         app.resolution_items.exclude(code=CODE).delete()     # only the recent-letter ask is left open
-        self.assertEqual(self._ready(app), (True, True))
+        self.assertEqual(self._ready(app), (False, False))
 
     def test_another_open_request_still_holds(self):
         from apps.scholarship.models import ResolutionItem

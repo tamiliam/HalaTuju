@@ -7,8 +7,9 @@ request, ``CODE``: "please upload a recent confirmation letter from your institu
 
 SOFT BY DESIGN (the plan: a request, no block). It is an ordinary Check-2 doc request
 (``check2_queries.DOC_SPECS``): it never blocks submission, never fails a fact, never touches a
-verdict, the pathway or the money, and - unlike every other open student task - it does NOT hold
-reviewer assignment (``services.queries_sla`` leaves ``CODE`` out of the open-task hold, fix round 1).
+verdict, the pathway or the money. It is an Important ask, so like other open student tasks it holds
+reviewer assignment until it is answered or the days after Submit run out (owner's cool-off ruling, 15 Dec 2026:
+only optional uploads skip the wait; this replaced the fix-round-1 exception).
 
 NOT BEFORE THE COURSE STARTS. A letter read with a reporting date still to come (today or later), or a
 reporting date that cannot be read to a day and might still be to come, means no ask: a letter

@@ -3,10 +3,11 @@ Open clarification queries, the SLA clock on them, and assignment readiness.
 
 Moved here VERBATIM from `apps/scholarship/services.py` at code health H15 (2026-09-20).
 Moves only: not a line of this body was reworded. See `__init__.py`.
+Changed since: which open items hold a case (``_holding_q``), owner's cool-off ruling 15 Dec 2026.
 """
 from django.utils import timezone
 
-from ..recent_letter import CODE as RECENT_LETTER_CODE
+from ..check2_specs import DOC_TIERS, USEFUL
 
 
 # ── Check 2 STEP 2/3 — the query SLA clock (design §5) ───────────────────────
@@ -84,22 +85,41 @@ def query_sla(application, now=None):
     }
 
 
-#: What makes a ResolutionItem a task the student still owes — read by BOTH shapes below.
-_OPEN_STUDENT_TASK = {'source__in': ('officer', 'check2'), 'status': 'open'}
-#: H3b fix round 1 (lead's decision; decisions.md): the recent-letter ask is SOFT - the plan says
-#: a request, no block - so it never holds reviewer assignment. BOTH shapes below exclude it.
-_NON_HOLDING_CODES = (RECENT_LETTER_CODE,)
+#: Owner's cool-off ruling (15 Dec 2026, decisions.md): an OPTIONAL upload never makes a submitted
+#: case wait before it is ready for a reviewer. Optional = a Check 2 document ask that the approved
+#: tier table marks Useful (read the same way as ``ask_tiers.weight_for``). Every question, every
+#: upload a reviewer asks for (even a bill) and every other upload the student is asked for waits.
+#: The 5-day floor (``assignment_window_end``) stays for every case.
+_OPTIONAL_UPLOAD_CODES = frozenset(code for code, tier in DOC_TIERS.items() if tier == USEFUL)
 
 #: The list annotation's name (TD-162). Read by `is_ready_for_assignment` when it is present.
 OPEN_STUDENT_TASKS_ANNOTATION = 'annot_has_open_student_tasks'
 
 
+def _holding_q():
+    """The ONE rule for "this open item makes the case wait", as a filter on ResolutionItem. Read by
+    BOTH shapes below (per row and the list's EXISTS), so they cannot drift. An item holds when it
+    is open, not a staff-only 'human' item, and one of:
+      - source 'officer': anything a reviewer asked, whatever paper it names;
+      - source 'check2': any ask except an optional upload (a 'doc' ask with a Useful code);
+      - source 'system': a document request the student sees (``STUDENT_DOC_REQUEST_CODES``).
+        System tickets she never sees (``*_not_genuine``, ``*_name_mismatch``, confirms) do not hold.
+    Lead's ruling (1) under the owner's cool-off ruling, 15 Dec 2026."""
+    from django.db.models import Q
+
+    from ..resolution import STUDENT_DOC_REQUEST_CODES   # lazy: resolution imports services
+    optional_upload = Q(kind='doc', code__in=_OPTIONAL_UPLOAD_CODES)
+    return (Q(status='open') & ~Q(kind='human')
+            & (Q(source='officer')
+               | (Q(source='check2') & ~optional_upload)
+               | Q(source='system', code__in=STUDENT_DOC_REQUEST_CODES)))
+
+
 def open_student_tasks(application):
-    """Every still-open task the student owes that HOLDS reviewer assignment — the items shown in
-    their Action Centre / the Check-2 Outstanding box (officer-raised + Check-2 queries/doc-requests),
-    less the soft ``_NON_HOLDING_CODES`` (H3b). Broader than ``open_clarify_queries`` (which is only
-    the clarify-SLA subset). Read only by ``is_ready_for_assignment``."""
-    return application.resolution_items.filter(**_OPEN_STUDENT_TASK).exclude(code__in=_NON_HOLDING_CODES)
+    """Every still-open item the student owes that HOLDS reviewer assignment (``_holding_q``).
+    Broader than ``open_clarify_queries`` (which is only the clarify-SLA subset). Read by
+    ``is_ready_for_assignment``."""
+    return application.resolution_items.filter(_holding_q())
 
 
 def with_open_student_tasks(queryset):
@@ -113,13 +133,12 @@ def with_open_student_tasks(queryset):
     if OPEN_STUDENT_TASKS_ANNOTATION in queryset.query.annotations:   # TD-505: annotate ONCE
         return queryset
     return queryset.annotate(**{OPEN_STUDENT_TASKS_ANNOTATION: Exists(
-        ResolutionItem.objects.filter(application=OuterRef('pk'), **_OPEN_STUDENT_TASK)
-        .exclude(code__in=_NON_HOLDING_CODES))})
+        ResolutionItem.objects.filter(_holding_q(), application=OuterRef('pk')))})
 
 
 def is_ready_for_assignment(application, now=None):
     """The Check-3 assignment gate: an application is ready when ALL student-assigned tasks
-    are done OR the SLA window (the organisation's ``query_answer_days`` from submit,
+    that hold (``_holding_q``; an optional upload never holds) are done OR the SLA window (the organisation's ``query_answer_days`` from submit,
     platform default 5) has lapsed — whichever comes first
     (proceed-as-is, flagged for the reviewer). Never ready before submission.
 

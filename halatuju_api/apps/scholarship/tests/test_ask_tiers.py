@@ -111,7 +111,9 @@ class TestApprovedTable(SimpleTestCase):
 
 
 class TestNothingReadsTheTier(SimpleTestCase):
-    """Owner rule: tone, order and fold only. Only the serializer and the tier module itself read it."""
+    """Owner rule: tone, order and fold only. Only the serializer and the tier module itself read it,
+    plus one reader added openly on 15 Dec 2026: ``services/queries_sla.py`` (the owner's cool-off
+    ruling: a Useful ask never holds a case for a reviewer)."""
 
     def test_only_the_serializer_imports_weight_for(self):
         root = pathlib.Path(ask_tiers.__file__).resolve().parent
@@ -122,7 +124,7 @@ class TestNothingReadsTheTier(SimpleTestCase):
             text = path.read_text(encoding='utf-8')
             if re.search(r'\bweight_for\b|\bDOC_TIERS\b', text):
                 readers.add(path.relative_to(root).as_posix())
-        self.assertEqual(readers, {'serializers/documents.py', 'check2_specs.py'})
+        self.assertEqual(readers, {'serializers/documents.py', 'check2_specs.py', 'services/queries_sla.py'})
 
 
 class TestServedOnTheItem(TestCase):

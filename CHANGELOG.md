@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: cool-off, only optional uploads skip the wait (2026-12-15, branch td/cooloff, not live)
+
+- Owner's cool-off ruling (15 Dec, "a"). A submitted case waits for a reviewer (up to its 5 days) while the student owes any question, any reviewer request (even a bill), any Important Check 2 ask (the recent letter included) or a system document request she sees. An optional (Useful) Check 2 ask, such as a bill or an EPF statement, no longer holds it; system tickets she never sees and staff-only items do not either. One rule in `services/queries_sla.py` for the case and the lists; no migration. Known effect: an unassigned case inside its 5 days can go from Ready to Not ready; assigned cases are untouched. Reviewer Guide and FAQ updated. Tests: `test_cooloff_optional_uploads.py`; `test_recent_letter.py` and `test_ask_tiers.py` updated. Recorded in `docs/decisions.md`; TD-NEW-cooloff-optional-uploads-only fixed, TD-INCOME-S1B (4) settled.
+
 ### docs: TD-888 measured and parked, two follow-ups logged (2026-12-15, branch td/cooloff, not live)
 
 - Docs only. TD-888 gets a dated "parked" status: today the Express Payment screen scores genuine, and the planned fix would change which bill is kept (cases A, B, C written out); to be fixed together with the new TD-NEW-bill-ranking-keeps-suspect-or-wrong-type-bill under one owner question. Also logged: TD-NEW-recent-letter-dates-not-read.
