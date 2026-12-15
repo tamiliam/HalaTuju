@@ -12088,9 +12088,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **Fixed 2026-12-15 (batch 16, branch td/batch-16; tightened after Opus review rounds 1 to 3).** Proof: `apps/scholarship/tests/test_td1097_log_calls_walk.py` walks every `logger.*` call in the API source under `apps/` and `halatuju/` (not tests, not migrations) with `ast`. Receiver forms walked: a logger name, an inline `logging.getLogger(...)`, and any chain ending `.logger` / `.log` / `._logger` (so `wd.logger`, `invoicing.logger`). HARD rule, 0 allowed and no pinned list: no student email, name, phone or IC value, by attribute or variable name. Lead ruling 15 Dec 2026: staff email may appear in any log line; student data stays 0. The only allowances: a field hanging directly off a Name `admin`, `caller` or `staff` (`admin.application.profile.email` is caught), and the left side of a comparison (it logs only true or false). No bare variable is excused by its AUDIT event name; the one staff line that needed it, `courses/views_staff.py` `AUDIT staff_deleted`, now names its variable `staff_email` (rename only; same value, same log text). RATCHET (may only go down; the test also fails when the count drops, telling the developer to lower the number): `exc_info=True` / `logger.exception` calls = 124 (the TD-892 trade-off, owner call); calls passing an exception object as an argument (any argument including the message: bare, in a tuple, in an f-string such as `f'... {e}'`, `str(e)` / `repr(e)`, or `e.args`) = 20. Nothing is allow-listed for TD-873 (fixed). The walk found one real hit, `vircle_airtable.py` no-match line logging the first 6 IC digits; fixed in 777591c8f (the line now logs only `no_match`). Self-tests feed the walker made-up source: a student email is caught, an `admin` AUDIT email passes, a bare `email` is caught in any AUDIT event (`staff_deleted`, `mentor_assigned`, `student_mentor_assigned`), bare `nric` / `student_email` are caught, `is not None` passes, the Vircle shape is caught, `actor` / `request_user` are not staff objects, inline and module-level loggers are walked, and an exception in an f-string message is counted.
 
-### [TD-NEW-vircle-old-logs-ic-prefix] Old Cloud Logging lines still hold a 6-digit IC prefix - Low
+### [TD-1128] Old Cloud Logging lines still hold a 6-digit IC prefix - Low
 
 **Raised 15 Dec 2026 (TD-1097).** Before the TD-1097 fix, `vircle_airtable.py` line 213 logged the first 6 IC digits (the birth date) on a no-match. Old Cloud Logging lines keep them until log retention drops them. No action unless the owner asks.
+
+Numbered 2026-12-15 (was TD-NEW-vircle-old-logs-ic-prefix).
 
 ### [TD-1098] A Google outage on a parent's IC is still called unreadable in the income verdict - low
 
@@ -12213,13 +12215,17 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **Fixed 15 Dec 2026 (batch 15).** Cause (read from the code, then shown by a scratch run): the test's third question is `{'op': 'render'}` with no `pages`, safe only while the document's budget is spent so no child is spawned. The budget is spent by the second child's kill, booked as `used` = the clock's reading after `Popen` + `proc.wait(timeout)`; `wait` truncates the limit to whole milliseconds and the Windows clock ticks coarsely, so a kill can be booked a hair short of its limit and leave the budget a hair unspent. The third question then spawns a child and `max_output_bytes` raises `KeyError: 'pages'` (`pdfium_run.py:262`; shown: a budget row at 4.9999 of 5.0 and an op `render` give that KeyError). Fix in `tests/test_pdfium_child.py:289` (test only): no tuned sleep (the first child answers at once and its charge is pinned to the time `_run_child` reported, `spent == times[0]`, so charged once); the kill wrapper books a killed child as having run its whole limit. Nothing is loosened: the second child's limit is still pinned (`5.0 - spent`), the kill still logged, `_SPENT` still untouched, two children spawned. Proof: under a 16-process CPU spin and `-n 4`, 15 of 15 runs pass after; the old test passed 3 of 3 loaded runs here (the failure did not reproduce by load alone), so the mechanism is shown, not the load. Whole `test_pdfium_child.py` plus the register and wall-clock guard tests: 47 passed.
 
-### [TD-NEW-pdfium-missing-pages-keyerror] `max_output_bytes` raises KeyError for a render op with no pages - Low
+### [TD-1129] `max_output_bytes` raises KeyError for a render op with no pages - Low
 
 **Raised 15 Dec 2026 (TD-1123 fix; read, not changed).** `pdfium_run.py:262` reads `op['pages']` for a `render` op, so a render op without `pages` raises `KeyError: 'pages'` out of `ask` (via `_spawn` at `pdfium_run.py:287`) instead of the clean "failed child" answer (None). Only a malformed op does this (every real caller passes `pages`; the one that did not was the TD-1123 test's own third question), and it surfaces only when the budget is not spent, so the risk is low. A one-line `op.get('pages', [])` or an op check at the top of `ask` would make it a clean refusal. The TD-1123 test fix alone makes that test steady. *(A - XS)*
 
-### [TD-NEW-pdfium-kill-booked-short] A killed child can be booked a hair under its limit on Windows - Low
+Numbered 2026-12-15 (was TD-NEW-pdfium-missing-pages-keyerror).
+
+### [TD-1130] A killed child can be booked a hair under its limit on Windows - Low
 
 **Raised 15 Dec 2026 (batch 15 review of the TD-1123 fix; read, not changed).** When a child runs past its limit, `ask` books the time read by `_run_child` (`pdfium_run.py:315`). On Windows the clock is coarse and `Popen.wait` cuts the limit to whole milliseconds, so a kill can be booked a little under the limit. The budget is then not quite spent, and one more child can start with a limit near zero. On Linux (Cloud Run) `wait` gives up only after the deadline, so production books at or above the limit; the cost is small and bounded. The TD-1123 test fix books a killed child at its whole limit in a test wrapper (`test_pdfium_child.py:297-304`), so the test no longer checks the product's own kill booking. **Fix:** in the `except _TimedOut` branch of `ask`, book `used[0] = max(used[0], limit)`, then delete the test wrapper so the test checks the real kill booking again. Product code (`pdfium_run.py`), so it waits for the lead's yes. *(A - XS)*
+
+Numbered 2026-12-15 (was TD-NEW-pdfium-kill-booked-short).
 
 ### [TD-1124] The api Cloud Build took about 62 of its 70 minutes - Medium
 
