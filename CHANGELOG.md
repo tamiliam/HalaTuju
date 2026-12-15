@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 15 (2026-12-15, branch td/td1122, not live)
+
+- TD-1122: `test_staff_activity_backfill` twin test no longer fails about 1 run in 100 on equal clock stamps; it runs the live action on a strictly rising clock (test only, nothing weakened).
+
 ### Batch 14 (2026-12-15, branch td/batch-14, not live)
 
 - TD-1093: removed the dead `points` fields from `CardNoteFound` and `CardNote` (`lib/api/cardNotes.ts`); type-only, the API is untouched; typed test fixtures lost the key.

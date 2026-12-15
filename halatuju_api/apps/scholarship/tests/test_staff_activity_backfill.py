@@ -9,6 +9,7 @@
 """
 from datetime import timedelta
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -35,6 +36,22 @@ def _existed_long_ago(*admins):
     """Review M1: an email names a staff row only if it EXISTED when the act was stamped."""
     PartnerAdmin.objects.filter(pk__in=[a.pk for a in admins]).update(
         created_at=LONG_AGO - timedelta(days=30))
+
+
+def _rising_clock():
+    """TD-1122: a `timezone.now` that never repeats a moment. The Windows clock ticks about every half
+    a millisecond, so the live action's event and its live row (a few queries apart) could land on
+    the SAME stamp and the strict "event BEFORE live row" check failed about 1 run in 100. The real
+    clock is still read; a reading that is not later than the last one is moved on by one microsecond."""
+    real, last = timezone.now, [None]
+
+    def now():
+        t = real()
+        if last[0] is not None and t <= last[0]:
+            t = last[0] + timedelta(microseconds=1)
+        last[0] = t
+        return t
+    return now
 
 
 class _World(TestCase):
@@ -116,7 +133,10 @@ class TestNoTwinOfALiveRow(_World):
         alone would rebuild it (found by this test): the twin check is what stops that."""
         self._event()
         other = make_admin('reviewer', owning_org=self.org, first_seen_at=timezone.now())   # M2d A1
-        assign_reviewer(self.app, reviewer=other, by_admin=self.oa)   # live: event + live row
+        clock = _rising_clock()     # TD-1122: no two stamps equal (event: auto_now_add; live row: default)
+        with mock.patch('django.utils.timezone.now', clock), \
+                mock.patch.object(StaffActivity._meta.get_field('created_at'), '_get_default', clock):
+            assign_reviewer(self.app, reviewer=other, by_admin=self.oa)   # live: event + live row
         live = AssignmentEvent.objects.order_by('-id').first()
         self.assertLess(live.created_at, StaffActivity.objects.get(backfilled=False).created_at)
         report = self.report()

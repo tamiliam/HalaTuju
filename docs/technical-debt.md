@@ -12188,7 +12188,10 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 ## Raised 15 Dec 2026 - batch 10 (TD-NEW names, no number taken)
 
-### [TD-1122] test_staff_activity_backfill failed once in a serial full run - Low
+### [TD-1122] test_staff_activity_backfill failed once in a serial full run - Low - FIXED (2026-12-15)
+
+**Proof 2026-12-15 (td/td1122).** Cause found: `TestNoTwinOfALiveRow::test_the_first_live_action_gets_no_twin_and_an_older_one_is_rebuilt` asserts the live action's `AssignmentEvent.created_at` is strictly less than its live `StaffActivity` row's `created_at`, but the Windows clock ticks about every 0.5 ms, so the two stamps (a few queries apart) sometimes landed on the same microsecond. Reproduced by running the test 300 times in one process: 3 failures (1%), `X not less than X`. Fix: `apps/scholarship/tests/test_staff_activity_backfill.py` (`_rising_clock`, used around the `assign_reviewer` call in that test, about line 139): the live action runs on a clock that never repeats a stamp; the assertions are unchanged. After the fix: 300 of 300 passed. A plain serial run of the file (15 tests) also passed. Product code untouched.
+
 
 **Raised 15 Dec 2026 (batch 10; read, not changed).** In a serial full API run on td/batch-9, while the tree was being edited, `test_staff_activity_backfill` failed once; it passed on a re-run. The cause is unproven, and the tree was changing at the time, so it may not be flaky at all. **Next step:** run it repeatedly on a clean tree (for example 20 runs, and with `-p randomly` if available) before any fix.
 
