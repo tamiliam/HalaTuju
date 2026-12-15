@@ -10492,7 +10492,7 @@ the same whether the student confirmed the tick after the question or saved it b
 25 Nov). Not built because the promise was a check and a warning, and storing the answer needs a model field. **Fix:**
 record the confirmation per member (additive JSON field) and let the officer's warning say "the student confirmed". *(A - S)*
 
-### [TD-755] #84 follow-ups: the officer's earners line, a role listed twice, the question's wording - low
+### [TD-755] #84 follow-ups: the officer's earners line, a role listed twice, the question's wording - low - FIXED (2026-12-15)
 
 **Raised 2026-11-25 by the #84 review round 2 (laptop session).** Logged, not built. **(a)** The officer's
 Family & finances card still lists a disagreeing member plainly in its "Household earners" line, beside the new warning.
@@ -10502,6 +10502,8 @@ the wizard's capitalised member labels mid-sentence; the Action Centre switch's 
 the switch's own; and the switch asks who "earns an income" while the question (and the wizard) says "working". A
 wording pass that needs
 Sol's Malay and Tamil read. *(C - S)*
+
+**Closed 2026-12-15 (batch 13), no longer true.** The tick check this entry hangs on was removed on 2026-12-07 (owner ruling): API in 1776fdcd7 (`family.earner_tick_conflicts` and `earner_tick_warnings` gone), web in 770168f7a (`EarnerTickCheck`, `wizard.earnerCheck`, `incomeRouteSwitch.membersQ` gone). So (a) the warning line, (b) the function with the repeated-role flaw, and (c) the question's wording no longer exist. Grep proof at 5b0bc1a0d (whole worktree, excluding node_modules and .git): no live code names `earner_tick_conflicts`, `earner_tick_warnings`, `EarnerTickCheck`, `earnerCheck` or `membersQ`. The only hits are history (CHANGELOG, decisions.md, plans), this register, and tests that assert the keys are absent or ignored (`IncomeRouteSwitch.familyList.test.tsx:65,170`, `IncomeWizard.familyList.test.tsx:85-88`, `FamilyAnswers.earnerTicks.test.tsx`, `ApplicantCards.family.test.tsx:125`, `test_req84_earner_ticks.py:137,145`).
 
 ### [TD-747] STR parser: a stray mark on the "Status Pedalaman" label line, and OCR spelling variants, read rejected - low
 

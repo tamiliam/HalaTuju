@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 13 (2026-12-15, branch td/batch-13, not live)
+
+- TD-755: closed as no longer true (docs only): the request #84 tick check was removed on 2026-12-07 (1776fdcd7 API, 770168f7a web); whole-worktree grep finds no live code.
+
 ### Batch 12 (2026-12-15, branch td/batch-12, not live)
 
 - TD-929: the income-route switch Cancel and Confirm buttons now carry `min-h-11` (44 px); tap size only, no logic or word change; new test `IncomeRouteSwitch.tapSize.test.tsx`.
