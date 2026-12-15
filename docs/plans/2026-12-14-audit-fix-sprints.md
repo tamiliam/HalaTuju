@@ -1,5 +1,18 @@
 # Audit fix sprints: two sprints from the 14 Dec 2026 monthly audit
 
+## Plan after the 14 Dec 2026 audit
+
+Owner replies of 15 Dec 2026 (c1, p1, q1, t1) are in `docs/decisions.md`. This section replaces the release groupings further down ("Order" lines of both sprints).
+
+- **v3.2.0 (target about 21 Dec 2026)** = Release 1 (72f0f85fe, live 15 Dec) + 1.9 (TD-1044) + 2.1 + 2.5 + 2.7 + 2.8.
+- **2.1 has three parts.** 2.1a: the ask stays open after the lock (building). 2.1b: the officer BC ask fault. 2.1c: the web part, with the trim of /scholarship/apply and /scholarship/application.
+- **Next version:** 1.8 payslip (its review failed, 2 must-fix), the photo tool 1.5 to 1.7, 2.2 to 2.4, 2.6.
+- **Straight after v3.2.0:** contract work, scholar lifecycle, S6f. Then req 92 (S6g, analysis 219; the owner approves in the cockpit).
+- **Also live on 15 Dec 16:00:** 1abafe5be (the hourly re-read loop fix).
+- **TD targets:** 400 or fewer open by 21 Dec 2026, 300 or fewer by 14 Jan 2027, then 150.
+
+---
+
 Source: the audit ranking of 14 Dec (rows 1 to 9) and the owner's answers Q1 to Q5 of the same day.
 Paths are under `halatuju_api/apps/scholarship/`; `courses/` = `halatuju_api/apps/courses/`; `web` = `halatuju-web/src/`.
 KEY DOC = `halatuju_api/docs/card-points-system.html` (now v1.4). "NC" = not confirmed in code yet.
