@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Meet booking re-checks the slot under the lock, cleans up a failed event, plain message (TD-532, 2026-12-15, branch td/batch-11, not live)
+
+- API: `book_slot` re-reads the slot under the row lock (`bad_slot` if it was withdrawn), a second click whose twin committed first writes nothing and drops its own Meet event, and any failure after the Meet call (refused, overtaken or a database error) deletes the new event or moves a moved one back; the old event of a failed move is deleted only once the booking commits (new `interview_booking.py`; tests `test_interview_booking.py`).
+- Web: a booking refused with `case_closed` shows `interview.caseClosed` in en, with ms and ta drafts (to be tagged in Sol: sol_tag --new once merged), not "Something went wrong".
+
 ### test: build-time batch, faster API suite with no test weakened (2026-12-15, branch td/buildtime, not live)
 
 - `test_results_review` (the doors list): the whole-`apps/` scan runs once per process and parses each file once, not twice per test; each test gets its own copies of the result.

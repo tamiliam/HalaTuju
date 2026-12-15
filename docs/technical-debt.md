@@ -8931,7 +8931,23 @@ no longer funded, the API answers `not_payable_in_run` and A1.5 shows a message 
 mark which students they are, so the maker must find them by hand before excluding them. A marker on each row is a
 design change, so it was not built. **Fix:** serve a per-row flag and mark the row on the run page. *(C · S)*
 
-### [TD-532] Interview booking leftovers on the Meet path - medium
+### [TD-532] Interview booking leftovers on the Meet path - medium - FIXED (2026-12-15)
+
+**Fixed 2026-12-15 (debt batch 11, branch td/batch-11).** The Meet work of one booking is now the
+object `interview_booking.BookingEvent` (`apps/scholarship/interview_booking.py:31`), used by
+`scheduling.book_slot` (`scheduling.py:495-510`). **(a)** A reschedule refused after its event was
+moved moves it back to the booked time (`interview_booking.py:62` `undo`); the old event of a
+failed move is deleted only after the booking commits (`:72` `finish`, `scheduling.py:510`), no
+longer before the lock. **(b)** Under the lock, a booking that finds another booking committed since
+its read writes nothing, answers with the booking that stands and deletes its own new event
+(`interview_booking.py:58` `overtaken`, `scheduling.py:501`, `:507-509`). **(c)** The slot is
+re-read `select_for_update` under the row lock and a withdrawn one answers `bad_slot`
+(`scheduling.py:529-538` `_recheck_booking`). **(d)** Any error after the Meet call, a database one
+included, runs `undo` (`scheduling.py:504-506`). **Web:** `case_closed` shows
+`scholarship.application.interview.caseClosed` (en, ms and ta drafts) instead of the generic error
+(`InterviewBookingPanel.tsx:56`). Tests: `apps/scholarship/tests/test_interview_booking.py` (6 of
+its 8 fail on the old code), two new pins in `test_status_lock.py`,
+`src/components/scholarship/InterviewBookingPanel.test.tsx`.
 
 **Raised 2026-11-06 by the A1.5 adversarial review (log only, not built).** `scheduling.book_slot`
 (about lines 495-513) now locks and re-reads the case after the Meet call (TD-368), but four gaps

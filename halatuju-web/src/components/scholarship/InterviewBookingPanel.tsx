@@ -53,6 +53,7 @@ export default function InterviewBookingPanel({
       setError(
         code === 'too_late' ? t('scholarship.application.interview.tooLateNote')
         : code === 'past_slot' ? t('scholarship.application.interview.slotPassed')
+        : code === 'case_closed' ? t('scholarship.application.interview.caseClosed')  // TD-532
         : t('scholarship.application.interview.error'))
     } finally { setBusy(false) }
   }

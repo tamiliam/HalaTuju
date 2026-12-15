@@ -21,7 +21,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from . import after_commit, emails, meeting, pool, services, usage, whatsapp
+from . import after_commit, emails, interview_booking, meeting, pool, services, usage, whatsapp
 from .models import InterviewSlot
 
 logger = logging.getLogger(__name__)
@@ -490,49 +490,24 @@ def book_slot(application, *, slot_id, now=None):
     reviewer_email = getattr(reviewer, 'email', '') if reviewer else ''
     reviewer_name = getattr(reviewer, 'name', '') if reviewer else ''
 
-    # Meet: reuse + move the existing event on reschedule, else create a fresh one.
-    prev_event = application.interview_calendar_event_id
-    result = None
-    if prev_event and meeting.meet_enabled():
-        if meeting.update_event(prev_event, start=slot.start, duration_min=slot.duration_min):
-            result = {'url': application.interview_meeting_url, 'event_id': prev_event}
-    if result is None:
-        if prev_event:
-            meeting.cancel_event(prev_event)  # best-effort: drop the stale event
-        result = meeting.create_event(
-            summary=f'B40 interview — {student_name or "applicant"}',
-            description='B40 Assistance Programme interview.',
-            start=slot.start, duration_min=slot.duration_min,
-            attendee_emails=[e for e in (student_email, reviewer_email) if e],
-        )
-    with transaction.atomic():
-        try:
+    # Meet: move the booked event (reschedule) or create one. TD-532: `BookingEvent` owns it, so a
+    # booking that does not commit, for ANY reason, leaves no event behind.
+    event = interview_booking.BookingEvent(application)
+    result = event.prepare(slot, summary=f'B40 interview — {student_name or "applicant"}',
+                           attendee_emails=[e for e in (student_email, reviewer_email) if e])
+    try:
+        with transaction.atomic():
             _lock_open_case(application)   # a close that landed during the Meet call wins
-        except SchedulingError:
-            if result and result.get('event_id') not in ('', None, prev_event):
-                meeting.cancel_event(result['event_id'])   # best-effort: drop the new event
-            raise
-        application.interview_slot = slot
-        application.interview_start = slot.start
-        application.interview_status = 'booked'
-        application.interview_cancelled_at = None
-        if result is not None:
-            application.interview_meeting_url = result.get('url', '') or application.interview_meeting_url
-            application.interview_calendar_event_id = result.get('event_id', '') or application.interview_calendar_event_id
-            if result.get('url'):
-                application.interview_meeting_provider = 'google_meet'
-        # Set on EVERY (re)booking so reminder-notice (interview_start − interview_booked_at) reflects
-        # the CURRENT slot — a reschedule to a sooner time then correctly re-gates the 24h/1h reminders.
-        application.interview_booked_at = now
-        application.interview_confirmation_sent_at = now
-        application.interview_reminded_1d_at = None
-        application.interview_reminded_1h_at = None
-        application.save(update_fields=[
-            'interview_slot', 'interview_start', 'interview_status', 'interview_cancelled_at',
-            'interview_meeting_url', 'interview_calendar_event_id', 'interview_meeting_provider',
-            'interview_booked_at', 'interview_confirmation_sent_at',
-            'interview_reminded_1d_at', 'interview_reminded_1h_at',
-        ])
+            overtaken = _recheck_booking(application, slot, event)
+            if not overtaken:
+                interview_booking.write_booking(application, slot, result, now)
+    except Exception:
+        event.undo()
+        raise
+    if overtaken:   # TD-532: a second click booked first; its booking stands, ours leaves no trace
+        event.undo()
+        return application
+    event.finish()
     # Confirmations (best-effort). The cutoff is resolved HERE, where the organisation is in
     # hand, and passed in — `emails` takes an address and a time, never a tenant.
     from apps.courses import org_config
@@ -549,6 +524,20 @@ def book_slot(application, *, slot_id, now=None):
             ref=pool.pool_ref(application.id), duration_min=slot.duration_min,
             calendar_invite_sent=bool(application.interview_calendar_event_id))
     return application
+
+
+def _recheck_booking(application, slot, event):
+    """Under the row lock: refuse a slot withdrawn since the read (TD-532 c). True when another
+    booking committed meanwhile (TD-532 b): the caller then writes nothing."""
+    if (InterviewSlot.objects.select_for_update().filter(pk=slot.pk, application=application,
+                                                         is_active=True)
+            .values_list('pk', flat=True).first()) is None:
+        raise SchedulingError('bad_slot')   # a fresh menu, a cancel or a release came first
+    overtaken = event.overtaken(application)
+    if overtaken and application.interview_status != 'booked':
+        raise SchedulingError('bad_slot')
+    return overtaken
+
 
 
 @_bills_to_application

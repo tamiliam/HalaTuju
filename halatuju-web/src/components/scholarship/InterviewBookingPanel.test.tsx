@@ -1,0 +1,66 @@
+/**
+ * @jest-environment jsdom
+ *
+ * TD-532: a booking refused because the case has closed answers `case_closed`. The student is
+ * told so in plain words (`interview.caseClosed`), never the code and never "Something went
+ * wrong. Please try again." (trying again cannot help).
+ */
+import { fireEvent, render, screen } from '@testing-library/react'
+import en from '@/messages/en.json'
+import InterviewBookingPanel from './InterviewBookingPanel'
+
+jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k }) }))
+
+const mockGetInterview = jest.fn()
+const mockBookSlot = jest.fn()
+jest.mock('@/lib/api', () => ({
+  getInterview: (...a: unknown[]) => mockGetInterview(...a),
+  bookInterviewSlot: (...a: unknown[]) => mockBookSlot(...a),
+  cancelInterview: jest.fn(),
+  requestInterviewAlternatives: jest.fn(),
+  sendInterviewMessage: jest.fn(),
+}))
+
+const K = 'scholarship.application.interview.'
+
+function refusal(code: string) {
+  return Object.assign(new Error(code), { code })
+}
+
+beforeEach(() => {
+  mockGetInterview.mockResolvedValue({
+    enabled: true, status: '', start: null, meeting_url: '', meeting_provider: '',
+    booked_slot_id: null, reschedule_cutoff_hours: 24, interview_duration_min: 30,
+    slots: [{ id: 7, start: new Date(Date.now() + 3 * 86400000).toISOString(),
+              duration_min: 30, is_active: true }],
+  })
+})
+
+async function bookTheSlot() {
+  render(<InterviewBookingPanel applicationId={1} token="tok" />)
+  fireEvent.click(await screen.findByRole('radio'))
+  fireEvent.click(screen.getByText(`${K}book`))
+}
+
+describe('a refused booking says why, in words', () => {
+  it('case_closed shows the caseClosed message, not the code or the generic error', async () => {
+    mockBookSlot.mockRejectedValue(refusal('case_closed'))
+    await bookTheSlot()
+    expect(await screen.findByText(`${K}caseClosed`)).toBeTruthy()
+    expect(screen.queryByText(`${K}error`)).toBeNull()
+    expect(screen.queryByText(/case_closed/)).toBeNull()
+  })
+
+  it('an unknown code still falls back to the generic error', async () => {   // guard
+    mockBookSlot.mockRejectedValue(refusal('something_else'))
+    await bookTheSlot()
+    expect(await screen.findByText(`${K}error`)).toBeTruthy()
+  })
+
+  it('the English words exist for the key', () => {
+    const words = (en as { scholarship: { application: { interview: Record<string, string> } } })
+      .scholarship.application.interview.caseClosed
+    expect(words).toMatch(/closed/i)
+    expect(words).not.toMatch(/case_closed/)
+  })
+})
