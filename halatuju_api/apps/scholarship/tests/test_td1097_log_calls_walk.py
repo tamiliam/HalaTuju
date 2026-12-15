@@ -3,9 +3,9 @@
 HARD rule (must stay 0): no logger call passes a student's email, name, phone or IC (nric) value, by
 attribute or by variable name.
   * Lead ruling 15 Dec 2026: staff email may appear in any log line; student data stays 0.
-    Staff data is recognised only by: an object named admin, caller or staff; a bare `email`
-    in an AUDIT line whose event word starts staff_/mentor_/reviewer_/invitee_; and the left side
-    of a comparison (it logs only True/False, never the value).
+    Staff data is recognised only by: a field hanging DIRECTLY off a Name `admin`, `caller` or
+    `staff` (admin.application.profile.email is not excused); and the left side of a comparison
+    (it logs only True/False, never the value). A bare variable is never excused by its event name.
 RATCHET (may only go down): calls with exc_info=True / logger.exception (the TD-892 trade-off, an
 owner call) and calls that pass an exception object as an argument.
 Nothing is allow-listed for TD-873: it is fixed.
@@ -31,15 +31,14 @@ PERSON_OBJECTS = {'student', 'applicant', 'profile', 'candidate', 'parent', 'gua
                   'father', 'member', 'user', 'owner', 'person', 'child', 'earner', 'holder'}
 # Exactly the ruled set (lead ruling 15 Dec 2026): admin, caller, staff. Nothing wider.
 STAFF_OBJECTS = {'admin', 'caller', 'staff'}
-# An AUDIT line is "about staff" when its event word (the word after AUDIT) starts like this.
-STAFF_EVENT_PREFIXES = ('staff_', 'mentor_', 'reviewer_', 'invitee_')
+# No other allowance: a bare variable is never excused by the event name (round 3).
 PERSONAL_VARS = {'email', 'phone', 'nric', 'ic_number', 'full_name', 'student_email', 'student_name',
                  'applicant_email', 'applicant_name', 'phone_number', 'student_phone', 'student_nric',
                  'applicant_nric', 'applicant_phone', 'profile_email', 'profile_name', 'profile_nric'}
 
 # Measured 2026-12-15 (after review round 1: apps/ and halatuju/, all receiver forms). Never raise these. When the real count drops, lower them.
 EXC_INFO_RATCHET = 124
-EXC_ARG_RATCHET = 19
+EXC_ARG_RATCHET = 20
 
 
 LOGGER_ATTRS = {'logger', 'log', '_logger'}
@@ -79,14 +78,9 @@ def _first_text(call):
 
 def _personal_hits(call):
     """Yield (lineno, text) for each student personal value passed to this logger call."""
-    audit = _first_text(call).lstrip().startswith('AUDIT')
     exprs = list(call.args[1:]) + [k.value for k in call.keywords if k.arg != 'exc_info']
     if call.args:
         exprs.append(call.args[0])
-    # An AUDIT line about a staff event holds that staff member's own address, as a bare `email`.
-    words = _first_text(call).split()
-    staff_audit = (audit and len(words) > 1
-                   and words[1].lower().startswith(STAFF_EVENT_PREFIXES))
     # The left side of a comparison logs only True/False, never the value itself.
     flags = {id(c.left) for e in exprs for c in ast.walk(e) if isinstance(c, ast.Compare)}
     for expr in exprs:
@@ -94,20 +88,20 @@ def _personal_hits(call):
             hit = None
             if isinstance(n, ast.Attribute):
                 root = _root(n.value).lower()
-                staff = root in STAFF_OBJECTS
+                # The object the field hangs off must BE admin/caller/staff, not merely start there.
+                staff = isinstance(n.value, ast.Name) and n.value.id in STAFF_OBJECTS
                 if n.attr in PERSONAL_ATTRS and not staff:
                     hit = f'{root or "?"}.{n.attr}'
                 elif n.attr in NAME_ATTR and root in PERSON_OBJECTS:
                     hit = f'{root}.{n.attr}'
             elif isinstance(n, ast.Name) and n.id in PERSONAL_VARS:
-                excused = (staff_audit and n.id == 'email') or id(n) in flags
-                if not excused:
+                if id(n) not in flags:
                     hit = n.id
             elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'getattr'
                   and len(n.args) >= 2 and isinstance(n.args[1], ast.Constant)
                   and n.args[1].value in PERSONAL_ATTRS):
                 root = _root(n.args[0]).lower()
-                if root not in STAFF_OBJECTS:
+                if not (isinstance(n.args[0], ast.Name) and n.args[0].id in STAFF_OBJECTS):
                     hit = f'getattr({root}, {n.args[1].value})'
             if hit:
                 yield n.lineno, hit
@@ -131,11 +125,11 @@ def _is_exc_info(call):
 
 
 def _exc_as_arg(call, exc_names):
-    exprs = list(call.args[1:]) + [k.value for k in call.keywords if k.arg != 'exc_info']
+    exprs = list(call.args) + [k.value for k in call.keywords if k.arg != 'exc_info']
     for expr in exprs:
-        skip = set()   # e.args / e.code read one field; type(e) is the class only
+        skip = set()   # e.code reads one field; type(e) is the class only. e.args IS the text.
         for n in ast.walk(expr):
-            if isinstance(n, ast.Attribute):
+            if isinstance(n, ast.Attribute) and n.attr != 'args':
                 skip.add(id(n.value))
             elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'type':
                 skip.update(id(a) for a in n.args)
@@ -225,15 +219,29 @@ class WalkerSelfTest(SimpleTestCase):
                "def f(admin):\n    logger.info('AUDIT thing_done by=%s', admin.email)\n")
         self.assertEqual(scan_source(src)['personal'], [])
 
-    def test_bare_email_only_in_a_staff_event_audit_line(self):
+    def test_a_bare_email_is_caught_whatever_the_audit_event(self):
         head = "import logging\nlogger = logging.getLogger(__name__)\n"
-        ok = head + "def f(email):\n    logger.info('AUDIT staff_deleted email=%s', email)\n"
-        self.assertEqual(scan_source(ok)['personal'], [])
+        for event in ('staff_deleted', 'mentor_assigned', 'student_mentor_assigned'):
+            src = head + f"def f(email):\n    logger.info('AUDIT {event} email=%s', email)\n"
+            self.assertEqual(len(scan_source(src)['personal']), 1, event)
         for var in ('nric', 'student_email'):
-            bad = head + f"def f({var}):\n    logger.info('AUDIT staff_deleted x=%s', {var})\n"
-            self.assertEqual(len(scan_source(bad)['personal']), 1, var)
-        other = head + "def f(email):\n    logger.info('AUDIT student_mentor_assigned %s', email)\n"
-        self.assertEqual(len(scan_source(other)['personal']), 1)
+            src = head + f"def f({var}):\n    logger.info('AUDIT staff_deleted x=%s', {var})\n"
+            self.assertEqual(len(scan_source(src)['personal']), 1, var)
+
+    def test_only_the_object_itself_may_be_staff(self):
+        head = "import logging\nlogger = logging.getLogger(__name__)\n"
+        src = head + "def f(admin):\n    logger.info('x %s', admin.application.profile.email)\n"
+        self.assertEqual(len(scan_source(src)['personal']), 1)
+
+    def test_exception_in_the_message_or_args_is_counted(self):
+        head = "import logging\nlogger = logging.getLogger(__name__)\n"
+        for call in ("logger.warning(f'Invalid token: {e}')", "logger.warning('x %s', e.args)",
+                     "logger.warning('x %s', str(e))"):
+            src = head + f"def f():\n    try:\n        pass\n    except Exception as e:\n        {call}\n"
+            self.assertEqual(len(scan_source(src)['exc_arg']), 1, call)
+        ok = head + ("def f():\n    try:\n        pass\n    except Exception as e:\n"
+                     "        logger.warning('x %s', type(e).__name__)\n")
+        self.assertEqual(scan_source(ok)['exc_arg'], [])
 
     def test_a_comparison_logs_only_true_or_false(self):
         src = ("import logging\nlogger = logging.getLogger(__name__)\n"
