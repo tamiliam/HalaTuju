@@ -305,15 +305,12 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
     if after_lock:
         stale_ids, existing_live, newer = _against_the_persons_copies(doc, stale_ids)
     # Review round 2 (F3), lead ruling: after the lock a card counts one try, once, ever. A card our side read is
-    # marked at the first counting step (``refile_lock.count_try_once``; round 3, S1: a read that stops before it is
-    # still counted on its retry); judged again later (the sweep's re-read after a staff Re-run found the renderer
-    # busy, here or in ``_judge_late_ic_after_lock``), it counts none.
-    marks, taken = after_lock and doc.doc_type in ('ic', 'parent_ic') and not _our_side_failed(doc), []
-
-    def counts():
-        if not taken:
-            taken.append(not marks or refile_lock.count_try_once(doc))
-        return taken[0]
+    # checked here, read only (``refile_lock.try_already_counted``), and marked only with the try's note below (round 3,
+    # S1: a read that stops before the note leaves no mark, so its retry still counts the try); judged again later
+    # (the sweep's re-read after a staff Re-run found the renderer busy, here or in ``_judge_late_ic_after_lock``), it
+    # counts none. ``counts`` is the one answer for the attempts check and the note.
+    marks = after_lock and doc.doc_type in ('ic', 'parent_ic') and not _our_side_failed(doc)
+    counts = not (marks and refile_lock.try_already_counted(doc))
     # JUDGE → PROMOTE (owner 2026-07-09): the staged doc has now been read. Decide whether it takes
     # the prime slot. USABLE = doc_match_verdict 'ok' (not-fake ∧ right-type ∧ readable ∧ right-
     # person); promote iff it is at least as good as the existing live doc (promotion.should_promote
@@ -354,7 +351,7 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
             # stays live — a HOLD for human review, never an auto-resolve). Lead ruling (2.1 review round 2, F4):
             # an unreadable card read late in an empty place counts one try here, as an upload does; one read late
             # with a keeper counts none (``after_lock_read._judge_late_ic_after_lock``).
-            if counts() and _stage_attempts_exhausted(app, doc, _settings):
+            if counts and _stage_attempts_exhausted(app, doc, _settings):
                 _flag_needs_officer_eye(app, doc)
     # copies of THIS doc-type to the single newest (newest pay month / latest-dated STR); the
     # rest drop to Old / Replaced (retained). Runs after the tag guard so the member is final.
@@ -397,8 +394,8 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
     # isn't what we asked for") instead of repeating the original copy as if nothing arrived.
     # F4 rule (lead ruling, 2.1 review round 2): an unreadable card read late in an empty place (the sweep's
     # ``after_lock_only`` re-judge) is counted here, one try as an upload's; one read late with a keeper is judged in
-    # ``after_lock_read._judge_late_ic_after_lock`` and counts none. ``counts``: a card once only (F3).
-    if counts():
+    # ``after_lock_read._judge_late_ic_after_lock`` and counts none. ``counts``: a card once only (F3), marked here.
+    if counts and (not marks or refile_lock.count_try_once(doc)):
         _note_unresolved_attempts(app, doc, stale_ids, kept_previous)
     data = ApplicantDocumentSerializer(doc).data
     data['match_verdict'] = match_verdict

@@ -366,9 +366,9 @@ class ACardCountedOnceInAnEmptyPlace(_Cards):
 
 class ATryCountedOnceWhenTheReadStops(_Cards):
     def test_a_read_that_stops_before_the_counting_counts_its_try_once_on_the_retry(self):
-        """Review round 3 (S1): a stranger's card is marked as counted only at the first counting step, so a read that
-        stops before it (here the promotion's own test raises, once) leaves no mark, and the queue's retry counts the
-        try, once. Before, the mark was taken first and the retry counted none."""
+        """Review round 3 (S1): a stranger's card is marked as counted only when its try is noted, so a read that stops
+        before it (here the promotion's own test raises, once) leaves no mark, and the queue's retry counts the try,
+        once. Before, the mark was taken first and the retry counted none."""
         self.good = self._send(walk.HERS)
         self.ask = self._ask_for('mother')
         self._lock()
@@ -381,6 +381,28 @@ class ATryCountedOnceWhenTheReadStops(_Cards):
         self.assertEqual(self._tries(), 1)
         judge_reread_copy(_fresh(self.new))             # judged again: no second try
         self.assertEqual(self._tries(), 1)
+
+    def test_a_read_that_stops_after_the_first_counting_step_counts_its_try_once_on_the_retry(self):
+        """Review round 3 (S1, the gap its builder found): the attempts are checked, then a later step raises (here the
+        resolution sync, then the route that follows the papers), once, before the try is noted. The mark is written
+        only with the note, so the queue's retry still counts the try, once. Before, the mark was written at the check
+        and the retry counted none."""
+        for step in ('apps.scholarship.resolution.sync_resolution_items',
+                     'apps.scholarship.income_route_follow.follow_documents'):
+            with self.subTest(step):
+                self._wipe()
+                self.good = self._send(walk.HERS)
+                self.ask = self._ask_for('mother')
+                self._lock()
+                with patch(step, side_effect=RuntimeError('the read stopped')) as stop:
+                    self.new = self._send(ic.STRANGER, request_code=self.ask.code)
+                self.assertEqual((stop.call_count, self._tries()), (1, 0))
+                with self._outside(**ic.STRANGER):
+                    self.assertEqual(run_pending()['done'], 1)
+                self.assertEqual(self._state({'good': self.good, 'new': self.new}), ic.HELD)
+                self.assertEqual(self._tries(), 1)
+                judge_reread_copy(_fresh(self.new))     # judged again: no second try
+                self.assertEqual(self._tries(), 1)
 
 
 class CardHeldInAnEmptyPlace(ic.Base):

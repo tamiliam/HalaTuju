@@ -448,15 +448,21 @@ def read_as_refused(doc, read_type, also=()):
     logger.info('AUDIT read_as_refused doc=%s app=%s read_as=%s', doc.pk, doc.application_id, read_type)
 
 
+def try_already_counted(doc):
+    """Has this card's try been counted after the lock (``TRY_COUNTED``)? Reads only, writes nothing: ``judge`` asks
+    it at its first counting step and writes the mark (``count_try_once``) only with the try's note, so a read that
+    stops in between leaves no mark and its retry still counts the try (review round 3, S1)."""
+    return bool((doc.read_plan if isinstance(doc.read_plan, dict) else {}).get(TRY_COUNTED))
+
+
 def count_try_once(doc):
     """May this card's try be counted now? True once only: the first time, the card is marked (``TRY_COUNTED``)
     before the caller counts, in a write that keeps the other ``read_plan`` keys. Never again after that, whatever
     its stamp says since: a staff Re-run that stamps it 'pending' again does not let a later sweep count once more
     (review round 2, F3)."""
-    plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
-    if plan.get(TRY_COUNTED):
+    if try_already_counted(doc):
         return False
-    doc.read_plan = {**plan, TRY_COUNTED: True}
+    doc.read_plan = {**(doc.read_plan if isinstance(doc.read_plan, dict) else {}), TRY_COUNTED: True}
     doc.save(update_fields=['read_plan'])
     return True
 
