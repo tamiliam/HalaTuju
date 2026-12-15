@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: debt batch 10, test and Guide wording, two register entries (2026-12-15, branch td/batch-10, not live)
+
+- TD-880: test only: the access-audit no-leak check now reads the IC date part from the IC the test builds; a new test proves it fails when the date part appears.
+- TD-1006: the Staff Guide says a panel may be off "for your organisation or for one programme" (`role-admin-general.tsx`).
+- TD-1007: the manual test is renamed to say it covers exactly `basics-four-checks.tsx` and `faq-reviewer.tsx`, with a scope comment; the check is not weakened.
+- Notes only: TD-466 and TD-852 get dated "what is built, what is left" lines. New entries `TD-NEW-staff-activity-backfill-flaky` and `TD-NEW-api-build-near-timeout`. Nothing in `cloudbuild.yaml` changed.
+
 ### fix: debt batch 9, usage logging, audit lines, source code check, withdraw card rule (2026-12-15, branch td/batch-9, not live)
 
 - TD-584: the STPM headline and career-map commands now log each Gemini call as usage (sources `stpm_headlines`, `career_map`); mocked-client tests, no network.
