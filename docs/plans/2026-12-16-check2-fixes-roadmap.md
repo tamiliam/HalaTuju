@@ -195,18 +195,21 @@ Students decline some optional asks with a reason like "couldn't save". There is
 
 | Code (on the live prediction) | Closing ask, in order | Goes to the interview when |
 |---|---|---|
-| `income_declared_probable` or `income_unverified_needs_interview`, earner informal (`family.py:108` `INFORMAL_OCC`), declaration or penghulu letter only | 1. Does the family hold an STR? (a clean family STR is Certain, ruling #374) 2. Else `declared_income_evidence_missing` (asks `income_support_doc`, `check2_specs.py:93`) | Both asks declined or not held: "Father's income rests on a declaration; no STR or support letter. Ask what the work is, how many days a month, and the usual monthly takings." |
-| `income_salary_unsure` | The household size confirm (already a Check 2 ask) and "is any other member working?" | Still near the limit after both answers |
-| `academic_grade_uncertain`, `higher_results_grade_uncertain` | A clearer results slip (the existing `results_slip_*` ask) | No clearer slip, or the clearer slip still does not settle the grade |
-| `ic_low_confidence` | A phone photo of the real card (owner D1) | The student cannot give one |
+| `income_declared_probable` or `income_unverified_needs_interview`, earner informal (`family.py:108` `INFORMAL_OCC`), declaration or penghulu letter only | 1. An STR upload: the existing `income_proof_missing`, or a new STR code in `DOC_SPECS` (open fact F11). A clean family STR is Certain (ruling #374). 2. Else `declared_income_evidence_missing` (asks `income_support_doc`, `check2_specs.py:93`), a paper upload | Both papers declined or not held: "Father's income rests on a declaration; no STR or support letter. Ask what the work is, how many days a month, and the usual monthly takings." Informal or declared income stays Probable at best (ruling #374/2A) |
+| `income_salary_unsure` | None. The household size confirm (already a Check 2 ask) is a fact only and changes nothing; a "yes, another earner" answer never adds an earner | At once, with the near-limit fact |
+| `academic_grade_uncertain`, `higher_results_grade_uncertain` | A clearer results slip (the existing `results_slip_*` ask), a paper upload | No clearer slip, or the clearer slip still does not settle the grade |
+| `ic_low_confidence` | A phone photo of the real card (owner D1; X11b codes `ic_photo` and `{m}_ic_photo`), a paper upload | The student cannot give one, declines, or the new photo still reads suspect |
 | `ic_service_down`, `income_above_b40_line` | None (an outage; a fact) | At once, as today |
 
-   The builder confirms the exact ask code for "does the family hold an STR" (open fact F11).
+   **A typed answer never changes a colour (owner D2a).** Every closing ask above is a paper upload, or sends the case straight to the interview. A student's "yes, there is another earner" is a fact for the reviewer and the interview list only: it never adds an earner and never changes the income figure. `household_size_confirm` changes nothing on the card. Only papers move a chip or a band.
+
+   The builder confirms the exact ask code for the STR upload (open fact F11): the existing `income_proof_missing`, or a new `DOC_SPECS` STR code.
 3. **Feedback.** Every upload calls the one door (`asks_sync`) after it is judged and after `resolve_doc_items_for_upload` (`upload_read.py:389`) has closed the request the paper answers (X11c). Check 2 reads the fresh prediction and closes its closing ask when the code has left the unresolved items, or raises the next ask in the chain.
 4. **Typed answers.** A typed answer goes to the reviewer and into the interview list as a fact ("the student says the family has no STR"). It never changes a colour (owner D2 = (a), decided 16 Dec 2026).
 5. **Loop guards.**
    - Once per code per application. The Check 2 constraint `uniq_check2_resolution_per_code` (`models/review.py:100-102`) is on (application, code), so a code has one row per case (a re-open reuses that row), and a version bump never raises it again. An ask that must be per member needs a member code, as `{m}_ic_for_str_missing` and `{m}_ic_for_str_unreadable` do (`check2_specs.py:132`).
    - No re-ask after a decline: a declined closing ask sends the code straight to the interview list.
+   - A closing ask resolved by an upload that did not settle the code is never re-opened; the code goes to the interview agenda (round 2, S3; pinned in X11c).
    - A chain has at most two steps (for example STR, then support letter).
    - A re-sync with no new upload and no new answer raises nothing (a test).
    - A parity test: a case with no interview-bound code gets exactly the asks it gets today.
@@ -295,7 +298,7 @@ The fix: any `doc_seen = declaration` paper in the payslip slot shows as a suppo
 | X9b | Prompt tightening, post-filters, device rewrite | Sonnet | fresh Sonnet | YES (owner yes, about 5 presses) | yes | about 10 |
 | X9c | Reviewer lines, "Suggest 3 more", "Left out" list (web + API) | Sonnet | fresh Sonnet | no | yes | about 16 |
 | X10 | "Couldn't save": failed-upload log (only if X0 shows it matters) | Sonnet | fresh Sonnet | no | yes | about 12 |
-| X11a | One interview-bound list for the card and the agenda; one code-to-text source (TD-1212, TD-1213) | Sonnet | Opus (income and identity wording) | no | yes | about 18 |
+| X11a | One interview-bound list for the card and the agenda; one code-to-text source (TD-1212, TD-1213) | Opus | adversarial (income and identity wording) | no | yes | about 18 |
 | X11b | Check 2 asks first: closing asks for interview-bound codes (TD-1214; D1 part) | Opus | adversarial | no | yes | about 16 |
 | X11c | Feedback: upload calls the door; loop guards (TD-1215) | Opus | adversarial | no | yes | about 10 |
 | X12a | A declaration in the payslip slot shows as a support letter; wizard copy (TD-1210) | Opus (MONEY) | adversarial | no | yes | about 14 |
@@ -423,6 +426,17 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 | `management/commands/split_combined_results.py:396-397` | system | none | door (system) |
 | `management/commands/family_quiet_sync.py:109` | Check 2, under `quiet_sync()` | prints the flag first | door (Check 2), still under `quiet_sync()` |
 | `management/commands/send_due_query_emails.py:50` | Check 2 | none in the loop; this call is in the `--dry-run` branch only (the real run is `query_emails.py:102`, above), so a dry run writes asks today | door (Check 2); the builder keeps parity and lists the writing dry run in its hand-back |
+| **Indirect callers** (round 2, S2): these reach a door call through another function, so a grep for the sync names misses them | | | |
+| `services/assignment.py`: `switch_income_route` (534; sync at 564-565) and `reconcile_income_route` (569-576; called from `views/consent.py:188`) | system | none | door (system), through `switch_income_route` |
+| `income_route_follow.py`: `align_route_to_documents` (58; calls the switch at 68 and 82) and `follow_documents` (161-180) | system, through the switch | none | door, through the switch; no edit of its own |
+| `upload_read.py`: the sync (372), `follow_documents` (373-374), `resolve_doc_items_for_upload` (389), `_judge_late_ic` (496-522; 519, 520), `run_read` (524), `run_pending` (573) | system, through the lines above | none | door at 372 only; the rest reach it through `judge` |
+| `after_lock_read.py`: `judge` (59, 67, 79) and 75 | system, through `upload_read.judge` | none | door, through `judge` |
+| `views/documents.py`: 283, 335, 386, 387-388 | system, through `after_document_deleted` and the upload reads | none | door, through those |
+| `results_route.py`: `refile_to_spm` (354; sync at 385-386) and `_refile_to_higher_locked` (sync at 426-427) | system | none | door (system) |
+
+**Flag rule per job (round 2, S2).** The jobs below reach the door, so each runs with the live `CHECK2_STUDENT_QUERIES_ENABLED` value and prints it: `realign_income_routes` (144), `run_pending_reads` (21), `split_combined_results` (382, 385, 396-397), `family_quiet_sync` (109, prints the flag at the start through `_say_switch`) and `send_due_query_emails` (50, prints it). `backfill_higher_results_kind` and `note_team_refiled_higher` never reach the door: they carry no flag, and a test or grep guard fails if either starts to import `asks_sync` or a sync function.
+
+**Repeated syncs.** Today one upload already syncs the door twice (at 372, then again through `follow_documents` at 373-374); X11c would make it three. X3a's acceptance 10 asks for one sync per upload, or a test that proves repeated syncs are harmless.
 
 `services/querying.py` calls neither sync: only its `auto_queries_allowed` docstring (lines 55-56) names them (round 1 wrongly listed it as a caller).
 
@@ -464,6 +478,8 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 7. For every caller in the table, the asks and the notify stamp after a door call equal those after today's calls (a parity test per call site, flag on and off).
 8. No post-award task (`bank_details_missing`, the Vircle task) is created, resolved or re-opened by the door.
 9. `verdict_engine` is bumped and its digest updated for the `results_route.py` edit (`test_model_versions.py`, `test_model_digest.py` pass).
+10. One upload syncs the door once, or a test proves that repeated syncs in one upload (372, then through 373-374) change nothing the second time.
+11. Every indirect caller in the table reaches the door, and the job flag rule holds: each listed job prints the flag value it read; `backfill_higher_results_kind` and `note_team_refiled_higher` pass a guard that they never reach the door.
 
 **Build model.** Opus: the door decides when identity asks are raised. **Review.** Adversarial. A missed trigger means a needed identity ask is never raised, so the reviewer walks every path that used to rely on the cockpit GET to raise asks.
 **Owner phone check.** Yes, on a test case, one step per kind of caller in the table:
@@ -841,7 +857,7 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 5. A fixture whose income card holds only `open_reasons` (`CARD_ONLY`) items gets no new interview row beyond today's agenda.
 6. No band, chip or ask changes (display only); `verdict_engine` files untouched, so no bump. If the builder finds it must edit a `verdict_engine` file, it bumps the version and the build moves to Opus.
 
-**Build model.** Sonnet. **Review.** Opus: the texts speak about income and identity. **Owner phone check.** Yes: a case with a declared income shows the same item on the card and in the agenda, in one wording.
+**Build model.** Opus (round 2, S5: the texts speak about income and identity, and the IC wording follows Q13). **Review.** Adversarial. **Owner phone check.** Yes: a case with a declared income shows the same item on the card and in the agenda, in one wording.
 **Complexity.** Medium. **Risk.** A reviewer loses a soft note they used. Mitigation: the "Noted" label keeps them.
 
 ### 6.24 Phase X11b: Check 2 asks first (TD-1214; the D1 photo ask)
@@ -852,6 +868,13 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 - `interview_bound.py`: the closing-ask column and the chain (at most two steps; section 3.9 table).
 - `check2_from_verdict.py` / `check2_specs.py`: closing asks are raised as `source='check2'` asks through the ledger and dedupe. Existing asks are reused where they exist (`declared_income_evidence_missing`, the results slip asks, the household size confirm); a new ask code only where none exists (F11), with its student title in all three languages (Guna's card words).
 - The interview list shows a code as a question only when its chain is used up: declined, "do not have", or the paper did not settle it. The question names what is left and why.
+- **The phone-photo ask (owner D1a; round 2, S5).** Two new codes, added to `DOC_SPECS` and `APPROVED_CHECK2` (`check2_specs.py`; `test_ask_tiers` rows and counts move with them):
+  - `ic_photo` (doc type `ic`) and `{m}_ic_photo` (doc type `parent_ic`, with the member tag; the same members as `_MEMBER_PROOF_CODE`).
+  - Raised when `genuineness.bands.needs_attention` is true for the live IC copy (`anomaly_engine.py:358-375`), at the Completed stage only, not while `ic_busy_questions` holds the IC, and once per code per application.
+  - Tier Important, subject to Q14.
+  - If the student declines, or the new photo still reads suspect, the ask is never re-opened and the code goes to the interview agenda (section 3.9, design 5).
+  - The genuineness anomaly, the verdict caveat (`verdict_ladder.py:190-215`), the band and the chip stay unchanged: the ask adds a paper and moves nothing by itself (D2a).
+  - Only the fallback wording, shown when the IC is not the real card, follows Q13: the ask works with either answer, and the builder reads the owner's answer to Q13 at X0 and keys the one wording from it.
 - Bump `check2_asks`.
 - Tests: NEW `test_closing_asks.py` (the informal earner chain: STR first, then the support letter; a declined STR moves on; a declined support letter sends the code to the interview list; a case with a clean family STR gets no closing ask); the parity test (cases with no interview-bound code get the same asks); the U1a ask-card coverage test updated.
 
@@ -860,7 +883,10 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 2. After both asks are declined, the agenda shows the specific question, once.
 3. No closing ask is raised for a code with no closing ask (`ic_service_down`, `income_above_b40_line`).
 4. No ask pre-submit (the X3a guard holds).
-5. A typed answer appears on the reviewer box and the interview list as a fact, and no chip colour or band moves (D2).
+5. A typed answer appears on the reviewer box and the interview list as a fact, and no chip colour or band moves (D2a). A "yes, another earner" answer adds no earner and changes no income figure.
+6. A case with `needs_attention` on its live IC copy, at Completed, gets `ic_photo` once; a member's parent IC gets `{m}_ic_photo`. No photo ask while the IC is busy, none before Completed, none a second time.
+7. After a decline, or a new photo that still reads suspect, the code is on the agenda and no photo ask is re-opened.
+8. The anomaly, the verdict caveat, the band and the chip are the same before and after the ask (a parity test). The fallback wording matches the owner's Q13 answer.
 
 **Build model.** Opus (new asks on income and identity). **Review.** Adversarial. **Owner phone check.** Yes: a self-employed earner with a penghulu letter: the STR ask, then the support-letter ask, then the interview question.
 **Complexity.** Medium-large. **Risk.** Ask fatigue: more asks before the interview. Mitigation: the chain cap, the decline rule, and the optional label where the gate does not need the paper (X4).
@@ -873,13 +899,15 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 - `upload_read.py`: one more door call, `asks_sync.sync_after_upload(app)`, just after `resolve_doc_items_for_upload` (line 389), so Check 2 sees the request that call has just closed and the fresh prediction. `sync_after_upload` never raises (the upload must never block). The file is at 597 of 600 lines, so the change is net zero lines (the builder frees one line in the same function, for example by joining the local imports near line 371 into one) or the file is split first, moves only, in its own commit.
 - The door closes a Check 2 closing ask when its code has left the live prediction's unresolved items, and raises the next ask in the chain.
 - Loop guards (section 3.9, design 5) pinned by tests: once per code per application (the Check 2 constraint is on (application, code); a per-member ask uses a member code, like `{m}_ic_for_str_*`); no re-ask after a decline; at most two steps; a re-sync with nothing new raises nothing.
-- Tests: NEW `test_upload_syncs_check2.py`; NEW `test_closing_ask_loop_guards.py`; the X3a parity test extended to the upload path.
+- **Resolved by an upload that did not settle the code (round 2, S3).** A closing ask that an upload resolved, where the code is still on the live prediction, is never re-opened: the code goes to the interview agenda. The door must not run the `check2_queries.py` re-open branch (343-353) for a closing ask. Cycle test: upload, resolve, sync again, and the ask stays closed and the code is marked for the interview.
+- Tests: NEW `test_upload_syncs_check2.py`; NEW `test_closing_ask_loop_guards.py` (with the cycle test above); the X3a parity test extended to the upload path.
 
 **Acceptance.**
 1. Uploading the support letter closes the support-letter ask and, when the prediction no longer lists the code, removes it from the interview list without a reviewer opening the case.
 2. Ten re-syncs with no new upload raise no ask (guard).
 3. An upload never fails because the door failed (the error is logged).
 4. The read worker's run time per upload does not grow by more than an agreed margin (the builder measures queries per upload before and after).
+5. Upload, resolve, sync again: a closing ask whose upload did not settle the code stays closed, and the code is on the interview agenda (the cycle test).
 
 **Build model.** Opus. **Review.** Adversarial (a loop that asks again and again reaches families by email). **Owner phone check.** Yes: upload a support letter on a test case and see the ask close.
 **Complexity.** Medium. **Risk.** A re-ask email storm. Mitigation: the guards, plus the existing email cool-down; the adversarial review walks the email path.
@@ -1151,3 +1179,8 @@ Also at X0, the owner signs off:
   - R2-S6: X3b guard keys on `source`, lists the legitimate `resolved_by` checks and the `ResolutionItem` creates, and fails a create with no `source=`.
   - N1: constraint lines corrected to 96-98 (`uniq_system_resolution_per_code`) and 100-102 (`uniq_check2_resolution_per_code`).
   - N2: re-open branch in `check2_queries.py` is 343-353; `docs/deployment.md` flag text is 398-410.
+- 16 Dec 2026, Review round 2, part B (cites trusted from the split; `family_quiet_sync.py:109` and its flag print checked here; part C follows):
+  - R2-S2: X3a "Callers today" gains six indirect-caller rows (assignment, `income_route_follow`, `upload_read`, `after_lock_read`, `views/documents.py`, `results_route`), the per-job flag rule, acceptance 10 (one sync per upload, or repeats proved harmless) and 11 (indirect callers and the two no-door jobs).
+  - R2-S3: X11c and section 3.9 design 5: a closing ask resolved by an upload that did not settle the code is never re-opened; the code goes to the agenda; cycle test and acceptance 5.
+  - R2-S4: the 3.9 table rewritten for D2a: every closing ask is a paper upload or goes to the interview; the STR row leads to an STR upload (`income_proof_missing` or a new code, F11); "yes, another earner" is a fact only; `household_size_confirm` changes nothing.
+  - R2-S5: X11b keeps the phone-photo ask with codes `ic_photo` and `{m}_ic_photo`, its raise rule, tier (Q14) and decline rule, acceptance 6 to 8; fallback wording follows Q13 (added in part C); X11a is Opus with adversarial review and an owner phone check, in the 6.1 row and the phase text.
