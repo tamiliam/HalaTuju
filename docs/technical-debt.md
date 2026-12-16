@@ -811,6 +811,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1175** - On the sweep path, a database error after count_try_once leaves the card counted with no note - low
 - **TD-1176** - test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - low
 - **TD-1177** - ocr_document_full returns without the text_source key when the file cannot be fetched - low
+- **TD-1178** - eval vocab still lacks the older slip IC reason not_printed - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12498,6 +12499,10 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1177] ocr_document_full returns without the text_source key when the file cannot be fetched - Low
 
 **Raised 2026-12-16; not fixed.** The fetch-failure return of `ocr_document_full` (`vision/ocr.py` around line 322) has no `text_source` key, while its other returns set it. Harmless today: no text means no pick. Pinned by `test_vision_clobber_guard.py` `test_fetch_failure_shape`. **Fix idea:** add `TEXT_SOURCE: ''` and update that test's expected dict. *(A - S)*
+
+### [TD-1178] eval vocab still lacks the older slip IC reason not_printed - Low
+
+**Raised 2026-12-16; not fixed.** `not_printed` is the older IC No reason. It sits beside `slip_ic_not_captured` in `card_points.IC_NOT_PRINTED_REASONS` (`card_points.py:55`). It is emitted by the results IC No chip (`doc_chips_academic.py:229-230`, and the CGPA row at line 372) and by the offer chip for an issuer that prints no IC (`doc_chips_offer.py:53` and `:162`). `slip_ic_match` does not emit it. TD-1163 added the newer slip IC reasons to `eval/replay/vocab_engine.py`, but not this one: it is not in `vocab_engine.py` or `scrub.R1_CODES`. So the replay scrubber writes it out as a keyed hash (`!h:<12 hex>`), and `count_dropped` counts it as a finding. **Fix idea:** add `not_printed` to `vocab_engine.py` in its alphabetical place, by a reviewed change, and extend `test_td1163_slip_ic_vocab.py` to cover it. *(A - S)*
 
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
