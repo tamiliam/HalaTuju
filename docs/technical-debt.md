@@ -730,7 +730,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1088** - A home where nobody works and there is no STR cannot get past the income step - medium
 - ~~**TD-1089**~~ - "UTMSPACE" written as one word is not read as a private wing - medium - **FIXED (2026-12-16)**
 - **TD-1090** - The mobile-check warm-up is silent for about 41 minutes and pages hit the 30 second quiet-network timeout - low
-- **TD-1091** - The same EPF line is shown twice for two parents - low
+- ~~**TD-1091** - The same EPF line is shown twice for two parents - low~~ **Closed per the body (FIXED 2026-12-17, batch 48).**
 - **TD-1092** - A letter request names a bank statement that is already on file - low
 - **TD-1094** - Top course choices are still shown after the course is settled - low
 - **TD-1095** - The mentor note history is cut to its limit before the mentor filter - low
@@ -12319,9 +12319,11 @@ Numbered 2026-12-16 (was TD-NEW-view-closed-gaps-key-hollow).
 
 **Fixed 2026-12-16 (batch 20, test only).** Both absence loops in `view.closed.test.tsx` (the expired case and the stalled close) now check the three real labels, `GAPS_KEYS = gaps.button, gaps.more, gaps.running`, in place of the non-key `gaps.suggest`. Positive control in the same file (`TD-1131: the gap-spotter absence check can fail`): a reviewer on a live `interviewing` case with a draft interview DOES show a button under one of those keys, so a wrong key would fail it (the first draft of the control, with a submitted interview, failed and showed that the button is hidden once the interview is locked, `InterviewPanels.tsx:116`). Proof: `view.closed.test.tsx` 16 passed.
 
-### [TD-1091] The same EPF line is shown twice for two parents - low
+### [TD-1091] The same EPF line is shown twice for two parents - low - FIXED 2026-12-17 (batch 48)
 
 (Was TD-NEW-epf-line-twice-two-parents.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** When both parents have an EPF paper, the same EPF line is shown twice on the card. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+**Fixed 2026-12-17 (batch 48, web words only).** Read in code: the server was right. `card_notes.py` `need()` sends one `epf` / `show_amount` line per earner (`member` father, mother), keyed by doc and member, so nothing is merged or lost there. The fault was the words: `incomeNoteRows.ts` `needLine` looks up `need.<doc>.show_amount`, which exists only for `salary_slip` and `income_support_doc`; an EPF line fell back to `need.any.show_amount`, which names no one, so both parents read "A paper that shows the monthly income." twice. **Fix:** a member-named fallback, `need.any.show_amountWho` ("A paper that shows the {who}'s monthly income.", en/ms/ta, the payslip's own wording), used for any `show_amount` line that has a member and no words of its own; a line with no member keeps the person-free words. No band, verdict, total or served field changes; only the needed-line text on the officer's Income card. Tests: `src/lib/__tests__/incomeEpfTwoParents.test.ts` (3 of 6 failed before the fix: father and mother came out as one sentence; guards: two parents with the very same figures keep a line each, a no-member line stays person-free, payslip and letter words unchanged).
 
 ### [TD-1092] A letter request names a bank statement that is already on file - low
 

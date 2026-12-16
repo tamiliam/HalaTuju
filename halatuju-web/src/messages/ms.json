@@ -5019,7 +5019,8 @@
                 "clearer": "Salinan {doc} yang lebih jelas.",
                 "check": "Dokumen yang betul ({doc}), atau maklumat yang dibetulkan supaya sepadan.",
                 "recent": "Dokumen terkini: {doc}.",
-                "show_amount": "Dokumen yang menunjukkan pendapatan bulanan."
+                "show_amount": "Dokumen yang menunjukkan pendapatan bulanan.",
+                "show_amountWho": "Dokumen yang menunjukkan pendapatan bulanan {who}."
               }
             }
           },

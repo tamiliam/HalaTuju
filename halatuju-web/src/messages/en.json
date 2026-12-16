@@ -5019,7 +5019,8 @@
                 "clearer": "A clearer copy of the {doc}.",
                 "check": "The right {doc}, or the entries corrected to match it.",
                 "recent": "A recent {doc}.",
-                "show_amount": "A paper that shows the monthly income."
+                "show_amount": "A paper that shows the monthly income.",
+                "show_amountWho": "A paper that shows the {who}'s monthly income."
               }
             }
           },

@@ -100,7 +100,10 @@ export function incomeNoteWords(ns: string, note: CardNote, t: TFn): NoteRowWord
     const action = old ? 'recent' : n.action
     // "A paper that shows the father's monthly income": person-free when no member is sent.
     if (action === 'show_amount' && !n.member) return t(`${I}.need.any.show_amount`)
-    return tOr(t, `${I}.need.${n.doc}.${action}`, t(`${I}.need.any.${action}`, vars), vars)
+    // TD-1091: a paper with no show_amount words of its own (EPF) still names its earner, so two parents'
+    // lines are never the same sentence twice.
+    const anyKey = action === 'show_amount' ? 'show_amountWho' : action
+    return tOr(t, `${I}.need.${n.doc}.${action}`, t(`${I}.need.any.${anyKey}`, vars), vars)
   }
   // Over the limit: the income papers are right there, so the rule's one line names them all.
   const shows = ruled ? note.needed.filter((n) => INCOME_PAPERS.has(n.doc)) : []
