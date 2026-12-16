@@ -18,10 +18,13 @@ describe('TD-996: the Reviewer Guide describes salary vouchers', () => {
 
   test('gives the chips: amber Type, red for aid or loan, and the approval rule', () => {
     expect(src).toContain('its Type chip is amber, never green')
-    expect(src).toContain('counts only when it carries an issuing body and an approval')
+    expect(src).toContain('has a letterhead (the issuing body) with a stamp, or a signature with a named approver')
     expect(src).toContain('a government letterhead does not lift it out of that rule')
     expect(src).toContain('A voucher for aid, a claim, a loan, an advance')
-    expect(src).toContain('its Type chip is red')
+    expect(src).toContain('Type chip is red')
+    expect(src).toContain('headed as a wage voucher')
+    expect(src).toContain('only odd line is a loan, advance or claim deduction')
+    expect(src).toContain('so its Type chip is amber')
   })
 
   test('warns that a late-paid wage can read as the next month', () => {

@@ -103,10 +103,12 @@ export const basicsFourChecks: ManualChapter = {
         an <strong>informal slip</strong> when it names the person paid, a pay month, an amount and a wage paid
         (not a bonus, arrears, overtime or commission on its own): its Type chip is amber, never green, and the
         Checks panel says it is a payment voucher with no payslip layout, to be checked against the IC and the
-        amount. Like every informal document it counts only when it carries an issuing body and an approval (a
-        stamp or a signature); a government letterhead does not lift it out of that rule. A voucher for aid, a
-        claim, a loan, an advance or another payment that is not a wage is not a salary slip: its Type chip is
-        red. Name, IC No and Date are read as on a payslip. When a voucher has several pages, the newest one decides
+        amount. Like every informal document it counts only when it has a letterhead (the issuing body) with a
+        stamp, or a signature with a named approver; a government letterhead does not lift it out of that rule. A
+        voucher for aid, a claim, a loan, an advance or another payment that is not a wage is not a salary slip: its
+        Type chip is red. The one exception is a voucher headed as a wage voucher (<em>Baucar Gaji</em> or
+        <em> Salary Voucher</em>) whose only odd line is a loan, advance or claim deduction: that still reads as an
+        informal slip, so its Type chip is amber. Name, IC No and Date are read as on a payslip. When a voucher has several pages, the newest one decides
         the Date. A wage paid late (from the 16th of the next month) can be read as that next month, so check
         the month by eye, and ask for a proper payslip if you doubt it.
         <br /><br /><strong>An STR page</strong> shows up to five chips: <strong>Type</strong>,
