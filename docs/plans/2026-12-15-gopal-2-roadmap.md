@@ -362,7 +362,7 @@ New model `GopalServe` in `apps/scholarship/models/gopal.py` (NEW), table `gopal
 
 ## 12. Phases
 
-**Total: 1 owner step (G0) + 6 build sprints (G1, G2a, G2b, G3, G4, G5) = 7.**
+**Total: 1 owner step (G0) + 7 build sprints (G1a, G1b, G2a, G2b, G3, G4, G5) = 8.** (G1 was split into G1a and G1b; the phase table in section 11 lists both.)
 Why this many: each sprint is one reviewable deliverable of 10 to 30 files. Identity (G1), money (G2a, G2b, bank statement) and eligibility-adjacent academic advice (G4) each need their own adversarial review and phone check, so they cannot share a sprint. G1 is the largest because it builds the engine; later phases mostly add cards and kind rules.
 
 The freeze holds until v3.2.0 (about 21 Dec 2026). G1 starts after v3.2.0 and after the owner approves G0.
