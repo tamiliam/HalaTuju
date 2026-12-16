@@ -27,9 +27,19 @@ class ServesTheDetailBlocks:
         from ..services import officer_requests_state
         return officer_requests_state(obj)
 
+    #: TD-984: the payment run fields of a tranche (a run's name travels in `reference`), served only to
+    #: a reader of the payment runs, as the Money door does (TD-983).
+    _RUN_FIELDS = ('reference', 'actioned_by', 'note')
+
     def get_disbursements(self, obj):
+        """Every tranche; `reference`, `actioned_by` and `note` only for `payments_chain.may_read` (TD-984).
+        No viewer = no run fields (fail closed). The rule reads the loaded seat once: no query per row."""
         from ..disbursement import disbursement_dict
-        return [disbursement_dict(d) for d in obj.disbursements.all()]
+        from ..payments_chain import may_read
+        rows = [disbursement_dict(d) for d in obj.disbursements.all()]
+        if may_read(self.context.get('admin')):
+            return rows
+        return [{k: v for k, v in row.items() if k not in self._RUN_FIELDS} for row in rows]
 
     def get_has_file(self, obj):
         from ..maintenance_scope import has_file
@@ -208,9 +218,14 @@ class ServesTheDetailBlocks:
 
     def get_shows_reporting_date_box(self, obj):
         """F3 review fix 1: the cockpit's reporting-date box, ONE server answer (`course_start.shows_box`).
-        The web reads this, so the box, its "Still to do" line and the Recommend refusal agree."""
+        The web reads this, so the box, its "Still to do" line and the Recommend refusal agree.
+        TD-1074: offered only to a seat the save door lets write (`_require_app_write` -> `may_write_case`);
+        a reader who cannot write gets False. No viewer = False. `recommend_needs_date` is not changed."""
         from .. import course_start
-        return course_start.shows_box(obj)
+        if not course_start.shows_box(obj):
+            return False
+        from ..views_admin.base import may_write_case
+        return may_write_case(self.context.get('admin'), obj)
 
     def get_second_look(self, obj):
         """LL2b: the QC panel's "Facts in doubt", read from the STORED snapshot + the reviewer's verdict

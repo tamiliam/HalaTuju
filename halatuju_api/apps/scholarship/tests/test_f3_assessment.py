@@ -107,7 +107,9 @@ class TheLetterCasesTest(TestCase):
         from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
         case = LETTER_CASES[0]
         app = _case_with_letter(self.cohort, self.reviewer, case)
-        self.assertIs(AdminApplicationDetailSerializer().get_shows_reporting_date_box(app), case['shows'])
+        # TD-1074: the box is offered to a seat that may write the case (here the assigned reviewer).
+        serializer = AdminApplicationDetailSerializer(context={'admin': self.reviewer})
+        self.assertIs(serializer.get_shows_reporting_date_box(app), case['shows'])
 
 
 class RecommendAndQcAgreeTest(TestCase):
