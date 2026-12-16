@@ -256,41 +256,11 @@ def _verdict_income(application):
 # ── Pathway (offer letter) ───────────────────────────────────────────────────
 
 def _verdict_pathway(application):
-    """The offer letter settles the FINAL chosen pathway. Identity on the letter
-    (name + IC — the IC is the strong check) must be the applicant's, then the
-    offer is reconciled against what the student declared at apply time:
-
-      - the offer agrees (or there's nothing specific to clash with) → 'verified':
-        the offer IS the evidence; nagging a student whose offer matches is pointless.
-      - the offer is for a genuinely DIFFERENT place/field than declared → ask the
-        student to confirm which is final (an AI-raised query, no human officer);
-        on Yes the record is realigned + stamped → 'verified'.
-
-    No offer letter → 'gap' (red) AND a submission blocker (`offer_letter_missing`
-    in consent_blockers): the programme funds a CONFIRMED place, so without an offer
-    there is nothing to fund. (An older design tolerated "declared-only → review";
-    that changed with the 2026-06-07 confidence-scale alignment.)
-
-    With an offer on file the reading lives in ``verdict_pathway.offer_pathway_fact`` (moved
-    there whole, audit sprint A3.4). The no-offer branch stays HERE because its ``# SOFT`` line
-    is read out of this file by the web's ``soft-evidence-drift.test.ts``."""
-    offer = _latest_doc(application, 'offer_letter')
-    chosen = (application.chosen_pathway or application.intended_pathway or '').strip()
-    from .verdict_pathway import declared_degree, offer_pathway_fact   # lazy: it imports our helpers
-    if offer is None:
-        # The offer letter is compulsory: the programme supports a CONFIRMED place, so
-        # without an offer there is nothing to fund (income can be settled at interview,
-        # a pathway cannot). Red + submission blocker; the declared pathway rides along
-        # as context when present: for a tertiary student, the degree(s) she named (owner 2026-11-18).
-        chosen = declared_degree(application) or chosen
-        decl = [_item('pathway_declared', pathway=chosen)] if chosen else []  # SOFT
-        fact = _fact('pathway', 'gap', decl, [_item('offer_letter_missing')])
-    else:
-        fact = offer_pathway_fact(application, offer)
-    from .verdict_pathway import funded_or_abroad     # TD-617: ADP / overseas preparation → red
-    from .offer_private import flag_private_offer     # 2026-11-18: an IPTS / private-wing offer → red
-    from .start_year import apply_to_pathway_fact     # H3: the intake's course-start years
-    return apply_to_pathway_fact(application, flag_private_offer(funded_or_abroad(application, fact), offer))
+    """The pathway fact (the offer letter) - its home is ``verdict_pathway`` (moved there whole,
+    TD-1077 batch 65, moves only, with its ``# SOFT`` line, which ``test_fact_bands`` reads from
+    every ``verdict*.py`` module); this seam keeps ``build_verdict`` and every reader working."""
+    from .verdict_pathway import _verdict_pathway as pathway_fact   # lazy: it imports our helpers
+    return pathway_fact(application)
 
 
 # ── Aggregator ───────────────────────────────────────────────────────────────

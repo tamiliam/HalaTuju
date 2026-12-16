@@ -716,7 +716,7 @@ Each is an open entry with a defining line in the register body (read it there).
 ### Raised since the 2026-12-14 regeneration - listed by the 2026-12-16 refresh, not tiered - 51
 - **TD-1075** - A student cannot upload a document we asked for once the interview is submitted - medium
 - **TD-1076** - An unapproved declaration's amount still counts as income - medium-high
-- **TD-1077** - verdict_engine.py keeps growing and must be split by route - medium (promoted) - part fixed 2026-12-17 (batches 63 and 65; the STR route and the income head moved out, pathway remains)
+- **TD-1077** - verdict_engine.py keeps growing and must be split by route - medium (promoted) - part fixed 2026-12-17 (batches 63 and 65; the STR route, the income head and pathway moved out; close after the next code-health read)
 - **TD-1078** - The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
 - ~~**TD-1079**~~ - Two written rules disagree on a pension statement - medium - **FIXED (2026-12-16)** (doc ruling "pc1"; engine part is TD-1174)
 - **TD-1080** - Case 95 has no readable income on file - medium
@@ -12195,7 +12195,9 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **Part done 2026-12-17 (batch 65)**, a pure move (no answer changes). First, `test_fact_bands` reads the `# SOFT` markers from every `verdict*.py` module, not only `verdict_engine.py` (6 markers before and after). Then `_utility_context` and `_verdict_income` moved byte for byte into the new `verdict_income.py` (added to the verdict_engine files in `model_table.py` and to the superseded-read guard), with a lazy seam under each name left in `verdict_engine`. `verdict_income` imports `_str_precedence_verdict`, `_latest_doc` and `_present_doc_types` by value, so `test_utility_context_once` now also patches `verdict_income._utility_context` (the counter) and `verdict_income._str_precedence_verdict` (the before-TD-287 reading), and its counter calls the real `verdict_income._utility_context` (the seam would call the counter). verdict_engine.py 450 to 359 lines; verdict_income.py new, 133 lines. Digest: one more also_ok entry under 2026-12-16.4, no version bump.
 
-**Remaining:** `_verdict_pathway`.
+Second move (batch 65, own commit): `_verdict_pathway` moved byte for byte (one docstring sentence reworded) to the end of `verdict_pathway.py`, which now also imports `_latest_doc` from verdict_engine; a lazy seam under the name stays in verdict_engine. Its `# SOFT` line is now counted there (6 markers, 5 in verdict_income.py and 1 in verdict_pathway.py). verdict_engine.py 359 to 329 lines; verdict_pathway.py 307 to 350. One more also_ok entry under 2026-12-16.4.
+
+**Remaining:** none of the named moves. Left open for the lead: re-read the code-health hot-spot figure for verdict_engine.py at the next audit and close this entry if it is back under the limit.
 
 ### [TD-1078] The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
 
