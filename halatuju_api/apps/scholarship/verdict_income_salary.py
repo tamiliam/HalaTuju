@@ -225,8 +225,9 @@ def _salary_place_verdict(application, members, evidence, found, gap, review):
     # over the line, turning a red advisory amber. Reachable only there: with no readable income
     # at all, `income_per_capita` cannot compute and the band is 'unknown'.
     if found['all_confirmed']:
+        from .family_earners import pension_sum_roles       # TD-1174 (a): an old case's held pension is summed
         from .income_engine import income_headroom
-        band, ctx = income_headroom(application, members)
+        band, ctx = income_headroom(application, list(members) + pension_sum_roles(application, members))
         pc = ctx.get('per_capita')
         ceiling = ctx.get('per_capita_ceiling')
         if band == 'over':
@@ -405,9 +406,10 @@ def _failed_str_headroom_fact(application, earner, evidence, review):
     # STR-route earner — after a route switch, tagged payslips/EPF for other members can
     # exist, and excluding them understates the household gross (a genuinely-over
     # household could band 'probable' off one earner's slip).
+    from .family_earners import pension_sum_roles
     from .income_engine import effective_working_members, income_headroom
     hh_members = list(dict.fromkeys([earner] + list(effective_working_members(application))))
-    band, ctx = income_headroom(application, hh_members)
+    band, ctx = income_headroom(application, hh_members + pension_sum_roles(application, hh_members))
     if band == 'over':
         # Salary route FAILS — household income is over the B40 line → income fact FAILS (RED).
         # (Advisory only: the tiles guide, the officer still places the final verdict — not an
@@ -454,11 +456,12 @@ def _over_limit_item(application):
     the chosen earner's own amount."""
     from .card_chips_income import income_card_input
     from .card_points_income import income_route
+    from .family_earners import pension_sum_roles
     from .income_engine import effective_working_members, income_headroom
     from .income_engine.amounts import household_income_line
     route = income_route(income_card_input(application))
     members = [route['earner']] if route.get('earner') else effective_working_members(application, any_route=True)
-    _band, ctx = income_headroom(application, members)
+    _band, ctx = income_headroom(application, list(members) + pension_sum_roles(application, members))
     amount, ceiling = ctx.get('per_capita'), ctx.get('per_capita_ceiling')
     if amount is None or ceiling is None:
         size = application.profile.household_size      # over the limit needs a line, and a line a size

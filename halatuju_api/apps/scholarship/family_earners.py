@@ -309,6 +309,30 @@ def kept_as_live(app):
     return _old_reading(app)[0]
 
 
+def pension_sum_roles(app, members):
+    """TD-1174 (a), owner ruling "pc1" (16 Dec 2026): a pension counts as income, like a payslip. The roles
+    kept as on live on an old case (``kept_as_live``: a plain retired or unable member the stored ticks leave
+    out) that are not in ``members`` and whose income reads off a payslip-slot paper tagged to them (the
+    pension statement sits in that slot; ``earner_monthly_income`` source 'salary'), in the income step's
+    order. Added into the after-submit household SUM only (the card's Within limit and the verdict's
+    over-the-line test): no earner card, no IC or Relationship ask, no Check 1 route. Empty when the list is
+    frozen, the case is decided or not yet submitted, or inside ``derivation_off``. A new case or a draft
+    has no ``kept_as_live`` role, so it reads exactly as before."""
+    from .family import DECIDED_STATUSES
+    status = getattr(app, 'status', None)
+    if (_DERIVATION_OFF.get() or earners_frozen(app) or getattr(app, 'profile_completed_at', None) is None
+            or not isinstance(status, str) or not status or status in DECIDED_STATUSES):
+        return []
+    kept = kept_as_live(app) - set(members or ())
+    if not kept:
+        return []
+    from .document_snapshot import tagged_members
+    from .income_engine import earner_monthly_income
+    slips = set(tagged_members(app, ('salary_slip',)))
+    return [role for role in EARNER_ROLES
+            if role in kept and role in slips and earner_monthly_income(app, role)[1] == 'salary']
+
+
 def _old_case_with_benefit(app):
     """True on an old case (``submitted_before_cut_off``) with a retired or unable member."""
     return submitted_before_cut_off(app) and bool(_benefit_roles(app))

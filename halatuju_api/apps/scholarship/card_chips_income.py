@@ -497,12 +497,13 @@ def _typed_beside_a_paper_being_read(application, member, proof, amount) -> bool
             and not has_income_support_doc(application, member))
 
 
-def _salary_route(application, members, s, bc, gl, household=None):
+def _salary_route(application, members, s, bc, gl, household=None, pensions=()):
     """One salary route of ``members``: their entries, then ONE Within limit entry on their amounts added up.
     After submit ``members`` is every working member; before submit it is one earner. ``household`` = every
-    working member, for whose paper an untagged letter is."""
+    working member, for whose paper an untagged letter is. ``pensions`` (``family_earners.pension_sum_roles``,
+    TD-1174 a): an old case's held pensions, in the sum only, with no entry of their own."""
     from . import doc_chips_income, income_informal_cap
-    from .income_engine import declared_amount
+    from .income_engine import declared_amount, earner_monthly_income
     from .income_engine.amounts import household_income_line
     entries, items, unread, still_reading, informal = [], [], [], [], []
     claimed = []        # the items again, an unproven typed amount counted: for the rule only, never for the proof
@@ -522,6 +523,8 @@ def _salary_route(application, members, s, bc, gl, household=None):
         items.append({'amount': amount, 'state': 'unreadable' if amount is None else 'read'})
         typed = declared_amount(application, member) if amount is None and not _proof_waiting(proof) else None
         claimed.append(items[-1] if typed is None else {'amount': float(typed), 'state': 'read'})
+    held = [{'amount': earner_monthly_income(application, m)[0], 'state': 'read'} for m in pensions]
+    items, claimed = items + held, claimed + held
     line = household_income_line(application)
     limit = doc_chips_income.v11_within_limit(items, line)
     if not limit['over_limit']:
@@ -583,5 +586,6 @@ def income_card_input(application) -> list:
         if members and before_submit(application):
             routes += _earner_routes(application, members, s, bc, gl)
         elif members:
-            routes.append(_salary_route(application, members, s, bc, gl))
+            from .family_earners import pension_sum_roles
+            routes.append(_salary_route(application, members, s, bc, gl, pensions=pension_sum_roles(application, members)))
     return routes
