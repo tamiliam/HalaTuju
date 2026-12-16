@@ -1,7 +1,9 @@
 """The R2 code vocabulary, part 2 (see `vocab`): snake_case literals of the engine modules of v3.1.0 AND
 main, generated once on 2026-11-14. Regenerating it is a reviewed change, never a run-time step.
 Added by review since: TD-1163 (2026-12-16), the slip IC reasons of ``slip_ic_match`` and the chip code, and the
-record keys ``slip_ic_reader``, ``slip_ic_source`` and ``nric_reason``."""
+record keys ``slip_ic_reader``, ``slip_ic_source`` and ``nric_reason``.
+TD-1047 (2026-12-17): the coach codes ``bc_not_own``, ``ic_pdf_busy``, ``ic_pdf_locked``, ``ic_pdf_refused`` and
+``sample_document``."""
 from . import scrub
 
 scrub.register_codes((
@@ -86,6 +88,7 @@ scrub.register_codes((
     'bc_mother',
     'bc_mother_name',
     'bc_mother_nric',
+    'bc_not_own',
     'bc_number',
     'bc_unusable',
     'bible_knowledge',
@@ -236,6 +239,9 @@ scrub.register_codes((
     'ic_name_mismatch',
     'ic_nric_mismatch',
     'ic_nric_misread',
+    'ic_pdf_busy',
+    'ic_pdf_locked',
+    'ic_pdf_refused',
     'ic_present',
     'ic_read_members',
     'ic_service_down',
@@ -468,6 +474,7 @@ scrub.register_codes((
     'salary_slip',
     'same_person',
     'same_signer',
+    'sample_document',
     'schedule_complete',
     'school_leaving_cert',
     'school_status',

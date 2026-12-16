@@ -684,7 +684,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1043** - A stranger's IC beside the real parent's own payslip stays Probable - low
 - ~~**TD-1044**~~ - The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium - **FIXED (2026-12-16)**
 - **TD-1046** - The father_patronymic_mismatch verdict item still blames the IC when the parent's own birth certificate caused the mismatch - low
-- **TD-1047** - The replay vocabulary engine does not know the new coach code `bc_not_own` - low
+- ~~**TD-1047** - The replay vocabulary engine does not know the new coach code `bc_not_own` - low~~ **Closed per the body (2026-12-17).**
 - **TD-1048** - Income card: birth-certificate waiting edge cases - medium
 - **TD-1049** - After submit we ask for a new father IC when our own read failed (F4) - medium
 - **TD-1050** - Coach advice says mismatch while the certificate is still waiting (F5) - medium
@@ -12058,9 +12058,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-req87-father-bc-verdict-wording.) **Raised 2026-12-10 (request #87, kept out of scope by the lead).** Request #87 gave the coach its own code (`bc_not_own`) for a parent's OWN birth certificate in the student's slot, so the student is told to upload their own certificate. The verdict engine's `father_patronymic_mismatch` item, which the officer reads, still words the problem as the IC not matching. The link and the decision are right ('mismatch' until the student's own certificate comes); only the officer's wording points at the wrong document. Fix: word the item from `student_bc_check(...)['not_own']` when it is set. This is a verdict-engine change, so it needs a version bump and an adversarial review. Related (review round 1, accepted as is): when the mother's slot holds a wrong card AND the uploaded certificate is the father's own, the coach names only the certificate (`bc_not_own`); the IC problem shows once the student's own certificate replaces it. A mother's own certificate also reds the mother row, so the two cannot be told apart cleanly at this point. Also (review round 3, safe direction, shipped as is): the round 2 guard (no claim when the certificate's father row matches the father's card) also drops the claim on a father's own certificate that prints the grandfather by ONE name only, or an OCR slip of it, because `_name_bucket` counts a subset as a match; the coach then falls back to `income_relationship_mismatch`. Tightening to a full `relationship_name_match(...) == 'match'` would let a sibling's certificate that names the father by one name through again; that trade is the owner's call.
 
-### [TD-1047] The replay vocabulary engine does not know the new coach code `bc_not_own` - low
+### [TD-1047] The replay vocabulary engine does not know the new coach code `bc_not_own` - low - FIXED (2026-12-17)
 
 (Was TD-NEW-req87-vocab-bc-not-own.) **Raised 2026-12-10 (request #87, kept out of scope by the lead).** `eval/replay/vocab_engine.py` was not regenerated for the new coach code `bc_not_own` (`income_engine/advice.py`, `help_engine.py`), so its hash is behind. A replay or lens run that groups by coach code will list `bc_not_own` as unknown until the file is regenerated. Fix: regenerate `vocab_engine.py` in a lead-owned change, then check that the replay tests still pass.
+
+**Fixed 17 Dec 2026 (batch 67, branch td/batch-67).** `eval/replay/vocab_engine.py` now lists `bc_not_own` and four other coach codes the live coach could give but the vocabulary missed: `ic_pdf_busy`, `ic_pdf_locked`, `ic_pdf_refused`, `sample_document`. No model digest involved (the vocabulary is eval-only; no answer moves). Guard: `tests/test_td1047_coach_codes_in_replay_vocab.py` reads the keys of `help_engine.VERDICT_GUIDANCE` / `VERDICT_FIX_HINT` and the verdicts `income_engine.advice` returns, and fails when one is not a known code.
 
 ### [TD-1048] Income card: birth-certificate waiting edge cases - medium
 
