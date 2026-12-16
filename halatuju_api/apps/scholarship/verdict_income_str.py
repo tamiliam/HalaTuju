@@ -19,10 +19,10 @@ constants instead of re-typing their members (TD-262; the members are pinned by
 the same names, at the end of this file: STR PRECEDENCE (``_str_precedence_verdict``) and the
 stronger-proof comparison (``_stronger_income_fact``). ``verdict_engine`` keeps a lazy seam under
 each name, so ``_verdict_income`` and every test that patches ``verdict_engine.<name>`` still
-reach them through ``verdict_engine``; ``_INCOME_BAND_ORDER`` and ``_utility_context`` stay there.
-``_utility_context`` is imported here BY VALUE (bound at load time), so a test that counts or
-patches it must patch this module's name too, not only ``verdict_engine``'s
-(``test_utility_context_once._counted``).
+reach them through ``verdict_engine``; ``_INCOME_BAND_ORDER`` stays there. ``_utility_context``
+moved on to ``verdict_income`` (batch 65) and is imported here BY VALUE, through its
+``verdict_engine`` seam (bound at load time), so a test that counts or patches it must patch this
+module's name too, not only ``verdict_engine``'s (``test_utility_context_once._counted``).
 
 Every collaborator that a test patches at its source (``income_engine.*``,
 ``verdict_income_salary.*``) is still imported INSIDE the function that calls it, exactly as it

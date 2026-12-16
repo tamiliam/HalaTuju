@@ -21,6 +21,7 @@ contexts and prove nothing — the silent bite that raised TD-287 in the first p
 from unittest import mock
 
 from apps.scholarship import income_engine, verdict_engine
+from apps.scholarship import verdict_income as vi_module
 from apps.scholarship import verdict_income_salary as vis_module
 from apps.scholarship import verdict_income_str as vis_str_module
 from apps.scholarship.tests.test_income_evidence_homes import (
@@ -83,15 +84,19 @@ class TestTheBillsAreReadOnce(IncomeHomesBase):
                'raised': 'income_proof_present', 'str_settled': 'str_verified'}
 
     def _counted(self, app):
-        """`_verdict_income(app)` with every call to `_utility_context` counted, through all THREE
-        names it is bound under (the salary module and, since TD-1077, the STR module, home of
-        STR PRECEDENCE, import it at load time)."""
+        """`_verdict_income(app)` with every call to `_utility_context` counted, through all FOUR
+        names it is bound under: its home `verdict_income` (TD-1077 batch 65, where `_verdict_income`
+        calls it by its own name), the `verdict_engine` seam, and the salary module and the STR
+        module (home of STR PRECEDENCE since TD-1077), which import it at load time."""
         return self._counting(lambda: verdict_engine._verdict_income(app))
 
     def _counting(self, call):
-        real = verdict_engine._utility_context
+        # The real reading, not the `verdict_engine` seam: the seam looks the name up in
+        # `verdict_income` at call time, which is the counter below, so it would call itself.
+        real = vi_module._utility_context
         counter = mock.Mock(side_effect=real)
         with mock.patch.object(verdict_engine, '_utility_context', counter), \
+                mock.patch.object(vi_module, '_utility_context', counter), \
                 mock.patch.object(vis_module, '_utility_context', counter), \
                 mock.patch.object(vis_str_module, '_utility_context', counter):
             fact = call()
@@ -110,7 +115,11 @@ class TestTheBillsAreReadOnce(IncomeHomesBase):
 
         def settles_on_its_own(application, utility=None):
             return real_settle(application, None)
-        with mock.patch.object(vis_module, 'verdict_income_salary', reads_its_own),                 mock.patch.object(verdict_engine, '_str_precedence_verdict', settles_on_its_own):
+        # TD-1077 batch 65: `_verdict_income` lives in `verdict_income`, which imports
+        # `_str_precedence_verdict` by value, so that name is patched as well as the seam's.
+        with mock.patch.object(vis_module, 'verdict_income_salary', reads_its_own), \
+                mock.patch.object(verdict_engine, '_str_precedence_verdict', settles_on_its_own), \
+                mock.patch.object(vi_module, '_str_precedence_verdict', settles_on_its_own):
             return verdict_engine._verdict_income(app)
 
     def test_each_shape_reaches_the_salary_reading_and_carries_a_shared_line(self):

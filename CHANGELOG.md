@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 65 (2026-12-17, branch td/batch-65, not live)
 
 - test: TD-1077 (batch 65) `test_fact_bands` reads the `# SOFT` markers from every `verdict*.py` module, not only `verdict_engine.py`, with a floor that `verdict_engine.py` is among them. Same 6 markers before and after (all still in `verdict_engine.py`). `fact_bands.SOFT_EVIDENCE`'s comment says the same. No screen change.
+- refactor: TD-1077 (batch 65) partly fixed, second part, a pure move: `_utility_context` and `_verdict_income` moved byte for byte from `verdict_engine.py` into the new `verdict_income.py`, with a lazy seam under each name left in `verdict_engine` (so `build_verdict`, every reader and the by-value imports in `verdict_income_salary` / `verdict_income_str` still reach them). `verdict_income` joins the verdict_engine files in `model_table.py` and the superseded-read guard. `test_utility_context_once` also patches `verdict_income._utility_context` and `verdict_income._str_precedence_verdict`. verdict_engine.py 450 to 359 lines; verdict_income.py 133. No answer changes: one more also_ok digest under 2026-12-16.4, no version bump. No screen change.
 
 ### Batch 63 (2026-12-17, branch td/batch-63, not live)
 

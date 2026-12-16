@@ -172,6 +172,7 @@ class TestStaticReadGuard(TestCase):
         # audit sprint A3.4: the identity, pathway and STR-route income code moved out (the flat-cap
         # module, verdict_caps.py, was deleted by request #90 P2f2c: the card points replace the cap)
         'verdict_identity.py', 'verdict_pathway.py', 'verdict_income_str.py',
+        'verdict_income.py',    # TD-1077 batch 65: the income head and the bills' context moved out
         'profile_engine.py', 'submission_review.py', 'check2_queries.py',
         'check2_confirms.py',   # H3b: the pathway + household-size confirms moved out of check2_queries.py
         'recent_letter.py',     # H3b: the recent-letter ask (one documented all-versions read)

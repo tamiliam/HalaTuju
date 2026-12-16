@@ -25,7 +25,7 @@ MODELS = {
         'constant': (f'{_APP}/verdict_engine.py', 'VERDICT_ENGINE_VERSION'),
         'files': [f'{_APP}/{name}.py' for name in (  # pathway_engine: OCR-13 rev 1; criteria on: criteria S2
             'verdict_engine', 'verdict_identity', 'verdict_academic', 'verdict_income_salary', 'verdict_context',
-            'verdict_income_str', 'verdict_pathway', 'verdict_ladder', 'pathway_engine',
+            'verdict_income_str', 'verdict_income', 'verdict_pathway', 'verdict_ladder', 'pathway_engine',
             'start_year', 'higher_results', 'requirements', 'document_snapshot', 'offer_private', 'criteria',
             'criteria_read', 'shortlisting', 'birth_state', 'results_route', 'family_earners', 'family_old_words',
             # Request #90 P2b2: the card points set the I/A/P bands, from the v1.1 chips of the ONE adapter
