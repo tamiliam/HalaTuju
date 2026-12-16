@@ -241,6 +241,9 @@ ALLOWLIST = {
     'courses/staff_fence.py::intended_role': ('GATE-LEFT', 'target rule',
         "S6b review R1/R5: a bare never-signed-in TARGET is judged by its invitation's intended role (Revoke, "
         'Delete, Resend, the re-invite and Cancel ask it; Resend reissues it); list K'),
+    'courses/staff_fence.py::invitee_invitations': ('DISPLAY', 'TD-1017 preload',
+        'which rows get the one invitation preload (the never-signed-in bare rows intended_role reads them '
+        'for); a query filter, not a gate: the gate is intended_role (GATE-LEFT)'),
     'courses/staff_fence.py::staff_target_readable': ('GATE-LEFT', 'target rule',
         'M1a O10: the caller arm reads manage_team (M3b G1); the TARGET arm stays: a fellow org admin\'s page '
         'is view-only (list K)'),

@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 - TD-1174 review follow-ups numbered TD-1219 to TD-1225 (raised 2026-12-16, from the TD-1174 reviews): TD-1219 pensioner IC/relationship tie, TD-1220 withdrawn row without timestamp, TD-1221 card and officer total disagree, TD-1222 Check 1 before Submit, TD-1223 retiree EPF reason word, TD-1224 EPF chip green, TD-1225 case with no decision marks (Medium).
 - release: TD-1174 release step for v3.2.0 (2026-12-16): `family_earners.PENSION_RULE_FROM` set to the release time, 2026-12-17 03:00 UTC (11:00 MYT train), and the verdict_engine 2026-12-16.4 digest re-recorded (no version bump).
 
+### Batch 68 (2026-12-17, branch td/batch-68, not live)
+
+- fix: TD-1017 (part 1, commit 02d6b75e8): the three delete_fields callers (the Staff list rows, the Reviewers list and detail, and the person page GET) now judge a never-signed-in invitee by the role it was invited to (`staff_fence.manageable_as_invited`, `courses_public.invitee_invitations`), not by its bare `member` label. An org admin no longer sees Delete or Revoke on a super's org-admin invitee; their own reviewer invitee stays open.
+- test: TD-1017 (part 2) `apps/scholarship/tests/test_td1017_delete_fields_callers.py`, 12 tests (6 fail on the old code): the Staff list rows, the Reviewers footprint (list and detail), the person page GET, and query counts (the Staff and Reviewers lists cost the same at 2 and 5 rows; a bare invitee row adds exactly one lookup). Frozen budgets unchanged.
+- test: the role-label guard (`apps/courses/tests/test_role_is_display_only.py`) classifies part 1's new label read `staff_fence.invitee_invitations` as DISPLAY (which rows get the one invitation preload; the gate stays `intended_role`, GATE-LEFT). The pinned GATE-LEFT set is unchanged.
+- docs: TD-1017 closed; TD-1400 raised (low): the person page PATCH, and the Role door, still use the plain fence. The service refuses with 400 today, so nothing changes, but the answer is 400 where the GET gives 404.
+- screen: only the admin person page of a never-signed-in invitee invited to a higher role changes (the switches lock, Manage is hidden). The Staff and Reviewers lists look the same.
+
 ### Batch 26 (2026-12-16, branch td/batch-26, not live)
 
 - docs: TD-1175 numbered (was TD-NEW-late-ic-sweep-mark-before-note); TD-1150 stays open with the lead's 2026-12-16 note; TD-1141 stays open (the gate script is not in this repo and no register precedent for closing on that ground).

@@ -655,7 +655,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1013** - The Django admin cannot delete a staff row that has role memberships - low
 - **TD-1014** - The assign picker lists by key; the hand-over needs a Reviewers seat - medium
 - ~~**TD-1016** - The test suite's auto-join hook can hide a writer that forgets to join - low~~ **Closed per the body (index refreshed 2026-12-16).**
-- **TD-1017** - Three delete_fields callers still judge by the bare label - low
+- ~~**TD-1017** - Three delete_fields callers still judge by the bare label - low~~ **FIXED (2026-12-17, batch 68).**
 - **TD-1018** - The mentor-link database CHECK still allows the retired `finance` and `qc` labels - low
 - **TD-1019** - `mobile-check` cannot run on the Mac laptop - low
 - **TD-1020** - The Django admin can leave an `org_admin` label without its membership - low
@@ -863,6 +863,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1236** - The verdict fingerprint leaves out application fields the engines read - medium
 - **TD-1237** - card_notes and anomaly_engine decide what reviewers see but sit outside the model guard - low
 - **TD-1238** - Family and income facts kept as JSON lists inside the application and profile tables - medium
+- **TD-1400** - The person page's permission save still judges a never-signed-in invitee by the bare label - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -11563,9 +11564,11 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 **Closed 2026-12-07 (S6b).** GET and PUT now refuse (403) a caller who is neither a super nor a member (`staff_permissions.may_hold_roles`); the first `admin/role/` call (`invitations.arrive`) makes an invitee a member, and the profile then opens. The organisation contact is written only by a super or a member holding an open `org_admin` membership (`staff_membership.roles_of`) whose `owning_organisation` is that `org`; anyone else sending a CHANGED value gets 403 `org_contact_not_allowed` before any save, with nothing written; an unchanged echo or an absent value passes. The access matrix no longer lists `admin/profile/` as a self door for `invitee_pending`. Evidence: `apps/courses/tests/test_td946_profile_door.py`, `apps/scholarship/tests/test_access_matrix.py::PENDING_EXTRA`.
 
-### [TD-1017] Three delete_fields callers still judge by the bare label - low
+### [TD-1017] Three delete_fields callers still judge by the bare label - low - FIXED (2026-12-17)
 
 (Was TD-NEW-S6b-list-fence.) **Raised 2026-12-07 (ACCESS-BY-SWITCHES S6b-2c).** The People list (`views_staff`) now judges `manageable` and `delete_fields` by the intended role through `manageable_as_invited`, using one preloaded invitation query (no per-row query). The other callers of `staff_delete_rules.delete_fields` (`scholarship/staff_list.py`, `views_admin/reviewers.py`, `views_admin/staff.py` person page) have no preload and would pay a query per row, so they still use the plain fence on the bare `member` label. **Fix:** give each a `_invitations_grouped` preload and pass `invitations=`. *(S6b-2c)*
+
+**Closed 2026-12-17 (batch 68).** The three callers now judge a never-signed-in bare invitee by the role it was invited to, as the People list does: `staff_list.list_rows` (the Staff list rows), `reviewers._with_footprint` (the Reviewers list and detail) and the admin person page GET (`AdminStaffPermissionsView.get`) read the bare row's staff invitations through the new `staff_fence.invitee_invitations` (`_invitations_grouped` for the never-signed-in bare `member` rows only: one query for a page, none when no such row is on it) and pass `invitations=` to `delete_fields` and `manageable_as_invited`. `delete_fields` also sets `delete_never` when the person is not manageable, so Delete agrees with the Delete door. `courses.public` exports both names. So an organisation admin sees a super's org-admin invitee view-only (no Manage, Revoke or Delete; the person page's switches lock), and their own reviewer invitee stays manageable and deletable. Query counts: the Staff list (7 and 7) and the Reviewers list (5 and 5, the frozen budget, unchanged) cost the same at 2 and 5 rows; a bare invitee row on a page adds exactly one lookup. Evidence: `apps/scholarship/tests/test_td1017_delete_fields_callers.py` (12 tests; 6 fail on the old code). Still open: the person page PATCH door, TD-1400.
 
 ### [TD-953] A lower admin can undo a super's removal by inviting the person back - low
 
@@ -13027,6 +13030,12 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1238] Family and income facts kept as JSON lists inside the application and profile tables - medium
 
 **Raised 16 Dec 2026 (owner question on the kind of table mess; owner reply "a", `docs/decisions.md`; found, not fixed).** A code count found 89 `JSONField` columns: 19 on `ScholarshipApplication` (`scholarship/models/applications.py`) and about 14 on `StudentProfile` (`courses/models/student.py`). Many are frozen snapshots on purpose (for example `ai_verdict_snapshot`, `intake_snapshot`, `requirements_snapshot`). Others appear to hold live family and income facts as lists in one column (for example `income_working_members`, `income_declared`, `income_nonearning`, `other_family_members`, `guardians`), and some sit on both tables (`other_family_members`, `chosen_programme`, `pathways_considered`, `uncertainty_reasons`), which overlaps TD-1228 (H3). The count is from a grep of the model files; how each column is read was not checked. **Fix (owner ruling A):** a read-only check lists every JSON column with its readers and writers and marks each "snapshot, keep" or "live data, should be rows"; the list feeds untangle step H3a (`docs/plans/2026-12-16-untangle-roadmap.md`). No table change now; any move to rows is its own step with a migration and the owner's yes. **Rails:** family and income data are money and eligibility inputs: any change is an Opus build, an adversarial review and the owner's phone check. *(A - S for the list)*
+
+## Raised 17 Dec 2026 - the TD-1017 close (TD-1400)
+
+### [TD-1400] The person page's permission save still judges a never-signed-in invitee by the bare label - low
+
+**Raised 17 Dec 2026 (batch 68, found while closing TD-1017; found, not fixed).** The person page's GET now judges a never-signed-in invitee by the role it was invited to (`manageable_as_invited`, TD-1017), but its PATCH does not: `AdminStaffPermissionsView._target(read=False)` (`scholarship/views_admin/staff.py:107-120`) still uses `courses_public.staff_target_manageable`, which sees only the bare `member` label. So an organisation admin passes the PATCH fence for a super's organisation-admin invitee. **What happens today:** nothing is changed. The service refuses next (`staff_permissions_admin.plan_change` → `_refuse_target`: a bare `member` is not a team role), so the PATCH answers 400 `not_editable` for a dry run and for a real save (checked in a test client run for an org admin and for a super). The harm is the mismatch: the GET answers 404 for that row and every other door refuses with 404, but the PATCH answers 400, which tells the caller the row exists. The safety comes from the service's label check, not from the fence, so a later change that lets a bare member's switches be edited would open the gap. The Role door (`AdminStaffRoleView.patch`, `staff.py:46`) has the same plain fence and is held the same way (`target.is_member` → 400 `not_eligible`). **Also note:** `_invitations_grouped` (`courses/views_admin.py:175`) returns an empty map if its lookup errors (logged warning), so the request is then judged by the plain fence, the same fallback the People list has. **Fix idea:** in `_target` for writes (and in the Role door), load `invitee_invitations([target])` and fence with `manageable_as_invited`, so the PATCH gives the same 404 as the GET, with a test for an org admin on a super's org-admin invitee. **Rails:** staff permissions (auth): Opus build and adversarial review. *(B - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
