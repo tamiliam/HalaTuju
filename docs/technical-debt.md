@@ -467,7 +467,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-694** - pypdf text layer and parse_govt_offer have no time limit of their own in the web process - medium
 - **TD-700** - Work-counted timing tests miss a catastrophic regex backtrack inside one re call - low
 - ~~**TD-702** - PDF gate: pypdf whole-file searches are not counted, so a crafted PDF can hold a web worker for minutes - medium - three named shapes FIXED 2026-11-23, three more are TD-710~~ **Closed per the body (index refreshed 2026-12-16).**
-- **TD-703** - Tests: two pdfium-child tests fail now and then under `pytest -n auto` ("pdfium child killed after 0.7 s") - low
+- **TD-703** - Tests: two pdfium-child tests fail now and then under `pytest -n auto` ("pdfium child killed after 0.7 s") - low - FIXED (batch 39, 2026-12-17)
 - **TD-704** - Reviewer assessment: remove the old LL2 fail-reason mapping after one release - low
 - **TD-707** - Decide which quiz diploma, matriculation and asasi (foundation) scholarship students should take - medium
 - **TD-712** - PDF gate: a predictor decode bomb holds a web worker (decoded before any charge) - medium
@@ -609,7 +609,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-935** - Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low
 - **TD-936** - Stale first_in_family on rows saved before the family list went live - low
 - **TD-939** - The "Earns" chip goes on every member with an earning role - low
-- **TD-941** - A blank-page test fails one subtest under a parallel full run - low
+- **TD-941** - A blank-page test fails one subtest under a parallel full run - low - FIXED (batch 39, 2026-12-17)
 - **TD-942** - The render budget check reads 0x80 / 0xff as ordinary bytes - medium
 - **TD-943** - The Guide pictures of the case page can show the old header - low
 - **TD-945** - A NUL byte inside a content-stream name is judged by neither check - medium
@@ -717,7 +717,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1075** - A student cannot upload a document we asked for once the interview is submitted - medium
 - **TD-1076** - An unapproved declaration's amount still counts as income - medium-high
 - **TD-1077** - verdict_engine.py keeps growing and must be split by route - medium (promoted)
-- **TD-1078** - The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
+- **TD-1078** - The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium - FIXED (batch 39, 2026-12-17)
 - ~~**TD-1079**~~ - Two written rules disagree on a pension statement - medium - **FIXED (2026-12-16)** (doc ruling "pc1"; engine part is TD-1174)
 - **TD-1080** - Case 95 has no readable income on file - medium
 - **TD-1081** - The api build takes about 61 minutes against a 4200 second limit - medium
@@ -10337,7 +10337,9 @@ holds the row from a second connection. *(A - S)*
 
 **Closed 2026-12-15 (batch 4).** The three named shapes are fixed: `pdf_pages._open_pdf` opens `GateReader` (`pdf_pages.py:352`) whose whole-file reads are capped at `MAX_WHOLE_FILE_READS` (`pdf_layer_guards.py:135`); `HostileLookupsAreBounded` in `test_pdf_gate_reader.py:92-111` pins missing numbers, wrong generation and comment rows (`31d96f212`). The three further shapes named in the heading are TD-710, which was FIXED on 2026-11-23, before this batch.
 
-### [TD-703] Tests: two pdfium-child tests fail now and then under `pytest -n auto` ("pdfium child killed after 0.7 s") - low
+### [TD-703] Tests: two pdfium-child tests fail now and then under `pytest -n auto` ("pdfium child killed after 0.7 s") - low - FIXED (batch 39, 2026-12-17)
+
+**FIXED 2026-12-17 (batch 39, branch td/batch-39, not live).** The suspected cause was half right. `_fresh()` (setUp) already clears `pdfium_run._BUDGET` through `memo_clear()`, so no budget leaks BETWEEN tests. The spend is INSIDE one test: `_renders` and the ink test ask one document three or four questions, each a real child, and a loaded machine under `-n auto` spent the 20 s budget so the last question got the scraps. Fix in tests only (no source file, no digest): `roomy_budget` in `test_pdfium_child.py` raises `DOC_BUDGET_S` and `TIMEOUT_S` to 60 s for `TheSameAnswersAsInProcess` and `GenuineNearBlankPages`. Proof: `TheBudgetOnALoadedMachine` (8 s per child, four questions: the default budget answers the fourth with nothing, the roomy one answers all four); with the roomy budget forced to 0.7 s the real tests fail, with it at 60 s three `-n auto` runs of both files pass (53 each).
 
 **Raised 2026-11-22 by the OCR-10 rebase gate (WSL, e2bd4e088; not new with OCR-10).** In one full run, two tests failed: `test_pdf_blank_guard::GenuineNearBlankPages::test_a_scanned_blank_back_page_with_scanner_noise [jpx]` and `test_pdfium_child::TheSameAnswersAsInProcess::test_the_ink_op_measures_each_character`. The log showed `pdfium child killed after 0.7 s`, so the child got only 0.7 s of its limit. Both files passed when run alone (48 passed), and the next full run on the same sha was green (24403 passed). Suspected cause, not proven: `pdfium_run._BUDGET` is module state keyed by the sha256 of the PDF bytes (`DOC_BUDGET_S` 20 s per `BUDGET_WINDOW_S` 600 s). Tests in one xdist worker that use the same fixture bytes share one budget, and a busy machine under `-n auto` spends it, so a later test gets the scraps. Production is not affected: there the budget is the intended per-document cap. Fix: clear `pdfium_run._BUDGET` in `setUp` (or an autouse fixture) for every test that spawns a real child, then confirm with 3 full `-n auto` runs. Until then, a gate that fails only on these two tests with this log line is re-run once, and the re-run result is the one reported.
 
@@ -11805,7 +11807,9 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-07 (item 4 part 3 review round 1, outside its diff; not built, owner freeze; it waits for the monthly audit).** A key named twice with different values in an inline content-stream dictionary (a BDC marked-content dictionary) passes the gate, before and after part 3. Check whether the gate judges inline content-stream dictionaries at all, and whether pdfium uses them for optional content (show or hide). Not proven a risk. The probe's shape: page content `/Span << /X /A /X /B >> BDC <text> EMC` (probe P10b) passes the gate; the same with /A twice (P10) passes too. Probe file (session scratchpad, may be gone): `C:/Users/tamil/AppData/Local/Temp/claude/eb28b8543bf7d74a/8612fdc5-014c-4913-be3e-badd3a709317/scratchpad/gate4-p3-review/test_p3_probe.py`. *(Bug Fix lane, item 4)*
 
-### [TD-941] A blank-page test fails one subtest under a parallel full run - low
+### [TD-941] A blank-page test fails one subtest under a parallel full run - low - FIXED (batch 39, 2026-12-17)
+
+**FIXED 2026-12-17 (batch 39).** Same cause and fix as TD-703: `GenuineNearBlankPages._renders` asks one scan three questions (the `[jpx]` subtest is the slowest decode). See TD-703.
 
 **Raised 2026-12-07.** `test_pdf_blank_guard.py` `GenuineNearBlankPages::test_a_scanned_blank_back_page_with_scanner_noise` failed one subtest in the full API suite under `-n auto` (16:00 train tree 782e3f520, 7 Dec) and passed when run alone. Likely a timing or load-dependent threshold. Find the cause; do not just widen the margin. Log only, no work now. **Second sighting, same day:** the same test failed the subtest `[jpx]` (SUBFAILED) in a full API suite under `-n auto` on a different tree (branch td706-stpm-quiz at 4a110973a, base 595e82b7f). So the fault is not tied to one tree, and the subtest to look at first is `[jpx]`. *(Bug Fix lane, item 4)*
 
@@ -12205,7 +12209,9 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-verdict-engine-split.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** Code-health reading of 14 Dec: hot spot 1, `verdict_engine.py`, went 29.2 to 40 (+37%; the limit is +25%), and no earlier accept covers it. Decision: TD entry now, and promote. **Fix:** split the file by route as the first job of later sprint 3. Sprints 1 and 2 of the 14 Dec audit add no branch to it. Also promoted the same day: cross-app imports 27 to 32 (tolerance +2), under TD-414. Figures are the tool's, read at the audit.
 
-### [TD-1078] The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
+### [TD-1078] The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium - FIXED (batch 39, 2026-12-17)
+
+**FIXED 2026-12-17 (batch 39; the tool lives in the workspace repo).** `TD_MARKER` in `Settings/_tools/code_health.py` now also accepts a date `YYYY-MM-DD` right after FIXED / CLOSED / SHIPPED. Test: `test_a_date_right_after_the_status_word_closes_the_entry`.
 
 (Was TD-NEW-counter-ignores-fixed-markers.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** `code_health.count_td` counts an entry as resolved only when a marker sits on the defining line, in upper case, in a status position. On 14 Dec the open count read 532 against the owner's ceiling of 150, and about 22 entries said FIXED or CLOSED in a form the counter does not read (about 15 whole, 7 part, up to 31 with 9 maybe). Part 1 of the audit mended 24 markers in the register and the count fell to 440. **What it reads (code_health.py line 508):** "FIXED (2026-11-26)" with a bracket counts; "FIXED 2026-11-26" with the date straight after the word, and similar forms, does NOT, so the entry stays open. **Fix (in the workspace tool, not this repo):** count a date straight after the word FIXED, CLOSED or SHIPPED as a marker, or fail the close on near-misses, so the register cannot drift this way again. The open count is a ratchet and the FAIL is enforced since 11 Dec, so a wrong count blocks closes. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
