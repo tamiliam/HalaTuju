@@ -373,6 +373,8 @@ No question is needed on Gopal's re-scope: Decision 1 = A settles it. The earlie
 
 ## 7. Changes needed in other plans (not edited here)
 
+Applied to the three plans on 16 Dec 2026 (commit e8ef892c1). Not applied: the Guna status line change (it repeats the owner's approval wording "after Gopal G1"; left to the lead, with a note in the Guna plan).
+
 Gopal 2.0 (`docs/plans/2026-12-15-gopal-2-roadmap.md`):
 - Section 4, Builders row (line 76): replace "Gopal code never imports `doc_chips_identity.py` (or any chip module)" with "Gopal reads the shared problem list (`doc_problems`), never re-checks a paper".
 - G1a test 10 (line 429) and G1b test 13 (line 432): replace "no Gopal module imports a chip module" with "no Gopal module re-runs a match or genuineness check; codes come from `doc_problems`". The line numbers are right (r2b), but r2b could not see that phrase in the first part of those lines; the lead confirms the exact wording to replace when editing.
