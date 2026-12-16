@@ -1,5 +1,5 @@
 """What the STUDENT's copy of a document payload leaves out: the officer-only semester reads, the model's
-free-text warnings (TD-848), the raw read keys (TD-923) and any ``vision_error`` that is not one of our own
+free-text warnings (TD-848), the raw read keys (TD-923), a semester result's three text values (TD-906) and any ``vision_error`` that is not one of our own
 short codes (TD-1355). `documents.py` imports the names it uses from here. Pure functions over dicts: the
 stored read is never edited, and the officer copy keeps everything."""
 from ..pdf_render_reason import CODES as _PDF_CODES
@@ -92,14 +92,31 @@ def student_vision_error(value):
     return GENERIC_VISION_ERROR
 
 
+#: TD-906: a semester result's read values no student page reads: the semester and programme as printed and the
+#: label the CGPA sits under (the model's own copy of the slip's words; the label can name the CGPA's term). The
+#: student's semester is the one they type on the bursary page, never this read. The officer keeps all three.
+_SEMESTER_TEXT_FIELDS = frozenset({'semester', 'programme', 'semester_cgpa_label'})
+
+
+def _without_semester_text(vf):
+    """``vision_fields`` without the three semester read values inside ``fields``. The same dict comes back
+    when none is present; the stored read is never edited."""
+    fields = vf.get('fields')
+    if isinstance(fields, dict) and _SEMESTER_TEXT_FIELDS & fields.keys():
+        return {**vf, 'fields': {k: v for k, v in fields.items() if k not in _SEMESTER_TEXT_FIELDS}}
+    return vf
+
+
 def strip_raw_for_student(data, audience):
-    """Last step of the student's payload (after the chips): drop the raw read keys, blank the top-level
-    ``authenticity.reason`` and serve ``vision_error`` only as a known code (TD-1355). The officer copy is
-    untouched."""
+    """Last step of the student's payload (after the chips): drop the raw read keys, the semester result's
+    three text values (TD-906), blank the top-level ``authenticity.reason`` and serve ``vision_error`` only as
+    a known code (TD-1355). The officer copy is untouched."""
     if audience != 'student':
         return
     if isinstance(data.get('vision_fields'), dict):
         data['vision_fields'] = _without_raw_read_keys(data['vision_fields'])
+        if data.get('doc_type') == 'semester_result':
+            data['vision_fields'] = _without_semester_text(data['vision_fields'])
     auth = data.get('authenticity')
     if isinstance(auth, dict) and auth.get('reason'):
         data['authenticity'] = {**auth, 'reason': ''}

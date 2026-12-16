@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Batch 69, the student's copy of a semester result drops three text values (2026-12-17, branch td/batch-69, not live; api)
+
+- Batch 69: TD-906 closed. The student's copy of a semester result no longer carries `fields.semester`, `fields.programme` or `fields.semester_cgpa_label` (`_without_semester_text` in `serializers/documents_student.py`, after the chips). The free-text warnings were already left out for every document since TD-848. The officer copy and the stored read are unchanged; other document types keep `programme`. Screen change: no (no student page reads the three). Tests: `tests/test_student_semester_text_td906.py`.
+
 ### fix: Batch 66, the student's copy of a document serves vision_error only as a known code (2026-12-17, branch td/batch-66, not live; api)
 
 - Batch 66: TD-1355 closed. The student's copy of a document now serves the top-level `vision_error` only when it is one of our own short codes (`STUDENT_VISION_ERRORS` in `serializers/documents_student.py`); any other text, such as Vision's own error message or an exception's text, is served as the generic code `read_error`. The officer copy and the stored value are unchanged, and the chips are worked out before the swap. No screen changes: the only student page that reads the field reacts to the three PDF codes, which pass unchanged. Also: the TD-923 test now checks the document in memory before it is read again, and the module note of `documents_student.py` is brought up to date. Tests: `tests/test_student_vision_error_td1355.py`.

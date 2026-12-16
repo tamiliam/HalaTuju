@@ -585,7 +585,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-902** - reread_academic_ocr.py can re-read a decided case - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-904** - Phone test: the sandbox index check reads the link list before it is there - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-905** - A multi-page file of the wrong document kind with a CGPA stays green - low
-- **TD-906** - The student's copy of a semester document still carries free-text warnings and three fields - low
+- ~~**TD-906** - The student's copy of a semester document still carries free-text warnings and three fields - low~~ **Closed per the body (FIXED 2026-12-17, batch 69).**
 - **TD-907** - A failed PDF page count means unread later pages are never flagged - low
 - **TD-908** - The web `documentFacts` read is now used only by the parentName tick and by tests - low
 - ~~**TD-909** - `supportFacts` (income_support_doc) is read by no profile tick - low~~ **Closed per the body (index refreshed 2026-12-16).**
@@ -11011,9 +11011,11 @@ Residual (documented, not fixed): on a page with no office line, a private signa
 
 **Logged 2026-12-03, unassigned, not scheduled (Opus r3 note N3).** A multi-page file with a wrong document kind and a CGPA read stays green (kind_status '' and no check_latest), because check_latest covers the right kinds only.
 
-### [TD-906] The student's copy of a semester document still carries free-text warnings and three fields - low
+### [TD-906] The student's copy of a semester document still carries free-text warnings and three fields - low - FIXED (2026-12-17, batch 69)
 
 **Logged 2026-12-03, unassigned, not scheduled (found by the last review of r6, outside its diff).** The student's copy of a semester document still carries `vision_fields.warnings` (the AI's free-text notes) and `fields.semester`, `fields.programme` and `fields.semester_cgpa_label`. A warning could repeat the CGPA's term in free text. Already so before review r6. No fix started. Related: TD-848.
+
+**FIXED 2026-12-17, batch 69 (branch td/batch-69):** checked on the base first. The free-text `vision_fields.warnings` was already gone from the student's copy for every document type, semester results included (TD-848, `_without_warnings`, 7 Dec); `semester_check` never carried any of the three fields. What still reached the student was the three values inside `vision_fields.fields`: `semester`, `programme` and `semester_cgpa_label`. They are now dropped from the student's copy of a semester result (`_without_semester_text` in `serializers/documents_student.py`, called from `strip_raw_for_student`, the last step after the chips, so no chip moves). Student web readers checked in `halatuju-web/src`: the only student read of `vision_fields.fields` is the bank statement prefill (`components/scholarship/PostAwardTasks.tsx`, `bank_name`, `account_number`, `account_holder`); the semester readers (`lib/academicChecks.ts`, the drawer) are officer-only, and the bursary page's semester is the one the student types. So no student screen read the three, and none changes. Other document types keep `programme` (the offer letter's student chips read it). The officer copy and the stored read are unchanged. Not touched: `fields.student_no` and the enum states (`semester_doc_kind`, `semester_capture`, `semester_cut_off`, `semester_*_state`) are still served; they are not free text from the slip beyond the student's own number. Tests: `tests/test_student_semester_text_td906.py` (the serializer, the student list, the upload's pending and read answers, officer copy, stored row, chip order and chips unchanged, offer letter keeps `programme`).
 
 ### [TD-907] A failed PDF page count means unread later pages are never flagged - low
 
