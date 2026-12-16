@@ -272,6 +272,8 @@ The fix: any `doc_seen = declaration` paper in the payslip slot shows as a suppo
 
 ## 6. Phases
 
+**Two rules for every phase below (round 2, part C).** (1) Every build phase starts only after release v3.2.0 (the freeze holds until then); X0 is owner and helper work with no code. (2) If a phase finds that a lead-owned file or a golden must change (`rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py`, `vocab_engine.py`, any golden, `docs/card-points-system.html`), the builder does not edit it: it stops, lists the change in its hand-back and the lead makes it (section 11, Q9 and Q11).
+
 ### 6.1 Summary
 
 | Phase | What | Build model | Review | Paid test | Phone check | Size (files) |
@@ -985,6 +987,7 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 | TD-1215 | An upload does not make Check 2 look again | X11c |
 | TD-1216 | No issue date on the declaration read | Gopal 2.0 G2b link; not built here |
 | TD-1217 | A certified IC photocopy read as not genuine | D1; X11a (wording), X11b (photo ask); with or after TD-1162 |
+| TD-1218 | A dry run of the query-email job still writes asks | Section 12; with or after X3a |
 
 ## 8. Overlap with Guna 2.0 and the build order
 
@@ -1118,6 +1121,11 @@ At most two options each; the recommended option comes first.
 (b) Keep Check 2 at today's points only; the system-only points stay system-only until X11c. Moved codes are then raised and closed only at those points, so an upload no longer closes them at once.
 *Why (a):* the moved codes behave as they do today (raised and closed at every point), and the email rules do not change.
 
+**Q13. Wording when the IC is not the real card (X11a, X11b; round 2).** Shown on the card and the agenda when the student has not given a phone photo of the real card (or the photo still reads suspect).
+(a) **Recommended.** Neutral wording, for example "not a photo of the actual card - confirm the card at interview". It never softens a real fake.
+(b) "Certified photocopy, not the card" (the wording in the owner's D1 record).
+*Why (a):* the same line must be honest for a certified copy, a plain photocopy and a real fake. The owner is also asked (16 Dec) whether a certified or clear photocopy of an IC should be accepted when its name and number match the other papers; if yes, that replaces D1a and Q13 falls away.
+
 **Q14. Tiers of the moved codes (X3d1, X3d2; round 2).** Moved codes keep today's tiers (section 6.9, "Tiers"); the owner confirms them.
 (a) **Recommended.** Same tiers as today: the 17 visible and the 6 hidden document codes stay Important (the hidden ones are kept from holding by `CHECK2_HIDDEN_CODES`); the confirms are Important by kind.
 (b) The owner sets the tiers row by row.
@@ -1126,7 +1134,7 @@ At most two options each; the recommended option comes first.
 **Decided by the owner, 16 Dec 2026 (reply "1a. 2a.", `docs/decisions.md` line 18, commit a3bc9e3b2): D1 = (a) and D2 = (a).** They are kept below as the record and are no longer open.
 
 **D1 (DECIDED: a). Certified IC photocopies (TD-1217; identity; linked to TD-1162).** Today a photocopy marked as a certified true copy reads as suspect, and the agenda says "doesn't look like a genuine card".
-(a) **Recommended.** Check 2 first asks for a phone photo of the real card (X11b). If the student cannot give one, the certified copy is shown as a known form with ONE honest wording on the card and the agenda, "certified photocopy, not the card itself", never "doesn't look genuine" (X11a). The reader is not changed here.
+(a) **Recommended.** Check 2 first asks for a phone photo of the real card (X11b). If the student cannot give one, the certified copy is shown as a known form with ONE honest wording on the card and the agenda, "certified photocopy, not the card" (the owner's words; the final wording follows Q13), never "doesn't look genuine" (X11a). The reader is not changed here.
 (b) Accept a certified copy as genuine (a reader change in `genuineness/ic.py`, an `ic` version bump, built with TD-1162).
 *Why (a):* a certification stamp is easy to fake and the reader has no field for it, so (b) would let any photocopy pass; (a) gets the real card in most cases and is honest where it cannot.
 
@@ -1155,6 +1163,7 @@ Also at X0, the owner signs off:
 - The gap engine's own prompt version: whether `interview_gaps` carries one in `ai_registry`. The X9a builder checks.
 - The exact 38-query budget after X1 adds closed items: the X1 builder measures it, and it must not rise.
 - Where reviewer agenda lines are stored (X9c): this depends on the current agenda store, read at build time.
+- TD-1218: `send_due_query_emails.py:50` sits in the `--dry-run` branch, so a dry run calls `sync_check2_queries` and can write asks. X3a keeps this as it is today (parity); the recommended fix is a read-only dry run, to be done with X3a or on its own.
 
 ## Review log
 
@@ -1184,3 +1193,9 @@ Also at X0, the owner signs off:
   - R2-S3: X11c and section 3.9 design 5: a closing ask resolved by an upload that did not settle the code is never re-opened; the code goes to the agenda; cycle test and acceptance 5.
   - R2-S4: the 3.9 table rewritten for D2a: every closing ask is a paper upload or goes to the interview; the STR row leads to an STR upload (`income_proof_missing` or a new code, F11); "yes, another earner" is a fact only; `household_size_confirm` changes nothing.
   - R2-S5: X11b keeps the phone-photo ask with codes `ic_photo` and `{m}_ic_photo`, its raise rule, tier (Q14) and decline rule, acceptance 6 to 8; fallback wording follows Q13 (added in part C); X11a is Opus with adversarial review and an owner phone check, in the 6.1 row and the phase text.
+- 16 Dec 2026, Review round 2, part C (DONE; round 2 is complete):
+  - Q13 added to section 11 (wording when the IC is not the real card), with the sentence that the owner is also asked whether a certified or clear photocopy with a matching name and number should be accepted (that would replace D1a). Q14 was already in place; order is Q12, Q13, Q14.
+  - Self-check 1 (plan against `docs/decisions.md` of 16 Dec and the rules index): one conflict. D1 in section 11 and TD-1217 said "certified photocopy, not the card itself"; the owner's record (`docs/decisions.md` line 18) says "certified photocopy, not the card". Both now use the owner's words and point to Q13 for the final wording. No conflict with ruling #374/2A: informal or declared income stays Probable at best, a clean family STR is Certain, and the 3.9 table has no typed answer that moves a colour (D2a). The `income_salary_unsure` row keeps "none; to the interview at once" (part B). Cool-off rule (only optional uploads skip the wait): the plan keeps today's email rules (Q12), so no change.
+  - Self-checks 2 and 3: every phase has a goal, scope, acceptance, build model and review type. Lead-owned files are named in section 2, Q9 and Q11; a general line at the top of section 6 now sends any needed change to a lead-owned file or a golden to the lead.
+  - Self-check 4: the same line says every build phase starts only after v3.2.0.
+  - New TD-1218: `send_due_query_emails.py:50` in the `--dry-run` branch writes asks. Recorded in section 12.

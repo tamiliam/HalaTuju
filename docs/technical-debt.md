@@ -12896,7 +12896,11 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 ### [TD-1217] A certified IC photocopy reads as suspect, and the agenda calls it "not a genuine card" - medium
 
-**Raised 16 Dec 2026 (card-versus-interview study; found, not fixed).** `genuineness/ic.py` treats a printout, photocopy or missing physical features as suspect by design, and has no certification field, so a photocopy marked as a certified true copy is suspect. 35 suspect parent ICs in three months, most reading like photocopies. `parent_ic_rules` `name_mismatch` needs no change. Identity rails. **Fix idea:** owner decision D1 (recommended: Check 2 first asks for a phone photo of the real card; a certified copy that stays gets one honest wording, "certified photocopy, not the card itself"). Any reader change goes with or after TD-1162 (same file). **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`), owner decision D1, phases X11a (wording) and X11b (photo ask). *(A - S)*
+**Raised 16 Dec 2026 (card-versus-interview study; found, not fixed).** `genuineness/ic.py` treats a printout, photocopy or missing physical features as suspect by design, and has no certification field, so a photocopy marked as a certified true copy is suspect. 35 suspect parent ICs in three months, most reading like photocopies. `parent_ic_rules` `name_mismatch` needs no change. Identity rails. **Fix idea:** owner decision D1 (recommended: Check 2 first asks for a phone photo of the real card; a certified copy that stays gets one honest wording, "certified photocopy, not the card"; final wording follows owner question Q13). Any reader change goes with or after TD-1162 (same file). **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`), owner decision D1, phases X11a (wording) and X11b (photo ask). *(A - S)*
+
+### [TD-1218] A dry run of the query-email job still writes Check 2 asks - low
+
+**Raised 16 Dec 2026 (Check 2 plan review round 2; found, not fixed).** `send_due_query_emails.py:50` sits in the `--dry-run` branch and calls `sync_check2_queries`, so a dry run can create asks. A dry run should read and report only. **Fix idea:** make the dry run read-only (count what would be raised, write nothing), with a test that a dry run leaves the ask table unchanged. The Check 2 fixes plan keeps today's behaviour for parity in X3a. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`), section 12, with or after phase X3a. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
