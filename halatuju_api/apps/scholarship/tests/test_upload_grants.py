@@ -304,7 +304,7 @@ class TestTheCapAndTheLog(_Base):
         grants = slot.pop('grants')
         self.assertEqual(slot, {'doc_type': 'salary_slip', 'household_member': 'father', 'request_code': '',
                                 'uploads': 4, 'granted': 2, 'allowed_left': 2, 'grant_open': True,
-                                'can_grant': True})
+                                'can_grant': True, 'prompt': ''})
         self.assertEqual([(g['by_name'], g['extra']) for g in grants], [(self.lead.name, 2)])
         self.assertIn('when', grants[0])
         self.assertNotIn('@', json.dumps(body))

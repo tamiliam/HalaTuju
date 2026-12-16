@@ -37,13 +37,15 @@ export function otherSlots(data: AllowMoreSlots | null, live: Set<string>, claim
 /** The officer's words, cut to a short line. */
 const clip = (s: string) => { const c = Array.from(s.replace(/\s+/g, ' ').trim()); return c.length > 60 ? `${c.slice(0, 59).join('')}…` : c.join('') }
 
-/** Each slot's line name: its paper and member; a request slot adds the officer's words (or "Officer's request"
- *  when the case serves no such request). Names that still repeat are numbered "(1)", "(2)" in served order. */
+/** Each slot's line name: its paper and member; a request slot adds the officer's words: the slot's served
+ *  `prompt` first (an accepted request leaves the case detail), then the case's open request (or "Officer's
+ *  request" when neither has words). Names that still repeat are numbered "(1)", "(2)" in served order. */
 export function otherLines(slots: UploadSlot[], items: AdminResolutionItem[] | null | undefined, t: T) {
   const named = slots.map((slot) => {
     const name = slotName(slot.doc_type, slot.household_member, t)
     if (!slot.request_code) return { slot, name }
-    const what = (items || []).find((i) => i.source === 'officer' && i.code === slot.request_code)?.prompt?.trim()
+    const what = slot.prompt?.trim()
+      || (items || []).find((i) => i.source === 'officer' && i.code === slot.request_code)?.prompt?.trim()
     const paper = what ? t('admin.scholarship.allowMore.requestOf', { what: clip(what) }) : t('admin.scholarship.allowMore.request')
     return { slot, name: t('admin.scholarship.allowMore.paperOf', { doc: name, paper }) }
   })

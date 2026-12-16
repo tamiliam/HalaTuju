@@ -7,14 +7,19 @@ So `manage_gates.may_call_grant_uploads` (the door's 403) adds a holder of "Revi
 `can_grant_uploads`) is that AND a case not closed; the door's GET serves each slot's `grant_open` and
 `can_grant`. The POST keeps every refusal (`case_closed`, `documents_locked`, `grant_cap_reached`) in the same order.
 """
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.courses.models import PartnerAdmin
+from apps.scholarship import document_replace
 from apps.scholarship.document_replace import GRANT_MAX_TOTAL
 from apps.scholarship.models import (
-    ApplicantDocument, DocumentSlotGrant, InterviewSession, ScholarshipApplication,
+    ApplicantDocument, DocumentSlotGrant, DocumentSlotReplaces, InterviewSession, ResolutionItem,
+    ScholarshipApplication,
 )
+from apps.scholarship.results_review import SLIP_REQUEST_CODE
 from apps.scholarship.tests.factories import (
     TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org,
 )
@@ -211,6 +216,63 @@ class TestEachSlotSaysWhetherAGrantIsPossible(_Base):
         slots = self.slots(app, self.manager)
         self.assertIs(slots['higher_results']['grant_open'], True)
         self.assertIs(slots['salary_slip']['grant_open'], False)
+
+
+class TestARequestSlotIsServedByThePostsOwnRule(_Base):
+    """TD-1315 review H1 + M1: a slot's `grant_open` asks the POST's own request-code rule
+    (`document_replace.request_code_ok`), and each request slot serves its own officer words (`prompt`)."""
+
+    def slots(self, app):
+        return {(s['doc_type'], s['request_code']): s
+                for s in authed_client(self.manager).get(_url(app)).json()['slots']}
+
+    def request(self, app, code, prompt, status='open'):
+        ResolutionItem.objects.create(application=app, code=code, doc_type='salary_slip', kind='doc',
+                                      source='officer', status=status, prompt=prompt,
+                                      resolved_by=self.manager.email if status == 'resolved' else '',
+                                      params={'household_member': 'father'})
+        ApplicantDocument.objects.create(application=app, doc_type='salary_slip', household_member='father',
+                                         request_code=code, storage_path=f'{code}-copy')
+        DocumentSlotReplaces.objects.create(application=app, doc_type='salary_slip', household_member='father',
+                                            request_code=code, uploads=4, last_upload_at=timezone.now())
+
+    def test_a_funded_students_in_programme_slips_are_never_served_open(self):
+        app = self.case('maintenance')
+        for _ in range(4):
+            ApplicantDocument.objects.create(application=app, doc_type='semester_result',
+                                             request_code=SLIP_REQUEST_CODE, storage_path='slip')
+        slot = self.slots(app)[('semester_result', SLIP_REQUEST_CODE)]
+        self.assertEqual((slot['uploads'], slot['grant_open'], slot['can_grant'], slot['prompt']),
+                         (4, False, False, ''))
+        resp = authed_client(self.manager).post(_url(app), {'doc_type': 'semester_result', 'household_member': '',
+                                                            'request_code': SLIP_REQUEST_CODE, 'extra': 1,
+                                                            'reason': REASON}, format='json')
+        self.assertEqual((resp.status_code, resp.json()['code']), (400, 'bad_slot'))
+
+    def test_a_grantable_officer_request_slot_still_serves_open_with_its_words(self):
+        app = self.case()
+        self.request(app, 'officer_1', 'The March payslip, please.')
+        slot = self.slots(app)[('salary_slip', 'officer_1')]
+        self.assertEqual((slot['allowed_left'], slot['grant_open'], slot['can_grant'], slot['prompt']),
+                         (0, True, True, 'The March payslip, please.'))
+        resp = authed_client(self.manager).post(_url(app), {**SLIP, 'request_code': 'officer_1', 'extra': 1,
+                                                            'reason': REASON}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def test_two_accepted_requests_of_one_paper_serve_their_own_words_in_a_fixed_query_count(self):
+        app = self.case()
+        self.request(app, 'officer_1', 'The March payslip, please.', 'resolved')
+        self.request(app, 'officer_2', 'The April payslip, please.', 'resolved')
+        with CaptureQueriesContext(connection) as two:
+            served = document_replace.slot_overview(app)
+        self.assertEqual({s['request_code']: (s['prompt'], s['grant_open']) for s in served},
+                         {'officer_1': ('The March payslip, please.', True),
+                          'officer_2': ('The April payslip, please.', True)})
+        self.request(app, 'officer_3', 'The May payslip, please.', 'resolved')
+        with CaptureQueriesContext(connection) as three:
+            self.assertEqual(len(document_replace.slot_overview(app)), 3)
+        # one query reads every officer request: a third request slot adds none
+        self.assertEqual(len(three.captured_queries), len(two.captured_queries))
 
 
 class TestTheCapIsShared(_Base):

@@ -261,17 +261,36 @@ def keep_count_before_remove(application_id, doc_type, member, request_code):
     _counter(application_id, doc_type, member, request_code)
 
 
-def request_code_refusal(app, doc_type, member, request_code):
-    """A 400 Response unless the request code is '' or an officer document request on this case for this
-    type (and member: the request's own, '' when it names none). A student cannot invent a slot. Any status:
-    the Done card's Replace sends a resolved request's code, and each code is still one capped slot."""
-    if not request_code:
-        return None
+def officer_requests(app_id, request_code=None):
+    """{(code, doc_type): (member, prompt)} for the officer document requests on the case (one `request_code`
+    only, when given), any status; a code repeated for one type keeps its newest request. One query."""
     from .models import ResolutionItem
-    item = ResolutionItem.objects.filter(application_id=app.id, source='officer', kind='doc',
-                                         code=request_code, doc_type=doc_type).first()
-    want = ((item.params or {}).get('household_member') or '') if item and isinstance(item.params, dict) else ''
-    if item is not None and member == want:
+    qs = ResolutionItem.objects.filter(application_id=app_id, source='officer', kind='doc')
+    if request_code is not None:
+        qs = qs.filter(code=request_code)
+    out = {}
+    for code, doc_type, params, prompt in qs.order_by('-created_at').values_list('code', 'doc_type', 'params',
+                                                                               'prompt'):
+        member = (params.get('household_member') or '') if isinstance(params, dict) else ''
+        out.setdefault((code, doc_type), (member, prompt or ''))
+    return out
+
+
+def request_code_ok(requests, doc_type, member, request_code):
+    """THE request-code rule (TD-1315 review H1: the upload door, the grant POST and the grant screen's served
+    `grant_open` all ask it): the code is '' or an officer document request on the case (`officer_requests`)
+    for this type and member (the request's own, '' when it names none). Any status: the Done card's Replace
+    sends a resolved request's code, and each code is still one capped slot. Never `in_programme`: a funded
+    student's semester slip is no officer's request."""
+    if not request_code:
+        return True
+    hit = requests.get((request_code, doc_type))
+    return hit is not None and member == hit[0]
+
+
+def request_code_refusal(app, doc_type, member, request_code):
+    """A 400 Response unless `request_code_ok`: a student cannot invent a slot."""
+    if not request_code or request_code_ok(officer_requests(app.id, request_code), doc_type, member, request_code):
         return None
     return Response({'error': BAD_REQUEST_CODE, 'code': BAD_REQUEST_CODE}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -338,7 +357,12 @@ def grant_uploads(app, admin, doc_type, member, request_code, extra, reason):
 
 def slot_overview(app):
     """The grant screen's slots (`AdminAllowMoreUploadsView.get`): each slot's uploads, granted extras, the
-    uploads it still takes and its grants (a NAME only, never an email). Four queries, five at most."""
+    uploads it still takes and its grants (a NAME only, never an email). `grant_open` here is the slot's own
+    half of the rule: the POST's `bad_slot` request-code check (`request_code_ok`), so a slot the POST refuses
+    (a funded student's `in_programme` slip) is never served open; the view adds the case and lock half.
+    `prompt`: a request slot's own officer words ('' otherwise), so two accepted requests of one paper read
+    apart after the case detail drops them (TD-1315 review M1). The officer requests are read in ONE query,
+    and only when a slot has a request code. Four queries, six at most."""
     from .models import DocumentSlotGrant
     book = SlotBook(app)
     grants = {}
@@ -347,10 +371,14 @@ def slot_overview(app):
         grants.setdefault((g.doc_type, g.household_member, g.request_code), []).append(
             {'when': g.granted_at.isoformat(), 'by_name': (g.granted_by.name if g.granted_by else ''),
              'extra': g.extra})
+    keys = book.slot_keys()
+    requests = officer_requests(app.id) if any(rc for _dt, _m, rc, _ms in keys) else {}
     out = []
-    for dt, m, rc, members in book.slot_keys():
+    for dt, m, rc, members in keys:
         n, _last = book.uploads(dt, members, rc)
+        ok = request_code_ok(requests, dt, m, rc)
         out.append({'doc_type': dt, 'household_member': m, 'request_code': rc, 'uploads': n,
                     'granted': book.granted(dt, members, rc), 'allowed_left': book.uploads_left(dt, members, rc),
-                    'grants': grants.get((dt, m, rc), [])})
+                    'grants': grants.get((dt, m, rc), []), 'grant_open': ok,
+                    'prompt': requests[(rc, dt)][1] if rc and ok else ''})
     return out

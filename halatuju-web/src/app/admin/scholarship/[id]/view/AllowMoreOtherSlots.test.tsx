@@ -135,6 +135,25 @@ describe('no two lines read the same', () => {
     expect(head.textContent!.length).toBeLessThan(long.length)
   })
 
+  it('two accepted requests of one paper read apart by their served words (the case detail has dropped them)', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served(
+      { doc_type: 'salary_slip', household_member: 'father', request_code: 'officer_1', prompt: 'The March payslip' },
+      { doc_type: 'salary_slip', household_member: 'father', request_code: 'officer_2', prompt: 'The April payslip' }))
+    drawer({ resolution_items: [] })
+    const block = await screen.findByTestId('allow-more-other')
+    const heads = Array.from(block.querySelectorAll('[data-testid^="allow-more-paper-"]')).map((p) => p.textContent)
+    expect(heads).toEqual([
+      L('paperOf', { doc: OF('father', 'salary_slip'), paper: L('requestOf', { what: 'The March payslip' }) }),
+      L('paperOf', { doc: OF('father', 'salary_slip'), paper: L('requestOf', { what: 'The April payslip' }) })])
+  })
+
+  it('the served words come first, the open request second', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'other', request_code: 'officer_3', prompt: 'Served words' }))
+    drawer({ resolution_items: [ask('officer_3', 'Detail words')] })
+    const head = await screen.findByTestId('allow-more-paper-other-officer_3')
+    expect(head.textContent).toBe(L('paperOf', { doc: TYPE('other'), paper: L('requestOf', { what: 'Served words' }) }))
+  })
+
   it('the numbered line grants its own request', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'other', request_code: 'officer_5' }, { doc_type: 'other', request_code: 'officer_6' }))
     drawer({ resolution_items: [ask('officer_5', 'The same words'), ask('officer_6', 'The same words')] })
@@ -181,6 +200,8 @@ describe('a slot is drawn once', () => {
 describe('the block draws only what the server serves', () => {
   it.each([
     ['served as not open', { doc_type: 'photo', grant_open: false, can_grant: false }],
+    ['a funded student\'s in-programme slips, served as not open (the grant route refuses the slot)',
+      { doc_type: 'semester_result', request_code: 'in_programme', grant_open: false, can_grant: false }],
     ['below its limit, never granted', { doc_type: 'photo', uploads: 2, allowed_left: 2 }],
   ])('%s: no block', async (_label, over) => {
     api.getAllowMoreSlots.mockResolvedValue(served(over))

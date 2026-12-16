@@ -17,8 +17,10 @@ the assigned reviewer of an open case); then 400 `bad_extra`,
 would be useless), `grant_cap_reached` with `{left}`. A grant never messages the student.
 
 The GET serves each slot's `grant_open` and `can_grant` (TD-NEW-grant-button-closed-case, owner 12 Dec 2026:
-show the row "only where action is possible"): the case not closed and the type's documents open
-(`doc_type_open`); `can_grant` adds room left under the cap. The web draws a slot's grant row only where
+show the row "only where action is possible"): the slot's request code one the POST takes (TD-1315 review H1:
+`document_replace.request_code_ok`, the one rule both ask), the case not closed and the type's documents open
+(`doc_type_open`); `can_grant` adds room left under the cap. Each slot also serves `prompt`, a request
+slot's own officer words. The web draws a slot's grant row only where
 `grant_open` is true and never derives the stage; the POST keeps every refusal above, in the same order, as
 the backstop.
 """
@@ -50,11 +52,13 @@ def _limits():
 
 
 def _with_can_grant(app, slots):
-    """Each slot plus `grant_open` and `can_grant`. `grant_open`: the POST's own 409 rules would let a grant in
-    now (the case not closed, `review_writes_closed`, asked once; the type's documents open, `doc_type_open`,
-    with the lock (`querying_locked`) worked out once and handed to it). `can_grant`: that, and room left under the cap (`GRANT_MAX_TOTAL`
-    less the slot's `granted`). The web draws no row where `grant_open` is false, and the "none left" line
-    where it is true but `can_grant` is not."""
+    """Each slot plus `grant_open` and `can_grant`. `grant_open`: the POST's own rules would let a grant in
+    now: the slot's request code passes the POST's `bad_slot` check (`slot_overview` serves that half, from
+    `document_replace.request_code_ok`, the rule the POST asks), the case is not closed
+    (`review_writes_closed`, asked once) and the type's documents are open (`doc_type_open`, with the lock
+    (`querying_locked`) worked out once and handed to it). `can_grant`: that, and room left under the cap
+    (`GRANT_MAX_TOTAL` less the slot's `granted`). The web draws no row where `grant_open` is false, and the
+    "none left" line where it is true but `can_grant` is not."""
     closed = review_writes_closed(app)
     locked = not closed and querying_locked(app)
     open_types = {}
@@ -62,8 +66,8 @@ def _with_can_grant(app, slots):
         dt = slot['doc_type']
         if dt not in open_types:
             open_types[dt] = not closed and doc_type_open(app, dt, locked=locked)
-        slot['grant_open'] = open_types[dt]
-        slot['can_grant'] = open_types[dt] and slot['granted'] < document_replace.GRANT_MAX_TOTAL
+        slot['grant_open'] = bool(slot['grant_open']) and open_types[dt]
+        slot['can_grant'] = slot['grant_open'] and slot['granted'] < document_replace.GRANT_MAX_TOTAL
     return slots
 
 

@@ -21,6 +21,9 @@ export interface UploadSlot {
   /** `grant_open` and room left under the cap. */
   can_grant: boolean
   grants: UploadGrantLine[]
+  /** A request slot's own officer words ('' for any other slot): served, because an accepted request leaves the
+   *  case detail's `resolution_items` (TD-1315 review M1). Optional: a server image older than this serves none. */
+  prompt?: string
 }
 
 export interface AllowMoreSlots { grant_max_each: number; grant_max_total: number; slots: UploadSlot[] }
