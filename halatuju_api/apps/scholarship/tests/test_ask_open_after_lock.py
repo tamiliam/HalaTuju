@@ -6,6 +6,7 @@ person too, and that check is the one that holds. `lock.open_asks` serves the sa
 """
 from unittest.mock import patch
 
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -226,8 +227,19 @@ class TestEmbargoedDecline(AskOpenAfterLockBase):
         self.assertLocked(self._record(client, app, 'salary_slip', 'mother'))
         self.assertLocked(client.delete(f'{DOCS}{old.id}/'))
         self.assertEqual(self._record(client, app, 'salary_slip', 'father', 'officer_1').status_code, 201)
+        self.assertEqual(len(mail.outbox), 0)
         app.refresh_from_db()
         self.assertEqual((app.status, app.pending_rejection_category), ('rejected', 'pre_interview'))
+
+    def test_a_held_decline_from_shortlisted_opens_nothing(self):
+        """No ask is shown before Submit, so a decline held from shortlisted opens no paper
+        (`open_asks.HELD_DECLINE_FROM` leaves shortlisted out)."""
+        app, client = self._case('shortlisted')
+        self._ask(app, 'salary_slip', 'father')
+        ScholarshipApplication.objects.filter(pk=app.pk).update(
+            status='rejected', pre_decline_status='shortlisted', pending_rejection_category='pre_interview')
+        app.refresh_from_db()
+        self.assertEqual(open_asks(app), [])
 
     def test_once_the_decline_email_has_gone_the_ask_opens_nothing(self):
         app, client = self._case('profile_complete')
