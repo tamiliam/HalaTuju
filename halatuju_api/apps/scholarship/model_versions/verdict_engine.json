@@ -260,5 +260,10 @@
     "digest": "8719ac7c38f7aa0173e2d852034b1cb906c8f1dfdcce73d61116bfaf76bf05c0",
     "note": "TD-1044 part B (part 1.9). The SPM results slip and STPM result IC chip now reads the IC number printed on the slip, but only from a read stamped by the slip IC reader (slip_ic 1.0.0, from TD-1044 part A). Labelled source (parser or label): same digits as her IC = green; two or more digits different = red. Source only (the one IC-like number on the page): same = green, any difference = grey. Exactly one digit different = grey on any source (a misread of ours must not punish her). Unstamped reads (all stored reads before part A), a stamped read with no IC, or no IC on her profile stay grey slip_ic_not_captured as before, so the IC weight still moves to Name. Matric, Asasi and Diploma rows are unchanged (not_read). Band effect: IC green + Name red on the slip = 3 Probable instead of 6 Can't verify; IC green + Name amber = 1 Certain; wrong IC red + red Name = 6. Re-recorded at the merge of main 090620fbc (2026-12-16, same version, never live): it sits on 2026-12-16.1 (TD-1089, offer_wing.py joins the files); no TD-1044 rule moved.",
     "also_ok": []
+  },
+  "2026-12-16.3": {
+    "digest": "5cd8eccac6a95d787e62883dca838eeed834ef247673e529c91d97e220444192",
+    "note": "Audit 14 part 2.5 (TD-1080). An EPF average that does not fit the statement's last month gives no salary figure (income_engine.salary_figures.epf_average_fits, checked in _epf_monthly_salary and in the Gemini contribution fallback): the amount reads as cannot be read, never a guessed figure. Unfit: one month counted but the average is not that month; months that cannot hold the last month; a positive average over months 0; a last month of RM0.00 under a positive average; an average over 3x or under 1/5 of the last month. No last month: not refused on that ground alone. Normal statements give the same figure as before. Stricter effect: a stored read with such an average (old-parser or legacy reads, or an AI read whose figures do not fit) now gives no EPF income instead of a figure.",
+    "also_ok": []
   }
 }

@@ -19,6 +19,8 @@ The rules, each tested in ``tests/test_epf_contribution_fallback.py``:
   ``zero``; the deterministic name, NRIC, employer number, balance and address always stand.
 * Gemini failing (an error, or its own ``unknown``) leaves the deterministic reading exactly as it
   was — no figure, still ``unknown``, still ``capture='deterministic'``.
+* Audit 14 part 2.5 (TD-1080): so do Gemini figures whose average does not fit the last month
+  (`income_engine.salary_figures.epf_average_fits`): no figure is guessed in their place.
 * When Gemini's figures do land, ``capture`` is ``'mixed'`` (TD-320, 2026-10-03; ``'ai'`` from
   2026-10-01 until then): the identity fields were read exactly and the figures that decide the
   salary estimate came from the model, and the officer's capture chip ("Exact + AI") says both.
@@ -55,6 +57,9 @@ def deterministic_or_epf_fallback(doc_type: str, parsed: dict, ocr_text: str, ex
             return ex
         taken = {k: str(got[k]).strip() for k in CONTRIBUTION_FIELDS
                  if str(got.get(k) or '').strip()}
+        from .income_engine.salary_figures import epf_average_fits   # lazy: income_engine is heavy
+        if not epf_average_fits({**parsed, **taken}):
+            return ex   # audit 14 part 2.5: an average that does not fit its last month is no reading
     except Exception:   # a fallback must never cost the reading it falls back from
         return ex
     return {'fields': {**parsed, **taken}, 'warnings': list((ai or {}).get('warnings') or []),

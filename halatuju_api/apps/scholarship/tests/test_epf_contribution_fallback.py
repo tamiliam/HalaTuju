@@ -136,3 +136,28 @@ class TestTheHelperAlone(TestCase):
         self.assertEqual(ex['fields']['name'], 'A')
         self.assertEqual(ex['fields']['address'], 'X')
         self.assertEqual(set(ex['fields']) - set(parsed), set(CONTRIBUTION_FIELDS) - {'contribution_status'})
+
+
+#: Audit 14 part 2.5: an invented AI read whose average does not fit its last month (the totals of
+#: many months over a count of 1).
+GEMINI_UNFIT = {'fields': {
+    'contribution_status': 'has', 'monthly_contribution': 'RM400.00', 'months_counted': '1',
+    'employer_contribution_total': 'RM2600.00', 'employee_contribution_total': 'RM2200.00'},
+    'warnings': [], 'error': ''}
+
+
+class TestAnAverageThatDoesNotFitIsNotTaken(TestCase):
+    """Audit 14 part 2.5 (TD-1080): Gemini's figures land only when their average fits the last month."""
+
+    def test_unfit_figures_leave_the_deterministic_reading(self):
+        parsed = {'contribution_status': 'unknown', 'name': 'A', 'monthly_contribution': ''}
+        ex = deterministic_or_epf_fallback('epf', parsed, 't', lambda *a: GEMINI_UNFIT)
+        self.assertEqual(ex['fields'], parsed)
+        self.assertEqual(ex['capture'], 'deterministic')
+        self.assertIsNone(_epf_monthly_salary(ex['fields']))
+
+    def test_fitting_figures_still_land(self):
+        parsed = {'contribution_status': 'unknown', 'name': 'A'}
+        ex = deterministic_or_epf_fallback('epf', parsed, 't', lambda *a: GEMINI_READ)
+        self.assertEqual(ex['capture'], 'mixed')
+        self.assertEqual(_epf_monthly_salary(ex['fields']), 2000.0)

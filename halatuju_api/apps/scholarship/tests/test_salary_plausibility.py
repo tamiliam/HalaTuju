@@ -11,8 +11,10 @@ from django.test import SimpleTestCase
 from apps.scholarship.income_engine import earner_monthly_income
 from apps.scholarship.income_engine import (_member_has_epf_value, member_income_evidenced,
                                             slip_epf_divergence)
-from apps.scholarship.income_engine.salary_figures import (_SLIP_MONTHLY_MAX, _SLIP_MONTHLY_MIN,
-                                                           _epf_monthly_salary,
+from apps.scholarship.income_engine.salary_figures import (_EPF_AVG_OVER_LAST_MAX,
+                                                           _EPF_AVG_UNDER_LAST_MIN,
+                                                           _SLIP_MONTHLY_MAX, _SLIP_MONTHLY_MIN,
+                                                           _epf_monthly_salary, epf_average_fits,
                                                            _salary_monthly_amount, epf_band_salary,
                                                            epf_figure_refused, slip_figure_refused)
 from apps.scholarship.income_shown import income_shown
@@ -178,3 +180,112 @@ class TheRefusalIsServedToTheOfficerOnly(hom.IncomeHomesBase):
                 self.assertNotIn('figure_refused', officer['income_proof_check'])
         ic = app.documents.filter(doc_type='parent_ic').first()
         self.assertIsNone(AdminApplicantDocumentSerializer(ic).data['figure_refused'])
+
+
+# ── Audit 14 part 2.5 (TD-1080): an EPF average that does not fit the last month is not counted ──
+# Invented figures only. Keys as the readers store them: the split totals (AI reads, parser 1.x),
+# or the old average field beside months_counted; monthly_contribution holds the last month.
+
+def _old(avg, months, last=''):
+    return {'avg_monthly_contribution': avg, 'months_counted': months, 'monthly_contribution': last}
+
+
+def _split(er, ee, months, last=''):
+    return {'employer_contribution_total': er, 'employee_contribution_total': ee,
+            'months_counted': months, 'monthly_contribution': last}
+
+
+#: The wrong-average shapes: each is "cannot read the amount" (None), never a guessed amount.
+EPF_UNFIT = {
+    'a year total in the average field': _old('RM4,800.00', '12', 'RM400.00'),
+    'one month counted, its average is not that month': _split('RM520.00', 'RM440.00', '1', 'RM480.00'),
+    'split totals of many months, no month count': _split('RM2,600.00', 'RM2,200.00', '', 'RM400.00'),
+    'the months cannot hold the last month': _old('RM100.00', '2', 'RM400.00'),
+    'average over three times the last month': _split('RM4,550.00', 'RM3,850.00', '6', 'RM400.00'),
+    'average under a fifth of the last month': _old('RM60.00', '12', 'RM400.00'),
+    'a last month of nothing under a positive average': _old('RM400.00', '5', 'RM0.00'),
+    'a positive average over no month': _old('RM400.00', '0'),
+    'one share alone, six times the last month': {'employee_contribution_total': 'RM1,320.00',
+                                                   'months_counted': '1', 'monthly_contribution': 'RM480.00'},
+}
+#: Normal statements: each keeps the figure it had before part 2.5.
+EPF_FITS = {
+    'an AI read of six months': (_split('RM1560.00', 'RM1320.00', '6', 'RM480.00'), 2000.0),
+    'a parser read of five months': (_old('RM434.00', '5', 'RM434.00'), 1808.33),
+    "case 1085's shape (average 1.85 x the last month, 4 months)": (_old('RM740.00', '4', 'RM400.00'), 3083.33),
+    'a last month carrying a 3-month bonus': (_old('RM500.00', '12', 'RM1,600.00'), 2083.33),
+    'a last month that is half a month': (_old('RM400.00', '12', 'RM200.00'), 1666.67),
+    'an AI read giving the member share as the last month': (
+        _split('RM1560.00', 'RM1320.00', '6', 'RM220.00'), 2000.0),
+    'no last month to compare': (_old('RM900.00', '6'), 3750.0),
+    'exactly three times the last month': (_old('RM1,200.00', '6', 'RM400.00'), 5000.0),
+    'exactly a fifth of the last month': (_old('RM80.00', '12', 'RM400.00'), 333.33),
+}
+
+
+class EpfAverageFitTest(SimpleTestCase):
+
+    def test_each_wrong_average_is_cannot_read_the_amount(self):
+        for shape, fields in EPF_UNFIT.items():
+            with self.subTest(shape=shape):
+                self.assertFalse(epf_average_fits(fields))
+                self.assertIsNone(_epf_monthly_salary(fields))
+                self.assertIsNone(epf_band_salary(fields))
+                # "Cannot read", not "read but too small to be a wage" (TD-323's words).
+                self.assertFalse(epf_figure_refused(fields))
+
+    def test_normal_statements_keep_their_figure(self):
+        for shape, (fields, salary) in EPF_FITS.items():
+            with self.subTest(shape=shape):
+                self.assertTrue(epf_average_fits(fields))
+                self.assertEqual(_epf_monthly_salary(fields), salary)
+
+    def test_just_past_each_limit_is_refused(self):
+        self.assertIsNone(_epf_monthly_salary(_old('RM1,204.00', '6', 'RM400.00')))    # 3.01 x
+        self.assertIsNone(_epf_monthly_salary(_old('RM79.00', '12', 'RM400.00')))      # under 1/5
+        self.assertEqual((_EPF_AVG_OVER_LAST_MAX, _EPF_AVG_UNDER_LAST_MIN), (3.0, 0.2))
+
+    def test_case_1010s_shape_a_genuine_zero_is_unchanged(self):
+        # Average RM0.00 over months "0", no last month, status zero: no figure before, none after.
+        fields = {**_old('RM0.00', '0'), 'contribution_status': 'zero'}
+        self.assertTrue(epf_average_fits(fields))
+        self.assertIsNone(_epf_monthly_salary(fields))
+
+    def test_no_employer_is_still_a_fact(self):
+        fields = {**EPF_UNFIT['a year total in the average field'], 'employer_number': '000000000'}
+        self.assertEqual(_epf_monthly_salary(fields), 0.0)
+
+    def test_blank_and_garbled_fields_never_crash(self):
+        for fields in ({}, _old('', ''), _old('RM400.00', 'x'), _old('abc', '0', 'RM-'),
+                       _split('', '', '0', ''), {'monthly_contribution': 'RM400.00'}):
+            with self.subTest(fields=fields):
+                self.assertIsInstance(epf_average_fits(fields), bool)
+                _epf_monthly_salary(fields)
+
+
+class EpfAverageFitInTheEngine(hom.IncomeHomesBase):
+    """The engine, the evidence home and the officer's words on a stored read of each kind."""
+
+    UNFIT = EPF_UNFIT['one month counted, its average is not that month']
+    FITS = EPF_FITS['an AI read of six months'][0]
+
+    def _with_epf(self, fields):
+        app = self._app(route='salary', members=('father',))
+        self._ic(app)
+        hom._doc(app, 'epf', 'father', fields=fields)
+        return app
+
+    def test_an_unfit_average_leaves_no_readable_income(self):
+        from apps.scholarship.income_paper_words import amount_read_on
+        app = self._with_epf(self.UNFIT)
+        self.assertEqual(earner_monthly_income(app, 'father'), (None, 'unknown'))
+        self.assertFalse(member_income_evidenced(app, 'father'))
+        self.assertFalse(_member_has_epf_value(app, 'father'))
+        self.assertFalse(income_shown(app, 'father').shown)
+        self.assertEqual(amount_read_on(app, 'father', 'epf'), '')    # cannot be read, not "no monthly income"
+
+    def test_a_normal_statement_is_unchanged(self):
+        app = self._with_epf(self.FITS)
+        self.assertEqual(earner_monthly_income(app, 'father'), (2000.0, 'epf_estimate'))
+        self.assertTrue(member_income_evidenced(app, 'father'))
+        self.assertTrue(income_shown(app, 'father').shown)

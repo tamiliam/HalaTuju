@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Audit fix part 2.5 (2026-12-16, branch fix/audit-s2-epf-average, not live; api)
+
+- TD-1080 (case 95's question): an EPF average that does not fit the statement's last month gives no salary figure ("cannot read the amount"), never a guessed one. New `income_engine.salary_figures.epf_average_fits`, checked in `_epf_monthly_salary` (so stored reads are judged too) and in the Gemini contribution fallback (unfit figures are not taken). Unfit: one month counted but the average is not that month; the months cannot hold the last month; a positive average over months "0"; a last month of RM0.00 under a positive average; average over 3x or under 1/5 of the last month (3x lets a part-month last month, a lower-paid job or a member-share last month through; 1/5 lets a 3-month bonus last month through). No last month: not refused on that ground alone. Normal statements give the same figure as before. Case 95 stays as it is (its mother's statement fits; its father's gave no figure before either). No pension code touched. Verdict engine 2026-12-16.2 to 2026-12-16.3; EPF parser unchanged (comment only). Tests: `test_salary_plausibility.py`, `test_epf_contribution_fallback.py`.
+
 ### Audit fix part 2.8 (2026-12-16, branch fix/audit-s2-submit-reason, not live; web)
 
 - TD-1041: a refused Submit now says why. The server already sends `code` in the body (`round_finished`, `incomplete_profile`); the web reads it from `bodyCode` through the new `src/lib/confirmRefusal.ts` and shows `scholarship.nextSteps.confirmRoundFinished` or `confirmIncomplete`; any other failure keeps the general `confirmError`. No API change. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
