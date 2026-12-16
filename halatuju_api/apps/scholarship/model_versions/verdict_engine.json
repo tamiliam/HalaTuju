@@ -259,6 +259,11 @@
   "2026-12-16.2": {
     "digest": "8719ac7c38f7aa0173e2d852034b1cb906c8f1dfdcce73d61116bfaf76bf05c0",
     "note": "TD-1044 part B (part 1.9). The SPM results slip and STPM result IC chip now reads the IC number printed on the slip, but only from a read stamped by the slip IC reader (slip_ic 1.0.0, from TD-1044 part A). Labelled source (parser or label): same digits as her IC = green; two or more digits different = red. Source only (the one IC-like number on the page): same = green, any difference = grey. Exactly one digit different = grey on any source (a misread of ours must not punish her). Unstamped reads (all stored reads before part A), a stamped read with no IC, or no IC on her profile stay grey slip_ic_not_captured as before, so the IC weight still moves to Name. Matric, Asasi and Diploma rows are unchanged (not_read). Band effect: IC green + Name red on the slip = 3 Probable instead of 6 Can't verify; IC green + Name amber = 1 Certain; wrong IC red + red Name = 6. Re-recorded at the merge of main 090620fbc (2026-12-16, same version, never live): it sits on 2026-12-16.1 (TD-1089, offer_wing.py joins the files); no TD-1044 rule moved.",
-    "also_ok": []
+    "also_ok": [
+      {
+        "digest": "f63981bb9f210dd38b24ed4544f260d95b7d30931ff8d8ca5fa41ff8358ba0f3",
+        "note": "TD-1174 prep (2026-12-16): the green Type row helper moved unchanged from card_chips_income._genuine_type_rows to doc_chips_income.genuine_type_rows (card_chips_income was at its 600-line limit). A moved helper; no answer changes."
+      }
+    ]
   }
 }

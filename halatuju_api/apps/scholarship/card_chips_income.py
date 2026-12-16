@@ -191,17 +191,6 @@ def _shown_entries(routes) -> list:
     return list(chosen['entries']) + [e for r in others for e in scored_entries(r)]
 
 
-def _genuine_type_rows(payload, rows) -> list:
-    """The green Type chip (key document: Type is considered and shown on every income document). The row
-    functions leave it out when the document is genuine, because it costs 0. Added only when the served
-    genuineness verdict says so; no verdict at all adds nothing."""
-    from .genuineness.bands import stored_status
-    status = stored_status(payload)
-    if status not in ('genuine', 'likely_genuine') or any(r[0] == 'type' for r in rows):
-        return []
-    return [('type', 'verified', status, False)]
-
-
 def served_income_chips(doc, serializer) -> dict | None:
     """The v1.2 chips (key document, "Income") of ONE income document, in ``served_card_chips``'s shape, from
     the same row functions ``income_card_input`` reads (request #90 P2f2e). A birth certificate carries one
@@ -245,7 +234,7 @@ def served_income_chips(doc, serializer) -> dict | None:
             return None
         rows = doc_chips_relationship.v11_guardianship_rows(p, c)
     if not (track == 'income_proof' and any(r[0] == 'type' for r in _income_proof_rows(doc, p))):
-        rows = list(rows) + _genuine_type_rows(p, rows)     # never a green Type the score counts against it
+        rows = list(rows) + doc_chips_income.genuine_type_rows(p, rows)     # never a green Type the score counts against it
     out = []
     for r in rows:
         reason = r[2] if len(r) > 2 and isinstance(r[2], str) else ''

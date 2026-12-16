@@ -403,3 +403,15 @@ def v11_within_limit(items, limit):
     return row('verified', 'ok')
 
 
+
+
+def genuine_type_rows(payload, rows) -> list:
+    """The green Type chip (key document: Type is considered and shown on every income document). The row
+    functions leave it out when the document is genuine, because it costs 0. Added only when the served
+    genuineness verdict says so; no verdict at all adds nothing. Moved here from ``card_chips_income`` (its
+    600-line limit, TD-1174), unchanged."""
+    from .genuineness.bands import stored_status
+    status = stored_status(payload)
+    if status not in ('genuine', 'likely_genuine') or any(r[0] == 'type' for r in rows):
+        return []
+    return [('type', 'verified', status, False)]
