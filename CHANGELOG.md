@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 31 (2026-12-16, branch td/batch-31, not live)
 
 - refactor: TD-1042 part a (batch 31) deleted three dead income gate helpers: `member_approval_state` (income_declaration.py), `str_recipient_ic_needed` and `STR_NEEDS_RECIPIENT_IC` (income_str_ownership.py); the one test assert on the first is dropped. New `test_td1042a_dead_helpers_gone.py`. TD-1042 stays open (part b).
+- refactor: TD-1042 part b and the evidence.py half of TD-1040 (batch 31) deleted the dead `income_established` (income_engine/evidence.py and its package re-export); its tests now ask the two live halves (`salary_income_satisfied`, `household_str_status`); stale "Callers today" and "un-submits a cohort" notes in evidence.py and the `member_approval_state` mention in income_declaration.py rewritten. Verdict digest: an `also_ok` entry under 2026-12-16.4, no version bump, a34 golden verdicts unchanged. New `test_td1042b_income_established_gone.py`. TD-1042 fixed; TD-1040 part done (the completeness.py half stays for the owner).
 - fix: TD-1111 (batch 31) the consent gate code walk's three refusal messages now say what is wrong and that a rename fixes the comprehension one. Test `test_td1111_the_refusals_say_what_is_wrong_and_what_fixes_it`.
 
 ### Batch 30 (2026-12-16, branch td/batch-30, not live)

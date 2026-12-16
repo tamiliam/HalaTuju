@@ -76,7 +76,8 @@ class TestMemberClusterComplete(_Base):
         # is still nothing to satisfy.
         app = self._app('d', income_route='str', income_earner='mother')
         self.assertFalse(income_engine.salary_income_satisfied(app))
-        self.assertFalse(income_engine.income_established(app))
+        # TD-1042: was `income_established` (the line above OR the STR half); the STR half, live:
+        self.assertEqual(income_engine.household_str_status(app), (None, None))
 
 
 class TestEitherRouteSatisfies(_Base):
@@ -115,7 +116,7 @@ class TestEitherRouteSatisfies(_Base):
         ic, proof = self._clean_checks()
         with ic, proof:
             self.assertTrue(income_engine.salary_income_satisfied(app))
-            self.assertTrue(income_engine.income_established(app))
+            # TD-1042: `income_established` (deleted) was True whenever the line above is.
 
 
 MOTHER, MOTHER_NRIC = 'KAMALA A/P SUPPIAH', '000101-14-2222'

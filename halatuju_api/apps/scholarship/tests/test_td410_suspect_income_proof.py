@@ -123,13 +123,16 @@ class TheGate(_Case):
 
     def test_a_payslip_flagged_as_possibly_fake_does_not_clear_the_salary_route(self):
         """It is not verified income, but since #90 Sprint 3 it no longer stops her (see CHANGED below)."""
-        from apps.scholarship.income_engine import income_established, member_income_evidenced
+        from apps.scholarship.income_engine import (household_str_status, member_income_evidenced,
+                                                    salary_income_satisfied)
         app = self._app(stage='shortlisted')
         self._father_ic(app)
         self._slip(app, 'suspect', FAKE)
         clean_card_documents(app)
         self.assertIs(member_income_evidenced(app, 'father'), False)
-        self.assertIs(income_established(app), False)
+        # TD-1042: the deleted `income_established` was these two live halves, OR-ed.
+        self.assertIs(salary_income_satisfied(app), False)
+        self.assertEqual(household_str_status(app), (None, None))
         from apps.scholarship.verdict_engine import build_verdict
         income = next(f for f in build_verdict(app) if f['fact'] == 'income')
         # CHANGED: the old gate stopped her (income_evidence_missing:father). The card marks a flagged payslip amber

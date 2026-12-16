@@ -1,6 +1,6 @@
 """Whether the household has proved its income: `has_valid_str`, `household_str_status`,
 `str_not_breached`, `member_income_evidenced`, `salary_income_satisfied`,
-`income_established`, and the declared amount beside them.
+and the declared amount beside them.
 
 ⛔ ELIGIBILITY. Every verdict the income rule reaches passes through this module. It was
 moved byte-identically at code health H16 and NOT touched; the owner rulings behind it are
@@ -17,6 +17,8 @@ And on 2026-10-27 (TD-410, owner option A) an income proof flagged as possibly F
 income (`income_shown.proof_flagged`); an informal payslip still does, and EPF waits on TD-411.
 And on 2026-12-16 (TD-1174 b, owner ruling "pc1") a retired or unable member's no-employer EPF no
 longer shows his income (`_member_has_epf_value`, `family_earners.pension_epf_skipped`).
+And on 2026-12-16 (TD-1042 part b) `income_established`, which nothing but tests called any more,
+was deleted; no other answer moved.
 """
 from __future__ import annotations
 
@@ -236,8 +238,10 @@ def any_member_income_evidenced(application) -> bool:
     2026-09-07: she was the ONLY submitted application lacking all three legacy proof types).
 
     ⚠ THIS IS AN OR-ARM, NEVER A REPLACEMENT — see the call site. Every document set the frozen
-    rule accepted must keep passing, or a fix for one stuck student un-submits a cohort. Widening
-    here can only ever UNBLOCK; it can never newly block.
+    rule accepted must keep passing, or a fix for one stuck student makes a cohort of already
+    submitted applications read as incomplete. (Until 13 Dec 2026 such a fail also took the student's
+    submission away; nothing moves a submitted student back any more, `test_no_send_back_to_shortlisted`.)
+    Widening here can only ever UNBLOCK; it can never newly block.
 
     ⚠ AND IT MUST NOT BECOME ``member_cluster_complete``. That predicate also demands the earner's
     IC read cleanly AND link to the student (for a mother, through the birth certificate). Applicant
@@ -328,9 +332,11 @@ def salary_income_satisfied(application, *, str_must_match=False):
     salary cluster and let her submit, while `verdict_engine._verdict_income` filed her declared-but-
     absent STR as a hard gap and painted the same household RED. The verdict now calls this
     predicate too (str-proof-spec.md §6 rule 2, the ABSENT-STR case), so **widening it MOVES A
-    BAND** — measure the blast radius on production before you touch it. Callers today:
-    only `income_established`. The old gate and the old band were the others; #90 Sprint 3 moved both to the
-    Income card (`income_gate`, `card_chips_income`).
+    BAND** — measure the blast radius on production before you touch it. Callers today (2026-12-16):
+    only `verdict_engine._verdict_income`, at that absent-STR fall-through. The old gate, the old band
+    and `income_established` were the others; #90 Sprint 3 moved the gate and the band to the Income card
+    (`income_gate`, `card_chips_income`), and `income_established`, left with no caller, was deleted
+    (TD-1042 part b).
 
     ``str_must_match`` (TD-402, 2026-10-25; owner rule with TD-394 — a money gate never passes on a
     document nobody has matched) is the SUBMISSION GATE's form of this question, and only the gate
@@ -343,25 +349,6 @@ def salary_income_satisfied(application, *, str_must_match=False):
     return any(member_cluster_complete(application, m)
                and (not str_must_match or cluster_income_matched(application, m))
                for m in effective_working_members(application, any_route=True))
-
-
-def income_established(application):
-    """True when the household's income is ALREADY established by a clean, dispositive document, on
-    EITHER route: a complete salary cluster (`salary_income_satisfied`) OR a valid household STR
-    (`household_str_status` — the government's means-test, matched to a parent/guardian). Owner
-    2026-07-08: in either case an EXTRANEOUS or misread income document must NOT hard-block
-    submission — it becomes a soft Check-2 follow-up. This is the route-agnostic form of "one clean
-    cluster is enough"; it also covers the STR twin where the OTHER parent's IC is cross-checked
-    against a single-recipient STR and 'mismatches' meaninglessly (a valid father's STR + an
-    extraneous mother IC, #28).
-
-    Genuinely route-agnostic since 2026-07-22: `salary_income_satisfied` no longer returns False
-    off the declared salary route, so a FAILED STR plus a complete salary cluster now establishes
-    income (#116) — which is what this docstring promised all along."""
-    if salary_income_satisfied(application):
-        return True
-    grade, _member = household_str_status(application)
-    return grade is not None
 
 
 def declared_amount(application, member):

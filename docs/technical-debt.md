@@ -678,9 +678,9 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1037** - "Try again later" stays on the sign step after the 72 hours of second reads end - low
 - **TD-1038** - `pathway_offer_not_official_stpm` is missing from `CARD_BLOCK_CODES` in `blockers.ts` - low
 - **TD-1039** - A guardianship letter for another child shows the officer `father_patronymic_mismatch` - low
-- **TD-1040** - Comments in `completeness.py` and `income_engine/evidence.py` still speak of un-submitting - low
+- **TD-1040** - Comments in `completeness.py` and `income_engine/evidence.py` still speak of un-submitting - low (part done 2026-12-16)
 - **TD-1041** - A card that turns red after she signs stops Submit, but the signed page does not name the card - medium
-- **TD-1042** - Old income gate helpers are used by tests only - low
+- ~~**TD-1042**~~ - Old income gate helpers are used by tests only - low - **FIXED (2026-12-16)**
 - **TD-1043** - A stranger's IC beside the real parent's own payslip stays Probable - low
 - ~~**TD-1044**~~ - The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium - **FIXED (2026-12-16)**
 - **TD-1046** - The father_patronymic_mismatch verdict item still blames the IC when the parent's own birth certificate caused the mismatch - low
@@ -12013,19 +12013,23 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-guardian-letter-other-ward.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).**
 
-### [TD-1040] Comments in `completeness.py` and `income_engine/evidence.py` still speak of un-submitting - low
+### [TD-1040] Comments in `completeness.py` and `income_engine/evidence.py` still speak of un-submitting - low - PART DONE 2026-12-16 (the evidence.py half fixed; the completeness.py half stays for the owner)
 
 (Was TD-NEW-stale-unsubmit-comments.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** Both files are locked or digest-pinned, so the words wait for the next real change.
+
+    Part done 2026-12-16 (batch 31, branch td/batch-31, not live; with TD-1042 part b): in `income_engine/evidence.py` the `any_member_income_evidenced` note no longer says a fix "un-submits a cohort"; it says a fail would make already submitted applications read as incomplete, and that nothing moves a submitted student back since 13 Dec 2026 (`test_no_send_back_to_shortlisted`). The verdict digest moved, so `verdict_engine.json` has an `also_ok` entry under 2026-12-16.4 (no version bump; answers unchanged, a34 golden verdicts pass). Still open: the `completeness.py` half (module docstring line 4 and the comments at lines 81, 96 and 107). That file is byte-locked (`TestCompletenessUntouched`), so it stays for the owner.
 
 ### [TD-1041] A card that turns red after she signs stops Submit, but the signed page does not name the card - medium
 
 (Was TD-NEW-signed-then-red-card-not-named.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** Submit answers 400 `incomplete_profile`.
 
-### [TD-1042] Old income gate helpers are used by tests only - low
+### [TD-1042] Old income gate helpers are used by tests only - low - FIXED (2026-12-16)
 
 (Was TD-NEW-income-gate-second-layer-orphans.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** `salary_income_satisfied`, `income_established`, `member_approval_state`, `str_recipient_is_stranger`, `str_recipient_ic_needed` and their codes.
 
     Part a done 2026-12-16 (batch 31, branch td/batch-31, not live): deleted `member_approval_state` (`income_declaration.py`, was about line 503; its one caller was the assert at `test_deferred_holds.py` line 121, dropped) and `str_recipient_ic_needed` with `STR_NEEDS_RECIPIENT_IC` (`income_str_ownership.py`, was lines 174-182; the string `str_needs_recipient_ic` is still used by Check 2 and left alone). Test: `test_td1042a_dead_helpers_gone.py`. Part b (`str_recipient_is_stranger`, `salary_income_satisfied`, `income_established` and the rest) is still open.
+
+    Part b done 2026-12-16 (batch 31, branch td/batch-31, not live): deleted `income_established` (`income_engine/evidence.py`, was about line 348) and its re-export (`income_engine/__init__.py` line 90). A grep over `halatuju_api` and `halatuju-web/src` found no caller outside tests. Its tests now ask the two live halves it OR-ed (`salary_income_satisfied`, `household_str_status`): `test_one_clean_cluster.py`, `test_td410_suspect_income_proof.py` and `test_ocr15_partb_marker_place.py` (helper `_established`); in `test_one_clean_cluster.py` one assert that only followed from the line above it is dropped. The stale "Callers today: only `income_established`" docstring now names `verdict_engine._verdict_income`. `salary_income_satisfied` is live (`verdict_engine.py` line 437), so it is not an orphan and stays. `str_recipient_is_stranger` was left alone in this batch by the lead's scope. The verdict digest moved: an `also_ok` entry under 2026-12-16.4 in `verdict_engine.json` (no version bump); the a34 golden verdicts and `test_verdict_engine` pass unchanged. Test: `test_td1042b_income_established_gone.py`.
 
 ### [TD-1043] A stranger's IC beside the real parent's own payslip stays Probable - low
 

@@ -209,7 +209,8 @@ class _ReviewFixtures:
             'salary_satisfied': income_engine.salary_income_satisfied(app),
             'salary_satisfied_str_must_match': income_engine.salary_income_satisfied(
                 app, str_must_match=True),
-            'established': income_engine.income_established(app),
+            # TD-1042: was `income_established` (salary_satisfied above, OR the STR half below); deleted.
+            'household_str': income_engine.household_str_status(app),
             'father_cluster': income_engine.member_cluster_complete(app, 'father'),
             'tickets': sorted(c for c, i in _ticketable_unresolved(app).items() if not i.get(CARD_ONLY)),
             'advice': [income_engine.income_cluster_advice(app, m) for m in ('father', 'mother')],
@@ -231,6 +232,11 @@ class TestReviewFixGatesAsToday(_ReviewFixtures, TestCase):
         app.refresh_from_db()
         return route, app.income_route, list(app.income_working_members or [])
 
+    @staticmethod
+    def _established(side):
+        """What the deleted `income_established` answered (TD-1042), off its two live halves."""
+        return side['salary_satisfied'] or side['household_str'][0] is not None
+
     def _assert_reviewer_side(self, today, now, band):
         self.assertEqual((today['status'], now['status']), (band, band))
         self.assertIn('relationship_confirmed', [i['code'] for i in today['evidence']])
@@ -244,7 +250,7 @@ class TestReviewFixGatesAsToday(_ReviewFixtures, TestCase):
         today, now = self._scenario_1('1t', _FATHER_CARD), self._scenario_1('1n', _BROTHER_CARD)
         self.assertEqual(self._student_side(now), self._student_side(today))
         self.assertEqual(self._student_side(now)['gate'], [])
-        self.assertTrue(self._student_side(now)['established'])
+        self.assertTrue(self._established(self._student_side(now)))
         self.assertEqual(self._route_switch(now), self._route_switch(today))
         self.assertEqual(self._route_switch(now), ('salary', 'salary', ['father']))
 
@@ -298,7 +304,7 @@ class TestReviewFixGatesAsToday(_ReviewFixtures, TestCase):
         today, now = self._scenario_2('2t', _FATHER_CARD), self._scenario_2('2n', _BROTHER_CARD)
         self.assertEqual(self._student_side(now), self._student_side(today))
         self.assertEqual(self._student_side(now)['gate'], [])
-        self.assertTrue(self._student_side(now)['established'])
+        self.assertTrue(self._established(self._student_side(now)))
         self.assertEqual(self._route_switch(now), self._route_switch(today))
         self.assertEqual(self._route_switch(now)[:2], ('salary', 'salary'))
 

@@ -87,7 +87,7 @@ from .advice import income_cluster_advice, income_requirements, salary_member_bl
 from .evidence import (
     _member_has_epf_value, _salary_slip_not_wrongtype, any_member_income_evidenced,
     cluster_income_matched, declared_amount, has_income_support_doc, has_valid_str,
-    household_str_status, income_established, member_cluster_complete, member_income_evidenced,
+    household_str_status, member_cluster_complete, member_income_evidenced,
     salary_income_satisfied, str_confirmed_current, str_not_breached, str_recipient_matched,
     usable_salary_slip
 )

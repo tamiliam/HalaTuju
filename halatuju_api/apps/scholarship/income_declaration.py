@@ -30,8 +30,9 @@ read from before `has_signature` whose mark is a STAMP is unchecked too (2026-11
 signed was never asked — it neither passes nor is refused until it is re-read.
 
 One reader for every door: `income_shown.proof_flagged` (so the gate, the cluster, the verdict, Check 2 and
-TD-409's hold), the student's blocker (`member_approval_state`), the coach (`approval_coach`) and the
-officer's drawer reason (`missing_reason`).
+TD-409's hold), the coach (`approval_coach`) and the officer's drawer reason (`missing_reason`). (The
+student's old blocker helper, `member_approval_state`, had no caller after #90 Sprint 3 and was deleted,
+TD-1042 part a.)
 """
 import re
 from datetime import timedelta

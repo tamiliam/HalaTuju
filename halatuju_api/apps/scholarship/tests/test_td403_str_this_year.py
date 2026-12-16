@@ -2,7 +2,7 @@
 
 Before: a 2024 STR in the earner's own name, his card matching it, and nothing else passed the
 submission gate on both routes — `str_not_breached` counted `stale` as not breached, so the cluster
-completed, and the lenient `income_established` then skipped the cluster's reds although `stale` is
+completed, and the lenient `income_established` (deleted since, TD-1042) then skipped the cluster's reds although `stale` is
 in `STR_RED_STATES`. And an STR read as a LATER year (a live 2027 'semakan_status' page — almost
 certainly the family's 2027 APPLICATION status) read `current`, the strongest state there is.
 
