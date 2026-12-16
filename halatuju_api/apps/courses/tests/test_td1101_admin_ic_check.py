@@ -7,6 +7,9 @@ student age window is NOT applied, a number typed without dashes is accepted, an
 be changed to blank. Made-up numbers only (0000 serials); the ages are counted from the Malaysian
 date of the test run.
 """
+from datetime import date
+from unittest.mock import patch
+
 from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
@@ -81,6 +84,34 @@ class TestAdminIcCheck(TestCase):
         StudentProfile.objects.filter(pk=self.profile.pk).update(nric='051332-14-0000')
         self.profile.refresh_from_db()
         self.assertIsNone(self._nric_errors('051332-14-0000'))
+
+    def test_a_number_in_non_english_digits_is_refused(self):
+        """Batch 32 round 3: `\\d` also takes full-width and Arabic-Indic digits, which then saved
+        as the IC. Only ASCII 0-9 is a shape the admin accepts. The numbers are built from the
+        agreed fake (000101) so the source holds only ASCII."""
+        fake = '000101-14-0000'
+        full_width = str.maketrans('0123456789', ''.join(chr(0xFF10 + i) for i in range(10)))
+        arabic_indic = str.maketrans('0123456789', ''.join(chr(0x0660 + i) for i in range(10)))
+        for label, table in (('full-width', full_width), ('arabic-indic', arabic_indic)):
+            for typed in (fake.translate(table), fake.replace('-', '').translate(table)):
+                with self.subTest(digits=label, typed=typed):
+                    self.assertNotEqual(typed, fake)
+                    self.assertEqual(self._nric_errors(typed), ['Invalid NRIC format'])
+        self.assertIsNone(self._nric_errors(fake))       # the same number in ASCII is fine
+
+    def test_a_birth_date_after_today_is_refused(self):
+        """Batch 32 round 3: `birth_date` reads the 2000s once that year has started, so on
+        16 Dec 2026 a number for 31 Dec saved as a birth date in the future. Same case with the
+        agreed fake: today fixed at 2 Mar 2003, so 030303 reads as 3 Mar 2003, the next day."""
+        with patch('django.utils.timezone.localdate', return_value=date(2003, 3, 2)):
+            self.assertEqual(self._nric_errors('030303-14-0000'),
+                             ['Invalid NRIC: birth date is in the future'])
+            self.assertEqual(self._nric_errors('030303140000'),
+                             ['Invalid NRIC: birth date is in the future'])
+
+    def test_a_birth_date_of_today_is_accepted(self):
+        with patch('django.utils.timezone.localdate', return_value=date(2003, 3, 3)):
+            self.assertIsNone(self._nric_errors('030303-14-0000'))
 
     def test_the_form_is_wired_to_the_admin(self):
         from apps.courses.admin import StudentProfileAdminForm

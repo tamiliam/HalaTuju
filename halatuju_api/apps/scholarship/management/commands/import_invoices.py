@@ -1,7 +1,8 @@
 """Read provider invoice PDFs into the platform cost ledger (2026-09-11).
 
     python manage.py import_invoices --dir "C:/Users/tamil/Downloads/Billing"
-    python manage.py import_invoices --dir "..." --apply     # write the ledger
+    python manage.py import_invoices --dir "..." --apply     # write NEW lines only
+    python manage.py import_invoices --dir "..." --replace --apply   # correct lines already held
 
 **Owner ruling, 2026-09-11:** *"Don't use typed by hand. Everything should be extracted from the
 relevant systems. We want to avoid anything manual."* This command is that ruling for Google
@@ -16,8 +17,13 @@ Three properties, each of which is the reason a figure here can be trusted:
 3. **The exchange rate is fetched, not typed** — the ECB closing rate for the last day of the
    billed month (owner's ruling), with the date it was actually published recorded on the row.
 
-Idempotent: rows UPSERT on (period_month, source, service, sku), exactly like `sync_gcp_costs`,
-so re-running a folder corrects it instead of doubling it.
+Idempotent: a line is keyed on (period_month, source, service, sku), so re-running a folder never
+doubles it. **Plain `--dir` is INSERT-ONLY (batch 32, lead's ruling 2026-12-16):** a key the ledger
+already holds is skipped and REPORTED, exactly as `--drive` does, and no field of that row changes -
+so an owner's note, period note or held-back ringgit figure cannot be overwritten by a re-import.
+**To correct a line already in the ledger, pass `--replace` with `--dir`:** that UPSERTS on the key,
+like `sync_gcp_costs`, and overwrites the figure, rate, reference, period note and note. `--replace`
+is refused with `--drive`.
 
 **The cron door (TD-247, A4.5): `--drive`.** Reads the same PDFs from the Drive folder named by
 `SUPPLIER_BILLS_FOLDER` (see `supplier_bills.py`) inside the running service, so no laptop is needed.
@@ -31,7 +37,7 @@ bill whose month has not ended yet ("waiting for month end"), or whose rate cann
 skipped and reported, and a later run inserts it with the rate. A bill skipped for want of a rate
 for a month that HAS ended also makes the run end in a CommandError once every other bill is done,
 so the door records a failed run; the month-end wait does not. A correction to a line already in
-the ledger stays a person's job, on the `--dir` path, which is unchanged.
+the ledger stays a person's job, on the `--dir --replace` path.
 
 ⚠ **Google Cloud statements are READ BUT NEVER IMPORTED.** The BigQuery export carries every SKU
 and the statement does not, so the export stays authoritative — and on 2026-09-11 it was proved
@@ -62,18 +68,34 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--dir',
-                            help='Folder holding the invoice PDFs.')
+                            help='Folder holding the invoice PDFs. With --apply it only INSERTS '
+                                 'lines the ledger does not hold yet; a line already held is '
+                                 'skipped and reported. Add --replace to correct held lines.')
         parser.add_argument('--drive', action='store_true',
                             help='Read the PDFs from the Drive folder in SUPPLIER_BILLS_FOLDER '
                                  '(the cron door, TD-247). With --apply it only INSERTS lines '
                                  'the ledger does not hold yet.')
+        parser.add_argument('--replace', action='store_true',
+                            help='With --dir only: OVERWRITE a line the ledger already holds '
+                                 '(figure, rate, reference, period note and note) instead of '
+                                 'skipping it. The way to correct a held line. Refused with '
+                                 '--drive.')
         parser.add_argument('--apply', action='store_true',
                             help='Write to the ledger. Without it this only reports.')
 
     def handle(self, *args, **opts):
         if bool(opts.get('dir')) == bool(opts.get('drive')):
             raise CommandError('Pass exactly one of --dir or --drive.')
+        if opts.get('replace') and not opts.get('dir'):
+            raise CommandError(
+                '--replace is allowed with --dir only. The --drive door never changes a line the '
+                'ledger already holds; correct a line by hand with --dir <folder> --replace.')
+        # The drive door's guards (month-end wait, no blank ringgit figure, a damaged file does not
+        # stop the run) belong to `insert_only`, which is --drive only. Whether an existing line
+        # may be OVERWRITTEN is `replace`, which is --dir --replace only: plain --dir and --drive
+        # both skip and report a key the ledger already holds (batch 32, lead's ruling).
         self.insert_only = bool(opts.get('drive'))
+        self.replace = bool(opts.get('replace'))
         # (display name, what `pdf_text` reads): a local Path, or the bytes Drive returned.
         pdfs = self._drive_pdfs() if self.insert_only else self._dir_pdfs(opts['dir'])
 
@@ -241,13 +263,14 @@ class Command(BaseCommand):
                                 ' No exchange rate was available; the ringgit figure is '
                                 'deliberately blank.')),
                 }
-                if not self.insert_only:
+                if self.replace:
+                    # --dir --replace only: the person's correction path. Overwrites the held line.
                     PlatformCost.objects.update_or_create(**key, defaults=defaults)
                     count += 1
                     continue
-                # ⚠ TD-247: the unattended door never UPDATES. `get_or_create` leans on the
-                # `platform_cost_unique_line` constraint, so even two runs at once cannot double
-                # a line, and an existing line is left exactly as it is.
+                # ⚠ TD-247 / batch 32: plain --dir and the unattended door never UPDATE.
+                # `get_or_create` leans on the `platform_cost_unique_line` constraint, so even two
+                # runs at once cannot double a line, and an existing line is left exactly as it is.
                 row, created = PlatformCost.objects.get_or_create(**key, defaults=defaults)
                 if created:
                     count += 1
@@ -256,7 +279,7 @@ class Command(BaseCommand):
                         f'{name}: {invoice.source} {invoice.period_month} "{line.sku}" is already '
                         f'in the ledger from invoice {row.invoice_ref or "(no reference)"}, not '
                         f'{invoice.invoice_ref}. Left as it was - if this bill replaces that one, '
-                        f'import it with --dir.')
+                        f'import it with --dir --replace.')
                 else:
                     # Same bill, but its figure differs from the one held: a re-issued bill or a
                     # parsing change. Never swapped in here - a person looks.
@@ -267,7 +290,7 @@ class Command(BaseCommand):
                             f'invoice {invoice.invoice_ref} is already in the ledger at '
                             f'{row.currency} {held}, but this copy says {invoice.currency} '
                             f'{line.amount}. Left as it was - if the bill changed, import it '
-                            f'with --dir.')
+                            f'with --dir --replace.')
         return count
 
     # ── the summary ───────────────────────────────────────────────────────────

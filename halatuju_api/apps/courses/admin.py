@@ -70,12 +70,14 @@ class CourseInstitutionAdmin(admin.ModelAdmin):
     search_fields = ['course__course_id', 'institution__institution_name']
 
 
-#: An IC as staff may type it: twelve digits, with or without the two dashes.
-_ADMIN_IC_SHAPE = re.compile(r'^(\d{6})-?(\d{2})-?(\d{4})$')
+#: An IC as staff may type it: twelve digits, with or without the two dashes. ASCII digits only:
+#: `\d` would also take full-width and Arabic-Indic digits, and save them as the IC (batch 32).
+_ADMIN_IC_SHAPE = re.compile(r'^([0-9]{6})-?([0-9]{2})-?([0-9]{4})$')
 
 
 class StudentProfileAdminForm(forms.ModelForm):
-    """TD-1101: a staff edit of the IC number must be a well-formed IC with a real birth date.
+    """TD-1101: a staff edit of the IC number must be a well-formed IC (ASCII digits) with a real
+    birth date that is not after today.
 
     Staff must never lose the ability to save a valid IC, so this is NOT the student's own check
     (`profile_claim.validate_nric`): the student age window in `ic_age.py` is not applied (a
@@ -102,8 +104,14 @@ class StudentProfileAdminForm(forms.ModelForm):
         nric = '-'.join(shape.groups())
         if nric == before:
             return nric
-        if birth_date(shape.group(1), timezone.localdate()) is None:
+        today = timezone.localdate()
+        born = birth_date(shape.group(1), today)
+        if born is None:
             raise forms.ValidationError('Invalid NRIC: date portion is not valid')
+        # `birth_date` reads the 2000s once that year has started, so late in a year a date still
+        # to come in it (31 Dec typed on 16 Dec) would save as a birth date in the future.
+        if born > today:
+            raise forms.ValidationError('Invalid NRIC: birth date is in the future')
         return nric
 
 

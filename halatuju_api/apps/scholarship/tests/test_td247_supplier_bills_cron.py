@@ -9,7 +9,9 @@ unattended:
   a figure that is already there;
 * a bill that claims a line another bill already holds is REPORTED, never swapped in;
 * the door is shut without its secret, and its flags come from the registry, not the request;
-* the `--dir` path still corrects (upserts) exactly as before.
+* plain `--dir` is insert-only too (batch 32): a held line is skipped and reported, never changed;
+* `--dir --replace` still corrects (upserts) exactly as `--dir` did before; `--replace` is refused
+  with `--drive`.
 
 No network: Drive, the PDF reader and the exchange-rate fetch are all patched.
 """
@@ -287,19 +289,59 @@ class TestNoBlankFigureThroughTheDoor(TestCase):
             _run('--apply')
 
 
-class TestTheDoorLeavesAnOwnerFiledAnthropicRowAlone(TestCase):
-    """Batch 32 (lead's live check, 2026-12-16): the live Anthropic rows carry an owner's note and
-    period, and the December rows hold no ringgit figure until the closing-rate step. An import of
-    the same bill through the door (the real parser, with a rate on offer) must leave such a row
-    byte-equal and add no second row. Made-up rows; no network."""
+#: The two lines of one Anthropic bill, as the parser keys them: (service, sku, amount).
+#: 0013 and 0014 are both $200.00 plan + $16.00 SST in the made-up fixtures.
+_PLAN_AND_TAX = {
+    'ZOX36MBZ 0013': ('2026-11', [('Anthropic', 'Max plan - 20x', '200.00'),
+                                  ('Invoice', 'Sales tax (SST 8%)', '16.00')]),
+    'TESTXX99 0001': ('2026-12', [('Anthropic', 'Claude Ultra', '200.00'),
+                                  ('Invoice', 'Sales tax (SST 8%)', '16.00')]),
+}
 
-    def _existing(self, period, sku, amount, ref):
+
+class _OwnerFiledRows:
+    """Owner-filed ledger rows for BOTH lines of an Anthropic bill (the plan and the tax), in the
+    shape the live rows hold: an owner's note and period note, and no ringgit figure or rate yet.
+    Made-up rows only."""
+
+    def _existing(self, period, service, sku, amount, ref):
         return PlatformCost.objects.create(
-            period_month=period, source='anthropic', service='Anthropic', sku=sku,
+            period_month=period, source='anthropic', service=service, sku=sku,
             currency='USD', amount_original=Decimal(amount), fx_rate=None, amount_myr=None,
             attributable=False, provenance='extracted', invoice_ref=ref,
             period_note='Owner override: filed under the month the owner chose (made up).',
             note='Owner note kept by hand (made up).')
+
+    def _file_both_lines(self, ref):
+        period, lines = _PLAN_AND_TAX[ref]
+        return [self._existing(period, service, sku, amount, ref)
+                for service, sku, amount in lines]
+
+    def _snapshot(self, rows):
+        from django.forms.models import model_to_dict
+        return [(model_to_dict(r), r.updated_at, r.note, r.period_note) for r in rows]
+
+    def _assert_all_left_alone(self, rows, before):
+        from django.forms.models import model_to_dict
+        for row, (fields, stamp, note, period_note) in zip(rows, before):
+            with self.subTest(sku=row.sku, period=row.period_month):
+                row.refresh_from_db()
+                self.assertEqual(model_to_dict(row), fields)
+                self.assertEqual(row.updated_at, stamp)
+                self.assertEqual(row.note, note)
+                self.assertEqual(row.period_note, period_note)
+                self.assertEqual(PlatformCost.objects.filter(
+                    period_month=row.period_month, source='anthropic', service=row.service,
+                    sku=row.sku).count(), 1)
+                self.assertIsNone(row.amount_myr)
+                self.assertIsNone(row.fx_rate)
+
+
+class TestTheDoorLeavesAnOwnerFiledAnthropicRowAlone(_OwnerFiledRows, TestCase):
+    """Batch 32 (lead's live check, 2026-12-16): the live Anthropic rows carry an owner's note and
+    period, and the December rows hold no ringgit figure until the closing-rate step. An import of
+    the same bill through the door (the real parser, with a rate on offer) must leave such rows -
+    the plan line AND the tax line - byte-equal and add no second row. Made-up rows; no network."""
 
     def _import(self, text):
         with patch.dict(os.environ, FOLDER), \
@@ -309,31 +351,93 @@ class TestTheDoorLeavesAnOwnerFiledAnthropicRowAlone(TestCase):
                 patch.object(import_invoices, '_server_date', return_value=date(2027, 1, 5)):
             return _run('--drive', '--apply')
 
-    def _assert_left_alone(self, text, period, sku, amount, ref):
-        from django.forms.models import model_to_dict
-        row = self._existing(period, sku, amount, ref)
-        before = model_to_dict(row)
-        stamp = row.updated_at
+    def _assert_left_alone(self, text, ref):
+        rows = self._file_both_lines(ref)
+        before = self._snapshot(rows)
         out = self._import(text)
         self.assertNotIn('  ! ', out)
-        row.refresh_from_db()
-        self.assertEqual(model_to_dict(row), before)
-        self.assertEqual(row.updated_at, stamp)
-        self.assertEqual(PlatformCost.objects.filter(source='anthropic', sku=sku).count(), 1)
-        self.assertIsNone(row.amount_myr)
-        self.assertIsNone(row.fx_rate)
+        self.assertIn('0 ledger rows written', out)
+        self._assert_all_left_alone(rows, before)
+        self.assertEqual(PlatformCost.objects.count(), 2)
 
     def test_bill_0014_meets_its_december_row_and_leaves_it_alone(self):
         from apps.scholarship.tests.test_invoice_parsers import ANTHROPIC_ULTRA
-        self._assert_left_alone(ANTHROPIC_ULTRA, '2026-12', 'Claude Ultra', '200.00',
-                                'TESTXX99 0001')
+        self._assert_left_alone(ANTHROPIC_ULTRA, 'TESTXX99 0001')
 
     def test_bill_0013_meets_its_november_row_and_leaves_it_alone(self):
         """Before TD-1109 the parser filed 0013 under October, so this import added a second copy
         of the bill there instead of meeting the November row."""
         from apps.scholarship.tests.test_invoice_parsers import ANTHROPIC_0013
-        self._assert_left_alone(ANTHROPIC_0013, '2026-11', 'Max plan - 20x', '200.00',
-                                'ZOX36MBZ 0013')
+        self._assert_left_alone(ANTHROPIC_0013, 'ZOX36MBZ 0013')
+
+
+class TestPlainDirIsInsertOnly(_OwnerFiledRows, TestCase):
+    """Batch 32 (lead's ruling, 2026-12-16): plain `--dir --apply` skips a key the ledger already
+    holds, as `--drive` does, so a re-import of a folder cannot overwrite an owner's note, period
+    note or held-back ringgit figure. Correcting a held line needs `--dir --replace`."""
+
+    def _import_folder(self, texts):
+        """Run plain --dir --apply on a folder of made-up bills, one PDF per text, read by the real
+        parser (only the PDF text, the rate and the date are patched)."""
+        with tempfile.TemporaryDirectory() as d:
+            by_name = {}
+            for i, text in enumerate(texts):
+                name = f'bill-{i}.pdf'
+                Path(d, name).write_bytes(b'%PDF-fake')
+                by_name[name] = text
+            with patch.object(invoice_parsers, 'pdf_text',
+                              side_effect=lambda src: by_name[Path(src).name]), \
+                    patch.object(fx, 'to_myr', side_effect=_rate_ok), \
+                    patch.object(import_invoices, '_server_date', return_value=date(2027, 1, 5)):
+                return _run('--dir', d, '--apply')
+
+    def test_owner_filed_plan_and_tax_rows_of_0013_and_0014_are_left_alone(self):
+        from apps.scholarship.tests.test_invoice_parsers import ANTHROPIC_0013, ANTHROPIC_ULTRA
+        rows = self._file_both_lines('ZOX36MBZ 0013') + self._file_both_lines('TESTXX99 0001')
+        before = self._snapshot(rows)
+        out = self._import_folder([ANTHROPIC_0013, ANTHROPIC_ULTRA])
+        self.assertIn('0 ledger rows written', out)
+        self.assertNotIn('  ! ', out)            # same bill, same figure: nothing to report
+        self._assert_all_left_alone(rows, before)
+        self.assertEqual(PlatformCost.objects.count(), 4)   # no second row for any line
+
+    def test_a_line_not_yet_held_is_still_inserted(self):
+        from apps.scholarship.tests.test_invoice_parsers import ANTHROPIC_0013, ANTHROPIC_ULTRA
+        rows = self._file_both_lines('ZOX36MBZ 0013')
+        before = self._snapshot(rows)
+        out = self._import_folder([ANTHROPIC_0013, ANTHROPIC_ULTRA])
+        self.assertIn('2 ledger rows written', out)
+        self._assert_all_left_alone(rows, before)
+        new = PlatformCost.objects.filter(period_month='2026-12').order_by('sku')
+        self.assertEqual([(r.sku, r.amount_myr) for r in new],
+                         [('Claude Ultra', Decimal('840.00')),
+                          ('Sales tax (SST 8%)', Decimal('67.20'))])
+
+    def test_a_different_figure_is_reported_and_left_as_it_was(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'bill.pdf').write_bytes(b'%PDF-fake')
+            with _Drive([_invoice(amount='10.00')]):
+                _run('--dir', d, '--apply')
+            row = PlatformCost.objects.get()
+            stamp = row.updated_at
+            with _Drive([_invoice(amount='12.00')]):
+                out = _run('--dir', d, '--apply')
+        self.assertIn('0 ledger rows written', out)
+        self.assertIn('is already in the ledger at USD 10.00, but this copy says USD 12.00', out)
+        self.assertIn('import it with --dir --replace', out)
+        row.refresh_from_db()
+        self.assertEqual(row.amount_original, Decimal('10.00'))
+        self.assertEqual(row.updated_at, stamp)
+
+    def test_replace_is_refused_with_drive_and_writes_nothing(self):
+        with _Drive([_invoice()]):
+            with self.assertRaisesMessage(CommandError, '--replace is allowed with --dir only'):
+                _run('--drive', '--replace', '--apply')
+        self.assertEqual(PlatformCost.objects.count(), 0)
+
+    def test_replace_alone_is_refused(self):
+        with self.assertRaisesMessage(CommandError, 'Pass exactly one of --dir or --drive'):
+            _run('--replace', '--apply')
 
 
 class TestTheDirPathIsUnchanged(TestCase):
@@ -341,9 +445,9 @@ class TestTheDirPathIsUnchanged(TestCase):
         with tempfile.TemporaryDirectory() as d:
             Path(d, 'bill.pdf').write_bytes(b'%PDF-fake')
             with _Drive([_invoice(amount='10.00')]):
-                _run('--dir', d, '--apply')
+                _run('--dir', d, '--replace', '--apply')
             with _Drive([_invoice(amount='12.00')]):
-                _run('--dir', d, '--apply')
+                _run('--dir', d, '--replace', '--apply')
         row = PlatformCost.objects.get()
         self.assertEqual(row.amount_original, Decimal('12.00'))   # upsert, as it always was
 

@@ -31,6 +31,8 @@ All notable changes to this project will be documented in this file.
 - fix: TD-NEW-help-coach-no-token-shimmer (batch 32) Web: `DocumentHelpCoach` with no token ends its shimmer and shows nothing, instead of a loading bar for ever (latent; no real caller passes a null token).
 - fix: TD-1125 follow-up (batch 32) Web: `InterviewBookingPanel` hides allPassed on a refused flag, not on the badSlot text, so jest proves it after a change of words; no new keys. The web service deploys with this batch.
 - docs: TD-1239 raised (batch 32), Low: a parent IC holder aged 112 or more reads as a child in the parent-under-18 flag; not fixed.
+- fix: TD-1109 (batch 32, round 3, lead's ruling) plain `import_invoices --dir --apply` is insert-only like `--drive`: an existing key is skipped and reported and no field of it changes (so the round-2 line above, "the `--dir` path still upserts", no longer holds); the new `--dir --replace` corrects a held line (the old upsert); `--replace` is refused without `--dir`. Tests `TestPlainDirIsInsertOnly`; the owner-filed test now holds the plan and the tax row; `TestTheDirPathIsUnchanged` passes `--replace`.
+- fix: TD-1101 (batch 32, round 3) the admin IC form takes ASCII digits 0-9 only (not full-width or Arabic-Indic) and refuses a birth date after today. Tests in `test_td1101_admin_ic_check.py`. New TD-1240 (Low, not fixed): the student-side `validate_nric` still takes non-English digits through `\d`.
 
 ### Batch 31 (2026-12-16, branch td/batch-31, not live)
 
