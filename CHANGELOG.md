@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1175 and TD-1150 (batch 27) a card's once-only try mark (`count_try_once`) and its note are written in one transaction (`_count_once_with`) on the upload path and the late-IC sweep; a failed note or a database error leaves no mark, so the next judging counts the try. Tests `TheMarkAndTheNoteTogether` in `test_after_lock_sweep.py`.
 - fix: TD-1169 (batch 27) `ocr_document` returns `text_source: ''` when the file cannot be fetched, so its answer shape is even. Test `test_a_failed_fetch_returns_an_empty_text_source` in `test_ocr_keep.py`. TD-1177 raised for `ocr_document_full`.
 - fix: TD-1163 (batch 27) the slip IC reasons and the record keys slip_ic_reader, slip_ic_source and nric_reason join the replay vocabulary (`vocab_engine.py`), so the replay scrubber keeps them. Test `test_td1163_slip_ic_vocab.py`. not_printed still missing.
+- docs: TD-1170 (batch 27) tried with a shared-words module (`ocr_source_words.py`) and reverted: `slip_ic.py` is a `results_doc` model file, so the change moves its digest and adds an unregistered import (two `test_model_versions.py` failures). It needs a version bump and a register edit. Still open, with a dated note.
 
 ### Audit fix part 2.0 (2026-12-16, branch docs/audit-s2-pension, docs only)
 
