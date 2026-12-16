@@ -22,7 +22,7 @@ The Check 2 study found four kinds of problem.
    - A declaration with an amount, put in the payslip slot, is shown as a payslip: a pay-period Date chip that is always "unknown" (amber) and payslip advice (TD-1210). Self-employed and other informal earners are told to bring a payslip they cannot have (TD-1211).
    - The card's "For the interview" line and the interview agenda are built from two different lists, so they disagree (TD-1212). The same finding is worded four ways, and an IC is worded two ways (TD-1213).
    - Nothing asks for the paper that could settle an "interview" item before the interview (TD-1214), and a new upload does not make Check 2 look again (TD-1215).
-   - The declaration read has no issue date (TD-1216). A certified IC photocopy is read as "not genuine" (TD-1217).
+   - The declaration read has no issue date (TD-1216). A certified IC photocopy is read as "not genuine" (TD-1217). The owner ruled on 16 Dec 2026 that a certified or clear copy is accepted when its name and IC number match the other papers (section 3.11, X11d).
 
 The owner's answer (16 Dec 2026): **one versioned Check 2 engine raises every pre-award ask**, taking the Check 1 verdict codes as input. The reviewer gets **one box, "Requests and Clarifications"**, that shows everything asked, by whom and with what result. Duplicates are **warned, never blocked**.
 
@@ -190,7 +190,7 @@ Students decline some optional asks with a reason like "couldn't save". There is
 
 1. **One interview-bound list (fix 2).** NEW server module `interview_bound.py` holds one row per code: the code, its "closing ask" (the paper or answer that could settle it, or none) and its interview question key. Its first rows: the five `_NEEDS_INTERVIEW_AMBERS` codes, `income_declared_probable`, `income_salary_unsure`, `ic_low_confidence` and `document_not_genuine`. The builder checks that each code is emitted as unresolved before adding it.
    - **`CARD_ONLY` items are left out (F10; lead ruling 2026-12-12).** An item that carries `CARD_ONLY` (every `open_reasons` item) adds no row and never gets a closing ask: an officer card reason is never asked of the student. Its fallback `income_unverified_needs_interview` stays on the agenda as it is today. Any change to this needs a lead ruling first (Q11).
-   - **The IC rows need a check first.** `ic_low_confidence` and `document_not_genuine` are anomalies as well as verdict items, and neither is in `CODE_TO_TICKET`. The X11 builder first confirms which of the two the agenda and the card read for each code, and keys the row on that. The D1 phone-photo ask (design 2) depends on the answer. The agenda and the card's "For the interview" line both read this one served list. The card's soft-signal notes (utilities, household size) stay, under their own "Noted" label, so nothing the reviewer sees today is lost.
+   - **The IC rows need a check first.** `ic_low_confidence` and `document_not_genuine` are anomalies as well as verdict items, and neither is in `CODE_TO_TICKET`. The X11 builder first confirms which of the two the agenda and the card read for each code, and keys the row on that. The phone-photo ask (design 2) depends on the answer. Under the owner ruling of 16 Dec 2026 (D1 in section 11), a copy that X11d accepts raises no `ic_low_confidence` at all, so only a conflict copy reaches this list. The agenda and the card's "For the interview" line both read this one served list. The card's soft-signal notes (utilities, household size) stay, under their own "Noted" label, so nothing the reviewer sees today is lost.
 2. **Ask first (input).** For each interview-bound code on the live prediction, Check 2 raises its closing ask through its normal dedupe and the ledger (X1). Examples:
 
 | Code (on the live prediction) | Closing ask, in order | Goes to the interview when |
@@ -198,7 +198,7 @@ Students decline some optional asks with a reason like "couldn't save". There is
 | `income_declared_probable` or `income_unverified_needs_interview`, earner informal (`family.py:108` `INFORMAL_OCC`), declaration only (a penghulu letter is itself an `income_support_doc`) | 1. An STR upload: the existing `income_proof_missing`, or a new STR code in `DOC_SPECS` (open fact F11). A clean family STR is Certain (ruling #374). 2. Else `declared_income_evidence_missing` (asks `income_support_doc`, `check2_specs.py:93`), a paper upload | Both papers declined or not held: "Father's income rests on a declaration; no STR or support letter. Ask what the work is, how many days a month, and the usual monthly takings." Informal or declared income stays Probable at best (ruling #374/2A) |
 | `income_salary_unsure` | None. The household size confirm (already a Check 2 ask) is a fact only and changes nothing; a "yes, another earner" answer never adds an earner | At once, with the near-limit fact |
 | `academic_grade_uncertain`, `higher_results_grade_uncertain` | A clearer results slip (the existing `results_slip_*` ask), a paper upload | No clearer slip, or the clearer slip still does not settle the grade |
-| `ic_low_confidence` | A phone photo of the real card (owner D1; X11b codes `ic_photo` and `{m}_ic_photo`), a paper upload | The student cannot give one, declines, or the new photo still reads suspect |
+| `ic_low_confidence` (conflict only, after X11d) | Raised ONLY on a conflict copy: a wrong or unreadable number, signs of editing, or a name or number that does not match the other papers for that person (owner D1, 16 Dec 2026). Then a phone photo of the real card (X11b codes `ic_photo` and `{m}_ic_photo`), a paper upload. A copy that matches raises no ask | The student cannot give one, declines, or the new photo still reads suspect |
 | `ic_service_down`, `income_above_b40_line` | None (an outage; a fact) | At once, as today |
 
    **A typed answer never changes a colour (owner D2a).** Every closing ask above is a paper upload, or sends the case straight to the interview. A student's "yes, there is another earner" is a fact for the reviewer and the interview list only: it never adds an earner and never changes the income figure. `household_size_confirm` changes nothing on the card. Only papers move a chip or a band.
@@ -214,7 +214,7 @@ Students decline some optional asks with a reason like "couldn't save". There is
    - **A closing ask never rides on a code whose own trigger is dead (round 3, F-B).** The moved-code reconcile auto-resolves an open item whose code is not in the verdict's wanted set (the `resolution.py` ~231-239 pattern); there is one row per (application, code) (`models/review.py:100-102`); rule (b) forbids a re-nag. `DOC_SPECS` codes such as `declared_income_evidence_missing` (`check2_specs.py:93`, raised `check2_queries.py:194`) also auto-resolve when not in `proof_wanted`. So a closing ask that reuses a verdict code whose own trigger is not live would be resolved as `system` on the next sync and the student never asked. A closing ask may reuse an existing code ONLY while that code's own trigger is live. Otherwise it uses a new closing-ask code that opens and closes on the interview-bound code and is excluded from the verdict reconcile.
    - A re-sync with no new upload and no new answer raises nothing (a test).
    - A parity test: a case with no interview-bound code gets exactly the asks it gets today.
-6. **One code-to-text source (fix 6).** Today one finding has four texts: the card's held line (`en.json` key `...income_declared_probable` at line 4980), the verdict item (line 5176), the agenda (none, as the code is missing) and the narrative gloss (none in `verdict_narrative.py`, which glosses the utility lines at 111-112). The IC has two wordings: the agenda's `parent_ic_low_confidence` ("doesn't look like a genuine card", `anomaly_engine.py:369-375`, `en.json` 4691/4695) and the verdict's `ic_low_confidence` (`en.json` 5120), while the card says "Type only partly matches". The fix: one key per code, with a short "held" text and a "question" text, used by the card, the verdict item, the agenda and the narrative gloss. The IC gets one honest wording. The narrative gloss costs nothing today: `VERDICT_CASE_SUMMARY_ENABLED` is off in production (`docs/deployment.md:517`).
+6. **One code-to-text source (fix 6).** Today one finding has four texts: the card's held line (`en.json` key `...income_declared_probable` at line 4980), the verdict item (line 5176), the agenda (none, as the code is missing) and the narrative gloss (none in `verdict_narrative.py`, which glosses the utility lines at 111-112). The IC has two wordings: the agenda's `parent_ic_low_confidence` ("doesn't look like a genuine card", `anomaly_engine.py:369-375`, `en.json` 4691/4695) and the verdict's `ic_low_confidence` (`en.json` 5120), while the card says "Type only partly matches". The fix: one key per code, with a short "held" text and a "question" text, used by the card, the verdict item, the agenda and the narrative gloss. The IC gets one honest wording, used only for a conflict copy (an accepted copy shows no IC line; X11a, X11d). The narrative gloss costs nothing today: `VERDICT_CASE_SUMMARY_ENABLED` is off in production (`docs/deployment.md:517`).
 
 **Why its own phase family (X11), after X3d2, not folded into X3d2.** X3d1 and X3d2 are parity moves: the same asks before and after, pinned by a parity test, with only the source changing. X11 changes behaviour on purpose: it raises new asks before the interview. Mixing the two would break the parity review that keeps the identity handover safe. The asking half (X11b, X11c) also needs Check 2 to already own the verdict codes (X3d) and the ledger (X1), so it comes after X3d2. The display half (X11a: one list, one text) raises no ask, so it can run early.
 
@@ -230,9 +230,32 @@ The fix: any `doc_seen = declaration` paper in the payslip slot shows as a suppo
 
 **Fix 3 (TD-1216): a Gopal 2.0 link, not built here.** The declaration read (`genuineness/declaration_doc.py`, in the `salary_doc` model) has no issue-date field; `period` is its only date. Adding an issue date changes the reader schema, needs a `salary_doc` MODEL_VERSION bump, and old papers are re-read only by a job on the owner's word. The owner rules that Gopal only recognises and advises and never changes reading, so this is a reader change done beside Gopal 2.0 phase G2b (the other income slots, `docs/plans/2026-12-15-gopal-2-roadmap.md`), not by Gopal and not by this plan. Once it exists, X12a's support-letter Date chip can read the issue date.
 
-### 3.11 Certified IC photocopies (Fix 5; owner D1 = (a), decided)
+### 3.11 Certified IC photocopies (Fix 5; owner ruling of 16 Dec 2026, reworked)
 
-`genuineness/ic.py` (model `ic`, version 1.2.0) treats a typed document, a printout or screenshot, or missing physical features as suspect by design, so a photocopy marked "SALINAN DIAKUI SAH" (certified true copy) reads as suspect. There is no certification field. The study found 35 suspect parent ICs in three months, most reading like photocopies. `parent_ic_rules` `name_mismatch` needs no change. TD-1162 (the back of a MyKad passes as genuine; the owner ruled a move to a signature score) changes the same file, so D1 is built with or after TD-1162. Identity rails apply. The owner decided D1 = (a) on 16 Dec 2026 (`docs/decisions.md`, top section; the record is in section 11): Check 2 first asks for a phone photo of the real card (X11b), and a certified copy that stays is shown with one honest wording, never "doesn't look genuine" (X11a). The reader is not changed here. Where the photo ask hangs depends on where `ic_low_confidence` surfaces (section 3.9, design 1; the X11 builder checks first).
+**The problem.** `genuineness/ic.py` (model `ic`, version 1.2.0, `:27`) treats a typed document, a printout or screenshot, or missing physical features as suspect by design, so a photocopy marked "SALINAN DIAKUI SAH" (certified true copy) reads as suspect. There is no certification field for ICs (the only stamp reader is for birth certificates, `bc_parse.py:76-119`). The study found 35 suspect parent ICs in three months, most reading like photocopies.
+
+**The ruling (owner, 16 Dec 2026, `docs/decisions.md:24`).** A certified or clear photocopy of an IC is accepted when the name and IC number match the other papers on the case. It covers the student's IC and every family member's IC. The cross-paper match is what is trusted, not a stamp alone. The IC stays suspect only on a conflict: a wrong or unreadable number, signs of editing, or a name or number that does not match. Only then does Check 2 ask for a phone photo of the real card (X11b). This replaces D1 = (a) ("phone photo first, then one honest wording"), and Q13 falls away. Identity rails apply (Opus build, adversarial review, owner phone check), after v3.2.0.
+
+**Where the rule lives: a new cross-document module, not `ic.py`.** `ic_genuineness` (`genuineness/ic.py:88-117`) is a one-image reader: it gets the image bytes and returns a status, markers and a reason. It never sees another paper, so it cannot test "matches the other papers". The rule goes in a new pure module (working name `ic_copy_match.py`, X11d) that reads the stored IC result and the other papers on the case and answers one question: is this IC copy accepted? Every reader of IC genuineness then reads through it (X11d lists them). The split with TD-1162:
+- `ic.py` changes only with TD-1162 (the signature score; one `ic` MODEL_VERSION bump, never two). TD-1162 must keep one property for this rule: a front-side copy with a readable number lands at `suspect`, never `not_ic`, so the match can still accept it.
+- The match itself is cross-document, so it sits in the verdict layer (model `verdict_engine`, `model_table.py:24`), with a `VERDICT_ENGINE_VERSION` bump and a new digest.
+
+**"Matches the other papers", per person (checked against the readers in `vision/schemas.py`).**
+- **The student.** The IC number matches the profile NRIC (`services/blockers.py:16-70`, no `ic_nric_mismatch`), AND the name and number match at least one paper about the student: the birth certificate child row (`bc_child_name`, `bc_child_nric`, `vision/schemas.py:244`), the offer letter (`candidate_name`, `candidate_nric`; `pathway_engine.student_offer_check`), the school-leaving certificate (`name`, `nric`, `vision/schemas.py:269`), or the results slip (`candidate_name`, `vision/schemas.py:228`; its IC number counts only on a stamped read, `slip_ic_match.py:40-73`). The typed profile alone is not a paper, so it does not count as the match.
+- **Father and mother.** The STR when that parent is the recipient (`recipient_name`, `recipient_nric`, `vision/schemas.py:192`), their own payslip or EPF statement (`name`, `nric`, `:194`, `:198`), their support letter (`income_support_doc`, `:262`), or the birth certificate parent row (`bc_mother_*`, `bc_father_*`, `:245-247`; read today through `_bc_parent_identity`, `income_engine/identity_checks.py:70-86`).
+- **Guardian.** The guardianship letter (`guardian_name`, `guardian_nric`, `vision/schemas.py:250-251`), or their own income papers or STR when they earn.
+- **Brother and sister.** Only their own income papers, when they earn.
+
+**Name and number tests.** The name test is fuzzy: the tolerant cross-paper matcher `relationship_name_match` (`vision/names.py:328`), as used by `_name_bucket` (`income_engine/buckets.py:15-18`, where 'partial' counts as a match). It forgives spelling slips such as w/v and doubled letters. It is NOT the exact token test `name_match` (`vision/names.py:260`), which compares an IC with the typed profile. The number test is exact: `nric_match` on digits only (`vision/names.py:195-198`, via `_nric_bucket`, `buckets.py:74-78`). The one-digit allowance `nric_close` (`vision/names.py:201`) does NOT count here: a copy whose number is one digit off is a conflict.
+
+**The gap.** Some ICs have no other paper that carries the person's name and number:
+- a non-earning brother or sister, whose IC is asked on the STR route (`{m}_ic_for_str_missing`, `check2_specs.py:130-133`) — the STR carries only the recipient (`vision/schemas.py:192`);
+- a non-earning parent when no birth certificate is on file (the STR has no spouse field).
+For these the ruling does not say what to do. Q15 (section 11) asks the owner; the recommended answer accepts the copy on the typed name and a readable number, with a reviewer note.
+
+**Known limit.** On the live read (the default path, `GENUINENESS_MODEL` unset) `ic.py` stores no `defect_code` (`genuineness/ic.py:23-24`, `:115-116`). So "signs of editing" cannot be told apart on live results today: the reason text is free text. Until TD-1162 or a later `ic` bump stores a closed sign on the live path, the cross-paper match is the only check. This is flagged to the lead (X11d).
+
+**What stays.** `parent_ic_rules` `name_mismatch` needs no change. The relationship check (`student_income_ic_check`, `income_engine/identity_checks.py:134-226`) is not touched: the rule changes only the genuineness reading of the IC, never whether the person is who the student says. A match to the STR alone ties the card to the STR, not to the student; the relationship chip still decides that.
 
 ## 4. Code layout
 
@@ -258,6 +281,8 @@ The fix: any `doc_seen = declaration` paper in the payslip slot shows as a suppo
 | `halatuju-web/src/lib/cockpitStages.ts` (471), `deriveCockpit.ts` (150), `InterviewPanels.tsx` (304) | CHANGED (X8, X9c) | Soft gate; folded "Prepare questions". |
 
 | `halatuju_api/apps/scholarship/interview_bound.py` | NEW (X11a, X11b) | The interview-bound list: code, closing ask, question key. Pure. |
+| `halatuju_api/apps/scholarship/ic_copy_match.py` (working name) | NEW (X11d) | The owner IC-copy rule (16 Dec 2026): is this IC copy accepted because its name and number match the other papers for that person? Pure. Added to `MODELS['verdict_engine']` files. |
+| `verdict_engine.py` (550), `verdict_ladder.py` (355), `anomaly_engine.py` (450), `serializers/documents.py` (597) | CHANGED (X11d) | Read IC genuineness through `ic_copy_match`. `serializers/documents.py` is at 597 of 600: net zero lines, or split first in its own commit. |
 | `halatuju_api/apps/scholarship/upload_read.py` (597) | CHANGED (X3a, X11c) | X3a: lines 371-372 call the door in place of `sync_resolution_items` (like-for-like). X11c: one more door call just after `resolve_doc_items_for_upload` (line 389). At 597 of 600 lines: each change is net zero lines (the never-block wrapper lives in `asks_sync`), or the file is split first, in its own commit. |
 | `halatuju-web/src/lib/cockpitVerdict.ts` (345), `VerificationVerdict.tsx` (268) | CHANGED (X11a) | The "For the interview" line reads the served interview-bound list. |
 | `halatuju_api/apps/scholarship/card_notes.py` (394), `doc_chips_income.py` (405), `card_chips_income.py` (598) | CHANGED (X12a) | A declaration in the payslip slot shows as a support letter; no pay-period Date chip. `doc_chips_income` and `card_chips_income` are `verdict_engine` files, so X12a bumps `verdict_engine`. `card_notes` is in no model list (F9, closed). `card_chips_income.py` is at 598 of 600: if it must grow, it is split first, moves only, in its own commit. |
@@ -302,8 +327,9 @@ The fix: any `doc_seen = declaration` paper in the payslip slot shows as a suppo
 | X9c | Reviewer lines, "Suggest 3 more", "Left out" list (web + API) | Sonnet | fresh Sonnet | no | yes | about 16 |
 | X10 | "Couldn't save": failed-upload log (only if X0 shows it matters) | Sonnet | fresh Sonnet | no | yes | about 12 |
 | X11a | One interview-bound list for the card and the agenda; one code-to-text source (TD-1212, TD-1213) | Opus | adversarial (income and identity wording) | no | yes | about 18 |
-| X11b | Check 2 asks first: closing asks for interview-bound codes (TD-1214; D1 part) | Opus | adversarial | no | yes | about 16 |
+| X11b | Check 2 asks first: closing asks for interview-bound codes (TD-1214; the IC photo ask on a conflict copy only) | Opus | adversarial | no | yes | about 16 |
 | X11c | Feedback: upload calls the door; loop guards (TD-1215) | Opus | adversarial | no | yes | about 10 |
+| X11d | Accept a certified or clear IC copy when name and number match the other papers (TD-1217; owner ruling 16 Dec 2026; built with or straight after TD-1162) | Opus (IDENTITY) | adversarial | no | yes | about 14 |
 | X12a | A declaration in the payslip slot shows as a support letter; wizard copy (TD-1210) | Opus (MONEY) | adversarial | no | yes | about 14 |
 | X12b | Informal earners never told to bring a payslip (TD-1211) | Sonnet | Opus | no | yes | about 6 |
 
@@ -313,7 +339,7 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 
 **Goal.** Settle every owner rule and fact the build phases need, before anyone codes.
 **Scope.**
-- The owner answers section 11 (Q1 to Q10).
+- The owner answers section 11 (Q1 to Q10, and Q15 on an IC no other paper carries).
 - The owner gives "picture ok" on the prototype, or asks for changes. Scope: the box, the Optional group, the duplicate warning, the Interview box folded and full.
 - The owner signs off the question-type library (section 3.6) and the device question wording (en; ms and ta by hand after).
 - The lead's helper runs read-only, counts-only probes (`BEGIN READ ONLY`, script in the scratchpad, no names, no ICs):
@@ -460,6 +486,7 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
   - X6a and X12a already bump;
   - X6b bumps if it edits `income_engine/household.py`;
   - X11b and X11c bump only if they touch a listed file;
+  - X11d bumps: it adds `ic_copy_match.py` to the `verdict_engine` files and edits `verdict_engine.py` and `verdict_ladder.py` (new digest). It does not bump `ic`: the one `ic` bump rides TD-1162;
   - `verdict_context.py` is lead-owned: any edit goes to the lead.
   - Files with no model guard: `resolution`, `check2_*`, `ask_tiers`, `ic_busy_questions`, `query_items`, `queries_sla`, `upload_read`, `income_route_follow`, `assignment`.
 - `detail_blocks.py`: remove the sync calls (TD-1200).
@@ -846,14 +873,17 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 
 ### 6.23 Phase X11a: one interview-bound list and one text source (TD-1212, TD-1213)
 
-**Pre-condition.** None from the handover: X11a is display only and raises no ask, so it can run early (section 8). F10 is answered by a code read (section 3.9): every `open_reasons` item is `CARD_ONLY` and is left out of the list. Owner D1 = (a) is decided (it sets the IC wording). At sprint start the builder confirms where `ic_low_confidence` and `document_not_genuine` surface for the agenda and the card (anomaly or verdict item; section 3.9, design 1) and writes the answer into this plan before keying their rows.
+**Pre-condition.** None from the handover: X11a is display only and raises no ask, so it can run early (section 8). F10 is answered by a code read (section 3.9): every `open_reasons` item is `CARD_ONLY` and is left out of the list. The owner ruling of 16 Dec 2026 on IC copies (D1, section 11) replaces D1 = (a): an accepted copy shows no IC line, and only a conflict copy gets the one IC wording. At sprint start the builder confirms where `ic_low_confidence` and `document_not_genuine` surface for the agenda and the card (anomaly or verdict item; section 3.9, design 1) and writes the answer into this plan before keying their rows.
 **Scope (about 18 files).**
 - NEW `interview_bound.py` (section 3.9, design 1): the rows, and `interview_bound_items(verdict)`, which returns the live unresolved items whose code is listed. Pure; it reads the verdict it is given and builds none. Items that carry `CARD_ONLY` add no row of their own (lead ruling 2026-12-12); the fallback `income_unverified_needs_interview` stays on the agenda as today.
 - `views_admin/interviews.py`: `interview_agenda_full` reads `interview_bound_items` in place of `_NEEDS_INTERVIEW_AMBERS` (removed). Anomalies and the motivation section stay.
 - The cockpit payload serves the same list (`serializers_admin/detail_blocks.py`). It must reuse the verdict the payload already builds: the 38-query pin must not rise.
 - `cockpitVerdict.ts` and `VerificationVerdict.tsx`: the "For the interview" line reads the served list. The soft-signal notes move under a "Noted" label.
 - One code-to-text source: one key per code with a "held" text and a "question" text in `en.json`, `ms.json`, `ta.json` (Tamil by hand). The card, the verdict item and the agenda read it; `verdict_narrative.py` glosses read it too (flag off in production, so no paid cost). The old duplicate keys are deleted in the same change.
-- The IC: one honest wording for `ic_low_confidence` and `parent_ic_low_confidence`, per D1.
+- The IC (owner ruling 16 Dec 2026; section 3.11). X11a keys the display; X11d decides which copies are accepted:
+  - (i) **An accepted copy** (X11d says the name and number match the other papers): no suspect line on the card, no `ic_low_confidence` or `parent_ic_low_confidence` item on the agenda, no Type chip on the IC. At most a reviewer-only note "Copy accepted: matches <paper kind>", naming the paper kind and never a value.
+  - (ii) **A conflict copy** (a wrong or unreadable number, signs of editing, or a name or number that does not match): one wording for `ic_low_confidence` and `parent_ic_low_confidence`, shared by the card and the agenda, that names the conflict (for example "The IC number does not match the payslip") and never says "doesn't look genuine". It shows while the X11b photo ask is open, and stays on the agenda after a decline or a photo that still reads suspect.
+  - If X11a lands before X11d, every suspect IC is still shown as (ii) with the plain wording "IC copy, not yet matched to the other papers"; X11d then moves the matching ones to (i). There is no "certified photocopy, not the card" fallback wording any more (Q13 fell away).
 - Tests: NEW `test_interview_bound.py` (every listed code is emitted as unresolved by at least one fixture; the agenda and the served card list are equal for every fixture); the web test for the card line; the i18n gate.
 
 **Acceptance.**
@@ -862,28 +892,30 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 3. One code has one key; a test fails if a listed code has a second text key.
 4. The applicant-detail GET stays at or below 38 queries.
 5. A fixture whose income card holds only `open_reasons` (`CARD_ONLY`) items gets no new interview row beyond today's agenda.
-6. No band, chip or ask changes (display only); `verdict_engine` files untouched, so no bump. If the builder finds it must edit a `verdict_engine` file, it bumps the version and the build moves to Opus.
+6. A fixture with an accepted IC copy (X11d) shows no IC line on the card or the agenda; a fixture with a conflict copy shows the one conflict wording on both. Before X11d lands, the second case is the only one.
+7. No band, chip or ask changes (display only); `verdict_engine` files untouched, so no bump. If the builder finds it must edit a `verdict_engine` file, it bumps the version and the build moves to Opus.
 
-**Build model.** Opus (round 2, S5: the texts speak about income and identity, and the IC wording follows Q13). **Review.** Adversarial. **Owner phone check.** Yes: a case with a declared income shows the same item on the card and in the agenda, in one wording.
+**Build model.** Opus (round 2, S5: the texts speak about income and identity; the IC wording follows the owner ruling of 16 Dec 2026). **Review.** Adversarial. **Owner phone check.** Yes: a case with a declared income shows the same item on the card and in the agenda, in one wording.
 **Complexity.** Medium. **Risk.** A reviewer loses a soft note they used. Mitigation: the "Noted" label keeps them.
 
-### 6.24 Phase X11b: Check 2 asks first (TD-1214; the D1 photo ask)
+### 6.24 Phase X11b: Check 2 asks first (TD-1214; the IC photo ask on a conflict copy)
 
-**Pre-condition.** X11a and X1 landed. Owner D1 = (a) and D2 = (a) are decided (16 Dec 2026). X11a has recorded where `ic_low_confidence` surfaces: the D1 phone-photo ask hangs on that code, and if it is an anomaly only, the builder stops and asks the lead how the ask is keyed (it is not in `CODE_TO_TICKET`). No closing ask for a `CARD_ONLY` item.
+**Pre-condition.** X11a and X1 landed. D2 = (a) is decided (16 Dec 2026). D1 is decided by the owner ruling of 16 Dec 2026 (accept a matching copy; photo only on a conflict), so the photo ask also needs X11d landed: without it every suspect copy would get the ask. X11a has recorded where `ic_low_confidence` surfaces: the phone-photo ask hangs on that code, and if it is an anomaly only, the builder stops and asks the lead how the ask is keyed (it is not in `CODE_TO_TICKET`). No closing ask for a `CARD_ONLY` item.
 **Goal.** Every interview-bound code with a closing ask makes Check 2 ask for that paper or answer first. Only what no paper can settle, or what the student declined or could not give, goes to the interview list, as a specific question.
 **Scope (about 16 files).**
 - `interview_bound.py`: the closing-ask column and the chain (at most two steps; section 3.9 table).
 - `check2_from_verdict.py` / `check2_specs.py`: closing asks are raised as `source='check2'` asks through the ledger and dedupe. Existing asks are reused ONLY while the code's own trigger is live (round 3, F-B; section 3.9, design 5); otherwise the closing ask is a new closing-ask code that opens and closes on the interview-bound code and is excluded from the verdict reconcile (so `declared_income_evidence_missing`, whose own trigger is `proof_wanted`, is not reused when that trigger is absent). A new ask code is also used where none exists (F11), with its student title in all three languages (Guna's card words).
 - The interview list shows a code as a question only when its chain is used up: declined, "do not have", or the paper did not settle it. The question names what is left and why.
-- **The phone-photo ask (owner D1a; round 2, S5).** Two new codes, added to `DOC_SPECS` and `APPROVED_CHECK2` (`check2_specs.py`; `test_ask_tiers` rows and counts move with them):
+- **The phone-photo ask, on a conflict copy only (owner ruling 16 Dec 2026; round 2, S5).** Two new conditional codes, added to `DOC_SPECS` and `APPROVED_CHECK2` (`check2_specs.py`; `test_ask_tiers` rows and counts move with them):
   - `ic_photo` (doc type `ic`) and `{m}_ic_photo` (doc type `parent_ic`, with the member tag; the same members as `_MEMBER_PROOF_CODE`).
-  - Raised when `genuineness.bands.needs_attention` is true for the live IC copy (`anomaly_engine.py:358-375`), at the Completed stage only, not while `ic_busy_questions` holds the IC, and once per code per application.
-  - Tier Important, subject to Q14.
+  - Raised ONLY when the IC is a conflict copy: `genuineness.bands.needs_attention` is true for that person's live IC (`genuineness/bands.py:115`; read today at `anomaly_engine.py:358-375`) AND X11d does not accept the copy (a wrong or unreadable number, signs of editing, or a name or number that does not match). A copy X11d accepts raises nothing. At the Completed stage only, not while `ic_busy_questions` holds the IC, and once per code per application.
+  - `{m}_ic_photo` is per member: the builder reads each member's latest `parent_ic`, not the one latest of any member that `_latest_parent_ic_doc` returns today (`anomaly_engine.py:71-72`).
+  - Tier: Q14 (conflict case only).
   - If the student declines, or the new photo still reads suspect, the ask is never re-opened and the code goes to the interview agenda (section 3.9, design 5).
   - The genuineness anomaly, the verdict caveat (`verdict_ladder.py:190-215`), the band and the chip stay unchanged: the ask adds a paper and moves nothing by itself (D2a).
-  - Only the fallback wording, shown when the IC is not the real card, follows Q13: the ask works with either answer, and the builder reads the owner's answer to Q13 at X0 and keys the one wording from it.
+  - The wording is X11a's conflict wording (ii). There is no separate fallback wording (Q13 fell away with the owner ruling of 16 Dec 2026).
 - Bump `check2_asks`.
-- Tests: NEW `test_closing_asks.py` (the informal earner chain: STR first, then the support letter; a declined STR moves on; a declined support letter sends the code to the interview list; a case with a clean family STR gets no closing ask; **the closing ask survives two syncs in a row when its native trigger is absent**, so the system reconcile does not resolve it, round 3 F-B); the parity test (cases with no interview-bound code get the same asks); the U1a ask-card coverage test updated.
+- Tests: NEW `test_closing_asks.py` (the informal earner chain: STR first, then the support letter; a declined STR moves on; a declined support letter sends the code to the interview list; a case with a clean family STR gets no closing ask; **the closing ask survives two syncs in a row when its native trigger is absent**, so the system reconcile does not resolve it, round 3 F-B); the parity test (cases with no interview-bound code get the same asks); the U1a ask-card coverage test updated; **a certified copy whose name and number match the other papers raises no photo ask and shows no suspect line; a copy whose number does not match raises exactly one ask** (`ic_photo` for the student, `{m}_ic_photo` for the member).
 
 **Acceptance.**
 1. A case with `income_declared_probable` and no STR on file gets the STR ask, never straight an interview line.
@@ -891,9 +923,10 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 3. No closing ask is raised for a code with no closing ask (`ic_service_down`, `income_above_b40_line`).
 4. No ask pre-submit (the X3a guard holds).
 5. A typed answer appears on the reviewer box and the interview list as a fact, and no chip colour or band moves (D2a). A "yes, another earner" answer adds no earner and changes no income figure.
-6. A case with `needs_attention` on its live IC copy, at Completed, gets `ic_photo` once; a member's parent IC gets `{m}_ic_photo`. No photo ask while the IC is busy, none before Completed, none a second time.
+6. A case whose live IC is a conflict copy (`needs_attention` true and X11d does not accept it), at Completed, gets `ic_photo` once; a member's conflict parent IC gets `{m}_ic_photo` for that member. A copy X11d accepts gets no photo ask. No photo ask while the IC is busy, none before Completed, none a second time.
 7. After a decline, or a new photo that still reads suspect, the code is on the agenda and no photo ask is re-opened.
-8. The anomaly, the verdict caveat, the band and the chip are the same before and after the ask (a parity test). The fallback wording matches the owner's Q13 answer.
+8. For a conflict copy, the anomaly, the verdict caveat, the band and the chip are the same before and after the ask (a parity test); the ask adds a paper and moves nothing by itself. The wording is X11a's conflict wording.
+9. A certified copy whose name and number match the other papers for that person raises no `ic_photo` or `{m}_ic_photo` and shows no suspect line; the same copy with one number digit changed raises exactly one ask.
 
 **Build model.** Opus (new asks on income and identity). **Review.** Adversarial. **Owner phone check.** Yes: a self-employed earner with a penghulu letter: the STR ask, then the support-letter ask, then the interview question.
 **Complexity.** Medium-large. **Risk.** Ask fatigue: more asks before the interview. Mitigation: the chain cap, the decline rule, and the optional label where the gate does not need the paper (X4).
@@ -918,6 +951,54 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 
 **Build model.** Opus. **Review.** Adversarial (a loop that asks again and again reaches families by email). **Owner phone check.** Yes: upload a support letter on a test case and see the ask close.
 **Complexity.** Medium. **Risk.** A re-ask email storm. Mitigation: the guards, plus the existing email cool-down; the adversarial review walks the email path.
+
+### 6.25a Phase X11d: accept a matching IC copy (TD-1217; owner ruling 16 Dec 2026; IDENTITY)
+
+Numbered 6.25a so the later phase numbers stay as they are.
+
+**Why its own phase, and not folded into TD-1162.** TD-1162 changes the one-image reader (`genuineness/ic.py`, model `ic`). This rule compares the IC with the other papers, which `ic.py` never sees (`genuineness/ic.py:88-117` takes only the image bytes). The two have different model guards (`model_table.py:24` `verdict_engine`, `:107` `ic`), different replays and different reviews. Folding them would mix a reader change with a verdict change in one diff. They do share a lane: X11d is built with or straight after TD-1162, by the same Opus builder, and before X11b keys its photo ask.
+
+**Pre-condition.** Owner ruling 16 Dec 2026 (`docs/decisions.md:24`). Q15 answered (the gap: an IC no other paper carries). TD-1162's weights agreed by the owner (its own question), with the property in section 3.11: a front-side copy with a readable number lands at `suspect`, never `not_ic`. After v3.2.0.
+**Goal.** A certified or clear IC copy whose name and number match the other papers for that person is read as accepted everywhere IC genuineness is read. Any other suspect IC stays suspect and becomes a conflict copy for X11a and X11b.
+**Scope (about 14 files).**
+- NEW pure module `ic_copy_match.py` (working name). `copy_accepted(application, doc) -> (bool, reason_code)`, and `effective_ic_status(application, doc)` that returns `genuine` for an accepted copy and the stored canonical status otherwise. A copy is accepted only when ALL hold:
+  - the stored status is `suspect` (never a `not_` status: a wrong document stays wrong);
+  - no tamper sign is stored: `defect_code`, where present, is not one of `edited_values`, `font_or_layout_mismatch`, `pasted_or_overlaid`, `imitation_of_issuer`, `wrong_document`, `unreadable` (`genuineness/ai_model.py:57-58`);
+  - the IC number is read and has 12 digits;
+  - at least one other paper for that person (section 3.11, per-person list) carries a name that matches by `relationship_name_match` (`vision/names.py:328`) AND a number that matches exactly by `nric_match` (`vision/names.py:195-198`); `nric_close` does not count;
+  - no compared paper for that person shows a mismatch on either field;
+  - for the student, the IC number also matches the profile NRIC (no `ic_nric_mismatch`, `services/blockers.py:16-70`).
+  - The module reuses the existing readers and matchers (`income_engine/identity_checks.py` `proof_identity` `:23-27`, `_bc_parent_identity` `:70-86`; `slip_ic_match.slip_ic_status`; `income_engine/buckets.py` `_name_bucket` `:15-18`, `_nric_bucket` `:74-78`). It adds no new matcher.
+  - The gap case (no other paper carries the IC) follows the owner's Q15 answer.
+- Every reader of IC genuineness reads through `effective_ic_status`:
+  - `verdict_engine._suspect_genuineness` for `ic` (`verdict_engine.py:489-500`), which feeds `verdict_ladder._genuineness_step` (`verdict_ladder.py:45-51`) and the `ic_low_confidence` caveat (`verdict_ladder.py:183-206`);
+  - the served `authenticity` (`serializers/documents.py:279-302`), which feeds the Type chip (`doc_chips._genuineness_chip`, `doc_chips.py:163-172`) and so the card points. The file is at 597 of 600 lines: net zero lines, or split first, moves only, in its own commit;
+  - `anomaly_engine._detect_ic_low_confidence` and `_detect_parent_ic_low_confidence` (`anomaly_engine.py:358-375`). The parent one becomes per member: today it reads only the latest `parent_ic` of any member (`anomaly_engine.py:71-72`);
+  - the builder checks two more readers and records the answer here before changing them: `identity.card_is_genuine` (`identity.py:60-69`) and `income_engine/parent_ic_sources._genuine` (`income_engine/parent_ic_sources.py:39-43`). Both want a positive `genuine`; whether an accepted copy counts there is a builder finding for the lead, not assumed.
+- The stored `vision_fields['authenticity']` is never rewritten. The match is worked out at read time, so a later paper that conflicts turns an accepted copy back into a conflict copy at the next read.
+- An optional reviewer-only note "Copy accepted: matches <paper kind>" (X11a (i)), with the paper kind and no values.
+- **Model guard.** Add `ic_copy_match` to `MODELS['verdict_engine']` files (`model_table.py:24-40`), bump `VERDICT_ENGINE_VERSION`, update the digest and the version log. No `ic` bump in X11d: the one `ic` MODEL_VERSION bump rides TD-1162. If the builder finds the live path needs to store a tamper sign (the known limit, section 3.11), that prompt change rides the same TD-1162 bump, never a second one.
+- **Lead-owned files (route to the lead, never edit).** The card bands move (an accepted copy loses its Type chip and its genuineness step, so an Identity or Income card may rise, for example from Probable to Certain). So: the Card Points KEY doc amendment, `eval/replay/settings.py`, `rulings.py`, `adapters.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py`, `vocab_engine.py` and the goldens all go to the lead. The builder sends the lead the replay band-move list; the owner sees it before the push.
+- Tests: NEW `test_ic_copy_match.py`:
+  - a student copy whose name and number match the BC child row is accepted;
+  - a parent copy matching their payslip is accepted; matching only the STR when that parent is the recipient is accepted;
+  - a copy one digit off the payslip is a conflict (`nric_close` does not count);
+  - a copy with a tamper `defect_code` is a conflict even when it matches;
+  - a `not_ic` read is never accepted;
+  - a copy that matches one paper and mismatches another is a conflict;
+  - a non-earning sibling with no other paper follows Q15;
+  - a per-member test: two parents, one accepted and one conflict, give one `parent_ic_low_confidence` for the conflict member only;
+  - the served `authenticity`, the verdict caveat and the anomaly agree for every fixture.
+
+**Acceptance.**
+1. A matching certified copy shows no Type chip, no `ic_low_confidence` line and no agenda IC line.
+2. A conflict copy is read exactly as today (parity test).
+3. The stored authenticity is unchanged on every fixture (read-time only).
+4. `VERDICT_ENGINE_VERSION` bumped, digest updated; no `ic` bump in this phase.
+5. The replay band-move list is with the lead and the owner before the push.
+
+**Build model.** Opus (IDENTITY). **Review.** Adversarial. The review must look at one weak spot on purpose: a match to the STR alone ties the card to the STR, not to the student. The rule changes only the genuineness reading; the relationship check (`student_income_ic_check`, `income_engine/identity_checks.py:134-226`) is not touched and still decides who the person is. **Owner phone check.** Yes: a case with a certified parent IC that matches the payslip shows no IC warning; the same case with a mismatched number shows the conflict line and gets the photo ask (after X11b).
+**Complexity.** Medium. **Risk.** A forged copy built to match a real payslip passes. Mitigation: a forger with the real payslip already holds the real numbers; the relationship check stands; and the known limit (no stored tamper sign on live reads) is flagged to the lead so TD-1162 can close it.
 
 ### 6.26 Phase X12a: a declaration in the payslip slot shows as a support letter (TD-1210; MONEY)
 
@@ -991,7 +1072,7 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 | TD-1214 | "Interview" items never asked for a closing paper first | X11b |
 | TD-1215 | An upload does not make Check 2 look again | X11c |
 | TD-1216 | No issue date on the declaration read | Gopal 2.0 G2b link; not built here |
-| TD-1217 | A certified IC photocopy read as not genuine | D1; X11a (wording), X11b (photo ask); with or after TD-1162 |
+| TD-1217 | A certified IC photocopy read as not genuine | Owner ruling 16 Dec 2026 (D1): X11d (accept a copy whose name and number match the other papers; with or straight after TD-1162), X11a (no line for an accepted copy, one conflict wording), X11b (photo ask on a conflict copy only) |
 | TD-1218 | A dry run of the query-email job still writes asks | Section 12; with or after X3a |
 
 ## 8. Overlap with Guna 2.0 and the build order
@@ -1015,21 +1096,21 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 | File | Other work | This plan | Rule |
 |---|---|---|---|
 | `views_admin/interviews.py` | (this plan) X9a, X9c | X11a replaces `_NEEDS_INTERVIEW_AMBERS` | X11a first; X9a and X9c build on the served list |
-| `genuineness/ic.py` | TD-1162 (signature score; owner ruled) | D1 photo ask (X11b), wording (X11a) | No reader change here; any IC reader change for D1 goes with or after TD-1162, one `ic` version bump |
+| `genuineness/ic.py` | TD-1162 (signature score; owner ruled) | X11d reads its stored result through `ic_copy_match`; X11a and X11b key on X11d's answer | No `ic.py` change in this plan. The IC-copy rule is cross-document and lives in `ic_copy_match.py` (verdict layer, `verdict_engine` bump). TD-1162 makes the one `ic` version bump and must land a front-side copy with a readable number at `suspect`, never `not_ic`; any live-path tamper sign rides that same bump |
 | `genuineness/declaration_doc.py` | Gopal 2.0 G2b (income slots) | TD-1216 (issue date) | Not built here; a reader change done beside G2b |
 | `incomeNoteRows.ts`, `IncomeWizard.tsx` | Gopal 2.0 G2b advice for income slots | X12a, X12b | X12a and X12b before G2b if ready; otherwise the later one rebases. Gopal advises; the card advice stays the card's |
 | `upload_read.py` (597 lines) | Gopal 2.0 leaves it untouched on purpose | X3a (swap at 371-372), X11c (one more call after 389) | Net zero lines each, or split first |
 
 **Recommended order (at most two builders at once).**
 
-1. After v3.2.0: **X0** (owner and helper, no builder; the owner also answers Q12, which X3a and X3d1 need; D1 and D2 are already decided). In parallel: **X7a** (high, sponsor-facing, independent) and **Guna U1a**.
+1. After v3.2.0: **X0** (owner and helper, no builder; the owner also answers Q12, which X3a and X3d1 need; D1 and D2 are already decided, D1 by the owner ruling of 16 Dec 2026 on IC copies; the owner answers Q15 here). In parallel: **X7a** (high, sponsor-facing, independent) and **Guna U1a**.
 2. **Guna U1b / U1c** (fixes TD-1173). In parallel: **X1**. Then **X12a**, then **X12b** (one Opus builder; money, and families see the wrong advice today), once the lead has answered Q11.
 3. **X2a**, then **X2b**. Then Guna U4a and U4b can land on the new box at any later point. **X11a** (display only) runs beside X2b.
 4. **X3a**, **X3b**, **X3c**, **X3d1**, **X3d2**: the handover, one at a time (one Opus builder). **X8** (Sonnet) can run beside it.
-5. **X11b**, then **X11c** (straight after X3d2, same Opus lane), then **X4**, **X5**, then **X6a**, **X6b**, **X6c** (as owner rules arrive). X11b goes before X6b because both add Check 2 asks on income, and X6b's clarifies should see X11b's closing asks in the ledger.
+5. **X11d** (with or straight after TD-1162, in the same Opus lane as TD-1162; after v3.2.0), then **X11b**, then **X11c** (straight after X3d2, same Opus lane), then **X4**, **X5**, then **X6a**, **X6b**, **X6c** (as owner rules arrive). X11b goes before X6b because both add Check 2 asks on income, and X6b's clarifies should see X11b's closing asks in the ledger. X11d goes before X11b so the photo ask reaches only conflict copies.
 6. **X7b** and **X9a**, **X9b**, **X9c** (after Guna U1b and X11a). **X10** if X0 says so. **X3e** whenever F4 reaches zero.
 
-Outside this plan: TD-1216 (the declaration issue date) goes with Gopal 2.0 G2b; any IC reader change for D1 goes with TD-1162.
+Outside this plan: TD-1216 (the declaration issue date) goes with Gopal 2.0 G2b. TD-1162 (the IC signature score) stays outside: it makes the one `ic` reader bump. The owner ruling on IC copies is built inside this plan as X11d (cross-document, `verdict_engine` bump), in TD-1162's lane; it does not change `ic.py`.
 
 ## 9. Facts and open facts
 
@@ -1059,6 +1140,9 @@ Outside this plan: TD-1216 (the declaration issue date) goes with Gopal 2.0 G2b;
 | F10 | Whether any `income_open_reason.open_reasons` code ends in "confirm at interview" | ANSWERED: every `open_reasons` item is `CARD_ONLY` (lead ruling 2026-12-12); its fallback can be `income_unverified_needs_interview`. Left out of the interview-bound rows; a change needs a lead ruling (Q11) | Code read, 16 Dec 2026 (review S3) |
 | F11 | The ask code for "does the family hold an STR" (an existing STR doc request, or a new confirm). Round 3 F-B: an existing code only while its own trigger is live, else a new closing-ask code | OPEN | X11b builder |
 | F12 | Whether `verdict_narrative.py` is pinned to a model or prompt version | OPEN | X11a builder |
+| F13 | Which papers carry each person's name and IC number (for the IC-copy rule) | ANSWERED: per person in section 3.11. Name test fuzzy (`relationship_name_match`, `vision/names.py:328`); number test exact (`nric_match`, `vision/names.py:195-198`; `nric_close` does not count). Gap: a non-earning sibling, or a non-earning parent with no birth certificate (Q15) | Code read of `vision/schemas.py`, 16 Dec 2026 |
+| F14 | Whether a live IC read stores a tamper sign | ANSWERED: no. The default path stores no `defect_code` (`genuineness/ic.py:23-24`, `:115-116`), so "signs of editing" cannot be told on live reads; the match is the only check until TD-1162's bump. Flagged to the lead | Code read, 16 Dec 2026 |
+| F15 | Whether `identity.card_is_genuine` and `parent_ic_sources._genuine` should count an accepted copy as genuine | OPEN | X11d builder, answer to the lead |
 
 ## 10. Risks
 
@@ -1126,22 +1210,24 @@ At most two options each; the recommended option comes first.
 (b) Keep Check 2 at today's points only; the system-only points stay system-only until X11c. Moved codes are then raised and closed only at those points, so an upload no longer closes them at once.
 *Why (a):* the moved codes behave as they do today (raised and closed at every point), and the email rules do not change.
 
-**Q13. Wording when the IC is not the real card (X11a, X11b; round 2).** Shown on the card and the agenda when the student has not given a phone photo of the real card (or the photo still reads suspect).
-(a) **Recommended.** Neutral wording, for example "not a photo of the actual card - confirm the card at interview". It never softens a real fake.
-(b) "Certified photocopy, not the card" (the wording in the owner's D1 record).
-*Why (a):* the same line must be honest for a certified copy, a plain photocopy and a real fake. The owner is also asked (16 Dec) whether a certified or clear photocopy of an IC should be accepted when its name and number match the other papers; if yes, that replaces D1a and Q13 falls away.
+**Q13. Fallen away (owner ruling 16 Dec 2026).** It asked for the wording shown when the IC is not the real card. The owner then ruled that a certified or clear copy is accepted when its name and number match the other papers (`docs/decisions.md:24`). An accepted copy shows no IC line, and a conflict copy shows X11a's conflict wording, which names the conflict. So no fallback wording is needed. The number is kept so later references stay right.
 
-**Q14. Tiers of the moved codes (X3d1, X3d2; round 2).** Moved codes keep today's tiers (section 6.9, "Tiers"); the owner confirms them.
-(a) **Recommended.** Same tiers as today: the 17 visible and the 6 hidden document codes stay Important (the hidden ones are kept from holding by `CHECK2_HIDDEN_CODES`); the confirms are Important by kind.
+**Q14. Tiers of the moved codes and of the IC photo ask (X3d1, X3d2, X11b; round 2; photo part reworked for the owner ruling of 16 Dec 2026).** Moved codes keep today's tiers (section 6.9, "Tiers"); the owner confirms them. The IC photo asks `ic_photo` and `{m}_ic_photo` are raised only for a conflict copy (X11b, X11d), so their tier covers only that case.
+(a) **Recommended.** Same tiers as today: the 17 visible and the 6 hidden document codes stay Important (the hidden ones are kept from holding by `CHECK2_HIDDEN_CODES`); the confirms are Important by kind. The photo asks are Important, and exist only for a conflict copy: an accepted copy raises no ask, so it never holds a case or sends an email.
 (b) The owner sets the tiers row by row.
-*Why (a):* the move is a parity move; a tier change would change what holds a case or reaches an email.
+*Why (a):* the move is a parity move; a tier change would change what holds a case or reaches an email. A conflict copy (a wrong number, signs of editing, a name or number that does not match) is a real identity doubt, so its photo ask is Important.
 
-**Decided by the owner, 16 Dec 2026 (reply "1a. 2a.", `docs/decisions.md` line 18, commit a3bc9e3b2): D1 = (a) and D2 = (a).** They are kept below as the record and are no longer open.
+**Q15. An IC that no other paper carries (X11d; new, 16 Dec 2026).** The owner ruling accepts a copy when its name and number match the other papers. Some ICs have no other paper with that person's name and number: a non-earning brother or sister (asked on the STR route, `check2_specs.py:130-133`; the STR names only the recipient, `vision/schemas.py:192`), or a non-earning parent with no birth certificate on file.
+(a) **Recommended.** Accept the copy when its name matches the name the student typed for that person, its number is readable (12 digits), and no editing sign is stored. The reviewer sees the note "no other paper carries this IC".
+(b) Treat it as unmatched, so it is a conflict copy and gets the phone-photo ask (X11b).
+*Why (a):* these ICs decide no money and no identity on their own (the student's own IC always has a profile and other papers to match; a non-earner's IC only shows who lives in the house), the relationship check is unchanged, and (b) would send a photo ask to most families with a non-earning sibling.
 
-**D1 (DECIDED: a). Certified IC photocopies (TD-1217; identity; linked to TD-1162).** Today a photocopy marked as a certified true copy reads as suspect, and the agenda says "doesn't look like a genuine card".
-(a) **Recommended.** Check 2 first asks for a phone photo of the real card (X11b). If the student cannot give one, the certified copy is shown as a known form with ONE honest wording on the card and the agenda, "certified photocopy, not the card" (the owner's words; the final wording follows Q13), never "doesn't look genuine" (X11a). The reader is not changed here.
-(b) Accept a certified copy as genuine (a reader change in `genuineness/ic.py`, an `ic` version bump, built with TD-1162).
-*Why (a):* a certification stamp is easy to fake and the reader has no field for it, so (b) would let any photocopy pass; (a) gets the real card in most cases and is honest where it cannot.
+**Decided by the owner, 16 Dec 2026 (reply "1a. 2a.", `docs/decisions.md` line 18, commit a3bc9e3b2): D1 = (a) and D2 = (a).** They are kept below as the record and are no longer open. D1 was then replaced the same day by a later owner ruling (`docs/decisions.md:24`, reply "ok").
+
+**D1 (DECIDED (owner, 16 Dec 2026): accept a certified or clear copy when name and IC number match the other papers). Certified IC photocopies (TD-1217; identity; linked to TD-1162).** Today a photocopy marked as a certified true copy reads as suspect, and the agenda says "doesn't look like a genuine card".
+- **The ruling (`docs/decisions.md:24`).** A certified or clear photocopy of an IC is accepted when the name and IC number match the other papers on the case (STR, payslips, results slip, birth certificate and the rest; per person in section 3.11). It covers the student's IC and every family member's IC. The cross-paper match is trusted, not a stamp alone. The IC stays suspect only on a conflict: a wrong or unreadable number, signs of editing, or a name mismatch. Only then does Check 2 ask for a phone photo of the real card (X11b). Built as X11d, with or straight after TD-1162. Identity rails apply (Opus build, adversarial review, owner phone check), after v3.2.0.
+- **Replaced: the earlier D1 = (a)** ("Check 2 first asks for a phone photo of the real card; if the student cannot give one, the certified copy is shown with one honest wording, 'certified photocopy, not the card'"). It is kept here only as the record. Q13, which set that wording, fell away.
+- The old option (b), "accept a certified copy as genuine by a change in `genuineness/ic.py`", is NOT what was ruled: the ruling trusts the match across papers, which `ic.py` cannot see (section 3.11).
 
 **D2 (DECIDED: a). May a typed answer ever change a colour?** (X11b; for example "the family has no STR" or "the business makes about RM800 a month").
 (a) **Recommended.** No. Typed answers go to the reviewer and the interview list as facts; documents decide every chip and band.
@@ -1211,4 +1297,14 @@ Also at X0, the owner signs off:
   - N-1: X6a cites ruling pc1 (`docs/decisions.md`, TD-1079) and adds acceptance 4 (pension counted exactly as a payslip).
   - N-2: 3.9 row 1 reads "declaration only" (a penghulu letter is itself an `income_support_doc`).
   - Cite check (read-only): every cite named in the round 3 brief matched the code; no number changed.
-- **Adversarial review complete after 3 rounds; plan ready for owner yes, except the IC phone-photo part (X11b `ic_photo`, Q13), which waits for the owner's answer on accepting certified or clear IC photocopies and gets its own narrow review.**
+- 16 Dec 2026, IC rework for the owner ruling (`docs/decisions.md:24`, reply "ok": a certified or clear IC photocopy is accepted when its name and IC number match the other papers). Docs only; no code, no database, no AI call.
+  - Section 1 (TD-1217 line) and section 3.11 rewritten: the ruling, where the rule lives, per-person matching papers, the name and number tests, the gap, the known limit, what stays.
+  - Where the rule lives: a new pure cross-document module (`ic_copy_match.py`, working name) in the `verdict_engine` model, not `genuineness/ic.py`, because `ic_genuineness` sees only the image bytes (`genuineness/ic.py:88-117`). The one `ic` version bump stays with TD-1162.
+  - New phase X11d (6.25a; 6.1 row; code layout rows; model-guard bullet; build order step 5): built with or straight after TD-1162, in the same Opus lane, before X11b. `VERDICT_ENGINE_VERSION` bump and digest; band moves, the KEY doc, replay settings and goldens go to the lead.
+  - Section 3.9: the `ic_low_confidence` row raises its closing ask only on a conflict copy; design 1 and 6 note that an accepted copy shows no IC line.
+  - X11a: the "one honest wording per Q13" fallback dropped; what the card and agenda show for (i) an accepted copy and (ii) a conflict copy; build model stays Opus.
+  - X11b: `ic_photo` and `{m}_ic_photo` conditional on a conflict copy (needs X11d); per member; acceptance 6 and 8 fixed; new acceptance 9 and tests (a matching certified copy raises no ask and no suspect line; a mismatching copy raises exactly one ask).
+  - Section 11: D1 rewritten as decided by the ruling, the old D1 = (a) noted as replaced; Q13 marked fallen away (number kept); Q14 covers the photo-ask tier for the conflict case only; new Q15 (an IC no other paper carries; two options, (a) recommended).
+  - Section 7 (TD-1217 row), section 8 (the `genuineness/ic.py` overlap row, step 1, step 5, the "Outside this plan" line) and section 9 (F13 to F15) updated. TD-1217 in `docs/technical-debt.md` now carries the ruling as its fix.
+  - Older review-log lines that mention Q13 and the old D1 = (a) are kept as the record.
+- **Adversarial review complete after 3 rounds; plan ready for owner yes. The IC part (X11a IC display, X11b `ic_photo` and `{m}_ic_photo`, new X11d, Q15) is reworked for the owner ruling of 16 Dec 2026 and waits for its narrow review.**
