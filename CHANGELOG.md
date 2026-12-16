@@ -22,6 +22,15 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
 
+### Batch 33 (2026-12-16, branch td/batch-33, not live)
+
+- fix: TD-1241 (new, found in the batch 32 round 3 review) `courses/admin.py` `clean_nric` no longer refuses a real IC born later in the current two-digit year: it tries the 1900s reading and refuses only if that is no real day or also in the future. The batch-32 test of 030303 on 2 Mar 2003 is now an acceptance test (`test_a_date_later_this_year_is_read_in_the_1900s`), which is the intended reversal; the refusal is kept for both centuries in the future (030303 on 2 Mar 1903).
+- fix: TD-1240 `profile_claim.validate_nric` uses `re.fullmatch` with `[0-9]`, so full-width and Arabic-Indic digits are refused. Tests in `test_ic_age.py`. `consent.age_from_nric` left as is (lead's ruling; it feeds eligibility).
+- docs: TD-1239 closed as won't fix (lead ruling): the IC digits cannot tell 1912 from 2012, and no gate reads `parent_ic_underage`.
+- fix: mobile-check no longer opens env files (`envFileApi` removed from `targets.ts`); `APP_API` reads `process.env.NEXT_PUBLIC_API_URL`, and `liveApi()` compares the constant `LIVE_API` with the Dockerfile default. Two new guard tests in `mobileCheckGuards.test.ts`.
+- fix: `import_invoices` wording: an identical line is skipped silently, and a different reference or figure is reported. New test `test_an_identical_reimport_is_skipped_silently`.
+- docs: new open TD-1242 (Low): `import_invoices` matches a held line only on the exact key, so a different service or SKU spelling adds a second row (not fixed).
+
 ### Batch 32 (2026-12-16, branch td/batch-32, not live)
 
 - fix: TD-1109 (batch 32) the Anthropic bill reader finds the plan line by its place (the line above the service window), not by a list of plan names, so a "Claude Ultra" bill is read; a bill is filed under the month that holds most of its days (owner, 29 Oct 2026: 28 Nov to 28 Dec is December), a 3rd-to-3rd window still files under its start month, and a window across the new year takes the right year. Tests `TestAnthropicPlanLineByPlace` in `test_invoice_parsers.py` (a made-up Ultra receipt).

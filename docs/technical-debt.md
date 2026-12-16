@@ -850,8 +850,10 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1223** - A retiree's no-employer EPF should get its own reason word - low
 - **TD-1224** - The EPF chip stays green while the household sum treats that EPF as unread - low
 - **TD-1225** - A case can lose all its decision marks and read the pension rule as on - medium
-- **TD-1239** - A parent IC holder aged 112 to 117 reads as a child in the parent-under-18 flag - low
-- **TD-1240** - The student-side validate_nric accepts non-English digits through \d - low
+- ~~**TD-1239** - A parent IC holder aged 112 to 117 reads as a child in the parent-under-18 flag - low~~ **Closed per the body (won't fix, index refreshed 2026-12-16).**
+- ~~**TD-1240** - The student-side validate_nric accepts non-English digits through \d - low~~ **Closed per the body (index refreshed 2026-12-16).**
+- ~~**TD-1241** - courses/admin.py clean_nric refused a real IC born later in the current two-digit year - low~~ **Closed per the body (index refreshed 2026-12-16).**
+- **TD-1242** - import_invoices matches a held line only on the exact key, so a different service or SKU spelling adds a second row - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12546,9 +12548,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 ## Raised 15 Dec 2026 - batch 18 (TD-NEW names, no number taken)
 
-### [TD-NEW-mobile-check-envfileapi-reads-env] mobile-check targets.ts envFileApi reads .env.local and .env.production - Low
+### [TD-NEW-mobile-check-envfileapi-reads-env] mobile-check targets.ts envFileApi reads .env.local and .env.production - Low - FIXED (2026-12-16)
 
 **Raised 15 Dec 2026 (batch 18 review; not fixed).** `mobile-check/targets.ts:54-59` (`envFileApi`) opens an env file and runs a pattern search for `NEXT_PUBLIC_API_URL`. Only `.env.local` is read at load (`APP_API`, `:65`), which includes the jest guard test (`mobileCheckGuards.test.ts`); `.env.production` is read only when `liveApi()` is called (`:74`), and it is a tracked, non-secret file. It never prints them, but a test-tooling module should not open env files at all. **Fix idea:** take the API url from `process.env` or a non-secret config only. *(C - S)*
+
+    Done 2026-12-16 (batch 33, branch td/batch-33, not live): `envFileApi` is removed from `halatuju-web/mobile-check/targets.ts`. `APP_API` reads `process.env.NEXT_PUBLIC_API_URL` (default http://localhost:8000, the same as `next.config.js`), and `liveApi()` compares the constant `LIVE_API` with the Dockerfile `ARG API_URL` default, so the check still compares two independent sources. Two new tests in `src/lib/__tests__/mobileCheckGuards.test.ts`: no env file name in the code, and the constant matches the Dockerfile. Fail-without 2 of 23; tsc and lint clean; mobile-check itself was not run. A `NEXT_PUBLIC_API_URL` kept only in `.env.local` is no longer picked up; set it in the shell for the run.
 
 ## Raised 16 Dec 2026 - batch 21 (TD-NEW names, no number taken)
 
@@ -12989,13 +12993,27 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
   **Proof note 16 Dec 2026.** Live reach was counted read-only. Route a (cancelled decline): 0 cases now. Route b: 79 cases, all currently undecided or open (they include case 789 and case 1078). Open cases are meant to get the pension rule, so no pre-release decision moves. Severity stays as written in the heading; the lead rates the remaining risk Low. Not closed.
 
-### [TD-1239] A parent IC holder aged 112 to 117 reads as a child in the parent-under-18 flag - Low
+### [TD-1239] A parent IC holder aged 112 to 117 reads as a child in the parent-under-18 flag - Low - CLOSED (won't fix, lead ruling 2026-12-16)
 
 **Raised 2026-12-16, from the TD-1099 review (batch 32); not fixed.** In `apps/scholarship/anomaly_engine.py` `_parent_birth_date` (about line 303), when no reading fits 15 to 75 years before the student, the fallback (about lines 324-332) keeps the readings at least 12 years old and takes the later one. For a holder born 19YY who is aged 112 to 117, the 20YY reading is 12 to 17, so it wins: the holder reads as 12 to 17 and `parent_ic_underage` is raised for a very old holder. From 118 the 20YY reading gives 18 or more, so nothing flags. No such live card is known; it needs a holder aged 112 to 117. **Fix idea:** in the fallback, prefer the reading that gives a plausible parent age (or, when both readings are real, take the earlier one if the later one is under 18 and the earlier one is 112+), and leave the rest to the `parent_ic_checks` `parent_age` refusal. *(A - S)*
 
-### [TD-1240] The student-side validate_nric accepts non-English digits through \d - Low
+    Won't fix (lead ruling, batch 33): when the century fallback applies, the IC digits cannot tell a 1912 birth from a 2012 birth, so taking the earlier reading would stop flagging real 12-17-year-old holders. `test_flag_when_parent_ic_age_under_18`, `test_a_real_under_18_holder_still_flags` and `test_a_parent_is_aged_by_the_malaysian_date` guard that real child-holder risk. No gate reads `parent_ic_underage`: a grep finds it only in `anomaly_engine.py`, the web message files and one comment in `models/documents.py`; `detect_anomalies` feeds only admin soft-flag views (`gap_engine`, `submission_review`, `detail_blocks`, `interviews`).
+
+### [TD-1240] The student-side validate_nric accepts non-English digits through \d - Low - FIXED (2026-12-16)
 
 **Raised 2026-12-16, from the TD-1101 review (batch 32, round 3); not fixed (the lead's ruling keeps it out of this batch).** `apps/courses/profile_claim.py` `validate_nric` (about line 193) checks the shape with `^\d{6}-\d{2}-\d{4}$`. In Python `\d` also matches full-width and Arabic-Indic digits, and `ic_age.birth_date` reads them with `int()`, so such a number passes the shape, date and age checks. Only the state-code check refuses it, and only when the two place digits themselves are not English; a number with English place digits and other digits in another script would be accepted and stored. Seen by reading, not reproduced. The admin form was fixed the same way in TD-1101 round 3. **Fix idea:** use `[0-9]` in place of `\d` in `validate_nric` (and check `consent.age_from_nric` and the browser's `ic-utils.ts` for the same), with a test that a number typed in full-width or Arabic-Indic digits is refused. *(A - S)*
+
+    Done 2026-12-16 (batch 33, branch td/batch-33, not live): `profile_claim.validate_nric` now uses `re.fullmatch` with `[0-9]`, so full-width and Arabic-Indic digits are refused. Tests in `apps/courses/tests/test_ic_age.py` build both from the agreed fake 000101 at run time; an ASCII number still passes; fail-without 2 of 2. The only callers are the three claim doors in `profile_claim.py` (`handle_claim`, `send_code`, `confirm_code`), which already strip input. `services/consent.py` `age_from_nric` (about :71) still uses `c.isdigit()`; left as is by the lead's ruling, because it feeds eligibility.
+
+### [TD-1241] courses/admin.py clean_nric refused a real IC born later in the current two-digit year - Low - FIXED (2026-12-16)
+
+**Raised 2026-12-16, from the batch 32 round 3 review; fixed in batch 33.** `StudentProfileAdminForm.clean_nric` in `apps/courses/admin.py` read the birth date in the 2000s only, so a date later in the current two-digit year was refused as a future birth, though it is a real IC of someone born in the 1900s. Staff only. *(A - S)*
+
+    Done 2026-12-16 (batch 33, branch td/batch-33, not live): `clean_nric` read a date later in the current two-digit year in the 2000s and refused a real IC as a future birth (31 Dec typed on 16 Dec 2026 is someone born in 1926). It now tries the 1900s reading of the same digits and refuses only if that is no real day or also in the future. Tests in `apps/courses/tests/test_td1101_admin_ic_check.py` use 030303 with a fixed today. By the lead's ruling, the batch-32 test that refused 030303 on 2 Mar 2003 is now an acceptance test (`test_a_date_later_this_year_is_read_in_the_1900s`); the refusal is kept for both centuries in the future (030303 on 2 Mar 1903). Fail-without 1 of 3 (the other two guard refusals that are kept).
+
+### [TD-1242] import_invoices matches a held line only on the exact key, so a different service or SKU spelling adds a second row - Low
+
+**Raised 2026-12-16, from the batch 32 round 3 review; not fixed.** `import_invoices.py` (about :246-262) matches a held line on the key (period_month, source, service, sku) exactly, so a line held under a different service or SKU spelling (for example after a parser change) is added as a second row. Plain `--dir` does not check whether the same invoice reference is already in the ledger. The old upsert and `--drive` behave the same, so this is not new. **Fix idea:** before inserting, look for an existing row with the same invoice reference and period, and report it instead of inserting. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
