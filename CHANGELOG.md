@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### test: Batch 71, a guard ties the student vision_error allow-list to its writers (2026-12-17, branch td/batch-71, not live; api)
+
+- Batch 71: TD-1405 raised and closed. `tests/test_student_vision_errors_guard.py` scans the source for every writer of `ApplicantDocument.vision_error` and fails on an unlisted written value, a list entry written nowhere (unless on the reasoned `KEPT_FOR_OLD_ROWS`), or an unlisted pass-through writer. Test only; `STUDENT_VISION_ERRORS` unchanged. Screen change: no.
+
 ### fix: Batch 69, the student's copy of a semester result drops three text values (2026-12-17, branch td/batch-69, not live; api)
 
 - Batch 69: TD-906 closed. The student's copy of a semester result no longer carries `fields.semester`, `fields.programme` or `fields.semester_cgpa_label` (`_without_semester_text` in `serializers/documents_student.py`, after the chips). The free-text warnings were already left out for every document since TD-848. The officer copy and the stored read are unchanged; other document types keep `programme`. Screen change: no (no student page reads the three). Tests: `tests/test_student_semester_text_td906.py`.
