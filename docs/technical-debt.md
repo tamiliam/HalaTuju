@@ -680,7 +680,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1039** - A guardianship letter for another child shows the officer `father_patronymic_mismatch` - low
 - **TD-1040** - Comments in `completeness.py` and `income_engine/evidence.py` still speak of un-submitting - low (part done 2026-12-16)
 - **TD-1041** - A card that turns red after she signs stops Submit, but the signed page does not name the card - medium
-- ~~**TD-1042**~~ - Old income gate helpers are used by tests only - low - **FIXED (2026-12-16)**
+- **TD-1042** - Old income gate helpers are used by tests only - low (part done 2026-12-16)
 - **TD-1043** - A stranger's IC beside the real parent's own payslip stays Probable - low
 - ~~**TD-1044**~~ - The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium - **FIXED (2026-12-16)**
 - **TD-1046** - The father_patronymic_mismatch verdict item still blames the IC when the parent's own birth certificate caused the mismatch - low
@@ -12023,13 +12023,15 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-signed-then-red-card-not-named.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** Submit answers 400 `incomplete_profile`.
 
-### [TD-1042] Old income gate helpers are used by tests only - low - FIXED (2026-12-16)
+### [TD-1042] Old income gate helpers are used by tests only - low - PART DONE 2026-12-16 (parts a and b; str_recipient_is_stranger left)
 
 (Was TD-NEW-income-gate-second-layer-orphans.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** `salary_income_satisfied`, `income_established`, `member_approval_state`, `str_recipient_is_stranger`, `str_recipient_ic_needed` and their codes.
 
     Part a done 2026-12-16 (batch 31, branch td/batch-31, not live): deleted `member_approval_state` (`income_declaration.py`, was about line 503; its one caller was the assert at `test_deferred_holds.py` line 121, dropped) and `str_recipient_ic_needed` with `STR_NEEDS_RECIPIENT_IC` (`income_str_ownership.py`, was lines 174-182; the string `str_needs_recipient_ic` is still used by Check 2 and left alone). Test: `test_td1042a_dead_helpers_gone.py`. Part b (`str_recipient_is_stranger`, `salary_income_satisfied`, `income_established` and the rest) is still open.
 
     Part b done 2026-12-16 (batch 31, branch td/batch-31, not live): deleted `income_established` (`income_engine/evidence.py`, was about line 348) and its re-export (`income_engine/__init__.py` line 90). A grep over `halatuju_api` and `halatuju-web/src` found no caller outside tests. Its tests now ask the two live halves it OR-ed (`salary_income_satisfied`, `household_str_status`): `test_one_clean_cluster.py`, `test_td410_suspect_income_proof.py` and `test_ocr15_partb_marker_place.py` (helper `_established`); in `test_one_clean_cluster.py` one assert that only followed from the line above it is dropped. The stale "Callers today: only `income_established`" docstring now names `verdict_engine._verdict_income`. `salary_income_satisfied` is live (`verdict_engine.py` line 437), so it is not an orphan and stays. `str_recipient_is_stranger` was left alone in this batch by the lead's scope. The verdict digest moved: an `also_ok` entry under 2026-12-16.4 in `verdict_engine.json` (no version bump); the a34 golden verdicts and `test_verdict_engine` pass unchanged. Test: `test_td1042b_income_established_gone.py`.
+
+    Still open 2026-12-16 (after part b): `str_recipient_is_stranger` and `STR_NOT_HOUSEHOLD` (`income_str_ownership.py`, about lines 145 and 41) have no caller outside tests; that module's docstring at about lines 128-130 is stale (it says the submission gate asks `str_recipient_is_stranger`); and history comments at `verdict_engine.py` line 428 and `test_verdict_engine.py` line 1589 still name `income_established` as the live submission gate. This item covers them; no new item is raised.
 
 ### [TD-1043] A stranger's IC beside the real parent's own payslip stays Probable - low
 
