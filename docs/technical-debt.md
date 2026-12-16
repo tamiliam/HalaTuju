@@ -412,7 +412,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-602** - A salary slip, EPF or STR with no member gets the generic name_mismatch help note - low (help copy)
 - **TD-603** - Archive and restore write no staff activity row - low
 - ~~**TD-605** - The payment-run waiting check can race a new run - low~~ — BUILT 2026-11-19 (sprint M4a, branch access-s2-m4a, not pushed; `payments_chain.lock_actor` locks the actor's row first, then the run, re-reading the key: run create `payments.py:391`, the maker sign `payments_chain.py:349`; tests `test_m4a_maker_checker.TD605TheActorsRowFirst` (3))
-- **TD-607** - An apply that names a cohort skips the inactive-programme check - low
+- ~~**TD-607** - An apply that names a cohort skips the inactive-programme check - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-608** - A lost connection on an admin write is worded by each caller, not by the choke-point - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-609** - The phone check runs the account menu in English only - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-610** - The small lane keeps carrying sprint-sized work, and `wat_lint` only WARNs - medium (workspace tool, owner decision)
@@ -479,7 +479,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-727** - Two staff rows for one person can sign two steps of one credit - low
 - **TD-728** - Editing a run's item and cancelling a run do not lock the actor's row first - low
 - **TD-729** - A person who edits a signed run and did not build it can approve it - low
-- **TD-730** - Re-verify IC card shows a button a QC holder without write cannot use - low
+- ~~**TD-730** - Re-verify IC card shows a button a QC holder without write cannot use - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-731** - Membership first: reviewer and mentor paths still count an invitee who has not signed in - medium
 - **TD-732** - Invitee-fix review notes (pre-existing, found 25 Nov): admin page bypass, a 500 for a 503, a FAQ aimed at the wrong person, invitee admins still mailed - low
 - **TD-734** - Pre-U institution (Matriculation, Asasi, Diploma) shows the typed value with no tick - medium
@@ -489,7 +489,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-738** - `second_look.qc_checked_counts` has no caller outside tests - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-739** - Web: `verdictReliability` and `OverrideSummary` have no live caller - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-743** - A payslip with a read net pay figure but no statutory deduction is still "not a salary slip" - low
-- **TD-744** - A tranche action on another organisation's disbursement answers 403, not 404 - low
+- ~~**TD-744** - A tranche action on another organisation's disbursement answers 403, not 404 - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-745** - The sub-state door reads the current sub-state before it locks the row - low~~ — BUILT 2026-11-25 (sprint S4a review round 2, branch access-s4-scholars, not pushed; closes when live): the door passes the sub-state it judged (`expected=app.maintenance_substate`) to `maintenance.set_substate`, which refuses `changed_meanwhile` with nothing written when the stored value differs; its conditional write is on the same value, so a change landing after the re-read is refused too (no row lock needed: the run locks still come first). Tests `test_s4a_hold_moves.TestTheJudgedSubstateIsReCheckedAtTheWrite` (the race simulated between the judgement and the write)
 - **TD-747** - STR parser: a stray mark on the "Status Pedalaman" label line, and OCR spelling variants, read rejected - low
 - **TD-748** - STR parser: an unknown icon glyph beside the two grid labels reads amber; "berjaya" and a cross-line "tidak layak" - low
@@ -515,7 +515,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-781** - Remove deletes the reader's verdict, so support cannot see what the student was told - low
 - **TD-782** - The OCR-20 stream-bound gate refused a genuine IIUM offer letter - medium
 - **TD-787** - A profile-stored pre_u_studied_at is still sent, hidden, after a move to SPM - low
-- **TD-788** - admin-api/applications.ts is at its 600-line cap - low
+- ~~**TD-788** - admin-api/applications.ts is at its 600-line cap - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-789** - RESULTS_FIELDS lost its as-const typing - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-790** - The per-person income reasons show no decimals - low
 - ~~**TD-791** - The criteria editor layout tests check class names - low~~ **Closed per the body (index refreshed 2026-12-16).**
@@ -854,6 +854,9 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-1240** - The student-side validate_nric accepts non-English digits through \d - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-1241** - courses/admin.py clean_nric refused a real IC born later in the current two-digit year - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1242** - import_invoices matches a held line only on the exact key, so a different service or SKU spelling adds a second row - low
+- **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
+- **TD-1244** - A round code skips the round's own is_active check - low
+- **TD-1245** - A round code and a programme code are not checked to agree - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -9185,6 +9188,8 @@ inside the locked block; the lock rule). *(A · S)*
 
 **Raised 2026-11-07 by the A1.12 delta review (not fixed, on purpose: out of the sprint's scope).** `saveDeclared` in `halatuju-web/src/components/ScholarshipDocuments/IncomeWizard.tsx` builds the WHOLE `income_declared` map from the `ans` of the render it was created in, then saves that map. If two members' figures are saved before the wizard re-renders (two quick blurs), the second save is built from a map that does not yet hold the first figure, so the screen and the server both lose it. **Fix:** build the next map from the newest answers (a functional update, or a ref that `save` keeps current), with a jest test that saves two members back to back and expects both figures. *(B · S)*
 
+    Note 2026-12-16 (batch 34): a fix (saveDeclared built from a ref) was built in 0078cb0b2 and reverted in 7457e127a, because no test could fail on the old code. Four event orders were tried against the old IncomeWizard.tsx: two fields saved one after the other; a second save while the first request was in flight; a second save after the first request finished; two blurs inside one act with no render between. Only the last showed the bug, and no real user action does it: React renders after each tap or keystroke, so the second figure is always built on a state that already holds the first. Lead ruling: a fix with no fail-without proof does not ship. Reopen only with a real path that saves twice without a render between.
+
 ### [TD-584] Two course-catalogue commands call Gemini with no usage recorded - low - FIXED (2026-12-15)
 
 - **FIXED (2026-12-15, batch 9)** Both commands now log each Gemini call through the scholarship public door (as the report engine does, so no import cycle): `generate_stpm_headlines._record_usage` (source `stpm_headlines`, once per model tried, including a call whose answer would not parse, since it was billed) and `map_course_careers._record_usage` (source `career_map`); organisation none. `apps/courses/tests/test_td584_usage.py` pins the row, model and tokens with a fake client (no network, no real client built), and that a metering fault never breaks the call.
@@ -9444,7 +9449,7 @@ Remove sheet's dry run):
 to the Admins `RemoveControl`; (3) answer `not_arrived` in `_cheap_refusal` for a last group, so the web stops reading
 `first_seen_at` for it. *(A · S)*
 
-### [TD-607] An apply that names a cohort skips the inactive-programme check - low
+### [TD-607] An apply that names a cohort skips the inactive-programme check - low - FIXED (2026-12-16)
 
 **Raised 2026-11-11 by the audit's A4.1 review (logged by the fix lane; G13 does not fix it).** The student apply
 endpoint (`apps/scholarship/views/applications.py`, around line 97) resolves its round with
@@ -9452,6 +9457,8 @@ endpoint (`apps/scholarship/views/applications.py`, around line 97) resolves its
 An explicit `cohort_code` returns the round straight away, though, and the view only re-checks `cohort.is_open`. So a
 submit that names an open round under a deactivated programme is accepted. Fix: after the `is_open` re-check, refuse
 the same way when `cohort.programme` is inactive, with a test for the explicit-code path. *(A · S)*
+
+    Done 2026-12-16 (batch 34, branch td/batch-34, not live): views/applications.py refuses with 409 applications_closed when a round code's programme is switched off. It reads switched-off the same way as the default path (intake.py excludes programme__is_active=False; a round with no programme stays allowed). Four new tests in test_open_cohort_scope.py; fail-without: 1 fails on the old code (test_an_explicit_code_under_an_inactive_programme_is_refused_as_closed). Commit b55698ceb. Opus review GO.
 
 ### [TD-608] A lost connection on an admin write is worded by each caller, not by the choke-point - low - FIXED (2026-12-15)
 
@@ -10079,11 +10086,13 @@ can edit an item, wait for the maker (and checker) to sign again, then approve: 
 signers and the creator only, not the last editor. **Fix (later):** record the last editor on the run and bar them
 from approving too (the fallback rule stays the owner's Q2), with a test. *(A - S)*
 
-### [TD-730] Re-verify IC card shows a button a QC holder without write cannot use - low
+### [TD-730] Re-verify IC card shows a button a QC holder without write cannot use - low - FIXED (2026-12-16)
 
 **Raised 2026-11-19 by the sprint S1 review (laptop session; placeholder number, the lead assigns one on landing).** ReverifyIcCard (halatuju-web/src/app/admin/scholarship/[id]/view/ReverifyIcCard.tsx:21/35) is gated on canQc but its door (verify-accept) is _require_app_write; a QC holder without write sees a button that returns 403. Predates S1. Fix: gate on canQc && served write, or serve a dedicated flag. *(A - S)*
 
-### [TD-744] A tranche action on another organisation's disbursement answers 403, not 404 - low
+    Done 2026-12-16 (batch 34, branch td/batch-34, not live): The Re-verify IC card and the cockpit now both gate on canQc && canWrite (view.tsx, ReverifyIcCard.tsx with a new canWrite prop), matching the write rule on verify-accept. Two new tests in ReverifyIcCard.test.tsx; the QC-without-write test fails on the old code (1 failed). Commit 319059857. Sonnet review GO.
+
+### [TD-744] A tranche action on another organisation's disbursement answers 403, not 404 - low - FIXED (2026-12-16)
 
 **Raised 2026-11-25 by the sprint S4a review round (N4; laptop session, number placeholder until the desk numbers it).**
 `AdminDisbursementActionView.post` (`apps/scholarship/views_admin/lifecycle.py` ~150) loads the disbursement by id with
@@ -10104,6 +10113,8 @@ application `select_for_update()` inside one transaction, judge from the locked 
 holds the row from a second connection. *(A - S)*
 
 **Closed 2026-12-15 (batch 4).** `lifecycle.py:249-251` passes the judged sub-state (`expected=app.maintenance_substate`) to `maintenance.set_substate`, which refuses `changed_meanwhile` when the stored value differs (`maintenance.py:151`) and whose conditional write on the same value refuses a change landing after (`maintenance.py:166-170`). `TestTheJudgedSubstateIsReCheckedAtTheWrite` simulates the race between the judgement and the write (`20e019e60`). The entry's row-lock fix was replaced by this check-and-write on the stored value, which closes the same window.
+
+    Done 2026-12-16 (batch 34, branch td/batch-34, not live): AdminDisbursementActionView (lifecycle.py) now checks the organisation before the money-key rule, for all four actions. A caller from another organisation gets the same 404 as a missing id, and nothing moves. Own-organisation staff without the key still get 403; a super still acts. TestTrancheOfAnotherOrganisation in test_endpoints_disbursements.py and test_a_strangers_tranche_id_is_404_for_every_action in test_access_matrix.py (access_manifest: org_admin_b now hidden from tranche_a). Fail-without: 5 fail on the old code. Commit b55698ceb. Opus review GO.
 
 ### [TD-670] pdfium child: its own crash signals are never remembered, and a refund before the memo write can start a second child - low - CLOSED (accepted 2026-12-14, owner)
 
@@ -10758,9 +10769,11 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-28 (TD-785 review round 2).** TD-785 makes the apply draft drop the where-she-studied answer when the results type changes. But the profile prefill can still carry an old `pre_u_studied_at` (an STPM or Form 6 school) for a student whose results are now SPM. The Results step does not show the field for SPM, so the old value is sent with the application without the student seeing it. Not new with TD-785. Logged, not built. **Fix:** do not send `pre_u_studied_at` when the results type has no where-she-studied question (or clear it on the profile when the results type changes), and add a test for the STPM to SPM case. *(A - S)*
 
-### [TD-788] admin-api/applications.ts is at its 600-line cap - low
+### [TD-788] admin-api/applications.ts is at its 600-line cap - low - FIXED (2026-12-16)
 
 **Raised 2026-11-28 (case 513 hand-off review).** `halatuju-web/src/lib/admin-api/applications.ts` is exactly 600 lines. The cap check in `src/lib/__tests__/codeStandards.test.ts` fails only above 600, and the file is not on the growth list, so the next change that adds a line fails the check. The hand-off change kept the count only by reflowing a comment. Logged, not built. **Fix:** split the file by topic (for example the verdict and hand-off calls into their own module) before it next grows, with no behaviour change. *(A - S)*
+
+    Done 2026-12-16 (batch 34, branch td/batch-34, not live): applications.ts went from 600 to 555 lines: the assignment calls (AssignResult, assignApplication, requestMoreInfo, getAssignableAdmins) moved to src/lib/admin-api/assignment.ts and are re-exported, so no import path changes. No behaviour change; codeStandards green; no limit raised. The verdict and hand-off calls named in the entry did not exist, so the assignment calls were moved instead. Commit 319059857.
 
 ### [TD-789] RESULTS_FIELDS lost its as-const typing - low - FIXED (2026-12-15)
 
@@ -10824,6 +10837,8 @@ Sol's Malay and Tamil read. *(C - S)*
 ### [TD-801] A wrongly dated export can flood the missing-row alert - low
 
 **Raised 2026-11-28 (spending code fix, review round 3, should-fix 1 and 2, plus nits).** `spending_coverage` judges a newer file over the window from its first row's date to `max(last row date, file date) - 1 day`. Two cases make that window too wide: (1) an old-period re-export saved under a later file name (for example July rows named "2026-11-30 usage report") judges every row we hold after July as missing; (2) a typing error in the file name's year (2062 for 2026) does the same up to the wrong year. Either floods the alert email with false "missing" rows, and TD-800 repeats it every night. No data harm: the alert only reads, the import never deletes. **Fix:** cap the top of the window at `min(file date, last row date + 2 days, today) - 1 day`, with a test for each case. Round-3 nits to fold in: a wallet that sits in two organisations joins both scopes; an application with no organisation is judged by no scope; `test_spend_duitnow`'s no-N+1 test does not fail on an N+1; the unknown-type check runs before the already-stored check, so an old stored row with an unknown type is reported again (noise). *(A-S)*
+
+    Note 2026-12-16 (batch 34): dropped from batch 34. Capping the window end at min(...) would break test_a_newer_export_with_a_CUT_SHORT_tail_names_the_rows_after_it, which pins on purpose that a cut-short file names the rows after it; dates alone cannot tell an old-period re-export from a cut-short file. Lead ruling 2026-12-16: a later batch caps the window end at today only. That fixes the far-future typo case (for example a 2062 date) and keeps the existing tests.
 
 ### [TD-802] A "close" name read would reach the student, not only reviewers - medium - **FIXED (2026-12-01, chip-fu-api)**
 
@@ -13014,6 +13029,18 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1242] import_invoices matches a held line only on the exact key, so a different service or SKU spelling adds a second row - Low
 
 **Raised 2026-12-16, from the batch 32 round 3 review; not fixed.** `import_invoices.py` (about :246-262) matches a held line on the key (period_month, source, service, sku) exactly, so a line held under a different service or SKU spelling (for example after a parser change) is added as a second row. Plain `--dir` does not check whether the same invoice reference is already in the ledger. The old upsert and `--drive` behave the same, so this is not new. **Fix idea:** before inserting, look for an existing row with the same invoice reference and period, and report it instead of inserting. *(A - S)*
+
+### [TD-1243] The admin NRIC check and the student-side age reading disagree on a current-year later date - Low
+
+**Raised 2026-12-16, from the batch 34 review; not fixed.** `courses/admin.py` `clean_nric` (line 102) reads a date later this year as a 1900s birth (TD-1241), but `ic_age.birth_date` (`apps/courses/ic_age.py:26`) and `consent.age_from_nric` (`apps/scholarship/services/consent.py:69`) read the same digits as the 2000s, so a holder the admin saves as born in 1926 reads as a baby on the student side. Not fixed: the `age_from_nric` ruling stands (it feeds eligibility). **Fix idea:** one shared century rule in `ic_age`, used by all three; the lead decides. *(A - S)*
+
+### [TD-1244] A round code skips the round's own is_active check - Low
+
+**Raised 2026-12-16, from the batch 34 review; not fixed.** `views/applications.py` (about line 104) refuses a round code whose programme is switched off (TD-607), but does not check the round's own `is_active`, which the default path applies (`services/intake.py` about line 115). **Fix idea:** refuse with the same 409 `applications_closed` when the round itself is not active; add a test that fails on the old code. *(A - S)*
+
+### [TD-1245] A round code and a programme code are not checked to agree - Low
+
+**Raised 2026-12-16, from the batch 34 review; not fixed.** In `services/intake.py` (about lines 108-109), when both a round code and a `programme_code` are sent, the round code wins with no check that the round belongs to that programme. **Fix idea:** refuse a mismatch with 400, or ignore `programme_code` when a round code is given and say so; the lead chooses. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

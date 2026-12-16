@@ -22,6 +22,17 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
 
+### Batch 34 (2026-12-16, branch td/batch-34, not live)
+
+- TD-730: The "Re-verify IC" card now shows only to a QC holder who also has write access, so no one sees a button that returns 403.
+- TD-788: Assignment and request-more-info calls moved from admin-api/applications.ts into admin-api/assignment.ts (re-exported); applications.ts is 555 lines.
+- TD-744: Staff from another organisation now get "Not found" for a tranche id, the same as an unknown id, instead of a refusal that showed the tranche exists.
+- TD-607: Applying with a round's code is refused as closed when its programme is switched off.
+- TD-583: Not fixed. A fix was built and reverted, because no real user action could be shown to trigger the bug.
+- TD-801: Not fixed in this batch. A later batch caps the window end at today.
+- mobile-check targets.ts: one comment line saying NEXT_PUBLIC_API_URL comes from the shell, not .env.local.
+- New Low items TD-1243, TD-1244, TD-1245 logged from the batch 34 review.
+
 ### Batch 33 (2026-12-16, branch td/batch-33, not live)
 
 - fix: TD-1241 (new, found in the batch 32 round 3 review) `courses/admin.py` `clean_nric` no longer refuses a real IC born later in the current two-digit year: it tries the 1900s reading and refuses only if that is no real day or also in the future. The batch-32 test of 030303 on 2 Mar 2003 is now an acceptance test (`test_a_date_later_this_year_is_read_in_the_1900s`), which is the intended reversal; the refusal is kept for both centuries in the future (030303 on 2 Mar 1903).
