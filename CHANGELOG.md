@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1150 (part done) in `_note_unresolved_attempts` the our-side check now runs inside its try/except, so a database error there after `count_try_once` is logged by the note and the read finishes instead of failing back to the queue. Test `test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note`. Still open: the mark and the note are written apart.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
+- fix: TD-1175 and TD-1150 (batch 27) a card's once-only try mark (`count_try_once`) and its note are written in one transaction (`_count_once_with`) on the upload path and the late-IC sweep; a failed note or a database error leaves no mark, so the next judging counts the try. Tests `TheMarkAndTheNoteTogether` in `test_after_lock_sweep.py`.
 
 ### Audit fix part 2.0 (2026-12-16, branch docs/audit-s2-pension, docs only)
 

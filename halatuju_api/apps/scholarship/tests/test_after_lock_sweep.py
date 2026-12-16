@@ -444,6 +444,65 @@ class ATryCountedOnceWhenTheReadStops(_Cards):
         self.assertEqual(outcomes['the ask lookup'], (1, [True], '', 'mismatch', ic.HELD))
 
 
+class TheMarkAndTheNoteTogether(_Cards):
+    """TD-1150 / TD-1175: after the lock a card's try is marked as counted (``refile_lock.count_try_once``) in one
+    transaction with its note (``views._count_once_with``). A failure after the mark leaves neither, so the next
+    judging still counts the try, once. Before, the mark stayed and no later judging counted anything."""
+
+    def _marked(self):
+        from apps.scholarship.refile_lock import try_already_counted
+        return try_already_counted(_fresh(self.new))
+
+    def test_a_database_error_after_the_sweeps_mark_leaves_no_mark_and_the_next_judging_counts_the_try(self):
+        """TD-1175: on the sweep path the hand-over check (``_stage_attempts_exhausted``) runs after the mark; a
+        database error there undoes the mark."""
+        from django.db import DatabaseError
+        self.assertEqual(self._go(walk.BUSY, walk.HERS), ic.HELD)
+        with patch('apps.scholarship.views._stage_attempts_exhausted',
+                   side_effect=DatabaseError('the database went away')) as stop:
+            self._sweep(ic.STRANGER)
+        self.assertEqual(stop.call_count, 1)
+        self.assertEqual((_verdict(self.new), self._tries(), self._marked()), ('mismatch', 0, False))
+        judge_reread_copy(_fresh(self.new))             # the next judging counts the try
+        self.assertEqual((self._tries(), self._marked()), (1, True))
+        judge_reread_copy(_fresh(self.new))             # once only
+        self.assertEqual((self._tries(), self._marked()), (1, True))
+        self.assertEqual(self._state({'good': self.good, 'new': self.new}), ic.HELD)
+
+    def test_a_failed_note_after_the_uploads_mark_leaves_no_mark_and_the_next_judging_counts_the_try(self):
+        """TD-1150, the open part: on the upload path the note fails after the mark (a database error in its ask
+        lookup, which the note logs); the mark is undone with it."""
+        from django.db import DatabaseError
+        from apps.scholarship import refile_lock
+        from apps.scholarship.views import document_attempts
+        self.good = self._send(walk.HERS)
+        self.ask = self._ask_for('mother')
+        self._lock()
+        real_count, real_asks, marked, raised = refile_lock.count_try_once, document_attempts._asks_for, [], []
+
+        def count(doc):
+            marked.append(real_count(doc))
+            return marked[-1]
+
+        def once_after_the_mark(*args):
+            if any(marked) and not raised:
+                raised.append(True)
+                raise DatabaseError('the database went away')
+            return real_asks(*args)
+
+        with patch('apps.scholarship.refile_lock.count_try_once', side_effect=count), \
+                patch('apps.scholarship.views.document_attempts._asks_for', side_effect=once_after_the_mark), \
+                self.assertLogs('apps.scholarship.views.document_attempts', 'WARNING'):
+            self.new = self._send(ic.STRANGER, request_code=self.ask.code)
+        self.assertEqual((marked, len(raised)), ([True], 1))
+        self.assertEqual((_fresh(self.new).read_state, _verdict(self.new), self._tries(), self._marked()),
+                         ('', 'mismatch', 0, False))
+        judge_reread_copy(_fresh(self.new))             # the next judging counts the try
+        self.assertEqual((self._tries(), self._marked()), (1, True))
+        judge_reread_copy(_fresh(self.new))             # once only
+        self.assertEqual((self._tries(), self._marked()), (1, True))
+
+
 class CardHeldInAnEmptyPlace(ic.Base):
     """A card our renderer was too busy to open, sent for an ask about a person with no card on file."""
 

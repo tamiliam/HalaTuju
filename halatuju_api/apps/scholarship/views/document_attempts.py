@@ -1,6 +1,9 @@
 """The re-ask circuit-breaker: stamp a failed attempt on the open doc-request items."""
 import logging
 
+from django.db import transaction
+
+from .. import refile_lock
 from ..models import ApplicantDocument
 from ..read_errors import ic_busy_read_owed, is_ai_service_error
 from ..refile_lock import asks_tried, closed, sent_types, stamped
@@ -24,10 +27,11 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
                             already superseded in this slot
       attempt_rejected    — the STR keep-better guard kept the previous proof live
     Best-effort; never blocks the upload response. A read OUR side still owes is no attempt, and after the
-    interview lock a paper is no attempt at another member's ask (``refile_lock.asks_tried``)."""
+    interview lock a paper is no attempt at another member's ask (``refile_lock.asks_tried``).
+    Returns False only when the note failed (logged), else True (``_count_once_with`` undoes the card's mark then)."""
     try:
         if _our_side_failed(doc):   # inside the guard: its lock check reads the database (TD-1150)
-            return
+            return True
         same_file = bool(
             stale_ids and (doc.original_filename or '')
             and ApplicantDocument.objects.filter(
@@ -47,6 +51,28 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
     except Exception:  # noqa: BLE001 — a stamping failure must never break the upload
         logging.getLogger(__name__).warning(
             'attempt-stamping failed for app %s doc %s', app.id, doc.id, exc_info=True)
+        return False
+    return True
+
+
+def _count_once_with(doc, write):
+    """TD-1150 / TD-1175: count a card's try once after the lock (``refile_lock.count_try_once`` marks it) and run
+    ``write`` (the note, and on the sweep the hand-over check before it) in ONE transaction. Both are kept or neither:
+    ``write`` raising, or returning False (the note failed and logged it), undoes the mark, so a later judging still
+    counts the try. Returns True when the try was counted and noted."""
+    plan = doc.read_plan
+    try:
+        with transaction.atomic():
+            if not refile_lock.count_try_once(doc):
+                return False
+            if write() is False:
+                transaction.set_rollback(True)
+                doc.read_plan = plan
+                return False
+            return True
+    except BaseException:
+        doc.read_plan = plan
+        raise
 
 
 def _open_doc_request_items(app, doc_type):

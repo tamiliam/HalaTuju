@@ -132,7 +132,7 @@ def _judge_late_ic_after_lock(doc):
     from .ic_busy_questions import after_busy_read
     from .income_route_follow import follow_documents
     from .upload_read import _align_name_after_promotion, _slot_now, _usable
-    from .views import _flag_needs_officer_eye, _note_unresolved_attempts, _stage_attempts_exhausted
+    from .views import _count_once_with, _flag_needs_officer_eye, _note_unresolved_attempts, _stage_attempts_exhausted
     app = doc.application
     plan = doc.read_plan if isinstance(doc.read_plan, dict) else {}
     answer = refile_lock.stamp(doc)
@@ -145,10 +145,13 @@ def _judge_late_ic_after_lock(doc):
         logger.info('AUDIT late_ic_held_after_lock doc=%s app=%s answer=%s', doc.id, app.id, answer)
         # Only another person's card counts here. Lead ruling (2.1 review round 2, F4): with a keeper (a good card on
         # file) an unreadable late copy counts no try; in an empty place it counts one, as an upload does (``judge``).
-        if answer is not None and answer[1] == 'mismatch' and refile_lock.count_try_once(doc):
-            if _stage_attempts_exhausted(app, doc, settings):
-                _flag_needs_officer_eye(app, doc)
-            _note_unresolved_attempts(app, doc, list(plan.get('stale_ids') or []), True)
+        # TD-1175: the mark, the hand-over check and the note are kept together or not at all (``_count_once_with``).
+        if answer is not None and answer[1] == 'mismatch':
+            def count_and_note():
+                if _stage_attempts_exhausted(app, doc, settings):
+                    _flag_needs_officer_eye(app, doc)
+                return _note_unresolved_attempts(app, doc, list(plan.get('stale_ids') or []), True)
+            _count_once_with(doc, count_and_note)
         return None
     logger.info('AUDIT late_ic_promoted_after_lock doc=%s app=%s', doc.id, app.id)
     doc.refresh_from_db()
