@@ -606,7 +606,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-932** - A student who empties the family list gets a general error with no reason - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-933** - A reopened case with a saved earner list still says the list comes from Your story - low
 - **TD-934** - family.py is outside the verdict digest - medium
-- **TD-935** - Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low
+- ~~**TD-935** - Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low~~ **Closed per the body (index refreshed 2026-12-17).**
 - **TD-936** - Stale first_in_family on rows saved before the family list went live - low
 - **TD-939** - The "Earns" chip goes on every member with an earning role - low
 - **TD-941** - A blank-page test fails one subtest under a parallel full run - low
@@ -11891,9 +11891,9 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 2026-12-07 (family list; not fixed; on the audit list).** `halatuju_api/apps/scholarship/family.py` holds family-list rules that decide who earns, so it feeds eligibility. It is not part of the verdict engine digest. A rule change in that file does not flag decided cases for a re-check. Fix: add the file to the digest (this changes the digest, so plan it with a version bump), or move the rules into a file the digest already covers. *(Misc lane, family list)*
 
-### [TD-935] Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low
+### [TD-935] Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low - FIXED (2026-12-17, batch 59)
 
-**Raised 2026-12-07 (family list; not fixed).** The old Malay key says "Cerita anda" (`halatuju-web/src/messages/ms.json`, about line 2600). The family-list keys say "Kisah anda" (the owner's pick). One name is needed everywhere. The old key was left alone under the freeze. *(Misc lane, family list)*
+**Raised 2026-12-07 (family list; not fixed).** The old Malay key says "Cerita anda" (`halatuju-web/src/messages/ms.json`, about line 2600). The family-list keys say "Kisah anda" (the owner's pick). One name is needed everywhere. The old key was left alone under the freeze. *(Misc lane, family list)* **FIXED 2026-12-17, batch 59:** the review summary card key `scholarship.summary.section.story` in `ms.json` now says "Kisah anda". Regression test `halatuju-web/src/messages/__tests__/malayStoryName.test.ts`. Screen change: yes, one Malay label on the application review summary. Not a layout change.
 
 ### [TD-936] Stale first_in_family on rows saved before the family list went live - low
 
