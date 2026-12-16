@@ -1,6 +1,6 @@
 'use client'
 
-import { teamLabelRole } from '@/lib/staffRole'
+import { readRoleAnswer, ROLE_RETRY_MS } from '@/lib/adminRoleAnswer'
 import {
   useState,
   useEffect,
@@ -71,32 +71,61 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer)
   }, [adminId])
 
-  const checkRole = useCallback(async (token: string) => {
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/role/`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      })
-      if (res.ok) {
-        const data = await res.json()
-        if (data.is_admin) {
-          // S6c: a leftover finance / qc login (before the D3 data step) reads as the Admin / Reviewer it became
-          setRole(data.role ? { ...data, role: teamLabelRole(data.role) } : data)
-          return true
-        }
-      }
-    } catch {
-      // Role check failed
-    }
-    setRole(null)
-    return false
+  // TD-1084: the role check on a token renewal. `heldFor` is the user the CURRENT role was granted to;
+  // `generation` moves on every drop (a sign-out, a clear "no") and on unmount, so an answer still on its
+  // way then decides nothing; `retry` is the one pending re-ask after an answer we did not get.
+  const heldFor = useRef<string | null>(null)
+  const generation = useRef(0)
+  const retry = useRef<{ timer: ReturnType<typeof setTimeout> | null; tries: number }>({ timer: null, tries: 0 })
+  const latestSession = useRef<Session | null>(null)
+
+  const stopRetry = useCallback(() => {
+    if (retry.current.timer) clearTimeout(retry.current.timer)
+    retry.current = { timer: null, tries: 0 }
   }, [])
+
+  const dropRole = useCallback(() => {
+    generation.current += 1
+    stopRetry()
+    heldFor.current = null
+    setRole(null)
+  }, [stopRetry])
+
+  const checkRoleRef = useRef<(s: Session) => Promise<void>>(async () => {})
+  const checkRole = useCallback(async (s: Session) => {
+    const gen = generation.current
+    const answer = await readRoleAnswer(() => fetch(`${API_BASE}/api/v1/admin/role/`, {
+      headers: { Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
+    }))
+    const userId = s.user?.id ?? null
+    // Dropped meanwhile, or an answer about somebody who is no longer the one signed in: ignore it.
+    if (gen !== generation.current || userId !== (latestSession.current?.user?.id ?? null)) return
+    if (answer.kind === 'granted') {
+      stopRetry()
+      heldFor.current = userId
+      setRole(answer.role)
+      return
+    }
+    // No answer from the server, for the SAME person who already holds a role: keep that role (never a
+    // new one) and ask again. A first check, another person, or a clear "no" closes the page.
+    if (answer.kind === 'unknown' && userId && heldFor.current === userId) {
+      if (retry.current.timer) return
+      const wait = ROLE_RETRY_MS[Math.min(retry.current.tries, ROLE_RETRY_MS.length - 1)]
+      retry.current.tries += 1
+      retry.current.timer = setTimeout(() => {
+        retry.current.timer = null
+        const now = latestSession.current
+        if (now?.access_token) void checkRoleRef.current(now)
+      }, wait)
+      return
+    }
+    dropRole()
+  }, [stopRetry, dropRole])
+  checkRoleRef.current = checkRole
 
   const refreshRole = useCallback(async () => {
     if (session?.access_token) {
-      await checkRole(session.access_token)
+      await checkRole(session)
     }
   }, [session, checkRole])
 
@@ -104,8 +133,9 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     getAdminSession()
       .then(async ({ session }) => {
         setSession(session ?? null)
+        latestSession.current = session ?? null
         if (session?.access_token) {
-          await checkRole(session.access_token)
+          await checkRole(session)
         }
         setIsLoading(false)
       })
@@ -115,14 +145,19 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = getAdminSupabase().auth.onAuthStateChange(async (event, session) => {
       setSession(session)
+      latestSession.current = session
       if (session?.access_token) {
-        await checkRole(session.access_token)
+        await checkRole(session)
       } else {
-        setRole(null)
+        dropRole()
       }
     })
-    return () => subscription.unsubscribe()
-  }, [checkRole])
+    return () => {
+      subscription.unsubscribe()
+      generation.current += 1
+      stopRetry()
+    }
+  }, [checkRole, dropRole, stopRetry])
 
   const value: AdminAuthContextValue = {
     session,

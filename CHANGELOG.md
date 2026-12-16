@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 - TD-1174 review follow-ups numbered TD-1219 to TD-1225 (raised 2026-12-16, from the TD-1174 reviews): TD-1219 pensioner IC/relationship tie, TD-1220 withdrawn row without timestamp, TD-1221 card and officer total disagree, TD-1222 Check 1 before Submit, TD-1223 retiree EPF reason word, TD-1224 EPF chip green, TD-1225 case with no decision marks (Medium).
 - release: TD-1174 release step for v3.2.0 (2026-12-16): `family_earners.PENSION_RULE_FROM` set to the release time, 2026-12-17 03:00 UTC (11:00 MYT train), and the verdict_engine 2026-12-16.4 digest re-recorded (no version bump).
 
+### Batch 47 (2026-12-17, branch td/batch-47, not live)
+
+- fix: TD-1084 a failed role check on a token renewal no longer closes the admin page. `admin/role/` answers are read as granted, denied (200 `is_admin: false`, 401, 403, other 4xx) or unknown (a thrown request, 5xx, 408, 429, a body that is not a role answer; new `lib/adminRoleAnswer.ts`). On unknown the admin auth provider keeps the role only for the same user who already holds it and asks again (5 s, 15 s, 30 s, then every 60 s) until a clear answer; a first check or another person stays closed, a clear "no" or a sign-out still closes the page and stops the re-ask, and an answer that lands after a sign-out is ignored. No screen changes. Tests: `adminRoleAnswer.test.ts`, `adminAuthRoleRenewal.test.tsx`.
+
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)
 
 - test: TD-703 and TD-941 the two pdfium-child tests that failed now and then under `pytest -n auto` ("pdfium child killed after 0.7 s"): the per-document pdfium budget was spent inside one test (three or four real children on the same bytes) on a loaded machine. `roomy_budget` (`test_pdfium_child.py`) gives `TheSameAnswersAsInProcess` and `GenuineNearBlankPages` 60 s limits; new `TheBudgetOnALoadedMachine` is the proof. Tests only; `pdfium_run.py` untouched, no model digest moves.

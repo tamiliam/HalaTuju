@@ -723,7 +723,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1081** - The api build takes about 61 minutes against a 4200 second limit - medium
 - **TD-1082** - When we refuse an EPF figure, the student is asked nothing - medium
 - **TD-1083** - A figure stored as a number crashes the shared chip code - medium
-- **TD-1084** - A failed role check on a token renewal closes the admin page - medium
+- ~~**TD-1084** - A failed role check on a token renewal closes the admin page - medium~~ **Closed per the body (FIXED 2026-12-17, batch 47).**
 - **TD-1085** - A failed first load on the case page or the Profile page no longer retries - medium
 - **TD-1086** - The saved institution name on a confirmed degree is the raw text (17 of 31) - medium
 - **TD-1087** - A phone number change gives staff no notice - medium
@@ -12275,9 +12275,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-stored-number-crashes-chip.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** A stored figure that is a number (not text) crashes the shared chip code. A crash on a card is worse than a wrong chip. **Fix:** read the figure through one helper that accepts both, with a test for a number. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
-### [TD-1084] A failed role check on a token renewal closes the admin page - medium
+### [TD-1084] A failed role check on a token renewal closes the admin page - medium - FIXED 2026-12-17 (batch 47)
 
 (Was TD-NEW-role-check-fail-closes-admin.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** When the sign-in token renews and the role check fails (for example a network blip), the admin page closes instead of keeping the page and trying again. Same family as TD-1073 (typed work lost on a token renewal). *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+**FIXED 2026-12-17 (batch 47).** Cause: `checkRole` in `halatuju-web/src/lib/admin-auth-context.tsx` set the role to null on ANY failure (a thrown fetch, a 5xx, a clear "no" alike), so a renewal (`TOKEN_REFRESHED`) whose `admin/role/` call hit a blip turned `isAdminAuthenticated` false and the admin layout sent the person to the login page. Fix: `lib/adminRoleAnswer.ts` reads each answer as `granted`, `denied` (200 with `is_admin: false`, 401, 403, any other 4xx) or `unknown` (a thrown request, 5xx, 408, 429, a body that is not a role answer). On `unknown` the provider keeps the role ONLY when the same user (`session.user.id`) already holds it, and asks again after 5 s, 15 s, 30 s, then every 60 s with the newest token until a clear answer. A first check, another person, or a session with no user id that gets `unknown` stays closed (fail closed, as before); a clear "no" or a sign-out still closes the page at once and stops the re-ask; an answer that lands after a sign-out is ignored. No screen changes. Tests: `src/lib/__tests__/adminRoleAnswer.test.ts`, `src/lib/__tests__/adminAuthRoleRenewal.test.tsx` (5 fail without the fix).
 
 ### [TD-1085] A failed first load on the case page or the Profile page no longer retries - medium
 
