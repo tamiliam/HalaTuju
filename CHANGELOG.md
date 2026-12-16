@@ -15,7 +15,7 @@ All notable changes to this project will be documented in this file.
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
 ### Batch 28 (2026-12-16, branch td/batch-28, not live)
 
-- fix: TD-842 part (batch 28) `generate_stpm_headlines` and `validate_stpm_urls` print the error class only, not the error text. New guard `test_td842_command_exception_text.py` scans every management command for exception text in a write call; exact allow-list (`split_combined_results.py` 2, `record_platform_cost.py` 1) can only shrink. TD-842 stays open (part done); TD-1209 raised.
+- fix: TD-842 part (batch 28) `generate_stpm_headlines` and `validate_stpm_urls` print the error class only, not the error text. New guard `test_td842_command_exception_text.py` scans every management command for exception text in a write call; exact allow-list (`split_combined_results.py` 2, `record_platform_cost.py` 1) can only shrink for the forms the guard covers. TD-842 stays open (part done); TD-1209 raised.
 
 ### Batch 27 (2026-12-16, branch td/batch-27, not live)
 
