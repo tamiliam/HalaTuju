@@ -200,10 +200,12 @@ class RelationshipDocTests(SimpleTestCase):
         self.assertEqual((n['bc_number'], n['mother_name'], n['mother_nric']), ('', '', ''))
         self.assertEqual(n, self._bc(**named))
 
-    def test_a_numeric_mother_ic_scores_the_same_in_the_chip_and_the_decision(self):
-        """Request #78 (round 2 review): ONE scoring for the chip and the decision. The decision
-        (`relationships.link_numbers`) scores a numeric mother IC through `match_bands._digits`, so the
-        chip must pass the same raw value; only the DISPLAYED number is text-only."""
+    def test_a_numeric_mother_ic_gives_the_engine_word_the_decision_gives(self):
+        """Request #78 (round 2 review): the ENGINE word `mother_status` (`student_bc_check`) scores a numeric
+        mother IC from the raw value, as the decision does (`relationships.link_numbers` -> `match_bands._digits`).
+        Only the engine word is in parity: the DRAWN Mother chip (`display_mother_status`, `bc_parent_word`) and
+        the card's Relationship row read the text-only `mother_nric`, so they still judge on the name alone
+        (TD-1301)."""
         from apps.scholarship.income_engine.match_bands import chip_status
         from apps.scholarship.income_engine.relationships import link_numbers, mother_link_rows
         card = SimpleNamespace(vision_name='KAMALA DEVI A/P SUPPIAH', vision_nric='801231105678', vision_fields={})
