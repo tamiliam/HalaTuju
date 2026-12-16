@@ -65,7 +65,7 @@ describe('the button follows the served can_grant_uploads', () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ granted: 0, allowed_left: 0 }))
     drawer(true)
     const link = await screen.findByRole('button', { name: ALLOW })
-    expect(link.getAttribute('data-testid')).toBe('allow-more-link-salary_slip')
+    expect(link.getAttribute('data-testid')).toBe('allow-more-link-salary_slip-father')
     const line = screen.getByText(L('limitReachedShort')).parentElement as HTMLElement
     expect(line.contains(link)).toBe(true)              // the link sits in the limit line itself
     expect(screen.getAllByRole('button', { name: ALLOW })).toHaveLength(1)   // no separate old button
@@ -79,7 +79,7 @@ describe('the button follows the served can_grant_uploads', () => {
   it('the link opens the dialog', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({}))
     drawer(true)
-    fireEvent.click(await screen.findByTestId('allow-more-link-salary_slip'))
+    fireEvent.click(await screen.findByTestId('allow-more-link-salary_slip-father'))
     expect(await screen.findByTestId('allow-more-dialog')).toBeTruthy()   // its own chunk: a moment later
   })
 
@@ -111,7 +111,7 @@ describe('the button follows the served can_grant_uploads', () => {
     const none = await screen.findByText(L('noneLeft'))
     expect(none.parentElement?.textContent).toBe(`${L('limitReachedShort')}${L('noneLeft')}`)
     expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
-    expect(screen.queryByTestId('allow-more-link-salary_slip')).toBeNull()
+    expect(screen.queryByTestId('allow-more-link-salary_slip-father')).toBeNull()
   })
 
   it('after a grant the open-again line shows, with the trail line', async () => {

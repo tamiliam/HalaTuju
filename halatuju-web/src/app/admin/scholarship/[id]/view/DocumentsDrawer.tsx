@@ -27,7 +27,7 @@ import { PILL_STATE, STATE_COLOURS } from '@/lib/docChips'
 import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
-import { AllowMoreRow, liveSlotKeys, slotForDoc, slotKey, slotsForMissing, useAllowMoreSlots } from './AllowMoreRow'
+import { AllowMoreRow, liveSlotKeys, missingLines, slotForDoc, slotKey, slotsForMissing, useAllowMoreSlots } from './AllowMoreRow'
 import { LazyAllowMoreDialog } from './LazyAllowMoreDialog'   // #90 bundle trim
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { ACADEMIC_DOC_TYPES } from '@/lib/docCategory'
@@ -160,9 +160,9 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           // TD-1154: a slot no live copy carries (emptied at its limit) draws its line on its Missing row.
           const live = liveSlotKeys(slots.data, app.documents)
           const missingAllow = (docType: string, member: string | undefined, label: string) =>
-            slotsForMissing(slots.data, docType, member, live, claimed).map((slot) => (
-              <AllowMoreRow key={slotKey(slot)} slot={slot} data={slots.data!} t={t} label={label}
-                onAllow={() => setAllowing({ slot, label })} />))
+            missingLines(slotsForMissing(slots.data, docType, member, app.income_earner || '', live, claimed), docType, label, t)
+              .map((l) => <AllowMoreRow key={slotKey(l.slot)} {...l} data={slots.data!} t={t}
+                onAllow={() => setAllowing({ slot: l.slot, label: l.label })} />)
           const docRow = (d: AdminApplicantDocument, unusable = '') => {
             const p = drawerPill(d)
             const chips = drawerChips(d)

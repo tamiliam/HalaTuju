@@ -59,7 +59,7 @@ describe('an emptied slot at its limit carries the link on its Missing row', () 
   it.each(['salary_slip', 'epf', 'income_support_doc'])('an earner\'s income-evidence row takes his emptied %s slot', async (dt) => {
     api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: dt, household_member: 'father' }))
     drawer({ required_doc_rows: [{ card: 'income', doc_type: 'income_evidence', member: 'father', state: 'missing' }] })
-    const link = await screen.findByTestId(`allow-more-link-${dt}`)
+    const link = await screen.findByTestId(`allow-more-link-${dt}-father`)
     expect(screen.getByTestId('required-missing-income_evidence-father').contains(link)).toBe(true)
   })
 
@@ -67,14 +67,67 @@ describe('an emptied slot at its limit carries the link on its Missing row', () 
     api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'mother' }))
     drawer({ income_route: 'str', income_earner: 'mother',
       required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
-    const link = await screen.findByTestId('allow-more-link-str')
+    const link = await screen.findByTestId('allow-more-link-str-mother')
     expect(screen.getByTestId('required-missing-str').contains(link)).toBe(true)
   })
 
   it('the older placeholder row (no rows served) takes the slot too', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'parent_ic', household_member: 'father' }))
     drawer({ income_working_members: ['father'] })
-    expect(await screen.findByTestId('allow-more-link-parent_ic')).toBeTruthy()
+    expect(await screen.findByTestId('allow-more-link-parent_ic-father')).toBeTruthy()
+  })
+})
+
+/** rev52 (Medium): one Missing row may carry several slots; each line names its paper (or member), so the
+ *  officer cannot grant the wrong one, and each line's test ids and link name are its own. */
+describe('several lines on one Missing row each name their slot', () => {
+  const TYPE = (dt: string) => t(`admin.scholarship.docsDrawer.type.${dt}`)
+  const EVIDENCE = ['salary_slip', 'epf', 'income_support_doc']
+
+  it('the father\'s income-evidence row: one named line per paper, and a grant posts the paper picked', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served(...EVIDENCE.map((dt) => ({ doc_type: dt, household_member: 'father' }))))
+    api.allowMoreUploads.mockResolvedValue({ granted: 1, extra: 1, uploads: 4, allowed_left: 1, grant_max_each: 4, grant_max_total: 8 })
+    drawer({ required_doc_rows: [{ card: 'income', doc_type: 'income_evidence', member: 'father', state: 'missing' }] })
+    const row = await screen.findByTestId('required-missing-income_evidence-father')
+    const links = await within(row).findAllByRole('button', { name: ALLOW })
+    expect(links.map((l) => l.getAttribute('data-testid'))).toEqual(EVIDENCE.map((dt) => `allow-more-link-${dt}-father`))
+    const names = links.map((l) => l.getAttribute('aria-label') || '')
+    expect(new Set(names).size).toBe(3)
+    EVIDENCE.forEach((dt, i) => {
+      expect(names[i].endsWith(` — ${TYPE(dt)}`)).toBe(true)
+      expect(within(row).getByTestId(`allow-more-paper-${dt}-father`).textContent).toBe(TYPE(dt))
+    })
+    fireEvent.click(links[1])
+    const dialog = await screen.findByTestId('allow-more-dialog')
+    expect(dialog.textContent).toContain(TYPE('epf'))
+    fireEvent.click(within(dialog).getAllByRole('radio')[0])
+    fireEvent.change(within(dialog).getByLabelText(L('reason')), { target: { value: 'He removed the EPF by mistake.' } })
+    fireEvent.click(dialog.querySelector('button[type="submit"]') as HTMLButtonElement)
+    await waitFor(() => expect(api.allowMoreUploads).toHaveBeenCalledWith(7, expect.objectContaining(
+      { doc_type: 'epf', household_member: 'father', request_code: '' }), { token: 'tok' }))
+  })
+
+  it('the member-less STR row takes the current earner\'s slot and the blank one, never a former earner\'s', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served(
+      { doc_type: 'str', household_member: 'mother' }, { doc_type: 'str', household_member: '' },
+      { doc_type: 'str', household_member: 'father' }))
+    drawer({ income_route: 'str', income_earner: 'mother',
+      required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
+    const row = await screen.findByTestId('required-missing-str')
+    const links = await within(row).findAllByRole('button', { name: ALLOW })
+    expect(links.map((l) => l.getAttribute('data-testid'))).toEqual(['allow-more-link-str-mother', 'allow-more-link-str'])
+    expect(screen.queryByTestId('allow-more-link-str-father')).toBeNull()
+    const names = links.map((l) => l.getAttribute('aria-label'))
+    expect(new Set(names).size).toBe(2)
+    expect(within(row).getByTestId('allow-more-paper-str-mother').textContent).toBe(t('scholarship.docs.income.wizard.member.mother'))
+  })
+
+  it('no earner served: the member-less STR row takes only the blank slot', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'father' }, { doc_type: 'str', household_member: '' }))
+    drawer({ income_route: 'str', required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
+    const row = await screen.findByTestId('required-missing-str')
+    const links = await within(row).findAllByRole('button', { name: ALLOW })
+    expect(links.map((l) => l.getAttribute('data-testid'))).toEqual(['allow-more-link-str'])
   })
 })
 

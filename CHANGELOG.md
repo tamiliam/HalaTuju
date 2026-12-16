@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 52 (2026-12-17, branch td/batch-52, not live)
 
 - fix: TD-1154 the cockpit "Allow more uploads" line now shows on an emptied slot. A slot the student emptied with Remove at her limit had no document row, so the drawer drew no limit line, though the server still served the slot and accepted a grant on it. Its Missing row (required, older placeholder, or higher results) now carries the served slot (`slotsForMissing`, `liveSlotKeys` in `AllowMoreRow.tsx`; `DocumentsDrawer.tsx`). Web only; who may grant, the grant size and the cap are unchanged. Proof: `AllowMoreEmptySlot.test.tsx` (12). Left over: TD-1315 (emptied optional slot with no Missing row).
+- fix: TD-1154 review follow-up (rev52). A Missing row that carries several slots (the father's income-evidence row with a salary slip, EPF and income letter slot) drew lines that read the same, so an officer could grant the wrong one. Each line now shows its paper (or, for two STR slots, the member) above it, and its link and dialog are named "{row} — {paper}" (new key `admin.scholarship.allowMore.paperOf`; ms and ta are first drafts, to be tagged in Sol: sol_tag --new once merged). The member-less STR row takes only the current earner's STR slot and the blank one, never a former earner's. Line test ids are per slot (`slotTestId`). Web only.
 
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)
 

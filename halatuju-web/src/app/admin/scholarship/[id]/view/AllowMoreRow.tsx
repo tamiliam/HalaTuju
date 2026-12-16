@@ -10,7 +10,8 @@
  *    them only to deny later") it draws NOTHING for a slot the server serves as not open to a grant
  *    (`grant_open`: a closed case, locked documents).
  *  * TD-1154: a slot with no live copy (emptied by Remove at its limit) carries the same line on its Missing
- *    row (`slotsForMissing`).
+ *    row (`slotsForMissing`); rev52: each such line is named by its paper (`missingLines`), and every line's
+ *    test ids are per slot (`slotTestId`).
  *
  * The box the link opens is `AllowMoreDialog.tsx`, a chunk of its own (#90 bundle trim, 12 Dec 2026).
  * ⚠ Nothing here derives a rule: the most in all and what a slot still takes are SERVED (`getAllowMoreSlots`).
@@ -66,45 +67,65 @@ export function liveSlotKeys(data: AllowMoreSlots | null, docs: AdminApplicantDo
  *  (`required_docs._EVIDENCE_TYPES`). */
 const EVIDENCE_TYPES = ['salary_slip', 'epf', 'income_support_doc']
 
+/** A slot's test-id tail: its type, then its member and request code when set (one id per slot, rev52). */
+export const slotTestId = (s: UploadSlot) => [s.doc_type, s.household_member, s.request_code].filter(Boolean).join('-')
+
 /** TD-1154: the slots a Missing row carries when no live copy does: a slot the student emptied (Remove) at its
  *  limit is still served (its counter row stays), and the server takes a grant on it, so its "Allow more
  *  uploads" line belongs on the Missing row. Matched by type (`income_evidence` = any of its three papers) and
- *  member; a row without a member takes the household slot (''), and the STR row any STR slot (the api drops
- *  the STR row's member, while a pre-consent STR slot is the earner's). Each slot is claimed once.
+ *  member; a row without a member takes the household slot (''), and the STR row also the CURRENT earner's STR
+ *  slot (`earner`, the served `income_earner`: the api drops the STR row's member, while a pre-consent STR slot
+ *  is the earner's; a former earner's STR slot is not this row's, rev52). Each slot is claimed once.
  *  ⚠ Nothing here decides whether a grant is possible: `AllowMoreRow` draws only what the server serves. */
 export function slotsForMissing(data: AllowMoreSlots | null, docType: string, member: string | undefined,
-  live: Set<string>, claimed: Set<string>): UploadSlot[] {
+  earner: string, live: Set<string>, claimed: Set<string>): UploadSlot[] {
   if (!data) return []
   const types = docType === 'income_evidence' ? EVIDENCE_TYPES : [docType]
   const out = data.slots.filter((s) => s.request_code === '' && types.includes(s.doc_type)
-    && (member ? s.household_member === member : s.household_member === '' || s.doc_type === 'str')
+    && (member ? s.household_member === member
+      : s.household_member === '' || (docType === 'str' && earner !== '' && s.household_member === earner))
     && !live.has(slotKey(s)) && !claimed.has(slotKey(s)))
   out.forEach((s) => claimed.add(slotKey(s)))
   return out
+}
+
+/** rev52: names each line a Missing row carries, so two lines on one row never read the same (an officer must
+ *  not grant the wrong slot). `paper` is the slot's own paper where it is not the row's type ("EPF statement" on
+ *  an income-evidence row), or its member where the row carries two slots of one type ("Mother" on the STR
+ *  row); the link's `label` becomes "{row} — {paper}". One slot of the row's own type keeps the row's label. */
+export function missingLines(slots: UploadSlot[], docType: string, label: string, t: T) {
+  return slots.map((slot) => {
+    const paper = slot.doc_type !== docType ? t(`admin.scholarship.docsDrawer.type.${slot.doc_type}`)
+      : slots.length > 1 && slot.household_member ? t(`scholarship.docs.income.wizard.member.${slot.household_member}`) : ''
+    return { slot, paper, label: paper ? t('admin.scholarship.allowMore.paperOf', { doc: label, paper }) : label }
+  })
 }
 
 /** What the row adds under a document at (or past) its limit: "Upload limit reached." with an inline "Allow more
  *  uploads" link (or, all extras used, the none-left words), or the open-again line; then the "N of M extra used"
  *  line and the trail. Draws nothing where a grant is not possible now (the served `grant_open`), and nothing
  *  for a slot that is neither at its limit nor granted. */
-export function AllowMoreRow({ slot, data, t, label, onAllow }: {
+export function AllowMoreRow({ slot, data, t, label, paper, onAllow }: {
   slot: UploadSlot
   data: AllowMoreSlots
   t: T
   /** The document's own label (the row's title): names the link for a screen reader, one link per document. */
   label: string
+  /** rev52: the slot's paper (or member), shown above the line when a Missing row carries it (`missingLines`). */
+  paper?: string
   onAllow: () => void
 }) {
   if (!slot.grant_open) return null
   const atLimit = slot.allowed_left === 0
   if (!atLimit && slot.granted === 0 && slot.grants.length === 0) return null
   return (
-    <div className="mt-1.5 space-y-1" data-testid={`allow-more-${slot.doc_type}`}>
+    <div className="mt-1.5 space-y-1" data-testid={`allow-more-${slotTestId(slot)}`}>
+      {paper && <p className="text-xs md:text-[11px] font-semibold text-ground-600" data-testid={`allow-more-paper-${slotTestId(slot)}`}>{paper}</p>}
       {atLimit ? (
         <p className="flex flex-wrap items-center gap-x-1 rounded-md bg-caution-50 px-2 text-xs md:text-[11px] font-medium text-caution-800">
           <span className="py-1">{t('admin.scholarship.allowMore.limitReachedShort')}</span>
           {slot.can_grant ? (
-            <button type="button" onClick={onAllow} data-testid={`allow-more-link-${slot.doc_type}`}
+            <button type="button" onClick={onAllow} data-testid={`allow-more-link-${slotTestId(slot)}`}
               aria-label={t('admin.scholarship.allowMore.linkFor', { doc: label })}
               className="inline-flex min-h-11 items-center font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800 md:min-h-8">
               {t('admin.scholarship.allowMore.button')}
