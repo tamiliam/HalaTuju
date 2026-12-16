@@ -68,7 +68,7 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-17.1'   # TD-1022: a negative payslip figure ('-RM1,000') is no salary (note in verdict_engine.json).
+VERDICT_ENGINE_VERSION = '2026-12-17.2'   # TD-1022: a minus touching a payslip figure ('-RM1,000') is no salary (note in verdict_engine.json).
 # 2026-12-16.3 (Audit 14 part 2.5, TD-1080): an EPF average that does not fit the last month gives no figure.
 # 2026-12-16.2 (TD-1044 part B): the SPM slip / STPM IC chip reads a stamped slip's IC.
 # 2026-12-16.1 (TD-1089): "UTMSPACE" in one word marks an offer private only as the read institution field;

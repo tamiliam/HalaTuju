@@ -119,9 +119,11 @@ def _parse_rm(s):
         return None
 
 
-# TD-1022: a LEADING minus, before or after the RM/MYR tag ('-RM1,000', 'RM -1,000', 'MYR-1000').
-# A range ('RM1,000 - RM2,000') and the trailing '/-' ('RM1,000/-') start with a digit, not a minus.
-_SLIP_NEGATIVE_RE = re.compile(r'^\s*(?:RM|MYR)?\s*-\s*(?:RM|MYR)?\s*\d', re.IGNORECASE)
+# TD-1022: a LEADING minus that TOUCHES the amount: '-RM1,000', '-MYR1,000', 'RM-1,000',
+# 'MYR-1,000', '-1,000'. A minus with a space after it ('- RM1,000' a bullet, 'RM -2,500.00' a
+# fill dash on a hand-written voucher, '-   1,000.00' a table border) is not a sign, so it reads
+# positive. A range ('RM1,000 - RM2,000'), the trailing '/-' and '(RM1,000)' do not start with a minus.
+_SLIP_NEGATIVE_RE = re.compile(r'^\s*(?:-(?:RM|MYR)\s*|(?:RM|MYR)-|-)\d', re.IGNORECASE)
 
 
 def _parse_slip_rm(s):

@@ -71,10 +71,26 @@ class NegativeSlipFigureTest(SimpleTestCase):
     """TD-1022: '-RM1,000' on a payslip is no salary; the sign used to be dropped (RM1,000 earned)."""
 
     def test_a_negative_gross_or_net_is_no_figure(self):
-        for raw in ('-RM1,000', 'RM-1,000.00', 'RM -1,000', '- RM 1,000', 'MYR-1000', '-1000'):
+        for raw in ('-RM1,000', 'RM-1,000.00', '-1,000', '-1000', 'MYR-1,000', '-MYR1,000',
+                    ' -RM1,000', 'rm-1,000'):
             with self.subTest(raw=raw):
                 self.assertIsNone(_salary_monthly_amount({'gross_income': raw}))
                 self.assertIsNone(_salary_monthly_amount({'net_income': raw}))
+
+    def test_a_dash_with_a_space_after_it_is_no_minus(self):
+        # Review of batch 41: a bullet, a voucher's fill dash and a table border are not signs.
+        for raw, amount in (('- RM1,000', 1000.0), ('RM -2,500.00', 2500.0),
+                            ('-   1,000.00', 1000.0), ('- RM 1,000', 1000.0),
+                            ('MYR - 1,500', 1500.0), ('RM- 1,200', 1200.0)):
+            with self.subTest(raw=raw):
+                self.assertEqual(_salary_monthly_amount({'gross_income': raw}), amount)
+                self.assertEqual(_salary_monthly_amount({'net_income': raw}), amount)
+                self.assertFalse(slip_figure_refused({'gross_income': raw}))
+
+    def test_the_other_dashes_stay_positive(self):
+        for raw in ('RM1,000-', '(RM1,000)', 'RM--1,000', 'Jumlah - RM1,000'):
+            with self.subTest(raw=raw):
+                self.assertEqual(_salary_monthly_amount({'gross_income': raw}), 1000.0)
 
     def test_a_negative_figure_is_a_refused_read(self):
         self.assertTrue(slip_figure_refused({'gross_income': '-RM1,000'}))

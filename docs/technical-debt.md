@@ -634,7 +634,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-987** - A sponsor-side edge after a profile is reopened and not published again - low
 - **TD-988** - Two date styles in the admin pages: DD-MM-YYYY and DD/MM/YYYY - low
 - **TD-991** - The served pausable flag and the page's mayPause ignore who is asking - low
-- **TD-992** - The staff-permissions PATCH on an invitee is not gated by the invitee rule - low - FIXED (batch 41, 2026-12-17)
+- **TD-992** - The staff-permissions PATCH on an invitee is not gated by the invitee rule - low - PARTLY FIXED 2026-12-17 (batch 41: Team Change without Invitations View can no longer save; the Team Change + Invitations View save stays open, owner ruling)
 - **TD-993** - Mentoring needs Scholars View is enforced only in the editor - low
 - **TD-994** - Rows saved before TD-965 are not swept against the new role matrix - low
 - **TD-995** - A sponsor can cancel an offer that has not been checked for payment - low
@@ -11718,11 +11718,11 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-13.** The `pausable` flag the server sends and `mayPause` in PersonHeader do not look at who is asking. This changes only what the page shows. The server still refuses the action.
 
-### [TD-992] The staff-permissions PATCH on an invitee is not gated by the invitee rule - low - FIXED (batch 41, 2026-12-17)
+### [TD-992] The staff-permissions PATCH on an invitee is not gated by the invitee rule - low - PARTLY FIXED 2026-12-17 (batch 41: Team Change without Invitations View can no longer save; the Team Change + Invitations View save stays open, owner ruling)
 
 **Raised 2026-12-13.** A person with Team Change and Invitations View can still set an invitee's gifts and switches through this PATCH. A test pins this. The owner has been told.
 
-**FIXED (batch 41, 2026-12-17).** `views_admin/staff.py` `_target` now applies the invitee rule (`_invitee_hidden`) to the PATCH as well as the GET: a Team Change holder without Invitations View gets 404 on a never-signed-in invitee's permissions save, and nothing is saved; the organisation admin still saves. The Team Change + Invitations View case (a mentor invitee's gifts and switches) is the recorded TD-965 R3 owner ruling and is left as it is (`test_td965_r3_fence.py`, `test_invitations_view_without_change_may_not_edit_the_invitation`). Test: `test_td965_r3_fence.py::InviteePagesStayOnInvitations::test_the_invitee_permissions_save`.
+**PARTLY FIXED (batch 41, 2026-12-17); stays open.** Done: `views_admin/staff.py` `_target` now applies the invitee rule (`_invitee_hidden`) to the PATCH as well as the GET: a Team Change holder without Invitations View gets 404 on a never-signed-in invitee's permissions save, and nothing is saved; the organisation admin still saves. Still open, on purpose: the case this entry names. A Team Change + Invitations View holder can still save an invitee's gifts and switches through this PATCH, for staff invitees as well as mentor invitees (the TD-965 R3 read rule lets Invitations View see the invitee; `test_td965_r3_fence.py`, `test_invitations_view_without_change_may_not_edit_the_invitation`). It waits for an owner ruling on whether that save should need Invitations Change. Test: `test_td965_r3_fence.py::InviteePagesStayOnInvitations::test_the_invitee_permissions_save`.
 
 ### [TD-993] Mentoring needs Scholars View is enforced only in the editor - low
 
@@ -11957,7 +11957,7 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-negative-payslip-figure-read-as-positive.) **Raised 2026-12-13 (request #90 Sprint 3, Opus review round 1, L1; not fixed, older than the sprint).** The amount parser drops the sign. 0 live cases known.
 
-**FIXED (batch 41, 2026-12-17).** A new payslip-only reader, `salary_figures._parse_slip_rm`, keeps a leading minus (before or after RM/MYR). `_salary_monthly_amount` uses it for gross, net and year-to-date, so a negative month fails the RM100-RM20,000 window: no figure, `slip_figure_refused` True. `slip_epf_divergence` skips a negative figure. A range and a trailing "/-" stay positive; `_parse_rm` stays sign-blind on purpose. Tests: `test_salary_plausibility.py` (`NegativeSlipFigureTest`, `test_divergence_skips_a_negative_slip_figure`). Verdict engine 2026-12-16.4 to 2026-12-17.1.
+**FIXED (batch 41, 2026-12-17).** A new payslip-only reader, `salary_figures._parse_slip_rm`, keeps a leading minus that touches the amount ("-RM1,000", "-MYR1,000", "RM-1,000", "MYR-1,000", "-1,000"). `_salary_monthly_amount` uses it for gross, net and year-to-date, so a negative month fails the RM100-RM20,000 window: no figure, `slip_figure_refused` True. `slip_epf_divergence` skips a negative figure. After the review, a minus with a space after it is no sign and reads positive ("- RM1,000" a bullet, "RM -2,500.00" a voucher's fill dash, "-   1,000.00" a table border). A range, a trailing "/-" or "-", "(RM1,000)", "RM--1,000" and "Jumlah - RM1,000" stay positive; `_parse_rm` stays sign-blind on purpose. Tests: `test_salary_plausibility.py` (`NegativeSlipFigureTest`, `test_divergence_skips_a_negative_slip_figure`). Verdict engine 2026-12-16.4 to 2026-12-17.2 (2026-12-17.1 never released).
 
 ### [TD-1023] A support letter that says "month" or "bulan" with no "per" or "se-" gives no monthly amount - low
 
