@@ -864,6 +864,14 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1237** - card_notes and anomaly_engine decide what reviewers see but sit outside the model guard - low
 - **TD-1238** - Family and income facts kept as JSON lists inside the application and profile tables - medium
 - **TD-1239** - A student who passes QC is told nothing until a sponsor funds them - medium
+- **TD-1240** - QC can publish a profile that has no interview content after a "save only" verdict - high
+- **TD-1241** - A reopen keeps the old final profile, and the next QC accept publishes it again - medium
+- **TD-1242** - Interview answers on non-AI agenda items reach the final profile without their question - medium
+- **TD-1243** - The parent-call hold on the award email and signing has no time limit - medium
+- **TD-1244** - The gap engine does not see the needs-interview list or the utility soft signals - low
+- **TD-1245** - The cockpit payload serves keys that no screen reads - low
+- **TD-1246** - Ask kind 'human' is handled by four readers but never created - low
+- **TD-1247** - The intake snapshot's form_data is always empty - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13031,11 +13039,43 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 **Raised 16 Dec 2026 (owner question on the kind of table mess; owner reply "a", `docs/decisions.md`; found, not fixed).** A code count found 89 `JSONField` columns: 19 on `ScholarshipApplication` (`scholarship/models/applications.py`) and about 14 on `StudentProfile` (`courses/models/student.py`). Many are frozen snapshots on purpose (for example `ai_verdict_snapshot`, `intake_snapshot`, `requirements_snapshot`). Others appear to hold live family and income facts as lists in one column (for example `income_working_members`, `income_declared`, `income_nonearning`, `other_family_members`, `guardians`), and some sit on both tables (`other_family_members`, `chosen_programme`, `pathways_considered`, `uncertainty_reasons`), which overlaps TD-1228 (H3). The count is from a grep of the model files; how each column is read was not checked. **Fix (owner ruling A):** a read-only check lists every JSON column with its readers and writers and marks each "snapshot, keep" or "live data, should be rows"; the list feeds untangle step H3a (`docs/plans/2026-12-16-untangle-roadmap.md`). No table change now; any move to rows is its own step with a migration and the owner's yes. **Rails:** family and income data are money and eligibility inputs: any change is an Opus build, an adversarial review and the owner's phone check. *(A - S for the list)*
 
-## Raised 17 Dec 2026 - the flow map findings (TD-1239)
+## Raised 17 Dec 2026 - the flow map findings (TD-1239 to TD-1247)
 
 ### [TD-1239] A student who passes QC is told nothing until a sponsor funds them - medium
 
 **Raised 17 Dec 2026 (flow map finding AB-F29, artifact "HalaTuju information flow"; owner reply "4b", `docs/decisions.md`; found, not fixed).** QC accept of a recommend verdict (`views_admin/verdict.py` 326-372) moves the case to recommended and publishes the profile to the pool, but sends no email. `services/decision_mail.py` (49-60) covers only declines and engine reveals. The student hears next only from the award email (`sponsorship/offers.py` 98-165), which exists only if a sponsor funds them, so a recommended student nobody funds hears nothing. **Fix (owner ruling b):** send a "you are now in the sponsor pool" email at QC accept of a recommend verdict, once per case, with its own sent stamp, covered by the `decision_mail` safety net (retry schedule, cockpit UNSENT / NO_ADDRESS banner). A reopen that unpublishes does not send it again; a later re-accept sends nothing new. The words must not promise funding or an amount, and the owner approves them in en, ms and ta (Tamil written by hand) before build. **Rails:** a student-facing email is a sprint, not a small change; build after v3.2.0; fresh reviewer; owner phone check with one test case before it goes live. *(A - M)*
+
+### [TD-1240] QC can publish a profile that has no interview content after a "save only" verdict - high
+
+**Raised 17 Dec 2026 (flow map finding AB-F27; owner reply "yes", `docs/decisions.md`; found, not proven by a test yet).** A verdict recorded without finalise (the "save only" button), or with finalise refused (no draft or no submitted interview), leaves `finalise_state` empty. QC accept (`views_admin/qc_checks.py` 61-76) refuses only `pending` and `failed`, so it can accept and publish whatever anon text the draft left. The sponsor then reads a profile with no interview insight; only the reviewer sees an amber note (`useVerdict.ts` 102-160). **Fix:** first a test that proves it. Then QC accept of a recommend verdict refuses unless the final profile is done for the current verdict. Fits Check 2 phase X7a (final gates, TD-1202), `docs/plans/2026-12-16-check2-fixes-roadmap.md`. Related: TD-588. **Rails:** sponsor-facing: Opus build, adversarial review, owner phone check. *(A - S)*
+
+### [TD-1241] A reopen keeps the old final profile, and the next QC accept publishes it again - medium
+
+**Raised 17 Dec 2026 (flow map finding AB-F28; owner reply "yes"; found, not fixed).** `reopen.py` (112-125) unpublishes the profile and steps the status back, but does not re-queue the final or mark it old. The old final text stays until the reviewer re-records the verdict with finalise (`views_admin/verdict.py` 62-73). If the reviewer re-records without finalise, the next QC accept republishes the old text. **Fix:** a reopen marks the final profile as out of date, and QC accept refuses until a new final is made. Fits X7a, next to the staleness fingerprint of TD-1201 (X7b). **Rails:** sponsor-facing: Opus build, adversarial review. *(A - S)*
+
+### [TD-1242] Interview answers on non-AI agenda items reach the final profile without their question - medium
+
+**Raised 17 Dec 2026 (flow map finding F15; owner reply "yes"; found, not fixed).** `profile_inputs.py` (363-405) maps interview findings to their question only for the AI gap list. Findings on anomaly items, needs-interview items and the motivation section reach the refine prompt with no question words, so the writer must guess what was asked. **Fix:** the profile writer reads the question words for every agenda key from the one interview list built in Check 2 X11a. Fits X7b, after X11a. If the prompt input changes, the owner decides on a `PROMPT_VERSION` bump (paid re-drafts). **Rails:** sponsor-facing: Opus build, adversarial review. *(A - S)*
+
+### [TD-1243] The parent-call hold on the award email and signing has no time limit - medium
+
+**Raised 17 Dec 2026 (flow map finding AB-F31; owner reply "yes"; found, not fixed).** When the parent-call flag is up (`parent_call.py` 68-77), the award email and the sign invitation are held (`sponsorship/offers.py` 143) with no stamp and no timer; only a log line records it. The sponsor has already committed money (status awarded, offered sponsorship), and the student can wait without end. **Fix:** check first whether a reminder or SLA already exists. If not: stamp when the hold starts, show "held N days" in the cockpit, and remind staff after an org-set number of days. **Rails:** money-adjacent: its own sprint after v3.2.0, Opus build, adversarial review, owner phone check. *(A - M)*
+
+### [TD-1244] The gap engine does not see the needs-interview list or the utility soft signals - low
+
+**Raised 17 Dec 2026 (flow map finding F19; owner reply "yes"; found, not fixed).** `gap_engine.py` (150-200) builds its prompt from verdict codes, anomalies and student answers. It does not see the agenda's needs-interview list or the soft "For the interview" signals (`cockpitVerdict.ts` 136-145), and the utility soft signals reach neither the agenda nor the profile. **Fix:** the gap engine reads the same one interview list as the agenda (Check 2 X11a), within X9a. A prompt input change needs a prompt version (X9a checks `ai_registry`). *(A - S)*
+
+### [TD-1245] The cockpit payload serves keys that no screen reads - low
+
+**Raised 17 Dec 2026 (flow map findings CD-C01 and CD-C02; owner reply "yes"; found, not fixed).** The application detail payload serves `intake_snapshot`, `payment_credit` (no web file mentions it), `assigned_to_corrections`, `interview_gaps_run_at`, and `query_sla.days_left`, `open_count` and `proceeding_with_open_queries` (`serializers_admin/detail_blocks.py` 73, 228-247; `application_detail.py` Meta.fields). No screen reads them, but the query-SLA getter and the corrections count run on every cockpit open. **Fix:** confirm each key has no reader (web, exports, tests), then remove it from the payload, or name the screen that should read it. Fits untangle F3a (`docs/plans/2026-12-16-untangle-roadmap.md`). *(A - S)*
+
+### [TD-1246] Ask kind 'human' is handled by four readers but never created - low
+
+**Raised 17 Dec 2026 (flow map finding F16; owner reply "yes"; found, not fixed).** Kind 'human' is read in `resolution.py` 129, `queries_sla.py` 120, `query_items.py` 34 and `views/resolution.py` 150, but no code creates it. **Fix:** confirm no live row holds it (a read-only count through a helper), then delete the four branches with tests. Small change, after v3.2.0. *(A - S)*
+
+### [TD-1247] The intake snapshot's form_data is always empty - low
+
+**Raised 17 Dec 2026 (flow map finding AB-F33; owner reply "yes"; found, not fixed).** The web sends `form_data` as an empty object (`applyPayload.ts` 92), so the frozen intake snapshot (`services/profile_sync.py` 150-212) always holds `{}` there. Only serializers read the snapshot. **Fix:** stop sending and storing the empty `form_data` part (keep old snapshots as they are). Do it with TD-1245. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
