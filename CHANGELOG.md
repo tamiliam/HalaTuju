@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1150 (part done) in `_note_unresolved_attempts` the our-side check now runs inside its try/except, so a database error there after `count_try_once` is logged by the note and the read finishes instead of failing back to the queue. Test `test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note`. Still open: the mark and the note are written apart.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
+
+### Batch 30 (2026-12-16, branch td/batch-30, not live)
+
+- fix: TD-1129 (batch 30) a pdfium op the output cap cannot size (a render with no pages) is refused in `pdfium_run._spawn` before any child starts: the failed-child answer (None), not a KeyError out of `ask`. Test `test_a_render_op_with_no_pages_is_refused_without_a_child`.
+- fix: TD-1130 (batch 30) `pdfium_run.ask` books a child killed past its limit at no less than that limit, so a coarse clock cannot leave the budget a hair unspent. Test `test_a_killed_child_is_booked_its_whole_limit_even_when_the_clock_reads_short`; the TD-1123 test's kill-booking wrapper removed, so it checks the real booking.
+- docs: TD-1129 and TD-1130 (batch 30) `pdfium_run.py` feeds the `results_doc` and `offer_parse` models, so each gets one also_ok entry (2026-12-16) under its current version (1.42.0, 2.10.12): no version bump, answers unchanged for well-formed ops; `test_model_versions` passes.
+
 ### Batch 29 (2026-12-16, branch td/batch-29, not live)
 
 - fix: TD-1179 (batch 29) the student document payload no longer carries `ai_read_refused` (hidden in `serializers/documents.py` `to_representation` like the higher-pages stamp); the officer payload keeps it. New `test_td1179_ai_read_refused_hidden.py`.

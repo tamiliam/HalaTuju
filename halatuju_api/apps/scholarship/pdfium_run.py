@@ -187,7 +187,8 @@ def ask(data: bytes, ops: list, account: Optional[bytes] = None, failed: Optiona
     try:
         results = _spawn(data, ops, digest, limit, wait_left, used)
     except _TimedOut:
-        if limit >= TIMEOUT_S:              # killed at the full limit: the bytes, not the budget, are to blame
+        used[0] = max(used[0], limit)       # TD-1130: a killed child is booked its whole limit (clocks read short)
+        if limit >= TIMEOUT_S:             # killed at the full limit: the bytes, not the budget, are to blame
             with _MEMO_LOCK:
                 _SPENT[digest] = None
                 while len(_SPENT) > _SPENT_SIZE:
@@ -271,6 +272,11 @@ def _spawn(data: bytes, ops: list, digest: bytes = b'', timeout: float = TIMEOUT
     failure the same bytes would repeat; raises `_TimedOut` past the limit and `_Transient` for a failure that is
     not the document's."""
     used = [0.0] if used is None else used
+    try:
+        max_blobs = max_output_bytes(ops)
+    except (KeyError, IndexError, TypeError, ValueError):   # TD-1129: a malformed op (a render with no pages) is
+        logger.warning('pdfium op malformed: no child started')   # a failed child: None, and no child is spawned
+        return None
     t0 = time.monotonic()
     got = _SLOTS.acquire(timeout=max(0.0, wait))
     _charge(digest, waited=time.monotonic() - t0)
@@ -284,7 +290,7 @@ def _spawn(data: bytes, ops: list, digest: bytes = b'', timeout: float = TIMEOUT
         payload = json.dumps(request).encode() + b'\n' + data
         for attempt in (1, 2):              # a spawn error (no memory, too many processes) is retried once
             try:
-                return _run_child(payload, timeout, len(ops), max_output_bytes(ops), used)
+                return _run_child(payload, timeout, len(ops), max_blobs, used)
             except OSError as e:
                 logger.warning('pdfium child could not start (try %d): %s', attempt, type(e).__name__)
         raise _Transient
