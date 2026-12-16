@@ -806,6 +806,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 - **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
 - **TD-1172** - An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
+- **TD-1173** - The profile writer and gap engine see raw ask codes, not the question the student answered - medium
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12623,6 +12624,10 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1172] An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
 
 **Raised 16 Dec 2026 (found while writing the Gopal 2.0 plan; not fixed; money rule).** The owner ruling of 14 Dec 2026 (`docs/decisions.md`, "Two STR rules on the new Income card") says an approved STR of a future year (for example 2027) is Probable and does not block. The Income card follows it: the Year chip is red (`doc_chips_income.py` `_V12_STR_YEAR['future'] = 'not'`, pinned by `tests/test_req90_p2f1_income_chips.py` `test_the_year_stays_in_the_year_chip`), which costs 3 points and lands on Probable. Two other places still follow the older TD-403 ruling (2026-10-26), where a later year is breached: `income_engine/evidence.py` `str_not_breached` returns False for `future` (through `STR_NOT_THIS_YEAR_STATES = ('stale', 'future')`, `income_engine/str_route.py` line 62), so the salary-route documents stay compulsory at the gate; and `future` is in `STR_COACH_STATES` (`str_route.py` line 59), so the student is coached to change the page. **Before any fix:** the builder confirms on a test application whether a future-year STR stops submission today, and lists every caller of `str_not_breached` and `STR_NOT_THIS_YEAR_STATES`. **Fix (after v3.2.0):** make the gate and the coach agree with the 14 Dec ruling, or bring the conflict to the owner if the ruling meant the card only. Gopal 2.0 says only "we will check this page" for a future-year STR until this closes (Gopal plan, G2a). Money rule: Opus build, adversarial review, owner phone check. *(A - S)*
+
+### [TD-1173] The profile writer and gap engine see raw ask codes, not the question the student answered - medium
+
+**Raised 16 Dec 2026 (Guna 2.0 survey; found, not fixed).** Both the profile writer and the gap engine show a Check 2 answer with its question as "prompt or code". `profile_inputs.py` `_render_qa` (line 285) uses `(it.prompt or '').strip() or it.code`, and `gap_engine.py` `_answered_summary` (line 190) uses `(it.prompt or it.code or '').strip()`. For engine clarify items (source check2) and system items the prompt is usually empty, so the AI sees a raw code such as informal_income_detail, not the question the student saw. **Effect:** weaker profile prose, because the AI must guess what was asked. **Fix:** feed the student-facing question text (the Guna 2.0 ask card question, or the i18n title in the meantime). Planned in Guna 2.0 phase U1 (`docs/plans/2026-12-16-guna-2-roadmap.md`), after v3.2.0. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
