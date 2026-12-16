@@ -2548,10 +2548,12 @@
     "org_admin_a",
     "admin_a"
    ],
-   "hide": [],
+   "hide": [
+    "org_admin_b"
+   ],
    "object": "tranche_a",
    "flags": [],
-   "note": "object tranche_a: reached by super, org_admin_a, admin_a; refused to qc_a, reviewer_a, reviewer_a2, org_admin_b, student_b, sponsor_b"
+   "note": "object tranche_a: reached by super, org_admin_a, admin_a; refused to qc_a, reviewer_a, reviewer_a2, student_b, sponsor_b; hidden (404) from org_admin_b, TD-744 (test_a_strangers_tranche_id_is_404_for_every_action pins the exact 404)"
   },
   {
    "route": "api/v1/admin/scholarship/intake-years/<int:pk>/",

@@ -405,6 +405,39 @@ class TestApplyLinkEndToEnd(TestCase):
              'results_routes': None},
         )
 
+    # ── TD-607: an explicit cohort code under a switched-off programme ──────────────────────
+    def _switch_off(self, programme_code):
+        from apps.scholarship.models import Programme
+        Programme.objects.filter(code=programme_code).update(is_active=False)
+
+    def test_an_explicit_code_under_an_inactive_programme_is_refused_as_closed(self):
+        """TD-607: the default path drops such a round (TD-339); naming its code used to skip that."""
+        self._switch_off('tenant-b-bursary')
+        resp = self.client.post('/api/v1/scholarship/applications/', {'cohort_code': 'b-2026'},
+                                format='json')
+        self.assertEqual((resp.status_code, resp.json().get('code')), (409, 'applications_closed'))
+        self.assertFalse(ScholarshipApplication.objects.exists())
+
+    def test_an_explicit_code_under_an_active_programme_still_passes(self):
+        self._switch_off('tenant-a-bursary')   # the OTHER gift is off; b's own is live
+        resp = self.client.post('/api/v1/scholarship/applications/', {'cohort_code': 'b-2026'},
+                                format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(ScholarshipApplication.objects.get().owning_organisation_id, self.org_b.id)
+
+    def test_an_explicit_code_for_a_round_with_no_programme_still_passes(self):
+        """The default path keeps a programme-less round (TD-339), so the explicit path does too."""
+        ScholarshipCohort.objects.filter(code='b-2026').update(programme=None)
+        resp = self.client.post('/api/v1/scholarship/applications/', {'cohort_code': 'b-2026'},
+                                format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+
+    def test_the_default_path_is_unchanged_it_skips_the_inactive_gift(self):
+        self._switch_off('tenant-b-bursary')
+        resp = self.client.post('/api/v1/scholarship/applications/', {}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(ScholarshipApplication.objects.get().owning_organisation_id, self.org_a.id)
+
 
 @override_settings(ROOT_URLCONF='halatuju.urls')
 class TestIntakeHandsBackTheCodeItResolved(TestCase):

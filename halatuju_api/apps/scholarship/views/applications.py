@@ -98,7 +98,10 @@ class ApplicationListCreateView(APIView):
         # already filters is_open on the default path, but an explicit cohort_code skips
         # that — so re-check here so the gate can't be bypassed. Existing applicants
         # never reach this endpoint again (they continue via their own application).
-        if not cohort.is_open:
+        # TD-607: the same for a round under a switched-off programme. The default path never offers
+        # one (`resolve_open_cohort` excludes `programme__is_active=False`, TD-339); an explicit code
+        # skipped that. A round with no programme stays allowed, as the default path keeps it.
+        if not cohort.is_open or (cohort.programme_id is not None and not cohort.programme.is_active):
             return Response(
                 {'error': 'applications_closed', 'code': 'applications_closed'},
                 status=status.HTTP_409_CONFLICT,

@@ -641,6 +641,22 @@ def test_money_on_a_scholar_file_is_view_plus_prepare(world):
 
 
 @pytest.mark.django_db
+def test_a_strangers_tranche_id_is_404_for_every_action(world):
+    """TD-744: organisation B's lead tier on organisation A's tranche gets 404 (exactly, not 403) for every
+    action, the answer an unknown id gets, so the id's existence is not told. The `hide` row in the manifest
+    accepts any refusal; this pins the 404. Each call rolled back."""
+    codes = {}
+    for action in ('release', 'withhold', 'return', 'mark_due'):
+        cache.clear()
+        with transaction.atomic():
+            codes[action] = world.clients['org_admin_b'].post(
+                f'/api/v1/admin/scholarship/disbursements/{world.tranche_a.pk}/{action}/', {},
+                format='json').status_code
+            transaction.set_rollback(True)
+    assert codes == {'release': 404, 'withhold': 404, 'return': 404, 'mark_due': 404}, codes
+
+
+@pytest.mark.django_db
 def test_manage_alone_reads_a_scholar_file(world):
     """Manage scholar files brings View scholars on the server too (`holds_scholars_key` reads the v2 view)."""
     assert _passes(world, 'manage_only_a', 'api/v1/admin/scholarship/scholars/<int:pk>/', 'get')

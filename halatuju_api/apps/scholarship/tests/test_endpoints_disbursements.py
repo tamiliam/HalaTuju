@@ -28,7 +28,7 @@ from django.utils import timezone
 from apps.scholarship import sponsorship
 from apps.scholarship.models import Disbursement, Donation, Sponsor
 from apps.scholarship.tests.factories import (
-    TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, unique_suffix,
+    TEST_JWT_SECRET, authed_client, make_admin, make_application, make_cohort, make_org, unique_suffix,
 )
 
 API = '/api/v1/admin/scholarship/'
@@ -209,6 +209,51 @@ class TestTrancheActions(_FundedCase):
         r = authed_client(finance).post(f'{API}disbursements/{tranche.id}/release/', {},
                                         format='json')
         self.assertEqual(r.status_code, 403)
+
+
+class TestTrancheOfAnotherOrganisation(_FundedCase):
+    """TD-744: another organisation's tranche id answers 404, the same as an id that does not exist,
+    for every action; before the fix the money rule answered 403, which told the caller the id exists.
+    The own organisation keeps its order (the case half, then the payments key, 403); a super passes."""
+
+    ACTIONS = ('release', 'withhold', 'return', 'mark_due')
+
+    def test_a_stranger_gets_404_for_every_action_and_nothing_moves(self):
+        tranche = self._tranche()
+        # The admin preset of ANOTHER organisation: it holds both money keys, so only the fence refuses it.
+        stranger = authed_client(make_admin('admin', owning_org=make_org()))
+        missing = self.client.post(f'{API}disbursements/999999999/release/', {}, format='json')
+        self.assertEqual(missing.status_code, 404)
+        for action in self.ACTIONS:
+            with self.subTest(action=action):
+                r = stranger.post(f'{API}disbursements/{tranche.id}/{action}/', {}, format='json')
+                self.assertEqual(r.status_code, 404, r.content)
+                self.assertEqual(r.json(), missing.json())   # nothing tells it apart from a missing id
+        tranche.refresh_from_db()
+        self.assertEqual((tranche.status, tranche.actioned_by), ('scheduled', ''))
+
+    def test_an_own_organisation_caller_without_the_payments_key_still_gets_403(self):
+        tranche = self._tranche()
+        org = self.cohort.owning_organisation
+        no_money = make_admin('admin', owning_org=org, pre_s4=True)
+        # View scholars kept (the case half passes); Payments: Prepare taken away (the key that decides).
+        type(no_money).objects.filter(pk=no_money.pk).update(
+            permissions=[k for k in no_money.permissions if k not in ('spending', 'payments_prepare')])
+        client = authed_client(no_money)
+        for action in self.ACTIONS:
+            with self.subTest(action=action):
+                r = client.post(f'{API}disbursements/{tranche.id}/{action}/', {}, format='json')
+                self.assertEqual((r.status_code, r.json().get('code')), (403, 'tranche_needs_payments'))
+        tranche.refresh_from_db()
+        self.assertEqual(tranche.status, 'scheduled')
+
+    def test_a_super_still_acts_on_any_organisation_tranche(self):
+        tranche = self._tranche()
+        r = authed_client(make_admin(super_admin=True)).post(
+            f'{API}disbursements/{tranche.id}/withhold/', {}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        tranche.refresh_from_db()
+        self.assertEqual(tranche.status, 'withheld')
 
 
 class TestMaintenanceBrake(_FundedCase):

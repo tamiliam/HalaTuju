@@ -172,6 +172,10 @@ class AdminDisbursementActionView(_AdminBase):
                 .filter(pk=pk).first())
         if disb is None:
             return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
+        if not self._org_allows(admin, disb.application):
+            # TD-744: another organisation's tranche is 404, exactly as an unknown id, before the
+            # money rule (whose 403 would tell a stranger the id exists). A super passes.
+            return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
         # The case half of a money act (S4 Q-B: past the award, the read), then the payments key.
         if not may_act_on_money(admin, disb.application):
             return self._deny_role()
