@@ -26,6 +26,7 @@ A new read gets, beside the engine's own words:
 - ``cgpa``: a CGPA as ``semester_read.cgpa_text`` gives it (a 1.0.0 read's "3,45" is served "3.45"); a stored
   value that is no CGPA is served as stored (review r5, Finding 3).
 """
+from .stored_figure import figure_text
 from .vision.schemas import SEMESTER_RIGHT_KINDS, SEMESTER_STATE_OF
 from .vision.semester_read import (cgpa_is_read, cgpa_may_not_be_latest, cgpa_text, institution_prints_no_ic,
                                    wrong_document)
@@ -98,7 +99,7 @@ def kind_status(fields: dict) -> str:
 def cgpa_status(fields: dict, vision_fields=None) -> str:
     """'check_latest' for a CGPA that may not be the latest semester's; 'read' when a CGPA was read;
     else the reader's 'not_legible' / 'not_printed'; else ''."""
-    if cgpa_is_read(fields.get('cgpa')):
+    if cgpa_is_read(figure_text(fields.get('cgpa'))):   # TD-1285: a CGPA stored as a number reads as its text
         return CHECK_LATEST if cgpa_may_not_be_latest(vision_fields) else 'read'
     state = reader_state(fields, 'cgpa')
     return state if state in (NOT_LEGIBLE, NOT_PRINTED) else ''

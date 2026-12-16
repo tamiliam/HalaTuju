@@ -10,7 +10,7 @@ import datetime
 import re
 
 from ..document_snapshot import latest_doc, live_docs
-from ..stored_figure import figure_text
+from ..stored_figure import figure_text, stored_text
 from ..vision import canonical_name_tokens, relationship_name_match as name_match
 from .identity_checks import _roster_candidates
 from .salary_figures import _arrears_amount, _doc_fields, _parse_rm
@@ -290,7 +290,7 @@ def _utility_holder_names(application):
     names = []
     for dt in ('water_bill', 'electricity_bill'):
         for doc in live_docs(application, dt):
-            nm = (_doc_fields(doc).get('name', '') or '').strip()
+            nm = stored_text(_doc_fields(doc).get('name'))   # TD-1285
             if nm:
                 names.append(nm)
     return names
@@ -347,13 +347,13 @@ def utility_check(doc, today=None):
     # Reconcile OCR variants of the holder across the household's bills — a wrinkled bill
     # that dropped a letter is reported under its clean form, so the row + the flag quote
     # the full name (e.g. 'HANA KUMAR' read from a creased bill → 'THANA KUMAR').
-    name = _reconciled_holder_name(app, (f.get('name', '') or '').strip())
+    name = _reconciled_holder_name(app, stored_text(f.get('name')))   # TD-1285: a number is not read
     monthly = _parse_rm(f.get('amount'))
     arrears = _arrears_amount(f.get('unpaid_balance'))
     reasonable = utility_reasonable(app)
     return {
         'name': name,
-        'address': (f.get('address', '') or '').strip(),
+        'address': stored_text(f.get('address')),
         'monthly_bill': figure_text(f.get('amount')),               # TD-1083: a stored number too
         'unpaid_balance': figure_text(f.get('unpaid_balance')),
         'address_status': getattr(doc, 'vision_address_match', '') or '',

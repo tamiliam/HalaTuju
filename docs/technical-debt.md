@@ -857,7 +857,8 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
-- **TD-1285** - Text fields stored as non-text still crash the document checks (a numeric STR year included, a money path); a numeric semester CGPA reads as unread - medium
+- ~~**TD-1285** - Text fields stored as non-text still crash the document checks (a numeric STR year included, a money path); a numeric semester CGPA reads as unread - medium~~ **Closed per the body (FIXED 2026-12-17, batch 49; needs its own Opus review before it goes live).**
+- **TD-1300** - The semester reader's wrong-document and kind checks still count a CGPA stored as a number as not read - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13057,7 +13058,9 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 ## Raised 17 Dec 2026 - batch 46 (TD-1285)
 
-### [TD-1285] Text fields stored as non-text still crash the document checks (a numeric STR year included, a money path); a numeric semester CGPA reads as unread - Medium
+### [TD-1285] Text fields stored as non-text still crash the document checks (a numeric STR year included, a money path); a numeric semester CGPA reads as unread - Medium - FIXED 2026-12-17 (batch 49)
+
+**FIXED 2026-12-17 (batch 49).** A new text-only reader `stored_figure.stored_text` (text trimmed; anything else, a number included, is '' = not read, never `str(value)`) now reads every stored WORD in the sites below: names, IC/NRIC numbers, the birth certificate number, addresses, the STR status and source, issuer, kind, school, kelakuan, activities. An IC stored as a number has lost its leading zero, so its text would be a different IC; reading it as '' keeps it from ever matching. The STR year is a figure, so it goes through `figure_text` (2026 and '2026' give the same currency). `semester_status.cgpa_status` reads the CGPA through `figure_text`, so a numeric CGPA counts as read like its string (`semester_read.cgpa_text` is pinned in two model digests and was left alone). Every input that worked before gives the same answer; the verdict_engine digest moved only because crashes became answers (also_ok entry under 2026-12-16.4, no bump). Left as it was: the raw `bc_child_nric` passed to `mother_link` / `chain_link_rows` already worked for a number (match_bands reads it with `str()`), so changing it would change working answers. Proof: `apps/scholarship/tests/test_td1285_stored_text.py` (26 tests; 23 fail on the old engine code, the STR year through `get_str_check` and `_str_currency` included). Follow-up: TD-1300. **Still needs its own Opus review before it goes live** (STR currency).
 
 **Raised 2026-12-17, from the TD-1083 fix (batch 46); not fixed. Raised to Medium in the batch 46 round 2 review:** it includes a crash on a money and eligibility path (the STR year below). TD-1083 made the stored FIGURES safe (`stored_figure.figure_text`). These builders still call `.strip()` on the raw stored value, so a non-text value there would still crash:
 - `income_engine/str_route.py` lines 329-332, `_read_str_check`: recipient name, recipient nric, status and year. A numeric STR year (the likeliest case: a year is a number) crashes `get_str_check` on the case page, and the same read is where `_str_currency` decides the STR's currency (current / stale / unconfirmed ...), so currency gets no answer at all. This is the money and eligibility part.
@@ -13067,6 +13070,12 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 - `academic_engine.py` lines 811-813 and on (school-leaving check): name, nric, school, kelakuan, activities; `semester_check` name and nric.
 
 Names, IC numbers and addresses are read as text, so they are less likely to be numbers than the STR year. **Needs its own Opus review** before it goes live, because the fix touches STR currency. Separately, on a semester-reader read `semester_status.cgpa_status` does not count a CGPA stored as a number as read (its status falls to the reader state, not 'read'), because `vision/semester_read.cgpa_text` gives '' for anything not text (`_one_line`) (the served CGPA value itself is right since TD-1083). **Fix idea:** one text helper for the identity fields (blank for non-text, never a crash), and let `cgpa_text` take a number through `figure_text`; check whether `cgpa_text` sits in a model digest first. *(A - S)*
+
+## Raised 17 Dec 2026 - batch 49 (TD-1300)
+
+### [TD-1300] The semester reader's wrong-document and kind checks still count a CGPA stored as a number as not read - Low
+
+**Raised 2026-12-17, from the TD-1285 fix (batch 49); not fixed.** `vision/semester_read.py` lines ~304 and ~349 call `cgpa_is_read(fields.get('cgpa'))` on the raw stored value, and `cgpa_text` gives '' for anything not text. So a CGPA stored as a number (only a hand fix can do that today: the reader always stores text) still counts as no CGPA there, while `semester_status.cgpa_status` now counts it as read. The file is the semester_reader digest source and `cgpa_text` is pinned in higher_pages, so the fix (read the value through `stored_figure.figure_text` first) needs a semester_reader version decision. No crash; no money path. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

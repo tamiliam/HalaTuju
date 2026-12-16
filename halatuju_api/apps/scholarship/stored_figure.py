@@ -19,3 +19,12 @@ def figure_text(value):
     if not value or (isinstance(value, float) and not math.isfinite(value)):
         return ''
     return str(value)
+
+
+def stored_text(value):
+    """TD-1285: a stored WORD (a name, an IC or certificate number, an address, a status, an issuer,
+    a kind) as trimmed text. Only text counts: anything else, a number included, is '' (not read).
+    Never ``str(value)``: an IC number stored as a number has lost its leading zero
+    (012345678901 became 12345678901), so its text would be a different IC, and a name is never a
+    number. Keeps the old ``(value or '').strip()`` answer for every input that did not crash."""
+    return value.strip() if isinstance(value, str) else ''

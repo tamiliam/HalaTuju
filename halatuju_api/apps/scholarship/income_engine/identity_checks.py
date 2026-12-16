@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from ..document_snapshot import latest_doc, live_docs
 from ..doc_parse_epf import epf_shown_balance, epf_shown_date
 from ..read_errors import ic_second_opinion_deferred
-from ..stored_figure import figure_text
+from ..stored_figure import figure_text, stored_text
 from ..vision import nric_close, relationship_name_match as name_match
 from .buckets import _name_bucket, _nric_bucket
 from .relationships import (marker_out_of_place, member_relationship_status,
@@ -25,7 +25,7 @@ def proof_identity(doc):
     """``(kind, name, nric)`` of the person ONE income document names (the STR's recipient, else the
     payslip's or the EPF's own name and number)."""
     f, pre = _doc_fields(doc), 'recipient_' if doc.doc_type == 'str' else ''
-    return doc.doc_type, (f.get(pre + 'name', '') or '').strip(), (f.get(pre + 'nric', '') or '').strip()
+    return doc.doc_type, stored_text(f.get(pre + 'name')), stored_text(f.get(pre + 'nric'))   # TD-1285
 
 
 def _cluster_proof_identity(application, member):
@@ -79,12 +79,12 @@ def _bc_parent_identity(application, member):
     if bc is None or not _bc_anchorable(bc):
         return '', ''
     f = _doc_fields(bc)
-    bc_child = (f.get('bc_child_name', '') or '').strip()
+    bc_child = stored_text(f.get('bc_child_name'))
     student = getattr(getattr(application, 'profile', None), 'name', '') or ''
     if not bc_child or not student or name_match(bc_child, student) == 'mismatch':
         return '', ''
     pre = 'bc_mother' if member == 'mother' else 'bc_father'
-    return (f.get(pre + '_name', '') or '').strip(), (f.get(pre + '_nric', '') or '').strip()
+    return stored_text(f.get(pre + '_name')), stored_text(f.get(pre + '_nric'))   # TD-1285: never a number
 
 
 def chain_verified_earner(application, member, proof=None) -> bool:
@@ -126,7 +126,7 @@ def chain_link_rows(application) -> dict:
     from .match_bands import chained_rows, score_row
     f = _doc_fields(_bc_doc(application))
     profile = getattr(application, 'profile', None)
-    child = score_row((f.get('bc_child_name', '') or '').strip(), f.get('bc_child_nric', ''),
+    child = score_row(stored_text(f.get('bc_child_name')), f.get('bc_child_nric', ''),
                       (student_name_for_link(application), getattr(profile, 'name', '') or ''),
                       getattr(profile, 'nric', '') or '')
     return chained_rows(child)
@@ -247,7 +247,7 @@ def support_letter_proof(doc, chk):
     from ..name_guard import clean_person_name
     f = _doc_fields(letter)
     name, nric = (chk.get('name') or '').strip(), (chk.get('nric') or '').strip()
-    p_name, p_nric = (f.get('name', '') or '').strip(), (f.get('nric', '') or '').strip()
+    p_name, p_nric = stored_text(f.get('name')), stored_text(f.get('nric'))   # TD-1285
     raw = [_name_bucket(name, p_name), _nric_bucket(nric, p_nric)]
     if chk.get('deferred'):
         raw = ['no_ref' if s == 'mismatch' else s for s in raw]
@@ -347,8 +347,8 @@ def _doc_person_name(doc):
     if dt == 'parent_ic':
         return (getattr(doc, 'vision_name', '') or '').strip()
     if dt == 'str':
-        return (_doc_fields(doc).get('recipient_name', '') or '').strip()
-    return (_doc_fields(doc).get('name', '') or '').strip()
+        return stored_text(_doc_fields(doc).get('recipient_name'))
+    return stored_text(_doc_fields(doc).get('name'))
 
 
 def _roster_candidates(application):
@@ -530,8 +530,7 @@ def student_income_proof_check(doc):
         return None
 
     f = _doc_fields(doc)
-    name = (f.get('name', '') or '').strip()
-    nric = (f.get('nric', '') or '').strip()
+    name, nric = stored_text(f.get('name')), stored_text(f.get('nric'))   # TD-1285: a number is not read
     # Data points shown on the card. Salary → gross + period. EPF → the MONTHLY
     # contribution (the income figure) + the total accumulated + the year (so the big
     # lifetime balance is never mistaken for monthly income).

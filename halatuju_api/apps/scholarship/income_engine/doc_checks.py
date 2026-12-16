@@ -6,7 +6,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 from __future__ import annotations
 
 from ..read_errors import ic_second_opinion_deferred
-from ..stored_figure import figure_text
+from ..stored_figure import figure_text, stored_text
 from .buckets import _name_bucket
 from .identity_checks import _member_ic_doc, chain_verified_earner
 from .match_bands import (GREEN, GREY, RED, chained_link, chip_status, guardian_link_rows,
@@ -45,7 +45,7 @@ def relationship_doc_unreadable(doc) -> bool:
     if doc is None or not fields or read_deferred(getattr(doc, 'vision_fields', None)):
         return False
     f = _doc_fields(doc)
-    return not any((f.get(k) or '').strip() for k in fields)
+    return not any(stored_text(f.get(k)) for k in fields)   # TD-1285: a number is not read
 
 
 def _bc_looks_like(app, rows, f, mic) -> str:
@@ -55,7 +55,7 @@ def _bc_looks_like(app, rows, f, mic) -> str:
     child row is GREEN against a parent's IC on file (name + number as the bands score them) do we
     say 'father' / 'mother'. Anything less, or both at once, is '' (no claim). A fact for the coach
     only: it changes no row, no link and no verdict."""
-    child_name = (f.get('bc_child_name', '') or '').strip()
+    child_name = stored_text(f.get('bc_child_name'))
     if rows['child'].get('band') != RED or not child_name:
         return ''
     # Review r2: a parent's own certificate names THEIR parents, never that parent. A certificate that
@@ -63,14 +63,14 @@ def _bc_looks_like(app, rows, f, mic) -> str:
     # student to upload the certificate they already uploaded is a dead end.
     pics = {'father': _member_ic_doc(app, 'father'), 'mother': mic}
     fic = pics['father']
-    if fic is not None and _name_bucket(f.get('bc_father_name', ''),
+    if fic is not None and _name_bucket(stored_text(f.get('bc_father_name')),
                                         getattr(fic, 'vision_name', '') or '') == 'match':
         return ''
     if rows['parent'].get('band') == GREEN:
         return ''
     # Review r1: a parent's own certificate is usually decades old and prints no MyKad number, or an
     # old-format one; only a full 12-digit number may speak, anything else is no number (name decides).
-    number = f.get('bc_child_nric', '') or ''
+    number = stored_text(f.get('bc_child_nric'))   # TD-1285: a number is not read (its leading 0 is gone)
     number = number if len(''.join(ch for ch in number if ch.isdigit())) == 12 else ''
     hits = []
     for parent in ('father', 'mother'):
@@ -94,9 +94,9 @@ def student_bc_check(doc):
     f = _doc_fields(doc)
     student = getattr(getattr(app, 'profile', None), 'name', '') or ''
     student_nric = getattr(getattr(app, 'profile', None), 'nric', '') or ''
-    child_name = (f.get('bc_child_name', '') or '').strip()
-    mother_name = (f.get('bc_mother_name', '') or '').strip()
-    mother_nric = (f.get('bc_mother_nric', '') or '').strip()
+    # TD-1285: a name or IC number stored as anything but text is not read (never str(): a lost leading 0)
+    child_name, mother_name, mother_nric = (stored_text(f.get(k)) for k in ('bc_child_name', 'bc_mother_name',
+                                                                            'bc_mother_nric'))
     mic = _member_ic_doc(app, 'mother')
     # Request #78: ONE scoring for the chips and the decision (`match_bands`), never two. The
     # link name first, the typed name second, exactly as the decision passes them (review round 2).
@@ -118,7 +118,7 @@ def student_bc_check(doc):
             mother_status = 'no_ref'     # TD-390: a card our outage left half-read proves no clash
         link = GREY if link == RED else link
     looks_like = _bc_looks_like(app, rows, f, mic)
-    father_name = (f.get('bc_father_name', '') or '').strip()
+    father_name = stored_text(f.get('bc_father_name'))
     father_status = _name_bucket(father_name, father_name_from_ic(student))
     if father_status != 'match' and _newly_derived(student):
         father_status = 'no_ref'         # TD-408: a father name only ANAK / AK / BT gives never newly reds
@@ -127,7 +127,7 @@ def student_bc_check(doc):
         'mother_name': mother_name, 'mother_nric': mother_nric, 'mother_status': mother_status,
         'link': link,                    # #78: the child + mother link (green/amber/red/grey)
         'father_name': father_name, 'father_status': father_status,
-        'bc_number': (f.get('bc_number', '') or '').strip(),
+        'bc_number': stored_text(f.get('bc_number')),   # TD-1285: a certificate number, not a figure
         # Request #87: a parent's OWN certificate in the student's slot (the child row names the
         # father or mother on file, not the student). Facts for the coach; nothing else reads them.
         'not_own': bool(looks_like), 'looks_like': looks_like,
@@ -147,9 +147,7 @@ def student_guardianship_check(doc):
     app = doc.application
     f = _doc_fields(doc)
     student = getattr(getattr(app, 'profile', None), 'name', '') or ''
-    g_name = (f.get('guardian_name', '') or '').strip()
-    g_nric = (f.get('guardian_nric', '') or '').strip()
-    ward_name = (f.get('ward_name', '') or '').strip()
+    g_name, g_nric, ward_name = (stored_text(f.get(k)) for k in ('guardian_name', 'guardian_nric', 'ward_name'))
     gic = _member_ic_doc(app, 'guardian')
     rows = guardian_link_rows(g_name, g_nric, ward_name, (student_name_for_link(app), student),
                               getattr(gic, 'vision_name', '') if gic else '',
@@ -163,7 +161,7 @@ def student_guardianship_check(doc):
         'guardian_name': g_name, 'guardian_nric': g_nric, 'guardian_status': guardian_status,
         'ward_name': ward_name, 'ward_status': chip_status(rows['child']),
         'link': link,                    # #78: the ward + guardian link
-        'doc_kind': (f.get('doc_kind', '') or '').strip(),
+        'doc_kind': stored_text(f.get('doc_kind')),
         'unreadable': relationship_doc_unreadable(doc),   # nothing read ≠ nothing wrong (#23)
     }
 
@@ -179,9 +177,9 @@ def student_income_support_check(doc):
     f = _doc_fields(doc)
     sv = (getattr(doc, 'vision_fields', None) or {}).get('student_verdict', '')
     return {
-        'name': (f.get('name', '') or '').strip(),
+        'name': stored_text(f.get('name')),               # TD-1285: a word, never a number
         'amount': figure_text(f.get('amount')),          # TD-1083: a stored number too
-        'issuer': (f.get('issuer', '') or '').strip(),
-        'kind': (f.get('kind', '') or '').strip(),
+        'issuer': stored_text(f.get('issuer')),
+        'kind': stored_text(f.get('kind')),
         'read_status': 'read' if sv == 'ok' else 'unread',
     }

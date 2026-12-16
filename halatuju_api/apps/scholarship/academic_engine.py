@@ -710,8 +710,7 @@ def semester_check(doc) -> dict:
         return None
     from . import stored_figure, vision
     f = vf.get('fields', {}) if isinstance(vf.get('fields'), dict) else {}
-    name = (f.get('name') or '').strip()
-    nric = (f.get('nric') or '').strip()
+    name, nric = (stored_figure.stored_text(f.get(k)) for k in ('name', 'nric'))   # TD-1285: a number is not read
     cgpa = stored_figure.figure_text(f.get('cgpa'))   # TD-1083: a CGPA stored as a number
     profile = getattr(getattr(doc, 'application', None), 'profile', None)
     sname = (getattr(profile, 'name', '') or '').strip()
@@ -804,13 +803,11 @@ def student_school_leaving_check(doc) -> dict:
     vf = doc.vision_fields if isinstance(getattr(doc, 'vision_fields', None), dict) else {}
     if not vf.get('student_verdict'):
         return None
-    from . import vision
+    from . import stored_figure, vision
     f = vf.get('fields', {}) if isinstance(vf.get('fields'), dict) else {}
-    name = (f.get('name') or '').strip()
-    nric = (f.get('nric') or '').strip()
-    school = (f.get('school') or '').strip()
-    kelakuan = (f.get('kelakuan') or '').strip()
-    activities = (f.get('activities') or '').strip()
+    # TD-1285: words only; anything stored as a number or a list is not read (an IC number never a match)
+    name, nric, school, kelakuan, activities = (stored_figure.stored_text(f.get(k)) for k in (
+        'name', 'nric', 'school', 'kelakuan', 'activities'))
     profile = getattr(getattr(doc, 'application', None), 'profile', None)
     sname = (getattr(profile, 'name', '') or '').strip()
     snric = (getattr(profile, 'nric', '') or '').strip()

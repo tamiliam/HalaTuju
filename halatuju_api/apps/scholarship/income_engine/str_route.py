@@ -11,6 +11,7 @@ import re
 from django.utils import timezone
 
 from ..read_errors import ic_second_opinion_deferred, read_deferred
+from ..stored_figure import figure_text, stored_text
 from .buckets import _name_bucket, _nric_bucket, _romanised_near_miss
 from .identity_checks import _member_ic_doc, chain_verified_earner
 from .relationships import _MEMBER_ORDER
@@ -273,8 +274,8 @@ def str_proof_quality(doc):
     if cs == 'rejected':
         return None
     vf = getattr(doc, 'vision_fields', None)
-    src = (((vf.get('fields') or {}).get('source_type') or '') if isinstance(vf, dict) else '')
-    return (_STR_CURRENCY_RANK.get(cs, 0), _STR_SOURCE_RANK.get(src.strip().lower(), 0))
+    src = stored_text((vf.get('fields') or {}).get('source_type')) if isinstance(vf, dict) else ''   # TD-1285
+    return (_STR_CURRENCY_RANK.get(cs, 0), _STR_SOURCE_RANK.get(src.lower(), 0))
 
 
 def student_str_check(doc):
@@ -298,8 +299,7 @@ def str_recipient_hits_a_household_card(doc) -> bool:
     app = getattr(doc, 'application', None)
     vf = doc.vision_fields if isinstance(getattr(doc, 'vision_fields', None), dict) else {}
     f = vf.get('fields', {}) if isinstance(vf.get('fields', {}), dict) else {}
-    name = (f.get('recipient_name', '') or '').strip()
-    nric = (f.get('recipient_nric', '') or '').strip()
+    name, nric = stored_text(f.get('recipient_name')), stored_text(f.get('recipient_nric'))   # TD-1285
     if app is None or not (name or nric):
         return False
     tagged = ((getattr(app, 'income_earner', '') or '').strip()
@@ -326,10 +326,11 @@ def _read_str_check(doc):
 
     vf = doc.vision_fields if isinstance(getattr(doc, 'vision_fields', None), dict) else {}
     f = vf.get('fields', {}) if isinstance(vf.get('fields', {}), dict) else {}
-    name = (f.get('recipient_name', '') or '').strip()
-    nric = (f.get('recipient_nric', '') or '').strip()
-    status = (f.get('status', '') or '').strip()
-    year = (f.get('year', '') or '').strip()
+    # TD-1285: a stored number never crashes. The YEAR is a figure (2026 reads as '2026'); the name,
+    # NRIC and status are words: anything not text is not read ('' - an IC number stored as a number
+    # has lost its leading zero, so it may never match).
+    name, nric, status = (stored_text(f.get(k)) for k in ('recipient_name', 'recipient_nric', 'status'))
+    year = figure_text(f.get('year'))
 
     ic_read_members = {'on_file': [], 'name': [], 'nric': []}
     name_status, nric_status, member = _str_recipient_household_match(
@@ -351,7 +352,7 @@ def _read_str_check(doc):
         # NOT READ YET (none, or deferred by OUR outage) is 'unknown' — the state the student and
         # officer screens already draw grey — never 'unreadable', which asks for a re-upload (2026-10-24).
         'current_status': ('unknown' if read_deferred(vf)
-                           else _str_currency(status, year, this_year, f.get('source_type', ''))),
+                           else _str_currency(status, year, this_year, stored_text(f.get('source_type')))),
         'ic_present': ic is not None,
         'pending_our_read': pending_our_read,
         # TD-285 (F1, F-A): whose ICs, on which FIELD, the recipient was compared against, and
