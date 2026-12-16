@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Audit fix part 2.0 (2026-12-16, branch docs/audit-s2-pension, docs only)
+
+- docs: owner ruling "pc1" - a pension counts as income, like a payslip (decisions.md; #117 overruled in part); TD-1079 fixed as a doc ruling; TD-959 closed and merged into the new TD-NEW-pension-counts-as-income-engine (old-case pension sum + no-employer EPF reads RM0); no engine change yet, no awarded or recommended case moves band.
+
 ### Audit fix part 2.8 (2026-12-16, branch fix/audit-s2-submit-reason, not live; web)
 
 - TD-1041: a refused Submit now says why. The server already sends `code` in the body (`round_finished`, `incomplete_profile`); the web reads it from `bodyCode` through the new `src/lib/confirmRefusal.ts` and shows `scholarship.nextSteps.confirmRoundFinished` or `confirmIncomplete`; any other failure keeps the general `confirmError`. No API change. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).

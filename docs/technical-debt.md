@@ -619,7 +619,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-954** - A failed delete can leave a mentor history line behind - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-956** - Render gate: a newer row can bring back an object an older xref stream freed, so the text and the picture differ - medium
 - **TD-957** - Render gate: an xref stream /W with more than 3 widths is read differently by the readers - medium
-- **TD-959** - A retired member's EPF statement with no employer reads RM0 and stops the pension question - low
+- ~~**TD-959**~~ - A retired member's EPF statement with no employer reads RM0 and stops the pension question - low - **CLOSED (merged into TD-NEW-pension-counts-as-income-engine, 2026-12-16)**
 - **TD-964** - Admin and Reviewer invitations still need the hidden org-admin power, not Invitations Change - medium - PART LIVE (2026-12-13)
 - **TD-965** - Proper No Access / View / View and Change controls for ten pages - medium (live 2026-12-13, owner's phone check pending)
 - **TD-968** - The Gemini birth-certificate fallback read can still take the stamp officer's name as the child's name - medium
@@ -718,7 +718,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1076** - An unapproved declaration's amount still counts as income - medium-high
 - **TD-1077** - verdict_engine.py keeps growing and must be split by route - medium (promoted)
 - **TD-1078** - The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
-- **TD-1079** - Two written rules disagree on a pension statement - medium
+- ~~**TD-1079**~~ - Two written rules disagree on a pension statement - medium - **FIXED (2026-12-16)** (doc ruling "pc1"; engine part is TD-NEW-pension-counts-as-income-engine)
 - **TD-1080** - Case 95 has no readable income on file - medium
 - **TD-1081** - The api build takes about 61 minutes against a 4200 second limit - medium
 - **TD-1082** - When we refuse an EPF figure, the student is asked nothing - medium
@@ -11874,6 +11874,8 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 ### [TD-959] A retired member's EPF statement with no employer reads RM0 and stops the pension question - low
 
+**CLOSED (merged into TD-NEW-pension-counts-as-income-engine, 2026-12-16).** The owner's word this entry waited for came with the pension ruling "pc1" of 16 Dec 2026 (`docs/decisions.md`, "A pension counts as income, like a payslip"): a retiree's income is the pension, and an EPF statement with no employer says nothing about a pension. So a no-employer EPF must not make a retired member's income known. The fix is part (b) of TD-NEW-pension-counts-as-income-engine. Read on 16 Dec: since the job-list split the risk sits on "Retired, gets a pension" (`retired_pension`) and "Unable to work, gets an allowance" (`unable_allowance`) earners on new cases, and on plain retired / unable parents on old cases. Live on 16 Dec: 2 cases hold such an EPF (140 recommended, 1210 rejected), both on the STR route, so no band moves.
+
 **Raised 2026-12-08 (family list, adversarial review round 1; not fixed; for the owner at the monthly audit).** A retired member uploads an EPF statement that shows no employer. The engine reads that member's income as RM0 and treats it as known (`halatuju_api/apps/scholarship/income_engine/salary_figures.py`, about lines 177-178, through `amounts.py`, about lines 82-85). A readable EPF statement counts as documented (`income_engine/gaps.py`, about lines 44-46), so the pension question stops (`income_engine/pension.py`, about line 34). A real pension can then be missed, and the household income can be understated. `pension.py` (about lines 16-19) names this risk. The live site already does this when a student ticks a retired member. By the owner's ruling of 8 Dec 2026, a retired member has no special rule, so the family list keeps the same behaviour; the change is that a new case with a retired parent reaches it without a tick. A fix is a pension-only rule (for example: an EPF statement with no employer never makes a retired member's income known), so it needs the owner's word. *(Misc lane, family list)*
 
 ### [TD-1021] With two live STRs, or two live payslips, of one person, only the newest is scored - low
@@ -12137,6 +12139,34 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 ### [TD-1079] Two written rules disagree on a pension statement - medium
 
 (Was TD-NEW-pension-ruling-clash.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** the `docs/decisions.md` entry "The pension is ask-and-evidence, NOT re-band" (#117, 2026-07-14) says a pension is asked for and kept as evidence but its amount is not fed into income per person. `halatuju_api/docs/card-points-system.html` line 461 says "A retiree's pension statement counts as a payslip". Both cannot hold. Open point to settle before the TD-1025 build (the owner's Q5 ruling counts a payslip or EPF statement held in a parent's name after Submit). Needs the owner's ruling; then one of the two lines is corrected.
+
+**FIXED (2026-12-16), as a doc ruling.** Owner ruling "pc1" (16 Dec 2026): a pension counts as income, like a payslip; a retired parent's pension statement is formal income for that earner. The key document line 461 stands unchanged. `docs/decisions.md` #117's pension line is marked overruled and points to the new entry. Read in code on 16 Dec (audit part 2.0): new cases already follow the ruling (a "Retired, gets a pension" parent is a normal earner, the statement sits in the payslip slot, its amount is summed into income per person, and it can carry Check 1 as a formal salary). Two gaps remain, both in TD-NEW-pension-counts-as-income-engine: (a) on an old case the pension of a plain retired / unable parent whom the stored ticks leave out is kept but not summed (the #117 rule still in force there), and (b) TD-959.
+
+### [TD-NEW-pension-counts-as-income-engine] Old cases still leave a held pension out of income per person, and a no-employer EPF reads a retiree's income as RM0 - medium
+
+**Raised 2026-12-16 (monthly audit 14, part 2.0; not built).** Owner ruling "pc1" (16 Dec 2026): a pension counts as income, like a payslip. The code follows it on new cases. It does not yet in two places.
+
+**(a) Old cases, a pension that is held but not summed.** On a case first submitted before the family-list cut-off (`family_asks.FAMILY_TICKS_KEPT_BEFORE`, 10 Dec 2026 03:00 UTC), a plain retired or unable parent (`family.BENEFIT_OCC`) keeps the #117 ask (`income_engine/pension.py:27-48`, `check2_queries.py:143-144, 207-212`). The statement goes into the payslip slot and stays counted as a paper (`family_earners.kept_as_live`, `paper_roles`, lines 160-175 and 296-309). But the household sum reads only the earner list (`verdict_income_salary.py:409-410`, `card_chips_income.py:593-597`, `income_engine/amounts.py:134-150`). When the stored ticks name someone else and not that parent, his pension is left out. With empty ticks it is already summed through the paper fall-back (`income_engine/relationships.py:335-352`).
+- **Change:** in the after-submit household sum only, add the `kept_as_live` roles that hold a live, readable payslip-slot paper. One helper in `family_earners.py` (for example `pension_roles_with_paper(app)`), read at the two call sites above. The earner asks, the IC and Relationship asks, and the Check 1 one-earner routes are left as they are.
+- **Not on decided rows.** A stamped row keeps its frozen list for ever (Family ruling A), and an unstamped decided row is not moved without the owner's yes.
+
+**(b) TD-959: a no-employer EPF.** `income_engine/salary_figures.py:177-178` reads an EPF with "No. Majikan 000000000" as RM0, and `income_engine/amounts.py:89-92` takes that as the earner's known income. For a retiree this hides the pension.
+- **Change:** in `earner_monthly_income`, skip a no-employer EPF for a member whose job is `retired_pension` or `unable_allowance`, or a plain retired or unable parent on an old case. He then falls to a declared amount or "unknown", so the band is Unsure and the pension statement is asked for. Before Submit the same EPF no longer carries Check 1 for that earner.
+- **Unchanged:** a no-employer EPF still proves "not employed" for `unemployed_recent` and every other code.
+
+**Tests:** `test_pension.py`, `test_family_earners.py`, `test_family_earners_stamp.py`, and `test_req90_p2f2*` income card tests. Cases to cover:
+- an old case where the ticks name the mother, and the retired father has a pension statement: summed after Submit, not before;
+- the same case stamped: not summed;
+- a `retired_pension` father with only a no-employer EPF: income unknown, card not passing, pension statement asked;
+- an `unemployed_recent` father with a no-employer EPF: RM0, as today.
+
+**Size:** small. About 3 engine files and about 30 lines, plus tests. It needs a verdict MODEL_VERSION step.
+
+**Who moves (live read, 16 Dec 2026, counts and ids only):**
+- No awarded or recommended case changes band.
+- (a) touches undecided old cases 668 (profile complete), 789 and 1078 (interviewed). Rejected cases 247, 277, 361, 396, 571, 782 and 1047 have the same shape but are decided, so they are left alone.
+- (b) touches 140 (recommended) and 1210 (rejected), both on the STR route, so no band moves.
+- 789 and 1047 are also on the TD-1025 "would go over" list: part of what TD-1025 counts there is a retired father's pension.
 
 ### [TD-1080] Case 95 has no readable income on file - medium
 
