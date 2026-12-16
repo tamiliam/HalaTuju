@@ -126,7 +126,7 @@ The facts it needs (any proposed slot, a booking, any note) are served by the AP
 1. **A question-type library**, signed off by the owner (draft below). It lives in code as `interview_library.py` (one table: type key, why, sample questions en/ms/ta, skip rule). It drives the suggester's buckets, the post-filter and the motivation and grit prompts.
 2. **The suggester reads the full ledger.** `_answered_summary` is replaced by a ledger read (`ask_ledger`, section 3.4). It lists every Check 2 and reviewer ask with its real question text (Guna U1b's `question_text(item, lang)`) and its state (answered, unanswered, declined, waived, uploaded), plus earlier findings (anomalies, verdict notes). **A deterministic dedupe** maps each ledger row to a library type. When a type is already answered, the suggester does not ask it again: it is listed under "Left out: already answered", with the line that answered it.
 3. **Prompt tightening and post-filters.** The prompt gets the library types with their skip rules and a short quota: at most one academic or resilience question unless the ledger shows an academic flag. After the model answers, a filter drops any question whose type is "left out", any "bridge the gap"/top-up wording, and any question asking the student to put motivation in writing.
-4. **Reviewer-added lines.** "+ Add your own question" saves a reviewer line into the agenda (no AI). "Suggest 3 more" is the existing paid press.
+4. **No reviewer-added lines.** The Interview Stage box has no "+ Add your own question" button (owner, 16 Dec 2026, `docs/decisions.md`). "Suggest 3 more" is the existing paid press.
 5. **The device question rewrite.** `device_in_funding` gets new wording that keeps the bursary fixed. It asks how the student will get a working laptop or device, and whether they already have one or share one, and never asks how they would fill a shortfall. Owner signs off the wording in en, ms and ta (Tamil by hand). Draft en: "Do you have a laptop or device you can use for your course? If not, how do you plan to get one?"
 
 **Draft question-type library (for the owner's sign-off; X0).** Coverage figures are from the best 160 reviews.
@@ -322,7 +322,7 @@ The ruling does not say what to do with the first part. Q15 (section 11) asks th
 | `halatuju_api/apps/scholarship/views_admin/resolution.py` (177) | CHANGED (X1) | doc_type check; warnings; preview endpoint. |
 | `halatuju_api/apps/scholarship/interview_library.py` | NEW (X9a) | The owner-approved question types. |
 | `halatuju_api/apps/scholarship/gap_engine.py` (278) | CHANGED (X9a, X9b) | Ledger read, dedupe, prompt, post-filter. |
-| `halatuju_api/apps/scholarship/views_admin/interviews.py` (268) | CHANGED (X9a, X9c) | `interview_agenda_full`: library prompts, left-out list, reviewer lines. |
+| `halatuju_api/apps/scholarship/views_admin/interviews.py` (268) | CHANGED (X9a, X9c) | `interview_agenda_full`: library prompts, left-out list. |
 | `halatuju_api/apps/scholarship/profile_inputs.py` (426), `pool.py` (476), `profile_finalise.py` (250), `services/querying.py` (172) | CHANGED (X7a, X7b) | Profile input filter, publish scan, final gates. |
 | `halatuju-web/src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx` (343) | SPLIT (X2a) | Becomes `RequestsBox.tsx` plus `CheckerAsks.tsx`, `ReviewerAsks.tsx`, `OptionalGroup.tsx`, `AskStateIcon.tsx`, `DuplicateWarning.tsx`. |
 | `halatuju-web/src/lib/cockpitStages.ts` (471), `deriveCockpit.ts` (150), `InterviewPanels.tsx` (304) | CHANGED (X8, X9c) | Soft gate; folded "Prepare questions". |
@@ -371,7 +371,7 @@ The ruling does not say what to do with the first part. Q15 (section 11) asks th
 | X8 | Interview box soft gate | Sonnet | fresh Sonnet | no | yes | about 9 |
 | X9a | Question library, ledger read, dedupe | Sonnet | fresh Sonnet | no (mocked) | no | about 10 |
 | X9b | Prompt tightening, post-filters, device rewrite | Sonnet | fresh Sonnet | YES (owner yes, about 5 presses) | yes | about 10 |
-| X9c | Reviewer lines, "Suggest 3 more", "Left out" list (web + API) | Sonnet | fresh Sonnet | no | yes | about 16 |
+| X9c | "Suggest 3 more", "Left out" list (web + API) | Sonnet | fresh Sonnet | no | yes | about 10 |
 | X10 | "Couldn't save": failed-upload log (only if X0 shows it matters) | Sonnet | fresh Sonnet | no | yes | about 12 |
 | X11a | One interview-bound list for the card and the agenda; one code-to-text source (TD-1212, TD-1213) | Opus | adversarial (income and identity wording) | no | yes | about 18 |
 | X11b | Check 2 asks first: closing asks for interview-bound codes (TD-1214; the IC photo ask on a conflict copy only) | Opus | adversarial | no | yes | about 16 |
@@ -884,20 +884,20 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 **Build model.** Sonnet. **Review.** Fresh Sonnet. **Phone check.** Yes: press "Suggest 3 more" on a case and see no already-answered topic. **Complexity.** Small-medium.
 **Risk.** Prompt drift: the post-filter is deterministic and tested, so a bad model answer is filtered, not shown.
 
-### 6.21 Phase X9c: reviewer lines, "Suggest 3 more", the "Left out" list (web + API)
+### 6.21 Phase X9c: "Suggest 3 more" and the "Left out" list (web + API)
 
 **Pre-condition.** Picture ok; X8, X9a.
-**Scope (about 16 files).**
-- API: a reviewer agenda line (create, edit, delete; the reviewer's own case only; through `_AdminBase`), stored with the agenda. Check where agenda items live (`interview_agenda_full`'s store) before choosing the model. A new table needs RLS and a service_role policy.
+**Scope (about 10 files).**
+- No reviewer agenda lines and no "+ Add your own question" button (owner, 16 Dec 2026, `docs/decisions.md`). No new table.
+- API: `interview_agenda_full` serves the left-out list and the type tags (the reviewer's own case only; through `_AdminBase`).
 - Web, `InterviewPanels.tsx` and the agenda components:
-  - "+ Add your own question";
   - "Suggest 3 more" (the existing press);
   - the folded "Left out: already answered";
   - suggested questions tagged by type, with a source line.
 - en/ms/ta; tests.
 
 **Acceptance.**
-1. A reviewer adds, edits and deletes their own line.
+1. The box shows no "Add your own question" button (a test checks this).
 2. Another reviewer's case refuses (403/404).
 3. The "Left out" list folds.
 4. `npm run gates` and `mobile-check` pass.
@@ -1380,7 +1380,7 @@ Also at X0, the owner signs off:
 - The verdicts `still_unclear` and `new_concern` were never used. Should they be removed? Not asked; raise with the owner at X9c.
 - The gap engine's own prompt version: whether `interview_gaps` carries one in `ai_registry`. The X9a builder checks.
 - The exact 38-query budget after X1 adds closed items: the X1 builder measures it, and it must not rise.
-- Where reviewer agenda lines are stored (X9c): this depends on the current agenda store, read at build time.
+- Reviewer agenda lines (X9c): dropped by the owner on 16 Dec 2026; there is no "+ Add your own question" button.
 - TD-1218: `send_due_query_emails.py:50` sits in the `--dry-run` branch, so a dry run calls `sync_check2_queries` and can write asks. X3a keeps this as it is today (parity); the recommended fix is a read-only dry run, to be done with X3a or on its own.
 
 ## Review log
