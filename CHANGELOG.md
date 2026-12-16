@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Audit fix part 2.8 (2026-12-16, branch fix/audit-s2-submit-reason, not live; web)
+
+- TD-1041: a refused Submit now says why. The server already sends `code` in the body (`round_finished`, `incomplete_profile`); the web reads it from `bodyCode` through the new `src/lib/confirmRefusal.ts` and shows `scholarship.nextSteps.confirmRoundFinished` or `confirmIncomplete`; any other failure keeps the general `confirmError`. No API change. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
+
 ### Audit fix part 1.9 (2026-12-16, branch fix/audit-s1-results-ic, not live; api)
 
 - TD-1044 part A (stays open; part B wires the chips): new `halatuju_api/apps/scholarship/slip_ic.py` reads the one IC number an SPM results slip or a higher-results page prints (12 digits, a real birth date, one number only; source `label` when on a "PENGENALAN DIRI" / "KAD PENGENALAN" line, or on the line straight after a label line that has no digit after its label, never the line before; else `only`). It reads the slip page only (review 1.9 S1, `slip_page_text`): a digital PDF's whole text layer is cut to page 1's layer, a photo or a Vision-read PDF is one page already, and when the page cannot be told apart (no upload bytes, or a text that is not the PDF's own layer) nothing is picked, so the chip stays grey; a parent's or her own MyKad on page 2 is never read. Review 1.9 S2: a number on the line before a label, or a serial on the line after a label line holding its own (misread) number, is `only`, never `label`. The live read keeps a parser's own IC (certificate, STPM, Matriculation, polytechnic; source `parser`), else stores the pick in `fields['nric']`, and stamps the read `slip_ic_reader = slip_ic 1.0.0` with `slip_ic_source` beside it. No stamp on an error, wrong_doc, unreadable or review_manually read. No chip or verdict reads it yet. `results_doc` 1.40.0 to 1.42.0 (1.41.0 is part 2.7's); verdict engine unchanged.
