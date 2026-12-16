@@ -73,18 +73,18 @@ The reviewer manual pages (`faq-reviewer-later.tsx`, `role-reviewer.tsx`) say "O
 
 **After.**
 
-1. **One entry point.** `asks_sync.sync_pre_award_asks(application)` is the only door that raises or reconciles machine asks. Today seven places call the two syncs: `views/resolution.py`, `serializers_admin/detail_blocks.py`, `services/assignment.py`, `services/confirmation.py`, `services/querying.py`, `services/query_emails.py`, plus `ic_busy_questions.py` and three management commands. All of them call the one door.
-2. **The cockpit GET only reads (TD-1200).** `detail_blocks.get_resolution_items` stops calling the syncs. The sync runs on the student's own list, on an upload, on a status change into `profile_complete`, and on the reviewer's explicit "Check again" action. This also removes the race between two reviewers opening the same case.
+1. **One entry point.** `asks_sync.sync_pre_award_asks(application)` is the only door that raises or reconciles pre-award machine asks. Fourteen call sites in twelve files call one or both syncs today (a grep of 16 Dec 2026), in different orders and with different gates (the full list is in X3a, table "Callers today"). All of them call the one door. `services/querying.py` is NOT a caller: only its `auto_queries_allowed` docstring (lines 55-56) names the two syncs. The post-award tasks keep their own writers (`resolution_postaward.py:38`, `vircle.py:76-78`), outside the door.
+2. **The cockpit GET only reads (TD-1200).** `detail_blocks.get_resolution_items` stops calling the syncs. The sync runs on the student's own list, on an upload, on a document removal, on a results re-file, on a route switch, on a status change into `profile_complete`, in the jobs, and on the reviewer's explicit "Check again" action. This also removes the race between two reviewers opening the same case.
 3. **Check 2 owns the Check 1 codes.** A new module `check2_from_verdict.py` holds the code map that is now `CODE_TO_TICKET` and `_HIGHER_TICKETS`: the same codes, kinds, doc types and member params. Check 2 reads the Check 1 verdict codes and raises them as `source='check2'` items, through the same dedupe as its own asks. Within one engine, the parent IC ask has one owner (TD-1182).
 4. **Hidden confirms.** The confirm codes the student never sees today keep that rule through one set, `CHECK2_HIDDEN_CODES`, read by `item_student_visible`. A test walks every code and pins the student view to match today's answer exactly.
 5. **A version stamp on every ask.** `ResolutionItem` gets a nullable `engine_version` column (one additive migration). Check 2 gets a version register `model_versions/check2_asks.json` and a model entry in `model_table.py`, with a constant `CHECK2_ASKS_VERSION`. The digest guards then make any change to the ask files bump the version. Officer items keep `engine_version` null.
 6. **Post-award stays outside.** `resolution_postaward` (`bank_details_missing`, the Vircle task) is not moved.
 
-**Existing open system items: leave them to finish (recommended).** No data migration. Open `source='system'` items keep their rows. A small legacy path in `resolution.py` may still RESOLVE them (auto-resolve when the gap clears; resolve on upload), but it never CREATES a new system item. When a legacy item stays open, Check 2's dedupe treats it as "already asked" and does not raise a twin. When the live count of open system items reaches zero (a counts-only probe by the lead's helper), phase X3e deletes the legacy creation code. The `uniq_system_resolution_per_code` constraint stays until then and is dropped in X3e.
+**Existing open system items: leave them to finish (recommended).** No data migration. Open `source='system'` items keep their rows. A small legacy path in `resolution.py` may still RESOLVE them (auto-resolve when the gap clears; resolve on upload), but it never CREATES a new system item. When a legacy item stays open, Check 2's dedupe treats it as "already asked" and does not raise a twin. When the live count of open system items whose code is in `CODE_TO_TICKET` reaches zero (a counts-only probe by the lead's helper), phase X3e deletes the legacy creation code. The post-award system items (`bank_details_missing`, the Vircle task) stay `source='system'` for good, and their writers rely on `uniq_system_resolution_per_code` (`models/review.py:97-99`): `resolution_postaward.py:38` catches its `IntegrityError`, and `vircle.py:76-78` uses `get_or_create`. So X3e does NOT drop the constraint (review B1; see X3e).
 
 - *Why not migrate the rows to `source='check2'`?* A rewrite of live rows on the identity path is a production data edit, and the two partial constraints make a clash possible (the same code open under both sources). Leaving them to finish costs nothing and is reversible. The alternative is owner question Q1.
 
-**Consumers that branch on source.** About 20 backend files and 20 web files test `source == 'system'` or `source == 'check2'`. Before any code moves, phase X3b gives them one helper, `MACHINE_SOURCES = ('system', 'check2')` (with `is_machine_ask(item)`), with no behaviour change. Phase X3c does the same in the web. After that, the move (X3d) changes no consumer.
+**Consumers that branch on source.** About 20 backend files and 20 web files test `source == 'system'` or `source == 'check2'`. Before any code moves, phase X3b gives them one helper, `MACHINE_SOURCES = ('system', 'check2')` (with `is_machine_ask(item)`), with no behaviour change. Phase X3c does the same in the web. After that, the move (X3d) changes no consumer. The X3b guard allow-lists the files that legitimately write or test `'system'`: `resolution.py`, `models/review.py`, `resolution_postaward.py` and `vircle.py`.
 
 **Card points (KEY document).** As far as this plan could read, no consent blocker reads `ResolutionItem` rows (`services/consent_blockers.py` does not), so the move should not change what blocks consent. The X3d builder must confirm this first. If any blocker does read them, the builder stops: the KEY doc `docs/card-points-system.html` is lead-owned (owner/lead question Q9).
 
@@ -402,12 +402,38 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 
 **Goal.** One door raises machine asks; every new ask carries the engine version; the cockpit GET writes nothing.
 **Scope (about 18 files).**
-- NEW `asks_sync.py`. It calls `sync_resolution_items` and then `sync_check2_queries`: the same order as today, with no behaviour change.
+- NEW `asks_sync.py`, the door. In X3a it reproduces each caller exactly: it takes which halves to run (system, Check 2) and in which order, as each caller does today (table below), so X3a changes no ask. One fixed order is chosen in X3d1, after a test over the submit fixtures shows the confirmation order (Check 2 first) and the usual order (system first) give the same asks.
+
+**Callers today (grep of 16 Dec 2026; review B3).**
+
+| Call site | Calls today, in this order | Gate today | In X3a |
+|---|---|---|---|
+| `views/resolution.py:16-42` (student list GET) | system; then the post-award tasks; then Check 2 | Check 2 only when `queries_live` | door (system; Check 2 when live). The post-award task calls stay in the view, outside the door |
+| `serializers_admin/detail_blocks.py:263-264` (cockpit GET) | system, Check 2 | none | removed (TD-1200) |
+| `services/confirmation.py:89-94` (submit) | **Check 2, then system** | none (in a try/except) | door, Check 2 first |
+| `services/assignment.py:564-565` (route switch) | system | none | door (system) |
+| `services/query_emails.py:102` (raised sweep), `:157` (reminder sweep) | Check 2 | the functions return early when the flag is off (`:68`, `:86`, `:130`) | door (Check 2) |
+| `upload_read.py:371-372` (after a read is judged) | system; `resolve_doc_items_for_upload` follows at `:389` | none | door (system), same place, net zero lines |
+| `results_route.py:385-386`, `:426-427` (results re-filed to SPM / higher) | system | none | door (system) |
+| `resolution.py:282` in `after_document_deleted` (from `views/documents.py:386`) | re-opens resolved system items, then system | `auto_queries_allowed` for the re-open | door (system); the re-open stays (see X3d) |
+| `ic_busy_questions.py:103-110` | system, then `resolve_doc_items_for_upload(this_person_only=True)`, in one atomic block | none | door (system), inside the same block |
+| `management/commands/split_combined_results.py:396-397` | system | none | door (system) |
+| `management/commands/family_quiet_sync.py:109` | Check 2, under `quiet_sync()` | prints the flag first | door (Check 2), still under `quiet_sync()` |
+| `management/commands/send_due_query_emails.py:50` | Check 2 | none in the loop | door (Check 2) |
+
+`services/querying.py` calls neither sync: only its `auto_queries_allowed` docstring (lines 55-56) names them (round 1 wrongly listed it as a caller).
+
+**From X3d1, every door call runs both halves** (recommended answer to owner question Q12). Once X3d1 moves a code into Check 2, a caller that runs only the system half would neither raise nor auto-resolve that code. So `upload_read`, `results_route` and `after_document_deleted` (and the other system-only callers) must be on the door by X3a, and run both halves from X3d1 at the latest. They are not left to X11c.
+
+**The `queries_live` gate stays where it is.** Student visibility (`item_student_visible`, `resolution.py:125-140`) and the notify bump (`bump_query_notify_on_new_item`, `services/query_emails.py:57-68`) read `CHECK2_STUDENT_QUERIES_ENABLED`, so with the flag off no student sees or is emailed a machine ask. The student list GET keeps skipping Check 2 when the flag is off. Moved codes are created whatever the flag, as system codes are today, so the officer still sees them. **Jobs do not carry the flag** (`docs/deployment.md:402-410`): every job that reaches the door is run with `--update-env-vars=CHECK2_STUDENT_QUERIES_ENABLED=<service value>` copied from the live service, and prints the value it read, as `family_quiet_sync` does.
+
+**Emails.** Both halves already call `bump_query_notify_on_new_item` when they raise a student-visible ask (`resolution.py` after its create loop; `check2_queries.py:407-412` via `new_asks`), under the family quiet rule. So when a system-only caller starts running Check 2 (Q12), a student can be told of a Check 2 ask sooner than today, at an upload or a route switch, and a few asks that today are never raised (the case left the Completed stage before any Check 2 trigger) will be raised. That changes what students receive, so it is owner question Q12.
+
 - NEW `check2_version.py` and `model_versions/check2_asks.json`. Add the `check2_asks` entry to `model_table.py`, with files `check2_queries.py`, `check2_specs.py`, `check2_confirms.py`, `check2_from_verdict.py` (from X3d), `ask_ledger.py`, `asks_sync.py` and `optional_asks.py`.
 - `models/review.py`: `engine_version = CharField(max_length=20, null=True, blank=True)`.
 - One migration, additive and nullable. It is hand-run first in production (the DDL plus the `django_migrations` row in one transaction); then run the Security Advisor.
 - `check2_queries.py`: stamp `engine_version` on create.
-- All callers go through `asks_sync`: `views/resolution.py`, `services/assignment.py`, `services/confirmation.py`, `services/querying.py`, `services/query_emails.py`, `ic_busy_questions.py`, and the commands `send_due_query_emails`, `family_quiet_sync` and `split_combined_results`.
+- Every caller in the table goes through `asks_sync`. `upload_read.py` is at 597 of 600 lines: its change is a like-for-like swap of the import and the call (net zero lines).
 - `detail_blocks.py`: remove the sync calls (TD-1200).
 - Add a reviewer "Check again" action, `POST .../resolution-items/sync/`, which calls the door. The X2a box gains a button for it, already in the prototype or added to it at X0.
 - Tests:
@@ -424,6 +450,8 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 4. Changing a `check2_asks` file without a bump fails `test_model_digest.py`.
 5. A pre-submit case gets no machine ask.
 6. The query count stays at or below 38: it falls, since the syncs leave the GET.
+7. For every caller in the table, the asks and the notify stamp after a door call equal those after today's calls (a parity test per call site, flag on and off).
+8. No post-award task (`bank_details_missing`, the Vircle task) is created, resolved or re-opened by the door.
 
 **Build model.** Opus: the door decides when identity asks are raised. **Review.** Adversarial. A missed trigger means a needed identity ask is never raised, so the reviewer walks every path that used to rely on the cockpit GET to raise asks.
 **Owner phone check.** Yes: open a freshly submitted case and see its asks there. Upload a paper and see the ask close. Press "Check again".
@@ -436,7 +464,7 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 - NEW `MACHINE_SOURCES` and `is_machine_ask` in `models/review.py`, or in a tiny `ask_sources.py` if review.py has no room.
 - Change these where the intent is "machine": `ask_tiers`, `check2_confirms`, `check2_queries`, `gift_sources`, `higher_owed`, `open_asks`, `optional_asks`, `resolution`, `results_requests`, `services/queries_sla`, `services/query_items`, `stpm_asks`, `student_email_catalogue`, `views/resolution`, `staff_activity_backfill`, `staff_notifications`, `views_admin/resolution`. `vircle` stays as it is (post-award).
 - Each site gets a one-line reason in the review notes. Some branches mean "only Check 2" (for example the queries-live switch in `item_student_visible`), and those stay explicit.
-- Tests: about 15 of the 69 test files that name a source; plus NEW `test_machine_sources.py`, a guard that fails a new `source == 'system'` literal outside `resolution.py` and `models/review.py`.
+- Tests: about 15 of the 69 test files that name a source; plus NEW `test_machine_sources.py`, a guard that fails a new `'system'` source literal (a comparison or a `source='system'` create) outside an allow list: `resolution.py`, `models/review.py`, and the two post-award writers `resolution_postaward.py` (line 38) and `vircle.py` (lines 76-78), which stay `source='system'` for good (review B1).
 
 **Acceptance (tests).**
 1. The full API suite passes with no fixture change beyond the helper.
@@ -1001,12 +1029,19 @@ At most two options each; the recommended option comes first.
 (a) **Recommended.** Approve three now as reviewer facts only: the sick parent's JKM/PERKESO/medical paper (optional), maintenance paid/unpaid/unknown, and the income gap clarify (the owner sets the threshold). Close TD-1197 (rent and debt) as "won't ask".
 (b) Approve them one at a time later.
 
-**D1. Certified IC photocopies (TD-1217; identity; linked to TD-1162).** Today a photocopy marked as a certified true copy reads as suspect, and the agenda says "doesn't look like a genuine card".
+**Q12. Should every sync point also run Check 2? (X3a, X3d1; changes when students are emailed.)** Today the Check 2 half runs only at submit, the student list (when live), the email sweeps and two jobs. An upload, a document removal, a results re-file and a route switch run the system half only. Once codes move into Check 2 (X3d), those points must run both halves or the moved codes stop being raised and closed there.
+(a) **Recommended.** From X3d1 the door runs both halves at every sync point. Emails keep today's rules: only when `CHECK2_STUDENT_QUERIES_ENABLED` is on, the family quiet rule, and the Completed stage only (`auto_queries_allowed`). Effect: a student can be told of a Check 2 ask sooner (at an upload, not at the next sweep), and a few asks that are never raised today (the case left Completed before any Check 2 point) will be raised.
+(b) Keep Check 2 at today's points only; the system-only points stay system-only until X11c. Moved codes are then raised and closed only at those points, so an upload no longer closes them at once.
+*Why (a):* the moved codes behave as they do today (raised and closed at every point), and the email rules do not change.
+
+**Decided by the owner, 16 Dec 2026 (reply "1a. 2a.", `docs/decisions.md` line 18, commit a3bc9e3b2): D1 = (a) and D2 = (a).** They are kept below as the record and are no longer open.
+
+**D1 (DECIDED: a). Certified IC photocopies (TD-1217; identity; linked to TD-1162).** Today a photocopy marked as a certified true copy reads as suspect, and the agenda says "doesn't look like a genuine card".
 (a) **Recommended.** Check 2 first asks for a phone photo of the real card (X11b). If the student cannot give one, the certified copy is shown as a known form with ONE honest wording on the card and the agenda, "certified photocopy, not the card itself", never "doesn't look genuine" (X11a). The reader is not changed here.
 (b) Accept a certified copy as genuine (a reader change in `genuineness/ic.py`, an `ic` version bump, built with TD-1162).
 *Why (a):* a certification stamp is easy to fake and the reader has no field for it, so (b) would let any photocopy pass; (a) gets the real card in most cases and is honest where it cannot.
 
-**D2. May a typed answer ever change a colour?** (X11b; for example "the family has no STR" or "the business makes about RM800 a month").
+**D2 (DECIDED: a). May a typed answer ever change a colour?** (X11b; for example "the family has no STR" or "the business makes about RM800 a month").
 (a) **Recommended.** No. Typed answers go to the reviewer and the interview list as facts; documents decide every chip and band.
 (b) Allow a typed answer to change a colour in set cases.
 *Why (a):* it keeps the owner's rulings that need stays on auditable income evidence (`halatuju_need_signal_principle`) and that uploaded documents decide the route, never a tap (`halatuju_documents_decide_route`).
@@ -1034,3 +1069,8 @@ Also at X0, the owner signs off:
 
 - 16 Dec 2026: draft written by a planning helper (docs only). Needs the adversarial plan review (owner ruling 2a) before X0.
 - 16 Dec 2026, round 2: folded in the owner ruling "confirm at interview is not a way out" (commit 46bb69f35) and the card-versus-interview study. Added sections 3.9 to 3.11, phases X11a, X11b, X11c, X12a, X12b, TD-1210 to TD-1217, facts F9 to F12, risks 9 and 10, owner decisions D1 and D2, and lead question Q11. X11 is its own family, not folded into X3d2, because X3d is a parity move and X11 changes behaviour. Study counts were relayed by the lead and not re-counted. The adversarial plan review covers round 2 too.
+- 16 Dec 2026, Review round 1 (round 3 of writing; PART DONE, the helper stopped at its first compact). Rebased on origin/main first (one conflict in `technical-debt.md`, TD-1209 against TD-1210 to TD-1217, both kept). Fixed so far, each checked against the code:
+  - B1: section 3.2 scopes F4 to codes in `CODE_TO_TICKET` and keeps `uniq_system_resolution_per_code`, because `resolution_postaward.py:38` and `vircle.py:76-78` write `source='system'` rows and rely on it. X3b's guard allow-lists those two files. STILL TO DO: X3e text and the section 4 `models/review.py` row still say the constraint is dropped.
+  - B3 and N2: X3a has the full "Callers today" table (fourteen call sites in twelve files, with order and gate), drops the wrong `services/querying.py` caller, puts every caller on the door in X3a, keeps the `queries_live` gate, notes that jobs need the flag passed in, and adds owner question Q12 on emails. STILL TO DO: X3a's phone check and risk text.
+  - D1 and D2 are marked decided in section 11; Q12 added. STILL TO DO: the "unless D2" and "owner D2, recommended" wording in sections 2 and 3.9, section 3.11, the X11a and X11b pre-conditions and section 8 step 1.
+  - STILL TO DO: B2 (X3d per-code rules and the five two-sync acceptance cases), S1 (X11c after `upload_read.py:389`), S2 (guard once per code per application), S3 (F10 codes are CARD_ONLY; IC anomalies are not in `CODE_TO_TICKET`), S4 (close F9: `card_notes` is in no model list), S5 (the Date chip cap test and ruling 2A), N3 (X7a scan stores and logs no PII; `pool.py` has no logger and `scan_profile_pii` returns field names only).
