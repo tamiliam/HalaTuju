@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-### docs: Batch 60 - TD-917 reviewer Guide checked against code (2026-12-17, Guide text change, no code behaviour)
+### docs: Batch 60 - TD-917 partly checked, reviewer Guide and FAQ merit wording (2026-12-17, Guide text change, no code behaviour)
 
-- The STPM merit line in the reviewer Guide now says the overall figure (CGPA with co-curriculum counted in) / 4 x 100, not the bare CGPA. One new test pins it. Other claims checked were right; see the TD-917 body.
+- Partial: the merit wording in the reviewer Guide and FAQ now matches the code (overall figure / 4 x 100; Diploma uses the CGPA itself). Tests pin it. TD-917 stays open: FAQ chip answers and role-qc.tsx are not yet checked.
 
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 

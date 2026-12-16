@@ -58,7 +58,7 @@ export const REVIEWER_FAQ: QA[] = [
       q: <>What is a <strong>Matriculation, Asasi or Diploma</strong> student on the Academic card?</>,
       a: <>Since 26 October 2026 a student may enter Matriculation, Asasi (Foundation) or Diploma results
         instead of STPM. They count as <strong>STPM-equivalent</strong>: the gift&rsquo;s minimum CGPA is
-        tested on their overall CGPA, and their merit is that CGPA ÷ 4 × 100, as for an STPM student. The card
+        tested on their overall CGPA, and their merit is their overall figure ÷ 4 × 100 (Matriculation and Asasi count the co-curriculum score in, as STPM does; Diploma uses the CGPA itself). The card
         uses the same slots as every other student (see the next question): their merit score, with their qualification
         and transcript year in brackets where we can read it, a <strong>Pre-U institution</strong> slot (where they
         say they completed it, as asked on the form; no tick yet), their <strong>CGPA</strong> as printed on their results
@@ -127,7 +127,7 @@ export const REVIEWER_FAQ: QA[] = [
       a: <>The merit score is now <strong>out of 100 for every student</strong>. An SPM student&rsquo;s is
         worked out from her SPM grades and co-curriculum, exactly as before. An STPM student&rsquo;s used to be
         her CGPA as it stands (for example 3.70), so every STPM student sorted below every SPM student; it is
-        now her overall CGPA ÷ 4 × 100 (3.70 shows as 92.5), the same conversion the course guide uses. Her
+        now her overall figure ÷ 4 × 100 (her CGPA with her co-curriculum score counted in, so an overall of 3.70 shows as 92.5), the same conversion the course guide uses. Her
         CGPA itself has not changed: it has its own <strong>CGPA</strong> slot on the Academic card. A dash means there are no
         results to score yet &mdash; it is not a zero, and it always sorts last.</>,
     },
