@@ -1,9 +1,10 @@
 """Owner decision idA (11 Dec, request #90): the IC No weight moves onto Name ONLY when no IC number is
 printed or the tie cannot be checked (key document v1.2, "Name 2 when no IC is printed"; "a tie we cannot
 check is not a tie"): the IC row absent, or grey with reason 'not_printed' or ``SLIP_IC_NOT_CAPTURED``,
-or a Matric / Asasi / Diploma result grey 'not_read' (no higher read keeps an IC), or an offer letter from
-an ``ISSUER_PRINTS_NO_IC`` issuer (the entry flag ``issuer_prints_no_ic``), or an own IC whose IC No second
-opinion is deferred (TD-390, the entry flag ``ic_no_deferred``). A grey IC No that was simply not checked
+or a Matric / Asasi / Diploma result grey 'not_read' (its IC No chip does not read the IC yet; a slip or
+higher read can now keep a stamped IC, TD-1044 part A), or an offer letter from an ``ISSUER_PRINTS_NO_IC``
+issuer (the entry flag ``issuer_prints_no_ic``), or an own IC whose IC No second opinion is deferred
+(TD-390, the entry flag ``ic_no_deferred``). A grey IC No that was simply not checked
 yet keeps its own weight (Name amber costs 1, not 2). Synthetic rows for the rule itself; the deferred
 own IC and the Diploma result run on stored documents with no mocks of the chip path (review r2).
 """
@@ -66,8 +67,9 @@ class AcademicAndOfferWeightMoveTests(SimpleTestCase):
         self.assertEqual(C.entry_points(e), 2)
 
     def test_a_higher_result_ic_not_read_moves_the_weight(self):
-        # Review r1 blocker 1: no Matric / Asasi / Diploma read keeps an IC, so 'not_read' is a tie we
-        # cannot check (key document v1.2): Name takes weight 2, as live did before idA.
+        # Review r1 blocker 1: a Matric / Asasi / Diploma IC No chip does not read the IC (a stamped read
+        # may keep one, TD-1044 part A), so 'not_read' is a tie we cannot check (key document v1.2): Name
+        # takes weight 2, as live did before idA.
         red = C.card_score([[_entry('higher', 'ic', RED, N, 'not_read')]])
         self.assertEqual((red['points'], red['band']), (6, UNVERIFIABLE))
         amber = C.card_score([[_entry('higher', 'ic', A, N, 'not_read')]])
@@ -210,8 +212,8 @@ class DeferredIcNoSecondOpinionTests(TestCase):
 
 class RealDiplomaHigherEntryTests(TestCase):
     """Review r2 should-fix 2c: a stored Diploma result, its real ``higher_check`` (the serializer's
-    ``student_higher_check``) and ``v11_higher_rows`` through ``card_chips.higher_entry``, no mocks: no
-    higher read keeps an IC, so its IC No is grey 'not_read' and Name carries the whole tie (weight 2)."""
+    ``student_higher_check``) and ``v11_higher_rows`` through ``card_chips.higher_entry``, no mocks: its IC
+    No chip does not read the IC, so it is grey 'not_read' and Name carries the whole tie (weight 2)."""
 
     def test_a_real_diploma_entry_moves_the_weight(self):
         app = make_application('shortlisted', student=make_student(name=STUDENT_NAME, nric=STUDENT_NRIC))
@@ -309,6 +311,20 @@ class RealSlipIcBandTests(TestCase):
             with self.subTest(kind=kind):
                 entry = self._entry(kind, OTHER_NAME, OTHER_NRIC)
                 self.assertEqual(self._tie(entry), (('name', RED), ('ic', RED, 'mismatch'), 6, UNVERIFIABLE))
+
+    def test_ic_red_name_green_is_3_probable(self):
+        """Review 1.9 round 3: a wrong IC on the slip beside her own name costs the IC No's 3 alone."""
+        for kind in ('spm_slip', 'stpm'):
+            with self.subTest(kind=kind):
+                entry = self._entry(kind, STUDENT_NAME.upper(), OTHER_NRIC)
+                self.assertEqual(self._tie(entry), (('name', G), ('ic', RED, 'mismatch'), 3, PROBABLE))
+
+    def test_ic_red_name_amber_is_4_unsure(self):
+        """Review 1.9 round 3: a wrong IC beside a look-alike name: 3 + 1 = 4."""
+        for kind in ('spm_slip', 'stpm'):
+            with self.subTest(kind=kind):
+                entry = self._entry(kind, AMBER_SLIP_NAME, OTHER_NRIC)
+                self.assertEqual(self._tie(entry), (('name', A), ('ic', RED, 'mismatch'), 4, UNSURE))
 
     def test_grey_ic_name_red_is_6_as_today(self):
         """An unstamped (older) read holding her own IC, and a stamped read with an unlabelled number

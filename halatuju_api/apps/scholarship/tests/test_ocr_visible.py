@@ -328,7 +328,11 @@ class TheCentralReaders(SimpleTestCase):
                     patch('apps.scholarship.vision._pdf_first_page_png', return_value=None), \
                     patch('apps.scholarship.vision._vision_document_text') as seam:
                 outs.append(vision.ocr_document(_doc()))
-                self.assertEqual(vision.extract_text(data, 'application/pdf'), outs[-1])
+                # TD-1044 review 1.9 round 3: ocr_document alone says where its text came from;
+                # extract_text answers the rest, and no key is added to it
+                self.assertEqual(outs[-1].get('text_source'), 'vision_ocr')
+                answer = {k: v for k, v in outs[-1].items() if k != 'text_source'}
+                self.assertEqual(vision.extract_text(data, 'application/pdf'), answer)
             seam.assert_not_called()
         self.assertEqual(outs[0], outs[1])
         self.assertEqual(outs[0]['text'], '')
