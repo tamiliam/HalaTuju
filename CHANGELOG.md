@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 26 (2026-12-16, branch td/batch-26, not live)
 
+- fix: TD-1176 the interview schedule payload orders messages by `-created_at, -id`, so same-time messages keep write order. New test `test_messages_with_the_same_time_come_back_oldest_id_first`; Meta.ordering untouched (needs a migration).
 - docs: TD-1175 numbered (was TD-NEW-late-ic-sweep-mark-before-note); TD-1150 stays open with the lead's 2026-12-16 note; TD-1141 stays open (the gate script is not in this repo and no register precedent for closing on that ground).
 - test: TD-1157 the temp-password expiry test pins the clock (`now=`) so it no longer depends on real time.
 - test: TD-1151 regression test for M1 on the upload path: a read that fails (deferred by our side) as the lock falls mid-read sends no move back (`test_a_read_that_fails_as_the_lock_falls_sends_nothing_back`).

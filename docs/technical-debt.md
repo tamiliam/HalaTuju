@@ -12488,7 +12488,9 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Pairs with TD-1150 (2026-12-16).** It pairs with the open part of TD-1150: write the mark and the note together.
 
-### [TD-1176] test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - Low
+### [TD-1176] test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - Low - FIXED (2026-12-16)
+
+  - **Fixed 2026-12-16 (batch 27).** `apps/scholarship/serializers_admin/interviews.py:73` now orders `order_by('-created_at', '-id')`, so two messages with the same time keep the order they were written (lower id first after the reverse). New test `StudentMessageTests::test_messages_with_the_same_time_come_back_oldest_id_first` pins the same `created_at` on two messages; with the `-id` tiebreak removed it failed, with it restored it passes. The old test is unchanged. `InterviewMessage.Meta.ordering` was left alone because changing it needs a migration.
 
 **Raised 2026-12-16; not fixed.** `apps/scholarship/tests/test_interview_comms.py::StudentMessageTests::test_messages_in_schedule_payload` failed once in the full suite on 562b36349 with "Lists differ: ['second', 'first'] != ['first', 'second']", and passed when run alone. Likely cause, not confirmed: the two messages get the same timestamp, and the order has no tiebreak. The payload reads `application.interview_messages.order_by('-created_at')[:20][::-1]` (`apps/scholarship/serializers_admin/interviews.py:73`), and `InterviewMessage.Meta.ordering` is `['created_at']` only (`apps/scholarship/models/interviews.py:167`). **Fix idea:** add a tiebreak (for example id) to the order the schedule payload uses, or have the test set different times. *(A - S)*
 
