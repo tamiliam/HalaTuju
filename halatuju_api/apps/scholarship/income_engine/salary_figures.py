@@ -55,8 +55,10 @@ _SLIP_MONTHLY_MAX = 20000.0
 # Limits, both on (average per month) / (last month):
 #   * above 3: three times covers a last month that is a part month (about 2x), a job moved to lower
 #     pay, an AI read that gives the member share as the last month (about 2.2x), and the two
-#     together; 2x would refuse those real statements. A year's total in the average field reads 4x
-#     to 12x.
+#     together; 2x would refuse those real statements. A total of 4 to 12 months put in the average
+#     field reads 4x to 12x and is refused. A GAP (review r1): a total of 2 or 3 months reads 2x to
+#     3x and still passes, as this limit cannot tell it from a part month or a member-share last
+#     month; only the one-month rule below catches it, and only when one month is counted.
 #   * below 1/5: a last month that carries a bonus (3 months' bonus on 12 months reads 0.31) must
 #     still read; a dropped digit (0.1) does not.
 _EPF_AVG_OVER_LAST_MAX = 3.0
@@ -204,8 +206,8 @@ def epf_average_fits(f):
 
     False (the average is not counted) when:
       * the old average field is above zero over ``months_counted`` 0 (an average over no month);
-      * one month is counted (or none is given, beside split totals) and the average is not that
-        month's figure;
+      * one month is counted (or none is given, beside split totals) and the last month is neither
+        the average nor, beside split totals, one share alone;
       * average x months is less than the last month (the months shown cannot hold the last one);
       * the average is more than `_EPF_AVG_OVER_LAST_MAX` times, or under `_EPF_AVG_UNDER_LAST_MIN`
         of, the last month; a last month of RM0.00 under a positive average is "more than".
@@ -215,7 +217,9 @@ def epf_average_fits(f):
     if got is None or got[0] <= 0:
         return True
     avg, exact = got
-    split = bool(_parse_rm(f.get('employer_contribution_total')) or _parse_rm(f.get('employee_contribution_total')))
+    shares = [s for s in (_parse_rm(f.get('employer_contribution_total')),
+                          _parse_rm(f.get('employee_contribution_total'))) if s]
+    split = bool(shares)
     months = _months_read(f)
     if not split and months == 0:
         return False
@@ -226,7 +230,9 @@ def epf_average_fits(f):
         return False
     tol = max(_EPF_FIT_TOL_RM, last * _EPF_FIT_TOL_SHARE)
     n = (months or 1) if split else months
-    if exact and n == 1 and abs(avg - last) > tol:
+    # One month: the last month is that month (both shares) or, as an AI read sometimes gives it, one
+    # share alone (review r1: the member share as the last month must not be refused here either).
+    if exact and n == 1 and all(abs(x - last) > tol for x in (avg, *shares)):
         return False
     if exact and n and avg * n < last - tol:
         return False

@@ -262,8 +262,8 @@
     "also_ok": []
   },
   "2026-12-16.3": {
-    "digest": "5cd8eccac6a95d787e62883dca838eeed834ef247673e529c91d97e220444192",
-    "note": "Audit 14 part 2.5 (TD-1080). An EPF average that does not fit the statement's last month gives no salary figure (income_engine.salary_figures.epf_average_fits, checked in _epf_monthly_salary and in the Gemini contribution fallback): the amount reads as cannot be read, never a guessed figure. Unfit: one month counted but the average is not that month; months that cannot hold the last month; a positive average over months 0; a last month of RM0.00 under a positive average; an average over 3x or under 1/5 of the last month. No last month: not refused on that ground alone. Normal statements give the same figure as before. Stricter effect: a stored read with such an average (old-parser or legacy reads, or an AI read whose figures do not fit) now gives no EPF income instead of a figure.",
+    "digest": "c71b78753aed7a99becff7dd2914ac43ed28e8d4aa50666ddc53e0732c901d4a",
+    "note": "Audit 14 part 2.5 (TD-1080). An EPF average that does not fit the statement's last month gives no salary figure (income_engine.salary_figures.epf_average_fits, checked in _epf_monthly_salary and in the Gemini contribution fallback): the amount reads as cannot be read, never a guessed figure. Unfit: one month counted but the average is not that month; months that cannot hold the last month; a positive average over months 0; a last month of RM0.00 under a positive average; an average over 3x or under 1/5 of the last month. No last month: not refused on that ground alone. Normal statements give the same figure as before. Stricter effect: a stored read with such an average (old-parser or legacy reads, or an AI read whose figures do not fit) now gives no EPF income instead of a figure. Re-recorded after review r1 (same version, never live): one month counted now also fits when the last month is one share alone (an AI read giving the member share), so such a read keeps its figure as before part 2.5.",
     "also_ok": []
   }
 }

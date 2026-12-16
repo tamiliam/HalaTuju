@@ -20,7 +20,9 @@ The rules, each tested in ``tests/test_epf_contribution_fallback.py``:
 * Gemini failing (an error, or its own ``unknown``) leaves the deterministic reading exactly as it
   was — no figure, still ``unknown``, still ``capture='deterministic'``.
 * Audit 14 part 2.5 (TD-1080): so do Gemini figures whose average does not fit the last month
-  (`income_engine.salary_figures.epf_average_fits`): no figure is guessed in their place.
+  (`income_engine.salary_figures.epf_average_fits`): no figure is guessed in their place. Such a
+  refusal is stored with ``ai_read_refused='epf_average_refused'`` (review r1) so it can be told
+  apart from a failed call; a machine code for counts and audits only, no page shows it.
 * When Gemini's figures do land, ``capture`` is ``'mixed'`` (TD-320, 2026-10-03; ``'ai'`` from
   2026-10-01 until then): the identity fields were read exactly and the figures that decide the
   salary estimate came from the model, and the officer's capture chip ("Exact + AI") says both.
@@ -38,6 +40,11 @@ CONTRIBUTION_FIELDS = (
 
 #: A Gemini reading of the table worth taking. Its own 'unknown' adds nothing.
 _READ = ('has', 'zero')
+
+#: Audit 14 part 2.5 (review r1): the stored read's key and code for an AI read that was refused, so
+#: it is not mistaken for a failed call. Kept on the stored read by `vision.field_extraction._EX_KEPT`.
+REFUSED_KEY = 'ai_read_refused'
+AVERAGE_REFUSED = 'epf_average_refused'
 
 
 def deterministic_or_epf_fallback(doc_type: str, parsed: dict, ocr_text: str, extract) -> dict:
@@ -59,7 +66,7 @@ def deterministic_or_epf_fallback(doc_type: str, parsed: dict, ocr_text: str, ex
                  if str(got.get(k) or '').strip()}
         from .income_engine.salary_figures import epf_average_fits   # lazy: income_engine is heavy
         if not epf_average_fits({**parsed, **taken}):
-            return ex   # audit 14 part 2.5: an average that does not fit its last month is no reading
+            return {**ex, REFUSED_KEY: AVERAGE_REFUSED}   # audit 14 part 2.5: an unfit average is no reading
     except Exception:   # a fallback must never cost the reading it falls back from
         return ex
     return {'fields': {**parsed, **taken}, 'warnings': list((ai or {}).get('warnings') or []),

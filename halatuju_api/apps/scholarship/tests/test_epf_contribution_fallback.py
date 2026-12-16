@@ -18,7 +18,7 @@ from django.test import TestCase
 
 from apps.scholarship import vision
 from apps.scholarship.epf_contribution_fallback import (
-    CONTRIBUTION_FIELDS, deterministic_or_epf_fallback)
+    AVERAGE_REFUSED, CONTRIBUTION_FIELDS, REFUSED_KEY, deterministic_or_epf_fallback)
 from apps.scholarship.income_engine.salary_figures import _epf_monthly_salary
 from apps.scholarship.models import ApplicantDocument
 from apps.scholarship.tests import fixtures_epf
@@ -155,9 +155,44 @@ class TestAnAverageThatDoesNotFitIsNotTaken(TestCase):
         self.assertEqual(ex['fields'], parsed)
         self.assertEqual(ex['capture'], 'deterministic')
         self.assertIsNone(_epf_monthly_salary(ex['fields']))
+        self.assertEqual(ex[REFUSED_KEY], AVERAGE_REFUSED)    # review r1: a refusal, not a failure
 
     def test_fitting_figures_still_land(self):
         parsed = {'contribution_status': 'unknown', 'name': 'A'}
         ex = deterministic_or_epf_fallback('epf', parsed, 't', lambda *a: GEMINI_READ)
         self.assertEqual(ex['capture'], 'mixed')
         self.assertEqual(_epf_monthly_salary(ex['fields']), 2000.0)
+        self.assertNotIn(REFUSED_KEY, ex)
+
+    def test_a_failed_call_carries_no_refusal_code(self):
+        parsed = {'contribution_status': 'unknown', 'name': 'A'}
+        for answer in ({'fields': {}, 'warnings': [], 'error': 'gemini timeout'},
+                       {'fields': {'contribution_status': 'unknown'}, 'warnings': [], 'error': ''}):
+            with self.subTest(answer=answer):
+                ex = deterministic_or_epf_fallback('epf', parsed, 't', lambda *a: answer)
+                self.assertNotIn(REFUSED_KEY, ex)
+
+
+class TheRefusalIsStoredOnTheRead(TestCase):
+    """Review r1: the stored read tells a refused AI read apart from a failed call; nothing else moves."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.app = make_application('submitted')
+
+    def _read(self, answer, member):
+        doc = ApplicantDocument.objects.create(application=self.app, doc_type='epf',
+                                               storage_path='x', household_member=member)
+        with patch(GEMINI, return_value=answer):
+            vision.run_field_extraction_for_document(
+                doc, names=[], ocr={'text': fixtures_epf.TRUNCATED, 'error': None})
+        doc.refresh_from_db()
+        return doc.vision_fields
+
+    def test_refused_and_failed_reads_differ_only_by_the_code(self):
+        refused = self._read(GEMINI_UNFIT, 'father')
+        failed = self._read({'fields': {}, 'warnings': [], 'error': 'gemini timeout'}, 'mother')
+        self.assertEqual(refused[REFUSED_KEY], AVERAGE_REFUSED)
+        self.assertNotIn(REFUSED_KEY, failed)
+        self.assertEqual(refused['warnings'], [])                 # no warning text for any page to show
+        self.assertEqual({k: v for k, v in refused.items() if k != REFUSED_KEY}, failed)

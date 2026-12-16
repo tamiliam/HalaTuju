@@ -263,6 +263,35 @@ class EpfAverageFitTest(SimpleTestCase):
                 _epf_monthly_salary(fields)
 
 
+class EpfOneMonthTest(SimpleTestCase):
+    """Review r1: a one-month statement whose last month is that month, or one share of it alone (an AI
+    read sometimes gives the member share as the last month), keeps the figure it had before part 2.5."""
+
+    def test_both_shares_and_each_share_alone_keep_the_figure(self):
+        for shape, last in (('both shares', 'RM96.00'), ('employer share only', 'RM52.00'),
+                            ('employee share only', 'RM44.00'), ('a share within RM1', 'RM44.90')):
+            with self.subTest(shape=shape):
+                fields = _split('RM52.00', 'RM44.00', '1', last)
+                self.assertTrue(epf_average_fits(fields))
+                self.assertEqual(_epf_monthly_salary(fields), 400.0)
+
+    def test_a_last_month_that_is_no_share_is_still_refused(self):
+        for last in ('RM70.00', 'RM45.50'):    # 70: inside the ratio limits; 45.50: just past RM1 of a share
+            with self.subTest(last=last):
+                fields = _split('RM52.00', 'RM44.00', '1', last)
+                self.assertFalse(epf_average_fits(fields))
+                self.assertIsNone(_epf_monthly_salary(fields))
+
+    def test_split_totals_with_no_month_count_alone(self):
+        # Average 4800 over the RM2,000 last month is 2.4x: the ratio limit lets it through, so only the
+        # "no month count beside split totals = one month" rule refuses it. Counted over 3 months it fits.
+        fields = _split('RM2,600.00', 'RM2,200.00', '', 'RM2,000.00')
+        self.assertTrue(_EPF_AVG_UNDER_LAST_MIN <= 4800 / 2000 <= _EPF_AVG_OVER_LAST_MAX)
+        self.assertFalse(epf_average_fits(fields))
+        self.assertIsNone(_epf_monthly_salary(fields))
+        self.assertTrue(epf_average_fits({**fields, 'months_counted': '3'}))
+
+
 class EpfAverageFitInTheEngine(hom.IncomeHomesBase):
     """The engine, the evidence home and the officer's words on a stored read of each kind."""
 
