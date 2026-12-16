@@ -122,6 +122,57 @@ describe('several lines on one Missing row each name their slot', () => {
     expect(within(row).getByTestId('allow-more-paper-str-mother').textContent).toBe(t('scholarship.docs.income.wizard.member.mother'))
   })
 
+  it('server order, blank STR slot first: every line has its own heading, the blank one "No member named"', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: '' }, { doc_type: 'str', household_member: 'mother' }))
+    drawer({ income_route: 'str', income_earner: 'mother',
+      required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
+    const row = await screen.findByTestId('required-missing-str')
+    const links = await within(row).findAllByRole('button', { name: ALLOW })
+    expect(links.map((l) => l.getAttribute('data-testid'))).toEqual(['allow-more-link-str', 'allow-more-link-str-mother'])
+    expect(within(row).getByTestId('allow-more-paper-str').textContent).toBe(L('noMember'))
+    expect(within(row).getByTestId('allow-more-paper-str-mother').textContent).toBe(t('scholarship.docs.income.wizard.member.mother'))
+    expect(links[0].getAttribute('aria-label')!.endsWith(` — ${L('noMember')}`)).toBe(true)
+    // each heading sits inside its own line's block, never between two blocks
+    expect(screen.getByTestId('allow-more-str').contains(within(row).getByTestId('allow-more-paper-str'))).toBe(true)
+  })
+
+  it('a lone line for a member\'s slot on the member-less STR row still names the member', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'mother' }))
+    drawer({ income_route: 'str', income_earner: 'mother',
+      required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
+    const link = await screen.findByTestId('allow-more-link-str-mother')
+    const mother = t('scholarship.docs.income.wizard.member.mother')
+    expect(link.getAttribute('aria-label')!.endsWith(` — ${mother}`)).toBe(true)
+    expect(screen.getByTestId('allow-more-paper-str-mother').textContent).toBe(mother)
+  })
+
+  it('earner changed after consent: the former earner\'s STR slot is not the STR row\'s', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'father' }))
+    drawer({ income_route: 'str', income_earner: 'mother', profile_completed_at: '2026-12-01T10:00:00+08:00',
+      required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
+    await settled()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
+    expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
+  })
+
+  it('not on the STR route: the earner is not read, so a member\'s STR slot stays off the STR row', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'mother' }))
+    drawer({ income_route: 'salary', income_earner: 'mother',
+      required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
+    await settled()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
+  })
+
+  it('an officer request\'s STR slot never shows on the STR Missing row', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: '', request_code: 'doc_str_1' },
+      { doc_type: 'str', household_member: 'mother', request_code: 'doc_str_2' }))
+    drawer({ income_route: 'str', income_earner: 'mother',
+      required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
+    await settled()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
+    expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
+  })
+
   it('no earner served: the member-less STR row takes only the blank slot', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'father' }, { doc_type: 'str', household_member: '' }))
     drawer({ income_route: 'str', required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })

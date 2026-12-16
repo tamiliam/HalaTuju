@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { formatDateTime } from '@/lib/formatDate'
+import { earnerMemberFor } from '@/lib/officerCockpit'
 import { getAllowMoreSlots } from '@/lib/admin-api'
 import type { AdminApplicantDocument, AllowMoreSlots, UploadSlot } from '@/lib/admin-api'
 
@@ -74,12 +75,14 @@ export const slotTestId = (s: UploadSlot) => [s.doc_type, s.household_member, s.
  *  limit is still served (its counter row stays), and the server takes a grant on it, so its "Allow more
  *  uploads" line belongs on the Missing row. Matched by type (`income_evidence` = any of its three papers) and
  *  member; a row without a member takes the household slot (''), and the STR row also the CURRENT earner's STR
- *  slot (`earner`, the served `income_earner`: the api drops the STR row's member, while a pre-consent STR slot
- *  is the earner's; a former earner's STR slot is not this row's, rev52). Each slot is claimed once.
+ *  slot (the served `income_earner`, read only on the STR route, as `earnerMemberFor` does: the api drops the STR
+ *  row's member, while a pre-consent STR slot is the earner's; a former earner's STR slot is not this row's,
+ *  rev52). Each slot is claimed once.
  *  ⚠ Nothing here decides whether a grant is possible: `AllowMoreRow` draws only what the server serves. */
 export function slotsForMissing(data: AllowMoreSlots | null, docType: string, member: string | undefined,
-  earner: string, live: Set<string>, claimed: Set<string>): UploadSlot[] {
+  app: { income_route?: string | null; income_earner?: string | null }, live: Set<string>, claimed: Set<string>): UploadSlot[] {
   if (!data) return []
+  const earner = earnerMemberFor('str', '', app.income_route || '', app.income_earner || '')
   const types = docType === 'income_evidence' ? EVIDENCE_TYPES : [docType]
   const out = data.slots.filter((s) => s.request_code === '' && types.includes(s.doc_type)
     && (member ? s.household_member === member
@@ -91,12 +94,16 @@ export function slotsForMissing(data: AllowMoreSlots | null, docType: string, me
 
 /** rev52: names each line a Missing row carries, so two lines on one row never read the same (an officer must
  *  not grant the wrong slot). `paper` is the slot's own paper where it is not the row's type ("EPF statement" on
- *  an income-evidence row), or its member where the row carries two slots of one type ("Mother" on the STR
- *  row); the link's `label` becomes "{row} — {paper}". One slot of the row's own type keeps the row's label. */
-export function missingLines(slots: UploadSlot[], docType: string, label: string, t: T) {
+ *  an income-evidence row); else its member where the row names none ("Mother" on the STR row, even alone) or
+ *  carries two slots; else, with two slots, "No member named" for the blank one (each line has a heading, so
+ *  none reads as the line above's). The link's `label` becomes "{row} — {paper}". A lone slot of the row's own
+ *  type and member keeps the row's label. */
+export function missingLines(slots: UploadSlot[], docType: string, member: string | undefined, label: string, t: T) {
+  const many = slots.length > 1
   return slots.map((slot) => {
     const paper = slot.doc_type !== docType ? t(`admin.scholarship.docsDrawer.type.${slot.doc_type}`)
-      : slots.length > 1 && slot.household_member ? t(`scholarship.docs.income.wizard.member.${slot.household_member}`) : ''
+      : slot.household_member && (many || !member) ? t(`scholarship.docs.income.wizard.member.${slot.household_member}`)
+      : many ? t('admin.scholarship.allowMore.noMember') : ''
     return { slot, paper, label: paper ? t('admin.scholarship.allowMore.paperOf', { doc: label, paper }) : label }
   })
 }

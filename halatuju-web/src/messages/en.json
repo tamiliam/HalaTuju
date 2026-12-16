@@ -5602,6 +5602,7 @@
         "limitReachedShort": "Upload limit reached.",
         "linkFor": "Allow more uploads: {doc}",
         "paperOf": "{doc} — {paper}",
+        "noMember": "No member named",
         "openAgain": "Open again. The student has {n} uploads left.",
         "openAgainOne": "Open again. The student has 1 upload left.",
         "noneLeft": "No extra uploads left for this document.",

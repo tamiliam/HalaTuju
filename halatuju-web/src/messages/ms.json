@@ -5602,6 +5602,7 @@
         "limitReachedShort": "Had muat naik dicapai.",
         "linkFor": "Benarkan lebih banyak muat naik: {doc}",
         "paperOf": "{doc} — {paper}",
+        "noMember": "Tiada ahli dinamakan",
         "openAgain": "Dibuka semula. Pelajar ada {n} muat naik lagi.",
         "openAgainOne": "Dibuka semula. Pelajar ada 1 muat naik lagi.",
         "noneLeft": "Tiada muat naik tambahan lagi untuk dokumen ini.",

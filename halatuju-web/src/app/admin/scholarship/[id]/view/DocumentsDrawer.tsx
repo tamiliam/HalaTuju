@@ -160,7 +160,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           // TD-1154: a slot no live copy carries (emptied at its limit) draws its line on its Missing row.
           const live = liveSlotKeys(slots.data, app.documents)
           const missingAllow = (docType: string, member: string | undefined, label: string) =>
-            missingLines(slotsForMissing(slots.data, docType, member, app.income_earner || '', live, claimed), docType, label, t)
+            missingLines(slotsForMissing(slots.data, docType, member, app, live, claimed), docType, member, label, t)
               .map((l) => <AllowMoreRow key={slotKey(l.slot)} {...l} data={slots.data!} t={t}
                 onAllow={() => setAllowing({ slot: l.slot, label: l.label })} />)
           const docRow = (d: AdminApplicantDocument, unusable = '') => {
