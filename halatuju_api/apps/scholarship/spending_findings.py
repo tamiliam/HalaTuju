@@ -52,6 +52,9 @@ class IngestReport:
     #: (export date, [file names]): a date that judged NOTHING because one of its files could not
     #: be read. A FINDING: the check owed on those dates did not happen.
     coverage_unchecked: list = field(default_factory=list)
+    #: (export date, [file names]): a date LATER than today in a file name (a typo'd year), which
+    #: judged NOTHING (TD-801). A FINDING: the file name needs correcting.
+    coverage_future: list = field(default_factory=list)
     #: DuitNow type -> rows that WOULD BE / WERE stored this run. Codes only, never a name.
     stored_by_type: dict = field(default_factory=dict)
 
@@ -75,7 +78,7 @@ class IngestReport:
         return bool(self.unreadable_files or self.failed_reads or self.unknown_headers
                     or self.repeats_conflicting
                     or self.unparsed_amount or self.unparsed_date or self.unknown_types
-                    or self.missing_from_newer or self.coverage_unchecked
+                    or self.missing_from_newer or self.coverage_unchecked or self.coverage_future
                     or self.unknown_wallets
                     or self.ambiguous_wallets or self.students_without_wallet)
 
@@ -126,6 +129,10 @@ class IngestReport:
             out.append('NOT CHECKED FOR MISSING ROWS (a file of that export date could not be '
                        'read - re-run with --reread once it reads):')
             out += [f'  {d}: {names}' for d, names in self.coverage_unchecked]
+        if self.coverage_future:
+            out.append('NOT CHECKED FOR MISSING ROWS (future-dated file: the date in the file name '
+                       'is later than today - check the file name):')
+            out += [f'  {d}: {names}' for d, names in self.coverage_future]
         if self.unknown_wallets:
             out.append('WALLETS MATCHING NO STUDENT (rows skipped):')
             out += [f'  {w}: {n} rows' for w, n in sorted(self.unknown_wallets.items())]

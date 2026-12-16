@@ -643,7 +643,7 @@ def ingest(sources, *, apply=False, evidence=None) -> IngestReport:
 
     report.students_without_wallet = _students_without_wallet()
     # Read-only and BEFORE the write (report and --apply agree); `evidence`: spending_coverage.
-    report.missing_from_newer, report.coverage_unchecked = (
+    report.missing_from_newer, report.coverage_unchecked, report.coverage_future = (
         spending_coverage.check_against_newer_exports(sources, evidence, wallet_orgs))
 
     if apply and to_create:

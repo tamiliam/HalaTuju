@@ -25,8 +25,11 @@ THE RULE, exactly:
       may have been cut partway through it). But a tail cut short IS judged: an export dated
       23 Nov whose rows stop on 15 Nov still vouches for 16-22 Nov. (A file name with no date
       judges nothing at all, so the "no date: last row date" fallback is never reached.)
-      TD-801: the window end is capped at today (the `min(..., today)` above), so a typo'd file
-      year (2062 for 2026) judges no row of today or later. Today itself is not judged.
+      TD-801: the window end is capped at today (the `min(..., today)` above). Today itself is
+      not judged. And a file whose name date is LATER than today (a typo'd year, 2062 for 2026)
+      judges nothing at all: its true date is unknown, so it is not "newer" than anything. The
+      run reports it as "not checked" (`future_dated`, `IngestReport.coverage_future`). Like an
+      unreadable date, its ids still count as present, so it can only stop a row being named.
     * the export carries a wallet of the row's ORGANISATION (`wallet_orgs`, from the import's one
       wallet map), or the row's own wallet. So a newer export that drops one of our students
       completely still judges that student's rows, while a second programme's export in the same
@@ -122,23 +125,37 @@ def _held_rows(sources, lo, hi) -> dict:
     return held
 
 
-def check_against_newer_exports(sources, evidence=None, wallet_orgs=None) -> tuple[list, list]:
-    """`(missing, not_checked)`. Read-only; see the module docstring.
+def _future_dated(sources, evidence) -> list:
+    """`[(export date, [file names])]` of the files in the run whose name date is after today."""
+    today = timezone.localdate()
+    found: dict = {}
+    for name in [s[0] for s in sources] + [s[0] for s in evidence.siblings]:
+        when = export_file_date(name)
+        if when is not None and when > today:
+            found.setdefault(when, set()).add(name)
+    return sorted((when, sorted(names)) for when, names in found.items())
+
+
+def check_against_newer_exports(sources, evidence=None, wallet_orgs=None) -> tuple[list, list, list]:
+    """`(missing, not_checked, future_dated)`. Read-only; see the module docstring.
 
     `wallet_orgs` is `{wallet: set of organisation ids}` from the import's wallet map (no query
     here). Without it, only a row's own wallet puts it in an export's scope.
 
     `missing` is `[(txn_id, txn_date, wallet, source file)]`, sorted. `not_checked` is
     `[(export date, [file names])]` for every date in the run that judged nothing because one of
-    its files could not be read.
+    its files could not be read. `future_dated` has the same shape, for every date in the run that
+    is later than today (TD-801): such a file judges nothing, as its true date is unknown.
     """
     evidence = evidence or Evidence()
     wallet_orgs = wallet_orgs or {}
     exports = _exports(sources, evidence, wallet_orgs)
     not_checked = sorted((when, sorted(names)) for when, names in evidence.unchecked.items()
                          if when in exports)
+    future_dated = _future_dated(sources, evidence)
+    skip = set(evidence.unchecked) | {when for when, _names in future_dated}
     if not exports:
-        return [], not_checked
+        return [], not_checked, future_dated
     lo = min(e.lo for e in exports.values())
     hi = max(e.hi for e in exports.values())
     missing = []
@@ -148,9 +165,9 @@ def check_against_newer_exports(sources, evidence=None, wallet_orgs=None) -> tup
             continue
         newer = {d: e for d, e in exports.items() if d > held_from}
         orgs = wallet_orgs.get(wallet, set())
-        judges = [e for d, e in newer.items() if d not in evidence.unchecked
+        judges = [e for d, e in newer.items() if d not in skip
                   and e.lo < when <= e.hi and (wallet in e.wallets or orgs & e.orgs)]
         if not judges or any(txn_id in e.ids for e in newer.values()):
             continue
         missing.append((txn_id, when, wallet, source))
-    return sorted(missing, key=lambda m: (m[1], m[0])), not_checked
+    return sorted(missing, key=lambda m: (m[1], m[0])), not_checked, future_dated
