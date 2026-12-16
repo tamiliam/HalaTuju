@@ -22,6 +22,7 @@ import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { SandboxProviders } from '@/sandbox/providers'
 import { SURFACES } from '@/sandbox/surfaces'
+import { mainClassFor } from '@/sandbox/pageSurfaces'
 import ThemeSelector from '@/components/ThemeSelector'
 
 export default function SandboxLayout({ children }: { children: ReactNode }) {
@@ -66,7 +67,8 @@ export default function SandboxLayout({ children }: { children: ReactNode }) {
           </nav>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+        {/* TD-466: a whole page brings its own gutter, so it is mounted without the wrapper's px-4. */}
+        <main className={mainClassFor(pathname?.split('/')[2])}>{children}</main>
       </div>
     </SandboxProviders>
   )

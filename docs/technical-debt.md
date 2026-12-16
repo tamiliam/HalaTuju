@@ -322,7 +322,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-463** - The award page's payment schedule is served in English - low~~
 - ~~**TD-464** - Mobile M4b leftovers: the shared Language / Theme selects are 36 px; mobile-check names a fixed bar's child as "widest" - low~~
 - **TD-465** - A course-start year can set the award by itself; QC and payments read reporting_date directly - high (money) - part 2 done 2026-11-08 (A1.13: one read point, no behaviour change); the time-left ruling still open
-- **TD-466** - Mobile M4c leftovers: the quiz step dots are 10 px buttons (done); the sandbox mounts pages inside its own 16 px gutter - low
+- ~~**TD-466** - Mobile M4c leftovers: the quiz step dots are 10 px buttons (done); the sandbox mounts pages inside its own 16 px gutter - low~~ Closed per the body: part 2 FIXED 2026-12-17 (batch 45); part 3 stays a note
 - ~~**TD-467** - The private bucket has no allowed_mime_types / file_size_limit; the older upload flows sign with upsert - medium (PART FIXED 2026-11-06 by A1.7: every upload now signs with upsert=False and the browsers no longer send x-upsert; the bucket limits are written in docs/security/2026-11-06-b40-documents-bucket-limits.sql, NOT applied - owner step)~~
 - **TD-469** - Mobile M5 leftovers: the sponsor desktop has no language control; admin-side sponsor labels - low - part (1) FIXED 2026-11-11 (owner D10 2026-11-11, option A: `LanguageSelector` in the desktop top row); part (3), the admin-side 10-11 px labels, still open
 - ~~**TD-472**~~ **FIXED 2026-11-11 (owner D10 2026-11-11, option B: `LanguageSegments` on the console Profile page)** - The console has no language control at any width - low
@@ -8335,7 +8335,7 @@ year after the paid month's year) is NOT built; it is TD-592, for the owner. The
 RM3,000 with an unknown start year is closed by the owner (D2: no case list, no data change). **Still open:** the
 2026-11-02 ruling that the reviewer sets the amount from the time left.
 
-### [TD-466] Mobile M4c leftovers: the quiz step dots are 10 px buttons (done); the sandbox mounts pages inside its own 16 px gutter - low
+### [TD-466] Mobile M4c leftovers: the quiz step dots are 10 px buttons (done); the sandbox mounts pages inside its own 16 px gutter - low - FIXED 2026-12-17 (batch 45)
 
 **Raised 2026-11-02 at the Mobile M4c build.** (1) Both quizzes (`src/app/quiz/page.tsx`, `src/app/stpm/quiz/page.tsx`)
 draw one 10 px dot BUTTON per question to jump between them — the only small targets left on the swept student pages
@@ -8355,6 +8355,8 @@ rule 2 raises their text to 16 px. *(W · S)*
 **2026-11-11 (A4.3):** (4) FIXED: the SPM grade pickers are `w-24`. (2) NOT done: mounting surfaces without the sandbox wrapper shifts every mobile-check reading and needs a full re-baseline; do it with a full mobile-check run. (3) unchanged. Stays open.
 
 **Checked 2026-12-15 (batch 10):** part (1) is in the code at head: the quiz dot row is `hidden md:flex` at `halatuju-web/src/app/quiz/page.tsx:305` and `halatuju-web/src/app/stpm/quiz/page.tsx:364`, with the Next button on `discovery.quizNext` (`quiz/page.tsx:430`, `stpm/quiz/page.tsx:466`). Part (4) is done (A4.3). Parts (2) and (3) are not built, so the entry stays open.
+
+**Part 2 FIXED 2026-12-17 (batch 45, branch td/batch-45, not live).** Student-facing page surfaces are now mounted without the sandbox wrapper's side padding: `halatuju-web/src/sandbox/pageSurfaces.ts` lists them (`PAGE_SURFACE_SLUGS`) and `mainClassFor()` gives `py-6` for a page and `mx-auto max-w-6xl px-4 py-6` for a component; `layout.sandbox.tsx` uses it and `[surface]/page.sandbox.tsx` keeps the title block in the old gutter. Admin and sponsor pages sit in their own shells and keep the wrapper. Pinned by `src/sandbox/__tests__/pageGutter.test.ts`. Part 3 (surfaces for My Bursary's open results form and scholarship onboarding) is not a code defect; it is a coverage note and stays recorded here.
 
 ### [TD-467] The private bucket has no allowed_mime_types / file_size_limit; the older upload flows sign with upsert - medium - FIXED (proven in code, 2026-12-14)
 
