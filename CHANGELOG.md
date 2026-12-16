@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### docs: Batch 64 - TD-917 FAQ chip answers (2026-12-17, help text only)
 
-- Screen change: yes (help text only). The reviewer FAQ chip answers now say Results and CGPA are coloured by consequence, drop the retired "Not read" label for a grey row, and add the Reporting date colours on an offer letter. TD-917 stays open for the PERKESO line only (waits for an owner ruling). New TD-1385 for the same stale words in the Guide.
+- Screen change: yes (help text only). The reviewer FAQ chip answers now say Results and CGPA are coloured by consequence, drop the retired "Not read" label for a grey row, and add the Reporting date colours on an offer letter. TD-917 stays open for the PERKESO line only (waits for an owner ruling). TD-1385 fixed: the reviewer Guide (Working a case) no longer names a "Not read" row or a "Wrong card" chip. Pronouns in the new FAQ text say the student.
 
 ### docs: Batch 60 - TD-917 partly checked, reviewer Guide and FAQ merit wording (2026-12-17, Guide text change, no code behaviour)
 

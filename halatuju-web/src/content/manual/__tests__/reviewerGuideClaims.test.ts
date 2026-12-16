@@ -25,7 +25,14 @@ test('FAQ: merit wording matches the code, for STPM and for the third route', ()
 
 test('FAQ chip answers (TD-917, batch 64): results colours by consequence, no retired "Not read" label', () => {
   const f = read('faq-reviewer-later.tsx')
-  expect(f).toMatch(/breaks the gift&rsquo;s results rule, amber when it differs from what she typed/)
+  expect(f).toMatch(/breaks the gift&rsquo;s results rule, amber when it differs from what the student typed/)
   expect(f).not.toMatch(/<strong>Not read<\/strong>/)
   expect(f).toMatch(/<strong>Reporting date<\/strong> chip is green when the letter&rsquo;s date is an official/)
+})
+
+test('Guide: Working a case names no "Not read" row and no "Wrong card" chip (TD-1385)', () => {
+  const g = read('role-reviewer.tsx')
+  expect(g).not.toMatch(/<strong>Not read<\/strong>/)
+  expect(g).not.toMatch(/<strong>Wrong card<\/strong>/)
+  expect(g).toMatch(/<strong>Name<\/strong> and <strong>IC No<\/strong> both go amber with a reason line/)
 })

@@ -863,7 +863,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1236** - The verdict fingerprint leaves out application fields the engines read - medium
 - **TD-1237** - card_notes and anomaly_engine decide what reviewers see but sit outside the model guard - low
 - **TD-1238** - Family and income facts kept as JSON lists inside the application and profile tables - medium
-- **TD-1385** - The reviewer Guide still names a "Not read" row and a "Wrong card" chip that the screens no longer show - low (docs)
+- ~~**TD-1385** - The reviewer Guide still names a "Not read" row and a "Wrong card" chip that the screens no longer show - low (docs)~~ **FIXED (2026-12-17, batch 64).**
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13033,9 +13033,9 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 **Raised 16 Dec 2026 (owner question on the kind of table mess; owner reply "a", `docs/decisions.md`; found, not fixed).** A code count found 89 `JSONField` columns: 19 on `ScholarshipApplication` (`scholarship/models/applications.py`) and about 14 on `StudentProfile` (`courses/models/student.py`). Many are frozen snapshots on purpose (for example `ai_verdict_snapshot`, `intake_snapshot`, `requirements_snapshot`). Others appear to hold live family and income facts as lists in one column (for example `income_working_members`, `income_declared`, `income_nonearning`, `other_family_members`, `guardians`), and some sit on both tables (`other_family_members`, `chosen_programme`, `pathways_considered`, `uncertainty_reasons`), which overlaps TD-1228 (H3). The count is from a grep of the model files; how each column is read was not checked. **Fix (owner ruling A):** a read-only check lists every JSON column with its readers and writers and marks each "snapshot, keep" or "live data, should be rows"; the list feeds untangle step H3a (`docs/plans/2026-12-16-untangle-roadmap.md`). No table change now; any move to rows is its own step with a migration and the owner's yes. **Rails:** family and income data are money and eligibility inputs: any change is an Opus build, an adversarial review and the owner's phone check. *(A - S for the list)*
 
-### [TD-1385] The reviewer Guide still names a "Not read" row and a "Wrong card" chip that the screens no longer show - low (docs)
+### [TD-1385] The reviewer Guide still names a "Not read" row and a "Wrong card" chip that the screens no longer show - low (docs) - FIXED (2026-12-17, batch 64)
 
-**Raised 2026-12-17 (batch 64, found while fixing TD-917).** `role-reviewer.tsx` (Your applicants, about line 119) says "a grey **Not read** row" and "**Wrong card** on an IC". No chip text reads "Not read" (a grey chip has no tick), and the Wrong card chip is retired: Name and IC No go amber with a reason line (`doc_chips_identity.py:17-18`). **Fix:** reword the line in the Guide and add the claim to `reviewerGuideClaims.test.ts`. Left alone in batch 64 because the task covered the FAQ only.
+**Raised 2026-12-17 (batch 64, found while fixing TD-917).** `role-reviewer.tsx` (Your applicants, about line 119) says "a grey **Not read** row" and "**Wrong card** on an IC". No chip text reads "Not read" (a grey chip has no tick), and the Wrong card chip is retired: Name and IC No go amber with a reason line (`doc_chips_identity.py:17-18`). **Fix:** reword the line in the Guide and add the claim to `reviewerGuideClaims.test.ts`. **Fixed 2026-12-17 (batch 64, second commit):** the Guide line now says a grey row (no tick, no cross) and that a look-alike parent IC shows Name and IC No amber with a reason line; the rest of Working a case was read and stands. Test: `reviewerGuideClaims.test.ts`.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

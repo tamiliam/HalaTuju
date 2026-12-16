@@ -12,7 +12,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         <strong> STPM 2025</strong>). Green is a match, amber needs
         your eye, red does not match and grey means nothing to compare. <strong>Results</strong> and
         <strong> CGPA</strong> go by what it means for the student: red when it cannot be read or the result
-        breaks the gift&rsquo;s results rule, amber when it differs from what she typed (something she can fix),
+        breaks the gift&rsquo;s results rule, amber when it differs from what the student typed (something the student can fix),
         green when it matches. A <strong>Type</strong> chip shows only
         when the document may not be genuine; a red one turns the other chips red. The old count of subjects
         (such as &ldquo;(8/9)&rdquo;) has gone from the drawer: the Subjects chip says whether the subjects match.
