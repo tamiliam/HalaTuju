@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 57 (2026-12-17, branch td/batch-57, not live)
 
-- feat: TD-1310 the "Who else lives in your household?" ask (`household_roster_undercount`) now carries `counted` too, the same by-role list as the household size ask (existing field, existing web line; checked against today's described count because that ask has no params). Display only: no count, verdict, band or money moves. Tests in `test_td1054_household_counted.py`.
+- feat: TD-1310 the "Who else lives in your household?" ask (`household_roster_undercount`) now carries `counted` too, the same by-role list as the household size ask (existing field, existing web line; checked against today's described count because that ask has no params). Display only: no count, verdict, band or money moves. Screen change: a new visible line on the "Who else lives in your household?" card for students and staff; needs the owner's phone check. Tests in `test_td1054_household_counted.py` (3 added).
 
 ### Batch 51 (2026-12-17, branch td/batch-51, not live)
 

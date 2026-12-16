@@ -51,7 +51,7 @@ class ResolutionItemSerializer(serializers.ModelSerializer):
         return not household_size_confirmed_now(obj.application, item=obj)
 
     def get_counted(self, obj):
-        """TD-1054: on a ``household_size_confirm`` ask, who the N it shows are, by role only
+        """TD-1054 / TD-1310: on a ``household_size_confirm`` or ``household_roster_undercount`` ask, who the N it shows are, by role only
         (``[{'who', 'n'}]``); None on any other ask or when the list would not add up to N. Display
         only. Reads the family fields of ``obj.application``, which a list from
         ``app.resolution_items`` already holds: no extra query."""

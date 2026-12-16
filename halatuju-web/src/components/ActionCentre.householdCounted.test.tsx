@@ -29,8 +29,8 @@ jest.mock('./DocumentHelpCoach', () => ({ __esModule: true, default: () => null,
 jest.mock('./IncomeClusterCoach', () => ({ __esModule: true, default: () => null }))
 
 const mockApi = api as jest.Mocked<typeof api>
-const item = (counted: unknown): ResolutionItem => ({
-  id: 9, fact: 'income', code: 'household_size_confirm', params: { described: 5, size: 3 }, prompt: '', kind: 'confirm',
+const item = (counted: unknown, code = 'household_size_confirm'): ResolutionItem => ({
+  id: 9, fact: 'income', code, params: { described: 5, size: 3 }, prompt: '', kind: 'confirm',
   doc_type: '', status: 'open', source: 'check2', resolution_text: '', created_at: '2026-11-01T09:00:00.000Z', resolved_at: null,
   counted,
 } as unknown as ResolutionItem)
@@ -50,4 +50,9 @@ it('shows who we counted under the description', async () => {
 it('shows no extra line when the server sends null', async () => {
   await page(item(null))
   expect(screen.queryByText(/Who we counted/)).toBeNull()
+})
+
+it('shows who we counted on the "Who else lives in your household?" ask too (TD-1310)', async () => {
+  await page(item([{ who: 'you', n: 1 }, { who: 'mother', n: 1 }], 'household_roster_undercount'))
+  expect(screen.getByText('Who we counted: You, Your mother')).toBeTruthy()
 })

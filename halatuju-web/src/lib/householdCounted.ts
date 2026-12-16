@@ -1,6 +1,6 @@
 /**
  * TD-1054: the "Who we counted" line under a household-size ask. The server sends `counted` (who, n) only on
- * a household_size_confirm ask whose list matches the number shown; anywhere else it is null and we show
+ * a household_size_confirm ask (whose list matches the number shown) or a household_roster_undercount ask ("Who else lives in your household?"); anywhere else it is null and we show
  * nothing. We never work the list out here: we only word what the server sent.
  */
 export type HouseholdCounted = { who: string; n: number }[] | null | undefined

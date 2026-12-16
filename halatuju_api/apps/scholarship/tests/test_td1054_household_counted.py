@@ -159,6 +159,14 @@ class TestCountedIsServed(TestCase):
         self.assertEqual(got['household_size_confirm'], _FIVE)
         self.assertIsNone(got['officer_1'])
 
+    def test_the_who_else_ask_is_served_to_student_and_officer(self):
+        """TD-1310: an open 'Who else lives in your household?' ask (no params) carries the list."""
+        ResolutionItem.objects.create(
+            application=self.app, source='check2', code='household_roster_undercount',
+            kind='explanation', status='open', prompt='Who else?', params={})
+        self.assertEqual(self._by_code(self._student_get()['open'])['household_roster_undercount'], _FIVE)
+        self.assertEqual(self._by_code(self._admin_items())['household_roster_undercount'], _FIVE)
+
     def test_an_answer_on_old_numbers_serves_none(self):
         # A student answer on 5, then the family grows to 6 past the Completed stage (no re-ask):
         # the ask still shows 5, the list would add up to 6, so no list is served (numbers alone).

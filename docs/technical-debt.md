@@ -13058,11 +13058,13 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 **Raised 2026-12-17, batch 51 (TD-1054 part 2); not fixed.** TD-1054 serves `counted` (who the household size ask counted, by role only) on the `household_size_confirm` ask. The "Who else lives in your household?" ask shows no such list, so the student cannot see who is already on file before she adds someone. **Fix idea:** serve the same `household_counted.counted_people` list on that ask too (display only, roles only), and show it on its card. Changes no count, verdict, band or money. *(A - S)*
 
-**FIXED 2026-12-17 (batch 57, branch td/batch-57, not live).** `household_counted.counted_for_ask` now also serves `counted` on `household_roster_undercount` (that ask carries no params, so the list is checked against today's `_described_household_count`, unchanged). The existing `counted` field and the web line (student card and staff Outstanding panel) already show it for any ask that carries it: no new field, no screen code change. Tests: `test_td1054_household_counted.py` (2 added).
+**FIXED 2026-12-17 (batch 57, branch td/batch-57, not live).** `household_counted.counted_for_ask` now also serves `counted` on `household_roster_undercount` (that ask carries no params, so the list is checked against today's `_described_household_count`, unchanged). The existing `counted` field and the web line (student card and staff Outstanding panel) already show it for any ask that carries it: no new field, no screen code change. It is a new visible line on the "Who else lives in your household?" card for students and staff; needs the owner's phone check. An answered "who else" row on the staff panel shows today's list (no number on the ask, so nothing contradicts). Tests: `test_td1054_household_counted.py` (2 added).
 
 ### [TD-1330] A working brother counted twice in the household count (bug) - Low
 
 **Raised 2026-12-17, batch 51 (TD-1054 review); not fixed.** A working brother listed among the earners who is also counted in the "finished, still at home" steppers is counted twice by the household rule (`family.siblings_at_home` plus the earner list). The household size ask now shows both lines, so a reviewer can see it. **Not fixed here:** the rule is the household count (eligibility), so it needs an owner ruling and an adversarial review. **Fix idea:** count a person once, preferring the earner entry, and tell the student which one was kept. *(A - S)*
+
+**Note (batch 57):** the double count is now also visible on the second card, "Who else lives in your household?". The counting rule is unchanged.
 
 ### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
 
