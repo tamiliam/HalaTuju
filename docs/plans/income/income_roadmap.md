@@ -1,5 +1,29 @@
 # HalaTuju: Income step overhaul. Roadmap (APPROVED)
 
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `INC` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names below stay in the body in brackets.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| INC-01 | Sprint 1 quiet bill and EPF noise, fix misleading words | done | 85493def9 to 9dbccea8e |
+| INC-02 | Sprint 1b I do not have this on every Check 2 ask | done | 30c14194c |
+| INC-03 | Sprint 2 Important and Useful tiers | done | 14bb81cd4 |
+| INC-04 | Sprint 2b student Action Centre groups, Useful fold | done | db44f99ea |
+| INC-05 | Sprint 3 join the double asks, one card per working person | planned (no commit found; check overlap with CK2 first) |  |
+| INC-06 | Sprint 4 pension / benefit proof slot (backend) | planned (overlaps CK2 pension asks, TD-1186 to TD-1199) |  |
+| INC-07 | Sprint 5 pension card in the income wizard | planned |  |
+| INC-08 | Sprint 6 names for siblings and guardians | planned (family list work of Dec may cover part) |  |
+| INC-09 | Sprint 7 required income-specific Fail reason | planned |  |
+| INC-10 | Sprint 8 said versus shown | planned |  |
+| INC-11 | Sprint 9 clean up the STR path | planned |  |
+| INC-12 | Sprint 10 the AI uses the income clues it ignores | planned |  |
+| INC-13 | Sprint 11 who brings money in, capture | planned |  |
+| INC-14 | Sprint 12 the proof follows the type | planned |  |
+| INC-15 | Sprint 13 did it work? LL7 round, findings register | planned |  |
+
+Old name -> new ID: Sprint 1 -> INC-01; Sprint 1b -> INC-02; Sprint 2 -> INC-03; Sprint 2b -> INC-04; Sprint 3 -> INC-05; Sprint 4 -> INC-06; Sprint 5 -> INC-07; Sprint 6 -> INC-08; Sprint 7 -> INC-09; Sprint 8 -> INC-10; Sprint 9 -> INC-11; Sprint 10 -> INC-12; Sprint 11 -> INC-13; Sprint 12 -> INC-14; Sprint 13 -> INC-15.
+
 Date: 28 Nov 2026. **APPROVED by the owner 28 Nov ("approve income"), with the owner amendments below.** Decisions:
 D1 replaced by the amendments (bills stay asked); D2 = A; D3 replaced by the three tiers; D4-D10 = A.
 Start: when the OCR session finishes its work and frees its lane (owner, 28 Nov). Builder session: to be chosen.
@@ -250,7 +274,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 - **Flags:** Eligibility no. **Stitch yes (first).** Migration no. **Guide/FAQ yes.** Owner phone check: recommended
   (student-facing layout), not mandatory.
 
-#### Sprint 3. Join the double asks
+#### INC-05 [Sprint 3]. Join the double asks
 - **Goal:** one question where we ask two today.
 - **Scope:** merge `informal_income_detail` + `informal_work_detail` into one ask (`income_engine/informal.py`);
   merge `sibling_tertiary_funding` + `sibling_school_detail` into one sibling ask; old codes stay readable (released
@@ -284,7 +308,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 
 ### Phase B: clear the blockers
 
-#### Sprint 4. A pension / benefit proof slot (backend) **[ELIG] [MIGRATION] [GUIDE]**
+#### INC-06 [Sprint 4]. A pension / benefit proof slot (backend) **[ELIG] [MIGRATION] [GUIDE]**
 *Decision needed first: D4.*
 - **Goal:** pension, PERKESO and welfare papers have their own honest home, read and judged as what they are.
 - **Scope:**
@@ -305,7 +329,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 - **Flags:** **Eligibility yes** (Opus build, Opus adversarial review before push, phone check). **Migration yes**
   (owner yes, additive). **Guide/FAQ yes.** Stitch no (no screen change yet; the wizard card is Sprint 5).
 
-#### Sprint 5. The "gets a pension or benefit" card in the income wizard **[ELIG] [STITCH] [GUIDE]**
+#### INC-07 [Sprint 5]. The "gets a pension or benefit" card in the income wizard **[ELIG] [STITCH] [GUIDE]**
 - **Goal:** a family can say "my father is retired and gets a pension" and upload that paper, instead of ticking him
   "working" and pushing the paper into the payslip slot.
 - **Scope:**
@@ -323,7 +347,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 - **Flags:** **Eligibility yes** (proof path for submission). **Stitch yes (first).** Migration no. **Guide/FAQ yes.**
 - **Depends on:** Sprint 4 live.
 
-#### Sprint 6. Names for siblings and guardians **[ELIG: identity] [STITCH] [GUIDE]**
+#### INC-08 [Sprint 6]. Names for siblings and guardians **[ELIG: identity] [STITCH] [GUIDE]**
 *Decision needed first: D5.*
 - **Goal:** a brother's or sister's payslip is checked against that person's own name, so honest papers stop reading
   "this is not your document".
@@ -346,7 +370,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 
 ### Phase C: the reviewer side
 
-#### Sprint 7. A required, income-specific Fail reason **[GUIDE]**
+#### INC-09 [Sprint 7]. A required, income-specific Fail reason **[GUIDE]**
 *Decision needed first: D6.*
 - **Goal:** every income Fail says why, in a code the AI can learn from.
 - **Scope:**
@@ -364,7 +388,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 - **Flags:** Eligibility no (no verdict change). Stitch: no for chips; an artifact mock if a note box is added.
   Migration no (JSON inside `officer_verdict`). **Guide/FAQ yes.**
 
-#### Sprint 8. "Said versus shown": declared and documented income side by side **[STITCH] [GUIDE]**
+#### INC-10 [Sprint 8]. "Said versus shown": declared and documented income side by side **[STITCH] [GUIDE]**
 - **Goal:** the reviewer sees, in one box, what the family declared, what the papers show, the gap, the per-person
   figure against this intake's line, the earner types and the route x STR claim.
 - **Scope:**
@@ -384,7 +408,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 
 ### Phase D: teach the AI
 
-#### Sprint 9. Clean up the STR path **[ELIG] [GUIDE]**
+#### INC-11 [Sprint 9]. Clean up the STR path **[ELIG] [GUIDE]**
 *Decisions needed first: D7, D8.*
 - **Goal:** STR families prove STR once, in any honest form, and the AI stops doubting approved STRs for nothing.
 - **Scope:**
@@ -408,7 +432,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 - **Flags:** **Eligibility yes** (what counts as proof; the STR shortcut). Stitch no (text only; if the STR example
   image changes, an approved artifact first). Migration no. **Guide/FAQ yes** (reviewers re-ask STR by hand today).
 
-#### Sprint 10. The AI uses the income clues it ignores **[ELIG]**
+#### INC-12 [Sprint 10]. The AI uses the income clues it ignores **[ELIG]**
 *Decision needed first: D9.*
 - **Goal:** the AI says "look harder" on the cases reviewers fail, using signals already held.
 - **Scope:**
@@ -430,7 +454,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 
 ### Phase E: the new per-person income step
 
-#### Sprint 11. "Who brings money in, and how?": capture **[STITCH] [MIGRATION] [GUIDE]**
+#### INC-13 [Sprint 11]. "Who brings money in, and how?": capture **[STITCH] [MIGRATION] [GUIDE]**
 *Decision needed first: D10.*
 - **Goal:** for each person at home the family answers one question (works for an employer / works for themselves
   or daily wage / gets a pension or benefit / no income) and a rough monthly amount; we store it and show it to the
@@ -451,7 +475,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 - **Flags:** Eligibility no (stored and shown only). **Stitch yes (first).** **Migration yes.** **Guide/FAQ yes.**
   Owner phone check recommended (main apply form).
 
-#### Sprint 12. The proof follows the type **[ELIG] [STITCH] [GUIDE]**
+#### INC-14 [Sprint 12]. The proof follows the type **[ELIG] [STITCH] [GUIDE]**
 - **Goal:** each person's answer decides the one proof we ask for; informal work becomes a first-class path; a household
   with no earner is asked who supports it; an "other relative" earner exists.
 - **Scope:**
@@ -475,7 +499,7 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 
 ### Phase F: measure
 
-#### Sprint 13. Did it work? LL7 round, #84 re-check, findings register
+#### INC-15 [Sprint 13]. Did it work? LL7 round, #84 re-check, findings register
 - **Goal:** measure every target in section 2 and keep the findings for AI training.
 - **Scope:**
   - LL7 AI-vs-reviewer round (round 4) with the existing lens tools (`eval/replay/lens_gap.py`, `report_lens.py`,

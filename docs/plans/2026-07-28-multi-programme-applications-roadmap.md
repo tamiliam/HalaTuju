@@ -1,5 +1,18 @@
 # Multi-programme applications — roadmap
 
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `MPA` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names below stay in the body in brackets.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| MPA-01 | M1 which application stops being positional | done | d7d3c2a54 |
+| MPA-02 | M2 a student can hold two applications, end to end | parked (trigger: a second programme is close) |  |
+| MPA-03 | M3 the two entry contexts | parked (same trigger) |  |
+| MPA-04 | M4 the picker and the switcher | parked (same trigger) |  |
+
+Old name -> new ID: M1 -> MPA-01; M2 -> MPA-02; M3 -> MPA-03; M4 -> MPA-04.
+
 > **Status (checked 2026-11-05): Parked - partly done (M1 only; M2-M4 not approved, re-plan when a second programme is close).**
 
 **Drafted 2026-07-28** per `Settings/_workflows/implementation-planning.md`.
@@ -136,7 +149,7 @@ consumers; `app/scholarship/application/page.tsx`; a shared resolver mirroring
 **Risk.** This touches live student paths for real applicants mid-funnel. It is the reason this
 sprint is alone and first.
 
-### M2 — a student can hold two applications, end to end  ·  complexity: MEDIUM
+### MPA-02 [M2] — a student can hold two applications, end to end  ·  complexity: MEDIUM
 
 **Goal.** Two live applications behave as two independent cases: their own documents, consent,
 verdict, interview and outcome.
@@ -149,7 +162,7 @@ another organisation.
 **Acceptance.** A student applies to two programmes, uploads to each, and reaches two independent
 outcomes. An org_admin at A sees no trace of B. A test pins the fence.
 
-### M3 — the two entry contexts  ·  complexity: MEDIUM
+### MPA-03 [M3] — the two entry contexts  ·  complexity: MEDIUM
 
 **Goal.** Scenario 1 and scenario 2 both behave as described.
 
@@ -161,7 +174,7 @@ lists the open programmes (scenario 2's "student aid" surface).
 **Acceptance.** Arriving via Inspire's link and registering shows Inspire only, start to finish.
 Arriving organically lists what is open. A test covers the login round trip.
 
-### M4 — the picker and the switcher  ·  complexity: LOW–MEDIUM
+### MPA-04 [M4] — the picker and the switcher  ·  complexity: LOW–MEDIUM
 
 **Goal.** The stray student is served, and a student holding two applications can move between them.
 

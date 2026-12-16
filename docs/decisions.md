@@ -290,7 +290,7 @@ Given by the owner on 14 Dec 2026. Words in quotation marks are the owner's own;
 ## 2026-12-11 — The switch down is open until Submit; an award keeps the student (owner rulings, Data Safety S3)
 
 - **Route switch (owner, 11 Dec 2026).** A student may switch down (STPM or Matric to SPM, and the STPM <-> third-route clear), with the warning, until Submit. It is refused only while a SUBMITTED case (S1's test: `first_submitted_at`, `profile_completed_at` or a submitted-only status) is open. Withdrawn, expired and rejected-not-reopened never lock; a reopened rejection locks; a closed case locks only when it was ever awarded (lead's decision, below). Moving up stays allowed after Submit. One rule: `results_switch.held_results_locked`.
-- **Student delete (owner, 11 Dec 2026).** A case that was ever awarded blocks the delete, even when closed. Withdrawn, expired, rejected and closed-without-award cases do not; open submitted cases still block. "Awarded" is read on either of the two signs the code has (`closure.ever_awarded_q`, or the `awarded_at` / `active_at` stamps), so a fallen-through award also blocks (lead choice, fails closed). This is a different question from a COUNT, which still reads `ever_awarded_q` alone; the delete's filter is `closure.award_ever_made_q`, kept in `closure.py` so `test_awarded_one_definition.py` holds unchanged. Home of the refusal: `courses/student_delete_guard.py`. Plan: `docs/plans/data-safety-s3-plan.md`, "Owner rulings 11 Dec".
+- **Student delete (owner, 11 Dec 2026).** A case that was ever awarded blocks the delete, even when closed. Withdrawn, expired, rejected and closed-without-award cases do not; open submitted cases still block. "Awarded" is read on either of the two signs the code has (`closure.ever_awarded_q`, or the `awarded_at` / `active_at` stamps), so a fallen-through award also blocks (lead choice, fails closed). This is a different question from a COUNT, which still reads `ever_awarded_q` alone; the delete's filter is `closure.award_ever_made_q`, kept in `closure.py` so `test_awarded_one_definition.py` holds unchanged. Home of the refusal: `courses/student_delete_guard.py`. Plan: `docs/plans/archive/data-safety-s3-plan.md`, "Owner rulings 11 Dec".
 - **A closed case locks the switch only if it was ever awarded (lead's decision, review round 1, 11 Dec 2026).** A closed case is decided by the award test alone (`closure.award_ever_made_q`, the same test as the student delete); a case closed without an award never locks the switch and releases its compulsory documents. Home: `results_switch.locking_q` (an open submitted case, `profile_sync_rule.open_submitted_q`, or a closed case ever awarded). The compulsory-document guard and the student results doors read the same test.
 - **The results lock is PERSON level (lead's decision, review round 2, 11 Dec 2026).** The refiles, the spm-only door, the switch and the blank guard ask `results_switch.held_results_locked(profile)`, so a new draft beside a closed-and-awarded case is locked too: the person's results are the evidence that award rests on. The cards ask the same answer (`wrong_slip.actions_locked`), so the screen never offers what the door refuses. Moving up stays allowed.
 - **A locked case keeps every result the engine reads (review round 2, 11 Dec 2026).** While the lock holds, a blank never clears SPM grades, the SPM grades of an STPM holder, MUET, co-curriculum, the completed list or the STPM and third-route results, and one blank subject keeps its grade. The student's own change still saves: a new grade wins, and a subject named for removal (S2's per-subject marker, never on the sign-in resend) still goes. Home: `results_switch.keep_locked_on_blank`.
@@ -368,7 +368,7 @@ Owner decision, yes on 2 Dec 2026, confirmed 3 Dec 2026 11:00 MYT after seeing t
 
 ## 2026-12-03 — Mentors add plain notes on a scholar they mentor now (sprint S5)
 
-Owner rulings, 3 Dec (programme ACCESS-BY-SWITCHES S5, brief `docs/plans/2026-11-25-s5-mentor-notes-brief.md`).
+Owner rulings, 3 Dec (programme ACCESS-BY-SWITCHES S5, brief `docs/plans/archive/2026-11-25-s5-mentor-notes-brief.md`).
 Services: both. Migration: none. No data step, no new strings.
 - **Q1 = B, the power comes with the assignment.** A mentor may add a note on a scholar while they hold that
   scholar's OPEN mentor assignment (own organisation, file in maintenance). No switch, no stored key. The rule's one
@@ -502,7 +502,7 @@ is for admin, the person must first become a member, then be added as admin." Se
 
 ## 2026-11-25 — View scholars and Manage scholar files (sprint S4a, server half)
 
-Owner rulings, 25 Nov (programme ACCESS-BY-SWITCHES S4, brief `docs/plans/2026-11-24-s4-scholars-split-brief.md`).
+Owner rulings, 25 Nov (programme ACCESS-BY-SWITCHES S4, brief `docs/plans/archive/2026-11-24-s4-scholars-split-brief.md`).
 Services: api. Migration: courses 0101 (additive data step, run in the publish window).
 - **Q3, the split.** View scholars (`scholars`, v2 `scholars.view`) reads a scholar's file; every write on it, every
   letter included, asks Manage scholar files (`scholars.approve`, door `scholar_files`, `views_admin.base.may_write_file`).
@@ -527,7 +527,7 @@ Services: api. Migration: courses 0101 (additive data step, run in the publish w
 
 Owner rulings, 23 Nov (programme ACCESS-BY-SWITCHES S3). Services: both. Migration: none, but the sprint lands WITH or
 AFTER S2's courses 0100 (an organisation admin with a custom key list holds Organisation admin powers only once 0100
-has stored `organisation.admin`). Brief: `docs/plans/2026-11-23-m4b-sponsor-credits-brief.md`.
+has stored `organisation.admin`). Brief: `docs/plans/archive/2026-11-23-m4b-sponsor-credits-brief.md`.
 - **Q-A, the maker (owner 23 Nov).** Only Admins with Sponsors: edit stored in their own seat may record a credit and
   sign it first; an organisation admin never records or first-signs. **Decision:** `credit_steps.may_record` = a super,
   or a team member (never the lead tier) who opens `credits_write` (`sponsors.edit`, stored). The sponsor page reads
@@ -574,7 +574,7 @@ has stored `organisation.admin`). Brief: `docs/plans/2026-11-23-m4b-sponsor-cred
 ## 2026-11-23 — Birth-certificate and guardianship match bands; each tile leads with the reason for its band (request #78)
 
 Owner rulings, 23 Nov 2026 (BrightPath request #78, analysis 193, bug, no charge). Services: both. Migration: none.
-Brief: `docs/plans/2026-11-23-req78-bc-match-bands-brief.md`. Code: `income_engine/match_bands.py` (the one row score).
+Brief: `docs/plans/archive/2026-11-23-req78-bc-match-bands-brief.md`. Code: `income_engine/match_bands.py` (the one row score).
 - **The bands (slips counted, not percentages).** A row is one person on the document against their reference (child
   vs the student, mother vs her IC, guardian vs their IC, ward vs the student). Exact number = all 12 digits; close
   number = one digit changed, dropped or added (owner, review round 1; `vision.nric_close`). Exact name = the same
@@ -649,7 +649,7 @@ Brief: `docs/plans/2026-11-23-req78-bc-match-bands-brief.md`. Code: `income_engi
 ## 2026-11-19 — Payment runs on Payments switches; one key, Organisation admin powers (sprint M4a)
 
 Owner rulings, 19 Nov (programme ACCESS-BY-SWITCHES S2). Services: both. Migration: courses 0100 (additive data,
-by hand, migrate-first, after the owner's yes). Brief: `docs/plans/2026-11-19-m4a-payment-runs-brief.md`.
+by hand, migrate-first, after the owner's yes). Brief: `docs/plans/archive/2026-11-19-m4a-payment-runs-brief.md`.
 - **Q1, organisation admins.** Owner, verbatim: "Org admins are not invited like other members of Team. They are added
   by Super Admin in the HalaTuju platform. They are special, but their powers must be documented and visible somewhere
   so that they do not fall in a crack, taken for granted. It could be a single Org Admin power switch that is on only
@@ -2024,7 +2024,7 @@ The calls the brief left open:
 
 ## 2026-11-14 — Sprint M3b: four builder calls the brief left open (builder; for the architect to confirm)
 
-The brief (`docs/plans/2026-11-14-m3-lead-keys-brief.md`) covers G1-G9, A7, A10, A11 and E3. A1-A12 hold as written. These four points were not settled in the brief:
+The brief (`docs/plans/archive/2026-11-14-m3-lead-keys-brief.md`) covers G1-G9, A7, A10, A11 and E3. A1-A12 hold as written. These four points were not settled in the brief:
 
 1. **The picker keeps the caller's own row and marks it `assignable: false`.** The brief says the caller is not offered. The row stays because the cockpit names the current holder from this list (bug #66), and a case the caller already holds would otherwise show no holder. Re-saving the current holder is still a no-op (T1-d), so E3 refuses only a NEW self-assignment.
 2. **The refusal code is `self_assign`**, at the service (`AssignmentError('self_assign')`) and the endpoint (`400`, message "You cannot give a case to yourself."). The web has no copy for it yet and shows its generic assign error. M3c adds the i18n key along with the E3 wording.
@@ -2081,11 +2081,11 @@ Sessions build and review in their own worktree. `main` takes only finished work
 - E9: a joined source's person is its contact, with one set of details. A source detail page is its own sprint (TD-626).
 - E10: "Staff only" gets a hint (it hides a note from the scholar's mentor) and stays off by default.
 
-**Where:** the M3 brief (`docs/plans/2026-11-14-m3-lead-keys-brief.md`, "Owner rulings on the M2d phone check"). E4, E6-E8 and E10 are web-only M2d follow-ups. None of the ten is TD-613.
+**Where:** the M3 brief (`docs/plans/archive/2026-11-14-m3-lead-keys-brief.md`, "Owner rulings on the M2d phone check"). E4, E6-E8 and E10 are web-only M2d follow-ups. None of the ten is TD-613.
 
 ## 2026-11-14 — The organisation admin's powers are stored keys, read strictly (architect A1-A6, A10; Sprint M3a)
 
-**Taken by the architect** in the M3 brief (`docs/plans/2026-11-14-m3-lead-keys-brief.md`; D1-D7 answered as
+**Taken by the architect** in the M3 brief (`docs/plans/archive/2026-11-14-m3-lead-keys-brief.md`; D1-D7 answered as
 recommended). M3a is the first of three parts: it stores the keys and reads them; M3b moves the gates onto them;
 M3c makes them grantable and changes the web. Under the one principle: on ship day nobody's access changes.
 
@@ -2158,7 +2158,7 @@ statement (`docs/deployment.md`, "How a change reaches production", item 3); not
 
 **Re-read after release** (owner-approved, 14 Nov, Cloud Run job on live 66c58c607, `reextract_document` per card; `BILLING_USAGE_ENABLED` and `DOC_GENUINENESS_CHECK_ENABLED` off on the job, so nothing metered to the organisation and every stored genuineness score kept): the 216 cards the layout read takes (113 ic, 103 parent_ic), plus 333's ic. All 217 read without error; no NRIC changed. 32 names now carry the full name. Judged as the page judges them (student ic: `name_match` against `profile.name`; parent_ic: `student_income_ic_check` — relationship + proof, NOT `name_match` against the roster), only one card moved down: 177's own ic, match→partial. 217 and 25 are parents' cards and still match on the page; an earlier tally that scored parent cards with `name_match` called them partial — wrong metric. 14 of the 15 listed students match; 559 stays partial (its two name lines sit further apart than the layout guards allow, so the old 4-of-7-word read stands, and a subset read never asked the AI reader). 602 gained an address; 333 still has none. Lessons: (1) the 13 Nov completion report said 177's IC read agreed with the typed name — it agreed only because the reader had dropped the second line; a read that agrees with a short typed name is not proof the card is short. (2) 177's *signature* equals the IC exactly; its `profile.name` (3 words) was shortened by the student on 6 Nov, after signing on 14 Oct. 8 of 795 signed applications have a profile name that differs from the signature, all edited after signing, 7 of them already IC-locked: the lock covered the number, not the name. Owner, 14 Nov: align the name to the IC and lock it, and fix 559, under #67 at no charge (see below).
 
-**Scope 3 — one name, aligned to the IC and locked** (owner, 14 Nov, no charge; brief `docs/plans/req67-scope3-ic-name-alignment-brief.md`): the student's own IC name becomes the profile name, and the signature (`declaration_name`) is never rewritten. It aligns only when it is safe: the card's number is exactly the typed NRIC, the read is clean (no error, not stale-kept, no second opinion pending or failed), and the card's name is the same words, in the same order, as the profile name or one of the profile's signatures. Only case, spaces and the spacing round a marker ("A / P") are tidied; connectors, BIN or BINTI, honorifics, digits and apostrophes all stay words. So a word glued or split by OCR, a dropped connector, a missing apostrophe, or the card's two lines read in another order does not count, and a correctly typed name is never rewritten into a different one. Otherwise nothing changes. The rule lives in `identity.align_name_to_ic`. It runs when an uploaded card is promoted into the slot after its read (an upload is staged while it is read, so the read itself cannot align it; when that aligns, the IC lock is run again so it is judged against the new name), on every re-read of a live card just before the IC lock (as a separate never-raise step, so a failure never costs the lock), and once over the cards read earlier through `align_profile_names_to_ic` (dry-run by default, `--apply`). The name is locked with the existing `nric_verified` lock, with no new column. A student write that changes a locked name passes only if the student's own card speaks for it (her newest live IC, not a household member's, the same card `/profile` reads, and none when that newest card read no name, so an older card never answers for it; a card an officer asked for counts, because that upload replaces her own copy; an officer can word an "Applicant's IC" request so a parent's card arrives, so whose card it is rests on the checks, not the request code: genuine, exact number, clean read) and the new name is the card's name letter for letter, setting aside case and spaces (`identity.name_change_allowed`); a reordered name, digits, punctuation or an added title are refused. If it does not pass, the profile PUT is refused 403 `name_locked`, and the apply-form sync and the submit promotion keep the stored name. On `/profile` a locked name that is not the card's offers "Use the name on my IC", the one change it may make, and only when the server says that change would pass (`name_card_takeable`); otherwise it says to contact us. A save from a stale page that is refused over the name saves the rest once without it and shows the name held. Staff edit paths are unchanged. For 559, a student IC read that is a strict subset of the typed name, or of a name the student signed, now asks the AI reader. That reader's name is taken when it matches the typed name and the first read was short of it, or when it is the signature's own raw words and the first read was short of the signature. A deterministic 'match', or a read longer than the reference, is never replaced by a shorter one. Parents' cards keep their old rules. The AI reader's clean answer is kept with the image's hash, the model that answered and the prompt version. An automatic re-run of the same image, to the same model with the same prompt, reuses it and does not ask again, and the reuse is not counted as Gemini answering. An answer from a fallback model is kept under that model's name, so the next automatic re-run asks the lead model again. An errored or deferred answer, a new model or prompt, and every deliberate re-read (the cockpit Re-run, the re-read commands, the eval) ask again. A Gemini outage at upload time leaves a short read (or a pending second opinion) in place, so the alignment and the lock wait until that card is re-read. Scope 3b (owner, 15 Nov, "Fix first", no charge; brief `docs/plans/req67-scope3b-align-tidy-brief.md`): a profile name whose words already are the card's, apart from marker spacing (a reader that glued A/L onto the word before, an `@` spaced another way), is already aligned, so it is never rewritten and "Use the name on my IC" is not offered for it, and a name that does align stores the card's words tidied (`identity.card_display_name`: the marker its own word, `@` standing alone, single spaces), never the card's raw spacing.
+**Scope 3 — one name, aligned to the IC and locked** (owner, 14 Nov, no charge; brief `docs/plans/archive/req67-scope3-ic-name-alignment-brief.md`): the student's own IC name becomes the profile name, and the signature (`declaration_name`) is never rewritten. It aligns only when it is safe: the card's number is exactly the typed NRIC, the read is clean (no error, not stale-kept, no second opinion pending or failed), and the card's name is the same words, in the same order, as the profile name or one of the profile's signatures. Only case, spaces and the spacing round a marker ("A / P") are tidied; connectors, BIN or BINTI, honorifics, digits and apostrophes all stay words. So a word glued or split by OCR, a dropped connector, a missing apostrophe, or the card's two lines read in another order does not count, and a correctly typed name is never rewritten into a different one. Otherwise nothing changes. The rule lives in `identity.align_name_to_ic`. It runs when an uploaded card is promoted into the slot after its read (an upload is staged while it is read, so the read itself cannot align it; when that aligns, the IC lock is run again so it is judged against the new name), on every re-read of a live card just before the IC lock (as a separate never-raise step, so a failure never costs the lock), and once over the cards read earlier through `align_profile_names_to_ic` (dry-run by default, `--apply`). The name is locked with the existing `nric_verified` lock, with no new column. A student write that changes a locked name passes only if the student's own card speaks for it (her newest live IC, not a household member's, the same card `/profile` reads, and none when that newest card read no name, so an older card never answers for it; a card an officer asked for counts, because that upload replaces her own copy; an officer can word an "Applicant's IC" request so a parent's card arrives, so whose card it is rests on the checks, not the request code: genuine, exact number, clean read) and the new name is the card's name letter for letter, setting aside case and spaces (`identity.name_change_allowed`); a reordered name, digits, punctuation or an added title are refused. If it does not pass, the profile PUT is refused 403 `name_locked`, and the apply-form sync and the submit promotion keep the stored name. On `/profile` a locked name that is not the card's offers "Use the name on my IC", the one change it may make, and only when the server says that change would pass (`name_card_takeable`); otherwise it says to contact us. A save from a stale page that is refused over the name saves the rest once without it and shows the name held. Staff edit paths are unchanged. For 559, a student IC read that is a strict subset of the typed name, or of a name the student signed, now asks the AI reader. That reader's name is taken when it matches the typed name and the first read was short of it, or when it is the signature's own raw words and the first read was short of the signature. A deterministic 'match', or a read longer than the reference, is never replaced by a shorter one. Parents' cards keep their old rules. The AI reader's clean answer is kept with the image's hash, the model that answered and the prompt version. An automatic re-run of the same image, to the same model with the same prompt, reuses it and does not ask again, and the reuse is not counted as Gemini answering. An answer from a fallback model is kept under that model's name, so the next automatic re-run asks the lead model again. An errored or deferred answer, a new model or prompt, and every deliberate re-read (the cockpit Re-run, the re-read commands, the eval) ask again. A Gemini outage at upload time leaves a short read (or a pending second opinion) in place, so the alignment and the lock wait until that card is re-read. Scope 3b (owner, 15 Nov, "Fix first", no charge; brief `docs/plans/archive/req67-scope3b-align-tidy-brief.md`): a profile name whose words already are the card's, apart from marker spacing (a reader that glued A/L onto the word before, an `@` spaced another way), is already aligned, so it is never rewritten and "Use the name on my IC" is not offered for it, and a name that does align stores the card's words tidied (`identity.card_display_name`: the marker its own word, `@` standing alone, single spaces), never the card's raw spacing.
 
 ## 2026-11-13 — Every Team table heading sorts, except Action (owner, Sprint M2d addendum A2)
 
@@ -2184,7 +2184,7 @@ statement (`docs/deployment.md`, "How a change reaches production", item 3); not
 
 ## 2026-11-13 — F1 adversarial review: six fixes to the slip-check build (the rule table's Q1, Q3, Q7 as the owner approved them)
 
-**Source:** the F1 adversarial review of branch f1; the rule is still `docs/plans/2026-11-13-f1-slip-check-rule-table.md` Part 2. `VERDICT_ENGINE_VERSION` 2026-11-13.3.
+**Source:** the F1 adversarial review of branch f1; the rule is still `docs/plans/archive/2026-11-13-f1-slip-check-rule-table.md` Part 2. `VERDICT_ENGINE_VERSION` 2026-11-13.3.
 
 - **Q3 — only the exact read can say "not on the slip".** An AI STPM read that skipped a row (3 of 4 read, Pengajian Am among them, every row recognised) is indistinguishable from a slip that does not print it. So `_compare_stpm` treats every non-exact read as short: an entered subject it did not show is `unchecked` (amber, named, `academic_grades_unchecked`). `extra` (red) is the deterministic exact read's alone.
 - **Q1 — a short SPM read is never complete.** When the slip prints more subjects than the read caught ("JUMLAH MATA PELAJARAN : ENAM", five read) but every typed subject was found, nothing typed is unchecked, yet a row was never seen. `spm_slip_compare` (SPM holder) now sets `complete` false and `subjects_open` on any short read (amber Subjects chip, at best Probable), and names the reason with a new item `academic_slip_rows_unread` when no typed subject is left to name.
@@ -2195,7 +2195,7 @@ statement (`docs/deployment.md`, "How a change reaches production", item 3); not
 
 ## 2026-11-13 — F1 slip-check matrix: the owner's six rule changes, Q1-Q4, Q6, Q7 (Q5 and Q8 keep today's rules)
 
-**Source:** the owner-approved rule table `docs/plans/2026-11-13-f1-slip-check-rule-table.md` (approved 13 Nov; every Part 2 recommendation is the rule). The whole grid is pinned by `tests/test_slip_check_matrix.py`; each change has its own regression test in `tests/test_slip_check_owner_changes.py`. `VERDICT_ENGINE_VERSION` 2026-11-13.2. Read-time only: no migration, no re-read, existing documents take the rules at once.
+**Source:** the owner-approved rule table `docs/plans/archive/2026-11-13-f1-slip-check-rule-table.md` (approved 13 Nov; every Part 2 recommendation is the rule). The whole grid is pinned by `tests/test_slip_check_matrix.py`; each change has its own regression test in `tests/test_slip_check_owner_changes.py`. `VERDICT_ENGINE_VERSION` 2026-11-13.2. Read-time only: no migration, no re-read, existing documents take the rules at once.
 
 - **Q1 (2026-11-13) — a short SPM read names what it missed.** When the read caught fewer rows than she typed (`short_read`), her typed subjects it did not reach are `unchecked`: named on the card (`academic_grades_unchecked`), no tick (chips Subjects and Results amber, `pending`), `complete` false. Before, a short read could still tick.
 - **Q2 (2026-11-13) — a short STPM read is the same.** An STPM read is short when Pengajian Am is not among the recognised rows, or a row is unrecognised. The entered subjects it did not show are `unchecked` (named, no tick, amber), never "extra".
@@ -2218,7 +2218,7 @@ statement (`docs/deployment.md`, "How a change reaches production", item 3); not
 
 ## 2026-11-12 — Admin permissions are stored v2 page keys, not a role label (architect D1-D12; Sprint M2b)
 
-**Taken by the architect** in the M2b brief (`docs/plans/2026-11-12-m2b-admin-permissions-brief.md`), under the
+**Taken by the architect** in the M2b brief (`docs/plans/archive/2026-11-12-m2b-admin-permissions-brief.md`), under the
 owner's one principle: on ship day nobody's pages change, except the one row the owner named by id (9, O8), who
 gains the admin work pages.
 
@@ -2315,7 +2315,7 @@ landing on 2.5 Flash. `gemini-3.8-flash` was confirmed in the models list (gener
 
 ## 2026-11-10 — Staff list and membership rules, API half: a `member` role, Delete as archive, a read fence for the person page; owner rulings O12-O18 (Sprint M1a)
 
-Roadmap `docs/plans/2026-11-10-team-membership-roadmap.md` (O1-O18); brief `docs/plans/2026-11-10-m1-staff-list-brief.md`
+Roadmap `docs/plans/archive/2026-11-10-team-membership-roadmap.md` (O1-O18); brief `docs/plans/archive/2026-11-10-m1-staff-list-brief.md`
 (with its Owner answers and Addendum). M1a is the API (courses 0096) plus the web's phone minimum; M1b draws the Staff
 tab. **Supersedes in part** the 2026-11-10 O9 entry below: "The Reviewers table is left as it is" (O16).
 
@@ -2367,7 +2367,7 @@ or a referral `partner` on the Staff list.
 
 ## 2026-11-10 — No phone on Team → Admins; the organisation admin's name opens their page where the API serves it; no email in the person header (owner O9-O11, team-membership small change)
 
-Roadmap `docs/plans/2026-11-10-team-membership-roadmap.md`, sprint item 1. **Supersedes in part** the 2026-10-31
+Roadmap `docs/plans/archive/2026-11-10-team-membership-roadmap.md`, sprint item 1. **Supersedes in part** the 2026-10-31
 "Every person's own card; the PHONE …" entry (O9) and adds to the 2026-11-09 T3 "One person page" entry (O10, O11).
 
 | | Ruling |
@@ -2381,8 +2381,8 @@ Roadmap `docs/plans/2026-11-10-team-membership-roadmap.md`, sprint item 1. **Sup
 
 ## 2026-11-09 — A case is given only to someone in the Reviewers table who covers its gift; R1 is retired for assigning (Sprint T1, owner D7)
 
-Roadmap `docs/plans/2026-11-08-activity-box-roadmap.md` (T1, D7, on the activity-box branch); brief
-`docs/plans/2026-11-09-t1-assign-picker.md`. **Supersedes, for ASSIGNMENT only, the R1 super-target override**
+Roadmap `docs/plans/archive/2026-11-08-activity-box-roadmap.md` (T1, D7, on the activity-box branch); brief
+`docs/plans/archive/2026-11-09-t1-assign-picker.md`. **Supersedes, for ASSIGNMENT only, the R1 super-target override**
 (lead ruling 2026-10-19, recorded in `services/assignment.py` and in the T5b entry's "R1 super-target" line), and
 with it:
 - **decision 3 of the 2026-10-19 "Request #39 Sprint 3" entry** (a super → any review target; an org admin → an
@@ -2431,7 +2431,7 @@ name is missing, the list row has no room to.
 
 ## Scholars has a permission of its own, `scholars`; "See all students" is relabelled "Applications"; mentors read their current students' files — 2026-11-09 (sprint S1; owner decisions S1-a to S1-i)
 
-**Context:** until S1 the Scholars page and the scholar file were read by the Applications rule (`_b40_scope`), so `see_all`, `review` (assigned) and `qc` all opened them, and nobody could be given one without the other. Brief: `docs/plans/2026-11-09-s1-scholars-access.md`.
+**Context:** until S1 the Scholars page and the scholar file were read by the Applications rule (`_b40_scope`), so `see_all`, `review` (assigned) and `qc` all opened them, and nobody could be given one without the other. Brief: `docs/plans/archive/2026-11-09-s1-scholars-access.md`.
 
 **Decision:**
 - **S1-a, the key.** `scholars` ("Scholars": "Read every scholar's file in this organisation.") reads the Scholars list and every per-scholar endpoint and tab. Super has it; it is in the admin preset and `LEAD_TIER`; not in the reviewer or qc preset; nothing implies it. It is an Admins-table key (`staff_tables.ADMIN_KEYS`), and `INVITE_START['admin']` is `('see_all', 'scholars')`. In v2 it is `scholars.view` (Programme group); `students.view` now means Applications only.
@@ -2456,7 +2456,7 @@ name is missing, the list row has no room to.
 
 ## The activity box shows who and when, oldest at the top, with a one-line note box — 2026-11-09 (sprint P1; owner rulings P1-a to P1-h)
 
-**The rule:** on a scholar's file, the activity log names the person behind each row, with their name and a photo or initials, and never their email. Only a fully automatic row is "System". Times read as relative words, with the exact time on hover and for a screen reader. The list runs oldest to newest inside a fixed-height scroller, with the note box below it. Brief: `docs/plans/2026-11-09-p1-activity-box.md`; roadmap: `docs/plans/2026-11-08-activity-box-roadmap.md` (P1).
+**The rule:** on a scholar's file, the activity log names the person behind each row, with their name and a photo or initials, and never their email. Only a fully automatic row is "System". Times read as relative words, with the exact time on hover and for a screen reader. The list runs oldest to newest inside a fixed-height scroller, with the note box below it. Brief: `docs/plans/archive/2026-11-09-p1-activity-box.md`; roadmap: `docs/plans/archive/2026-11-08-activity-box-roadmap.md` (P1).
 
 **Why:** the owner wants the box to read the way Podio does, so an officer sees at a glance who did what and how long ago, and the page around the box does not grow as the log does.
 
@@ -2530,7 +2530,7 @@ Owner ruling on request #54: **keep** the behaviour as built. In `apps/scholarsh
 
 ## 2026-11-08 — Mentors have gifts, and a gift limits who they mentor (Invitations I4; owner ruling)
 
-Roadmap `docs/plans/2026-11-08-invitations-consistency-roadmap.md`, owner ruling 2 ("a mentor has gifts, and a gift limits who they mentor") and open points C and D (lead recommendations, approved with the roadmap).
+Roadmap `docs/plans/archive/2026-11-08-invitations-consistency-roadmap.md`, owner ruling 2 ("a mentor has gifts, and a gift limits who they mentor") and open points C and D (lead recommendations, approved with the roadmap).
 
 **The rule:** a mentor's gifts are `MentorGift` rows (table `mentor_gifts`, migration `scholarship.0208_mentor_gifts`, one row per (mentor, gift), unique pair, mirroring `reviewer_gifts`). A mentor may be assigned a scholar only when the scholar's gift is among the mentor's gifts. `apps/scholarship/mentor_gift.py` is the one home: `choose` (the form's list), `allows` / `allowed_ids` (the rule, one query for a roster), `gifts_by_mentor` / `choices` (the readers), `set_gifts` (the ONE writer) and `outside_refusal`. `mentoring.refusal_for_mentor` asks `allows`, so `mentoring.assign` refuses **400 `mentor_not_in_gift`** (before the lock and again under the Mentor row lock), and `assignable_mentors` (the assign picker) lists only mentors whose gifts hold the scholar's.
 
@@ -2555,7 +2555,7 @@ Roadmap `docs/plans/2026-11-08-invitations-consistency-roadmap.md`, owner ruling
 
 ## 2026-11-08 — A sponsor invitation names several gifts or Every gift (Invitations I3; owner ruling)
 
-Roadmap `docs/plans/2026-11-08-invitations-consistency-roadmap.md`, owner ruling 1 ("Sponsor invite: several gifts or Every gift, like a reviewer's — a true multi-gift invite, not only the look") and open point B (lead recommendation, approved with the roadmap).
+Roadmap `docs/plans/archive/2026-11-08-invitations-consistency-roadmap.md`, owner ruling 1 ("Sponsor invite: several gifts or Every gift, like a reviewer's — a true multi-gift invite, not only the look") and open point B (lead recommendation, approved with the roadmap).
 
 **The rule:** a sponsor invitation names a LIST of gifts (`InvitationGift` rows, table `invitation_gifts`, migration `scholarship.0207_invitation_gifts`) or Every gift (`Invitation.every_gift`). `Invitation.programme` stays as the ROLLBACK MIRROR (one gift → that id; several or every → NULL), as `PartnerAdmin.programme` is for reviewers; it is read only for an invitation with no rows and no flag (written before 0207, or by the old image during the deploy gap). `apps/scholarship/sponsor_invite_gifts.py` is the one home: `choose` (the form), `set_gifts` (the ONE writer, mirror included), `stated` (the reader), `joined_on_registration`.
 
@@ -2574,7 +2574,7 @@ Roadmap `docs/plans/2026-11-08-invitations-consistency-roadmap.md`, owner ruling
 
 ## 2026-11-08 — One person per source (Invitations I2; owner ruling)
 
-**Revises the 2026-10-30 S2 ruling "several people may sign in for one source"** (entry "2026-10-30 — Sources sign in", its "Also decided in S2"; alternative B there, "one person per source", was rejected then and is now the rule). Roadmap `docs/plans/2026-11-08-invitations-consistency-roadmap.md`, owner rulings 3 and 4.
+**Revises the 2026-10-30 S2 ruling "several people may sign in for one source"** (entry "2026-10-30 — Sources sign in", its "Also decided in S2"; alternative B there, "one person per source", was rejected then and is now the rule). Roadmap `docs/plans/archive/2026-11-08-invitations-consistency-roadmap.md`, owner rulings 3 and 4.
 
 **The rule:** a source has at most ONE active source user, joined or waiting. `source_invite.invite` refuses an existing source that already has one with `source_has_person` (409 at `admin/invitations/source/`). The check runs inside the invite's transaction after a `select_for_update` on the source row, so two invites at once for the same source cannot both pass (on Postgres; the SQLite test database ignores the lock). A new source added in the same invite is never refused. Order of refusals is unchanged otherwise: an address that already holds any `PartnerAdmin` row is still `already_staff` first.
 
@@ -2587,7 +2587,7 @@ Roadmap `docs/plans/2026-11-08-invitations-consistency-roadmap.md`, owner ruling
 
 ## A degree student gets a degree funding estimate; every skills / TVET course is estimated — 2026-11-07 (bug fix; owner decisions 1-12, app 278)
 
-**The bug:** the cockpit's "Estimated need & proposed bursary" card showed a post-STPM degree student the UA-diploma estimate (#278, *Ijazah Sarjana Muda Pendidikan*: "≈ RM6,600, ~RM220/month × 30 months"). `funding_estimate.py` assumed post-SPM only, but the Sabah / Ipoh gifts admit STPM-level students and the offer realignment (2026-10-31) stores an STPM degree as `university`. Same root, money: #251's stale `chosen_pathway='stpm'` on a degree made `award.proposed_award_amount` commit RM3,000 (or None and a QC start-year stop). Brief: `docs/plans/2026-11-07-degree-funding-estimate.md`.
+**The bug:** the cockpit's "Estimated need & proposed bursary" card showed a post-STPM degree student the UA-diploma estimate (#278, *Ijazah Sarjana Muda Pendidikan*: "≈ RM6,600, ~RM220/month × 30 months"). `funding_estimate.py` assumed post-SPM only, but the Sabah / Ipoh gifts admit STPM-level students and the offer realignment (2026-10-31) stores an STPM degree as `university`. Same root, money: #251's stale `chosen_pathway='stpm'` on a degree made `award.proposed_award_amount` commit RM3,000 (or None and a QC start-year stop). Brief: `docs/plans/archive/2026-11-07-degree-funding-estimate.md`.
 
 **The rule:** `results_route.degree_bound(application)` (promoted from `higher_owed._degree_bound`, moves only) is the one answer to "is this student on a degree?". `classify_pathway` asks it FIRST, before any stored code, and a degree is estimated from `DEGREE_*` constants: living RM1,200 × 10 study months a year + a flat RM2,900/yr fee − PTPTN (arts 6,180, science 6,650, by `stpm_courses.stream`, anything else → arts), for 3 (arts) / 4 (science, Pendidikan, unknown) / 5 (medicine, dentistry) years, less the years already studied (at least 1). The dict adds `study_months` and `continuing`. Post-SPM figures are byte-identical (decision 1). Basis: `docs/scholarship/funding-estimate-basis.md`.
 
@@ -3393,7 +3393,7 @@ catalogue) fed a decision page (https://claude.ai/artifact/1HbE54pJTFu4JznDmNTdX
 
 **Decision:** the owner approved all 8 recommendations ("approve all"), with one correction: gift configuration is
 per gift and stays under Programme (renamed Programme Settings, last row of the group). The rulings, the no-loss
-mapping of live shapes and the T5a–T5g sprint split are in `docs/plans/2026-11-01-team-tables-roadmap.md` (T5).
+mapping of live shapes and the T5a–T5g sprint split are in `docs/plans/archive/2026-11-01-team-tables-roadmap.md` (T5).
 
 **Consequences:** `role` becomes a display name; `see_all` stops being QC's dependency; wallet credits gain
 `created_by` and a maker/check/approve chain (closes TD-475); "Covers" becomes a real gift fence only in T5f (today
@@ -20274,7 +20274,7 @@ a student linked to a source or a tenant by an old course-selector write loses t
 and the cockpit offers her the witness dropdown. Stale links (an earlier answer, a later fixed choice)
 lose their witness organisation — signing is off, so nothing is sent.
 
-**Revisit if:** Sprints B–D (`docs/plans/2026-10-09-sources-and-referrals-roadmap.md`), a second
+**Revisit if:** Sprints B–D (`docs/plans/archive/2026-10-09-sources-and-referrals-roadmap.md`), a second
 referral partner is added (mark it by hand until Sprint B's screen exists), or a source wants a `?ref`
 link of its own.
 
@@ -21929,7 +21929,7 @@ signatory and no office line after it (rule 5 has no anchor). A "… Group" / "K
 
 ## 2026-11-13 - The Permissions tab is laid out by page (owner, six points; built in M2d)
 
-**Decision:** The Permissions tab shows each power once, under its page, in sidebar order, in two collapsible boxes (Organisation, Programme) with an "N of M on" count. A page with view and change is one three-way choice (No access / View / View and change); a page with more than one power has sub-items (Payments: Prepare, Check, Approve; no "View payments"). No "Custom" chip, no "Starts from the Admin set" subtitle, no "Comes with a permission above" and no "Only the organisation admin, for now": a power not yet assignable is drawn disabled with a padlock and one legend line, "Not assignable yet.", and comes alive when it becomes assignable (M3). The two powers that stay with the organisation admin always (`billing.edit`, `requests.approve`) are not shown. Design of record: the mock-up approved 2026-11-13 (brief `docs/plans/2026-11-13-m2d-permissions-tab-brief.md`).
+**Decision:** The Permissions tab shows each power once, under its page, in sidebar order, in two collapsible boxes (Organisation, Programme) with an "N of M on" count. A page with view and change is one three-way choice (No access / View / View and change); a page with more than one power has sub-items (Payments: Prepare, Check, Approve; no "View payments"). No "Custom" chip, no "Starts from the Admin set" subtitle, no "Comes with a permission above" and no "Only the organisation admin, for now": a power not yet assignable is drawn disabled with a padlock and one legend line, "Not assignable yet.", and comes alive when it becomes assignable (M3). The two powers that stay with the organisation admin always (`billing.edit`, `requests.approve`) are not shown. Design of record: the mock-up approved 2026-11-13 (brief `docs/plans/archive/2026-11-13-m2d-permissions-tab-brief.md`).
 **Why:** the owner, 2026-11-13, on the M2b tab: the same powers appeared twice (the old "Admin permissions" and the new "Pages"), and the notes made it "intimidating". "I like it. Proceed." on the mock-up.
 **Revisit if:** a page gains a power that fits neither a three-way choice nor a sub-item.
 
@@ -22007,7 +22007,7 @@ signatory and no office line after it (rule 5 has no anchor). A "… Group" / "K
 
 **Decision:** the degree funding estimate (`funding_estimate.DEGREE_LIVING_MONTHLY`) uses living costs of RM900 a study month, not RM1,200 (decision 2 of 2026-11-07). Fee (RM2,900/yr), PTPTN by stream, 10 study months a year and the years rule are unchanged. Annual shortfall: science 9,000 + 2,900 - 6,650 = RM5,250 (was 8,250); arts 9,000 + 2,900 - 6,180 = RM5,720 (was 8,720). Example #278 (arts, 4 years): RM22,900 (was 34,900).
 **Scope:** display only. The estimate feeds the admin Estimated need card (`detail_blocks.get_funding_estimate`) and the replay adapter; it is stored nowhere, sent in no email, and `award.py` never reads it (the bursary is sized by pathway and funded period). Award amounts are unchanged. The words in en, ms and ta now say RM900 x 10.
-**History:** the 2026-11-07 entries above and `docs/plans/2026-11-07-degree-funding-estimate.md` keep RM1,200 as the record of that time.
+**History:** the 2026-11-07 entries above and `docs/plans/archive/2026-11-07-degree-funding-estimate.md` keep RM1,200 as the record of that time.
 **Revisit if:** the owner's SLS model changes its living figure again, or the estimate starts to size an award.
 
 ## 2026-11-25 - Criteria tree semantics (criteria editor S1; owner rulings)
@@ -22045,7 +22045,7 @@ signatory and no office line after it (rule 5 has no anchor). A "… Group" / "K
 
 ## 2026-11-25 - Scholars switches split: owner rulings on the S4 brief (owner, 2026-11-25)
 
-**Decision:** the four Scholars switches stay four. Switch 1 ("The scholars page and every scholar's file", `scholars`) becomes VIEW ONLY; switch 4 (`scholars.approve`) is renamed "Manage scholar files", moves to second place and carries every everyday file write plus suspension and termination letters (Q3, 19 Nov). Rulings on the brief (`docs/plans/2026-11-24-s4-scholars-split-brief.md`): Q-A Surveys and Development keep their own keys (TD-597 accepted); Q-B money on a scholar's file = View scholars + Payments: Prepare; Q-C mentoring and lesson work stay on their own switches; Q-E a new Admin starts with View ON and Manage OFF (the admin preset does not gain `scholars.approve`).
+**Decision:** the four Scholars switches stay four. Switch 1 ("The scholars page and every scholar's file", `scholars`) becomes VIEW ONLY; switch 4 (`scholars.approve`) is renamed "Manage scholar files", moves to second place and carries every everyday file write plus suspension and termination letters (Q3, 19 Nov). Rulings on the brief (`docs/plans/archive/2026-11-24-s4-scholars-split-brief.md`): Q-A Surveys and Development keep their own keys (TD-597 accepted); Q-B money on a scholar's file = View scholars + Payments: Prepare; Q-C mentoring and lesson work stay on their own switches; Q-E a new Admin starts with View ON and Manage OFF (the admin preset does not gain `scholars.approve`).
 **Team members, not stored labels (owner, corrected 25 Nov):** "There are NO permanent reviewers or admins. There are team members who could be added to admins, reviewers and mentors groups." 0101 grants Manage to every `scholars` holder whatever the stored label (live: the 4 team members in Admins who hold View scholars) and removes nothing. A role offers switches and a member holds some of them; a switch never places anyone in a role (`staff_tables.in_admins` reading keys is today's stopgap until S6 / S6b). Phone-check count: 4. The editor keeps the Scholars row as today; stored role membership is S6 / S6b.
 **Why:** Q3 (one admin switch for file upkeep); roles first, switches second (24 Nov).
 **Revisit if:** scholar files are ever meant to be kept by someone outside the Admin role.

@@ -196,7 +196,7 @@ Older state blocks and the Mobile-native arc's milestone-by-milestone rules: `do
 ### STATE AT 2026-11-12 — v3.1.0 audit CLOSED (live main 011a25fb0, api-01291-g4w, web-01115-n96)
 
 - Audit closing section: `docs/audits/2026-11-05-project-audit.md`. The final code_health reading was read-only; the Trend row is held back so no agent re-baselines a worse reading.
-- **Owner-dated readings (lapse on the date, then FAIL the close):** `std` FAIL until Fri 20 Nov (W1 page weight); `fix%` 52 WARN until Fri 27 Nov (F1 slip-check matrix); `dup` 0 (CH-07 closed 2026-11-19); `xapp` 107 FAIL, NOT accepted, F2 by the 11 Dec small audit. Detail: `docs/consolidation-log.md` and `docs/plans/2026-11-05-audit-fix-roadmap.md` (Catch-up follow-ons).
+- **Owner-dated readings (lapse on the date, then FAIL the close):** `std` FAIL until Fri 20 Nov (W1 page weight); `fix%` 52 WARN until Fri 27 Nov (F1 slip-check matrix); `dup` 0 (CH-07 closed 2026-11-19); `xapp` 107 FAIL, NOT accepted, F2 by the 11 Dec small audit. Detail: `docs/consolidation-log.md` and `docs/plans/archive/2026-11-05-audit-fix-roadmap.md` (Catch-up follow-ons).
 - **NEXT, in order:** W1 (build 16-18 Nov, deploy by 20 Nov); F1 (owner approves the rule table by Wed 18 Nov; Opus build; deploy by 27 Nov); then T5d / offer S7 (S7 is paid; owner yes).
 
 ### Older state blocks and the other streams (full text in `docs/sprint-history.md`, section "Moved from halatuju_api/CLAUDE.md, 2026-11-05")

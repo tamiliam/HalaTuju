@@ -1,5 +1,22 @@
 # Programme Layer — Roadmap (Organisation → Programme → Year → award)
 
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `PRL` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names below stay in the body in brackets.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| PRL-01 | P1a structural foundation (Programme layer) | done | fed3ea40c |
+| PRL-02 | P1b rule defaults, routing, reviewer programme scoping | parked (trigger: a second programme runs) |  |
+| PRL-03 | P2a sponsor wallet per programme | done | bd2e6799d |
+| PRL-04 | P2b payment run pays one gift | done | 03c426c93 |
+| PRL-05 | P3 sponsor programme membership | done | 054142f01 (status commit; code in the 26 Jul P3 commits) |
+| PRL-06 | P4a wallet-credit record and sign-off chain | done | 908dac1a8 |
+| PRL-07 | P4b wallet-credit endpoints and identity on the chain | done | 3e11699b6 |
+| PRL-08 | P4b-ii programme-grouped statement | parked (trigger: see its section) |  |
+
+Old name -> new ID: P1a -> PRL-01; P1b -> PRL-02; P2a -> PRL-03; P2b -> PRL-04; P3 -> PRL-05; P4a -> PRL-06; P4b -> PRL-07; P4b-ii -> PRL-08.
+
 > **Status (checked 2026-11-05): Parked - partly done (P1a, P2, P3, P4a and P4b shipped; P1b rule defaults and reviewer programme scoping, and P4b-ii, not built, trigger-parked; re-plan when a second programme runs).**
 
 **Status:** owner-approved model, 2026-07-26. Sprint briefs below are ready for `sprint-start.md`.
@@ -104,7 +121,7 @@ the `rls_enabled_no_policy` nor the anonymous-access list. Retro:
 the code (the safe direction: additive columns the live code ignores). The next functional push
 carries it. **Owner-gated, as every HalaTuju deploy is.**
 
-### P1b — Rule defaults + routing + reviewer scoping (NOT started)
+### PRL-02 [P1b] — Rule defaults + routing + reviewer scoping (NOT started)
 
 - **Goal:** Move the rule tunables up to become programme-level defaults with per-intake overrides, make routing programme-aware, and add reviewer programme scoping.
 - **Scope:**
@@ -236,7 +253,7 @@ now narrow through `sponsorship.visible_donations`, with a source guard. 4678 py
 **▶ AT DEPLOY: apply `0125` migrate-first, THEN merge/push.** Post-check: all three email columns
 empty on every row; confirmed-donation total per programme unchanged.
 
-### P4b-ii — programme-grouped statement (DEFERRED, trigger-parked)
+### PRL-08 [P4b-ii] — programme-grouped statement (DEFERRED, trigger-parked)
 
 The admin HTTP surface to drive the chain, and `sponsor_statement` grouped by programme (it
 already renders both ledgers). Returns (lapsed/cancelled allocations) must show as their own

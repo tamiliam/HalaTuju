@@ -513,7 +513,7 @@ bursary answer showed on the partner's Source column). No screen yet (TD-387).
 
 ⚠ **THE STUDENT RECORD HAS TWO INDEPENDENT REFERRAL COLUMNS** (sources and referral partners Sprint A,
 2026-10-09; rules in `apps/courses/referral_links.py`; roadmap
-`docs/plans/2026-10-09-sources-and-referrals-roadmap.md`). `StudentProfile.source` = what the BURSARY
+`docs/plans/archive/2026-10-09-sources-and-referrals-roadmap.md`). `StudentProfile.source` = what the BURSARY
 form named — written ONLY by the submit (`profile_sync`), NULL for a fixed choice.
 `StudentProfile.referred_by_org` = the platform REFERRAL PARTNER whose `?ref=` link brought her —
 written ONLY by `ProfileSyncView` → `referral_links.apply_ref_code`: an ACTIVE `is_referral_partner`

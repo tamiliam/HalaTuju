@@ -1,5 +1,16 @@
 # Student message timing becomes an organisation setting — roadmap
 
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `OTS` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names below stay in the body in brackets.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| OTS-01 | Sprint 1 the timings move to the organisation | done | b6b90440 to 5fd333e6 |
+| OTS-02 | Sprint 2 retire the old homes | open (waits on its trigger) |  |
+
+Old name -> new ID: Sprint 1 -> OTS-01; Sprint 2 -> OTS-02.
+
 > **Status (checked 2026-11-05): In progress (2026-10-07).** Sprint 1 live; Sprint 2 waits on its trigger.
 
 **Status:** Sprint 1 SHIPPED and live 2026-10-07 (`b6b90440`…`5fd333e6`; migration 0170; retro
@@ -204,7 +215,7 @@ and a Sabah test submission scheduled 60 (or 55) minutes out.
 **No migration. No new table.** UI: rows on an existing registry-driven tab using the existing row
 component, so no new layout — the owner may still ask for a Stitch look first.
 
-### Sprint 2 — retire the old homes (low)
+### OTS-02 [Sprint 2] — retire the old homes (low)
 
 **Goal:** remove the three intake-round timing columns (and the dead `fail_email_delay_days`).
 

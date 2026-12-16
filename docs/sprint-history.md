@@ -277,7 +277,7 @@ TD-476 (a reopened case can strand a removed reviewer; predates T2).
 
 ### ⚠ STATE AT 2026-11-03 — TEAM TABLES T1 LIVE 2026-11-03 (main 83cddf96; api-01239-5jr, web-01067-6fr; hats plumbing; no migration)
 
-Roadmap `docs/plans/2026-11-01-team-tables-roadmap.md`; ruling decisions.md 2026-11-03 (option B). A person's
+Roadmap `docs/plans/archive/2026-11-01-team-tables-roadmap.md`; ruling decisions.md 2026-11-03 (option B). A person's
 TABLES (Admins / Reviewers / Mentors) are DERIVED in `apps/courses/staff_tables.py` (a leaf; never stored):
 `in_admins`, `in_reviewers`, `in_mentors` (= `mentors_now`), `tables()`; served by `admin/role/` as `tables`.
 **Every admin page gate that is not lead-only goes through `staff_tables.admits` — today's role list OR the Admins
@@ -314,7 +314,7 @@ mentor's `admin/mentor/students/<id>/` gains `modules` (no links), and the mento
 gained `max_bytes`. Web: `/admin/programme/development` (+ `[id]`, lazy, Mobile `can`), the scholar file's Growth
 tab (lazy `ScholarGrowth`), the mentor page's Growth section, the bursary Growth tab (lazy, `bursaryTabs.growth`).
 **MAINTENANCE ROADMAP COMPLETE (Sprints 1–10 live). NEXT (maintenance stream): the parked Team tables T1–T4
-(`docs/plans/2026-11-01-team-tables-roadmap.md`) only on the owner's word.**
+(`docs/plans/archive/2026-11-01-team-tables-roadmap.md`) only on the owner's word.**
 
 ### Offer letters read exactly (separate stream) — S1–S5 LIVE (S5 2026-11-03, main ae443f45; api-01240-cg2), NEXT = S6
 
@@ -353,7 +353,7 @@ gains the switchable `survey_open` kind under News (ONE wording for the opening 
 reads the session imports `useAdminAuth` from the leaf `src/lib/adminAuthCore.ts` (the provider module drags
 `admin-supabase` in, and enough such chunks regroup webpack's shared chunks onto every student route).
 **NEXT (maintenance stream): Sprint 10 — development modules, design first; then the parked Team tables T1–T4
-(`docs/plans/2026-11-01-team-tables-roadmap.md`) only on the owner's word.**
+(`docs/plans/archive/2026-11-01-team-tables-roadmap.md`) only on the owner's word.**
 
 ### ⚠ STATE AT 2026-11-01 — STUDENT MAINTENANCE SPRINT 8 LIVE 2026-11-02 (main adfeddc7; api-01232-zdb, web-01059-4vp; 0199 applied by hand first; Scheduler job halatuju-announcement-emails hourly, first run 200) — announcements
 
@@ -908,7 +908,7 @@ scholarship ends at 0174, courses at 0083 on main; **#39 S4 (`perm-s4`) adds sch
   organisation's code are reserved (Sources POST 400 `code_reserved`). `PartnerOrganisation.programme`
   left the model in sources Sprint B; **TD-379's drop is `courses/0080`, IMAGE-FIRST** (after that image
   serves). TD-380's witness half and TD-381's part (4) wait for Sprint C
-  (`docs/plans/2026-10-09-sources-and-referrals-roadmap.md`).
+  (`docs/plans/archive/2026-10-09-sources-and-referrals-roadmap.md`).
 - **Referral columns (Sprint A LIVE 2026-10-18; Sprint D BUILT 2026-10-19):** the bursary submit writes
   NOTHING on the profile (its answer is the application's); `referred_by_org` and the chip
   `referral_source` are written ONLY by a `?ref=` link, first touch — `referred_by_org` only to an

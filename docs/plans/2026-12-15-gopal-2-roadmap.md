@@ -1,7 +1,7 @@
 # Gopal 2.0: the roadmap (BUILD-READY, owner yes 16 Dec 2026)
 
 **Status: draft, 16 December 2026, revised after review rounds 1, 2 and 3 (same day), then changed by the owner direction of 16 December (the MyKad reader fix moved out, section 12.1). Review closed. **Owner yes, 16 Dec 2026:** the plan is approved and every question in section 16 is answered. Build starts after v3.2.0, scheduled by the HalaTuju lead.** Nothing is built. No AI calls, test runs or database queries were made to write this version (rounds 2 and 3 used read-only code reading only).
-It replaces `docs/plans/2026-12-11-gopal-coach-plan.md`. Every item of that plan is placed in a phase below (see "Where the old plan went").
+It replaces `docs/plans/archive/2026-12-11-gopal-coach-plan.md`. Every item of that plan is placed in a phase below (see "Where the old plan went").
 Owner rulings it rests on: `docs/decisions.md`, 15 Dec 2026 (1A, 2A), 16 Dec 2026 (1b, 2A, the role), 14 Dec 2026 (two STR rules) and 13 Dec 2026 (three income options).
 Workflow followed: `Settings/_workflows/implementation-planning.md`.
 Changed by the untangle roadmap (`docs/plans/2026-12-16-untangle-roadmap.md`, approved 16 Dec 2026, section 7): Gopal reads the shared problem list (`doc_problems`); GOP-02 waits for untangle UNT-05, GOP-03 and GOP-04 for UNT-06. Each change is marked "Untangle" below.

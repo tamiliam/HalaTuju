@@ -1,5 +1,16 @@
 # Semester results: method build (sprint plan)
 
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `SEM` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names below stay in the body in brackets.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| SEM-01 | The semester results method build (phases 1 to 3) | done | fd4cb8631 (merged into main) |
+| SEM-00 | Phase 4: the paid re-read of stored semester results (owner yes, count of decided cases) | open (owner; not run as of 17 Dec) |  |
+
+Old name -> new ID: the sprint (phases 1 to 3) -> SEM-01; Phase 4 -> SEM-00.
+
 **Date:** 2026-12-01
 **Lane:** Misc (lane 3). **Branch:** `semester-results-build`. **Base:** `8ce233ca0` (the plan was written at `9c9d445f6`).
 **Source of truth:** `docs/semester-results-study.md`, Part 3. The owner approved choices 1a to 5a on 2026-12-01.
@@ -124,7 +135,7 @@ after that I stop and ask.
 - Web: `npm run gates`, `npm run bundle-budget -- --gate`, `npm run mobile-check`.
 - Golden masters must not move: SPM 5,319 and STPM 2,025.
 
-### Phase 4: NOT in this sprint (live, owner's yes needed)
+### Phase 4 [SEM-00]: NOT in this sprint (live, owner's yes needed)
 
 1. Dry run to measure real tokens.
 2. Pilot re-read: the 27 less the decided cases. Estimate about US$0.004 per document, before output and thinking.

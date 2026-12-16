@@ -430,7 +430,7 @@ renumbered on rebase, lessons.md 2026-10-06).
   The near-line check (2026-10-06) did its job — it caught each one locally — but a guard that catches
   is not a cure. Status written on TD-360.
 - **Not promoted: the sources-and-referrals arc** (per-gift S1/S2, Sprint A, `4570eb8f`, #33; TD-379,
-  TD-380, TD-381). It already has a roadmap (`docs/plans/2026-10-09-sources-and-referrals-roadmap.md`,
+  TD-380, TD-381). It already has a roadmap (`docs/plans/archive/2026-10-09-sources-and-referrals-roadmap.md`,
   Sprints B–D); a cluster line now points there.
 - **Not promoted: the "Born in" chain** (#31 → TD-371..377). Closed by its own follow-ups; TD-378 is the
   one leftover and is listed.

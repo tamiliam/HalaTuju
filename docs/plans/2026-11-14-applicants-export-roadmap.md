@@ -1,5 +1,15 @@
 # Applicants export (Excel) — roadmap (2026-11-14)
 
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `APX` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names below stay in the body in brackets.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| APX-01 | Applicants export (Excel) button and permission key | planned (owner: wait for the freeze to end, not urgent) |  |
+
+Old name -> new ID: the one sprint (section 4) -> APX-01.
+
 **Status:** PLAN, awaiting the owner's go to start the sprint. Not built. See §5 Timing (narrow freeze). **Owner 2026-11-14: WAIT for the freeze to end (~4 Dec); not urgent.**
 
 **Why.** The owner made a one-off Excel of every applicant to `bpb-sabah-2026` (BrightPath) for its org admin
@@ -52,7 +62,7 @@ Sheet "Read me": what the colours and labels mean, and "personal data — org ad
 - Golden table updated: one new column, every old row unchanged.
 - Permissions tab: the new row with its label and help text in en / ms / ta.
 
-## 4. Build (one sprint)
+## 4. Build (one sprint: APX-01)
 
 1. **Stitch** — the heading row with the button (desktop + phone). Owner approves the picture.
 2. **API** — `GET /api/admin/scholarship/applications/export/?programme=<code>` returns `.xlsx`.

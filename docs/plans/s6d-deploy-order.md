@@ -2,7 +2,7 @@
 
 ACCESS-BY-SWITCHES S6d (9 Dec 2026; owner ruling Q6, closes TD-919). Brief:
 `docs/plans/2026-12-06-s6-membership-brief.md` (Mentor switches, D4, the S6d phone check). Sits beside
-`docs/plans/s6c-deploy-order.md`, which must be live first. The data step is the D4 command
+`docs/plans/archive/s6c-deploy-order.md`, which must be live first. The data step is the D4 command
 `store_mentor_switches` (`apps/scholarship/management/commands/store_mentor_switches.py`).
 
 ## D4 at a glance: ONLY on the owner's own yes, given at run time

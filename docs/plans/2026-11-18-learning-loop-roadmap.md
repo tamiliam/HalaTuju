@@ -1,5 +1,23 @@
 # HalaTuju learning loop — roadmap for steps 1 to 3
 
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `LRN` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names below stay in the body in brackets.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| LRN-00 | Owner steps (LL6 bucket and key, five phone checks) | open (owner) |  |
+| LRN-01 | LL1 scoreboard | done | live 21 Nov 2026 |
+| LRN-02 | LL2 one clear question on green to fail | done | live 21 Nov 2026 |
+| LRN-03 | LL2b human check inside QC | done | live 21 Nov 2026 |
+| LRN-04 | LL3 version guard and register | done | live 21 Nov 2026 |
+| LRN-05 | LL4 record what fed each decision | done | live 21 Nov 2026 |
+| LRN-06 | LL5 replay | done | a2036dd51 |
+| LRN-07 | LL6 exam-file bucket | done (built and live; real-bucket run waits on LRN-00) | ee2d58f7b |
+| LRN-08 | LL7 close the gap, a standing cycle | running (round 3 waits for 50 decided cases) |  |
+
+Old name -> new ID: LL1 -> LRN-01; LL2 -> LRN-02; LL2b -> LRN-03; LL3 -> LRN-04; LL4 -> LRN-05; LL5 -> LRN-06; LL6 -> LRN-07; LL7 -> LRN-08; Owner steps -> LRN-00.
+
 Status (26 Nov 2026): APPROVED by the owner on 2026-11-18. LL1, LL2, LL2b, LL3 and LL4 are LIVE (21 Nov). LL5 is DONE and LIVE (25 Nov, 16:00 batch). Two sprints were added on 25 Nov: LL6 (exam-file bucket) and LL7 (close the gap). LL6 is LIVE (26 Nov 2026, main ee2d58f7b) and closed as a build; it has NOT yet run against a real bucket (the bucket does not exist yet; the owner steps 2b, 4b and 4c are open). LL7 rounds 1 and 2 are done, with no rule change; its routine is approved (26 Nov). The owner sets the start date of each sprint.
 
 Updated 2026-11-18 (same day, two owner ideas, owner chose option A):
@@ -238,7 +256,7 @@ Scope growth: planned as one lens, about 10 files. It took three phases (A, B, C
 
 ---
 
-## Sprint LL7 — Close the gap (added 25 Nov 2026; a standing cycle)
+## Sprint LRN-08 [LL7] — Close the gap (added 25 Nov 2026; a standing cycle)
 
 **Goal.** Shrink the biggest error groups, one at a time, with evidence.
 

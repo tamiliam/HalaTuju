@@ -1,3 +1,5 @@
+> Replaced on 17 Dec 2026 by docs/plans/2026-12-15-gopal-2-roadmap.md. Do not build from this file.
+
 # Document Helper "Coach" — Implementation Plan
 
 > **Status (checked 2026-11-05): Parked (2026-05-31).** Never approved for coding; no later trace in the changelog or history.

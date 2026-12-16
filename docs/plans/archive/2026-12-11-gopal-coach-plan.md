@@ -1,3 +1,5 @@
+> Replaced on 17 Dec 2026 by docs/plans/2026-12-15-gopal-2-roadmap.md. Do not build from this file.
+
 # Cikgu Gopal coach: the plan (DRAFT)
 
 **Status: DRAFT, 11 December 2026.** Nothing here is built. No AI calls were run to write it.

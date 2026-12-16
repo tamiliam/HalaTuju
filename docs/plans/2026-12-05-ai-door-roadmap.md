@@ -1,5 +1,19 @@
 # AI door roadmap: one door, many models (APPROVED by owner, 5 Dec 2026)
 
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `AID` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names below stay in the body in brackets.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| AID-01 | AD1 the door, Gemini only, no behaviour change | planned (no code found 17 Dec) |  |
+| AID-02 | AD2 the OpenRouter adapter, built and switched off | planned |  |
+| AID-03 | AD3 bake-off tool and the text-job test | planned |  |
+| AID-04 | AD4 switch the text jobs that won | planned |  |
+| AID-05 | AD5 document reads | planned (only if the owner asks after AID-04) |  |
+
+Old name -> new ID: AD1 -> AID-01; AD2 -> AID-02; AD3 -> AID-03; AD4 -> AID-04; AD5 -> AID-05.
+
 Owner decision, 5 Dec 2026 (option A): build ONE provider-neutral "AI door" that can call Gemini
 directly or any model through OpenRouter. Test OpenRouter models first on text jobs that carry NO
 personal data. A document-reading job moves only when a model beats Gemini on a paid test with our
@@ -47,7 +61,7 @@ editing it needs version bumps.
 
 ## Sprints
 
-### AD1 — The door, Gemini only (no behaviour change)
+### AID-01 [AD1] — The door, Gemini only (no behaviour change)
 - **Goal:** one module (`apps/scholarship/ai_door.py` or `halatuju/ai_door.py`, decided in the
   build) that every one of the six places calls. Behind it, a Gemini adapter that does exactly what
   each place does today.
@@ -60,7 +74,7 @@ editing it needs version bumps.
 - **Complexity:** high (touches every AI read, including eligibility reads). Opus build, adversarial
   review. **Estimate:** 6 h.
 
-### AD2 — The OpenRouter adapter (built, switched off)
+### AID-02 [AD2] — The OpenRouter adapter (built, switched off)
 - **Goal:** the door can send a call to OpenRouter. Nothing uses it yet.
 - **Scope:** adapter (OpenAI SDK, `base_url` OpenRouter), `OPENROUTER_API_KEY` setting, ZDR forced,
   `response_format` JSON schema from our existing schemas, images as data URLs, timeout, token and
@@ -75,7 +89,7 @@ editing it needs version bumps.
   ZDR in its privacy settings, set a monthly spend limit, put the key in the HalaTuju `.env` and
   Bitwarden (`secrets_sync.py push`), and later in Cloud Run.
 
-### AD3 — The bake-off tool and the text-job test
+### AID-03 [AD3] — The bake-off tool and the text-job test
 - **Goal:** one eval command runs the same inputs through several models and writes the answers side
   by side with tokens, cost and time. Then a paid run on the three no-personal-data jobs:
   STPM headlines, course-to-career mapping, and apply-page copy in Malay and Tamil.
@@ -88,13 +102,13 @@ editing it needs version bumps.
   cost per good answer per model. **Cap:** US$3, owner yes.
 - **Complexity:** low. Sonnet build. **Estimate:** 4 h + the owner's reading time.
 
-### AD4 — Switch the text jobs that won
+### AID-04 [AD4] — Switch the text jobs that won
 - **Goal:** each winning job runs on its winner, with Gemini as the fallback.
 - **Scope:** the job's setting or cascade; the two batch commands lose their fixed model lists.
 - **Done when:** registry screen shows the new model; a live run of each job; rollback line written.
   Release train, owner yes. **Complexity:** low. **Estimate:** 2 h.
 
-### AD5 — Document reads (only if the owner asks after AD4)
+### AID-05 [AD5] — Document reads (only if the owner asks after AD4)
 - **Goal:** the same bake-off on the existing document eval sets (98 results slips, offer letters,
   genuineness set), limited to Google-hosted or ZDR hosts the owner approves.
 - **Done when:** a model beats Gemini on our own documents with no rise in wrong reads. Then a
