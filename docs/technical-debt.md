@@ -527,7 +527,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-798** - The warning-topics guard does not scan the web app - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-799** - An outgoing person transfer would read as money in - low
 - **TD-800** - A missing-row alert repeats every night until the file changes - low
-- **TD-801** - A wrongly dated export can flood the missing-row alert - low
+- ~~**TD-801** - A wrongly dated export can flood the missing-row alert - low~~ **Closed per the body (index refreshed 2026-12-17).**
 - **TD-804** - The en file has no scholarship.docs.pathwayCheck.status.uncertain key - low
 - ~~**TD-810** - officerCockpit.test.ts is 1769 lines - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-816** - An STR page that holds a photo of the MyKad front can corroborate a parent IC by itself - medium
@@ -855,8 +855,8 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-1241** - courses/admin.py clean_nric refused a real IC born later in the current two-digit year - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1242** - import_invoices matches a held line only on the exact key, so a different service or SKU spelling adds a second row - low
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
-- **TD-1244** - A round code skips the round's own is_active check - low
-- **TD-1245** - A round code and a programme code are not checked to agree - low
+- ~~**TD-1244** - A round code skips the round's own is_active check - low~~ **Closed per the body (index refreshed 2026-12-17).**
+- ~~**TD-1245** - A round code and a programme code are not checked to agree - low~~ **Closed per the body (index refreshed 2026-12-17).**
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -10834,11 +10834,13 @@ Sol's Malay and Tamil read. *(C - S)*
 
 **Raised 2026-11-28 (spending code fix, review round 1, nit 3).** `files_needing_read` picks "new or changed" files and keeps no state of its own (owner ruling 2026-09-10, option C), so a file whose rows are all already stored is read again every night: it stores 0 rows and is never marked as done. When such a file is a newer export that lacks a row we hold, `missing_from_newer` names the same row in every nightly alert email until someone edits or removes the file. Harmless to the data (the import never deletes; the ingest dedups on `txn_id`), but the same alert every night teaches people to ignore it. Not fixed in the review round: stopping the repeat needs a record of what was already reported (a table, so a migration) or a change to which files are read, and either overturns ruling C. **Fix:** keep a small "already reported" record keyed by (txn_id, newer file) and mention a known missing row once, then as a count; or ask the owner to revisit ruling C. *(A-S)*
 
-### [TD-801] A wrongly dated export can flood the missing-row alert - low
+### [TD-801] A wrongly dated export can flood the missing-row alert - low - FIXED (2026-12-17)
 
 **Raised 2026-11-28 (spending code fix, review round 3, should-fix 1 and 2, plus nits).** `spending_coverage` judges a newer file over the window from its first row's date to `max(last row date, file date) - 1 day`. Two cases make that window too wide: (1) an old-period re-export saved under a later file name (for example July rows named "2026-11-30 usage report") judges every row we hold after July as missing; (2) a typing error in the file name's year (2062 for 2026) does the same up to the wrong year. Either floods the alert email with false "missing" rows, and TD-800 repeats it every night. No data harm: the alert only reads, the import never deletes. **Fix:** cap the top of the window at `min(file date, last row date + 2 days, today) - 1 day`, with a test for each case. Round-3 nits to fold in: a wallet that sits in two organisations joins both scopes; an application with no organisation is judged by no scope; `test_spend_duitnow`'s no-N+1 test does not fail on an N+1; the unknown-type check runs before the already-stored check, so an old stored row with an unknown type is reported again (noise). *(A-S)*
 
     Note 2026-12-16 (batch 34): dropped from batch 34. Capping the window end at min(...) would break test_a_newer_export_with_a_CUT_SHORT_tail_names_the_rows_after_it, which pins on purpose that a cut-short file names the rows after it; dates alone cannot tell an old-period re-export from a cut-short file. Lead ruling 2026-12-16: a later batch caps the window end at today only. That fixes the far-future typo case (for example a 2062 date) and keeps the existing tests.
+
+    Done 2026-12-17 (batch 35, branch td/batch-35, not live): spending_coverage._exports caps the judged window end at today, as ruled: min(max(last row date, file date), today) - 1 day. Today itself is not judged, as an export's own date is not. Nothing else changed; test_a_newer_export_with_a_CUT_SHORT_tail_names_the_rows_after_it and the other spending tests are green. Three new tests in test_spending_coverage_window.py; fail-without: 2 fail on the old code (test_a_FAR_FUTURE_file_year_judges_no_row_of_today_or_later, test_the_check_itself_caps_at_today). Commit cdc47a77e. Not covered by this ruling: a far-future file still counts as newer than every real export, so in a run that reads it next to real files it still judges every held row from its last row date to yesterday; and the old-period re-export case (1) is unchanged.
 
 ### [TD-802] A "close" name read would reach the student, not only reviewers - medium - **FIXED (2026-12-01, chip-fu-api)**
 
@@ -13034,13 +13036,17 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 **Raised 2026-12-16, from the batch 34 review; not fixed.** `courses/admin.py` `clean_nric` (line 102) reads a date later this year as a 1900s birth (TD-1241), but `ic_age.birth_date` (`apps/courses/ic_age.py:26`) and `consent.age_from_nric` (`apps/scholarship/services/consent.py:69`) read the same digits as the 2000s, so a holder the admin saves as born in 1926 reads as a baby on the student side. Not fixed: the `age_from_nric` ruling stands (it feeds eligibility). **Fix idea:** one shared century rule in `ic_age`, used by all three; the lead decides. *(A - S)*
 
-### [TD-1244] A round code skips the round's own is_active check - Low
+### [TD-1244] A round code skips the round's own is_active check - Low - FIXED (2026-12-17)
 
 **Raised 2026-12-16, from the batch 34 review; not fixed.** `views/applications.py` (about line 104) refuses a round code whose programme is switched off (TD-607), but does not check the round's own `is_active`, which the default path applies (`services/intake.py` about line 115). **Fix idea:** refuse with the same 409 `applications_closed` when the round itself is not active; add a test that fails on the old code. *(A - S)*
 
-### [TD-1245] A round code and a programme code are not checked to agree - Low
+    Done 2026-12-17 (batch 35, branch td/batch-35, not live): views/applications.py refuses a round code whose round is not active with 409 applications_closed, in the same check as TD-607. Tests in test_apply_round_code_checks.py (inactive round refused, active round passes); fail-without: 1 fails on the old code (test_a_round_code_for_an_inactive_round_is_refused_as_closed). Commit 0ffc2e92f.
+
+### [TD-1245] A round code and a programme code are not checked to agree - Low - FIXED (2026-12-17)
 
 **Raised 2026-12-16, from the batch 34 review; not fixed.** In `services/intake.py` (about lines 108-109), when both a round code and a `programme_code` are sent, the round code wins with no check that the round belongs to that programme. **Fix idea:** refuse a mismatch with 400, or ignore `programme_code` when a round code is given and say so; the lead chooses. *(A - S)*
+
+    Done 2026-12-17 (batch 35, branch td/batch-35, not live). Lead ruling: 400. views/applications.py (_round_and_programme_disagree) answers 400 cohort_programme_mismatch, nothing written, when both codes are sent and the round is not under that programme. A retired alias of the round's own programme agrees (resolve_programme_by_code); an unknown programme code, or a round with no programme, does not. A round code alone or a programme code alone is unchanged; the resolver is unchanged (test_an_explicit_cohort_code_still_wins_over_the_programme still pins it). The web apply page sends only programme_code. Tests in test_apply_round_code_checks.py; fail-without: 3 fail on the old code (another programme, unknown code, round with no programme). Commit 0ffc2e92f.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

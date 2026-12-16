@@ -22,6 +22,13 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
 
+### Batch 35 (2026-12-17, branch td/batch-35, not live)
+
+- TD-1244: Applying with a round's code is refused as closed (409 applications_closed) when the round itself is switched off, as the default path already does.
+- TD-1245: Sending a round code with a programme code that it does not belong to is refused with 400 cohort_programme_mismatch; nothing is written. A retired code of the same programme still agrees. The apply page sends only a programme code, so students see no change.
+- TD-801: The spending import's missing-row check judges a newer export only up to yesterday, so a file name with a far-future year (2062 for 2026) no longer judges rows of today or later. A cut-short export still names the rows after it.
+- Tests: test_apply_round_code_checks.py (8), test_spending_coverage_window.py (3).
+
 ### Batch 34 (2026-12-16, branch td/batch-34, not live)
 
 - TD-730: The "Re-verify IC" card now shows only to a QC holder who also has write access, so no one sees a button that returns 403.
