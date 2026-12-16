@@ -15,7 +15,7 @@ from django.test import SimpleTestCase
 from apps.scholarship import pdf_pages, pdfium_worker
 from apps.scholarship.tests.test_ocr_visible import DRAWN, SCANNED, _stream
 from apps.scholarship.tests.test_pdf_render_check import FULL_PAGE, _a4
-from apps.scholarship.tests.test_pdfium_child import _fresh
+from apps.scholarship.tests.test_pdfium_child import _fresh, roomy_budget
 
 HEAD = b'<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 '
 
@@ -145,6 +145,7 @@ class APageThatRendersWhite(SimpleTestCase):
         self.assertIsNone(pdf_pages.pdf_pages_png(letter))
 
 
+@roomy_budget
 class GenuineNearBlankPages(SimpleTestCase):
     """Pages that are (nearly) blank on purpose still render, on every path."""
 

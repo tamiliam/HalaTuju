@@ -29,6 +29,15 @@ def _fresh():
     pdf_pages._layer_memo_clear()            # clears the child-answer memo too
 
 
+def roomy_budget(cls):
+    """TD-703 / TD-941: a test class whose REAL children render one document several times (one test asks the same
+    bytes three or four questions) gets limits no loaded machine spends. The per-document budget (20 s) is
+    production's cap, and under `-n auto` a busy machine spent it inside one test, so a later question got the
+    scraps ("pdfium child killed after 0.7 s"). `_fresh` already clears the budget between tests; this is for
+    the questions inside one."""
+    return patch.object(pdfium_run, 'DOC_BUDGET_S', LARGE)(patch.object(pdfium_run, 'TIMEOUT_S', LARGE)(cls))
+
+
 def _assert_killed_at_the_limit(test, pdf):
     """TD-693: a child killed at the FULL time limit marks the document for good (`_SPENT`): the outcome pinned,
     where an elapsed-time limit failed on slow machines. A child that finished, or one stopped any other way,
@@ -180,6 +189,7 @@ class AChildThatFails(SimpleTestCase):
         self.assertEqual(spawned.call_count, 1)
 
 
+@roomy_budget
 class TheSameAnswersAsInProcess(SimpleTestCase):
     """What the child returns is what pypdfium2 gives in this process (the tests may import it)."""
 
@@ -361,6 +371,28 @@ class ThePerDocumentBudget(SimpleTestCase):
             self.assertEqual(pdfium_run.ask(DRAWN, [good]), [{'count': 1}])
             self.assertEqual(len(calls), 1)
             self.assertEqual(pdfium_run._MEMO[key], ({'count': 1},))
+
+
+class TheBudgetOnALoadedMachine(SimpleTestCase):
+    """TD-703 / TD-941: the proof. A loaded machine makes each child slow (stood in for by a child that reports
+    8 s); four questions about one document then spend the 20 s budget, and the fourth gets nothing. Under
+    `roomy_budget` the same four are all answered."""
+
+    def setUp(self):
+        _fresh()
+        self.addCleanup(_fresh)
+
+    def _four(self):
+        calls = []
+        with patch.object(pdfium_run, '_run_child', _fake_child(8.0, calls)):
+            return [pdfium_run.ask(DRAWN, [{'op': 'count', 'step': i}]) for i in range(4)]
+
+    def test_the_default_budget_runs_out_on_the_fourth_question(self):
+        self.assertEqual(self._four()[3], None)
+
+    def test_the_roomy_budget_answers_all_four(self):
+        with patch.object(pdfium_run, 'DOC_BUDGET_S', LARGE), patch.object(pdfium_run, 'TIMEOUT_S', LARGE):
+            self.assertEqual(self._four(), [[{'count': 1}]] * 4)
 
 
 class TheSlotWait(SimpleTestCase):
