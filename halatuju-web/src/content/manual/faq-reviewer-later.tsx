@@ -52,7 +52,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
       a: <><strong>IC No grey with no symbol</strong>: the issuer prints no IC on its letters, so there was nothing to compare; it is not
         a fault. <strong>IC No amber</strong>: the IC could not be read, or the student&rsquo;s profile has no IC to compare it with. <strong>Pathway amber</strong>: the course differs from the student&rsquo;s choice, or the letter replaces an earlier
         offer for another course (the Checks panel shows the course it switched from); the student confirms the final course on
-        submitting. Pathway is never red. A <strong>Reporting date</strong> chip is green when the letter&rsquo;s date is an official reporting summons and amber when the letter shows none. <strong>A red Type</strong>: the page is not an offer letter from a public institution, so
+        submitting. Pathway is never red. A <strong>Reporting date</strong> chip is green when the letter&rsquo;s date is an official reporting summons and amber when the letter shows none. A date that is not an official summons shows as a plain date, grey with no tick. <strong>A red Type</strong>: the page is not an offer letter from a public institution, so
         Pathway and a Reporting date chip go grey; Name and IC No keep their own colours. The names, IC numbers, schools and addresses are not in the
         drawer: open the document and the <strong>Checks</strong> panel shows them, with the reason under each amber or red chip.</>,
     },

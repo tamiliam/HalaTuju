@@ -36,3 +36,10 @@ test('Guide: Working a case names no "Not read" row and no "Wrong card" chip (TD
   expect(g).not.toMatch(/<strong>Wrong card<\/strong>/)
   expect(g).toMatch(/<strong>Name<\/strong> and <strong>IC No<\/strong> both go amber with a reason line/)
 })
+
+test('FAQ + Guide: plain reporting date and grey-row words are pinned (batch 73)', () => {
+  const f = read('faq-reviewer-later.tsx')
+  expect(f).toMatch(/A date that is not an official summons shows as a plain date, grey with no tick/)
+  expect(f).toMatch(/A <strong>grey<\/strong> row \(no tick, no cross\) means we could not read one side/)
+  expect(read('role-reviewer.tsx')).toMatch(/a grey row \(no tick, no cross\) means the page gave nothing usable/)
+})
