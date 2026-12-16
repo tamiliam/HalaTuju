@@ -20,7 +20,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from apps.scholarship import income_shown as isx
-from apps.scholarship.fact_bands import CERTAIN
+from apps.scholarship.fact_bands import CERTAIN, UNVERIFIABLE
 from apps.scholarship.family_earners import (
     derivation_off, kept_as_live, pension_epf_skipped, pension_sum_roles)
 from apps.scholarship.income_engine import (
@@ -119,6 +119,17 @@ class TestANoEmployerEpfIsNoPension(PensionEpfBase):
         app = self.case()
         self.assertFalse(_member_income_documented(app, 'father'))
         self.assertEqual(member_income_status(app, 'father'), 'need_proof')
+
+    def test_the_note_asks_for_a_paper_with_the_amount(self):
+        """Round 2: the officer's note asks for a paper that shows his monthly income, never a clearer copy of
+        an EPF that was read well (``income_paper_words.amount_read_on``). The band stays as it was."""
+        from apps.scholarship.card_notes import CLEARER, SHOW_AMOUNT, card_notes
+        app = self.case()
+        note = next(n for n in card_notes(app, with_income=True) if n['card'] == 'income')
+        self.assertEqual(note['band'], UNVERIFIABLE)
+        line = next(n for n in note['needed'] if n['doc'] == 'epf' and n.get('member') == 'father')
+        self.assertEqual(line['action'], SHOW_AMOUNT)
+        self.assertNotEqual(line['action'], CLEARER)
 
     def test_unable_with_an_allowance(self):
         app = self.case(father='clerk', mother='unable_allowance')

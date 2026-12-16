@@ -8,8 +8,9 @@ from __future__ import annotations
 _AMOUNT_FIELDS = {'salary_slip': ('gross_income', 'net_income', 'gross_income_ytd'),
                   'income_support_doc': ('amount',)}
 #: What ``amount_read_on`` answers: a paper whose amount counts once it is approved; a statement whose figure is no
-#: monthly income (a bank statement, ``income_informal_cap._letter_income``; an EPF statement under the floor), so a
-#: paper with the amount is needed; or a declaration whose figure was refused, for the note to judge.
+#: monthly income (a bank statement, ``income_informal_cap._letter_income``; an EPF statement under the floor or a
+#: retiree's no-employer one), so a paper with the amount is needed; or a declaration whose figure was refused, for
+#: the note to judge.
 PAPER, STATEMENT, REFUSED = 'paper', 'statement', 'refused'
 #: The stored verdicts of a paper we cannot say was read.
 _NOT_READ = frozenset({'', 'unreadable', 'wrong_doc', 'review_manually'})
@@ -55,13 +56,17 @@ def _paper(application, member, doc_type) -> tuple[bool, bool, bool]:
 
 
 def _epf_refused(application, member) -> bool:
-    """Was a figure read off this earner's EPF statement, too small to be a wage (``epf_figure_refused``)? Kept out of
-    ``_AMOUNT_FIELDS``: the Documents panel reads that and does not change."""
+    """Was a figure read off this earner's EPF statement, too small to be a wage (``epf_figure_refused``), or was it
+    read with no employer for a retired or unable member (``family_earners.pension_epf_skipped``, TD-1174 b)? Either
+    way the paper was read well and is no monthly income. Kept out of ``_AMOUNT_FIELDS``: the Documents panel reads
+    that and does not change."""
+    from .family_earners import pension_epf_skipped
     from .income_engine import _cluster_docs
     from .income_engine.salary_figures import epf_figure_refused
     doc = _cluster_docs(application, member, 'epf').first()
     verdict, fields = _stored_read(doc) if doc is not None else (None, {})
-    return verdict is not None and verdict not in _NOT_READ and epf_figure_refused(fields)
+    return verdict is not None and verdict not in _NOT_READ and (
+        epf_figure_refused(fields) or pension_epf_skipped(application, member, fields))
 
 
 def income_paper_words(application, member, doc_type) -> tuple[bool, bool]:

@@ -34,8 +34,10 @@ MODELS = {
             # Request #90 P2f2c: the Income band's points and the chip rules they read
             'card_points_income', 'card_chips_income', 'income_informal_cap', 'income_open_reason', 'doc_chips_income',
             'doc_chips_relationship',
-            'slip_ic_match')] + [f'{_G}/bands.py', f'{_G}/offer_wing.py',   # TD-1044 B: a results page's IC
-                                 f'{_APP}/income_engine/*.py'],
+            'slip_ic_match',
+            'income_shown',     # TD-1174 (b): the per-earner answer reads pension_epf_skipped
+            )] + [f'{_G}/bands.py', f'{_G}/offer_wing.py',   # TD-1044 B: a results page's IC
+                  f'{_APP}/income_engine/*.py'],
         'pins': [(f'{_G}/{mod}.py', n) for mod, names in (  # read by offer_private (IPTS) and pathway_engine
             ('offer_reading', ('_PRIVATE_BODIES', '_PRIVATE_SIGNS', '_TAG', '_TIE_UP', '_public_names')),
             ('offer_signatures', ('_IIUM_EN', '_UA_NAMES')), ('offer_confirmations', ('_NO_PRIVATE_WING',
