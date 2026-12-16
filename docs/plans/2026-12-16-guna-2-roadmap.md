@@ -1,11 +1,11 @@
 # Guna 2.0: the roadmap
 
-**Status: BUILD-READY pending owner yes (3 review rounds done; round 3 fixes not re-reviewed), 16 December 2026.** Round 1, 2 and 3 verdicts: GO with fixes. Every fix of all three rounds is in (Review log). Nothing is built. No AI calls, test runs or database queries were made to write it (read-only code reading only).
+**Status: APPROVED by the owner, 16 December 2026 (charter and questions 1 to 13; question 4 changed: no Guna cap of its own).** Build after v3.2.0 and after Gopal G1, scheduled by the HalaTuju lead. Three review rounds were done before approval (verdict each time: GO with fixes; all fixes are in, see the Review log). Nothing is built. No AI calls, test runs or database queries were made to write it (read-only code reading only).
 Owner rulings it rests on: `docs/decisions.md`, 16 Dec 2026 ("Cikgu Guna gets its own job", D1 = a, D2 = a), and the Gopal 2.0 rulings of 15 and 16 Dec 2026 (fixed words only, Gopal question 1 = a).
 Sister plan: `docs/plans/2026-12-15-gopal-2-roadmap.md` (Gopal 2.0, approved 16 Dec 2026). This plan copies its card, pin and banned-word patterns and reuses its modules.
 Workflow followed: `Settings/_workflows/implementation-planning.md`.
 
-**The owner approves this roadmap before U1a starts.** U0 is owner work on words; it has no code.
+U0 is owner work on words; it has no code.
 **Build after v3.2.0 (about 21 Dec 2026) and after Gopal G1 (G1a and G1b merged).**
 
 ---
@@ -60,7 +60,7 @@ The owner approves both parts in U0 (OWNER question 1).
 |---|---|
 | **Fixed words only** | Every word a student reads is ask-card or charter text, written in advance in en, ms and ta (the Tamil by hand). The AI writes no words. |
 | **Ids only (D2 a)** | The answer check returns `{"missing": [<checklist ids>]}` from a closed list. Nothing else is read from the reply. |
-| **Never blocks** | The first Send saves the answer and resolves the item exactly as today. The check runs after that. AI error, time-out, flag off, over the cap: no message at all. |
+| **Never blocks** | The first Send saves the answer and resolves the item exactly as today. The check runs after that. AI error (this includes Google's monthly spend cap being hit), time-out, flag off: no message at all. |
 | **One nudge per answer** | At most one Guna message per answer. One `GunaCheck` row per item and answer, enforced by a unique constraint (section 7.2). The addendum is never checked. |
 | **No coaching** | Guna never says which answer scores better, what colour a card will be, or what to say. Card words never name points, bands, scores, chances or "helps your case". "Why we ask" never explains how an answer moves the means test. **No sample answers** in any student text: checklist items are neutral prompts ("Say who and since when"), never an example answer ("for example, paid in cash"). |
 | **Student's own case only** | The AI sees the card and the student's own answer (for an officer ask, also the officer's question, which the student already sees). Never bands, points, chip states, genuineness, reviewer or officer notes, cockpit fields, My Story, documents, OCR text, profile fields, or another student's data. A typed answer or an officer's question **can** hold a name or an IC number: IC numbers (12 digits, run together or split 6, 2, 4 by dashes or spaces) are masked before the call (section 6.2). Names cannot be masked reliably; they are the student's own case and already visible to them. |
@@ -192,7 +192,7 @@ Officers add items with `add_officer_item` (codes `officer_<n>`), in three gener
 - Not for `confirm`, `officer_confirm`, `elsewhere`, the Vircle confirmation, or one-tap Yes items (as today, `views/resolution.py` line 198).
 - **Never for "I don't have this"** (round 1, item 3). The reason is a closed list (`optional_asks.REASONS`, line 33), and the reason and note stay on `params`, never in `resolution_text`, so they never reach an AI prompt (`optional_asks.py` line 14). The decline path returns early (`views/resolution.py` lines 141-146) and stays exactly as it is.
 - Never for the addendum.
-- Only if the flag is on and the month is under the cap (section 7.3).
+- Only if the flag is on (section 7.3).
 
 ### 6.2 Inputs to the AI, exactly
 
@@ -245,7 +245,7 @@ Round 1 found that a nudge which leaves the item open is risky: if the student l
 - **An addendum after the profile is drafted:** there is **no automatic re-draft** (a re-draft is a paid call). The case holder is told by the notice above and sees the addendum in the cockpit. The profile writer reads it at the next draft; a reviewer can re-draft by hand as today (`views_admin/profiles.py` line 67, `AdminGenerateProfileView`, paid as today).
 - **Payslip, EPF and pension facts** (round 2, item 6). An addendum "yes, he has a payslip" would never reach `payslip_claim`, so the payslip request would never re-open (eligibility evidence). So until C1 is live, the payslip, EPF and pension checklist items carry `nudge: false`: the AI is never asked about them and a nudge never asks for them. (The two cards that hold them, `informal_income` and `pension_amount_unknown`, also stay out of `GUNA_V2_CARDS` until C1.) C1 then classifies the first answer and the addendum together (a "yes" in either counts, after the negation fix), and only then do those items get `nudge: true` (a card version bump with the owner's date).
 - **Option (b), if the owner prefers:** keep the item open after a nudge and resolve it on its own after N days. Not designed here.
-- AI error, time-out, bad reply, over the cap, flag off or card not live: the item is already resolved; no message; the outcome is recorded (closed words, section 7.2).
+- AI error, time-out, bad reply, hourly backstop, flag off or card not live: the item is already resolved; no message; the outcome is recorded (closed words, section 7.2).
 
 ### 6.7 What replaces what
 
@@ -268,7 +268,7 @@ Today's off-topic judge is **live** (`CHECK2_ANSWER_RELEVANCE_ENABLED=1`, `docs/
 
 ### 7.2 The check log: `GunaCheck`, and `GunaAddendum`
 
-New models in `apps/scholarship/models/guna.py` (NEW), tables `guna_check`, `guna_addendum` and `guna_cap_alert`, one additive migration (number at build time; hand-run first; RLS on; a `service_role` policy each; Security Advisor run).
+New models in `apps/scholarship/models/guna.py` (NEW), tables `guna_check` and `guna_addendum`, one additive migration (number at build time; hand-run first; RLS on; a `service_role` policy each; Security Advisor run).
 
 **How "one per answer" is known** (round 1, item 2): nothing records an "opening" today, and there is no reopen counter. Reopens happen in three places: a bulk `.update()` for system items (`resolution.py` lines 274-278, keeps `resolution_text`); an `item.save` for Check 2 items (`check2_queries.py` lines 343-352, clears `resolution_text`); and an officer's "Ask again" (`views_admin/resolution.py` lines 150-164, keeps `resolution_text`, clears `resolved_at`). So Guna does not count openings. It keys each check on the item **and the moment that answer resolved it** (`ResolutionItem.resolved_at`). A new answer after any reopen has a new `resolved_at`, so it may be checked once; the same answer can never be checked twice. No reopen code is touched. (The Check 2 reopen that clears the text runs only for doc items, `check2_queries.py` lines 343-352; a clarify query is never asked twice, line 319. So a typed answer is reopened only by an officer's "Ask again".)
 
@@ -291,7 +291,7 @@ The routes take the item id and look the check up on the server, never a check i
 | `answer_resolved_at` | datetime | The item's `resolved_at` for this answer. **Unique together with `item_id`.** |
 | `answer_sha256` | char 64 | SHA-256 of the saved `resolution_text` (which addendum is current, above). A digest, not the text. |
 | `card_id`, `card_version`, `charter_version` | char 40 / 20 / 20 | |
-| `outcome` | char 20 | Closed words: `pending` (claimed, AI call not finished), `complete`, `nudged`, `ai_error`, `bad_reply`, `capped` (monthly cap), `limited` (hourly backstop). No row is made when the flag is off or the card is not live. |
+| `outcome` | char 20 | Closed words: `pending` (claimed, AI call not finished), `complete`, `nudged`, `ai_error`, `bad_reply`, `limited` (hourly backstop). No row is made when the flag is off or the card is not live. |
 | `missing_ids` | JSON list | Checklist ids only (checked against the card). |
 | `added_chars` | int, nullable | Length of the addendum, if one was added (round 1, item 12: a length, never the text). |
 | `closed_at` | datetime, nullable | Set when the student adds more or taps "That's all"; the nudge is not served again after that. |
@@ -300,29 +300,26 @@ The routes take the item id and look the check up on the server, never a check i
 
 `GunaAddendum`: `check` (one-to-one to `GunaCheck`, CASCADE), `text` (up to 2,000 characters; the student's own words, like `resolution_text`), `added_at`. The profile writer, the gap engine and the cockpit show it only while it is current (above).
 
-`GunaCapAlert` (round 2, item 8): `month` (date, the first of the Malaysian calendar month), `level` (`80` or `100`), `sent_at`. **Unique together on `month` and `level`.** The email is sent only when this row is created (`get_or_create`), so each level's email goes once a month, however many instances or requests reach it. Two requests can race on `get_or_create`: the loser's `IntegrityError` is caught and means "already sent" (no email). The email is sent with `transaction.on_commit`, so a rolled-back row sends nothing. The month is the Malaysian calendar month of the **claim time** (when the `pending` row is made), not of the AI reply.
-
 - `GunaCheck` has **no free-text field** (test). The addendum text sits in its own table, read only by the profile and gap renderers and the cockpit.
 - **Race** (round 2, item 3). Today the lock at `views/resolution.py` line 102 covers only `_resolve_as_shown` (one-tap confirms that send `shown`). A typed answer sends no `shown` (`ActionCard.tsx` line 243) and goes straight to `resolve_item` (line 211) with no lock, so two quick Sends from two tabs can both resolve, both notify, and (with Guna) both call the AI. And the rule at line 94 is that no lock is ever held across an AI call. So, in U4a:
   1. **Locked save.** A typed answer goes through a locked re-read like `_resolve_as_shown`: inside `transaction.atomic()`, `select_for_update()` on the item with `status='open'`; if it is gone, the request is refused as `_resolve_as_shown` refuses (404, nothing changed). The same block calls `resolve_item` and the payslip and pension claims, so the second Send finds the item resolved and makes no second row, notice or call.
-  2. **Claim.** Still in that short block (no AI inside it), if the flag is on and the card is live, it creates the `GunaCheck` row with outcome `pending` (or `capped` / `limited`), keyed on the `resolved_at` just written. The unique constraint is the backstop: an `IntegrityError` means another request owns this answer, so no call and no message.
+  2. **Claim.** Still in that short block (no AI inside it), if the flag is on and the card is live, it creates the `GunaCheck` row with outcome `pending` (or `limited`), keyed on the `resolved_at` just written. The unique constraint is the backstop: an `IntegrityError` means another request owns this answer, so no call and no message.
   3. **AI call** after the block has committed, outside any transaction, only for a `pending` row this request created.
   4. **Update** the row's outcome, `missing_ids` and `checked_at` with `filter(pk=..., outcome='pending').update(...)`.
-  A row left `pending` (the process died mid-call) shows no message, counts towards the cap, and is purged like any other. Test file `test_guna_check_race.py`, beside `apps/scholarship/tests/test_resolution_race.py`: two Sends make one resolve, one notice, one row and at most one AI call. **The tests run on SQLite, where `select_for_update` does nothing** (round 3, item 10), so the race is simulated, not run in parallel: (a) a second Send after the first has committed finds the item resolved and gets the 404 refusal, with no notice, row or call; (b) a `GunaCheck` row created in advance for the same item and `resolved_at` forces the `IntegrityError` on the claim, and the test proves no AI call and no message. The real lock is checked by reading the code in the adversarial review.
-- **Retention:** the Gopal purge command (`purge_gopal_serve`, Gopal G1b) also removes `guna_check` rows over 180 days old **that have no addendum**, and `guna_cap_alert` rows over 13 months old; no new Scheduler job. A check with an addendum is kept as long as its item, like `resolution_text`.
+  A row left `pending` (the process died mid-call) shows no message, counts towards the hourly backstop, and is purged like any other. Test file `test_guna_check_race.py`, beside `apps/scholarship/tests/test_resolution_race.py`: two Sends make one resolve, one notice, one row and at most one AI call. **The tests run on SQLite, where `select_for_update` does nothing** (round 3, item 10), so the race is simulated, not run in parallel: (a) a second Send after the first has committed finds the item resolved and gets the 404 refusal, with no notice, row or call; (b) a `GunaCheck` row created in advance for the same item and `resolved_at` forces the `IntegrityError` on the claim, and the test proves no AI call and no message. The real lock is checked by reading the code in the adversarial review.
+- **Retention:** the Gopal purge command (`purge_gopal_serve`, Gopal G1b) also removes `guna_check` rows over 180 days old **that have no addendum**; no new Scheduler job. A check with an addendum is kept as long as its item, like `resolution_text`.
 
-### 7.3 Limits and cost
+### 7.3 Cost and the hourly backstop
 
-- **One check per answer** is the real limit. An hourly limit (`GUNA_CHECKS_PER_HOUR`, default 20 per application) stays only as a backstop; with one check per answer it should never bite (round 1, item 24). It counts only `GunaCheck` rows that made (or are making) an AI call: outcomes `pending`, `complete`, `nudged`, `ai_error`, `bad_reply` (round 2, item 15). It is not the shared `DOC_HELP_RATE_LIMIT_PER_HOUR`.
-- **Cost per check:** one short flash text call (about 1,500 tokens in, a few dozen out, no image, thinking off if the seam allows, 8-second time limit). Our own guess is about RM0.003 a check. Prices were not looked up for this plan.
-- **Where the price comes from** (round 2, item 8). The usage records hold tokens only, never prices (`usage.py` line 20: "NO prices anywhere in v1"). So the only price in Guna is `GUNA_RM_PER_CHECK` (setting, else env, else default). Its default is **cautious-high: RM0.01 a check**, about three times our guess, so the cap bites early rather than late. The U4a paid test reads the real tokens per check from `UsageEvent` (`models/billing.py`, `input_tokens` and `output_tokens`); the lead prices them at Google's published rate on that day, writes the figure and the date in `halatuju_api/CLAUDE.md`, and sets `GUNA_RM_PER_CHECK` by `--update-env-vars`.
-- **Monthly cap in ringgit** (round 1, item 6; OWNER question 4): `GUNA_MONTHLY_RM_CAP`, recommended **RM2 a month** (round 2: lowered from RM3, see the budget below). The code divides the cap by `GUNA_RM_PER_CHECK` to get a number of checks, and counts the month's rows that made an AI call (the same outcomes as the hourly backstop) in the Malaysian calendar month, by the claim time (section 7.2). At the default RM0.01, RM2 is 200 checks a month; at our guess of RM0.003 it would be about 660.
-- **The whole budget** (round 2, item 8). The owner's limit is RM10 a month for the whole GCP project. Two new AI users share it with today's spend (document reads, profiles, today's off-topic judge and the rest):
-  - **Gopal:** at most 200 AI looks a day (owner, 16 Dec 2026). If one look (a page image plus the card) costs about what a Guna check does, the ceiling would be about RM18 a month if it were reached every day. That is a ceiling, not the expected use: Gopal looks only at the six slots the code cannot judge, and the Gopal G3 lead step counts those uploads.
-  - **Guna:** at most RM2 a month (the cap).
-  - So RM10 holds only through real use, not through the two ceilings. **U0 lead step (read-only helper, counts only):** per month over the last 3 months, (1) the `UsageEvent` rows with `source='answer_relevance'` (today's judge is on, so this is the real number of typed answers checked) with their input and output tokens; and (2) the input and output tokens per `source` for every Gemini source, so the lead can price today's whole AI spend. If today's spend plus Gopal's expected looks plus RM2 passes RM10, the lead lowers the recommended Guna cap to what fits (RM1 is the floor worth having) before the owner answers question 4.
-- **Worst case:** the cap. Without a cap, the round 1 draft's 300 checks a day would have been about RM27 a month at RM0.003 a check, and RM90 at RM0.01: far over budget. That is why the cap is monthly and in ringgit.
-- **The alert emails** (round 2, item 8). At 80% of the cap: one email (`emails/ops_alerts.send_guna_check_ceiling_email`, NEW, beside `send_vision_outage_alert_email`). At 100%: the check stops until the next month, logs `AUDIT guna_check_capped`, and sends the email again. Each level's email goes **once a month**: it is sent only when its `GunaCapAlert` row (month, level) is created, on commit, with a lost `get_or_create` race caught (section 7.2). Students simply see no message. The new sender is listed in `student_email_catalogue.NOT_STUDENT_SENDERS` (line 169), `admin_email_catalogue.NOT_ADMIN_SENDERS` (line 67, as "sent to HalaTuju, not to your team", like `send_vision_outage_alert_email` at line 102), and exported from `emails/__init__.py` (beside line 44), or `test_admin_email_catalogue.py` (lines 25-29) fails.
+Owner ruling, 16 Dec 2026 (question 4): Guna has **no monthly cap of its own**. The Gemini monthly spend cap the owner set at Google already guards all AI spend. When it is hit, Gemini returns an error, Guna treats that as `ai_error`, the student sees no message, and the answer still saves.
+
+- **Live numbers, November 2026** (read-only count): 1,109 typed answers; 1,039 `answer_relevance` checks (today's judge) using 215,226 input and 175,102 output tokens. That is about RM2 at Gemini Flash prices, under 1% of the AI bill for the month (about RM300). AI credits are a separate bill from the RM10 a month GCP server budget; the RM10 figure does not apply to them.
+- **What it will cost:** Guna 2.0 at that volume is about RM2 to RM4 a month. Cost grows with the number of typed answers: one check per first answer, none for the addendum.
+- **The guard:** the overall Gemini monthly cap, set by the owner. Guna adds no cap, no price setting and no alert email.
+- **The hourly backstop stays** as a loop guard: `GUNA_CHECKS_PER_HOUR`, default 20 per application, outcome `limited`. With one check per answer it should never bite (round 1, item 24). It counts only `GunaCheck` rows that made (or are making) an AI call: outcomes `pending`, `complete`, `nudged`, `ai_error`, `bad_reply` (round 2, item 15). It is not the shared `DOC_HELP_RATE_LIMIT_PER_HOUR`.
+- **Cost per check:** one short flash text call (no image, thinking off if the seam allows, 8-second time limit). The U4a paid test reads the real input and output tokens per check from `UsageEvent` (`models/billing.py`) and the lead records them in `halatuju_api/CLAUDE.md` for the record. No price setting is needed.
+- **Gopal** has its own limit (at most 200 AI looks a day, owner, 16 Dec 2026), set in the Gopal plan.
+- **U0 lead step (counts):** the `answer_relevance` count is **done** (numbers above). The other U0 counts stay (section 12, U0).
 
 ## 8. Upload requests in Guna's voice, on Gopal's engine (D1 a)
 
@@ -365,13 +362,13 @@ The routes take the item id and look the check up on the server, never a check i
 | `guna/fills.py` | NEW | Fill values from code only (member, members, jobs, kind). |
 | `guna/serve.py` | NEW | Builds the `guna` block for an item (section 5.3); titles from `query_item_titles.TITLES`. |
 | `guna/prompt.py` | NEW (U4a) | Builds the check prompt (section 6.2): IC masking, JSON-encoded fields. |
-| `guna/check.py` | NEW (U4a) | `check_answer(item)`: flag, cap, one-per-answer row, AI call, id check, `GunaCheck` row; `IntegrityError` caught. |
+| `guna/check.py` | NEW (U4a) | `check_answer(item)`: flag, hourly backstop, one-per-answer row, AI call, id check, `GunaCheck` row; `IntegrityError` caught. |
 | `guna/words.py` | NEW | Builds the nudge from charter and card words. |
-| `guna/limits.py` | NEW | Reads `GUNA_MONTHLY_RM_CAP`, `GUNA_RM_PER_CHECK`, `GUNA_CHECKS_PER_HOUR`; the 80% and 100% emails. |
+| `guna/limits.py` | NEW | Reads `GUNA_CHECKS_PER_HOUR` (the hourly backstop). |
 | `guna/addenda.py` | NEW (U4a) | `current_for(items)`: the current addendum per item, in one query (section 7.2); used by the cockpit, the profile writer and the gap engine. `may_nudge(item)`: the one "may nudge, may add" rule (section 7.2); used by the ask-cards, addendum and "That's all" routes. |
 | `guna/gopal_actions.json` | NEW (U3) | Every Gopal card action id: `keep`, `replace` (Guna's fixed words) or `drop` (section 8). Versioned and pinned like a card. |
 | `guna/charter.json`, `guna/cards/*.json`, `guna/cards/_pins.json` | NEW | Data. |
-| `apps/scholarship/models/guna.py`, one migration | NEW | `GunaCheck`, `GunaAddendum`, `GunaCapAlert`. |
+| `apps/scholarship/models/guna.py`, one migration | NEW | `GunaCheck`, `GunaAddendum`. |
 | `views/guna.py`, `serializers/guna.py` | NEW | The ask-cards route (U1b, read-only) and the addendum and "That's all" routes (U4a). Decided now because `serializers/documents.py` is at 597 of 600 lines. |
 | `views/resolution.py` (264 lines) | edit (U2; U4a) | U2: for a live card, the judge's free-text `nudge` is replaced by the charter's fixed off-topic line (section 5.7). U4a: the locked save for typed answers, the claim, then `guna.check.check_answer` after commit (section 7.2); ignore the browser `question`; the old judge for cards not live takes its question from `question_text`. |
 | `urls.py` (scholarship) | edit (U1b; U4a) | U1b: the ask-cards route line. U4a: the addendum and "That's all" route lines. |
@@ -381,10 +378,8 @@ The routes take the item id and look the check up on the server, never a check i
 | `serializers_admin/detail_blocks.py` | edit (U4a) | `get_resolution_items` (line 255) adds an `addendum` field from `guna.addenda.current_for(items)`. `serializers/documents.py` is not touched. |
 | `halatuju-web/src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx`, the admin resolution-item TS type | edit (U4b) | Shows the addendum under the answer, marked "Added later"; the type gains the `addendum` field. |
 | `branding.py` | edit (U1b) | `check2_persona_name` (platform-only in v1, section 5.3). |
-| `emails/ops_alerts.py`, `emails/__init__.py` | edit (U1b) | `send_guna_check_ceiling_email`, exported beside line 44. |
-| `student_email_catalogue.py`, `admin_email_catalogue.py` | edit (U1b) | The new sender in `NOT_STUDENT_SENDERS` (line 169) and `NOT_ADMIN_SENDERS` (line 67), or `test_admin_email_catalogue.py` fails. |
 | `gopal/banned_words.json` | edit (U1a) | The `check2` group. |
-| `management/commands/purge_gopal_serve.py` | edit (U1b) | Also purges `guna_check` rows with no addendum, and old `guna_cap_alert` rows. |
+| `management/commands/purge_gopal_serve.py` | edit (U1b) | Also purges `guna_check` rows with no addendum. |
 | `halatuju/ai_registry.py`, `tests/test_ai_registry.py` | edit (U4a: add `guna_check`; U5: remove `answer_relevance`) | U4a adds the `guna_check` entry and its pin test (section 6.7). U5 removes the `answer_relevance` entry (line 122) and its name from the Flash group tuple (line 158). |
 | `help_engine.py` | edit (U5) | Delete the relevance judge (lines 488-521; it shrinks) and its tests, once every card is live. |
 | `halatuju/settings/base.py` | edit (U5): **one deletion only** | Delete `CHECK2_ANSWER_RELEVANCE_ENABLED` (line 513 and its comment). Nothing is added (it is at its ledger cap); Guna settings are read as setting, else env, else default. |
@@ -417,7 +412,7 @@ Every build brief ends with: "Stop after your first compact. Commit your work. S
 |---|---|---|---|---|---|---|
 | U0 | charter + all cards (words only); owner questions | lead + one read-only helper | owner | none | none | medium (owner reading) |
 | U1a | package, loader, pins, words, banned words; coverage, anti-coaching and fills tests; the income and family card batches (draft) | Sonnet | fresh Sonnet | none | none (no student change) | medium (about 32 files: about 12 code, test and doc files, about 20 card files) |
-| U1b | models and migration, limits, cap emails and catalogues, purge, ask-cards route, name, log, `question_text`, profile bug + goldens | Opus | adversarial Opus | one profile run (owner yes; depends on question 11) | yes | medium to large (about 28 files) |
+| U1b | models and migration, hourly limit, purge, ask-cards route, name, log, `question_text`, profile bug + goldens | Opus | adversarial Opus | one profile run (owner yes; depends on question 11) | yes | medium to large (about 24 files) |
 | U1c | the remaining card batches (pathway and academic, system documents, officer), data only; `NOT_YET_CARDED` emptied | Sonnet | fresh Sonnet | none | none | medium (about 33 files, almost all card data) |
 | U2 | ask cards on the Action Centre (typed and confirm); old words cleaned; the fixed off-topic line for live cards | Sonnet | fresh Sonnet | none | yes | medium (about 20 files) |
 | U3 | upload requests in Guna's voice on Gopal's engine | Opus | adversarial Opus | none | yes | medium (about 17 files) |
@@ -433,7 +428,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 - **Goal:** owner-approved words before any build, and answers to section 16.
 - **Scope:** Appendix A (charter, both parts); every ask card in English, in batches: income (first), family, pathway and academic, system documents, the three officer cards. Appendix B has three drafts.
 - **Fills list (round 2, item 5):** U0 lists every gap in today's `actionCentre.item.*` text in `halatuju-web/src/messages/en.json` (for example the academic gaps and `{displayDomain}` at lines 2157-2169, `{described}` and `{size}` at line 2465, `{amount}` and `{income}` at line 2477, the pathway gaps at line 2505), each with its server source and its public word, and adds any gap missing from the section 5.2 table. Number and amount fills come from `params` on the server, never from the browser. The high-utility cards keep stating the amount (owner ruling, `check2_specs.py` line 61).
-- **Lead step (read-only helper, through the lead; counts only):** (a) the full code-to-card list from the five code sets; (b) per month over the last 3 months, the `UsageEvent` rows with `source='answer_relevance'` (today's judge tags its calls so, `help_engine.py` line 516): the number of calls and their input and output tokens; and the input and output tokens per `source` for every Gemini source (section 7.3, for the cap, question 4); (c) a baseline: how often an officer added an `officer_<n>` item after a student's typed answer, last 90 days (for U5); (d) if the owner leans to option (b) of question 11, the count of assigned unedited profiles.
+- **Lead step (read-only helper, through the lead; counts only):** (a) the full code-to-card list from the five code sets; (b) **done, 16 Dec 2026:** the `answer_relevance` count for November 2026: 1,039 calls, 215,226 input and 175,102 output tokens, for 1,109 typed answers (section 7.3; today's judge tags its calls so, `help_engine.py` line 516); (c) a baseline: how often an officer added an `officer_<n>` item after a student's typed answer, last 90 days (for U5); (d) if the owner leans to option (b) of question 11, the count of assigned unedited profiles.
 - **Acceptance:** the owner approves each batch, as with the STR table of 10 Dec. Malay and Tamil are written after approval, the Tamil by hand.
 - **Complexity:** medium (many cards, short words).
 - **Risk:** checklist labels or "why" lines that coach. Mitigation: the adversarial review reads every label against section 4, and the word test (section 5.6).
@@ -462,18 +457,18 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 
 - **Goal:** Guna has its own name, log, limits and tables, a read-only ask-cards route, and the profile writer never reads a raw code. Students see no change: every card stays off (`GUNA_V2_CARDS` empty).
 - **Starts only after** U1a is merged and the owner answers question 11 (the profile prompt version).
-- **Scope (about 28 files):**
-  - NEW: `guna/serve.py`, `guna/limits.py`, `models/guna.py` (`GunaCheck`, `GunaAddendum`, `GunaCapAlert`), one migration, `views/guna.py` and `serializers/guna.py` (the read-only ask-cards route).
-  - Edit: `guna/cards.py` (add `question_text`, section 9), `urls.py` (the ask-cards route line), `models/__init__.py`, `branding.py` (`check2_persona_name`), `test_branding_guard.py` allowance if needed, `views/common.py`, `profile_inputs.py`, `gap_engine.py`, `emails/ops_alerts.py`, `emails/__init__.py`, `student_email_catalogue.py` (`NOT_STUDENT_SENDERS`), `admin_email_catalogue.py` (`NOT_ADMIN_SENDERS`), `management/commands/purge_gopal_serve.py`; `profile_engine.PROMPT_VERSION` only if the owner picks (b) in question 11.
+- **Scope (about 24 files):**
+  - NEW: `guna/serve.py`, `guna/limits.py`, `models/guna.py` (`GunaCheck`, `GunaAddendum`), one migration, `views/guna.py` and `serializers/guna.py` (the read-only ask-cards route).
+  - Edit: `guna/cards.py` (add `question_text`, section 9), `urls.py` (the ask-cards route line), `models/__init__.py`, `branding.py` (`check2_persona_name`), `test_branding_guard.py` allowance if needed, `views/common.py`, `profile_inputs.py`, `gap_engine.py`, `management/commands/purge_gopal_serve.py`; `profile_engine.PROMPT_VERSION` only if the owner picks (b) in question 11.
   - Tests (NEW): `test_guna_cards_route.py`, `test_guna_profile_question.py`, `test_guna_limits.py`, `test_guna_check_model.py`.
   - Lead step: refresh `test_a36_profile_goldens.py`. Line 51 names `_render_qa` in a list of names (not an import); the goldens move because the fixture item `q_offer` (about line 149) has an empty prompt (section 9).
-  - Docs: `halatuju_api/CLAUDE.md` (env vars `GUNA_V2_CARDS`, `GUNA_MONTHLY_RM_CAP`, `GUNA_RM_PER_CHECK`, `GUNA_CHECKS_PER_HOUR`), `CHANGELOG.md`, TD-1173 closed with evidence (`docs/technical-debt.md`).
+  - Docs: `halatuju_api/CLAUDE.md` (env vars `GUNA_V2_CARDS`, `GUNA_CHECKS_PER_HOUR`), `CHANGELOG.md`, TD-1173 closed with evidence (`docs/technical-debt.md`).
   - **Not in scope:** card JSON files (U1a, U1c), `help_engine.py`, `views/resolution.py`, any web file, `settings/base.py`, lead-owned files.
 - **Acceptance (tests):**
   1. The served title for each code equals `query_item_titles.TITLES` for that code (family codes differ per member).
   2. Profile: section 9 test; `_render_qa` and `_answered_summary` never output a raw code; a card that is not live gives the title, not its question.
-  3. `GunaCheck` has no free-text field; unique on `item_id` + `answer_resolved_at`; `GunaCapAlert` unique on `month` + `level`; the purge removes check rows over 180 days with no addendum, and only those, and cap-alert rows over 13 months.
-  4. Limits: setting, else env, else default; "cap email once a month per level": the 80% and the 100% email each go once per Malaysian calendar month, however many checks reach the level (the `GunaCapAlert` row); a pre-created row makes `get_or_create` lose and sends nothing; the email goes on commit; 100% also logs `AUDIT guna_check_capped`; the new sender is in both email catalogues and exported from `emails/__init__.py` (`test_admin_email_catalogue.py` passes).
+  3. `GunaCheck` has no free-text field; unique on `item_id` + `answer_resolved_at`; the purge removes check rows over 180 days with no addendum.
+  4. Limits: `GUNA_CHECKS_PER_HOUR` is read as setting, else env, else default; the hourly backstop gives outcome `limited` and no AI call, and counts only the outcomes that made an AI call.
   5. Visibility parity (section 5.3): one case per filter rule, including "not yet submitted (`profile_completed_at` is None) gives an empty list" and "a hidden resolved item is never served"; after a sync, the ask-cards route's item ids equal the list view's `open` ids for the same fixture.
   6. `_log_coach_serve` lines carry `coach=gopal` or `coach=guna`; no answer text.
   7. Marker test (section 5.3): no `hint`, `speakable: false` label or code name in the served block.
@@ -481,7 +476,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
   9. Gates: `pytest -n auto`, `manage.py check`, `makemigrations --check` (through `test_queue.py`).
 - **Paid test:** one profile run on a test application, with the owner's yes at the time.
 - **Owner phone check:** on a test application with one answered system item (for example `household_roster_undercount`), the reviewer's profile shows the question in words, not a code.
-- **Complexity:** medium to large (about 28 files).
+- **Complexity:** medium to large (about 24 files).
 - **Risk:** the profile writer reads a longer question than before; the profile changes slightly. Mitigation: the owner reads one profile before and after.
 
 ### U1c: the remaining card batches (Sonnet; data only)
@@ -528,8 +523,8 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
   1. Contract (section 6.3): no marker reaches the prompt; the browser `question` is ignored (also by the old judge); another student's item gives 404 and no call; a decline makes no call.
   2. IC masking: 12 digits run together, or split 6, 2, 4 by dashes or by spaces, in an answer or an officer prompt, reach the prompt as `[IC]` (one test per form).
   3. Injection: the answer is a JSON string field; an answer with a fake fence and "ignore your rules" is one escaped string; a reply with free text, extra keys or a made-up id gives no message and outcome `bad_reply`.
-  4. Save first: the item is resolved and `resolution_text` saved **before** the AI call, and no transaction is open during the call; AI error, time-out, over the cap, flag off and card not live each leave the item exactly as today's resolve does. The reply is today's `ResolutionItemSerializer` data plus a `guna` field (`null` when there is no message); it holds no check id.
-  5. Race and one per answer (`test_guna_check_race.py`, simulated on SQLite, section 7.2): a second Send after the first has committed gets the 404 refusal, with no second resolve, `student_answered` notice, row or AI call; a pre-created `GunaCheck` row forces the `IntegrityError` on the claim, and no AI call or message follows; a second check of the same answer makes no AI call; after a reopen and a new answer, one new check is allowed; a row left `pending` shows no message and counts towards the cap; the month is counted from the claim time.
+  4. Save first: the item is resolved and `resolution_text` saved **before** the AI call, and no transaction is open during the call; AI error, time-out, hourly backstop, flag off and card not live each leave the item exactly as today's resolve does. The reply is today's `ResolutionItemSerializer` data plus a `guna` field (`null` when there is no message); it holds no check id.
+  5. Race and one per answer (`test_guna_check_race.py`, simulated on SQLite, section 7.2): a second Send after the first has committed gets the 404 refusal, with no second resolve, `student_answered` notice, row or AI call; a pre-created `GunaCheck` row forces the `IntegrityError` on the claim, and no AI call or message follows; a second check of the same answer makes no AI call; after a reopen and a new answer, one new check is allowed; a row left `pending` shows no message and counts towards the hourly backstop; the month is counted from the claim time.
   6. Old judge kept for cards not live: such an item runs the judge exactly as today, with the server question; a live card's item never calls the judge.
   7. The one rule (`may_nudge`, section 7.2): one test per condition (not the newest check, outcome not `nudged`, `closed_at` set, an addendum already given, item open, `resolved_by` not `student`, the hash differs, a locked status, another student's item, card not live, flag off); the ask-cards, addendum and "That's all" routes agree on each case.
   8. Addendum: one per answer; 2,000 characters at most; never checked; re-arms `staff_notifications.student_answered` for that item; refused (`addendum_closed`) whenever `may_nudge` is false; read by the profile and gap renderers and shown in `detail_blocks` only while current; **never read by `payslip_claim` or `pension_claim`**.
@@ -541,7 +536,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
   14. No `GunaCheck` row holds answer text; `added_chars` is a number.
   15. Gates.
 - **Build model:** Opus (a paid call; a lock on every typed answer; answers feed income asks). **Review:** adversarial Opus, which also reads the lock code, since SQLite cannot test it.
-- **Paid test:** about 20 checks on made-up answers in en, ms and ta (complete, partial, off-topic, an injection attempt), with the owner's yes at the time. It also measures the real cost per check, which sets `GUNA_RM_PER_CHECK`.
+- **Paid test:** about 20 checks on made-up answers in en, ms and ta (complete, partial, off-topic, an injection attempt), with the owner's yes at the time. It also records the real input and output tokens per check in `halatuju_api/CLAUDE.md`, for the record.
 - **Owner phone check:** with the flag still off, a typed answer on a test account saves and resolves exactly as today, and a one-tap confirm still works.
 - **Complexity:** medium to large (about 24 files).
 - **Risk:** the AI marks a complete answer as missing items. Mitigation: the answer is already saved; the hint lines say "a rough figure counts"; U5 watches how often students add more.
@@ -570,7 +565,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 ### U5: measurement and clean-up (Sonnet)
 
 - **Goal:** know whether Guna helps, by card, and clear the old words.
-- **Scope:** `management/commands/guna_report.py` (NEW, counts only): per card and language, checks, nudges, addenda added, AI errors, capped, cost against the monthly cap; the most-missed checklist ids; the officer follow-up rate after a Guna-carded answer, against the U0 baseline. The lead reads it monthly with the owner.
+- **Scope:** `management/commands/guna_report.py` (NEW, counts only): per card and language, checks, nudges, addenda added, AI errors, tokens and estimated cost per month; the most-missed checklist ids; the officer follow-up rate after a Guna-carded answer, against the U0 baseline. The lead reads it monthly with the owner.
 - **Clean-up, once every card is live** (round 2, item 7; section 6.7):
   - delete the old `actionCentre.item.<code>.desc` keys (no reader left; a grep plus the i18n gate);
   - delete `help_engine.judge_answer_relevance`, `_build_relevance_prompt` and `_RELEVANCE_SCHEMA` (`help_engine.py` lines 488-521) and their tests (`test_resolution.py` lines 775-794 and the judge patches in `test_resolution_race.py`);
@@ -602,7 +597,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 2. **"Why we ask" reveals the means test** (for example "we divide income by the people at home" invites a larger household). Mitigation: section 4 rule; the `why` lines are read against it in U0 and the U1a and U1c reviews.
 3. **Nudges annoy or pressure.** Mitigation: the answer is already saved; once per answer; "That's all" always there; U5 watches how often students add more.
 4. **Upload help gap in the transition.** If U3 ships before Gopal G3, slots not yet live on Gopal 2.0 lose today's free AI coach text inside the Action Centre (they keep the card words and sample). Question 12 (recommended: wait for G3). The Documents page is unchanged either way.
-5. **Cost.** The monthly cap in ringgit is the worst case (recommended RM2 a month, question 4; RM1 is the floor if the U0 counts show the RM10 budget is tight). The cost per check starts cautious-high (`GUNA_RM_PER_CHECK` RM0.01) and is set from the U4a paid test; the 80% and 100% emails each go once a month.
+5. **Cost.** Guna has no cap of its own (owner, question 4). Cost grows with typed answers: about RM2 to RM4 a month at November 2026 volume (section 7.3). The Gemini monthly spend cap set at Google is the guard; an error from it is `ai_error` and the answer still saves. The hourly backstop (`GUNA_CHECKS_PER_HOUR`) guards loops. The U4a paid test records real tokens per check.
 6. **Injection.** Ids-only schema, JSON-encoded data, server-side question, id check. The worst case is a wrong list of missing items, and the answer is already saved.
 7. **Profile change in U1b and U4a.** The profile writer reads question words and addenda instead of codes; profiles may read differently. Question 11 decides whether old drafts are re-drafted. The owner reads one before and after.
 8. **The claims flip on fuller answers.** C1 fixes it; the two income cards wait for C1, and their payslip, EPF and pension items carry `nudge: false` until then.
@@ -639,6 +634,8 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 
 ## 16. Owner questions (U0), each with a recommendation
 
+Answered by the owner, 16 Dec 2026: all as recommended, except question 4 (no Guna cap).
+
 Each question has at most two options, the recommended one first.
 
 
@@ -649,9 +646,7 @@ Each question has at most two options, the recommended one first.
 3. **A notice when an answer seems to disagree with My Story.**
    - **(a) Recommended:** not in v1. A notice could coach a student to bring a false story into line.
    - (b) A neutral notice ("Please check this matches what you wrote before").
-4. **A monthly cap on answer checks, in ringgit** (`GUNA_MONTHLY_RM_CAP`).
-   - **(a) Recommended:** **RM2 a month.** It fits the RM10 a month GCP budget beside today's spend and Gopal's expected looks (section 7.3). At the cautious RM0.01 a check it is 200 checks a month; at our guess of RM0.003, about 660. One email at 80% and one at 100%, each once a month. If the U0 counts show RM10 is tight, the lead lowers it before you answer (RM1 is the floor worth having).
-   - (b) RM1 a month from the start (about 100 checks at RM0.01).
+4. **A Guna cap of its own.** Owner, 16 Dec 2026: none. The Gemini monthly spend cap already guards all AI spend; the hourly backstop guards loops.
 5. **The answer check on officer asks, with the generic checklist.**
    - **(a) Recommended:** yes.
    - (b) No: typed system asks only.
@@ -838,3 +833,5 @@ The round 1 draft also asked whether the income is steady. It is dropped: a "not
 | 11 | Route parity gaps | The `profile_completed_at` gate; the U4a edit to the parity test; `item_student_visible` on resolved items too (section 5.3). |
 | 12 | DOC_SPECS breakdown missed 6 codes | All listed (sections 5.4, 15). |
 | 13 | Loose ends | `_lang_value` wording; `urls.py` and the admin TS type in U4 scope; the U4a `guna` block shape; rollback for a live nudge; the phone check flips `GUNA_V2_CARDS` for all students (sections 5.3, 5.7, 10, 15). |
+
+**Owner answers, 16 Dec 2026.** The owner answered all questions as recommended, except question 4: Guna gets no monthly cap of its own (the Gemini monthly spend cap set at Google is the guard). The cap parts were removed: `GUNA_MONTHLY_RM_CAP`, `GUNA_RM_PER_CHECK`, `GunaCapAlert`, the 80% and 100% emails and their catalogue edits, the `capped` outcome, the cap tests, and section 7.3 (rewritten as a cost section). The hourly backstop (`GUNA_CHECKS_PER_HOUR`, outcome `limited`) stays as a loop guard. Earlier review-log rows above are left as they were and still name the removed cap parts.
