@@ -12,7 +12,7 @@ it adds up to the N printed on the ask, so a later change to the count rule hide
 of showing a wrong one (``tests/test_td1054_household_counted.py`` pins the two together).
 """
 from .family import siblings_at_home
-from .income_engine.household import _NOT_IN_HOUSEHOLD
+from .income_engine.household import _NOT_IN_HOUSEHOLD, _described_household_count
 from .income_engine.occupation import _member_occupation
 
 #: The ``other_family_members`` roles the card names; any other role reads 'other'.
@@ -42,15 +42,20 @@ def counted_people(application):
 
 
 def counted_for_ask(item):
-    """The ``counted`` list served on a ``household_size_confirm`` ask, or None. None for any other
-    code, an ask with no whole ``described`` number, a family list that cannot be read, or a list
+    """The ``counted`` list served on a household ask, or None. ``household_size_confirm`` (TD-1054):
+    None for an ask with no whole ``described`` number, a family list that cannot be read, or a list
     that does not add up to the ask's ``described`` (the numbers moved since: the card then shows
-    its numbers alone, as before)."""
-    if item.code != 'household_size_confirm':
+    its numbers alone, as before). ``household_roster_undercount`` (TD-1310, "Who else lives in your
+    household?"): that ask carries no params, so the list is checked against today's described count
+    instead. None for any other code."""
+    if item.code not in ('household_size_confirm', 'household_roster_undercount'):
         return None
-    params = item.params if isinstance(item.params, dict) else {}
     try:
-        described = int(params.get('described'))
+        if item.code == 'household_roster_undercount':
+            described = _described_household_count(item.application)
+        else:
+            params = item.params if isinstance(item.params, dict) else {}
+            described = int(params.get('described'))
         people = counted_people(item.application)
     except (AttributeError, TypeError, ValueError):
         return None

@@ -857,7 +857,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
-- **TD-1310** - The "Who else lives in your household?" ask could show who is already counted, like the household size ask - low
+- ~~**TD-1310** - The "Who else lives in your household?" ask could show who is already counted, like the household size ask - low~~ **Closed per the body (index refreshed 2026-12-17).**
 - **TD-1330** - A working brother in the earner list who is also counted in the "finished, still at home" steppers is counted twice in the household count (bug) - Low
 
 ### Clusters worth doing as one job
@@ -13054,9 +13054,11 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 **Raised 2026-12-16, from the batch 34 review; not fixed.** In `services/intake.py` (about lines 108-109), when both a round code and a `programme_code` are sent, the round code wins with no check that the round belongs to that programme. **Fix idea:** refuse a mismatch with 400, or ignore `programme_code` when a round code is given and say so; the lead chooses. *(A - S)*
 
-### [TD-1310] The "Who else lives in your household?" ask could show who is already counted, like the household size ask - Low
+### [TD-1310] The "Who else lives in your household?" ask could show who is already counted, like the household size ask - Low - FIXED 2026-12-17 (batch 57)
 
 **Raised 2026-12-17, batch 51 (TD-1054 part 2); not fixed.** TD-1054 serves `counted` (who the household size ask counted, by role only) on the `household_size_confirm` ask. The "Who else lives in your household?" ask shows no such list, so the student cannot see who is already on file before she adds someone. **Fix idea:** serve the same `household_counted.counted_people` list on that ask too (display only, roles only), and show it on its card. Changes no count, verdict, band or money. *(A - S)*
+
+**FIXED 2026-12-17 (batch 57, branch td/batch-57, not live).** `household_counted.counted_for_ask` now also serves `counted` on `household_roster_undercount` (that ask carries no params, so the list is checked against today's `_described_household_count`, unchanged). The existing `counted` field and the web line (student card and staff Outstanding panel) already show it for any ask that carries it: no new field, no screen code change. Tests: `test_td1054_household_counted.py` (2 added).
 
 ### [TD-1330] A working brother counted twice in the household count (bug) - Low
 

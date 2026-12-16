@@ -85,6 +85,17 @@ class TestCountedPeople(TestCase):
         app = self._app('f')
         self.assertIsNone(counted_for_ask(self._ask(app, params={'described': 6, 'size': 2})))
 
+    def test_served_on_the_who_else_ask_with_no_params(self):
+        """TD-1310: 'Who else lives in your household?' carries no params, so the list is checked
+        against today's described count."""
+        app = self._app('h')   # 1 + 2 parents + 2 siblings = 5
+        got = counted_for_ask(self._ask(app, code='household_roster_undercount', params={}))
+        self.assertEqual(sum(p['n'] for p in got), 5)
+        self.assertEqual(got[0], {'who': 'you', 'n': 1})
+
+    def test_who_else_ask_serves_none_for_an_unreadable_family(self):
+        self.assertIsNone(counted_for_ask(ResolutionItem(code='household_roster_undercount', params={})))
+
     def test_hidden_on_other_codes_and_bad_params(self):
         app = self._app('g')
         self.assertIsNone(counted_for_ask(self._ask(app, code='pathway_confirm')))
