@@ -489,8 +489,9 @@ class TestAnthropicPlanLineByPlace(SimpleTestCase):
                           ('Invoice', 'Sales tax (SST 8%)', Decimal('16.00'))])
 
     def test_a_28th_window_is_filed_under_the_month_with_most_of_its_days(self):
-        """Owner, 29 Oct 2026 (ZOX36MBZ 0013): 28 Nov to 28 Dec is December's, as the ledger
-        already holds it; filing by the start month would add the same bill to November too."""
+        """Owner, 29 Oct 2026 (ZOX36MBZ 0013, 28 Oct to 28 Nov): a 28th-to-28th bill is the month
+        that holds most of its days, so 0013 is November's, as the ledger holds it; filing by the
+        start month put it in October. The 28 Nov to 28 Dec bill is December's by the same rule."""
         self.assertEqual(ip.parse_text(ANTHROPIC_ULTRA).period_month, '2026-12')
         oct_bill = ANTHROPIC_ULTRA.replace('Nov 28\x00Dec 28, 2026', 'Oct 28 Nov 28, 2026')
         self.assertEqual(ip.parse_text(oct_bill).period_month, '2026-11')
@@ -518,6 +519,40 @@ class TestAnthropicPlanLineByPlace(SimpleTestCase):
         """With no plan line, the line above the window is the table heading: refuse, loudly."""
         with self.assertRaises(ip.InvoiceParseError):
             ip.parse_text(ANTHROPIC_ULTRA.replace('Claude Ultra\n', ''))
+
+
+#: Bill 0013 in the shape of the 0011 fixture: "Max plan - 20x", 28 Oct to 28 Nov 2026. The real
+#: 0013 text is not in the repo; only the plan, the window and the figures differ from 0011.
+ANTHROPIC_0013 = (ANTHROPIC_SEP.replace('ZOX36MBZ 0011', 'ZOX36MBZ 0013')
+                  .replace('Max plan - 5x', 'Max plan - 20x')
+                  .replace('Sep 3 Oct 3, 2026', 'Oct 28 Nov 28, 2026')
+                  .replace('$100.00', '$200.00').replace('$8.00', '$16.00')
+                  .replace('$108.00', '$216.00'))
+
+
+def _ledger_keys(text):
+    """The (period_month, source, service, sku) keys `import_invoices` writes for one bill."""
+    inv = ip.parse_text(text)
+    return [(inv.period_month, inv.source, ln.service, ln.sku) for ln in inv.lines]
+
+
+class TestAnthropicLedgerKeys(SimpleTestCase):
+    """Batch 32 (lead's live check, 2026-12-16): the parser gives exactly the keys the live ledger
+    holds for bills 0013 and 0014, so a re-import meets the rows already there, never a second
+    copy in another month. 0014 here is the made-up Ultra fixture (the real text is not in the
+    repo); its key strings are what the live rows hold."""
+
+    def test_bill_0013_gives_the_two_november_keys(self):
+        self.assertEqual(_ledger_keys(ANTHROPIC_0013), [
+            ('2026-11', 'anthropic', 'Anthropic', 'Max plan - 20x'),
+            ('2026-11', 'anthropic', 'Invoice', 'Sales tax (SST 8%)'),
+        ])
+
+    def test_bill_0014_gives_the_two_december_keys(self):
+        self.assertEqual(_ledger_keys(ANTHROPIC_ULTRA), [
+            ('2026-12', 'anthropic', 'Anthropic', 'Claude Ultra'),
+            ('2026-12', 'anthropic', 'Invoice', 'Sales tax (SST 8%)'),
+        ])
 
 
 class TestNormalisation(SimpleTestCase):

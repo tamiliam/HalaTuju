@@ -345,10 +345,12 @@ def _an_period_month(start_mon, start_day, start_year, end_mon, end_day, end_yea
     Owner ruling, 29 Oct 2026 (ZOX36MBZ 0013): a bill whose window starts on the 28th (28 Oct to
     28 Nov) belongs to the month that holds most of its days, November. The window runs from the
     start day up to the day before the end day (the end day is the next bill's start). A 3rd-to-
-    3rd window still files under the month it starts in, as before; an even split does too. A
-    window longer than two calendar months (an annual plan) keeps the old rule: the start month.
-    The printed year belongs to the end date; with no start year printed, a start month later in
-    the year than the end month is in the year before."""
+    3rd window still files under the month it starts in, as before; an even split does too. Any
+    other window whose last day is not in the next calendar month (longer than that) also files
+    under the start month. The printed year belongs to the end date; with no start year printed,
+    a start month later in the year than the end month is in the year before, and a start month
+    equal to it is in the same year. So an annual window printed without a start year (Jan 5 to
+    Jan 5, 2027) does not run forward and REFUSES; no such bill has been seen."""
     s_mon, e_mon = MONTHS[start_mon[:3].lower()], MONTHS[end_mon[:3].lower()]
     e_year = int(end_year)
     s_year = int(start_year) if start_year else (e_year - 1 if s_mon > e_mon else e_year)

@@ -1,8 +1,11 @@
 """
 Django Admin configuration for courses app.
 """
+import re
+
 from django import forms
 from django.contrib import admin
+from django.utils import timezone
 
 from . import student_delete_guard
 from .models import (
@@ -67,24 +70,40 @@ class CourseInstitutionAdmin(admin.ModelAdmin):
     search_fields = ['course__course_id', 'institution__institution_name']
 
 
+#: An IC as staff may type it: twelve digits, with or without the two dashes.
+_ADMIN_IC_SHAPE = re.compile(r'^(\d{6})-?(\d{2})-?(\d{4})$')
+
+
 class StudentProfileAdminForm(forms.ModelForm):
-    """TD-1101: a staff edit of the IC number meets the same check as the student's own form
-    (`profile_claim.validate_nric`: the format, a real date, the age rule in `ic_age.py` and the
-    place code). Only a CHANGED number is checked, so staff can still edit the other fields of a
-    student who has since turned 26, and an empty number stays allowed, as the model allows it."""
+    """TD-1101: a staff edit of the IC number must be a well-formed IC with a real birth date.
+
+    Staff must never lose the ability to save a valid IC, so this is NOT the student's own check
+    (`profile_claim.validate_nric`): the student age window in `ic_age.py` is not applied (a
+    student who has turned 26 keeps a valid number). A number typed without dashes is saved in
+    the stored form, YYMMDD-PB-NNNN, the form `validate_nric` asks of the student side. An
+    unchanged value is not checked again (so an old odd value, or an already blank one, still
+    lets staff save the other fields); a number may not be changed to blank here."""
 
     class Meta:
         model = StudentProfile
         fields = '__all__'
 
     def clean_nric(self):
-        from .profile_claim import validate_nric
-        nric = (self.cleaned_data.get('nric') or '').strip()
-        if not nric or (self.instance.pk and nric == (self.instance.nric or '')):
+        from .ic_age import birth_date
+        typed = (self.cleaned_data.get('nric') or '').strip()
+        before = (self.instance.nric or '') if self.instance.pk else ''
+        if typed == before:
+            return before
+        if not typed:
+            raise forms.ValidationError('An IC number cannot be cleared here')
+        shape = _ADMIN_IC_SHAPE.match(typed)
+        if not shape:
+            raise forms.ValidationError('Invalid NRIC format')
+        nric = '-'.join(shape.groups())
+        if nric == before:
             return nric
-        refusal = validate_nric(nric)
-        if refusal:
-            raise forms.ValidationError(refusal)
+        if birth_date(shape.group(1), timezone.localdate()) is None:
+            raise forms.ValidationError('Invalid NRIC: date portion is not valid')
         return nric
 
 

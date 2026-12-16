@@ -287,6 +287,55 @@ class TestNoBlankFigureThroughTheDoor(TestCase):
             _run('--apply')
 
 
+class TestTheDoorLeavesAnOwnerFiledAnthropicRowAlone(TestCase):
+    """Batch 32 (lead's live check, 2026-12-16): the live Anthropic rows carry an owner's note and
+    period, and the December rows hold no ringgit figure until the closing-rate step. An import of
+    the same bill through the door (the real parser, with a rate on offer) must leave such a row
+    byte-equal and add no second row. Made-up rows; no network."""
+
+    def _existing(self, period, sku, amount, ref):
+        return PlatformCost.objects.create(
+            period_month=period, source='anthropic', service='Anthropic', sku=sku,
+            currency='USD', amount_original=Decimal(amount), fx_rate=None, amount_myr=None,
+            attributable=False, provenance='extracted', invoice_ref=ref,
+            period_note='Owner override: filed under the month the owner chose (made up).',
+            note='Owner note kept by hand (made up).')
+
+    def _import(self, text):
+        with patch.dict(os.environ, FOLDER), \
+                patch.object(supplier_bills, 'drive_pdfs', return_value=[('bill.pdf', b'%PDF-fake')]), \
+                patch.object(invoice_parsers, 'pdf_text', return_value=text), \
+                patch.object(fx, 'to_myr', side_effect=_rate_ok), \
+                patch.object(import_invoices, '_server_date', return_value=date(2027, 1, 5)):
+            return _run('--drive', '--apply')
+
+    def _assert_left_alone(self, text, period, sku, amount, ref):
+        from django.forms.models import model_to_dict
+        row = self._existing(period, sku, amount, ref)
+        before = model_to_dict(row)
+        stamp = row.updated_at
+        out = self._import(text)
+        self.assertNotIn('  ! ', out)
+        row.refresh_from_db()
+        self.assertEqual(model_to_dict(row), before)
+        self.assertEqual(row.updated_at, stamp)
+        self.assertEqual(PlatformCost.objects.filter(source='anthropic', sku=sku).count(), 1)
+        self.assertIsNone(row.amount_myr)
+        self.assertIsNone(row.fx_rate)
+
+    def test_bill_0014_meets_its_december_row_and_leaves_it_alone(self):
+        from apps.scholarship.tests.test_invoice_parsers import ANTHROPIC_ULTRA
+        self._assert_left_alone(ANTHROPIC_ULTRA, '2026-12', 'Claude Ultra', '200.00',
+                                'TESTXX99 0001')
+
+    def test_bill_0013_meets_its_november_row_and_leaves_it_alone(self):
+        """Before TD-1109 the parser filed 0013 under October, so this import added a second copy
+        of the bill there instead of meeting the November row."""
+        from apps.scholarship.tests.test_invoice_parsers import ANTHROPIC_0013
+        self._assert_left_alone(ANTHROPIC_0013, '2026-11', 'Max plan - 20x', '200.00',
+                                'ZOX36MBZ 0013')
+
+
 class TestTheDirPathIsUnchanged(TestCase):
     def test_dir_still_corrects_an_existing_line(self):
         with tempfile.TemporaryDirectory() as d:
