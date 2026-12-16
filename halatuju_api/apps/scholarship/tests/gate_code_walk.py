@@ -90,7 +90,8 @@ class _Function:
                         return getattr(home, alias.name)
             if hasattr(self.module, expr.id):
                 return getattr(self.module, expr.id)
-        self.refuse(expr, 'a name it cannot find')
+        self.refuse(expr, 'a name it cannot find: it is passed to a call the walk cannot follow, '
+                         'or it is not a name of this module')
 
 
 class _Walk:
@@ -235,7 +236,8 @@ class _Walk:
                 p = f.parent[n]
                 if not (single and (isinstance(p, ast.Subscript) and isinstance(p.ctx, ast.Load)
                                     or isinstance(p, ast.Attribute) and p.attr == 'get')):
-                    f.refuse(p, f'the constant `{ast.unparse(e)}` may be changed here')
+                    f.refuse(p, f'the constant `{ast.unparse(e)}` is used here in a way the walk cannot rule out a change '
+                             '(for a copy, use `dict(...)` or `list(...)` once, in one place)')
 
     def local(self, f, name, path):
         """A local name: every value it is given, then everything added to it."""
@@ -259,6 +261,9 @@ class _Walk:
                 self.expr(f, p.context_expr, path)
             elif isinstance(p, (ast.For, ast.comprehension)) and not path:
                 self.expr(f, p.iter)
+            elif isinstance(p, (ast.For, ast.comprehension)):
+                f.refuse(n, f'`{name}` is also a loop or comprehension variable here; rename the loop variable '
+                            'and the walk can read it')
             else:
                 f.refuse(n, 'a name given its value in a way it does not know')
         self.added(f, name, path)

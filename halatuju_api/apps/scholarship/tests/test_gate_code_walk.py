@@ -273,3 +273,34 @@ def test_it_stops_at_a_line_it_cannot_read(func):
 def test_it_stops_at_a_helper_that_hands_the_list_back():
     with pytest.raises(GateWalkError, match='_bad_handed_back'):
         returned_codes(_made_up_uses_handed_back)
+
+
+def _bad_unknown_name_in_a_join(app):
+    codes = ['made_up_one']
+    print('%s', ', '.join(codes), undefined_made_up_name)
+    return codes
+
+
+def _bad_comprehension_variable_with_a_local_name(app):
+    codes = {'key': 'made_up_one'}
+    app.names = [codes for codes in ('made_up_two',)]
+    return codes['key']
+
+
+def _bad_constant_copy_twice(app):
+    first = dict(_SHARED_DICT)
+    second = dict(_SHARED_DICT)
+    return first or second
+
+
+_SHARED_DICT = {'a': 'made_up_one'}
+
+
+def test_td1111_the_refusals_say_what_is_wrong_and_what_fixes_it():
+    """TD-1111: the three messages name the cause; the comprehension one says a rename fixes it."""
+    with pytest.raises(GateWalkError, match='passed to a call the walk cannot follow'):
+        returned_codes(_bad_unknown_name_in_a_join)
+    with pytest.raises(GateWalkError, match='rename the loop variable'):
+        returned_codes(_bad_comprehension_variable_with_a_local_name)
+    with pytest.raises(GateWalkError, match='cannot rule out a change'):
+        returned_codes(_bad_constant_copy_twice)

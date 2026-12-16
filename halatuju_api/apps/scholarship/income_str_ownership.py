@@ -169,18 +169,6 @@ def str_ic_slots(sc, application) -> dict:
             'unreadable': [m for m in members if m in on_file]}
 
 
-#: TD-404 review: the gate's ask when the STR's recipient name is one romanised syllable from a household
-#: card (TAN AH KOW / TAN AH KAU — or brothers, TAN AH KAI) and the STR shows no IC number to settle it.
-STR_NEEDS_RECIPIENT_IC = 'str_needs_recipient_ic'
-
-
-def str_recipient_ic_needed(application) -> str:
-    """The member whose card the STR's recipient name is one romanised syllable from, when the STR shows
-    no IC number — '' otherwise. Neither a match nor a stranger: the card read fine, so the ask is for
-    the STR page that carries the recipient's IC number (never "upload a clearer photo")."""
-    return _near_miss_member(_latest_str_check(application))
-
-
 def _near_miss_member(sc) -> str:
     sc = sc or {}
     near = (sc.get('ic_read_members') or {}).get('near_miss') or []

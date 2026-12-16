@@ -22,6 +22,11 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
 
+### Batch 31 (2026-12-16, branch td/batch-31, not live)
+
+- refactor: TD-1042 part a (batch 31) deleted three dead income gate helpers: `member_approval_state` (income_declaration.py), `str_recipient_ic_needed` and `STR_NEEDS_RECIPIENT_IC` (income_str_ownership.py); the one test assert on the first is dropped. New `test_td1042a_dead_helpers_gone.py`. TD-1042 stays open (part b).
+- fix: TD-1111 (batch 31) the consent gate code walk's three refusal messages now say what is wrong and that a rename fixes the comprehension one. Test `test_td1111_the_refusals_say_what_is_wrong_and_what_fixes_it`.
+
 ### Batch 30 (2026-12-16, branch td/batch-30, not live)
 
 - fix: TD-1129 (batch 30) a pdfium op the output cap cannot size (a render with no pages) is refused at the top of `pdfium_run.ask`, before the memo and the budget: the failed-child answer (None), not a KeyError, and a good op in the same call is never remembered as None (batch 30 review). Tests `test_a_render_op_with_no_pages_is_refused_without_a_child`, `test_a_malformed_op_beside_a_good_one_leaves_the_good_answer_unremembered`.

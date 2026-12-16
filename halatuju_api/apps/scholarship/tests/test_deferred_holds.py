@@ -104,7 +104,7 @@ class AHoldEndsWhenTheSweepGivesUp(_Sync):
     def test_an_unchecked_slip_past_its_approval_re_read_goes_to_the_officer_not_the_family(self):
         """Lead ruling B (A2.8a review): when the one approval re-read is past its 72 hours the family is
         NOT asked again for what she sent; the officer's drawer reason says to check it by eye."""
-        from apps.scholarship.income_declaration import member_approval_state, missing_reason
+        from apps.scholarship.income_declaration import missing_reason
         app = self._two_earners()
         slip = _doc(app, 'salary_slip', _slip('informal', status='suspect', gross_income='RM400'), member='mother')
         self.assertIsNone(self._status(app, 'mother_income_proof_missing'))  # never re-read yet: held
@@ -118,7 +118,6 @@ class AHoldEndsWhenTheSweepGivesUp(_Sync):
         # The family side: no ordinary income ask; her gate still says "we are still checking" (the
         # blocker's 'unchecked' state), never "show their income".
         self.assertIsNone(self._status(app, 'mother_income_proof_missing'))
-        self.assertEqual(member_approval_state(app, 'mother'), 'unchecked')
         # The officer side: check it by eye.
         self.assertEqual(missing_reason(ApplicantDocument.objects.get(pk=slip.pk)), 'approval_unreadable')
 

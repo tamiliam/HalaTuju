@@ -12025,6 +12025,8 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-income-gate-second-layer-orphans.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** `salary_income_satisfied`, `income_established`, `member_approval_state`, `str_recipient_is_stranger`, `str_recipient_ic_needed` and their codes.
 
+    Part a done 2026-12-16 (batch 31, branch td/batch-31, not live): deleted `member_approval_state` (`income_declaration.py`, was about line 503; its one caller was the assert at `test_deferred_holds.py` line 121, dropped) and `str_recipient_ic_needed` with `STR_NEEDS_RECIPIENT_IC` (`income_str_ownership.py`, was lines 174-182; the string `str_needs_recipient_ic` is still used by Check 2 and left alone). Test: `test_td1042a_dead_helpers_gone.py`. Part b (`str_recipient_is_stranger`, `salary_income_satisfied`, `income_established` and the rest) is still open.
+
 ### [TD-1043] A stranger's IC beside the real parent's own payslip stays Probable - low
 
 (Was TD-NEW-stranger-ic-real-payslip-probable.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).**
@@ -12394,9 +12396,11 @@ Numbered 2026-12-15 (was TD-NEW-vircle-old-logs-ic-prefix).
 
 **Raised 15 Dec 2026 (TD-647 review, branch td/647; read, not changed).** `_normalise_reporting_date` in `apps/scholarship/vision/sanitize.py` (about line 48) turns a two-way date such as 03/04/2026 into "3 Apr 2026" before it is stored. Malaysian letters write the day first, so 3 Apr is the likely right reading. No ruling to change it. The recent-letter ask (TD-647) never guesses such a date on its own, but this stored form is already a day and month. **Fix:** none planned; decide only if a letter written month first turns up.
 
-### [TD-1111] The consent gate code walk refuses some harmless edits with a message nobody can act on - low
+### [TD-1111] The consent gate code walk refuses some harmless edits with a message nobody can act on - low - FIXED (2026-12-16)
 
 **Raised 15 Dec 2026 (TD-660 review; read, not changed).** The consent gate code walk (`apps/scholarship/tests/gate_code_walk.py`, TD-660) refuses some harmless edits with a message a developer cannot act on. (1) `logger.info('%s', ', '.join(blockers))` says "a name it cannot find" instead of "the list is passed to a call the walk cannot follow". (2) A comprehension variable in `consent_blockers` with the same name as a local there is refused without saying that a rename fixes it. (3) A second `dict(_NO_BLOCK)` copy is reported as "may be changed here". All are loud, never silent. **Fix:** reword the three messages when the walk is next touched.
+
+    Proof 2026-12-16 (batch 31): the three messages in `gate_code_walk.py` are reworded (a name passed to a call the walk cannot follow; a constant used in a way the walk cannot rule out a change; a loop or comprehension variable named like a local, with 'rename the loop variable'). Test `test_td1111_the_refusals_say_what_is_wrong_and_what_fixes_it` in `test_gate_code_walk.py`.
 
 ## Raised 15 Dec 2026 - TD-1053 follow-ups (TD-NEW names, no number taken)
 
