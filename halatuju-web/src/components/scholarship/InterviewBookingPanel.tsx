@@ -57,7 +57,10 @@ export default function InterviewBookingPanel({
         code === 'too_late' ? t('scholarship.application.interview.tooLateNote')
         : code === 'past_slot' ? t('scholarship.application.interview.slotPassed')
         : code === 'case_closed' ? t('documentsTab.interviewBooking.caseClosed')  // TD-532
+        : code === 'bad_slot' ? t('documentsTab.interviewBooking.badSlot')  // TD-1125
         : t('scholarship.application.interview.error'))
+      // TD-1125: the withdrawn time must leave the menu, so load the times again.
+      if (code === 'bad_slot') getInterview(applicationId, { token }).then(setSched).catch(() => {})
     } finally { setBusy(false) }
   }
 

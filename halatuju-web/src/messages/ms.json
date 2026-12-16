@@ -10852,7 +10852,8 @@
   "documentsTab": {
     "familyEmpty": "Kami tidak dapat menyimpan. Butiran keluarga anda tidak boleh dibiarkan kosong. Tambah sekurang-kurangnya seorang ibu bapa atau ahli keluarga.",
     "interviewBooking": {
-      "caseClosed": "Tempahan temu duga untuk permohonan ini telah ditutup. Sila semak e-mel anda untuk maklumat terkini."
+      "caseClosed": "Tempahan temu duga untuk permohonan ini telah ditutup. Sila semak e-mel anda untuk maklumat terkini.",
+      "badSlot": "Masa itu sudah tidak tersedia. Sila pilih masa lain."
     },
     "consentBlockersHeading": "Sebelum anda boleh memberi persetujuan, sila lengkapkan yang berikut:",
     "consentPartialMatchNote": "Tanda \"Sepadan sebahagian\" pada IC anda sendiri tidak menghalang anda memberi persetujuan. Hanya item di atas yang menghalang.",

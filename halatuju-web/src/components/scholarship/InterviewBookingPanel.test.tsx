@@ -8,7 +8,7 @@
  */
 import * as fs from 'fs'
 import * as path from 'path'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import en from '@/messages/en.json'
 import InterviewBookingPanel from './InterviewBookingPanel'
 
@@ -32,6 +32,7 @@ function refusal(code: string) {
 }
 
 beforeEach(() => {
+  mockGetInterview.mockClear()
   mockGetInterview.mockResolvedValue({
     enabled: true, status: '', start: null, meeting_url: '', meeting_provider: '',
     booked_slot_id: null, reschedule_cutoff_hours: 24, interview_duration_min: 30,
@@ -55,6 +56,15 @@ describe('a refused booking says why, in words', () => {
     expect(screen.queryByText(/case_closed/)).toBeNull()
   })
 
+  it('bad_slot shows the badSlot message and fetches the times again (TD-1125)', async () => {
+    mockBookSlot.mockRejectedValue(refusal('bad_slot'))
+    await bookTheSlot()
+    expect(await screen.findByText('documentsTab.interviewBooking.badSlot')).toBeTruthy()
+    expect(screen.queryByText(`${K}error`)).toBeNull()
+    expect(screen.queryByText(/bad_slot/)).toBeNull()
+    await waitFor(() => expect(mockGetInterview).toHaveBeenCalledTimes(2))
+  })
+
   it('an unknown code still falls back to the generic error', async () => {   // guard
     mockBookSlot.mockRejectedValue(refusal('something_else'))
     await bookTheSlot()
@@ -67,6 +77,8 @@ describe('a refused booking says why, in words', () => {
       scholarship: { application: { interview: Record<string, string> } }
     }
     const words = file.documentsTab.interviewBooking.caseClosed
+    expect(file.documentsTab.interviewBooking.badSlot).toMatch(/no longer available/i)
+    expect(file.scholarship.application.interview).not.toHaveProperty('badSlot')
     expect(words).toMatch(/closed/i)
     expect(words).not.toMatch(/case_closed/)
     // Zero growth on /scholarship/apply and /scholarship/application (their first load holds it).
