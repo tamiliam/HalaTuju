@@ -232,3 +232,76 @@ describe('an error never grants', () => {
     await waitFor(() => expect(page()).toBe('closed'))
   })
 })
+
+describe('round 3: the reviewer\'s guard tests, a first load that asks twice, the time limit', () => {
+  it('X1 a late yes for the last person after a new person was granted does not swap the role', async () => {
+    await signedInAsStaff()
+    let release: (v: unknown) => void = () => {}
+    ;(global.fetch as jest.Mock).mockImplementationOnce(() => new Promise((r) => { release = r }))
+    await renew('tok-1b')                                   // u1's answer held back
+    roleReplies = [{ status: 200, body: { is_admin: true, role: 'reviewer', admin_id: 2, admin_name: 'B' } }]
+    await act(async () => { authCb('SIGNED_IN', { access_token: 'tok-2', user: { id: 'u2' } }) })
+    await waitFor(() => expect(screen.getByTestId('role').textContent).toBe('reviewer'))
+    await act(async () => { release({ ok: true, status: 200, json: () => Promise.resolve(STAFF.body) }) })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByTestId('role').textContent).toBe('reviewer')
+  })
+
+  it('X2 an answer that lands after unmount starts no re-ask', async () => {
+    const view = await signedInAsStaff()
+    jest.useFakeTimers()
+    let release: (v: unknown) => void = () => {}
+    ;(global.fetch as jest.Mock).mockImplementationOnce(() => new Promise((_r, rej) => { release = rej }))
+    await renew('tok-1b')
+    view.unmount()
+    await act(async () => { release(new TypeError('Failed to fetch')) })
+    const before = roleCalls().length
+    await act(async () => { jest.advanceTimersByTime(120_000) })
+    expect(roleCalls().length).toBe(before)
+  })
+
+  it('X3 two blips at once keep one re-ask, and a sign-out stops every one', async () => {
+    await signedInAsStaff()
+    jest.useFakeTimers()
+    roleReplies = ['throw', 'throw']
+    await renew('tok-1b')
+    await renew('tok-1c')
+    await act(async () => { authCb('SIGNED_OUT', null) })
+    const before = roleCalls().length
+    await act(async () => { authCb('SIGNED_IN', { access_token: 'tok-1d', user: { id: 'u1' } }) })
+    roleReplies = [NOT_STAFF, NOT_STAFF, NOT_STAFF, NOT_STAFF]
+    await act(async () => { jest.advanceTimersByTime(120_000) })
+    expect(roleCalls().length).toBe(before + 1)              // only the sign-in check, no leaked re-ask
+  })
+
+  it('a first load that asks twice: a blip lands first, the later yes still opens the page', async () => {
+    let release: (v: unknown) => void = () => {}
+    let held = false
+    ;(global.fetch as jest.Mock).mockImplementation((url: string) => {
+      if (!String(url).endsWith('/admin/role/')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ photo_url: null }) })
+      }
+      if (!held) {                                          // the first check's answer is held back
+        held = true
+        return new Promise((r) => { release = r })
+      }
+      return answer(roleReplies.shift() ?? STAFF)
+    })
+    roleReplies = ['throw']
+    render(<AdminAuthProvider><Show /></AdminAuthProvider>)
+    await act(async () => { authCb('INITIAL_SESSION', U1) })
+    await waitFor(() => expect(roleCalls().length).toBe(2))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(page()).toBe('closed')                           // the blip landed first: nothing held, no access yet
+    await act(async () => { release({ ok: true, status: 200, json: () => Promise.resolve(STAFF.body) }) })
+    await waitFor(() => expect(page()).toBe('open'))
+    expect(screen.getByTestId('role').textContent).toBe('admin')
+  })
+
+  it('every role check carries a time limit (an abort signal)', async () => {
+    await signedInAsStaff()
+    const init = roleCalls().at(-1)?.[1] as RequestInit | undefined
+    expect(init?.signal).toBeDefined()
+    expect(init?.signal?.aborted).toBe(false)
+  })
+})

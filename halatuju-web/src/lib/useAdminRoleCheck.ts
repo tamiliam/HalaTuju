@@ -9,14 +9,24 @@
  *
  * On `unknown` (see `adminRoleAnswer`) the SAME user keeps the role they already hold and we ask again
  * (`ROLE_RETRY_MS`). After `ROLE_UNKNOWN_CAP_MS` without a clear answer the page closes as if denied and
- * the asking stops. A first check, another person or a session with no user id never keeps anything.
+ * the asking stops. A first check, another person or a session with no user id never keeps anything; their
+ * `unknown` closes the page WITHOUT moving `generation`, so a clear answer still on its way can decide.
+ * Each check gives up after `ROLE_FETCH_TIMEOUT_MS` (read as `unknown`).
  */
 import { useCallback, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import type { AdminRole } from '@/lib/adminAuthCore'
-import { readRoleAnswer, ROLE_RETRY_MS, ROLE_UNKNOWN_CAP_MS } from '@/lib/adminRoleAnswer'
+import {
+  readRoleAnswer, ROLE_FETCH_TIMEOUT_MS, ROLE_RETRY_MS, ROLE_UNKNOWN_CAP_MS,
+} from '@/lib/adminRoleAnswer'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+
+/** A role check that hangs gives up after ROLE_FETCH_TIMEOUT_MS and reads as `unknown` (the fetch throws). */
+function roleFetchSignal(): { signal?: AbortSignal } {
+  if (typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') return {}
+  return { signal: AbortSignal.timeout(ROLE_FETCH_TIMEOUT_MS) }
+}
 
 type Retry = { timer: ReturnType<typeof setTimeout> | null; tries: number; since: number | null }
 const NO_RETRY: Retry = { timer: null, tries: 0, since: null }
@@ -52,6 +62,7 @@ export function useAdminRoleCheck() {
     const gen = generation.current
     const answer = await readRoleAnswer(() => fetch(`${API_BASE}/api/v1/admin/role/`, {
       headers: { Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
+      ...roleFetchSignal(),
     }))
     const userId = s.user?.id ?? null
     // Dropped meanwhile, or an answer about somebody who is no longer the one signed in: ignore it.
@@ -62,7 +73,15 @@ export function useAdminRoleCheck() {
       setRole(answer.role)
       return
     }
-    if (answer.kind === 'unknown' && userId && heldFor.current === userId) {
+    if (answer.kind === 'unknown' && !(userId && heldFor.current === userId)) {
+      // Nothing held for this person: no access now, but no generation bump either, so a clear answer
+      // still on its way for this same person (a first load asks twice) can yet decide.
+      stopRetry()
+      heldFor.current = null
+      setRole(null)
+      return
+    }
+    if (answer.kind === 'unknown') {
       const r = retry.current
       const now = Date.now()
       if (r.since === null) r.since = now
@@ -79,6 +98,7 @@ export function useAdminRoleCheck() {
       }
       // No clear answer for ROLE_UNKNOWN_CAP_MS: close as if denied (falls through).
     }
+    // "denied", or the cap ran out: close, and nothing still on its way decides anything.
     dropRole()
   }, [stopRetry, dropRole])
   checkRoleRef.current = checkRole

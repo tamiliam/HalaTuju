@@ -30,6 +30,8 @@ it.each([
 
 it.each([
   ['the request threw (a network blip)', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ['the request timed out (AbortSignal.timeout)', () =>
+    Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))],
   ['a 503 (the first sign-in asks to retry)', reply(503, { code: 'sign_in_retry' })],
   ['a 500', reply(500, {})],
   ['a 502 from the proxy', reply(502)],

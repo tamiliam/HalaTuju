@@ -30,6 +30,9 @@ export const ROLE_RETRY_MS = [5_000, 15_000, 30_000, 60_000]
 /** After this long with no clear answer (counted from the first `unknown`), the page closes as denied. */
 export const ROLE_UNKNOWN_CAP_MS = 15 * 60 * 1000
 
+/** One role check that hangs this long is abandoned; the abort (a TimeoutError) reads as `unknown`. */
+export const ROLE_FETCH_TIMEOUT_MS = 15_000
+
 /** A status that says "we did not reach a decision", not "no". */
 function isTransientStatus(status: number): boolean {
   return status >= 500 || status === 408 || status === 429
