@@ -810,6 +810,9 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1174** - Old cases still leave a held pension out of income per person, and a no-employer EPF reads a retiree's income as RM0 - medium
 - **TD-1175** - On the sweep path, a database error after count_try_once leaves the card counted with no note - low
 - **TD-1176** - test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - low
+- **TD-1177** - EPF last month is the last table row, so a small separate row at the end makes epf_average_fits refuse a sound statement - low
+- **TD-1178** - One-month EPF double error: the AI reads months as 1 and copies a member-share total into the last month, and the figure is doubled - low
+- **TD-1179** - ai_read_refused is served in the student document data though no page shows it - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12491,6 +12494,18 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1176] test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - Low
 
 **Raised 2026-12-16; not fixed.** `apps/scholarship/tests/test_interview_comms.py::StudentMessageTests::test_messages_in_schedule_payload` failed once in the full suite on 562b36349 with "Lists differ: ['second', 'first'] != ['first', 'second']", and passed when run alone. Likely cause, not confirmed: the two messages get the same timestamp, and the order has no tiebreak. The payload reads `application.interview_messages.order_by('-created_at')[:20][::-1]` (`apps/scholarship/serializers_admin/interviews.py:73`), and `InterviewMessage.Meta.ordering` is `['created_at']` only (`apps/scholarship/models/interviews.py:167`). **Fix idea:** add a tiebreak (for example id) to the order the schedule payload uses, or have the test set different times. *(A - S)*
+
+### [TD-1177] EPF last month is the last table row, so a small separate row at the end makes epf_average_fits refuse a sound statement - Low
+
+**Raised 16 Dec 2026 (2.5 review; logged, not fixed).** The last month is read as the last row of the table. A small separate row at the end (a bonus, an adjustment, a voluntary top-up or a final part month) makes `epf_average_fits` refuse a sound statement, because the ratio is far over 3x. Not seen in the 19-statement corpus. Where: `doc_parse_epf._last_caruman`, `income_engine/salary_figures.py` `epf_average_fits`. **Fix idea:** re-run the corpus check when new statements arrive; if such a row shows up, skip rows that are not a normal monthly contribution. *(A - S)*
+
+### [TD-1178] One-month EPF double error: the AI reads months as 1 and copies a member-share total into the last month, and the figure is doubled - Low
+
+**Raised 16 Dec 2026 (2.5 round-2 review; logged, not fixed).** If the AI both reads the months as "1" and copies a member-share total into the last month (for example employer 1040.00, employee 880.00, last 880.00), the one-share acceptance passes it and the figure is doubled. It needs two AI mistakes at once. Where: `salary_figures.py` `epf_average_fits`, the n=1 branch. **Fix idea:** in the n=1 branch, refuse a last month that equals a member-share total when the months read is 1. *(A - S)*
+
+### [TD-1179] ai_read_refused is served in the student document data though no page shows it - Low
+
+**Raised 16 Dec 2026 (2.5 round-2 review; logged, not fixed).** The new top-level key `ai_read_refused` (`epf_average_refused`) is served in the student document data. No page shows it, but it is a machine code. **Fix idea:** hide it in `serializers/documents.py` `to_representation`, as is done for `PARENT_IC_RULES`. *(A - S)*
 
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
