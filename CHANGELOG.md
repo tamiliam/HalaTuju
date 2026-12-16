@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 
 - docs: TD-1116 fixed; TD-1132 to TD-1158 logged (part 2.1 leftovers, 16 Dec phone-check findings)
 - docs: TD-1089 landed on main in 090620fbc (not live, v3.2.0); TD-1159 (300-character cap cuts an address), TD-1160 (OCR-glued UTMSPACE) and TD-1161 (page-only and issuer-only gap) logged; open count 450 to 453
+- docs: TD-1044 (slip IC read) landed on main in ad84bcc75 (not live, v3.2.0), marked fixed; TD-1163 to TD-1171 logged (vocab codes, Diploma page 2, MyKad header order, other card headings, 600-line file, text_source key, text-source import, owner ruling g2); open count 454 to 462
 
 ### fix: UTMSPACE in one word is UTM's private wing, only as the read institution (2026-12-16, branch fix/audit-s2-utmspace, not live)
 

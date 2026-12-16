@@ -43,7 +43,7 @@ below, which lists all of them in working order and says how the figures were re
 
 > **Regenerated 2026-12-14 (monthly audit 14, register part 2).** `code_health.count_td` reads **441 open** (it read 532 at the start of the audit, before 24 fixed markers were mended and 48 items accepted; the owner allows the list above the 150 ceiling until the next monthly audit, which must show fewer than 450, and has set one session to fix items until it reaches 150). Method, as the workflow says: the pointer diff both ways. Pointers whose entry is now closed are struck through (not removed); 308 open entries the index never listed are in the new untiered group below; the tier headings above are NOT re-counted and their numbers are the 2026-11-05 ones. The TD-NEW entries (22: 19 from register part 2, 2 from ranking rows 4 and 6, and TD-1075, which is row 8) carry names, not numbers. They are in the register tail and are not counted by the tool until they get numbers, so the count then is about 463. Not checked: that every pointer text still describes its entry.
 
-> **Refreshed 2026-12-16 from the body status.** `code_health.count_td` reads **425 open**. Method: every pointer diffed against the body both ways. 67 pointers whose entry is now closed in the body are struck through, as this index always did, and 51 open entries the index never listed are added in the last group. No body entry was changed. The tier headings and their numbers are still the 2026-11-05 ones. *Update 2026-12-16 (docs/td-1159): the tool read 450 open before TD-1089 was struck and TD-1159 to TD-1161 added, and reads 453 after; TD-1089 itself was already marked fixed in its heading.*
+> **Refreshed 2026-12-16 from the body status.** `code_health.count_td` reads **425 open**. Method: every pointer diffed against the body both ways. 67 pointers whose entry is now closed in the body are struck through, as this index always did, and 51 open entries the index never listed are added in the last group. No body entry was changed. The tier headings and their numbers are still the 2026-11-05 ones. *Update 2026-12-16 (docs/td-1159): the tool read 450 open before TD-1089 was struck and TD-1159 to TD-1161 added, and reads 453 after; TD-1089 itself was already marked fixed in its heading.* *Update 2026-12-16 (docs/td-1163): the tool read 454 open (TD-1162 added since), then 462 after TD-1044 was marked fixed and TD-1163 to TD-1171 added.*
 
 **207 entries are open** - the figure `code_health.py` reads as `td_open` on 2026-11-05 (Sprint A0.2: the
 audit's per-TD sweep applied, 25 entries closed from 233, each with its file:line evidence on its own defining
@@ -682,7 +682,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1041** - A card that turns red after she signs stops Submit, but the signed page does not name the card - medium
 - **TD-1042** - Old income gate helpers are used by tests only - low
 - **TD-1043** - A stranger's IC beside the real parent's own payslip stays Probable - low
-- **TD-1044** - The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium
+- ~~**TD-1044**~~ - The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium - **FIXED (2026-12-16)**
 - **TD-1046** - The father_patronymic_mismatch verdict item still blames the IC when the parent's own birth certificate caused the mismatch - low
 - **TD-1047** - The replay vocabulary engine does not know the new coach code `bc_not_own` - low
 - **TD-1048** - Income card: birth-certificate waiting edge cases - medium
@@ -796,6 +796,15 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1160** - OCR can glue or misread the issuer name (UTMSPACETM, UTM5PACE) and the one-word rule misses it - low
 - **TD-1161** - One-word UTMSPACE on the page or the issuer only (no institution field) still reads public - medium
 - **TD-1162** - IC genuineness passes the back of a MyKad as genuine - high
+- **TD-1163** - The new slip IC reason codes are not in the vocab_engine vocabulary - low
+- **TD-1164** - poly_diploma_parse can read an IC on page 2, but a Diploma slip IC never colours a chip - low
+- **TD-1165** - A MyKad header read in an odd order can count as an IC label, so a parent's IC under it shows red - medium
+- **TD-1166** - The student's own MyKad beside a sibling's slip (slip IC unread) gives an 'only' green and lifts Identity - low
+- **TD-1167** - Other card headings (MyPR, MyKid) may count as an IC label, so a sibling's or parent's IC under them could show red - medium
+- **TD-1168** - higher_results.py is at exactly 600 lines; any growth must split it first - low
+- **TD-1169** - ocr_document returns without the text_source key when the file cannot be fetched - low
+- **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
+- **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -11971,7 +11980,9 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-stranger-ic-real-payslip-probable.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).**
 
-### [TD-1044] The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium
+### [TD-1044] The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium - FIXED (2026-12-16)
+
+**Fixed 2026-12-16 (audit fix part 1.9, landed on main in ad84bcc75; not live, it goes out in v3.2.0).** The slip's IC is picked from page 1 only; a label counts on its own line or the next line. Only reads stamped with `slip_ic_reader` are trusted. Source parser or label: a match is green, 2 or more digits off is red, 1 digit off is grey. An 'only' mismatch is grey. A stamped read with no IC is grey, and the IC weight moves to Name. `results_doc` is 1.42.0, `VERDICT_ENGINE_VERSION` is 2026-12-16.2, and the key document `card-points-system.html` is v1.5. Open follow-ups from the build: TD-1163 to TD-1171.
 
 **Severity note 2026-12-14 (monthly audit 14): unchanged, narrowed. Only a misread of more than one letter goes red (a one-letter misread is already amber); 1 live case (738); 195 and 895 are rejected.**
 
@@ -12571,6 +12582,42 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 **Rails.** Either option changes the `ic` genuineness model: MODEL_VERSION bump plus a `model_versions/ic.json` entry (`tests/test_model_versions.py`), Opus build, adversarial review, owner phone check (identity rule). Old pages are re-read only as a job on the owner's word.
 
 **Left as it is (owner).** The name reader still reads card print as the name, so the Name row says "does not match". This is not to be changed. *(A - S)*
+
+### [TD-1163] The new slip IC reason codes are not in the vocab_engine vocabulary - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** The reason codes written by `slip_ic_match.py` and the chip code are missing from `eval/replay/vocab_engine.py`, so the replay scrubber would hash them. Checked by grep on 16 Dec: missing are `slip_ic_not_captured`, `not_stamped`, `no_ic`, `not_whole`, `one_digit` and `only_differs` (reasons), and the record keys `slip_ic_reader`, `slip_ic_source` and `nric_reason`. Present: `no_ref`, `nric_status`. (`not_printed` is also missing and is older.) **Fix idea:** add them by a reviewed change to the vocabulary, as its header says, never at run time. *(A - S)*
+
+### [TD-1164] poly_diploma_parse can read an IC on page 2, but a Diploma slip IC never colours a chip - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** `poly_diploma_parse` can read an IC on page 2. Diploma chips are coloured only when the track is STPM, so a Diploma slip IC never colours a chip. Harmless today. Note it if a Diploma chip is ever coloured. *(A - S)*
+
+### [TD-1165] A MyKad header read in an odd order can count as an IC label, so a parent's IC under it shows red - medium
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** A MyKad header read in an odd order can count as an IC label. Examples: "MALAYSIA" then "KAD PENGENALAN" then an IC; or "KAD PENGENALAN" then an IC then "MALAYSIA". A parent's IC under it then counts as `label`, and a mismatch shows red. This needs the slip's own IC to be missed first. **Fix idea:** in `slip_ic._label_lines`, do not count "KAD PENGENALAN" when "MALAYSIA" is on the line before or after; a dropped real label gives grey, which is safe. Identity work: Opus build and review. *(A - S)*
+
+### [TD-1166] The student's own MyKad beside a sibling's slip (slip IC unread) gives an 'only' green and lifts Identity - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; logged for an owner decision).** The student's own MyKad photographed beside a sibling's slip, with the slip IC unread, gives an 'only' green and lifts Identity from Can't verify to Probable. The rulings allow this. **Owner to decide** whether it stays. *(A - S)*
+
+### [TD-1167] Other card headings (MyPR, MyKid) may count as an IC label, so a sibling's or parent's IC under them could show red - medium
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** Other card headings, such as MyPR or MyKid, may count as a label, so a sibling's or parent's IC under them could be a labelled red. Their real headings have not been checked. **Fix idea:** check the real headings first, then keep only the MyKad one as a label, as TD-1165. *(A - S)*
+
+### [TD-1168] higher_results.py is at exactly 600 lines; any growth must split it first - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; note).** `higher_results.py` is at exactly 600 lines. Any growth must split it first. *(A - S)*
+
+### [TD-1169] ocr_document returns without the text_source key when the file cannot be fetched - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** `ocr_document` returns without the `text_source` key when the file cannot be fetched, so the answer shape is uneven. Harmless today: no text means no pick. **Fix idea:** always return the key. *(A - S)*
+
+### [TD-1170] slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** `slip_ic.py` spells the text-source words (`'pdf_text_layer'`, `'vision_ocr'`) itself instead of importing them from `ocr_keep`. A test checks that they match. **Fix idea:** import them. *(A - S)*
+
+### [TD-1171] The lead's IC ruling keeps 2 digits off as red; the owner may choose grey - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; open until the owner answers).** The lead's IC ruling keeps 2 digits off as red. The owner may choose grey for up to 2 wrong digits (reply code g2). Open until the owner answers. *(A - S)*
 
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
