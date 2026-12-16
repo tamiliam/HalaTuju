@@ -4,7 +4,7 @@
    .test.ts, verdictTileHigherResults.test.ts) before F2 deleted them, plus every confident
    disqualifier and every display override, read through `fact_band`.
 2. The SOFT drift guard (was the web's soft-evidence-drift.test.ts): `SOFT_EVIDENCE` equals the
-   `# SOFT` markers in `verdict_engine.py`, both ways.
+   `# SOFT` markers in every `verdict*.py` module (`verdict_engine.py` and its split-out parts), both ways.
 3. The case detail serves `ai_fact_bands` and `qc_floor_facts` from the same verdict as `verdict`.
 4. I-10 (owner D1 = A): a QC accept of a Recommend stops on a Rule-not-met fact even when its status
    is not 'gap'; a recorded reason passes it; 'gap' still stops; a decline is unaffected; a case with
@@ -177,17 +177,25 @@ class TestParity(SimpleTestCase):
 class TestSoftEvidenceDrift(SimpleTestCase):
     """`SOFT_EVIDENCE` mirrors the `# SOFT` markers in the engine, both ways ("blue needs a green")."""
 
+    @staticmethod
+    def _engine_files():
+        """Every `verdict*.py` module of the app (TD-1077, batch 65): the engine is split by route,
+        so a `# SOFT` line may live in any of its modules, not only `verdict_engine.py`."""
+        return sorted((Path(__file__).resolve().parents[1]).glob('verdict*.py'))
+
     def _engine_soft(self):
-        src = (Path(__file__).resolve().parents[1] / 'verdict_engine.py').read_text(encoding='utf-8')
         codes = []
-        for line in src.splitlines():
-            if re.search(r'#\s*SOFT\b', line):
-                m = re.search(r"_item\(\s*'([a-z0-9_]+)'", line)
-                if m:
-                    codes.append(m.group(1))
+        for path in self._engine_files():
+            for line in path.read_text(encoding='utf-8').splitlines():
+                if re.search(r'#\s*SOFT\b', line):
+                    m = re.search(r"_item\(\s*'([a-z0-9_]+)'", line)
+                    if m:
+                        codes.append(m.group(1))
         return codes
 
     def test_the_parse_found_the_markers(self):
+        self.assertIn('verdict_engine.py', [p.name for p in self._engine_files()])
+        self.assertGreaterEqual(len(self._engine_files()), 5)
         self.assertGreaterEqual(len(self._engine_soft()), 6)
 
     def test_the_set_equals_the_markers(self):

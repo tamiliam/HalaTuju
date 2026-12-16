@@ -42,7 +42,7 @@ BANDS = (CERTAIN, PROBABLE, UNSURE, UNVERIFIABLE, RULE_NOT_MET)
 
 # Evidence codes that are NOT a verified value - a self-declaration or a soft signal. "Probable" must
 # rest on at least one real verified value, so a fact backed only by these (or by nothing) is "Unsure".
-# PINNED to the engine: every `_item('<code>', ...)  # SOFT` line in `verdict_engine.py` is here and
+# PINNED to the engine: every `_item('<code>', ...)  # SOFT` line in a `verdict*.py` module is here and
 # nothing else is (`tests/test_fact_bands.py`, the drift guard that was the web's
 # `soft-evidence-drift.test.ts` until F2).
 SOFT_EVIDENCE = frozenset({
