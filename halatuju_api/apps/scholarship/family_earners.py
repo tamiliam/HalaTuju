@@ -27,6 +27,7 @@ file without a loop.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import datetime, timezone as _tz
 
 #: The five roles the income step uses, in its own order.
 EARNER_ROLES = ('father', 'mother', 'guardian', 'brother', 'sister')
@@ -313,12 +314,13 @@ def pension_sum_roles(app, members):
     """TD-1174 (a), owner ruling "pc1" (16 Dec 2026): a pension counts as income, like a payslip. The roles
     kept as on live on an old case (``kept_as_live``: a plain retired or unable member the stored ticks leave
     out) that are not in ``members`` and hold a live payslip-slot paper tagged to them (the pension
-    statement sits in that slot), in the income step's order. Added into the after-submit household SUM
-    only (the card's Within limit and the verdict's over-the-line test), read exactly like a payslip
-    earner's amount (``earner_monthly_income``): a paper not read, or still being read, leaves the sum
-    unknown or waiting, as a payslip does. No earner card, no IC or Relationship ask, no Check 1 route.
-    Empty when the list is frozen, the case is decided or not yet submitted, or inside ``derivation_off``.
-    Off the salary route a role whose reading would take an untagged paper (no named earner, or the named
+    statement sits in that slot), or an EPF statement that is no figure for him (``pension_epf_skipped``, so
+    the card's sum waits on him as the officer's total does), in the income step's order. Added into the
+    after-submit household SUM only (the card's Within limit and the verdict's over-the-line test), read
+    exactly like a payslip earner's amount (``earner_monthly_income``): a paper not read, or still being
+    read, leaves the sum unknown or waiting, as a payslip does. No earner card, no IC or Relationship ask,
+    no Check 1 route. Empty wherever ``_pension_rule_reads`` is False (not yet submitted, decided before
+    ``PENSION_RULE_FROM``, ``derivation_off``); kept through a later decision and stamp. Off the salary route a role whose reading would take an untagged paper (no named earner, or the named
     earner himself: ``identity_checks._cluster_docs``) is left out, so a blank-tagged slip is never his.
     A new case or a draft has no ``kept_as_live`` role, so it reads exactly as before."""
     if not _pension_rule_reads(app):
@@ -330,17 +332,45 @@ def pension_sum_roles(app, members):
     if not kept:
         return []
     from .document_snapshot import tagged_members
+    from .income_engine.identity_checks import _cluster_docs
+    from .income_engine.salary_figures import _doc_fields
     slips = set(tagged_members(app, ('salary_slip',)))
-    return [role for role in EARNER_ROLES if role in kept and role in slips]
+    return [role for role in EARNER_ROLES if role in kept and (role in slips or any(
+        pension_epf_skipped(app, role, _doc_fields(e)) for e in _cluster_docs(app, role, 'epf')))]
+
+
+#: TD-1174: the pension rule reads on a row decided from this time on. Read at call time (tests patch it).
+#: Set to the release time at the train; rows decided between this value and the deploy change once at deploy.
+PENSION_RULE_FROM = datetime(2026, 12, 17, 0, 0, tzinfo=_tz.utc)
+#: The marks a decision leaves on a row. Not ``verdict_decided_at``: it is set before QC.
+_DECISION_STAMPS = ('earners_frozen_at', 'recommended_at', 'rejected_at', 'awarded_at', 'active_at',
+                    'maintenance_at', 'closed_at', 'expired_at')
+
+
+def _before_pension_rule(mark):
+    """A decision mark before ``PENSION_RULE_FROM``; one that is no comparable time reads as before."""
+    try:
+        return not isinstance(mark, datetime) or mark < PENSION_RULE_FROM
+    except TypeError:                           # a naive time
+        return True
 
 
 def _pension_rule_reads(app):
     """True where owner ruling "pc1" (TD-1174) moves the income figures: a case submitted
-    (``profile_completed_at`` set), not decided, its list not frozen, outside ``derivation_off``."""
+    (``profile_completed_at`` set), with a status, outside ``derivation_off``, and not decided before
+    ``PENSION_RULE_FROM``. Off when any decision mark (``_DECISION_STAMPS``) falls before it, so a row
+    decided before the change reads as today, even once reopened; off on a decided status with no dated
+    mark. On otherwise, through QC accept and the stamp, so the decision moves neither the household sum
+    nor the need band (Family ruling A)."""
     from .family import DECIDED_STATUSES
     status = getattr(app, 'status', None)
-    return not (_DERIVATION_OFF.get() or earners_frozen(app) or getattr(app, 'profile_completed_at', None) is None
-                or not isinstance(status, str) or not status or status in DECIDED_STATUSES)
+    if (_DERIVATION_OFF.get() or getattr(app, 'profile_completed_at', None) is None
+            or not isinstance(status, str) or not status):
+        return False
+    marks = [m for m in (getattr(app, name, None) for name in _DECISION_STAMPS) if m is not None]
+    if not marks:
+        return status not in DECIDED_STATUSES
+    return not any(_before_pension_rule(m) for m in marks)
 
 
 #: The jobs whose income is a pension or an allowance (job-list split, owner 9 Dec 2026).
@@ -357,8 +387,9 @@ def pension_epf_skipped(app, member, fields):
     gives him no income figure (``amounts.earner_monthly_income``) and shows no income
     (``income_shown``, ``evidence._member_has_epf_value``): he falls to a declared amount or unknown, and
     his pension statement is asked for. False everywhere ``_pension_rule_reads`` is False, so a draft, a
-    case not yet submitted, a decided or frozen case and ``derivation_off`` read exactly as before. A
-    no-employer EPF still reads RM0 for every other job, ``unemployed_recent`` included."""
+    case not yet submitted, a row decided before ``PENSION_RULE_FROM`` (even once reopened) and
+    ``derivation_off`` read exactly as before; a row decided from then on keeps it through the decision
+    and the stamp. A no-employer EPF still reads RM0 for every other job, ``unemployed_recent`` included."""
     from .income_engine.salary_figures import epf_no_employer
     if not epf_no_employer(fields or {}) or not _pension_rule_reads(app):
         return False
