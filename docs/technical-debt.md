@@ -630,7 +630,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-977** - A salary voucher's pay month can read one month too new when the wage line gives no year - low
 - **TD-980** - A newest-first transcript whose order clues cannot be compared can store the older CGPA with no flag - low
 - **TD-981** - A second read of a transcript can ignore new evidence and keep the old CGPA with no flag - low
-- **TD-984** - The applicant cockpit gives payment run fields to seats without the payment runs read - medium
+- **TD-984** - The applicant cockpit gives payment run fields to seats without the payment runs read - medium - FIXED (batch 40, 2026-12-17)
 - **TD-987** - A sponsor-side edge after a profile is reopened and not published again - low
 - **TD-988** - Two date styles in the admin pages: DD-MM-YYYY and DD/MM/YYYY - low
 - **TD-991** - The served pausable flag and the page's mayPause ignore who is asking - low
@@ -647,7 +647,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1005** - OCR-14: UTeM and UniMAP diploma letters show every owner phrase - high (before either lane goes on)
 - ~~**TD-1006** - The Staff Guide says a panel is switched off "for the whole organisation", but a gift can have its own layout - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-1007** - The manual test bans the words "fallback" and "B40", but its scope and the older "B40" hits in the Guide are not traced - low~~ **Closed per the body (index refreshed 2026-12-16).**
-- **TD-1008** - The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low
+- **TD-1008** - The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low - FIXED (batch 40, 2026-12-17)
 - **TD-1009** - S6a-flip: NULL still reads as the preset; make it mean no switches - medium
 - **TD-1010** - An organisation admin's NULL keys are still the fail-safe full set - medium
 - **TD-1011** - The `role` column still carries the label; retire it into an account kind - low
@@ -711,7 +711,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-1071** - Two test files are over 600 lines - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1072** - Consent wording lows - low
 - ~~**TD-1073** - In the applicant cockpit, a reviewer's unsaved ratings and reason are lost when the sign-in token refreshes - high~~ **Closed per the body (index refreshed 2026-12-16).**
-- **TD-1074** - The reporting-date box shows to staff who can read but not write the case - medium
+- **TD-1074** - The reporting-date box shows to staff who can read but not write the case - medium - FIXED (batch 40, 2026-12-17)
 
 ### Raised since the 2026-12-14 regeneration - listed by the 2026-12-16 refresh, not tiered - 51
 - **TD-1075** - A student cannot upload a document we asked for once the interview is submitted - medium
@@ -783,7 +783,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1147** - An unlock mid-read strands the paper - low
 - **TD-1148** - /scholarship/apply slice rework - low
 - ~~**TD-1149** - The reprocess-ic-vision cron logs no document ids - low~~ **Closed per the body (index refreshed 2026-12-16).**
-- **TD-1150** - _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
+- ~~**TD-1150**~~ - _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low - **FIXED (2026-12-16)**
 - ~~**TD-1151** - No regression test covers M1 on the upload path - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1152** - Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 - **TD-1153** - At the upload limit the Remove button brings the upload button back and each upload then fails silently - high
@@ -802,7 +802,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1166** - The student's own MyKad beside a sibling's slip (slip IC unread) gives an 'only' green and lifts Identity - low
 - **TD-1167** - Other card headings (MyPR, MyKid) may count as an IC label, so a sibling's or parent's IC under them could show red - medium
 - **TD-1168** - higher_results.py is at exactly 600 lines; any growth must split it first - low
-- **TD-1169** - ocr_document returns without the text_source key when the file cannot be fetched - low
+- ~~**TD-1169**~~ - ocr_document returns without the text_source key when the file cannot be fetched - low - **FIXED (2026-12-16)**
 - **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 - **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
 - **TD-1172** - An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
@@ -11521,9 +11521,11 @@ Lessons (2026-12-03): (1) a name swap can break a sort-order test, so run the te
 
 (Was TD-NEW-Eb.) **Raised 2026-12-06 (AI prediction page rework, found in review; not fixed, owner freeze).** `halatuju-web/src/content/manual/__tests__/manual.test.ts:273-274` asserts that a source file has no "fallback" and no "B40". `halatuju-web/src/content/manual/basics-programme.tsx` has 4 "B40" hits and the suite is green, so the test reads a narrower set of files than its words suggest. Nobody traced which files the test covers and why. Fix: read the test, write down the files it covers, then decide: widen it to the whole Guide (and fix the 4 hits) or rename the test so its scope is clear. *(Misc lane, item E)* **Closed 2026-12-15 (batch 10):** the scope is written down. The test covers exactly `basics-four-checks.tsx` and `faq-reviewer.tsx`; "B40" in `basics-programme.tsx` is the programme's real name, so widening would be wrong. The test is renamed to say its two files and carries a comment; the check is not weakened.
 
-### [TD-1008] The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low
+### [TD-1008] The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low - FIXED (batch 40, 2026-12-17)
 
 (Was TD-NEW-EPFa.) **Raised 2026-12-06 (EPF reader 1.4.0, review r1; not fixed).** `halatuju_api/apps/scholarship/doc_parse_epf.py` reads an inline employer number only when it ends at a space or at the line end. So `000000000/01` is not read. But `000000000 /01`, with a space before the suffix, still ends at a space, and the reader takes it as `000000000` (no employer). 0 real cases: no statement in the checked set prints the number this way. Fix if one shows up: refuse a nine-digit number that a slash suffix follows, with or without a space, and add a test. *(OCR lane, EPF employer fix; logged at the train join)*
+
+**FIXED 2026-12-17 (batch 40, branch td/batch-40, not live).** `halatuju_api/apps/scholarship/doc_parse_epf.py:369` `_EMPLOYER_INLINE_RE` adds `(?!\s*/)`: a nine-digit number followed by a slash suffix, with or without spaces before it, is refused, so the employer is blank and the AI read decides (never the no-employer zeros). `EPF_PARSER_VERSION` 1.4.0 -> 1.4.1 (the stamped reader version; three pinned tests and one reparse assert follow it). `_epf_employer` is not a model-digest source (only `epf_shown_date` and `epf_shown_balance` are pinned in `model_table.py`): every model digest is unchanged, so no model version bump and no also_ok entry. Test: `test_doc_parse.py::test_a_slash_suffix_after_the_number_is_blank` gains `000000000 /01`, `000000000  / 01` and `001307002 /01` (fails without the fix: `000000000 /01` read as `('000000000', True)`).
 
 ### [TD-1009] S6a-flip: NULL still reads as the preset; make it mean no switches - medium
 
@@ -11678,9 +11680,11 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-12 (S6e, Scholar file; found at the landing). (Was TD-NEW-money-door-run-name.)** The last releases carried `reference`, which holds the run name. Now only a reader of the payment runs gets it (3af40b19d, c1f7ecac5, bf823990b).
 
-### [TD-984] The applicant cockpit gives payment run fields to seats without the payment runs read - medium
+### [TD-984] The applicant cockpit gives payment run fields to seats without the payment runs read - medium - FIXED (batch 40, 2026-12-17)
 
 **Raised 2026-12-12 (S6e, Scholar file; found at the landing). (Was TD-NEW-cockpit-disbursement-fields.)** `GET admin/scholarship/applications/<pk>/` serves `disbursements[].reference`, `actioned_by` and `note` to seats without `payments_chain.may_read`. Fix: gate the three fields in `detail_blocks.get_disbursements`, with no added query. At the audit.
+
+**FIXED 2026-12-17 (batch 40, branch td/batch-40, not live).** `halatuju_api/apps/scholarship/serializers_admin/detail_blocks.py:30-42` `get_disbursements` drops `reference`, `actioned_by` and `note` from every tranche unless `payments_chain.may_read(context admin)`; no viewer = no run fields. The rule reads the loaded seat once per payload, no query per row. The web cockpit does not read the three fields. Test: `test_td984_td1074_cockpit_gates.py::TheTrancheRunFields` (3 tests; the reviewer-seat and no-viewer tests fail without the fix).
 
 ### [TD-985] The Scholar file timeline shows thank-yous only - low - CLOSED (accepted 2026-12-14, owner)
 
@@ -11744,9 +11748,11 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Closed 2026-12-15 (batch 4).** The load effect in `view.tsx` no longer lists `token`: it reads the token from a latest-value box (`useLatest`, `view.tsx:208-225`), so a sign-in renewal does not clear and refill the boxes (`79099bd29`, `d5acef4c5`). `view.tokenRenewal.test.tsx` keeps a chosen, unsaved Pass rating across a renewal with one load only, and still reloads when a different account signs in (commit `896641cb7`; fails with `token` back in the dependencies).
 
-### [TD-1074] The reporting-date box shows to staff who can read but not write the case - medium
+### [TD-1074] The reporting-date box shows to staff who can read but not write the case - medium - FIXED (batch 40, 2026-12-17)
 
 **Raised 14 Dec 2026 (found on application 915).** The reporting-date box shows to staff who can read the case but not write it, and the save returns 403. The refusal is correct; the offer is wrong. Fix: show the box only to seats that may write the case.
+
+**FIXED 2026-12-17 (batch 40, branch td/batch-40, not live).** `halatuju_api/apps/scholarship/serializers_admin/detail_blocks.py:219-228` `get_shows_reporting_date_box` answers True only when `course_start.shows_box` is True AND `views_admin.base.may_write_case` (the save door's rule through `_require_app_write` / `_can_review_app`) lets the viewer write; no viewer = False. `course_start.recommend_needs_date` is unchanged, so the Recommend refusal still applies to every writer. The web reads the served flag (`reportingDateBoxShown`); for a non-writer the box and its "Still to do" item no longer show, and the decision controls were already hidden by `can_write`. No web change. Tests: `test_td984_td1074_cockpit_gates.py::TheReportingDateBox` (3 tests: a reader with `can_write` False gets False and the save answers 403; the assigned reviewer and a super still get True; fails without the fix); `test_f3_assessment.py` serializer test now passes the writer as context.
 
 ### [TD-923] The student's copy of a document still carries raw read keys the student page does not use - low
 
