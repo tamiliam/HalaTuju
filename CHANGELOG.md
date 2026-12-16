@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### fix: Batch 66, the student's copy of a document serves vision_error only as a known code (2026-12-17, branch td/batch-66, not live; api)
+
+- Batch 66: TD-1355 closed. The student's copy of a document now serves the top-level `vision_error` only when it is one of our own short codes (`STUDENT_VISION_ERRORS` in `serializers/documents_student.py`); any other text, such as Vision's own error message or an exception's text, is served as the generic code `read_error`. The officer copy and the stored value are unchanged, and the chips are worked out before the swap. No screen changes: the only student page that reads the field reacts to the three PDF codes, which pass unchanged. Also: the TD-923 test now checks the document in memory before it is read again, and the module note of `documents_student.py` is brought up to date. Tests: `tests/test_student_vision_error_td1355.py`.
+
 ### fix: Batch 58, the student's copy of a document drops raw read keys (2026-12-17, branch td/batch-58, not live; api)
 
 - Batch 58: TD-923 closed. The student's `vision_fields` no longer carries the raw read keys: `error`, `capture`, `ic_second_opinion`, `ic_second_opinion_error`, `approval_read_error`, `offer_reader_inputs`, `semester_reader_inputs`, `_slip_ocr_diag`, `text`, `offer_reader_version`, `sample_check_version`, `slip_ic_reader`, `ic_second_reading`, `exam_year_read`, `service_retry_until`, `parser_version`, `semester_reader_version`, `approval_read_until`, `fields._slip_ocr_diag`, `fields.candidate_nric_source` and `authenticity.reason`. The payload's top-level `authenticity.reason` is served blank to the student. All of it is dropped after the chips are worked out, so no chip moves; the officer copy and the stored read are unchanged. New TD-1355 (the top-level `vision_error` can still carry raw error text; not fixed here). Tests: `test_student_raw_keys_td923.py` (5 tests, 20 subtests), plus updated checks in `test_ocr15_parent_ic_rules_wiring.py`, `test_genuineness_suspect_definition.py` and `test_sample_stamp.py`.

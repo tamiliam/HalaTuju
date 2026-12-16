@@ -50,6 +50,7 @@ class StudentRawKeysTests(TestCase):
         officer = AdminApplicantDocumentSerializer(doc).data['vision_fields']
         self.assertEqual(officer['capture'], SENT)
         ApplicantDocumentSerializer(doc).data
+        self.assertEqual(doc.vision_fields, _vf())     # the instance in memory, before the row is read again
         doc.refresh_from_db()
         self.assertEqual(doc.vision_fields, _vf())
 

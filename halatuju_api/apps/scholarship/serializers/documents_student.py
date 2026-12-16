@@ -1,7 +1,10 @@
-"""What the STUDENT's copy of a document payload leaves out: the officer-only semester reads and the
-model's free-text warnings. Moved unchanged out of `documents.py` (file-size limit, request #90 gate);
-`documents.py` imports every name back, so `serializers.documents._student_view` and the rest still resolve.
-Pure functions over dicts: the stored read is never edited."""
+"""What the STUDENT's copy of a document payload leaves out: the officer-only semester reads, the model's
+free-text warnings (TD-848), the raw read keys (TD-923) and any ``vision_error`` that is not one of our own
+short codes (TD-1355). `documents.py` imports the names it uses from here. Pure functions over dicts: the
+stored read is never edited, and the officer copy keeps everything."""
+from ..pdf_render_reason import CODES as _PDF_CODES
+from ..read_errors import (DOCUMENT_FAILED, EMPTY_ANSWER, RATE_LIMITED, SERVICE_ERROR_PREFIXES,
+                           UNPARSEABLE_RESPONSE)
 
 #: The semester result's institution read: the officer's row only (study 3.5), never served to the student.
 #: So is the CGPA's term in the check (review r4, A2: the officer's row; the student gets no new value).
@@ -68,9 +71,31 @@ def _without_raw_read_keys(vf):
     return out
 
 
+#: TD-1355: the ONE list of ``vision_error`` values the student is served as stored. Each is a short code our own
+#: code writes: the PDF reasons (the only ones a student page reads, ``icPdfCodeOf`` in the web's
+#: ``lib/actionCentre.ts``), the ``read_errors`` codes, and the fixed words of the OCR, IC and sweep writers
+#: (``vision/ocr.py``, ``vision/ic.py``, ``vision/match.py``, ``services/reprocess_sweep.py``).
+STUDENT_VISION_ERRORS = frozenset({
+    *_PDF_CODES, *SERVICE_ERROR_PREFIXES, RATE_LIMITED, UNPARSEABLE_RESPONSE, EMPTY_ANSWER, DOCUMENT_FAILED,
+    'empty image', 'Bad image data.', 'could not fetch image', 'no image', 'no text read',
+    'reprocess_attempted', 'reprocess_failed'})
+#: What the student is served for any other non-empty ``vision_error`` (Vision's own message, an exception's
+#: text): a page that asks "is there an error" still sees one, and no student page reads this code.
+GENERIC_VISION_ERROR = 'read_error'
+
+
+def student_vision_error(value):
+    """The ``vision_error`` the student is served: '' / None as stored, a known code as stored, else
+    ``GENERIC_VISION_ERROR``."""
+    if not value or value in STUDENT_VISION_ERRORS:
+        return value
+    return GENERIC_VISION_ERROR
+
+
 def strip_raw_for_student(data, audience):
-    """Last step of the student's payload (after the chips): drop the raw read keys, and blank the top-level
-    ``authenticity.reason``. The officer copy is untouched."""
+    """Last step of the student's payload (after the chips): drop the raw read keys, blank the top-level
+    ``authenticity.reason`` and serve ``vision_error`` only as a known code (TD-1355). The officer copy is
+    untouched."""
     if audience != 'student':
         return
     if isinstance(data.get('vision_fields'), dict):
@@ -78,3 +103,5 @@ def strip_raw_for_student(data, audience):
     auth = data.get('authenticity')
     if isinstance(auth, dict) and auth.get('reason'):
         data['authenticity'] = {**auth, 'reason': ''}
+    if 'vision_error' in data:
+        data['vision_error'] = student_vision_error(data['vision_error'])
