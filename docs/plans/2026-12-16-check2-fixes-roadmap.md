@@ -440,7 +440,7 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
   - the version chip, hidden while `engine_version` is null and shown from X3a on;
   - the state icons;
   - the folded closed list;
-  - the folded Optional group, read from the served `optional` flag;
+  - the folded Optional group, read from the served `optional` flag (the word "Optional" shows once, on the group heading, not on each item; the heading line says "They help the profile." and nothing about holding the case: owner, 16 Dec 2026, `docs/decisions.md`);
   - the duplicate warning with "Send anyway" (preview endpoint).
 - Rename `admin.scholarship.outstanding.*` to `admin.scholarship.requests.*` in en/ms/ta (Tamil by hand).
 - Update the manual pages `faq-reviewer-later.tsx` (6 mentions) and `role-reviewer.tsx` (4 mentions).
