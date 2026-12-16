@@ -108,6 +108,10 @@ export function missingLines(slots: UploadSlot[], docType: string, member: strin
   })
 }
 
+/** Whether `AllowMoreRow` draws anything for a slot: the server serves it open to a grant (`grant_open`), and it
+ *  is at its limit or has been granted before (TD-1315: the "Other upload slots" block lists only these). */
+export const drawsLine = (s: UploadSlot) => s.grant_open && (s.allowed_left === 0 || s.granted > 0 || s.grants.length > 0)
+
 /** What the row adds under a document at (or past) its limit: "Upload limit reached." with an inline "Allow more
  *  uploads" link (or, all extras used, the none-left words), or the open-again line; then the "N of M extra used"
  *  line and the trail. Draws nothing where a grant is not possible now (the served `grant_open`), and nothing
@@ -122,9 +126,8 @@ export function AllowMoreRow({ slot, data, t, label, paper, onAllow }: {
   paper?: string
   onAllow: () => void
 }) {
-  if (!slot.grant_open) return null
+  if (!drawsLine(slot)) return null
   const atLimit = slot.allowed_left === 0
-  if (!atLimit && slot.granted === 0 && slot.grants.length === 0) return null
   return (
     <div className="mt-1.5 space-y-1" data-testid={`allow-more-${slotTestId(slot)}`}>
       {paper && <p className="text-xs md:text-[11px] font-semibold text-ground-600" data-testid={`allow-more-paper-${slotTestId(slot)}`}>{paper}</p>}

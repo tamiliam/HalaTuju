@@ -28,6 +28,7 @@ import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
 import { AllowMoreRow, liveSlotKeys, missingLines, slotForDoc, slotKey, slotsForMissing, useAllowMoreSlots } from './AllowMoreRow'
+import { OtherUploadSlots, otherSlots, slotName } from './AllowMoreOther'   // TD-1315
 import { LazyAllowMoreDialog } from './LazyAllowMoreDialog'   // #90 bundle trim
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { ACADEMIC_DOC_TYPES } from '@/lib/docCategory'
@@ -143,14 +144,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           }
           const subLabel = 'text-xs md:text-[10px] font-semibold uppercase tracking-widest text-ground-400 mb-1.5'
           // Placeholder label for a missing compulsory income doc (+ the member, salary route).
-          const slotLabel = (docType: string, member: string) => {
-            const base = t(`admin.scholarship.docsDrawer.type.${docType}`)
-            if (!member) return base
-            const m = t(`scholarship.docs.income.wizard.member.${member}`)
-            return docType === 'parent_ic'
-              ? t('admin.scholarship.docsDrawer.parentIcOf', { member: m })
-              : t('admin.scholarship.docsDrawer.ofMember', { member: m, doc: base })
-          }
+          const slotLabel = (docType: string, member: string) => slotName(docType, member, t)
           // `unusable` (TD-262) is a SERVED reason code: this document was offered as an earner's
           // income evidence and cannot carry it. The row still shows — the officer must see what
           // the family sent — with a red "not usable" line naming why, and the Missing row beside.
@@ -235,10 +229,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                   )}
                   {(() => {
                     const slot = d.superseded_at ? null : slotForDoc(slots.data, d)
-                    if (!slot || !slots.data) return null
-                    const key = `${slot.doc_type}|${slot.household_member}|${slot.request_code}`
-                    if (claimed.has(key)) return null
-                    claimed.add(key)
+                    if (!slot || !slots.data || claimed.has(slotKey(slot))) return null
+                    claimed.add(slotKey(slot))
                     return <AllowMoreRow slot={slot} data={slots.data} t={t} label={docLabel(d)} onAllow={() => setAllowing({ slot, label: docLabel(d) })} />
                   })()}
                   {unusable && (
@@ -415,6 +407,9 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                   </div>
                 )
               })}
+              {/* TD-1315: served slots no row above drew (read after every group has claimed its own). */}
+              <OtherUploadSlots slots={otherSlots(slots.data, live, claimed)} items={app.resolution_items} data={slots.data} t={t}
+                onAllow={(slot, label) => setAllowing({ slot, label })} />
               {/* Phase 2: replaced documents — version history, muted, kept out of every fact
                   group so a superseded doc never reads as a live verification input. */}
               {groups.superseded.length > 0 && (

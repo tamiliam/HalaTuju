@@ -5,7 +5,9 @@
  * live copy; the server still serves it (its counter row stays) and takes a grant on it, so the cockpit draws the
  * line on the slot's Missing row: the IC row, an earner's income-evidence row (any of its three papers), the STR
  * row, the higher-results row and the older placeholder rows. A slot a live copy carries keeps it on that copy's
- * row, once. Nothing is drawn where the server serves the slot as not open, below its limit, or for another member.
+ * row, once. Nothing is drawn where the server serves the slot as not open or below its limit; a slot no row takes
+ * (another member's, an officer request's) is never on a Missing row and is listed under "Other upload slots"
+ * (TD-1315, `AllowMoreOtherSlots.test.tsx`).
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { DocumentsDrawer } from './DocumentsDrawer'
@@ -116,7 +118,8 @@ describe('several lines on one Missing row each name their slot', () => {
     const row = await screen.findByTestId('required-missing-str')
     const links = await within(row).findAllByRole('button', { name: ALLOW })
     expect(links.map((l) => l.getAttribute('data-testid'))).toEqual(['allow-more-link-str-mother', 'allow-more-link-str'])
-    expect(screen.queryByTestId('allow-more-link-str-father')).toBeNull()
+    expect(within(row).queryByTestId('allow-more-link-str-father')).toBeNull()
+    expect(within(screen.getByTestId('allow-more-other')).getByTestId('allow-more-link-str-father')).toBeTruthy()   // TD-1315
     const names = links.map((l) => l.getAttribute('aria-label'))
     expect(new Set(names).size).toBe(2)
     expect(within(row).getByTestId('allow-more-paper-str-mother').textContent).toBe(t('scholarship.docs.income.wizard.member.mother'))
@@ -146,21 +149,27 @@ describe('several lines on one Missing row each name their slot', () => {
     expect(screen.getByTestId('allow-more-paper-str-mother').textContent).toBe(mother)
   })
 
+  // TD-1315: a slot the STR row does not take is listed in "Other upload slots" instead, never on the row.
+  const offRow = async (rowId: string, ids: string[]) => {
+    const other = await screen.findByTestId('allow-more-other')
+    expect(within(other).getAllByRole('button', { name: ALLOW }).map((l) => l.getAttribute('data-testid'))).toEqual(ids)
+    const row = screen.getByTestId(rowId)
+    expect(within(row).queryByRole('button', { name: ALLOW })).toBeNull()
+    expect(within(row).queryByText(L('limitReachedShort'))).toBeNull()
+  }
+
   it('earner changed after consent: the former earner\'s STR slot is not the STR row\'s', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'father' }))
     drawer({ income_route: 'str', income_earner: 'mother', profile_completed_at: '2026-12-01T10:00:00+08:00',
       required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
-    await settled()
-    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
-    expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
+    await offRow('required-missing-str', ['allow-more-link-str-father'])
   })
 
   it('not on the STR route: the earner is not read, so a member\'s STR slot stays off the STR row', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'mother' }))
     drawer({ income_route: 'salary', income_earner: 'mother',
       required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
-    await settled()
-    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
+    await offRow('required-missing-str', ['allow-more-link-str-mother'])
   })
 
   it('an officer request\'s STR slot never shows on the STR Missing row', async () => {
@@ -168,9 +177,7 @@ describe('several lines on one Missing row each name their slot', () => {
       { doc_type: 'str', household_member: 'mother', request_code: 'doc_str_2' }))
     drawer({ income_route: 'str', income_earner: 'mother',
       required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
-    await settled()
-    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
-    expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
+    await offRow('required-missing-str', ['allow-more-link-str-doc_str_1', 'allow-more-link-str-mother-doc_str_2'])
   })
 
   it('no earner served: the member-less STR row takes only the blank slot', async () => {
@@ -196,8 +203,6 @@ describe('nothing extra is drawn', () => {
   it.each([
     ['served as not open', { grant_open: false, can_grant: false }],
     ['below its limit', { uploads: 2, allowed_left: 2 }],
-    ['another member\'s slot', { doc_type: 'salary_slip', household_member: 'mother' }],
-    ['an officer request\'s slot', { request_code: 'doc_ic_1' }],
   ])('%s: the Missing row has no link and no limit line', async (_label, over) => {
     api.getAllowMoreSlots.mockResolvedValue(served(over))
     drawer({ required_doc_rows: [...IC_MISSING.required_doc_rows,
@@ -207,10 +212,27 @@ describe('nothing extra is drawn', () => {
     expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
   })
 
+  // TD-1315: a slot no Missing row takes is listed in "Other upload slots", never on a Missing row.
+  it.each([
+    ['another member\'s slot', { doc_type: 'salary_slip', household_member: 'mother' }, 'salary_slip-mother'],
+    ['an officer request\'s slot', { request_code: 'doc_ic_1' }, 'ic-doc_ic_1'],
+  ])('%s: no Missing row has its link; it is listed under Other upload slots', async (_label, over, id) => {
+    api.getAllowMoreSlots.mockResolvedValue(served(over))
+    drawer({ required_doc_rows: [...IC_MISSING.required_doc_rows,
+      { card: 'income', doc_type: 'income_evidence', member: 'father', state: 'missing' }] })
+    const other = await screen.findByTestId('allow-more-other')
+    const link = within(other).getByTestId(`allow-more-link-${id}`)
+    expect(screen.getAllByRole('button', { name: ALLOW })).toEqual([link])
+    for (const row of ['required-missing-ic', 'required-missing-income_evidence-father']) {
+      expect(within(screen.getByTestId(row)).queryByText(L('limitReachedShort'))).toBeNull()
+    }
+  })
+
   it('a waiting row never carries it', async () => {
     api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'salary_slip', household_member: '' }))
     drawer({ income_route: '', required_doc_rows: [{ card: 'income', doc_type: 'income_proof', state: 'waiting' }] })
-    await settled()
-    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
+    const other = await screen.findByTestId('allow-more-other')   // TD-1315: listed there instead
+    expect(screen.getAllByRole('button', { name: ALLOW })).toEqual([within(other).getByTestId('allow-more-link-salary_slip')])
+    expect(within(screen.getByTestId('required-waiting-income_proof')).queryByRole('button', { name: ALLOW })).toBeNull()
   })
 })
