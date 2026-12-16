@@ -80,7 +80,7 @@ The reviewer manual pages (`faq-reviewer-later.tsx`, `role-reviewer.tsx`) say "O
 5. **A version stamp on every ask.** `ResolutionItem` gets a nullable `engine_version` column (one additive migration). Check 2 gets a version register `model_versions/check2_asks.json` and a model entry in `model_table.py`, with a constant `CHECK2_ASKS_VERSION`. The digest guards then make any change to the ask files bump the version. Officer items keep `engine_version` null.
 6. **Post-award stays outside.** `resolution_postaward` (`bank_details_missing`, the Vircle task) is not moved.
 
-**Existing open system items: leave them to finish (recommended).** No data migration. Open `source='system'` items keep their rows. A small legacy path in `resolution.py` may still RESOLVE them (auto-resolve when the gap clears; resolve on upload), but it never CREATES a new system item. When a legacy item stays open, Check 2's dedupe treats it as "already asked" and does not raise a twin. When the live count of open system items whose code is in `CODE_TO_TICKET` reaches zero (a counts-only probe by the lead's helper), phase X3e deletes the legacy creation code. The post-award system items (`bank_details_missing`, the Vircle task) stay `source='system'` for good, and their writers rely on `uniq_system_resolution_per_code` (`models/review.py:97-99`): `resolution_postaward.py:38` catches its `IntegrityError`, and `vircle.py:76-78` uses `get_or_create`. So X3e does NOT drop the constraint (review B1; see X3e).
+**Existing open system items: leave them to finish (recommended).** No data migration. Open `source='system'` items keep their rows. A small legacy path in `resolution.py` may still RESOLVE them (auto-resolve when the gap clears; resolve on upload), but it never CREATES a new system item. When a legacy item stays open, Check 2's dedupe treats it as "already asked" and does not raise a twin. When the live count of open system items whose code is in `CODE_TO_TICKET` reaches zero (a counts-only probe by the lead's helper), phase X3e deletes the legacy creation code. The post-award system items (`bank_details_missing`, the Vircle task) stay `source='system'` for good, and their writers rely on `uniq_system_resolution_per_code` (`models/review.py:96-98`): `resolution_postaward.py:38` catches its `IntegrityError`, and `vircle.py:76-78` uses `get_or_create`. So X3e does NOT drop the constraint (review B1; see X3e).
 
 - *Why not migrate the rows to `source='check2'`?* A rewrite of live rows on the identity path is a production data edit, and the two partial constraints make a clash possible (the same code open under both sources). Leaving them to finish costs nothing and is reversible. The alternative is owner question Q1.
 
@@ -205,7 +205,7 @@ Students decline some optional asks with a reason like "couldn't save". There is
 3. **Feedback.** Every upload calls the one door (`asks_sync`) after it is judged and after `resolve_doc_items_for_upload` (`upload_read.py:389`) has closed the request the paper answers (X11c). Check 2 reads the fresh prediction and closes its closing ask when the code has left the unresolved items, or raises the next ask in the chain.
 4. **Typed answers.** A typed answer goes to the reviewer and into the interview list as a fact ("the student says the family has no STR"). It never changes a colour (owner D2 = (a), decided 16 Dec 2026).
 5. **Loop guards.**
-   - Once per code per application. The Check 2 constraint `uniq_check2_resolution_per_code` (`models/review.py:101-103`) is on (application, code), so a code has one row per case (a re-open reuses that row), and a version bump never raises it again. An ask that must be per member needs a member code, as `{m}_ic_for_str_missing` and `{m}_ic_for_str_unreadable` do (`check2_specs.py:132`).
+   - Once per code per application. The Check 2 constraint `uniq_check2_resolution_per_code` (`models/review.py:100-102`) is on (application, code), so a code has one row per case (a re-open reuses that row), and a version bump never raises it again. An ask that must be per member needs a member code, as `{m}_ic_for_str_missing` and `{m}_ic_for_str_unreadable` do (`check2_specs.py:132`).
    - No re-ask after a decline: a declined closing ask sends the code straight to the interview list.
    - A chain has at most two steps (for example STR, then support letter).
    - A re-sync with no new upload and no new answer raises nothing (a test).
@@ -240,7 +240,7 @@ The fix: any `doc_seen = declaration` paper in the payslip slot shows as a suppo
 | `halatuju_api/apps/scholarship/check2_version.py` | NEW (X3a) | `CHECK2_ASKS_VERSION`. |
 | `halatuju_api/apps/scholarship/model_versions/check2_asks.json` | NEW (X3a) | Version log for the Check 2 asks model. |
 | `halatuju_api/apps/scholarship/model_table.py` (206) | CHANGED (X3a) | New `check2_asks` model entry: its files and pins. |
-| `halatuju_api/apps/scholarship/models/review.py` (381) | CHANGED (X3a) | `engine_version` field. `uniq_system_resolution_per_code` (lines 97-99) is KEPT: the post-award writers rely on it (review B1). A partial unique on `BANK_DETAILS_CODE` and `VIRCLE_CODE` only is an optional later tidy, not in this plan. |
+| `halatuju_api/apps/scholarship/models/review.py` (381) | CHANGED (X3a) | `engine_version` field. `uniq_system_resolution_per_code` (lines 96-98) is KEPT: the post-award writers rely on it (review B1). A partial unique on `BANK_DETAILS_CODE` and `VIRCLE_CODE` only is an optional later tidy, not in this plan. |
 | `halatuju_api/apps/scholarship/resolution.py` (466) | CHANGED (X3b, X3d, X3e) | Legacy resolve-only path; X3e removes creation code. |
 | `halatuju_api/apps/scholarship/check2_queries.py` (414) | CHANGED (X3a, X3d, X5) | Stamps the version; reads the Check 1 codes; ledger-aware skip. |
 | `halatuju_api/apps/scholarship/optional_asks.py` (190), `ask_tiers.py` (61) | CHANGED (X4) | One optional rule. |
@@ -428,7 +428,7 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 
 **From X3d1, every door call runs both halves** (recommended answer to owner question Q12). Once X3d1 moves a code into Check 2, a caller that runs only the system half would neither raise nor auto-resolve that code. So `upload_read`, `results_route` and `after_document_deleted` (and the other system-only callers) must be on the door by X3a, and run both halves from X3d1 at the latest. They are not left to X11c.
 
-**The `queries_live` gate stays where it is.** Student visibility (`item_student_visible`, `resolution.py:125-140`) and the notify bump (`bump_query_notify_on_new_item`, `services/query_emails.py:57-68`) read `CHECK2_STUDENT_QUERIES_ENABLED`, so with the flag off no student sees or is emailed a machine ask. The student list GET keeps skipping Check 2 when the flag is off. Moved codes are created whatever the flag, as system codes are today, so the officer still sees them. **Jobs do not carry the flag** (`docs/deployment.md:402-410`): every job that reaches the door is run with `--update-env-vars=CHECK2_STUDENT_QUERIES_ENABLED=<service value>` copied from the live service, and prints the value it read, as `family_quiet_sync` does.
+**The `queries_live` gate stays where it is.** Student visibility (`item_student_visible`, `resolution.py:125-140`) and the notify bump (`bump_query_notify_on_new_item`, `services/query_emails.py:57-68`) read `CHECK2_STUDENT_QUERIES_ENABLED`, so with the flag off no student sees or is emailed a machine ask. The student list GET keeps skipping Check 2 when the flag is off. Moved codes are created whatever the flag, as system codes are today, so the officer still sees them. **Jobs do not carry the flag** (`docs/deployment.md:398-410`): every job that reaches the door is run with `--update-env-vars=CHECK2_STUDENT_QUERIES_ENABLED=<service value>` copied from the live service, and prints the value it read, as `family_quiet_sync` does.
 
 **Emails.** Both halves already call `bump_query_notify_on_new_item` when they raise a student-visible ask (`resolution.py` after its create loop; `check2_queries.py:407-412` via `new_asks`), under the family quiet rule. So when a system-only caller starts running Check 2 (Q12), a student can be told of a Check 2 ask sooner than today, at an upload or a route switch, and a few asks that today are never raised (the case left the Completed stage before any Check 2 trigger) will be raised. That changes what students receive, so it is owner question Q12.
 
@@ -437,6 +437,14 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 - One migration, additive and nullable. It is hand-run first in production (the DDL plus the `django_migrations` row in one transaction); then run the Security Advisor.
 - `check2_queries.py`: stamp `engine_version` on create.
 - Every caller in the table goes through `asks_sync`. `upload_read.py` is at 597 of 600 lines: its change is a like-for-like swap of the import and the call (net zero lines).
+- **Model guard (round 2, S1).** X3a edits `results_route.py`, which is in `model_table.py` `MODELS['verdict_engine']` (lines 24-38), so X3a bumps `verdict_engine` and updates the digest. The other plan-touched files in that list are `higher_results`, `family_earners`, `verdict_context`, `card_chips_income`, `doc_chips_income`, `verdict_ladder`, `income_open_reason` and `income_engine/*`. Per phase:
+  - X3d1 imports `TICKETS` from `higher_results` without editing it (if it edits, bump);
+  - X11a bumps if it edits `verdict_ladder` or `verdict_income_salary` wording;
+  - X6a and X12a already bump;
+  - X6b bumps if it edits `income_engine/household.py`;
+  - X11b and X11c bump only if they touch a listed file;
+  - `verdict_context.py` is lead-owned: any edit goes to the lead.
+  - Files with no model guard: `resolution`, `check2_*`, `ask_tiers`, `ic_busy_questions`, `query_items`, `queries_sla`, `upload_read`, `income_route_follow`, `assignment`.
 - `detail_blocks.py`: remove the sync calls (TD-1200).
 - Add a reviewer "Check again" action, `POST .../resolution-items/sync/`, which calls the door. The X2a box gains a button for it, already in the prototype or added to it at X0.
 - Tests:
@@ -455,6 +463,7 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
 6. The query count stays at or below 38: it falls, since the syncs leave the GET.
 7. For every caller in the table, the asks and the notify stamp after a door call equal those after today's calls (a parity test per call site, flag on and off).
 8. No post-award task (`bank_details_missing`, the Vircle task) is created, resolved or re-opened by the door.
+9. `verdict_engine` is bumped and its digest updated for the `results_route.py` edit (`test_model_versions.py`, `test_model_digest.py` pass).
 
 **Build model.** Opus: the door decides when identity asks are raised. **Review.** Adversarial. A missed trigger means a needed identity ask is never raised, so the reviewer walks every path that used to rely on the cockpit GET to raise asks.
 **Owner phone check.** Yes, on a test case, one step per kind of caller in the table:
@@ -479,10 +488,11 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 - Change these where the intent is "machine": `ask_tiers`, `check2_confirms`, `check2_queries`, `gift_sources`, `higher_owed`, `open_asks`, `optional_asks`, `resolution`, `results_requests`, `services/queries_sla`, `services/query_items`, `stpm_asks`, `student_email_catalogue`, `views/resolution`, `staff_activity_backfill`, `staff_notifications`, `views_admin/resolution`. `vircle` stays as it is (post-award).
 - Each site gets a one-line reason in the review notes. Some branches mean "only Check 2" (for example the queries-live switch in `item_student_visible`), and those stay explicit.
 - Tests: about 15 of the 69 test files that name a source; plus NEW `test_machine_sources.py`, a guard that fails a new `'system'` source literal (a comparison or a `source='system'` create) outside an allow list: `resolution.py`, `models/review.py`, and the two post-award writers `resolution_postaward.py` (line 38) and `vircle.py` (lines 76-78), which stay `source='system'` for good (review B1).
+- **The guard keys on `source`, not on `resolved_by == 'system'` (round 2, S6).** `resolved_by` checks that stay as they are, because they ask who closed an item: `check2_confirms.py:199` and `:252`, `stpm_asks.py:82`, `views_admin/resolution.py:148`. A second part of the guard (a test, or a grep guard) fails when a `ResolutionItem` create omits `source=` outside an allow-list. The creates today: `check2_confirms` 157 and 279; `check2_queries` 336 and 378; `resolution` 215 and 321; `resolution_postaward` 37 (source on 38); `stpm_asks` 77; `vircle` 76 (`get_or_create` with defaults `source` system). `models/review.py:72` sets the field default to `'system'`, which is why an omitted `source=` would silently write a system row. A later option: remove the model default (needs a migration; not in this plan).
 
 **Acceptance (tests).**
 1. The full API suite passes with no fixture change beyond the helper.
-2. The guard fails a planted `== 'system'` literal.
+2. The guard fails a planted `== 'system'` literal, and fails a planted `ResolutionItem` create with no `source=` outside the allow-list.
 3. A parity snapshot over the sync fixtures is identical before and after.
 
 **Build model.** Opus: some sites sit on the identity path, and the intent of each branch must be judged. **Review.** Adversarial (light): site by site, "does machine mean both here?".
@@ -510,7 +520,7 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
   - the results slip codes (`results_slip_*`);
   - the academic confirms (`academic_missing_subjects`, `academic_extra_subjects`, `academic_grade_mismatch`, `academic_grade_band_mismatch`);
   - `_HIGHER_TICKETS`;
-  - the offer letter codes (`offer_letter_*`, `offer_no_identity`).
+  - the offer letter codes, named one by one: `offer_letter_missing`, `offer_unreadable`, `offer_no_identity`, `offer_not_official`, `offer_name_mismatch` (a wildcard would miss `offer_not_official`, `offer_unreadable` and `offer_name_mismatch`).
 - `check2_queries.sync_check2_queries` reads `build_verdict`'s codes through it and raises them as `source='check2'` items, through Check 2's own dedupe and the ledger (an open legacy system item counts as "already asked").
 - `resolution.sync_resolution_items` stops CREATING these codes, but still resolves open legacy ones.
 - `STUDENT_DOC_REQUEST_CODES` and `item_student_visible` move into the Check 2 rule, with `CHECK2_HIDDEN_CODES`.
@@ -528,11 +538,20 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 - **TD-1191.** NEW `test_family_link_asks_always_fire.py` walks the earner and guardian combinations (mother earner, guardian earner, father earner with a patronymic mismatch). It asserts the birth certificate or guardianship ask exists whenever the verdict wants it.
 - `family_asks.family_raise_is_silent` and `income_str_ownership`'s sync-door hook move with the codes.
 
-**Per-code rules that move with the codes (both; review B2).** The system path has four rules that Check 2 does not have today. Each moved code keeps them in Check 2:
+**Per-code rules that move with the codes (both; review B2 and round 2).** The system path has five rules that Check 2 does not have today. Each moved code keeps them in Check 2:
 - **(a) `CARD_ONLY`.** An unresolved item marked `CARD_ONLY` (`income_open_reason.py:17`, set on every item at `:114`) never creates an ask, but keeps an open one open. Today: `resolution._ticketable_unresolved` (`resolution.py:149-168`) keeps the flag, and `sync_resolution_items` (`:175-249`) skips the create for it while the item still counts as "wanted", so the open ticket is not auto-resolved.
-- **(b) No re-nag once resolved.** A resolved system ticket stays resolved when its gap fires again (`sync_resolution_items` docstring). Check 2's `DOC_SPECS` loop in `sync_check2_queries` (`check2_queries.py:277-414`; the re-open branch at `:343-352`) RE-OPENS a resolved doc ask whose gap re-fires. For the moved codes that re-open is turned off; Check 2's own `DOC_SPECS` codes keep it.
-- **(c) Visibility.** A system code is shown to the student only if it is in `STUDENT_DOC_REQUEST_CODES` (`resolution.py:118-122`), while every Check 2 item is shown when queries are live. So a moved code outside `STUDENT_DOC_REQUEST_CODES` goes in `CHECK2_HIDDEN_CODES`, and the student view stays exactly as today.
+- **(b) No re-nag once resolved.** A resolved system ticket stays resolved when its gap fires again (`sync_resolution_items` docstring). Check 2's `DOC_SPECS` loop in `sync_check2_queries` (`check2_queries.py:277-414`; the re-open branch at `:343-353`) RE-OPENS a resolved doc ask whose gap re-fires. For the moved codes that re-open is turned off; Check 2's own `DOC_SPECS` codes keep it.
+- **(c) Visibility and holding.** A system code is shown to the student only if it is in `STUDENT_DOC_REQUEST_CODES` (`resolution.py:118-122`), while every Check 2 item is shown when queries are live. So a moved code outside `STUDENT_DOC_REQUEST_CODES` goes in `CHECK2_HIDDEN_CODES`, and the student view stays exactly as today. `CHECK2_HIDDEN_CODES` and `needs_officer_eye` are applied inside `services/queries_sla.py` `_holding_q` (lines 99-123) and `services/query_items.py` `open_student_items` (lines 26-34), so a hidden code neither holds the case nor reaches an email. Today a Check 2 item holds even when `needs_officer_eye` is set, so the `needs_officer_eye` exemption applies to moved codes only; moved visible codes stay in emails even when flagged, as today. The table below is pinned by a test, and its values must be identical after the move.
+
+  | Group | Codes | Student sees (queries live) | Holds the case | In emails |
+  |---|---|---|---|---|
+  | Visible | `ic_missing`, `ic_unreadable`, `results_slip_missing`, `results_slip_unreadable`, `higher_results_missing`, `higher_results_unreadable`, `income_proof_missing`, `str_not_current`, `earner_ic_missing`, `earner_ic_unreadable`, `birth_cert_missing`, `birth_cert_unreadable`, `guardianship_letter_missing`, `guardianship_letter_unreadable`, `offer_letter_missing`, `offer_unreadable`, `offer_no_identity` | yes | yes, unless `needs_officer_eye` | yes |
+  | Hidden: confirms | `nric_mismatch`, `name_mismatch`, `academic_missing_subjects`, `academic_extra_subjects`, `academic_grade_mismatch`, `academic_grade_band_mismatch`, `income_earner_undeclared`, `birth_cert_mismatch`, `father_patronymic_mismatch`, `str_recipient_mismatch` | no | no | no |
+  | Hidden: documents | `results_slip_name_mismatch`, `higher_results_name_mismatch`, `birth_cert_not_genuine`, `guardianship_letter_not_genuine`, `offer_not_official`, `offer_name_mismatch` | no | no | no |
+
+  Tiers. Every moved code keeps today's tier. All 17 visible codes are in `tests/test_ask_tiers.py` `APPROVED_SYSTEM`, all Important. The six hidden document codes are in `REVIEWER_ONLY_SYSTEM`: Important, but kept from holding by `CHECK2_HIDDEN_CODES`. The confirms are Important by kind. `test_ask_tiers` moves these rows into the check2 table (or a "moved" table). It checks `set(APPROVED_CHECK2) == set(DOC_SPECS)` and the totals 53/41/12, so the builder updates those counts in the same change. The tiers go to the owner at X0 and in Q14.
 - **(d) Re-open after deletion.** `after_document_deleted` (`resolution.py:252-282`) re-opens a resolved student-visible system ticket of the removed paper's doc type (gated by `auto_queries_allowed`; never a declined one, never an officer-resolved one). After the move it also re-opens the Check 2 twin of a moved code, under the same gates.
+- **(e) Held while the IC is busy.** While `ic_busy_questions` holds a moved identity code (`resolution.py` `without_busy` at line 168 and `held_open` at line 235; `ic_busy_questions.py` lines 34-64), the code is neither asked nor closed. Check 2 keeps that rule for the moved identity codes.
 
 **Acceptance (tests, both).**
 1. **Parity.** For every sync fixture, the set of (code, kind, doc_type, member, student_visible) asks after the move equals the set before. Only the source changes, from 'system' to 'check2', and the version stamp is added.
@@ -542,12 +561,16 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 5. One parent IC ask per member (TD-1182).
 6. Every family-link combination raises its paper (TD-1191).
 7. `bank_details_missing` and the Vircle task are untouched.
-8. **Five per-code cases, each run with two syncs in a row** (the second sync must change nothing), before and after the move, with the same result:
+8. **Seven per-code cases, each run with two syncs in a row** (the second sync must change nothing), before and after the move, with the same result:
    - A resolved moved item whose gap fires again stays resolved (rule b).
    - A `CARD_ONLY` item raises no ask; an already open ask of that code stays open (rule a).
    - With `CHECK2_STUDENT_QUERIES_ENABLED` off and then on, the officer sees the same asks and the student sees exactly today's list (rule c and the X3a gate).
    - Visibility: a moved code outside `STUDENT_DOC_REQUEST_CODES` never reaches the student list or a student email (rule c).
    - Re-open after deletion: removing a paper re-opens the moved ask of that doc type; a declined or officer-resolved one stays closed (rule d).
+   - Not raised while busy: while `ic_busy_questions` holds a moved identity code, Check 2 does not raise it (rule e).
+   - Not closed while busy: while `ic_busy_questions` holds it, Check 2 does not close an open ask of that code (rule e).
+9. **Visibility and holding table (rule c).** A test pins the table above: for every moved code, student visibility, holding (with and without `needs_officer_eye`) and email inclusion equal today's values. A hidden code never holds the case.
+10. **Tiers.** Every moved code keeps its tier (`test_ask_tiers` rows moved, counts updated).
 
 **Build model.** Opus. **Review.** Adversarial, with a separate round for X3d2 (identity).
 **Owner phone check.** Yes, each: a case with a missing results slip and an offer letter (X3d1); a case with a mother earner and no birth certificate, and a parent IC missing (X3d2). The box shows them under the checker with the version chip.
@@ -559,7 +582,7 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 **Goal.** Remove the dead creation code; keep the history rows and the constraint.
 **Scope (about 12 files).**
 - `resolution.py`: drop `CODE_TO_TICKET`, which now lives in Check 2, and the creation half of `sync_resolution_items`.
-- `uniq_system_resolution_per_code` (`models/review.py:97-99`) is KEPT (recommended; review B1). `resolution_postaward.py:38` catches its `IntegrityError` and `vircle.py:76-78` uses `get_or_create`, so both rely on it. No migration. Narrowing it to a partial unique on `BANK_DETAILS_CODE` and `VIRCLE_CODE` is an optional later tidy, not in this plan.
+- `uniq_system_resolution_per_code` (`models/review.py:96-98`) is KEPT (recommended; review B1). `resolution_postaward.py:38` catches its `IntegrityError` and `vircle.py:76-78` uses `get_or_create`, so both rely on it. No migration. Narrowing it to a partial unique on `BANK_DETAILS_CODE` and `VIRCLE_CODE` is an optional later tidy, not in this plan.
 - Delete the replaced code and its tests.
 
 **Acceptance.** Full suite. No code path writes `source='system'` for a code in `CODE_TO_TICKET` (the X3b guard); only the two post-award writers write `source='system'`. Old rows still read in the box. The constraint is still in place (a test creates a second post-award row for the same case and gets `IntegrityError`).
@@ -1067,6 +1090,11 @@ At most two options each; the recommended option comes first.
 (b) Keep Check 2 at today's points only; the system-only points stay system-only until X11c. Moved codes are then raised and closed only at those points, so an upload no longer closes them at once.
 *Why (a):* the moved codes behave as they do today (raised and closed at every point), and the email rules do not change.
 
+**Q14. Tiers of the moved codes (X3d1, X3d2; round 2).** Moved codes keep today's tiers (section 6.9, "Tiers"); the owner confirms them.
+(a) **Recommended.** Same tiers as today: the 17 visible and the 6 hidden document codes stay Important (the hidden ones are kept from holding by `CHECK2_HIDDEN_CODES`); the confirms are Important by kind.
+(b) The owner sets the tiers row by row.
+*Why (a):* the move is a parity move; a tier change would change what holds a case or reaches an email.
+
 **Decided by the owner, 16 Dec 2026 (reply "1a. 2a.", `docs/decisions.md` line 18, commit a3bc9e3b2): D1 = (a) and D2 = (a).** They are kept below as the record and are no longer open.
 
 **D1 (DECIDED: a). Certified IC photocopies (TD-1217; identity; linked to TD-1162).** Today a photocopy marked as a certified true copy reads as suspect, and the agenda says "doesn't look like a genuine card".
@@ -1090,7 +1118,8 @@ Also at X0, the owner signs off:
 - the picture (the prototype);
 - the question-type library (section 3.6);
 - the device wording;
-- the banned-word list for the sponsor scan (X7a).
+- the banned-word list for the sponsor scan (X7a);
+- the tiers of the moved codes (Q14): the 17 visible and 6 hidden document codes Important, the confirms Important by kind.
 
 ## 12. Not settled in this plan
 
@@ -1107,10 +1136,18 @@ Also at X0, the owner signs off:
   - B1: section 3.2 scopes F4 to codes in `CODE_TO_TICKET` and keeps `uniq_system_resolution_per_code`, because `resolution_postaward.py:38` and `vircle.py:76-78` write `source='system'` rows and rely on it. X3b's guard allow-lists those two files. Pass 2: X3e's pre-condition and acceptance now count only open system items whose code is in `CODE_TO_TICKET`; X3e and the section 4 `models/review.py` row keep the constraint (a partial unique on the two post-award codes is an optional later tidy); F4 reworded.
   - B3 and N2: X3a has the full "Callers today" table (fourteen call sites in twelve files, with order and gate), drops the wrong `services/querying.py` caller, puts every caller on the door in X3a, keeps the `queries_live` gate, notes that jobs need the flag passed in, and adds owner question Q12 on emails. Pass 2: X3a's phone check walks each kind of caller; its risk text names the paths that relied on the cockpit GET and says the daily sweep is not a full sweep (`query_emails.py:102`: email window, not yet told, switch on). Found: `send_due_query_emails.py:50` sits in the `--dry-run` branch, so a dry run writes asks today (noted in the table; parity kept).
   - D1 and D2 are marked decided in section 11; Q12 added. Pass 2: sections 2, 3.9 (design 4), 3.11, the X11a and X11b pre-conditions and section 8 step 1 now say decided; section 8 step 1 asks Q12 at X0.
-  - Pass 2, B2: X3d has "Per-code rules that move with the codes" (CARD_ONLY; no re-nag for moved codes, the `check2_queries.py:343-352` re-open turned off for them; `CHECK2_HIDDEN_CODES` for codes outside `STUDENT_DOC_REQUEST_CODES`; `after_document_deleted` also re-opens the Check 2 twin) and acceptance 8, five cases with two syncs in a row.
+  - Pass 2, B2: X3d has "Per-code rules that move with the codes" (CARD_ONLY; no re-nag for moved codes, the `check2_queries.py:343-353` re-open turned off for them; `CHECK2_HIDDEN_CODES` for codes outside `STUDENT_DOC_REQUEST_CODES`; `after_document_deleted` also re-opens the Check 2 twin) and acceptance 8, five cases with two syncs in a row.
   - Pass 2, S1: X11c adds one door call after `upload_read.py:389`, net zero lines; the swap at 371-372 is X3a's.
   - Pass 2, S2: the loop guard is "once per code per application" (3.9 design 5, X11c, risk 9, TD-1215), as `uniq_check2_resolution_per_code` is on (application, code); per-member asks need member codes.
   - Pass 2, S3: F10 answered (every `open_reasons` item is `CARD_ONLY`); 3.9 and X11a leave them out; Q11 says a change needs a lead ruling. `ic_low_confidence` and `document_not_genuine` are not in `CODE_TO_TICKET` and surface both as anomalies (`anomaly_engine.py:358-415`) and as verdict items (`verdict_ladder.py:193-215`); the X11 builder confirms which the agenda and card read before the D1 photo ask is keyed.
   - Pass 2, S4: F9 closed (`card_notes` is in no model list; no `verdict_engine` file imports it). X12a proves the rename display-only by test, or adds it with a bump; the Date chip change bumps `verdict_engine`; `card_chips_income.py` (598) splits first if it must grow.
   - Pass 2, S5: X12a acceptance 3 (dropping the amber Date chip never lifts an informal-only card past Probable) and 4 (ruling 2A, with its code homes).
   - Pass 2, N3: X7a's scan returns rule names only, stores nothing, logs only the application id and the rule name; acceptance 4 tests it.
+- 16 Dec 2026, Review round 2, part A (each cite checked against `halatuju_api/`; parts B and C follow):
+  - R2-B1 (i): X3d rule (e), held while the IC is busy; two acceptance cases ("not raised while busy", "not closed while busy").
+  - R2-B1 (ii): X3d rule (c) now applies `CHECK2_HIDDEN_CODES` and `needs_officer_eye` in `queries_sla._holding_q` and `query_items.open_student_items`; the visible/hidden table is pinned (acceptance 9); X3d1 names the five offer codes one by one.
+  - R2-B1 (iii): every moved code keeps its tier (acceptance 10); `test_ask_tiers` rows and counts move; tiers added to the X0 sign-off and to owner question Q14.
+  - R2-S1: X3a model guard (`results_route.py` is a `verdict_engine` file, so X3a bumps it) with the per-phase bump list; X3a acceptance 9.
+  - R2-S6: X3b guard keys on `source`, lists the legitimate `resolved_by` checks and the `ResolutionItem` creates, and fails a create with no `source=`.
+  - N1: constraint lines corrected to 96-98 (`uniq_system_resolution_per_code`) and 100-102 (`uniq_check2_resolution_per_code`).
+  - N2: re-open branch in `check2_queries.py` is 343-353; `docs/deployment.md` flag text is 398-410.
