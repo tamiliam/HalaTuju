@@ -33,7 +33,7 @@ it('the button calls verify-accept and hands back the new case', async () => {
   const done = { ...APP, nric_verified: true }
   mockVerify.mockResolvedValueOnce(done)
   const onDone = jest.fn()
-  render(<ReverifyIcCard app={APP} t={t} token="tok" busy="" canQc onDone={onDone} />)
+  render(<ReverifyIcCard app={APP} t={t} token="tok" busy="" canQc canWrite onDone={onDone} />)
   await act(async () => { fireEvent.click(screen.getByText('admin.scholarship.qcDecision.reverifyButton')) })
   expect(mockVerify).toHaveBeenCalledWith(7, {}, { token: 'tok' })
   expect(onDone).toHaveBeenCalledWith(done)
@@ -41,13 +41,24 @@ it('the button calls verify-accept and hands back the new case', async () => {
 
 it('a refusal (for example another account holds the IC verified) is shown, not swallowed', async () => {
   mockVerify.mockRejectedValueOnce(new Error('This NRIC is already verified on another account.'))
-  render(<ReverifyIcCard app={APP} t={t} token="tok" busy="" canQc onDone={jest.fn()} />)
+  render(<ReverifyIcCard app={APP} t={t} token="tok" busy="" canQc canWrite onDone={jest.fn()} />)
   await act(async () => { fireEvent.click(screen.getByText('admin.scholarship.qcDecision.reverifyButton')) })
   expect(screen.getByRole('alert').textContent).toContain('already verified')
 })
 
 it('renders nothing when the case does not need it', () => {
   const { container } = render(
-    <ReverifyIcCard app={as({ nric_verified: true })} t={t} token="tok" busy="" canQc onDone={jest.fn()} />)
+    <ReverifyIcCard app={as({ nric_verified: true })} t={t} token="tok" busy="" canQc canWrite onDone={jest.fn()} />)
   expect(container.innerHTML).toBe('')
+})
+
+it('TD-730: a QC holder without write sees no card (its button would only meet a 403)', () => {
+  const { container } = render(
+    <ReverifyIcCard app={APP} t={t} token="tok" busy="" canQc canWrite={false} onDone={jest.fn()} />)
+  expect(container.innerHTML).toBe('')
+})
+
+it('TD-730: a QC holder with write still sees the card', () => {
+  render(<ReverifyIcCard app={APP} t={t} token="tok" busy="" canQc canWrite onDone={jest.fn()} />)
+  expect(screen.getByTestId('reverify-ic')).toBeTruthy()
 })

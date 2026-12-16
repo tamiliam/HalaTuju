@@ -39,7 +39,7 @@ describe('the QC panel and the Re-verify IC card follow the served can_qc', () =
     ['reviewer', true, true],
     ['admin', true, true],
   ] as const)('%s with can_qc=%s: the panel shows=%s', async (role, canQc, shows) => {
-    renderCockpit({ role, adminId: 43, writes: { can_qc: canQc }, stage: 'awaiting_qc',
+    renderCockpit({ role, adminId: 43, writes: { can_qc: canQc, can_write: true }, stage: 'awaiting_qc',   // TD-730: the card also needs write
       build: { outcome: 'recommend', nric_verified: false, birth_state: RULED } })
     await loaded()
     expect(!!qcPanel()).toBe(shows)

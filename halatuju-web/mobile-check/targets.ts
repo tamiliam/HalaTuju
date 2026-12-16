@@ -55,6 +55,7 @@ export const SANDBOX_ON = isLocal(BASE)
  * own default. This tool opens no env file (TD-NEW-mobile-check-envfileapi-reads-env): `next dev` is
  * started by the config with this same process env, so both sides read the same value. To point the
  * app elsewhere, set the variable in the shell for the run.
+ * It is taken from the shell environment for the run, not from .env.local.
  */
 export const APP_API = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 

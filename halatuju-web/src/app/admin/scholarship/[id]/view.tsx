@@ -427,8 +427,8 @@ function CaseCockpit({ id, prefs }: { id: number; prefs: {
       />
 
 
-      {needsIcReverify(app, canQc) && (
-        <LazyReverifyIcCard app={app} t={t} token={token} busy={busy} canQc={canQc} onDone={showReply} />
+      {needsIcReverify(app, canQc && canWrite) && (
+        <LazyReverifyIcCard app={app} t={t} token={token} busy={busy} canQc={canQc} canWrite={canWrite} onDone={showReply} />
       )}
       {qcShows(app, canQc) && (
         <LazyQcPanel

@@ -12,7 +12,7 @@ describe('the saving is the import line', () => {
     const view = readWeb('src/app/admin/scholarship/[id]/view.tsx', 'the cockpit view whose first-load budget this pays for')
     expect(view).toContain("from './view/LazyReverifyIcCard'")
     expect(view).not.toMatch(/from\s+'\.\/view\/ReverifyIcCard'/)
-    expect(view).toContain('needsIcReverify(app, canQc) && (')
+    expect(view).toContain('needsIcReverify(app, canQc && canWrite) && (')
   })
 
   it('the wrapper owns a LITERAL import() of the card and never a static one', () => {
@@ -24,7 +24,7 @@ describe('the saving is the import line', () => {
   it('the card keeps its early return on the same condition the cockpit mounts it under', () => {
     const card = readWeb('src/app/admin/scholarship/[id]/view/ReverifyIcCard.tsx', 'the card itself')
     expect(card).toContain("import { needsIcReverify } from './needsIcReverify'")
-    expect(card).toContain('if (!needsIcReverify(app, canQc)) return null')
+    expect(card).toContain('if (!needsIcReverify(app, canQc && canWrite)) return null')
   })
 
   it('TD-882: no import loop: the card never imports the wrapper, and the condition file imports neither', () => {

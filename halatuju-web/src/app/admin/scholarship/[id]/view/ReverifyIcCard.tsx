@@ -18,17 +18,19 @@ import { verifyAcceptApplication } from '@/lib/admin-api'
 import type { T } from './shared'
 import { needsIcReverify } from './needsIcReverify'
 
-export function ReverifyIcCard({ app, t, token, busy, canQc, onDone }: {
+export function ReverifyIcCard({ app, t, token, busy, canQc, canWrite, onDone }: {
   app: AdminScholarshipDetail
   t: T
   token: string | null
   busy: string
   canQc: boolean
+  /** TD-730: the button calls verify-accept, which needs write; a QC holder without write sees no card. */
+  canWrite: boolean
   onDone: (app: AdminScholarshipDetail) => void
 }) {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
-  if (!needsIcReverify(app, canQc)) return null
+  if (!needsIcReverify(app, canQc && canWrite)) return null
   const reverify = async () => {
     if (!token) return
     setWorking(true); setError('')
