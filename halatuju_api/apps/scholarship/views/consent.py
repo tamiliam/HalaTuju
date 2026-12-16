@@ -27,6 +27,21 @@ from .common import _current_application
 logger = logging.getLogger(__name__)
 
 
+#: TD-1024: a brother's or sister's earner IC (the salary route tags it ``parent_ic`` too) is not the parent's.
+_SIBLINGS = ('brother', 'sister')
+
+
+def _consent_parent_ic(documents):
+    """The ONE readable ``parent_ic`` the guardian's typed name and NRIC are held against (GET and POST alike).
+
+    ``documents`` come in the model's order (``SNAPSHOT_ORDER``: newest upload first, then highest id), and the
+    first readable one wins, as before. TD-1024: a sibling-tagged IC counts only when no other readable parent IC
+    is on file. Before, the newest won even when it was a brother's, so he could type his own name and NRIC, call
+    himself the father, and pass. With no other IC on file, the sibling's is still read (else nothing is checked)."""
+    readable = [d for d in documents if d.doc_type == 'parent_ic' and d.vision_run_at and not d.vision_error]
+    return min(readable, key=lambda d: d.household_member in _SIBLINGS, default=None)   # min keeps the first
+
+
 def _consent_gate(app):
     """``consent_blockers``, but a fault of ours gives the system block ``checks_unavailable`` (logged, no
     PII) instead of a 500 (P2c review r1 finding 4). Never empty on a fault: consent stays refused."""
@@ -61,13 +76,7 @@ class ConsentView(APIView):
         profile = app.profile if app else None
         student_nric = (getattr(profile, 'nric', '') or '') if profile else ''
         gender = gender_from_nric(student_nric) if profile else None
-        parent_ic = None
-        if app:
-            parent_ic = next(
-                (d for d in app.documents.filter(superseded_at__isnull=True)
-                 if d.doc_type == 'parent_ic' and d.vision_run_at and not d.vision_error),
-                None,
-            )
+        parent_ic = _consent_parent_ic(app.documents.filter(superseded_at__isnull=True)) if app else None
         if parent_ic is not None and ic_second_opinion_deferred(parent_ic):
             parent_ic = None    # TD-400: half a read gives no live "doesn't match"; the POST says try later
         blockers, notes, income_reasons = ['no_application'], [], []
@@ -154,11 +163,7 @@ class ConsentView(APIView):
             # so this is now a 400 block. The FE pre-checks on the same data
             # so the toggle stays disabled — backend is defence-in-depth.
             from ..identity import GUARANTOR_IC_PENDING, guarantor_mismatch   # bursary's comparison too
-            parent_ic = next(
-                (d2 for d2 in present_qs
-                 if d2.doc_type == 'parent_ic' and d2.vision_run_at and not d2.vision_error),
-                None,
-            )
+            parent_ic = _consent_parent_ic(present_qs)    # TD-1024: a sibling's IC is not the parent's
             why = parent_ic and guarantor_mismatch(parent_ic, d['guardian_name'], d['guardian_nric'])
             if why:   # TD-400: a value differing from a card our outage left half-read is "try later"
                 return Response(
