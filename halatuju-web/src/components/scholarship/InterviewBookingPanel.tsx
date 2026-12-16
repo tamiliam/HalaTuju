@@ -31,7 +31,10 @@ export default function InterviewBookingPanel({
   const [msgText, setMsgText] = useState('')
   const [msgSent, setMsgSent] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setErrorText] = useState('')
+  // TD-1125: true while the shown error is the bad_slot refusal; cleared by any other error or clear.
+  const [refused, setRefused] = useState(false)
+  const setError = (msg: string) => { setErrorText(msg); setRefused(false) }
 
   useEffect(() => {
     if (!token) return
@@ -62,6 +65,7 @@ export default function InterviewBookingPanel({
         : t('scholarship.application.interview.error'))
       // TD-1125: the withdrawn time must leave the menu, so load the times again.
       if (code === 'bad_slot') {
+        setRefused(true)
         setPicked(null)  // the time is gone; the Book button must wait for a new pick
         getInterview(applicationId, { token }).then(setSched).catch(() => {})
       }
@@ -222,7 +226,7 @@ export default function InterviewBookingPanel({
                 {t('scholarship.application.interview.book')}
               </button>
             </>
-          ) : error === t('documentsTab.interviewBooking.badSlot') ? null  // TD-1125: the withdrawn-time line below says it all
+          ) : refused ? null  // TD-1125: the withdrawn-time line below says it all
           : (
             <p className="text-sm text-caution-700">{t('scholarship.application.interview.allPassed')}</p>
           )}

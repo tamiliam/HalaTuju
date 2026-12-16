@@ -12,7 +12,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import en from '@/messages/en.json'
 import InterviewBookingPanel from './InterviewBookingPanel'
 
-jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k }) }))
+let mockSuffix = ''   // lets a test change the words, as a language switch would
+jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k + mockSuffix }) }))
 
 const mockGetInterview = jest.fn()
 const mockBookSlot = jest.fn()
@@ -32,6 +33,7 @@ function refusal(code: string) {
 }
 
 beforeEach(() => {
+  mockSuffix = ''
   mockGetInterview.mockClear()
   mockGetInterview.mockResolvedValue({
     enabled: true, status: '', start: null, meeting_url: '', meeting_provider: '',
@@ -102,6 +104,22 @@ describe('a refused booking says why, in words', () => {
     await waitFor(() => expect(mockGetInterview).toHaveBeenCalledTimes(2))
     expect(await screen.findByText('documentsTab.interviewBooking.badSlot')).toBeTruthy()
     expect(screen.queryByText(`${K}allPassed`)).toBeNull()
+  })
+
+  it('allPassed stays hidden after bad_slot even if the words change (flag, not text match)', async () => {
+    mockBookSlot.mockRejectedValue(refusal('bad_slot'))
+    const base = await mockGetInterview()
+    mockGetInterview.mockClear()
+    mockGetInterview.mockResolvedValueOnce(base)
+      .mockResolvedValue({ ...base, slots: [] })
+    const view = render(<InterviewBookingPanel applicationId={1} token="tok" />)
+    fireEvent.click(await screen.findByRole('radio'))
+    fireEvent.click(screen.getByText(`${K}book`))
+    await waitFor(() => expect(mockGetInterview).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('documentsTab.interviewBooking.badSlot')).toBeTruthy()
+    mockSuffix = '.ms'
+    view.rerender(<InterviewBookingPanel applicationId={1} token="tok" />)
+    expect(screen.queryByText(`${K}allPassed.ms`)).toBeNull()
   })
 
   it('a first load whose times have all passed still shows allPassed (guard)', async () => {

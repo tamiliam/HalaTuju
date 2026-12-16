@@ -66,6 +66,12 @@ describe('DocumentHelpCoach: the fetch effect', () => {
     expect(mockApi.getDocumentHelp).not.toHaveBeenCalled()
   })
 
+  it('with no token the shimmer ends: nothing is shown, not a loading bar for ever', async () => {
+    const { container } = mount(doc(), { token: null })
+    await waitFor(() => expect(shimmer(container)).toBeNull())
+    expect(container.innerHTML).toBe('')
+  })
+
   it('keeps the advice in the browser under the document and signal, and reuses it with no second call', async () => {
     const d = doc({ id: 888 })
     mockApi.getDocumentHelp.mockResolvedValue(served({ source: 'ai', message: 'Kept advice.', verdict: 'wrong_doc' }))

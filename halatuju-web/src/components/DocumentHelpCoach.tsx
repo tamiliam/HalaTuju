@@ -82,7 +82,11 @@ export default function DocumentHelpCoach({
   const cacheSignal = `${helpSignal(doc)}|${lang}`
 
   useEffect(() => {
-    if (!show || !token) return
+    if (!show) return
+    if (!token) {
+      setStatus('none')   // nothing to fetch with: end the shimmer rather than leave it loading
+      return
+    }
     // Advice STICKS: if we already have advice for this exact signal, reuse it — no
     // re-fetch, no re-pop on a plain reload. Gopal re-fires only after a real upload.
     const cached = readHelpCache(doc.id, cacheSignal)
