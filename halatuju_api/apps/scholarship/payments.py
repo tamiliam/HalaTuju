@@ -440,7 +440,7 @@ def _revert_to_draft(run):
 
 
 @transaction.atomic
-def set_item(run_item, *, included=None, exclude_reason=None, amount=None):
+def set_item(run_item, *, included=None, exclude_reason=None, amount=None, actor=None):
     """Edit a run item (draft only, or admin_signed / finance_checked → reverts to draft).
     Enforces: an excluded item needs a reason (``reason_required``); the amount is floored at 0
     and capped at the snapshotted remaining award (``amount_over_cap``). Returns the item.
@@ -449,9 +449,11 @@ def set_item(run_item, *, included=None, exclude_reason=None, amount=None):
     page that lands after the approval would otherwise reopen a COMPLETED, PAID run as a draft, which
     a second approval then pays again. Then the ITEM is re-read under its own lock and only the fields
     this request SENT are written (round 2: two tabs editing one item — one excluding, one changing
-    the amount from a stale load — must not undo the exclusion)."""
+    the amount from a stale load — must not undo the exclusion). TD-728: the view's ``actor`` row
+    is locked and re-read before the run (`payments_chain.lock_preparer`)."""
     run = run_item.run
-    from .payments_chain import _lock
+    from .payments_chain import _lock, lock_preparer
+    lock_preparer(actor, run)
     _lock(run)
     if run.status not in EDITABLE_STATUSES:
         raise PaymentsError('not_editable')

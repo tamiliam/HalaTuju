@@ -116,6 +116,19 @@ def lock_actor(admin):
     return admin
 
 
+def lock_preparer(actor, run):
+    """TD-728: an edit or a cancel by ``actor`` locks and re-reads the actor's row first (TD-605's
+    order), then asks again that they may prepare and sit in the run's organisation, so a key or an
+    organisation taken away while the request was in flight is seen. ``actor=None`` (a system job,
+    e.g. the on-hold sweep) checks nothing."""
+    if actor is None:
+        return
+    lock_actor(actor)
+    if not may_prepare(actor) or not _in_organisation(run, actor):
+        from .payments import PaymentsError
+        raise PaymentsError('wrong_role')
+
+
 def finance_check_required(organisation, cache=None):
     """Could this ORGANISATION's run chain include the CHECK step at all? True iff an ACTIVE member who
     has signed in holds `payments_check` (`staff_permissions.holders`, never a super). Live, never
@@ -398,11 +411,12 @@ def sign(run, admin, typed_name):
 
 
 @transaction.atomic
-def cancel(run, by=''):
+def cancel(run, by='', actor=None):
     """Cancel a run at any pre-completion status (never a completed one). Who may is the view's
     gate (`may_prepare`: Prepare, or Organisation admin powers) — Approve alone approves a run, it does
-    not withdraw one."""
+    not withdraw one. The view passes ``actor``, whose row is re-read under its lock first (TD-728)."""
     from .payments import EDITABLE_STATUSES, PaymentsError
+    lock_preparer(actor, run)     # TD-728: the actor's row first, then the run
     _lock(run)        # review fix 1: a stale copy must never cancel a run completed since it was read
     if run.status not in EDITABLE_STATUSES:
         raise PaymentsError('bad_state')

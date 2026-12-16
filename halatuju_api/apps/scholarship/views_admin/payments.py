@@ -288,7 +288,7 @@ class AdminPaymentRunItemView(_PaymentsBase):
             kwargs['amount'] = request.data.get('amount')
         from .. import payments
         try:
-            payments.set_item(item, **kwargs)
+            payments.set_item(item, actor=admin, **kwargs)
         except payments.PaymentsError as e:
             return Response({'error': e.code, 'code': e.code}, status=status.HTTP_400_BAD_REQUEST)
         run.refresh_from_db()
@@ -330,7 +330,7 @@ class AdminPaymentRunCancelView(_PaymentsBase):
             return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
         from .. import payments
         try:
-            payments.cancel(run, by=getattr(admin, 'email', '') or '')
+            payments.cancel(run, by=getattr(admin, 'email', '') or '', actor=admin)
         except payments.PaymentsError as e:
             return Response({'error': e.code, 'code': e.code}, status=status.HTTP_400_BAD_REQUEST)
         run.refresh_from_db()
