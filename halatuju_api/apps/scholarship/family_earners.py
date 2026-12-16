@@ -340,8 +340,8 @@ def pension_sum_roles(app, members):
 
 
 #: TD-1174: the pension rule reads on a row decided from this time on. Read at call time (tests patch it).
-#: Set to the release time at the train; rows decided between this value and the deploy change once at deploy.
-PENSION_RULE_FROM = datetime(2026, 12, 17, 0, 0, tzinfo=_tz.utc)
+#: The v3.2.0 release time (17 Dec 2026 11:00 MYT train); rows decided between this value and the deploy change once at deploy.
+PENSION_RULE_FROM = datetime(2026, 12, 17, 3, 0, tzinfo=_tz.utc)
 #: The marks a decision leaves on a row. Not ``verdict_decided_at``: it is set before QC.
 _DECISION_STAMPS = ('earners_frozen_at', 'recommended_at', 'rejected_at', 'awarded_at', 'active_at',
                     'maintenance_at', 'closed_at', 'expired_at')
