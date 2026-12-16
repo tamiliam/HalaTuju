@@ -805,6 +805,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1169** - ocr_document returns without the text_source key when the file cannot be fetched - low
 - **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 - **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
+- **TD-1172** - On the sweep path, a database error after count_try_once leaves the card counted with no note - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12447,9 +12448,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (batch 25, TD-1126 review; not fixed).** `meeting.py:125`, `:146` and `:163` all pass `sendUpdates='none'`, so Google emails no one; the app sends its own mails. Yet `emails/reviewer_interviews.py:20-30` tells the reviewer "It's on your calendar (a Google invite has been sent)" whenever an event exists. The wording is loose even when an event exists. **Fix idea:** reword the line to say the time is on the calendar without claiming a mail was sent; any wording change needs the owner and the i18n rule. *(A - S)*
 
-### [TD-NEW-late-ic-sweep-mark-before-note] On the sweep path, a database error after count_try_once leaves the card counted with no note - Low
+### [TD-1172] On the sweep path, a database error after count_try_once leaves the card counted with no note - Low
 
 **Raised 16 Dec 2026 (batch 26; logged, not fixed).** In `after_lock_read._judge_late_ic_after_lock` (`after_lock_read.py:148-151`), `count_try_once` marks the card first, then `_stage_attempts_exhausted` runs its own `_our_side_failed` and ask lookups with no guard. A database error there escapes after the mark, so no note is written and later sweeps count nothing. Same gap as the part left open in TD-1150. **Fix idea:** guard `_stage_attempts_exhausted` on the sweep path, or write the mark and the note together, as in TD-1150's open part. *(A - S)*
+
+**Pairs with TD-1150 (2026-12-16).** It pairs with the open part of TD-1150: write the mark and the note together.
 
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
@@ -12532,6 +12535,8 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** In `_note_unresolved_attempts` the `_our_side_failed(doc)` check runs outside its try/except. A database error after `count_try_once` leaves the card marked as counted with no note written. **Fix idea:** move the check inside the guarded block, or write the mark and the note together; add a test with a failing check. *(A - S)*
 
   **Part done 2026-12-16 (batch 26).** Moved: in `halatuju_api/apps/scholarship/views/document_attempts.py`, `if _our_side_failed(doc): return` was at line 28, just before `try:` (line 30); it is now the first statement inside the `try:` (lines 29-30, `try:` at 28). Nothing else changed. A database error in the check (its lock test, `refile_lock.closed`, reads the database) is now logged by the note's own `except` ('attempt-stamping failed ...', exc_info) and the read finishes, as for the same error in the ask lookup; before, it escaped the note, so `upload_read.run_read` failed the whole read back to the queue. Test: `apps/scholarship/tests/test_after_lock_sweep.py::ATryCountedOnceWhenTheReadStops::test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note` (fails on the old code: no warning from the note; passes now; the outcome equals the ask-lookup error's). **Still open:** the card stays marked as counted (`count_try_once`) with no note written, before and after this change (before, the queue's retry counted none because the card was marked). The second fix idea, write the mark and the note together, is not done. **One change on another path (review round 1):** for an after-lock paper that is NOT a marked card (no `count_try_once` before the note), a database error in the `_our_side_failed` check used to escape, so the read went back to the queue and the retry wrote the note; now that one try is logged and not noted, the same as an error in the ask lookup (which was always inside the guard). The officer hand-over is delayed by at most one try.
+
+  **Lead accepted the behaviour change 2026-12-16.** A database error in the check for a non-card after-lock paper is now logged and not noted; officer hand-over is delayed by at most one try. The open part is to write the mark and the note together; it pairs with TD-1172.
 
 ### [TD-1151] No regression test covers M1 on the upload path - low - FIXED (2026-12-16)
 

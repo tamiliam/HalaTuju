@@ -6,11 +6,12 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 26 (2026-12-16, branch td/batch-26, not live)
 
+- docs: TD-1172 numbered (was TD-NEW-late-ic-sweep-mark-before-note); TD-1150 stays open with the lead's 2026-12-16 note; TD-1141 stays open (the gate script is not in this repo and no register precedent for closing on that ground).
 - test: TD-1157 the temp-password expiry test pins the clock (`now=`) so it no longer depends on real time.
 - test: TD-1151 regression test for M1 on the upload path: a read that fails (deferred by our side) as the lock falls mid-read sends no move back (`test_a_read_that_fails_as_the_lock_falls_sends_nothing_back`).
 - fix: TD-1149 the hourly reprocess sweep logs the ids of the documents it picked (`stuck_ids`, `service_retry_ids`, `approval_ids`), numbers only. Tests in `test_reprocess_sweep_log.py`; td1097 ratchets unchanged (124 / 20 / 0).
 - fix: TD-1150 (part done) in `_note_unresolved_attempts` the our-side check now runs inside its try/except, so a database error there after `count_try_once` is logged by the note and the read finishes instead of failing back to the queue. Test `test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note`. Still open: the mark and the note are written apart.
-- fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-NEW-late-ic-sweep-mark-before-note (not fixed).
+- fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1172 (not fixed).
 
 ### Audit fix part 1.9 (2026-12-16, branch fix/audit-s1-results-ic, not live; api)
 
