@@ -17,8 +17,8 @@ the assigned reviewer of an open case); then 400 `bad_extra`,
 would be useless), `grant_cap_reached` with `{left}`. A grant never messages the student.
 
 The GET serves each slot's `grant_open` and `can_grant` (TD-NEW-grant-button-closed-case, owner 12 Dec 2026:
-show the row "only where action is possible"): the slot's request code one the POST takes (TD-1315 review H1:
-`document_replace.request_code_ok`, the one rule both ask), the case not closed and the type's documents open
+show the row "only where action is possible"): the slot's type, member (TD-1375: `_slot_ok`) and request code
+ones the POST takes (TD-1315 review H1: `document_replace.request_code_ok`, the one rule both ask), the case not closed and the type's documents open
 (`doc_type_open`); `can_grant` adds room left under the cap. Each slot also serves `prompt`, a request
 slot's own officer words. The web draws a slot's grant row only where
 `grant_open` is true and never derives the stage; the POST keeps every refusal above, in the same order, as
@@ -47,14 +47,22 @@ def _conflict(code, **extra):
     return Response({'error': code, 'code': code, **extra}, status=status.HTTP_409_CONFLICT)
 
 
+def _slot_ok(doc_type, member):
+    """TD-1375: the slot's type and member are values the POST takes (`bad_slot` otherwise). One check for
+    both doors: the GET serves a stored slot that fails it as not open, the POST refuses it."""
+    return (isinstance(doc_type, str) and doc_type in _DOC_TYPES
+            and isinstance(member, str) and member in _MEMBERS)
+
+
 def _limits():
     return {'grant_max_each': document_replace.GRANT_MAX_EACH, 'grant_max_total': document_replace.GRANT_MAX_TOTAL}
 
 
 def _with_can_grant(app, slots):
     """Each slot plus `grant_open` and `can_grant`. `grant_open`: the POST's own rules would let a grant in
-    now: the slot's request code passes the POST's `bad_slot` check (`slot_overview` serves that half, from
-    `document_replace.request_code_ok`, the rule the POST asks), the case is not closed
+    now: the slot passes the POST's `bad_slot` check (its type and member: `_slot_ok`, the POST's own; its
+    request code: `slot_overview` serves that half, from `document_replace.request_code_ok`, the rule the POST
+    asks; TD-1375: a stored slot with a type or member outside the allowed values is not open), the case is not closed
     (`review_writes_closed`, asked once) and the type's documents are open (`doc_type_open`, with the lock
     (`querying_locked`) worked out once and handed to it). `can_grant`: that, and room left under the cap
     (`GRANT_MAX_TOTAL` less the slot's `granted`). The web draws no row where `grant_open` is false, and the
@@ -64,6 +72,9 @@ def _with_can_grant(app, slots):
     open_types = {}
     for slot in slots:
         dt = slot['doc_type']
+        if not _slot_ok(dt, slot['household_member']):
+            slot['grant_open'] = slot['can_grant'] = False
+            continue
         if dt not in open_types:
             open_types[dt] = not closed and doc_type_open(app, dt, locked=locked)
         slot['grant_open'] = bool(slot['grant_open']) and open_types[dt]
@@ -103,8 +114,7 @@ class AdminAllowMoreUploadsView(_AdminBase):
             return _bad('reason_required')
         doc_type, member, request_code = (data.get('doc_type'), data.get('household_member') or '',
                                           data.get('request_code') or '')
-        if (doc_type not in _DOC_TYPES or not isinstance(member, str) or member not in _MEMBERS
-                or not isinstance(request_code, str)
+        if (not _slot_ok(doc_type, member) or not isinstance(request_code, str)
                 or document_replace.request_code_refusal(app, doc_type, member, request_code) is not None):
             return _bad('bad_slot')
         if review_writes_closed(app):   # ended, not reopened: the review track's own rule (`services.decline`)

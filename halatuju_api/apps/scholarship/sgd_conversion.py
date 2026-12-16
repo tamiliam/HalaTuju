@@ -65,7 +65,9 @@ def figure_refused(doc):
 class AdminApplicantDocumentSerializer(ApplicantDocumentSerializer):
     """The officer's document payload: every field the student's has, plus ``sgd_conversion`` and
     ``figure_refused`` (TD-323) and ``is_income_declaration`` (request #90: the income paper is a
-    declaration, not a payslip) — all officer-only, which is why they live here."""
+    declaration, not a payslip) — all officer-only, which is why they live here. TD-1375: also the stored
+    ``request_code`` (a model field, no query), so the cockpit matches a row to its own upload slot
+    (`document_replace.slot_overview` serves the same code)."""
     sgd_conversion = serializers.SerializerMethodField()
     figure_refused = serializers.SerializerMethodField()
     is_income_declaration = serializers.SerializerMethodField()
@@ -73,7 +75,8 @@ class AdminApplicantDocumentSerializer(ApplicantDocumentSerializer):
 
     class Meta(ApplicantDocumentSerializer.Meta):
         fields = ApplicantDocumentSerializer.Meta.fields + [
-            'sgd_conversion', 'figure_refused', 'is_income_declaration']
+            'sgd_conversion', 'figure_refused', 'is_income_declaration', 'request_code']
+        read_only_fields = ApplicantDocumentSerializer.Meta.read_only_fields + ['request_code']
 
     def get_sgd_conversion(self, obj):
         return sgd_conversion(obj)

@@ -3,7 +3,8 @@
 /**
  * TD-1315 — "Allow more uploads" for a slot no row draws. A live copy's row carries its slot's line, and a Missing
  * row its emptied slot's (TD-1154); some served slots have neither: a slot an officer's request opened (its own
- * request code), a former earner's parent IC or STR slot, an optional paper (a photo) removed at its limit, a
+ * request code) with no live copy (TD-1375: a live copy carries its request's line on its own row, matched by the
+ * served `request_code`), a former earner's parent IC or STR slot, an optional paper (a photo) removed at its limit, a
  * household-level paper when the Missing row asks for a member's. The server still serves each one and takes a
  * grant on it, so the drawer lists them after its groups in one "Other upload slots" block.
  *

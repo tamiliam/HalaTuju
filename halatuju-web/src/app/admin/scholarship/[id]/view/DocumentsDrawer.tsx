@@ -150,9 +150,10 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           // the family sent — with a red "not usable" line naming why, and the Missing row beside.
           const archivedIds = new Set<number>(((app as ArchivedDetail).archived_earners || []).flatMap((a) => a.document_ids || []))
           // TD-921 [H]: the first live row of a slot carries its limit line, button and trail (a replaced copy never does).
+          // TD-1375: a row's slot is its own type, member and request code (`slotForDoc`, with the server's STR fold).
           const claimed = new Set<string>()
           // TD-1154: a slot no live copy carries (emptied at its limit) draws its line on its Missing row.
-          const live = liveSlotKeys(slots.data, app.documents)
+          const live = liveSlotKeys(slots.data, app.documents, app)
           const missingAllow = (docType: string, member: string | undefined, label: string) =>
             missingLines(slotsForMissing(slots.data, docType, member, app, live, claimed), docType, member, label, t)
               .map((l) => <AllowMoreRow key={slotKey(l.slot)} {...l} data={slots.data!} t={t}
@@ -228,7 +229,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                     </p>
                   )}
                   {(() => {
-                    const slot = d.superseded_at ? null : slotForDoc(slots.data, d)
+                    const slot = d.superseded_at ? null : slotForDoc(slots.data, d, app)
                     if (!slot || !slots.data || claimed.has(slotKey(slot))) return null
                     claimed.add(slotKey(slot))
                     return <AllowMoreRow slot={slot} data={slots.data} t={t} label={docLabel(d)} onAllow={() => setAllowing({ slot, label: docLabel(d) })} />
