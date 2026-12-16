@@ -3,6 +3,7 @@ import { PHONE_SECTION } from '@/lib/phoneSection'   // rule 15 (owner, 2026-11-
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { confirmRefusalKey } from '@/lib/confirmRefusal'
 import { useRouter } from 'next/navigation'
 import { useT } from '@/lib/i18n'
 import { updateScholarshipDetails, confirmScholarshipApplication, getScholarshipApplication, type ScholarshipApplication, type StudentProfile } from '@/lib/api'
@@ -266,8 +267,8 @@ export default function ScholarshipNextSteps({
       const updated = await confirmScholarshipApplication(app.id, { token })
       if (typeof window !== 'undefined') window.scrollTo({ top: 0 })
       onSubmitted?.(updated)
-    } catch {
-      setConfirmError(t('scholarship.nextSteps.confirmError'))
+    } catch (e) {
+      setConfirmError(t(confirmRefusalKey(e)))
       setConfirming(false)
     }
   }

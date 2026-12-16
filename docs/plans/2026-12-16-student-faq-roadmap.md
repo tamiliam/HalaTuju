@@ -1,6 +1,6 @@
-# Student FAQ: the roadmap (DRAFT, waits for owner yes)
+# Student FAQ: the roadmap (owner yes 16 Dec 2026)
 
-**Status: draft, 16 December 2026.** Nothing is built. No AI calls, test runs or database queries were made to write it.
+**Status: approved by the owner, 16 December 2026.** The questions in section 14 are answered in F0, with the slot cards (Gopal G0). Build starts after v3.2.0, scheduled by the HalaTuju lead. Nothing is built. No AI calls, test runs or database queries were made to write it.
 Workflow followed: `Settings/_workflows/implementation-planning.md`.
 Owner ruling it rests on: `docs/decisions.md`, 16 Dec 2026, "2A": the slot cards come first (Gopal 2.0, G0), and the FAQ is written from them. The FAQ and Gopal share ONE source and never disagree.
 Parent plan: `docs/plans/2026-12-15-gopal-2-roadmap.md` (slot-card format in its section 5, draft cards in its Appendix B).

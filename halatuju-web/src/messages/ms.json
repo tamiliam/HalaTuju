@@ -1439,6 +1439,8 @@
       "allSetTitle": "Hampir selesai — belum dihantar",
       "allSetIntro": "Anda telah melengkapkan setiap langkah, tetapi kami belum menerima permohonan anda. Tekan Semak & hantar di bawah untuk menghantarnya — ia belum dihantar sehingga anda berbuat demikian.",
       "confirmError": "Tidak dapat menghantar. Sila cuba lagi.",
+      "confirmRoundFinished": "Pusingan ini telah tamat, jadi kami tidak lagi menerima penghantaran. Jika anda ada soalan, sila hubungi kami.",
+      "confirmIncomplete": "Beberapa langkah wajib belum selesai. Sila lengkapkan setiap langkah, kemudian hantar semula.",
       "confirmedTitle": "Permohonan dihantar",
       "confirmedIntro": "Terima kasih — permohonan anda sedang disemak. Anda masih boleh menambah dokumen di sini jika kami memintanya.",
       "infoRequestTitle": "Kami memerlukan sesuatu daripada anda",

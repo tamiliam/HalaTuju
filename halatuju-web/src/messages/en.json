@@ -1439,6 +1439,8 @@
       "allSetTitle": "Almost there — not submitted yet",
       "allSetIntro": "You've completed every step, but we haven't received your application yet. Press Review & submit below to send it in — it isn't submitted until you do.",
       "confirmError": "Could not submit. Please try again.",
+      "confirmRoundFinished": "This round has finished, so we can no longer accept submissions. If you have a question, please contact us.",
+      "confirmIncomplete": "Some required steps are not finished yet. Please complete every step, then submit again.",
       "confirmedTitle": "Application submitted",
       "confirmedIntro": "Thank you — your application is in for review. You can still add more documents here if we ask for them.",
       "infoRequestTitle": "We've asked you for something",
