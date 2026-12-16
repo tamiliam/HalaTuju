@@ -66,6 +66,18 @@ class TheTrancheRunFields(_World):
                 self.assertEqual((row['reference'], row['actioned_by'], row['note']),
                                  ('vircle:RUN-DEC-2026', 'maker@example.org', 'Made up note.'))
 
+    def test_a_seat_that_opens_payments_only_by_the_stored_view_switch_gets_them(self):
+        # `payments.view` is the stored View switch `may_read` checks (the Payments door); no `payments_*` key.
+        from apps.courses.models import PartnerAdmin
+        viewer = make_admin('admin', owning_org=self.cohort.owning_organisation)
+        PartnerAdmin.objects.filter(pk=viewer.pk).update(permissions=[k for k in viewer.permissions if not k.startswith('payments_')] + ['payments.view'])
+        viewer.refresh_from_db()
+        self.assertFalse(any(viewer.has_perm(k) for k in ('payments_prepare', 'payments_check', 'payments_approve')))
+        self.assertTrue(payments_chain.may_read(viewer))
+        row = self.get(viewer, self.app)['disbursements'][0]
+        self.assertEqual((row['reference'], row['actioned_by'], row['note']),
+                         ('vircle:RUN-DEC-2026', 'maker@example.org', 'Made up note.'))
+
     def test_no_viewer_gets_no_run_fields(self):
         from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
         rows = AdminApplicationDetailSerializer().get_disbursements(self.app)

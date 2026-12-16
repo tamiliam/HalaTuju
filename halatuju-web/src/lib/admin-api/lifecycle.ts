@@ -25,9 +25,10 @@ export interface AdminDisbursement {
   label: string
   scheduled_for: string | null
   released_at: string | null
-  actioned_by: string
-  reference: string
-  note: string
+  /** Left out of the payload for a seat without the payment runs read (TD-984). */
+  actioned_by?: string
+  reference?: string
+  note?: string
   sponsorship_id: number | null
   created_at: string
 }

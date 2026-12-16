@@ -857,6 +857,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
+- **TD-1250** - The EPF employer-number reader still reads zeros as "no employer" when the suffix separator is a full-width slash, a division slash, a backslash or a spaced dash - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13053,6 +13054,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1245] A round code and a programme code are not checked to agree - Low
 
 **Raised 2026-12-16, from the batch 34 review; not fixed.** In `services/intake.py` (about lines 108-109), when both a round code and a `programme_code` are sent, the round code wins with no check that the round belongs to that programme. **Fix idea:** refuse a mismatch with 400, or ignore `programme_code` when a round code is given and say so; the lead chooses. *(A - S)*
+
+### [TD-1250] The EPF employer-number reader still reads zeros as "no employer" behind other suffix separators - Low
+
+**Raised 2026-12-17, from the batch 40 review; not fixed.** `halatuju_api/apps/scholarship/doc_parse_epf.py:369` `_EMPLOYER_INLINE_RE` refuses a nine-digit employer number followed by an ASCII slash suffix (TD-1008), so the zeros are not read as an employer. The same zeros are still read as "no employer" when the suffix separator is a full-width slash, a division slash, a backslash, or a spaced dash (`000000000 - 01`). Same family as TD-1008. 0 known cases. **Fix idea:** widen the negative look-ahead to those separators, with a case for each in `test_doc_parse.py`.
 
 ### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
 

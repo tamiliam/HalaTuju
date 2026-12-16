@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1008 the EPF reader refuses "No. Majikan : 000000000 /01" (a space, then a slash suffix) instead of reading the no-employer zeros; the employer is blank and the AI read decides. EPF reader 1.4.0 -> 1.4.1. No model digest changed.
 - fix: TD-984 the applicant cockpit serves a tranche's `reference`, `actioned_by` and `note` only to a reader of the payment runs (`payments_chain.may_read`); no extra query.
 - fix: TD-1074 the reporting-date box is offered only to a seat that may write the case (`may_write_case`, the save door's rule). The Recommend refusal is unchanged. No web change.
+- chore: low finds from the batch 40 review. The web `AdminDisbursement` marks `actioned_by`, `reference` and `note` optional (TD-984 leaves them out); the `course_start.box_shows` comment now says the box also follows the write door (TD-1074); a test for a seat that opens Payments only by the stored View switch; TD-1250 logged (EPF employer number, other suffix separators; low).
 - docs: the register index marks TD-1150 and TD-1169 fixed, as their entries already were. Tests: `test_td984_td1074_cockpit_gates.py` (6), EPF slash cases in `test_doc_parse.py`.
 
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)

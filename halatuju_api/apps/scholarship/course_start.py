@@ -35,8 +35,9 @@ def box_shows(status, decision_reopened, letter_has_date) -> bool:
 
     ``letter_has_date`` here means "the letter's date is the case's date": a live offer letter's
     date that parses AND a recorded date (`letter_dates_the_case`). The cockpit itself reads the
-    served answer (`shows_box`, field ``shows_reporting_date_box``), so the box and this rule cannot
-    disagree.
+    served answer (`shows_box`, field ``shows_reporting_date_box``). That answer is this rule AND the
+    viewer's write door (TD-1074: a viewer who cannot write is not offered the box, though the refusal
+    rule here is unchanged).
 
     drift-test: halatuju-web/src/lib/__tests__/reportingDateBoxDrift.test.ts — the web's
     ``showsReportingDateBox`` (its fallback for a payload without the field) answers the same table."""
