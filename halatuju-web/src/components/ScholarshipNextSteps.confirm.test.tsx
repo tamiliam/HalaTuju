@@ -89,3 +89,30 @@ describe('TD-065: the student Confirm & submit', () => {
     expect(onSubmitted).not.toHaveBeenCalled()
   })
 })
+
+describe('TD-1041: the reason a Submit was refused', () => {
+  const refuse = async (err: Error) => {
+    confirm.mockRejectedValueOnce(err)
+    const onSubmitted = openReview()
+    fireEvent.click(screen.getByRole('button', { name: 'stub-submit' }))
+    return onSubmitted
+  }
+  const coded = (bodyCode: string, code = 'Some human sentence') =>
+    Object.assign(new Error('refused'), { bodyCode, code, status: 400 })
+
+  it('round_finished shows the round-finished sentence', async () => {
+    const onSubmitted = await refuse(coded('round_finished'))
+    expect(await screen.findByText('scholarship.nextSteps.confirmRoundFinished')).toBeTruthy()
+    expect(onSubmitted).not.toHaveBeenCalled()
+  })
+
+  it('incomplete_profile shows the incomplete sentence', async () => {
+    await refuse(coded('incomplete_profile'))
+    expect(await screen.findByText('scholarship.nextSteps.confirmIncomplete')).toBeTruthy()
+  })
+
+  it('an unknown code shows the general sentence', async () => {
+    await refuse(coded('something_new'))
+    expect(await screen.findByText('scholarship.nextSteps.confirmError')).toBeTruthy()
+  })
+})
