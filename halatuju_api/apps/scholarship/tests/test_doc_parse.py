@@ -689,7 +689,11 @@ class TestEpfParser(SimpleTestCase):
             self.assertEqual(self._employer(block)[:2], ('', False), block)
 
     def test_a_slash_suffix_after_the_number_is_blank(self):
+        # TD-1008 (1.4.1): a space before the slash suffix is refused too, never the zeros.
         for block in ('No. Kad Pengenalan : 030303140253\nNo. Majikan : 000000000/01',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan : 000000000 /01',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan : 000000000  / 01',
+                      'No. Kad Pengenalan : 030303140253\nNo. Majikan : 001307002 /01',
                       'No. Kad Pengenalan : 030303140253\nNo. Majikan : 001307002-A'):
             self.assertEqual(self._employer(block)[:2], ('', False), block)
 

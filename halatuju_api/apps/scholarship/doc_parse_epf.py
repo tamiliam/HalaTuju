@@ -153,11 +153,13 @@ def _shares_doubtful(rows: list) -> bool:
 
 # ── OCR-first S6 (2026-11-19): the RELAXED cell read, behind its lane switch ──────────────────
 #: The reader's version, stored as ``parser_version`` beside a rules read.
-EPF_PARSER_VERSION = '1.4.0'   # 1.2.0 (TD-742): a junk member-name line hands the read to the AI
+EPF_PARSER_VERSION = '1.4.1'   # 1.2.0 (TD-742): a junk member-name line hands the read to the AI
 #                                1.3.0 (TD-EPF): statement_date drops a leading ':'; the balance is
 #                                the figure right after "JUMLAH SIMPANAN", '' if not certain
 #                                1.4.0 (TD-EPF-1): employer is the nine-digit No. Majikan, never
 #                                the member's IC; '' if not certain
+#                                1.4.1 (TD-1008): '000000000 /01' (a space, then a slash suffix)
+#                                is refused, not read as the no-employer zeros
 #: The settings switch (env ``OCR_FIRST_EPF_RELAXED_ENABLED=1``); off until Gate 1 passes.
 RELAXED_SWITCH = 'OCR_FIRST_EPF_RELAXED_ENABLED'
 _SECTION_START_RE = re.compile(r'caruman\s*semasa', re.IGNORECASE)
@@ -362,7 +364,9 @@ def _tiada_in_section(text: str) -> bool:
 #: TD-EPF-1 (1.4.0): the "No. Majikan" label, and a KWSP employer number: exactly nine digits
 #: standing alone (no digit either side), so a 12-digit IC run or a dashed IC never matches.
 _EMPLOYER_LABEL_RE = re.compile(r'no\.?\s*majikan', re.IGNORECASE)
-_EMPLOYER_INLINE_RE = re.compile(r'^[\s:=-]*(\d{9})(?=\s|$)')   # '000000000/01' is not a number
+#: '000000000/01' is not a number, and nor is '000000000 /01' (TD-1008, 1.4.1: a slash suffix after
+#: a space is refused too, so it never reads as the "no employer" zeros).
+_EMPLOYER_INLINE_RE = re.compile(r'^[\s:=-]*(\d{9})(?=\s|$)(?!\s*/)')
 _EMPLOYER_LINE_RE = re.compile(r'^[\s:=-]*(\d{9})$')
 #: How many non-empty lines after a label standing alone are searched for the number.
 _EMPLOYER_WINDOW = 8
@@ -378,7 +382,7 @@ def _epf_employer(text: str) -> str:
     fail closed:
 
       * the label's own line → only a nine-digit number right after the label, followed by a
-        space or the line's end;
+        space or the line's end, and not by a slash suffix with or without a space (TD-1008);
       * the label alone on its line (no digit after it) → EVERY line within the next eight
         non-empty lines that is ONLY a nine-digit number (an optional ':' before it);
       * never the member's IC: the nine-digit rule is the guard (a 12-digit run, dashed or not,

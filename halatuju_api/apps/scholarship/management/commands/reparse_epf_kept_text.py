@@ -21,7 +21,7 @@ TD-407's kept genuineness score, ``vision_fields_run_at``). Like the normal stor
 stored record: read-retry state (``service_retry_until``, ``approval_reread_at``) and any other left-over key
 is dropped; only the pass markers and ``sample_check_version`` (`_KEPT_KEYS`) are carried. A stored SAMPLE
 flag (`sample_stamp.is_sample_flagged`) keeps its stored genuineness block: a text-only score never clears
-it. Each written row carries ``parser_version`` (e.g. ``epf_parse <lane> 1.4.0``) and the pass marker
+it. Each written row carries ``parser_version`` (e.g. ``epf_parse <lane> 1.4.1``) and the pass marker
 ``reparse_epf_2026_12``. Downstream facts (`epf_no_employer`, the EPF salary, the occupation corroboration)
 are not stored: the engine reads them from ``vision_fields`` on demand, so the write IS the engine update.
 A write rebuilds ``student_verdict`` and ``authenticity``: each row prints both transitions, and the totals

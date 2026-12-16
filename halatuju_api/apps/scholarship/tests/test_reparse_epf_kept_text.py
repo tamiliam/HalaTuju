@@ -181,7 +181,7 @@ class ReparseEpfTests(TestCase):
         self.assertTrue(epf_no_employer(zero_vf['fields']))
         for vf in (ic_vf, zero_vf):
             self.assertTrue(vf['parser_version'].startswith('epf_parse '))
-            self.assertTrue(vf['parser_version'].endswith(' 1.4.0'))
+            self.assertTrue(vf['parser_version'].endswith(' 1.4.1'))
             self.assertIs(vf[MARKER], True)
             self.assertIs(vf['reextract_2026_06'], True)                             # a pass marker is kept
             self.assertEqual(vf['capture'], 'deterministic')
