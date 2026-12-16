@@ -124,7 +124,9 @@ class TestNothingReadsTheTier(SimpleTestCase):
             text = path.read_text(encoding='utf-8')
             if re.search(r'\bweight_for\b|\bDOC_TIERS\b', text):
                 readers.add(path.relative_to(root).as_posix())
-        self.assertEqual(readers, {'serializers/documents.py', 'check2_specs.py', 'services/queries_sla.py'})
+        # TD-1054 moved the item serializer from serializers/documents.py to its own file (same reader).
+        self.assertEqual(readers, {'serializers/action_centre.py', 'check2_specs.py',
+                                   'services/queries_sla.py'})
 
 
 class TestServedOnTheItem(TestCase):

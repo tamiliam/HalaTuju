@@ -57,8 +57,8 @@ from .documents import (
     ApplicantDocumentSerializer,
     SignUploadSerializer,
     DocumentCreateSerializer,
-    ResolutionItemSerializer,
 )
+from .action_centre import ResolutionItemSerializer
 from .student_records import (
     BankAccountSerializer,
     BankAccountConfirmSerializer,

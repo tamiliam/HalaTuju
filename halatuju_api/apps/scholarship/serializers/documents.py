@@ -1,10 +1,10 @@
-"""Applicant-document serializers: read, sign-upload, create and the Action Centre resolution items."""
+"""Applicant-document serializers: read, sign-upload and create (the Action Centre items: action_centre.py)."""
 
 import logging
 
 from rest_framework import serializers
 from .. import doc_chips, doc_chips_student   # the modules, not their names: the dry run's guard patches them here
-from ..models import ApplicantDocument, ResolutionItem
+from ..models import ApplicantDocument
 # What the student's copy leaves out (semester officer-only reads, TD-848 free text), moved unchanged.
 from .documents_student import _student_view, _without_institution, _without_warnings
 
@@ -530,70 +530,3 @@ class DocumentCreateSerializer(serializers.Serializer):
     size = serializers.IntegerField(required=False, default=0)
     # H6: a UI hint only. The server decides what counts as a replace (document_replace.py).
     replace = serializers.BooleanField(required=False)
-
-
-class ResolutionItemSerializer(serializers.ModelSerializer):
-    """A resolution ticket (S3). Read-only to the client; the `code` resolves to
-    `admin.scholarship.verdict.item.<code>` copy on the frontend (officer items
-    carry their own `prompt`)."""
-    vircle_expected = serializers.SerializerMethodField()
-    decline_reasons = serializers.SerializerMethodField()
-    decline_list = serializers.SerializerMethodField()
-    weight = serializers.SerializerMethodField()
-    numbers_changed = serializers.SerializerMethodField()
-    # #74: when the STUDENT answered (an upload, a typed answer or a confirm, "I don't have this"); None for a
-    # system or admin resolve and for an open (or re-opened) item. `created_at` is when it was asked.
-    answered_at = serializers.SerializerMethodField()
-
-    class Meta:
-        model = ResolutionItem
-        fields = [
-            'id', 'fact', 'code', 'params', 'prompt', 'kind', 'doc_type',
-            'status', 'source', 'resolution_text', 'created_at', 'resolved_at', 'answered_at',
-            'vircle_expected', 'decline_reasons', 'decline_list', 'weight', 'numbers_changed',
-        ]
-        read_only_fields = fields
-
-    def get_answered_at(self, obj):
-        if obj.resolved_by != 'student' or obj.resolved_at is None:
-            return None
-        return serializers.DateTimeField().to_representation(obj.resolved_at)
-
-    def get_weight(self, obj):
-        """Income S2: 'important' or 'useful' (the owner-approved tier table). The student's Action
-        Centre sorts, groups and counts by it; the reviewer's Outstanding panel tags Useful items.
-        Tone, order and fold only: nothing on the server reads it (ask_tiers.py)."""
-        from ..ask_tiers import weight_for
-        return weight_for(obj)
-
-    def get_numbers_changed(self, obj):
-        """A student-confirmed ``household_size_confirm`` whose numbers are no longer today's (the
-        cockpit gives it no tick): the officer's answered list shows a grey note on it. False else."""
-        if (obj.code != 'household_size_confirm' or obj.status != 'resolved'
-                or obj.resolved_by != 'student'):
-            return False
-        from ..check2_confirms import household_size_confirmed_now
-        return not household_size_confirmed_now(obj.application, item=obj)
-
-    def get_decline_reasons(self, obj):
-        """H7 + income S1b: the reason keys a Check 2 document ask accepts for "I don't have this"; []
-        when it cannot be declined (a post-award task, a non-document ask, one the student cannot see)."""
-        from ..optional_asks import reasons_for
-        return reasons_for(obj)
-
-    def get_decline_list(self, obj):
-        """Income S1b: which reason list those keys belong to (a document type, or 'general'); the
-        front end's label key. None when the ask cannot be declined."""
-        from ..optional_asks import is_declinable, list_for
-        return list_for(obj) if is_declinable(obj) else None
-
-    def get_vircle_expected(self, obj):
-        """Vircle setup task only: the account type Vircle's own birth-year rule expects —
-        'principal' (born 2008 or earlier) or 'child'. SERVED, not derived in the browser,
-        because the rule lives in vircle.can_register (owner-confirmed against Vircle's
-        1-January counting: born 31/12/2008 is 18, born 1/1/2009 is not). None elsewhere."""
-        from ..resolution import VIRCLE_CODE
-        if obj.code != VIRCLE_CODE:
-            return None
-        from ..vircle import can_register
-        return 'principal' if can_register(obj.application) else 'child'

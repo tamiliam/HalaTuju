@@ -1,30 +1,34 @@
 """TD-1054: the household-size ask names who was counted (by role only), and the list always adds
 up to the count the ask shows. Display only: the count itself is not changed here."""
-from django.test import TestCase
-from django.utils import timezone
+from unittest import mock
 
-from apps.courses.models import StudentProfile
+from django.db import connection
+from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.scholarship.check2_queries import _sync_household_size_confirm
 from apps.scholarship.household_counted import counted_for_ask, counted_people
 from apps.scholarship.income_engine.household import _described_household_count
-from apps.scholarship.models import ResolutionItem, ScholarshipApplication, ScholarshipCohort
+from apps.scholarship.models import ResolutionItem, ScholarshipApplication
+from apps.scholarship.tests.factories import (TEST_JWT_SECRET, auth_token, make_admin,
+                                              make_application, make_student)
+
+
+def _family(**kw):
+    """A submitted case, stated household 2. By default 1 + 2 parents + 2 siblings = 5 described."""
+    student = make_student(household_income=2000, household_size=2, receives_str=False,
+                           receives_jkm=False)
+    fields = dict(father_occupation='driver', mother_occupation='homemaker',
+                  siblings_in_school=2, siblings_in_tertiary=0, other_family_members=[])
+    fields.update(kw)
+    return make_application('profile_complete', student=student, **fields)
 
 
 class TestCountedPeople(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        cls.cohort = ScholarshipCohort.objects.create(code='c', name='B40', year=2026)
-
     def _app(self, uid, **kw):
-        p = StudentProfile.objects.create(
-            supabase_user_id=f'td1054-{uid}', name='X', nric='030303-14-0266',
-            household_income=2000, household_size=2, receives_str=False, receives_jkm=False,
-        )
-        fields = dict(father_occupation='driver', mother_occupation='homemaker',
-                      siblings_in_school=2, siblings_in_tertiary=0, other_family_members=[])
-        fields.update(kw)
-        return ScholarshipApplication.objects.create(
-            cohort=self.cohort, profile=p, status='profile_complete',
-            profile_completed_at=timezone.now(), **fields)
+        return _family(**kw)
 
     def test_lists_each_role(self):
         app = self._app('a')
@@ -86,3 +90,88 @@ class TestCountedPeople(TestCase):
         self.assertIsNone(counted_for_ask(self._ask(app, code='pathway_confirm')))
         self.assertIsNone(counted_for_ask(self._ask(app, params={})))
         self.assertIsNone(counted_for_ask(self._ask(app, params={'described': 'many'})))
+
+
+def _over_counted():
+    """A case whose household-size ask is open: 1 + 2 parents + 2 siblings = 5 > stated 2."""
+    app = _family()
+    _sync_household_size_confirm(app, {r.code: r for r in app.resolution_items.filter(source='check2')},
+                                 timezone.now(), may_ask=True)
+    return app
+
+
+_FIVE = [{'who': 'you', 'n': 1}, {'who': 'father', 'n': 1}, {'who': 'mother', 'n': 1},
+         {'who': 'siblings', 'n': 2}]
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET,
+                   CHECK2_STUDENT_QUERIES_ENABLED=True)
+class TestCountedIsServed(TestCase):
+    """Part 2: the item serializer serves ``counted`` to the student's Action Centre and to the
+    officer's case page; None on every other ask, and None when the list no longer adds up to the
+    number the ask shows. It costs no query: the list reads the application the queue already holds."""
+
+    def setUp(self):
+        self.app = _over_counted()
+        self.item = self.app.resolution_items.get(code='household_size_confirm')
+        self.assertEqual((self.item.status, self.item.params['described']), ('open', 5))
+        self.other = ResolutionItem.objects.create(
+            application=self.app, source='officer', code='officer_1', kind='explanation',
+            status='open', prompt='Tell us more', params={})
+
+    def _student_get(self):
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {auth_token(self.app.profile)}')
+        r = client.get('/api/v1/scholarship/resolution-items/')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        return r.json()
+
+    def _admin_items(self):
+        admin = make_admin(super_admin=True, email='td1054@example.org', uid='td1054-admin')
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {auth_token(admin)}')
+        r = client.get(f'/api/v1/admin/scholarship/applications/{self.app.pk}/')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        return r.json()['resolution_items']
+
+    @staticmethod
+    def _by_code(items):
+        return {i['code']: i['counted'] for i in items}
+
+    def test_the_student_list_serves_it_on_the_open_ask_only(self):
+        got = self._by_code(self._student_get()['open'])
+        self.assertEqual(got['household_size_confirm'], _FIVE)
+        self.assertIsNone(got['officer_1'])
+
+    def test_the_officer_case_page_serves_it_on_the_open_ask_only(self):
+        got = self._by_code(self._admin_items())
+        self.assertEqual(got['household_size_confirm'], _FIVE)
+        self.assertIsNone(got['officer_1'])
+
+    def test_an_answer_on_old_numbers_serves_none(self):
+        # A student answer on 5, then the family grows to 6 past the Completed stage (no re-ask):
+        # the ask still shows 5, the list would add up to 6, so no list is served (numbers alone).
+        from apps.scholarship.resolution import resolve_item
+        resolve_item(self.item, text='confirmed', by='student')
+        self.app.status, self.app.siblings_in_school = 'interviewed', 3
+        self.app.save(update_fields=['status', 'siblings_in_school'])
+        admin = {i['code']: i for i in self._admin_items()}['household_size_confirm']
+        self.assertEqual((admin['params']['described'], admin['numbers_changed'], admin['counted']),
+                         (5, True, None))
+        student = self._by_code(self._student_get()['resolved'])
+        self.assertIsNone(student['household_size_confirm'])
+
+    def test_counted_reads_no_query_on_a_loaded_queue(self):
+        items = list(ScholarshipApplication.objects.get(pk=self.app.pk).resolution_items.all())
+        ask = next(i for i in items if i.code == 'household_size_confirm')
+        with self.assertNumQueries(0):
+            self.assertEqual(counted_for_ask(ask), _FIVE)
+
+    def test_the_student_list_costs_the_same_queries_with_or_without_it(self):
+        self._student_get()                                     # warm: the first sync may write
+        with CaptureQueriesContext(connection) as served:
+            self.assertEqual(self._by_code(self._student_get()['open'])['household_size_confirm'], _FIVE)
+        with mock.patch('apps.scholarship.household_counted.counted_for_ask', return_value=None), \
+                CaptureQueriesContext(connection) as without:
+            self._student_get()
+        self.assertEqual(len(served.captured_queries), len(without.captured_queries))

@@ -857,6 +857,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
+- **TD-1310** - The "Who else lives in your household?" ask could show who is already counted, like the household size ask - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12110,6 +12111,8 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-household-size-card-hides-who-was-counted.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Found from case 1047: the household size ask does not show who was counted.
 
+**In progress 2026-12-17 (batch 51, branch td/batch-51, not live).** Part 1: `apps/scholarship/household_counted.py` lists who the ask counted, by role only, always adding up to the number it shows (None when it does not). Part 2: the item serializer (moved to `serializers/action_centre.py` to keep `serializers/documents.py` under 600 lines) serves it as `counted` to the student's Action Centre and the officer's case page, with no extra query. Tests in `tests/test_td1054_household_counted.py`. Part 3 (the web card) is still to come, so this stays open. Display only: no count, verdict, band or money moves.
+
 ### [TD-1055] An ask stays open with no upload button after a decline (bug) - low
 
 (Was TD-NEW-ask-without-upload-button-after-decline.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Found from case 1047: after a decline an ask stays open with no upload button.
@@ -13047,6 +13050,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1245] A round code and a programme code are not checked to agree - Low
 
 **Raised 2026-12-16, from the batch 34 review; not fixed.** In `services/intake.py` (about lines 108-109), when both a round code and a `programme_code` are sent, the round code wins with no check that the round belongs to that programme. **Fix idea:** refuse a mismatch with 400, or ignore `programme_code` when a round code is given and say so; the lead chooses. *(A - S)*
+
+### [TD-1310] The "Who else lives in your household?" ask could show who is already counted, like the household size ask - Low
+
+**Raised 2026-12-17, batch 51 (TD-1054 part 2); not fixed.** TD-1054 serves `counted` (who the household size ask counted, by role only) on the `household_size_confirm` ask. The "Who else lives in your household?" ask shows no such list, so the student cannot see who is already on file before she adds someone. **Fix idea:** serve the same `household_counted.counted_people` list on that ask too (display only, roles only), and show it on its card. Changes no count, verdict, band or money. *(A - S)*
 
 ### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
 
