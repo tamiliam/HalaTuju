@@ -40,6 +40,8 @@ CENSUS = {
     # ── courses ────────────────────────────────────────────────────────────────────────────────────
     C + 'admin.py::PartnerAdminAdmin.save_model': (1, 'OWN_ROW',
         'M3a review: locks the row the Django admin screen is saving, to audit its role change'),
+    C + 'admin.py::PartnerAdminAdminForm.clean': (1, 'OWN_ROW',
+        'TD-1020: the row the Django admin form is saving, as stored (archived or not: an un-archive is refused)'),
     C + 'management/commands/expire_temp_passwords.py::Command.handle': (1, 'SHAPE', 'needs a login UID'),
     C + 'models/organisations.py::PartnerOrganisationQuerySet.tenants': (1, 'ACTIVE', 'an active org admin'),
     C + 'referral_links.py::mark_refusal': (1, 'ACTIVE', 'active referral partners'),

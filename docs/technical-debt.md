@@ -658,7 +658,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1017** - Three delete_fields callers still judge by the bare label - low
 - **TD-1018** - The mentor-link database CHECK still allows the retired `finance` and `qc` labels - low
 - **TD-1019** - `mobile-check` cannot run on the Mac laptop - low
-- **TD-1020** - The Django admin can leave an `org_admin` label without its membership - low
+- ~~**TD-1020** - The Django admin can leave an `org_admin` label without its membership - low~~ **FIXED 2026-12-17 (batch 44; per the body).**
 - **TD-1021** - With two live STRs, or two live payslips, of one person, only the newest is scored - low
 - **TD-1022** - A payslip figure printed as "-RM1,000" is read as RM1,000 - low
 - **TD-1023** - A support letter that says "month" or "bulan" with no "per" or "se-" gives no monthly amount - low
@@ -11887,11 +11887,13 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-laptop-mobile-check.) **Raised 2026-12-09 (ACCESS-BY-SWITCHES S6c web gates; not fixed).** On the Mac laptop (Node 26.5) `next dev` wedges in its warm-up, so `npm run mobile-check` never finishes. A clean checkout also needs `.env.local` before it starts. Until fixed, the station runs `mobile-check` for any UI change (`python Settings/_tools/test_queue.py -- npm run mobile-check`). **Fix:** pin a supported Node on the laptop (or have mobile-check start a built server instead of `next dev`), and let it run without `.env.local` (a safe default). *(A - S)*
 
-### [TD-1020] The Django admin can leave an `org_admin` label without its membership - low
+### [TD-1020] The Django admin can leave an `org_admin` label without its membership - low - FIXED 2026-12-17 (batch 44, branch td/batch-44, not live)
 
 *Checked 2026-12-14, left open: un-archive in the Django admin joins nothing.*
 
 (Was TD-NEW-django-admin-membership.) **Raised 2026-12-09 (ACCESS-BY-SWITCHES S6c review round 1, F3; not built).** Since S6c the lead tier reads the open `org_admin` membership (TD-632), not the label. The Django admin's own PartnerAdmin page can un-archive a row, create one, or switch a role to `org_admin`, and its hook (`apps/courses/admin.py`, `_membership_follows`) joins nothing, so such a row carries the `org_admin` label with no open `org_admin` membership: it reads as an organisation admin on the label and is not one to the lead tier. Live on 9 Dec 2026: 0 of 2 such rows. Until fixed, `docs/plans/s6c-deploy-order.md` probes (d) and (e) are re-run right before each access publish and must read 0. **Fix:** make the Django admin's role, create and un-archive paths go through `staff_membership` (join the lead's membership, or refuse `org_admin` there and send the change through the console), with a test for each path. *(A - S)*
+
+**FIXED 2026-12-17 (batch 44, branch td/batch-44, not live; the "refuse" option: it grants nobody anything).** `apps/courses/admin.py`: a new form (`PartnerAdminAdminForm.clean`) refuses, with the screen's own error, any save that would WRITE the `org_admin` label on an unarchived row with no join after it: a create (signed in or not: a new row holds no invitation, so even its sign-in joins nothing), an un-archive (the archive closed every row; the console's Restore writes a bare account instead), or a switch of somebody who is not a member before and after (never signed in, stamped in the same save, or un-archived in the same save) (`_lead_label_refused`). `save_model` checks the same rule again on the locked row, and refuses the whole save (`PermissionDenied`, all rolled back) when it still ends with a signed-in, unarchived `org_admin` row with no open Organisation admin membership (`_lead_label_alone`: a first-seen stamp on a pre-S6b `org_admin` invitee with no open invitation, where `arrive` joins nothing). Unchanged: a signed-in member's switch to `org_admin` joins it (`switch_label`); a plain edit, an archive, a stamp with an open invitation (joins by `sync`), and an un-archive back to the bare `member` label all save. Tests: `apps/courses/tests/test_td1020_django_admin_lead_label.py` (13). Probes (d) and (e) stay in `docs/plans/s6c-deploy-order.md`: they read live data, which this does not clean. Open owner choice (not built): whether this screen should instead JOIN the membership on these paths (give the lead pages back on an un-archive); today the console's invite or re-invite is the only way in.
 
 ### [TD-930] A stale tab's family edit is dropped silently - low
 

@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 - TD-1174 review follow-ups numbered TD-1219 to TD-1225 (raised 2026-12-16, from the TD-1174 reviews): TD-1219 pensioner IC/relationship tie, TD-1220 withdrawn row without timestamp, TD-1221 card and officer total disagree, TD-1222 Check 1 before Submit, TD-1223 retiree EPF reason word, TD-1224 EPF chip green, TD-1225 case with no decision marks (Medium).
 - release: TD-1174 release step for v3.2.0 (2026-12-16): `family_earners.PENSION_RULE_FROM` set to the release time, 2026-12-17 03:00 UTC (11:00 MYT train), and the verdict_engine 2026-12-16.4 digest re-recorded (no version bump).
 
+### Batch 44 (2026-12-17, branch td/batch-44, not live)
+
+- fix: TD-1020 the Django admin's staff screen (`apps/courses/admin.py`) no longer leaves an `org_admin` label without its open Organisation admin membership. A create, an un-archive, or a non-member's switch to `org_admin` is refused by the form (invite or re-invite from the Team page instead); a save that would still end with a signed-in `org_admin` row and no membership (a stamp with no open invitation) is refused whole. A member's switch still joins it. Tests: `test_td1020_django_admin_lead_label.py` (13); the role-label and archive-reader inventories list the two new checks and the form's row read. API only; no migration, no digest.
+
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)
 
 - test: TD-703 and TD-941 the two pdfium-child tests that failed now and then under `pytest -n auto` ("pdfium child killed after 0.7 s"): the per-document pdfium budget was spent inside one test (three or four real children on the same bytes) on a loaded machine. `roomy_budget` (`test_pdfium_child.py`) gives `TheSameAnswersAsInProcess` and `GenuineNearBlankPages` 60 s limits; new `TheBudgetOnALoadedMachine` is the proof. Tests only; `pdfium_run.py` untouched, no model digest moves.
