@@ -23,7 +23,7 @@ The cause is how Gopal works today:
 
 ## 2. What Gopal 2.0 does (the owner's picture: a teacher sitting with the student)
 
-For every upload on the Documents page and in the Action Centre, Gopal does three things:
+For every upload on the Documents page, Gopal does three things. (Amended 16 Dec 2026, owner D1 a: Action Centre uploads go to Cikgu Guna, with this engine running underneath in Guna's voice. See `docs/plans/2026-12-16-guna-2-roadmap.md`, section 8.)
 
 1. **"What is this page?"** It names one kind from a closed list for that slot (for example `mykad_front`, `mykad_back`, `str_semakan_status`, `payslip`). The code decides the kind wherever it can. The AI is asked only when the code cannot tell (section 6.5). If no kind fits, the answer is `unknown`.
 2. **Compare with the slot card.** The slot card is the answer sheet: what a good page shows, the must-show items, the usual mistakes (each with one cause and one action), and the sample. The code ticks each must-show item "seen" or "not seen" from what was read. The AI never ticks items.

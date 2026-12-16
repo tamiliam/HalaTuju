@@ -806,7 +806,10 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 - **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
 - **TD-1172** - An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
-- **TD-1173** - On the sweep path, a database error after count_try_once leaves the card counted with no note - low
+- **TD-1173** - The profile writer and gap engine see raw ask codes, not the question the student answered - medium
+- **TD-1174** - Old cases still leave a held pension out of income per person, and a no-employer EPF reads a retiree's income as RM0 - medium
+- **TD-1175** - On the sweep path, a database error after count_try_once leaves the card counted with no note - low
+- **TD-1176** - test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12479,11 +12482,15 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (batch 25, TD-1126 review; not fixed).** `meeting.py:125`, `:146` and `:163` all pass `sendUpdates='none'`, so Google emails no one; the app sends its own mails. Yet `emails/reviewer_interviews.py:20-30` tells the reviewer "It's on your calendar (a Google invite has been sent)" whenever an event exists. The wording is loose even when an event exists. **Fix idea:** reword the line to say the time is on the calendar without claiming a mail was sent; any wording change needs the owner and the i18n rule. *(A - S)*
 
-### [TD-1173] On the sweep path, a database error after count_try_once leaves the card counted with no note - Low
+### [TD-1175] On the sweep path, a database error after count_try_once leaves the card counted with no note - Low
 
 **Raised 16 Dec 2026 (batch 26; logged, not fixed).** In `after_lock_read._judge_late_ic_after_lock` (`after_lock_read.py:148-151`), `count_try_once` marks the card first, then `_stage_attempts_exhausted` runs its own `_our_side_failed` and ask lookups with no guard. A database error there escapes after the mark, so no note is written and later sweeps count nothing. Same gap as the part left open in TD-1150. **Fix idea:** guard `_stage_attempts_exhausted` on the sweep path, or write the mark and the note together, as in TD-1150's open part. *(A - S)*
 
 **Pairs with TD-1150 (2026-12-16).** It pairs with the open part of TD-1150: write the mark and the note together.
+
+### [TD-1176] test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - Low
+
+**Raised 2026-12-16; not fixed.** `apps/scholarship/tests/test_interview_comms.py::StudentMessageTests::test_messages_in_schedule_payload` failed once in the full suite on 562b36349 with "Lists differ: ['second', 'first'] != ['first', 'second']", and passed when run alone. Likely cause, not confirmed: the two messages get the same timestamp, and the order has no tiebreak. The payload reads `application.interview_messages.order_by('-created_at')[:20][::-1]` (`apps/scholarship/serializers_admin/interviews.py:73`), and `InterviewMessage.Meta.ordering` is `['created_at']` only (`apps/scholarship/models/interviews.py:167`). **Fix idea:** add a tiebreak (for example id) to the order the schedule payload uses, or have the test set different times. *(A - S)*
 
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
@@ -12567,7 +12574,7 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
   **Part done 2026-12-16 (batch 26).** Moved: in `halatuju_api/apps/scholarship/views/document_attempts.py`, `if _our_side_failed(doc): return` was at line 28, just before `try:` (line 30); it is now the first statement inside the `try:` (lines 29-30, `try:` at 28). Nothing else changed. A database error in the check (its lock test, `refile_lock.closed`, reads the database) is now logged by the note's own `except` ('attempt-stamping failed ...', exc_info) and the read finishes, as for the same error in the ask lookup; before, it escaped the note, so `upload_read.run_read` failed the whole read back to the queue. Test: `apps/scholarship/tests/test_after_lock_sweep.py::ATryCountedOnceWhenTheReadStops::test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note` (fails on the old code: no warning from the note; passes now; the outcome equals the ask-lookup error's). **Still open:** the card stays marked as counted (`count_try_once`) with no note written, before and after this change (before, the queue's retry counted none because the card was marked). The second fix idea, write the mark and the note together, is not done. **One change on another path (review round 1):** for an after-lock paper that is NOT a marked card (no `count_try_once` before the note), a database error in the `_our_side_failed` check used to escape, so the read went back to the queue and the retry wrote the note; now that one try is logged and not noted, the same as an error in the ask lookup (which was always inside the guard). The officer hand-over is delayed by at most one try.
 
-  **Lead accepted the behaviour change 2026-12-16.** A database error in the check for a non-card after-lock paper is now logged and not noted; officer hand-over is delayed by at most one try. The open part is to write the mark and the note together; it pairs with TD-1173.
+  **Lead accepted the behaviour change 2026-12-16.** A database error in the check for a non-card after-lock paper is now logged and not noted; officer hand-over is delayed by at most one try. The open part is to write the mark and the note together; it pairs with TD-1175.
 
 ### [TD-1151] No regression test covers M1 on the upload path - low - FIXED (2026-12-16)
 
@@ -12670,6 +12677,10 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1172] An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
 
 **Raised 16 Dec 2026 (found while writing the Gopal 2.0 plan; not fixed; money rule).** The owner ruling of 14 Dec 2026 (`docs/decisions.md`, "Two STR rules on the new Income card") says an approved STR of a future year (for example 2027) is Probable and does not block. The Income card follows it: the Year chip is red (`doc_chips_income.py` `_V12_STR_YEAR['future'] = 'not'`, pinned by `tests/test_req90_p2f1_income_chips.py` `test_the_year_stays_in_the_year_chip`), which costs 3 points and lands on Probable. Two other places still follow the older TD-403 ruling (2026-10-26), where a later year is breached: `income_engine/evidence.py` `str_not_breached` returns False for `future` (through `STR_NOT_THIS_YEAR_STATES = ('stale', 'future')`, `income_engine/str_route.py` line 62), so the salary-route documents stay compulsory at the gate; and `future` is in `STR_COACH_STATES` (`str_route.py` line 59), so the student is coached to change the page. **Before any fix:** the builder confirms on a test application whether a future-year STR stops submission today, and lists every caller of `str_not_breached` and `STR_NOT_THIS_YEAR_STATES`. **Fix (after v3.2.0):** make the gate and the coach agree with the 14 Dec ruling, or bring the conflict to the owner if the ruling meant the card only. Gopal 2.0 says only "we will check this page" for a future-year STR until this closes (Gopal plan, G2a). Money rule: Opus build, adversarial review, owner phone check. *(A - S)*
+
+### [TD-1173] The profile writer and gap engine see raw ask codes, not the question the student answered - medium
+
+**Raised 16 Dec 2026 (Guna 2.0 survey; found, not fixed).** Both the profile writer and the gap engine show a Check 2 answer with its question as "prompt or code". `profile_inputs.py` `_render_qa` (line 285) uses `(it.prompt or '').strip() or it.code`, and `gap_engine.py` `_answered_summary` (line 190) uses `(it.prompt or it.code or '').strip()`. For engine clarify items (source check2) and system items the prompt is usually empty, so the AI sees a raw code such as informal_income_detail, not the question the student saw. **Effect:** weaker profile prose, because the AI must guess what was asked. **Fix:** feed the student-facing question text (the Guna 2.0 ask card question, or the i18n title in the meantime). Planned in Guna 2.0 phase U1 (`docs/plans/2026-12-16-guna-2-roadmap.md`), after v3.2.0. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
