@@ -222,7 +222,8 @@ export default function InterviewBookingPanel({
                 {t('scholarship.application.interview.book')}
               </button>
             </>
-          ) : (
+          ) : error === t('documentsTab.interviewBooking.badSlot') ? null  // TD-1125: the withdrawn-time line below says it all
+          : (
             <p className="text-sm text-caution-700">{t('scholarship.application.interview.allPassed')}</p>
           )}
 

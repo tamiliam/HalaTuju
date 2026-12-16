@@ -92,6 +92,26 @@ describe('a refused booking says why, in words', () => {
     expect(await screen.findByText('documentsTab.interviewBooking.badSlot')).toBeTruthy()
   })
 
+  it('bad_slot then a reload with no times shows only the badSlot words, not allPassed (TD-1125)', async () => {
+    mockBookSlot.mockRejectedValue(refusal('bad_slot'))
+    const base = await mockGetInterview()
+    mockGetInterview.mockClear()
+    mockGetInterview.mockResolvedValueOnce(base)
+      .mockResolvedValue({ ...base, slots: [] })
+    await bookTheSlot()
+    await waitFor(() => expect(mockGetInterview).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('documentsTab.interviewBooking.badSlot')).toBeTruthy()
+    expect(screen.queryByText(`${K}allPassed`)).toBeNull()
+  })
+
+  it('a first load whose times have all passed still shows allPassed (guard)', async () => {
+    const base = await mockGetInterview()
+    mockGetInterview.mockClear()
+    mockGetInterview.mockResolvedValue({ ...base, slots: [{ ...base.slots[0], start: new Date(Date.now() - 86400000).toISOString() }] })
+    render(<InterviewBookingPanel applicationId={1} token="tok" />)
+    expect(await screen.findByText(`${K}allPassed`)).toBeTruthy()
+  })
+
   it('an unknown code still falls back to the generic error', async () => {   // guard
     mockBookSlot.mockRejectedValue(refusal('something_else'))
     await bookTheSlot()
