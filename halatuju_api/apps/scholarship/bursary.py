@@ -196,15 +196,10 @@ def guarantor_identity_check(application, name, nric):
       'parent_ic_name_mismatch'    — typed name doesn't match the IC
       'parent_ic_service_down'     — it differs from an IC our outage left half-read (TD-400)
     """
-    present_qs = application.documents.filter(superseded_at__isnull=True)
-    parent_ic = next(
-        (d for d in present_qs
-         if d.doc_type == 'parent_ic' and d.vision_run_at and not d.vision_error),
-        None,
-    )
+    from .identity import guarantor_mismatch, guarantor_parent_ic   # one pick, one comparison (A2.8a, TD-1024)
+    parent_ic = guarantor_parent_ic(application.documents.filter(superseded_at__isnull=True))   # = the consent's
     if parent_ic is None:
         return 'parent_ic_missing'
-    from .identity import guarantor_mismatch                  # one comparison, one home (A2.8a)
     return guarantor_mismatch(parent_ic, name, nric) or 'ok'
 
 

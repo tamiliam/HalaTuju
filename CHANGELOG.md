@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 - TD-728: Editing a payment run's item and cancelling a run now lock and re-read the caller's staff row first, so a Prepare permission taken away, a switched-off account or a move to another organisation in flight is seen (refused as wrong_role).
 - TD-725: Signing a wallet credit without saying which step the page showed is refused (400, code stale; the page already words it "This credit moved on while you were signing. Reload and check again."). The staff page always sends it, so staff see no change.
 - TD-1024 (part): A minor's consent is no longer checked against a brother's or sister's IC while a parent's IC is on file. Before, when the sibling's IC was the newer upload, the brother could sign as the father with his own details and the real parent was refused. No new words. Still open: no check when no parent IC has been read.
+- TD-1024 (follow-up): The bursary agreement now holds the guarantor against the same IC as the consent (one shared pick). Before, a father who consented against his own IC could be refused at the agreement because his son's IC was the newer upload. No new words.
+- New: TD-1247 (Low), match the guardian's IC to the relationship the family picks (needs an owner ruling).
 - New: TD-1246 (Low), follow-ups to TD-801 (rows from a future-dated file are never judged later; the file summary does not list skipped files; the alert repeats nightly until the file is renamed).
 - Tests: test_spending_coverage_window.py (5), test_td728_edit_cancel_lock_actor.py (11), test_credit_endpoints.py TestTD725TheDrawnStatusIsRequired (5), test_td1024_consent_parent_ic_pick.py (6).
 

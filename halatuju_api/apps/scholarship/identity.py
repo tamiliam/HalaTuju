@@ -137,6 +137,24 @@ def guarantor_mismatch(parent_ic, name, nric):
     return GUARANTOR_IC_PENDING if ic_second_opinion_deferred(parent_ic) else why
 
 
+#: TD-1024: a brother's or sister's earner IC (the salary route tags it ``parent_ic`` too) is not the parent's.
+_SIBLINGS = ('brother', 'sister')
+
+
+def guarantor_parent_ic(documents):
+    """The ONE readable ``parent_ic`` the guardian's typed name and NRIC are held against, or ``None``.
+
+    Read by the minor's consent (GET and POST) and the bursary guarantor (``bursary.guarantor_identity_check``),
+    so both hold a parent against the SAME card. ``documents`` come in the model's order (``SNAPSHOT_ORDER``:
+    newest upload first, then highest id), and the first readable one wins. TD-1024: a sibling-tagged IC counts
+    only when no other readable parent IC is on file. Before, the newest won even when it was a brother's, so he
+    could type his own name and NRIC, call himself the father, and pass; and a father who consented against his
+    own IC was then refused at the bursary agreement against his son's newer one. With no other IC on file, the
+    sibling's is still read (else nothing is checked)."""
+    readable = [d for d in documents if d.doc_type == 'parent_ic' and d.vision_run_at and not d.vision_error]
+    return min(readable, key=lambda d: d.household_member in _SIBLINGS, default=None)   # min keeps the first
+
+
 def locks_now(comparison):
     """Should the IC lock, given ``compare()``'s answer? Genuine card, exact number, same person.
 

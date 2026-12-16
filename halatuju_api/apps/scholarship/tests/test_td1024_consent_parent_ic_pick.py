@@ -4,6 +4,9 @@ sister's earner IC is not that IC while a parent's is on file.
 Before, the view took the first readable ``parent_ic`` in the model's order (newest upload first). The salary route
 tags a sibling's IC ``parent_ic`` too, so when the brother's was the newest he could type his own name and NRIC,
 call himself the father, and pass.
+
+The bursary guarantor (``bursary.guarantor_identity_check``) asks the SAME pick (``identity.guarantor_parent_ic``),
+so a father who consented against his own IC is not refused at the agreement against his son's newer one.
 """
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -19,8 +22,8 @@ BROTHER_NRIC = '030303-14-0003'
 
 
 def _consent_parent_ic(docs):
-    """Imported here, so the wire tests below still run (and fail) against a view without the helper."""
-    from apps.scholarship.views.consent import _consent_parent_ic as pick
+    """Imported here, so the wire tests below still run (and fail) against a tree without the helper."""
+    from apps.scholarship.identity import guarantor_parent_ic as pick
     return pick(docs)
 
 
@@ -53,9 +56,9 @@ class ThePick(TestCase):
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
-class OverTheWire(TestCase):
-    """The consent page and the consent itself, a brother's IC uploaded AFTER the father's (so it is the
-    newest row, the one the old read took)."""
+class _Family(TestCase):
+    """A minor with the father's IC and a brother's IC uploaded AFTER it (so it is the newest row, the one the
+    old read took)."""
     _make_ready = base.TestConsentApi._make_ready
     _str_fields = staticmethod(base.TestConsentApi._str_fields)
     _add_parent_ic_with_ocr = base.TestConsentApi._add_parent_ic_with_ocr
@@ -81,6 +84,10 @@ class OverTheWire(TestCase):
                                           'guardian_nric': nric, 'guardian_relationship': relationship},
                                 format='json')
 
+
+class OverTheWire(_Family):
+    """The consent page and the consent itself."""
+
     def test_the_page_shows_the_fathers_ic_not_the_brothers(self):
         body = self.client.get(CONSENT).json()
         self.assertEqual((body['parent_ic_vision_name'], body['parent_ic_vision_nric']),
@@ -95,3 +102,42 @@ class OverTheWire(TestCase):
     def test_the_father_still_signs(self):
         r = self._sign('Parent Name', '000101-14-1234', 'father')
         self.assertEqual(r.status_code, 201, r.json())
+
+
+class AtTheBursaryAgreement(_Family):
+    """The guarantor check at the bursary agreement picks the consent's IC (one shared helper)."""
+
+    def _guarantor(self, name, nric):
+        from apps.scholarship.bursary import guarantor_identity_check
+        return guarantor_identity_check(self.app_minor, name, nric)
+
+    def test_the_father_who_consented_passes_at_the_agreement(self):
+        self.assertEqual(self._sign('Parent Name', '000101-14-1234', 'father').status_code, 201)
+        self.assertEqual(self._guarantor('Parent Name', '000101-14-1234'), 'ok')
+
+    def test_the_brother_cannot_stand_guarantor_as_the_father(self):
+        self.assertIn(self._guarantor('Kumar Aroon', BROTHER_NRIC),
+                      ('parent_ic_name_mismatch', 'parent_ic_nric_mismatch'))
+
+    def test_a_brothers_ic_alone_is_still_used(self):
+        self.app_minor.documents.filter(doc_type='parent_ic').exclude(pk=self.brother.pk).delete()
+        self.assertEqual(self._guarantor('Kumar Aroon', BROTHER_NRIC), 'ok')
+        self.assertEqual(self._guarantor('Parent Name', '000101-14-1234'), 'parent_ic_nric_mismatch')
+
+    def test_consent_and_bursary_pick_the_same_ic(self):
+        from unittest import mock
+        from apps.scholarship import identity
+        seen = []
+
+        def spy(parent_ic, name, nric):
+            seen.append(parent_ic.pk)
+            return real(parent_ic, name, nric)
+        real = identity.guarantor_mismatch
+        with mock.patch.object(identity, 'guarantor_mismatch', side_effect=spy):
+            self.assertEqual(self._sign('Parent Name', '000101-14-1234', 'father').status_code, 201)
+            at_consent = list(seen)
+            self.assertEqual(self._guarantor('Parent Name', '000101-14-1234'), 'ok')
+        at_bursary = seen[len(at_consent):]
+        self.assertTrue(at_consent and at_bursary, seen)
+        self.assertEqual(set(at_consent) | set(at_bursary), {at_consent[0]})
+        self.assertNotEqual(at_consent[0], self.brother.pk)
