@@ -254,6 +254,7 @@ Source: `docs/audits/2026-12-16-db-tables-report.md`, findings H1 to H3; `docs/t
 
 #### H3a. Personal and money details: the list and one reader each (TD-1228)
 
+- JSON columns (owner, 16 Dec, "a"; TD-1238): before H3a starts, a read-only check lists every JSON column on the application and the student profile, with its readers and writers, marked "snapshot, keep" or "live data, should be rows". H3a takes that list as an input. Moving a JSON list to rows is not in H3a: it would be its own step with a migration and the owner's yes.
 - Goal: for each personal or money detail held on both the student profile (`api_student_profiles`) and the application (`scholarship_applications`), one side is named the truth and readers read it through one reader.
 - Scope: list the duplicated fields (`courses/models/student.py:91` calls the profile "canonical source for the B40 Assistance Programme"; the application copies at submit). For each, the builder proposes the truth (for example the profile before submit, the application after) and the helper counts live disagreements; the owner names the truth (owner question 3, section 6), since it touches identity and money. Only then add one reader per field and move the verdict-input readers (F0 inventory) onto it. No data moves.
 - Order inside H3a: (a) the field list and the proposed truth; (b) the read-only helper count (owner yes, counts only, no personal data copied out) of live rows where the two homes disagree, per field; (c) owner question 3; (d) the readers, built on the owner's answer.
