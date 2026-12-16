@@ -194,6 +194,30 @@ class TestUploadDoor(TestCase):
         self.assertFalse(ApplicantDocument.objects.filter(
             storage_path=_key(self.app, 'bank_statement', 'mine')).exists())
 
+    def test_td545_a_409_conflict_deletes_the_orphan_blob(self):
+        _doc(self.app, 'bank_statement', storage_path=_key(self.app, 'bank_statement', 'old'))
+        with self._racing_create(clashes=2), \
+                patch('apps.scholarship.storage.delete_objects', return_value=True) as gone:
+            resp = self._post('bank_statement', 'mine')
+        self.assertEqual(resp.status_code, 409)
+        gone.assert_called_once_with([_key(self.app, 'bank_statement', 'mine')])
+
+    def test_td545_a_blob_another_row_records_is_never_deleted(self):
+        _doc(self.app, 'bank_statement', storage_path=_key(self.app, 'bank_statement', 'old'))
+        _doc(self.app, 'ic', storage_path=_key(self.app, 'bank_statement', 'mine'))   # the double tap that won
+        with self._racing_create(clashes=2), \
+                patch('apps.scholarship.storage.delete_objects', return_value=True) as gone:
+            resp = self._post('bank_statement', 'mine')
+        self.assertEqual(resp.status_code, 409)
+        gone.assert_not_called()
+
+    def test_td545_a_failed_blob_delete_still_answers_409(self):
+        _doc(self.app, 'bank_statement', storage_path=_key(self.app, 'bank_statement', 'old'))
+        with self._racing_create(clashes=2), \
+                patch('apps.scholarship.storage.delete_objects', side_effect=RuntimeError('boom')):
+            resp = self._post('bank_statement', 'mine')
+        self.assertEqual(resp.status_code, 409)
+
     @patch('apps.scholarship.vision.run_vision_for_document', return_value=None)
     @patch('apps.scholarship.promotion.should_promote', return_value=True)
     def test_a_clash_at_promote_keeps_the_new_copy_in_replaced(self, _promote, _vision):

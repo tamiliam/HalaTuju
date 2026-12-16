@@ -1,4 +1,6 @@
 """The student's documents: sign an upload, record it, read it, remove it."""
+import logging
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,6 +23,8 @@ from ..document_replace import (
 )
 from .document_lock import compulsory_remove_refusal, documents_locked_refusal, lock_state, upload_locked_refusal
 from .document_rules import _BYPASS_JUDGE_TYPES, _is_allowed_upload, RELATIONSHIP_DOC_TYPES
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentSignUploadView(APIView):
@@ -272,6 +276,7 @@ class DocumentListCreateView(APIView):
         doc = slot_writes.create_in_slot(app, serializer.validated_data, staged=staged,
                                          existing_live=existing_live, stale_ids=stale_ids, slot_filter=slot_filter)
         if doc is None:
+            self._drop_orphan_blob(app, serializer.validated_data.get('storage_path'))   # TD-545
             return Response({'error': 'upload_conflict', 'code': 'upload_conflict'}, status=status.HTTP_409_CONFLICT)
         record_upload(app.id, new_doc_type, new_member, new_request_code, doc.id)   # H6: every accepted upload counts
         # #74: an upload that answers an OPEN document request tells the case holder ("New document"). Here,
@@ -283,6 +288,21 @@ class DocumentListCreateView(APIView):
         data = upload_read.read_and_judge(app, doc, staged=staged, stale_ids=stale_ids,
                                           existing_live=existing_live)
         return Response(data, status=status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _drop_orphan_blob(app, path):
+        """TD-545: a 409 `upload_conflict` recorded no row, so the file the student's signed-URL PUT
+        left in Storage is orphaned. Delete it, best effort, ONLY when no row of any application
+        records that key (a double tap that already won must keep its file) and the key is inside
+        this application's own prefix. Never raises; logs the outcome without the path."""
+        from ..storage import delete_own_doc_objects
+        try:
+            if not path or ApplicantDocument.objects.filter(storage_path=path).exists():
+                return
+            if not delete_own_doc_objects(app, [path]):
+                logger.warning('AUDIT upload_conflict_blob_kept app=%s (sweep will find it)', app.id)
+        except Exception as exc:   # best effort: the 409 answer must not turn into a 500
+            logger.warning('AUDIT upload_conflict_blob_kept app=%s err=%s', app.id, type(exc).__name__)
 
     @staticmethod
     def _maybe_extract_fields(app, doc, _vision, ocr, names, postcode, city, street, check_address, match, _settings, force=False):
