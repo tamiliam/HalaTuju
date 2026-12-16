@@ -1,12 +1,18 @@
 """TD-842: no management command writes exception TEXT to the job log or the console.
 
 Walks every `management/commands/*.py` under `apps` with `ast`. A hit is a write call
-(`self.stdout.write`, `self.stderr.write`, `print`, or a logger call) whose message or arguments use
-a name bound by `except ... as <name>`. Class-only forms are allowed: `type(e).__name__`,
-`e.__class__.__name__`, and one field read such as `e.code`. `e.args` is the text, so it counts.
+(`self.stdout.write`, `self.stderr.write`, `print`, or a call to a logging method on ANY receiver:
+debug, info, warning, warn, error, exception, critical, log) whose message or arguments use a name
+bound by `except ... as <name>`. An attribute read on that name is safe ONLY for `code`, `__name__`
+and `__class__`, so `type(e).__name__`, `e.__class__.__name__` and `e.code` are allowed. Every other
+attribute read (`e.args`, `e.message`, `e.stderr`, `e.response.text`, `e.reason`, `e.output`) is a hit.
+
+NOT covered (see TD-842 and TD-1209): text stored in a list or variable and printed later, and
+`logger.exception(...)` with no exception variable, which logs a traceback holding the text (that is
+the TD-1097 `exc_info` ratchet's part).
 
 The allow-list below is exact: {file: number of hits}. A listed file with MORE or FEWER hits fails,
-so the list can only shrink. Any other file with a hit fails. Fake data only."""
+so for the forms covered the list can only shrink. Any other file with a hit fails. Fake data only."""
 import ast
 from pathlib import Path
 
@@ -24,7 +30,7 @@ ALLOWED = {
     'apps/scholarship/management/commands/record_platform_cost.py': 1,
 }
 
-LOGGER_NAMES = {'logger', 'log', 'logging', '_logger', 'LOGGER'}
+SAFE_ATTRS = {'code', '__name__', '__class__'}
 LOG_METHODS = {'debug', 'info', 'warning', 'warn', 'error', 'exception', 'critical', 'log'}
 
 
@@ -38,8 +44,7 @@ def _is_write_call(call):
         return False
     if f.attr == 'write' and isinstance(f.value, ast.Attribute) and f.value.attr in {'stdout', 'stderr'}:
         return True
-    return (f.attr in LOG_METHODS and isinstance(f.value, ast.Name)
-            and f.value.id in LOGGER_NAMES)
+    return f.attr in LOG_METHODS      # logger.x, an aliased logger, logging.getLogger('x').x
 
 
 def _uses_exception_text(call, exc_names):
@@ -47,8 +52,8 @@ def _uses_exception_text(call, exc_names):
     for expr in exprs:
         skip = set()
         for n in ast.walk(expr):
-            if isinstance(n, ast.Attribute) and n.attr != 'args':
-                skip.add(id(n.value))      # e.code, e.__class__.__name__ read one field
+            if isinstance(n, ast.Attribute) and n.attr in SAFE_ATTRS:
+                skip.add(id(n.value))      # e.code, e.__class__ (so e.__class__.__name__)
             elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'type':
                 skip.update(id(a) for a in n.args)     # type(e) is the class
         for n in ast.walk(expr):
@@ -107,6 +112,13 @@ class CommandExceptionTextTest(SimpleTestCase):
             "logger.warning('bad %s', e)",
             "logger.error('bad ' + repr(e))",
             "print(e.args)",
+            "print(e.message)",
+            "print(e.stderr)",
+            "print(e.response.text)",
+            "self.stdout.write(f'{e.output}')",
+            "print(e.reason)",
+            "logging.getLogger('x').error('%s', e)",
+            "log2.error('bad %s', e)",
         ]
         for form in forms:
             src = head + f"def f(self):\n    try:\n        pass\n    except Exception as e:\n        {form}\n"
@@ -119,6 +131,9 @@ class CommandExceptionTextTest(SimpleTestCase):
             "print(e.__class__.__name__)",
             "logger.warning('bad %s', type(e).__name__)",
             "print(e.code)",
+            "print(e.__class__.__name__)",
+            "print(type(e).__name__)",
+            "logging.getLogger('x').error('%s', type(e).__name__)",
             "self.stdout.write('bad')",
         ]
         for form in forms:
