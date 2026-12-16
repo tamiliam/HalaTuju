@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 - TD-1174 review follow-ups numbered TD-1219 to TD-1225 (raised 2026-12-16, from the TD-1174 reviews): TD-1219 pensioner IC/relationship tie, TD-1220 withdrawn row without timestamp, TD-1221 card and officer total disagree, TD-1222 Check 1 before Submit, TD-1223 retiree EPF reason word, TD-1224 EPF chip green, TD-1225 case with no decision marks (Medium).
 - release: TD-1174 release step for v3.2.0 (2026-12-16): `family_earners.PENSION_RULE_FROM` set to the release time, 2026-12-17 03:00 UTC (11:00 MYT train), and the verdict_engine 2026-12-16.4 digest re-recorded (no version bump).
 
+### Batch 37 (2026-12-17, branch td/batch-37, not live)
+
+- refactor: TD-NEW-batch37-dead-functions: five functions with no caller and no test are deleted: `apply_copy.is_configured`, `optional_asks.is_optional`, `partner_comms.template_state`, `scheduling._reviewer_phone`, `eval/offer_s4_dry_run.s4_fields`. Guard test `test_batch37_dead_code.py` (2 tests). No model digest source touched; staff see nothing different.
+
 ### Batch 26 (2026-12-16, branch td/batch-26, not live)
 
 - docs: TD-1175 numbered (was TD-NEW-late-ic-sweep-mark-before-note); TD-1150 stays open with the lead's 2026-12-16 note; TD-1141 stays open (the gate script is not in this repo and no register precedent for closing on that ground).

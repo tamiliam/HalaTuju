@@ -13042,6 +13042,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 **Raised 2026-12-16, from the batch 34 review; not fixed.** In `services/intake.py` (about lines 108-109), when both a round code and a `programme_code` are sent, the round code wins with no check that the round belongs to that programme. **Fix idea:** refuse a mismatch with 400, or ignore `programme_code` when a round code is given and say so; the lead chooses. *(A - S)*
 
+### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
+
+**Found and fixed 2026-12-17 (batch 37).** A count of every use of each top-level API function name (source and tests) found five with one hit, their own `def`: `apply_copy.is_configured`, `optional_asks.is_optional`, `partner_comms.template_state`, `scheduling._reviewer_phone`, `eval/offer_s4_dry_run.s4_fields`. Deleted. Proof: `apps/scholarship/tests/test_batch37_dead_code.py` fails on the old code (all five defined); `test_code_standards`, `test_partner_comms`, `test_optional_asks` and `test_interview_scheduling` stay green. The same count also lists `fact_bands.has_rule_not_met`, `pdf_pages.page_text_hidden` / `pdf_page_text`, `doc_parse._parse_bc` / `_parse_water` / `_parse_school_leaving`, `verdict_engine._doc_assist_verdict`, `offer_agency._names_word`, `salary_doc._count_groups` and `offer_parse_lanes.diagnose_usm`: not touched, they sit in model digest sources (or in identity code) and need a version bump.
+
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
 One line each. These touch neither money nor identity. The entries above carry the full text; they are closed, not forgotten.
