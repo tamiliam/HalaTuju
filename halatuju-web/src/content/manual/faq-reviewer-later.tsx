@@ -10,7 +10,10 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         exam year (such as <strong>SPM 2025</strong>); a higher result shows <strong>Name</strong>,
         <strong> Qualification</strong>, <strong>CGPA</strong>, <strong>Results</strong> and the year (such as
         <strong> STPM 2025</strong>). Green is a match, amber needs
-        your eye, red does not match and grey means nothing to compare. A <strong>Type</strong> chip shows only
+        your eye, red does not match and grey means nothing to compare. <strong>Results</strong> and
+        <strong> CGPA</strong> go by what it means for the student: red when it cannot be read or the result
+        breaks the gift&rsquo;s results rule, amber when it differs from what she typed (something she can fix),
+        green when it matches. A <strong>Type</strong> chip shows only
         when the document may not be genuine; a red one turns the other chips red. The old count of subjects
         (such as &ldquo;(8/9)&rdquo;) has gone from the drawer: the Subjects chip says whether the subjects match.
         Open the document and the <strong>Checks</strong> panel shows the name on it beside the application, the
@@ -49,7 +52,7 @@ export const REVIEWER_FAQ_LATER: QA[] = [
       a: <><strong>IC No grey with no symbol</strong>: the issuer prints no IC on its letters, so there was nothing to compare; it is not
         a fault. <strong>IC No amber</strong>: the IC could not be read, or the student&rsquo;s profile has no IC to compare it with. <strong>Pathway amber</strong>: the course differs from the student&rsquo;s choice, or the letter replaces an earlier
         offer for another course (the Checks panel shows the course it switched from); the student confirms the final course on
-        submitting. Pathway is never red. <strong>A red Type</strong>: the page is not an offer letter from a public institution, so
+        submitting. Pathway is never red. A <strong>Reporting date</strong> chip is green when the letter&rsquo;s date is an official reporting summons and amber when the letter shows none. <strong>A red Type</strong>: the page is not an offer letter from a public institution, so
         Pathway and a Reporting date chip go grey; Name and IC No keep their own colours. The names, IC numbers, schools and addresses are not in the
         drawer: open the document and the <strong>Checks</strong> panel shows them, with the reason under each amber or red chip.</>,
     },
@@ -65,8 +68,8 @@ export const REVIEWER_FAQ_LATER: QA[] = [
         student&rsquo;s name), with the reason under each amber or red chip.</>,
     },
     {
-      q: <>A row on an STR, payslip or EPF statement says <strong>Not read</strong>. And what does a parent&rsquo;s IC show when it looks like the wrong card?</>,
-      a: <><strong>Not read</strong> (grey) means we could not read one side of that check: either this document
+      q: <>A row on an STR, payslip or EPF statement is <strong>grey</strong>. And what does a parent&rsquo;s IC show when it looks like the wrong card?</>,
+      a: <>A <strong>grey</strong> row (no tick, no cross) means we could not read one side of that check: either this document
         gave us nothing usable for that row, or the parent&rsquo;s IC it is checked against did not &mdash; a blank,
         or a stray mark such as a colon or a form label in place of a name. Nothing was compared, so there is no
         tick, and it never turns another document amber or red. If the family&rsquo;s IC numbers already link the

@@ -22,3 +22,10 @@ test('FAQ: merit wording matches the code, for STPM and for the third route', ()
   expect(f).toMatch(/Diploma uses the CGPA itself/)
   expect(f).not.toMatch(/that CGPA ÷ 4 × 100, as for an STPM student/)
 })
+
+test('FAQ chip answers (TD-917, batch 64): results colours by consequence, no retired "Not read" label', () => {
+  const f = read('faq-reviewer-later.tsx')
+  expect(f).toMatch(/breaks the gift&rsquo;s results rule, amber when it differs from what she typed/)
+  expect(f).not.toMatch(/<strong>Not read<\/strong>/)
+  expect(f).toMatch(/<strong>Reporting date<\/strong> chip is green when the letter&rsquo;s date is an official/)
+})

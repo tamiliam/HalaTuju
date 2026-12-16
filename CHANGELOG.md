@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: Batch 64 - TD-917 FAQ chip answers (2026-12-17, help text only)
+
+- Screen change: yes (help text only). The reviewer FAQ chip answers now say Results and CGPA are coloured by consequence, drop the retired "Not read" label for a grey row, and add the Reporting date colours on an offer letter. TD-917 stays open for the PERKESO line only (waits for an owner ruling). New TD-1385 for the same stale words in the Guide.
+
 ### docs: Batch 60 - TD-917 partly checked, reviewer Guide and FAQ merit wording (2026-12-17, Guide text change, no code behaviour)
 
 - Partial: the merit wording in the reviewer Guide and FAQ now matches the code (overall figure / 4 x 100; Diploma uses the CGPA itself). Tests pin it. TD-917 stays open: FAQ chip answers and role-qc.tsx are not yet checked.
