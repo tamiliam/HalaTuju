@@ -12549,13 +12549,17 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
   **Fixed 2026-12-16 (batch 27).** `apps/scholarship/serializers_admin/interviews.py:73` now orders `order_by('-created_at', '-id')`, so two messages with the same time keep the order they were written (lower id first after the reverse). New test `StudentMessageTests::test_messages_with_the_same_time_come_back_oldest_id_first` pins the same `created_at` on two messages; with the `-id` tiebreak removed it failed, with it restored it passes. The old test is unchanged. `InterviewMessage.Meta.ordering` was left alone because changing it needs a migration.
 
-### [TD-1207] ocr_document_full returns without the text_source key when the file cannot be fetched - Low
+### [TD-1207] ocr_document_full returns without the text_source key when the file cannot be fetched - Low - FIXED (2026-12-16)
 
 **Raised 2026-12-16; not fixed.** The fetch-failure return of `ocr_document_full` (`vision/ocr.py` around line 322) has no `text_source` key, while its other returns set it. Harmless today: no text means no pick. Pinned by `test_vision_clobber_guard.py` `test_fetch_failure_shape`. **Fix idea:** add `TEXT_SOURCE: ''` and update that test's expected dict. *(A - S)*
 
-### [TD-1208] eval vocab still lacks the older IC No reason not_printed - Low
+  **Fixed 2026-12-16 (batch 29).** `halatuju_api/apps/scholarship/vision/ocr.py:322` the fetch-failure return of `ocr_document_full` now carries `TEXT_SOURCE: ''`, as TD-1169 did for `ocr_document`. Tests: `test_vision_clobber_guard.py` `test_fetch_failure_shape` now pins `'text_source': ''`; new `test_ocr_keep.py` `test_a_failed_fetch_of_ocr_document_full_returns_an_empty_text_source`. Both fail with the line removed; pass now. `test_model_versions` passes: no version bump, no stored value, no student or officer view changes.
+
+### [TD-1208] eval vocab still lacks the older IC No reason not_printed - Low - FIXED (2026-12-16)
 
 **Raised 2026-12-16; not fixed.** `not_printed` is the older IC No reason. It sits beside `slip_ic_not_captured` in `card_points.IC_NOT_PRINTED_REASONS` (`card_points.py:55`). It is emitted by the results IC No chip (`doc_chips_academic.py:229-230`, and the CGPA row at line 372) and by the offer chip for an issuer that prints no IC (`doc_chips_offer.py:53` and `:162`). `slip_ic_match` does not emit it. TD-1163 added the newer slip IC reasons to `eval/replay/vocab_engine.py`, but not this one: it is not in `vocab_engine.py` or `scrub.R1_CODES`. So the replay scrubber writes it out as a keyed hash (`!h:<12 hex>`), and `count_dropped` counts it as a finding. **Fix idea:** add `not_printed` to `vocab_engine.py` in its alphabetical place, by a reviewed change, and extend `test_td1163_slip_ic_vocab.py` to cover it. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 29).** `eval/replay/vocab_engine.py` now lists `not_printed` (after `not_pending`). Eval only. Tests: `test_td1163_slip_ic_vocab.py` `TheOlderICNotPrintedReasonIsKnown` (`test_every_not_printed_reason_is_known`, `test_it_leaves_the_scrubber_as_written`); the second fails with the entry removed (it is hashed).
 ### [TD-1177] EPF last month is the last table row, so a small separate row at the end makes epf_average_fits refuse a sound statement - Low
 
 **Raised 16 Dec 2026 (2.5 review; logged, not fixed).** The last month is read as the last row of the table. A small separate row at the end (a bonus, an adjustment, a voluntary top-up or a final part month) makes `epf_average_fits` refuse a sound statement, because the ratio is far over 3x. Not seen in the 19-statement corpus. Where: `doc_parse_epf._last_caruman`, `income_engine/salary_figures.py` `epf_average_fits`. **Fix idea:** re-run the corpus check when new statements arrive; if such a row shows up, skip rows that are not a normal monthly contribution. *(A - S)*
@@ -12564,9 +12568,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (2.5 round-2 review; logged, not fixed).** If the AI both reads the months as "1" and copies a member-share total into the last month (for example employer 1040.00, employee 880.00, last 880.00), the one-share acceptance passes it and the figure is doubled. It needs two AI mistakes at once. Where: `salary_figures.py` `epf_average_fits`, the n=1 branch. **Fix idea:** in the n=1 branch, refuse a last month that equals a member-share total when the months read is 1. *(A - S)*
 
-### [TD-1179] ai_read_refused is served in the student document data though no page shows it - Low
+### [TD-1179] ai_read_refused is served in the student document data though no page shows it - Low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (2.5 round-2 review; logged, not fixed).** The new top-level key `ai_read_refused` (`epf_average_refused`) is served in the student document data. No page shows it, but it is a machine code. **Fix idea:** hide it in `serializers/documents.py` `to_representation`, as is done for `PARENT_IC_RULES`. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 29).** `serializers/documents.py` `to_representation` (about line 207) now also hides `ai_read_refused` (`epf_contribution_fallback.REFUSED_KEY`) when `chip_audience == 'student'`, like the higher-pages stamp. The officer serializer (`sgd_conversion.AdminApplicantDocumentSerializer`) keeps it. No web page reads the key (grep of `halatuju-web/src`: none). Tests: new `test_td1179_ai_read_refused_hidden.py` (`test_student_payload_lacks_the_key`, `test_officer_payload_keeps_the_key`, `test_stored_read_is_not_edited`); the first fails without the change.
 
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
@@ -12949,6 +12955,8 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1225] A case can lose all its decision marks and read the pension rule as on - Medium
 
 **Raised 2026-12-16, from the TD-1174 reviews; not fixed.** The TD-1174 gate reads when a row was decided. A case can lose all its decision marks and so read the pension rule as on, which moves income on a decided case (family ruling A: income must not move). `services/decline.py` `cancel_pending_decline` clears `rejected_at`, and old cases decided before the stamps existed and then reopened have no marks. **Fix idea:** when there are no marks, fall back to `verdict_decided_at` or `decision_reopened_at`. **Count the live reach before the release.**
+
+  **Proof note 16 Dec 2026.** Live reach was counted read-only. Route a (cancelled decline): 0 cases now. Route b: 79 cases, all currently undecided or open (they include case 789 and case 1078). Open cases are meant to get the pension rule, so no pre-release decision moves. Severity stays as written in the heading; the lead rates the remaining risk Low. Not closed.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

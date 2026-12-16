@@ -319,7 +319,8 @@ def ocr_document_full(doc) -> dict:
     with _doc_usage_ctx(doc):
         image = _v._fetch_image_bytes(doc.storage_path)
         if image is None:
-            return {'text': '', 'words': None, 'image': None, 'error': 'could not fetch image'}
+            return {'text': '', 'words': None, 'image': None, 'error': 'could not fetch image',
+                    TEXT_SOURCE: ''}   # TD-1207: as TD-1169 on ocr_document
         if _v._is_pdf(doc.content_type, image):
             text = _usable_text_layer(_v._pdf_text_layer(image))
             if len(text) >= _MIN_PDF_TEXT:

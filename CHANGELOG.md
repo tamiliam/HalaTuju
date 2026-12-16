@@ -20,6 +20,13 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1150 (part done) in `_note_unresolved_attempts` the our-side check now runs inside its try/except, so a database error there after `count_try_once` is logged by the note and the read finishes instead of failing back to the queue. Test `test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note`. Still open: the mark and the note are written apart.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
+### Batch 29 (2026-12-16, branch td/batch-29, not live)
+
+- fix: TD-1179 (batch 29) the student document payload no longer carries `ai_read_refused` (hidden in `serializers/documents.py` `to_representation` like the higher-pages stamp); the officer payload keeps it. New `test_td1179_ai_read_refused_hidden.py`.
+- fix: TD-1207 (batch 29) `ocr_document_full` returns `text_source: ''` when the file cannot be fetched, as TD-1169 did for `ocr_document`. Test `test_a_failed_fetch_of_ocr_document_full_returns_an_empty_text_source`; `test_fetch_failure_shape` updated.
+- fix: TD-1208 (batch 29) eval replay vocabulary lists the older IC No reason `not_printed`. Tests in `test_td1163_slip_ic_vocab.py`.
+- docs: TD-1225 (batch 29) proof note: live reach counted read-only (route a 0 cases, route b 79 open cases); not closed.
+
 ### Batch 28 (2026-12-16, branch td/batch-28, not live)
 
 - fix: TD-842 part (batch 28) `generate_stpm_headlines` and `validate_stpm_urls` print the error class only, not the error text. New guard `test_td842_command_exception_text.py` scans every management command for exception text in a write call; exact allow-list (`split_combined_results.py` 2, `record_platform_cost.py` 1) can only shrink for the forms the guard covers. TD-842 stays open (part done); TD-1209 raised.

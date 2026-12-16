@@ -37,3 +37,18 @@ class TheSlipICCodesAreKnownToTheReplayVocabulary(SimpleTestCase):
         out = scrub.scrub({'params': record})['params']
         self.assertEqual(sorted(out), sorted(record))
         self.assertEqual((out['nric_reason'], out['reason']), ('only_differs', SLIP_IC_NOT_CAPTURED))
+
+
+class TheOlderICNotPrintedReasonIsKnown(SimpleTestCase):
+    """TD-1208: ``not_printed`` (``card_points.IC_NOT_PRINTED_REASONS``) passes the scrubber as written."""
+
+    def test_every_not_printed_reason_is_known(self):
+        from apps.scholarship.card_points import IC_NOT_PRINTED_REASONS
+        self.assertIn('not_printed', IC_NOT_PRINTED_REASONS)
+        for code in IC_NOT_PRINTED_REASONS:
+            with self.subTest(code):
+                self.assertTrue(scrub.is_code(code), code)
+
+    def test_it_leaves_the_scrubber_as_written(self):
+        out = scrub.scrub({'params': {'reason': 'not_printed'}})['params']
+        self.assertEqual(out, {'reason': 'not_printed'})

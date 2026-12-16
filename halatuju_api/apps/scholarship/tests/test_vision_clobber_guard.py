@@ -120,7 +120,7 @@ class TestOcrDocumentFull(TestCase):
         doc = _doc()
         r = vision.ocr_document_full(doc)
         self.assertEqual(r, {'text': '', 'words': None, 'image': None,
-                             'error': 'could not fetch image'})
+                             'error': 'could not fetch image', 'text_source': ''})
 
 
 @override_settings(DOC_GENUINENESS_CHECK_ENABLED=False)

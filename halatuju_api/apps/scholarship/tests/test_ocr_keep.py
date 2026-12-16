@@ -198,6 +198,14 @@ class TestNothingToKeep(_Base):
         self.assertIn('text_source', r)
         self.assertEqual(r['text_source'], '')
 
+    def test_a_failed_fetch_of_ocr_document_full_returns_an_empty_text_source(self):   # TD-1207
+        doc = self.doc()
+        with mock.patch(V + '_fetch_image_bytes', return_value=None), self.committed():
+            r = vision.ocr_document_full(doc)
+        self.assertIn('text_source', r)
+        self.assertEqual(r['text_source'], '')
+        self.assertIsNone(self.kept(doc))
+
     def test_a_blank_re_read_keeps_the_earlier_text(self):
         doc = self.doc()
         with mock.patch(V + '_fetch_image_bytes', return_value=b'IMG'):

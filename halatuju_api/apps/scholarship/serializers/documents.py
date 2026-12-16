@@ -204,7 +204,9 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
             from ..vision.warning_topics import KEY as _TOPICS    # case 1048: the topic codes are never served
             from ..vision.ic import PARENT_IC_RULES    # OCR-15: a failed-check code would coach a retype
             from ..vision.higher_pages import STAMP_KEY as _PAGES_READ    # officer only, like the semester stamp
-            hidden = {_TOPICS, PARENT_IC_RULES} | ({_PAGES_READ} if self.chip_audience == 'student' else set())
+            from ..epf_contribution_fallback import REFUSED_KEY as _EPF_REFUSED    # TD-1179: a machine code, no page
+            hidden = ({_TOPICS, PARENT_IC_RULES}
+                      | ({_PAGES_READ, _EPF_REFUSED} if self.chip_audience == 'student' else set()))
             served = {k: v for k, v in vf.items() if k not in hidden} if hidden & vf.keys() else vf
             auth = served.get('authenticity')
             if isinstance(auth, dict) and AUTHENTICITY_HIDDEN & auth.keys():    # OCR-16 fix: never served

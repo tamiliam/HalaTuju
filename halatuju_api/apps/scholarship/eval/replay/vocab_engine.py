@@ -339,6 +339,7 @@ scrub.register_codes((
     'not_genuine',
     'not_payable_in_run',
     'not_pending',
+    'not_printed',
     'not_stamped',
     'not_whole',
     'note_kind',
