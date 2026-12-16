@@ -2098,7 +2098,12 @@
           "sister": "Your sister",
           "guardian": "Your guardian",
           "other": "Another person at home",
-          "siblings": "Brothers and sisters living at home"
+          "siblings": "Brothers and sisters (in school, studying, or at home)"
+        },
+        "whoMany": {
+          "brother": "Your brothers",
+          "sister": "Your sisters",
+          "other": "Other people at home"
         }
       },
       "householdCountedStaff": {
@@ -2111,7 +2116,12 @@
           "sister": "Their sister",
           "guardian": "Their guardian",
           "other": "Another person at home",
-          "siblings": "Brothers and sisters living at home"
+          "siblings": "Brothers and sisters (in school, studying, or at home)"
+        },
+        "whoMany": {
+          "brother": "Their brothers",
+          "sister": "Their sisters",
+          "other": "Other people at home"
         }
       },
       "groupImportant": "Important: these help your case a lot",

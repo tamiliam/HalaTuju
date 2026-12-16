@@ -17,7 +17,8 @@ export function householdCountedLine(counted: HouseholdCounted, t: Tr, audience:
     const who = row && typeof row.who === 'string' ? row.who : ''
     const n = Number(row?.n)
     if (!(KNOWN as readonly string[]).includes(who) || !Number.isFinite(n) || n < 1) continue   // unknown: skip, never crash
-    const label = t(`${base}.who.${who}`)
+    const many = n > 1 && who !== 'siblings' ? t(`${base}.whoMany.${who}`) : ''   // plural where one exists; else the singular
+    const label = many && !many.startsWith(base) ? many : t(`${base}.who.${who}`)
     if (!label || label.startsWith(base)) continue   // a missing key echoes its path
     parts.push(n > 1 || who === 'siblings' ? `${label} (${n})` : label)
   }

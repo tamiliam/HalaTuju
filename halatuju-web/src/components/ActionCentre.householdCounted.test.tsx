@@ -44,7 +44,7 @@ async function page(it: ResolutionItem) {
 
 it('shows who we counted under the description', async () => {
   await page(item([{ who: 'you', n: 1 }, { who: 'father', n: 1 }, { who: 'siblings', n: 3 }]))
-  expect(screen.getByText('Who we counted: You, Your father, Brothers and sisters living at home (3)').className).toContain('text-sm text-ground-500')
+  expect(screen.getByText('Who we counted: You, Your father, Brothers and sisters (in school, studying, or at home) (3)').className).toContain('text-sm text-ground-500')
 })
 
 it('shows no extra line when the server sends null', async () => {

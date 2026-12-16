@@ -31,7 +31,7 @@ const panel = (item: AdminResolutionItem) => {
 
 it('shows who was counted, about the student', () => {
   panel(ITEM([{ who: 'you', n: 1 }, { who: 'mother', n: 1 }, { who: 'siblings', n: 2 }]))
-  const el = screen.getByText('Who was counted: The student, Their mother, Brothers and sisters living at home (2)')
+  const el = screen.getByText('Who was counted: The student, Their mother, Brothers and sisters (in school, studying, or at home) (2)')
   expect(el.className).toContain('text-xs')
 })
 

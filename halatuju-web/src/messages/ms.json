@@ -2098,7 +2098,12 @@
           "sister": "Kakak atau adik perempuan anda",
           "guardian": "Penjaga anda",
           "other": "Seorang lagi di rumah",
-          "siblings": "Adik-beradik yang tinggal di rumah"
+          "siblings": "Adik-beradik (di sekolah, belajar, atau di rumah)"
+        },
+        "whoMany": {
+          "brother": "Abang atau adik lelaki anda",
+          "sister": "Kakak atau adik perempuan anda",
+          "other": "Orang lain di rumah"
         }
       },
       "householdCountedStaff": {
@@ -2111,7 +2116,12 @@
           "sister": "Kakak atau adik perempuannya",
           "guardian": "Penjaganya",
           "other": "Seorang lagi di rumah",
-          "siblings": "Adik-beradik yang tinggal di rumah"
+          "siblings": "Adik-beradik (di sekolah, belajar, atau di rumah)"
+        },
+        "whoMany": {
+          "brother": "Abang atau adik lelakinya",
+          "sister": "Kakak atau adik perempuannya",
+          "other": "Orang lain di rumah"
         }
       },
       "groupImportant": "Penting: ini sangat membantu permohonan anda",

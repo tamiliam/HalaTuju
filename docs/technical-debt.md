@@ -858,6 +858,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
 - **TD-1310** - The "Who else lives in your household?" ask could show who is already counted, like the household size ask - low
+- **TD-1330** - A working brother in the earner list who is also counted in the "finished, still at home" steppers is counted twice in the household count (bug) - Low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12113,6 +12114,8 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **FIXED 2026-12-17 (batch 51, branch td/batch-51, not live).** Part 1: `apps/scholarship/household_counted.py` lists who the ask counted, by role only, always adding up to the number it shows (None when it does not). Part 2: the item serializer (moved to `serializers/action_centre.py` to keep `serializers/documents.py` under 600 lines) serves it as `counted` to the student's Action Centre and the officer's case page. Part 3 (web): `lib/householdCounted.ts` words it ("Who we counted: You, Your father, Your mother, Brothers and sisters living at home (2)"; the count shows above one and always for siblings; unknown roles are skipped; null or empty shows nothing) under the description on the student card (`ActionCard.tsx`) and, worded about the student, under the detail in the staff Outstanding panel. Words: `scholarship.actionCentre.householdCounted` and `householdCountedStaff` (ms and ta are first drafts, to be tagged in Sol: sol_tag --new once merged). Tests: `householdCounted.test.ts`, `ActionCentre.householdCounted.test.tsx`, `OutstandingPanel.householdCounted.test.tsx`; the web drift test now reads the serializer from its new file.
 
+**Known limit (batch 51 review):** an answered household size ask shows today's counted list, not the list the student confirmed, if the family changed but the total stayed the same (the confirmation records the numbers only). The siblings line reads "Brothers and sisters (in school, studying, or at home)" because the household rule counts those in school, studying and finished-but-at-home.
+
 ### [TD-1055] An ask stays open with no upload button after a decline (bug) - low
 
 (Was TD-NEW-ask-without-upload-button-after-decline.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Found from case 1047: after a decline an ask stays open with no upload button.
@@ -13054,6 +13057,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1310] The "Who else lives in your household?" ask could show who is already counted, like the household size ask - Low
 
 **Raised 2026-12-17, batch 51 (TD-1054 part 2); not fixed.** TD-1054 serves `counted` (who the household size ask counted, by role only) on the `household_size_confirm` ask. The "Who else lives in your household?" ask shows no such list, so the student cannot see who is already on file before she adds someone. **Fix idea:** serve the same `household_counted.counted_people` list on that ask too (display only, roles only), and show it on its card. Changes no count, verdict, band or money. *(A - S)*
+
+### [TD-1330] A working brother counted twice in the household count (bug) - Low
+
+**Raised 2026-12-17, batch 51 (TD-1054 review); not fixed.** A working brother listed among the earners who is also counted in the "finished, still at home" steppers is counted twice by the household rule (`family.siblings_at_home` plus the earner list). The household size ask now shows both lines, so a reviewer can see it. **Not fixed here:** the rule is the household count (eligibility), so it needs an owner ruling and an adversarial review. **Fix idea:** count a person once, preferring the earner entry, and tell the student which one was kept. *(A - S)*
 
 ### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
 

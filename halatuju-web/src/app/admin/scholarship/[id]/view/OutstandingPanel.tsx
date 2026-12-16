@@ -147,6 +147,7 @@ export function OutstandingPanel({
                       // it so the reviewer sees EXACTLY what was asked, next to the student's answer.
                       // Strip markdown emphasis (*…*) for a clean plain-text read; hide when there's no
                       // desc key (t() echoes the key path) or it just repeats the title.
+                      const countedLine = householdCountedLine(item.counted, t, 'staff')
                       let detail = ''
                       if (copy && src.kind === 'i18n') {
                         const d = copy.desc
@@ -212,8 +213,8 @@ export function OutstandingPanel({
                             {detail && (
                               <p className="mt-1 text-xs text-ground-500 break-words">{detail}</p>
                             )}
-                            {householdCountedLine(item.counted, t as never, 'staff') && (
-                              <p className="mt-1 text-xs text-ground-500 break-words" data-household-counted>{householdCountedLine(item.counted, t as never, 'staff')}</p>
+                            {countedLine && (
+                              <p className="mt-1 text-xs text-ground-500 break-words" data-household-counted>{countedLine}</p>
                             )}
                             {askedLine(item) && (
                               <p className="mt-1 text-xs text-ground-400" data-asked-line>{askedLine(item)}</p>
