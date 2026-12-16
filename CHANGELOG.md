@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### fix: Batch 54, the upload door deletes the orphan blob after a 409 (2026-12-17, branch td/batch-54, not live; api)
 
-- Batch 54: TD-545 fixed. After a 409 `upload_conflict` the student's file left in Storage is deleted, best effort, only when no row records that key and the key is inside the application's own prefix; a failed delete is logged by count and the answer stays 409. Three tests in `test_td115_slot_constraint.py`.
+- Batch 54: TD-545 fixed. After a 409 `upload_conflict` the student's file left in Storage is deleted, best effort, only when no row records that key and the key is inside the application's own prefix; a failed delete is logged (`delete_objects` names the paths; the new AUDIT line holds the application id) and the answer stays 409. Three tests in `test_td115_slot_constraint.py`.
 
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 

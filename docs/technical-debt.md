@@ -9202,7 +9202,9 @@ inside the locked block; the lock rule). *(A · S)*
 
 ### [TD-545] The upload door leaves an orphan Storage file on 409 `upload_conflict` - low - FIXED 2026-12-17 (batch 54)
 
-**Fixed 2026-12-17 (batch 54, branch td/batch-54).** `DocumentListCreateView._drop_orphan_blob` deletes the blob in the 409 branch, best effort: only when no row of any application records that key (a double tap that already won keeps its file) and the key sits inside the application's own prefix; a failure is logged by count and never turns the 409 into a 500. Tests in `test_td115_slot_constraint.py`.
+**Fixed 2026-12-17 (batch 54, branch td/batch-54).** `DocumentListCreateView._drop_orphan_blob` deletes the blob in the 409 branch, best effort: only when no row of any application records that key (a double tap that already won keeps its file) and the key sits inside the application's own prefix; a failure is logged (`delete_objects` names the paths; the AUDIT line here holds the application id) and never turns the 409 into a 500. Tests in `test_td115_slot_constraint.py`.
+
+**Note for any future retry on 409:** after a 409 the uploaded key is deleted, so a retry must get a new key first (today's web always does). A shorter timeout for this one delete was skipped: the 10 s timeout lives inside the shared `delete_objects`.
 
 **Raised 2026-11-07 by the A1.8 adversarial review (not fixed).** `DocumentListCreateView.post` (`views.py`, the `if doc is None` branch after `slot_writes.create_in_slot`) answers 409 `upload_conflict` when two uploads clash twice in one slot. The student's file was already put in Storage by the signed-URL step, and no row records it, so the blob is orphaned (harmless to the student, a little wasted storage, and invisible to every reader).
 

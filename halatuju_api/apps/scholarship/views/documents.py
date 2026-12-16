@@ -294,7 +294,8 @@ class DocumentListCreateView(APIView):
         """TD-545: a 409 `upload_conflict` recorded no row, so the file the student's signed-URL PUT
         left in Storage is orphaned. Delete it, best effort, ONLY when no row of any application
         records that key (a double tap that already won must keep its file) and the key is inside
-        this application's own prefix. Never raises; logs the outcome without the path."""
+        this application's own prefix. Never raises. A failed delete is logged by `delete_objects` (which names the paths)
+        and by one AUDIT line here (application id, no path)."""
         from ..storage import delete_own_doc_objects
         try:
             if not path or ApplicantDocument.objects.filter(storage_path=path).exists():
