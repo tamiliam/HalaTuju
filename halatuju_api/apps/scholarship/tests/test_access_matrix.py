@@ -39,7 +39,7 @@ from django.test import override_settings
 from django.urls import URLPattern, URLResolver, get_resolver
 from django.urls.resolvers import RoutePattern
 
-from apps.scholarship.models import MentorAssignment
+from apps.scholarship.models import Donation, MentorAssignment
 from apps.scholarship.tests import access_world
 from apps.scholarship.tests.access_world import INTERNAL_ROUTES, JWT_ROLES, roles_for
 from apps.scholarship.tests.factories import TEST_JWT_SECRET
@@ -407,7 +407,7 @@ def test_a_credit_runs_by_switch(world):
         return world.clients[role].post(url, body, format='json')
 
     def sign(role, pk):
-        return post(role, f'{base}{pk}/sign/', {'typed_name': getattr(world, role).name})
+        return post(role, f'{base}{pk}/sign/', {'typed_name': getattr(world, role).name, 'expected_status': Donation.objects.get(pk=pk).status})
 
     with transaction.atomic():
         body = access_world.BODIES['api/v1/admin/scholarship/credits/'](world)

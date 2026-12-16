@@ -185,8 +185,9 @@ class TestCredits(_Asserts, TestCase):
                                                admin=self.maker)
 
     def _sign(self, credit, who, name):
+        drawn = Donation.objects.get(pk=credit.pk).status       # TD-725: the page names the step it drew
         return authed_client(who).post(f'/api/v1/admin/scholarship/credits/{credit.pk}/sign/',
-                                       {'typed_name': name}, format='json')
+                                       {'typed_name': name, 'expected_status': drawn}, format='json')
 
     def test_recorded_checked_confirmed_through_the_endpoint(self):
         credit = self._credit()

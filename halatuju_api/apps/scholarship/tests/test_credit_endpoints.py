@@ -80,6 +80,12 @@ class _Base(TestCase):
         c.credentials(HTTP_AUTHORIZATION=f'Bearer {_token(admin.supabase_user_id)}')
         return c
 
+    def sign(self, admin, credit, typed_name):
+        """Sign over the wire as the web does (TD-725): with the status the page drew, read fresh here."""
+        drawn = Donation.objects.filter(pk=credit.pk).values_list('status', flat=True).first()
+        return self.client_for(admin).post(f'{_CREDITS}{credit.id}/sign/', {
+            'typed_name': typed_name, 'expected_status': drawn}, format='json')
+
     def _draft(self, org_programme=None, amount='1000', ref='TRF-001', admin=None):
         """A draft credit created through the SERVICE (the endpoint path is tested
         separately) so lifecycle tests start from a known state."""
@@ -125,8 +131,7 @@ class TestOrgFence(_Base):
         other = svc.record_admin_credit(
             sponsor=self.sponsor, programme=self.prog_b, amount=Decimal('500'),
             external_reference='TRF-B', admin=self.b_maker)
-        r = self.client_for(self.maker).post(
-            f'{_CREDITS}{other.id}/sign/', {'typed_name': 'Maker One'}, format='json')
+        r = self.sign(self.maker, other, 'Maker One')
         self.assertEqual(r.status_code, 404)
 
     def test_cannot_record_a_credit_into_another_tenants_programme(self):
@@ -180,14 +185,12 @@ class TestRecordEndpoint(_Base):
 class TestSignEndpoint(_Base):
     def test_the_full_two_step_chain_over_the_wire(self):
         c = self._draft(amount='10000')
-        r1 = self.client_for(self.maker).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Maker One'}, format='json')
+        r1 = self.sign(self.maker, c, 'Maker One')
         self.assertEqual(r1.status_code, 200)
         self.assertEqual(r1.json()['status'], Donation.STATUS_ADMIN_SIGNED)
         self.assertFalse(r1.json()['is_spendable'])
 
-        r2 = self.client_for(self.approver).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Approver One'}, format='json')
+        r2 = self.sign(self.approver, c, 'Approver One')
         self.assertEqual(r2.status_code, 200)
         self.assertEqual(r2.json()['status'], Donation.STATUS_CONFIRMED)
         self.assertTrue(r2.json()['is_spendable'])
@@ -195,17 +198,14 @@ class TestSignEndpoint(_Base):
 
     def test_a_wrong_typed_name_is_refused(self):
         c = self._draft()
-        r = self.client_for(self.maker).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Somebody Else'}, format='json')
+        r = self.sign(self.maker, c, 'Somebody Else')
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()['code'], 'name_mismatch')
 
     def test_the_maker_cannot_also_countersign(self):
         c = self._draft()
-        self.client_for(self.maker).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Maker One'}, format='json')
-        r = self.client_for(self.maker).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Maker One'}, format='json')
+        self.sign(self.maker, c, 'Maker One')
+        r = self.sign(self.maker, c, 'Maker One')
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()['code'], 'wrong_role')
         c.refresh_from_db()
@@ -214,23 +214,18 @@ class TestSignEndpoint(_Base):
     def test_an_org_admin_is_told_why_when_the_finance_check_is_armed(self):
         """Not a bare wrong_role — from the approver's seat nothing looks amiss."""
         c = self._draft()
-        self.client_for(self.maker).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Maker One'}, format='json')
+        self.sign(self.maker, c, 'Maker One')
         self._arm_finance()          # appointed AFTER the maker signed — arms retroactively
-        r = self.client_for(self.approver).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Approver One'}, format='json')
+        r = self.sign(self.approver, c, 'Approver One')
         self.assertEqual(r.json()['code'], 'finance_check_required')
 
     def test_the_three_step_chain_when_finance_is_appointed(self):
         self._arm_finance()
         c = self._draft(amount='10000')
-        self.client_for(self.maker).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Maker One'}, format='json')
-        rf = self.client_for(self.finance).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Fin'}, format='json')
+        self.sign(self.maker, c, 'Maker One')
+        rf = self.sign(self.finance, c, 'Fin')
         self.assertEqual(rf.json()['status'], Donation.STATUS_FINANCE_CHECKED)
-        ra = self.client_for(self.approver).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Approver One'}, format='json')
+        ra = self.sign(self.approver, c, 'Approver One')
         self.assertEqual(ra.json()['status'], Donation.STATUS_CONFIRMED)
 
 
@@ -243,10 +238,8 @@ class TestCancelEndpoint(_Base):
 
     def test_a_confirmed_credit_cannot_be_cancelled(self):
         c = self._draft(amount='10000')
-        self.client_for(self.maker).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Maker One'}, format='json')
-        self.client_for(self.approver).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Approver One'}, format='json')
+        self.sign(self.maker, c, 'Maker One')
+        self.sign(self.approver, c, 'Approver One')
         r = self.client_for(self.maker).post(f'{_CREDITS}{c.id}/cancel/', {}, format='json')
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()['code'], 'bad_state')
@@ -277,8 +270,49 @@ class TestPayloadIsAnAllowlist(_Base):
         """The email is the identity KEY, not display data — the name is what an operator
         needs to see on a sign-off card."""
         c = self._draft()
-        self.client_for(self.maker).post(
-            f'{_CREDITS}{c.id}/sign/', {'typed_name': 'Maker One'}, format='json')
+        self.sign(self.maker, c, 'Maker One')
         body = self.client_for(self.maker).get(_CREDITS).json()['credits'][0]
         self.assertNotIn('recorded_by_email', body)
         self.assertEqual(body['recorded_by'], 'Maker One')
+
+
+class TestTD725TheDrawnStatusIsRequired(_Base):
+    """TD-725: the sign door refuses a request that does not name the status the page drew (400 `stale`,
+    an existing code, so no new staff wording), before the service, with nothing written. The service
+    `sign_admin_credit` keeps the argument optional (its signature is pinned in a38_money_goldens)."""
+
+    def _bare(self, admin, credit, typed_name, **extra):
+        return self.client_for(admin).post(f'{_CREDITS}{credit.id}/sign/', {
+            'typed_name': typed_name, **extra}, format='json')
+
+    def assertRefusedUnchanged(self, r, credit, before):
+        self.assertEqual((r.status_code, r.json().get('code')), (400, 'stale'))
+        self.assertEqual(Donation.objects.filter(pk=credit.pk).values().get(), before)
+
+    def test_a_makers_sign_without_it_is_refused_and_writes_nothing(self):
+        c = self._draft()
+        before = Donation.objects.filter(pk=c.pk).values().get()
+        self.assertRefusedUnchanged(self._bare(self.maker, c, 'Maker One'), c, before)
+
+    def test_an_empty_one_is_refused_too(self):
+        c = self._draft()
+        before = Donation.objects.filter(pk=c.pk).values().get()
+        self.assertRefusedUnchanged(self._bare(self.maker, c, 'Maker One', expected_status=''), c, before)
+
+    def test_the_countersign_without_it_never_confirms_the_money(self):
+        c = self._draft(amount='10000')
+        self.assertEqual(self.sign(self.maker, c, 'Maker One').status_code, 200)
+        before = Donation.objects.filter(pk=c.pk).values().get()
+        self.assertRefusedUnchanged(self._bare(self.approver, c, 'Approver One'), c, before)
+        self.assertEqual(svc.sponsor_balance(self.sponsor, self.prog_a), Decimal('0'))
+
+    def test_with_it_the_same_sign_goes_through(self):
+        c = self._draft()
+        r = self._bare(self.maker, c, 'Maker One', expected_status=Donation.STATUS_DRAFT)
+        self.assertEqual((r.status_code, r.json()['status']), (200, Donation.STATUS_ADMIN_SIGNED))
+
+    def test_another_tenants_credit_is_still_404_first(self):
+        other = svc.record_admin_credit(
+            sponsor=self.sponsor, programme=self.prog_b, amount=Decimal('500'),
+            external_reference='TRF-B', admin=self.b_maker)
+        self.assertEqual(self._bare(self.maker, other, 'Maker One').status_code, 404)

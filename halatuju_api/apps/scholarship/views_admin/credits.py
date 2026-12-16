@@ -165,7 +165,10 @@ class AdminWalletCreditSignView(_CreditsBase):
     this credit's next step. The per-step role logic + typed-name match + pairwise
     distinctness live in `sponsorship.sign_admin_credit`; this view admits every signer and lets the
     service refuse the wrong step (exactly as AdminPaymentRunSignView does). `expected_status` is the
-    status the page drew: a credit that moved on meanwhile answers 409 `stale` (S3 / M4b review SF1)."""
+    status the page drew: a credit that moved on meanwhile answers 409 `stale` (S3 / M4b review SF1).
+    TD-725: it is REQUIRED here. A request without it (an older page) is refused 400 `stale` before the
+    service, so the old race (a second holder's check that waited on the lock confirms instead) cannot
+    come back through a page that does not say which step it saw. `sign_admin_credit` keeps it optional."""
 
     def post(self, request, pk):
         admin, err = self._credits_signer(request)
@@ -174,11 +177,13 @@ class AdminWalletCreditSignView(_CreditsBase):
         credit = self._credit_for(admin, pk)
         if credit is None:
             return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
+        expected = request.data.get('expected_status') or None
+        if expected is None:                          # TD-725: the page must name the step it drew
+            return Response({'error': 'stale', 'code': 'stale'}, status=status.HTTP_400_BAD_REQUEST)
         from .. import sponsorship as sponsorship_service
         try:
             sponsorship_service.sign_admin_credit(
-                credit, admin, request.data.get('typed_name') or '',
-                expected_status=request.data.get('expected_status') or None)
+                credit, admin, request.data.get('typed_name') or '', expected_status=expected)
         except sponsorship_service.CreditError as e:
             return Response({'error': e.code, 'code': e.code},     # `stale`: the step moved on (SF1)
                             status=status.HTTP_409_CONFLICT if e.code == 'stale' else status.HTTP_400_BAD_REQUEST)

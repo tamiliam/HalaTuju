@@ -732,7 +732,7 @@ class CreditDoors(TestCase):
         draft = credit_service.record_admin_credit(sponsor=self.sponsor, programme=self.programme,
                                                    amount=Decimal('100'), external_reference='T1-2',
                                                    admin=self.maker)
-        r = client.post(f'{url}{draft.pk}/sign/', {'typed_name': self.rohini.name}, format='json')
+        r = client.post(f'{url}{draft.pk}/sign/', {'typed_name': self.rohini.name, 'expected_status': 'draft'}, format='json')
         self.assertEqual((r.status_code, r.json().get('code')), (400, 'wrong_role'))
         r = client.post(f'{url}{draft.pk}/cancel/', {}, format='json')
         self.assertEqual(r.status_code, 403)
@@ -743,7 +743,7 @@ class CreditDoors(TestCase):
         """She signs `credit` over the wire: 400 `wrong_role`, and the credit is exactly as it was."""
         before = Donation.objects.filter(pk=credit.pk).values().get()
         r = authed_client(self.rohini).post(f'/api/v1/admin/scholarship/credits/{credit.pk}/sign/',
-                                            {'typed_name': self.rohini.name}, format='json')
+                                            {'typed_name': self.rohini.name, 'expected_status': before['status']}, format='json')
         self.assertEqual((r.status_code, r.json().get('code')), (400, 'wrong_role'))
         self.assertEqual(Donation.objects.filter(pk=credit.pk).values().get(), before)
 
