@@ -65,6 +65,33 @@ describe('a refused booking says why, in words', () => {
     await waitFor(() => expect(mockGetInterview).toHaveBeenCalledTimes(2))
   })
 
+  it('after bad_slot the Book button waits for a new pick (TD-1125)', async () => {
+    mockBookSlot.mockRejectedValue(refusal('bad_slot'))
+    const slot = (id: number) => ({ id, start: new Date(Date.now() + 3 * 86400000).toISOString(),
+                                    duration_min: 30, is_active: true })
+    const base = await mockGetInterview()
+    mockGetInterview.mockClear()
+    mockGetInterview.mockResolvedValueOnce(base)
+      .mockResolvedValue({ ...base, slots: [slot(8)] })
+    await bookTheSlot()
+    expect(await screen.findByText('documentsTab.interviewBooking.badSlot')).toBeTruthy()
+    await waitFor(() => expect(mockGetInterview).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect((screen.getByText(`${K}book`) as HTMLButtonElement).disabled).toBe(true))
+    fireEvent.click(await screen.findByRole('radio'))
+    expect((screen.getByText(`${K}book`) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('bad_slot then a reload with no times left still shows the badSlot words (TD-1125)', async () => {
+    mockBookSlot.mockRejectedValue(refusal('bad_slot'))
+    const base = await mockGetInterview()
+    mockGetInterview.mockClear()
+    mockGetInterview.mockResolvedValueOnce(base)
+      .mockResolvedValue({ ...base, slots: [] })
+    await bookTheSlot()
+    await waitFor(() => expect(mockGetInterview).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('documentsTab.interviewBooking.badSlot')).toBeTruthy()
+  })
+
   it('an unknown code still falls back to the generic error', async () => {   // guard
     mockBookSlot.mockRejectedValue(refusal('something_else'))
     await bookTheSlot()

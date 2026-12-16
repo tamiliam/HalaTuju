@@ -44,7 +44,8 @@ export default function InterviewBookingPanel({
 
   if (!sched || !sched.enabled || !token) return null
   // Nothing to show until the reviewer proposes times (and not booked/cancelled).
-  if (sched.status !== 'booked' && sched.status !== 'cancelled' && sched.slots.length === 0) return null
+  // (TD-1125: unless a refusal message is waiting to be read, e.g. after a bad_slot reload left no times.)
+  if (sched.status !== 'booked' && sched.status !== 'cancelled' && sched.slots.length === 0 && !error) return null
 
   const book = async (slotId: number) => {
     setBusy(true); setError('')
@@ -60,7 +61,10 @@ export default function InterviewBookingPanel({
         : code === 'bad_slot' ? t('documentsTab.interviewBooking.badSlot')  // TD-1125
         : t('scholarship.application.interview.error'))
       // TD-1125: the withdrawn time must leave the menu, so load the times again.
-      if (code === 'bad_slot') getInterview(applicationId, { token }).then(setSched).catch(() => {})
+      if (code === 'bad_slot') {
+        setPicked(null)  // the time is gone; the Book button must wait for a new pick
+        getInterview(applicationId, { token }).then(setSched).catch(() => {})
+      }
     } finally { setBusy(false) }
   }
 
