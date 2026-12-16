@@ -45,7 +45,9 @@ GUARDED_FILES = _guarded_files()
 EXCEPTIONS = {
     # Chunk 3: the minor-age cases need a birth year of 2009 or later and no agreed fake has one;
     # the birth-state files and test_criteria_readers.py push the numbers through the claim
-    # endpoint's 15-25 age check.
+    # endpoint's 15-25 age check. test_anomaly_engine.py's one number moved on 2026-12-16 (TD-1099):
+    # its minor cases now use an agreed fake and a fixed today; the number it keeps is a parent born
+    # in 1926, which no agreed fake date can be.
     'test_anomaly_engine.py': 1,
     'test_birth_state.py': 2,
     'test_birth_state_followups.py': 3,

@@ -22,6 +22,7 @@ text to `test_invoice_parsers.py`. Nothing else needs to change.
 """
 import re
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from decimal import Decimal
 
 from . import money
@@ -325,12 +326,47 @@ _AN_PAID = re.compile(r'Amount paid\s+\$([\d,.]+)')
 _AN_SUBTOTAL = re.compile(r'Subtotal\s+\$([\d,.]+)')
 # 'SST - Malaysia  8% on $100.00  $8.00' — the percentage and the amount, in one shape.
 _AN_TAX = re.compile(r'(SST|GST|VAT)[^\n]*?([\d.]+)%\s*on\s*\$[\d,.]+\s*\$([\d,.]+)')
-_AN_PLAN = re.compile(r'(Max plan[^\n]*|Pro plan[^\n]*|Team plan[^\n]*)', re.IGNORECASE)
-# The service window, printed under the plan name. The PDF extraction drops the en-dash, so the
-# separator is optional.
+_AN_MON = r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'
+# The service window, and the plan line found BY ITS PLACE: the line just above the window.
+# TD-1109: this used to look for the words "Max plan", "Pro plan" or "Team plan", so the first
+# "Claude Ultra" receipt (ZOX36MBZ 0014) was refused. The PDF extraction drops the en-dash, so the
+# separator is optional. A window that crosses a year may print the start year too.
 _AN_WINDOW = re.compile(
-    r'(?:Max|Pro|Team) plan[^\n]*\n\s*(\w{3})\s+(\d+)\s*[–-]?\s*(\w{3})\s+(\d+),\s*(\d{4})',
-    re.IGNORECASE)
+    r'^[ \t]*([^\n]*?\S)[ \t]*\n\s*' + _AN_MON + r'\s+(\d{1,2})(?:,\s*(\d{4}))?\s*[–-]?\s*'
+    + _AN_MON + r'\s+(\d{1,2}),\s*(\d{4})',
+    re.IGNORECASE | re.MULTILINE)
+#: The table's own column heading. If it is the line above the window, the plan line is missing.
+_AN_HEADING = re.compile(r'Description\b', re.IGNORECASE)
+
+
+def _an_period_month(start_mon, start_day, start_year, end_mon, end_day, end_year) -> str:
+    """The month an Anthropic bill is filed under: the month that holds MOST of its days.
+
+    Owner ruling, 29 Oct 2026 (ZOX36MBZ 0013): a bill whose window starts on the 28th (28 Oct to
+    28 Nov) belongs to the month that holds most of its days, November. The window runs from the
+    start day up to the day before the end day (the end day is the next bill's start). A 3rd-to-
+    3rd window still files under the month it starts in, as before; an even split does too. A
+    window longer than two calendar months (an annual plan) keeps the old rule: the start month.
+    The printed year belongs to the end date; with no start year printed, a start month later in
+    the year than the end month is in the year before."""
+    s_mon, e_mon = MONTHS[start_mon[:3].lower()], MONTHS[end_mon[:3].lower()]
+    e_year = int(end_year)
+    s_year = int(start_year) if start_year else (e_year - 1 if s_mon > e_mon else e_year)
+    try:
+        start, end = date(s_year, s_mon, int(start_day)), date(e_year, e_mon, int(end_day))
+    except ValueError as exc:
+        raise InvoiceParseError(f'Anthropic: the plan window is not a real date ({exc}).') from exc
+    if end <= start:
+        raise InvoiceParseError(
+            f'Anthropic: the plan window {start_mon} {start_day} to {end_mon} {end_day}, '
+            f'{end_year} does not run forward.')
+    next_month = date(s_year + (s_mon == 12), s_mon % 12 + 1, 1)
+    last_day = end - timedelta(days=1)
+    month = start
+    if (last_day.year, last_day.month) == (next_month.year, next_month.month) \
+            and (end - next_month).days > (next_month - start).days:
+        month = next_month      # two calendar months, and the second holds more of the days
+    return f'{month.year:04d}-{month.month:02d}'
 
 
 def detect_anthropic(text: str) -> bool:
@@ -347,8 +383,11 @@ def parse_anthropic(text: str) -> ParsedInvoice:
             'Anthropic: could not find the invoice number, the amount paid, the subtotal and '
             'the plan window. All four are required.')
 
-    plan = _AN_PLAN.search(text)
-    plan_name = plan.group(1).strip() if plan else 'Plan'
+    plan_name, start_mon, start_day, start_year, end_mon, end_day, year = window.groups()
+    if _AN_HEADING.match(plan_name):
+        raise InvoiceParseError(
+            'Anthropic: the line above the plan window is the table heading, so the plan line '
+            'is missing.')
     lines = [InvoiceLine('Anthropic', plan_name, _invoice_amount(subtotal.group(1)))]
 
     tax = _AN_TAX.search(text)
@@ -361,16 +400,16 @@ def parse_anthropic(text: str) -> ParsedInvoice:
         lines.append(InvoiceLine(
             'Invoice', f'Sales tax ({tax.group(1)} {tax.group(2)}%)', _invoice_amount(tax.group(3))))
 
-    start_mon, start_day, end_mon, end_day, year = window.groups()
-    # ⚠ THE MONTH THE SERVICE PERIOD OPENS, not the date paid — the same rule as Supabase. The
-    # receipt dated 3 September buys the plan for 3 September to 3 October, so filing it by the
-    # payment date would be right by accident here and wrong the moment a provider bills in
-    # arrears instead.
+    # ⚠ THE MONTH OF THE SERVICE PERIOD, not the date paid. The receipt dated 3 September buys
+    # the plan for 3 September to 3 October, so it is September's; filing it by the payment date
+    # would be right by accident here and wrong the moment a provider bills in arrears instead.
+    # A window that starts late in a month (28 Nov to 28 Dec) is filed under the month that holds
+    # most of its days (owner, 29 Oct 2026): see `_an_period_month`.
     return ParsedInvoice(
         source='anthropic',
         invoice_ref=ref.group(1),
         currency='USD',
-        period_month=_period_month(start_mon, year),
+        period_month=_an_period_month(start_mon, start_day, start_year, end_mon, end_day, year),
         total=_invoice_amount(paid.group(1)),
         lines=lines,
         period_note=(f'Anthropic bills {start_mon} {start_day} to {end_mon} {end_day}, '

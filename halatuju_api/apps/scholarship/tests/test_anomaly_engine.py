@@ -4,6 +4,9 @@ One positive + one negative case per rule. Plus an integration sanity check
 that ordering matches the registered detector list (so the admin sees a
 predictable surface for the same data).
 """
+from datetime import date
+from unittest import mock
+
 from django.test import TestCase
 from django.utils import timezone
 
@@ -331,14 +334,65 @@ class TestParentIcNameMismatch(_Base):
 
 class TestParentIcUnderage(_Base):
     def test_flag_when_parent_ic_age_under_18(self):
-        # IC NRIC year 2010 → age ~16 (uploaded as the supposed parent's IC).
-        _add_parent_ic(self.app, vision_nric='100101-14-1111', vision_name='Some Name')
-        codes = [a['code'] for a in detect_anomalies(self.app)]
+        # The supposed parent's IC is of someone born 2000-01-01 and today is fixed at 2016-12-16,
+        # so the holder is 16. Agreed fake date (TD-843) and a fixed today, so the case cannot
+        # drift with the calendar (the old 2010 number would have turned 18 in 2028).
+        _add_parent_ic(self.app, vision_nric='000101-14-1111', vision_name='Some Name')
+        with mock.patch('django.utils.timezone.localdate', return_value=date(2016, 12, 16)):
+            codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertIn('parent_ic_underage', codes)
 
     def test_no_flag_when_parent_ic_is_adult(self):
         _add_parent_ic(self.app, vision_nric='030303-14-2222', vision_name='Adult Person')
         codes = [a['code'] for a in detect_anomalies(self.app)]
+        self.assertNotIn('parent_ic_underage', codes)
+
+
+class TestParentIcUnderageCentury(_Base):
+    """TD-1099: the century of a parent's IC is picked against the student's own birth date (the
+    parent IC rules' way), not by `age_from_nric`, which read a holder born in 1926 as born in 2026.
+    Made-up numbers; today is fixed so the cases do not drift with the calendar. Every number but
+    the 1926 holder's is an agreed fake (TD-843); that one is this file's single guard exception."""
+
+    #: The one real-looking number: no agreed fake date can be both a 1900s parent and a 2000s date
+    #: already past.
+    HOLDER_BORN_1926 = '260315-14-0001'
+    #: An agreed fake: born 1900-01-01 or 2000-01-01.
+    FAKE_2000 = '000101-14-0001'
+
+    def _codes(self, parent_nric, today, student_nric=None):
+        if student_nric is not None:
+            self.profile.nric = student_nric
+            self.profile.save(update_fields=['nric'])
+        _add_parent_ic(self.app, vision_nric=parent_nric, vision_name='Made Up Name')
+        with mock.patch('django.utils.timezone.localdate', return_value=today):
+            return {a['code']: a['params'] for a in detect_anomalies(self.app)}
+
+    def test_a_guardian_born_in_1926_is_not_read_as_a_child(self):
+        # The student (fake, born 2000-01-01) anchors the century: 1926 is 73 years before them,
+        # inside the parent window; the old reading took 2026-03-15 and flagged a holder aged 0.
+        codes = self._codes(self.HOLDER_BORN_1926, date(2026, 12, 16), student_nric='000101-14-0002')
+        self.assertNotIn('parent_ic_underage', codes)
+
+    def test_a_real_under_18_holder_still_flags(self):
+        # Born 2000-01-01, today 2016-12-16: 16, too young to be a parent of the 2003 student.
+        codes = self._codes(self.FAKE_2000, date(2016, 12, 16))
+        self.assertIn('parent_ic_underage', codes)
+        self.assertEqual(codes['parent_ic_underage']['age'], 16)
+
+    def test_a_reading_younger_than_a_mykad_holder_is_the_wrong_century(self):
+        # Today 2010-12-16: the 2000 reading makes the holder 10, too young for a MyKad, so the
+        # holder is the 1900 reading (an adult), not a child.
+        codes = self._codes(self.FAKE_2000, date(2010, 12, 16))
+        self.assertNotIn('parent_ic_underage', codes)
+
+    def test_a_parent_is_aged_by_the_malaysian_date(self):
+        """`timezone.localdate()`: on the day before the 18th birthday the holder is still 17;
+        on the birthday they are 18 and the flag goes."""
+        codes = self._codes(self.FAKE_2000, date(2017, 12, 31))
+        self.assertEqual(codes['parent_ic_underage']['age'], 17)
+        with mock.patch('django.utils.timezone.localdate', return_value=date(2018, 1, 1)):
+            codes = [a['code'] for a in detect_anomalies(self.app)]
         self.assertNotIn('parent_ic_underage', codes)
 
 

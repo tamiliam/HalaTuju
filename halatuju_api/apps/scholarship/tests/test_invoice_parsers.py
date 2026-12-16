@@ -233,6 +233,34 @@ Amount paid $108.00
 ANTHROPIC_AUG = ANTHROPIC_SEP.replace('Sep 3 Oct 3, 2026', 'Aug 3 Sep 3, 2026') \
                              .replace('ZOX36MBZ 0011', 'ZOX36MBZ 0010')
 
+# TD-1109: a MADE-UP receipt in the shape of the first "Claude Ultra" bill (28th to 28th, a plan
+# name with no "plan" word). Invoice and receipt numbers and the address are invented.
+ANTHROPIC_ULTRA = """
+Page 1 of 1
+Receipt
+Invoice number TESTXX99 0001
+Receipt number 0000 0000 0000
+Date paid November 28, 2026
+VAT Registration Malaysia Reg. No: 00000000
+Anthropic, PBC @anthropic
+1 Example Street
+Example City, Example State 00000
+Bill to
+someone@example.com's Organization
+Malaysia
+$216.00 paid on November 28, 2026
+Description Qty Unit price Tax Amount
+Claude Ultra
+Nov 28\x00Dec 28, 2026
+1 $200.00 8% $200.00
+
+Subtotal $200.00
+Total excluding tax $200.00
+SST - Malaysia  8% on $200.00  $16.00
+Total $216.00
+Amount paid $216.00
+"""
+
 GCP_STATEMENT_AUG = """Page 1 of 2
 Statement
 To
@@ -445,6 +473,51 @@ class TestAnthropic(SimpleTestCase):
     def test_the_3rd_to_3rd_window_is_recorded(self):
         self.assertIn('Sep 3', ip.parse_text(ANTHROPIC_SEP).period_note)
         self.assertIn('Oct 3', ip.parse_text(ANTHROPIC_SEP).period_note)
+
+
+class TestAnthropicPlanLineByPlace(SimpleTestCase):
+    """TD-1109: the plan line is the line above the service window, whatever the plan is called.
+    Before, only "Max plan", "Pro plan" and "Team plan" were known, so "Claude Ultra" was refused."""
+
+    def test_a_claude_ultra_bill_is_read(self):
+        inv = ip.parse_text(ANTHROPIC_ULTRA)
+        self.assertEqual(inv.source, 'anthropic')
+        self.assertEqual(inv.invoice_ref, 'TESTXX99 0001')
+        self.assertEqual(inv.total, Decimal('216.00'))
+        self.assertEqual([(ln.service, ln.sku, ln.amount) for ln in inv.lines],
+                         [('Anthropic', 'Claude Ultra', Decimal('200.00')),
+                          ('Invoice', 'Sales tax (SST 8%)', Decimal('16.00'))])
+
+    def test_a_28th_window_is_filed_under_the_month_with_most_of_its_days(self):
+        """Owner, 29 Oct 2026 (ZOX36MBZ 0013): 28 Nov to 28 Dec is December's, as the ledger
+        already holds it; filing by the start month would add the same bill to November too."""
+        self.assertEqual(ip.parse_text(ANTHROPIC_ULTRA).period_month, '2026-12')
+        oct_bill = ANTHROPIC_ULTRA.replace('Nov 28\x00Dec 28, 2026', 'Oct 28 Nov 28, 2026')
+        self.assertEqual(ip.parse_text(oct_bill).period_month, '2026-11')
+
+    def test_a_window_across_the_new_year_takes_the_right_year(self):
+        for window in ('Dec 28 Jan 28, 2027', 'Dec 28, 2026 Jan 28, 2027'):
+            with self.subTest(window=window):
+                bill = ANTHROPIC_ULTRA.replace('Nov 28\x00Dec 28, 2026', window)
+                self.assertEqual(ip.parse_text(bill).period_month, '2027-01')
+        early = ANTHROPIC_ULTRA.replace('Nov 28\x00Dec 28, 2026', 'Dec 3 Jan 3, 2027')
+        self.assertEqual(ip.parse_text(early).period_month, '2026-12')
+
+    def test_an_even_split_keeps_the_start_month(self):
+        bill = ANTHROPIC_ULTRA.replace('Nov 28\x00Dec 28, 2026', 'Feb 15 Mar 15, 2027')
+        self.assertEqual(ip.parse_text(bill).period_month, '2027-02')
+
+    def test_the_old_plan_names_still_read(self):
+        for name in ('Max plan - 5x', 'Pro plan', 'Team plan - Standard'):
+            with self.subTest(name=name):
+                inv = ip.parse_text(ANTHROPIC_SEP.replace('Max plan - 5x', name))
+                self.assertEqual(inv.lines[0].sku, name)
+                self.assertEqual(inv.period_month, '2026-09')
+
+    def test_a_missing_plan_line_refuses(self):
+        """With no plan line, the line above the window is the table heading: refuse, loudly."""
+        with self.assertRaises(ip.InvoiceParseError):
+            ip.parse_text(ANTHROPIC_ULTRA.replace('Claude Ultra\n', ''))
 
 
 class TestNormalisation(SimpleTestCase):

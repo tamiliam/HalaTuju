@@ -22,6 +22,12 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
 
+### Batch 32 (2026-12-16, branch td/batch-32, not live)
+
+- fix: TD-1109 (batch 32) the Anthropic bill reader finds the plan line by its place (the line above the service window), not by a list of plan names, so a "Claude Ultra" bill is read; a bill is filed under the month that holds most of its days (owner, 29 Oct 2026: 28 Nov to 28 Dec is December), a 3rd-to-3rd window still files under its start month, and a window across the new year takes the right year. Tests `TestAnthropicPlanLineByPlace` in `test_invoice_parsers.py` (a made-up Ultra receipt).
+- fix: TD-1099 (batch 32) the "guardian is under 18" interview flag picks the century of a parent's IC against the student's birth date (`parent_ic_checks.parent_birth_date`, then no reading after today or under 12), with `timezone.localdate()`, so a holder born in 1926 no longer reads as born in 2026; a real under-18 holder still flags. `consent.age_from_nric` unchanged. Tests `TestParentIcUnderageCentury` in `test_anomaly_engine.py`.
+- fix: TD-1101 (batch 32) the Django admin's student profile form checks a changed IC number with `profile_claim.validate_nric` (format, date, the 15-25 age rule, place code); an unchanged or empty number is left alone. Student-side behaviour unchanged. New `apps/courses/tests/test_td1101_admin_ic_check.py`.
+
 ### Batch 31 (2026-12-16, branch td/batch-31, not live)
 
 - fix: TD-1125 (batch 31) Web: a booking refused with `bad_slot` (a time withdrawn meanwhile) now shows `documentsTab.interviewBooking.badSlot` ("That time is no longer available. Please pick another time.") and loads the times again, instead of the generic error. The words sit in the lazy documents slice, so /scholarship/apply and /scholarship/application do not grow. ms and ta are first drafts: to be tagged in Sol: sol_tag --new once merged. The web service deploys with this batch.

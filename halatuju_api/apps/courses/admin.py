@@ -1,6 +1,7 @@
 """
 Django Admin configuration for courses app.
 """
+from django import forms
 from django.contrib import admin
 
 from . import student_delete_guard
@@ -66,8 +67,30 @@ class CourseInstitutionAdmin(admin.ModelAdmin):
     search_fields = ['course__course_id', 'institution__institution_name']
 
 
+class StudentProfileAdminForm(forms.ModelForm):
+    """TD-1101: a staff edit of the IC number meets the same check as the student's own form
+    (`profile_claim.validate_nric`: the format, a real date, the age rule in `ic_age.py` and the
+    place code). Only a CHANGED number is checked, so staff can still edit the other fields of a
+    student who has since turned 26, and an empty number stays allowed, as the model allows it."""
+
+    class Meta:
+        model = StudentProfile
+        fields = '__all__'
+
+    def clean_nric(self):
+        from .profile_claim import validate_nric
+        nric = (self.cleaned_data.get('nric') or '').strip()
+        if not nric or (self.instance.pk and nric == (self.instance.nric or '')):
+            return nric
+        refusal = validate_nric(nric)
+        if refusal:
+            raise forms.ValidationError(refusal)
+        return nric
+
+
 @admin.register(StudentProfile)
 class StudentProfileAdmin(admin.ModelAdmin):
+    form = StudentProfileAdminForm
     list_display = ['supabase_user_id', 'gender', 'nationality', 'created_at']
     list_filter = ['gender', 'nationality']
     readonly_fields = ['created_at', 'updated_at']

@@ -22,14 +22,17 @@ from __future__ import annotations
 
 import re
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from typing import Optional
+
+from django.utils import timezone
 
 from .document_snapshot import latest_doc, live_docs
 from .family import finished_tertiary, tertiary_ever
 from .models import ApplicantDocument, FundingNeed
 from .read_errors import ic_second_opinion_deferred
-from .services import age_from_nric
 from .vision import MY_STATES, name_match
+from .vision.parent_ic_checks import _years_between, parent_birth_date, student_birth_date
 
 
 @dataclass(frozen=True)
@@ -292,6 +295,43 @@ def _detect_parent_ic_name_mismatch(application) -> Optional[Anomaly]:
     })
 
 
+#: A MyKad is issued at 12; a younger child holds a MyKid. A parent IC reading that makes the holder
+#: younger than this is the wrong century (TD-1099: a holder born in 1926 is not a baby of 2026).
+_MYKAD_MIN_AGE = 12
+
+
+def _parent_birth_date(parent_nric, student_nric, today):
+    """The holder's birth date from a parent IC read, with the century picked as
+    ``vision/parent_ic_checks.parent_birth_date`` picks it (TD-1099), or None.
+
+    1. The reading 15 to 75 years before the student's own birth date, when exactly one fits
+       (the parent IC rules' own century choice).
+    2. Else (a grandparent over 75 years older, or a holder too young to be a parent): of the
+       real readings not after today, drop those that make the holder younger than a MyKad holder
+       can be, and take the later one, as before. So a holder born in 1926 reads as 100, not as
+       born in 2026, while a card of someone born in 2010 still reads as 16.
+
+    Before TD-1099 this used ``services.consent.age_from_nric``, which is right for a student
+    (15 to 25) and is left alone for them; it always took the 2000s when that year had come."""
+    digits = ''.join(c for c in (parent_nric or '') if c.isdigit())
+    if len(digits) < 6:
+        return None
+    student_born = student_birth_date(student_nric or '', today)
+    if student_born is not None and len(digits) == 12:
+        fit = parent_birth_date(digits, student_born)
+        if fit is not None and fit <= today:
+            return fit
+    yy, mm, dd = int(digits[:2]), int(digits[2:4]), int(digits[4:6])
+    readings = []
+    for year in (1900 + yy, 2000 + yy):
+        try:
+            readings.append(date(year, mm, dd))
+        except ValueError:
+            continue
+    readings = [d for d in readings if d <= today and _years_between(d, today) >= _MYKAD_MIN_AGE]
+    return readings[-1] if readings else None
+
+
 def _detect_parent_ic_underage(application) -> Optional[Anomaly]:
     """S17: the 'guardian' uploaded an IC of someone <18 — they cannot
     legally consent for the minor applicant. Hard signal for the admin."""
@@ -299,8 +339,12 @@ def _detect_parent_ic_underage(application) -> Optional[Anomaly]:
     if pic is None or not pic.vision_run_at or pic.vision_error or not pic.vision_nric \
             or ic_second_opinion_deferred(pic):
         return None
-    age = age_from_nric(pic.vision_nric)
-    if age is None or age >= 18:
+    today = timezone.localdate()
+    born = _parent_birth_date(pic.vision_nric, getattr(application.profile, 'nric', ''), today)
+    if born is None:
+        return None
+    age = _years_between(born, today)
+    if age >= 18:
         return None
     return Anomaly('parent_ic_underage', {
         'ocr_nric': pic.vision_nric, 'age': age,
