@@ -850,6 +850,16 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1223** - A retiree's no-employer EPF should get its own reason word - low
 - **TD-1224** - The EPF chip stays green while the household sum treats that EPF as unread - low
 - **TD-1225** - A case can lose all its decision marks and read the pension rule as on - medium
+- **TD-1226** - Programme owner and rules live on both ScholarshipCohort and Programme - high
+- **TD-1227** - Referral source is kept in five places - high
+- **TD-1228** - Personal and money details sit on both the student profile and the application - high
+- **TD-1229** - The scholarship app is a catch-all: 105 of 128 models - medium
+- **TD-1230** - Staff identity is split across two apps, and one model has two names - medium
+- **TD-1231** - Very wide tables mix several jobs - medium
+- **TD-1232** - Four look-alike gift tables: reviewer, mentor, invitation and standing - medium
+- **TD-1233** - Email template and log tables are repeated per audience - medium
+- **TD-1234** - Table names are inconsistent with model names - medium
+- **TD-1235** - Table leftovers and unknowns: six to drop after v3.2.0, one to document, stale row counts - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12958,6 +12968,48 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 **Raised 2026-12-16, from the TD-1174 reviews; not fixed.** The TD-1174 gate reads when a row was decided. A case can lose all its decision marks and so read the pension rule as on, which moves income on a decided case (family ruling A: income must not move). `services/decline.py` `cancel_pending_decline` clears `rejected_at`, and old cases decided before the stamps existed and then reopened have no marks. **Fix idea:** when there are no marks, fall back to `verdict_decided_at` or `decision_reopened_at`. **Count the live reach before the release.**
 
   **Proof note 16 Dec 2026.** Live reach was counted read-only. Route a (cancelled decline): 0 cases now. Route b: 79 cases, all currently undecided or open (they include case 789 and case 1078). Open cases are meant to get the pension rule, so no pre-release decision moves. Severity stays as written in the heading; the lead rates the remaining risk Low. Not closed.
+
+## Raised 16 Dec 2026 - the database tables audit (TD-1226 to TD-1235)
+
+### [TD-1226] Programme owner and rules live on both ScholarshipCohort and Programme - high
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding H1; found, not fixed).** The programme/cohort split is half-done: `ScholarshipCohort` (`scholarship_cohorts`, 31 columns, `apps/scholarship/models/programmes.py:185`) still holds the programme-level rules and tenant ownership beside `Programme` (`programmes.py:10`); its own note at `programmes.py:192` says the model "historically did TWO jobs" and that moving the tunables up is a later sprint. Two places answer "who owns this programme, what are its thresholds" (`organisations.py:55` points at `ScholarshipCohort.owning_organisation` as the truth). **Fix idea:** finish the planned move, or document one as the truth. Owner ruling A, 16 Dec 2026 (`docs/decisions.md`). **Owned by the untangle roadmap** (`docs/plans/2026-12-16-untangle-roadmap.md`, "one fact, one home"); phase to be set when the roadmap is updated. **Rails:** touches eligibility, so Opus build, adversarial review before push, owner phone check before live. *(A - M-L)*
+
+### [TD-1227] Referral source is kept in five places - high
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding H2; found, not fixed).** Referral source lives in `ReferralSource` (`models/sources.py:41`, the new truth), `ProgrammeReferralSource` (`models/items.py:131`, the links), `StudentProfile.referral_source` and `referred_by_org` (`courses/models/student.py:254-266`), `ScholarshipApplication.referral_code` (`models/applications.py:318`), and the old single-programme column on `PartnerOrganisation`, which left the model in sources Sprint B (`organisations.py:77`) but whose database column is "deprecated, no longer read or written" and not dropped (`migrations/0172_programme_referral_sources.py:6`). Five backup tables sit beside them (see the Low entry). **Fix idea:** confirm no reader, then drop the deprecated column and the backups (drops only after v3.2.0, with a separate owner yes). Attribution only, not money; still confirm. Owner ruling A, 16 Dec 2026 (`docs/decisions.md`). **Owned by the untangle roadmap** (`docs/plans/2026-12-16-untangle-roadmap.md`, "one fact, one home"); phase to be set when the roadmap is updated. *(A - S-M)*
+
+### [TD-1228] Personal and money details sit on both the student profile and the application - high
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding H3; found, not fixed).** `api_student_profiles` (73 columns) and `scholarship_applications` (162 columns) both carry personal and financial detail; the profile marks itself "canonical source for the B40 Assistance Programme" (`courses/models/student.py:91`). Copy-at-submit may be deliberate, but it is two answers for one fact. **Fix idea:** list the duplicated fields and mark which side is the truth for each. Owner ruling A, 16 Dec 2026 (`docs/decisions.md`). **Owned by the untangle roadmap** (`docs/plans/2026-12-16-untangle-roadmap.md`, "one fact, one home"); phase to be set when the roadmap is updated. **Rails:** touches identity and eligibility, so Opus build, adversarial review before push, owner phone check before live. *(A - M)*
+
+### [TD-1229] The scholarship app is a catch-all: 105 of 128 models - medium
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding M1; found, not fixed).** Billing, invoicing, mentoring, surveys, announcements, learning modules, email templates and tenant requests (platform and organisation features) share `apps/scholarship` with the bursary flow. **Fix idea:** no table rename; either split into apps with `SeparateDatabaseAndState` (large, risky, low value) or keep the modules and group them in the schema docs. Owner ruling A: logged here. *(B - L)*
+
+### [TD-1230] Staff identity is split across two apps, and one model has two names - medium
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding M2; found, not fixed).** `PartnerAdmin` (`courses/models_staff.py:43`) with `ReviewerGift` and `TeamRoleMembership` sit in the courses app, while `ReviewerProfile` (`scholarship/models/review.py:110`, OneToOne to `PartnerAdmin` at `review.py:141`) holds the personal side. The name says "reviewer" but it holds every staff member, and the alias `StaffProfile = ReviewerProfile` (`review.py:211`) gives one model two names. **Fix idea:** finish the rename with a `RenameModel` migration, or keep the alias and document it. Owner ruling A: logged here. *(B - S-M)*
+
+### [TD-1231] Very wide tables mix several jobs - medium
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding M3; found, not fixed).** `scholarship_applications` 162 columns (identity, finances, document status, decision, referral, endings), `api_student_profiles` 73, `course_requirements` 58, `bursary_agreements` 42, `contract_templates` 34, `org_requests` 34. **Fix idea:** carve out side tables one at a time (`FundingNeed` was already done). Each is large and carries eligibility or money data, so each is its own sprint with the usual rails. Owner ruling A: logged here. *(B - L per table)*
+
+### [TD-1232] Four look-alike gift tables: reviewer, mentor, invitation and standing - medium
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding M4; found, not fixed).** `reviewer_gifts`, `mentor_gifts`, `invitation_gifts` and `standing_gifts` are per-role gift join tables of similar shape. **Fix idea:** confirm they are intentional (per-role permissions), then name them consistently and document why they are separate. Owner ruling A: logged here. *(B - S)*
+
+### [TD-1233] Email template and log tables are repeated per audience - medium
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding M5; found, not fixed).** Partner, sponsor and student each have an `*_email_templates` and `*_log` table, and announcement, survey and module emails have their own. **Fix idea:** one template model and one log model with an audience column (large, low urgency); until then document the family. Owner ruling A: logged here. *(B - L)*
+
+### [TD-1234] Table names are inconsistent with model names - medium
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, finding M6; found, not fixed).** `api_student_profiles` is the only `api_` table; `sponsor_donations` holds `Donation`; `contract_payment_schedule_rows` holds `PaymentScheduleRow`; `scholarship_programmes` holds `Programme`; `module_lesson_reads` holds `LessonRead`; `courses` and `stpm_courses` look alike. **Fix (owner ruling A): document the names in the schema docs; do not rename live tables.** A rename needs a migration and a deploy and risks anything that reads by raw table name. *(B - S)*
+
+### [TD-1235] Table leftovers and unknowns: six to drop after v3.2.0, one to document, stale row counts - low
+
+**Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, findings L1-L5; found, not fixed).** (1) **Drop the six leftovers** (five referral-source backups: `referral_link_backup_20261009`, `partner_org_programme_backup_td379`, `referral_chip_backup_20261019`, `student_profile_source_backup_sources_d`, `partner_org_show_in_apply_backup_sources_d`; and the orphan `field_images`, 0 rows) **only after v3.2.0 and only with a separate owner yes**, because a drop cannot be undone. (2) **`contact_submissions`** (10 rows) has no Django model and is written by a Supabase Edge Function: check it is intended and document it in the schema docs; do not drop. (3) About 60 of the 140 live tables show 0 rows: these are unlaunched features (mentoring, surveys, development, announcements, letters), not dead code. (4) Row estimates in `list_tables` are stale for some tables (`course_requirements` shows 0, `pg_class` says about 732); treat 0 as unproven unless `pg_class` agrees. (5) `ingest_tvet_courses.py:151` truncates the three implicit MASCO many-to-many tables by raw table name; fine, but it breaks silently if a table is renamed. Owner ruling A: logged here. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
