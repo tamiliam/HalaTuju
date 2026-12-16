@@ -25,6 +25,8 @@ THE RULE, exactly:
       may have been cut partway through it). But a tail cut short IS judged: an export dated
       23 Nov whose rows stop on 15 Nov still vouches for 16-22 Nov. (A file name with no date
       judges nothing at all, so the "no date: last row date" fallback is never reached.)
+      TD-801: the window end is capped at today (`min(..., today) - 1 day`), so a typo'd file
+      year (2062 for 2026) judges no row of today or later. Today itself is not judged.
     * the export carries a wallet of the row's ORGANISATION (`wallet_orgs`, from the import's one
       wallet map), or the row's own wallet. So a newer export that drops one of our students
       completely still judges that student's rows, while a second programme's export in the same
@@ -46,6 +48,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from django.utils import timezone
+
 _FILE_DATE = re.compile(r'^(\d{4})-(\d{2})-(\d{2})')
 
 
@@ -61,7 +65,7 @@ class Evidence:
 @dataclass
 class _Export:
     lo: date              # the first row date: NOT judged
-    hi: date              # the LAST day judged (inclusive): max(last row date, file date) - 1
+    hi: date              # the LAST day judged (inclusive): min(max(last row, file date), today) - 1
     ids: set
     wallets: set
     orgs: set
@@ -93,7 +97,8 @@ def _exports(sources, evidence, wallet_orgs) -> dict:
                 ids.add(row.txn_id)
             if row.wallet_id:
                 wallets.add(row.wallet_id)
-    return {when: _Export(min(d), max(max(d), when) - timedelta(days=1), ids, wallets,
+    today = timezone.localdate()   # TD-801: a typo'd far-future file year cannot judge past yesterday
+    return {when: _Export(min(d), min(max(max(d), when), today) - timedelta(days=1), ids, wallets,
                           set().union(*(wallet_orgs.get(w, ()) for w in wallets)))
             for when, (d, ids, wallets) in pooled.items() if d}
 
