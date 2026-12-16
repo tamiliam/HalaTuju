@@ -843,6 +843,13 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1205** - Confirm and document answers with no typed text never reach the profile - low
 - **TD-1206** - 337 shortlisted cases that never submitted have no close or expiry rule and inflate the review counts - medium
 - **TD-1209** - record_platform_cost prints a rate-lookup error's text, and the TD-842 guard cannot see text kept in a list - low
+- **TD-1219** - The pensioner has no IC or relationship tie to the pension paper - low
+- **TD-1220** - A withdrawn row with no withdrawal timestamp loses the pension rule at withdrawal - low
+- **TD-1221** - Card and officer total can disagree: a kept father with only an employer EPF, and two older paths - low
+- **TD-1222** - Before Submit, Check 1 still accepts a no-employer EPF - low
+- **TD-1223** - A retiree's no-employer EPF should get its own reason word - low
+- **TD-1224** - The EPF chip stays green while the household sum treats that EPF as unread - low
+- **TD-1225** - A case can lose all its decision marks and read the pension rule as on - medium
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12215,6 +12222,7 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **Round 2 (2026-12-16, same branch, not live; verdict engine 2026-12-16.4).** (1) A decision-time gate replaces "decided = as before": both parts read by when the row was decided (`family_earners.PENSION_RULE_FROM`, `_DECISION_STAMPS`). A row whose decision marks all fall from the cut-off on keeps the rule through the decision and the stamp, so the band does not move at the decision; any mark before the cut-off (even once reopened), or a decided status with no dated mark, reads as before. (2) The officer's total and the card agree on pension cases: the card sum reads a skipped EPF as unread, never RM0. (3) Ask words: a skipped no-employer EPF asks for a paper that shows the monthly income (`show_amount`, via `income_paper_words._epf_refused`), not a clearer copy; the band stays Can't verify, no new weights, words or keys. (4) Tests set the cut-off with the helper `tests/test_pension.py::pension_rule_from(test, when=None)`. `income_shown` joins the verdict_engine file list. New tests: `test_pension_epf.py` (`TestTheGuards.test_decided_after_the_cut_off`, `test_decided_before_the_cut_off`, `test_a_decided_status_with_no_dated_mark`, `test_frozen_after_the_cut_off`, `test_frozen_before_the_cut_off`; `TestTheBandDoesNotMoveAtTheDecision`; `TestAnOldCaseEpfDoesNotMoveAtTheDecision`; `TestANoEmployerEpfIsNoPension.test_the_note_asks_for_a_paper_with_the_amount`; `TestAnOldCasePlainRetiredParent` decided before/after twins), `test_pension_income_agreement.py` (`TestAHeldPensionAgrees`, `TestANoEmployerEpfAgrees`), `test_family_earners_stamp.py` (`TestAHeldPensionAcrossTheDecision`, `TestAHeldPensionDoesNotMoveAtTheDecision`) and the helper's use in `test_pension.py`.
 - Set PENSION_RULE_FROM to the release time at the train.
+- Release step (2026-12-16): in the train commit, set PENSION_RULE_FROM (family_earners.py) to the release time AND re-record the verdict_engine 2026-12-16.4 digest in the same commit (family_earners.py is a verdict_engine source); then run test_model_versions and the four TD-1174 test files.
 - **TD-1174 stays OPEN** (the lead closes it after the owner's check).
 
 ### [TD-1080] Case 95 has no readable income on file - medium
@@ -12871,6 +12879,34 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1209] record_platform_cost prints a rate-lookup error's text, and the TD-842 guard cannot see text kept in a list - low
 
 **Raised 16 Dec 2026 (batch 28, found by the TD-842 guard test; not fixed).** (a) `scholarship/management/commands/record_platform_cost.py:158` writes `{exc}` of an `fx.RateUnavailable` to the console (`STILL HELD ...`). It is platform-cost (money) code, so it was left alone; it is allow-listed in `test_td842_command_exception_text.py` with 1 hit. The text is likely a fixed rate-lookup message, not personal data; a human should confirm. (b) The guard walks direct write calls only, so it does not see text stored in a list or variable and printed later, nor `logger.exception(...)` with no exception variable (a traceback holding the text; that belongs to the TD-1097 `exc_info` ratchet), nor a nested read on a safe attribute, for example `print(e.code.text)`, because skipping `code` also skips whatever is read from it (no command does this today). Commands that keep `str(e)` in a list and print it later are not seen: `refresh_stpm.py:79, 93, 102`, `scrape_uptvet_syarat.py:85`, `import_invoices.py:97, 115, 198`, `ingest_spending.py:91`, `eval_doc_recognition.py:222` (a trial `.append` scan; each is unreviewed). **Fix idea:** print the class there too, then extend the walker to `.append` with the same exact allow-list. *(A - S)*
+
+### [TD-1219] The pensioner has no IC or relationship tie to the pension paper - Low
+
+**Raised 2026-12-16, from the TD-1174 reviews; not fixed.** A pension paper summed on an old case is not tied to the pensioner by IC or by relationship, so a paper held for the wrong person could be summed. This follows from TD-1174 part (a), which sums by the paper held for the role. **Fix idea:** require the IC or relationship on the paper to match the role before it joins the sum.
+
+### [TD-1220] A withdrawn row with no withdrawal timestamp loses the pension rule at withdrawal - Low
+
+**Raised 2026-12-16, from the TD-1174 reviews; not fixed.** A withdrawn row that has no withdrawal timestamp has no decision time for the TD-1174 gate, so it falls out of the pension rule at withdrawal. **Fix idea:** fall back to another stamp for the gate, or backfill the timestamp.
+
+### [TD-1221] Card and officer total can disagree: a kept father with only an employer EPF, and two older paths - Low
+
+**Raised 2026-12-16, from the TD-1174 reviews; not fixed.** A kept father with only an employer EPF is counted in the officer total but not on the card (already live). Two older paths can also make the card and the officer total disagree: the card falls back to the approved letter amount, and `_typed_beside_a_paper_being_read`. **Fix idea:** make the card and the officer total read one helper.
+
+### [TD-1222] Before Submit, Check 1 still accepts a no-employer EPF - Low
+
+**Raised 2026-12-16, from the TD-1174 reviews; not fixed.** TD-1174 part (b) skips a retiree's no-employer EPF only after Submit. Before Submit nothing moves, so Check 1 still accepts a no-employer EPF for that earner. **Fix idea:** apply the same skip before Submit once the owner agrees.
+
+### [TD-1223] A retiree's no-employer EPF should get its own reason word - Low
+
+**Raised 2026-12-16, from the TD-1174 reviews; not fixed.** A retiree's no-employer EPF is skipped but shares a reason word with the general case, so the card and the officer cannot tell why it was left out. **Fix idea:** add a reason word of its own (and add it to the eval vocab).
+
+### [TD-1224] The EPF chip stays green while the household sum treats that EPF as unread - Low
+
+**Raised 2026-12-16, from the TD-1174 reviews; not fixed.** For a retiree's no-employer EPF the chip stays green, while the household sum treats the paper as unread. **Fix idea:** make the chip show the same state as the sum.
+
+### [TD-1225] A case can lose all its decision marks and read the pension rule as on - Medium
+
+**Raised 2026-12-16, from the TD-1174 reviews; not fixed.** The TD-1174 gate reads when a row was decided. A case can lose all its decision marks and so read the pension rule as on, which moves income on a decided case (family ruling A: income must not move). `services/decline.py` `cancel_pending_decline` clears `rejected_at`, and old cases decided before the stamps existed and then reopened have no marks. **Fix idea:** when there are no marks, fall back to `verdict_decided_at` or `decision_reopened_at`. **Count the live reach before the release.**
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
