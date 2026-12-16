@@ -9,11 +9,16 @@ before the stamp existed) reads exactly as before.
 1. a case with an archived paper keeps the same household income and need band at the decision;
 2. a stamped row with an empty frozen list does not fall back to tagged papers;
 3. an old decided row (no stamp) does not move;
-4. the freeze sets the stamp once; a later save moves neither the stamp nor the list.
+4. the freeze sets the stamp once; a later save moves neither the stamp nor the list;
+5. TD-1174 (a): an old case's held pension stays in the sum through a decision made from
+   ``family_earners.PENSION_RULE_FROM`` on; a row decided before it reads as today.
 Invented names only."""
+from datetime import timedelta
+
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.scholarship.fact_bands import RULE_NOT_MET
 from apps.scholarship.family_earners import (
     archived_earners, household_earners, kept_as_live, pension_sum_roles)
 from apps.scholarship.income_engine import (
@@ -22,7 +27,7 @@ from apps.scholarship.income_engine.household import (
     _income_earning_members, household_income_reconciliation)
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.tests.factories import create_document, make_application
-from apps.scholarship.tests.test_pension import HeldPensionBase
+from apps.scholarship.tests.test_pension import HeldPensionBase, pension_rule_from
 from apps.scholarship.verdict_engine import build_verdict
 
 
@@ -151,29 +156,71 @@ class TestTheStampIsSetOnce(TestCase):
         self.assertIsNone(app.earners_frozen_at)
 
 
-class TestAHeldPensionIsNotSummedOnAFrozenOrDecidedRow(HeldPensionBase):
-    """TD-1174 (a), owner ruling 16 Dec 2026: an old case's held pension joins the household sum only while
-    the list is not frozen and the case is not decided; a stamped or decided row reads as before."""
+class TestAHeldPensionAcrossTheDecision(HeldPensionBase):
+    """TD-1174 (a), round 2: a row decided from ``family_earners.PENSION_RULE_FROM`` on keeps an old case's
+    held pension in its sum through the decision and the stamp (Family ruling A: the household income and
+    the need band do not move at the decision). A row with a decision mark before it reads as today, even
+    once reopened. ``HeldPensionBase`` fixes the cut-off a day before now; a "before" test moves it to a
+    day after now, so a decision made now falls before it."""
 
-    def test_a_reopened_stamped_row_keeps_its_frozen_list(self):
+    def before_the_cut_off(self):
+        pension_rule_from(self, timezone.now() + timedelta(days=1))
+
+    def reopened_stamped_row(self):
         app = self.pension(self.case(stage='interviewing'), 'RM800')
         self.assertEqual(pension_sum_roles(app, ['mother']), ['father'])
         ScholarshipApplication.objects.filter(pk=app.pk).update(earners_frozen_at=timezone.now())
         row = ScholarshipApplication.objects.get(pk=app.pk)
         self.assertEqual(kept_as_live(row), {'father'})
+        return row
+
+    def test_a_reopened_row_stamped_after_the_cut_off_keeps_the_pension(self):
+        row = self.reopened_stamped_row()
+        self.assertEqual(pension_sum_roles(row, ['mother']), ['father'])
+        self.assertEqual(self.within(row)[0]['counted'], [1500.0, 800.0])
+
+    def test_a_reopened_row_stamped_before_the_cut_off_keeps_its_frozen_list(self):
+        self.before_the_cut_off()
+        row = self.reopened_stamped_row()
         self.assertEqual(pension_sum_roles(row, ['mother']), [])
         self.assertEqual(self.within(row)[0]['counted'], [1500.0])
 
-    def test_the_decision_stamps_the_row_and_the_sum_stays_on_the_stored_list(self):
+    def test_the_decision_after_the_cut_off_stamps_the_row_and_keeps_the_pension(self):
         app = self.pension(self.case(stage='awaiting_qc'), 'RM800')
         self.assertEqual(self.within(app)[0]['counted'], [1500.0, 800.0])
+        row = _decide(app)
+        self.assertIsNotNone(row.earners_frozen_at)
+        self.assertEqual(row.income_working_members, ['mother'])
+        self.assertEqual(pension_sum_roles(row, ['mother']), ['father'])
+        self.assertEqual(self.within(row)[0]['counted'], [1500.0, 800.0])
+
+    def test_over_the_line_stays_rule_not_met_through_the_decision(self):
+        app = self.pension(self.case(stage='awaiting_qc'))                       # RM9,000
+        self.assertCard(app, RULE_NOT_MET)
+        row = _decide(app)
+        self.assertEqual(self.within(row)[0]['counted'], [1500.0, 9000.0])
+        self.assertCard(row, RULE_NOT_MET)
+
+    def test_the_decision_before_the_cut_off_reads_as_today(self):
+        self.before_the_cut_off()
+        app = self.pension(self.case(stage='awaiting_qc'), 'RM800')
+        self.assertEqual(self.within(app)[0]['counted'], [1500.0, 800.0])       # not decided yet: summed
         row = _decide(app)
         self.assertIsNotNone(row.earners_frozen_at)
         self.assertEqual(row.income_working_members, ['mother'])
         self.assertEqual(pension_sum_roles(row, ['mother']), [])
         self.assertEqual(self.within(row)[0]['counted'], [1500.0])
 
-    def test_a_decided_row_without_the_stamp_is_unchanged(self):
+    def test_any_decision_mark_before_the_cut_off_reads_as_today(self):
+        """A row reopened after a decision made before the cut-off and stamped again later stays as today."""
+        app = self.pension(self.case(stage='interviewing'), 'RM800')
+        ScholarshipApplication.objects.filter(pk=app.pk).update(
+            earners_frozen_at=timezone.now(), recommended_at=timezone.now() - timedelta(days=2))
+        row = ScholarshipApplication.objects.get(pk=app.pk)
+        self.assertEqual(pension_sum_roles(row, ['mother']), [])
+        self.assertEqual(self.within(row)[0]['counted'], [1500.0])
+
+    def test_a_decided_status_with_no_dated_mark_is_unchanged(self):
         for status in ('recommended', 'awarded', 'rejected'):
             with self.subTest(status=status):
                 app = self.pension(self.case(stage='awaiting_qc'), 'RM800')
@@ -182,3 +229,27 @@ class TestAHeldPensionIsNotSummedOnAFrozenOrDecidedRow(HeldPensionBase):
                 self.assertIsNone(row.earners_frozen_at)
                 self.assertEqual(pension_sum_roles(row, ['mother']), [])
                 self.assertEqual(self.within(row)[0]['counted'], [1500.0])
+
+
+def _held_picture(test, app):
+    """The household sum and the need band as the card, the verdict and the officer read them."""
+    entry, _ = test.within(app)
+    members = effective_working_members(app)
+    return {'household': household_income_reconciliation(app),
+            'band': income_headroom(app, list(members) + pension_sum_roles(app, members)),
+            'sum': (sorted(entry['counted']), entry['unread'], entry['rows']),
+            'fact': {k: test.fact(app)[k] for k in ('band', 'status', 'points')}}
+
+
+class TestAHeldPensionDoesNotMoveAtTheDecision(HeldPensionBase):
+    """TD-1174 (a), Family ruling A: from awaiting QC to the stamped decision, neither the household sum nor
+    the need band moves (a pension under the line, over it, and one that cannot be read)."""
+
+    def test_the_sum_and_the_band_hold(self):
+        for gross in ('RM800', 'RM9,000', ''):
+            with self.subTest(gross=gross):
+                app = self.pension(self.case(stage='awaiting_qc'), gross)
+                before = _held_picture(self, app)
+                row = _decide(app)
+                self.assertIsNotNone(row.earners_frozen_at)
+                self.assertEqual(_held_picture(self, row), before)

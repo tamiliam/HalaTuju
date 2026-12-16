@@ -23,7 +23,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.courses.models import StudentProfile
-from apps.scholarship import family_asks
+from apps.scholarship import family_asks, family_earners
 from apps.scholarship.card_chips_income import income_card_input
 from apps.scholarship.check2_queries import _clarify_params, _gap_sets, sync_check2_queries
 from apps.scholarship.fact_bands import CERTAIN, RULE_NOT_MET
@@ -50,6 +50,16 @@ PENSION_CODES = ('pension_amount_unknown', 'father_pension_proof_missing',
 
 def _patch_cut_off(test):
     patcher = mock.patch.object(family_asks, 'FAMILY_TICKS_KEPT_BEFORE', CUT)
+    patcher.start()
+    test.addCleanup(patcher.stop)
+
+
+def pension_rule_from(test, when=None):
+    """TD-1174 round 2: the pension rule reads on a row decided from ``family_earners.PENSION_RULE_FROM`` on.
+    Fixed per test (by default a day before now), so no test hangs on the real release date; a "before"
+    test passes a time after now, so a decision made now falls before it."""
+    when = when or timezone.now() - timedelta(days=1)
+    patcher = mock.patch.object(family_earners, 'PENSION_RULE_FROM', when)
     patcher.start()
     test.addCleanup(patcher.stop)
 
@@ -328,6 +338,7 @@ class HeldPensionBase(IncomeSwitchBase):
     def setUp(self):
         super().setUp()
         _patch_cut_off(self)
+        pension_rule_from(self)
 
     def case(self, when=OLD, ticks=('mother',), stage='profile_complete', route='salary', earner='mother',
              submitted=True, **kw):

@@ -10,20 +10,28 @@ the card and the evidence gate agree:
 * the per-earner answer (``income_shown``) and the gate arm it re-expresses
   (``evidence._member_has_epf_value``): no income shown, so his pension statement is asked for.
 
-Nothing moves on a case not yet submitted, a decided or frozen case, or inside ``derivation_off``. A
-no-employer EPF still reads RM0 for every other job (``unemployed_recent`` included).
+Nothing moves on a case not yet submitted, a row decided before ``family_earners.PENSION_RULE_FROM`` (even
+once reopened), a decided status with no dated mark, or inside ``derivation_off``. A row decided from that
+time on keeps it through the decision and the stamp, so the band does not move at the decision (round 2).
+A no-employer EPF still reads RM0 for every other job (``unemployed_recent`` included).
 """
+from datetime import timedelta
+
 from django.utils import timezone
 
 from apps.scholarship import income_shown as isx
 from apps.scholarship.fact_bands import CERTAIN
-from apps.scholarship.family_earners import derivation_off, kept_as_live, pension_epf_skipped
+from apps.scholarship.family_earners import (
+    derivation_off, kept_as_live, pension_epf_skipped, pension_sum_roles)
 from apps.scholarship.income_engine import (
-    _member_has_epf_value, _member_income_documented, earner_monthly_income, income_per_capita,
-    member_income_evidenced, member_income_status, pension_members, usable_salary_slip)
+    _member_has_epf_value, _member_income_documented, earner_monthly_income, effective_working_members,
+    income_headroom, income_per_capita, member_income_evidenced, member_income_status, pension_members,
+    usable_salary_slip)
+from apps.scholarship.income_engine.household import household_income_reconciliation
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.tests.factories import make_application, make_student
-from apps.scholarship.tests.test_pension import NEW, HeldPensionBase
+from apps.scholarship.tests.test_family_earners_stamp import _decide
+from apps.scholarship.tests.test_pension import NEW, HeldPensionBase, pension_rule_from
 from apps.scholarship.tests.test_req90_p2f2c_income_switch import (
     FATHER, FATHER_NRIC, MOTHER, MOTHER_NRIC, IncomeSwitchBase)
 
@@ -35,6 +43,13 @@ WITH_EMPLOYER = {'name': FATHER, 'nric': FATHER_NRIC, 'employer_number': '123456
 class PensionEpfBase(IncomeSwitchBase):
     """A submitted new case on the salary route: the father's job is ``father``, the mother is a clerk with
     her IC and a RM1,500 payslip; the father has his IC and one EPF statement. Household of 4."""
+
+    def setUp(self):
+        super().setUp()
+        pension_rule_from(self)
+
+    def before_the_cut_off(self):
+        pension_rule_from(self, timezone.now() + timedelta(days=1))
 
     def case(self, father='retired_pension', epf=NO_EMPLOYER, stage='profile_complete', submitted=True,
              mother='clerk', **kw):
@@ -145,8 +160,13 @@ class TestOtherNoEmployerEpfsReadAsBefore(PensionEpfBase):
         self.assertTrue(pension_epf_skipped(app, 'father', NO_EMPLOYER))
 
 
+#: The dated mark each decided status leaves (``family_earners._DECISION_STAMPS``).
+MARKS = {'recommended': 'recommended_at', 'awarded': 'awarded_at', 'rejected': 'rejected_at'}
+
+
 class TestTheGuards(PensionEpfBase):
-    """Nothing moves where part (a) moves nothing: not yet submitted, decided, frozen, derivation off."""
+    """Nothing moves where part (a) moves nothing: not yet submitted, decided before the cut-off, a decided
+    status with no dated mark, derivation off. A row decided from the cut-off on keeps the EPF unknown."""
 
     def test_not_yet_submitted(self):
         app = self.case(stage='shortlisted', submitted=False)
@@ -154,18 +174,41 @@ class TestTheGuards(PensionEpfBase):
         self.assertAsBefore(app)
         self.assertEqual(self.within(app)['counted'], [0.0])      # the father's own Check 1 route, as before
 
-    def test_decided(self):
-        for status in ('recommended', 'awarded', 'rejected'):
+    def decided(self, status):
+        app = self.case()
+        ScholarshipApplication.objects.filter(pk=app.pk).update(status=status, **{MARKS[status]: timezone.now()})
+        return ScholarshipApplication.objects.get(pk=app.pk)
+
+    def test_decided_after_the_cut_off(self):
+        for status in MARKS:
+            with self.subTest(status=status):
+                self.assertSkipped(self.decided(status))
+
+    def test_decided_before_the_cut_off(self):
+        self.before_the_cut_off()
+        for status in MARKS:
+            with self.subTest(status=status):
+                self.assertAsBefore(self.decided(status))
+
+    def test_a_decided_status_with_no_dated_mark(self):
+        for status in MARKS:
             with self.subTest(status=status):
                 app = self.case()
                 ScholarshipApplication.objects.filter(pk=app.pk).update(status=status)
                 self.assertAsBefore(ScholarshipApplication.objects.get(pk=app.pk))
 
-    def test_frozen(self):
+    def stamped(self):
         app = self.case(stage='interviewing')
         self.assertSkipped(app)
         ScholarshipApplication.objects.filter(pk=app.pk).update(earners_frozen_at=timezone.now())
-        self.assertAsBefore(ScholarshipApplication.objects.get(pk=app.pk))
+        return ScholarshipApplication.objects.get(pk=app.pk)
+
+    def test_frozen_after_the_cut_off(self):
+        self.assertSkipped(self.stamped())
+
+    def test_frozen_before_the_cut_off(self):
+        self.before_the_cut_off()
+        self.assertAsBefore(self.stamped())
 
     def test_derivation_off(self):
         app = self.case()
@@ -198,7 +241,23 @@ class TestAnOldCasePlainRetiredParent(HeldPensionBase):
         self.assertEqual(self.within(app)[0]['counted'], [1500.0])
         self.assertEqual(pension_members(app), ['father'])
 
-    def test_decided_reads_as_before(self):
+    def rejected(self):
+        app = self.with_epf(self.case(stage='awaiting_qc'))
+        ScholarshipApplication.objects.filter(pk=app.pk).update(status='rejected', rejected_at=timezone.now())
+        return ScholarshipApplication.objects.get(pk=app.pk)
+
+    def test_decided_after_the_cut_off_keeps_the_question(self):
+        row = self.rejected()
+        self.assertEqual(earner_monthly_income(row, 'father'), (None, 'unknown'))
+        self.assertEqual(pension_members(row), ['father'])
+
+    def test_decided_before_the_cut_off_reads_as_before(self):
+        pension_rule_from(self, timezone.now() + timedelta(days=1))
+        row = self.rejected()
+        self.assertEqual(earner_monthly_income(row, 'father'), (0.0, 'epf_estimate'))
+        self.assertEqual(pension_members(row), [])
+
+    def test_a_decided_status_with_no_dated_mark_reads_as_before(self):
         app = self.with_epf(self.case(stage='awaiting_qc'))
         ScholarshipApplication.objects.filter(pk=app.pk).update(status='rejected')
         row = ScholarshipApplication.objects.get(pk=app.pk)
@@ -210,3 +269,38 @@ class TestAnOldCasePlainRetiredParent(HeldPensionBase):
         self.assertFalse(pension_epf_skipped(app, 'father', NO_EMPLOYER))
         self.assertEqual(pension_members(app), [])
 
+
+def _epf_picture(test, app, within):
+    """The household sum and the need band as the card, the verdict and the officer read them."""
+    entry = within(app)
+    members = effective_working_members(app)
+    return {'household': household_income_reconciliation(app),
+            'band': income_headroom(app, list(members) + pension_sum_roles(app, members)),
+            'father': earner_monthly_income(app, 'father'),
+            'sum': (sorted(entry['counted']), entry['unread'], entry['rows']),
+            'fact': {k: test.fact(app)[k] for k in ('band', 'status', 'points')}}
+
+
+class TestTheBandDoesNotMoveAtTheDecision(PensionEpfBase):
+    """Family ruling A: from awaiting QC to the stamped decision, the no-employer EPF stays no figure, so
+    neither the household sum nor the need band moves."""
+
+    def test_a_new_case_retired_with_a_pension(self):
+        app = self.case(stage='awaiting_qc', outcome='recommend')
+        before = _epf_picture(self, app, self.within)
+        self.assertEqual(before['father'], (None, 'unknown'))
+        row = _decide(app)
+        self.assertIsNotNone(row.earners_frozen_at)
+        self.assertEqual(_epf_picture(self, row, self.within), before)
+
+
+class TestAnOldCaseEpfDoesNotMoveAtTheDecision(HeldPensionBase):
+    def test_a_kept_father_with_only_the_epf(self):
+        app = self.case(stage='awaiting_qc')
+        self.doc(app, 'epf', 'father', dict(NO_EMPLOYER))
+        app = ScholarshipApplication.objects.get(pk=app.pk)
+        before = _epf_picture(self, app, lambda a: self.within(a)[0])
+        self.assertEqual(before['father'], (None, 'unknown'))
+        row = _decide(app)
+        self.assertIsNotNone(row.earners_frozen_at)
+        self.assertEqual(_epf_picture(self, row, lambda a: self.within(a)[0]), before)
