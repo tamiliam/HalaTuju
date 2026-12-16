@@ -6,7 +6,7 @@ from rest_framework import serializers
 from .. import doc_chips, doc_chips_student   # the modules, not their names: the dry run's guard patches them here
 from ..models import ApplicantDocument, ResolutionItem
 # What the student's copy leaves out (semester officer-only reads, TD-848 free text), moved unchanged.
-from .documents_student import _student_view, _without_institution, _without_warnings
+from .documents_student import _student_view, _without_institution, _without_warnings, strip_raw_for_student
 
 logger = logging.getLogger(__name__)
 _READ_AT = serializers.DateTimeField()   # one instance, unbound: only its to_representation is used
@@ -234,6 +234,7 @@ class ApplicantDocumentSerializer(serializers.ModelSerializer):
             if served is not vf:
                 data['vision_fields'] = served
         data['chips'], data['chip_pill'] = _served_chips(instance, data, self.chip_audience)
+        strip_raw_for_student(data, self.chip_audience)     # TD-923: after the chips, which read some of these
         if self.chip_audience == 'officer':
             data['card_chips'] = card = _served_card_chips(instance, self)
             if card and instance.doc_type in doc_chips.CARD_COLOURED_DOC_TYPES:

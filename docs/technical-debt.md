@@ -596,7 +596,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-916** - A student-declined ask stays "declined" after an officer accepts it - low
 - **TD-917** - Guide and FAQ: four chapters are not yet checked claim by claim - low (docs)
 - **TD-922** - The partner dashboard's top fields and the admin student page show raw quiz keys - low
-- **TD-923** - The student's copy of a document still carries raw read keys the student page does not use - low
+- ~~**TD-923** - The student's copy of a document still carries raw read keys the student page does not use - low~~ **Closed per the body (FIXED 2026-12-17, batch 58).**
 - **TD-924** - The dashboard hides the Generate report button after an STPM quiz re-take - low
 - **TD-925** - TD-706 follow-ups: return marker, signed-out STPM gate, stale quiz keys across browsers, retired keys in report prompts - low
 - **TD-926** - The gate's refusal reason is not stored with the document - low
@@ -11740,9 +11740,11 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 14 Dec 2026 (found on application 915).** The reporting-date box shows to staff who can read the case but not write it, and the save returns 403. The refusal is correct; the offer is wrong. Fix: show the box only to seats that may write the case.
 
-### [TD-923] The student's copy of a document still carries raw read keys the student page does not use - low
+### [TD-923] The student's copy of a document still carries raw read keys the student page does not use - low - FIXED (2026-12-17, batch 58)
 
 **Raised 2026-12-07 (TD-848 review round 1, outside its diff; not fixed, owner freeze).** TD-848 removed the free-text `warnings` from the student's copy of `vision_fields`. The review found that the same copy still carries other raw keys of the stored read: `authenticity.reason`, `error`, `ic_second_opinion_error`, `approval_read_error`, `capture`, `ic_second_opinion`, `_slip_ocr_diag`, `offer_reader_inputs` and `semester_reader_inputs`. Some hold free text or reader working data. The student sees only data about their own document, so this is not urgent. For the semester document's three fields, see TD-906. **Fix:** serve the student an allow-list of the keys the student pages read (`ApplicantDocumentSerializer.to_representation`, next to `_without_warnings` and `_without_institution`), with a test per student door, as `test_student_warnings_td848.py` does. Check each key against the student web code first: a key the page reads must stay. *(Bug Fix lane, TD-848)*
+
+**FIXED 2026-12-17, batch 58 (branch td/batch-58):** a deny-list, not an allow-list (the pages read many keys). The student's `vision_fields` now drops `error`, `ic_second_opinion`, `ic_second_opinion_error`, `approval_read_error`, `capture`, `offer_reader_inputs`, `semester_reader_inputs`, `fields._slip_ocr_diag` and `authenticity.reason`, as the LAST step of the payload (`strip_raw_for_student` in `serializers/documents_student.py`), after the chips are worked out, because the identity chips read `error` for rate limiting; so no chip moves. The top-level `authenticity.reason` field of the payload is a different field and is served as before. Tests: `tests/test_student_raw_keys_td923.py`.
 
 ### [TD-928] The Tamil word for Back is not the same on every screen - low
 

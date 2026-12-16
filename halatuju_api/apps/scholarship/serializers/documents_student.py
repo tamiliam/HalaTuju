@@ -40,3 +40,28 @@ def _without_warnings(vf):
     (it may quote a name, a number or odd wording). The student is served no free text; the officer keeps it.
     No student chip or check reads it. The stored read is untouched."""
     return {k: v for k, v in vf.items() if k != 'warnings'} if 'warnings' in vf else vf
+
+
+#: TD-923: raw keys of the stored read that no student page reads (free text, errors, reader working data).
+#: Chips are worked out BEFORE these go (the identity chips read ``error`` for rate limiting), so no chip moves.
+_RAW_READ_KEYS = ('error', 'ic_second_opinion_error', 'approval_read_error', 'capture', 'ic_second_opinion',
+                  '_slip_ocr_diag', 'offer_reader_inputs', 'semester_reader_inputs')
+
+
+def _without_raw_read_keys(vf):
+    """A copy of ``vision_fields`` without the raw read keys, the nested ``_slip_ocr_diag`` and the reason of
+    ``authenticity``. The stored read is untouched."""
+    out = {k: v for k, v in vf.items() if k not in _RAW_READ_KEYS}
+    fields = out.get('fields')
+    if isinstance(fields, dict) and '_slip_ocr_diag' in fields:
+        out['fields'] = {k: v for k, v in fields.items() if k != '_slip_ocr_diag'}
+    auth = out.get('authenticity')
+    if isinstance(auth, dict) and 'reason' in auth:
+        out['authenticity'] = {k: v for k, v in auth.items() if k != 'reason'}
+    return out
+
+
+def strip_raw_for_student(data, audience):
+    """Last step of the student's payload (after the chips): drop the raw read keys. Officer copy untouched."""
+    if audience == 'student' and isinstance(data.get('vision_fields'), dict):
+        data['vision_fields'] = _without_raw_read_keys(data['vision_fields'])
