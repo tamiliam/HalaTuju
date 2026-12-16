@@ -14,13 +14,15 @@ Invented names only."""
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.scholarship.family_earners import archived_earners, household_earners
+from apps.scholarship.family_earners import (
+    archived_earners, household_earners, kept_as_live, pension_sum_roles)
 from apps.scholarship.income_engine import (
     effective_working_members, income_headroom, working_members)
 from apps.scholarship.income_engine.household import (
     _income_earning_members, household_income_reconciliation)
 from apps.scholarship.models import ScholarshipApplication
 from apps.scholarship.tests.factories import create_document, make_application
+from apps.scholarship.tests.test_pension import HeldPensionBase
 from apps.scholarship.verdict_engine import build_verdict
 
 
@@ -147,3 +149,36 @@ class TestTheStampIsSetOnce(TestCase):
         app.save(update_fields=['status'])
         app.refresh_from_db()
         self.assertIsNone(app.earners_frozen_at)
+
+
+class TestAHeldPensionIsNotSummedOnAFrozenOrDecidedRow(HeldPensionBase):
+    """TD-1174 (a), owner ruling 16 Dec 2026: an old case's held pension joins the household sum only while
+    the list is not frozen and the case is not decided; a stamped or decided row reads as before."""
+
+    def test_a_reopened_stamped_row_keeps_its_frozen_list(self):
+        app = self.pension(self.case(stage='interviewing'), 'RM800')
+        self.assertEqual(pension_sum_roles(app, ['mother']), ['father'])
+        ScholarshipApplication.objects.filter(pk=app.pk).update(earners_frozen_at=timezone.now())
+        row = ScholarshipApplication.objects.get(pk=app.pk)
+        self.assertEqual(kept_as_live(row), {'father'})
+        self.assertEqual(pension_sum_roles(row, ['mother']), [])
+        self.assertEqual(self.within(row)[0]['counted'], [1500.0])
+
+    def test_the_decision_stamps_the_row_and_the_sum_stays_on_the_stored_list(self):
+        app = self.pension(self.case(stage='awaiting_qc'), 'RM800')
+        self.assertEqual(self.within(app)[0]['counted'], [1500.0, 800.0])
+        row = _decide(app)
+        self.assertIsNotNone(row.earners_frozen_at)
+        self.assertEqual(row.income_working_members, ['mother'])
+        self.assertEqual(pension_sum_roles(row, ['mother']), [])
+        self.assertEqual(self.within(row)[0]['counted'], [1500.0])
+
+    def test_a_decided_row_without_the_stamp_is_unchanged(self):
+        for status in ('recommended', 'awarded', 'rejected'):
+            with self.subTest(status=status):
+                app = self.pension(self.case(stage='awaiting_qc'), 'RM800')
+                ScholarshipApplication.objects.filter(pk=app.pk).update(status=status)
+                row = ScholarshipApplication.objects.get(pk=app.pk)
+                self.assertIsNone(row.earners_frozen_at)
+                self.assertEqual(pension_sum_roles(row, ['mother']), [])
+                self.assertEqual(self.within(row)[0]['counted'], [1500.0])

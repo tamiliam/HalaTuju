@@ -403,8 +403,6 @@ def v11_within_limit(items, limit):
     return row('verified', 'ok')
 
 
-
-
 def genuine_type_rows(payload, rows) -> list:
     """The green Type chip (key document: Type is considered and shown on every income document). The row
     functions leave it out when the document is genuine, because it costs 0. Added only when the served

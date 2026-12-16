@@ -114,7 +114,8 @@ class ChipDryRunTests(TestCase):
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips),
                          ['chips_for', 'fact_chips', 'fact_status', 'in_card_colours', 'pill_for', 'year_chip'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_income),           # request #90 P2f1
-                         ['v11_income_proof_rows', 'v11_str_rows', 'v11_support_doc_rows', 'v11_within_limit'])
+                         ['genuine_type_rows',                          # TD-1174 prep: moved here, read via the adapter
+                          'v11_income_proof_rows', 'v11_str_rows', 'v11_support_doc_rows', 'v11_within_limit'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_student),
                          ['chips_for', 'genuineness_note_key', 'pill_for'])
         self.assertEqual(chip_dry_run.public_chip_functions(doc_chips_offer),            # chip S7
