@@ -19,13 +19,13 @@ THE RULE, exactly:
   one date that are in the run.
 - A held row (already stored, or arriving in this run) is judged by an export dated STRICTLY LATER
   than the file the row came from, and only when BOTH hold:
-    * its date `d` is in that export's JUDGED WINDOW: `first row date < d <= max(last row date,
-      file date) - 1 day`. The first day is not judged: a week can end partway through a day and
+    * its date `d` is in that export's JUDGED WINDOW: `first row date < d <= min(max(last row
+      date, file date), today) - 1 day`. The first day is not judged: a week can end partway through a day and
       the next export start later that same day. The file date itself is not judged (the export
       may have been cut partway through it). But a tail cut short IS judged: an export dated
       23 Nov whose rows stop on 15 Nov still vouches for 16-22 Nov. (A file name with no date
       judges nothing at all, so the "no date: last row date" fallback is never reached.)
-      TD-801: the window end is capped at today (`min(..., today) - 1 day`), so a typo'd file
+      TD-801: the window end is capped at today (the `min(..., today)` above), so a typo'd file
       year (2062 for 2026) judges no row of today or later. Today itself is not judged.
     * the export carries a wallet of the row's ORGANISATION (`wallet_orgs`, from the import's one
       wallet map), or the row's own wallet. So a newer export that drops one of our students

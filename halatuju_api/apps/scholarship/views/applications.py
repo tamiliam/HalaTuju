@@ -107,16 +107,17 @@ class ApplicationListCreateView(APIView):
                 {'error': 'No open application round is currently available.'},
                 status=status.HTTP_409_CONFLICT,
             )
-        # Intake gate: a closed cohort accepts no NEW applications. resolve_open_cohort
-        # already filters is_open on the default path, but an explicit cohort_code skips
-        # that — so re-check here so the gate can't be bypassed. Existing applicants
-        # never reach this endpoint again (they continue via their own application).
         # TD-1245: a round code and a programme code sent together must agree (lead ruling: 400).
+        # Checked before the closed gate below: a wrong pair is a bad request, whatever the round.
         if _round_and_programme_disagree(validated, cohort):
             return Response(
                 {'error': 'cohort_programme_mismatch', 'code': 'cohort_programme_mismatch'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # Intake gate: a closed cohort accepts no NEW applications. resolve_open_cohort
+        # already filters is_open on the default path, but an explicit cohort_code skips
+        # that — so re-check here so the gate can't be bypassed. Existing applicants
+        # never reach this endpoint again (they continue via their own application).
         # TD-607: the same for a round under a switched-off programme. The default path never offers
         # one (`resolve_open_cohort` excludes `programme__is_active=False`, TD-339); an explicit code
         # skipped that. A round with no programme stays allowed, as the default path keeps it.

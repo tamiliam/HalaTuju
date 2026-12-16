@@ -75,6 +75,7 @@ class TestARoundCodeGetsTheRoundsOwnChecks(TestCase):
         resp = self._post({'cohort_code': 'a-2026', 'programme_code': 'tenant-a-bursary'})
         self.assertEqual((resp.status_code, resp.json().get('code')),
                          (400, 'cohort_programme_mismatch'))
+        self.assertFalse(ScholarshipApplication.objects.exists())
 
     def test_a_round_code_and_its_own_programme_code_pass(self):
         resp = self._post({'cohort_code': 'b-2026', 'programme_code': 'tenant-b-bursary'})
