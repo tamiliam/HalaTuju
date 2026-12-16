@@ -298,10 +298,47 @@ describe('round 3: the reviewer\'s guard tests, a first load that asks twice, th
     expect(screen.getByTestId('role').textContent).toBe('admin')
   })
 
-  it('every role check carries a time limit (an abort signal)', async () => {
+  it('a renewal check carries a time limit (an abort signal)', async () => {
     await signedInAsStaff()
+    await renew('tok-1b')
     const init = roleCalls().at(-1)?.[1] as RequestInit | undefined
     expect(init?.signal).toBeDefined()
     expect(init?.signal?.aborted).toBe(false)
+  })
+})
+
+describe('round 4: a first check has no time limit (an API cold start)', () => {
+  it('a first check carries no time limit', async () => {
+    await signedInAsStaff()
+    const first = roleCalls()
+    expect(first.length).toBeGreaterThan(0)
+    for (const [, init] of first) expect((init as RequestInit | undefined)?.signal).toBeUndefined()
+  })
+
+  it('a cold start: the first yes arrives after the limit would have fired, and the page opens', async () => {
+    const limit = new AbortController()
+    const spy = jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => limit.signal)
+    try {
+      let release: (v: unknown) => void = () => {}
+      ;(global.fetch as jest.Mock).mockImplementation((url: string, init?: RequestInit) => {
+        if (!String(url).endsWith('/admin/role/')) {
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ photo_url: null }) })
+        }
+        return new Promise((res, rej) => {
+          release = res
+          init?.signal?.addEventListener('abort', () =>
+            rej(new DOMException('The operation was aborted due to timeout', 'TimeoutError')))
+        })
+      })
+      render(<AdminAuthProvider><Show /></AdminAuthProvider>)
+      await waitFor(() => expect(roleCalls().length).toBe(1))
+      await act(async () => { limit.abort() })              // the time limit would fire here
+      await new Promise((r) => setTimeout(r, 20))
+      await act(async () => { release({ ok: true, status: 200, json: () => Promise.resolve(STAFF.body) }) })
+      await waitFor(() => expect(page()).toBe('open'))
+      expect(screen.getByTestId('role').textContent).toBe('admin')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

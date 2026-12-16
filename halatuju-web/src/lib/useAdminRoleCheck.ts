@@ -11,7 +11,8 @@
  * (`ROLE_RETRY_MS`). After `ROLE_UNKNOWN_CAP_MS` without a clear answer the page closes as if denied and
  * the asking stops. A first check, another person or a session with no user id never keeps anything; their
  * `unknown` closes the page WITHOUT moving `generation`, so a clear answer still on its way can decide.
- * Each check gives up after `ROLE_FETCH_TIMEOUT_MS` (read as `unknown`).
+ * A renewal check (the person already holds the role) gives up after `ROLE_FETCH_TIMEOUT_MS` (read as
+ * `unknown`); a first check has no time limit, so a slow API cold start does not throw away a real yes.
  */
 import { useCallback, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
@@ -62,7 +63,9 @@ export function useAdminRoleCheck() {
     const gen = generation.current
     const answer = await readRoleAnswer(() => fetch(`${API_BASE}/api/v1/admin/role/`, {
       headers: { Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
-      ...roleFetchSignal(),
+      // Only a renewal (this person already holds the role) gives up after the time limit; a FIRST check
+      // waits, so a slow cold-start yes still opens the page (round 4, M1).
+      ...(s.user?.id && heldFor.current === s.user.id ? roleFetchSignal() : {}),
     }))
     const userId = s.user?.id ?? null
     // Dropped meanwhile, or an answer about somebody who is no longer the one signed in: ignore it.
