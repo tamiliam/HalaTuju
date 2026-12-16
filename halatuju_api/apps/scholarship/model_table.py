@@ -36,6 +36,7 @@ MODELS = {
             'doc_chips_relationship',
             'slip_ic_match',
             'income_shown',     # TD-1174 (b): the per-earner answer reads pension_epf_skipped
+            'higher_stpm_compare',   # TD-1168: higher_results' STPM grade comparison, moved unchanged
             )] + [f'{_G}/bands.py', f'{_G}/offer_wing.py',   # TD-1044 B: a results page's IC
                   f'{_APP}/income_engine/*.py'],
         'pins': [(f'{_G}/{mod}.py', n) for mod, names in (  # read by offer_private (IPTS) and pathway_engine

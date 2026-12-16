@@ -801,7 +801,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1165** - A MyKad header read in an odd order can count as an IC label, so a parent's IC under it shows red - medium
 - **TD-1166** - The student's own MyKad beside a sibling's slip (slip IC unread) gives an 'only' green and lifts Identity - low
 - **TD-1167** - Other card headings (MyPR, MyKid) may count as an IC label, so a sibling's or parent's IC under them could show red - medium
-- **TD-1168** - higher_results.py is at exactly 600 lines; any growth must split it first - low
+- ~~**TD-1168** - higher_results.py is at exactly 600 lines; any growth must split it first - low~~ **Closed per the body (batch 61, 2026-12-17).**
 - **TD-1169** - ocr_document returns without the text_source key when the file cannot be fetched - low
 - **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 - **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
@@ -12760,9 +12760,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** Other card headings, such as MyPR or MyKid, may count as a label, so a sibling's or parent's IC under them could be a labelled red. Their real headings have not been checked. **Fix idea:** check the real headings first, then keep only the MyKad one as a label, as TD-1165. *(A - S)*
 
-### [TD-1168] higher_results.py is at exactly 600 lines; any growth must split it first - low
+### [TD-1168] higher_results.py is at exactly 600 lines; any growth must split it first - low - FIXED (2026-12-17, batch 61)
 
 **Raised 16 Dec 2026 (part 1.9 / TD-1044; note).** `higher_results.py` is at exactly 600 lines. Any growth must split it first. *(A - S)*
+
+  **Fixed 2026-12-17 (batch 61, branch td/batch-61).** Pure move, no behaviour change: the STPM grade comparison (`entered_grade_value`, `entered_lookup`, `stpm_rows`, `unrecognised_stpm`, `entered_stpm`, `_compare_stpm`) moved byte for byte into the new `halatuju_api/apps/scholarship/higher_stpm_compare.py` (72 lines) and is re-exported from `higher_results`, so every old import path still works. `higher_results.py` is now 541 lines (was 600). The read (`extract`, `_exact_read`) and the card functions (`student_higher_check`, `academic_fact`, `verdict_academic`, `anchors_on_higher`, `higher_doc`, `final_owed`, `_scored`) stay put, because tests patch them by their `higher_results` name. `higher_stpm_compare` joins the verdict_engine model's file list (`model_table.py`); the digest move is an `also_ok` entry under 2026-12-16.4 in `model_versions/verdict_engine.json` (no version bump).
 
 ### [TD-1169] ocr_document returns without the text_source key when the file cannot be fetched - low - FIXED (2026-12-16)
 

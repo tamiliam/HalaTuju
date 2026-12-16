@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 - TD-1174 review follow-ups numbered TD-1219 to TD-1225 (raised 2026-12-16, from the TD-1174 reviews): TD-1219 pensioner IC/relationship tie, TD-1220 withdrawn row without timestamp, TD-1221 card and officer total disagree, TD-1222 Check 1 before Submit, TD-1223 retiree EPF reason word, TD-1224 EPF chip green, TD-1225 case with no decision marks (Medium).
 - release: TD-1174 release step for v3.2.0 (2026-12-16): `family_earners.PENSION_RULE_FROM` set to the release time, 2026-12-17 03:00 UTC (11:00 MYT train), and the verdict_engine 2026-12-16.4 digest re-recorded (no version bump).
 
+### Batch 61 (2026-12-17, branch td/batch-61, not live; api refactor only, no screen change)
+
+- refactor: TD-1168 `higher_results.py` split under the 600-line limit (600 to 541 lines): the STPM grade comparison moved unchanged into the new `higher_stpm_compare.py` and is re-exported from `higher_results`. The file joins the verdict_engine model's list; verdict engine stays 2026-12-16.4 with an `also_ok` digest (pure move, no answer changes).
+
 ### Batch 26 (2026-12-16, branch td/batch-26, not live)
 
 - docs: TD-1175 numbered (was TD-NEW-late-ic-sweep-mark-before-note); TD-1150 stays open with the lead's 2026-12-16 note; TD-1141 stays open (the gate script is not in this repo and no register precedent for closing on that ground).
