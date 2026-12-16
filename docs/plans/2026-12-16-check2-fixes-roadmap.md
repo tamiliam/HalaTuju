@@ -7,7 +7,7 @@
 **Sister plan:** `docs/plans/2026-12-16-guna-2-roadmap.md` (Guna 2.0, the student ask cards). Section 8 lists where the two plans touch the same files and the order between them.
 **Changed by the untangle roadmap** (`docs/plans/2026-12-16-untangle-roadmap.md`, approved 16 Dec 2026, section 7): the build order in section 8 and the X3a, X7a, X11a, X11d and X12a phases gain untangle points, each marked "Untangle".
 **Workflow:** `Settings/_workflows/implementation-planning.md`. Every phase is a sprint (`sprint-start.md` / `sprint-close.md`).
-**UI prototype:** https://claude.ai/artifact/Ks8zKRMTXpwxsuVUnYn3Wc (Claude Design). Owner gave "picture ok" on 16 Dec 2026 (`docs/decisions.md`), so phases X2a, X2b, X8 and X9c may build from it.
+**UI prototype:** https://claude.ai/artifact/Ks8zKRMTXpwxsuVUnYn3Wc (Claude Design). Owner gave "picture ok" on 16 Dec 2026, and again after two changes (version 1797432060-d486; `docs/decisions.md`), so phases X2a, X2b, X8 and X9c may build from it.
 
 ---
 
