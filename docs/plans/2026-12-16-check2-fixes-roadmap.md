@@ -195,7 +195,7 @@ Students decline some optional asks with a reason like "couldn't save". There is
 
 | Code (on the live prediction) | Closing ask, in order | Goes to the interview when |
 |---|---|---|
-| `income_declared_probable` or `income_unverified_needs_interview`, earner informal (`family.py:108` `INFORMAL_OCC`), declaration or penghulu letter only | 1. An STR upload: the existing `income_proof_missing`, or a new STR code in `DOC_SPECS` (open fact F11). A clean family STR is Certain (ruling #374). 2. Else `declared_income_evidence_missing` (asks `income_support_doc`, `check2_specs.py:93`), a paper upload | Both papers declined or not held: "Father's income rests on a declaration; no STR or support letter. Ask what the work is, how many days a month, and the usual monthly takings." Informal or declared income stays Probable at best (ruling #374/2A) |
+| `income_declared_probable` or `income_unverified_needs_interview`, earner informal (`family.py:108` `INFORMAL_OCC`), declaration only (a penghulu letter is itself an `income_support_doc`) | 1. An STR upload: the existing `income_proof_missing`, or a new STR code in `DOC_SPECS` (open fact F11). A clean family STR is Certain (ruling #374). 2. Else `declared_income_evidence_missing` (asks `income_support_doc`, `check2_specs.py:93`), a paper upload | Both papers declined or not held: "Father's income rests on a declaration; no STR or support letter. Ask what the work is, how many days a month, and the usual monthly takings." Informal or declared income stays Probable at best (ruling #374/2A) |
 | `income_salary_unsure` | None. The household size confirm (already a Check 2 ask) is a fact only and changes nothing; a "yes, another earner" answer never adds an earner | At once, with the near-limit fact |
 | `academic_grade_uncertain`, `higher_results_grade_uncertain` | A clearer results slip (the existing `results_slip_*` ask), a paper upload | No clearer slip, or the clearer slip still does not settle the grade |
 | `ic_low_confidence` | A phone photo of the real card (owner D1; X11b codes `ic_photo` and `{m}_ic_photo`), a paper upload | The student cannot give one, declines, or the new photo still reads suspect |
@@ -211,6 +211,7 @@ Students decline some optional asks with a reason like "couldn't save". There is
    - No re-ask after a decline: a declined closing ask sends the code straight to the interview list.
    - A closing ask resolved by an upload that did not settle the code is never re-opened; the code goes to the interview agenda (round 2, S3; pinned in X11c).
    - A chain has at most two steps (for example STR, then support letter).
+   - **A closing ask never rides on a code whose own trigger is dead (round 3, F-B).** The moved-code reconcile auto-resolves an open item whose code is not in the verdict's wanted set (the `resolution.py` ~231-239 pattern); there is one row per (application, code) (`models/review.py:100-102`); rule (b) forbids a re-nag. `DOC_SPECS` codes such as `declared_income_evidence_missing` (`check2_specs.py:93`, raised `check2_queries.py:194`) also auto-resolve when not in `proof_wanted`. So a closing ask that reuses a verdict code whose own trigger is not live would be resolved as `system` on the next sync and the student never asked. A closing ask may reuse an existing code ONLY while that code's own trigger is live. Otherwise it uses a new closing-ask code that opens and closes on the interview-bound code and is excluded from the verdict reconcile.
    - A re-sync with no new upload and no new answer raises nothing (a test).
    - A parity test: a case with no interview-bound code gets exactly the asks it gets today.
 6. **One code-to-text source (fix 6).** Today one finding has four texts: the card's held line (`en.json` key `...income_declared_probable` at line 4980), the verdict item (line 5176), the agenda (none, as the code is missing) and the narrative gloss (none in `verdict_narrative.py`, which glosses the utility lines at 111-112). The IC has two wordings: the agenda's `parent_ic_low_confidence` ("doesn't look like a genuine card", `anomaly_engine.py:369-375`, `en.json` 4691/4695) and the verdict's `ic_low_confidence` (`en.json` 5120), while the card says "Type only partly matches". The fix: one key per code, with a short "held" text and a "question" text, used by the card, the verdict item, the agenda and the narrative gloss. The IC gets one honest wording. The narrative gloss costs nothing today: `VERDICT_CASE_SUMMARY_ENABLED` is off in production (`docs/deployment.md:517`).
@@ -560,6 +561,7 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 - **(a) `CARD_ONLY`.** An unresolved item marked `CARD_ONLY` (`income_open_reason.py:17`, set on every item at `:114`) never creates an ask, but keeps an open one open. Today: `resolution._ticketable_unresolved` (`resolution.py:149-168`) keeps the flag, and `sync_resolution_items` (`:175-249`) skips the create for it while the item still counts as "wanted", so the open ticket is not auto-resolved.
 - **(b) No re-nag once resolved.** A resolved system ticket stays resolved when its gap fires again (`sync_resolution_items` docstring). Check 2's `DOC_SPECS` loop in `sync_check2_queries` (`check2_queries.py:277-414`; the re-open branch at `:343-353`) RE-OPENS a resolved doc ask whose gap re-fires. For the moved codes that re-open is turned off; Check 2's own `DOC_SPECS` codes keep it.
 - **(c) Visibility and holding.** A system code is shown to the student only if it is in `STUDENT_DOC_REQUEST_CODES` (`resolution.py:118-122`), while every Check 2 item is shown when queries are live. So a moved code outside `STUDENT_DOC_REQUEST_CODES` goes in `CHECK2_HIDDEN_CODES`, and the student view stays exactly as today. `CHECK2_HIDDEN_CODES` and `needs_officer_eye` are applied inside `services/queries_sla.py` `_holding_q` (lines 99-123) and `services/query_items.py` `open_student_items` (lines 26-34), so a hidden code neither holds the case nor reaches an email. Today a Check 2 item holds even when `needs_officer_eye` is set, so the `needs_officer_eye` exemption applies to moved codes only; moved visible codes stay in emails even when flagged, as today. The table below is pinned by a test, and its values must be identical after the move.
+  **Notify parity (round 3, F-A).** `check2_queries.py` builds `new_asks` at :311 (adds at :340, :353, :385, :399, :405) and at :407-412 calls `bump_query_notify_on_new_item` for ANY new Check 2 code unless `family_raise_is_silent`. The system path bumps only for `STUDENT_DOC_REQUEST_CODES` (`resolution.py:246-247`, `:280-281`). `bump_query_notify_on_new_item` (`services/query_emails.py:57-68`) clears `query_raised_notified_at`, so the next sweep would email the student again. So for moved codes `CHECK2_HIDDEN_CODES` are also kept out of `new_asks`, both on create and on the re-open branch: a hidden moved code never bumps the notify stamp.
 
   | Group | Codes | Student sees (queries live) | Holds the case | In emails |
   |---|---|---|---|---|
@@ -568,18 +570,19 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
   | Hidden: documents | `results_slip_name_mismatch`, `higher_results_name_mismatch`, `birth_cert_not_genuine`, `guardianship_letter_not_genuine`, `offer_not_official`, `offer_name_mismatch` | no | no | no |
 
   Tiers. Every moved code keeps today's tier. All 17 visible codes are in `tests/test_ask_tiers.py` `APPROVED_SYSTEM`, all Important. The six hidden document codes are in `REVIEWER_ONLY_SYSTEM`: Important, but kept from holding by `CHECK2_HIDDEN_CODES`. The confirms are Important by kind. `test_ask_tiers` moves these rows into the check2 table (or a "moved" table). It checks `set(APPROVED_CHECK2) == set(DOC_SPECS)` and the totals 53/41/12, so the builder updates those counts in the same change. The tiers go to the owner at X0 and in Q14.
+  **Tiers test (round 3).** `test_ask_tiers.py:74-75` asserts `set(DOC_TIERS) == set(DOC_SPECS)`. X3d keeps the moved codes out of `DOC_SPECS`, or updates that test openly in the same change. Moved codes written as `source='check2'` that are not in `DOC_TIERS` still read Important through `weight_for` (`ask_tiers.py`), so no tier changes.
 - **(d) Re-open after deletion.** `after_document_deleted` (`resolution.py:252-282`) re-opens a resolved student-visible system ticket of the removed paper's doc type (gated by `auto_queries_allowed`; never a declined one, never an officer-resolved one). After the move it also re-opens the Check 2 twin of a moved code, under the same gates.
 - **(e) Held while the IC is busy.** While `ic_busy_questions` holds a moved identity code (`resolution.py` `without_busy` at line 168 and `held_open` at line 235; `ic_busy_questions.py` lines 34-64), the code is neither asked nor closed. Check 2 keeps that rule for the moved identity codes.
 
 **Acceptance (tests, both).**
-1. **Parity.** For every sync fixture, the set of (code, kind, doc_type, member, student_visible) asks after the move equals the set before. Only the source changes, from 'system' to 'check2', and the version stamp is added.
+1. **Parity.** For every sync fixture, the set of (code, kind, doc_type, member, student_visible) asks after the move equals the set before. Only the source changes, from 'system' to 'check2', and the version stamp is added. `query_raised_notified_at` is also equal after each sync, with the student-query flag on and off (notify parity, round 3 F-A).
 2. No new `source='system'` row is ever created (guard).
 3. An open legacy system item of a code blocks a Check 2 twin.
-4. A hidden confirm never reaches the student list or any student email.
+4. A hidden confirm never reaches the student list or any student email, and never clears `query_raised_notified_at`. Test example: a notified case raises a hidden moved code; `query_raised_notified_at` is unchanged.
 5. One parent IC ask per member (TD-1182).
 6. Every family-link combination raises its paper (TD-1191).
 7. `bank_details_missing` and the Vircle task are untouched.
-8. **Seven per-code cases, each run with two syncs in a row** (the second sync must change nothing), before and after the move, with the same result:
+8. **Seven per-code cases, each run with two syncs in a row** (the second sync must change nothing, including `query_raised_notified_at`, with the flag on and off), before and after the move, with the same result:
    - A resolved moved item whose gap fires again stays resolved (rule b).
    - A `CARD_ONLY` item raises no ask; an already open ask of that code stays open (rule a).
    - With `CHECK2_STUDENT_QUERIES_ENABLED` off and then on, the officer sees the same asks and the student sees exactly today's list (rule c and the X3a gate).
@@ -592,7 +595,7 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 
 **Build model.** Opus. **Review.** Adversarial, with a separate round for X3d2 (identity).
 **Owner phone check.** Yes, each: a case with a missing results slip and an offer letter (X3d1); a case with a mother earner and no birth certificate, and a parent IC missing (X3d2). The box shows them under the checker with the version chip.
-**Complexity.** Large each. **Risk.** A twin ask during the changeover (mitigated by acceptance 3). A notification email sent twice (the `bump_query_notify_on_new_item` path is in the parity test). Check 2's own gates (`queries live`, the programme's governed asks map in `check2_specs`) silently dropping a code the system used to raise: the parity test runs with the programme map on and off.
+**Complexity.** Large each. **Risk.** A twin ask during the changeover (mitigated by acceptance 3). A notification email sent twice, or a hidden moved code clearing `query_raised_notified_at` and so re-emailing a notified student (the `bump_query_notify_on_new_item` path is in the parity test; hidden codes stay out of `new_asks`; round 3 F-A). Check 2's own gates (`queries live`, the programme's governed asks map in `check2_specs`) silently dropping a code the system used to raise: the parity test runs with the programme map on and off.
 
 ### 6.10 Phase X3e: close the legacy path
 
@@ -646,6 +649,7 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 
 ### 6.13 Phase X6a: pension (TD-1188, TD-1198)
 
+**Owner ruling pc1** (`docs/decisions.md`, 16 Dec 2026, "A pension counts as income, like a payslip", TD-1079): a retired parent's pension statement is formal income, counted as a payslip is.
 **Goal.** A pension proof has its own doc type, slot, sample and reader entry. Retired parents on newer cases are asked, if the owner rules so.
 **Pre-condition.** Q5 and Q6 answered.
 **Scope (about 16 files).**
@@ -667,6 +671,7 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 1. A pension ask shows the pension sample, not the payslip sample.
 2. A pension upload goes to the pension slot.
 3. Income per person is unchanged for every existing fixture (or changes only as the owner ruled in Q6).
+4. A pension statement is counted exactly as a payslip is (ruling pc1): same income home, same formal-salary treatment, same chips (a parity test pairing a pension fixture with a payslip fixture).
 
 **Build model.** Opus. **Review.** Adversarial (eligibility). **Phone check.** Yes. **Complexity.** Medium-large.
 **Risk.** Changing income per person by accident. Mitigation: the income evidence home tests and a before/after snapshot over the income fixtures.
@@ -868,7 +873,7 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 **Goal.** Every interview-bound code with a closing ask makes Check 2 ask for that paper or answer first. Only what no paper can settle, or what the student declined or could not give, goes to the interview list, as a specific question.
 **Scope (about 16 files).**
 - `interview_bound.py`: the closing-ask column and the chain (at most two steps; section 3.9 table).
-- `check2_from_verdict.py` / `check2_specs.py`: closing asks are raised as `source='check2'` asks through the ledger and dedupe. Existing asks are reused where they exist (`declared_income_evidence_missing`, the results slip asks, the household size confirm); a new ask code only where none exists (F11), with its student title in all three languages (Guna's card words).
+- `check2_from_verdict.py` / `check2_specs.py`: closing asks are raised as `source='check2'` asks through the ledger and dedupe. Existing asks are reused ONLY while the code's own trigger is live (round 3, F-B; section 3.9, design 5); otherwise the closing ask is a new closing-ask code that opens and closes on the interview-bound code and is excluded from the verdict reconcile (so `declared_income_evidence_missing`, whose own trigger is `proof_wanted`, is not reused when that trigger is absent). A new ask code is also used where none exists (F11), with its student title in all three languages (Guna's card words).
 - The interview list shows a code as a question only when its chain is used up: declined, "do not have", or the paper did not settle it. The question names what is left and why.
 - **The phone-photo ask (owner D1a; round 2, S5).** Two new codes, added to `DOC_SPECS` and `APPROVED_CHECK2` (`check2_specs.py`; `test_ask_tiers` rows and counts move with them):
   - `ic_photo` (doc type `ic`) and `{m}_ic_photo` (doc type `parent_ic`, with the member tag; the same members as `_MEMBER_PROOF_CODE`).
@@ -878,7 +883,7 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
   - The genuineness anomaly, the verdict caveat (`verdict_ladder.py:190-215`), the band and the chip stay unchanged: the ask adds a paper and moves nothing by itself (D2a).
   - Only the fallback wording, shown when the IC is not the real card, follows Q13: the ask works with either answer, and the builder reads the owner's answer to Q13 at X0 and keys the one wording from it.
 - Bump `check2_asks`.
-- Tests: NEW `test_closing_asks.py` (the informal earner chain: STR first, then the support letter; a declined STR moves on; a declined support letter sends the code to the interview list; a case with a clean family STR gets no closing ask); the parity test (cases with no interview-bound code get the same asks); the U1a ask-card coverage test updated.
+- Tests: NEW `test_closing_asks.py` (the informal earner chain: STR first, then the support letter; a declined STR moves on; a declined support letter sends the code to the interview list; a case with a clean family STR gets no closing ask; **the closing ask survives two syncs in a row when its native trigger is absent**, so the system reconcile does not resolve it, round 3 F-B); the parity test (cases with no interview-bound code get the same asks); the U1a ask-card coverage test updated.
 
 **Acceptance.**
 1. A case with `income_declared_probable` and no STR on file gets the STR ask, never straight an interview line.
@@ -901,7 +906,7 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 - `upload_read.py`: one more door call, `asks_sync.sync_after_upload(app)`, just after `resolve_doc_items_for_upload` (line 389), so Check 2 sees the request that call has just closed and the fresh prediction. `sync_after_upload` never raises (the upload must never block). The file is at 597 of 600 lines, so the change is net zero lines (the builder frees one line in the same function, for example by joining the local imports near line 371 into one) or the file is split first, moves only, in its own commit.
 - The door closes a Check 2 closing ask when its code has left the live prediction's unresolved items, and raises the next ask in the chain.
 - Loop guards (section 3.9, design 5) pinned by tests: once per code per application (the Check 2 constraint is on (application, code); a per-member ask uses a member code, like `{m}_ic_for_str_*`); no re-ask after a decline; at most two steps; a re-sync with nothing new raises nothing.
-- **Resolved by an upload that did not settle the code (round 2, S3).** A closing ask that an upload resolved, where the code is still on the live prediction, is never re-opened: the code goes to the interview agenda. The door must not run the `check2_queries.py` re-open branch (343-353) for a closing ask. Cycle test: upload, resolve, sync again, and the ask stays closed and the code is marked for the interview.
+- **Resolved by an upload that did not settle the code (round 2, S3).** A closing ask that an upload resolved, where the code is still on the live prediction, is never re-opened: the code goes to the interview agenda. "Resolved by an upload" must tell `resolved_by='system'` (an auto-resolve by a sync) from a student upload; only a student upload counts (round 3, F-B). The door must not run the `check2_queries.py` re-open branch (343-353) for a closing ask. Cycle test: upload, resolve, sync again, and the ask stays closed and the code is marked for the interview. A second test: an item auto-resolved by the sync (`resolved_by='system'`) is not read as "answered by an upload".
 - Tests: NEW `test_upload_syncs_check2.py`; NEW `test_closing_ask_loop_guards.py` (with the cycle test above); the X3a parity test extended to the upload path.
 
 **Acceptance.**
@@ -1052,7 +1057,7 @@ Outside this plan: TD-1216 (the declaration issue date) goes with Gopal 2.0 G2b;
 | — | Narrative gloss cost today | none: `VERDICT_CASE_SUMMARY_ENABLED` off in production | `docs/deployment.md:517` |
 | F9 | Whether `card_notes.py` belongs to a model | CLOSED: it is in no `model_table.py` list, and no `verdict_engine` file imports it. X12a proves the rename display-only by test, or adds it to `verdict_engine` with a bump | Code read, 16 Dec 2026 (review S4) |
 | F10 | Whether any `income_open_reason.open_reasons` code ends in "confirm at interview" | ANSWERED: every `open_reasons` item is `CARD_ONLY` (lead ruling 2026-12-12); its fallback can be `income_unverified_needs_interview`. Left out of the interview-bound rows; a change needs a lead ruling (Q11) | Code read, 16 Dec 2026 (review S3) |
-| F11 | The ask code for "does the family hold an STR" (an existing STR doc request, or a new confirm) | OPEN | X11b builder |
+| F11 | The ask code for "does the family hold an STR" (an existing STR doc request, or a new confirm). Round 3 F-B: an existing code only while its own trigger is live, else a new closing-ask code | OPEN | X11b builder |
 | F12 | Whether `verdict_narrative.py` is pinned to a model or prompt version | OPEN | X11a builder |
 
 ## 10. Risks
@@ -1199,3 +1204,11 @@ Also at X0, the owner signs off:
   - Self-checks 2 and 3: every phase has a goal, scope, acceptance, build model and review type. Lead-owned files are named in section 2, Q9 and Q11; a general line at the top of section 6 now sends any needed change to a lead-owned file or a golden to the lead.
   - Self-check 4: the same line says every build phase starts only after v3.2.0.
   - New TD-1218: `send_due_query_emails.py:50` in the `--dry-run` branch writes asks. Recorded in section 12.
+- 16 Dec 2026, Review round 3 (NON-BLOCKING; folded in):
+  - F-A (should-fix): X3d rule (c) gains "Notify parity": hidden moved codes stay out of `new_asks` on create and re-open, so they never bump `query_raised_notified_at` (`check2_queries.py:311`, `:407-412` against `resolution.py:246-247`, `:280-281`); acceptance 1, 4 and 8 and the risk line carry the parity check, flag on and off.
+  - F-B (should-fix): a closing ask reuses an existing code only while that code's own trigger is live, else a new closing-ask code excluded from the verdict reconcile (section 3.9 design 5, X11b scope and test, F11); X11c tells `resolved_by='system'` from a student upload.
+  - Tiers: X3d keeps moved codes out of `DOC_SPECS` or updates `test_ask_tiers.py:74-75` openly; moved `source='check2'` codes outside `DOC_TIERS` still read Important via `weight_for`.
+  - N-1: X6a cites ruling pc1 (`docs/decisions.md`, TD-1079) and adds acceptance 4 (pension counted exactly as a payslip).
+  - N-2: 3.9 row 1 reads "declaration only" (a penghulu letter is itself an `income_support_doc`).
+  - Cite check (read-only): every cite named in the round 3 brief matched the code; no number changed.
+- **Adversarial review complete after 3 rounds; plan ready for owner yes, except the IC phone-photo part (X11b `ic_photo`, Q13), which waits for the owner's answer on accepting certified or clear IC photocopies and gets its own narrow review.**
