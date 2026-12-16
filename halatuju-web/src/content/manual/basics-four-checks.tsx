@@ -98,6 +98,17 @@ export const basicsFourChecks: ManualChapter = {
         The drawer shows the chips only: open the document and the <strong>Checks</strong> panel gives the reason
         under each amber or red chip, sets the name and IC No on the document beside the IC on file, and lists the amount or
         contribution, balance, months averaged, statement date and address with their field names.
+        <br /><br /><strong>A salary voucher</strong> is a small employer&rsquo;s payment voucher (for example
+        <em> Baucar Gaji</em> or <em>Payment Voucher</em>) that pays a wage in place of a payslip. It is read as
+        an <strong>informal slip</strong> when it names the person paid, a pay month, an amount and a wage paid
+        (not a bonus, arrears, overtime or commission on its own): its Type chip is amber, never green, and the
+        Checks panel says it is a payment voucher with no payslip layout, to be checked against the IC and the
+        amount. Like every informal document it counts only when it carries an issuing body and an approval (a
+        stamp or a signature); a government letterhead does not lift it out of that rule. A voucher for aid, a
+        claim, a loan, an advance or another payment that is not a wage is not a salary slip: its Type chip is
+        red. Name, IC No and Date are read as on a payslip. When a voucher has several pages, the newest one decides
+        the Date. A wage paid late (from the 16th of the next month) can be read as that next month, so check
+        the month by eye, and ask for a proper payslip if you doubt it.
         <br /><br /><strong>An STR page</strong> shows up to five chips: <strong>Type</strong>,
         <strong> Name</strong>, <strong>IC No</strong>, <strong>Status</strong> and <strong>Year</strong>.
         Name and IC No are checked against the family&rsquo;s IC cards and read like the slip&rsquo;s: green for

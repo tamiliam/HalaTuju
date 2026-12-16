@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 56 (2026-12-17, branch td/batch-56, not live)
+
+- docs: TD-996 closed. The Reviewer Guide (`basics-four-checks.tsx`) now describes salary vouchers (informal slip, amber Type chip, approval rule, red for aid or loan vouchers, month caveat). New `salaryVoucherGuide.test.ts` (3 tests). Words only; no screen logic, no API, no ms/ta (the Guide is English only).
+
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 
 - TD-1174 part (a), owner ruling "pc1" (16 Dec 2026): on an old case, the pension paper (payslip slot) of a retired or unable parent the stored ticks leave out now joins the after-submit household sum, read exactly as a payslip (over the line = Rule not met; unreadable = red; being read = pending), through the new `family_earners.pension_sum_roles`. No card, IC or Relationship ask of its own. New cases, unsubmitted, frozen and decided cases, and `derivation_off` unchanged; off the salary route a blank-tagged slip is never counted twice. Verdict engine 2026-12-16.3 to 2026-12-16.4 (main's 2026-12-16.3 is part 2.5's EPF average fit; TD-1174 took its own number at the merge).

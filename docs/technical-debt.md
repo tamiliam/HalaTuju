@@ -638,7 +638,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-993** - Mentoring needs Scholars View is enforced only in the editor - low
 - **TD-994** - Rows saved before TD-965 are not swept against the new role matrix - low
 - **TD-995** - A sponsor can cancel an offer that has not been checked for payment - low
-- **TD-996** - The Reviewer Guide does not describe salary vouchers - low
+- ~~**TD-996** - The Reviewer Guide does not describe salary vouchers - low~~ **Closed per the body (FIXED 2026-12-17, batch 56).**
 - **TD-997** - OCR-14: ten more university lanes have owner words but no page-1 reader - medium
 - **TD-1001** - OCR-14: the UTeM reader is built but locks no letter - medium
 - **TD-1002** - OCR-14: the USM reader is built but has no held-out letter - medium
@@ -11726,9 +11726,11 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-13.** `cancel_offer` in `sponsorship/offers.py` has no paid check. It refuses only once `offer_emailed_at` is set. Live check 2026-12-13: 65 offered, 0 with a blank `offer_emailed_at`, so nobody can be hit today. The contract work (C1) closes it after the audit.
 
-### [TD-996] The Reviewer Guide does not describe salary vouchers - low
+### [TD-996] The Reviewer Guide does not describe salary vouchers - low - FIXED (2026-12-17, batch 56)
 
 **Raised 2026-12-13.** The Reviewer Guide has no text on salary vouchers (request #88). It is promised for the audit.
+
+**Fixed 2026-12-17 (batch 56).** `basics-four-checks.tsx` has a "A salary voucher" paragraph after the salary slip paragraph: what reads as an informal slip, the amber Type chip, the approval rule, the red chip for aid / claim / loan vouchers, newest page decides the Date, and the late-paid-wage month caveat (matches `salary_doc` 1.6.0). `salaryVoucherGuide.test.ts` pins it (3 tests, fail without the paragraph). Guide text is English only. The FAQ has no voucher entry; not needed by this item.
 
 ### [TD-1073] In the applicant cockpit, a reviewer's unsaved ratings and reason are lost when the sign-in token refreshes - high - FIXED (2026-12-15)
 
