@@ -1,13 +1,13 @@
 # Guna 2.0: the roadmap
 
-**Status: APPROVED by the owner, 16 December 2026 (charter and questions 1 to 13; question 4 changed: no Guna cap of its own).** Build after v3.2.0 and after Gopal G1, scheduled by the HalaTuju lead. Three review rounds were done before approval (verdict each time: GO with fixes; all fixes are in, see the Review log). Nothing is built. No AI calls, test runs or database queries were made to write it (read-only code reading only).
+**Status: APPROVED by the owner, 16 December 2026 (charter and questions 1 to 13; question 4 changed: no Guna cap of its own).** Build after v3.2.0 and after Gopal G1a (U1a, U1c) or G1b (U1b onward), scheduled by the HalaTuju lead. Three review rounds were done before approval (verdict each time: GO with fixes; all fixes are in, see the Review log). Nothing is built. No AI calls, test runs or database queries were made to write it (read-only code reading only).
 Owner rulings it rests on: `docs/decisions.md`, 16 Dec 2026 ("Cikgu Guna gets its own job", D1 = a, D2 = a), and the Gopal 2.0 rulings of 15 and 16 Dec 2026 (fixed words only, Gopal question 1 = a).
 Sister plan: `docs/plans/2026-12-15-gopal-2-roadmap.md` (Gopal 2.0, approved 16 Dec 2026). This plan copies its card, pin and banned-word patterns and reuses its modules.
 Workflow followed: `Settings/_workflows/implementation-planning.md`.
 
 U0 is owner work on words; it has no code.
-**Build after v3.2.0 (about 21 Dec 2026) and after Gopal G1 (G1a and G1b merged).**
-Changed by the untangle roadmap (`docs/plans/2026-12-16-untangle-roadmap.md`, approved 16 Dec 2026, section 7): points marked "Untangle" below. Its proposal to change the line above to "U1a and U1c after Gopal G1a; U1b after G1b" (to match section 13 and U1a's own text) is left to the lead, because the line repeats the owner's approval wording ("after Gopal G1", `docs/decisions.md`). Until it changes, U1a and U1c start about one sprint later (untangle section 5).
+**Build after v3.2.0 (about 21 Dec 2026). U1a and U1c start after Gopal G1a; U1b starts after G1b (owner, 16 Dec 2026, reply "a", `docs/decisions.md`).**
+Changed by the untangle roadmap (`docs/plans/2026-12-16-untangle-roadmap.md`, approved 16 Dec 2026, section 7): points marked "Untangle" below. The start line above was changed on the owner's "a" (16 Dec 2026) to match section 13 and U1a's own text.
 
 ---
 

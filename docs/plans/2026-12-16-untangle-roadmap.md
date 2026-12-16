@@ -373,7 +373,7 @@ No question is needed on Gopal's re-scope: Decision 1 = A settles it. The earlie
 
 ## 7. Changes needed in other plans (not edited here)
 
-Applied to the three plans on 16 Dec 2026 (commit e8ef892c1). Not applied: the Guna status line change (it repeats the owner's approval wording "after Gopal G1"; left to the lead, with a note in the Guna plan).
+Applied to the three plans on 16 Dec 2026 (commit e8ef892c1). The Guna status line change was held for the owner and then applied on the owner's "a" (16 Dec 2026, `docs/decisions.md`).
 
 Gopal 2.0 (`docs/plans/2026-12-15-gopal-2-roadmap.md`):
 - Section 4, Builders row (line 76): replace "Gopal code never imports `doc_chips_identity.py` (or any chip module)" with "Gopal reads the shared problem list (`doc_problems`), never re-checks a paper".
