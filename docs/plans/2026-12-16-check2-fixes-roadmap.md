@@ -760,7 +760,7 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 - **TD-1190:** the informal-income clarify offers the optional support document.
 - **TD-1193:** an optional JKM/PERKESO letter or medical paper when a parent is unable to work.
 - **TD-1194:** a maintenance clarify (paid / unpaid / unknown) for `no_contact`.
-- **TD-1195:** a stated-vs-documented income clarify above an owner-set threshold, reading `income_engine/household.py`'s display-only reconciliation. That file is read, not changed. If the threshold must live in `income_engine`, bump `verdict_engine`.
+- **TD-1195:** a stated-vs-documented income clarify above the owner's threshold (owner, 17 Dec 2026, reply "a": the same line as `matches`, max(10% of the stated figure, RM300), read from `_INCOME_MATCH_TOL_FRAC` and `_INCOME_MATCH_TOL_MIN`, never copied; only when `documented_total` is confident; X0 counts the cases first), reading `income_engine/household.py`'s display-only reconciliation. That file is read, not changed. If the threshold must live in `income_engine`, bump `verdict_engine`.
 - **TD-1196:** OKU: a profile line only, or an OKU card ask (Q7).
 - **TD-1197:** rent and debt as reviewer facts only, if the owner wants them (Q10).
 Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question text for each new code (Guna's coverage test fails a code with no card); bump `check2_asks`. Tests: one test file per clarify, plus a guard that no new clarify answer is read by `income_shown`, the income gate or any verdict file.
