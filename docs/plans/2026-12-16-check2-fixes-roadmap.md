@@ -1,6 +1,6 @@
 # Check 2 fixes: one asker, one box, better interview questions (roadmap)
 
-**Status:** DRAFT, written 16 Dec 2026. Plan only: nothing is built before release v3.2.0 (about 21 Dec 2026; the freeze holds until then).
+**Status:** APPROVED 17 Dec 2026 (owner reply "all a": Q1 to Q8, Q10, Q12 and Q14 = (a); `docs/decisions.md`). Written 16 Dec 2026. Plan only: nothing is built before release v3.2.0 (about 21 Dec 2026; the freeze holds until then).
 **Owner rulings it obeys:** `docs/decisions.md`, 16 Dec 2026 (three bullets): the Check 2 design input (1) to (4), and the reply "1a 2a" (1a = a duplicate ask is WARNED, never blocked; 2a = TD entries plus one plan with an adversarial review).
 **Owner ruling added in round 2:** `docs/decisions.md`, 16 Dec 2026 (commit 46bb69f35): "Confirm it at interview shouldn't be a cop out. The AI prediction system gets its input from document chip system. Check 2 should interact with the AI prediction system for input, and perhaps even to provide feedback, if that would make them work in sync." Sections 3.9 to 3.11 and phases X11a to X12b answer it.
 **Source study:** the Check 2 study of 16 Dec 2026 (six months of submitted cases, counts only), recorded as TD-1180 to TD-1206 in `docs/technical-debt.md`. Round 2 adds the card-versus-interview study (last three months, live documents, counts only), recorded as TD-1210 to TD-1217.
@@ -1283,37 +1283,37 @@ Outside this plan: TD-1216 (the declaration issue date) goes with Gopal 2.0 G2b.
 
 At most two options each; the recommended option comes first.
 
-**Q1. Open system asks at the handover.**
+**Q1. Open system asks at the handover.** **ANSWERED 17 Dec 2026: (a).**
 (a) **Recommended.** Leave them to finish: no data change; Check 2 treats them as already asked; the old code is removed once none are open.
 (b) Migrate the open rows to Check 2 in one data step.
 *Why (a):* (b) edits live identity-path rows, and the two unique rules make a clash possible.
 
-**Q2. New gaps found at the interview or later (TD-1199).**
+**Q2. New gaps found at the interview or later (TD-1199).** **ANSWERED 17 Dec 2026: (a).**
 (a) **Recommended.** Show the reviewer a "new gap" line in the box, and the reviewer sends the ask.
 (b) Let Check 2 ask the student by itself for a safe list of document gaps until QC decides.
 *Why (a):* the reviewer is already in the case at that stage, and (a) never surprises a student mid-interview.
 
-**Q3. New document types (TD-1186).** If `reference_letter` or `bank_statement` are not yet known document types:
+**Q3. New document types (TD-1186).** **ANSWERED 17 Dec 2026: (a).** If `reference_letter` or `bank_statement` are not yet known document types:
 (a) **Recommended.** Add them later, each with its own reader entry and sample, as a separate item.
 (b) Let the reviewer ask for them as free text only, as today.
 
-**Q4. EPF when it adds nothing (TD-1189), and where the two optional lists disagree (X4).**
+**Q4. EPF when it adds nothing (TD-1189), and where the two optional lists disagree (X4).** **ANSWERED 17 Dec 2026: (a).**
 (a) **Recommended.** Stop asking EPF when the earner's income is already proven by a payslip or the family's own STR; keep it optional otherwise. Where the lists disagree, "optional" wins only if the gate does not need the paper.
 (b) Keep asking EPF from every earner, labelled optional.
 
-**Q5. Pension proof (TD-1188).**
+**Q5. Pension proof (TD-1188).** **ANSWERED 17 Dec 2026: (a).**
 (a) **Recommended.** Its own document type, slot and sample (X6a).
 (b) Keep the payslip slot, but show a pension sample and words.
 
-**Q6. Pension asks on cases after 10 Dec 2026 (TD-1198).** The lead reads the job-split decision first; if the cut-off was not meant to stop new cases:
+**Q6. Pension asks on cases after 10 Dec 2026 (TD-1198).** **ANSWERED 17 Dec 2026: (a).** The lead reads the job-split decision first; if the cut-off was not meant to stop new cases:
 (a) **Recommended.** Restore the pension ask for new cases, with a regression test.
 (b) Keep the cut-off; pension is left to the reviewer.
 
-**Q7. OKU (TD-1196).**
+**Q7. OKU (TD-1196).** **ANSWERED 17 Dec 2026: (a).**
 (a) **Recommended.** A profile line for the reviewer only; no new ask.
 (b) An optional OKU card ask.
 
-**Q8. "Couldn't save" (section 3.8).** If the X0 count shows real cases:
+**Q8. "Couldn't save" (section 3.8).** **ANSWERED 17 Dec 2026: (a).** If the X0 count shows real cases:
 (a) **Recommended.** Build the no-PII failed-upload log, kept 180 days, with a count in the box.
 (b) Fix the upload error messages only; no log.
 
@@ -1323,18 +1323,18 @@ At most two options each; the recommended option comes first.
 (a) **Recommended.** The lead does the goldens refresh after X7b, and amends the KEY doc only if the X3d builder finds a blocker that reads asks.
 (b) Let the phase's Opus builder do it, with the lead's review.
 
-**Q10. New clarifies (TD-1193, TD-1194, TD-1195, TD-1197).**
+**Q10. New clarifies (TD-1193, TD-1194, TD-1195, TD-1197).** **ANSWERED 17 Dec 2026: (a).**
 (a) **Recommended.** Approve three now as reviewer facts only: the sick parent's JKM/PERKESO/medical paper (optional), maintenance paid/unpaid/unknown, and the income gap clarify (the owner sets the threshold). Close TD-1197 (rent and debt) as "won't ask".
 (b) Approve them one at a time later.
 
-**Q12. Should every sync point also run Check 2? (X3a, X3d1; changes when students are emailed.)** Today the Check 2 half runs only at submit, the student list (when live), the email sweeps and two jobs. An upload, a document removal, a results re-file and a route switch run the system half only. Once codes move into Check 2 (X3d), those points must run both halves or the moved codes stop being raised and closed there.
+**Q12. Should every sync point also run Check 2? (X3a, X3d1; changes when students are emailed.)** **ANSWERED 17 Dec 2026: (a).** Today the Check 2 half runs only at submit, the student list (when live), the email sweeps and two jobs. An upload, a document removal, a results re-file and a route switch run the system half only. Once codes move into Check 2 (X3d), those points must run both halves or the moved codes stop being raised and closed there.
 (a) **Recommended.** From X3d1 the door runs both halves at every sync point. Emails keep today's rules: only when `CHECK2_STUDENT_QUERIES_ENABLED` is on, the family quiet rule, and the Completed stage only (`auto_queries_allowed`). Effect: a student can be told of a Check 2 ask sooner (at an upload, not at the next sweep), and a few asks that are never raised today (the case left Completed before any Check 2 point) will be raised.
 (b) Keep Check 2 at today's points only; the system-only points stay system-only until X11c. Moved codes are then raised and closed only at those points, so an upload no longer closes them at once.
 *Why (a):* the moved codes behave as they do today (raised and closed at every point), and the email rules do not change.
 
 **Q13. Fallen away (owner ruling 16 Dec 2026).** It asked for the wording shown when the IC is not the real card. The owner then ruled that a certified or clear copy is accepted when its name and number match the other papers (`docs/decisions.md:24`). An accepted copy shows no IC line, and a conflict copy shows X11a's conflict wording, which names the conflict. So no fallback wording is needed. The number is kept so later references stay right.
 
-**Q14. Tiers of the moved codes and of the IC photo ask (X3d1, X3d2, X11b; round 2; photo part reworked for the owner ruling of 16 Dec 2026).** Moved codes keep today's tiers (section 6.9, "Tiers"); the owner confirms them. The IC photo asks `ic_photo` and `{m}_ic_photo` are raised only for a conflict copy (X11b, X11d), so their tier covers only that case.
+**Q14. Tiers of the moved codes and of the IC photo ask (X3d1, X3d2, X11b; round 2; photo part reworked for the owner ruling of 16 Dec 2026).** **ANSWERED 17 Dec 2026: (a).** Moved codes keep today's tiers (section 6.9, "Tiers"); the owner confirms them. The IC photo asks `ic_photo` and `{m}_ic_photo` are raised only for a conflict copy (X11b, X11d), so their tier covers only that case.
 (a) **Recommended.** Same tiers as today: the 17 visible and the 6 hidden document codes stay Important (the hidden ones are kept from holding by `CHECK2_HIDDEN_CODES`); the confirms are Important by kind. The photo asks are Important, and exist only for a conflict copy: an accepted copy raises no ask, so it never holds a case or sends an email.
 (b) The owner sets the tiers row by row.
 *Why (a):* the move is a parity move; a tier change would change what holds a case or reaches an email. A conflict copy (a wrong number, signs of editing, a name or number that does not match) is a real identity doubt, so its photo ask is Important.

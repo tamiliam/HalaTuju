@@ -832,7 +832,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1194** - A parent with no contact is never asked whether maintenance is paid - medium-high
 - **TD-1195** - A gap between stated and documented income is reconciled for display only and never asked about - medium
 - **TD-1196** - The student's OKU status (api_student_profiles.disability) is never read in the scholarship app - low
-- **TD-1197** - Rent and debt are mentioned in free text but have no structured field - low
+- ~~**TD-1197**~~ **CLOSED 2026-12-17: owner "won't ask" (Check 2 plan Q10 = a)** - Rent and debt are mentioned in free text but have no structured field - low
 - **TD-1198** - Retired parents on cases submitted after 2026-12-10 may get no pension ask (possible regression; check first) - medium
 - **TD-1199** - A gap that appears at interviewing or later is never machine-asked - medium
 - **TD-1200** - Opening the reviewer cockpit (a GET) can create items - medium
@@ -12858,7 +12858,9 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C4. `api_student_profiles.disability` is never read in `apps/scholarship` (4 cases in the study). No ask, no profile fact. **Rails:** disability is sensitive and may bear on eligibility; owner ruling first. **Fix idea:** ask the owner whether OKU should prompt an OKU card ask or only a profile line. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`), phase X6b (owner question Q7). *(A - S)*
 
-### [TD-1197] Rent and debt are mentioned in free text but have no structured field - low
+### [TD-1197] Rent and debt are mentioned in free text but have no structured field - low ✅ CLOSED 2026-12-17
+
+**Status:** CLOSED 2026-12-17, won't ask. The owner answered Check 2 plan Q10 with (a) ("all a", `docs/decisions.md`): rent and debt get no structured field and no ask; they are not auditable income evidence. Rent stays an interview library topic (Housing) only.
 
 **Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C5. Rent (29 text mentions) and debt (20 or fewer) have no structured field. Lower priority: they are not auditable income evidence. **Fix idea:** only record them as reviewer facts if the owner wants; do not feed them into need. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`), phase X6b (owner question Q10). *(A - S)*
 
