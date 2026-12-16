@@ -2,8 +2,9 @@
 serves. FIGURES (the STR year, a CGPA) read through ``figure_text``: a number gives exactly what the same
 figure as text gives. IDENTITY text (a name, an IC or certificate number, an address, a status, an issuer,
 a kind) reads through ``stored_text``: a non-text value is NOT READ (the same answer as a blank), never
-``str(value)``, so an IC stored as a number (its leading zero lost) can never become a match.
-All names and numbers are invented."""
+``str(value)``, so an IC stored as a number (its leading zero lost) is never shown or name-checked as
+text. A birth certificate's IC numbers are the exception: they are SCORED raw, as the decision scores
+them (request #78: one scoring). All names and numbers are invented."""
 import datetime
 from types import SimpleNamespace
 from unittest import mock
@@ -198,6 +199,26 @@ class RelationshipDocTests(SimpleTestCase):
         n = self._bc(bc_number=1234567, bc_mother_name=8, bc_mother_nric=_IC_AS_NUMBER, **named)
         self.assertEqual((n['bc_number'], n['mother_name'], n['mother_nric']), ('', '', ''))
         self.assertEqual(n, self._bc(**named))
+
+    def test_a_numeric_mother_ic_scores_the_same_in_the_chip_and_the_decision(self):
+        """Request #78 (round 2 review): ONE scoring for the chip and the decision. The decision
+        (`relationships.link_numbers`) scores a numeric mother IC through `match_bands._digits`, so the
+        chip must pass the same raw value; only the DISPLAYED number is text-only."""
+        from apps.scholarship.income_engine.match_bands import chip_status
+        from apps.scholarship.income_engine.relationships import link_numbers, mother_link_rows
+        card = SimpleNamespace(vision_name='KAMALA DEVI A/P SUPPIAH', vision_nric='801231105678', vision_fields={})
+        f = {'bc_child_name': 'ANIS A/P RAMU', 'bc_child_nric': '050101101234', 'bc_father_name': 'RAMU',
+             'bc_mother_name': 'SITI BINTI AHMAD', 'bc_mother_nric': 801231105678}
+        app = _app(income_earner='mother')
+        with mock.patch.object(doc_checks, '_member_ic_doc', side_effect=lambda a, m: card if m == 'mother' else None), \
+                mock.patch.object(doc_checks, 'chain_verified_earner', return_value=False), \
+                mock.patch.object(doc_checks, 'student_name_for_link', return_value='ANIS A/P RAMU'):
+            chip = doc_checks.student_bc_check(_doc('birth_certificate', application=app, **f))
+        decision = mother_link_rows(f['bc_child_name'], f['bc_mother_name'], 'ANIS A/P RAMU', card.vision_name,
+                                    link_numbers(app, bc_fields=f, ic_nric=card.vision_nric))
+        self.assertEqual(chip['mother_status'], chip_status(decision['parent']))
+        self.assertEqual(chip['mother_status'], 'check_name')   # the same number, spelt differently
+        self.assertEqual(chip['mother_nric'], '')               # shown: a number is not read as text
 
     def test_a_certificate_with_only_non_text_values_is_unreadable_like_a_blank_one(self):
         n = self._bc(bc_child_name=1, bc_child_nric=_IC_AS_NUMBER, bc_father_name=2)

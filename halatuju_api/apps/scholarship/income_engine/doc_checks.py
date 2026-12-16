@@ -94,13 +94,14 @@ def student_bc_check(doc):
     f = _doc_fields(doc)
     student = getattr(getattr(app, 'profile', None), 'name', '') or ''
     student_nric = getattr(getattr(app, 'profile', None), 'nric', '') or ''
-    # TD-1285: a name or IC number stored as anything but text is not read (never str(): a lost leading 0)
+    # TD-1285: a name or IC number stored as anything but text is not SHOWN (never str(): a lost leading 0).
+    # The numbers are SCORED raw, exactly as the decision scores them (`link_numbers`; TD-1285 round 2).
     child_name, mother_name, mother_nric = (stored_text(f.get(k)) for k in ('bc_child_name', 'bc_mother_name',
                                                                             'bc_mother_nric'))
     mic = _member_ic_doc(app, 'mother')
     # Request #78: ONE scoring for the chips and the decision (`match_bands`), never two. The
     # link name first, the typed name second, exactly as the decision passes them (review round 2).
-    rows = mother_link(child_name, f.get('bc_child_nric', ''), mother_name, mother_nric,
+    rows = mother_link(child_name, f.get('bc_child_nric', ''), mother_name, f.get('bc_mother_nric', ''),
                        (student_name_for_link(app), student), student_nric,
                        getattr(mic, 'vision_name', '') if mic else '',
                        getattr(mic, 'vision_nric', '') if mic else '')
