@@ -187,8 +187,16 @@ class TestNothingToKeep(_Base):
     def test_a_failed_fetch_stores_nothing(self):
         doc = self.doc()
         with mock.patch(V + '_fetch_image_bytes', return_value=None), self.committed():
-            self.assertEqual(vision.ocr_document(doc), {'text': '', 'error': 'could not fetch image'})
+            self.assertEqual(vision.ocr_document(doc),
+                             {'text': '', 'error': 'could not fetch image', 'text_source': ''})
         self.assertIsNone(self.kept(doc))
+
+    def test_a_failed_fetch_returns_an_empty_text_source(self):
+        doc = self.doc()
+        with mock.patch(V + '_fetch_image_bytes', return_value=None), self.committed():
+            r = vision.ocr_document(doc)
+        self.assertIn('text_source', r)
+        self.assertEqual(r['text_source'], '')
 
     def test_a_blank_re_read_keeps_the_earlier_text(self):
         doc = self.doc()

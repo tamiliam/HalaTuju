@@ -810,6 +810,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1174** - Old cases still leave a held pension out of income per person, and a no-employer EPF reads a retiree's income as RM0 - medium
 - **TD-1175** - On the sweep path, a database error after count_try_once leaves the card counted with no note - low
 - **TD-1176** - test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - low
+- **TD-1177** - ocr_document_full returns without the text_source key when the file cannot be fetched - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12494,6 +12495,10 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 2026-12-16; not fixed.** `apps/scholarship/tests/test_interview_comms.py::StudentMessageTests::test_messages_in_schedule_payload` failed once in the full suite on 562b36349 with "Lists differ: ['second', 'first'] != ['first', 'second']", and passed when run alone. Likely cause, not confirmed: the two messages get the same timestamp, and the order has no tiebreak. The payload reads `application.interview_messages.order_by('-created_at')[:20][::-1]` (`apps/scholarship/serializers_admin/interviews.py:73`), and `InterviewMessage.Meta.ordering` is `['created_at']` only (`apps/scholarship/models/interviews.py:167`). **Fix idea:** add a tiebreak (for example id) to the order the schedule payload uses, or have the test set different times. *(A - S)*
 
+### [TD-1177] ocr_document_full returns without the text_source key when the file cannot be fetched - Low
+
+**Raised 2026-12-16; not fixed.** The fetch-failure return of `ocr_document_full` (`vision/ocr.py` around line 322) has no `text_source` key, while its other returns set it. Harmless today: no text means no pick. Pinned by `test_vision_clobber_guard.py` `test_fetch_failure_shape`. **Fix idea:** add `TEXT_SOURCE: ''` and update that test's expected dict. *(A - S)*
+
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
 ### [TD-1132] A stranger's newer payslip or EPF sent before the lock can outrank the family's own - low
@@ -12668,9 +12673,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (part 1.9 / TD-1044; note).** `higher_results.py` is at exactly 600 lines. Any growth must split it first. *(A - S)*
 
-### [TD-1169] ocr_document returns without the text_source key when the file cannot be fetched - low
+### [TD-1169] ocr_document returns without the text_source key when the file cannot be fetched - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** `ocr_document` returns without the `text_source` key when the file cannot be fetched, so the answer shape is uneven. Harmless today: no text means no pick. **Fix idea:** always return the key. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 27).** `halatuju_api/apps/scholarship/vision/ocr.py:239` the fetch-failure return of `ocr_document` now carries `TEXT_SOURCE: ''`, as the success return does. Nothing stores it on this path (`ocr_keep.keep` is not reached), and readers already treat a missing or empty source as unknown: `field_extraction.py:211-214` uses `.get(TEXT_SOURCE)` and line 504 writes `... or ''`; `slip_ic.slip_page_text` returns None for a PDF whose source is not `TEXT_LAYER`/`VISION_READ`. Test: `apps/scholarship/tests/test_ocr_keep.py` `test_a_failed_fetch_stores_nothing` now pins `{'text': '', 'error': 'could not fetch image', 'text_source': ''}`, and `test_a_failed_fetch_returns_an_empty_text_source` checks the key. Fails with the line removed (KeyError / dict mismatch); passes now. No version bump: no stored value, no result, no student or officer view changes. `ocr_document_full` has the same gap: TD-1177.
 
 ### [TD-1170] slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 
