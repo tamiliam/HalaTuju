@@ -863,6 +863,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1236** - The verdict fingerprint leaves out application fields the engines read - medium
 - **TD-1237** - card_notes and anomaly_engine decide what reviewers see but sit outside the model guard - low
 - **TD-1238** - Family and income facts kept as JSON lists inside the application and profile tables - medium
+- **TD-1239** - A student who passes QC is told nothing until a sponsor funds them - medium
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13029,6 +13030,12 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1238] Family and income facts kept as JSON lists inside the application and profile tables - medium
 
 **Raised 16 Dec 2026 (owner question on the kind of table mess; owner reply "a", `docs/decisions.md`; found, not fixed).** A code count found 89 `JSONField` columns: 19 on `ScholarshipApplication` (`scholarship/models/applications.py`) and about 14 on `StudentProfile` (`courses/models/student.py`). Many are frozen snapshots on purpose (for example `ai_verdict_snapshot`, `intake_snapshot`, `requirements_snapshot`). Others appear to hold live family and income facts as lists in one column (for example `income_working_members`, `income_declared`, `income_nonearning`, `other_family_members`, `guardians`), and some sit on both tables (`other_family_members`, `chosen_programme`, `pathways_considered`, `uncertainty_reasons`), which overlaps TD-1228 (H3). The count is from a grep of the model files; how each column is read was not checked. **Fix (owner ruling A):** a read-only check lists every JSON column with its readers and writers and marks each "snapshot, keep" or "live data, should be rows"; the list feeds untangle step H3a (`docs/plans/2026-12-16-untangle-roadmap.md`). No table change now; any move to rows is its own step with a migration and the owner's yes. **Rails:** family and income data are money and eligibility inputs: any change is an Opus build, an adversarial review and the owner's phone check. *(A - S for the list)*
+
+## Raised 17 Dec 2026 - the flow map findings (TD-1239)
+
+### [TD-1239] A student who passes QC is told nothing until a sponsor funds them - medium
+
+**Raised 17 Dec 2026 (flow map finding AB-F29, artifact "HalaTuju information flow"; owner reply "4b", `docs/decisions.md`; found, not fixed).** QC accept of a recommend verdict (`views_admin/verdict.py` 326-372) moves the case to recommended and publishes the profile to the pool, but sends no email. `services/decision_mail.py` (49-60) covers only declines and engine reveals. The student hears next only from the award email (`sponsorship/offers.py` 98-165), which exists only if a sponsor funds them, so a recommended student nobody funds hears nothing. **Fix (owner ruling b):** send a "you are now in the sponsor pool" email at QC accept of a recommend verdict, once per case, with its own sent stamp, covered by the `decision_mail` safety net (retry schedule, cockpit UNSENT / NO_ADDRESS banner). A reopen that unpublishes does not send it again; a later re-accept sends nothing new. The words must not promise funding or an amount, and the owner approves them in en, ms and ta (Tamil written by hand) before build. **Rails:** a student-facing email is a sprint, not a small change; build after v3.2.0; fresh reviewer; owner phone check with one test case before it goes live. *(A - M)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
