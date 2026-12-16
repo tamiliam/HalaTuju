@@ -1,6 +1,6 @@
 # Untangle roadmap: one place decides each case fact (16 Dec 2026)
 
-Status: DRAFT for lead and owner review. Docs only. Built after v3.2.0 (about 21 Dec), except F0 and F1a, which may be built on a branch now and merged after the release.
+Status: DRAFT for lead and owner review (round 1 fold in progress). Docs only. Nothing is built before v3.2.0 (about 21 Dec): every phase, F0 included, starts after the release, as the owner ruled ("A A", docs/decisions.md) and as the release freeze requires.
 
 Owner ruling (docs/decisions.md, 16 Dec 2026, reply "A A"):
 - Decision 1 = A. When Gopal and a chip disagree, the chip wins. One problem list per document; Gopal only puts it into words. This lifts the Gopal 2.0 rule "never import a chip module". Gopal's anti-cheating rules stay: he never says why a page looks wrong, and never shows scores or bands.
@@ -12,10 +12,13 @@ Owner ruling (docs/decisions.md, 16 Dec 2026, reply "A A"):
 - Gopal checks each paper in his own way. So Gopal and the card can disagree about the same paper. For example, an STR marked "unconfirmed" shows a green chip, but Gopal tells the student to fix it.
 - The browser re-decides about 10 things itself. 54 "drift" tests (about 22 of them about case facts) keep its hand copies in line with the server.
 - The plan: work out the facts once per request, then let every screen, Gopal, Guna and the interview list only read them.
-- 9 sprints (F0 to F4). The optional stored record (F5) would add about 2 more, and you decide on it later.
-- The first two sprints change nothing you can see. Tests prove the screens stay the same.
-- Sprints that touch identity, money or eligibility get an Opus build, a hostile review and your phone check.
-- It moves three Check 2 phases earlier and changes the scope of three Gopal phases. The exact changes are in section 7; those plans are not edited here.
+- Your table ruling ("one fact, one home") is part of this plan: programme rules (H1), referral source (H2), and personal and money details (H3).
+- 13 sprints are firm: 10 for the case facts (F0 to F4) and 3 for the tables (H1a, H2, H3a). Up to 2 more (H1b, H3b) only if H1a or H3a find data that must move, and only with your yes. The optional stored record (F5) would add about 2 more; you decide on it later.
+- Nothing starts before v3.2.0.
+- F0, Fs, F1a and F1b change nothing you can see. Tests prove the screens stay the same. F1b still gets one short phone check of the asks list, because opening a case can raise asks and email the student.
+- Sprints that touch identity, money or eligibility get an Opus build, a hostile review and your phone check. Any change to live data, and any dropped table, needs your separate yes.
+- Gopal's G1b now waits for F2a, so Guna from U1b onward starts about one sprint later (section 5).
+- It keeps the Check 2 order (X1, then X2, then X3a) and changes the scope of three Gopal phases. The exact changes are in section 7; those plans are not edited here.
 
 ## 1. Why
 
@@ -48,7 +51,7 @@ papers + answers
 
 - Lead-owned files are never builder edits. A builder writes the change it needs into its hand-back; the lead makes it. Lead-owned: `rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py`, `vocab_engine.py`, the goldens, and the Card Points KEY doc (`docs/card-points-system.html`).
 - The 600-line cap. Near the cap at HEAD: `upload_read.py` 597, `serializers/documents.py` 597, `verdict_income_salary.py` 590, `card_chips_income.py` 589 (the Check 2 plan says 598; 589 is today's count). Never add lines to these. Sprint Fs splits them first.
-- The F1 cache rule, copied from `document_snapshot.py` (TD-282): never open the cache around a write. Open it after the request's own writes, key it by application id, use an explicit scope (not middleware), and prove ON equals OFF byte for byte.
+- The F1 cache rule, from `document_snapshot.py` (TD-282) and widened from documents to every verdict input: never open a case-facts scope around a write to any verdict input (documents, the application, the profile, the cohort, the asks). Open it after the request's own writes; key each entry by (concrete model, pk), that is (ScholarshipApplication, pk); use an explicit scope (not middleware); clear the entry on every write to an input; every sync that writes builds fresh and never joins a scope; prove ON equals OFF byte for byte.
 - A pure-refactor phase must show the parity harness (F0) and the eval replay unchanged. Any difference found is a finding for the owner, never a silent fix.
 - Every phase: targeted tests while building, full suite once before the push, a fresh reviewer reads the diff, at most 3 review rounds.
 - Each build brief ends with: "Stop after your first compact. Commit your work. Send back a split plan."
@@ -61,24 +64,50 @@ Paths are under `halatuju_api/apps/scholarship/` unless they start with `halatuj
 
 - Goal: record what every decider says today, so later phases can prove "no change" or show exactly what changed.
 - Scope: a new test helper `tests/parity/case_facts_record.py` and test `tests/test_case_facts_parity.py`. Over the test fixtures, record: build_verdict output, card chips and points, Gopal codes (`help_verdict.verdict_for_document`, line 240), anomalies, the interview agenda, `consent_blockers`, both Income card scores, and the served keys of `detail_blocks` (household_check 120, income_shown 141, qc_floor_facts 203, shows_reporting_date_box 209, resolution_items 255, handoff 291, consent_blockers 298, required_doc_rows 331). A replay hook for the eval set is written into the hand-back for the lead (`eval/replay/settings.py` is lead-owned).
-- Acceptance: (1) the record is stable over two runs; (2) a deliberate one-line change in a chip rule makes the parity test fail and names the field; (3) it counts how often the two Income scores differ on fixtures and prints the cases; (4) no production file changes.
+- Verdict-input inventory (B2), written as a test-side table: every model and field the verdict and the other deciders read, and where each is written. Known on 16 Dec:
+  - `ApplicantDocument` (every field the readers use);
+  - `ScholarshipApplication`: `income_route`, `income_earner`, `income_working_members`, the pathway fields (autofilled from an offer), `profile_completed_at`, the family roster, and these fields that the decision-record fingerprint (`verdict_context.py` `DECLARED_FIELDS`, line 68) leaves out: `other_scholarships` (`income_engine/followups.py:36`), `siblings_in_school` and `siblings_in_tertiary` (`income_engine/gaps.py:202-203`, `income_engine/occupation.py:31, 39`), `father_occupation_other` and `mother_occupation_other` (`income_engine/informal.py:137, 140`), `pre_u_track` (`pathway_engine.py:329`), `pre_u_institution` (`pathway_engine.py:414`);
+  - `ResolutionItem` params: the student's `payslip_claim` answer (`income_engine/informal.py:105-120`) and `pension_claim` answer (`income_engine/pension.py:100-113`), plus item status (resolve, reopen);
+  - `StudentProfile` and `ScholarshipCohort`.
+  - Every bulk `.update()` on these models, because it sends no signal (for example the reopen at `resolution.py:277`).
+  - The fingerprint gap goes to the lead as a TD candidate (`verdict_context.py` is lead-owned).
+- Staleness baseline: record write-then-read sequences on one application object (today's `_cached_verdict` can outlive a write: `card_blocks.py` 128-136 says the gate may run again on the same object after an upload). Today's behaviour is the baseline. Any case where today serves a stale verdict is listed for the lead as a TD, never fixed silently inside F1.
+- Acceptance: (1) the record is stable over two runs; (2) a deliberate one-line change in a chip rule makes the parity test fail and names the field; (3) it counts how often the two Income scores differ on fixtures and prints the cases, with points, band and best earner for each (input to question 1); (4) no production file changes; (5) the input inventory names every field listed above.
+- After F0, for question 1: a lead helper counts the same difference on live data (read-only, no AI calls, owner yes first).
 - Complexity: low. Build: Sonnet. Review: Sonnet. Phone check: no.
 - Model guard: none. Outputs: none (test-only).
 
-### F1a. Case facts per request: the read paths
+### F1a. Case facts per request: the read paths (including the GET that writes)
 
-- Goal: build the verdict once per request on the admin and student GET screens.
-- Scope: new `case_facts.py` (a ContextVar keyed by application id, opened by `case_facts_scope(app)` beside the existing snapshot scopes, joined if already open). Replace the ad hoc `_cached_verdict` in `serializers_admin/detail_blocks.py` (54-62), `card_chips.py` `application_verdict` (384-393), `card_blocks.verdict_of` (128-136) and `views/consent.py:79`; read in `card_notes.py:370-373`. Move the GET readers: `card_blocks.py:135`, `card_chips.py:391`, `fact_bands.py:122`, `gap_engine.py:150`, `profile_engine.py:323`, `submission_review.py:53`, `verdict_narrative.py:175`, `views_admin/interviews.py:81`, `views_admin/verdict.py:284` (floor facts, read only). Scope openers: `views_admin/applications.py:53` and `:255`, `views_admin/interviews.py:231`, `views_admin/resolution.py:40` and `:95`.
-- Acceptance: (1) F0 parity identical; (2) eval replay identical; (3) an ON==OFF byte-identical test like `test_document_snapshot.py`; (4) the query budget in code-standards.json for the main GET falls or stays the same, never rises; (5) a test proves build_verdict runs once per GET; (6) a test proves the cache is gone after the scope closes.
+- Goal: build the verdict once per request on the admin and student GET screens, and never serve a verdict from before a write.
+- Scope:
+  - New `case_facts.py`: a ContextVar whose entries are keyed by (ScholarshipApplication, pk), opened by `case_facts_scope(app)` beside the existing snapshot scopes, joined if already open. `case_facts.verdict(app)` returns the entry or builds it.
+  - One rule for the three stores of `_cached_verdict`: `serializers_admin/detail_blocks.py` `_verdict` (54-62, stored at 61, reused at 282 and 313), `card_chips.py` `application_verdict` (384-393, stored at 392) and `views/consent.py:79` (a GET, inside `snapshot_unless_open` at 75) all become `case_facts.verdict(app)`. The on-object `_cached_verdict` attribute is removed. Its readers `card_blocks.verdict_of` (127-136) and `card_notes.py` 370-373 read `case_facts.verdict(app)`.
+  - Cleared by every write to a verdict input (F0 inventory): `post_save` and `post_delete` on `ApplicantDocument`, `ScholarshipApplication`, `StudentProfile`, `ScholarshipCohort` and `ResolutionItem` clear the entry for the application concerned (a profile or cohort write clears every open entry). A bulk `.update()` sends no signal, so it clears explicitly (the reopen at `resolution.py:277`; any other the inventory finds).
+  - A test-time guard on the same signals fails any test in which a write runs while a scope is open for that application. In production the clear makes a missed path serve fresh, not stale.
+  - Syncs always build fresh: `sync_resolution_items` (`resolution.py:175`, which reaches `build_verdict` at 154 through `_ticketable_unresolved` at 149, called at 205), `after_document_deleted` (252), `check2_queries.sync_check2_queries` and `check2_confirms.py` 141-142 call `build_verdict` directly and never read or join a scope.
+  - The GET that writes: `views_admin/applications.py:255` opens `document_snapshot` around `_detail_payload`, and its comment (247-253) says this GET is NOT read-only. `detail_blocks.get_resolution_items` (255) runs `sync_resolution_items` and `sync_check2_queries` at 263-264, which create and resolve asks and can email the student. F1a moves those two calls out of `get_resolution_items` into `_detail_payload` (`applications.py:53`), before the case-facts scope opens. Check 2 X3a later removes them from the GET.
+  - Scope openers, each opened only after the request's own writes: `views_admin/applications.py:53` and `:255`; `views_admin/resolution.py:40` and `:95` (POSTs: the write runs first, then `_detail_payload`); `views_admin/interviews.py:231` (submit POST); `views/consent.py:75` (GET).
+  - Move the GET readers: `card_blocks.py:135`, `card_chips.py:391`, `fact_bands.py:122`, `gap_engine.py:150`, `profile_engine.py:323`, `submission_review.py:53`, `verdict_narrative.py:175`, `views_admin/interviews.py:81`, `views_admin/verdict.py:284` (floor facts, read only).
+- Acceptance: (1) F0 parity identical; (2) eval replay identical; (3) an ON==OFF byte-identical test like `test_document_snapshot.py`, comparing the first open as well as a warmed one; (4) the query budget in code-standards.json for the main GET falls or stays the same, never rises; (5) a counter test proves `build_verdict` runs once per GET, plus one fresh build per sync that writes; (6) a test proves the cache is gone after the scope closes; (7) for each input model, a test proves a write inside an open scope fails the guard, and a write outside a scope clears the entry so the next read rebuilds; (8) a test proves the two syncs run before the scope opens on the cockpit GET.
 - Complexity: medium. Build: Opus (every eligibility screen reads it). Review: adversarial. Phone check: no (no output change).
 - Model guard: `card_chips.py` and `document_snapshot.py` are in the `verdict_engine` files, so their digests change. Follow the guard's rule for a no-output change (open fact 1). Outputs: none (pure refactor).
 
 ### F1b. Case facts per request: the paths near writes
 
 - Goal: the same, on the paths that write and then read, without ever serving a stale verdict.
-- Scope: `views/consent.py` (GET line 84, POST line 122 after its save), `services/consent_blockers.py` (50, 152), `services/income_gate.py` (101, 117), `services/document_gate.py` (57, 73: the `_HELD` memo folds into case facts), `upload_read.py` (judge, then `sync_resolution_items` at 371-372, which calls `build_verdict` at `resolution.py:154`), `views_admin/verdict.py:148` (freeze), `services/pre_interview.py:99`, `check2_confirms.py:142`, `recent_letter.py:234`, `serializers_admin/required_docs.py:201`, `card_chips_income.py` (167, 577), `verdict_income_salary.py:549`. Scripts (`band_shift_report.py`, `family_earners_dry_run.py`, eval dry runs) stay as they are or open a scope per application.
-- Acceptance: (1) F0 parity and replay identical; (2) for each write path, a test uploads or saves in the same request and proves the next read sees the new paper; (3) a test proves no scope is open while a write runs (mirror the snapshot's "no write path may open a snapshot" test); (4) `upload_read.py` does not grow (it is at 597: move code out first, or wait for Fs).
-- Complexity: high. Build: Opus. Review: adversarial. Phone check: no (no output change).
+- Needs: F1a (the scope, the clear and the guard) and Fs (room in `upload_read.py`, `card_chips_income.py`, `verdict_income_salary.py`).
+- Write chains (each write runs with no scope open; each sync after it builds fresh; the next read sees the new state):
+  - Consent POST, `views/consent.py`: `_consent_gate` at 122 is a read BEFORE any save (a scope may open for it and must close before the save); `record_consent` at 175; `reconcile_income_route(app, by='auto_consent')` at 188, which goes to `services/assignment.py:569` `reconcile_income_route`, then `income_route_follow.align_route_to_documents` (58), then `assignment.switch_income_route` (534; saves the route at 558; `sync_resolution_items` at 564-565).
+  - Student self-serve route switch: `views/applications.py:224` calls `switch_income_route` (same save and sync).
+  - Route follow: `income_route_follow.follow_documents` (161) and `align_route_to_documents` (58) call `switch_income_route` at 68 and 82.
+  - Upload, `upload_read.py`: `sync_resolution_items` at 371-372, `follow_documents` at 373-374, `autofill_pathway_from_offer` at 379-382 (`services/offer_sync.py:185`, a pathway write), `follow_documents` again at 506 and 519.
+  - Delete, `views/documents.py` 385-388: `after_document_deleted` (`resolution.py:252`, which reopens asks and syncs) then `follow_documents`.
+  - Asks: the bulk reopen `.update()` at `resolution.py:277` (explicit clear); the student's resolve of a `payslip_claim` or `pension_claim` ask (`views/resolution.py`); the officer's resolve, reopen and "Ask again" (`views_admin/resolution.py` 40, 95, 150-164).
+- Readers near writes, moved to `case_facts.verdict(app)`: `services/consent_blockers.py` (50, 152), `services/income_gate.py` (101, 117), `services/document_gate.py` (57, 73: the `_HELD` memo folds into case facts), `views_admin/verdict.py:148` (freeze), `services/pre_interview.py:99`, `recent_letter.py:234`, `serializers_admin/required_docs.py:201`, `card_chips_income.py` (167, 577), `verdict_income_salary.py:549`. `check2_confirms.py:142` stays a fresh build (it runs inside a sync).
+- Scripts (`management/commands/band_shift_report.py`, `management/commands/family_earners_dry_run.py`, `management/commands/realign_income_routes.py`, eval dry runs) stay as they are or open a scope per application.
+- Acceptance: (1) F0 parity and replay identical; (2) one write-then-read test per write kind, each proving that the next read and the next sync in the same request see the new state: consent with an automatic route switch; the student's route switch; upload with route follow; pathway autofill from an offer; the student's resolve of `payslip_claim` and of `pension_claim`; the officer's resolve and reopen; document delete; a new document; (3) a test proves no scope is open while any write runs (mirror the snapshot's "no write path may open a snapshot" test); (4) `upload_read.py` does not grow (it is at 597: Fs makes room first).
+- Complexity: high. Build: Opus. Review: adversarial, by a fresh Opus reviewer. Phone check: light. After deploy, the owner opens one test case and checks that its asks list (the student's Action Centre and the cockpit box) is the same as before, since these paths raise asks and send emails.
 - Model guard: as F1a. Outputs: none.
 
 ### Fs. Line-cap splits (move only)
@@ -100,8 +129,8 @@ Paths are under `halatuju_api/apps/scholarship/` unless they start with `halatuj
 ### F2b. One problem list per document: income, utility, payslip, STR
 
 - Goal: one STR state table and one answer per income paper, read by chips, the verdict, the gate and Gopal.
-- Scope: `income_engine/str_route.py` (state tuples 52-62) becomes the one table; the word tables in `doc_chips_income.py` (172-175) derive from it; settle 'unconfirmed' (Status chip says verified, Year chip says partial, Gopal says fix it) and 'future' (Year chip says not; `income_engine/evidence.py:121` counts it as breached). `doc_problems` gains income, utility (`doc_chips.py`), payslip (`doc_chips_income.py` 50-70) and STR. `help_verdict.py` `_help_income_proof` (142-163) and `_help_utility_bill` (166-175) become readers. If the owner says yes (question 1), one Income card answer: the gate's set-aside rule moves into case facts and both the verdict and `services/income_gate.py` read it. Lead: KEY doc, goldens, `rulings.py` if a ruling changes.
-- Acceptance: (1) each STR state has one row stating Status chip, Year chip, evidence breach and Gopal ask, with a test per state; (2) D06, D07 and the 'unconfirmed' and 'future' cases each have a test; (3) F0 shows every changed band and chip, listed for the owner before merge; (4) if question 1 is yes, a test proves the verdict and the gate give the same Income score.
+- Scope: `income_engine/str_route.py` (state tuples 52-62) becomes the one table; the word tables in `doc_chips_income.py` (172-175) derive from it; settle 'unconfirmed' (Status chip says verified, Year chip says partial, Gopal says fix it) and 'future' (Year chip says not; `income_engine/evidence.py:121` counts it as breached). `doc_problems` gains income, utility (`doc_chips.py`), payslip (`doc_chips_income.py` 50-70) and STR. `help_verdict.py` `_help_income_proof` (142-163) and `_help_utility_bill` (166-175) become readers. If the owner picks A in question 1, one Income card answer is built once in case facts with the chips' narrower "still reading" rule (only the Name and IC No rows of a family IC wait; the Type chip and the link row still count), and both the verdict and `services/income_gate.py` read it. If B, each difference is written down and pinned by a test. The verdict never takes the gate's whole-entry set-aside (it would drop a suspect parent IC's Type chip). Needs F2a, F1b and Fs. Lead: KEY doc, goldens, `rulings.py` if a ruling changes.
+- Acceptance: (1) each STR state has one row stating Status chip, Year chip, evidence breach and Gopal ask, with a test per state; (2) D06, D07 and the 'unconfirmed' and 'future' cases each have a test; (3) F0 shows every changed band and chip, listed for the owner before merge; (4) if question 1 is A, a test proves the verdict and the gate give the same Income score, and a test proves a suspect family IC's Type chip still counts while its read is held up; if B, one test per listed difference.
 - Complexity: high. Build: Opus. Review: adversarial. Phone check: yes.
 - Model guard: `verdict_engine` bump if any chip or band changes; `services/income_gate.py` joins the `verdict_engine` files if it reads case facts; `doc_problems` bump. Outputs: change (money).
 
@@ -129,6 +158,48 @@ Paths are under `halatuju_api/apps/scholarship/` unless they start with `halatuj
 - Complexity: medium. Build: Opus (identity). Review: adversarial. Phone check: yes.
 - Model guard: add `anomaly_engine` to MODELS. Outputs: change (wording).
 
+### H. One fact, one home (owner ruling "A on table findings", docs/decisions.md, 16 Dec)
+
+Source: `docs/audits/2026-12-16-db-tables-report.md`, findings H1 to H3; `docs/technical-debt.md` TD-1226, TD-1227, TD-1228. Model paths under `halatuju_api/apps/`. A live data move, a migration that changes live data, or a table drop is never done without the owner's separate yes; a drop cannot be undone.
+
+#### H1a. Programme owner and rules: one reader (TD-1226)
+
+- Goal: one place answers "who owns this programme and what are its rules"; every reader asks that place.
+- Scope: list every programme-level field held on both `ScholarshipCohort` (`scholarship/models/programmes.py:185`; its note at :192 says it "historically did TWO jobs") and `Programme` (`programmes.py:10`), with its readers and writers, and tenant ownership (`courses/models/organisations.py:55` points at `ScholarshipCohort.owning_organisation`). Add one reader seam that returns the owner and the rules for an application and names which model is the truth today. Move every reader onto it. No data moves.
+- Acceptance: (1) a test lists every such field and fails when one is read directly, not through the seam; (2) F0 parity identical; (3) a read-only helper count (owner yes, no AI calls) of live programmes where the two homes disagree, listed for the owner, never fixed silently.
+- Needs: F1b (the eligibility readers it moves read case-facts inputs).
+- Complexity: medium. Build: Opus (eligibility). Review: adversarial. Phone check: yes (one programme's apply form and a case's eligibility screen read the same as before).
+- Migrations: none. Deploy: one.
+
+#### H1b (conditional). Programme owner and rules: move the data
+
+- Only if H1a finds fields that must move to one table. Scope: a migration and a live data move, owner yes first; dropping the old columns is a further owner yes.
+- Acceptance: F0 parity identical; a before and after count of moved rows, listed for the owner.
+- Complexity: medium. Build: Opus. Review: adversarial. Phone check: yes. Migrations: yes. Deploy: one.
+
+#### H2. Referral source: document the homes, drop the backups (TD-1227)
+
+- Goal: each referral fact has one documented home.
+- Facts (16 Dec): the old `PartnerOrganisation.programme` column is already dropped (`courses/migrations/0080_drop_partner_organisation_programme.py`). The homes left hold different facts, not copies: `ReferralSource` and `ProgrammeReferralSource` (the sources and their programme links); `StudentProfile.referral_source` (first touch) and `StudentProfile.referred_by_org`; `ScholarshipApplication.referral_code` and its source link (per application).
+- Scope: document the three facts and their homes in the schema docs; a helper confirms read-only that the 0080 column is gone on live; then one change drops the 5 backup tables (`referral_link_backup_20261009`, `partner_org_programme_backup_td379`, `referral_chip_backup_20261019`, `student_profile_source_backup_sources_d`, `partner_org_show_in_apply_backup_sources_d`), only after v3.2.0 and only with the owner's separate yes.
+- Acceptance: (1) the schema docs name each referral fact and its one home; (2) a read-only helper count shows each backup's row count before the drop, listed for the owner with the drop request; (3) `makemigrations --check` clean.
+- Complexity: low. Build: Sonnet. Review: Sonnet. Phone check: no (attribution only, no money or eligibility). Migrations: the drop only. Deploy: one.
+
+#### H3a. Personal and money details: the list and one reader each (TD-1228)
+
+- Goal: for each personal or money detail held on both the student profile (`api_student_profiles`) and the application (`scholarship_applications`), one side is named the truth and readers read it through one reader.
+- Scope: list the duplicated fields (`courses/models/student.py:91` calls the profile "canonical source for the B40 Assistance Programme"; the application copies at submit). For each, name the truth (for example the profile before submit, the application after) and add one reader. Move the verdict-input readers (F0 inventory) onto it. No data moves.
+- Acceptance: (1) a table in the schema docs: field, both homes, the truth, the reader; (2) a test fails when a listed field is read directly; (3) F0 parity identical; (4) a read-only helper count (owner yes, counts only, no personal data copied out) of live rows where the two homes disagree, listed for the owner.
+- Needs: F1b and F2b (it moves readers of verdict inputs).
+- Complexity: high. Build: Opus (identity, money). Review: adversarial. Phone check: yes (one test case's profile, apply form and cockpit show the same details as before).
+- Migrations: none. Deploy: one.
+
+#### H3b (conditional). Personal and money details: fix the data
+
+- Only if H3a finds live rows that disagree or a field that must move. Scope: a migration and a data fix, owner yes before any live data changes.
+- Acceptance: F0 parity identical; before and after counts listed for the owner.
+- Complexity: high. Build: Opus. Review: adversarial. Phone check: yes. Migrations: yes. Deploy: one.
+
 ### F5 (optional, later). Stored case-facts record
 
 - Goal: a stored, versioned record per application, written on upload or answer; screens read it.
@@ -136,32 +207,82 @@ Paths are under `halatuju_api/apps/scholarship/` unless they start with `halatuj
 
 ## 4. Sprint count and why
 
-9 sprints: F0, F1a, F1b, Fs, F2a, F2b, F3a, F3b, F4. The investigation guessed about 7. It grew because:
-- F1 is split by risk. Read paths (F1a) are safe. Paths near writes (F1b) can serve a stale verdict, so they get their own sprint and review.
-- Fs is a separate move-only sprint, so the four near-cap files have room before F2a and F2b change logic in them. Mixing moves with logic would hide real changes in the diff.
-- Each sprint stays well under 40 files: F1a and F1b about 18 each, F2a and F2b about 15-20, F3a and F3b about 25.
+13 sprints are firm:
+- case facts (10): F0, F1a, F1b, Fs, F2a, F2b, F3a, F3b, F3c, F4;
+- one fact, one home (3): H1a, H2, H3a.
+
+Up to 2 more are conditional: H1b and H3b, only if H1a or H3a find data that must move, and each only with the owner's yes. F5 (optional, about 2 sprints) is not counted.
+
+The first count was 9 (the investigation guessed about 7). It grew because:
+- F1 is split by risk. F1a covers the read paths and the cockpit GET that writes. F1b covers the write chains (consent, route switch and follow, upload, pathway autofill, asks, delete), each with its own test. A stale verdict there would be saved as asks and emailed, so it gets its own sprint and an Opus reviewer.
+- Fs is a separate move-only sprint, so the four near-cap files have room before F1b, F2b and Check 2 X12a change logic in them. Mixing moves with logic would hide real changes in the diff.
+- F3 is split three ways (F3a server keys, F3b web cockpit, F3c web income notes, Action Centre and parent name), so each sprint stays on one stack and under the file cap. (Section 3 still shows the old two-way F3 text; the round 1 fold part 2 rewrites it.)
+- The owner's table ruling (16 Dec) adds H1a, H2 and H3a, and the conditional H1b and H3b.
+- Each sprint stays well under 40 files: F1a and F1b about 18 to 22 each, F2a and F2b about 15 to 20, each F3 part about 12 to 15, H phases about 5 to 15.
+
+Rails: Opus build with an adversarial review for F1a, F1b, F2a, F2b, F3a, F3b, F3c, F4, H1a and H3a (and H1b, H3b); Sonnet for F0, Fs and H2. Owner phone check for F2a, F2b, F3a, F3b, F3c, F4, H1a and H3a (and H1b, H3b), plus the light asks-list check after F1b.
 
 ## 5. Combined build order
 
-1. Now, on branches (merge after v3.2.0): F0, F1a. Check 2 X0/X7a and Guna U1a as already planned.
-2. After v3.2.0: F1b and Fs, beside Check 2 X1, X3a, X11a, X4, Gopal G0/G1a and Guna U1b/U1c.
-3. F2a with Check 2 X11d, then Gopal's re-scoped G1b.
-4. F2b, then Gopal's re-scoped G2a and G2b.
-5. F3a, F3b and F4, with the rest of Check 2 (X3b to X3d2, X11b/c, X5, X6) and Guna U2 to U4. Guna U4a builds on F1 and X3a.
-6. Decide on F5 once F1 to F4 are live and parity holds.
+Nothing starts before v3.2.0. At most 2 builders at once (lane A and lane B). Two phases that edit the same file never run side by side; the `messages/{en,ms,ta}.json` files are the one exception, rebased as the Check 2 plan (section 8) already allows. Guna's prerequisites (U1a after G1a, U1b after G1b) and Check 2's chain (X1, then X2a and X2b, then X3a) are kept.
 
-At most 2 builders at once. F1b and Check 2 X3a both touch `detail_blocks.py` and `upload_read.py`: run them one after the other, not side by side.
+| Step | Lane A | Lane B | No builder (owner, lead, helper) |
+|---|---|---|---|
+| 1 | Gopal G1a | F0, then Check 2 X7a | Check 2 X0, Gopal G0, Guna U0 |
+| 2 | F2a | Guna U1a | |
+| 3 | Gopal G1b | Fs | |
+| 4 | Guna U1b, then U1c | Check 2 X1, then X12a, then X12b | lead answers Check 2 Q11 before X12a |
+| 5 | F1a | Check 2 X2a, then X2b | |
+| 6 | F1b | Check 2 X11a, then H2 | owner yes before the H2 drop; F0 live count for question 1 |
+| 7 | F2b | Check 2 X3a, X3b, X3c, X3d1, X3d2 (one at a time) | owner answers question 1 before F2b starts |
+| 8 | Gopal G2a, then G2b | Check 2 X11d (in the TD-1162 lane), then X11b, X11c | |
+| 9 | F3a | H1a | |
+| 10 | F3b | H3a | |
+| 11 | F3c | (Check 2 continues: X5, X6a to X6c) | |
+| 12 | F4 | (Check 2 X4, after F3c) | H1b and H3b only if needed, each with owner yes |
+
+Then: decide on F5 once F1 to F4 are live and parity holds. Free lane slots from step 7 on take the rest of Guna (U2; U3 after Gopal G3; U4a after X3a; U4b after X2a; U5), Gopal G3 to G5, and Check 2 X7b, X8, X9a to X9c, X10 and X3e, each in its own plan's order and never beside a phase that shares a file below.
+
+Dependencies and the files that keep phases apart:
+
+| Phase | Needs | Files it edits that another phase also edits |
+|---|---|---|
+| F0 | v3.2.0 | none (tests only) |
+| F2a | F0 | `help_verdict.py` (also G1b, G2a, G2b) |
+| G1b | G1a, F2a | `help_verdict.py` |
+| Fs | F0 | `upload_read.py`, `serializers/documents.py`, `card_chips_income.py`, `verdict_income_salary.py` |
+| U1b | G1b | `gap_engine.py`, `profile_inputs.py` (also F1a, X7b) |
+| X1 | v3.2.0 | `detail_blocks.py`, `views_admin/resolution.py` |
+| X12a, X12b | Fs; lead answer to Check 2 Q11 | `card_notes.py`, `card_chips_income.py`, `doc_chips_income.py`, `incomeNoteRows.ts` |
+| F1a | F0, X1, U1b, X12a | `detail_blocks.py`, `gap_engine.py`, `card_notes.py`, `card_chips.py`, `views_admin/interviews.py` |
+| X2a, X2b | X1 | `OutstandingPanel.tsx`, `ActionCard.tsx`, `actionCentre.ts` |
+| F1b | F1a, Fs | `upload_read.py`, `card_chips_income.py`, `verdict_income_salary.py`, `resolution.py`, consent and gate services |
+| X11a | F1a (shares `detail_blocks.py` and `views_admin/interviews.py`) | `detail_blocks.py`, `views_admin/interviews.py`, `cockpitVerdict.ts` |
+| H2 | v3.2.0; owner yes for the drop | none shared |
+| F2b | F2a, F1b, Fs; owner answer to question 1 | `help_verdict.py`, `doc_chips_income.py`, `str_route.py`, `services/income_gate.py` |
+| X3a to X3d2 | X2a, X2b, F1b | `detail_blocks.py`, `upload_read.py`, `views/resolution.py`, `resolution.py` |
+| G2a, G2b | F2b; G2b also X12a, X12b | `help_verdict.py`, `incomeNoteRows.ts` |
+| X11d | F2a, Fs, TD-1162 | `serializers/documents.py`, `doc_problems.py` |
+| F3a | F1b, X1, X11a, X3a | `detail_blocks.py`, `award.py` |
+| H1a | F1b | programme models and their readers |
+| F3b | F3a | `cockpitVerdict.ts`, `cockpitStages.ts`, `cockpitTrail.ts`, `deriveCockpit.ts` |
+| H3a | F1b, F2b | profile and application readers |
+| F3c | F3b, X2a, X2b, X3c, G2b | `incomeNoteRows.ts`, `actionCentre.ts`, `OutstandingPanel.tsx`, `fieldVerification.ts` |
+| F4 | X11a, F2a, X11d | `anomaly_engine.py`, `doc_problems.py` |
+| X4 | Check 2 order; F3c merged | `detail_blocks.py`, `actionCentre.ts` |
+
+What it costs Guna, in plain words: in Gopal's own plan G1b follows G1a straight away. Here G1b waits for F2a, so it starts about one sprint later. Guna U1b needs G1b, so U1b and everything after it (U2 to U5) start about one sprint later. U1a and U1c do not move (they need only G1a). U4a now builds on F1 and Check 2 X3a (section 7); if X3a is not done when U4a would start, U4a slips about one more sprint. U3 already waits for Gopal G3. Note: Guna's status line says "after Gopal G1 (G1a and G1b merged)", while its section 13 lets U1a need only G1a. This order follows section 13; if the lead keeps the status line, U1a and U1c also start about one sprint later.
 
 ## 6. Owner questions
 
-1. Should the Income card have one answer for the verdict and the gate?
-   - A (recommended): yes. Case facts hold one Income answer that already sets aside unfinished family IC reads. F0 first counts how often the two differ today, and you see the list before F2b merges.
-   - B: keep two answers, write down why, and add a test that names the difference.
-2. May Check 2 X3a, X11a and X4 move earlier, to right after v3.2.0?
-   - A (recommended): yes, so the asks door and the interview list land on the shared facts.
-   - B: keep the Check 2 order; F3a and F3b wait for those phases.
+1. Should the Income card have one answer for the verdict and the gate? Asked only after F0 has counted, on the test fixtures, how often the two answers differ, and a lead helper has counted the same on live data (read-only, no AI calls, your yes first). You see how many cases differ, and by how many points, band steps and which earner, before you choose.
+   Today the consent and document gate (`services/income_gate.py` 33-62) sets aside a family member's whole IC entry while our read of it is unfinished, including the Type chip (the genuineness check) and the link row. The verdict (`verdict_income_salary.py` 432-439) sets nothing aside; the chips grey only the Name and IC No rows while reading (`doc_chips_identity.py` 190-199). So the two can give different points, band and best earner.
+   - A (recommended): one Income answer, built once in case facts, using the chips' narrower "still reading" rule: only the Name and IC No rows wait; the Type chip and the link row still count. Risk: while our read of a family IC is held up, the gate now scores that IC's Type and link rows, so a family's gate score can be lower than today until the read finishes.
+   - B: keep two answers. Write down why each differs and pin each difference with a test. Risk: the officer's card and the consent gate keep using different numbers for the same family.
+   - Not offered: the verdict taking the gate's whole-entry set-aside. It would drop a suspect parent IC's Type chip whenever our read is held up, so a doubtful card would stop counting against the case.
+   - Either way F2b is money and eligibility: Opus build, adversarial review and your phone check before it goes live.
 
-No question is needed on Gopal's re-scope: Decision 1 = A settles it.
+No question is needed on Gopal's re-scope: Decision 1 = A settles it. The earlier question on moving Check 2 X3a, X11a and X4 earlier is dropped: the order in section 5 keeps Check 2's own chain (X1, then X2a and X2b, then X3a).
 
 ## 7. Changes needed in other plans (not edited here)
 
@@ -250,4 +371,4 @@ The ladder (`verdict_ladder.py` 185-207) raises `ic_low_confidence` for identity
 
 ## Review log
 
-(empty)
+- Round 1 fold part 1 (B1-B6) done; part 2 pending.
