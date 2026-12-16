@@ -795,6 +795,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1159** - offer_wing cuts text at 300 characters, so a web address can be cut and only part of it removed - low
 - **TD-1160** - OCR can glue or misread the issuer name (UTMSPACETM, UTM5PACE) and the one-word rule misses it - low
 - **TD-1161** - One-word UTMSPACE on the page or the issuer only (no institution field) still reads public - medium
+- **TD-1162** - IC genuineness passes the back of a MyKad as genuine - high
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12556,6 +12557,20 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1161] One-word UTMSPACE on the page or the issuer only (no institution field) still reads public - medium
 
 **Raised 16 Dec 2026 (part 2.7, review round 3; left open from TD-1089).** TD-1089 marks a one-word "UTMSPACE" private only as the read institution or campus field. A wing letter that carries the word on the page or in the issuer only, with no institution field, still reads public, so a wing letter whose read institution says "Universiti Teknologi Malaysia" passes as public (a known gap in the test). Rounds 1 and 2 tried a page or issuer rule and were refused because public UTM letters that only mention UTMSPACE turned private. **Fix idea:** a rule that tells the issuer or signer of the letter from a mere mention, proved on the 28 public letters and the wing letters of `tests/test_offer_utmspace.py`; Opus review (money). *(A - S)*
+
+### [TD-1162] IC genuineness passes the back of a MyKad as genuine - high
+
+**Raised 16 Dec 2026 (owner direction, from the Gopal 2.0 plan review; not fixed).** The IC genuineness check (`genuineness/ic.py`, MODEL_VERSION 1.2.0) lets the back of a MyKad through as `genuine`. **Live read-only count, 16 Dec 2026:** 12 uploads whose stored `vision_name` is only card-print words (KETUA, PENGARAH, PENDAFTARAN, NEGARA, JABATAN): 2 `ic` and 10 `parent_ic`. All 12 have genuineness status `genuine`. All 12 have the marker `has_face_photo` = false (1 also has `has_chip` = false). A genuine status hides the Type chip, so nothing tells the student or the reviewer that the page is a back.
+
+**Owner direction (16 Dec 2026).** Fix it in the genuineness check, not in the name reader (`vision/mykad.py`, `vision/ocr.py`, `vision/ic.py`). It is separate from Gopal 2.0 (Gopal G1b does not depend on it). Not a hotfix: no change during the freeze, it waits until after v3.2.0.
+
+**Fix options for the builder to bring to the owner.** (a) A code rule on the stored markers: no face photo means the status cannot be `genuine`. No new AI call; it can apply to stored reads. (b) A prompt change: tell Gemini that the back of a card alone is not an acceptable MyKad. The owner also picks the status for a back: `suspect` (amber Type, "we check") or `not_ic` (red Type, which caps Name and IC No red).
+
+**Before any build.** A read-only count of all `ic` and `parent_ic` uploads with status `genuine` and `has_face_photo` false, to see whether real fronts would be hit; and the effect on the bands.
+
+**Rails.** Either option changes the `ic` genuineness model: MODEL_VERSION bump plus a `model_versions/ic.json` entry (`tests/test_model_versions.py`), Opus build, adversarial review, owner phone check (identity rule). Old pages are re-read only as a job on the owner's word.
+
+**Left as it is (owner).** The name reader still reads card print as the name, so the Name row says "does not match". This is not to be changed. *(A - S)*
 
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
