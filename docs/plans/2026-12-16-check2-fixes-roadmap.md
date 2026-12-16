@@ -5,6 +5,7 @@
 **Owner ruling added in round 2:** `docs/decisions.md`, 16 Dec 2026 (commit 46bb69f35): "Confirm it at interview shouldn't be a cop out. The AI prediction system gets its input from document chip system. Check 2 should interact with the AI prediction system for input, and perhaps even to provide feedback, if that would make them work in sync." Sections 3.9 to 3.11 and phases X11a to X12b answer it.
 **Source study:** the Check 2 study of 16 Dec 2026 (six months of submitted cases, counts only), recorded as TD-1180 to TD-1206 in `docs/technical-debt.md`. Round 2 adds the card-versus-interview study (last three months, live documents, counts only), recorded as TD-1210 to TD-1217.
 **Sister plan:** `docs/plans/2026-12-16-guna-2-roadmap.md` (Guna 2.0, the student ask cards). Section 8 lists where the two plans touch the same files and the order between them.
+**Changed by the untangle roadmap** (`docs/plans/2026-12-16-untangle-roadmap.md`, approved 16 Dec 2026, section 7): the build order in section 8 and the X3a, X7a, X11a, X11d and X12a phases gain untangle points, each marked "Untangle".
 **Workflow:** `Settings/_workflows/implementation-planning.md`. Every phase is a sprint (`sprint-start.md` / `sprint-close.md`).
 **UI prototype:** https://claude.ai/artifact/Ks8zKRMTXpwxsuVUnYn3Wc (Claude Design). It needs the owner's "picture ok" before any UI code (phases X2a, X2b, X8, X9c).
 
@@ -536,7 +537,7 @@ File counts include tests. They are estimates from the code read on 16 Dec 2026.
   - X11d bumps: it adds `ic_copy_match.py` to the `verdict_engine` files and edits `verdict_engine.py` and `verdict_ladder.py` (new digest). It does not bump `ic`: the one `ic` bump rides TD-1162;
   - `verdict_context.py` is lead-owned: any edit goes to the lead.
   - Files with no model guard: `resolution`, `check2_*`, `ask_tiers`, `ic_busy_questions`, `query_items`, `queries_sla`, `upload_read`, `income_route_follow`, `assignment`.
-- `detail_blocks.py`: remove the sync calls (TD-1200).
+- `detail_blocks.py`: remove the sync calls (TD-1200). (Untangle, approved 16 Dec 2026: this removal is sequenced after untangle F1b, not beside it. By then F1a has moved the two syncs from `get_resolution_items` into `_detail_payload`, in `views_admin/application_detail.py` after Fs, so X3a removes them there.)
 - Add a reviewer "Check again" action, `POST .../resolution-items/sync/`, which calls the door. The X2a box gains a button for it, already in the prototype or added to it at X0.
 - Tests:
   - NEW `test_asks_sync.py`;
@@ -788,7 +789,7 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 ### 6.16 Phase X7a: sponsor-text leak scan and final gates (TD-1204, TD-1202)
 
 **Goal.** No score, band, verdict word or "[deleted]" interview line can reach sponsor text. No final is written before the interview starts.
-**Pre-condition.** The owner approves the banned-word list (Q-list in X0); F2 and F6 known. Not blocked by the handover: this can be the first phase after v3.2.0.
+**Pre-condition.** The owner approves the banned-word list (Q-list in X0); F2 and F6 known. Not blocked by the handover: this can be the first phase after v3.2.0. (Untangle, approved 16 Dec 2026: X7a's builder starts only after X0 is done and the banned-word list approved; it does not run beside X0.)
 **Scope (about 12 files).**
 - `profile_inputs.py`: keep scores, bands and `verdict_reason` out of the final's input. If this changes what the profile prompt receives, it is an INPUT change; the owner decides whether to bump `PROMPT_VERSION` (paid; re-drafts every unedited profile). Recommended: no bump; the scan in `pool.py` protects publication, and new finals pick up the cleaner input.
 - `pool.py`: the publish-time scan next to the PII scan. **The scan holds no PII (review N3).** Like `scan_profile_pii` (`pool.py:338`), which returns field names only, the new scan returns rule names only (for example `score_pattern`, `band_word`, `deleted_line`). It stores nothing. If it logs, it logs only the application id and the rule name, never the matched text. `pool.py` has no logger today; if the builder adds one, the same rule holds.
@@ -920,6 +921,7 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 
 ### 6.23 Phase X11a: one interview-bound list and one text source (TD-1212, TD-1213)
 
+**Untangle (approved 16 Dec 2026):** X11a runs after untangle F1a (they share `detail_blocks.py` and `views_admin/interviews.py`). The served interview-bound list becomes part of case facts. X11a owns the one code-to-text key (TD-1213); untangle F4 reads it and builds no second one.
 **Pre-condition.** None from the handover: X11a is display only and raises no ask, so it can run early (section 8). F10 is answered by a code read (section 3.9): every `open_reasons` item is `CARD_ONLY` and is left out of the list. The owner ruling of 16 Dec 2026 on IC copies (D1, section 11) replaces D1 = (a): an accepted copy shows no IC line, and only a conflict copy gets the one IC wording. At sprint start the builder confirms where `ic_low_confidence` and `document_not_genuine` surface for the agenda and the card (anomaly or verdict item; section 3.9, design 1) and writes the answer into this plan before keying their rows.
 **Scope (about 18 files).**
 - NEW `interview_bound.py` (section 3.9, design 1): the rows, and `interview_bound_items(verdict)`, which returns the live unresolved items whose code is listed. Pure; it reads the verdict it is given and builds none. Items that carry `CARD_ONLY` add no row of their own (lead ruling 2026-12-12); the fallback `income_unverified_needs_interview` stays on the agenda as today.
@@ -1015,6 +1017,7 @@ Numbered 6.25a so the later phase numbers stay as they are.
 **Why its own phase, and not folded into TD-1162.** TD-1162 changes the one-image reader (`genuineness/ic.py`, model `ic`). This rule compares the IC with the other papers, which `ic.py` never sees (`genuineness/ic.py:88-117` takes only the image bytes). The two have different model guards (`model_table.py:24` `verdict_engine`, `:107` `ic`), different replays and different reviews. Folding them would mix a reader change with a verdict change in one diff. They do share a lane: X11d is built with or straight after TD-1162, by the same Opus builder, and before X11b keys its photo ask.
 
 **Pre-condition.** Owner ruling 16 Dec 2026 (`docs/decisions.md:24`). Q15 answered (the gap: an IC no paper carries by nature), after the owner has seen the F16 counts (X0). TD-1162's weights agreed by the owner (its own question), with both properties in section 3.11: a front-side copy with a readable number lands at `suspect`, never `not_ic`; and a typed or text-only page lands below the copy floor. The owner or lead has answered F4 (guard 3's text: option (y) or the fallback (z), section 3.11). After v3.2.0. X11a and X11d can land in either order (round 1, N2): before X11d, X11a shows every suspect IC with the interim wording; X11d then sorts them. TD-1162 is scheduled outside this plan; X11d is built with it or straight after it, in the same lane.
+**Untangle (approved 16 Dec 2026):** X11d builds after untangle F2a and Fs. `ic_copy_match.py` plugs its accepted-copy answer into `doc_problems`; the edit to `serializers/documents.py` waits for Fs.
 **Goal.** A certified or clear IC copy whose name and number match a guarded paper for that person is read as accepted everywhere IC genuineness is read, except the IC lock (section 3.11). Any other suspect IC gets one of four answers: `conflict` (X11a wording, X11b ask), `unmatched` (Q15), `unproven` (as today) or `pending` (as today, no ask).
 **Scope (about 27 files; 24 if option (z) is chosen).** Honest count, round 3 R3-7: source 16 (`ic_copy_match.py`, `verdict_engine.py`, `verdict_ladder.py`, `serializers/documents.py`, `anomaly_engine.py`, `document_snapshot.py`, `model_table.py`, the version log, `interview_completeness.py`, `income_engine/parent_ic_sources.py`, `deriveCockpit.ts`, `interviewCompleteness.ts`, `en.json`, `ms.json`, `ta.json`, `code-standards.json`); option (y) 3 (`ocr_keep.py`, `vision/ic.py`, `tests/test_ocr_keep.py`); tests 8 (`test_ic_copy_match.py`, `test_anomaly_engine.py`, `test_card_chips.py`, `test_interview_completeness.py`, `interviewCompleteness.test.ts`, the web cockpit test, `test_query_budgets.py`, the verdict ladder test). Under the 40-file budget; if the builder finds more, it splits at the lead's word.
 - NEW module `ic_copy_match.py` (working name). `ic_copy_answer(doc) -> (answer, reason_code)` with `answer` in `accepted`, `conflict`, `unmatched`, `unproven`, `pending`; and `effective_ic_status(doc)`, which returns `genuine` for `accepted` and the stored canonical status for every other answer (`unmatched` and `unproven` are never counted as genuine, round 1, S2). It reads the case only through the `document_snapshot` readers and the helpers named below; it writes nothing.
@@ -1111,7 +1114,7 @@ Numbered 6.25a so the later phase numbers stay as they are.
 
 ### 6.26 Phase X12a: a declaration in the payslip slot shows as a support letter (TD-1210; MONEY)
 
-**Pre-condition.** After v3.2.0. It does not need X1 to X11. The lead answers Q11 (the Card Points KEY doc) first, since a Date chip goes.
+**Pre-condition.** After v3.2.0. It does not need X1 to X11. The lead answers Q11 (the Card Points KEY doc) first, since a Date chip goes. (Untangle, approved 16 Dec 2026: X12a waits for untangle Fs, which moves `card_chips_income.py` first; X12a edits the moved file.)
 **Scope (about 14 files).**
 - `card_notes.py` `_letter_items` (lines 189-199): every `doc_seen = declaration` paper in the payslip slot takes the support-letter name, with or without an amount.
   - **F9 closed (review S4):** `card_notes` is in no `model_table.py` list, and no `verdict_engine` file imports it (its readers are `serializers_admin/detail_blocks.py`, `serializers_admin/required_docs.py` and `views/consent.py`). So the builder does ONE of two things: (i) prove by test that the rename is display-only (the band, the points and every chip state are equal before and after for each declaration fixture), or (ii) add `card_notes` to the `verdict_engine` file list with a version bump. Recommended: (i).
@@ -1212,12 +1215,21 @@ Numbered 6.25a so the later phase numbers stay as they are.
 
 **Recommended order (at most two builders at once).**
 
-1. After v3.2.0: **X0** (owner and helper, no builder; the owner also answers Q12, which X3a and X3d1 need; D1 and D2 are already decided, D1 by the owner ruling of 16 Dec 2026 on IC copies; the owner answers Q15 here). In parallel: **X7a** (high, sponsor-facing, independent) and **Guna U1a**.
+1. After v3.2.0: **X0** (owner and helper, no builder; the owner also answers Q12, which X3a and X3d1 need; D1 and D2 are already decided, D1 by the owner ruling of 16 Dec 2026 on IC copies; the owner answers Q15 here). Then **X7a after X0's banned-word approval** (high, sponsor-facing, independent; untangle, approved 16 Dec 2026: X7a's pre-condition is the owner's approval of the banned-word list from X0, so it does not run beside X0). In parallel: **Guna U1a**.
 2. **Guna U1b / U1c** (fixes TD-1173). In parallel: **X1**. Then **X12a**, then **X12b** (one Opus builder; money, and families see the wrong advice today), once the lead has answered Q11.
 3. **X2a**, then **X2b**. Then Guna U4a and U4b can land on the new box at any later point. **X11a** (display only) runs beside X2b.
 4. **X3a**, **X3b**, **X3c**, **X3d1**, **X3d2**: the handover, one at a time (one Opus builder). **X8** (Sonnet) can run beside it.
 5. **X11d** (with or straight after TD-1162, in the same Opus lane as TD-1162; after v3.2.0), then **X11b**, then **X11c** (straight after X3d2, same Opus lane), then **X4**, **X5**, then **X6a**, **X6b**, **X6c** (as owner rules arrive). X11b goes before X6b because both add Check 2 asks on income, and X6b's clarifies should see X11b's closing asks in the ledger. X11d goes before X11b so the photo ask reaches only conflict copies.
 6. **X7b** and **X9a**, **X9b**, **X9c** (after Guna U1b and X11a). **X10** if X0 says so. **X3e** whenever F4 reaches zero.
+
+**Untangle (approved 16 Dec 2026; `docs/plans/2026-12-16-untangle-roadmap.md`, section 5 holds the combined step table, which the HalaTuju lead schedules from).** This plan's own chain is kept (X1, then X2a and X2b, then X3a). The untangle phases are added around it, and these points change:
+- X12a and X12b wait for untangle Fs (it moves `card_chips_income.py` first).
+- X11a runs after untangle F1a (they share `detail_blocks.py` and `views_admin/interviews.py`), not beside X2b.
+- X3a to X3d2 run after untangle F1b.
+- X11d runs after untangle F2a and Fs.
+- X4 runs after untangle F3c.
+- `model_table.py` and `model_versions/verdict_engine.json` (X3a, X11d, X12a): the rebase exception in the untangle plan's section 5. The phase that merges second recomputes its digest after the rebase and takes the next version.
+- The untangle F0 parity golden (untangle plan, section 2): X1, X3a, X11a, X11d, X12a and any other phase that changes a recorded output or a served key, or adds a `build_verdict` caller, re-records the golden (and the payload files and jest snapshot when served keys move) in its own diff; its reviewer reads that diff, and each change is listed for the owner.
 
 Outside this plan: TD-1216 (the declaration issue date) goes with Gopal 2.0 G2b. TD-1162 (the IC signature score) stays outside: it makes the one `ic` reader bump. The owner ruling on IC copies is built inside this plan as X11d (cross-document, `verdict_engine` bump), in TD-1162's lane; it does not change `ic.py`.
 

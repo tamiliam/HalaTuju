@@ -7,6 +7,7 @@ Workflow followed: `Settings/_workflows/implementation-planning.md`.
 
 U0 is owner work on words; it has no code.
 **Build after v3.2.0 (about 21 Dec 2026) and after Gopal G1 (G1a and G1b merged).**
+Changed by the untangle roadmap (`docs/plans/2026-12-16-untangle-roadmap.md`, approved 16 Dec 2026, section 7): points marked "Untangle" below. Its proposal to change the line above to "U1a and U1c after Gopal G1a; U1b after G1b" (to match section 13 and U1a's own text) is left to the lead, because the line repeats the owner's approval wording ("after Gopal G1", `docs/decisions.md`). Until it changes, U1a and U1c start about one sprint later (untangle section 5).
 
 ---
 
@@ -402,6 +403,10 @@ Why this many: U1 and U4 were each over the 40-file cap once the card files were
 
 Order: U1a, then U1b and U1c (they touch different files; U1c may run beside U1b), then U2, U3, U4a, U4b, U5. U1b starts only after owner question 11. U2 starts only after U1c (every code carded).
 
+**Untangle (approved 16 Dec 2026; `docs/plans/2026-12-16-untangle-roadmap.md`, section 5 holds the combined step table, which the HalaTuju lead schedules from):**
+- U1b to U5 start about one sprint later than this plan alone, because Gopal G1b now waits for untangle F2a. U1a and U1c do not move (they need only G1a).
+- The untangle F0 parity golden (untangle plan, section 2): a Guna phase that changes a recorded output (for example U1b's gap and profile inputs, or U4a's asks) re-records the golden in its own diff; its reviewer reads that diff.
+
 Two build phases have a **lead-owned step** after the builder and before the review: the profile goldens refresh in U1b (`test_a36_profile_goldens.py`) and the `vocab_engine.py` edit in U5. A fresh reviewer reads that diff on its own.
 
 Every build brief ends with: "Stop after your first compact. Commit your work. Send back a split plan."
@@ -456,7 +461,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 ### U1b: persona plumbing and the profile bug (Opus; it feeds reviewer judgements)
 
 - **Goal:** Guna has its own name, log, limits and tables, a read-only ask-cards route, and the profile writer never reads a raw code. Students see no change: every card stays off (`GUNA_V2_CARDS` empty).
-- **Starts only after** U1a is merged and the owner answers question 11 (the profile prompt version).
+- **Starts only after** U1a is merged and the owner answers question 11 (the profile prompt version), and Gopal G1b merged (untangle, approved 16 Dec 2026: the dependency the untangle step table already holds).
 - **Scope (about 24 files):**
   - NEW: `guna/serve.py`, `guna/limits.py`, `models/guna.py` (`GunaCheck`, `GunaAddendum`), one migration, `views/guna.py` and `serializers/guna.py` (the read-only ask-cards route).
   - Edit: `guna/cards.py` (add `question_text`, section 9), `urls.py` (the ask-cards route line), `models/__init__.py`, `branding.py` (`check2_persona_name`), `test_branding_guard.py` allowance if needed, `views/common.py`, `profile_inputs.py`, `gap_engine.py`, `management/commands/purge_gopal_serve.py`; `profile_engine.PROMPT_VERSION` only if the owner picks (b) in question 11.
@@ -511,6 +516,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 ### U4a: the answer check on the server, flag off (Opus)
 
 - **Goal:** the answer is saved first, under a lock; then one ids-only check, fixed words, an optional addendum; never blocking. Ships with `GUNA_ANSWER_CHECK_ENABLED` off, so students see no change until U4b.
+- **Untangle (approved 16 Dec 2026):** U4a builds on untangle F1 `case_facts` and the Check 2 X3a asks door, not on the current filters. If X3a is not done when U4a would start, U4a waits (about one more sprint).
 - **Scope (about 24 files):**
   - NEW `guna/prompt.py`, `guna/check.py`, `guna/addenda.py` (`current_for(items)` and `may_nudge(item)`, section 7.2); the addendum and "That's all" routes in `views/guna.py` and `serializers/guna.py` (item id only, never a check id); their lines in `urls.py`.
   - Edit `guna/serve.py`: the `nudge` block (message, missing ids, addendum state) and the resolved items that pass `may_nudge` or have a current addendum (section 5.3).
@@ -554,6 +560,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 
 - **Why:** Guna asks for fuller answers. Today any negation anywhere flips a true "yes" to "no" (`_NEGATIONS`), and a "no" drops the proof request. A fuller answer such as "yes, but the pay is not steady" would drop a payslip request that should be asked.
 - **Rule:** the `informal_income` and `pension_amount_unknown` cards stay out of `GUNA_V2_CARDS` until C1 is live. C1 is not one of Guna's phases; it is its own Opus item with an adversarial review and an owner phone check, because it decides whether a document is asked for (eligibility evidence).
+- **Untangle (approved 16 Dec 2026):** C1 edits `income_engine/pension.py`, as Check 2 X6a does. C1 is not in the untangle step table: when the lead schedules C1, it never runs beside X6a, and the second to merge rebases.
 - **Scope (about 6 files):**
   - `income_engine/informal.py` and `income_engine/pension.py`: negation read within the sentence that names the payslip, EPF or pension.
   - **Tamil terms** (round 2, item 9): today `_PAYSLIP_TERMS` and `_NEGATIONS` (`income_engine/informal.py` lines 83-84) hold only English and Malay words, so a Tamil answer is never read as a "yes" or a "no". C1 adds the Tamil words (for payslip, EPF, pension, and the negations), written by hand to the Tamil style guide and checked by the owner, and the Tamil pension words in `_PENSION_TERMS` (`income_engine/pension.py` line 24; it reuses `_NEGATIONS`, line 9).
@@ -586,6 +593,8 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 - **Gopal G0:** the banned-word list and the charter pattern.
 - **Gopal G1a:** `gopal/cards.py` (pin check), `gopal/banned_words.py`, `profile_engine._resolve_language` fixed. U1a needs them.
 - **Gopal G1b:** `purge_gopal_serve` (U1b adds Guna's table to it); the web `gopal` source and the no-cache rule (U3).
+- **Untangle F2a before Gopal G1b, and untangle F2b before Gopal G2b** (untangle, approved 16 Dec 2026): Guna waits on those Gopal phases, so it waits on these too.
+- **Untangle F1 and Check 2 X3a before U4a** (untangle, approved 16 Dec 2026; see U4a).
 - **Gopal G2b and G3:** each Gopal slot that goes live also goes live inside Guna's upload cards (U3 needs no change per slot). U3 waits for G3 if the owner picks (a) in question 12.
 - **C1** before the `informal_income` and `pension_amount_unknown` cards go live.
 - **The student FAQ plan** (`docs/plans/2026-12-16-student-faq-roadmap.md`): only if the owner picks FAQ coverage in question 6, and then later.
