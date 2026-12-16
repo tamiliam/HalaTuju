@@ -619,7 +619,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-954** - A failed delete can leave a mentor history line behind - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-956** - Render gate: a newer row can bring back an object an older xref stream freed, so the text and the picture differ - medium
 - **TD-957** - Render gate: an xref stream /W with more than 3 widths is read differently by the readers - medium
-- **TD-959** - A retired member's EPF statement with no employer reads RM0 and stops the pension question - low
+- ~~**TD-959**~~ - A retired member's EPF statement with no employer reads RM0 and stops the pension question - low - **CLOSED (merged into TD-1174, 2026-12-16)**
 - **TD-964** - Admin and Reviewer invitations still need the hidden org-admin power, not Invitations Change - medium - PART LIVE (2026-12-13)
 - **TD-965** - Proper No Access / View / View and Change controls for ten pages - medium (live 2026-12-13, owner's phone check pending)
 - **TD-968** - The Gemini birth-certificate fallback read can still take the stamp officer's name as the child's name - medium
@@ -718,7 +718,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1076** - An unapproved declaration's amount still counts as income - medium-high
 - **TD-1077** - verdict_engine.py keeps growing and must be split by route - medium (promoted)
 - **TD-1078** - The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
-- **TD-1079** - Two written rules disagree on a pension statement - medium
+- ~~**TD-1079**~~ - Two written rules disagree on a pension statement - medium - **FIXED (2026-12-16)** (doc ruling "pc1"; engine part is TD-1174)
 - **TD-1080** - Case 95 has no readable income on file - medium
 - **TD-1081** - The api build takes about 61 minutes against a 4200 second limit - medium
 - **TD-1082** - When we refuse an EPF figure, the student is asked nothing - medium
@@ -782,15 +782,15 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1146** - stamped() query cost - low
 - **TD-1147** - An unlock mid-read strands the paper - low
 - **TD-1148** - /scholarship/apply slice rework - low
-- **TD-1149** - The reprocess-ic-vision cron logs no document ids - low
+- ~~**TD-1149** - The reprocess-ic-vision cron logs no document ids - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1150** - _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
-- **TD-1151** - No regression test covers M1 on the upload path - low
+- ~~**TD-1151** - No regression test covers M1 on the upload path - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1152** - Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 - **TD-1153** - At the upload limit the Remove button brings the upload button back and each upload then fails silently - high
 - **TD-1154** - The cockpit "Allow more uploads" button is missing on an empty slot - medium
 - **TD-1155** - After Google sign-in started from Apply, the IC popup does not open - medium
 - **TD-1156** - The 15-25 age rule runs only on a typed or changed IC - medium
-- **TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low
+- ~~**TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1158** - Slot #1031 IC raised by hand with no grant log row - low
 - **TD-1159** - offer_wing cuts text at 300 characters, so a web address can be cut and only part of it removed - low
 - **TD-1160** - OCR can glue or misread the issuer name (UTMSPACETM, UTM5PACE) and the one-word rule misses it - low
@@ -806,6 +806,10 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 - **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
 - **TD-1172** - An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
+- **TD-1173** - The profile writer and gap engine see raw ask codes, not the question the student answered - medium
+- **TD-1174** - Old cases still leave a held pension out of income per person, and a no-employer EPF reads a retiree's income as RM0 - medium
+- **TD-1175** - On the sweep path, a database error after count_try_once leaves the card counted with no note - low
+- **TD-1176** - test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -11874,6 +11878,8 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 ### [TD-959] A retired member's EPF statement with no employer reads RM0 and stops the pension question - low
 
+**CLOSED (merged into TD-1174, 2026-12-16).** The owner's word this entry waited for came with the pension ruling "pc1" of 16 Dec 2026 (`docs/decisions.md`, "A pension counts as income, like a payslip"): a retiree's income is the pension, and an EPF statement with no employer says nothing about a pension. So a no-employer EPF must not make a retired member's income known. The fix is part (b) of TD-1174. Read on 16 Dec: since the job-list split the risk sits on "Retired, gets a pension" (`retired_pension`) and "Unable to work, gets an allowance" (`unable_allowance`) earners on new cases, and on plain retired / unable parents on old cases. Live on 16 Dec: 2 cases hold such an EPF (140 recommended, 1210 rejected), both on the STR route, so no band moves.
+
 **Raised 2026-12-08 (family list, adversarial review round 1; not fixed; for the owner at the monthly audit).** A retired member uploads an EPF statement that shows no employer. The engine reads that member's income as RM0 and treats it as known (`halatuju_api/apps/scholarship/income_engine/salary_figures.py`, about lines 177-178, through `amounts.py`, about lines 82-85). A readable EPF statement counts as documented (`income_engine/gaps.py`, about lines 44-46), so the pension question stops (`income_engine/pension.py`, about line 34). A real pension can then be missed, and the household income can be understated. `pension.py` (about lines 16-19) names this risk. The live site already does this when a student ticks a retired member. By the owner's ruling of 8 Dec 2026, a retired member has no special rule, so the family list keeps the same behaviour; the change is that a new case with a retired parent reaches it without a tick. A fix is a pension-only rule (for example: an EPF statement with no employer never makes a retired member's income known), so it needs the owner's word. *(Misc lane, family list)*
 
 ### [TD-1021] With two live STRs, or two live payslips, of one person, only the newest is scored - low
@@ -12137,6 +12143,34 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 ### [TD-1079] Two written rules disagree on a pension statement - medium
 
 (Was TD-NEW-pension-ruling-clash.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** the `docs/decisions.md` entry "The pension is ask-and-evidence, NOT re-band" (#117, 2026-07-14) says a pension is asked for and kept as evidence but its amount is not fed into income per person. `halatuju_api/docs/card-points-system.html` line 461 says "A retiree's pension statement counts as a payslip". Both cannot hold. Open point to settle before the TD-1025 build (the owner's Q5 ruling counts a payslip or EPF statement held in a parent's name after Submit). Needs the owner's ruling; then one of the two lines is corrected.
+
+**FIXED (2026-12-16), as a doc ruling.** Owner ruling "pc1" (16 Dec 2026): a pension counts as income, like a payslip; a retired parent's pension statement is formal income for that earner. The key document line 461 stands unchanged. `docs/decisions.md` #117's pension line is marked overruled and points to the new entry. Read in code on 16 Dec (audit part 2.0): new cases already follow the ruling (a "Retired, gets a pension" parent is a normal earner, the statement sits in the payslip slot, its amount is summed into income per person, and it can carry Check 1 as a formal salary). Two gaps remain, both in TD-1174: (a) on an old case the pension of a plain retired / unable parent whom the stored ticks leave out is kept but not summed (the #117 rule still in force there), and (b) TD-959.
+
+### [TD-1174] Old cases still leave a held pension out of income per person, and a no-employer EPF reads a retiree's income as RM0 - medium
+
+**Raised 2026-12-16 (monthly audit 14, part 2.0; not built).** Owner ruling "pc1" (16 Dec 2026): a pension counts as income, like a payslip. The code follows it on new cases. It does not yet in two places.
+
+**(a) Old cases, a pension that is held but not summed.** On a case first submitted before the family-list cut-off (`family_asks.FAMILY_TICKS_KEPT_BEFORE`, 10 Dec 2026 03:00 UTC), a plain retired or unable parent (`family.BENEFIT_OCC`) keeps the #117 ask (`income_engine/pension.py:27-48`, `check2_queries.py:143-144, 207-212`). The statement goes into the payslip slot and stays counted as a paper (`family_earners.kept_as_live`, `paper_roles`, lines 160-175 and 296-309). But the household sum reads only the earner list (`verdict_income_salary.py:409-410`, `card_chips_income.py:593-597`, `income_engine/amounts.py:134-150`). When the stored ticks name someone else and not that parent, his pension is left out. With empty ticks it is already summed through the paper fall-back (`income_engine/relationships.py:335-352`).
+- **Change:** in the after-submit household sum only, add the `kept_as_live` roles that hold a live, readable payslip-slot paper. One helper in `family_earners.py` (for example `pension_roles_with_paper(app)`), read at the two call sites above. The earner asks, the IC and Relationship asks, and the Check 1 one-earner routes are left as they are.
+- **Not on decided rows.** A stamped row keeps its frozen list for ever (Family ruling A), and an unstamped decided row is not moved without the owner's yes.
+
+**(b) TD-959: a no-employer EPF.** `income_engine/salary_figures.py:177-178` reads an EPF with "No. Majikan 000000000" as RM0, and `income_engine/amounts.py:89-92` takes that as the earner's known income. For a retiree this hides the pension.
+- **Change:** in `earner_monthly_income`, skip a no-employer EPF for a member whose job is `retired_pension` or `unable_allowance`, or a plain retired or unable parent on an old case. He then falls to a declared amount or "unknown", so the band is Unsure and the pension statement is asked for. Before Submit the same EPF no longer carries Check 1 for that earner.
+- **Unchanged:** a no-employer EPF still proves "not employed" for `unemployed_recent` and every other code.
+
+**Tests:** `test_pension.py`, `test_family_earners.py`, `test_family_earners_stamp.py`, and `test_req90_p2f2*` income card tests. Cases to cover:
+- an old case where the ticks name the mother, and the retired father has a pension statement: summed after Submit, not before;
+- the same case stamped: not summed;
+- a `retired_pension` father with only a no-employer EPF: income unknown, card not passing, pension statement asked;
+- an `unemployed_recent` father with a no-employer EPF: RM0, as today.
+
+**Size:** small. About 3 engine files and about 30 lines, plus tests. It needs a verdict MODEL_VERSION step.
+
+**Who moves (live read, 16 Dec 2026, counts and ids only):**
+- No awarded or recommended case changes band.
+- (a) touches undecided old cases 668 (profile complete), 789 and 1078 (interviewed). Rejected cases 247, 277, 361, 396, 571, 782 and 1047 have the same shape but are decided, so they are left alone.
+- (b) touches 140 (recommended) and 1210 (rejected), both on the STR route, so no band moves.
+- 789 and 1047 are also on the TD-1025 "would go over" list: part of what TD-1025 counts there is a retired father's pension.
 
 ### [TD-1080] Case 95 has no readable income on file - medium
 
@@ -12448,6 +12482,16 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (batch 25, TD-1126 review; not fixed).** `meeting.py:125`, `:146` and `:163` all pass `sendUpdates='none'`, so Google emails no one; the app sends its own mails. Yet `emails/reviewer_interviews.py:20-30` tells the reviewer "It's on your calendar (a Google invite has been sent)" whenever an event exists. The wording is loose even when an event exists. **Fix idea:** reword the line to say the time is on the calendar without claiming a mail was sent; any wording change needs the owner and the i18n rule. *(A - S)*
 
+### [TD-1175] On the sweep path, a database error after count_try_once leaves the card counted with no note - Low
+
+**Raised 16 Dec 2026 (batch 26; logged, not fixed).** In `after_lock_read._judge_late_ic_after_lock` (`after_lock_read.py:148-151`), `count_try_once` marks the card first, then `_stage_attempts_exhausted` runs its own `_our_side_failed` and ask lookups with no guard. A database error there escapes after the mark, so no note is written and later sweeps count nothing. Same gap as the part left open in TD-1150. **Fix idea:** guard `_stage_attempts_exhausted` on the sweep path, or write the mark and the note together, as in TD-1150's open part. *(A - S)*
+
+**Pairs with TD-1150 (2026-12-16).** It pairs with the open part of TD-1150: write the mark and the note together.
+
+### [TD-1176] test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - Low
+
+**Raised 2026-12-16; not fixed.** `apps/scholarship/tests/test_interview_comms.py::StudentMessageTests::test_messages_in_schedule_payload` failed once in the full suite on 562b36349 with "Lists differ: ['second', 'first'] != ['first', 'second']", and passed when run alone. Likely cause, not confirmed: the two messages get the same timestamp, and the order has no tiebreak. The payload reads `application.interview_messages.order_by('-created_at')[:20][::-1]` (`apps/scholarship/serializers_admin/interviews.py:73`), and `InterviewMessage.Meta.ordering` is `['created_at']` only (`apps/scholarship/models/interviews.py:167`). **Fix idea:** add a tiebreak (for example id) to the order the schedule payload uses, or have the test set different times. *(A - S)*
+
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
 ### [TD-1132] A stranger's newer payslip or EPF sent before the lock can outrank the family's own - low
@@ -12518,17 +12562,25 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The 2.1c web change moved the application builder on `/scholarship/apply` to load when the form is sent and put the notices on `/scholarship/application` in a lazy chunk, to stay inside the page budget without raising it. The slices need a proper rework so the budget is kept by design. **Fix idea:** split the apply page's slices and re-measure with `npm run gates`. *(A - S)*
 
-### [TD-1149] The reprocess-ic-vision cron logs no document ids - low
+### [TD-1149] The reprocess-ic-vision cron logs no document ids - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The hourly `reprocess-ic-vision` job logs counts but not which documents it read, so a stuck or repeated paper cannot be traced from the log. **Fix idea:** log the ids (numbers only, no names or IC numbers) in one fixed-sentence line, keeping the log-walk ratchets. *(A - S)*
 
-### [TD-1150] _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
+  **Fixed 2026-12-16 (batch 26).** One fixed-sentence info line added in `services/reprocess_sweep.py` (`reprocess_unread_ic_documents`, before the read loop): `reprocess sweep picked: stuck_ids=... service_retry_ids=... approval_ids=...`, document ids only. Dry runs log nothing; what the sweep does is unchanged. Tests: `tests/test_reprocess_sweep_log.py` (ids appear; name, IC number, file name, path absent; dry run silent; result unchanged). `test_td1097_log_calls_walk.py` passes with the ratchets as they were (exc_info 124, exc-arg 20, personal 0).
+
+### [TD-1150] _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low - PART DONE 2026-12-16 (check moved inside the guard; the mark and the note are still written apart)
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** In `_note_unresolved_attempts` the `_our_side_failed(doc)` check runs outside its try/except. A database error after `count_try_once` leaves the card marked as counted with no note written. **Fix idea:** move the check inside the guarded block, or write the mark and the note together; add a test with a failing check. *(A - S)*
 
-### [TD-1151] No regression test covers M1 on the upload path - low
+  **Part done 2026-12-16 (batch 26).** Moved: in `halatuju_api/apps/scholarship/views/document_attempts.py`, `if _our_side_failed(doc): return` was at line 28, just before `try:` (line 30); it is now the first statement inside the `try:` (lines 29-30, `try:` at 28). Nothing else changed. A database error in the check (its lock test, `refile_lock.closed`, reads the database) is now logged by the note's own `except` ('attempt-stamping failed ...', exc_info) and the read finishes, as for the same error in the ask lookup; before, it escaped the note, so `upload_read.run_read` failed the whole read back to the queue. Test: `apps/scholarship/tests/test_after_lock_sweep.py::ATryCountedOnceWhenTheReadStops::test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note` (fails on the old code: no warning from the note; passes now; the outcome equals the ask-lookup error's). **Still open:** the card stays marked as counted (`count_try_once`) with no note written, before and after this change (before, the queue's retry counted none because the card was marked). The second fix idea, write the mark and the note together, is not done. **One change on another path (review round 1):** for an after-lock paper that is NOT a marked card (no `count_try_once` before the note), a database error in the `_our_side_failed` check used to escape, so the read went back to the queue and the retry wrote the note; now that one try is logged and not noted, the same as an error in the ask lookup (which was always inside the guard). The officer hand-over is delayed by at most one try.
+
+  **Lead accepted the behaviour change 2026-12-16.** A database error in the check for a non-card after-lock paper is now logged and not noted; officer hand-over is delayed by at most one try. The open part is to write the mark and the note together; it pairs with TD-1175.
+
+### [TD-1151] No regression test covers M1 on the upload path - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Review round 3 (M1) says a failed read (`read_failed=True`) after an EPF move undoes nothing. The sweep path has a test; the upload path (`read_and_judge` with `read_failed=True` when the lock falls in the middle of a deferred read) has none. **Fix idea:** add the test. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 26).** Added `apps/scholarship/tests/test_ask_open_no_refiling.py::TestTheLockFallsDuringTheRead::test_a_read_that_fails_as_the_lock_falls_sends_nothing_back` (line ~497): an EPF sent in the payslip slot is filed as an EPF, the lock falls during the read, the field read is deferred by our side; the paper stays an EPF, no read-as mark, verdict pending. Proof: passes on current code; with `read_failed` temporarily forced False in `upload_read.read_and_judge` it fails (`(salary_slip, True) != (epf, False)`); that edit was reverted. Test only, no engine file changed.
 
 ### [TD-1152] Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 
@@ -12550,9 +12602,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (owner, phone check of 16 Dec).** The 15-25 age rule (`ic_age.py`, `profile_claim.validate_nric`) runs only on a typed or changed IC. Profiles saved before 15 Dec 2026 are not re-checked. **Owner to decide** whether that is wanted; if so, a one-off check of saved profiles. *(A - S)*
 
-### [TD-1157] Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low
+### [TD-1157] Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (full run).** `apps/scholarship/tests/test_invitations.py::TestWritingOne::test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it` failed once in a full run on 16 Dec and passed alone; likely time-sensitive. **Fix idea:** freeze the clock in the test. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 26).** The test `apps/scholarship/tests/test_invitations.py::TestWritingOne::test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it` (line 101) now passes a pinned `now` into `create_or_refresh` and asserts the expiry is exactly 3 days after it (was `.days == 2` against the live clock). Test-only; the check is not weakened.
 
 ### [TD-1158] Slot #1031 IC raised by hand with no grant log row - low
 
@@ -12623,6 +12677,10 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1172] An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
 
 **Raised 16 Dec 2026 (found while writing the Gopal 2.0 plan; not fixed; money rule).** The owner ruling of 14 Dec 2026 (`docs/decisions.md`, "Two STR rules on the new Income card") says an approved STR of a future year (for example 2027) is Probable and does not block. The Income card follows it: the Year chip is red (`doc_chips_income.py` `_V12_STR_YEAR['future'] = 'not'`, pinned by `tests/test_req90_p2f1_income_chips.py` `test_the_year_stays_in_the_year_chip`), which costs 3 points and lands on Probable. Two other places still follow the older TD-403 ruling (2026-10-26), where a later year is breached: `income_engine/evidence.py` `str_not_breached` returns False for `future` (through `STR_NOT_THIS_YEAR_STATES = ('stale', 'future')`, `income_engine/str_route.py` line 62), so the salary-route documents stay compulsory at the gate; and `future` is in `STR_COACH_STATES` (`str_route.py` line 59), so the student is coached to change the page. **Before any fix:** the builder confirms on a test application whether a future-year STR stops submission today, and lists every caller of `str_not_breached` and `STR_NOT_THIS_YEAR_STATES`. **Fix (after v3.2.0):** make the gate and the coach agree with the 14 Dec ruling, or bring the conflict to the owner if the ruling meant the card only. Gopal 2.0 says only "we will check this page" for a future-year STR until this closes (Gopal plan, G2a). Money rule: Opus build, adversarial review, owner phone check. *(A - S)*
+
+### [TD-1173] The profile writer and gap engine see raw ask codes, not the question the student answered - medium
+
+**Raised 16 Dec 2026 (Guna 2.0 survey; found, not fixed).** Both the profile writer and the gap engine show a Check 2 answer with its question as "prompt or code". `profile_inputs.py` `_render_qa` (line 285) uses `(it.prompt or '').strip() or it.code`, and `gap_engine.py` `_answered_summary` (line 190) uses `(it.prompt or it.code or '').strip()`. For engine clarify items (source check2) and system items the prompt is usually empty, so the AI sees a raw code such as informal_income_detail, not the question the student saw. **Effect:** weaker profile prose, because the AI must guess what was asked. **Fix:** feed the student-facing question text (the Guna 2.0 ask card question, or the i18n title in the meantime). Planned in Guna 2.0 phase U1 (`docs/plans/2026-12-16-guna-2-roadmap.md`), after v3.2.0. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 26 (2026-12-16, branch td/batch-26, not live)
+
+- docs: TD-1175 numbered (was TD-NEW-late-ic-sweep-mark-before-note); TD-1150 stays open with the lead's 2026-12-16 note; TD-1141 stays open (the gate script is not in this repo and no register precedent for closing on that ground).
+- test: TD-1157 the temp-password expiry test pins the clock (`now=`) so it no longer depends on real time.
+- test: TD-1151 regression test for M1 on the upload path: a read that fails (deferred by our side) as the lock falls mid-read sends no move back (`test_a_read_that_fails_as_the_lock_falls_sends_nothing_back`).
+- fix: TD-1149 the hourly reprocess sweep logs the ids of the documents it picked (`stuck_ids`, `service_retry_ids`, `approval_ids`), numbers only. Tests in `test_reprocess_sweep_log.py`; td1097 ratchets unchanged (124 / 20 / 0).
+- fix: TD-1150 (part done) in `_note_unresolved_attempts` the our-side check now runs inside its try/except, so a database error there after `count_try_once` is logged by the note and the read finishes instead of failing back to the queue. Test `test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note`. Still open: the mark and the note are written apart.
+- fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
+- docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
+
+### Audit fix part 2.0 (2026-12-16, branch docs/audit-s2-pension, docs only)
+
+- docs: owner ruling "pc1" - a pension counts as income, like a payslip (decisions.md; #117 overruled in part); TD-1079 fixed as a doc ruling; TD-959 closed and merged into the new TD-1174 (old-case pension sum + no-employer EPF reads RM0); no engine change yet, no awarded or recommended case moves band.
+
 ### Audit fix part 2.5 (2026-12-16, branch fix/audit-s2-epf-average, not live; api)
 
 - TD-1080 (case 95's question): an EPF average that does not fit the statement's last month gives no salary figure ("cannot read the amount"), never a guessed one. New `income_engine.salary_figures.epf_average_fits`, checked in `_epf_monthly_salary` (so stored reads are judged too) and in the Gemini contribution fallback (unfit figures are not taken). Unfit: one month counted but the average is not that month; the months cannot hold the last month; a positive average over months "0"; a last month of RM0.00 under a positive average; average over 3x or under 1/5 of the last month (3x lets a part-month last month, a lower-paid job or a member-share last month through; 1/5 lets a 3-month bonus last month through). No last month: not refused on that ground alone. Normal statements give the same figure as before. Case 95 stays as it is (its mother's statement fits; its father's gave no figure before either). No pension code touched. Review r1: one month counted also fits when the last month is one share alone (an AI read giving the member share as the last month keeps its figure, as before); a refused AI read is stored with `ai_read_refused: epf_average_refused` beside the fields (kept through `vision.field_extraction._EX_KEPT`), so it can be told apart from a failed call (a machine code; no page shows it); known gap, stated in the code: a 2- or 3-month total in the average field reads 2x to 3x and still passes. Verdict engine 2026-12-16.2 to 2026-12-16.3 (digest re-recorded after r1, same version); EPF parser unchanged (comment only). Tests: `test_salary_plausibility.py`, `test_epf_contribution_fallback.py`.
