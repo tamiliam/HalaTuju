@@ -119,9 +119,11 @@ class TestSampleCheckFixRound1(TestCase):
             with patch(SEAM, return_value={'is_sample': True, 'reason': 'x'}), patch(IMG, return_value=('i', 'image/jpeg')):
                 self.assertTrue(sample_stamp.check_uploaded_sample(doc, b'img', text='SAMPLE'))
             doc.refresh_from_db()
-            shown = ApplicantDocumentSerializer(doc).data['authenticity']
+            from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
+            shown = AdminApplicantDocumentSerializer(doc).data['authenticity']     # TD-923: the reason is the officer's only
             self.assertEqual((shown['status'], shown['doc_seen']), ('not_' + doc_type, 'sample_document'))
             self.assertIn('sample document', shown['reason'])
+            self.assertEqual(ApplicantDocumentSerializer(doc).data['authenticity']['reason'], '')
 
     def test_switch_off_skips_the_check_and_the_extra_storage_fetch(self):
         for env, kw in (({'SAMPLE_CHECK_ENABLED': '0'}, {}), ({}, {'DOC_GENUINENESS_CHECK_ENABLED': False})):

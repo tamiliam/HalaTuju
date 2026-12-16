@@ -42,26 +42,38 @@ def _without_warnings(vf):
     return {k: v for k, v in vf.items() if k != 'warnings'} if 'warnings' in vf else vf
 
 
-#: TD-923: raw keys of the stored read that no student page reads (free text, errors, reader working data).
-#: Chips are worked out BEFORE these go (the identity chips read ``error`` for rate limiting), so no chip moves.
-_RAW_READ_KEYS = ('error', 'ic_second_opinion_error', 'approval_read_error', 'capture', 'ic_second_opinion',
-                  '_slip_ocr_diag', 'offer_reader_inputs', 'semester_reader_inputs')
+#: TD-923: raw keys of the stored read that no student page reads (free text, errors, reader working data, the
+#: full OCR text). Chips are worked out BEFORE these go (the identity chips read ``error`` for rate limiting),
+#: so no chip moves.
+_RAW_READ_KEYS = frozenset({
+    'error', 'ic_second_opinion_error', 'approval_read_error', 'capture', 'ic_second_opinion', '_slip_ocr_diag',
+    'offer_reader_inputs', 'semester_reader_inputs', 'text', 'offer_reader_version', 'sample_check_version',
+    'slip_ic_reader', 'ic_second_reading', 'exam_year_read', 'service_retry_until'})
+_RAW_FIELD_KEYS = frozenset({'_slip_ocr_diag', 'candidate_nric_source'})
 
 
 def _without_raw_read_keys(vf):
-    """A copy of ``vision_fields`` without the raw read keys, the nested ``_slip_ocr_diag`` and the reason of
-    ``authenticity``. The stored read is untouched."""
-    out = {k: v for k, v in vf.items() if k not in _RAW_READ_KEYS}
+    """``vision_fields`` without the raw read keys, the raw keys inside ``fields`` and the reason of
+    ``authenticity``. The same dict comes back when none is present; the stored read is never edited."""
+    out = vf
+    if _RAW_READ_KEYS & vf.keys():
+        out = {k: v for k, v in vf.items() if k not in _RAW_READ_KEYS}
     fields = out.get('fields')
-    if isinstance(fields, dict) and '_slip_ocr_diag' in fields:
-        out['fields'] = {k: v for k, v in fields.items() if k != '_slip_ocr_diag'}
+    if isinstance(fields, dict) and _RAW_FIELD_KEYS & fields.keys():
+        out = {**out, 'fields': {k: v for k, v in fields.items() if k not in _RAW_FIELD_KEYS}}
     auth = out.get('authenticity')
     if isinstance(auth, dict) and 'reason' in auth:
-        out['authenticity'] = {k: v for k, v in auth.items() if k != 'reason'}
+        out = {**out, 'authenticity': {k: v for k, v in auth.items() if k != 'reason'}}
     return out
 
 
 def strip_raw_for_student(data, audience):
-    """Last step of the student's payload (after the chips): drop the raw read keys. Officer copy untouched."""
-    if audience == 'student' and isinstance(data.get('vision_fields'), dict):
+    """Last step of the student's payload (after the chips): drop the raw read keys, and blank the top-level
+    ``authenticity.reason``. The officer copy is untouched."""
+    if audience != 'student':
+        return
+    if isinstance(data.get('vision_fields'), dict):
         data['vision_fields'] = _without_raw_read_keys(data['vision_fields'])
+    auth = data.get('authenticity')
+    if isinstance(auth, dict) and auth.get('reason'):
+        data['authenticity'] = {**auth, 'reason': ''}

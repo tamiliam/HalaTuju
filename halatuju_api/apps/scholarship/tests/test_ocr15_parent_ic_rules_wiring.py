@@ -508,7 +508,7 @@ class TheOutcomeIsNeverServed(TestCase):
                           lambda self, inst: {'id': 1, 'vision_fields': inst.vision_fields}), \
                 patch('apps.scholarship.serializers.documents._served_chips', return_value=([], None)):
             data = ApplicantDocumentSerializer().to_representation(doc)
-        self.assertEqual(data['vision_fields'], {'capture': 'ai'})
+        self.assertEqual(data['vision_fields'], {})    # TD-923: capture is dropped from the student copy too
         self.assertIn('parent_ic_rules', doc.vision_fields)
 
 

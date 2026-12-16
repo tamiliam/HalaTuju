@@ -12,12 +12,13 @@ from apps.scholarship.tests.factories import make_application, make_cohort, make
 
 SENT = 'SENTINEL-RAW-923'
 RAW = ('error', 'ic_second_opinion_error', 'approval_read_error', 'capture', 'ic_second_opinion',
-       '_slip_ocr_diag', 'offer_reader_inputs', 'semester_reader_inputs')
+       '_slip_ocr_diag', 'offer_reader_inputs', 'semester_reader_inputs', 'text', 'offer_reader_version',
+       'sample_check_version', 'slip_ic_reader', 'ic_second_reading', 'exam_year_read', 'service_retry_until')
 
 
 def _vf():
     vf = {k: SENT for k in RAW}
-    vf.update({'fields': {'name': 'X', '_slip_ocr_diag': {'capture': SENT}}, 'student_verdict': 'ok',
+    vf.update({'fields': {'name': 'X', '_slip_ocr_diag': {'capture': SENT}, 'candidate_nric_source': SENT}, 'student_verdict': 'ok',
                'authenticity': {'status': 'genuine', 'reason': SENT, 'sample': False}})
     return vf
 
@@ -51,12 +52,32 @@ class StudentRawKeysTests(TestCase):
         self.assertEqual(doc.vision_fields, _vf())
 
     def test_chips_are_worked_out_before_the_keys_go(self):
-        doc = self.doc('ic')
-        data = ApplicantDocumentSerializer(doc).data
-        full = {**data, 'vision_fields': _vf()}
-        self.assertEqual((data['chips'], data['chip_pill']), _served_chips(doc, full, 'student'))
+        # No chip reads these keys today (checked: the chip modules read status, doc_seen, student_verdict), so
+        # pin the ORDER: the payload the chips are handed still holds every raw key; they go after.
+        from unittest.mock import patch
+        seen = {}
 
-    def test_helper_is_a_copy(self):
+        def spy(instance, data, audience='student'):
+            seen['vf'] = dict(data['vision_fields'])
+            seen['reason'] = data['authenticity']['reason']
+            return [], 'unread'
+        doc = self.doc('ic')
+        with patch('apps.scholarship.serializers.documents._served_chips', spy):
+            data = ApplicantDocumentSerializer(doc).data
+        self.assertEqual(seen['vf']['error'], SENT)
+        self.assertEqual(seen['vf']['capture'], SENT)
+        self.assertEqual(seen['reason'], SENT)
+        self.assertNotIn('error', data['vision_fields'])
+        self.assertEqual(data['authenticity']['reason'], '')
+
+    def test_top_level_authenticity_reason_is_blank_for_student_only(self):
+        doc = self.doc('ic')
+        self.assertEqual(ApplicantDocumentSerializer(doc).data['authenticity']['reason'], '')
+        self.assertEqual(AdminApplicantDocumentSerializer(doc).data['authenticity']['reason'], SENT)
+
+    def test_helper_is_a_copy_and_returns_same_dict_when_clean(self):
         vf = _vf()
         _without_raw_read_keys(vf)
         self.assertEqual(vf, _vf())
+        clean = {'student_verdict': 'ok'}
+        self.assertIs(_without_raw_read_keys(clean), clean)

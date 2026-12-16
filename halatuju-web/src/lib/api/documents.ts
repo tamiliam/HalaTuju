@@ -61,7 +61,6 @@ export interface ApplicantDocument {
     // H9: set (with doc_seen 'sample_document') when the upload is a stamped SAMPLE, not a real document.
     authenticity?: { status?: string; doc_seen?: string; sample?: boolean }
     student_verdict?: '' | 'ok' | 'name_mismatch' | 'address_mismatch' | 'wrong_doc' | 'unreadable' | 'review_manually'
-    error?: string
   }
   // Check-1 Academic: the three clinical checks for a results slip (name / subjects /
   // results), server-computed against the student's own profile. null for other types.

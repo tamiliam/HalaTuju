@@ -397,14 +397,16 @@ class TestTheDefectCodeIsNeverServed(SimpleTestCase):
                     doc = ApplicantDocument(doc_type=doc_type, vision_fields={'capture': 'ai', 'authenticity': auth})
                     data = self._served(cls, doc)
                     self.assertNotIn('defect_code', data['vision_fields']['authenticity'])
+                    # TD-923: the student's copy also loses the reason; the officer's keeps it
+                    gone = {'defect_code'} | ({'reason'} if cls is ApplicantDocumentSerializer else set())
                     self.assertEqual(data['vision_fields']['authenticity'],
-                                     {k: v for k, v in auth.items() if k != 'defect_code'})
+                                     {k: v for k, v in auth.items() if k not in gone})
                     self.assertNotIn('defect_code', repr(data))
                     self.assertEqual(doc.vision_fields['authenticity']['defect_code'], 'edited_values')   # kept
 
     def test_a_read_without_it_is_served_as_is(self):
         from apps.scholarship.models import ApplicantDocument
         from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
-        vf = {'capture': 'ai', 'authenticity': {'status': 'genuine', 'reason': 'r'}}
+        vf = {'student_verdict': 'ok', 'authenticity': {'status': 'genuine'}}    # TD-923: no raw key to strip
         doc = ApplicantDocument(doc_type='ic', vision_fields=vf)
         self.assertIs(self._served(ApplicantDocumentSerializer, doc)['vision_fields'], vf)
