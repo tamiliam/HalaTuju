@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - test: TD-1151 regression test for M1 on the upload path: a read that fails (deferred by our side) as the lock falls mid-read sends no move back (`test_a_read_that_fails_as_the_lock_falls_sends_nothing_back`).
 - fix: TD-1149 the hourly reprocess sweep logs the ids of the documents it picked (`stuck_ids`, `service_retry_ids`, `approval_ids`), numbers only. Tests in `test_reprocess_sweep_log.py`; td1097 ratchets unchanged (124 / 20 / 0).
 - fix: TD-1150 (part done) in `_note_unresolved_attempts` the our-side check now runs inside its try/except, so a database error there after `count_try_once` is logged by the note and the read finishes instead of failing back to the queue. Test `test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note`. Still open: the mark and the note are written apart.
+- fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-NEW-late-ic-sweep-mark-before-note (not fixed).
 
 ### Docs: technical-debt numbering (2026-12-16, branch docs/td-1132)
 

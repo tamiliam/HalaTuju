@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from ..models import ApplicantDocument
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger('apps.scholarship.services')
 
 
 #: TD-151 (3), 2026-10-02 — the READ documents the submission gates and the verdict depend on, swept

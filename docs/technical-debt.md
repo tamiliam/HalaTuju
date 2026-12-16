@@ -12430,6 +12430,10 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (batch 25, TD-1126 review; not fixed).** `meeting.py:125`, `:146` and `:163` all pass `sendUpdates='none'`, so Google emails no one; the app sends its own mails. Yet `emails/reviewer_interviews.py:20-30` tells the reviewer "It's on your calendar (a Google invite has been sent)" whenever an event exists. The wording is loose even when an event exists. **Fix idea:** reword the line to say the time is on the calendar without claiming a mail was sent; any wording change needs the owner and the i18n rule. *(A - S)*
 
+### [TD-NEW-late-ic-sweep-mark-before-note] On the sweep path, a database error after count_try_once leaves the card counted with no note - Low
+
+**Raised 16 Dec 2026 (batch 26; logged, not fixed).** In `after_lock_read._judge_late_ic_after_lock` (`after_lock_read.py:148-151`), `count_try_once` marks the card first, then `_stage_attempts_exhausted` runs its own `_our_side_failed` and ask lookups with no guard. A database error there escapes after the mark, so no note is written and later sweeps count nothing. Same gap as the part left open in TD-1150.
+
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
 ### [TD-1132] A stranger's newer payslip or EPF sent before the lock can outrank the family's own - low

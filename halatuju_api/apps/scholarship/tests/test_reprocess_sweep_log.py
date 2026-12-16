@@ -10,8 +10,8 @@ from apps.scholarship.services import reprocess_unread_ic_documents
 from apps.scholarship.services.read_retry import APPROVAL_CURSOR_KEY
 from apps.scholarship.tests.factories import make_application
 
-LOGGER = 'apps.scholarship.services.reprocess_sweep'
-NAME, NRIC, FILE = 'Kavinesh A/L Ravindran', '990101015555', 'private-payslip-scan.pdf'
+LOGGER = 'apps.scholarship.services'
+NAME, NRIC, FILE = 'Kavinesh A/L Ravindran', '030303015555', 'private-payslip-scan.pdf'
 
 
 class TestSweepLogsDocumentIds(TestCase):
