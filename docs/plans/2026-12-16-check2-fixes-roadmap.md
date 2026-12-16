@@ -1,0 +1,812 @@
+# Check 2 fixes: one asker, one box, better interview questions (roadmap)
+
+**Status:** DRAFT, written 16 Dec 2026. Plan only: nothing is built before release v3.2.0 (about 21 Dec 2026; the freeze holds until then).
+**Owner rulings it obeys:** `docs/decisions.md`, 16 Dec 2026 (three bullets): the Check 2 design input (1) to (4), and the reply "1a 2a" (1a = a duplicate ask is WARNED, never blocked; 2a = TD entries plus one plan with an adversarial review).
+**Source study:** the Check 2 study of 16 Dec 2026 (six months of submitted cases, counts only), recorded as TD-1180 to TD-1206 in `docs/technical-debt.md`.
+**Sister plan:** `docs/plans/2026-12-16-guna-2-roadmap.md` (Guna 2.0, the student ask cards). Section 8 lists where the two plans touch the same files and the order between them.
+**Workflow:** `Settings/_workflows/implementation-planning.md`. Every phase is a sprint (`sprint-start.md` / `sprint-close.md`).
+**UI prototype:** https://claude.ai/artifact/Ks8zKRMTXpwxsuVUnYn3Wc (Claude Design). It needs the owner's "picture ok" before any UI code (phases X2a, X2b, X8, X9c).
+
+---
+
+## 1. Why
+
+The Check 2 study found four kinds of problem.
+
+1. **Three askers that never talk to each other.** The system (`resolution.sync_resolution_items`, from the Check 1 verdict), Check 2 (`check2_queries.sync_check2_queries`) and the reviewer (`add_officer_item`) each raise asks. Each only checks itself. 55% of the reviewers' typed document asks repeated an ask that already existed, or a paper the slot already held (TD-1180). A parent IC can be asked twice (TD-1182). About 101 Check 2 asks re-asked a paper the slot held (TD-1184).
+2. **The reviewer cannot see what was already asked.** The cockpit box ("Outstanding") hides closed and waived asks (TD-1181). It also builds its list by WRITING to the database on a read (TD-1200).
+3. **Gaps no one asks about.** For example: pension on newer cases, a sick parent, maintenance after a parent left, a large gap between stated and documented income, and new gaps found after the interview starts (TD-1186 to TD-1199).
+4. **Interview questions and profiles drift.** The question suggester sees only typed answers, by code (TD-1173). Reviewers delete about 4 in 10 suggestions. One wording breaks the fixed-bursary rule. Profiles can go stale, and finals can be written too early. Raw scores can reach sponsor text (TD-1201 to TD-1205).
+
+The owner's answer (16 Dec 2026): **one versioned Check 2 engine raises every pre-award ask**, taking the Check 1 verdict codes as input. The reviewer gets **one box, "Requests and Clarifications"**, that shows everything asked, by whom and with what result. Duplicates are **warned, never blocked**.
+
+## 2. Rules this plan must keep
+
+| Rule | Where it comes from | What it means here |
+|---|---|---|
+| Duplicate asks are warned, never blocked | Owner 1a, 16 Dec 2026 | The reviewer sees "Already asked by ... on <date>" and may still press "Send anyway". No phase adds a refusal. |
+| One versioned engine for pre-award asks | Owner design input (2), 16 Dec 2026 | Check 2 raises every pre-award ask; the Check 1 verdict codes are its input. Each ask carries the engine version that raised it. |
+| Post-award tasks stay outside | Owner design input (2) | `bank_details_missing` and the Vircle set-up task stay in `resolution_postaward`, untouched. |
+| Officer-only confirm codes move too, and stay hidden | Owner design input (2) | The confirm codes the student never sees today (not in `STUDENT_DOC_REQUEST_CODES`) move into Check 2 with a hidden flag. A test pins that the student never sees them. |
+| Identity rails apply | Owner design input (2); `docs/domain-rules.md` | Identity codes (IC, NRIC, names, parent IC, birth certificate, guardianship) are in the move, so those phases are Opus builds, adversarial review and an owner phone check. |
+| One optional list, marked and folded | Owner design input (4) | One rule says which asks are optional. The box folds them under "Optional" with a dashed outline and a dashed-ring icon. |
+| Different icons per state | Owner design input (4) | Amber clock = waiting; green tick = uploaded or answered; grey dash = declined; eye = reviewer-only check. |
+| Interview box soft gate | Owner design input (3) | The Interview box shows fully once times are proposed, a booking exists or notes exist; before that it is folded ("Prepare questions ›"). |
+| Motivation and grit is a standing interview section | Earlier owner ruling | Human judgement, never asked of the student in writing. It stays; only its prompts come from the question library. |
+| Fixed bursary | `docs/domain-rules.md`; `gap_engine.GAP_PROMPT` | No question may ask the student to "bridge the gap" or imply a top-up. |
+| Need stays on auditable income evidence | `halatuju_need_signal_principle` | New asks about health, maintenance, rent or debt record facts for the reviewer. They never feed need or eligibility by themselves. |
+| Tamil is written by hand | Project i18n rule | No machine translation of Tamil copy. ms and ta land in the same change as en. |
+| No file over 600 lines; a ledgered file may not grow | `docs/code-standards.md` | Split first, in its own commit, moves only. |
+| Lead-owned files are not touched | Lead | `rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py`, `vocab_engine.py`, the goldens, `docs/card-points-system.html`. If a phase finds it must change one, it stops and asks the lead (section 11). |
+| A model's files change only with a version bump | `test_model_versions.py`, `test_model_digest.py` | `income_engine/*.py` belongs to the `verdict_engine` model, so any phase that edits it bumps `verdict_engine`. The new Check 2 asks register (X3a) gets the same guard. |
+| Paid AI runs only on the owner's yes | `halatuju_api/CLAUDE.md` | Tests mock the model. No paid run, no `refresh_sponsor_profiles`, and no `profile_engine.PROMPT_VERSION` bump (it re-drafts every unedited profile) without the owner's word. |
+
+## 3. Design
+
+### 3.1 The box: "Requests and Clarifications" (owner design input 1 and 4; TD-1180, TD-1181)
+
+The cockpit box now called "Outstanding" (`OutstandingPanel.tsx`) becomes **"Requests and Clarifications"**, in two parts.
+
+- **Asked by HalaTuju checker** (top). Every machine ask (Check 2, and the old system asks until they close), with a "Check 2 · vN" chip showing the engine version that raised it.
+- **Asked by the reviewer** (below). Every officer ask. The "Raise a query" / "Request a document" form sits in this part.
+
+Each part lists **open and closed asks**. Closed and waived asks stay visible in a folded "already asked" list (TD-1181). Every row has a state icon: amber clock = waiting; green tick = uploaded or answered; grey dash = declined; eye = a reviewer-only check the student cannot see.
+
+Optional asks sit in a folded **"Optional"** group with a dashed outline and a dashed-ring icon (section 3.3).
+
+**The duplicate warning (TD-1180).** When the reviewer picks a document type (and a family member, where that applies) that is already asked, answered, declined or held in the Check 1 slot, the form shows: "Already asked by HalaTuju checker on <date>. The student declined: <reason>. You can still send it." It has a **"Send anyway"** button. The server sends the warnings; the browser only draws them (serve, never derive).
+
+The reviewer manual pages (`faq-reviewer-later.tsx`, `role-reviewer.tsx`) say "Outstanding" ten times; they change in the same phase.
+
+### 3.2 One engine for pre-award asks (owner design input 2)
+
+**Today.** There are three askers. `sync_resolution_items` turns the Check 1 verdict codes into `source='system'` items through `CODE_TO_TICKET` (with `_HIGHER_TICKETS`). `sync_check2_queries` raises `source='check2'` items. `add_officer_item` raises `source='officer'` items. Two partial unique constraints in `models/review.py` (`uniq_system_resolution_per_code`, `uniq_check2_resolution_per_code`) keep one item per code within each machine source. Asks carry no version.
+
+**After.**
+
+1. **One entry point.** `asks_sync.sync_pre_award_asks(application)` is the only door that raises or reconciles machine asks. Today seven places call the two syncs: `views/resolution.py`, `serializers_admin/detail_blocks.py`, `services/assignment.py`, `services/confirmation.py`, `services/querying.py`, `services/query_emails.py`, plus `ic_busy_questions.py` and three management commands. All of them call the one door.
+2. **The cockpit GET only reads (TD-1200).** `detail_blocks.get_resolution_items` stops calling the syncs. The sync runs on the student's own list, on an upload, on a status change into `profile_complete`, and on the reviewer's explicit "Check again" action. This also removes the race between two reviewers opening the same case.
+3. **Check 2 owns the Check 1 codes.** A new module `check2_from_verdict.py` holds the code map that is now `CODE_TO_TICKET` and `_HIGHER_TICKETS`: the same codes, kinds, doc types and member params. Check 2 reads the Check 1 verdict codes and raises them as `source='check2'` items, through the same dedupe as its own asks. Within one engine, the parent IC ask has one owner (TD-1182).
+4. **Hidden confirms.** The confirm codes the student never sees today keep that rule through one set, `CHECK2_HIDDEN_CODES`, read by `item_student_visible`. A test walks every code and pins the student view to match today's answer exactly.
+5. **A version stamp on every ask.** `ResolutionItem` gets a nullable `engine_version` column (one additive migration). Check 2 gets a version register `model_versions/check2_asks.json` and a model entry in `model_table.py`, with a constant `CHECK2_ASKS_VERSION`. The digest guards then make any change to the ask files bump the version. Officer items keep `engine_version` null.
+6. **Post-award stays outside.** `resolution_postaward` (`bank_details_missing`, the Vircle task) is not moved.
+
+**Existing open system items: leave them to finish (recommended).** No data migration. Open `source='system'` items keep their rows. A small legacy path in `resolution.py` may still RESOLVE them (auto-resolve when the gap clears; resolve on upload), but it never CREATES a new system item. When a legacy item stays open, Check 2's dedupe treats it as "already asked" and does not raise a twin. When the live count of open system items reaches zero (a counts-only probe by the lead's helper), phase X3e deletes the legacy creation code. The `uniq_system_resolution_per_code` constraint stays until then and is dropped in X3e.
+
+- *Why not migrate the rows to `source='check2'`?* A rewrite of live rows on the identity path is a production data edit, and the two partial constraints make a clash possible (the same code open under both sources). Leaving them to finish costs nothing and is reversible. The alternative is owner question Q1.
+
+**Consumers that branch on source.** About 20 backend files and 20 web files test `source == 'system'` or `source == 'check2'`. Before any code moves, phase X3b gives them one helper, `MACHINE_SOURCES = ('system', 'check2')` (with `is_machine_ask(item)`), with no behaviour change. Phase X3c does the same in the web. After that, the move (X3d) changes no consumer.
+
+**Card points (KEY document).** As far as this plan could read, no consent blocker reads `ResolutionItem` rows (`services/consent_blockers.py` does not), so the move should not change what blocks consent. The X3d builder must confirm this first. If any blocker does read them, the builder stops: the KEY doc `docs/card-points-system.html` is lead-owned (owner/lead question Q9).
+
+### 3.3 One optional list (owner design input 4; TD-1189 label part)
+
+Today two rules answer "is this ask optional?":
+
+- `ask_tiers.weight_for` returns 'useful' for a Check 2 document ask whose `DOC_TIERS[code]` is USEFUL (tier table `docs/plans/income/income_s2_tier_table.md`).
+- `optional_asks.is_optional` reads the `DOC_SPECS` optional flag and the REASONS lists (EPF; water and electricity rechecks; school leaving certificate).
+
+They become **one rule in one home**, `optional_asks.is_optional(item)`. `ask_tiers` keeps the weights for ordering only, and asks `is_optional` for the label. The server sends one `optional` boolean. Both the student view and the box use it for the "Optional" marker, the folded group and the Decline button.
+
+**Eligibility guard.** A pinned test walks every income-gate document (`services/income_gate.py`: slip, EPF or support document, any one) and every identity document. It asserts that no document the gate NEEDS, on a route where it is the only proof left, is labelled optional. Making a gate-needed paper optional, or an optional one compulsory, is a rule change that needs the owner.
+
+### 3.4 The duplicate guard across all askers (TD-1180, TD-1182, TD-1183, TD-1184)
+
+One pure module, `ask_ledger.py`, answers "what has already been asked or held for this doc type and member?". It reads all three sources (system, check2, officer) in every state (open, resolved, waived, declined), plus the Check 1 slot (a document already held: readable, unreadable or stale). It is used in three places.
+
+1. **Officer form (X1, X2a).** The admin endpoint returns `warnings` with the new item. A new preview endpoint lets the form warn before sending. **Warn only.** The item is always created when the reviewer sends.
+2. **Check 2's own raise (X3d, X5).** Check 2 skips a document ask when the slot holds a readable, current paper of that type for that member, and words it as a recheck when the paper is unreadable or stale. This removes the roughly 101 unexplained re-asks (TD-1184). X0 first measures how many of the 101 held an unreadable or stale paper: those asks were right.
+3. **Officer upload (X5, TD-1183).** An upload against an officer request runs the sync for the same doc type and member at once. Any matching machine ask then closes in the same request, instead of waiting for the next sync.
+
+### 3.5 The Interview box soft gate (owner design input 3)
+
+`cockpitStages.showsInterviewStage` today shows the Interview box for every case that is post-submission, not closed and assigned. After this change:
+
+- the box shows **fully** once times are proposed, a booking exists or notes exist;
+- before that, it shows **folded**, as one line, "Prepare questions ›". It opens into the agenda (section 3.6) without the booking parts.
+
+The facts it needs (any proposed slot, a booking, any note) are served by the API. `deriveCockpit.ts` passes them on and `InterviewPanels.tsx` draws the folded or full form. The study found 48 of 403 sessions with no slots (42 of them offline interviews). Those still get the full box once notes exist. A reviewer who interviews offline therefore opens the folded box, writes a note, and the full box appears. The prototype shows this.
+
+### 3.6 Interview questions (study facts; TD-1173)
+
+**What the study found.** The suggester (`gap_engine.py`, usage source 'gap_spotter', on demand, 3 per press) ran 46 times in six months. Its `_answered_summary` sees only typed student answers, labelled by code, not by question text (TD-1173). Reviewers deleted 37% of anomaly items, 38% of AI gap items and 42% of `device_in_funding` items. The `device_in_funding` wording ("If we can only support partially, how would you bridge the gap?") breaks the fixed-bursary rule. Reviewers cannot add their own line. The verdicts `still_unclear` and `new_concern` were never used. The best 160 reviews covered other aid (92%), siblings (91%), monthly expenses (89%), course choice (86%), housing (82%), and each earner's work and how steady it is (81%). The AI over-asks academics and resilience. It under-asks transport, hostel, part-time work and how steady the earner's work is.
+
+**The five parts.**
+
+1. **A question-type library**, signed off by the owner (draft below). It lives in code as `interview_library.py` (one table: type key, why, sample questions en/ms/ta, skip rule). It drives the suggester's buckets, the post-filter and the motivation and grit prompts.
+2. **The suggester reads the full ledger.** `_answered_summary` is replaced by a ledger read (`ask_ledger`, section 3.4). It lists every Check 2 and reviewer ask with its real question text (Guna U1b's `question_text(item, lang)`) and its state (answered, unanswered, declined, waived, uploaded), plus earlier findings (anomalies, verdict notes). **A deterministic dedupe** maps each ledger row to a library type. When a type is already answered, the suggester does not ask it again: it is listed under "Left out: already answered", with the line that answered it.
+3. **Prompt tightening and post-filters.** The prompt gets the library types with their skip rules and a short quota: at most one academic or resilience question unless the ledger shows an academic flag. After the model answers, a filter drops any question whose type is "left out", any "bridge the gap"/top-up wording, and any question asking the student to put motivation in writing.
+4. **Reviewer-added lines.** "+ Add your own question" saves a reviewer line into the agenda (no AI). "Suggest 3 more" is the existing paid press.
+5. **The device question rewrite.** `device_in_funding` gets new wording that keeps the bursary fixed. It asks how the student will get a working laptop or device, and whether they already have one or share one, and never asks how they would fill a shortfall. Owner signs off the wording in en, ms and ta (Tamil by hand). Draft en: "Do you have a laptop or device you can use for your course? If not, how do you plan to get one?"
+
+**Draft question-type library (for the owner's sign-off; X0).** Coverage figures are from the best 160 reviews.
+
+| Type | Why it matters | Sample questions (1-2) | When to skip |
+|---|---|---|---|
+| Other aid (92%) | A fixed bursary should not double up; other aid changes the picture of need. | "Have you applied for or received any other scholarship, loan (PTPTN) or aid for this course?" "When will you hear back?" | The ledger already holds a typed answer or a document about other aid. |
+| Siblings (91%) | Siblings studying or working change household cost and income. | "How many brothers and sisters are still studying, and at what level?" "Does any sibling help the family with money?" | The family list names every sibling with a status and no gap is open. |
+| Monthly expenses (89%) | Shows whether the stated income covers the family's real costs. | "Roughly how much does your family spend each month on food, rent and bills?" "What is the biggest monthly cost?" | Never skip fully; ask only the missing part if the income-gap clarify was answered. |
+| Course choice (86%) | Checks the student has a real plan for this course. | "Why did you choose this course and this place?" "What do you want to do after it?" | Statement of Intent already answers both and the reviewer has no doubt flag. |
+| Housing (82%) | Rent or a home loan is a large fixed cost; hostel vs home changes the student's costs. | "Does your family rent or own the home? About how much is the rent or loan each month?" | The ledger holds a rent or housing answer. |
+| Earner's work and how steady it is (81%) | A steady salary and daily-paid work are very different levels of need. | "What work does your father/mother do, and is it every month or only some months?" "Has the work changed in the last year?" | Every earner has a current payslip or EPF read as steady, or a confirmed STR. |
+| Transport (under-asked) | Daily travel to campus can be a large hidden cost. | "How will you travel to campus each day, and about what will it cost?" | Student lives in the hostel and the ledger says so. |
+| Hostel (under-asked) | Hostel place and fee decide where the money goes. | "Have you got a hostel place? What is the fee each semester?" | Offer letter or ledger already shows hostel status and fee. |
+| Part-time work (under-asked) | Shows the student's own effort and time pressure. | "Do you plan to work part-time while studying? What kind of work?" | Already answered in the ledger. |
+| Academic dip (over-asked; limit 1) | Only when a real drop or weak subject needs explaining. | "Your results in <subject> were lower than the others. What happened?" | No academic flag from Check 1 or the reviewer. |
+| Motivation and grit (standing section) | Human judgement of drive and resilience, by ruling never asked of the student in writing. | Prompts for the reviewer, e.g. "Tell me about a time things were hard at home or school and what you did." | Never skipped; the reviewer judges it live. The library only fills its prompts. |
+| Device (rewritten `device_in_funding`) | A course that needs a laptop; the bursary is fixed. | "Do you have a laptop or device you can use for your course? If not, how do you plan to get one?" | The ledger says the student has a device. |
+
+**Cost per press (paid Gemini).** The press calls the profile engine's model cascade (a Flash-class model) once: about 4,000 to 8,000 input tokens (profile inputs plus the ledger; the ledger adds about 1,000 to 2,000) and up to about 1,500 output tokens. At Flash-class prices that is **about US$0.01 per press (well under RM0.10)**. At the study's rate (46 presses in six months) the cost is a few ringgit a year. **This is an estimate**: X9a records the real token counts through the existing usage log, and the owner sees the figure before X9b ships (open fact F5).
+
+### 3.7 Profiles (TD-1201 to TD-1205; TD-1173)
+
+- **TD-1204 (high, sponsor-facing).** Rubric scores, interview verdict labels and the officer's free-text `verdict_reason` reach the final profile input raw. Fix in two layers. (a) `profile_inputs` stops sending scores, bands and the verdict reason into the final's input. (b) `pool.py` adds a publish-time scan next to the PII scan (`pool.py:259,338`). It refuses to publish an anon profile that holds a score pattern (n/5), a band word or a genuineness word ('suspect', 'genuine', ...) or a "[deleted]" interview line. The owner approves the word list. A test seeds each banned form and asserts the publish refuses. A one-off read-only scan of existing anon profiles (counts only, by the lead's helper) tells the owner whether any live sponsor text already holds them (open fact F6).
+- **TD-1202.** Trace which path wrote the six early finals (X0, read-only). Then both `refresh_sponsor_profiles` and `services/querying._maybe_autofinalise` go through `profile_finalise.queue_finalise`'s gates. A test pins that no final is written before interview start.
+- **TD-1201.** The profile stores an input fingerprint (a hash of the inputs it was drafted from). The cockpit shows "Out of date" when today's inputs hash differently. An unedited draft is re-drafted on the next refresh run. An edited one shows the reviewer what changed, instead of being skipped silently. No `PROMPT_VERSION` bump (that re-drafts every profile and is paid).
+- **TD-1203 (with TD-1173).** `_render_qa` passes only answered student items: not waived, not officer-internal, not hidden confirms. TD-1173 (question text instead of codes) is fixed by Guna U1b in the same function, so X7b builds on top of it.
+- **TD-1205.** An allowed list of confirmed facts (household size confirmed, pathway confirmed, NRIC confirmed; key document facts) is added to the profile input as plain words. No raw codes, no scores.
+
+### 3.8 The "couldn't save" decline
+
+Students decline some optional asks with a reason like "couldn't save". There is no such reason code: the REASONS lists are not_have, cannot_get_now, choose_not_to_give and other, so the words probably sit in `declined_note` under "other". There is also no log of failed uploads. So:
+
+1. **Investigate first (X0, read-only, counts only).** Count declines whose `declined_note` points at an upload failure, by doc type and month. Check the web's upload error paths for a message that could lead a student to give up (size, type, timeout).
+2. **If the count is material** (owner question Q8), phase X10 adds a failed-upload log with **no PII**: application id, doc type, error class, file size bucket, file type, time. There is no file name and no content. It is a new table with RLS on and a service_role policy, and the reviewer sees a "1 failed upload" line in the box.
+
+## 4. Code layout
+
+| File | Status | Holds |
+|---|---|---|
+| `halatuju_api/apps/scholarship/ask_ledger.py` | NEW (X1) | What was asked or held, per doc type and member, across all sources and states; the duplicate warnings. Pure; no writes. |
+| `halatuju_api/apps/scholarship/asks_sync.py` | NEW (X3a) | `sync_pre_award_asks(app)`, the one door for machine asks. |
+| `halatuju_api/apps/scholarship/check2_from_verdict.py` | NEW (X3d) | The Check 1 code map (was `CODE_TO_TICKET` + `_HIGHER_TICKETS`), `CHECK2_HIDDEN_CODES`. |
+| `halatuju_api/apps/scholarship/check2_version.py` | NEW (X3a) | `CHECK2_ASKS_VERSION`. |
+| `halatuju_api/apps/scholarship/model_versions/check2_asks.json` | NEW (X3a) | Version log for the Check 2 asks model. |
+| `halatuju_api/apps/scholarship/model_table.py` (206) | CHANGED (X3a) | New `check2_asks` model entry: its files and pins. |
+| `halatuju_api/apps/scholarship/models/review.py` (381) | CHANGED (X3a, X3e) | `engine_version` field; X3e drops the system constraint. |
+| `halatuju_api/apps/scholarship/resolution.py` (466) | CHANGED (X3b, X3d, X3e) | Legacy resolve-only path; X3e removes creation code. |
+| `halatuju_api/apps/scholarship/check2_queries.py` (414) | CHANGED (X3a, X3d, X5) | Stamps the version; reads the Check 1 codes; ledger-aware skip. |
+| `halatuju_api/apps/scholarship/optional_asks.py` (190), `ask_tiers.py` (61) | CHANGED (X4) | One optional rule. |
+| `halatuju_api/apps/scholarship/serializers_admin/detail_blocks.py` (355) | CHANGED (X1, X3a) | Serves closed asks, the hidden flag, the `optional` flag, the version; read-only. |
+| `halatuju_api/apps/scholarship/views_admin/resolution.py` (177) | CHANGED (X1) | doc_type check; warnings; preview endpoint. |
+| `halatuju_api/apps/scholarship/interview_library.py` | NEW (X9a) | The owner-approved question types. |
+| `halatuju_api/apps/scholarship/gap_engine.py` (278) | CHANGED (X9a, X9b) | Ledger read, dedupe, prompt, post-filter. |
+| `halatuju_api/apps/scholarship/views_admin/interviews.py` (268) | CHANGED (X9a, X9c) | `interview_agenda_full`: library prompts, left-out list, reviewer lines. |
+| `halatuju_api/apps/scholarship/profile_inputs.py` (426), `pool.py` (476), `profile_finalise.py` (250), `services/querying.py` (172) | CHANGED (X7a, X7b) | Profile input filter, publish scan, final gates. |
+| `halatuju-web/src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx` (343) | SPLIT (X2a) | Becomes `RequestsBox.tsx` plus `CheckerAsks.tsx`, `ReviewerAsks.tsx`, `OptionalGroup.tsx`, `AskStateIcon.tsx`, `DuplicateWarning.tsx`. |
+| `halatuju-web/src/lib/cockpitStages.ts` (471), `deriveCockpit.ts` (150), `InterviewPanels.tsx` (304) | CHANGED (X8, X9c) | Soft gate; folded "Prepare questions". |
+
+`check2_queries.py` is 414 lines. The X3d builder must check its room before adding the verdict-code read. If the change would pass about 560 lines, the code map goes to `check2_from_verdict.py` (already planned) and the read stays a single call.
+
+## 5. Language
+
+- All new UI text lands in `halatuju-web/src/messages/en.json`, `ms.json` and `ta.json` in the same change. Tamil is written by hand to `tamil-style-guide.md`, never machine translated. The i18n gate fails a missing key.
+- Keys keep their tree: `admin.scholarship.outstanding.*` is renamed to `admin.scholarship.requests.*` in X2a (one rename, all three files, plus every `t()` call).
+- Student-facing titles (TD-1185) need all three languages and the owner's word on the wording.
+
+## 6. Phases
+
+### 6.1 Summary
+
+| Phase | What | Build model | Review | Paid test | Phone check | Size (files) |
+|---|---|---|---|---|---|---|
+| X0 | Owner words, picture ok, library sign-off, read-only facts | none (owner + helper probes) | none | no | no | 0 code |
+| X1 | Server: ask ledger, closed asks served, warnings, doc_type check | Sonnet | fresh Sonnet | no | yes (light) | about 9 |
+| X2a | Web: "Requests and Clarifications" box, icons, Optional group, duplicate warning, manual pages | Sonnet | fresh Sonnet | no | yes | about 22 |
+| X2b | Web: ask form types, officer topic, titles | Sonnet | fresh Sonnet | no | yes | about 12 |
+| X3a | One sync door, version stamp, migration, read-only GET | Opus | adversarial | no | yes | about 18 |
+| X3b | Backend consumers on `MACHINE_SOURCES` (no behaviour change) | Opus | adversarial (light) | no | no | about 34 |
+| X3c | Web consumers on machine sources (no behaviour change) | Sonnet | fresh Sonnet | no | no | about 26 |
+| X3d1 | Move academic and pathway codes into Check 2 | Opus | adversarial | no | yes | about 28 |
+| X3d2 | Move identity and income codes into Check 2 (incl. TD-1182, TD-1191) | Opus | adversarial | no | yes | about 32 |
+| X3e | Close the legacy path (after the last open system item closes) | Opus | adversarial | no | yes | about 12 |
+| X4 | One optional list | Opus | adversarial | no | yes | about 14 |
+| X5 | Re-asks: officer upload syncs, held-paper skip (TD-1183, TD-1184) | Opus | adversarial | no | yes | about 10 |
+| X6a | Pension: own doc type and slot; newer cases (TD-1188, TD-1198) | Opus | adversarial | no | yes | about 16 |
+| X6b | New Check 2 clarifies by owner rule (TD-1189 to TD-1197) | Opus | adversarial | no | yes | about 20 |
+| X6c | Late gaps (TD-1199) | Opus | adversarial | no | yes | about 10 |
+| X7a | Sponsor-text leak scan; final gates (TD-1204, TD-1202) | Opus | adversarial | no | yes | about 12 |
+| X7b | Profile staleness, `_render_qa` filter, confirmed facts (TD-1201, TD-1203, TD-1205) | Opus | adversarial | no (mocked) | yes | about 14 |
+| X8 | Interview box soft gate | Sonnet | fresh Sonnet | no | yes | about 9 |
+| X9a | Question library, ledger read, dedupe | Sonnet | fresh Sonnet | no (mocked) | no | about 10 |
+| X9b | Prompt tightening, post-filters, device rewrite | Sonnet | fresh Sonnet | YES (owner yes, about 5 presses) | yes | about 10 |
+| X9c | Reviewer lines, "Suggest 3 more", "Left out" list (web + API) | Sonnet | fresh Sonnet | no | yes | about 16 |
+| X10 | "Couldn't save": failed-upload log (only if X0 shows it matters) | Sonnet | fresh Sonnet | no | yes | about 12 |
+
+File counts include tests. They are estimates from the code read on 16 Dec 2026. A builder re-counts at sprint start and splits if a phase passes 40.
+
+### 6.2 Phase X0: owner words, picture and facts (no code)
+
+**Goal.** Settle every owner rule and fact the build phases need, before anyone codes.
+**Scope.**
+- The owner answers section 11 (Q1 to Q10).
+- The owner gives "picture ok" on the prototype, or asks for changes. Scope: the box, the Optional group, the duplicate warning, the Interview box folded and full.
+- The owner signs off the question-type library (section 3.6) and the device question wording (en; ms and ta by hand after).
+- The lead's helper runs read-only, counts-only probes (`BEGIN READ ONLY`, script in the scratchpad, no names, no ICs):
+  - F1: of the roughly 101 re-asks (TD-1184), how many held an unreadable or stale paper;
+  - F2: which path wrote the six early finals (TD-1202);
+  - F3: how many declines' `declined_note` point at an upload failure (section 3.8);
+  - F4: open `source='system'` items today, by code family;
+  - F6: anon sponsor profiles holding a score, band, genuineness word or "[deleted]" line (TD-1204).
+- The lead (not a builder) reads the job-split decision behind `FAMILY_TICKS_KEPT_BEFORE` (TD-1198, Q6).
+**Acceptance.** Section 11 answered in `docs/decisions.md`; picture ok recorded; library and device wording recorded; F1 to F4 and F6 written into section 9 of this plan as counts.
+**Complexity.** Small (owner time; 5 probes).
+**Risk.** A probe that prints a name or an IC. Mitigation: counts and codes only; the helper's script is reviewed by the lead before it runs.
+
+### 6.3 Phase X1: the ask ledger and the warnings (server)
+
+**Goal.** The server knows, and serves, everything already asked or held. It warns on a duplicate officer ask and refuses an unknown doc type.
+**Scope (about 9 files).**
+- NEW `apps/scholarship/ask_ledger.py`.
+- `serializers_admin/detail_blocks.py` `get_resolution_items`:
+  - serve closed and waived items too (folded list; TD-1181);
+  - serve a `student_visible` flag and an `optional` flag (today's rules, unchanged).
+  - It still calls the syncs until X3a.
+- `views_admin/resolution.py`:
+  - reject a doc_type not in `DOC_TYPES` (400; TD-1187);
+  - return `warnings` from `ask_ledger` on create;
+  - add `POST .../resolution-items/preview/`, which returns warnings only and writes nothing.
+- `halatuju-web/src/lib/admin-api/resolution.ts`: types only.
+- Tests: `tests/test_ask_ledger.py` (NEW), `tests/test_admin_resolution_doc_type.py` (NEW), `tests/test_admin_resolution_warnings.py` (NEW), and the applicant-detail query-count test (unchanged at 38).
+
+**Acceptance (tests).**
+1. A ledger row exists for each of: an open, a resolved, a waived and a declined ask from each source; and a paper held in the slot (readable, unreadable, stale).
+2. An officer ask for the same doc type and member as an open Check 2 ask is CREATED, and the response carries a warning naming the source and the date (never blocked).
+3. An officer ask with an unknown doc type gets a 400. A known one passes.
+4. The preview endpoint writes no row.
+5. A system confirm the student cannot see is served with `student_visible: false`.
+6. The applicant-detail GET stays at 38 queries: the ledger reuses the prefetched items.
+
+**Build model.** Sonnet. It touches no ask creation, and the warnings never block. **Review.** Fresh Sonnet.
+**Owner phone check.** Light: open one case with a closed ask and see it served (the box UI comes in X2a; until then the old panel ignores the new rows. The builder confirms the old panel filters to its old set so nothing changes on screen).
+**Complexity.** Medium. **Risk.** The 38-query pin; the old panel showing closed rows by accident (test 7: the old panel's filter keeps today's set).
+
+### 6.4 Phase X2a: the "Requests and Clarifications" box (web)
+
+**Goal.** The owner's box, as approved in the prototype.
+**Pre-condition.** Picture ok (X0); X1 merged.
+**Scope (about 22 files).**
+- Split `OutstandingPanel.tsx` (343 lines) first, in its own commit, moves only, into the components named in section 4.
+- Then build:
+  - the two parts;
+  - the version chip, hidden while `engine_version` is null and shown from X3a on;
+  - the state icons;
+  - the folded closed list;
+  - the folded Optional group, read from the served `optional` flag;
+  - the duplicate warning with "Send anyway" (preview endpoint).
+- Rename `admin.scholarship.outstanding.*` to `admin.scholarship.requests.*` in en/ms/ta (Tamil by hand).
+- Update the manual pages `faq-reviewer-later.tsx` (6 mentions) and `role-reviewer.tsx` (4 mentions).
+- Tests: the four OutstandingPanel tests (declined, icPdf, numbersChanged, useful) move to the new components; NEW `RequestsBox.test.tsx` and `DuplicateWarning.test.tsx`; `view.strIc.test.tsx` and `higherUndeclared.test.tsx` updated.
+
+**Acceptance (tests).**
+1. Machine asks sit under "Asked by HalaTuju checker"; officer asks under "Asked by the reviewer".
+2. Each state draws its icon (clock, tick, dash, eye).
+3. Closed asks are folded and openable.
+4. Optional asks are folded under "Optional".
+5. Picking a duplicate type shows the warning text, and "Send anyway" sends.
+6. No file passes 600 lines.
+7. i18n gate, `npm run gates`, `bundle-budget --gate` and `mobile-check` all pass.
+
+**Build model.** Sonnet. **Review.** Fresh Sonnet. **Owner phone check.** Yes: one case with machine, officer, closed, optional and declined asks; send a duplicate and see the warning.
+**Complexity.** Medium. **Risk.** Guna U4b also edits this panel ("Added later"). X2a lands first, and U4b builds on the new components (section 8).
+
+### 6.5 Phase X2b: the ask form (TD-1186, TD-1192, TD-1185)
+
+**Goal.** The reviewer can ask for every common paper by type, the topic is honest, and the student sees a translated title.
+**Scope (about 12 files).**
+- `halatuju-web/src/app/admin/scholarship/[id]/view/shared.tsx` `REQUEST_CATEGORIES`: add `income_support_doc`, plus `reference_letter` and `bank_statement` IF they are already in `DOC_TYPES` (check first). A NEW doc type needs a reader entry and is not a Sonnet change: it goes to owner question Q3. The pension statement waits for X6a.
+- `useRequests.ts` line 32:
+  - The builder first lists every reader of `fact` (`grep` plus a test).
+  - If no identity-path code reads `fact == 'identity'` from officer items, the free-text ask sends a neutral fact (`general`), or the topic the officer picks.
+  - If one does, stop and hand to Opus.
+- TD-1185:
+  - The officer's typed text shows as a note UNDER a translated title per doc type, not as the title.
+  - If Guna U1 has already given one title per doc type, X2b only adds the note.
+  - The owner approves the title words.
+- en/ms/ta messages; tests (`actionCentre.test.ts`, `useRequests` test, `shared` test).
+
+**Acceptance (tests).**
+1. Each new category posts its doc type.
+2. A free-text ask no longer carries `fact: 'identity'`.
+3. The student sees the translated title with the officer's note under it, in all three languages.
+
+**Build model.** Sonnet. **Review.** Fresh Sonnet. **Owner phone check.** Yes: a reviewer asks for an income support paper, and the student view in Tamil shows the title and the note.
+**Complexity.** Small-medium. **Risk.** `actionCentre.ts` is shared with Guna U1. Build after Guna U1b or rebase on it.
+
+### 6.6 Phase X3a: one sync door, the version stamp, a read-only GET (TD-1200; TD-1206 Check 2 part)
+
+**Goal.** One door raises machine asks; every new ask carries the engine version; the cockpit GET writes nothing.
+**Scope (about 18 files).**
+- NEW `asks_sync.py`. It calls `sync_resolution_items` and then `sync_check2_queries`: the same order as today, with no behaviour change.
+- NEW `check2_version.py` and `model_versions/check2_asks.json`. Add the `check2_asks` entry to `model_table.py`, with files `check2_queries.py`, `check2_specs.py`, `check2_confirms.py`, `check2_from_verdict.py` (from X3d), `ask_ledger.py`, `asks_sync.py` and `optional_asks.py`.
+- `models/review.py`: `engine_version = CharField(max_length=20, null=True, blank=True)`.
+- One migration, additive and nullable. It is hand-run first in production (the DDL plus the `django_migrations` row in one transaction); then run the Security Advisor.
+- `check2_queries.py`: stamp `engine_version` on create.
+- All callers go through `asks_sync`: `views/resolution.py`, `services/assignment.py`, `services/confirmation.py`, `services/querying.py`, `services/query_emails.py`, `ic_busy_questions.py`, and the commands `send_due_query_emails`, `family_quiet_sync` and `split_combined_results`.
+- `detail_blocks.py`: remove the sync calls (TD-1200).
+- Add a reviewer "Check again" action, `POST .../resolution-items/sync/`, which calls the door. The X2a box gains a button for it, already in the prototype or added to it at X0.
+- Tests:
+  - NEW `test_asks_sync.py`;
+  - NEW `test_detail_get_is_read_only.py` (the GET creates and changes no row);
+  - NEW `test_check2_version_stamp.py`;
+  - NEW `test_no_ask_before_submit.py` (the Check 2 part of TD-1206: no machine ask is raised for a case with `profile_completed_at` null);
+  - the model version guards.
+
+**Acceptance (tests).**
+1. A GET of the applicant detail creates, resolves or changes no `ResolutionItem` row.
+2. A case reaching `profile_complete` gets the same asks as today: a parity test over the existing sync fixtures.
+3. Every new Check 2 ask has `engine_version == CHECK2_ASKS_VERSION`.
+4. Changing a `check2_asks` file without a bump fails `test_model_digest.py`.
+5. A pre-submit case gets no machine ask.
+6. The query count stays at or below 38: it falls, since the syncs leave the GET.
+
+**Build model.** Opus: the door decides when identity asks are raised. **Review.** Adversarial. A missed trigger means a needed identity ask is never raised, so the reviewer walks every path that used to rely on the cockpit GET to raise asks.
+**Owner phone check.** Yes: open a freshly submitted case and see its asks there. Upload a paper and see the ask close. Press "Check again".
+**Complexity.** Medium-large. **Risk.** Some ask was only ever raised by a reviewer opening the case. Mitigation: the adversarial review lists each trigger, and a daily job (the existing `send_due_query_emails` run) also calls the door.
+
+### 6.7 Phase X3b: backend consumers on one machine-source helper (no behaviour change)
+
+**Goal.** Every backend file that branches on source treats "system" and "check2" alike where they mean "the machine", so the move in X3d changes no consumer.
+**Scope (about 34 files).**
+- NEW `MACHINE_SOURCES` and `is_machine_ask` in `models/review.py`, or in a tiny `ask_sources.py` if review.py has no room.
+- Change these where the intent is "machine": `ask_tiers`, `check2_confirms`, `check2_queries`, `gift_sources`, `higher_owed`, `open_asks`, `optional_asks`, `resolution`, `results_requests`, `services/queries_sla`, `services/query_items`, `stpm_asks`, `student_email_catalogue`, `views/resolution`, `staff_activity_backfill`, `staff_notifications`, `views_admin/resolution`. `vircle` stays as it is (post-award).
+- Each site gets a one-line reason in the review notes. Some branches mean "only Check 2" (for example the queries-live switch in `item_student_visible`), and those stay explicit.
+- Tests: about 15 of the 69 test files that name a source; plus NEW `test_machine_sources.py`, a guard that fails a new `source == 'system'` literal outside `resolution.py` and `models/review.py`.
+
+**Acceptance (tests).**
+1. The full API suite passes with no fixture change beyond the helper.
+2. The guard fails a planted `== 'system'` literal.
+3. A parity snapshot over the sync fixtures is identical before and after.
+
+**Build model.** Opus: some sites sit on the identity path, and the intent of each branch must be judged. **Review.** Adversarial (light): site by site, "does machine mean both here?".
+**Owner phone check.** No (no behaviour change). **Complexity.** Medium. **Risk.** A branch that really meant "system only" (for example the email catalogue's wording). Mitigation: the per-site reason list.
+
+### 6.8 Phase X3c: web consumers on machine sources (no behaviour change)
+
+**Goal.** The same as X3b, for the web.
+**Scope (about 26 files).**
+- `lib/actionCentre.ts`, `lib/admin-api/resolution.ts`, `lib/api/resolution.ts`, `OrganisationConfigurationTab.tsx`, `sandbox/fixtures/scholarship.ts`.
+- The tests that branch on source:
+  - the ActionCentre set: afterLockAsk, fold, noPlaceholder, paramsChanged, replace, stpmAsks, strIc;
+  - `actionCentre.test.ts`, `DocSample.test.tsx`, `IncomeRouteSwitch.familyList.test.tsx`, `DeclineOptional.test.tsx`, `OrganisationConfigurationTab.test.tsx`, `webMirrorDrift.test.ts`.
+- A `MACHINE_SOURCES` constant served by the API (serve, never derive), or a single TS constant covered by `webMirrorDrift`.
+
+**Acceptance (tests).** `npm run gates` passes; a fixture item with `source: 'check2'` and a Check 1 code draws exactly as the same item with `source: 'system'`.
+**Build model.** Sonnet. **Review.** Fresh Sonnet. **Owner phone check.** No. **Complexity.** Medium. **Risk.** The mirror drift test; Guna U1 editing `actionCentre.ts` at the same time (section 8).
+
+### 6.9 Phases X3d1 and X3d2: Check 2 takes over the Check 1 codes
+
+**Goal.** Check 2 is the one engine raising pre-award asks from the Check 1 verdict codes. The system path stops creating.
+
+**X3d1, the academic and pathway codes (about 28 files).**
+- NEW `check2_from_verdict.py`, holding:
+  - the results slip codes (`results_slip_*`);
+  - the academic confirms (`academic_missing_subjects`, `academic_extra_subjects`, `academic_grade_mismatch`, `academic_grade_band_mismatch`);
+  - `_HIGHER_TICKETS`;
+  - the offer letter codes (`offer_letter_*`, `offer_no_identity`).
+- `check2_queries.sync_check2_queries` reads `build_verdict`'s codes through it and raises them as `source='check2'` items, through Check 2's own dedupe and the ledger (an open legacy system item counts as "already asked").
+- `resolution.sync_resolution_items` stops CREATING these codes, but still resolves open legacy ones.
+- `STUDENT_DOC_REQUEST_CODES` and `item_student_visible` move into the Check 2 rule, with `CHECK2_HIDDEN_CODES`.
+- `higher_owed.ask_owns_higher_tickets` and `stpm_asks` point at the new home.
+- Bump `check2_asks`.
+- Update the Guna U1a ask-card coverage test (its five code sets) to the new home of each code.
+- Tests: about 20 existing sync and resolution tests updated, plus NEW `test_check2_from_verdict_parity.py`.
+
+**X3d2, the identity and income codes (about 32 files).**
+- Move:
+  - identity: `ic_missing`, `ic_unreadable`, `nric_mismatch`, `name_mismatch`;
+  - income: `income_proof_missing`, `income_earner_undeclared`, `earner_ic_missing`, `earner_ic_unreadable`, the `birth_cert_*` and `guardianship_letter_*` codes, `father_patronymic_mismatch`, `str_not_current`, `str_recipient_mismatch`.
+- The same treatment as X3d1.
+- **TD-1182.** `earner_ic_missing` and `{m}_ic_for_str_missing` / `{m}_ic_for_str_unreadable` now live in one engine. One ask per member for the parent IC slot; the more specific code wins, by a pinned rule.
+- **TD-1191.** NEW `test_family_link_asks_always_fire.py` walks the earner and guardian combinations (mother earner, guardian earner, father earner with a patronymic mismatch). It asserts the birth certificate or guardianship ask exists whenever the verdict wants it.
+- `family_asks.family_raise_is_silent` and `income_str_ownership`'s sync-door hook move with the codes.
+
+**Acceptance (tests, both).**
+1. **Parity.** For every sync fixture, the set of (code, kind, doc_type, member, student_visible) asks after the move equals the set before. Only the source changes, from 'system' to 'check2', and the version stamp is added.
+2. No new `source='system'` row is ever created (guard).
+3. An open legacy system item of a code blocks a Check 2 twin.
+4. A hidden confirm never reaches the student list or any student email.
+5. One parent IC ask per member (TD-1182).
+6. Every family-link combination raises its paper (TD-1191).
+7. `bank_details_missing` and the Vircle task are untouched.
+
+**Build model.** Opus. **Review.** Adversarial, with a separate round for X3d2 (identity).
+**Owner phone check.** Yes, each: a case with a missing results slip and an offer letter (X3d1); a case with a mother earner and no birth certificate, and a parent IC missing (X3d2). The box shows them under the checker with the version chip.
+**Complexity.** Large each. **Risk.** A twin ask during the changeover (mitigated by acceptance 3). A notification email sent twice (the `bump_query_notify_on_new_item` path is in the parity test). Check 2's own gates (`queries live`, the programme's governed asks map in `check2_specs`) silently dropping a code the system used to raise: the parity test runs with the programme map on and off.
+
+### 6.10 Phase X3e: close the legacy path
+
+**Pre-condition.** F4 re-probed: zero open `source='system'` items (counts only).
+**Goal.** Remove the dead creation code and the system unique constraint; keep the history rows.
+**Scope (about 12 files).**
+- `resolution.py`: drop `CODE_TO_TICKET`, which now lives in Check 2, and the creation half of `sync_resolution_items`.
+- `models/review.py` plus a migration to drop `uniq_system_resolution_per_code`. The migration is additive-safe, since dropping a constraint cannot break the old image; it is hand-run first.
+- Delete the replaced code and its tests.
+
+**Acceptance.** Full suite; no code path writes `source='system'`; old rows still read in the box.
+**Build model.** Opus. **Review.** Adversarial. **Phone check.** Yes: an old closed case still shows its history.
+**Complexity.** Small. **Risk.** A late legacy item reopening. Mitigation: re-probe on the build day.
+
+### 6.11 Phase X4: one optional list (owner design input 4; TD-1189 label part)
+
+**Goal.** One rule decides "optional". The student and the reviewer see the same marker. Optional asks fold.
+**Scope (about 14 files).**
+- `optional_asks.py` becomes the one home (`is_optional`). `ask_tiers.py` reads it for the label and keeps the weights for order.
+- `check2_specs.DOC_SPECS` optional flags and the `DOC_TIERS` USEFUL entries are merged into one list (where they disagree, the owner decides: Q4).
+- The serializers serve one `optional` flag: `detail_blocks.py` and the student resolution serializer.
+- Web: the student ActionCentre uses the served flag for the "Optional" marker and the Decline button.
+- Bump `check2_asks`.
+- Tests: NEW `test_one_optional_list.py`, plus the eligibility guard (section 3.3); `DeclineOptional.test.tsx`, `OutstandingPanel useful` test (now in `OptionalGroup`).
+
+**Acceptance (tests).**
+1. `weight_for` and `is_optional` can no longer disagree (a test walks every code).
+2. No document the income gate or the identity rail needs, as the last proof left, is optional.
+3. EPF and salary-slip asks on the routes where the gate treats them as optional show "Optional" to the student.
+
+**Build model.** Opus: labels decide whether a family thinks a paper is compulsory, which is eligibility-adjacent. **Review.** Adversarial. **Phone check.** Yes: an EPF ask shows "Optional" in all three languages and folds in the box.
+**Complexity.** Medium. **Risk.** Labelling a needed paper optional. Mitigation: acceptance 2.
+
+### 6.12 Phase X5: re-asks across sources (TD-1183, TD-1184)
+
+**Goal.** An officer upload closes the matching machine ask at once. Check 2 does not re-ask a paper the slot already holds, readable and current.
+**Pre-condition.** X0 F1 (how many of the roughly 101 held an unreadable or stale paper); X3d merged.
+**Scope (about 10 files).**
+- `resolution.resolve_doc_items_for_upload`: after an officer `request_code` upload, call `asks_sync.sync_pre_award_asks` for that doc type and member.
+- `check2_queries`: skip a document ask when `ask_ledger` shows a readable, current paper for that type and member. When it is unreadable or stale, word it as a recheck. The water and electricity rechecks and `higher_results_*` follow the same rule.
+- Bump `check2_asks`.
+- Tests: NEW `test_officer_upload_closes_machine_ask.py`, NEW `test_no_reask_when_slot_holds_paper.py`.
+
+**Acceptance.**
+1. An officer upload of a parent IC closes the open Check 2 parent IC ask for that member in the same request.
+2. No document ask is raised when the slot holds a readable, current paper.
+3. `income_doc_stale` and `recent_letter_needed` still re-ask (by design).
+
+**Build model.** Opus (uploads on the identity path). **Review.** Adversarial. **Phone check.** Yes.
+**Complexity.** Medium. **Risk.** Treating a stale paper as current. Mitigation: the staleness rule is read from the existing `income_doc_stale` home, never re-written.
+
+### 6.13 Phase X6a: pension (TD-1188, TD-1198)
+
+**Goal.** A pension proof has its own doc type, slot, sample and reader entry. Retired parents on newer cases are asked, if the owner rules so.
+**Pre-condition.** Q5 and Q6 answered.
+**Scope (about 16 files).**
+- `DOC_TYPES` gets a `pension_statement` doc type, with:
+  - its slot in `models/documents.py`;
+  - its sample (web `DocSample`);
+  - its reader entry (the supporting-doc reader, so `supporting_doc.json` is bumped: `MODEL_VERSION`);
+  - its picker category (X2b's list);
+  - `check2_specs`.
+- `income_engine/pension.py`: the `FAMILY_TICKS_KEPT_BEFORE` cut-off, per Q6. This file is in the `verdict_engine` model, so bump `verdict_engine`.
+- Messages en/ms/ta.
+- Tests:
+  - NEW `test_pension_slot.py`;
+  - NEW `test_pension_ask_new_cases.py` (if Q6 = restore);
+  - `test_income_evidence_homes.py` and `test_income_shown.py` stay green;
+  - TD-1174 (held pension in income per person) is NOT fixed here; the plan only makes sure the new slot feeds the same home.
+
+**Acceptance.**
+1. A pension ask shows the pension sample, not the payslip sample.
+2. A pension upload goes to the pension slot.
+3. Income per person is unchanged for every existing fixture (or changes only as the owner ruled in Q6).
+
+**Build model.** Opus. **Review.** Adversarial (eligibility). **Phone check.** Yes. **Complexity.** Medium-large.
+**Risk.** Changing income per person by accident. Mitigation: the income evidence home tests and a before/after snapshot over the income fixtures.
+
+### 6.14 Phase X6b: new Check 2 clarifies (TD-1189, TD-1190, TD-1193 to TD-1197)
+
+**Goal.** Ask what the reviewers keep asking by hand, as facts for the reviewer, never as a change to need or income by themselves.
+**Pre-condition.** Q4, Q7 and Q10 answered. Each clarify ships only if the owner said yes to it.
+**Scope (about 20 files).** New `CLARIFY_SPECS` and `DOC_SPECS` entries in `check2_specs.py` and their raise rules in `check2_queries` / `check2_confirms`, as each owner rule allows:
+- **TD-1189:** stop the EPF ask when it adds nothing (Q4).
+- **TD-1190:** the informal-income clarify offers the optional support document.
+- **TD-1193:** an optional JKM/PERKESO letter or medical paper when a parent is unable to work.
+- **TD-1194:** a maintenance clarify (paid / unpaid / unknown) for `no_contact`.
+- **TD-1195:** a stated-vs-documented income clarify above an owner-set threshold, reading `income_engine/household.py`'s display-only reconciliation. That file is read, not changed. If the threshold must live in `income_engine`, bump `verdict_engine`.
+- **TD-1196:** OKU: a profile line only, or an OKU card ask (Q7).
+- **TD-1197:** rent and debt as reviewer facts only, if the owner wants them (Q10).
+Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question text for each new code (Guna's coverage test fails a code with no card); bump `check2_asks`. Tests: one test file per clarify, plus a guard that no new clarify answer is read by `income_shown`, the income gate or any verdict file.
+
+**Acceptance.**
+1. Each clarify is raised only in its trigger case and never pre-submit.
+2. Its answer is stored as a fact and shown to the reviewer.
+3. No verdict, band or income answer changes (snapshot).
+
+**Build model.** Opus. **Review.** Adversarial. **Phone check.** Yes, one case per new clarify.
+**Complexity.** Large; split into X6b1 and X6b2 if more than four clarifies are approved. **Risk.** A subjective proxy for need creeping in. Mitigation: the guard in the tests, and `halatuju_need_signal_principle`.
+
+### 6.15 Phase X6c: late gaps (TD-1199)
+
+**Goal.** A new document gap found at interviewing or later reaches the student, or the reviewer, instead of dying silently.
+**Pre-condition.** Q2 answered.
+**Scope (about 10 files).**
+- `services/querying.py` `AUTO_QUERY_STATUSES`: either add the late statuses for a safe list of document asks (Q2 option a), or serve a "new gap" line to the reviewer's box so the reviewer sends it (Q2 option b).
+- `higher_owed.LATE_ASK_STATUSES` is the existing pattern.
+- `open_asks` (the post-lock upload door) must accept the late ask's doc type and member.
+- Tests: NEW `test_late_gap_asks.py`; the post-lock door tests.
+
+**Acceptance.** A missing paper found at interviewing is asked (a) or surfaced (b), and after QC decides nothing is asked.
+**Build model.** Opus. **Review.** Adversarial. **Phone check.** Yes. **Complexity.** Medium. **Risk.** Opening uploads after the stage lock beyond the paper asked: the `open_asks` tests.
+
+### 6.16 Phase X7a: sponsor-text leak scan and final gates (TD-1204, TD-1202)
+
+**Goal.** No score, band, verdict word or "[deleted]" interview line can reach sponsor text. No final is written before the interview starts.
+**Pre-condition.** The owner approves the banned-word list (Q-list in X0); F2 and F6 known. Not blocked by the handover: this can be the first phase after v3.2.0.
+**Scope (about 12 files).**
+- `profile_inputs.py`: keep scores, bands and `verdict_reason` out of the final's input. If this changes what the profile prompt receives, it is an INPUT change; the owner decides whether to bump `PROMPT_VERSION` (paid; re-drafts every unedited profile). Recommended: no bump; the scan in `pool.py` protects publication, and new finals pick up the cleaner input.
+- `pool.py`: the publish-time scan next to the PII scan.
+- `profile_finalise.py`, `services/querying._maybe_autofinalise` and `management/commands/refresh_sponsor_profiles.py`: one gate (`queue_finalise`'s).
+- Tests: NEW `test_sponsor_text_scan.py` (each banned form refuses publish), NEW `test_no_final_before_interview.py`, `test_sponsor_pool.py` updated.
+
+**Acceptance.**
+1. A seeded final holding "3/5", "suspect" or "[deleted]" is refused at publish.
+2. A clean one publishes.
+3. Neither path writes a final before interview start.
+
+**Build model.** Opus (sponsor-facing). **Review.** Adversarial, including a leak hunt: every field that flows from the interview and the verdict into `profile_inputs`. **Phone check.** Yes: publish one clean test profile in the sandbox; a seeded bad one is refused.
+**Complexity.** Medium. **Risk.** The scan refusing honest text (for example "genuine interest"). The owner approves the word list with sample phrases, and the scan matches whole phrases.
+
+### 6.17 Phase X7b: profile staleness, the `_render_qa` filter, confirmed facts (TD-1201, TD-1203, TD-1205)
+
+**Pre-condition.** Guna U1b merged (TD-1173 fixed in `_render_qa` and `_answered_summary`).
+**Scope (about 14 files).**
+- `profile_inputs.py`:
+  - `_render_qa` passes only answered student items (TD-1203);
+  - the allowed list of confirmed facts (TD-1205).
+- `profile_inputs.py` holds 426 lines. If both pass 560, split the fact list into `profile_facts.py` first, in its own commit.
+- `services/ready_profiles.py` and `refresh_sponsor_profiles.py`:
+  - the input fingerprint;
+  - re-draft an unedited stale draft;
+  - show an edited one as "out of date" with a diff (TD-1201).
+- The profile model gets an `input_fingerprint` field (additive migration). The cockpit profile panel gets an "Out of date" line.
+- Tests: NEW `test_render_qa_filter.py`, `test_profile_fingerprint.py`, `test_profile_confirmed_facts.py`; `test_a36_profile_goldens.py` is a lead refresh (goldens are lead-owned: Q9).
+
+**Acceptance.**
+1. Waived, officer-internal and hidden items never reach the profile.
+2. A new student answer marks the profile out of date.
+3. Confirmed facts appear as plain words, with no codes and no scores.
+
+**Build model.** Opus. **Review.** Adversarial. **Paid test.** No. Mocked. Re-drafting real profiles is a paid run on the owner's yes.
+**Phone check.** Yes. **Complexity.** Medium. **Risk.** The input change re-drafts profiles at scale if anyone bumps `PROMPT_VERSION`: this plan never does.
+
+### 6.18 Phase X8: the Interview box soft gate (owner design input 3)
+
+**Pre-condition.** Picture ok.
+**Scope (about 9 files).**
+- `halatuju-web/src/lib/cockpitStages.ts` `showsInterviewStage`: new inputs `hasProposedSlots`, `hasBooking`, `hasNotes`; it returns `'full'`, `'folded'` or `false`.
+- `deriveCockpit.ts` passes them.
+- `InterviewPanels.tsx` draws the folded "Prepare questions ›".
+- The API serves the three facts if the cockpit payload lacks them (the builder checks; the 38-query pin holds).
+- en/ms/ta; tests: `cockpitCardStages.test.ts` (line 179 on), NEW `InterviewPanels.folded.test.tsx`.
+
+**Acceptance.**
+1. No slots, no booking, no notes: folded.
+2. Any one of them: full.
+3. A closed case keeps today's rule.
+
+**Build model.** Sonnet. **Review.** Fresh Sonnet. **Phone check.** Yes. **Complexity.** Small. **Risk.** `cockpitStages.ts` is 471 lines; keep the change small, or move the interview rule to its own file first.
+
+### 6.19 Phase X9a: the question library, the ledger read, the dedupe
+
+**Pre-condition.** Library signed off (X0); Guna U1b merged (`question_text`); X1 merged (`ask_ledger`).
+**Scope (about 10 files).**
+- NEW `interview_library.py`.
+- `gap_engine.py`:
+  - `_answered_summary` is replaced by a ledger summary, with real question text and state;
+  - a deterministic `library_type_for(item)` map;
+  - the "left out" list.
+- `views_admin/interviews.py` `interview_agenda_full`:
+  - the motivation and grit section's prompts come from the library;
+  - the "left out" list is served.
+- Usage log: record tokens per press (already logged under 'gap_spotter'; confirm, and add if not).
+- Tests: NEW `test_interview_library.py`, `test_gap_ledger_summary.py`, `test_gap_left_out.py`; `test_gap_engine.py` updated (its hand-built fixtures are in the budget ledger; new tests use the factory).
+
+**Acceptance.**
+1. A topic answered in the ledger (typed answer, uploaded paper or reviewer note) lands under "left out" and never in the prompt's ask list.
+2. Declined and waived asks show their state.
+3. The model is mocked.
+
+**Build model.** Sonnet. **Review.** Fresh Sonnet. **Phone check.** No (X9c shows it). **Complexity.** Medium. **Risk.** `gap_engine.py` is also edited by Guna U1b; build after it.
+
+### 6.20 Phase X9b: prompt, post-filters, the device rewrite
+
+**Scope (about 10 files).**
+- `gap_engine.GAP_PROMPT`: library types and quotas.
+- The post-filter, which drops:
+  - a "left out" type;
+  - "bridge the gap" or top-up words;
+  - written motivation asks.
+- `anomaly_engine._detect_device_in_funding` and `interview_completeness.py`: the wording key.
+- `halatuju-web/src/messages/{en,ms,ta}.json`: the `device_in_funding` text (Tamil by hand).
+- Version: the gap engine's prompt version, if it has one. The builder checks `ai_registry` for `interview_gaps`. If anomaly wording is versioned, bump it.
+- Tests: post-filter tests, and a wording test that no ask text contains "bridge the gap".
+
+**Paid test.** YES, only with the owner's yes. About 5 presses on sandbox or consented test cases, at about US$0.01 each (estimate). It records tokens and the before/after delete-worthy count.
+**Build model.** Sonnet. **Review.** Fresh Sonnet. **Phone check.** Yes: press "Suggest 3 more" on a case and see no already-answered topic. **Complexity.** Small-medium.
+**Risk.** Prompt drift: the post-filter is deterministic and tested, so a bad model answer is filtered, not shown.
+
+### 6.21 Phase X9c: reviewer lines, "Suggest 3 more", the "Left out" list (web + API)
+
+**Pre-condition.** Picture ok; X8, X9a.
+**Scope (about 16 files).**
+- API: a reviewer agenda line (create, edit, delete; the reviewer's own case only; through `_AdminBase`), stored with the agenda. Check where agenda items live (`interview_agenda_full`'s store) before choosing the model. A new table needs RLS and a service_role policy.
+- Web, `InterviewPanels.tsx` and the agenda components:
+  - "+ Add your own question";
+  - "Suggest 3 more" (the existing press);
+  - the folded "Left out: already answered";
+  - suggested questions tagged by type, with a source line.
+- en/ms/ta; tests.
+
+**Acceptance.**
+1. A reviewer adds, edits and deletes their own line.
+2. Another reviewer's case refuses (403/404).
+3. The "Left out" list folds.
+4. `npm run gates` and `mobile-check` pass.
+
+**Build model.** Sonnet. **Review.** Fresh Sonnet. **Phone check.** Yes. **Complexity.** Medium.
+**Risk.** The verdicts `still_unclear` and `new_concern` were never used. This plan does not remove them; the owner may want them gone (not asked here; noted in section 12).
+
+### 6.22 Phase X10: the "couldn't save" log (only if X0 shows it matters)
+
+**Pre-condition.** F3 counted; Q8 = build.
+**Scope (about 12 files).**
+- NEW `UploadFailure` model: application, doc_type, member index, error class, size bucket, MIME type, created_at. It holds no file name, no content and no IP.
+- Additive migration (hand-run first); RLS on plus a service_role policy; Security Advisor at 0 errors.
+- The upload view records a row on each refused or failed upload.
+- The box shows "N failed uploads" per doc type (X2a component).
+- A retention rule, for example 180 days (owner, in Q8).
+- Tests.
+
+**Acceptance.** A refused upload writes one row with no PII fields (a test lists the model's fields against an allow list); the box shows the count.
+**Build model.** Sonnet. **Review.** Fresh Sonnet. **Phone check.** Yes: upload a too-large file and see the count. **Complexity.** Small-medium. **Risk.** PII creep in the error text: store an error CLASS, never the raw message.
+
+## 7. TD map
+
+| TD | Short | Phase |
+|---|---|---|
+| TD-1173 | Raw codes in `_render_qa` / `_answered_summary` | Guna 2.0 U1b (already planned there); X7b and X9a build on it |
+| TD-1180 | No dedupe across askers (owner 1a: warn) | X1 (server), X2a (form) |
+| TD-1181 | Box hides closed asks | X1 (served), X2a (shown) |
+| TD-1182 | Parent IC asked twice | X3d2 |
+| TD-1183 | Officer upload closes only its own item | X5 |
+| TD-1184 | 101 re-asks of a held paper | X0 (measure F1), X5 |
+| TD-1185 | Three title word sets; officer prompt untranslated | X2b (after Guna U1) |
+| TD-1186 | Picker lacks four types | X2b (existing types), X6a (pension statement); new doc types by Q3 |
+| TD-1187 | doc_type not validated | X1 |
+| TD-1188 | Pension uses the payslip slot | X6a |
+| TD-1189 | EPF and slip optional; owner rule | X4 (label), X6b (stop EPF when it adds nothing, Q4) |
+| TD-1190 | Support document for informal earners | X6b |
+| TD-1191 | Birth certificate / guardianship tests | X3d2 |
+| TD-1192 | Officer free text sent as identity | X2b |
+| TD-1193 | Sick parent | X6b |
+| TD-1194 | No-contact maintenance | X6b |
+| TD-1195 | Stated vs documented income gap | X6b |
+| TD-1196 | OKU | X6b (Q7) |
+| TD-1197 | Rent and debt | X6b (Q10; may be closed "won't do" by the owner) |
+| TD-1198 | Pension cut-off on new cases | X0 (read the decision), X6a (Q6) |
+| TD-1199 | Late gaps | X6c (Q2) |
+| TD-1200 | GET creates items | X3a |
+| TD-1201 | Profile staleness | X7b |
+| TD-1202 | Finals before the interview | X0 (trace F2), X7a |
+| TD-1203 | `_render_qa` filter | X7b |
+| TD-1204 | Scores and verdict into sponsor text | X7a |
+| TD-1205 | Confirm and document facts missing from the profile | X7b |
+| TD-1206 | 337 stalled pre-submit cases | X3a covers only Check 2's part (a test that no machine ask is raised pre-submit). The expiry rule and the count change are OUT OF SCOPE: pipeline and queue work with its own owner rule. |
+
+## 8. Overlap with Guna 2.0 and the build order
+
+**Files both plans touch.**
+
+| File | Guna 2.0 | This plan | Rule |
+|---|---|---|---|
+| `serializers_admin/detail_blocks.py` `get_resolution_items` | U4a adds an `addendum` field | X1 serves closed asks and flags; X3a removes the syncs | X1 first; U4a rebases on X1; X3a after U4a or rebased |
+| `OutstandingPanel.tsx` + admin resolution TS type | U4b "Added later" marker | X2a splits and renames it | X2a first; U4b lands in the new components |
+| `profile_inputs.py`, `gap_engine.py` | U1b fixes TD-1173 (`question_text`); U4a addendum | X7a, X7b, X9a, X9b | U1b first; then X7b and X9a |
+| `views/resolution.py` | U2, U4a | X3a (one door), X3b | X3a before U2 if both are ready; otherwise the later one rebases |
+| `resolution.py`, `check2_specs.py`, code sets | U1a coverage test over five code sets | X3d moves codes between sets | X3d updates the U1a coverage test in the same change |
+| `query_item_titles.TITLES` | U1 | X2b, X6b | Guna owns the card words; this plan adds codes only |
+| `halatuju-web/src/messages/{en,ms,ta}.json` | many keys | many keys | Rebase; the i18n gate catches a lost key |
+| `ActionCard.tsx`, `lib/actionCentre.ts` | U1 | X2b, X3c, X4 | X3c after Guna U1 |
+| `test_a36_profile_goldens.py` | lead refresh | X7b | Lead refresh once, after both |
+
+**Recommended order (at most two builders at once).**
+
+1. After v3.2.0: **X0** (owner and helper, no builder). In parallel: **X7a** (high, sponsor-facing, independent) and **Guna U1a**.
+2. **Guna U1b / U1c** (fixes TD-1173). In parallel: **X1**.
+3. **X2a**, then **X2b**. Then Guna U4a and U4b can land on the new box at any later point.
+4. **X3a**, **X3b**, **X3c**, **X3d1**, **X3d2**: the handover, one at a time (one Opus builder). **X8** (Sonnet) can run beside it.
+5. **X4**, **X5**, then **X6a**, **X6b**, **X6c** (as owner rules arrive).
+6. **X7b** and **X9a**, **X9b**, **X9c** (after Guna U1b). **X10** if X0 says so. **X3e** whenever F4 reaches zero.
+
+## 9. Facts and open facts
+
+| # | Fact | Value | Source |
+|---|---|---|---|
+| — | Officer typed document asks that duplicated | 130 of 235 (55%) | Study, TD-1180 |
+| — | Interview sessions; with no slots; started before slots | 403; 48 (42 offline); 41 | Study |
+| — | Suggester runs in six months | 46 | Study (usage source 'gap_spotter') |
+| — | Delete rates: anomaly, AI gap, device | 37%, 38%, 42% | Study |
+| — | Coverage in the best 160 reviews | aid 92, siblings 91, expenses 89, course 86, housing 82, earner work 81 (%) | Study |
+| — | Backend files branching on source; test files naming a source | about 20; 69 | Code read, 16 Dec 2026 |
+| F1 | Of the roughly 101 re-asks, how many held an unreadable or stale paper | OPEN | X0 probe |
+| F2 | Which path wrote the six early finals | OPEN | X0 probe |
+| F3 | Declines whose note points at an upload failure | OPEN | X0 probe |
+| F4 | Open `source='system'` items today, by family | OPEN | X0 probe; re-probe before X3e |
+| F5 | Real tokens and cost per "Suggest" press | OPEN (estimate about US$0.01) | X9a usage log; X9b paid test |
+| F6 | Live anon sponsor profiles holding a score, band, verdict word or "[deleted]" | OPEN | X0 probe |
+| F7 | Whether `reference_letter` and `bank_statement` are already in `DOC_TYPES` | OPEN | X2b builder |
+| F8 | Whether the cockpit payload already serves slot, booking and note facts | OPEN | X8 builder |
+
+## 10. Risks
+
+1. **A missed ask in the handover (identity).** If a code that the system raised is not raised by Check 2, a family is never asked for a paper the verdict needs. Mitigation: parity tests per phase (X3a, X3d1, X3d2), an adversarial review per phase, the owner's phone check, and the X3e re-probe.
+2. **A duplicate ask during the changeover.** A legacy open system item and a new Check 2 twin. Mitigation: the ledger treats an open legacy item as "already asked" (X3d acceptance 3).
+3. **The read-only GET hides a trigger.** Some asks may only ever have been raised by a reviewer opening the case. Mitigation: the X3a review lists every trigger; the daily job and the "Check again" button call the door.
+4. **Sponsor text leak (TD-1204).** It is already possible today. Mitigation: X7a first after v3.2.0; F6 tells the owner if any live text is affected (a fix of live text is an engine re-run on the owner's yes, never a hand edit).
+5. **Paid runs.** A `PROMPT_VERSION` bump re-drafts every unedited profile. This plan never bumps it without the owner. The X9b paid test is about 5 presses.
+6. **Clashes with Guna 2.0.** Both plans edit the same files (section 8). Mitigation: the order in section 8; whoever lands second rebases; the coverage test is updated in X3d.
+7. **Optional labels on needed papers.** Mitigation: X4's eligibility guard.
+8. **File size.** `check2_queries.py` (414), `profile_inputs.py` (426), `pool.py` (476), `cockpitStages.ts` (471), `resolution.py` (466). Each phase checks room and splits first.
+
+## 11. Owner questions
+
+At most two options each; the recommended option comes first.
+
+**Q1. Open system asks at the handover.**
+(a) **Recommended.** Leave them to finish: no data change; Check 2 treats them as already asked; the old code is removed once none are open.
+(b) Migrate the open rows to Check 2 in one data step.
+*Why (a):* (b) edits live identity-path rows, and the two unique rules make a clash possible.
+
+**Q2. New gaps found at the interview or later (TD-1199).**
+(a) **Recommended.** Show the reviewer a "new gap" line in the box, and the reviewer sends the ask.
+(b) Let Check 2 ask the student by itself for a safe list of document gaps until QC decides.
+*Why (a):* the reviewer is already in the case at that stage, and (a) never surprises a student mid-interview.
+
+**Q3. New document types (TD-1186).** If `reference_letter` or `bank_statement` are not yet known document types:
+(a) **Recommended.** Add them later, each with its own reader entry and sample, as a separate item.
+(b) Let the reviewer ask for them as free text only, as today.
+
+**Q4. EPF when it adds nothing (TD-1189), and where the two optional lists disagree (X4).**
+(a) **Recommended.** Stop asking EPF when the earner's income is already proven by a payslip or the family's own STR; keep it optional otherwise. Where the lists disagree, "optional" wins only if the gate does not need the paper.
+(b) Keep asking EPF from every earner, labelled optional.
+
+**Q5. Pension proof (TD-1188).**
+(a) **Recommended.** Its own document type, slot and sample (X6a).
+(b) Keep the payslip slot, but show a pension sample and words.
+
+**Q6. Pension asks on cases after 10 Dec 2026 (TD-1198).** The lead reads the job-split decision first; if the cut-off was not meant to stop new cases:
+(a) **Recommended.** Restore the pension ask for new cases, with a regression test.
+(b) Keep the cut-off; pension is left to the reviewer.
+
+**Q7. OKU (TD-1196).**
+(a) **Recommended.** A profile line for the reviewer only; no new ask.
+(b) An optional OKU card ask.
+
+**Q8. "Couldn't save" (section 3.8).** If the X0 count shows real cases:
+(a) **Recommended.** Build the no-PII failed-upload log, kept 180 days, with a count in the box.
+(b) Fix the upload error messages only; no log.
+
+**Q9. Lead-owned files.**
+- X7b needs a goldens refresh (`test_a36_profile_goldens.py`).
+- X3d may touch the Card Points KEY doc, but only if a consent blocker turns out to read asks.
+(a) **Recommended.** The lead does the goldens refresh after X7b, and amends the KEY doc only if the X3d builder finds a blocker that reads asks.
+(b) Let the phase's Opus builder do it, with the lead's review.
+
+**Q10. New clarifies (TD-1193, TD-1194, TD-1195, TD-1197).**
+(a) **Recommended.** Approve three now as reviewer facts only: the sick parent's JKM/PERKESO/medical paper (optional), maintenance paid/unpaid/unknown, and the income gap clarify (the owner sets the threshold). Close TD-1197 (rent and debt) as "won't ask".
+(b) Approve them one at a time later.
+
+Also at X0, the owner signs off:
+- the picture (the prototype);
+- the question-type library (section 3.6);
+- the device wording;
+- the banned-word list for the sponsor scan (X7a).
+
+## 12. Not settled in this plan
+
+- The verdicts `still_unclear` and `new_concern` were never used. Should they be removed? Not asked; raise with the owner at X9c.
+- The gap engine's own prompt version: whether `interview_gaps` carries one in `ai_registry`. The X9a builder checks.
+- The exact 38-query budget after X1 adds closed items: the X1 builder measures it, and it must not rise.
+- Where reviewer agenda lines are stored (X9c): this depends on the current agenda store, read at build time.
+
+## Review log
+
+- 16 Dec 2026: draft written by a planning helper (docs only). Needs the adversarial plan review (owner ruling 2a) before X0.
