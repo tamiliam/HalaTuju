@@ -357,6 +357,15 @@ export interface UtilityValue {
   valueKey?: string
 }
 
+/** A stored figure as trimmed text: strings are trimmed, a finite non-zero number becomes its text,
+ *  anything else (null, 0, NaN, boolean, object) becomes ''. A figure saved as a number must not
+ *  crash the shared chip code (TD-1083). */
+function figureText(v: unknown): string {
+  if (typeof v === 'string') return v.trim()
+  if (typeof v === 'number' && Number.isFinite(v) && v !== 0) return String(v)
+  return ''
+}
+
 function _formatRm(s: string): string {
   const t = (s || '').trim()
   if (!t) return t
@@ -380,16 +389,17 @@ export function utilityBillValues(doc: AdminApplicantDocument): UtilityValue[] {
   if (!c) return []
   const f = (doc.vision_fields as { fields?: Record<string, string> } | null | undefined)?.fields ?? {}
   const out: UtilityValue[] = []
-  const amount = (c.monthly_bill || '').trim()
+  const amount = figureText(c.monthly_bill)
   if (amount) out.push({ labelKey: 'amount', value: _formatRm(amount) })
   // Standardised 'MMM YYYY' from the backend (same date as the currency chip); raw string only as a
   // fallback when the date couldn't be parsed into a month.
-  const period = (c.bill_month || f.bill_date || f.billing_period || '').trim()
+  const period = figureText(c.bill_month) || figureText(f.bill_date) || figureText(f.billing_period)
   if (period) out.push({ labelKey: 'period', value: period })
   // Arrears: a real positive Tunggakan → the amount; the bill was read but shows none/credit → the
   // fixed word "none"; the bill wasn't read at all (no amount) → omit (don't claim "none").
-  const arr = _arrearsAmount(c.unpaid_balance)
-  if (arr !== null && arr > 0) out.push({ labelKey: 'arrears', value: _formatRm((c.unpaid_balance || '').trim()) })
+  const arrText = figureText(c.unpaid_balance)
+  const arr = _arrearsAmount(arrText)
+  if (arr !== null && arr > 0) out.push({ labelKey: 'arrears', value: _formatRm(arrText) })
   else if (amount) out.push({ labelKey: 'arrears', valueKey: 'none' })
   return out
 }

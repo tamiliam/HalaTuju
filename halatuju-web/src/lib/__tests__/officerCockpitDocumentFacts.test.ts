@@ -246,6 +246,24 @@ describe('documentFacts', () => {
     expect(utilityBillValues(doc({ doc_type: 'str' }))).toEqual([])
   })
 
+  it('utilityBillValues → a figure stored as a number gives the same values as the string and does not throw', () => {
+    const mk = (monthly_bill: unknown, bill_date: unknown, unpaid_balance: unknown) => doc({ doc_type: 'water_bill',
+      utility_check: { name: 'X', address: '', monthly_bill, unpaid_balance, address_status: 'found',
+        current_status: 'current', bill_month: '', reasonable_status: 'reasonable', reasonable_detail: '',
+        outstanding_status: '', name_note: '' },
+      vision_fields: { fields: { bill_date } } } as unknown as Partial<AdminApplicantDocument>)
+    const asText = utilityBillValues(mk('29.93', '2026', '64.9'))
+    expect(() => utilityBillValues(mk(29.93, 2026, 64.9))).not.toThrow()
+    expect(utilityBillValues(mk(29.93, 2026, 64.9))).toEqual(asText)
+    expect(asText).toEqual([
+      { labelKey: 'amount', value: 'RM29.93' },
+      { labelKey: 'period', value: '2026' },
+      { labelKey: 'arrears', value: 'RM64.9' },
+    ])
+    // Zero / NaN / boolean / object are treated as empty, never thrown on.
+    expect(utilityBillValues(mk(0, NaN, true))).toEqual([])
+  })
+
   it('electricity bill scored not_electricity_bill → red "Wrong type" chip + capped reads', () => {
     // The #83 case: a water bill (or MyKad/junk) in the electricity slot. The genuineness scorer
     // returns not_electricity_bill → the same red wrongType chip every other doc shows, and the
