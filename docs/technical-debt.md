@@ -43,7 +43,7 @@ below, which lists all of them in working order and says how the figures were re
 
 > **Regenerated 2026-12-14 (monthly audit 14, register part 2).** `code_health.count_td` reads **441 open** (it read 532 at the start of the audit, before 24 fixed markers were mended and 48 items accepted; the owner allows the list above the 150 ceiling until the next monthly audit, which must show fewer than 450, and has set one session to fix items until it reaches 150). Method, as the workflow says: the pointer diff both ways. Pointers whose entry is now closed are struck through (not removed); 308 open entries the index never listed are in the new untiered group below; the tier headings above are NOT re-counted and their numbers are the 2026-11-05 ones. The TD-NEW entries (22: 19 from register part 2, 2 from ranking rows 4 and 6, and TD-1075, which is row 8) carry names, not numbers. They are in the register tail and are not counted by the tool until they get numbers, so the count then is about 463. Not checked: that every pointer text still describes its entry.
 
-> **Refreshed 2026-12-16 from the body status.** `code_health.count_td` reads **425 open**. Method: every pointer diffed against the body both ways. 67 pointers whose entry is now closed in the body are struck through, as this index always did, and 51 open entries the index never listed are added in the last group. No body entry was changed. The tier headings and their numbers are still the 2026-11-05 ones.
+> **Refreshed 2026-12-16 from the body status.** `code_health.count_td` reads **425 open**. Method: every pointer diffed against the body both ways. 67 pointers whose entry is now closed in the body are struck through, as this index always did, and 51 open entries the index never listed are added in the last group. No body entry was changed. The tier headings and their numbers are still the 2026-11-05 ones. *Update 2026-12-16 (docs/td-1159): the tool read 450 open before TD-1089 was struck and TD-1159 to TD-1161 added, and reads 453 after; TD-1089 itself was already marked fixed in its heading.* *Update 2026-12-16 (docs/td-1163): the tool read 454 open (TD-1162 added since), then 462 after TD-1044 was marked fixed and TD-1163 to TD-1171 added.*
 
 **207 entries are open** - the figure `code_health.py` reads as `td_open` on 2026-11-05 (Sprint A0.2: the
 audit's per-TD sweep applied, 25 entries closed from 233, each with its file:line evidence on its own defining
@@ -682,7 +682,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1041** - A card that turns red after she signs stops Submit, but the signed page does not name the card - medium
 - **TD-1042** - Old income gate helpers are used by tests only - low
 - **TD-1043** - A stranger's IC beside the real parent's own payslip stays Probable - low
-- **TD-1044** - The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium
+- ~~**TD-1044**~~ - The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium - **FIXED (2026-12-16)**
 - **TD-1046** - The father_patronymic_mismatch verdict item still blames the IC when the parent's own birth certificate caused the mismatch - low
 - **TD-1047** - The replay vocabulary engine does not know the new coach code `bc_not_own` - low
 - **TD-1048** - Income card: birth-certificate waiting edge cases - medium
@@ -728,7 +728,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1086** - The saved institution name on a confirmed degree is the raw text (17 of 31) - medium
 - **TD-1087** - A phone number change gives staff no notice - medium
 - **TD-1088** - A home where nobody works and there is no STR cannot get past the income step - medium
-- **TD-1089** - "UTMSPACE" written as one word is not read as a private wing - medium
+- ~~**TD-1089**~~ - "UTMSPACE" written as one word is not read as a private wing - medium - **FIXED (2026-12-16)**
 - **TD-1090** - The mobile-check warm-up is silent for about 41 minutes and pages hit the 30 second quiet-network timeout - low
 - **TD-1091** - The same EPF line is shown twice for two parents - low
 - **TD-1092** - A letter request names a bank statement that is already on file - low
@@ -792,6 +792,19 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1156** - The 15-25 age rule runs only on a typed or changed IC - medium
 - ~~**TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1158** - Slot #1031 IC raised by hand with no grant log row - low
+- **TD-1159** - offer_wing cuts text at 300 characters, so a web address can be cut and only part of it removed - low
+- **TD-1160** - OCR can glue or misread the issuer name (UTMSPACETM, UTM5PACE) and the one-word rule misses it - low
+- **TD-1161** - One-word UTMSPACE on the page or the issuer only (no institution field) still reads public - medium
+- **TD-1162** - IC genuineness passes the back of a MyKad as genuine - high
+- **TD-1163** - The new slip IC reason codes are not in the vocab_engine vocabulary - low
+- **TD-1164** - poly_diploma_parse can read an IC on page 2, but a Diploma slip IC never colours a chip - low
+- **TD-1165** - A MyKad header read in an odd order can count as an IC label, so a parent's IC under it shows red - medium
+- **TD-1166** - The student's own MyKad beside a sibling's slip (slip IC unread) gives an 'only' green and lifts Identity - low
+- **TD-1167** - Other card headings (MyPR, MyKid) may count as an IC label, so a sibling's or parent's IC under them could show red - medium
+- **TD-1168** - higher_results.py is at exactly 600 lines; any growth must split it first - low
+- **TD-1169** - ocr_document returns without the text_source key when the file cannot be fetched - low
+- **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
+- **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -11967,7 +11980,9 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-stranger-ic-real-payslip-probable.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).**
 
-### [TD-1044] The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium
+### [TD-1044] The SPM and STPM slip IC number is not read, so the slip's tie to the student rests on the name alone - medium - FIXED (2026-12-16)
+
+**Fixed 2026-12-16 (audit fix part 1.9, landed on main in ad84bcc75; not live, it goes out in v3.2.0).** The slip's IC is picked from page 1 only; a label counts on its own line or the next line. Only reads stamped with `slip_ic_reader` are trusted. Source parser or label: a match is green, 2 or more digits off is red, 1 digit off is grey. An 'only' mismatch is grey. A stamped read with no IC is grey, and the IC weight moves to Name. `results_doc` is 1.42.0, `VERDICT_ENGINE_VERSION` is 2026-12-16.2, and the key document `card-points-system.html` is v1.5. Open follow-ups from the build: TD-1163 to TD-1171.
 
 **Severity note 2026-12-14 (monthly audit 14): unchanged, narrowed. Only a misread of more than one letter goes red (a one-letter misread is already amber); 1 live case (738); 195 and 895 are rejected.**
 
@@ -12158,9 +12173,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-nobody-works-dead-end.) **Raised 14 Dec 2026 (monthly audit 14, ranking row 4).** When the student truthfully says nobody works and there is no STR, the earner list is empty, no paper slot shows, and the gate answers "complete the Household income section". The student cannot sign or submit unless they name a worker who does not exist. After Submit (old cases, or a corrected list) the Income card is red, an ask exists, and the student never sees it. Where: `services/income_gate.py` (`answered` needs at least one working member; `income_gate` then returns `INCOME_INCOMPLETE`), web `lib/incomeWizard.ts` (`wizardComplete`), `resolution.py` (`STUDENT_DOC_REQUEST_CODES`). Scale on 14 Dec: 1 clear case, not submitted (908); 16 more say one parent does not work. **Ruled 14 Dec 2026 (owner, Q4, see docs/decisions.md): informal income, Probable at best, Submit opens, the reviewer checks. NOT built.** **Fix:** parts 2.3 (server) and 2.4 (screens) of `docs/plans/2026-12-14-audit-fix-sprints.md`; the picture (2.2) needs the owner's yes first.
 
-### [TD-1089] "UTMSPACE" written as one word is not read as a private wing - medium
+### [TD-1089] "UTMSPACE" written as one word is not read as a private wing - medium - FIXED (2026-12-16)
 
 (Was TD-NEW-utmspace-one-word.) **Raised 14 Dec 2026 (monthly audit 14, ranking row 6).** The three readers look for SPACE as a word of its own, so an offer that prints "UTMSPACE" passes as a genuine public offer and the reviewer gets no "Rule not met" flag. The fund could pay for a fee-paying private-wing course. Where: `genuineness/results_doc.py` (`_private_arm_offer`), `offer_private.py` (`names_private_body`), `genuineness/offer_rulings.py` (`_veto_only_by_a_company`). The test that should catch it hides it: `tests/test_offer_private_rule.py` passes "UTMSPACE / SPACE", so the second word alone answers. Scale: 1 known case (1148), not checked in the database. **Fix:** part 2.7 of `docs/plans/2026-12-14-audit-fix-sprints.md`. It waits for the lead's count of stored UTM offers that hold the word, because a web address in a footer folds to the same letters and must not mark a public letter private. NOT built.
+
+**Fixed 2026-12-16 (audit fix sprint 2, part 2.7, review round 3).** Round 1 was refused: public UTM letters that only mention UTMSPACE turned private, and two-word results moved. Round 2 was refused: its page rule (a heading line of its own AND a UTMSPACE signer) still turned public letters private (a campus list or logo strip at the top with a footer or a "Kepada: / Copy to: UTMSPACE" line under the signature). The lead's rule now: "UTMSPACE" in one word marks an offer private (IPTS, "Rule not met") ONLY as the read institution or campus field (`offer_private.names_private_body` through `genuineness/offer_wing.institution_names_wing`; `_letter_lines` joins the campus onto the institution, so a campus of UTMSPACE counts, as the two-word form always did; a web or e-mail address in the field is masked first and says nothing; only the first 300 characters are read, because two address patterns grow with the square of the length). No page text, heading, signer, footer, address or copy line, and no issuer or programme field, marks a letter private with it: `results_doc` (baseline_genuineness, `_private_arm_offer`), `offer_rulings`, `pathway_engine` gate 3b and `catalogue_levels.private_arm_letter` are main's text. The two-word "UTM SPACE" answers exactly as before. Versions: results_doc 1.41.0 (offer_wing joins its files; no answer moves), verdict_engine 2026-12-16.1. Proof: `tests/test_offer_utmspace.py` (the round-1 reviewer's 28 public letters, the round-2 reviewer's M1 / S2 / S3 inputs and the 8 wing letters all read as base; the two-word inputs equal base; the institution field flags, the issuer alone does not), `tests/test_model_versions.py`. **Landed on main 2026-12-16 as 090620fbc (part 2.7, branch fix/audit-s2-utmspace). Not live yet; it goes in v3.2.0.** In short: `offer_wing` reads "UTMSPACE" / "UTM SPACE" as one issuer; long input is capped at `offer_wing._CAP` = 300 characters; `VERDICT_ENGINE_VERSION` is 2026-12-16.1. The gaps left open are now TD-1161 (page-only and issuer-only), TD-1159 (the 300 cap can cut an address) and TD-1160 (OCR-glued forms).
 
 #### Low
 
@@ -12551,6 +12568,68 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1158] Slot #1031 IC raised by hand with no grant log row - low
 
 **Raised 16 Dec 2026 (lead fix, note only).** For the owner's testing the lead raised the #1031 IC slot by hand (`document_slot_replaces` id 1196, granted 0 to 8) with no `DocumentSlotGrant` log row. Nothing to fix here; the cause is TD-1154 (no button on an empty slot at the limit). *(A - S)*
+
+### [TD-1159] offer_wing cuts text at 300 characters, so a web address can be cut and only part of it removed - low
+
+**Raised 16 Dec 2026 (part 2.7, review round 3; found, not fixed).** `offer_wing.without_addresses` cuts the text at `_CAP` = 300 characters, so a web address that runs across character 300 is cut in two and only the part inside the cap is removed; the rest can fold to letters that read as a wing name. **Fix idea:** remove addresses first and cap after, or cap at the next space, keeping the square-growth guard; test an address that straddles character 300. *(A - S)*
+
+### [TD-1160] OCR can glue or misread the issuer name, so the one-word UTMSPACE rule misses it - low
+
+**Raised 16 Dec 2026 (part 2.7, review round 3; found, not fixed).** OCR can glue or misread the issuer name, for example "UTMSPACETM", "UTMSPACEKL" or "UTM5PACE". The one-word rule of TD-1089 does not catch these forms, so such a wing letter reads as public. **Fix idea:** count how many stored UTM offers hold these forms first (lead); then decide whether a fuzzy match is safe against public UTM letters. *(A - S)*
+
+### [TD-1161] One-word UTMSPACE on the page or the issuer only (no institution field) still reads public - medium
+
+**Raised 16 Dec 2026 (part 2.7, review round 3; left open from TD-1089).** TD-1089 marks a one-word "UTMSPACE" private only as the read institution or campus field. A wing letter that carries the word on the page or in the issuer only, with no institution field, still reads public, so a wing letter whose read institution says "Universiti Teknologi Malaysia" passes as public (a known gap in the test). Rounds 1 and 2 tried a page or issuer rule and were refused because public UTM letters that only mention UTMSPACE turned private. **Fix idea:** a rule that tells the issuer or signer of the letter from a mere mention, proved on the 28 public letters and the wing letters of `tests/test_offer_utmspace.py`; Opus review (money). *(A - S)*
+
+### [TD-1162] IC genuineness passes the back of a MyKad as genuine - high
+
+**Raised 16 Dec 2026 (owner direction, from the Gopal 2.0 plan review; not fixed).** The IC genuineness check (`genuineness/ic.py`, MODEL_VERSION 1.2.0) lets the back of a MyKad through as `genuine`. **Live read-only count, 16 Dec 2026:** 12 uploads whose stored `vision_name` is only card-print words (KETUA, PENGARAH, PENDAFTARAN, NEGARA, JABATAN): 2 `ic` and 10 `parent_ic`. All 12 have genuineness status `genuine`. All 12 have the marker `has_face_photo` = false (1 also has `has_chip` = false). A genuine status hides the Type chip, so nothing tells the student or the reviewer that the page is a back.
+
+**Owner direction (16 Dec 2026).** Fix it in the genuineness check, not in the name reader (`vision/mykad.py`, `vision/ocr.py`, `vision/ic.py`). It is separate from Gopal 2.0 (Gopal G1b does not depend on it). Not a hotfix: no change during the freeze, it waits until after v3.2.0.
+
+**Fix options for the builder to bring to the owner.** (a) A code rule on the stored markers: no face photo means the status cannot be `genuine`. No new AI call; it can apply to stored reads. (b) A prompt change: tell Gemini that the back of a card alone is not an acceptable MyKad. The owner also picks the status for a back: `suspect` (amber Type, "we check") or `not_ic` (red Type, which caps Name and IC No red).
+
+**Before any build.** A read-only count of all `ic` and `parent_ic` uploads with status `genuine` and `has_face_photo` false, to see whether real fronts would be hit; and the effect on the bands.
+
+**Rails.** Either option changes the `ic` genuineness model: MODEL_VERSION bump plus a `model_versions/ic.json` entry (`tests/test_model_versions.py`), Opus build, adversarial review, owner phone check (identity rule). Old pages are re-read only as a job on the owner's word.
+
+**Left as it is (owner).** The name reader still reads card print as the name, so the Name row says "does not match". This is not to be changed. *(A - S)*
+
+### [TD-1163] The new slip IC reason codes are not in the vocab_engine vocabulary - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** The reason codes written by `slip_ic_match.py` and the chip code are missing from `eval/replay/vocab_engine.py`, so the replay scrubber would hash them. Checked by grep on 16 Dec: missing are `slip_ic_not_captured`, `not_stamped`, `no_ic`, `not_whole`, `one_digit` and `only_differs` (reasons), and the record keys `slip_ic_reader`, `slip_ic_source` and `nric_reason`. Present: `no_ref`, `nric_status`. (`not_printed` is also missing and is older.) **Fix idea:** add them by a reviewed change to the vocabulary, as its header says, never at run time. *(A - S)*
+
+### [TD-1164] poly_diploma_parse can read an IC on page 2, but a Diploma slip IC never colours a chip - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** `poly_diploma_parse` can read an IC on page 2. Diploma chips are coloured only when the track is STPM, so a Diploma slip IC never colours a chip. Harmless today. Note it if a Diploma chip is ever coloured. *(A - S)*
+
+### [TD-1165] A MyKad header read in an odd order can count as an IC label, so a parent's IC under it shows red - medium
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** A MyKad header read in an odd order can count as an IC label. Examples: "MALAYSIA" then "KAD PENGENALAN" then an IC; or "KAD PENGENALAN" then an IC then "MALAYSIA". A parent's IC under it then counts as `label`, and a mismatch shows red. This needs the slip's own IC to be missed first. **Fix idea:** in `slip_ic._label_lines`, do not count "KAD PENGENALAN" when "MALAYSIA" is on the line before or after; a dropped real label gives grey, which is safe. Identity work: Opus build and review. *(A - S)*
+
+### [TD-1166] The student's own MyKad beside a sibling's slip (slip IC unread) gives an 'only' green and lifts Identity - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; logged for an owner decision).** The student's own MyKad photographed beside a sibling's slip, with the slip IC unread, gives an 'only' green and lifts Identity from Can't verify to Probable. The rulings allow this. **Owner to decide** whether it stays. *(A - S)*
+
+### [TD-1167] Other card headings (MyPR, MyKid) may count as an IC label, so a sibling's or parent's IC under them could show red - medium
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** Other card headings, such as MyPR or MyKid, may count as a label, so a sibling's or parent's IC under them could be a labelled red. Their real headings have not been checked. **Fix idea:** check the real headings first, then keep only the MyKad one as a label, as TD-1165. *(A - S)*
+
+### [TD-1168] higher_results.py is at exactly 600 lines; any growth must split it first - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; note).** `higher_results.py` is at exactly 600 lines. Any growth must split it first. *(A - S)*
+
+### [TD-1169] ocr_document returns without the text_source key when the file cannot be fetched - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** `ocr_document` returns without the `text_source` key when the file cannot be fetched, so the answer shape is uneven. Harmless today: no text means no pick. **Fix idea:** always return the key. *(A - S)*
+
+### [TD-1170] slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** `slip_ic.py` spells the text-source words (`'pdf_text_layer'`, `'vision_ocr'`) itself instead of importing them from `ocr_keep`. A test checks that they match. **Fix idea:** import them. *(A - S)*
+
+### [TD-1171] The lead's IC ruling keeps 2 digits off as red; the owner may choose grey - low
+
+**Raised 16 Dec 2026 (part 1.9 / TD-1044; open until the owner answers).** The lead's IC ruling keeps 2 digits off as red. The owner may choose grey for up to 2 wrong digits (reply code g2). Open until the owner answers. *(A - S)*
 
 
 ## Known limits (accepted by the owner, 14 Dec 2026)

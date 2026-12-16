@@ -54,8 +54,10 @@ _IC_KEYS = ('ic_no', 'ic')
 #: (OCR-13), so its entry carries the flag ``issuer_prints_no_ic`` instead (card_chips.offer_entry).
 IC_NOT_PRINTED_REASONS = frozenset({'not_printed', 'slip_ic_not_captured'})
 #: Per track, the grey IC No reasons that move the weight (any other track: ``IC_NOT_PRINTED_REASONS``).
-#: A Matric / Asasi / Diploma result: no higher read keeps an IC, so its grey IC No says 'not_read'
-#: (doc_chips_academic.v11_higher_rows); the key document v1.2 gives it Name 2 (a tie we cannot check).
+#: A Matric / Asasi / Diploma result: a higher read can keep a stamped IC (TD-1044 part A), but its IC No
+#: chip does not read it yet, so its grey IC No says 'not_read' (doc_chips_academic.v11_higher_rows); the
+#: key document v1.2 gives it Name 2 (a tie we cannot check). An SPM slip / STPM result now reads a stamped
+#: slip's IC (slip_ic_match, TD-1044 part B); unstamped it stays grey 'slip_ic_not_captured', as above.
 _NO_IC_REASONS = {'higher': IC_NOT_PRINTED_REASONS | {'not_read'}}
 #: The entry flags that say a grey IC No has no number to compare: an offer issuer that prints none
 #: (card_chips.offer_entry) and an own IC whose IC No second opinion is deferred (TD-390, card_chips.ic_entry).

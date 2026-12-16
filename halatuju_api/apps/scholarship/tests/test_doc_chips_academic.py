@@ -3,9 +3,13 @@ words come from ``academic_engine.student_slip_check``, ``wrong_slip.slip_check`
 ``higher_results.student_higher_check``; nothing here decides). One rule for both audiences
 (``doc_chips_academic``): a Type chip from the genuineness (hidden when genuine / likely_genuine), the red
 cap, the field name only, and on the student screen what to do next. All values are invented."""
+from unittest import mock
+
 from django.test import SimpleTestCase
 
-from apps.scholarship import doc_chips as O, doc_chips_academic as A, doc_chips_student as S
+from apps.scholarship import card_chips, doc_chips as O, doc_chips_academic as A, doc_chips_student as S
+from apps.scholarship.slip_ic import SLIP_IC_READER_VERSION, SOURCE_KEY, STAMP_KEY
+from apps.scholarship.slip_ic_match import slip_ic_status
 
 G = {'status': 'genuine', 'reason': '', 'doc_seen': ''}
 SLIP_WORDS = {'match': 'green', 'partial': 'amber', 'uncertain': 'amber', 'unreadable': 'amber',
@@ -398,3 +402,148 @@ class V11AcademicRowsTests(SimpleTestCase):
         self.assertEqual((rows['cgpa'][0], rows['results'][0]), ('partial', 'partial'))
         d = higher(grades_status='pending', unrecognised=['x'])
         self.assertEqual(self._st(A.v11_higher_rows(d, d['higher_check']))['results'], ('partial', 'pending'))
+
+
+# TD-1044 part B: the SPM slip / STPM IC No chip from the IC the read keeps. Fake ICs only.
+HERS, HERS_DIGITS = '030303-14-5671', '030303145671'
+ONE_OFF, TWO_OFF, STRANGER = '030303-14-5672', '030303-14-5682', '000101-14-5682'
+NOT_CAPTURED = ('ic', 'unknown', A.SLIP_IC_NOT_CAPTURED)
+
+
+def ic_read(nric, source='parser', stamped=True):
+    """A stored read's ``vision_fields``; ``stamped``: the slip IC reader (part A) took part in it."""
+    vf = {'fields': {'candidate_name': 'X', 'nric': nric}}
+    if stamped:
+        vf.update({STAMP_KEY: SLIP_IC_READER_VERSION, SOURCE_KEY: source})
+    return vf
+
+
+def entry_rows(doc, results_kind='stpm', rule_broken=False):
+    """The rows ``card_chips.slip_entry`` / ``higher_entry`` build for this payload (the real wiring)."""
+    make = card_chips.slip_entry if doc['doc_type'] == 'results_slip' else card_chips.higher_entry
+    with mock.patch.object(card_chips, 'doc_payload', return_value=doc):
+        return make(mock.Mock(results_kind=results_kind), None, rule_broken)['rows']
+
+
+def ic_row(vf, own=HERS, kind='spm_slip'):
+    """The IC No row of an SPM slip ('spm_slip') or a higher result of ``kind``, its check carrying the
+    words ``student_slip_check`` / ``student_higher_check`` serve (``slip_ic_status``)."""
+    words = slip_ic_status(vf, own)
+    doc = slip(**words) if kind == 'spm_slip' else higher(**words)
+    return next(r[:3] for r in entry_rows(doc, kind) if r[0] == 'ic')
+
+
+class SlipIcChipTests(SimpleTestCase):
+    """The lead's rulings (16 Dec): only a stamped read is trusted; parser / label source: same green, two
+    or more digits off red; source 'only': any difference grey; one digit off grey; stamped with no IC
+    grey; an older unstamped read unchanged. Every grey keeps reason slip_ic_not_captured."""
+
+    KINDS = ('spm_slip', 'stpm')
+
+    def test_green(self):
+        for kind in self.KINDS:
+            for nric, source in ((HERS_DIGITS, 'parser'), (HERS, 'label'), (HERS, 'only')):
+                with self.subTest(kind=kind, source=source):
+                    self.assertEqual(ic_row(ic_read(nric, source), kind=kind), ('ic', 'verified', 'match'))
+
+    def test_red_parser_and_label(self):
+        for kind in self.KINDS:
+            for nric, source in ((TWO_OFF, 'parser'), (STRANGER, 'parser'), (TWO_OFF, 'label'),
+                                 (STRANGER, 'label')):
+                with self.subTest(kind=kind, nric=nric, source=source):
+                    self.assertEqual(ic_row(ic_read(nric, source), kind=kind), ('ic', 'not', 'mismatch'))
+
+    def test_grey_only(self):
+        for kind in self.KINDS:
+            for nric, source in ((TWO_OFF, 'only'), (STRANGER, 'only'), (STRANGER, '')):
+                with self.subTest(kind=kind, nric=nric, source=source):
+                    self.assertEqual(ic_row(ic_read(nric, source), kind=kind), NOT_CAPTURED)
+
+    def test_grey_one_digit_on_every_source(self):
+        for kind in self.KINDS:
+            for source in ('parser', 'label', 'only', ''):
+                with self.subTest(kind=kind, source=source):
+                    self.assertEqual(ic_row(ic_read(ONE_OFF, source), kind=kind), NOT_CAPTURED)
+
+    def test_unstamped_old_read_with_an_ic_is_unchanged(self):
+        for kind in self.KINDS:
+            for nric in (HERS, HERS_DIGITS, STRANGER):
+                with self.subTest(kind=kind, nric=nric):
+                    self.assertEqual(ic_row(ic_read(nric, stamped=False), kind=kind), NOT_CAPTURED)
+
+    def test_stamped_with_no_ic(self):
+        for kind in self.KINDS:
+            for source in ('parser', 'label', 'only', ''):
+                with self.subTest(kind=kind, source=source):
+                    self.assertEqual(ic_row(ic_read('', source), kind=kind), NOT_CAPTURED)
+
+    def test_no_ic_on_her_profile_is_grey(self):
+        self.assertEqual(ic_row(ic_read(HERS, 'label'), own=''), NOT_CAPTURED)
+
+    def test_a_matric_asasi_or_diploma_read_keeps_not_read(self):
+        """TD-1044 part B covers the SPM slip and STPM only: a stamped Matric / Asasi / Diploma read whose
+        parser IC matches hers still shows a grey 'not_read' IC No (Name carries the tie)."""
+        for kind in ('matric', 'asasi', 'diploma'):
+            for nric in (HERS, STRANGER):
+                with self.subTest(kind=kind, nric=nric):
+                    self.assertEqual(ic_row(ic_read(nric, 'parser'), kind=kind), ('ic', 'unknown', 'not_read'))
+
+    def test_a_red_type_still_caps_a_green_ic(self):
+        doc = slip(auth('not_results_slip'), **slip_ic_status(ic_read(HERS, 'label'), HERS))
+        self.assertEqual(next(r[:2] for r in entry_rows(doc) if r[0] == 'ic'), ('ic', 'not'))
+
+
+def _slip_cases():
+    for word in SLIP_WORDS:
+        for key in ('name', 'subjects', 'results'):
+            yield slip(**{key: word})
+    for a in (auth('suspect'), auth('not_results_slip'), auth('likely_genuine'), None):
+        yield slip(a)
+    yield slip(G, higher_kind='stpm', subjects='not_spm', results='not_spm')
+    yield slip(auth('suspect'), higher_kind='matric', name='partial')
+
+
+def _higher_cases():
+    for word in ('match', 'different', 'spm', '', 'unreadable'):
+        yield higher(kind_status=word)
+    for word in ('match', 'mismatch', 'unreadable', 'pending'):
+        yield higher(cgpa_status=word)
+    for word in ('', 'not_compared', 'match', 'mismatch', 'pending'):
+        yield higher(grades_status=word)
+    for word in SLIP_WORDS:
+        yield higher(name=word)
+    for a in (auth('suspect'), auth('not_higher_results'), auth('final_owed')):
+        yield higher(a)
+    yield higher(cgpa_status='pending', cgpa_entered=None, kind_held='stpm')
+
+
+class SlipIcUnstampedUnchangedTests(SimpleTestCase):
+    """Every stored read today is unstamped: across the slip and higher cases above, its check (now with
+    the IC words beside it) builds the SAME rows ``card_chips`` built before part B (no IC word passed),
+    on both tracks and with or without a broken rule, and the same screen chips."""
+
+    def _with_ic(self, doc, vf):
+        source = 'academic_check' if doc['doc_type'] == 'results_slip' else 'higher_check'
+        return dict(doc, **{source: dict(doc[source], **slip_ic_status(vf, HERS))})
+
+    def test_the_same_rows_as_before(self):
+        for vf in (ic_read(HERS, stamped=False), ic_read(STRANGER, stamped=False), {}):
+            for rb in (False, True):
+                for doc in _slip_cases():
+                    with self.subTest(vf=vf, rb=rb, check=doc['academic_check'], a=doc['authenticity']):
+                        before = A.v11_slip_rows(doc, doc['academic_check'], rule_broken=rb)
+                        self.assertEqual(entry_rows(self._with_ic(doc, vf), rule_broken=rb), before)
+                for doc in _higher_cases():
+                    for kind in ('stpm', 'matric', 'diploma'):
+                        with self.subTest(vf=vf, rb=rb, kind=kind, check=doc['higher_check']):
+                            before = A.v11_higher_rows(doc, doc['higher_check'], rule_broken=rb,
+                                                       stpm=kind == 'stpm')
+                            self.assertEqual(entry_rows(self._with_ic(doc, vf), kind, rb), before)
+
+    def test_the_screen_chips_are_unchanged(self):
+        for doc in list(_slip_cases()) + list(_higher_cases()):
+            for vf in (ic_read(HERS, stamped=False), ic_read(HERS, 'label')):
+                with self.subTest(dt=doc['doc_type'], vf=vf):
+                    with_ic = self._with_ic(doc, vf)
+                    self.assertEqual(O.chips_for(with_ic), O.chips_for(doc))
+                    self.assertEqual(S.chips_for(with_ic), S.chips_for(doc))

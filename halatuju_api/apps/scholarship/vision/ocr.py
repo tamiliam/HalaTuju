@@ -17,6 +17,11 @@ from .. import vision as _v   # seams resolve on the package: one patch target r
 
 logger = logging.getLogger(__package__)   # 'apps.scholarship.vision', one name as before the split
 
+#: TD-1044 review 2: the key of an OCR answer (``ocr_document``, ``ocr_document_full``) that says where its text
+#: came from: ``ocr_keep.PDF_TEXT_LAYER`` (a digital PDF's whole text layer) or ``ocr_keep.VISION_OCR`` (Vision
+#: read a photo, or page 1 of a PDF). The slip IC reader cuts only a text layer to its first page.
+TEXT_SOURCE = 'text_source'
+
 
 # ── PDF document intake (document-intake hardening) ────────────────────────────
 # Students upload scan-to-PDF (CamScanner) and native digital PDFs (EPF, payslip,
@@ -235,7 +240,7 @@ def ocr_document(doc) -> dict:
         out, source = _text_and_source(doc, image)
     ocr_keep.keep(doc, out.get('pages_text') or out.get('text'), source=source,
                   reader='ocr_document')   # OCR S0b: never fails the read
-    return out
+    return {**out, TEXT_SOURCE: source}   # TD-1044 review 2: where the text came from (slip_ic.slip_page_text)
 
 
 def _text_and_source(doc, image: bytes):
@@ -321,7 +326,8 @@ def ocr_document_full(doc) -> dict:
                 # S-visible: this may be a PARTIAL layer (the drawn pages only). A later page whose text is
                 # invisible is left out on purpose and never stored: we keep only what the page shows.
                 ocr_keep.keep(doc, text, source=ocr_keep.PDF_TEXT_LAYER, reader='ocr_document_full')
-                return {'text': text, 'words': None, 'image': image, 'error': None}
+                return {'text': text, 'words': None, 'image': image, 'error': None,
+                        TEXT_SOURCE: ocr_keep.PDF_TEXT_LAYER}
         r = _v._vision_words(image, doc.content_type)
         text = r.get('text') or ''
         pages = {}
@@ -329,7 +335,8 @@ def ocr_document_full(doc) -> dict:
             # #88 v2a: a scanned salary slip's later pages, served apart; ``text`` and ``words`` stay page 1's.
             pages = _with_later_pages(doc, image, text, lambda png: _v._vision_words(png, 'image/png'))
         ocr_keep.keep(doc, pages.get('pages_text') or text, source=ocr_keep.VISION_OCR, reader='ocr_document_full')
-        return {'text': text, 'words': r.get('words'), 'image': image, 'error': r.get('error'), **pages}
+        return {'text': text, 'words': r.get('words'), 'image': image, 'error': r.get('error'), **pages,
+                TEXT_SOURCE: ocr_keep.VISION_OCR}
 
 
 def read_text_document(doc, *, ocr=None) -> dict:

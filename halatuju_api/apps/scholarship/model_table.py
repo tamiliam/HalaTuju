@@ -33,7 +33,9 @@ MODELS = {
             'doc_chips_offer', 'cgpa_labels',
             # Request #90 P2f2c: the Income band's points and the chip rules they read
             'card_points_income', 'card_chips_income', 'income_informal_cap', 'income_open_reason', 'doc_chips_income',
-            'doc_chips_relationship')] + [f'{_G}/bands.py', f'{_APP}/income_engine/*.py'],
+            'doc_chips_relationship',
+            'slip_ic_match')] + [f'{_G}/bands.py', f'{_G}/offer_wing.py',   # TD-1044 B: a results page's IC
+                                 f'{_APP}/income_engine/*.py'],
         'pins': [(f'{_G}/{mod}.py', n) for mod, names in (  # read by offer_private (IPTS) and pathway_engine
             ('offer_reading', ('_PRIVATE_BODIES', '_PRIVATE_SIGNS', '_TAG', '_TIE_UP', '_public_names')),
             ('offer_signatures', ('_IIUM_EN', '_UA_NAMES')), ('offer_confirmations', ('_NO_PRIVATE_WING',
@@ -48,6 +50,9 @@ MODELS = {
         # and the father on the birth certificate against his IC
         + [(f'{_APP}/link_display.py', n) for n in ('income_ic_display', 'bc_parent_word')] + [(f'{_APP}/name_guard.py', 'clean_person_name')]
         + [(f'{_APP}/fact_bands.py', n) for n in ('CERTAIN', 'PROBABLE', 'UNSURE', 'UNVERIFIABLE', 'RULE_NOT_MET')]
+        # TD-1044 part B: what slip_ic_match reads (the stamp's keys, the digit compare)
+        + [(f'{_APP}/slip_ic.py', n) for n in ('STAMP_KEY', 'SOURCE_KEY')]
+        + [(f'{_APP}/vision/names.py', n) for n in ('_canonical_nric', 'nric_close', 'nric_match')]
         + [(f'{_APP}/fact_bands.py', 'HIGHER_RESULTS_UNREADABLE'), (f'{_APP}/offer_exact.py', 'ISSUER_PRINTS_NO_IC')] + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'PAYSLIP_ONLY_TOPICS', 'valid_topics')] + [(f'{_APP}/doc_parse_epf.py', n) for n in ('epf_shown_date', 'epf_shown_balance')],  # case 1048 topic codes; EPF old-value display
     },
     'results_doc': {
@@ -55,10 +60,15 @@ MODELS = {
         'files': [f'{_G}/{name}.py' for name in (
             'results_doc', 'stpm_doc', 'matric_poly_doc', 'bands', 'epf_app_doc',
             'offer_signatures', 'offer_rulings', 'offer_issuers', 'offer_reading', 'offer_text',
-            'offer_confirmations', 'offer_confirm_checks', 'offer_agency', 'ai_model')] + [_AI_REGISTRY],
+            'offer_confirmations', 'offer_confirm_checks', 'offer_agency', 'offer_wing', 'ai_model')] + [_AI_REGISTRY]
+        + [f'{_APP}/slip_ic.py']   # TD-1044 (1.42.0): the IC a results slip / higher result prints, and its stamp
+        # TD-1044 review 1.9 round 2: the slip page cut reads the PDF's text layer again (pdf_text_layer,
+        # pdf_page_texts and the PDF worker they ask), so every PDF reader file is listed, as offer_parse does
+        + [f'{_APP}/pdf*.py'],
         'pins': _GEN_AI_PINS + [(f'{_APP}/results_kind.py', n) for n in ('detect', 'prints_polytechnic', '_NOT_ISSUERS')]
         + [(f'{_APP}/{f}.py', n) for f, n in (('vision/judge', '_any_field_filled'), ('read_errors', 'EMPTY_ANSWER'),
-           ('vision/field_extraction', '_read_higher_results'), ('income_declaration', 'read_approval'))],
+           ('vision/field_extraction', '_read_higher_results'), ('income_declaration', 'read_approval'),
+           ('offer_exact', 'pdf_layers'))],   # TD-1044: the slip page only (slip_ic.slip_page_text)
     },
     'salary_doc': {
         'constant': (f'{_G}/salary_doc.py', 'MODEL_VERSION'),

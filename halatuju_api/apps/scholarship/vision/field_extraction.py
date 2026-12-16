@@ -11,12 +11,13 @@ from django.utils import timezone
 from ..genuineness.bands import keep_stored_authenticity
 from ..higher_results import extract as _higher_extract
 from ..income_declaration import read_approval as _read_approval
+from ..slip_ic import add_slip_ic
 from ..read_errors import EMPTY_ANSWER, OCR_SERVICE_FAILED, is_ai_service_error, is_ocr_service_error, read_deferred
 from .authenticity import add_read_authenticity
 from .higher_pages import STAMP_KEY as _HIGHER_PAGES_KEY
 from .higher_pages import add_later_pages, keep_later_cgpa
 from .judge import _any_field_filled, doc_student_verdict
-from .ocr import _doc_usage_ctx
+from .ocr import TEXT_SOURCE, _doc_usage_ctx
 from .warning_topics import KEY as _WARNING_TOPICS_KEY
 from .. import vision as _v   # seams resolve on the package: one patch target reaches every caller
 
@@ -207,10 +208,10 @@ def _read_results_slip(doc, ocr, _o, image_fn, pre_words):
     from ..spm_cert_parse import parse_spm_cert, ensure_exam_year
     # OCR text for the CERTIFICATE parse (the slip parse below reads word boxes). Prefer the text
     # from the single ocr_document_full read on the upload path; else fetch it once.
-    _text = _o.get('text')
+    _text, _source = _o.get('text'), _o.get(TEXT_SOURCE)
     if _text is None:
         _r = ocr if ocr is not None else _v.ocr_document(doc)
-        _text = (_r or {}).get('text', '') or ''
+        _text, _source = (_r or {}).get('text', '') or '', (_r or {}).get(TEXT_SOURCE)
     # CERTIFICATE first — self-identifying ('layak dianugerahi'), so it runs for ANY student
     # (an STPM student's SPM cert included), NOT gated on the profile exam_type. The cert's
     # rows are read from the word boxes (a digital PDF: its text layer's boxes) by spm_cert_parse.
@@ -239,6 +240,8 @@ def _read_results_slip(doc, ocr, _o, image_fn, pre_words):
                 ex['fields']['exam'] = ensure_exam_year(ex['fields'].get('exam', ''), _text)
         else:
             ex['capture'] = 'deterministic'
+    ex['_page_text'] = _text    # TD-1044: the IC post-step reads it (`slip_ic.add_slip_ic`); never stored
+    ex['_page_source'] = _source or ''   # and where it came from (text layer or Vision); never stored
     return ex, image
 
 
@@ -496,6 +499,9 @@ def _compute_field_read(doc, *, names, postcode='', city='', street='', check_ad
     if doc.doc_type == 'salary_slip':
         _serve_voucher_period(result, _o)
     add_read_authenticity(doc, result, ocr=ocr, image=image, image_fn=_image)
+    add_slip_ic(doc.doc_type, result, ex.get('_page_text', _o.get('text')),   # TD-1044: the slip's IC + stamp,
+                image if image is not None else _o.get('image'), doc.content_type,   # its slip page only
+                text_source=ex.get('_page_source', _o.get(TEXT_SOURCE)) or '')
     return result
 
 

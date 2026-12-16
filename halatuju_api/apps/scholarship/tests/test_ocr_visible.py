@@ -328,7 +328,11 @@ class TheCentralReaders(SimpleTestCase):
                     patch('apps.scholarship.vision._pdf_first_page_png', return_value=None), \
                     patch('apps.scholarship.vision._vision_document_text') as seam:
                 outs.append(vision.ocr_document(_doc()))
-                self.assertEqual(vision.extract_text(data, 'application/pdf'), outs[-1])
+                # TD-1044 review 1.9 round 3: ocr_document alone says where its text came from;
+                # extract_text answers the rest, and no key is added to it
+                self.assertEqual(outs[-1].get('text_source'), 'vision_ocr')
+                answer = {k: v for k, v in outs[-1].items() if k != 'text_source'}
+                self.assertEqual(vision.extract_text(data, 'application/pdf'), answer)
             seam.assert_not_called()
         self.assertEqual(outs[0], outs[1])
         self.assertEqual(outs[0]['text'], '')
@@ -462,4 +466,4 @@ class TheOtherLayerReaders(SimpleTestCase):
 
     def test_model_version(self):
         # S-visible 1.31.0; OCR-11 1.32.0 to 1.35.0; TD-701 1.36.0; OCR-16 1.37.0; #1057 1.38.0; semester method 1.39.0
-        self.assertEqual(MODEL_VERSION, '1.40.0')   # CGPA on later pages
+        self.assertEqual(MODEL_VERSION, '1.42.0')   # slip IC (1.41.0: UTMSPACE one word)

@@ -95,6 +95,7 @@ _MISFILED_AS_UNREACHED = [
 _MISFILED_AS_PIN = f'pin:{_G}/results_doc.py:misfiled_as'
 _APPROVAL_PIN = 'pin:apps/scholarship/income_declaration.py:read_approval'
 _HIGHER_PIN = 'pin:apps/scholarship/vision/field_extraction.py:_read_higher_results'
+_PDF_LAYERS_PIN = 'pin:apps/scholarship/offer_exact.py:pdf_layers'
 _OTHER_MODELS_FILE = (
     "KNOWN GAP. A listed file of ANOTHER registered model (declaration_doc: salary_doc; higher_results: "
     "verdict_engine), so that model's version moves when it changes; this one's does not. The OCR-11 pins "
@@ -191,11 +192,14 @@ _KNOWN_GAPS = {
         f'{_VISION}:_as_image_for_gemini': _TRANSPORT,
         f'{_VISION}:_is_pdf via {_APPROVAL_PIN}': _TRANSPORT,
         f'{_VISION}:extract_document_fields via {_HIGHER_PIN}': _FIELD_READER,
-        **{f'apps/scholarship/pdf_pages.py:{n} via {_APPROVAL_PIN}': _TRANSPORT for n in ('pdf_pages_png', 'pdf_page_pngs')},
         **{f'{_G}/declaration_doc.py:{n} via {_APPROVAL_PIN}': _OTHER_MODELS_FILE for n in (
             'DECLARATION', 'income_doc_genuineness')},
         f'apps/scholarship/higher_results.py:extract via {_HIGHER_PIN}': _OTHER_MODELS_FILE,
         f'apps/scholarship/vision/higher_pages.py:add_later_pages via {_HIGHER_PIN}': _OWN_MODEL,
+        # TD-1044 review 1.9: the slip page cut (slip_ic.slip_page_text) tells a PDF (_is_pdf, a transport
+        # check); the PDF readers it asks (pdf_text_layer, pdf_page_texts) are listed files (round 2)
+        f'{_VISION}:_is_pdf via {_PDF_LAYERS_PIN}': _TRANSPORT,
+        f'{_VISION}:_is_pdf': _TRANSPORT,   # slip_ic.slip_page_text's own "is it a PDF" (round 2)
         **_GEN_AI_ERRORS,
     },
     'school_leaving_doc': {f'{dep} via {_MISFILED_AS_PIN}': _NOT_REACHED_FROM_MISFILED_AS
@@ -275,6 +279,9 @@ _NOT_A_MODEL_VERSION = {
         'A hash of the IC second-opinion READ prompt (NRIC / name / address): it keys the reuse of '
         'a stored second reading. A field reader, not a scorer; IC genuineness is its own '
         "registered model ('ic', genuineness/ic.py MODEL_VERSION).",
+    'apps/scholarship/slip_ic.py:SLIP_IC_READER_VERSION':
+        'TD-1044: the stamp on a results slip / higher result read that says its IC was looked '
+        'for. A field reader, not a scorer; the file is pinned by the registered results_doc model.',
     'apps/scholarship/vision/parent_ic_checks.py:PARENT_IC_RULES_VERSION':
         'The free checks on a parent IC read (OCR-15 phase 2): they only decide whether the '
         'card is sent to the AI for a second reading, and are stamped into vision_fields. A '
