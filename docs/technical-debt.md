@@ -608,7 +608,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-934** - family.py is outside the verdict digest - medium
 - **TD-935** - Malay "Your story" has two names: "Cerita anda" and "Kisah anda" - low
 - **TD-936** - Stale first_in_family on rows saved before the family list went live - low
-- **TD-939** - The "Earns" chip goes on every member with an earning role - low
+- ~~**TD-939**~~ - The "Earns" chip goes on every member with an earning role - low. **Closed per the body: FIXED 2026-12-17 (batch 53).**
 - **TD-941** - A blank-page test fails one subtest under a parallel full run - low
 - **TD-942** - The render budget check reads 0x80 / 0xff as ordinary bytes - medium
 - **TD-943** - The Guide pictures of the case page can show the old header - low
@@ -11921,9 +11921,11 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Raised 2026-12-07 (family list, P5 check; not fixed; a fix needs new words).** After the first decision, the earner list of a case is saved and does not change. When such a case is reopened, the Documents tab (`halatuju-web/src/components/ScholarshipDocuments/HouseholdEarners.tsx`) shows the saved list as role pills with no names. It still says the list comes from Your story and shows an "Edit Your story" link, but an edit does not change a saved list. Fix: on a saved list, show a plain line that the list is fixed, and hide the link. Also (P2 review round 3, display only): when such a case is switched to the STR route, the income rules read nobody from the saved list, but the payloads (`serializers/application_read.py` `get_income_working_members` and `serializers_admin_family.py`) still serve the saved salary list, so the screens still show it. No verdict or ask reads the payload. *(Misc lane, family list)*
 
-### [TD-939] The "Earns" chip goes on every member with an earning role - low
+### [TD-939] The "Earns" chip goes on every member with an earning role - low - FIXED 2026-12-17 (batch 53)
 
 **Raised 2026-12-07 (family list, P5 review; old behaviour; not fixed under the freeze).** On the officer case page, `halatuju-web/src/app/admin/scholarship/[id]/view/FamilyAnswers.tsx` puts the "Earns" chip on a family member by role only. When two members have the same role (two brothers, one works and one studies), both get the chip. The API list is right: `household_earners` leaves the student brother out. Display only: no effect on eligibility or money. Fix: match on role and name from `household_earners`. *(Misc lane, family list)*
+
+**Fixed 2026-12-17 (batch 53).** Web only, display only. `FamilyAnswers.tsx` now matches the chip with the new `earningKeys`: on the salary route, with the served `household_earners`, a member earns when a served earner has the same role and name (each served earner used once; an earner with no name match takes the first unmarked member of that role). The STR route and an older api (no `household_earners`) match on role as before. Type: `household_earners` added to `AdminScholarshipDetail` (`lib/admin-api/applications.ts`). Test: `FamilyAnswers.earnsChip.test.tsx` (4; the two-brothers case fails on the old code). No new words, no layout change.
 
 ### [TD-955] "Unable to work" members have no display kind on the Documents earner list - low ✅ CLOSED 2026-12-08
 

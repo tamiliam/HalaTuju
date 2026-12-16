@@ -54,12 +54,37 @@ export function householdEarners(app: AdminScholarshipDetail): string[] | null {
   return null
 }
 
+const sameName = (a?: string, b?: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase()
+
+/** TD-939: the keys of the listed members who earn. On the salary route with a served
+ *  `household_earners` the earner is matched by role AND name, each served earner used once, so
+ *  two brothers with one working get one chip (the name match comes first; an earner with no
+ *  name match takes the first unmarked member of the same role). Otherwise (STR route, an older
+ *  api) the role alone decides, as before. */
+export function earningKeys(app: AdminScholarshipDetail, members: Member[], earners: string[] | null): Set<string> {
+  const keys = new Set<string>()
+  const served = app.income_route === 'salary' && Array.isArray(app.household_earners) ? app.household_earners : null
+  if (!served) {
+    members.forEach((m) => { if (earners?.includes(m.role)) keys.add(m.key) })
+    return keys
+  }
+  const left = served.filter((e) => e && typeof e.role === 'string')
+  const take = (m: Member, match: (e: { role: string; name?: string }) => boolean) => {
+    const i = left.findIndex(match)
+    if (i >= 0) { left.splice(i, 1); keys.add(m.key) }
+  }
+  members.forEach((m) => { if (m.name) take(m, (e) => e.role === m.role && sameName(e.name, m.name)) })
+  members.forEach((m) => { if (!keys.has(m.key)) take(m, (e) => e.role === m.role) })
+  return keys
+}
+
 /** 'YYYY-MM' → 'MM/YYYY' (language-neutral); anything else is shown as typed. */
 const monthYear = (s: string) => (/^\d{4}-\d{2}$/.test(s) ? `${s.slice(5)}/${s.slice(0, 4)}` : s)
 
 export function FamilyAnswers({ app, t }: { app: AdminScholarshipDetail; t: T }) {
   const members = familyMembers(app)
   const earners = householdEarners(app)
+  const earning = earningKeys(app, members, earners)
   // Family list P5: no tick warnings any more (the list of who works is worked out from "Your story",
   // so there is nothing to disagree with).
   const declared = app.income_declared || {}
@@ -83,7 +108,7 @@ export function FamilyAnswers({ app, t }: { app: AdminScholarshipDetail; t: T })
       ) : (
         <ul className="space-y-2">
           {members.map((m) => {
-            const earns = !!earners?.includes(m.role)
+            const earns = earning.has(m.key)
             const amount = declared[m.role]
             const gone = nonEarning[m.role]
             return (

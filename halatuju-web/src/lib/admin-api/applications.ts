@@ -178,6 +178,8 @@ export interface AdminScholarshipDetail extends PreInterviewDetailFields, Served
   income_route?: string | null
   income_earner?: string | null
   income_working_members?: string[] | null
+  /** TD-939: the served earner list (role and name per person); null on a case not worked out. */
+  household_earners?: Array<{ role: string; name?: string; kind?: string }> | null
   /** TD-262: the per-earner "income SHOWN?" answer, served — see `@/lib/incomeShown`. Optional
    *  because the cockpit must keep working against an api revision that predates it. */
   income_shown?: IncomeShownMap | null
