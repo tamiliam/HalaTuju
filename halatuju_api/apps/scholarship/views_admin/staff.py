@@ -106,7 +106,8 @@ class AdminStaffPermissionsView(_AdminBase):
 
     def _target(self, request, admin_id, read=False):
         """``read=True`` (the GET): the O10 read fence (`staff_target_readable`, M1a §6): an org admin also
-        OPENS a fellow org admin's page and their own, view-only. Every write keeps the manage fence."""
+        OPENS a fellow org admin's page and their own, view-only. Every write keeps the manage fence.
+        The invitee rule (`_invitee_hidden`) holds for the read AND the write (TD-992)."""
         from apps.courses.models import PartnerAdmin
         from apps.courses import public as courses_public
         admin = self.get_admin(request)
@@ -118,7 +119,7 @@ class AdminStaffPermissionsView(_AdminBase):
         target = (courses_public.staff_membership.annotate(PartnerAdmin.objects)   # S6b: roles, same query
                   .select_related('reviewer_profile', 'mentor').filter(pk=admin_id).first())
         fence = courses_public.staff_target_readable if read else courses_public.staff_target_manageable
-        if target is None or not fence(admin, target) or (read and _invitee_hidden(admin, target)):
+        if target is None or not fence(admin, target) or _invitee_hidden(admin, target):
             return None, None, Response({'error': 'Admin not found', 'code': 'not_found'},
                                         status=status.HTTP_404_NOT_FOUND)
         return admin, target, None

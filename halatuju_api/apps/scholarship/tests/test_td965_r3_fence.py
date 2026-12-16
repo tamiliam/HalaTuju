@@ -18,9 +18,11 @@ from django.core import mail
 from django.test import override_settings
 
 from apps.courses import staff_fence
+from apps.courses import staff_permissions as sp
 from apps.courses.models import PartnerAdmin
 from apps.courses.public import staff_gift
-from apps.scholarship.tests.factories import authed_client, make_admin, make_programme
+from apps.scholarship.models import Invitation
+from apps.scholarship.tests.factories import authed_client, make_admin, make_programme, unique_suffix
 from apps.scholarship.tests.test_mentoring import make_mentor
 from apps.scholarship.tests.test_td965_r2_fence import ADMINS, MENTORS, STAFF, _Fence, _set
 
@@ -142,6 +144,22 @@ class InviteePagesStayOnInvitations(_Fence):
         r = authed_client(self.lead).get(f'{ADMINS}{self.pending.pk}/permissions/')
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertEqual(r.json()['email'], 'td965r3-pending@example.test')
+
+    def test_the_invitee_permissions_save(self):
+        # TD-992: the PATCH keeps the GET's invitee rule; Team Change alone saves nothing. An editable
+        # (reviewer) row, never signed in, with an open staff invitation.
+        invited = make_admin('reviewer', owning_org=self.org, first_seen_at=None, email='td965r3-rev@example.test')
+        Invitation.objects.create(audience='staff', partner_admin=invited, email=invited.email, role='reviewer',
+                                  organisation=self.org, code=unique_suffix('td992'))
+        url, body = f'{ADMINS}{invited.pk}/permissions/', {'permissions': ['review', 'team.view'], 'v2': True}
+        before = sp.on_record(PartnerAdmin.objects.get(pk=invited.pk))
+        r = authed_client(self.editor).patch(url, body, format='json')
+        self.assertEqual(r.status_code, 404, r.content[:300])
+        self.assertNotIn(b'td965r3-rev', r.content)
+        self.assertEqual(sp.on_record(PartnerAdmin.objects.get(pk=invited.pk)), before)
+        r = authed_client(self.lead).patch(url, body, format='json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertTrue(r.json()['changed'])
 
     def test_team_change_with_invitations_view_opens_it(self):
         _set(self.lead, self.editor, ['review', 'team.view', 'team.edit', 'invitations.view'])

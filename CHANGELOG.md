@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 41 (2026-12-17, branch td/batch-41, not live)
 
 - fix: TD-1022 a payslip figure printed as "-RM1,000" is no longer read as RM1,000 earned: the new payslip-only reader `salary_figures._parse_slip_rm` keeps a leading minus, so a negative gross, net or year-to-date fails the RM100-RM20,000 window (verify at interview, Amount chip refused) and `slip_epf_divergence` skips it. Ranges and a trailing "/-" stay positive; `_parse_rm` unchanged. Verdict engine 2026-12-16.4 to 2026-12-17.1. Tests in `test_salary_plausibility.py`.
+- fix: TD-992 the staff-permissions PATCH (`admin/admins/<id>/permissions/`) keeps the GET's invitee rule: Team Change without Invitations View gets 404 on a never-signed-in invitee and saves nothing; the organisation admin is unchanged. The Team Change + Invitations View ruling (TD-965 R3) is untouched. Test in `test_td965_r3_fence.py`.
 
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)
 

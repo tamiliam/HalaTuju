@@ -634,7 +634,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-987** - A sponsor-side edge after a profile is reopened and not published again - low
 - **TD-988** - Two date styles in the admin pages: DD-MM-YYYY and DD/MM/YYYY - low
 - **TD-991** - The served pausable flag and the page's mayPause ignore who is asking - low
-- **TD-992** - The staff-permissions PATCH on an invitee is not gated by the invitee rule - low
+- **TD-992** - The staff-permissions PATCH on an invitee is not gated by the invitee rule - low - FIXED (batch 41, 2026-12-17)
 - **TD-993** - Mentoring needs Scholars View is enforced only in the editor - low
 - **TD-994** - Rows saved before TD-965 are not swept against the new role matrix - low
 - **TD-995** - A sponsor can cancel an offer that has not been checked for payment - low
@@ -11718,9 +11718,11 @@ Also: `voucher_marker_check` prints only the deciding page, or page 1. It should
 
 **Raised 2026-12-13.** The `pausable` flag the server sends and `mayPause` in PersonHeader do not look at who is asking. This changes only what the page shows. The server still refuses the action.
 
-### [TD-992] The staff-permissions PATCH on an invitee is not gated by the invitee rule - low
+### [TD-992] The staff-permissions PATCH on an invitee is not gated by the invitee rule - low - FIXED (batch 41, 2026-12-17)
 
 **Raised 2026-12-13.** A person with Team Change and Invitations View can still set an invitee's gifts and switches through this PATCH. A test pins this. The owner has been told.
+
+**FIXED (batch 41, 2026-12-17).** `views_admin/staff.py` `_target` now applies the invitee rule (`_invitee_hidden`) to the PATCH as well as the GET: a Team Change holder without Invitations View gets 404 on a never-signed-in invitee's permissions save, and nothing is saved; the organisation admin still saves. The Team Change + Invitations View case (a mentor invitee's gifts and switches) is the recorded TD-965 R3 owner ruling and is left as it is (`test_td965_r3_fence.py`, `test_invitations_view_without_change_may_not_edit_the_invitation`). Test: `test_td965_r3_fence.py::InviteePagesStayOnInvitations::test_the_invitee_permissions_save`.
 
 ### [TD-993] Mentoring needs Scholars View is enforced only in the editor - low
 
