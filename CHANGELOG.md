@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Audit fix part 2.0 (2026-12-16, branch docs/audit-s2-pension, docs only)
 
-- docs: owner ruling "pc1" - a pension counts as income, like a payslip (decisions.md; #117 overruled in part); TD-1079 fixed as a doc ruling; TD-959 closed and merged into the new TD-NEW-pension-counts-as-income-engine (old-case pension sum + no-employer EPF reads RM0); no engine change yet, no awarded or recommended case moves band.
+- docs: owner ruling "pc1" - a pension counts as income, like a payslip (decisions.md; #117 overruled in part); TD-1079 fixed as a doc ruling; TD-959 closed and merged into the new TD-1174 (old-case pension sum + no-employer EPF reads RM0); no engine change yet, no awarded or recommended case moves band.
 
 ### Audit fix part 2.8 (2026-12-16, branch fix/audit-s2-submit-reason, not live; web)
 

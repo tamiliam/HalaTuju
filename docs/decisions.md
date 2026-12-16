@@ -64,7 +64,7 @@ Question put to the owner at audit part 2.0: the #117 entry (14 Jul, below) keep
 - **A pension counts as income, like a payslip.** A retired parent's pension statement is formal income for that earner: its monthly amount is added into income per person, and it can carry Check 1 as a complete formal salary for one earner (route 2). The key document line 461 stands unchanged.
 - **#117 is overruled on this point.** Its "the amount is not fed into income per person" no longer holds. Its ask-first step (ask whether there is a pension, then ask for the statement) stays.
 - **TD-959 goes with it.** An EPF statement with no employer says nothing about a pension, so it must not make a retiree's income known as RM0.
-- **What the code does on 16 Dec.** New cases already follow the ruling: since the job-list split (9 Dec), "Retired, gets a pension" is a normal earner and the statement sits in the payslip slot. Two gaps are logged as TD-NEW-pension-counts-as-income-engine, not built:
+- **What the code does on 16 Dec.** New cases already follow the ruling: since the job-list split (9 Dec), "Retired, gets a pension" is a normal earner and the statement sits in the payslip slot. Two gaps are logged as TD-1174, not built:
   - on an old case, the pension of a retired parent whom the stored ticks leave out is kept but not summed;
   - the TD-959 no-employer EPF.
 - **Read-only count of 16 Dec.** No awarded or recommended case changes band. Nothing changes for an awarded student without the owner's yes (audit plan, part 2.0).
