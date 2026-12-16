@@ -85,15 +85,6 @@ def declined_q():
     return Q(params__has_key='declined_reason') | Q(params__has_key=SUPERSEDED)
 
 
-def is_optional(item):
-    """True when this item is a Check 2 document ask marked optional in ``DOC_SPECS`` (H7's four)."""
-    from .check2_queries import DOC_SPECS
-    if item.source != 'check2' or item.kind != 'doc':
-        return False
-    spec = DOC_SPECS.get(item.code)
-    return bool(spec and spec.get('optional') and spec.get('doc_type') in REASONS)
-
-
 def is_declinable(item):
     """True when the student may close this ask with "I don't have this": a document ask (system,
     officer or Check 2) that is not a post-award task and that the student can actually see."""

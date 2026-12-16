@@ -197,8 +197,3 @@ def for_wire(programme):
     if not en:
         return {}
     return {loc: (stored.get(loc) or en) for loc in LOCALES}
-
-
-def is_configured(programme):
-    """Has this gift written its own card? Drives the tab's empty state, nothing else."""
-    return bool((getattr(programme, 'apply_copy', None) or {}).get('en'))

@@ -141,15 +141,6 @@ def _student_identity(application):
     return email, name
 
 
-def _reviewer_phone(reviewer):
-    """The reviewer's phone iff they share it (opt-out aware), else ''."""
-    try:
-        rp = reviewer.reviewer_profile
-    except Exception:
-        rp = None
-    return rp.phone if (rp and rp.share_phone_with_students) else ''
-
-
 def _cutoff_ok(start, now, organisation=None):
     """True if we're still outside the reschedule/cancel cutoff window.
 

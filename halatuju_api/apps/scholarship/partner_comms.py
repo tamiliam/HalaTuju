@@ -253,19 +253,6 @@ def is_enabled(kind, org=None):
     return may_send(kind, partner_templates.template_for(kind, org))
 
 
-def template_state(kind, org=None):
-    """`'missing'` / `'off'` / `'on'` — what the row this organisation uses says about this kind.
-
-    ⚠ THE THREE STATES ARE NOT TWO: for the five REVIEWER kinds `off` means STOP, while `missing`
-    means fall back to the hard-coded sender so a seeding slip cannot silence working mail. See
-    `emails._reviewer_render`. One query (TD-966: the row is chosen once, `enabled` read from it)."""
-    from . import partner_templates
-    tpl = partner_templates.template_for(kind, org)
-    if tpl is None:
-        return 'missing'
-    return 'on' if may_send(kind, tpl) else 'off'
-
-
 # ── attribution + counts ──────────────────────────────────────────────────────
 
 # The ONE field that attributes an application to a source: the APPLICATION's own answer, kept at

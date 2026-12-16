@@ -150,11 +150,6 @@ def _cache(eval_dir, key, suffix=S4_SUFFIX):
         return json.load(fh) or {}
 
 
-def s4_fields(eval_dir, key, suffix=S4_SUFFIX):
-    with open(os.path.join(eval_dir, 'snapshots', key + suffix), encoding='utf-8') as fh:
-        return (json.load(fh).get('fields') or {})
-
-
 def campus_token(cp):
     cp = cp if isinstance(cp, dict) else {}
     if (cp.get('institution_id') or '').strip():
