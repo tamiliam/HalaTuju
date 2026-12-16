@@ -10,8 +10,8 @@ import re
 
 from .evidence import declared_amount, has_income_support_doc, has_valid_str
 from .identity_checks import _cluster_docs
-from .salary_figures import (_SLIP_EPF_HI, _SLIP_EPF_LO, _doc_fields, _epf_monthly_salary, _parse_rm,
-                             _salary_monthly_amount, epf_band_salary)
+from .salary_figures import (_SLIP_EPF_HI, _SLIP_EPF_LO, _doc_fields, _epf_monthly_salary,
+                             _parse_slip_rm, _salary_monthly_amount, epf_band_salary)
 
 
 # Foreign (Singapore) salary → MYR for the B40 means-test (owner 2026-07-05). A Malaysian working
@@ -119,8 +119,8 @@ def slip_epf_divergence(application, member):
     for s in _cluster_docs(application, member, 'salary_slip'):
         if slip_too_old_for_member(application, s, member=member):
             continue
-        amt = _parse_rm(_doc_fields(s).get('gross_income') or _doc_fields(s).get('net_income'))
-        if amt:
+        amt = _parse_slip_rm(_doc_fields(s).get('gross_income') or _doc_fields(s).get('net_income'))
+        if amt and amt > 0:                  # TD-1022: a negative slip figure is no salary
             slip = amt
             break
     epf_implied = None

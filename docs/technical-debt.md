@@ -660,7 +660,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1019** - `mobile-check` cannot run on the Mac laptop - low
 - **TD-1020** - The Django admin can leave an `org_admin` label without its membership - low
 - **TD-1021** - With two live STRs, or two live payslips, of one person, only the newest is scored - low
-- **TD-1022** - A payslip figure printed as "-RM1,000" is read as RM1,000 - low
+- **TD-1022** - A payslip figure printed as "-RM1,000" is read as RM1,000 - low - FIXED (batch 41, 2026-12-17)
 - **TD-1023** - A support letter that says "month" or "bulan" with no "per" or "se-" gives no monthly amount - low
 - **TD-1024** - A minor's consent takes the first readable family IC, so a brother can sign as the father - low
 - **TD-1025** - A RM9,000 payslip tagged father is not scored when the story says the father does not work - medium-high
@@ -11951,9 +11951,11 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-several-live-strs-or-payslips-newest-wins.) **Raised 2026-12-13 (request #90 Sprint 3, Opus review round 1, M3 and L3; not fixed, freeze).** The Income card takes the newest live document of a type. A good STR with a newer bad one beside it gives a red card, though the key document says extra documents never count against the student. 0 live cases on 2026-12-13. Fix: score each and keep the best, before submit.
 
-### [TD-1022] A payslip figure printed as "-RM1,000" is read as RM1,000 - low
+### [TD-1022] A payslip figure printed as "-RM1,000" is read as RM1,000 - low - FIXED (batch 41, 2026-12-17)
 
 (Was TD-NEW-negative-payslip-figure-read-as-positive.) **Raised 2026-12-13 (request #90 Sprint 3, Opus review round 1, L1; not fixed, older than the sprint).** The amount parser drops the sign. 0 live cases known.
+
+**FIXED (batch 41, 2026-12-17).** A new payslip-only reader, `salary_figures._parse_slip_rm`, keeps a leading minus (before or after RM/MYR). `_salary_monthly_amount` uses it for gross, net and year-to-date, so a negative month fails the RM100-RM20,000 window: no figure, `slip_figure_refused` True. `slip_epf_divergence` skips a negative figure. A range and a trailing "/-" stay positive; `_parse_rm` stays sign-blind on purpose. Tests: `test_salary_plausibility.py` (`NegativeSlipFigureTest`, `test_divergence_skips_a_negative_slip_figure`). Verdict engine 2026-12-16.4 to 2026-12-17.1.
 
 ### [TD-1023] A support letter that says "month" or "bulan" with no "per" or "se-" gives no monthly amount - low
 

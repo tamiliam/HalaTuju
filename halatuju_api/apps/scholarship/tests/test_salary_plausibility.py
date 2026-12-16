@@ -67,6 +67,28 @@ class SalaryPlausibilityTest(SimpleTestCase):
         self.assertEqual(earner_monthly_income(app, 'father'), (None, 'unknown'))
 
 
+class NegativeSlipFigureTest(SimpleTestCase):
+    """TD-1022: '-RM1,000' on a payslip is no salary; the sign used to be dropped (RM1,000 earned)."""
+
+    def test_a_negative_gross_or_net_is_no_figure(self):
+        for raw in ('-RM1,000', 'RM-1,000.00', 'RM -1,000', '- RM 1,000', 'MYR-1000', '-1000'):
+            with self.subTest(raw=raw):
+                self.assertIsNone(_salary_monthly_amount({'gross_income': raw}))
+                self.assertIsNone(_salary_monthly_amount({'net_income': raw}))
+
+    def test_a_negative_figure_is_a_refused_read(self):
+        self.assertTrue(slip_figure_refused({'gross_income': '-RM1,000'}))
+
+    def test_a_range_and_a_trailing_slash_dash_stay_positive(self):
+        self.assertEqual(_salary_monthly_amount({'gross_income': 'RM1,000 - RM2,000'}), 1000.0)
+        self.assertEqual(_salary_monthly_amount({'gross_income': 'RM1,000/-'}), 1000.0)
+        self.assertFalse(slip_figure_refused({'gross_income': 'RM1,000/-'}))
+
+    def test_a_negative_year_to_date_cannot_lift_the_month(self):
+        self.assertEqual(_salary_monthly_amount({'gross_income': 'RM3,000',
+                                                 'gross_income_ytd': '-RM84,000'}), 3000.0)
+
+
 class EpfBandFloorTest(SimpleTestCase):
     """TD-323 after review F1: the EPF estimate takes the payslip FLOOR, for the band only."""
 
@@ -142,6 +164,10 @@ class EachReaderClassOnTheReviewShapes(hom.IncomeHomesBase):
         d = slip_epf_divergence(self._with_epf(EPF_HIGH, slip='RM2,000.00'), 'father')
         self.assertIsNotNone(d, 'a doctored RM2,000 slip beside a real RM25,000 EPF went silent')
         self.assertEqual(d['epf_implied'], 25000.0)
+
+    def test_divergence_skips_a_negative_slip_figure(self):
+        # TD-1022: '-RM2,000' is no salary, so there is no slip figure to compare.
+        self.assertIsNone(slip_epf_divergence(self._with_epf(EPF_HIGH, slip='-RM2,000.00'), 'father'))
 
     def test_evidence_and_gates_still_count_both_shapes_as_read(self):
         for name, fields in (('high', EPF_HIGH), ('low', EPF_LOW)):

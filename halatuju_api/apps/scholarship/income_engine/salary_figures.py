@@ -87,14 +87,14 @@ def _salary_monthly_amount(f):
     flagged interview item — so the headroom band routes a near-line annualised figure to 'unsure').
     Never lets a mis-read YTD DEFLATE the figure below the single month — which also means a YTD
     with NO readable monthly figure is unusable (the deflate guard can't run)."""
-    gross = _parse_rm(f.get('gross_income'))
-    net = _parse_rm(f.get('net_income'))
+    gross = _parse_slip_rm(f.get('gross_income'))
+    net = _parse_slip_rm(f.get('net_income'))
     if gross and net and net > gross * _NET_OVER_GROSS_TOL:
         return None
     month = gross or net
     if not _plausible_monthly(month):
         return None                       # TD-151: RM0.50 or RM32,600 a month is a misread
-    ytd = _parse_rm(f.get('gross_income_ytd'))
+    ytd = _parse_slip_rm(f.get('gross_income_ytd'))
     # YTD is trustworthy only ALONGSIDE a readable monthly figure (the >= deflate guard).
     # Alone, its period is unknowable: an early-year slip's YTD ÷ 12 understates income up
     # to 12× (January: RM3,800 actual → RM317 "monthly" → a false B40 green). Unreadable
@@ -117,6 +117,21 @@ def _parse_rm(s):
         return float(m.group(1).replace(',', ''))
     except ValueError:
         return None
+
+
+# TD-1022: a LEADING minus, before or after the RM/MYR tag ('-RM1,000', 'RM -1,000', 'MYR-1000').
+# A range ('RM1,000 - RM2,000') and the trailing '/-' ('RM1,000/-') start with a digit, not a minus.
+_SLIP_NEGATIVE_RE = re.compile(r'^\s*(?:RM|MYR)?\s*-\s*(?:RM|MYR)?\s*\d', re.IGNORECASE)
+
+
+def _parse_slip_rm(s):
+    """A payslip figure, KEEPING a leading minus: '-RM1,000' → -1000.0, so a negative month
+    fails the plausibility window instead of reading as RM1,000 earned (TD-1022). ``_parse_rm``
+    stays sign-blind on purpose (bill and arrears readers rely on it)."""
+    amount = _parse_rm(s)
+    if amount and _SLIP_NEGATIVE_RE.match(str(s)):
+        return -amount
+    return amount
 
 
 def _arrears_amount(raw):
