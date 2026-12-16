@@ -179,6 +179,9 @@ def _unread_over_a_read_ic(new_doc, existing_doc) -> bool:
 
 def should_promote(new_doc, existing_doc, *, usable):
     """Should ``new_doc`` take the live slot from ``existing_doc``?
+      * after the interview lock, a paper the read judged (``refile_lock.stamped``) → its stored ``live``,
+        first and alone: that one rule also holds another person's paper, another type, an unread or wrong IC
+        and a stranger's STR. No stamp, or one a later read or re-file outdated → the base rules below.
       * empty slot → promote.
       * ``doc_quality(new) is None`` (NEWS — e.g. a genuine Ditolak STR) → promote, checked BEFORE
         ``usable`` (a rejected STR reads not-usable via ``doc_match_verdict``, yet a real negative
@@ -189,6 +192,10 @@ def should_promote(new_doc, existing_doc, *, usable):
       * ``doc_quality(existing) is None`` → promote (the live doc is itself 'news' / rejected).
       * else promote iff ``quality(new) >= quality(existing)`` (equal ties promote — the fresher copy).
     """
+    from .refile_lock import stamped
+    answer = stamped(new_doc)
+    if answer is not None:
+        return bool(answer['live'])
     if existing_doc is None:
         return True
     qn = doc_quality(new_doc)

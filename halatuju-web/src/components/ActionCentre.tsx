@@ -26,6 +26,7 @@ import {
   type ResolutionItem,
   type ApplicantDocument,
   type DocumentLimits,
+  type OpenAsk,
 } from '@/lib/api'
 import type { HouseholdEarner, WorkingMemberRole } from '@/lib/api/application'
 import { itemCopy, icPdfCodeFor, titleSourceFor, localiseParams } from '@/lib/actionCentre'
@@ -105,7 +106,7 @@ export default function ActionCentre({
   const [limits, setLimits] = useState<DocumentLimits | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [docLock, setDocLock] = useState<{ locked: boolean; openTypes: string[] }>({ locked: false, openTypes: [] })
+  const [docLock, setDocLock] = useState<{ locked: boolean; openTypes: string[]; openAsks: OpenAsk[] }>({ locked: false, openTypes: [], openAsks: [] })
 
   const fetchItems = useCallback(async () => {
     if (!token) return
@@ -122,7 +123,7 @@ export default function ActionCentre({
       setSetAside(r.set_aside ?? [])
       setDocs(d.documents)
       setLimits('limits' in d ? d.limits ?? null : null)
-      setDocLock({ locked: !!('lock' in d && d.lock?.locked), openTypes: ('lock' in d && d.lock?.open_doc_types) || [] })
+      setDocLock({ locked: !!('lock' in d && d.lock?.locked), openTypes: ('lock' in d && d.lock?.open_doc_types) || [], openAsks: ('lock' in d && d.lock?.open_asks) || [] })
       setLoadFailed(false)
     } catch {
       // A failed load is NOT "nothing to ask": say so with a retry (the approved load-error design,
@@ -132,7 +133,7 @@ export default function ActionCentre({
       setResolved([])
       setSetAside([])
       setDocs([])
-      setDocLock({ locked: false, openTypes: [] })
+      setDocLock({ locked: false, openTypes: [], openAsks: [] })
     } finally {
       setLoaded(true)
     }
@@ -201,7 +202,7 @@ export default function ActionCentre({
   const doneCards = sectionOf(t('documentsTab.actionCentre.section.done'), doneItems.length, doneItems.map((item) => (
     <ActionCard key={item.id} item={item} token={token} onResolved={fetchItems}
       onConfirm={(target) => onConfirm?.(target)} formLocked={formLocked} done
-      docs={docs} limits={limits} docsLocked={docLock.locked} openDocTypes={docLock.openTypes} />
+      docs={docs} limits={limits} docsLocked={docLock.locked} openDocTypes={docLock.openTypes} openAsks={docLock.openAsks} />
   )))
 
   // Funded students' set-aside review queries (struck-through amber), beneath the rest.
@@ -288,6 +289,7 @@ export default function ActionCentre({
               limits={limits}
               docsLocked={docLock.locked}
               openDocTypes={docLock.openTypes}
+              openAsks={docLock.openAsks}
               incomeRoute={incomeRoute}
               incomeEarner={incomeEarner}
               showClusterCoach={

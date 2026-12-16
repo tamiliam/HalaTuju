@@ -58,7 +58,7 @@ class TheReasonOpeningsAreUnchanged(SimpleTestCase):
         # and OCR-11 1.32.0 for its own (a read that found nothing is a failed read); TD-701 1.36.0 and
         # OCR-16 1.37.0 (the QR + crest read behind GENUINENESS_MODEL) and #1057 1.38.0 (IIUM's short offer) for theirs;
         # the semester method 1.39.0 for its own (the semester_* keys are bookkeeping, never a filled read).
-        self.assertEqual(MODEL_VERSION, '1.40.0')   # CGPA on later pages
+        self.assertEqual(MODEL_VERSION, '1.42.0')   # slip IC (1.41.0: UTMSPACE one word)
 
     def test_engine_version_floor(self):
         self.assertGreaterEqual(VERDICT_ENGINE_VERSION, '2026-11-18.2')
@@ -272,7 +272,10 @@ class SpaceOnlyOnThePlace(_Base):
 
     def test_space_on_the_institution_or_issuer_still_flags(self):
         self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', 'UTM SPACE', ''))
-        self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', '', 'UTMSPACE / SPACE'))
+        self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', '', 'UTM SPACE'))
+        # TD-1089: each form ALONE. The old "UTMSPACE / SPACE" let the lone SPACE answer for the one word.
+        self.assertTrue(offer_private.names_private_body('Diploma Perniagaan', 'UTMSPACE', ''))
+        self.assertFalse(offer_private.names_private_body('Diploma Perniagaan', '', 'UTMSPACE'))   # institution only
 
     def test_the_wing_phrases_still_read_on_the_programme(self):
         self.assertTrue(offer_private.names_private_body('Diploma Perniagaan (Pendidikan Berterusan)', '', ''))

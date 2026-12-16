@@ -55,16 +55,35 @@ def create_in_slot(app, data, *, staged, existing_live, stale_ids, slot_filter):
                           .values_list('id', flat=True) if i not in stale_ids]
 
 
-def promote_into_slot(app, doc, stale_ids):
+def promote_into_slot(app, doc, stale_ids, *, replace_all=False):
     """Unstage ``doc`` into its slot: supersede everything this upload replaces — the staged-against
     set (the slot sweep, incl. any blank-tagged legacy copy) PLUS any other live copy in ``doc``'s
     exact slot — then clear its own stamp, in ONE transaction. Returns True when promoted.
 
     False when an upload that went live in this slot meanwhile meets the index: the transaction rolls
-    back whole, that copy keeps the slot, and ``doc`` stays in Old / Replaced (``kept_previous``)."""
+    back whole, that copy keeps the slot, and ``doc`` stays in Old / Replaced (``kept_previous``).
+
+    ``replace_all`` (a paper the after-lock stamp let go live, audit fix 2.1a): its person's live copies are
+    read again INSIDE the transaction, under a lock on the case row and on the copies, so two reads of one
+    person promote one at a time. A copy uploaded after ``doc`` that went live meanwhile keeps its place and
+    ``doc`` is not promoted (False); every other copy is replaced (``refile_lock.live_copies``). A case no longer
+    locked when its row is locked here is not promoted either (False): the stamp that let the paper go live is void."""
+    from .models import ScholarshipApplication
+    from . import refile_lock
     now = timezone.now()
     try:
         with transaction.atomic():
+            if replace_all:
+                from .services import querying_locked
+                locked = ScholarshipApplication.objects.select_for_update().filter(pk=app.pk).first()
+                if locked is None or not querying_locked(locked):    # unlocked since the stamp: the stamp is void
+                    logger.info('AUDIT upload_promote_unlocked app=%s doc=%s', app.id, doc.id)
+                    return False
+                copies = refile_lock.live_copies(doc, lock=True)
+                if refile_lock.newer_live(doc, copies):
+                    logger.info('AUDIT upload_promote_newer_live app=%s doc=%s', app.id, doc.id)
+                    return False
+                stale_ids = [*stale_ids, *(c.id for c in copies)]
             ApplicantDocument.objects.filter(
                 id__in=stale_ids, superseded_at__isnull=True).exclude(id=doc.id).update(
                 superseded_at=now, superseded_by=doc)

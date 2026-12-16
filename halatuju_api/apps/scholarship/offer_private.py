@@ -15,7 +15,8 @@ an unread one gives no line, as `start_year`):
 
   1. NAME — the read programme, institution or issuer names a private wing or a named private body
      (`results_doc._PRIVATE_ARM_PHRASES`, `offer_reading._PRIVATE_BODIES`, the private names that hold a
-     public one such as IUMW; the bare word SPACE on the institution / issuer only). No public-name veto:
+     public one such as IUMW; the bare word SPACE on the institution / issuer only; UTMSPACE in one word
+     on the institution only, `genuineness.offer_wing`, TD-1089). No public-name veto:
      "UTM SPACE" names a public university AND its private wing, and it is the wing that teaches.
   2. SAVED REASON — the letter's stored genuineness reason opens with one of the three IPTS openings
      (`IPTS_REASON_OPENINGS`). It counts ONLY when the read institution / issuer names NO known public
@@ -36,6 +37,7 @@ import functools
 
 from .genuineness.offer_issuers import PRIVATE_ARM_OPENING, PRIVATE_COLLEGE_OPENING, PRIVATE_OFFER_TAG, _UA_SHORT
 from .genuineness.offer_reading import _PRIVATE_BODIES, _TAG, _public_names
+from .genuineness.offer_wing import institution_names_wing
 
 CODE = 'pathway_offer_private'
 
@@ -70,11 +72,12 @@ def names_private_body(programme, institution, issuer):
     """Signal 1: the letter's own lines name a private wing or a named private body. The phrases of
     `results_doc._PRIVATE_ARM_PHRASES`, `_PRIVATE_BODIES` and `_PRIVATE_NAMED_LIKE_PUBLIC` are read on
     every line, but the bare word SPACE only on the institution / issuer: a programme such as "Space
-    Science" names no wing."""
+    Science" names no wing. UTMSPACE in one word counts on the institution only (TD-1089)."""
     from .genuineness.results_doc import _PRIVATE_ARM_PHRASES
     every = _folded(f'{programme} ; {institution} ; {issuer}')
     return (any(p in every for p in _PRIVATE_ARM_PHRASES) or ' SPACE ' in _folded(f'{institution} ; {issuer}')
-            or any(b in every for b in _PRIVATE_BODIES + _PRIVATE_NAMED_LIKE_PUBLIC))
+            or any(b in every for b in _PRIVATE_BODIES + _PRIVATE_NAMED_LIKE_PUBLIC)
+            or institution_names_wing(institution))
 
 
 #: Public TYPES with no private wing, read even when no catalogue campus matches (a public place is

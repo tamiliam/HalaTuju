@@ -153,4 +153,4 @@ class ModelVersionTest(SimpleTestCase):
         # TD-701 1.36.0, OCR-16 1.37.0 (2026-11-28, the QR + crest read behind GENUINENESS_MODEL),
         # #1057 1.38.0 (2026-11-30, IIUM's short English offer),
         # semester method 1.39.0 (2026-12-01, the semester_* keys are bookkeeping).
-        self.assertEqual(MODEL_VERSION, '1.40.0')   # CGPA on later pages
+        self.assertEqual(MODEL_VERSION, '1.42.0')   # slip IC (1.41.0: UTMSPACE one word)

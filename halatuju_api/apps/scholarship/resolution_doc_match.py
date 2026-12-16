@@ -118,13 +118,19 @@ def _str(doc, dt):
 
 
 def _birth_certificate(doc, dt):
-    """The birth certificate: child + mother rows, else hold an unread file."""
+    """The birth certificate: child + mother rows, a refused paper, else hold an unread file."""
     from . import income_engine
     from .doc_red_keys import person_red
     # The FATHER row is not a blocker (#23): it is checked against the patronymic in the
     # student's own name, and a father with no Malaysian IC must not stop a re-upload from
     # resolving. Child + mother still do.
     if person_red(dt, income_engine.student_bc_check(doc)):
+        return 'mismatch'
+    # TD-1116 (owner ruling t1, TD-1053): a paper the system refuses as a birth certificate proves no family
+    # link, so it never closes the ask. The one test of "refused" the verdict reads (``_doc_wrong_type``);
+    # a suspect or unscored certificate is not refused.
+    from .verdict_engine import _doc_wrong_type
+    if _doc_wrong_type(doc):
         return 'mismatch'
     # V2 (#4): same hold — an errored/blank BC extraction must not resolve the request as read.
     sv = (getattr(doc, 'vision_fields', None) or {}).get('student_verdict', '')

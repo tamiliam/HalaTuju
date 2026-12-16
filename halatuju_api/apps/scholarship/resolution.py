@@ -361,6 +361,10 @@ def doc_match_verdict(doc):
     from .genuineness.sample_stamp import is_sample_flagged
     if is_sample_flagged(doc):                       # H9: a stamped sample is never accepted
         return 'mismatch'
+    from .refile_lock import stamped
+    answer = stamped(doc)
+    if answer is not None:                           # after the lock: the read's own answer (``refile_lock.stamp``)
+        return answer['verdict']
     if dt == 'higher_results':                       # third route S3a (D13: a note never blocks)
         return _higher_match_verdict(doc)
     check = DOC_MATCH_CHECKS.get(dt)
@@ -389,14 +393,19 @@ def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
     if doc.doc_type == 'bank_statement':
         return doc_match_verdict(doc)
     from . import income_engine
+    from .refile_lock import stamped
     verdict = doc_match_verdict(doc)
+    # Audit fix 2.1a: after the interview lock only a LIVE paper that fits settles an ask. A paper the stamp judged
+    # 'ok' but that is not live (held, or kept out by a newer live copy) leaves the ask open and supersedes no
+    # decline; it still answers 'ok' (lead ruling, 15 Dec). With no stamp (before the lock) nothing changes.
+    settles = verdict == 'ok' and (stamped(doc) is None or doc.superseded_at is None)
     # TD-409, ruling A: an STR no card matched never closes a request — it is held for the officer (the
     # "our team is checking" card, never "still checking — refresh"), and the upload answers 'ok'.
     held_str = verdict == 'pending' and doc.doc_type == 'str' and str_upload_unmatched(doc)
     held_any = False
     if verdict != 'ok' and not held_str:
         release_not_checked_holds(application, doc)    # TD-406
-    if verdict == 'ok' or held_str:
+    if settles or held_str:
         qs = application.resolution_items.filter(status='open', kind='doc')
         rc = getattr(doc, 'request_code', '') or ''
         # A request-keyed upload (an Action-Centre officer request) resolves EXACTLY that
@@ -447,7 +456,7 @@ def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
                 held_any = True
                 continue
             resolve_item(item, doc=doc, by='student')
-        if verdict == 'ok':          # S1b review L3: an upload that answers a declined ask supersedes it
+        if settles:                  # S1b review L3: an upload that answers a declined ask supersedes it
             from .optional_asks import supersede_on_upload
             supersede_on_upload(application, doc, rc, upload_member, late_read=this_person_only)
         if str_still_insufficient:

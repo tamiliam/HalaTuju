@@ -124,7 +124,7 @@ class TestDocumentsStageLock(TestCase):
 
     def test_list_serves_the_lock_state(self):
         _app, client = self._case('interviewing')
-        self.assertEqual(client.get(DOCS).json()['lock'], {'locked': False, 'open_doc_types': []})
+        self.assertEqual(client.get(DOCS).json()['lock'], {'locked': False, 'open_doc_types': [], 'open_asks': []})
         _app, client = self._case('awaiting_qc', outcome='recommend')
         lock = client.get(DOCS).json()['lock']
         self.assertTrue(lock['locked'])
