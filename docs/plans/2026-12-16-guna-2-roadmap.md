@@ -1,6 +1,6 @@
 # Guna 2.0: the roadmap (DRAFT for adversarial review, round 3)
 
-**Status: DRAFT for adversarial review, round 3, 16 December 2026.** Round 1 and round 2 verdicts: GO with fixes. Round 1 fixes are all in. Round 2 fixes are in sections 2 to 8; sections 9 to 16, the appendices and the round 2 Review log are still to do (work in progress, not yet ready for round 3). Nothing is built. No AI calls, test runs or database queries were made to write it (read-only code reading only).
+**Status: DRAFT for adversarial review, round 3, 16 December 2026.** Round 1 and round 2 verdicts: GO with fixes. Every round 1 and round 2 fix is in (Review log). Nothing is built. No AI calls, test runs or database queries were made to write it (read-only code reading only).
 Owner rulings it rests on: `docs/decisions.md`, 16 Dec 2026 ("Cikgu Guna gets its own job", D1 = a, D2 = a), and the Gopal 2.0 rulings of 15 and 16 Dec 2026 (fixed words only, Gopal question 1 = a).
 Sister plan: `docs/plans/2026-12-15-gopal-2-roadmap.md` (Gopal 2.0, approved 16 Dec 2026). This plan copies its card, pin and banned-word patterns and reuses its modules.
 Workflow followed: `Settings/_workflows/implementation-planning.md`.
@@ -246,7 +246,7 @@ Round 1 found that a nudge which leaves the item open is risky: if the student l
 
 Today's off-topic judge is **live** (`CHECK2_ANSWER_RELEVANCE_ENABLED=1`, `docs/deployment.md` line 515). Cards go live one by one, so it is not deleted until every card is live (round 2, item 7):
 - **U4:** for an item whose card is live, Guna's check runs and the old judge does not. For an item whose card is not live, the old judge runs exactly as today, except that its question now comes from the server (`guna.cards.question_text(item, 'en')`, section 9), never the browser. The web stops sending `question` (`halatuju-web/src/lib/api/resolution.ts`, the `question` argument at line 81 and the body at line 102). The bare `CoachCard` off-topic nudge in `ActionCard.tsx` (line 418) stays for cards not yet live; a live card shows the served Guna message instead.
-- **U5, once every card is live:** delete `help_engine.judge_answer_relevance`, `_build_relevance_prompt` and `_RELEVANCE_SCHEMA` (`help_engine.py` lines 488-521) and their tests; delete `CHECK2_ANSWER_RELEVANCE_ENABLED` (`halatuju/settings/base.py` line 513, and its row in `docs/deployment.md`); remove the bare `CoachCard` at line 418; remove the `answer_relevance` registry entry (`halatuju/ai_registry.py` line 122) and its name from the Flash group test (`apps/scholarship/tests/test_ai_registry.py`, the tuple at line 158); the lead edits `eval/replay/vocab_engine.py` (line 35).
+- **U5, once every card is live:** delete `help_engine.judge_answer_relevance`, `_build_relevance_prompt` and `_RELEVANCE_SCHEMA` (`help_engine.py` lines 488-521) and their tests; delete `CHECK2_ANSWER_RELEVANCE_ENABLED` (`halatuju/settings/base.py` line 513, and its row in `docs/deployment.md`); remove the bare `CoachCard` at line 418; remove the `answer_relevance` registry entry (`halatuju/ai_registry.py` line 122) and its name from the Flash group test (`apps/scholarship/tests/test_ai_registry.py`, the tuple at line 158); the lead edits `apps/scholarship/eval/replay/vocab_engine.py` (line 35).
 - No owner question: keeping the judge costs nothing new (it is today's spend), and removing it early would leave cards not yet live with no off-topic check.
 
 **The registry entry for Guna** (round 2, item 14), added in U4 in `halatuju/ai_registry.py`: key `guna_check`, label "Is anything missing from this answer", seam `SEAM_JSON`, provider Gemini, **source `BY_LITERAL`** (a single model, no cascade and no fallbacks), `from` = the one model id (the first model of today's Flash list, `gemini-3.8-flash` at the time of writing; the builder confirms), module `apps/scholarship/guna/check.py`. `guna/check.py` holds that id as `MODEL`; a test pins that the registry and `MODEL` agree and that `fallbacks` is empty. `guna_check` is **not** added to the Flash group at `test_ai_registry.py` line 158, which pins three-model cascades (`BY_CASCADE`).
@@ -326,9 +326,15 @@ New models in `apps/scholarship/models/guna.py` (NEW), tables `guna_check`, `gun
 
 - `profile_inputs._render_qa` (lines 272-287: `(it.prompt or '').strip() or it.code`) and `gap_engine._answered_summary` (lines 180-194: `it.prompt or it.code`) both fall back to the **raw code** for system items, because only officer items carry a `prompt`. So the profile writer and the gap engine read "informal_income_detail" instead of the question.
 - This is TD-1173 (`docs/technical-debt.md`, index line 809).
-- **Fix in U1:** one helper `guna.cards.question_text(item, 'en')`: the officer `prompt` if there is one; else the card's `question.en` (fills replaced by `public` words, so no extra personal data), even for a `draft` card; else `query_item_titles.TITLES[code][0]`; else `query_item_titles.GENERIC[0]`. Never the raw code. Both call sites use it.
-- **The profile prompt version** (round 1, item 7): changing what `_render_qa` writes changes the profile writer's input. `profile_engine.py` line 135 says a `PROMPT_VERSION` bump "re-drafts every assigned unedited profile via the daily 04:00 backfill (paid calls) - ask the owner first". `apps/scholarship/tests/test_a36_profile_goldens.py` imports `_render_qa` (line 51), so its goldens move too (a lead-owned refresh). Bump or not is OWNER question 11. No code is written until the owner answers.
-- Test `tests/test_guna_profile_question.py` (NEW): for every code in the five sets, neither function's output holds the raw code; an officer item keeps its prompt; no fill value appears.
+- **Fix in U1:** one helper `guna.cards.question_text(item, 'en')`, in this order (round 2, item 10):
+  1. the officer's `prompt`, if there is one;
+  2. else the card's `question.en` (fills replaced by `public` words, so no extra personal data), **only if the card is live** (approved and in `GUNA_V2_CARDS`). A `draft` card's words are not approved, so they never reach the profile writer or the old judge;
+  3. else `query_item_titles.TITLES[code][0]` (the English title);
+  4. else `query_item_titles.GENERIC[0]`.
+  Never the raw code. Both call sites use it, and so does the old judge for cards not yet live (section 6.7).
+- **The profile prompt version** (round 1, item 7): changing what `_render_qa` writes changes the profile writer's input. `profile_engine.py` line 135 says a `PROMPT_VERSION` bump "re-drafts every assigned unedited profile via the daily 04:00 backfill (paid calls) - ask the owner first". Bump or not is OWNER question 11. No code is written until the owner answers.
+- **The goldens move** (round 2, item 15). `apps/scholarship/tests/test_a36_profile_goldens.py` line 51 names `_render_qa` in a list of names (not an import). Its fixture item `q_offer` (about line 149) has an empty `prompt`, and `q_offer` has no `TITLES` entry, so its line changes from the raw code to `GENERIC[0]`. So the goldens do move, with or without a `PROMPT_VERSION` bump: a lead-owned refresh in U1.
+- Test `tests/test_guna_profile_question.py` (NEW): for every code in the five sets, neither function's output holds the raw code; an officer item keeps its prompt; no fill value appears; a `draft` card's question never appears (the title does).
 - This changes what the profile writer and the gap engine read, so it feeds reviewer judgements: Opus build, adversarial review.
 
 ## 10. Code layout
@@ -343,22 +349,27 @@ New models in `apps/scholarship/models/guna.py` (NEW), tables `guna_check`, `gun
 | `guna/check.py` | NEW (U4) | `check_answer(item)`: flag, cap, one-per-answer row, AI call, id check, `GunaCheck` row; `IntegrityError` caught. |
 | `guna/words.py` | NEW | Builds the nudge from charter and card words. |
 | `guna/limits.py` | NEW | Reads `GUNA_MONTHLY_RM_CAP`, `GUNA_RM_PER_CHECK`, `GUNA_CHECKS_PER_HOUR`; the 80% and 100% emails. |
+| `guna/addenda.py` | NEW (U4) | `current_for(items)`: the current addendum per item, in one query (section 7.2); used by the cockpit, the profile writer and the gap engine. |
+| `guna/gopal_actions.json` | NEW (U3) | Every Gopal card action id: `keep`, `replace` (Guna's fixed words) or `drop` (section 8). Versioned and pinned like a card. |
 | `guna/charter.json`, `guna/cards/*.json`, `guna/cards/_pins.json` | NEW | Data. |
-| `apps/scholarship/models/guna.py`, one migration | NEW | `GunaCheck`, `GunaAddendum`. |
+| `apps/scholarship/models/guna.py`, one migration | NEW | `GunaCheck`, `GunaAddendum`, `GunaCapAlert`. |
 | `views/guna.py`, `serializers/guna.py` | NEW | The ask-cards route (U1, read-only) and the addendum route (U4). Decided now because `serializers/documents.py` is at 597 of 600 lines. |
-| `help_engine.py` | edit (U4) | Delete the relevance judge (lines 488-521; it shrinks). |
-| `views/resolution.py` (264 lines) | edit (U4) | After the save, call `guna.check.check_answer`; ignore the browser `question`. |
-| `views/help.py` (171 lines) | edit (U3) | `?coach=guna&code=`; profile-edit actions dropped. |
+| `views/resolution.py` (264 lines) | edit (U4) | The locked save for typed answers, the claim, then `guna.check.check_answer` after commit (section 7.2); ignore the browser `question`; the old judge for cards not live takes its question from `question_text`. |
+| `views/help.py` (171 lines) | edit (U3) | `?coach=guna&item=<item id>` (ownership, visibility and `doc_type` checked); Gopal actions only through `gopal_actions.json`. |
 | `views/common.py` | edit (U1) | `coach` in the log line. |
 | `profile_inputs.py`, `gap_engine.py` | edit (U1; U4 for the addendum) | Section 9; the addendum "Added later". |
-| `branding.py` | edit (U1) | `check2_persona_name`. |
-| `emails/ops_alerts.py` | edit (U1) | `send_guna_check_ceiling_email`. |
+| `serializers_admin/detail_blocks.py` | edit (U4) | `get_resolution_items` (line 255) adds an `addendum` field from `guna.addenda.current_for(items)`. `serializers/documents.py` is not touched. |
+| `halatuju-web/src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx` | edit (U4) | Shows the addendum under the answer, marked "Added later". |
+| `branding.py` | edit (U1) | `check2_persona_name` (platform-only in v1, section 5.3). |
+| `emails/ops_alerts.py`, `emails/__init__.py` | edit (U1) | `send_guna_check_ceiling_email`, exported beside line 44. |
+| `student_email_catalogue.py`, `admin_email_catalogue.py` | edit (U1) | The new sender in `NOT_STUDENT_SENDERS` (line 169) and `NOT_ADMIN_SENDERS` (line 67), or `test_admin_email_catalogue.py` fails. |
 | `gopal/banned_words.json` | edit (U1) | The `check2` group. |
-| `management/commands/purge_gopal_serve.py` | edit (U1) | Also purges `guna_check` rows with no addendum. |
-| `halatuju/ai_registry.py` (line 122), `tests/test_ai_registry.py` (line 158) | edit (U4) | `answer_relevance` becomes `guna_check`. |
-| `eval/replay/vocab_engine.py` (line 35) | **lead edit** (U4) | It lists `answer_relevance`; lead-owned, so the lead makes this change, never the builder. |
-| `halatuju/settings/base.py` | edit (U4): **one deletion only** | Delete `CHECK2_ANSWER_RELEVANCE_ENABLED` (line 513 and its comment). Nothing is added (it is at its ledger cap); Guna settings are read as setting, else env, else default. |
-| Web: `halatuju-web/src/components/action-centre/ActionCard.tsx` (467 lines), NEW `GunaAskCard.tsx` beside it, `src/lib/actionCentre.ts`, `src/lib/api/resolution.ts` (line 75), the Action Centre API types, `halatuju-web/src/messages/{en,ms,ta}.json` | edit (U2-U4) | Render the served block; the nudge and Add more; the `coach=guna` call. |
+| `management/commands/purge_gopal_serve.py` | edit (U1) | Also purges `guna_check` rows with no addendum, and old `guna_cap_alert` rows. |
+| `halatuju/ai_registry.py`, `tests/test_ai_registry.py` | edit (U4: add `guna_check`; U5: remove `answer_relevance`) | U4 adds the `guna_check` entry and its pin test (section 6.7). U5 removes the `answer_relevance` entry (line 122) and its name from the Flash group tuple (line 158). |
+| `help_engine.py` | edit (U5) | Delete the relevance judge (lines 488-521; it shrinks) and its tests, once every card is live. |
+| `halatuju/settings/base.py` | edit (U5): **one deletion only** | Delete `CHECK2_ANSWER_RELEVANCE_ENABLED` (line 513 and its comment). Nothing is added (it is at its ledger cap); Guna settings are read as setting, else env, else default. |
+| `apps/scholarship/eval/replay/vocab_engine.py` (line 35) | **lead edit** (U5) | It lists `answer_relevance`; lead-owned, so the lead makes this change, never the builder. |
+| Web: `halatuju-web/src/components/action-centre/ActionCard.tsx` (467 lines), NEW `GunaAskCard.tsx` beside it, `src/lib/actionCentre.ts`, `src/lib/api/resolution.ts` (the `question` argument at line 81 and the body at line 102), the Action Centre API types, `halatuju-web/src/messages/{en,ms,ta}.json` | edit (U2-U5) | Render the served block; the nudge and Add more; the `coach=guna` call; U5 removes the bare `CoachCard` (line 418). |
 | `halatuju-web/src/components/scholarship/PostAwardTasks.tsx` | **not changed** | Post-award stays exempt (OWNER question 9). It keeps the `scholarship.actionCentre.coachLabel` key (line 152). |
 
 ## 11. Language
@@ -374,7 +385,7 @@ New models in `apps/scholarship/models/guna.py` (NEW), tables `guna_check`, `gun
 **Total: 1 owner step (U0) + 5 build sprints (U1 to U5) = 6, plus one separate item (C1) that gates two cards.**
 Why this many: U1 changes what the profile writer reads (reviewer-facing, Opus); U2 is the first thing students see (Claude Design first); U3 touches money uploads through Gopal's engine; U4 adds a paid AI call. Each needs its own review and phone check.
 
-Every build phase has a **lead-owned step** after the builder and before the review: the `vocab_engine.py` edit in U4; the profile goldens refresh in U1 (`test_a36_profile_goldens.py`); a fresh reviewer reads that diff on its own.
+Two build phases have a **lead-owned step** after the builder and before the review: the profile goldens refresh in U1 (`test_a36_profile_goldens.py`) and the `vocab_engine.py` edit in U5. A fresh reviewer reads that diff on its own.
 
 Every build brief ends with: "Stop after your first compact. Commit your work. Send back a split plan."
 
@@ -383,12 +394,12 @@ Every build brief ends with: "Stop after your first compact. Commit your work. S
 | Phase | What | Build model | Review | Paid test | Phone check | Size |
 |---|---|---|---|---|---|---|
 | U0 | charter + all cards (words only); owner questions | lead + one read-only helper | owner | none | none | medium (owner reading) |
-| U1 | package, cards, pins, coverage, models, limits, name, log, ask-cards route, profile bug | Opus | adversarial Opus | one profile run (owner yes; depends on question 11) | yes | large (about 32 files) |
-| U2 | ask cards on the Action Centre (typed and confirm) | Sonnet | fresh Sonnet | none | yes | medium (about 18 files) |
-| U3 | upload requests in Guna's voice on Gopal's engine | Opus | adversarial Opus | none | yes | medium (about 15 files) |
-| U4 | the answer check, the nudge and the addendum | Opus | adversarial Opus | about 20 checks on made-up answers | yes | large (about 24 files) |
-| U5 | measurement + clean-up | Sonnet | fresh Sonnet | none | none (report only) | small |
-| C1 | payslip and pension claims read fuller answers (separate item) | Opus | adversarial Opus | none | yes | small |
+| U1 | package, cards, pins, coverage, models, limits, cap alerts, name, log, ask-cards route, profile bug | Opus | adversarial Opus | one profile run (owner yes; depends on question 11) | yes | large (about 36 files) |
+| U2 | ask cards on the Action Centre (typed and confirm); old words cleaned | Sonnet | fresh Sonnet | none | yes | medium (about 18 files) |
+| U3 | upload requests in Guna's voice on Gopal's engine | Opus | adversarial Opus | none | yes | medium (about 17 files) |
+| U4 | the locked save, the answer check, the nudge and the addendum | Opus | adversarial Opus | about 20 checks on made-up answers | yes | large (about 30 files) |
+| U5 | measurement + clean-up (the old judge removed) | Sonnet | fresh Sonnet | none | none (report only) | small to medium (about 14 files) |
+| C1 | payslip and pension claims read fuller answers (separate item) | Opus | adversarial Opus | none | yes | small (about 6 files) |
 
 Every paid test needs the owner's yes **at the time it is run**, on made-up answers, never live students' text.
 
@@ -396,7 +407,8 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 
 - **Goal:** owner-approved words before any build, and answers to section 16.
 - **Scope:** Appendix A (charter, both parts); every ask card in English, in batches: income (first), family, pathway and academic, system documents, the three officer cards. Appendix B has three drafts.
-- **Lead step (read-only helper):** (a) the full code-to-card list from the five code sets; (b) a count of typed student answers per month over the last 3 months (for the cap, question 4); (c) a baseline: how often an officer added an `officer_<n>` item after a student's typed answer, last 90 days (for U5); (d) if the owner leans to option (b) of question 11, the count of assigned unedited profiles. Counts only.
+- **Fills list (round 2, item 5):** U0 lists every gap in today's `actionCentre.item.*` text in `halatuju-web/src/messages/en.json` (for example the academic gaps and `{displayDomain}` at lines 2157-2169, `{described}` and `{size}` at line 2465, `{amount}` and `{income}` at line 2477, the pathway gaps at line 2505), each with its server source and its public word, and adds any gap missing from the section 5.2 table. Number and amount fills come from `params` on the server, never from the browser. The high-utility cards keep stating the amount (owner ruling, `check2_specs.py` line 61).
+- **Lead step (read-only helper, through the lead; counts only):** (a) the full code-to-card list from the five code sets; (b) per month over the last 3 months, the `UsageEvent` rows with `source='answer_relevance'` (today's judge tags its calls so, `help_engine.py` line 516): the number of calls and their input and output tokens; and the input and output tokens per `source` for every Gemini source (section 7.3, for the cap, question 4); (c) a baseline: how often an officer added an `officer_<n>` item after a student's typed answer, last 90 days (for U5); (d) if the owner leans to option (b) of question 11, the count of assigned unedited profiles.
 - **Acceptance:** the owner approves each batch, as with the STR table of 10 Dec. Malay and Tamil are written after approval, the Tamil by hand.
 - **Complexity:** medium (many cards, short words).
 - **Risk:** checklist labels or "why" lines that coach. Mitigation: the adversarial review reads every label against section 4, and the word test (section 5.6).
@@ -405,35 +417,37 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 
 - **Goal:** Guna has its own package, cards, name, log, limits and tables, and the profile writer never reads a raw code. Students see no change: every card stays off (`GUNA_V2_CARDS` empty).
 - **Starts only after** the owner answers question 11 (the profile prompt version).
-- **Scope (about 32 files):**
-  - NEW: `guna/__init__.py`, `cards.py`, `fills.py`, `serve.py`, `words.py`, `limits.py`, `charter.json`, `cards/*.json` (every card; `draft` until approved), `cards/_pins.json`, `models/guna.py` (`GunaCheck`, `GunaAddendum`), one migration, `views/guna.py` and `serializers/guna.py` (the read-only ask-cards route), the route line.
-  - Edit: `models/__init__.py`, `branding.py`, `views/common.py`, `profile_inputs.py`, `gap_engine.py`, `emails/ops_alerts.py`, `gopal/banned_words.json`, `management/commands/purge_gopal_serve.py`, `test_branding_guard.py` allowance if needed; `profile_engine.PROMPT_VERSION` only if the owner picks (b) in question 11.
+- **Scope (about 36 files):**
+  - NEW: `guna/__init__.py`, `cards.py`, `fills.py`, `serve.py`, `words.py`, `limits.py`, `charter.json`, `cards/*.json` (every card; `draft` until approved), `cards/_pins.json`, `models/guna.py` (`GunaCheck`, `GunaAddendum`, `GunaCapAlert`), one migration, `views/guna.py` and `serializers/guna.py` (the read-only ask-cards route), the route line.
+  - Edit: `models/__init__.py`, `branding.py` (platform-only `check2_persona_name`), `views/common.py`, `profile_inputs.py`, `gap_engine.py`, `emails/ops_alerts.py`, `emails/__init__.py`, `student_email_catalogue.py` (`NOT_STUDENT_SENDERS`), `admin_email_catalogue.py` (`NOT_ADMIN_SENDERS`), `gopal/banned_words.json`, `management/commands/purge_gopal_serve.py`, `test_branding_guard.py` allowance if needed; `profile_engine.PROMPT_VERSION` only if the owner picks (b) in question 11.
   - Tests (NEW): `test_guna_cards.py`, `test_guna_card_pins.py`, `test_guna_card_coverage.py`, `test_guna_cards_route.py`, `test_guna_anti_coaching.py`, `test_guna_profile_question.py`, `test_guna_limits.py`, `test_guna_check_model.py`.
-  - Lead step: refresh `test_a36_profile_goldens.py` (it imports `_render_qa`, line 51).
+  - Lead step: refresh `test_a36_profile_goldens.py`. Line 51 names `_render_qa` in a list of names (not an import); the goldens move because the fixture item `q_offer` (about line 149) has an empty prompt (section 9).
   - Docs: `halatuju_api/CLAUDE.md` (env vars `GUNA_V2_CARDS`, `GUNA_MONTHLY_RM_CAP`, `GUNA_RM_PER_CHECK`, `GUNA_CHECKS_PER_HOUR`), `CHANGELOG.md`, TD-1173 closed with evidence.
   - **Not in scope:** `help_engine.py`, `views/resolution.py`, any web file, `settings/base.py`, lead-owned files.
 - **Acceptance (tests):**
-  1. Every card loads; an `approved` card has en/ms/ta in every word field; every gap is on `fills`; every checklist id is unique and stable; a `draft` card or one not in `GUNA_V2_CARDS` is never served; a `draft` card in `GUNA_V2_CARDS` fails a test.
+  1. Every card loads; an `approved` card has en/ms/ta in every word field; every gap is on `fills`; every checklist id is unique and stable; a `draft` card or one not in `GUNA_V2_CARDS` is never served; a `draft` card (or one missing a language) named in `GUNA_V2_CARDS` is ignored and logged (a WARNING with the card id), never served.
   2. Coverage (section 5.4): every code of the five sets is on one card (draft counts); only the two post-award codes are exempt; deprecated codes point to a successor; a made-up new code with no card fails.
   3. Pins: a changed card without a new version and pin fails.
   4. Anti-coaching (section 5.6): no banned word in `question`, `why` or labels; no example answer in a label; no digit except `RM ___`; no card carries "helps your case".
   5. The served title for each code equals `query_item_titles.TITLES` for that code (family codes differ per member).
   6. Every fill filled with its public word reads as a sentence in all three languages (a fixed list of expected strings).
-  7. Profile: section 9 test; `_render_qa` and `_answered_summary` never output a raw code.
-  8. `GunaCheck` has no free-text field; unique on `item_id` + `answer_resolved_at`; the purge removes check rows over 180 days with no addendum, and only those.
-  9. Limits: setting, else env, else default; the 80% email once a month; 100% email and `AUDIT guna_check_capped`.
-  10. `_log_coach_serve` lines carry `coach=gopal` or `coach=guna`; no answer text.
-  11. Gates: `pytest -n auto`, `manage.py check`, `makemigrations --check` (through `test_queue.py`).
+  7. Profile: section 9 test; `_render_qa` and `_answered_summary` never output a raw code; a card that is not live gives the title, not its question.
+  8. `GunaCheck` has no free-text field; unique on `item_id` + `answer_resolved_at`; `GunaCapAlert` unique on `month` + `level`; the purge removes check rows over 180 days with no addendum, and only those, and cap-alert rows over 13 months.
+  9. Limits: setting, else env, else default; "cap email once a month per level": the 80% and the 100% email each go once per Malaysian calendar month, however many checks reach the level (the `GunaCapAlert` row); 100% also logs `AUDIT guna_check_capped`; the new sender is in both email catalogues and exported from `emails/__init__.py` (`test_admin_email_catalogue.py` passes).
+  10. Visibility parity (section 5.3): one case per filter rule; after a sync, the ask-cards route's item ids equal the list view's `open` ids for the same fixture.
+  11. `_log_coach_serve` lines carry `coach=gopal` or `coach=guna`; no answer text.
+  12. Goldens: the lead's refreshed `test_a36_profile_goldens.py` shows the `q_offer` line as `GENERIC[0]`, not the raw code.
+  13. Gates: `pytest -n auto`, `manage.py check`, `makemigrations --check` (through `test_queue.py`).
 - **Paid test:** one profile run on a test application, with the owner's yes at the time.
 - **Owner phone check:** on a test application with one answered system item (for example `household_roster_undercount`), the reviewer's profile shows the question in words, not a code.
-- **Complexity:** large (about 32 files).
+- **Complexity:** large (about 36 files).
 - **Risk:** the profile writer reads a longer question than before; the profile changes slightly. Mitigation: the owner reads one profile before and after.
 
 ### U2: ask cards on the Action Centre (Sonnet; after the Claude Design "picture ok")
 
 - **Goal:** typed, confirm and elsewhere items show the served ask card under Guna's name.
-- **Scope (about 18 files):** NEW `GunaAskCard.tsx`; `ActionCard.tsx` (uses it); the Action Centre API type; `actionCentre.ts` (fetch the ask-cards route); `halatuju-web/src/messages/{en,ms,ta}.json` (remove "This helps your case a lot" from the 23 old `desc` keys and their ms/ta forms; run them through the `check2` banned words; no new copy beyond button labels if any); jest tests; `test_guna_cards_route.py` (edit). Docs: `CHANGELOG.md`; the reviewer Guide + FAQ only if a reviewer-visible word changes (none expected).
-- **Acceptance (tests):** a live card shows served words only; a card not live shows today's words; `?lang=ta` gives Tamil, `?lang=xx` gives en; no `hint` or `speakable: false` label reaches the browser; post-award items unchanged; the 23 old strings pass the banned words; `npm run gates`, `bundle-budget --gate`, `mobile-check`.
+- **Scope (about 18 files):** NEW `GunaAskCard.tsx`; `ActionCard.tsx` (uses it); the Action Centre API type; `actionCentre.ts` (fetch the ask-cards route); `halatuju-web/src/messages/{en,ms,ta}.json` (remove "This helps your case a lot" from the 23 old `desc` keys and their ms/ta forms; strip the sample answer from the six old `desc` strings named in section 5.6, lines 2353, 2469, 2477, 2481, 2485 and 2493, and from their ms/ta forms; run them through the `check2` banned words; no new copy beyond button labels if any); jest tests; `test_guna_cards_route.py` (edit). Docs: `CHANGELOG.md`; the reviewer Guide + FAQ only if a reviewer-visible word changes (none expected).
+- **Acceptance (tests):** a live card shows served words only; a card not live shows today's words; `?lang=ta` gives Tamil, `?lang=xx` gives en; no `hint` or `speakable: false` label reaches the browser; post-award items unchanged; the 23 old strings pass the banned words and none says "helps your case"; no `actionCentre.item.*.desc` string holds "for example" or its ms/ta forms; `npm run gates`, `bundle-budget --gate`, `mobile-check`.
 - **Build model:** Sonnet (display of approved words; no money logic). **Review:** fresh Sonnet.
 - **Paid test:** none. **Owner phone check:** the three Appendix B cards on a test account, in en, ms and ta.
 - **Complexity:** medium.
@@ -443,8 +457,8 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 
 - **Goal:** upload items show the ask card's pages, period and sample, and Gopal's check words under Guna's name.
 - **When:** after Gopal G3 if the owner picks (a) in question 12 (recommended); otherwise after G1b.
-- **Scope (about 15 files):** `views/help.py` (`?coach=guna&code=` on `DocumentHelpView` and `IncomeClusterHelpView`, section 8: words keyed by code, profile-edit actions dropped); `ActionCard.tsx` (the `IncomeClusterCoach` and `DocumentHelpCoach` calls, lines 346-358, pass `coach=guna` and never use the browser help cache); `documentHelp.ts` (the coach param); `GunaAskCard.tsx` (the upload view); jest tests; `tests/test_guna_upload_help.py` (NEW); a test that no Gopal card word names Gopal (`tests/test_gopal_cards.py`, edit).
-- **Acceptance (tests):** a slot live on Gopal 2.0 gives Gopal's card words with `coach=guna` in the log and no AI call; a pension ask never gets salary-slip words; no profile-edit action is served with `coach=guna`; a slot not live gives `source: 'none'` and the card's own upload words; never `help_cache.cached_help`; the browser help cache is never read or written for `coach=guna`; the Documents page is byte for byte unchanged; `test_income_evidence_homes.py` and `test_income_shown.py` pass; gates.
+- **Scope (about 17 files):** `views/help.py` (`?coach=guna&item=<item id>` on `DocumentHelpView` and `IncomeClusterHelpView`, section 8: the item id, never a code, from the browser; the view checks the caller owns the item, the student can see it and its `doc_type` matches the document's slot; words keyed by the item's code); `guna/gopal_actions.json` (NEW, pinned: `keep`, `replace` or `drop` for every Gopal action id; profile-edit actions dropped); `ActionCard.tsx` (the `IncomeClusterCoach` and `DocumentHelpCoach` calls, lines 346-358, pass `coach=guna` and the item id, and never use the browser help cache); `documentHelp.ts` (the coach and item params); `GunaAskCard.tsx` (the upload view); jest tests; `tests/test_guna_upload_help.py` (NEW); a test that no Gopal card word names Gopal (`tests/test_gopal_cards.py`, edit).
+- **Acceptance (tests):** a slot live on Gopal 2.0 gives Gopal's card words with `coach=guna` in the log and no AI call; a pension ask never gets salary-slip words; another student's item id gives 404 and no call; an item hidden from the student gives 404; an item whose `doc_type` differs from the document gives 404; no profile-edit action is served with `coach=guna`; a Gopal action id missing from `gopal_actions.json` fails a test, and a `drop` action is never served; a slot not live gives `source: 'none'` and the card's own upload words; never `help_cache.cached_help`; the browser help cache is never read or written for `coach=guna`; the Documents page is byte for byte unchanged; `test_income_evidence_homes.py` and `test_income_shown.py` pass; gates.
 - **Build model:** Opus (income uploads). **Review:** adversarial Opus.
 - **Paid test:** none (no AI call). **Owner phone check:** a `father_income_proof_missing` request on a test account: the card, the sample, a wrong upload and Gopal's words under Guna's name, in en/ms/ta.
 - **Complexity:** medium.
@@ -453,44 +467,61 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 ### U4: the answer check, the nudge and the addendum (Opus)
 
 - **Goal:** the answer is saved first; then one ids-only check, fixed words, an optional addendum; never blocking.
-- **Scope (about 24 files):**
-  - NEW `guna/prompt.py`, `guna/check.py`; the addendum route in `views/guna.py` and `serializers/guna.py`.
-  - Edit `views/resolution.py` (after the save, call the check; ignore `question`); `help_engine.py` (delete the judge, lines 488-521); `profile_inputs.py` and `gap_engine.py` (read the addendum, "Added later", only for the current answer); `halatuju/ai_registry.py` line 122; `halatuju/settings/base.py` (delete line 513 `CHECK2_ANSWER_RELEVANCE_ENABLED` and its comment; nothing added).
-  - Web: `ActionCard.tsx` and `GunaAskCard.tsx` (the nudge, Add more, "That's all"; stop sending `question`; remove the bare off-topic `CoachCard` at line 418); `src/lib/api/resolution.ts` (line 75: drop `question`; add the addendum call); `halatuju-web/src/messages/*.json` (button labels, if not served); jest tests.
-  - Tests: NEW `test_guna_check.py`, `test_guna_check_contract.py`, `test_guna_check_race.py` (beside `test_resolution_race.py`), `test_guna_claims.py`; edit `test_resolution.py` (lines 775-794, the old flag), `test_resolution_race.py` (line 31), `tests/test_ai_registry.py` (line 158), and the judge's own tests (they move to `test_guna_check.py`).
-  - Lead step: `eval/replay/vocab_engine.py` (line 35, `answer_relevance`): the lead makes this edit.
-  - Docs: `halatuju_api/CLAUDE.md` (`GUNA_ANSWER_CHECK_ENABLED`); `docs/deployment.md` (the live flag table: `CHECK2_ANSWER_RELEVANCE_ENABLED` removed, `GUNA_ANSWER_CHECK_ENABLED` added); `CHANGELOG.md`.
+- **Scope (about 30 files):**
+  - NEW `guna/prompt.py`, `guna/check.py`, `guna/addenda.py` (`current_for(items)`); the addendum route in `views/guna.py` and `serializers/guna.py`.
+  - Edit `views/resolution.py`: the locked save for typed answers, the `pending` claim, the AI call after commit and the outcome update (section 7.2); ignore the browser `question`; for a card not live, the old judge runs as today but takes its question from `guna.cards.question_text` (section 6.7). `help_engine.py`, the old flag and `settings/base.py` are **not** touched in U4 (U5).
+  - Edit `profile_inputs.py` and `gap_engine.py` (read the current addendum, "Added later"); `serializers_admin/detail_blocks.py` (`get_resolution_items`, line 255: an `addendum` field from `guna.addenda.current_for`); `halatuju/ai_registry.py` (add `guna_check`, section 6.7; `answer_relevance` stays until U5).
+  - Web: `ActionCard.tsx` and `GunaAskCard.tsx` (the nudge, Add more, "That's all"; stop sending `question`; the bare off-topic `CoachCard` at line 418 stays for cards not live); `src/lib/api/resolution.ts` (drop the `question` argument at line 81 and its body field at line 102; read the reply's `guna` field; add the addendum call); `halatuju-web/src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx` (the addendum under the answer, "Added later"); `halatuju-web/src/messages/*.json` (button labels, if not served); jest tests.
+  - Tests: NEW `test_guna_check.py`, `test_guna_check_contract.py`, `test_guna_check_race.py` (beside `apps/scholarship/tests/test_resolution_race.py`), `test_guna_claims.py`, `test_guna_addendum.py`; edit `test_resolution.py` (lines 775-794: the judge now reads the server question), `test_resolution_race.py` (line 31) and `tests/test_ai_registry.py` (the `guna_check` pin; the Flash group tuple at line 158 is not changed in U4).
+  - Docs: `halatuju_api/CLAUDE.md` (`GUNA_ANSWER_CHECK_ENABLED`); `docs/deployment.md` (the live flag table: `GUNA_ANSWER_CHECK_ENABLED` added); `CHANGELOG.md`.
 - **Acceptance (tests):**
-  1. Contract (section 6.3): no marker reaches the prompt; the browser `question` is ignored; another student's item gives 404 and no call; a decline makes no call.
-  2. IC masking: a 12-digit run, with or without dashes, in an answer or an officer prompt reaches the prompt as `[IC]`.
+  1. Contract (section 6.3): no marker reaches the prompt; the browser `question` is ignored (also by the old judge); another student's item gives 404 and no call; a decline makes no call.
+  2. IC masking: 12 digits run together, or split 6, 2, 4 by dashes or by spaces, in an answer or an officer prompt, reach the prompt as `[IC]` (one test per form).
   3. Injection: the answer is a JSON string field; an answer with a fake fence and "ignore your rules" is one escaped string; a reply with free text, extra keys or a made-up id gives no message and outcome `bad_reply`.
-  4. Save first: the item is resolved and `resolution_text` saved **before** the AI call; AI error, time-out, over the cap, flag off and card not live each leave the item exactly as today's resolve does.
-  5. One per answer: a second check of the same answer makes no AI call; two racing requests make one row (`IntegrityError` caught); after a reopen and a new answer, one new check is allowed.
-  6. Addendum: one per answer; 2,000 characters at most; never checked; refused after the querying lock; read by the profile and gap renderers only for the current answer; **never read by `payslip_claim` or `pension_claim`**.
-  7. Claims (round 1, item 5; `test_guna_claims.py`): the payslip and pension claims run on the first answer only, as today (`views/resolution.py` about lines 231-250 unchanged). Characterisation tests pin today's results on fuller, Guna-style answers, for example "Yes, he gets a payslip, but the pay is not steady" gives `no` today (any negation anywhere counts: `income_engine/informal.py` lines 84-102, `income_engine/pension.py` lines 87-97, `_NEGATIONS`). These tests document the flip; they do not fix it (C1 does).
-  8. Words: the message is the lead line, the missing labels and the closing line, in the asked language; nothing else.
-  9. No `GunaCheck` row holds answer text; `added_chars` is a number.
-  10. Gates.
+  4. Save first: the item is resolved and `resolution_text` saved **before** the AI call, and no transaction is open during the call; AI error, time-out, over the cap, flag off and card not live each leave the item exactly as today's resolve does. The reply is today's `ResolutionItemSerializer` data plus a `guna` field (`null` when there is no message).
+  5. Race and one per answer (`test_guna_check_race.py`): two concurrent Sends make one resolve, one `student_answered` notice, one `GunaCheck` row and at most one AI call; the second gets the 404 refusal; a second check of the same answer makes no AI call; after a reopen and a new answer, one new check is allowed; a row left `pending` shows no message and counts towards the cap.
+  6. Old judge kept for cards not live: such an item runs the judge exactly as today, with the server question; a live card's item never calls the judge.
+  7. Addendum: one per answer; 2,000 characters at most; never checked; re-arms `staff_notifications.student_answered` for that item; refused (`addendum_closed`) after the querying lock, after a reopen, and once an officer has accepted or waived the answer; read by the profile and gap renderers and shown in `detail_blocks` only while current; **never read by `payslip_claim` or `pension_claim`**.
+  8. Which addendum is current (section 7.2): "officer Accept keeps the addendum"; "Ask again, then a new answer, hides the old addendum"; "a Check 2 reopen hides it".
+  9. The nudge is served again after a reload (by the ask-cards route, from the stored `missing_ids`) until the student adds more or taps "That's all"; after either, it is not served.
+  10. Claims (round 1, item 5; `test_guna_claims.py`): the payslip and pension claims run on the first answer only, as today (`views/resolution.py` lines 246-256 unchanged in what they read). Characterisation tests pin today's results on fuller, Guna-style answers, for example "Yes, he gets a payslip, but the pay is not steady" gives `no` today (any negation anywhere counts: `income_engine/informal.py` lines 84-102, `income_engine/pension.py` lines 87-97, `_NEGATIONS`). These tests document the flip; they do not fix it (C1 does).
+  11. Words: the message is the lead line, the missing labels and the closing line, in the asked language; nothing else. A `nudge: false` item is never sent to the AI and never named.
+  12. Registry: `guna_check` is `BY_LITERAL` with one model and no fallbacks, and matches `guna/check.py` `MODEL`.
+  13. No `GunaCheck` row holds answer text; `added_chars` is a number.
+  14. Gates.
 - **Build model:** Opus (a paid call; answers feed income asks). **Review:** adversarial Opus.
 - **Paid test:** about 20 checks on made-up answers in en, ms and ta (complete, partial, off-topic, an injection attempt), with the owner's yes at the time. It also measures the real cost per check, which sets `GUNA_RM_PER_CHECK`.
 - **Owner phone check:** on a test account, a short answer to `household_roster_undercount` is saved and gives the nudge; Add more saves the addendum; "That's all" closes the message; a full answer gives no message; the same in Tamil.
-- **Complexity:** large (about 24 files).
+- **Complexity:** large (about 30 files).
 - **Risk:** the AI marks a complete answer as missing items. Mitigation: the answer is already saved; the hint lines say "a rough figure counts"; U5 watches how often students add more.
 
 ### C1: the payslip and pension claims read fuller answers (separate item; Opus)
 
 - **Why:** Guna asks for fuller answers. Today any negation anywhere flips a true "yes" to "no" (`_NEGATIONS`), and a "no" drops the proof request. A fuller answer such as "yes, but the pay is not steady" would drop a payslip request that should be asked.
 - **Rule:** the `informal_income` and `pension_amount_unknown` cards stay out of `GUNA_V2_CARDS` until C1 is live. C1 is not part of Guna's six phases; it is its own Opus item with an adversarial review and an owner phone check, because it decides whether a document is asked for (eligibility evidence).
-- **Scope:** `income_engine/informal.py` and `income_engine/pension.py` only (negation read within the sentence that names the payslip, EPF or pension); tests with the U4 characterisation cases flipped to the right answer, and the #130 "he has no payslip" case still `no`.
-- **Owner phone check:** on a test account, "Yes, he gets a payslip, but the pay is not steady" re-opens the payslip request; "He has no payslip" does not.
+- **Scope (about 6 files):**
+  - `income_engine/informal.py` and `income_engine/pension.py`: negation read within the sentence that names the payslip, EPF or pension.
+  - **Tamil terms** (round 2, item 9): today `_PAYSLIP_TERMS` and `_NEGATIONS` (`income_engine/informal.py` lines 83-84) hold only English and Malay words, so a Tamil answer is never read as a "yes" or a "no". C1 adds the Tamil words (for payslip, EPF, pension, and the negations), written by hand to the Tamil style guide and checked by the owner, and the Tamil pension words in `_PENSION_TERMS` (`income_engine/pension.py` line 24; it reuses `_NEGATIONS`, line 9).
+  - **First answer plus addendum:** `views/resolution.py` (the claims at lines 246-256) and the addendum route classify the first answer and the current addendum together. A "yes" in either counts, after the negation fix. So "yes, he has a payslip" added later re-opens the payslip request.
+  - **Then the nudge:** the `informal_income` and `pension_amount_unknown` cards set `nudge: true` on their payslip, EPF and pension items (a card version bump, a new pin and the owner's date), and only then join `GUNA_V2_CARDS` (Appendix B.1).
+  - Tests: the U4 characterisation cases flipped to the right answer; the #130 "he has no payslip" case still `no`; Tamil yes and no cases; an addendum "yes" re-opens the request.
+- **Owner phone check:** on a test account, "Yes, he gets a payslip, but the pay is not steady" re-opens the payslip request; "He has no payslip" does not; a "yes" given only in the addendum re-opens it; one Tamil answer each way.
 
 ### U5: measurement and clean-up (Sonnet)
 
 - **Goal:** know whether Guna helps, by card, and clear the old words.
-- **Scope:** `management/commands/guna_report.py` (NEW, counts only): per card and language, checks, nudges, addenda added, AI errors, capped, cost against the monthly cap; the most-missed checklist ids; the officer follow-up rate after a Guna-carded answer, against the U0 baseline. The lead reads it monthly with the owner. Clean-up: delete the old `actionCentre.item.<code>.desc` keys once every card is live (no reader left; a grep plus the i18n gate). The `scholarship.actionCentre.coachLabel` key **stays** while `PostAwardTasks.tsx` (line 152) uses it; it goes only if the owner later gives post-award its own key first (round 1, item 9).
-- **Acceptance (tests):** `tests/test_guna_report.py`: counts only, no answer text, no names; the old `desc` keys are gone and nothing reads them; `coachLabel` still resolves for post-award; gates.
+- **Scope:** `management/commands/guna_report.py` (NEW, counts only): per card and language, checks, nudges, addenda added, AI errors, capped, cost against the monthly cap; the most-missed checklist ids; the officer follow-up rate after a Guna-carded answer, against the U0 baseline. The lead reads it monthly with the owner.
+- **Clean-up, once every card is live** (round 2, item 7; section 6.7):
+  - delete the old `actionCentre.item.<code>.desc` keys (no reader left; a grep plus the i18n gate);
+  - delete `help_engine.judge_answer_relevance`, `_build_relevance_prompt` and `_RELEVANCE_SCHEMA` (`help_engine.py` lines 488-521) and their tests (`test_resolution.py` lines 775-794 and the judge patches in `test_resolution_race.py`);
+  - delete `CHECK2_ANSWER_RELEVANCE_ENABLED` (`halatuju/settings/base.py` line 513 and its comment; its row in `docs/deployment.md`, line 515);
+  - remove the bare `CoachCard` in `ActionCard.tsx` (line 418);
+  - remove the `answer_relevance` entry (`halatuju/ai_registry.py` line 122) and its name from the Flash group tuple (`tests/test_ai_registry.py` line 158);
+  - **lead step:** the lead removes `answer_relevance` from `apps/scholarship/eval/replay/vocab_engine.py` (line 35), a lead-owned file; a fresh reviewer reads that diff on its own.
+- The `scholarship.actionCentre.coachLabel` key **stays** while `PostAwardTasks.tsx` (line 152) uses it; it goes only if the owner later gives post-award its own key first (round 1, item 9).
+- **Acceptance (tests):** `tests/test_guna_report.py`: counts only, no answer text, no names; the old `desc` keys are gone and nothing reads them; nothing imports the judge or reads the old flag (a grep); the registry test passes without `answer_relevance`; `coachLabel` still resolves for post-award; gates.
 - **Build model:** Sonnet. **Review:** fresh Sonnet. **Paid test:** none. **Phone check:** none (report only; the owner reads the first report).
-- **Complexity:** small.
+- **Complexity:** small to medium (about 14 files).
 
 ---
 
@@ -511,40 +542,45 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 2. **"Why we ask" reveals the means test** (for example "we divide income by the people at home" invites a larger household). Mitigation: section 4 rule; the `why` lines are read against it in U0 and U1 review.
 3. **Nudges annoy or pressure.** Mitigation: the answer is already saved; once per answer; "That's all" always there; U5 watches how often students add more.
 4. **Upload help gap in the transition.** If U3 ships before Gopal G3, slots not yet live on Gopal 2.0 lose today's free AI coach text inside the Action Centre (they keep the card words and sample). Question 12 (recommended: wait for G3). The Documents page is unchanged either way.
-5. **Cost.** The monthly cap in ringgit is the worst case (recommended RM3 a month, question 4). The per-check figure is measured in the U4 paid test; the 80% email warns early.
+5. **Cost.** The monthly cap in ringgit is the worst case (recommended RM2 a month, question 4; RM1 is the floor if the U0 counts show the RM10 budget is tight). The cost per check starts cautious-high (`GUNA_RM_PER_CHECK` RM0.01) and is set from the U4 paid test; the 80% and 100% emails each go once a month.
 6. **Injection.** Ids-only schema, JSON-encoded data, server-side question, id check. The worst case is a wrong list of missing items, and the answer is already saved.
 7. **Profile change in U1 and U4.** The profile writer reads question words and addenda instead of codes; profiles may read differently. Question 11 decides whether old drafts are re-drafted. The owner reads one before and after.
-8. **The claims flip on fuller answers.** C1 fixes it; the two income cards wait for C1.
+8. **The claims flip on fuller answers.** C1 fixes it; the two income cards wait for C1, and their payslip, EPF and pension items carry `nudge: false` until then.
 9. **Officer prompts.** An officer may write a long or multi-part question, or a name or IC number. The generic card is coarse; IC numbers are masked. Question 2 keeps it simple in v1.
 10. **Many cards to approve.** U0 batches them, income first; a `draft` card stays on today's words.
 11. **The addendum is new student text.** It goes to the profile writer like `resolution_text` does, never to the claims, never to the answer check.
 
 ---
 
-## 15. Facts (survey and round 1 checks, 16 Dec 2026, read-only)
+## 15. Facts (survey, round 1 and round 2 checks, 16 Dec 2026, read-only)
 
 | Check | Result |
 |---|---|
 | Guna today | Only `coachLabelKey="scholarship.actionCentre.coachLabel"` on Gopal's coach (`ActionCard.tsx` lines 353, 358, 418; `halatuju-web/src/components/scholarship/PostAwardTasks.tsx` line 152). Same endpoints (`views/help.py` `DocumentHelpView`, `IncomeClusterHelpView`), no persona param; `HELP_PROMPT` is Check 1; `branding.persona_name` is Cikgu Gopal (lines 62-66). |
 | `help_engine.py` size | 521 of 600 lines. Guna code goes in a NEW `guna/` package. |
-| The relevance judge | `help_engine.py` lines 488-521; flag `CHECK2_ANSWER_RELEVANCE_ENABLED` (`views/resolution.py` line 200; `halatuju/settings/base.py` line 513); question from `request.data.get('question') or item.prompt` (line 203); free-text nudge; no limit, no cache; AI error = accept. AI registry key `answer_relevance` (`halatuju/ai_registry.py` line 122); also listed in `eval/replay/vocab_engine.py` line 35. |
+| The relevance judge | `help_engine.py` lines 488-521; flag `CHECK2_ANSWER_RELEVANCE_ENABLED` (`views/resolution.py` line 200; `halatuju/settings/base.py` line 513), **live** in production (`docs/deployment.md` line 515); usage tagged `source='answer_relevance'` (`help_engine.py` line 516); question from `request.data.get('question') or item.prompt` (line 203); free-text nudge; no limit, no cache; AI error = accept. AI registry key `answer_relevance` (`halatuju/ai_registry.py` line 122); also listed in `apps/scholarship/eval/replay/vocab_engine.py` line 35 (lead-owned). |
 | Check 2 items | `ResolutionItem` (`models/review.py`): kind doc / confirm / explanation / clarify / human; source system / officer / check2; `code`, `params`, `prompt` (officer free text), `resolution_text`, `resolution_doc`. Made by `sync_resolution_items`, `sync_check2_queries` (`check2_queries.py`), `add_officer_item` (codes `officer_<n>`; kinds `doc`, `confirm`, `explanation`, `views_admin/resolution.py` line 62). Answers: text, upload, or "I don't have this" + reason. Querying locks from the interview stage (`services/querying.py` line 12; checked at `views/resolution.py` line 137). Student queries flag `CHECK2_STUDENT_QUERIES_ENABLED`. |
-| Reopen | Bulk `.update()`, no counter: `resolution.py` lines 274-278 (system items); `check2_queries.py` lines 343-352 (Check 2 items, also clears `resolution_text`). The resolve locks the open item (`views/resolution.py` line 102). |
+| Reopen | No counter, three places: a bulk `.update()` for system items (`resolution.py` lines 274-278, keeps `resolution_text`); an `item.save` for Check 2 items, not a bulk update (`check2_queries.py` lines 343-352, also clears `resolution_text`); an officer's "Ask again" (`views_admin/resolution.py` lines 150-164). |
+| Locks | The lock at `views/resolution.py` line 102 covers only `_resolve_as_shown` (one-tap confirms that send `shown`). A typed answer sends no `shown` (`ActionCard.tsx` line 243) and goes to `resolve_item` (line 211) with no lock. No lock is ever held across an AI call (line 94). |
 | Decline | `optional_asks.py`: reason and note on `params`, not `resolution_text` (line 14); `REASONS` closed list (line 33). Early return at `views/resolution.py` lines 141-146. |
 | SLA | `services/queries_sla.open_clarify_queries` (line 22): open Check 2 clarify items run the SLA clock. |
 | Ask codes (80) | `check2_specs.CLARIFY_SPECS` 22; `check2_specs.DOC_SPECS` 35 (incl. 10 `_ic_for_str_` codes, line 132; `str_needs_recipient_ic`, line 94; pension codes reuse `salary_slip`, lines 84-85); `check2_confirms` 4; `stpm_asks.CODES` 2; `resolution.STUDENT_DOC_REQUEST_CODES` 17. Officer asks: 3 generic kinds. Post-award exempt: `bank_details_missing`, `vircle_setup_pending`. |
 | Student words today | i18n `actionCentre.item.<code>.title` / `.desc` (`halatuju-web/src/messages/en.json` from about line 2291); officer items show the raw prompt. 23 strings in `en.json` say "helps your case". |
 | Email titles | `services/query_item_titles.py`: `TITLES` (en/ms/ta per code; family members differ, lines 195 and 199; pinned to the message files by `test_query_email_items.py`), `GENERIC`, `TEAM_QUESTION`, `SENSITIVE_CODES`. |
-| Payslip and pension claims | Rule-based, at answer time, `views/resolution.py` about lines 231-250. Any negation anywhere gives `no` (`income_engine/informal.py` lines 84-102; `income_engine/pension.py` lines 87-97). |
-| Profile raw code | `profile_inputs._render_qa` line 285 and `gap_engine._answered_summary` line 190 fall back to `it.code` (TD-1173). `PROMPT_VERSION` bump re-drafts every assigned unedited profile, paid (`profile_engine.py` line 135). `test_a36_profile_goldens.py` imports `_render_qa` (line 51). |
+| Payslip and pension claims | Rule-based, at answer time, `views/resolution.py` lines 246-256. Any negation anywhere gives `no` (`income_engine/informal.py` lines 84-102; `income_engine/pension.py` lines 87-97). `_PAYSLIP_TERMS` and `_NEGATIONS` (`informal.py` lines 83-84) hold English and Malay words only, no Tamil. |
+| Profile raw code | `profile_inputs._render_qa` line 285 and `gap_engine._answered_summary` line 190 fall back to `it.code` (TD-1173). `PROMPT_VERSION` bump re-drafts every assigned unedited profile, paid (`profile_engine.py` line 135). `test_a36_profile_goldens.py` line 51 names `_render_qa` in a list of names (not an import); its fixture item `q_offer` (about line 149) has an empty prompt, so the goldens move. |
 | Gemini seam | `vision/gemini_read._call_gemini_json` (line 102): `timeout_ms` defaults to none. |
 | Line caps | `serializers/documents.py` 597 of 600; `ActionCard.tsx` 467. |
 | Limits | `DOC_HELP_RATE_LIMIT_PER_HOUR` shared (`views/help.py` lines 46, 112); `help_cache` 6 hours; `_log_coach_serve` (`views/common.py` line 15) has no coach field. |
-| Fill sources | `income_engine.informal_income_context` (`informal.py` line 147: `members`, `jobs`); member from `check2_specs._MEMBER_PROOF_CODE` (line 121). |
+| Fill sources | `income_engine.informal_income_context` (`informal.py` line 147: `members`, `jobs`); member from `check2_specs._MEMBER_PROOF_CODE` (line 121). Today's ask words use many more gaps (section 5.2); the high-utility asks state the amount (owner ruling, `check2_specs.py` line 61). |
+| Persona name | `branding.persona_name` holds en, ms and ta (`branding.py` lines 62-66; Tamil "சிக்கு கோபால்", used in email bodies). The coach prompt uses the Latin form, `persona_name('en')` (`help_engine.py` line 32). `_lang_value` (lines 120-133) reads per-organisation `{field}_{lang}` columns. The web shows Guna's name in Latin letters today, also in Tamil (`ta.json` line 2109, "Cikgu Guna"). |
 
 ---
 
 ## 16. Owner questions (U0), each with a recommendation
+
+Each question has at most two options, the recommended one first.
+
 
 1. **The charter words (Appendix A).** Recommend: approve as written (en); ms and ta are written after, the Tamil by hand.
 2. **Officer free-text asks.**
@@ -553,7 +589,9 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 3. **A notice when an answer seems to disagree with My Story.**
    - **(a) Recommended:** not in v1. A notice could coach a student to bring a false story into line.
    - (b) A neutral notice ("Please check this matches what you wrote before").
-4. **A monthly cap on answer checks, in ringgit.** Recommend: **RM3 a month** (`GUNA_MONTHLY_RM_CAP`), under a third of the RM10 a month GCP budget; about 1,000 checks at the estimated RM0.003 each; emails at 80% and 100%. The U4 paid test measures the real cost per check; the U0 count shows real use.
+4. **A monthly cap on answer checks, in ringgit** (`GUNA_MONTHLY_RM_CAP`).
+   - **(a) Recommended:** **RM2 a month.** It fits the RM10 a month GCP budget beside today's spend and Gopal's expected looks (section 7.3). At the cautious RM0.01 a check it is 200 checks a month; at our guess of RM0.003, about 660. One email at 80% and one at 100%, each once a month. If the U0 counts show RM10 is tight, the lead lowers it before you answer (RM1 is the floor worth having).
+   - (b) RM1 a month from the start (about 100 checks at RM0.01).
 5. **The answer check on officer asks, with the generic checklist.**
    - **(a) Recommended:** yes.
    - (b) No: typed system asks only.
@@ -566,15 +604,17 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
    - **(a) Recommended:** keep them exempt (today's coach, no ask card).
    - (b) Give them Guna cards too.
 10. **What happens when Guna finds something missing.**
-    - **(a) Recommended:** save the answer and resolve the item on the first Send, then show the nudge with an optional "Add more", kept as an addendum. Nothing is held open, so no answer is lost, the SLA clock stops and the interview lock cannot strand it.
+    - **(a) Recommended:** save first. The answer is saved and the item resolved on the first Send; then one nudge with an optional "Add more", kept as an addendum. The nudge is served again after a reload until the student adds more or taps "That's all". Nothing is held open, so no answer is lost, the SLA clock stops and the interview lock cannot strand it.
     - (b) Keep the item open after the nudge and resolve it on its own after N days.
 11. **The profile prompt version when U1 (and U4's addendum) change what the profile writer reads.**
-    - **(a) Recommended:** no bump, by owner exception, as with #62 (`profile_engine.py` line 135 records it). Profiles drafted from now on read the question; existing drafts stay as they are until re-drafted. If the model-version guard tests force a bump anyway, the builder stops and asks.
+    - **(a) Recommended:** no `PROMPT_VERSION` bump, by owner exception, as with #62 (`profile_engine.py` line 135 records it). Profiles drafted from now on read the question; existing drafts stay as they are until re-drafted. The profile goldens still move (the `q_offer` fixture has an empty prompt, section 9); that is a lead refresh, not a bump. Any bump, even one a guard test seems to force, needs your yes first: the builder stops and asks.
     - (b) Bump: every assigned unedited profile is re-drafted by the 04:00 backfill (paid). A helper counts them first.
 12. **U3 (upload requests in Guna's voice) and Gopal G3.**
     - **(a) Recommended:** U3 waits until Gopal G3 is live, so no slot loses help in the Action Centre. U2 and U4 go ahead.
     - (b) U3 ships after G1b; slots not yet on Gopal 2.0 show only the card words and sample until they go live.
-13. **Guna's name in Tamil** (for `branding.check2_persona_name`). Recommend: "சிக்கு குணா", to match how Gopal's name is written today ("சிக்கு கோபால்", `branding.py` lines 62-66). The owner writes the final spelling.
+13. **Guna's name in Tamil** (for `branding.check2_persona_name`). "சிக்கு" reads as "tangle" in Tamil, so it is not recommended.
+    - **(a) Recommended:** keep "Cikgu Guna" in Latin letters, as today's Tamil web text does (`ta.json` line 2109) and as the coach prompt names Gopal (`persona_name('en')`, `help_engine.py` line 32).
+    - (b) A Tamil form that you write.
 
 ---
 
@@ -584,7 +624,7 @@ Every paid test needs the owner's yes **at the time it is run**, on made-up answ
 
 | # | Line (en) | Notes |
 |---|---|---|
-| 1 | You are Guna, a friendly teacher helping a student answer questions from a bursary team. Your goal: help the student give a complete, accurate answer. | Owner's words, 16 Dec. |
+| 1 | You are a friendly teacher helping a student answer questions from a bursary team. Your goal: help the student give a complete, accurate answer. | Owner's words, 16 Dec. No name: the name lives only in `branding.py` (round 2, item 15). |
 | 2 | You see one question, a checklist of what a complete answer includes, and the student's answer. | |
 | 3 | Answer with the ids of the checklist items the answer does not cover. If it covers them all, answer with an empty list. | Ids only (D2 a). |
 | 4 | A short, rough or plain answer still covers an item. "About RM___ a month" covers an amount. "I don't know" with a reason covers it too. | Lenient, like today's judge. |
@@ -614,7 +654,7 @@ English drafts. ms and ta follow after approval. Titles are not on the cards: th
 
 ### B.1 Card `informal_income` (code `informal_income_detail`), version 1.0.0, type `typed`
 
-**Goes live only after C1** (the payslip claim reads this answer).
+**Goes live only after C1** (the payslip claim reads this answer). Until then `payslip_epf` carries `nudge: false`.
 
 | Field | Draft (en) |
 |---|---|
@@ -627,7 +667,7 @@ English drafts. ms and ta follow after approval. Titles are not on the cards: th
 | `who` | Say who does the work | yes | Names the relation of each earner. |
 | `work` | Say what the work is | yes | Says the kind of work or trade. |
 | `monthly_amount` | Say roughly how much a month (a rough figure is fine) | yes | Gives any amount or range per month, or says it is unknown with a reason. A rough figure counts. |
-| `payslip_epf` | Say yes or no: a payslip or EPF (KWSP) | yes | Says yes or no to a payslip or EPF. |
+| `payslip_epf` | Say yes or no: a payslip or EPF (KWSP) | yes | **`nudge: false` until C1** (round 2, item 6): shown in "What to include", but never sent to the AI or named in a nudge. After C1 (a version bump): says yes or no to a payslip or EPF. |
 | `matches_family` | Matches what is in My Family | **no** | Not sent to the AI in v1 (question 3). |
 
 The round 1 draft also asked whether the income is steady. It is dropped: a "not steady" in the same answer would flip a true payslip "yes" today (C1).
@@ -680,7 +720,7 @@ The round 1 draft also asked whether the income is steady. It is dropped: a "not
 | 3 | The decline reason must never reach the AI | No check on "I don't have this" (sections 4, 6.1; B.2). |
 | 4 | Sample answers coach | Example field dropped; neutral prompts; word test bans example answers (sections 4, 5.2, 5.6; Appendix A; B.1-B.3). |
 | 5 | Fuller answers flip the payslip and pension claims | Characterisation tests in U4; separate item C1; the addendum never reaches the claims; B.1 waits for C1 (sections 6.6, 12). |
-| 6 | 300 a day is far over budget; no time limit | Monthly cap in ringgit, RM3 recommended; worst case stated; `timeout_ms=8000`; thinking off (sections 6.5, 7.3). Owner question 4. |
+| 6 | 300 a day is far over budget; no time limit | Monthly cap in ringgit, RM3 recommended (RM2 after round 2); worst case stated; `timeout_ms=8000`; thinking off (sections 6.5, 7.3). Owner question 4. |
 | 7 | Buried owner decisions | Questions 11 (prompt version, TD-1173, goldens), 12 (U3 and G3), 13 (Tamil name). |
 | 8 | "Edit your profile" is wrong after submit | Dropped with `coach=guna`; fixed Guna line; test (section 8; U3). |
 | 9 | `coachLabel` still used by post-award | Key kept; path fixed (sections 7.1, 10; U5). |
@@ -700,3 +740,23 @@ The round 1 draft also asked whether the income is steady. It is dropped: a "not
 | 23 | Messages path | `halatuju-web/src/messages/{en,ms,ta}.json` throughout. |
 | 24 | Hourly limit is moot | Kept as a backstop only, said so (section 7.3). |
 | 25 | 23 strings say "helps your case" | Checked against the banned words in U2. |
+
+**Round 2 (adversarial, 16 Dec 2026): GO with fixes.** Every item is fixed in this draft.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | `resolved_at` cannot say which addendum is current: an officer's Accept re-stamps it | `answer_sha256` on each check; three-part "current" rule; tests for Accept, Ask again and a Check 2 reopen (section 7.2; U4 test 8). |
+| 2 | Staff never see the addendum | `student_answered` re-armed; `detail_blocks` adds an `addendum` field; `OutstandingPanel.tsx` shows it as "Added later" (sections 6.6, 10; U4). |
+| 3 | Typed answers are resolved with no lock; two Sends give two rows, two calls, two notices; a row made inside the resolve breaks the no-lock-across-AI rule | Locked re-read on `status='open'`; a `pending` claim in a short block; the AI call after commit; the outcome updated after; race test beside `test_resolution_race.py` (section 7.2; U4 test 5). |
+| 4 | The ask-cards route could serve items the list hides | Same filters as the list view; parity test (section 5.3; U1 test 10). |
+| 5 | The fills list was too narrow | Every gap in today's ask words, with server source and public word; numbers from `params`, never the browser; U0 checks the list (sections 5.2, 12 U0). |
+| 6 | An addendum "yes, he has a payslip" never reaches the claims | `nudge: false` on payslip, EPF and pension items until C1 (sections 5.2, 6.6; B.1; C1). |
+| 7 | The old judge is live; deleting it in U4 leaves cards not yet live with no check | Judge kept for cards not live, with the server question; all deletions moved to U5 (sections 6.7, 10, 12 U4 and U5). |
+| 8 | The cap did not fit the RM10 budget; no price source; alert emails could repeat | RM2 cap; `GUNA_RM_PER_CHECK` cautious-high; U0 `UsageEvent` counts; `GunaCapAlert` once a month per level; both email catalogues (sections 7.2, 7.3, 10, 12 U0 and U1; question 4). |
+| 9 | C1 left Tamil answers and the addendum out of the claims (number inferred; check against the round 2 review) | C1 adds Tamil terms to `_PAYSLIP_TERMS`, `_NEGATIONS` and `_PENSION_TERMS`, and classifies the first answer and the addendum together (section 12 C1). |
+| 10 | `question_text` could send a draft card's unapproved words to the profile writer | Officer prompt; else the card question only if live; else `TITLES[code][0]`; else `GENERIC[0]` (section 9). |
+| 11 | The upload help took a code from the browser; other Gopal actions do not fit after submit | `?coach=guna&item=`, with ownership, visibility and `doc_type` checks; `guna/gopal_actions.json` map (sections 8, 10; U3). |
+| 12 | Six old `desc` strings hold a sample answer | Stripped in U2, with a jest test (section 5.6; U2). |
+| 13 | The code layout missed files (number inferred; check against the round 2 review) | Section 10 lists `guna/addenda.py`, `guna/gopal_actions.json`, `GunaCapAlert`, `detail_blocks.py`, `OutstandingPanel.tsx`, the two email catalogues and `emails/__init__.py`; `resolution.ts` lines 81 and 102; U5 deletions (section 10). |
+| 14 | The registry entry for Guna was undefined | `guna_check`, `BY_LITERAL`, one model, no fallbacks, not in the Flash group (section 6.7; U4 test 12). |
+| 15 | Nits | No name in charter line 1; platform-only `check2_persona_name`; IC mask with spaces or dashes; draft cards ignored and logged; reply = serializer data plus `guna`; nudge re-served until closed; claims at lines 246-256; `test_a36` line 51 is a list and the goldens move; the hourly backstop counts only AI rows; Tamil name not "சிக்கு" (sections 4, 5.2, 5.3, 6.2, 6.6, 7.3, 9, 15, 16; Appendix A). |
