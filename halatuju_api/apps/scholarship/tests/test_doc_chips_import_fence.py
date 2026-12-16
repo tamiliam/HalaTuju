@@ -50,7 +50,7 @@ API_ROOT = PKG.parents[1]                                   # halatuju_api
 SCAN_ROOTS = ('apps', 'halatuju')                           # every app + the project package
 _ENGINE = re.compile(
     r'^(verdict_.*|fact_bands|award.*|.*_engine|engine|match_bands|verdict_ladder|income_engine'
-    r'|resolution.*|genuineness|link_display|higher_results|income_str_ownership'
+    r'|resolution.*|genuineness|link_display|higher_results|higher_stpm_compare|income_str_ownership'
     r'|eligibility.*|pool|payments|.*_gift|gift_.*|.*_gifts)$')
 _NOT_ENGINES = {'tests', 'migrations', 'management', 'views', 'views_admin', 'emails', 'eval'}
 ALLOWED_IMPORTERS = {'apps/scholarship/serializers/documents.py', 'apps/scholarship/eval/chip_dry_run.py',
@@ -240,6 +240,7 @@ class DocChipsImportFenceTests(SimpleTestCase):
                      s + 'income_engine/match_bands.py', s + 'income_engine/__init__.py', s + 'pathway_engine.py',
                      s + 'resolution.py', s + 'resolution_doc_match.py', s + 'genuineness/__init__.py',
                      s + 'genuineness/bands.py', s + 'link_display.py', s + 'higher_results.py',
+                     s + 'higher_stpm_compare.py',
                      s + 'income_str_ownership.py', s + 'pool.py', s + 'payments.py', s + 'gift_sources.py',
                      s + 'standing_gift.py', 'apps/courses/engine.py', 'apps/courses/stpm_engine.py',
                      'apps/courses/eligibility_service.py', 'apps/courses/staff_gift.py'):

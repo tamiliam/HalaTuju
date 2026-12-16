@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 ### Batch 61 (2026-12-17, branch td/batch-61, not live; api refactor only, no screen change)
 
 - refactor: TD-1168 `higher_results.py` split under the 600-line limit (600 to 541 lines): the STPM grade comparison moved unchanged into the new `higher_stpm_compare.py` and is re-exported from `higher_results`. The file joins the verdict_engine model's list; verdict engine stays 2026-12-16.4 with an `also_ok` digest (pure move, no answer changes).
+- test: the import fence's engine-file pattern and must-include list now name `higher_stpm_compare`, so the moved STPM compare file is fenced like `higher_results`.
+
 
 ### Batch 26 (2026-12-16, branch td/batch-26, not live)
 
