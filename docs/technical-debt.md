@@ -860,6 +860,8 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1233** - Email template and log tables are repeated per audience - medium
 - **TD-1234** - Table names are inconsistent with model names - medium
 - **TD-1235** - Table leftovers and unknowns: six to drop after v3.2.0, one to document, stale row counts - low
+- **TD-1236** - The verdict fingerprint leaves out application fields the engines read - medium
+- **TD-1237** - card_notes and anomaly_engine decide what reviewers see but sit outside the model guard - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13010,6 +13012,16 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1235] Table leftovers and unknowns: six to drop after v3.2.0, one to document, stale row counts - low
 
 **Raised 16 Dec 2026 (DB tables audit `docs/audits/2026-12-16-db-tables-report.md`, findings L1-L5; found, not fixed).** (1) **Drop the six leftovers** (five referral-source backups: `referral_link_backup_20261009`, `partner_org_programme_backup_td379`, `referral_chip_backup_20261019`, `student_profile_source_backup_sources_d`, `partner_org_show_in_apply_backup_sources_d`; and the orphan `field_images`, 0 rows) **only after v3.2.0 and only with a separate owner yes**, because a drop cannot be undone. (2) **`contact_submissions`** (10 rows) has no Django model and is written by a Supabase Edge Function: check it is intended and document it in the schema docs; do not drop. (3) About 60 of the 140 live tables show 0 rows: these are unlaunched features (mentoring, surveys, development, announcements, letters), not dead code. (4) Row estimates in `list_tables` are stale for some tables (`course_requirements` shows 0, `pg_class` says about 732); treat 0 as unproven unless `pg_class` agrees. (5) `ingest_tvet_courses.py:151` truncates the three implicit MASCO many-to-many tables by raw table name; fine, but it breaks silently if a table is renamed. Owner ruling A: logged here. *(A - S)*
+
+## Raised 16 Dec 2026 - the untangle roadmap reviews (TD-1236 to TD-1237)
+
+### [TD-1236] The verdict fingerprint leaves out application fields the engines read - medium
+
+**Raised 16 Dec 2026 (untangle roadmap review, `docs/plans/2026-12-16-untangle-roadmap.md` section 9; found, not fixed).** The decision-record fingerprint (`verdict_context.py` `DECLARED_FIELDS`, line 68) omits application fields the engines read, so two records with the same fingerprint can hold different answers: `other_scholarships` (`income_engine/followups.py:36`); `siblings_in_school` and `siblings_in_tertiary` (`income_engine/gaps.py:202-203`, `income_engine/occupation.py:31, 39`); `father_occupation_other` and `mother_occupation_other` (`income_engine/informal.py:137, 140`); `pre_u_track` (`pathway_engine.py:329`); `pre_u_institution` (`pathway_engine.py:414`); and the `ResolutionItem` params `payslip_claim` (`income_engine/informal.py:105-120`) and `pension_claim` (`income_engine/pension.py:100-113`). **Fix idea:** add the fields to the fingerprint (or prove each cannot move an answer), with a test that every field an engine reads is listed. `verdict_context.py` is lead-owned. **Rails:** touches the decision record (eligibility), so Opus build, adversarial review before push. Not fixed in the untangle plan. *(A - S-M)*
+
+### [TD-1237] card_notes and anomaly_engine decide what reviewers see but sit outside the model guard - low
+
+**Raised 16 Dec 2026 (untangle roadmap review, `docs/plans/2026-12-16-untangle-roadmap.md` section 9; found, not fixed).** `card_notes` and `anomaly_engine` decide what reviewers see but are outside `model_table.py` MODELS, so the model guard cannot see an edit to them (nor `services/income_gate.py`, `document_gate.py` or `consent_blockers.py`). They stay outside in the untangle plan because their decisions are not recorded. Guard today: the F0 parity suite covers them and reviewers read those diffs line by line. **Fix idea:** version them if their output is ever recorded. *(B - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
