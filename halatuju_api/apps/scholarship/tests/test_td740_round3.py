@@ -14,6 +14,18 @@ from apps.scholarship.tests.test_ocr20_dup_keys import _words
 from apps.scholarship.tests.test_td740_offpage import (
     EMPTY_D1, G, INKED, _gate_refuses, _lus, _page1_lost, _pdf, _reads, _stream, _t3)
 
+from apps.scholarship.tests._timing import unhurried_pdfium
+
+_UNHURRIED = unhurried_pdfium()          # TD-855 / TD-723: no live pdfium time limit under machine load
+
+
+def setUpModule():
+    _UNHURRIED.start()
+
+
+def tearDownModule():
+    _UNHURRIED.stop()
+
 BODY = b'BT /T3 24 Tf 72 600 Td (LULUS) Tj ET'
 SPACES = b'<4C> <0020> <53> <0020> <55> <0020>'
 

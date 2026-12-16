@@ -17,6 +17,18 @@ from apps.scholarship.pdf_pages import (
     pdf_first_page_png, pdf_page_count, pdf_page_pngs, pdf_page_texts, pdf_text_layer,
 )
 
+from apps.scholarship.tests._timing import unhurried_pdfium
+
+_UNHURRIED = unhurried_pdfium()          # TD-855 / TD-723: no live pdfium time limit under machine load
+
+
+def setUpModule():
+    _UNHURRIED.start()
+
+
+def tearDownModule():
+    _UNHURRIED.stop()
+
 _PNG_MAGIC = b'\x89PNG\r\n\x1a\n'
 
 

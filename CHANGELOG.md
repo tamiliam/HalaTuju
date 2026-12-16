@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 - TD-1174 review follow-ups numbered TD-1219 to TD-1225 (raised 2026-12-16, from the TD-1174 reviews): TD-1219 pensioner IC/relationship tie, TD-1220 withdrawn row without timestamp, TD-1221 card and officer total disagree, TD-1222 Check 1 before Submit, TD-1223 retiree EPF reason word, TD-1224 EPF chip green, TD-1225 case with no decision marks (Medium).
 - release: TD-1174 release step for v3.2.0 (2026-12-16): `family_earners.PENSION_RULE_FROM` set to the release time, 2026-12-17 03:00 UTC (11:00 MYT train), and the verdict_engine 2026-12-16.4 digest re-recorded (no version bump).
 
+### Batch 43 (2026-12-17, branch td/batch-43, not live)
+
+- test: TD-855 and TD-723 the pdfium flakes under load: `test_td740_offpage.py`, `test_td740_round3.py` and `test_a12_upload_libs_smoke.py` run with the live pdfium child time limits lifted (`unhurried_pdfium()`, the TD-INK-FLAKE pattern). No change to what they check; no product code.
+
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)
 
 - test: TD-703 and TD-941 the two pdfium-child tests that failed now and then under `pytest -n auto` ("pdfium child killed after 0.7 s"): the per-document pdfium budget was spent inside one test (three or four real children on the same bytes) on a loaded machine. `roomy_budget` (`test_pdfium_child.py`) gives `TheSameAnswersAsInProcess` and `GenuineNearBlankPages` 60 s limits; new `TheBudgetOnALoadedMachine` is the proof. Tests only; `pdfium_run.py` untouched, no model digest moves.

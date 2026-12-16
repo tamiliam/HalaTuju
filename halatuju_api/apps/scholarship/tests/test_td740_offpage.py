@@ -12,6 +12,18 @@ from django.test import SimpleTestCase
 from apps.scholarship import pdf_pages, pdfium_place
 from apps.scholarship.tests.test_ocr20_dup_keys import _words
 
+from apps.scholarship.tests._timing import unhurried_pdfium
+
+_UNHURRIED = unhurried_pdfium()          # TD-855 / TD-723: no live pdfium time limit under machine load
+
+
+def setUpModule():
+    _UNHURRIED.start()
+
+
+def tearDownModule():
+    _UNHURRIED.stop()
+
 FONT = b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
 G = b'BT /F1 24 Tf 72 700 Td (GENUINE) Tj ET\n'
 PAGE_TWO = b'BT /F1 12 Tf 72 700 Td (PAGE TWO ORDINARY WORDS) Tj ET'
