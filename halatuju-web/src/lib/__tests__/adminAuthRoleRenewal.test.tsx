@@ -12,8 +12,10 @@ import { AdminAuthProvider, useAdminAuth } from '@/lib/admin-auth-context'
 type Sess = { access_token: string; user?: { id: string } } | null
 type Cb = (event: string, session: Sess) => void
 let authCb: Cb = () => {}
+const U1: Sess = { access_token: 'tok-1', user: { id: 'u1' } }
+let mockInitial: Sess = U1
 jest.mock('@/lib/admin-supabase', () => ({
-  getAdminSession: () => Promise.resolve({ session: { access_token: 'tok-1', user: { id: 'u1' } } }),
+  getAdminSession: () => Promise.resolve({ session: mockInitial }),
   getAdminSupabase: () => ({ auth: { onAuthStateChange: (cb: Cb) => {
     authCb = cb
     return { data: { subscription: { unsubscribe: () => {} } } }
@@ -46,8 +48,9 @@ const page = () => screen.getByTestId('in').textContent
 
 async function signedInAsStaff() {
   roleReplies = [STAFF, STAFF]   // getAdminSession + INITIAL_SESSION-style first check
-  render(<AdminAuthProvider><Show /></AdminAuthProvider>)
+  const view = render(<AdminAuthProvider><Show /></AdminAuthProvider>)
   await waitFor(() => expect(page()).toBe('open'))
+  return view
 }
 
 async function renew(token: string, user = 'u1') {
@@ -55,6 +58,7 @@ async function renew(token: string, user = 'u1') {
 }
 
 beforeEach(() => {
+  mockInitial = U1
   roleReplies = []
   global.fetch = jest.fn((url: string) => {
     if (String(url).endsWith('/admin/role/')) return answer(roleReplies.shift() ?? STAFF)
@@ -148,6 +152,59 @@ describe('a real loss of access still closes the page', () => {
     await act(async () => { release({ ok: true, status: 200, json: () => Promise.resolve(STAFF.body) }) })
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.getByTestId('role').textContent).toBe('none')
+  })
+})
+
+describe('round 2: overlapping checks, unmount, no user id, the cap', () => {
+  it('two checks for the same person overlap: a 403 lands first and closes; a late yes does not reopen', async () => {
+    await signedInAsStaff()
+    let release: (v: unknown) => void = () => {}
+    ;(global.fetch as jest.Mock).mockImplementationOnce(() => new Promise((r) => { release = r }))
+    await renew('tok-1b')                              // its answer is held back
+    roleReplies = [{ status: 403, body: { detail: 'no' } }]
+    await renew('tok-1c')                              // the 403 lands first
+    await waitFor(() => expect(page()).toBe('closed'))
+    await act(async () => { release({ ok: true, status: 200, json: () => Promise.resolve(STAFF.body) }) })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(page()).toBe('closed')
+    expect(screen.getByTestId('role').textContent).toBe('none')
+  })
+
+  it('unmounting stops the re-ask timer', async () => {
+    const view = await signedInAsStaff()
+    jest.useFakeTimers()
+    roleReplies = ['throw']
+    await renew('tok-1b')
+    const before = roleCalls().length
+    view.unmount()
+    await act(async () => { jest.advanceTimersByTime(120_000) })
+    expect(roleCalls().length).toBe(before)
+  })
+
+  it('a session with no user id that already held a role gets no answer and closes', async () => {
+    mockInitial = { access_token: 'tok-1' }            // granted to a session that carries no user id
+    await signedInAsStaff()
+    roleReplies = ['throw']
+    await act(async () => { authCb('TOKEN_REFRESHED', { access_token: 'tok-1b' }) })
+    await waitFor(() => expect(page()).toBe('closed'))
+  })
+
+  it('no clear answer for about 15 minutes closes the page and stops the asking', async () => {
+    await signedInAsStaff()
+    jest.useFakeTimers()
+    roleReplies = Array.from({ length: 60 }, () => 'throw' as const)
+    await renew('tok-1b')
+    for (let minute = 0; minute < 14; minute += 1) {
+      await act(async () => { jest.advanceTimersByTime(60_000) })
+    }
+    expect(page()).toBe('open')                         // still within the cap
+    for (let minute = 0; minute < 3; minute += 1) {
+      await act(async () => { jest.advanceTimersByTime(60_000) })
+    }
+    expect(page()).toBe('closed')
+    const after = roleCalls().length
+    await act(async () => { jest.advanceTimersByTime(30 * 60_000) })
+    expect(roleCalls().length).toBe(after)
   })
 })
 

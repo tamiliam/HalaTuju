@@ -1,6 +1,6 @@
 'use client'
 
-import { readRoleAnswer, ROLE_RETRY_MS } from '@/lib/adminRoleAnswer'
+import { useAdminRoleCheck } from '@/lib/useAdminRoleCheck'
 import {
   useState,
   useEffect,
@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { getAdminSession, getAdminSupabase } from '@/lib/admin-supabase'
 import type { Session } from '@supabase/supabase-js'
-import { AdminAuthContext, useAdminAuth, type AdminAuthContextValue, type AdminRole } from '@/lib/adminAuthCore'
+import { AdminAuthContext, useAdminAuth, type AdminAuthContextValue } from '@/lib/adminAuthCore'
 import type { ProfileCompletion } from '@/lib/admin-api/profiles'
 
 // The context and its hook live in the leaf `adminAuthCore` (no Supabase client); re-exported so the
@@ -23,7 +23,8 @@ const PHOTO_REFRESH_MS = 50 * 60 * 1000
 
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
-  const [role, setRole] = useState<AdminRole | null>(null)
+  // TD-1084: the role check (a blip on a token renewal keeps the page; a clear "no" closes it).
+  const { role, latestSession, checkRole, dropRole, shutdown } = useAdminRoleCheck()
   const [isLoading, setIsLoading] = useState(true)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   // Staff nudges: the profile completion rides on the same `admin/me/` read as the photo.
@@ -71,58 +72,6 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer)
   }, [adminId])
 
-  // TD-1084: the role check on a token renewal. `heldFor` is the user the CURRENT role was granted to;
-  // `generation` moves on every drop (a sign-out, a clear "no") and on unmount, so an answer still on its
-  // way then decides nothing; `retry` is the one pending re-ask after an answer we did not get.
-  const heldFor = useRef<string | null>(null)
-  const generation = useRef(0)
-  const retry = useRef<{ timer: ReturnType<typeof setTimeout> | null; tries: number }>({ timer: null, tries: 0 })
-  const latestSession = useRef<Session | null>(null)
-
-  const stopRetry = useCallback(() => {
-    if (retry.current.timer) clearTimeout(retry.current.timer)
-    retry.current = { timer: null, tries: 0 }
-  }, [])
-
-  const dropRole = useCallback(() => {
-    generation.current += 1
-    stopRetry()
-    heldFor.current = null
-    setRole(null)
-  }, [stopRetry])
-
-  const checkRoleRef = useRef<(s: Session) => Promise<void>>(async () => {})
-  const checkRole = useCallback(async (s: Session) => {
-    const gen = generation.current
-    const answer = await readRoleAnswer(() => fetch(`${API_BASE}/api/v1/admin/role/`, {
-      headers: { Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
-    }))
-    const userId = s.user?.id ?? null
-    // Dropped meanwhile, or an answer about somebody who is no longer the one signed in: ignore it.
-    if (gen !== generation.current || userId !== (latestSession.current?.user?.id ?? null)) return
-    if (answer.kind === 'granted') {
-      stopRetry()
-      heldFor.current = userId
-      setRole(answer.role)
-      return
-    }
-    // No answer from the server, for the SAME person who already holds a role: keep that role (never a
-    // new one) and ask again. A first check, another person, or a clear "no" closes the page.
-    if (answer.kind === 'unknown' && userId && heldFor.current === userId) {
-      if (retry.current.timer) return
-      const wait = ROLE_RETRY_MS[Math.min(retry.current.tries, ROLE_RETRY_MS.length - 1)]
-      retry.current.tries += 1
-      retry.current.timer = setTimeout(() => {
-        retry.current.timer = null
-        const now = latestSession.current
-        if (now?.access_token) void checkRoleRef.current(now)
-      }, wait)
-      return
-    }
-    dropRole()
-  }, [stopRetry, dropRole])
-  checkRoleRef.current = checkRole
-
   const refreshRole = useCallback(async () => {
     if (session?.access_token) {
       await checkRole(session)
@@ -154,10 +103,9 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     })
     return () => {
       subscription.unsubscribe()
-      generation.current += 1
-      stopRetry()
+      shutdown()
     }
-  }, [checkRole, dropRole, stopRetry])
+  }, [checkRole, dropRole, shutdown, latestSession])
 
   const value: AdminAuthContextValue = {
     session,

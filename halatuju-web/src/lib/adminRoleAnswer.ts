@@ -9,7 +9,8 @@
  *                first sign-in's retryable 503), 408 / 429, or a body that is not a role answer.
  *
  * `unknown` NEVER grants anything: the provider only lets a person KEEP the role the server already
- * gave this same person, and asks again (`ROLE_RETRY_MS`). A first check, or a check for somebody else,
+ * gave this same person, and asks again (`ROLE_RETRY_MS`, for at most `ROLE_UNKNOWN_CAP_MS`, then the page
+ * closes as denied; `useAdminRoleCheck`). A first check, or a check for somebody else,
  * that ends `unknown` reads as no access, exactly as before. The server stays the fence on every call.
  */
 import { teamLabelRole } from '@/lib/staffRole'
@@ -25,6 +26,9 @@ const UNKNOWN: RoleAnswer = { kind: 'unknown' }
 
 /** Waits before asking again after an `unknown` (the last one repeats until a clear answer). */
 export const ROLE_RETRY_MS = [5_000, 15_000, 30_000, 60_000]
+
+/** After this long with no clear answer (counted from the first `unknown`), the page closes as denied. */
+export const ROLE_UNKNOWN_CAP_MS = 15 * 60 * 1000
 
 /** A status that says "we did not reach a decision", not "no". */
 function isTransientStatus(status: number): boolean {
