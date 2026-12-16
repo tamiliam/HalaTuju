@@ -1,6 +1,6 @@
 # Untangle roadmap: one place decides each case fact (16 Dec 2026)
 
-Status: DRAFT for owner review (round 1 folded in two parts; round 2 folded; round 3 folded; 3 review rounds done, a 4th only on the owner's yes). Docs only. Nothing is built before v3.2.0 (about 21 Dec): every phase, F0 included, starts after the release, as the owner ruled ("A A", docs/decisions.md) and as the release freeze requires.
+Status: APPROVED by the owner on 16 Dec 2026 (reply "a"; docs/decisions.md), with owner question 2 = A (in-suite parity tests are the proof). 3 review rounds done. Docs only. Nothing is built before v3.2.0 (about 21 Dec): every phase, F0 included, starts after the release, as the owner ruled ("A A", docs/decisions.md) and as the release freeze requires.
 
 Owner ruling (docs/decisions.md, 16 Dec 2026, reply "A A"):
 - Decision 1 = A. When Gopal and a chip disagree, the chip wins. One problem list per document; Gopal only puts it into words. This lifts the Gopal 2.0 rule "never import a chip module". Gopal's anti-cheating rules stay: he never says why a page looks wrong, and never shows scores or bands.
@@ -362,7 +362,7 @@ What it costs Guna, in plain words: in Gopal's own plan G1b follows G1a straight
    - Not offered: the verdict taking the gate's whole-entry set-aside. It would drop a suspect parent IC's Type chip whenever our read is held up, so a doubtful card would stop counting against the case.
    - Either way F2b is money and eligibility: Opus build, adversarial review and your phone check before it goes live.
 
-2. Will you accept the in-suite parity tests as the proof in place of the eval replay? Your ruling said "proven by parity tests and the eval replay". The review found the replay cannot see this work: it runs each engine on its own and never opens a screen, so it would pass even if the sharing were broken.
+2. ANSWERED 16 Dec 2026: A (owner reply "a"; docs/decisions.md). The in-suite parity tests are the proof; the replay is an optional extra. The question as asked: Will you accept the in-suite parity tests as the proof in place of the eval replay? Your ruling said "proven by parity tests and the eval replay". The review found the replay cannot see this work: it runs each engine on its own and never opens a screen, so it would pass even if the sharing were broken.
    - A (recommended): the proof is the parity tests inside the test suite. Test cases go through the real screens before and after each change, and must match exactly (with the sharing on and off). No live data is used. The replay stays an optional extra for the three phases that change words (F2a, F2b, F4), run only if you say yes for each step. It makes no AI calls, but it reads live data through a read-only login and costs a small Cloud Build and Cloud Run job each time.
    - B: keep the replay as a required proof for F2a, F2b and F4 as well as the parity tests. Each run needs your yes per step, a live read-only database session and a small cloud cost, and the lead's time to set the old and new versions for each run. It still proves nothing for F0, Fs, F1a and F1b.
    Ask with the plan's approval (before F0), since F0 is built for the answer.
