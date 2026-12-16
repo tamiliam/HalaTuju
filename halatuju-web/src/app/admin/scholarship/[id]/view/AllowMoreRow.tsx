@@ -9,6 +9,8 @@
  *    used" line, the grant trail. Since TD-NEW-grant-button-closed-case (owner, 12 Dec 2026: "no use showing
  *    them only to deny later") it draws NOTHING for a slot the server serves as not open to a grant
  *    (`grant_open`: a closed case, locked documents).
+ *  * TD-1154: a slot with no live copy (emptied by Remove at its limit) carries the same line on its Missing
+ *    row (`slotsForMissing`).
  *
  * The box the link opens is `AllowMoreDialog.tsx`, a chunk of its own (#90 bundle trim, 12 Dec 2026).
  * ⚠ Nothing here derives a rule: the most in all and what a slot still takes are SERVED (`getAllowMoreSlots`).
@@ -45,6 +47,40 @@ export function slotForDoc(data: AllowMoreSlots | null, d: AdminApplicantDocumen
     if (s) return s
   }
   return null
+}
+
+/** A slot's key, as the drawer claims it (one line, button and trail per slot). */
+export const slotKey = (s: UploadSlot) => `${s.doc_type}|${s.household_member}|${s.request_code}`
+
+/** The slots a live (not replaced) document row already carries (`slotForDoc`): a Missing row never takes them. */
+export function liveSlotKeys(data: AllowMoreSlots | null, docs: AdminApplicantDocument[]): Set<string> {
+  const out = new Set<string>()
+  for (const d of docs) {
+    const s = d.superseded_at ? null : slotForDoc(data, d)
+    if (s) out.add(slotKey(s))
+  }
+  return out
+}
+
+/** The papers that show an earner's income: the panel's one `income_evidence` row stands for all three
+ *  (`required_docs._EVIDENCE_TYPES`). */
+const EVIDENCE_TYPES = ['salary_slip', 'epf', 'income_support_doc']
+
+/** TD-1154: the slots a Missing row carries when no live copy does: a slot the student emptied (Remove) at its
+ *  limit is still served (its counter row stays), and the server takes a grant on it, so its "Allow more
+ *  uploads" line belongs on the Missing row. Matched by type (`income_evidence` = any of its three papers) and
+ *  member; a row without a member takes the household slot (''), and the STR row any STR slot (the api drops
+ *  the STR row's member, while a pre-consent STR slot is the earner's). Each slot is claimed once.
+ *  ⚠ Nothing here decides whether a grant is possible: `AllowMoreRow` draws only what the server serves. */
+export function slotsForMissing(data: AllowMoreSlots | null, docType: string, member: string | undefined,
+  live: Set<string>, claimed: Set<string>): UploadSlot[] {
+  if (!data) return []
+  const types = docType === 'income_evidence' ? EVIDENCE_TYPES : [docType]
+  const out = data.slots.filter((s) => s.request_code === '' && types.includes(s.doc_type)
+    && (member ? s.household_member === member : s.household_member === '' || s.doc_type === 'str')
+    && !live.has(slotKey(s)) && !claimed.has(slotKey(s)))
+  out.forEach((s) => claimed.add(slotKey(s)))
+  return out
 }
 
 /** What the row adds under a document at (or past) its limit: "Upload limit reached." with an inline "Allow more

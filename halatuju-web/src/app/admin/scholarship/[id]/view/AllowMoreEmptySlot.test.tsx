@@ -1,0 +1,112 @@
+/**
+ * @jest-environment jsdom
+ *
+ * TD-1154: "Allow more uploads" on an EMPTY slot. A student who pressed Remove at her limit leaves a slot with no
+ * live copy; the server still serves it (its counter row stays) and takes a grant on it, so the cockpit draws the
+ * line on the slot's Missing row: the IC row, an earner's income-evidence row (any of its three papers), the STR
+ * row, the higher-results row and the older placeholder rows. A slot a live copy carries keeps it on that copy's
+ * row, once. Nothing is drawn where the server serves the slot as not open, below its limit, or for another member.
+ */
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { DocumentsDrawer } from './DocumentsDrawer'
+import * as adminApi from '@/lib/admin-api'
+import type { AdminScholarshipDetail, AllowMoreSlots } from '@/lib/admin-api'
+import en from '@/messages/en.json'
+
+jest.mock('@/lib/admin-api')
+jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en' }) }))
+const api = adminApi as jest.Mocked<typeof adminApi>
+
+const t = (key: string, params?: Record<string, string>) => {
+  const v = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en)
+  return typeof v === 'string' ? v.replace(/\{(\w+)\}/g, (_m, k) => params?.[k] ?? `{${k}}`) : key
+}
+const L = (key: string, params?: Record<string, string>) => t(`admin.scholarship.allowMore.${key}`, params)
+
+const slot = (over: Record<string, unknown> = {}) => ({ doc_type: 'ic', household_member: '', request_code: '',
+  uploads: 4, granted: 0, allowed_left: 0, grants: [], grant_open: true, can_grant: true, ...over })
+const served = (...s: Record<string, unknown>[]): AllowMoreSlots =>
+  ({ grant_max_each: 4, grant_max_total: 8, slots: s.map(slot) } as unknown as AllowMoreSlots)
+
+function drawer(extra: Record<string, unknown>) {
+  const app = { id: 7, documents: [], verdict: [], income_route: 'salary', ...extra }
+  render(<DocumentsDrawer app={app as unknown as AdminScholarshipDetail} t={t as never} busy="" token="tok"
+    canWrite={false} canGrantUploads setViewerDoc={() => {}} doReRunVision={() => {}} />)
+}
+const ALLOW = new RegExp(`^${L('button')}`)
+const IC_MISSING = { required_doc_rows: [{ card: 'identity', doc_type: 'ic', state: 'missing' }] }
+const settled = async () => { await waitFor(() => expect(api.getAllowMoreSlots).toHaveBeenCalled()); await Promise.resolve() }
+
+beforeEach(() => { jest.resetAllMocks() })
+
+describe('an emptied slot at its limit carries the link on its Missing row', () => {
+  it('the student\'s IC: the Missing IC row has the link, and a grant posts that slot', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({}))
+    api.allowMoreUploads.mockResolvedValue({ granted: 2, extra: 2, uploads: 4, allowed_left: 2, grant_max_each: 4, grant_max_total: 8 })
+    drawer(IC_MISSING)
+    const link = await screen.findByRole('button', { name: ALLOW })
+    expect(screen.getByTestId('required-missing-ic').contains(link)).toBe(true)
+    expect(link.getAttribute('aria-label')).toBe(L('linkFor', { doc: t('admin.scholarship.docsDrawer.type.ic') }))
+    fireEvent.click(link)
+    const dialog = await screen.findByTestId('allow-more-dialog')
+    fireEvent.click(within(dialog).getAllByRole('radio')[1])
+    fireEvent.change(within(dialog).getByLabelText(L('reason')), { target: { value: 'She removed it by mistake.' } })
+    fireEvent.click(dialog.querySelector('button[type="submit"]') as HTMLButtonElement)
+    await waitFor(() => expect(api.allowMoreUploads).toHaveBeenCalledWith(7, { doc_type: 'ic', household_member: '',
+      request_code: '', extra: 2, reason: 'She removed it by mistake.' }, { token: 'tok' }))
+  })
+
+  it.each(['salary_slip', 'epf', 'income_support_doc'])('an earner\'s income-evidence row takes his emptied %s slot', async (dt) => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: dt, household_member: 'father' }))
+    drawer({ required_doc_rows: [{ card: 'income', doc_type: 'income_evidence', member: 'father', state: 'missing' }] })
+    const link = await screen.findByTestId(`allow-more-link-${dt}`)
+    expect(screen.getByTestId('required-missing-income_evidence-father').contains(link)).toBe(true)
+  })
+
+  it('the STR row (served without a member) takes the earner\'s STR slot', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'str', household_member: 'mother' }))
+    drawer({ income_route: 'str', income_earner: 'mother',
+      required_doc_rows: [{ card: 'income', doc_type: 'str', state: 'missing' }] })
+    const link = await screen.findByTestId('allow-more-link-str')
+    expect(screen.getByTestId('required-missing-str').contains(link)).toBe(true)
+  })
+
+  it('the older placeholder row (no rows served) takes the slot too', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'parent_ic', household_member: 'father' }))
+    drawer({ income_working_members: ['father'] })
+    expect(await screen.findByTestId('allow-more-link-parent_ic')).toBeTruthy()
+  })
+})
+
+describe('nothing extra is drawn', () => {
+  it('a slot a live copy carries keeps the link on that copy\'s row, once', async () => {
+    const doc = { id: 11, doc_type: 'ic', household_member: '', original_filename: 'x.pdf', content_type: 'application/pdf',
+      download_url: null, verification_status: 'pending', vision_fields: null }
+    api.getAllowMoreSlots.mockResolvedValue(served({}))
+    drawer({ documents: [doc], required_doc_rows: [{ card: 'identity', doc_type: 'ic', state: 'missing', reason: 'unreadable' }] })
+    const link = await screen.findByRole('button', { name: ALLOW })
+    expect(screen.getAllByRole('button', { name: ALLOW })).toHaveLength(1)
+    expect(screen.getByTestId('required-missing-ic').contains(link)).toBe(false)
+  })
+
+  it.each([
+    ['served as not open', { grant_open: false, can_grant: false }],
+    ['below its limit', { uploads: 2, allowed_left: 2 }],
+    ['another member\'s slot', { doc_type: 'salary_slip', household_member: 'mother' }],
+    ['an officer request\'s slot', { request_code: 'doc_ic_1' }],
+  ])('%s: the Missing row has no link and no limit line', async (_label, over) => {
+    api.getAllowMoreSlots.mockResolvedValue(served(over))
+    drawer({ required_doc_rows: [...IC_MISSING.required_doc_rows,
+      { card: 'income', doc_type: 'income_evidence', member: 'father', state: 'missing' }] })
+    await settled()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
+    expect(screen.queryByText(L('limitReachedShort'))).toBeNull()
+  })
+
+  it('a waiting row never carries it', async () => {
+    api.getAllowMoreSlots.mockResolvedValue(served({ doc_type: 'salary_slip', household_member: '' }))
+    drawer({ income_route: '', required_doc_rows: [{ card: 'income', doc_type: 'income_proof', state: 'waiting' }] })
+    await settled()
+    expect(screen.queryByRole('button', { name: ALLOW })).toBeNull()
+  })
+})

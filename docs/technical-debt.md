@@ -787,7 +787,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - ~~**TD-1151** - No regression test covers M1 on the upload path - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1152** - Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 - **TD-1153** - At the upload limit the Remove button brings the upload button back and each upload then fails silently - high
-- **TD-1154** - The cockpit "Allow more uploads" button is missing on an empty slot - medium
+- ~~**TD-1154** - The cockpit "Allow more uploads" button is missing on an empty slot - medium~~ **Closed per the body (fixed 2026-12-17, batch 52).**
 - **TD-1155** - After Google sign-in started from Apply, the IC popup does not open - medium
 - **TD-1156** - The 15-25 age rule runs only on a typed or changed IC - medium
 - ~~**TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low~~ **Closed per the body (index refreshed 2026-12-16).**
@@ -857,6 +857,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
+- **TD-1315** - An emptied optional slot with no Missing row still has no "Allow more uploads" button - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12730,9 +12731,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (owner, phone check of 16 Dec).** (Serious.) At the upload limit, after the student presses Remove, the upload button comes back and each upload fails silently: the 409 `replace_limit_support` is swallowed. **Fix:** the button must stay off and show the help@ remedy every time. Code: `views/documents.py:219-221` and `:360-375`, `document_replace.py:259`. *(A - S)*
 
-### [TD-1154] The cockpit "Allow more uploads" button is missing on an empty slot - medium
+### [TD-1154] The cockpit "Allow more uploads" button is missing on an empty slot - medium - FIXED 2026-12-17 (batch 52)
 
 **Raised 16 Dec 2026 (owner, phone check of 16 Dec).** The cockpit "Allow more uploads" button is drawn only on a slot that has a document (`DocumentsDrawer.tsx:231-237`, `AllowMoreRow.tsx:41-49`), not on Missing placeholder rows (`DocumentsDrawer.tsx:278-292`). Staff cannot help a student whose slot is empty at the limit. **Fix:** draw the button on Missing rows too. Related: item TD-1158 (a slot raised by hand). *(A - S)*
+
+  **Fixed 2026-12-17 (batch 52).** Cause: the drawer drew the limit line only from a live document row. Remove keeps the slot's counter row, so the server still serves the emptied slot (`slot_overview`) and already accepts a grant on it (POST allow-more never asks for a live copy); only the web hid it. Now a Missing row (required row, older placeholder row, higher-results row) carries the served slot that no live document row carries: `slotsForMissing` and `liveSlotKeys` in `AllowMoreRow.tsx`; an income-evidence row takes a salary slip, EPF or income-support slot for its member; a member-less STR row takes the folded STR slot. The row still draws only what the server serves (`grant_open`, at the limit or granted), so who may grant, the grant size and the cap are unchanged; the server stays the fence. Proof: `AllowMoreEmptySlot.test.tsx` (12 tests; the 6 "carries" tests fail on the old drawer). Left over: an emptied optional slot with no Missing row (TD-1315).
 
 ### [TD-1155] After Google sign-in started from Apply, the IC popup does not open - medium
 
@@ -12750,7 +12753,7 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 ### [TD-1158] Slot #1031 IC raised by hand with no grant log row - low
 
-**Raised 16 Dec 2026 (lead fix, note only).** For the owner's testing the lead raised the #1031 IC slot by hand (`document_slot_replaces` id 1196, granted 0 to 8) with no `DocumentSlotGrant` log row. Nothing to fix here; the cause is TD-1154 (no button on an empty slot at the limit). *(A - S)*
+**Raised 16 Dec 2026 (lead fix, note only).** For the owner's testing the lead raised the #1031 IC slot by hand (`document_slot_replaces` id 1196, granted 0 to 8) with no `DocumentSlotGrant` log row. Nothing to fix here; the cause is TD-1154 (no button on an empty slot at the limit). *(A - S)* The cause, TD-1154, was fixed on 2026-12-17 (batch 52).
 
 ### [TD-1159] offer_wing cuts text at 300 characters, so a web address can be cut and only part of it removed - low
 
@@ -13051,6 +13054,12 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
 
 **Found and fixed 2026-12-17 (batch 37).** A count of every use of each top-level API function name (source and tests) found five with one hit, their own `def`: `apply_copy.is_configured`, `optional_asks.is_optional`, `partner_comms.template_state`, `scheduling._reviewer_phone`, `eval/offer_s4_dry_run.s4_fields`. Deleted. Proof: `apps/scholarship/tests/test_batch37_dead_code.py` fails on the old code (all five defined); `test_code_standards`, `test_partner_comms`, `test_optional_asks` and `test_interview_scheduling` stay green. The same count also lists `fact_bands.has_rule_not_met`, `pdf_pages.page_text_hidden` / `pdf_page_text`, `doc_parse._parse_bc` / `_parse_water` / `_parse_school_leaving`, `verdict_engine._doc_assist_verdict`, `offer_agency._names_word`, `salary_doc._count_groups` and `offer_parse_lanes.diagnose_usm`: not touched, they sit in model digest sources (or in identity code) and need a version bump.
+
+## Raised 17 Dec 2026 - batch 52 (TD-1315)
+
+### [TD-1315] An emptied optional slot with no Missing row still has no "Allow more uploads" button - low
+
+**Raised 2026-12-17, batch 52 (left over from TD-1154); not fixed.** TD-1154 hangs the limit line on Missing rows. A slot that has no Missing row (an optional document, such as a photo, removed at its limit; or a household-level income-support slot when the Missing row asks for a member's evidence) is still served by `slot_overview` and still takes a grant, but the drawer draws it nowhere. **Fix idea:** after the Missing rows, list any served slot at its limit that no row has claimed (the drawer's `claimed` set) in one short "Empty slots" block with the same `AllowMoreRow`; test that a removed photo slot at its limit shows the link. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

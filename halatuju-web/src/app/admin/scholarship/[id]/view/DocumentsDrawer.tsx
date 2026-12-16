@@ -27,7 +27,7 @@ import { PILL_STATE, STATE_COLOURS } from '@/lib/docChips'
 import { DocPill } from '@/components/DocChip'
 
 import { missingHigherKind, type T } from './shared'
-import { AllowMoreRow, slotForDoc, useAllowMoreSlots } from './AllowMoreRow'
+import { AllowMoreRow, liveSlotKeys, slotForDoc, slotKey, slotsForMissing, useAllowMoreSlots } from './AllowMoreRow'
 import { LazyAllowMoreDialog } from './LazyAllowMoreDialog'   // #90 bundle trim
 import { PHONE_PILL_SM, PHONE_PILL_XS } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { ACADEMIC_DOC_TYPES } from '@/lib/docCategory'
@@ -157,6 +157,12 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           const archivedIds = new Set<number>(((app as ArchivedDetail).archived_earners || []).flatMap((a) => a.document_ids || []))
           // TD-921 [H]: the first live row of a slot carries its limit line, button and trail (a replaced copy never does).
           const claimed = new Set<string>()
+          // TD-1154: a slot no live copy carries (emptied at its limit) draws its line on its Missing row.
+          const live = liveSlotKeys(slots.data, app.documents)
+          const missingAllow = (docType: string, member: string | undefined, label: string) =>
+            slotsForMissing(slots.data, docType, member, live, claimed).map((slot) => (
+              <AllowMoreRow key={slotKey(slot)} slot={slot} data={slots.data!} t={t} label={label}
+                onAllow={() => setAllowing({ slot, label })} />))
           const docRow = (d: AdminApplicantDocument, unusable = '') => {
             const p = drawerPill(d)
             const chips = drawerChips(d)
@@ -285,6 +291,7 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
               <div className="flex-1 min-w-0">
                 <span className="text-sm font-medium text-ground-500">{slotLabel(s.docType, s.member)}</span>
                 <span className="text-xs md:text-[11px] text-ground-400"> — {t('admin.scholarship.docsDrawer.notUploaded')}</span>
+                {missingAllow(s.docType, s.member, slotLabel(s.docType, s.member))}
               </div>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold bg-critical-100 text-critical-600 ${PHONE_PILL_SM}`}>
                 {t('admin.scholarship.docsDrawer.pill.missing')}
@@ -300,28 +307,29 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
           // Review round 4 (B2, S1): why a copy on file is still Missing (the gate refuses it); an unknown reason reads 'refused'.
           const REFUSED_REASONS = new Set(['unreadable', 'not_household', 'str_wrong', 'not_approved', 'stale', 'not_this_year',
             'wrong_person', 'link', 'refused'])
+          const requiredLabel = (r: RequiredDocRow) => (
+            r.doc_type === 'income_proof' ? t('admin.scholarship.docsDrawer.routeNotChosen')
+              : r.doc_type === 'str_needs_recipient_ic' && r.member
+                ? t('admin.scholarship.docsDrawer.strRecipientIcOf', { member: t(`scholarship.docs.income.wizard.member.${r.member}`) })
+              : r.doc_type === 'income_incomplete' || ODD_INCOME_TYPES.has(r.doc_type) || SYSTEM_ROW_TYPES.has(r.doc_type)
+                ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
+              : r.card === 'income' && r.member !== undefined && INCOME_SLOT_TYPES.has(r.doc_type) ? slotLabel(r.doc_type, r.member)
+              : TYPE_KEYS.has(r.doc_type) || r.doc_type === 'higher_results' || r.doc_type === 'semester_result' || r.doc_type === 'income_evidence'
+                ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
+              : t('admin.scholarship.docsDrawer.otherRequired'))
           const requiredRow = (r: RequiredDocRow) => (
             <li key={`req-${r.card}-${r.doc_type}-${r.member || ''}`} data-testid={`required-${r.state}-${r.doc_type}${r.member ? `-${r.member}` : ''}`}
               className="flex items-center gap-2 py-2.5 md:rounded-lg md:border md:border-dashed md:border-ground-200 md:p-2.5">
               <span className="shrink-0 text-ground-300 text-base" aria-hidden>{r.doc_type === 'ic' ? '🪪' : '📄'}</span>
               <div className="flex-1 min-w-0">
-                <span className="text-sm font-medium text-ground-500">
-                  {r.doc_type === 'income_proof' ? t('admin.scholarship.docsDrawer.routeNotChosen')
-                    : r.doc_type === 'str_needs_recipient_ic' && r.member
-                      ? t('admin.scholarship.docsDrawer.strRecipientIcOf', { member: t(`scholarship.docs.income.wizard.member.${r.member}`) })
-                    : r.doc_type === 'income_incomplete' || ODD_INCOME_TYPES.has(r.doc_type) || SYSTEM_ROW_TYPES.has(r.doc_type)
-                      ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
-                    : r.card === 'income' && r.member !== undefined && INCOME_SLOT_TYPES.has(r.doc_type) ? slotLabel(r.doc_type, r.member)
-                    : TYPE_KEYS.has(r.doc_type) || r.doc_type === 'higher_results' || r.doc_type === 'semester_result' || r.doc_type === 'income_evidence'
-                      ? t(`admin.scholarship.docsDrawer.type.${r.doc_type}`)
-                    : t('admin.scholarship.docsDrawer.otherRequired')}
-                </span>
+                <span className="text-sm font-medium text-ground-500">{requiredLabel(r)}</span>
                 <span className="text-xs md:text-[11px] text-ground-400"> — {r.state === 'waiting'
                   ? t('admin.scholarship.docsDrawer.routeNotChosenNote')
                   : r.state === 'checking' ? t('admin.scholarship.docsDrawer.stillChecking')
                   : r.reason === 'unapproved' ? t('admin.scholarship.docsDrawer.needsSigning')
                   : r.reason ? t(`admin.scholarship.docsDrawer.refused.${REFUSED_REASONS.has(r.reason) ? r.reason : 'refused'}`)
                   : t('admin.scholarship.docsDrawer.notUploaded')}</span>
+                {r.state === 'missing' && missingAllow(r.doc_type, r.member, requiredLabel(r))}
               </div>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${r.state === 'waiting' || r.state === 'checking' ? 'bg-ground-100 text-ground-600' : 'bg-critical-100 text-critical-600'} ${PHONE_PILL_SM}`}>
                 {t(`admin.scholarship.docsDrawer.pill.${r.state === 'waiting' ? 'waiting' : r.state === 'checking' ? 'checking' : 'missing'}`)}
@@ -393,6 +401,8 @@ export function DocumentsDrawer({ app, t, busy, canWrite, canGrantUploads, token
                                 : t('admin.scholarship.docsDrawer.type.higher_results')}
                             </span>
                             <span className="text-xs md:text-[11px] text-ground-400"> — {t('admin.scholarship.docsDrawer.notUploaded')}</span>
+                            {missingAllow('higher_results', '', higherMissing ? t(`admin.scholarship.docsDrawer.higherKind.${higherMissing}`)
+                              : t('admin.scholarship.docsDrawer.type.higher_results'))}
                           </div>
                           <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold bg-critical-100 text-critical-600 ${PHONE_PILL_SM}`}>
                             {t('admin.scholarship.docsDrawer.pill.missing')}
